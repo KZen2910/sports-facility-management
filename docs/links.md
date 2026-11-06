@@ -7,6 +7,7 @@ Các agent đọc file này để biết tài liệu và thiết kế nằm ở 
 | Thư mục Google Drive | `<dán link thư mục Google Drive của dự án>` | Nơi chứa bản Google Docs của requirements và design |
 | File Figma thiết kế | `<dán link file Figma>` | Mỗi chức năng một Page, tên Page = slug |
 | GitHub Projects | `<dán link bảng Projects>` | Bảng Kanban sprint |
+| Tài khoản dự phòng | `<"Có" hoặc "Không" – không ghi email vì repo sẽ chuyển sang public>` | Đã được chia sẻ quyền sửa thư mục Drive và file Figma; dùng khi tài khoản chính hết phiên (xem `docs/tool-errors.md`) |
 
 ## Quy ước
 

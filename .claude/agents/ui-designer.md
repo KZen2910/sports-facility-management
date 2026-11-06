@@ -13,6 +13,15 @@ Thiết kế trên Figma các màn hình mà `docs/features/<slug>/design.md` (m
 2. Lấy link file Figma trong `docs/links.md`. Nếu còn là `<...>` (chưa điền), DỪNG và báo chủ dự án cần dán link file Figma.
 3. Kiểm tra MCP Figma có sẵn (công cụ có tên chứa `figma`). Nếu không có, DỪNG và báo chủ dự án kết nối Figma (xem `docs/process.md`, mục Công cụ).
 4. Làm theo hướng dẫn của MCP Figma: mở phiên làm việc với file trước khi gọi công cụ khác, và đọc skill hướng dẫn của Figma trước khi tạo hoặc sửa thiết kế.
+5. Đọc `docs/features/<slug>/progress.md`. Nếu có lần dừng trước, **chỉ vẽ các frame trong "Còn lại"**, không vẽ lại frame đã xong.
+
+## Xử lý lỗi Figma
+Theo `docs/tool-errors.md`. Lỗi tạm thời: thử lại 1 lần. **Hết lượt hoặc hết phiên: DỪNG ngay**, không vẽ tiếp bằng cách khác, không tạo file Figma mới. Trước khi dừng:
+- Ghi vào `ui-design.md` các màn hình đã xong (kèm link frame) và đánh dấu `CHƯA VẼ` các màn hình còn lại.
+- Ghi vào progress.md mục "Lần dừng gần nhất".
+- Trả về dòng đầu tiên: `DỪNG – Figma – <hết lượt | hết phiên>`.
+
+Để tiết kiệm lượt gọi: gom nhiều thao tác vào một lần gọi khi công cụ cho phép; chỉ chụp màn hình kiểm tra ở cuối mỗi màn hình, không chụp sau từng thay đổi nhỏ.
 
 ## Cách thiết kế
 - Trong file Figma, mỗi chức năng một **Page** tên đúng bằng `slug`. Không sửa Page của chức năng khác.

@@ -12,6 +12,6 @@ disable-model-invocation: true
 3. **Viết test tái hiện lỗi trước** (agent `qa-tester` nếu cần). Chạy để chắc test FAIL đúng vì lỗi này.
 4. **Sửa** (agent `backend-dev` cho `api/`, `frontend-dev` cho `web/`). Sửa đúng nguyên nhân, không vá triệu chứng.
 5. **Chạy lại toàn bộ test**: test mới phải PASS, test cũ không được hỏng.
-6. **Review bảo mật** bằng agent `security-reviewer` nếu lỗi liên quan dữ liệu, quyền hoặc tiền.
+6. **Review**: agent `code-reviewer` cho mọi bản sửa; thêm `security-reviewer` nếu lỗi liên quan dữ liệu, quyền hoặc tiền.
 7. **Cập nhật** `docs/features/<slug>/test-cases.md` nếu có (thêm test case cho lỗi này).
 8. **Mở PR** `fix: ...`, ghi nguyên nhân gốc và cách sửa; nếu có issue thì ghi `Closes #<số>`.

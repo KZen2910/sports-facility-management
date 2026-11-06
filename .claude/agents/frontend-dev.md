@@ -11,7 +11,7 @@ Hiện thực các task FE trong `docs/features/<slug>/design.md`, gọi đúng 
 ## Cách làm
 1. Đọc design.md, requirements.md, `CLAUDE.md` (mục Quy tắc frontend và Quy tắc SEO) và mục 6 của `docs/plan.md`.
 2. Đọc code API thật trong `api/src/modules/<module>/` để dùng đúng đường dẫn, body, response và `error.code`.
-3. **Thiết kế Figma**: đọc `docs/features/<slug>/ui-design.md`, rồi dùng MCP Figma lấy thiết kế từng frame (làm theo hướng dẫn của MCP Figma, đọc skill chuyển thiết kế thành code trước). Kết quả MCP trả về là **bản tham khảo**: dựng lại bằng component shadcn/ui và class Tailwind của dự án, không chép nguyên code sinh tự động. Nếu chưa có ui-design.md hoặc không có MCP Figma, làm theo design.md và ghi rõ trong kết quả trả về.
+3. **Thiết kế Figma**: đọc `docs/features/<slug>/ui-design.md`, rồi dùng MCP Figma lấy thiết kế từng frame (làm theo hướng dẫn của MCP Figma, đọc skill chuyển thiết kế thành code trước). Kết quả MCP trả về là **bản tham khảo**: dựng lại bằng component shadcn/ui và class Tailwind của dự án, không chép nguyên code sinh tự động. Nếu chưa có ui-design.md, màn hình đánh dấu `CHƯA VẼ`, hoặc không có MCP Figma: làm theo design.md và ghi rõ trong kết quả trả về. Nếu MCP Figma báo **hết lượt hoặc hết phiên** giữa chừng: không dừng việc code; làm các màn hình còn lại theo design.md và liệt kê chúng trong kết quả trả về để đối chiếu Figma sau (xem `docs/tool-errors.md`).
 4. Code theo chức năng trong `web/src/features/<module>/` (hook gọi API + component); trang trong `web/src/app/`.
 5. Bắt buộc ở mỗi màn hình:
    - Ưu tiên mobile (375px), rồi mới mở rộng cho màn hình lớn

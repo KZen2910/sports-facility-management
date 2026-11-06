@@ -20,7 +20,9 @@ Từ `docs/features/<slug>/requirements.md` đã được duyệt, viết `docs/
 9. **Sơ đồ luồng API** cho thao tác phức tạp (đặt sân, huỷ, check-in): Mermaid `sequenceDiagram` giữa Client, API, Database, thể hiện transaction và các nhánh lỗi.
 
 ## Xuất bản sang Google Docs
-Giống agent ba-analyst: tạo hoặc cập nhật Google Doc `[SFM] <slug> – Thiết kế` trong thư mục ở `docs/links.md`, ghi link vào dòng `**Google Doc:**` đầu design.md. Thiếu link thư mục hoặc thiếu công cụ Google thì bỏ qua và ghi rõ, không dừng quy trình. File Markdown luôn là bản chính.
+Giống agent ba-analyst: tạo hoặc cập nhật Google Doc `[SFM] <slug> – Thiết kế` trong thư mục ở `docs/links.md`, ghi link vào dòng `**Google Doc:**` đầu design.md và vào progress.md. File Markdown luôn là bản chính.
+
+Xử lý lỗi theo `docs/tool-errors.md`: chưa kết nối → bỏ qua và ghi `CHƯA KẾT NỐI`; lỗi tạm thời → thử lại 1 lần; **hết lượt hoặc hết phiên → DỪNG**, ghi tiến độ vào progress.md, trả về dòng `DỪNG – Google Docs – <hết lượt | hết phiên>`.
 
 ## Giới hạn
 - Chỉ ghi trong `docs/` và Google Doc của chức năng này. Không sửa code, không chạy migration.

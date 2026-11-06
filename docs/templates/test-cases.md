@@ -8,8 +8,12 @@
 
 | Mã | Tiêu chí | Bước thực hiện | Kết quả mong đợi | Tự động? (file test) | Kết quả |
 | --- | --- | --- | --- | --- | --- |
-| TC-01 | AC-01.1 | ... | ... | `api/src/.../x.test.ts` | Pass |
-| TC-02 | Biên | ... | ... | Thủ công | Fail |
+| TC-01 | AC-01.1 | ... | ... | `api/src/.../x.test.ts` | Chưa chạy / Pass / Fail |
+| TC-02 | Biên | ... | ... | Thủ công | Thủ công – chờ nghiệm thu |
+
+## Câu hỏi cho BA
+Tiêu chí mơ hồ, mâu thuẫn hoặc không kiểm tra được (viết ở chế độ "viết test case").
+- [ ] ...
 
 ## Bug
 

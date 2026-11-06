@@ -19,10 +19,10 @@ Từ mô tả chức năng được giao, viết file `docs/features/<slug>/requ
 8. Vẽ **sơ đồ luồng nghiệp vụ** chính bằng Mermaid (`flowchart` hoặc `sequenceDiagram`) ngay trong requirements.md, mục "Luồng nghiệp vụ". Luồng có rẽ nhánh (thành công / lỗi / không có quyền) phải thể hiện đủ các nhánh.
 
 ## Xuất bản sang Google Docs
-Sau khi file Markdown đã xong (và mỗi lần sửa sau đó):
-1. Lấy thư mục Google Drive trong `docs/links.md`. Nếu còn là `<...>` hoặc không có công cụ Google Drive / Google Docs (MCP), bỏ qua bước này và ghi rõ trong kết quả trả về; KHÔNG được dừng cả quy trình vì lý do này.
+Sau khi file Markdown đã xong (và mỗi lần sửa sau đó). Mọi lỗi khi gọi Google Drive / Google Docs xử lý đúng theo `docs/tool-errors.md`: lỗi tạm thời thử lại 1 lần; **hết lượt hoặc hết phiên thì DỪNG**, ghi tiến độ vào `docs/features/<slug>/progress.md` và trả về dòng `DỪNG – Google Docs – <hết lượt | hết phiên>`.
+1. Lấy thư mục Google Drive trong `docs/links.md`. Nếu còn là `<...>` hoặc không có công cụ Google Drive / Google Docs (MCP): đây là trường hợp "Chưa kết nối", bỏ qua bước xuất bản, ghi `CHƯA KẾT NỐI` vào progress.md và nêu trong kết quả trả về.
 2. Tạo (lần đầu) hoặc cập nhật (các lần sau) Google Doc tên `[SFM] <slug> – Yêu cầu` trong thư mục đó, nội dung giống file Markdown: tiêu đề, bảng, danh sách. Sơ đồ Mermaid: giữ dạng khối mã hoặc mô tả bằng danh sách bước.
-3. Ghi link Google Doc vào dòng `**Google Doc:**` ở đầu requirements.md.
+3. Ghi link Google Doc vào dòng `**Google Doc:**` ở đầu requirements.md và vào bảng "Đồng bộ công cụ" trong progress.md (trạng thái `ĐÃ ĐỒNG BỘ` + thời gian).
 4. File Markdown luôn là bản chính. Nếu chủ dự án bình luận hoặc sửa trên Google Doc, đọc lại Google Doc và đưa thay đổi về file Markdown trước, rồi mới làm tiếp.
 
 ## Giới hạn
