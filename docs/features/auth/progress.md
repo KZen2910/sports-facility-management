@@ -13,7 +13,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu | Đã duyệt | 2026-11-06; Q1–Q9 chốt theo đề xuất PM, thêm BR-17/BR-18, rủi ro R-01/R-02 |
 | 2 | Tech Lead – thiết kế | Đã duyệt | 2026-11-06; D-1..D-3 đồng ý theo đề xuất; ADR-0002 |
 | 3 | UI/UX – Figma | BỎ QUA – không có màn hình chính | `/login`, `/register` không thuộc 5 màn hình chính (quy trình gọn); frontend làm theo design.md khi khởi tạo `web/` |
-| 4 | QA – viết test case | Đang làm | |
+| 4 | QA – viết test case | Xong, chờ trả lời câu hỏi | 139 test case (20 unit, 80 API, 9 thủ công, 30 hoãn chờ web/); 12 câu hỏi Q-QA-01..12 chờ chủ dự án trước khi code |
 | 5 | Backend | Chưa làm | |
 | 6 | Frontend | Chưa làm | `web/` chưa khởi tạo (chưa có `web/package.json`) – dự kiến bỏ qua |
 | 7 | QA – chạy test | Chưa làm | |
