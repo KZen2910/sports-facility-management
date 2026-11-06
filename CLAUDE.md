@@ -38,14 +38,15 @@ Không dùng skill / agent cho: câu hỏi giải thích khái niệm, lỗi mô
 - `ADMIN`: quản lý cụm sân, sân con, bảng giá, giao việc (Kanban), thống kê
 
 ## Stack
-- `api/`: Express + TypeScript, Prisma, MySQL 8, Zod, Helmet, express-rate-limit, JWT trong cookie httpOnly, bcryptjs
+- `api/`: Express + TypeScript, Prisma ORM 7 (driver adapter `@prisma/adapter-mariadb`), MySQL 8, Zod, Helmet, express-rate-limit, JWT trong cookie httpOnly, bcryptjs
 - `web/`: Next.js App Router + TypeScript, Tailwind, shadcn/ui, TanStack Query, React Hook Form + Zod, dnd-kit (Kanban)
 
 ## Lệnh thường dùng
 - DB: `docker compose up -d mysql` (ở thư mục gốc)
 - API dev: `cd api && npm run dev` → http://localhost:5000/api/health
 - API kiểm tra: `npm run lint` · `npm run typecheck` · test: `npm test`
-- Migration: `cd api && npx prisma migrate dev --name <ten>` · xem DB: `npx prisma studio` · dữ liệu mẫu: `npm run db:seed` (tài khoản demo trong `docs/api/README.md`)
+- Migration: `cd api && npx prisma migrate dev --name <ten>` rồi `npx prisma generate` (Prisma 7 không tự generate, không tự seed) · xem DB: `npx prisma studio` · dữ liệu mẫu: `npm run db:seed` (tài khoản demo trong `docs/api/README.md`)
+- Prisma 7: cấu hình CLI ở `api/prisma.config.ts`; client sinh vào `api/src/generated/prisma` (không commit). Import `PrismaClient`, `Prisma` từ `generated/prisma/client`, enum từ `generated/prisma/enums`; dùng `prisma` trong `src/lib/prisma.ts`, không tự `new PrismaClient()`
 - Định dạng: Prettier chạy tự động khi commit (Husky + lint-staged); chạy tay: `npm run format` ở thư mục gốc
 - Gọi thử API: collection Postman trong `docs/api/`; thêm endpoint mới thì cập nhật collection
 - Web: `cd web && npm run dev` · lint: `npm run lint` · build: `npm run build`

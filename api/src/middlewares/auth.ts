@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
-import { Role } from "@prisma/client";
+import { Role } from "../generated/prisma/enums";
 import { env } from "../config/env";
 import { forbidden, unauthorized } from "../lib/errors";
 

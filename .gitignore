@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+# Prisma Client sinh tự động (chạy: cd api && npx prisma generate)
+api/src/generated/
+
 # Build output
 dist/
 .next/

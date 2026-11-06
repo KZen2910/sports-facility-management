@@ -1,4 +1,5 @@
-import { BookingStatus, Prisma } from "@prisma/client";
+import { Prisma } from "../../generated/prisma/client";
+import { BookingStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { conflict, notFound, unprocessable } from "../../lib/errors";
 import { diffMinutes, hhmmToMinutes, toVietnamParts } from "../../utils/time";
