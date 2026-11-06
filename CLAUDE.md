@@ -14,6 +14,24 @@ Làm theo quy trình doanh nghiệp, chi tiết trong `docs/process.md`:
 - Quyết định kiến trúc ghi vào `docs/adr/` (đã có ADR-0001 về chống đặt trùng)
 - Không viết code chức năng khi chưa có requirements.md và design.md đã được duyệt
 
+## Tự chọn skill / agent theo yêu cầu
+Chủ dự án không cần gõ lệnh; tự chọn theo bảng dưới. Với skill quy trình lớn (`feature`, `bugfix`), xác nhận một câu trước khi bắt đầu.
+
+| Người dùng nói kiểu | Dùng |
+| --- | --- |
+| "làm / thêm / xây chức năng X", "làm màn hình X", "tiếp tục chức năng X" | skill `feature` |
+| "X bị lỗi", "X chạy sai", "sửa issue #12" (chức năng đã có) | skill `bugfix` |
+| "đã kết nối lại Google", "cập nhật Google Docs", "tài liệu nào chưa đồng bộ" | skill `sync-docs` |
+| "viết / sửa yêu cầu, user story" | agent `ba-analyst` |
+| "thiết kế API, database, vẽ ERD" | agent `tech-lead` |
+| "vẽ / sửa giao diện trên Figma" | agent `ui-designer` |
+| "viết test case", "chạy test, kiểm thử" | agent `qa-tester` |
+| "review code", "code này ổn chưa" | agent `code-reviewer` |
+| "review bảo mật", "có lỗ hổng không" | agent `security-reviewer` |
+
+Không dùng skill / agent cho: câu hỏi giải thích khái niệm, lỗi môi trường trên máy (cài đặt, `.env`, MySQL), sửa một dòng hay đổi chữ nhỏ (làm trực tiếp).
+Đầu phiên, nếu hook báo có chức năng đang dở, nhắc người dùng một câu và hỏi có muốn làm tiếp không.
+
 ## Vai trò
 - `CUSTOMER`: tìm sân, đặt sân (một lần hoặc định kỳ), huỷ đơn, đánh giá
 - `STAFF`: lịch sân trong ngày, check-in khách, xử lý công việc được giao

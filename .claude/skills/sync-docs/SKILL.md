@@ -1,8 +1,7 @@
 ---
 name: sync-docs
-description: Đồng bộ lại tài liệu Markdown sang Google Docs (và báo phần Figma còn thiếu) sau khi công cụ bị hết lượt, hết phiên hoặc chưa kết nối. Dùng khi người dùng gõ /sync-docs [slug].
+description: Đồng bộ lại tài liệu Markdown sang Google Docs và báo màn hình Figma còn thiếu, sau khi công cụ bị hết lượt, hết phiên hoặc chưa kết nối. Dùng khi người dùng nói đã kết nối lại / đổi tài khoản Google, muốn cập nhật Google Docs, hỏi tài liệu nào chưa đồng bộ, hoặc gõ /sync-docs.
 argument-hint: "[slug] – bỏ trống để đồng bộ tất cả chức năng còn CHƯA ĐỒNG BỘ"
-disable-model-invocation: true
 ---
 
 # Đồng bộ tài liệu: $ARGUMENTS

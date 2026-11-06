@@ -1,8 +1,7 @@
 ---
 name: feature
-description: Làm một chức năng mới theo quy trình doanh nghiệp 10 bước - BA (Google Docs), Tech Lead (ERD), UI/UX (Figma), QA viết test case, Backend, Frontend, QA chạy test, review code và bảo mật, nghiệm thu, Pull Request; có điểm dừng để chủ dự án duyệt và làm tiếp được từ chỗ dừng. Dùng khi người dùng gõ /feature <mô tả chức năng>.
+description: Quy trình 10 bước để làm một chức năng mới hoặc làm tiếp chức năng đang dở (BA, Tech Lead, UI/UX Figma, QA, Backend, Frontend, review, nghiệm thu, Pull Request). Dùng khi người dùng muốn xây, thêm, làm hoặc tiếp tục một chức năng / tính năng / màn hình / API của dự án, ví dụ "làm chức năng đặt sân", "thêm trang quản lý bảng giá", "tiếp tục chức năng auth", hoặc gõ /feature. Không dùng cho câu hỏi giải thích, sửa lỗi, hay chỉnh sửa nhỏ.
 argument-hint: <mô tả chức năng, ví dụ "đăng ký và đăng nhập">
-disable-model-invocation: true
 ---
 
 # Quy trình làm chức năng: $ARGUMENTS
@@ -14,6 +13,7 @@ Tài liệu tham chiếu: `docs/process.md` (quy trình), `docs/tool-errors.md` 
 **Sau mỗi bước**, cập nhật `docs/features/<slug>/progress.md` (mẫu `docs/templates/progress.md`): trạng thái bước, thời gian, ghi chú. Đây là thứ giúp làm tiếp được khi phiên bị dừng.
 
 ## Bước 0 – Chuẩn bị (PM)
+0. **Xác nhận trước khi chạy** (bắt buộc khi skill được kích hoạt tự động, tức người dùng không gõ `/feature`): trả lời một câu ngắn, ví dụ *"Mình sẽ làm chức năng **<tên>** theo quy trình 10 bước (BA → thiết kế → Figma → code → test → review → nghiệm thu → PR), dừng để bạn duyệt ở các bước chính. Bắt đầu nhé?"* và **chờ người dùng đồng ý**. Nếu người dùng chỉ muốn sửa nhỏ hoặc chỉ hỏi, không chạy quy trình. Khi người dùng gõ thẳng `/feature`, bỏ qua bước xác nhận này.
 1. Đặt `slug` ngắn, chữ thường, gạch nối, từ mô tả (ví dụ "đăng ký và đăng nhập" → `auth`).
 2. **Làm tiếp hay làm mới:**
    - Nếu đã có `docs/features/<slug>/progress.md`: đọc nó, báo người dùng bước nào đã xong, bước nào đang dở, có lần dừng nào vì công cụ không. Hỏi người dùng làm tiếp từ bước đang dở hay không. Làm tiếp: checkout branch `feature/<slug>`, `git pull`, rồi nhảy tới bước đó.
