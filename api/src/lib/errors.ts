@@ -1,0 +1,31 @@
+// Lỗi nghiệp vụ có mã HTTP và mã lỗi rõ ràng.
+// Service ném AppError; errorHandler chuyển thành JSON { error: { code, message } }.
+export class AppError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+    this.name = "AppError";
+  }
+}
+
+export const badRequest = (message: string, details?: unknown) =>
+  new AppError(400, "BAD_REQUEST", message, details);
+
+export const unauthorized = (message = "Bạn cần đăng nhập") =>
+  new AppError(401, "UNAUTHORIZED", message);
+
+export const forbidden = (message = "Bạn không có quyền thực hiện thao tác này") =>
+  new AppError(403, "FORBIDDEN", message);
+
+export const notFound = (message = "Không tìm thấy dữ liệu") =>
+  new AppError(404, "NOT_FOUND", message);
+
+export const conflict = (code: string, message: string) =>
+  new AppError(409, code, message);
+
+export const unprocessable = (code: string, message: string) =>
+  new AppError(422, code, message);

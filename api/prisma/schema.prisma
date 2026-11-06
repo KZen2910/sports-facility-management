@@ -1,0 +1,173 @@
+// Schema MySQL cho Sports Facility Booking & Management System.
+// Sau khi sửa file này: npx prisma migrate dev --name <ten_thay_doi>
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CANCELLED
+}
+
+enum TaskStatus {
+  NEW
+  ASSIGNED
+  IN_PROGRESS
+  DONE
+}
+
+model User {
+  id                Int                @id @default(autoincrement())
+  email             String             @unique @db.VarChar(191)
+  passwordHash      String             @map("password_hash")
+  name              String             @db.VarChar(100)
+  phone             String?            @db.VarChar(20)
+  role              Role               @default(CUSTOMER)
+  bookings          Booking[]
+  recurringBookings RecurringBooking[]
+  assignedTasks     Task[]             @relation("TaskAssignee")
+  createdTasks      Task[]             @relation("TaskCreator")
+  staffVenues       StaffVenue[]
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Venue {
+  id          Int          @id @default(autoincrement())
+  name        String       @db.VarChar(150)
+  slug        String       @unique @db.VarChar(191)
+  address     String
+  description String?      @db.Text
+  openTime    String       @map("open_time") @db.Char(5) // "06:00" giờ Việt Nam
+  closeTime   String       @map("close_time") @db.Char(5) // "23:00" giờ Việt Nam
+  courts      Court[]
+  staff       StaffVenue[]
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  @@map("venues")
+}
+
+model Sport {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique @db.VarChar(50)
+  courts Court[]
+
+  @@map("sports")
+}
+
+model Court {
+  id                Int                @id @default(autoincrement())
+  name              String             @db.VarChar(50)
+  isActive          Boolean            @default(true) @map("is_active")
+  venue             Venue              @relation(fields: [venueId], references: [id])
+  venueId           Int                @map("venue_id")
+  sport             Sport              @relation(fields: [sportId], references: [id])
+  sportId           Int                @map("sport_id")
+  priceRules        PriceRule[]
+  bookings          Booking[]
+  recurringBookings RecurringBooking[]
+  tasks             Task[]
+
+  @@unique([venueId, name])
+  @@map("courts")
+}
+
+model PriceRule {
+  id           Int     @id @default(autoincrement())
+  court        Court   @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  courtId      Int     @map("court_id")
+  dayOfWeek    Int     @map("day_of_week") // 0 = Chủ nhật ... 6 = Thứ bảy
+  startTime    String  @map("start_time") @db.Char(5) // "17:00" giờ Việt Nam
+  endTime      String  @map("end_time") @db.Char(5) // "21:00" giờ Việt Nam
+  pricePerHour Decimal @map("price_per_hour") @db.Decimal(12, 0) // VND
+
+  @@index([courtId, dayOfWeek])
+  @@map("price_rules")
+}
+
+model RecurringBooking {
+  id        Int       @id @default(autoincrement())
+  user      User      @relation(fields: [userId], references: [id])
+  userId    Int       @map("user_id")
+  court     Court     @relation(fields: [courtId], references: [id])
+  courtId   Int       @map("court_id")
+  dayOfWeek Int       @map("day_of_week")
+  startTime String    @map("start_time") @db.Char(5)
+  endTime   String    @map("end_time") @db.Char(5)
+  startDate DateTime  @map("start_date") @db.Date
+  weeks     Int
+  bookings  Booking[]
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("recurring_bookings")
+}
+
+model Booking {
+  id          Int               @id @default(autoincrement())
+  user        User              @relation(fields: [userId], references: [id])
+  userId      Int               @map("user_id")
+  court       Court             @relation(fields: [courtId], references: [id])
+  courtId     Int               @map("court_id")
+  startAt     DateTime          @map("start_at") // UTC
+  endAt       DateTime          @map("end_at") // UTC
+  totalPrice  Decimal           @map("total_price") @db.Decimal(12, 0) // VND
+  status      BookingStatus     @default(PENDING)
+  recurring   RecurringBooking? @relation(fields: [recurringId], references: [id])
+  recurringId Int?              @map("recurring_id")
+  tasks       Task[]
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  @@index([courtId, startAt, endAt])
+  @@index([userId])
+  @@map("bookings")
+}
+
+model Task {
+  id          Int        @id @default(autoincrement())
+  title       String     @db.VarChar(200)
+  description String?    @db.Text
+  status      TaskStatus @default(NEW)
+  position    Int        @default(0) // thứ tự trong cột Kanban
+  assignee    User?      @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  assigneeId  Int?       @map("assignee_id")
+  createdBy   User       @relation("TaskCreator", fields: [createdById], references: [id])
+  createdById Int        @map("created_by_id")
+  court       Court?     @relation(fields: [courtId], references: [id])
+  courtId     Int?       @map("court_id")
+  booking     Booking?   @relation(fields: [bookingId], references: [id])
+  bookingId   Int?       @map("booking_id")
+  dueAt       DateTime?  @map("due_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  @@index([status, position])
+  @@map("tasks")
+}
+
+model StaffVenue {
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  Int   @map("user_id")
+  venue   Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venueId Int   @map("venue_id")
+
+  @@id([userId, venueId])
+  @@map("staff_venues")
+}

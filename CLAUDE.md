@@ -1,0 +1,46 @@
+# Sports Facility Booking & Management System
+
+Web đặt sân thể thao (bóng đá mini, pickleball, cầu lông) kèm quản lý công việc cho nhân viên sân.
+Dự án portfolio cho vị trí Frontend React / Fullstack JavaScript, nên code phải sạch, có test, dễ giải thích.
+Kế hoạch đầy đủ (chức năng, màn hình, database, lộ trình): @docs/plan.md
+
+## Vai trò
+- `CUSTOMER`: tìm sân, đặt sân (một lần hoặc định kỳ), huỷ đơn, đánh giá
+- `STAFF`: lịch sân trong ngày, check-in khách, xử lý công việc được giao
+- `ADMIN`: quản lý cụm sân, sân con, bảng giá, giao việc (Kanban), thống kê
+
+## Stack
+- `api/`: Express + TypeScript, Prisma, MySQL 8, Zod, Helmet, express-rate-limit, JWT trong cookie httpOnly, bcryptjs
+- `web/`: Next.js App Router + TypeScript, Tailwind, shadcn/ui, TanStack Query, React Hook Form + Zod, dnd-kit (Kanban)
+
+## Lệnh thường dùng
+- DB: `docker compose up -d mysql` (ở thư mục gốc)
+- API dev: `cd api && npm run dev` → http://localhost:5000/api/health
+- API kiểm tra kiểu: `npm run typecheck` · test: `npm test`
+- Migration: `cd api && npx prisma migrate dev --name <ten>` · xem DB: `npx prisma studio`
+- Web: `cd web && npm run dev` · lint: `npm run lint` · build: `npm run build`
+
+## Cấu trúc backend
+- Mỗi module trong `api/src/modules/<ten>/` gồm: `*.routes.ts`, `*.controller.ts`, `*.service.ts`, `*.schema.ts` (Zod)
+- Controller chỉ đọc request và trả response; logic nghiệp vụ nằm trong service
+- Lỗi nghiệp vụ ném `AppError` (`src/lib/errors.ts`); `errorHandler` trả JSON `{ error: { code, message } }`
+
+## Quy tắc nghiệp vụ BẮT BUỘC
+- Đặt sân phải chạy trong `prisma.$transaction`, khoá dòng sân bằng `SELECT ... FROM courts WHERE id = ? FOR UPDATE`, rồi mới kiểm tra trùng giờ. Trùng giờ → 409 `BOOKING_CONFLICT`. Mẫu: `api/src/modules/bookings/booking.service.ts`
+- Hai khoảng giờ trùng khi `start < otherEnd && end > otherStart` (hàm `overlaps` trong `api/src/utils/time.ts`)
+- Đơn đã huỷ (`CANCELLED`) không tính là trùng
+- Tiền dùng `Decimal` (VND, không có phần lẻ); KHÔNG dùng `Float`
+- Lưu thời gian dạng UTC trong DB; hiển thị theo giờ Việt Nam (Asia/Ho_Chi_Minh) ở frontend
+- Khách chỉ được huỷ trước giờ chơi 24 giờ
+
+## Quy tắc bảo mật
+- Mọi route nhận dữ liệu phải qua middleware `validate(schema)`; KHÔNG truyền thẳng `req.body` vào Prisma
+- Route cần đăng nhập dùng `requireAuth`; route theo vai trò dùng `requireRole(...)`
+- Khách chỉ xem / sửa đơn của chính mình (kiểm tra `userId` trong service, không chỉ ở frontend)
+- Không log mật khẩu, token, hay nội dung `.env`
+
+## Quy ước chung
+- TypeScript strict, không dùng `any`
+- Commit theo Conventional Commits: `feat:`, `fix:`, `test:`, `docs:`, `chore:`
+- Mỗi chức năng một branch, gộp vào `main` qua Pull Request
+- Trước khi báo xong việc: chạy typecheck + test (và lint/build nếu sửa `web/`); tất cả phải pass
