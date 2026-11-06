@@ -3,6 +3,8 @@
 - **Slug:** `<slug>`
 - **Trạng thái:** Nháp | Đã duyệt
 - **Liên quan:** mục ... trong `docs/plan.md`
+- **Google Doc:** <link, do agent điền sau khi xuất bản>
+- **Figma:** <link Page, do ui-designer điền nếu có>
 
 ## 1. Mục tiêu
 Một đến hai câu: chức năng giải quyết vấn đề gì, cho ai.
@@ -23,11 +25,22 @@ Tiêu chí chấp nhận:
 | --- | --- |
 | BR-01 | ... (có con số cụ thể) |
 
-## 4. Màn hình liên quan
+## 4. Luồng nghiệp vụ
+
+```mermaid
+flowchart TD
+    A[Khách chọn sân và giờ] --> B{Đã đăng nhập?}
+    B -- Chưa --> C[Chuyển tới đăng nhập]
+    B -- Rồi --> D{Khung giờ còn trống?}
+    D -- Không --> E[Báo: Khung giờ đã có người đặt]
+    D -- Có --> F[Tạo đơn, gửi email xác nhận]
+```
+
+## 5. Màn hình liên quan
 Đường dẫn và vai trò dùng (lấy từ mục 3 của `docs/plan.md`).
 
-## 5. Ngoài phạm vi
+## 6. Ngoài phạm vi
 Những gì chức năng này KHÔNG làm.
 
-## 6. Câu hỏi mở
+## 7. Câu hỏi mở
 - [ ] Câu hỏi cần chủ dự án quyết định

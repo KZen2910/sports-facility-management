@@ -6,7 +6,10 @@
 
 - Yêu cầu: `docs/features/<slug>/requirements.md`
 - Thiết kế: `docs/features/<slug>/design.md`
+- Giao diện: `docs/features/<slug>/ui-design.md`
 - Test case: `docs/features/<slug>/test-cases.md`
+- Google Docs: <link Yêu cầu> · <link Thiết kế>
+- Figma: <link Page>
 
 ## Thay đổi chính
 

@@ -6,7 +6,8 @@ Kế hoạch đầy đủ (chức năng, màn hình, database, lộ trình): @do
 
 ## Quy trình làm việc
 Làm theo quy trình doanh nghiệp, chi tiết trong `docs/process.md`:
-- Chức năng mới: `/feature <mô tả>` → BA → (duyệt) → Tech Lead → (duyệt) → Backend → Frontend → QA → Security → Pull Request
+- Chức năng mới: `/feature <mô tả>` → BA (+ Google Docs) → (duyệt) → Tech Lead (+ ERD, Google Docs) → (duyệt) → UI/UX (Figma) → (duyệt) → Backend → Frontend → QA → Security → Pull Request
+- Link Google Drive, Figma, GitHub Projects: `docs/links.md`. Markdown trong repo là bản chính của tài liệu; Google Docs là bản trình bày; Figma là bản chính của giao diện
 - Sửa lỗi: `/bugfix <mô tả hoặc #issue>`
 - Agent cho từng vai trò nằm trong `.claude/agents/`; tài liệu mỗi chức năng nằm trong `docs/features/<slug>/`
 - Quyết định kiến trúc ghi vào `docs/adr/` (đã có ADR-0001 về chống đặt trùng)
