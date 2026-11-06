@@ -1,31 +1,26 @@
 # Yêu cầu: <Tên chức năng>
 
-- **Slug:** `<slug>`
-- **Trạng thái:** Nháp | Đã duyệt
-- **Liên quan:** mục ... trong `docs/plan.md`
-- **Google Doc:** <link, do agent điền sau khi xuất bản>
-- **Figma:** <link Page, do ui-designer điền nếu có>
+- **Slug:** `<slug>` · **Trạng thái:** Nháp | Đã duyệt · **Màn hình:** `/...` (theo mục 3 của `docs/plan.md`)
 
-## 1. Mục tiêu
-Một đến hai câu: chức năng giải quyết vấn đề gì, cho ai.
-
-## 2. User story và tiêu chí chấp nhận
+## 1. User story và tiêu chí chấp nhận
 
 ### US-01: <tên ngắn>
 **Là** <Khách hàng | Nhân viên | Quản lý>, **tôi muốn** <hành động> **để** <lợi ích>.
 
-Tiêu chí chấp nhận:
 - **AC-01.1** Given <bối cảnh> When <hành động> Then <kết quả>
-- **AC-01.2** (trường hợp lỗi) Given ... When ... Then hệ thống báo "<thông báo tiếng Việt>"
+- **AC-01.2** (lỗi) Given ... When ... Then hệ thống báo "<thông báo tiếng Việt>"
 
 ### US-02: ...
 
-## 3. Quy tắc nghiệp vụ
+## 2. Quy tắc nghiệp vụ
+
 | Mã | Quy tắc |
 | --- | --- |
 | BR-01 | ... (có con số cụ thể) |
 
-## 4. Luồng nghiệp vụ
+**Ngoài phạm vi:** những gì chức năng này KHÔNG làm, một dòng.
+
+## 3. Sơ đồ luồng
 
 ```mermaid
 flowchart TD
@@ -36,11 +31,6 @@ flowchart TD
     D -- Có --> F[Tạo đơn, gửi email xác nhận]
 ```
 
-## 5. Màn hình liên quan
-Đường dẫn và vai trò dùng (lấy từ mục 3 của `docs/plan.md`).
+## 4. Câu hỏi mở
 
-## 6. Ngoài phạm vi
-Những gì chức năng này KHÔNG làm.
-
-## 7. Câu hỏi mở
 - [ ] Câu hỏi cần chủ dự án quyết định

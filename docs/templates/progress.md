@@ -10,9 +10,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 
 | # | Bước | Trạng thái | Ghi chú |
 | --- | --- | --- | --- |
-| 1 | BA – yêu cầu | Chưa làm / Đang làm / Chờ duyệt / Đã duyệt | |
-| 2 | Tech Lead – thiết kế | | |
-| 3 | UI/UX – Figma | | |
+| 1 | BA – yêu cầu (bản gọn) | Chưa làm / Đang làm / Xong | |
+| 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Chưa làm / Chờ duyệt / Đã duyệt | |
+| 3 | Figma – chỉ màn hình chính | Chờ duyệt / Đã duyệt / BỎ QUA | |
 | 4 | QA – viết test case | | |
 | 5 | Backend | | |
 | 6 | Frontend | | |
@@ -23,11 +23,13 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 
 ## Đồng bộ công cụ
 
+Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔNG DÙNG`.
+
 | Tài liệu | Dịch vụ | Trạng thái | Link | Ghi chú |
 | --- | --- | --- | --- | --- |
-| requirements.md | Google Docs | ĐÃ ĐỒNG BỘ / CHƯA ĐỒNG BỘ / CHƯA KẾT NỐI / BỎ QUA | | |
-| design.md | Google Docs | | | |
-| Giao diện | Figma | | | |
+| Giao diện | Figma | ĐÃ VẼ / CHƯA VẼ / BỎ QUA | | |
+| requirements.md | Google Docs | KHÔNG DÙNG | | |
+| design.md | Google Docs | KHÔNG DÙNG | | |
 
 ### Lần dừng gần nhất
 - **Dịch vụ:**

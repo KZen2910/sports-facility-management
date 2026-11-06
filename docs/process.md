@@ -1,22 +1,26 @@
 # Quy trình làm việc
 
-Dự án làm theo quy trình của một team phần mềm. Mỗi vai trò là một agent của Claude Code trong `.claude/agents/`; chủ dự án đóng vai Product Owner: duyệt yêu cầu, thiết kế, giao diện, nghiệm thu và merge Pull Request.
+Dự án làm theo quy trình của một team phần mềm, ở **chế độ gọn tối ưu cho Frontend / Backend**: tài liệu vừa đủ để code đúng và test đúng; thời gian dồn cho code, test, giao diện và để chủ dự án hiểu code. Mỗi vai trò là một agent của Claude Code trong `.claude/agents/`; chủ dự án đóng vai Product Owner.
 
 ## Các bước của một chức năng
 
 | # | Vai trò | Agent | Đầu ra | Ai duyệt |
 | --- | --- | --- | --- | --- |
 | 0 | Project Manager | phiên chính, chạy `/feature` | branch `feature/<slug>`, `progress.md`, task list | |
-| 1 | Business Analyst | `ba-analyst` | `requirements.md` (user story, sơ đồ luồng) + **Google Doc** | ⏸ **Chủ dự án** |
-| 2 | Tech Lead | `tech-lead` | `design.md` (API, **ERD**, sơ đồ luồng API) + **Google Doc**, ADR nếu có | ⏸ **Chủ dự án** |
-| 3 | UI/UX Designer | `ui-designer` | Màn hình trên **Figma** (mobile, desktop, 4 trạng thái) + `ui-design.md` | ⏸ **Chủ dự án** |
-| 4 | QA | `qa-tester` (viết test case) | `test-cases.md` từ tiêu chí chấp nhận, câu hỏi cho BA | |
+| 1 | Business Analyst | `ba-analyst` | `requirements.md` bản gọn: user story, quy tắc, sơ đồ luồng Mermaid, câu hỏi mở | (duyệt cùng bước 2) |
+| 2 | Tech Lead | `tech-lead` | `design.md`: API, ERD Mermaid, màn hình, task BE/FE; ADR chỉ khi quyết định lớn | ⏸ **Chủ dự án duyệt 1 lần cho cả bước 1 và 2** |
+| 3 | UI/UX Designer | `ui-designer` | **Chỉ 5 màn hình chính** trên Figma (mobile + desktop) + `ui-design.md` | ⏸ **Chủ dự án** (khi có) |
+| 4 | QA | `qa-tester` (viết test case) | `test-cases.md`: bảng ngắn, mỗi tiêu chí một dòng + vài trường hợp biên | |
 | 5 | Backend Developer | `backend-dev` | code `api/`, migration, test API | test tự động |
 | 6 | Frontend Developer | `frontend-dev` | code `web/` dựng theo Figma | lint + build |
 | 7 | QA | `qa-tester` (chạy test) | kết quả test, test bổ sung, bug | |
 | 8 | Tech Lead + Security | `code-reviewer`, `security-reviewer` | nhận xét chất lượng code, báo cáo bảo mật | |
 | 9 | Product Owner | chủ dự án | dùng thử theo danh sách nghiệm thu | ⏸ **Chủ dự án** |
 | 10 | Project Manager | phiên chính | Pull Request vào `main` | **Chủ dự án** review và merge |
+
+**5 màn hình chính vẽ Figma:** Trang chủ (`/`), Chi tiết cụm sân + lưới giờ trống (`/venues/[slug]`), Đặt sân (`/booking/new`), Kanban công việc (`/admin/tasks`), Tổng quan admin (`/admin`). Màn hình khác frontend dựng thẳng bằng shadcn/ui theo design.md. Muốn vẽ thêm màn hình nào thì nói với Claude.
+
+**Không làm** (việc của BA / DBA chuyên trách, không cần cho portfolio FE/BE): mô hình khái niệm, sơ đồ swimlane, ERD trên draw.io, Google Docs mặc định. Cuối dự án chỉ cần **một hình ERD** cho README.
 
 Hai điểm khác với cách làm "code xong mới test":
 - **QA viết test case ngay sau khi duyệt thiết kế** (bước 4). Tiêu chí mơ hồ được phát hiện trước khi viết code, và developer biết trước cần cover những trường hợp nào.
@@ -26,25 +30,25 @@ Hai điểm khác với cách làm "code xong mới test":
 
 Một chức năng chỉ được tính là **xong** khi:
 
-- [ ] requirements.md, design.md đã duyệt; ui-design.md đã duyệt (nếu có giao diện)
+- [ ] requirements.md + design.md đã duyệt; ui-design.md đã duyệt (nếu là màn hình chính)
 - [ ] Mọi tiêu chí chấp nhận có test case; test tự động pass
 - [ ] `npm run typecheck` và `npm test` (api), `npm run lint` và `npm run build` (web) pass
 - [ ] Review code không còn mục "Phải sửa"; review bảo mật không còn mức Nghiêm trọng / Cao
 - [ ] Chủ dự án đã nghiệm thu, kể cả trên màn hình điện thoại
-- [ ] Google Docs đã đồng bộ (hoặc ghi rõ lý do chưa)
+- [ ] Chủ dự án đã đọc và giải thích được code trong PR
 - [ ] `docs/features/README.md` cập nhật; PR đã merge vào `main`
 
 ## Công cụ theo vai trò
 
 | Vai trò | Công cụ | Bản chính nằm ở |
 | --- | --- | --- |
-| BA | Markdown + Mermaid, Google Docs | `docs/features/<slug>/requirements.md` |
-| Tech Lead | Markdown + Mermaid (ERD, sequence), Google Docs | `docs/features/<slug>/design.md` |
-| UI/UX | Figma | File Figma (link trong `ui-design.md`) |
-| QA, Backend, Frontend, Review | Code, test, git | Repo |
+| BA | Markdown + Mermaid | `docs/features/<slug>/requirements.md` |
+| Tech Lead | Markdown + Mermaid (ERD, sequence) | `docs/features/<slug>/design.md` |
+| UI/UX | Figma (5 màn hình chính) | File Figma (link trong `ui-design.md`) |
+| QA, Backend, Frontend, Review | Code, test, git, Postman | Repo |
 | PM | GitHub (Issues, Projects, Pull Request), `gh` | GitHub |
 
-**Markdown là bản chính** của yêu cầu và thiết kế, vì agent đọc nhanh, có lịch sử trong Git, và GitHub tự vẽ sơ đồ Mermaid. **Google Docs là bản trình bày** để đọc, chia sẻ, bình luận. **Figma là bản chính của giao diện.**
+**Markdown là bản chính** của yêu cầu và thiết kế (agent đọc nhanh, có lịch sử trong Git, GitHub tự vẽ sơ đồ Mermaid). **Figma là bản chính của giao diện** màn hình chính. **Google Docs là tuỳ chọn**: chỉ xuất khi bạn nói "xuất Google Docs" (ví dụ để gửi người khác đọc), hoặc chạy `/sync-docs`.
 
 ### Kết nối Google Docs và Figma cho Claude Code
 
@@ -74,9 +78,9 @@ Trong Claude Code, tại thư mục gốc dự án:
 | --- | --- |
 | `/feature đăng ký và đăng nhập` | Làm chức năng mới, hoặc làm tiếp chức năng đang dở |
 | `/bugfix khách huỷ đơn trước 24 giờ vẫn bị báo lỗi` hoặc `/bugfix #12` | Sửa lỗi |
-| `/sync-docs` hoặc `/sync-docs auth` | Đồng bộ lại Google Docs sau khi công cụ bị lỗi |
+| `/sync-docs` hoặc `/sync-docs auth` | Xuất / đồng bộ tài liệu sang Google Docs khi cần chia sẻ (tuỳ chọn) |
 
-`/feature` **dừng ở bước 1, 2, 3 và 9** để bạn duyệt (đọc Google Doc, xem Figma, dùng thử), các bước còn lại tự chạy.
+`/feature` **dừng 2–3 lần** để bạn duyệt: sau bước 2 (yêu cầu + thiết kế, một lần), sau bước 3 (Figma, chỉ khi là màn hình chính) và bước 9 (nghiệm thu). Các bước còn lại tự chạy.
 
 **Không cần gõ lệnh.** Nói tự nhiên là đủ: "làm chức năng đặt sân", "trang đăng nhập bị lỗi không hiện thông báo", "mình đã kết nối lại Google rồi". Claude tự chọn skill hoặc agent phù hợp (bảng "Tự chọn skill / agent" trong `CLAUDE.md`), và **hỏi xác nhận một câu** trước khi chạy quy trình lớn. Gõ lệnh trực tiếp thì bỏ qua bước xác nhận.
 

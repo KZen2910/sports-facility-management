@@ -7,9 +7,9 @@
 
 ## Màn hình
 
-| Màn hình | Đường dẫn | Mobile | Desktop | Đang tải | Lỗi | Rỗng |
-| --- | --- | --- | --- | --- | --- | --- |
-| <Tên> | `/...` | [frame](<link>) | [frame](<link>) | [frame](<link>) | [frame](<link>) | [frame](<link>) |
+| Màn hình | Đường dẫn | Mobile | Desktop | Đang tải / Lỗi / Rỗng (mô tả ngắn) |
+| --- | --- | --- | --- | --- |
+| <Tên> | `/...` | [frame](<link>) | [frame](<link>) | Skeleton 3 thẻ; lỗi: thông báo + nút "Thử lại"; rỗng: "Chưa có sân nào" |
 
 ## Luồng tương tác
 1. Người dùng bấm ... → chuyển tới ...

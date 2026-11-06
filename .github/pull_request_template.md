@@ -8,7 +8,6 @@
 - Thiết kế: `docs/features/<slug>/design.md`
 - Giao diện: `docs/features/<slug>/ui-design.md`
 - Test case: `docs/features/<slug>/test-cases.md`
-- Google Docs: <link Yêu cầu> · <link Thiết kế>
 - Figma: <link Page>
 
 ## Thay đổi chính
@@ -24,7 +23,6 @@
 - [ ] Review code (agent `code-reviewer`) không còn mục "Phải sửa"
 - [ ] Review bảo mật (agent `security-reviewer`) không còn mức Nghiêm trọng / Cao
 - [ ] Chủ dự án đã nghiệm thu theo danh sách tiêu chí chấp nhận
-- [ ] Google Docs đã đồng bộ (hoặc ghi lý do chưa)
 - [ ] Đã tự đọc toàn bộ code trong PR
 
 ## Ghi chú review (Nên sửa / Gợi ý, mức Trung bình / Thấp)
