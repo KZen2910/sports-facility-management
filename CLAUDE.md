@@ -4,6 +4,14 @@ Web đặt sân thể thao (bóng đá mini, pickleball, cầu lông) kèm quả
 Dự án portfolio cho vị trí Frontend React / Fullstack JavaScript, nên code phải sạch, có test, dễ giải thích.
 Kế hoạch đầy đủ (chức năng, màn hình, database, lộ trình): @docs/plan.md
 
+## Quy trình làm việc
+Làm theo quy trình doanh nghiệp, chi tiết trong `docs/process.md`:
+- Chức năng mới: `/feature <mô tả>` → BA → (duyệt) → Tech Lead → (duyệt) → Backend → Frontend → QA → Security → Pull Request
+- Sửa lỗi: `/bugfix <mô tả hoặc #issue>`
+- Agent cho từng vai trò nằm trong `.claude/agents/`; tài liệu mỗi chức năng nằm trong `docs/features/<slug>/`
+- Quyết định kiến trúc ghi vào `docs/adr/` (đã có ADR-0001 về chống đặt trùng)
+- Không viết code chức năng khi chưa có requirements.md và design.md đã được duyệt
+
 ## Vai trò
 - `CUSTOMER`: tìm sân, đặt sân (một lần hoặc định kỳ), huỷ đơn, đánh giá
 - `STAFF`: lịch sân trong ngày, check-in khách, xử lý công việc được giao

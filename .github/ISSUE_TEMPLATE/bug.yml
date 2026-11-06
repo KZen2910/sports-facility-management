@@ -1,0 +1,38 @@
+name: Bug
+description: Báo lỗi
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Bước tái hiện
+      placeholder: |
+        1. Đăng nhập bằng tài khoản khách
+        2. Vào /venues/...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Kết quả mong đợi
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Kết quả thực tế
+      description: Kèm thông báo lỗi, ảnh chụp màn hình nếu có
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Mức độ
+      options:
+        - Cao – không dùng được chức năng chính, sai tiền, lộ dữ liệu
+        - Trung bình – dùng được nhưng sai
+        - Thấp – giao diện, chính tả
+    validations:
+      required: true

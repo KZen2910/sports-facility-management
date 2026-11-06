@@ -1,0 +1,41 @@
+name: User story
+description: Chức năng mới hoặc thay đổi chức năng
+title: "[Story] "
+labels: ["user-story"]
+body:
+  - type: dropdown
+    id: role
+    attributes:
+      label: Vai trò
+      options:
+        - Khách hàng
+        - Nhân viên
+        - Quản lý
+    validations:
+      required: true
+  - type: textarea
+    id: story
+    attributes:
+      label: User story
+      placeholder: "Là <vai trò>, tôi muốn <hành động> để <lợi ích>."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Tiêu chí chấp nhận
+      placeholder: |
+        - Given ... When ... Then ...
+        - Given ... When ... Then hệ thống báo "..."
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Ưu tiên
+      options:
+        - Bản 1 – cốt lõi
+        - Bản 2 – nâng cao
+        - Bản 3 – AI
+    validations:
+      required: true
