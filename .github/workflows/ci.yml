@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Mặc định chỉ cho đọc code; job nào cần thêm quyền thì khai báo riêng.
+permissions:
+  contents: read
+
 jobs:
   api:
     name: API – typecheck và test
@@ -27,6 +31,10 @@ jobs:
   secrets:
     name: Quét lộ secret
     runs-on: ubuntu-latest
+    # gitleaks-action cần đọc danh sách commit của Pull Request và ghi bình luận khi phát hiện secret
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:

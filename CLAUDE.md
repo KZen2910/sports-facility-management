@@ -38,6 +38,21 @@ Kế hoạch đầy đủ (chức năng, màn hình, database, lộ trình): @do
 - Route cần đăng nhập dùng `requireAuth`; route theo vai trò dùng `requireRole(...)`
 - Khách chỉ xem / sửa đơn của chính mình (kiểm tra `userId` trong service, không chỉ ở frontend)
 - Không log mật khẩu, token, hay nội dung `.env`
+- Route đăng nhập, đăng ký, quên mật khẩu có rate limit chặt hơn mức chung (gợi ý: 5 lần / 15 phút / IP)
+
+## Quy tắc frontend (web/)
+Chi tiết và checklist: mục 6 "Yêu cầu phi chức năng" trong docs/plan.md
+- Thiết kế ưu tiên mobile (màn hình 375px trước), rồi mới mở rộng cho máy tính
+- Mọi màn hình lấy dữ liệu phải có đủ 4 trạng thái: đang tải (skeleton), lỗi (có nút thử lại), rỗng, có dữ liệu
+- Thông báo lỗi bằng tiếng Việt, dựa trên `error.code` từ API; không hiện mã HTTP hay lỗi kỹ thuật cho người dùng
+- Tiền: `Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })` → `120.000 ₫`. Ngày `dd/MM/yyyy`, giờ 24h, luôn theo múi giờ Asia/Ho_Chi_Minh. Đặt hàm format trong `web/src/lib/format.ts`, không viết lại ở từng component
+- Ảnh dùng `next/image`, font dùng `next/font`; input có `label`, nút chỉ có icon thì có `aria-label`
+
+## Quy tắc SEO
+- Trang công khai (`/`, `/venues`, `/venues/[slug]`): Server Component, có `metadata` / `generateMetadata()` riêng (title, description, Open Graph); `/venues/[slug]` dùng ISR và có JSON-LD
+- Mỗi trang đúng một `h1`; dùng `nav`, `main`, `article`; `<html lang="vi">`
+- Trang riêng tư (`/account`, `/staff`, `/admin`): `robots: { index: false }` ở layout, và chặn trong `app/robots.ts`
+- `app/sitemap.ts` liệt kê các trang cụm sân
 
 ## Quy ước chung
 - TypeScript strict, không dùng `any`
