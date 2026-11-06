@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   api:
-    name: API – typecheck và test
+    name: API – lint, typecheck và test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -21,12 +21,60 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
       # Đổi thành "npm ci" sau khi commit api/package-lock.json
       - run: npm install
       - run: npx prisma generate
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+
+  database:
+    name: Database – schema và seed
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root
+          MYSQL_DATABASE: sports_facility
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pci_root"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: mysql://root:ci_root@127.0.0.1:3306/sports_facility
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install
+      # Có thư mục prisma/migrations thì kiểm tra bằng migrate deploy; chưa có thì dựng bảng từ schema
+      - name: Tạo bảng
+        run: |
+          if [ -d prisma/migrations ]; then npx prisma migrate deploy; else npx prisma db push; fi
+      - name: Seed dữ liệu mẫu
+        run: npm run db:seed
+      - name: Seed lần 2 (kiểm tra chạy lại không lỗi, không tạo trùng)
+        run: npm run db:seed
+
+  format:
+    name: Định dạng (Prettier)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install
+      - run: npm run format:check
 
   secrets:
     name: Quét lộ secret

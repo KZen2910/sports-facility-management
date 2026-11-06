@@ -69,7 +69,14 @@ export const createBooking = async (userId: number, input: CreateBookingInput) =
     const totalPrice = await calcPrice(tx, courtId, startAt, endAt);
     return tx.booking.create({
       data: { userId, courtId, startAt, endAt, totalPrice },
-      select: { id: true, courtId: true, startAt: true, endAt: true, totalPrice: true, status: true },
+      select: {
+        id: true,
+        courtId: true,
+        startAt: true,
+        endAt: true,
+        totalPrice: true,
+        status: true,
+      },
     });
   });
 };

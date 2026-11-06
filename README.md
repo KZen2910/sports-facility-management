@@ -22,22 +22,29 @@ Hệ thống đặt và quản lý sân thể thao (bóng đá mini, pickleball,
 
 ## Chạy trên máy
 
-Yêu cầu: Node.js 20+, Docker Desktop.
+Yêu cầu: Node.js 22 (xem `.nvmrc`), MySQL 8.4 (cài trực tiếp hoặc chạy bằng Docker).
 
 ```bash
-# 1. Chạy MySQL
-cp .env.example .env            # điền mật khẩu MySQL
-docker compose up -d mysql
+# 0. Công cụ dùng chung (Prettier, Husky) – chạy một lần ở thư mục gốc
+npm install
+
+# 1. MySQL
+#    Cài trực tiếp: tạo database sports_facility (utf8mb4)
+#    Hoặc Docker:   cp .env.example .env && docker compose up -d mysql
 
 # 2. Backend
 cd api
 cp .env.example .env            # điền DATABASE_URL, JWT_SECRET
 npm install
 npx prisma migrate dev --name init
+npm run db:seed                 # dữ liệu mẫu + tài khoản demo
 npm run dev                     # http://localhost:5000/api/health
 
-# 3. Frontend: xem web/README.md
+# 3. Gọi thử API: import collection Postman trong docs/api/ (xem docs/api/README.md)
+# 4. Frontend: xem web/README.md
 ```
+
+Tài khoản demo sau khi seed (mật khẩu chung `Demo@12345`, chỉ dùng cho dev): `admin@demo.local`, `staff@demo.local`, `customer@demo.local`.
 
 ## Cấu trúc thư mục
 

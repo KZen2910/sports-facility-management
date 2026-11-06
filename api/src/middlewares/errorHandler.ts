@@ -8,12 +8,7 @@ export const notFoundHandler = (req: Request, res: Response) => {
 };
 
 // Middleware xử lý lỗi tập trung: phải có đủ 4 tham số để Express nhận ra.
-export const errorHandler = (
-  err: unknown,
-  _req: Request,
-  res: Response,
-  _next: NextFunction,
-) => {
+export const errorHandler = (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
     return res.status(err.status).json({
       error: { code: err.code, message: err.message, details: err.details },

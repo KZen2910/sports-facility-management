@@ -1,0 +1,11 @@
+# Luôn lưu file văn bản với xuống dòng LF trong Git, kể cả khi làm trên Windows
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary

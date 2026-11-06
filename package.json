@@ -1,0 +1,21 @@
+{
+  "name": "sports-facility-management",
+  "private": true,
+  "description": "Công cụ dùng chung cho cả repo: Prettier, Husky, lint-staged. Code ứng dụng nằm trong api/ và web/.",
+  "scripts": {
+    "prepare": "husky",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.0",
+    "prettier": "^3.6.2"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs,json,yml,yaml,css}": "prettier --write"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "info": {
+    "name": "Sports Facility Booking & Management API",
+    "description": "Bộ request để gọi thử API khi dev. Chọn environment \"SFM – Local\" trước khi gọi.\n\nĐăng nhập dùng cookie httpOnly: Postman tự lưu cookie sau khi gọi API đăng nhập và tự gửi ở các request sau. Muốn thử trạng thái chưa đăng nhập: xoá cookie của localhost trong mục Cookies.\n\nMỗi khi thêm endpoint mới, agent backend-dev / qa-tester thêm request vào đúng thư mục và export lại file này.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Hệ thống",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả về 200 và status ok', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Xác thực (tuần 1)",
+      "description": "Thêm request đăng ký, đăng nhập, đăng xuất, lấy user hiện tại khi làm chức năng auth.",
+      "item": []
+    },
+    {
+      "name": "Đặt sân",
+      "item": [
+        {
+          "name": "Đặt sân một lần",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{courtId}},\n  \"startAt\": \"{{startAt}}\",\n  \"endAt\": \"{{endAt}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Cần đăng nhập bằng tài khoản CUSTOMER. Giờ gửi dạng ISO UTC (ví dụ 18:00 giờ Việt Nam = 11:00Z), theo mốc 30 phút, dài 1–4 giờ.\n\nKết quả mong đợi: 201 khi thành công; 409 BOOKING_CONFLICT khi trùng giờ; 401 khi chưa đăng nhập; 403 khi không phải khách; 400 khi dữ liệu sai."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201, 400, 401, 403, 404, 409, 422]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code !== 201) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

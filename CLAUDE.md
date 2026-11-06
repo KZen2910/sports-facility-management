@@ -44,8 +44,10 @@ Không dùng skill / agent cho: câu hỏi giải thích khái niệm, lỗi mô
 ## Lệnh thường dùng
 - DB: `docker compose up -d mysql` (ở thư mục gốc)
 - API dev: `cd api && npm run dev` → http://localhost:5000/api/health
-- API kiểm tra kiểu: `npm run typecheck` · test: `npm test`
-- Migration: `cd api && npx prisma migrate dev --name <ten>` · xem DB: `npx prisma studio`
+- API kiểm tra: `npm run lint` · `npm run typecheck` · test: `npm test`
+- Migration: `cd api && npx prisma migrate dev --name <ten>` · xem DB: `npx prisma studio` · dữ liệu mẫu: `npm run db:seed` (tài khoản demo trong `docs/api/README.md`)
+- Định dạng: Prettier chạy tự động khi commit (Husky + lint-staged); chạy tay: `npm run format` ở thư mục gốc
+- Gọi thử API: collection Postman trong `docs/api/`; thêm endpoint mới thì cập nhật collection
 - Web: `cd web && npm run dev` · lint: `npm run lint` · build: `npm run build`
 
 ## Cấu trúc backend

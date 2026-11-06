@@ -23,7 +23,12 @@ app.use(cookieParser());
 // Giới hạn chung: 300 request / 15 phút / IP. Route đăng nhập sẽ có giới hạn chặt hơn.
 app.use(
   "/api",
-  rateLimit({ windowMs: 15 * 60_000, limit: 300, standardHeaders: "draft-8", legacyHeaders: false }),
+  rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 300,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+  }),
 );
 
 app.get("/api/health", (_req, res) => {

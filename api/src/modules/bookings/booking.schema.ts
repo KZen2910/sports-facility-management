@@ -12,9 +12,12 @@ export const createBookingSchema = z
     message: "Giờ kết thúc phải sau giờ bắt đầu",
     path: ["endAt"],
   })
-  .refine((v) => v.startAt.getTime() % (30 * 60_000) === 0 && v.endAt.getTime() % (30 * 60_000) === 0, {
-    message: "Chỉ đặt theo mốc 30 phút (ví dụ 18:00, 18:30)",
-    path: ["startAt"],
-  });
+  .refine(
+    (v) => v.startAt.getTime() % (30 * 60_000) === 0 && v.endAt.getTime() % (30 * 60_000) === 0,
+    {
+      message: "Chỉ đặt theo mốc 30 phút (ví dụ 18:00, 18:30)",
+      path: ["startAt"],
+    },
+  );
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
