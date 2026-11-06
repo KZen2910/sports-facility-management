@@ -6,9 +6,11 @@ Kế hoạch đầy đủ (chức năng, màn hình, database, lộ trình): @do
 
 ## Quy trình làm việc
 Làm theo quy trình doanh nghiệp, chi tiết trong `docs/process.md`:
-- Chức năng mới (hoặc làm tiếp chức năng dở): `/feature <mô tả>` → BA (+ Google Docs) → ⏸ → Tech Lead (+ ERD, Google Docs) → ⏸ → UI/UX (Figma) → ⏸ → QA viết test case → Backend → Frontend → QA chạy test → Review code + bảo mật → ⏸ nghiệm thu → Pull Request
-- Tiến độ từng chức năng: `docs/features/<slug>/progress.md`. Google Docs / Figma hết lượt hoặc hết phiên → dừng và hỏi chủ dự án theo `docs/tool-errors.md`; đồng bộ lại bằng `/sync-docs`
-- Link Google Drive, Figma, GitHub Projects: `docs/links.md`. Markdown trong repo là bản chính của tài liệu; Google Docs là bản trình bày; Figma là bản chính của giao diện
+- **Chế độ gọn, tối ưu cho Frontend / Backend**: tài liệu vừa đủ, thời gian dồn cho code, test và để chủ dự án hiểu code
+- Chức năng mới (hoặc làm tiếp chức năng dở): `/feature <mô tả>` → BA (bản gọn) + Tech Lead (API, ERD Mermaid) → ⏸ duyệt 1 lần → Figma (chỉ 5 màn hình chính) → ⏸ → QA viết test case → Backend → Frontend → QA chạy test → Review code + bảo mật → ⏸ nghiệm thu → Pull Request
+- Không làm: mô hình khái niệm, swimlane, ERD draw.io, Google Docs mặc định. Google Docs chỉ khi chủ dự án yêu cầu (`/sync-docs`)
+- Tiến độ từng chức năng: `docs/features/<slug>/progress.md`. Figma / Google Docs hết lượt hoặc hết phiên → dừng và hỏi chủ dự án theo `docs/tool-errors.md`
+- Link Figma, Google Drive, GitHub Projects: `docs/links.md`. Markdown trong repo là bản chính của tài liệu; Figma là bản chính của giao diện màn hình chính
 - Sửa lỗi: `/bugfix <mô tả hoặc #issue>`
 - Agent cho từng vai trò nằm trong `.claude/agents/`; tài liệu mỗi chức năng nằm trong `docs/features/<slug>/`
 - Quyết định kiến trúc ghi vào `docs/adr/` (đã có ADR-0001 về chống đặt trùng)
@@ -21,7 +23,7 @@ Chủ dự án không cần gõ lệnh; tự chọn theo bảng dưới. Với s
 | --- | --- |
 | "làm / thêm / xây chức năng X", "làm màn hình X", "tiếp tục chức năng X" | skill `feature` |
 | "X bị lỗi", "X chạy sai", "sửa issue #12" (chức năng đã có) | skill `bugfix` |
-| "đã kết nối lại Google", "cập nhật Google Docs", "tài liệu nào chưa đồng bộ" | skill `sync-docs` |
+| "xuất Google Docs", "cập nhật Google Docs", "đã kết nối lại Google" | skill `sync-docs` |
 | "viết / sửa yêu cầu, user story" | agent `ba-analyst` |
 | "thiết kế API, database, vẽ ERD" | agent `tech-lead` |
 | "vẽ / sửa giao diện trên Figma" | agent `ui-designer` |

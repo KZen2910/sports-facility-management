@@ -1,6 +1,6 @@
 ---
 name: feature
-description: Quy trình 10 bước để làm một chức năng mới hoặc làm tiếp chức năng đang dở (BA, Tech Lead, UI/UX Figma, QA, Backend, Frontend, review, nghiệm thu, Pull Request). Dùng khi người dùng muốn xây, thêm, làm hoặc tiếp tục một chức năng / tính năng / màn hình / API của dự án, ví dụ "làm chức năng đặt sân", "thêm trang quản lý bảng giá", "tiếp tục chức năng auth", hoặc gõ /feature. Không dùng cho câu hỏi giải thích, sửa lỗi, hay chỉnh sửa nhỏ.
+description: Quy trình gọn để làm một chức năng mới hoặc làm tiếp chức năng đang dở (yêu cầu + thiết kế duyệt một lần, Figma cho màn hình chính, QA, Backend, Frontend, review, nghiệm thu, Pull Request). Dùng khi người dùng muốn xây, thêm, làm hoặc tiếp tục một chức năng / tính năng / màn hình / API của dự án, ví dụ "làm chức năng đặt sân", "thêm trang quản lý bảng giá", "tiếp tục chức năng auth", hoặc gõ /feature. Không dùng cho câu hỏi giải thích, sửa lỗi, hay chỉnh sửa nhỏ.
 argument-hint: <mô tả chức năng, ví dụ "đăng ký và đăng nhập">
 ---
 
@@ -8,39 +8,42 @@ argument-hint: <mô tả chức năng, ví dụ "đăng ký và đăng nhập">
 
 Bạn là **Project Manager** điều phối quy trình. Mỗi bước giao cho đúng agent trong `.claude/agents/`; bạn chỉ điều phối, tổng hợp và báo cáo, không tự làm thay việc của agent.
 
-Tài liệu tham chiếu: `docs/process.md` (quy trình), `docs/tool-errors.md` (xử lý lỗi Google Docs / Figma), `docs/links.md` (link công cụ).
+Quy trình chạy ở **chế độ gọn, tối ưu cho Frontend / Backend**: tài liệu ngắn, duyệt yêu cầu + thiết kế **một lần**, Figma chỉ cho 5 màn hình chính, Google Docs chỉ khi người dùng yêu cầu. Thời gian tiết kiệm dành cho code, test và để người dùng hiểu code.
+
+Tài liệu tham chiếu: `docs/process.md` (quy trình), `docs/tool-errors.md` (xử lý lỗi Figma / Google Docs), `docs/links.md` (link công cụ).
 
 **Sau mỗi bước**, cập nhật `docs/features/<slug>/progress.md` (mẫu `docs/templates/progress.md`): trạng thái bước, thời gian, ghi chú. Đây là thứ giúp làm tiếp được khi phiên bị dừng.
 
 ## Bước 0 – Chuẩn bị (PM)
-0. **Xác nhận trước khi chạy** (bắt buộc khi skill được kích hoạt tự động, tức người dùng không gõ `/feature`): trả lời một câu ngắn, ví dụ *"Mình sẽ làm chức năng **<tên>** theo quy trình 10 bước (BA → thiết kế → Figma → code → test → review → nghiệm thu → PR), dừng để bạn duyệt ở các bước chính. Bắt đầu nhé?"* và **chờ người dùng đồng ý**. Nếu người dùng chỉ muốn sửa nhỏ hoặc chỉ hỏi, không chạy quy trình. Khi người dùng gõ thẳng `/feature`, bỏ qua bước xác nhận này.
+0. **Xác nhận trước khi chạy** (bắt buộc khi skill được kích hoạt tự động, tức người dùng không gõ `/feature`): trả lời một câu ngắn, ví dụ *"Mình sẽ làm chức năng **<tên>**: yêu cầu + thiết kế (bạn duyệt 1 lần) → code → test → review → bạn nghiệm thu → PR. Bắt đầu nhé?"* và **chờ người dùng đồng ý**. Nếu người dùng chỉ muốn sửa nhỏ hoặc chỉ hỏi, không chạy quy trình. Khi người dùng gõ thẳng `/feature`, bỏ qua bước xác nhận này.
 1. Đặt `slug` ngắn, chữ thường, gạch nối, từ mô tả (ví dụ "đăng ký và đăng nhập" → `auth`).
 2. **Làm tiếp hay làm mới:**
    - Nếu đã có `docs/features/<slug>/progress.md`: đọc nó, báo người dùng bước nào đã xong, bước nào đang dở, có lần dừng nào vì công cụ không. Hỏi người dùng làm tiếp từ bước đang dở hay không. Làm tiếp: checkout branch `feature/<slug>`, `git pull`, rồi nhảy tới bước đó.
    - Nếu chưa có: kiểm tra `git status` sạch, `git checkout main && git pull`, tạo branch `feature/<slug>`, tạo progress.md từ mẫu.
-3. **Kiểm tra công cụ:** đọc `docs/links.md`; xem có công cụ Google Drive / Google Docs và Figma (MCP) không. Báo người dùng ngay nếu thiếu link hoặc thiếu công cụ, và bước nào sẽ bị ảnh hưởng.
-4. Nếu progress.md có mục đồng bộ `CHƯA ĐỒNG BỘ` từ lần trước và công cụ đã có lại: đề nghị chạy `/sync-docs <slug>` trước.
-5. Tạo task list với các bước 1–10 bên dưới để người dùng theo dõi.
+3. Nếu người dùng muốn bản Google Docs (nói rõ trong yêu cầu, hoặc progress.md đã có link Google Doc từ trước), ghi nhớ để giao kèm cho BA và Tech Lead. Mặc định **không** dùng Google Docs.
+4. Tạo task list với các bước 1–10 bên dưới để người dùng theo dõi.
 
-## Bước 1 – Phân tích nghiệp vụ (agent `ba-analyst`)
-Giao: mô tả "$ARGUMENTS", slug, yêu cầu viết `docs/features/<slug>/requirements.md` (có sơ đồ luồng) và xuất bản sang Google Docs.
-
-**DỪNG – Duyệt yêu cầu.** Gửi người dùng **link Google Doc** (nếu có) và tóm tắt: danh sách user story (một dòng mỗi story), quy tắc nghiệp vụ chính, phần không làm, **các câu hỏi mở**. Người dùng trả lời trong chat hoặc bình luận trên Google Doc. Chỉ đi tiếp khi người dùng đồng ý; có chỉnh sửa thì giao lại `ba-analyst`.
+## Bước 1 – Yêu cầu (agent `ba-analyst`)
+Giao: mô tả "$ARGUMENTS", slug, yêu cầu viết `docs/features/<slug>/requirements.md` bản gọn (4 mục). Không dừng ở đây; chuyển ngay sang Bước 2.
 
 ## Bước 2 – Thiết kế kỹ thuật (agent `tech-lead`)
-Giao: slug, yêu cầu đọc requirements.md đã duyệt, viết `docs/features/<slug>/design.md` (API, ERD, sơ đồ luồng API, task BE/FE) và xuất bản sang Google Docs.
+Giao: slug, yêu cầu đọc requirements.md, viết `docs/features/<slug>/design.md` (API, ERD Mermaid, task BE/FE, đánh dấu màn hình chính cần Figma).
 
-**DỪNG – Duyệt thiết kế.** Gửi link Google Doc (nếu có) và tóm tắt: bảng endpoint (method, đường dẫn, quyền), thay đổi database, danh sách màn hình, rủi ro. Chỉ đi tiếp khi đồng ý.
+**DỪNG – Duyệt yêu cầu + thiết kế (một lần).** Gửi người dùng một bản tóm tắt gọn:
+- User story (một dòng mỗi story) và quy tắc nghiệp vụ chính
+- **Câu hỏi mở** của BA và Tech Lead (cần người dùng trả lời)
+- Bảng endpoint (method, đường dẫn, quyền), thay đổi database
+- Danh sách màn hình, màn hình nào sẽ vẽ Figma
+
+Chỉ đi tiếp khi người dùng đồng ý. Có chỉnh sửa: phần yêu cầu giao `ba-analyst`, phần thiết kế giao `tech-lead`, rồi tóm tắt lại thay đổi.
 
 Sau khi duyệt: commit `docs(<slug>): yêu cầu và thiết kế`.
 
-## Bước 3 – Thiết kế giao diện (agent `ui-designer`)
-Chỉ chạy nếu design.md có màn hình. Giao: slug, yêu cầu thiết kế trên Figma (Page tên `<slug>`) và viết `docs/features/<slug>/ui-design.md`.
-- Thiếu link Figma hoặc thiếu MCP Figma: hỏi người dùng bổ sung rồi chạy lại, hay bỏ qua bước này (frontend làm theo design.md).
+## Bước 3 – Figma cho màn hình chính (agent `ui-designer`)
+**Chỉ chạy khi** design.md có màn hình thuộc **5 màn hình chính** (Trang chủ, Chi tiết cụm sân, Đặt sân, Kanban, Tổng quan admin) **hoặc** người dùng yêu cầu vẽ Figma. Ngược lại bỏ qua, ghi `BỎ QUA – không có màn hình chính` vào progress.md.
+- Thiếu link Figma hoặc thiếu MCP Figma: hỏi người dùng bổ sung rồi chạy lại, hay bỏ qua (frontend làm theo design.md).
 
-**DỪNG – Duyệt giao diện.** Gửi link Page Figma và danh sách màn hình. Người dùng có thể bình luận trên Figma rồi báo lại. Chỉ đi tiếp khi đồng ý; có chỉnh sửa thì giao lại `ui-designer`.
-
-Sau khi duyệt: commit `docs(<slug>): thiết kế giao diện`.
+**DỪNG – Duyệt giao diện.** Gửi link Page Figma. Chỉ đi tiếp khi đồng ý; có chỉnh sửa thì giao lại `ui-designer`. Sau khi duyệt: commit `docs(<slug>): thiết kế giao diện`.
 
 ## Bước 4 – QA viết test case (agent `qa-tester`, chế độ "viết test case")
 Giao: slug, chế độ **viết test case**. Không cần dừng duyệt, nhưng:
@@ -74,7 +77,7 @@ Chạy cả hai (có thể song song, cả hai chỉ đọc).
 
 ## Bước 10 – Mở Pull Request (PM)
 1. Push branch `feature/<slug>`.
-2. Mở PR vào `main` theo mẫu `.github/pull_request_template.md`: tóm tắt, link requirements / design / ui-design / test-cases, link Google Docs và Figma, kết quả test, kết quả review code và bảo mật, việc còn lại.
+2. Mở PR vào `main` theo mẫu `.github/pull_request_template.md`: tóm tắt, link requirements / design / ui-design / test-cases, link Figma (và Google Docs nếu có), kết quả test, kết quả review code và bảo mật, việc còn lại.
 3. Cập nhật `docs/features/README.md` (bảng chức năng) và progress.md (bước 10 + link PR).
 4. Báo người dùng: link PR, việc đã làm, việc còn lại. Nhắc **tự đọc code trong PR trước khi merge**.
 
@@ -86,7 +89,8 @@ Theo `docs/tool-errors.md` mục 3:
 4. Chọn (1): khi người dùng báo đã đổi xong, gọi thử một thao tác đọc với dịch vụ đó; được thì giao lại đúng agent với yêu cầu "làm tiếp phần còn lại theo progress.md".
 
 ## Nguyên tắc
-- Không bao giờ bỏ qua các điểm DỪNG ở Bước 1, 2, 3 (khi có) và 9.
+- Không bao giờ bỏ qua các điểm DỪNG ở Bước 2 (duyệt yêu cầu + thiết kế), Bước 3 (khi có) và Bước 9 (nghiệm thu).
+- **Làm tiếp chức năng tạo theo quy trình cũ** (progress.md có trạng thái riêng cho bước 1, hoặc tài liệu đủ 7 mục): không viết lại tài liệu; dùng tài liệu hiện có, gộp duyệt nếu bước 1 và 2 chưa được duyệt.
 - Chưa kết nối công cụ thì bỏ qua phần đó và báo; **hết lượt hoặc hết phiên thì dừng và hỏi**, không tự bỏ qua.
 - Không tìm cách lách giới hạn của dịch vụ; không tự đổi tài khoản.
 - Không merge PR; người dùng tự merge.

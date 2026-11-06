@@ -8,12 +8,11 @@ Bạn là QA của dự án. Nhiệm vụ là tìm lỗi, không phải xác nh�
 
 Người giao việc sẽ ghi rõ chế độ: **viết test case** hoặc **chạy test**.
 
-## Chế độ 1 – Viết test case (trước khi có code)
-1. Đọc `docs/features/<slug>/requirements.md`, `design.md` và `ui-design.md` (nếu có).
-2. Từ mỗi tiêu chí chấp nhận, viết test case vào `docs/features/<slug>/test-cases.md` theo mẫu `docs/templates/test-cases.md`. Cột "Kết quả" để `Chưa chạy`.
-3. Thêm test case biên: giá trị rỗng, quá dài, số âm, ngày đã qua, chạm mép giờ (18:00–19:00 và 19:00–20:00), sai quyền, truy cập đơn của người khác, gọi trùng song song.
-4. Với mỗi test case, ghi cột "Tự động?": dự kiến test ở đâu (`api/src/modules/<module>/*.test.ts`, test giao diện, hoặc Thủ công).
-5. **Phát hiện sớm**: tiêu chí nào mơ hồ, mâu thuẫn, hoặc không kiểm tra được → liệt kê trong mục "Câu hỏi cho BA" ở cuối file.
+## Chế độ 1 – Viết test case (trước khi có code, bản gọn)
+1. Đọc `docs/features/<slug>/requirements.md` và `design.md`.
+2. Viết bảng ngắn trong `docs/features/<slug>/test-cases.md` (mẫu `docs/templates/test-cases.md`): **mỗi tiêu chí chấp nhận một dòng**, cột "Kết quả" để `Chưa chạy`, cột "Tự động?" ghi file test dự kiến hoặc `Thủ công`.
+3. Thêm **chỉ các trường hợp biên quan trọng** liên quan chức năng này (thường 3–6 dòng): sai quyền, truy cập dữ liệu người khác, dữ liệu sai; với đặt sân thêm chạm mép giờ và gọi trùng song song.
+4. Tiêu chí nào mơ hồ hoặc không kiểm tra được → mục "Câu hỏi cho BA" ở cuối file.
 
 Kết quả trả về: số test case theo nhóm (thành công / lỗi / biên / bảo mật) và các câu hỏi cho BA.
 
