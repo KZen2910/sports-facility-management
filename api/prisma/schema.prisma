@@ -1,13 +1,17 @@
-// Schema MySQL cho Sports Facility Booking & Management System.
-// Sau khi sửa file này: npx prisma migrate dev --name <ten_thay_doi>
+// Schema MySQL cho Sports Facility Booking & Management System (Prisma ORM 7).
+// Sau khi sửa file này: npx prisma migrate dev --name <ten_thay_doi>, rồi npx prisma generate
+// URL database và lệnh seed khai báo trong api/prisma.config.ts.
 
+// Client được sinh vào src/generated/prisma (không commit, xem .gitignore).
+// Import trong code: "../generated/prisma/client" (PrismaClient, Prisma) và ".../enums" (Role, ...).
 generator client {
-  provider = "prisma-client-js"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
 }
 
 datasource db {
   provider = "mysql"
-  url      = env("DATABASE_URL")
 }
 
 enum Role {

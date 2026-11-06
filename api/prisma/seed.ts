@@ -1,9 +1,10 @@
 // Dữ liệu mẫu cho dev và demo. Chạy: cd api && npm run db:seed
 // Chạy lại nhiều lần vẫn an toàn (upsert theo khoá duy nhất, không tạo trùng).
-import { BookingStatus, Prisma, PrismaClient, Role, TaskStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
-
-const prisma = new PrismaClient();
+import { Prisma } from "../src/generated/prisma/client";
+import { BookingStatus, Role, TaskStatus } from "../src/generated/prisma/enums";
+// Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
+import { prisma } from "../src/lib/prisma";
 
 // Mật khẩu chung của tài khoản demo. CHỈ dùng cho dev / demo, không dùng ở môi trường thật.
 const DEMO_PASSWORD = "Demo@12345";
