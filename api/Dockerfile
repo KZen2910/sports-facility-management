@@ -2,19 +2,20 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm install
+COPY prisma.config.ts tsconfig.json ./
 COPY prisma ./prisma
-RUN npx prisma generate
-COPY tsconfig.json ./
 COPY src ./src
+# prebuild chạy "prisma generate" (client sinh vào src/generated, tsc biên dịch sang dist/generated)
 RUN npm run build
 
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package*.json ./
+# prisma CLI (devDependency) cần cho "migrate deploy" khi container khởi động
 RUN npm install --omit=dev && npm install --no-save prisma
+COPY prisma.config.ts ./
 COPY prisma ./prisma
-RUN npx prisma generate
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 5000
