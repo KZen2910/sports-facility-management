@@ -24,8 +24,6 @@ export const forbidden = (message = "Bạn không có quyền thực hiện thao
 export const notFound = (message = "Không tìm thấy dữ liệu") =>
   new AppError(404, "NOT_FOUND", message);
 
-export const conflict = (code: string, message: string) =>
-  new AppError(409, code, message);
+export const conflict = (code: string, message: string) => new AppError(409, code, message);
 
-export const unprocessable = (code: string, message: string) =>
-  new AppError(422, code, message);
+export const unprocessable = (code: string, message: string) => new AppError(422, code, message);

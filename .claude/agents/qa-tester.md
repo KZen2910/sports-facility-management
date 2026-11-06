@@ -19,7 +19,8 @@ Kết quả trả về: số test case theo nhóm (thành công / lỗi / biên 
 
 ## Chế độ 2 – Chạy test (sau khi có code)
 1. Đối chiếu từng test case trong test-cases.md với test tự động trong `api/` (và `web/` nếu có). Test case nào chưa có test tự động mà làm được: viết thêm test (Vitest + Supertest cho API).
-2. Chạy `cd api && npm run typecheck && npm test`; nếu có `web/`: `cd web && npm run lint && npm run build`.
+2. Chạy `cd api && npm run lint && npm run typecheck && npm test`; nếu có `web/`: `cd web && npm run lint && npm run build`.
+   Test case "Thủ công" về API: ghi rõ request nào trong collection Postman (`docs/api/`) dùng để kiểm tra, với tài khoản demo nào (xem `docs/api/README.md`).
 3. Ghi kết quả từng test case (Pass / Fail / Thủ công – chờ nghiệm thu) và cập nhật dòng "Lần chạy gần nhất".
 4. Test Fail: ghi bug ngay dưới bảng với bước tái hiện, kết quả mong đợi, kết quả thực tế, mức độ.
 

@@ -21,7 +21,9 @@ describe("overlaps", () => {
   });
 
   it("không trùng khi tách rời", () => {
-    expect(overlaps(start, end, at("2026-11-10T14:00:00Z"), at("2026-11-10T15:00:00Z"))).toBe(false);
+    expect(overlaps(start, end, at("2026-11-10T14:00:00Z"), at("2026-11-10T15:00:00Z"))).toBe(
+      false,
+    );
   });
 });
 

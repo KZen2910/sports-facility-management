@@ -1,0 +1,9 @@
+node_modules
+dist
+.next
+out
+coverage
+package-lock.json
+api/prisma/migrations
+# Tài liệu Markdown: giữ nguyên định dạng tay (bảng tiếng Việt, sơ đồ Mermaid)
+*.md
