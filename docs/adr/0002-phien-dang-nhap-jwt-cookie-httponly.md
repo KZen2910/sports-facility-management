@@ -1,7 +1,7 @@
 # ADR-0002: Phiên đăng nhập bằng JWT trong cookie httpOnly, kiểm tra tài khoản trong DB mỗi request
 
 - **Ngày:** 2026-11-06
-- **Trạng thái:** Đề xuất
+- **Trạng thái:** Đã chấp nhận (2026-11-06)
 
 ## Bối cảnh
 Chức năng `auth` cần giữ phiên đăng nhập 7 ngày cho 3 vai trò (BR-07), không cho JavaScript đọc được phiên (chống đánh cắp qua XSS), và tài khoản bị xoá phải mất phiên ngay (BR-18). Code hiện có đã chốt một phần: `api/src/middlewares/auth.ts` đọc JWT từ cookie `access_token` với payload `{ sub, role }`, `app.ts` bật `cookie-parser` và CORS `credentials: true`. Dự án portfolio nên cách làm phải đơn giản, dễ giải thích khi phỏng vấn.

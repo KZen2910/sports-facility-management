@@ -1,7 +1,7 @@
 # Thiết kế: Đăng ký và đăng nhập
 
 - **Slug:** `auth`
-- **Trạng thái:** Nháp
+- **Trạng thái:** Đã duyệt (2026-11-06)
 - **Yêu cầu:** [requirements.md](requirements.md) (đã duyệt 2026-11-06)
 - **Google Doc:** https://docs.google.com/document/d/13s1inostyA1qzuQIZNS0IBy-T0D4csrN3IIer0aGcXA/edit
 - **Giao diện:** [ui-design.md](ui-design.md) (sau bước UI/UX)
@@ -325,9 +325,15 @@ Tất cả phụ thuộc **FE-0**; lần này hoãn vì `web/` chưa khởi tạ
 ## 7. Quyết định kiến trúc
 - [ADR-0002: Phiên đăng nhập bằng JWT trong cookie httpOnly, kiểm tra tài khoản trong DB mỗi request](../../adr/0002-phien-dang-nhap-jwt-cookie-httponly.md) – gồm cả việc frontend gọi API qua Next `rewrites` cùng domain.
 
-## 8. Điểm cần chủ dự án quyết định
-| Mã | Câu hỏi | Đề xuất |
+## 8. Quyết định đã chốt
+Chủ dự án duyệt ngày 2026-11-06, đồng ý cả 3 đề xuất.
+
+| Mã | Câu hỏi | Quyết định |
 | --- | --- | --- |
-| D-1 | `requireAuth` lấy vai trò từ DB (để làm BR-18 phải tra DB rồi, lấy luôn vai trò không tốn thêm gì). Như vậy đổi vai trò có hiệu lực ngay, vượt mức R-01 đã chấp nhận. Đồng ý? | Đồng ý; R-01 coi như đã xử lý ở bản 1 |
-| D-2 | Frontend gọi API qua Next `rewrites` cùng domain (cookie `SameSite=Lax`) thay vì gọi thẳng API khác domain (`SameSite=None`, bị Safari chặn). Đồng ý? | Đồng ý (ADR-0002) |
-| D-3 | Thêm biến môi trường `TRUST_PROXY` và đổi limiter chung sang trả JSON + nới khi test. Đồng ý? | Đồng ý; nhỏ, cần cho BR-10 chạy đúng khi deploy |
+| D-1 | `requireAuth` lấy vai trò từ DB (để làm BR-18 phải tra DB rồi, lấy luôn vai trò không tốn thêm gì)? | Đồng ý. Vai trò lấy từ DB ở mỗi request; đổi vai trò có hiệu lực ngay ở request tiếp theo |
+| D-2 | Frontend gọi API qua Next `rewrites` cùng domain (cookie `SameSite=Lax`) thay vì gọi thẳng API khác domain (`SameSite=None`, bị Safari chặn)? | Đồng ý (ADR-0002, đã chấp nhận) |
+| D-3 | Thêm biến môi trường `TRUST_PROXY` và đổi limiter chung sang trả JSON + nới khi test? | Đồng ý |
+
+**Ghi chú về R-01 trong requirements.md:** do D-1, rủi ro R-01 ("đổi vai trò thì phiên cũ vẫn mang vai trò cũ tới khi hết hạn, tối đa 7 ngày") và vế thứ hai của BR-18 không còn đúng với thiết kế này: server không tin `role` trong token mà đọc từ DB, nên phiên mất quyền cũ ngay ở request tiếp theo. Riêng phần chặn trang ở frontend (layout gọi `/api/auth/me`) cũng thấy vai trò mới. requirements.md không sửa; QA viết test case theo thiết kế này (vai trò lấy từ DB).
+
+**Ghi chú quy trình:** bước UI/UX Figma bỏ qua lần này; làm cùng frontend sau khi khởi tạo `web/` (FE-0).
