@@ -4,6 +4,16 @@ Web đặt sân thể thao (bóng đá mini, pickleball, cầu lông) kèm quả
 Dự án portfolio cho vị trí Frontend React / Fullstack JavaScript, nên code phải sạch, có test, dễ giải thích.
 Kế hoạch đầy đủ (chức năng, màn hình, database, lộ trình): @docs/plan.md
 
+## Quy trình làm việc
+Làm theo quy trình doanh nghiệp, chi tiết trong `docs/process.md`:
+- Chức năng mới (hoặc làm tiếp chức năng dở): `/feature <mô tả>` → BA (+ Google Docs) → ⏸ → Tech Lead (+ ERD, Google Docs) → ⏸ → UI/UX (Figma) → ⏸ → QA viết test case → Backend → Frontend → QA chạy test → Review code + bảo mật → ⏸ nghiệm thu → Pull Request
+- Tiến độ từng chức năng: `docs/features/<slug>/progress.md`. Google Docs / Figma hết lượt hoặc hết phiên → dừng và hỏi chủ dự án theo `docs/tool-errors.md`; đồng bộ lại bằng `/sync-docs`
+- Link Google Drive, Figma, GitHub Projects: `docs/links.md`. Markdown trong repo là bản chính của tài liệu; Google Docs là bản trình bày; Figma là bản chính của giao diện
+- Sửa lỗi: `/bugfix <mô tả hoặc #issue>`
+- Agent cho từng vai trò nằm trong `.claude/agents/`; tài liệu mỗi chức năng nằm trong `docs/features/<slug>/`
+- Quyết định kiến trúc ghi vào `docs/adr/` (đã có ADR-0001 về chống đặt trùng)
+- Không viết code chức năng khi chưa có requirements.md và design.md đã được duyệt
+
 ## Vai trò
 - `CUSTOMER`: tìm sân, đặt sân (một lần hoặc định kỳ), huỷ đơn, đánh giá
 - `STAFF`: lịch sân trong ngày, check-in khách, xử lý công việc được giao
