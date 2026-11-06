@@ -97,16 +97,80 @@ Mẫu code: `api/src/modules/bookings/booking.service.ts`.
 
 **Test bắt buộc:** gửi 2 request đặt cùng sân, cùng giờ song song (`Promise.all`) → chỉ 1 request thành công, request còn lại nhận 409.
 
-## 6. Lộ trình bản 1
+## 6. Yêu cầu phi chức năng
+
+Những yêu cầu không phải tính năng nhưng quyết định web có dùng tốt và chuyên nghiệp hay không. Mức 🔴 bắt buộc cho bản 1, 🟠 nên có trong bản 1, 🟡 để bản 2 trở đi.
+
+### 6.1 SEO (chỉ cho trang công khai)
+
+| Trang | Yêu cầu |
+| --- | --- |
+| `/`, `/venues`, `/venues/[slug]` | 🔴 Cần SEO. `/venues/[slug]` quan trọng nhất: mỗi cụm sân là một trang có thể lên Google |
+| `/login`, `/register` | Chỉ cần tiêu đề trang đúng, không đẩy SEO |
+| `/account`, `/staff`, `/admin` | 🔴 Chặn lập chỉ mục (`robots: { index: false }`) và chặn trong `robots.txt` |
+
+Việc cần làm với Next.js:
+
+- [ ] Trang công khai là Server Component, lấy dữ liệu trên server; `/venues/[slug]` dùng ISR (`revalidate`)
+- [ ] Mỗi trang có `title` và `description` riêng qua `metadata` hoặc `generateMetadata()`, ví dụ: "Sân Pickleball ABC – Đặt sân online, giá từ 120.000đ/giờ"
+- [ ] `app/sitemap.ts` tự sinh danh sách trang cụm sân
+- [ ] `app/robots.ts` chặn `/admin`, `/staff`, `/account`
+- [ ] Open Graph (tiêu đề, mô tả, ảnh sân) để chia sẻ lên Facebook, Zalo có ảnh xem trước
+- [ ] JSON-LD trên trang chi tiết sân: tên, địa chỉ, giờ mở cửa
+- [ ] HTML đúng ngữ nghĩa: mỗi trang một `h1`, dùng `nav`/`main`/`article`, ảnh có `alt`, `<html lang="vi">`
+- [ ] Đường dẫn thân thiện bằng `slug` (đã có trong schema)
+
+### 6.2 Trải nghiệm người dùng và giao diện
+
+- [ ] 🔴 **Ưu tiên mobile**: thiết kế cho điện thoại trước. Lưới khung giờ và bảng Kanban phải dùng được trên màn hình 375px
+- [ ] 🔴 **Đủ 4 trạng thái** ở mọi màn hình lấy dữ liệu: đang tải (skeleton), lỗi (kèm nút thử lại), rỗng (kèm hướng dẫn), có dữ liệu
+- [ ] 🔴 **Thông báo lỗi dễ hiểu** bằng tiếng Việt, dựa trên `error.code` backend trả về (ví dụ `BOOKING_CONFLICT` → "Khung giờ này đã có người đặt, vui lòng chọn giờ khác")
+- [ ] 🔴 **Định dạng kiểu Việt Nam**: tiền `120.000 ₫` (`Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })`), ngày `10/11/2026`, giờ 24h `18:30`, luôn hiển thị theo múi giờ Asia/Ho_Chi_Minh
+- [ ] 🟠 **Accessibility**: dùng được bằng bàn phím, input có `label`, độ tương phản màu đủ, nút chỉ có icon thì có `aria-label`
+- [ ] 🟡 Dark mode, PWA, đa ngôn ngữ (next-intl)
+
+### 6.3 Hiệu năng
+
+- [ ] 🟠 Ảnh dùng `next/image`, font dùng `next/font`
+- [ ] 🟠 Danh sách dài (đơn đặt, khách hàng) có phân trang ở cả API và giao diện
+- [ ] 🟠 Index database cho truy vấn hay dùng (bảng `bookings` đã có index `courtId, startAt, endAt`)
+- [ ] 🟠 Lighthouse trên trang chủ và trang chi tiết sân: Performance, Accessibility, Best Practices, SEO đều ≥ 90
+
+### 6.4 Bảo mật
+
+Đã quy định trong `CLAUDE.md` (validate, phân quyền, rate limit, Helmet, cookie httpOnly, chỉ xem đơn của chính mình). Bổ sung:
+
+- [ ] 🔴 Route đăng nhập, đăng ký, quên mật khẩu có rate limit chặt hơn mức chung
+- [ ] 🟠 Bật Dependabot và CodeQL trên GitHub; CI quét lộ secret (đã có gitleaks)
+
+### 6.5 Vận hành và theo dõi
+
+- [ ] 🟠 **Sentry** (gói miễn phí) ở cả `web/` và `api/` để biết khi người dùng gặp lỗi trên bản demo
+- [ ] 🟠 Log có cấu trúc bằng **pino** thay cho `console.log`; không log mật khẩu, token
+- [ ] 🟡 Backup database tự động trên nơi deploy
+- [ ] 🟡 Analytics (Umami hoặc Plausible): lượt xem, tỷ lệ đặt thành công
+
+### 6.6 Tài liệu, dữ liệu mẫu và pháp lý
+
+- [ ] 🔴 **Seed dữ liệu mẫu** (`api/prisma/seed.ts`): 3 tài khoản thử cho 3 vai trò, vài cụm sân, sân con, bảng giá, đơn đặt
+- [ ] 🔴 **README**: ảnh chụp màn hình, link demo, tài khoản thử, cách chạy, điểm Lighthouse
+- [ ] 🟠 Tài liệu API (Swagger / OpenAPI) và sơ đồ database
+- [ ] 🟠 Trang **Chính sách bảo mật**, **Điều khoản sử dụng**, **Chính sách huỷ đơn**, vì web thu thập họ tên, email, số điện thoại
+
+### 6.7 Không làm ở giai đoạn này
+
+Chịu tải hàng nghìn người cùng lúc, cache phức tạp, microservice, nhiều máy chủ. Chỉ cần khi có lượng người dùng thật lớn.
+
+## 7. Lộ trình bản 1
 
 | Tuần | Nội dung |
 | --- | --- |
-| 1 | Nền tảng: repo, Docker MySQL, schema Prisma, API đăng ký và đăng nhập, trang login |
-| 2 | Quản lý sân: admin quản lý cụm sân, sân con, bảng giá; trang tìm sân và chi tiết sân |
+| 1 | Nền tảng: repo, Docker MySQL, schema Prisma, seed dữ liệu mẫu, API đăng ký và đăng nhập, trang login |
+| 2 | Quản lý sân: admin quản lý cụm sân, sân con, bảng giá; trang tìm sân và chi tiết sân có SEO (metadata, sitemap, robots) |
 | 3 | Đặt sân một lần: API có transaction, lưới khung giờ trống, trang đặt sân, đơn của tôi |
 | 4 | Định kỳ và nhân viên: đặt định kỳ, huỷ đơn, lịch sân hôm nay, check-in |
 | 5 | Công việc: Kanban kéo thả, giao việc, email xác nhận |
-| 6 | Hoàn thiện: test đặt trùng song song, CI, deploy Vercel và Railway, README có link demo |
+| 6 | Hoàn thiện: test đặt trùng song song, CI, Sentry, trang pháp lý, kiểm tra Lighthouse, deploy Vercel và Railway, README có link demo |
 
 Mỗi tuần kết thúc bằng một phần chạy được từ giao diện đến database. Tuần 3 khó nhất; nếu trễ, cắt bớt giao diện admin chứ không cắt test chống đặt trùng.
 
@@ -116,4 +180,6 @@ Mỗi tuần kết thúc bằng một phần chạy được từ giao diện đ
 - [ ] Mọi route ghi dữ liệu đều có validate Zod và kiểm tra quyền
 - [ ] CI chạy lint, test, build trên mỗi Pull Request
 - [ ] README có ảnh chụp màn hình, link demo, tài khoản thử cho 3 vai trò, cách chạy bằng Docker
+- [ ] Mọi màn hình dùng được trên điện thoại và có đủ 4 trạng thái (tải, lỗi, rỗng, có dữ liệu)
+- [ ] Lighthouse trang chủ và trang chi tiết sân ≥ 90 ở cả 4 hạng mục
 - [ ] Giải thích được bằng lời: vì sao dùng transaction và khoá dòng, vì sao dùng Decimal cho tiền
