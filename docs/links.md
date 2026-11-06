@@ -12,6 +12,6 @@ Các agent đọc file này để biết tài liệu và thiết kế nằm ở 
 ## Quy ước
 
 - **Bản chính** của yêu cầu và thiết kế là file Markdown trong `docs/features/<slug>/`. Agent đọc và sửa file này.
-- **Google Docs** là bản trình bày để đọc, chia sẻ và bình luận. Mỗi lần file Markdown thay đổi, agent cập nhật lại Google Doc tương ứng.
+- **Google Docs** là tuỳ chọn: chỉ xuất khi chủ dự án yêu cầu (ví dụ để gửi người khác đọc, bình luận), qua lệnh `/sync-docs`.
 - **Figma** là bản chính của giao diện. Link tới từng màn hình (frame) được ghi trong `docs/features/<slug>/ui-design.md`.
 - Tên Google Doc: `[SFM] <slug> – Yêu cầu`, `[SFM] <slug> – Thiết kế`.
