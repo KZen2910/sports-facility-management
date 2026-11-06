@@ -1,0 +1,333 @@
+# Thiết kế: Đăng ký và đăng nhập
+
+- **Slug:** `auth`
+- **Trạng thái:** Nháp
+- **Yêu cầu:** [requirements.md](requirements.md) (đã duyệt 2026-11-06)
+- **Google Doc:** https://docs.google.com/document/d/13s1inostyA1qzuQIZNS0IBy-T0D4csrN3IIer0aGcXA/edit
+- **Giao diện:** [ui-design.md](ui-design.md) (sau bước UI/UX)
+
+## 1. Tóm tắt giải pháp
+Thêm module `api/src/modules/auth/` với 4 endpoint: đăng ký, đăng nhập, đăng xuất, "tôi là ai". Phiên là JWT HS256 hạn 7 ngày trong cookie httpOnly `access_token` (đúng như `middlewares/auth.ts` đang đọc); `requireAuth` được sửa để tra lại dòng `users` mỗi request, nhờ đó tài khoản bị xoá mất phiên ngay (BR-18) – xem [ADR-0002](../../adr/0002-phien-dang-nhap-jwt-cookie-httponly.md). Không đổi database: bảng `users` và seed 3 tài khoản thử đã có. Frontend (Next.js) gọi API qua `rewrites` cùng domain, chặn trang bằng `middleware.ts` (có cookie hay chưa) và layout server (đúng vai trò hay không).
+
+## 2. API
+
+Tiền tố chung `/api/auth`, gắn vào chỗ chờ sẵn trong `api/src/app.ts` (`app.use("/api/auth", authRouter)`).
+
+| Method | Đường dẫn | Quyền | Middleware (theo thứ tự) | Mô tả | User story |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/auth/register` | Công khai | `registerLimiter`, `validate(registerSchema)` | Tạo tài khoản `CUSTOMER`, đặt cookie phiên | US-01 |
+| POST | `/api/auth/login` | Công khai | `loginLimiter`, `validate(loginSchema)` | Kiểm tra email + mật khẩu, đặt cookie phiên | US-02 |
+| POST | `/api/auth/logout` | Công khai (không cần phiên còn hạn) | – | Xoá cookie phiên, luôn thành công | US-03 |
+| GET | `/api/auth/me` | Đã đăng nhập (mọi vai trò) | `requireAuth` | Trả thông tin người đang đăng nhập | US-04 |
+
+Phân quyền theo vai trò cho các route khác (US-05) dùng lại `requireAuth` + `requireRole(...)` đã có; chức năng này chỉ sửa `requireAuth` (mục 2.6).
+
+**Đối tượng người dùng công khai (`PublicUser`)** – dùng chung cho mọi response, chọn bằng hằng `publicUserSelect = { id, name, email, phone, role }` trong service, không bao giờ select `passwordHash` (BR-05, BR-14):
+
+```json
+{ "id": 12, "name": "Nguyễn Văn A", "email": "a@gmail.com", "phone": "0912345678", "role": "CUSTOMER" }
+```
+
+**Định dạng lỗi** giữ như `errorHandler` hiện có: `{ error: { code, message, details? } }`. Lỗi 400 của `validate` có `details: [{ field, message }]`, `message` bằng tiếng Việt để frontend hiện dưới từng ô (BR-13, BR-16).
+
+### 2.1 `POST /api/auth/register`
+- **Body (Zod, `registerSchema`):**
+
+| Trường | Kiểu | Ràng buộc | Thông báo lỗi |
+| --- | --- | --- | --- |
+| `name` | string | `trim()`, 2–100 ký tự (BR-01) | "Họ tên cần từ 2 đến 100 ký tự" |
+| `email` | string | `trim()`, `toLowerCase()`, định dạng email, tối đa 191 (BR-02) | "Email không hợp lệ" |
+| `password` | string | 8–64 ký tự, có ít nhất 1 chữ cái `/[A-Za-z]/` và 1 chữ số `/\d/` (BR-03); không trim | "Mật khẩu cần ít nhất 8 ký tự, gồm cả chữ và số" / "Mật khẩu tối đa 64 ký tự" |
+| `confirmPassword` | string | bằng `password` (`refine`, `path: ["confirmPassword"]`) | "Mật khẩu nhập lại không khớp" |
+| `phone` | string, tuỳ chọn | `trim()`; chuỗi rỗng coi như không nhập; nếu có thì `/^0\d{9}$/` (BR-04) | "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0" |
+
+  Trường lạ (`role`, `id`, ...) bị Zod bỏ (`z.object` mặc định strip) → vai trò luôn là `CUSTOMER` (AC-01.4). Service còn gán cứng `role: Role.CUSTOMER`, không đọc từ input.
+- **Xử lý (service `register`):** băm mật khẩu `bcrypt.hash(password, 10)` → `prisma.user.create({ data: { name, email, phone, passwordHash, role: CUSTOMER }, select: publicUserSelect })`. Không kiểm tra trước bằng `findUnique` rồi mới tạo (dễ bị đua); dựa vào unique index `users.email` và bắt lỗi Prisma `P2002` → 409 `EMAIL_TAKEN` (AC-01.6, 2 request song song chỉ tạo 1 tài khoản).
+- **201:** `Set-Cookie: access_token=...` + `{ data: PublicUser }` (BR-08 đăng nhập luôn).
+- **Lỗi:**
+
+| HTTP | `error.code` | Khi nào | Thông báo hiển thị |
+| --- | --- | --- | --- |
+| 400 | `BAD_REQUEST` | Dữ liệu sai (kèm `details` theo trường) | Theo bảng trên |
+| 409 | `EMAIL_TAKEN` | Email đã có tài khoản (BR-17) | "Email này đã được sử dụng" (frontend gắn vào ô email) |
+| 429 | `TOO_MANY_REQUESTS` | Quá 5 yêu cầu / giờ / IP (BR-10) | "Bạn đã thử đăng ký quá nhiều lần. Vui lòng thử lại sau 1 giờ" |
+| 500 | `INTERNAL_ERROR` | Lỗi không lường trước | "Lỗi hệ thống, vui lòng thử lại sau" |
+
+### 2.2 `POST /api/auth/login`
+- **Body (Zod, `loginSchema`):** `email` (trim, toLowerCase, định dạng email, tối đa 191 – "Email không hợp lệ"), `password` (string, 1–64 ký tự – "Vui lòng nhập mật khẩu"). Không áp BR-03 khi đăng nhập (chỉ kiểm tra có nhập).
+- **Xử lý (service `login`):** `findUnique({ where: { email } })` lấy cả `passwordHash`. Không thấy user thì vẫn chạy `bcrypt.compare` với một chuỗi băm giả cố định (`DUMMY_HASH`) để thời gian trả lời như nhau, tránh dò email qua thời gian (BR-09). Sai → 401 `INVALID_CREDENTIALS`. Đúng → ký token, trả user đã bỏ `passwordHash`.
+- **200:** `Set-Cookie: access_token=...` + `{ data: PublicUser }`. Frontend tự chọn trang chuyển tới theo `role` và `next` (BR-11, BR-12).
+- **Lỗi:**
+
+| HTTP | `error.code` | Khi nào | Thông báo hiển thị |
+| --- | --- | --- | --- |
+| 400 | `BAD_REQUEST` | Thiếu email / mật khẩu, email sai định dạng | Theo trường |
+| 401 | `INVALID_CREDENTIALS` | Email không tồn tại hoặc sai mật khẩu | "Email hoặc mật khẩu không đúng" |
+| 429 | `TOO_MANY_REQUESTS` | Quá 10 yêu cầu / 15 phút / IP, tính cả lần đúng (AC-02.7) | "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút" |
+
+### 2.3 `POST /api/auth/logout`
+- Không body, không `requireAuth` (AC-03.3: phiên hết hạn vẫn đăng xuất được).
+- `res.clearCookie("access_token", cookieOptions không có maxAge)` → **204** không nội dung.
+- Không lỗi nghiệp vụ.
+
+### 2.4 `GET /api/auth/me`
+- `requireAuth` → service `getMe(req.user.id)` `findUnique({ select: publicUserSelect })`.
+- **200:** `{ data: PublicUser }` (AC-04.2).
+- **Lỗi:**
+
+| HTTP | `error.code` | Khi nào | Thông báo hiển thị |
+| --- | --- | --- | --- |
+| 401 | `UNAUTHORIZED` | Không có cookie | "Bạn cần đăng nhập" |
+| 401 | `SESSION_EXPIRED` | Token hết hạn, sai chữ ký, payload sai, hoặc tài khoản đã bị xoá (BR-18). Server xoá luôn cookie | "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại" |
+
+### 2.5 Cookie phiên và token
+| Thuộc tính | Giá trị | Lý do |
+| --- | --- | --- |
+| Tên | `access_token` (hằng `ACCESS_TOKEN_COOKIE` đã có) | Khớp `requireAuth` |
+| `httpOnly` | `true` | JS không đọc được (BR-07) |
+| `sameSite` | `"lax"` | Frontend gọi qua `rewrites` cùng domain (ADR-0002); chặn gửi cookie trong POST từ site khác (giảm CSRF) |
+| `secure` | `env.NODE_ENV === "production"` | Dev chạy http://localhost |
+| `path` | `"/"` | |
+| `maxAge` | `7 * 24 * 60 * 60 * 1000` ms | Khớp `expiresIn: "7d"` của JWT, không tự gia hạn (BR-07) |
+
+- JWT: `jwt.sign({ role }, env.JWT_SECRET, { subject: String(id), expiresIn: "7d", algorithm: "HS256" })`. Verify: `jwt.verify(token, secret, { algorithms: ["HS256"] })`.
+- Đặt trong `api/src/modules/auth/auth.token.ts`: `signAccessToken(user)`, `setAuthCookie(res, token)`, `clearAuthCookie(res)`, `accessCookieOptions`. Không log token (quy tắc bảo mật).
+
+### 2.6 Sửa `requireAuth` (`api/src/middlewares/auth.ts`) – BR-18
+Hiện tại `requireAuth` chỉ verify JWT, không biết tài khoản đã bị xoá. Thay đổi:
+1. Thành hàm `async` (Express 5 tự chuyển lỗi async sang `errorHandler`).
+2. Không có cookie → 401 `UNAUTHORIZED` "Bạn cần đăng nhập" (giữ nguyên, AC-05.4).
+3. Verify với `algorithms: ["HS256"]`; lỗi / hết hạn / `sub` không phải số nguyên → `clearAuthCookie(res)` + 401 `SESSION_EXPIRED`.
+4. `prisma.user.findUnique({ where: { id }, select: { id: true, role: true } })`; không thấy → `clearAuthCookie(res)` + 401 `SESSION_EXPIRED`.
+5. `req.user = { id: user.id, role: user.role }` – **vai trò lấy từ DB**, không từ token. Hệ quả: đổi vai trò có hiệu lực ngay ở request tiếp theo, tốt hơn mức R-01 đã chấp nhận (xem mục 8, câu hỏi D-1).
+- Thêm vào `lib/errors.ts`: `sessionExpired = () => new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại")`.
+- `requireRole` giữ nguyên (403 `FORBIDDEN` "Bạn không có quyền thực hiện thao tác này", AC-05.3).
+- Giữ `role` trong payload JWT (tương thích, và để `middleware.ts` của web có thể đọc nếu cần), nhưng server không tin giá trị này.
+
+### 2.7 Rate limit (BR-10)
+File `api/src/modules/auth/auth.rateLimit.ts`, dùng `express-rate-limit` như giới hạn chung trong `app.ts`:
+
+| Limiter | `windowMs` | `limit` mặc định | `limit` khi `NODE_ENV=test` | Thông báo |
+| --- | --- | --- | --- | --- |
+| `loginLimiter` | 15 phút | 10 | 1000 | "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút" |
+| `registerLimiter` | 60 phút | 5 | 1000 | "Bạn đã thử đăng ký quá nhiều lần. Vui lòng thử lại sau 1 giờ" |
+
+- Xuất thêm hàm `createAuthLimiter({ windowMs, limit, message })` để test 429 dựng limiter với `limit` nhỏ trên một app Express riêng (không phụ thuộc giá trị nới khi test).
+- `handler` trả đúng định dạng lỗi chung: `res.status(429).json({ error: { code: "TOO_MANY_REQUESTS", message } })`. Đề nghị đổi luôn limiter chung 300/15 phút trong `app.ts` sang cùng định dạng JSON (hiện trả chuỗi mặc định của thư viện) và nới khi `NODE_ENV=test`.
+- Limiter đặt **trước** `validate` để cả request sai dữ liệu cũng bị đếm.
+- **`trust proxy`:** thêm biến `TRUST_PROXY` (số lớp proxy, mặc định `0`) vào `config/env.ts` và `app.set("trust proxy", env.TRUST_PROXY)` trong `app.ts`. Không đặt thì trên Railway mọi người dùng chung IP của proxy. Giá trị khi deploy xác định ở tuần 6 (mục 5).
+
+### 2.8 Seed 3 tài khoản thử (BR-06)
+`api/prisma/seed.ts` đã tạo `admin@demo.local` (ADMIN), `staff@demo.local` (STAFF), `customer@demo.local` (CUSTOMER), mật khẩu chung `Demo@12345` (thoả BR-03), và in ra khi seed. Việc cần làm:
+- Nhánh `update` của `upsert` thêm `passwordHash`, để chạy lại seed luôn đưa mật khẩu demo về đúng giá trị trong README.
+- README: bảng tài khoản thử cho 3 vai trò và lệnh `npm run db:seed`. Ghi rõ chỉ dùng cho demo.
+
+### Luồng xử lý
+
+#### Đăng ký
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as API
+    participant D as MySQL
+    C->>A: POST /api/auth/register { name, email, password, confirmPassword, phone? }
+    A->>A: registerLimiter (5 / giờ / IP)
+    alt Vượt giới hạn
+        A-->>C: 429 TOO_MANY_REQUESTS
+    end
+    A->>A: validate(registerSchema): trim, lowercase email, BR-01..BR-04, bỏ trường lạ (role)
+    alt Dữ liệu sai
+        A-->>C: 400 BAD_REQUEST + details theo trường
+    end
+    A->>A: bcrypt.hash(password, 10)
+    A->>D: INSERT INTO users (..., role = 'CUSTOMER')
+    alt Trùng unique users.email (P2002), kể cả 2 request song song
+        D-->>A: lỗi unique
+        A-->>C: 409 EMAIL_TAKEN
+    else Thành công
+        D-->>A: user (không có password_hash)
+        A->>A: signAccessToken({ sub, role }, 7d)
+        A-->>C: 201 Set-Cookie access_token (httpOnly, Lax, 7 ngày) + { data: PublicUser }
+    end
+```
+
+#### Đăng nhập
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as API
+    participant D as MySQL
+    C->>A: POST /api/auth/login { email, password }
+    A->>A: loginLimiter (10 / 15 phút / IP, đếm cả lần đúng)
+    alt Vượt giới hạn
+        A-->>C: 429 TOO_MANY_REQUESTS
+    end
+    A->>A: validate(loginSchema)
+    alt Dữ liệu sai
+        A-->>C: 400 BAD_REQUEST
+    end
+    A->>D: SELECT ... FROM users WHERE email = ?
+    alt Không có user
+        A->>A: bcrypt.compare(password, DUMMY_HASH) để thời gian như nhau
+        A-->>C: 401 INVALID_CREDENTIALS
+    else Có user
+        A->>A: bcrypt.compare(password, password_hash)
+        alt Sai mật khẩu
+            A-->>C: 401 INVALID_CREDENTIALS
+        else Đúng
+            A->>A: signAccessToken
+            A-->>C: 200 Set-Cookie access_token + { data: PublicUser }
+        end
+    end
+```
+
+#### Request cần đăng nhập (`requireAuth`, ví dụ `GET /api/auth/me`)
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as API
+    participant D as MySQL
+    C->>A: GET /api/auth/me (cookie access_token)
+    alt Không có cookie
+        A-->>C: 401 UNAUTHORIZED
+    end
+    A->>A: jwt.verify(HS256)
+    alt Hết hạn / sai chữ ký / payload sai
+        A-->>C: 401 SESSION_EXPIRED + xoá cookie
+    end
+    A->>D: SELECT id, role FROM users WHERE id = sub
+    alt Không còn tài khoản (BR-18)
+        A-->>C: 401 SESSION_EXPIRED + xoá cookie
+    else Còn
+        A->>A: req.user = { id, role từ DB }
+        A->>D: SELECT id, name, email, phone, role FROM users WHERE id = ?
+        A-->>C: 200 { data: PublicUser }
+    end
+```
+
+Chức năng này không có thao tác đặt sân nên không dùng transaction + `FOR UPDATE`; tính đúng khi đăng ký song song dựa vào unique index `users.email`.
+
+## 3. Database
+- **Không thay đổi schema, không có migration.** Bảng `users` (migration `20261106105121_init`) đã đủ:
+  - `email` `VARCHAR(191)` UNIQUE – khớp BR-02 (tối đa 191); service luôn lưu chữ thường. Collation mặc định của MySQL 8 (`utf8mb4_0900_ai_ci`) cũng không phân biệt hoa thường, là lớp chặn thứ hai.
+  - `password_hash` `VARCHAR(191)` – chuỗi bcrypt dài 60 ký tự.
+  - `name` `VARCHAR(100)` – khớp BR-01; `phone` `VARCHAR(20)` NULL – khớp BR-04; `role` enum mặc định `CUSTOMER`.
+- Không thêm bảng phiên (ADR-0002). Không thêm cột trạng thái tài khoản (ngoài phạm vi).
+- Tên migration: không có.
+
+ERD: bảng `users` (dùng trong chức năng này) và các bảng có khoá ngoại trực tiếp tới nó (không đổi).
+
+```mermaid
+erDiagram
+    users ||--o{ bookings : "đặt"
+    users ||--o{ recurring_bookings : "đặt định kỳ"
+    users ||--o{ tasks : "được giao (assignee_id)"
+    users ||--o{ tasks : "tạo (created_by_id)"
+    users ||--o{ staff_venues : "làm ở"
+    users {
+        int id PK
+        varchar email UK "VARCHAR(191), chữ thường"
+        varchar password_hash "bcrypt, không bao giờ trả về"
+        varchar name "VARCHAR(100)"
+        varchar phone "VARCHAR(20), NULL"
+        enum role "CUSTOMER | STAFF | ADMIN"
+        datetime created_at
+        datetime updated_at
+    }
+    bookings {
+        int id PK
+        int user_id FK
+        int court_id FK
+    }
+    recurring_bookings {
+        int id PK
+        int user_id FK
+        int court_id FK
+    }
+    tasks {
+        int id PK
+        int assignee_id FK
+        int created_by_id FK
+    }
+    staff_venues {
+        int user_id PK, FK
+        int venue_id PK, FK
+    }
+```
+
+## 4. Frontend
+`web/` **chưa khởi tạo** (chưa có `web/package.json`): toàn bộ phần này làm sau task FE-0. Danh sách này là đầu vào cho agent ui-designer.
+
+### 4.1 Hạ tầng chung
+- `web/next.config.ts`: `rewrites` `/api/:path*` → `${API_URL}/api/:path*` (biến `API_URL`, dev `http://localhost:5000`). Mọi `fetch` dùng đường dẫn tương đối, cookie đi kèm tự động (ADR-0002).
+- `web/src/lib/api.ts`: hàm `apiFetch` ném `ApiError { status, code, message, details }` từ định dạng `{ error }`.
+- `web/src/lib/auth.ts` (server): `getCurrentUser()` gọi `GET {API_URL}/api/auth/me` kèm header `cookie` từ `cookies()`; 401 → `null`.
+- `web/src/hooks/useMe.ts` (client): TanStack Query key `["me"]`; `login`/`register` thành công thì `setQueryData(["me"], user)`; `logout` thì `queryClient.clear()`.
+- `web/src/lib/roles.ts`: `defaultPathFor(role)` (BR-11), `canAccess(role, pathname)` theo bảng BR-15, `safeNext(next, role)` chỉ nhận chuỗi bắt đầu bằng `/` nhưng không bắt đầu bằng `//` hoặc `/\`, và `canAccess` đúng (BR-12).
+- `web/src/middleware.ts`: với `/account/:path*`, `/booking/:path*`, `/staff/:path*`, `/admin/:path*` – không có cookie `access_token` → redirect `/login?next=<pathname+search>` (AC-05.1). Với `/login`, `/register` – có cookie thì để layout xử lý (không tin cookie ở middleware vì có thể đã hết hạn).
+- Layout server theo khu vực: `app/(customer)/...`, `app/staff/layout.tsx`, `app/admin/layout.tsx`, `app/account/layout.tsx` gọi `getCurrentUser()`: `null` → redirect `/login?next=...&expired=1`; sai vai trò → render `<Forbidden />` (không fetch dữ liệu khu vực). Lớp này chỉ là trải nghiệm; quyền thật do API quyết định.
+- Trang cần đăng nhập đặt `export const dynamic = "force-dynamic"` và header `Cache-Control: no-store` để nút Back không hiện dữ liệu cũ sau khi đăng xuất (AC-03.2).
+- Schema Zod của form đặt ở `web/src/lib/validation/auth.ts`, cùng quy tắc và cùng câu thông báo với `api/src/modules/auth/auth.schema.ts` (BR-13).
+
+### 4.2 Màn hình
+| Màn hình | Đường dẫn | Server / Client | API dùng | Ghi chú (SEO, 4 trạng thái) |
+| --- | --- | --- | --- | --- |
+| Đăng nhập | `/login` (`?next=`, `?expired=1`) | Page server (đã đăng nhập → redirect BR-11) + form client (React Hook Form + Zod) | `POST /api/auth/login` | Metadata title "Đăng nhập", `robots: noindex`. **Trống:** form rỗng, `expired=1` thì banner "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại". **Đang tải:** nút khoá + spinner. **Lỗi:** lỗi dưới ô (400), câu chung trên form và xoá ô mật khẩu (401), banner 429, banner lỗi mạng/500. **Thành công:** chuyển tới `safeNext(next)` hoặc trang mặc định vai trò. Link "Đăng ký" |
+| Đăng ký | `/register` | Như trên | `POST /api/auth/register` | Title "Đăng ký tài khoản", `noindex`. Trường: họ tên, email, mật khẩu, nhập lại, SĐT (tuỳ chọn). **Đang tải:** khoá nút, chống bấm 2 lần (AC-01.6). **Lỗi:** 409 gắn "Email này đã được sử dụng" vào ô email; 400 map `details` vào từng ô; 429 banner. **Thành công:** toast "Đăng ký thành công", chuyển như đăng nhập. Link "Đăng nhập" |
+| Thanh điều hướng | mọi trang (`components/SiteHeader.tsx`) | Server lấy `getCurrentUser()`, menu người dùng là client | `GET /api/auth/me`, `POST /api/auth/logout` | **Đang tải:** skeleton chỗ tên (khi refetch phía client). **Chưa đăng nhập:** nút "Đăng nhập", "Đăng ký". **Đã đăng nhập:** họ tên + menu theo vai trò (Khách: Đơn của tôi, Hồ sơ; Nhân viên: Lịch sân hôm nay, Việc của tôi; Quản lý: Tổng quan + khu nhân viên) + "Đăng xuất". **Lỗi đăng xuất / mạng:** vẫn xoá cache và chuyển `/login` (AC-03.3) |
+| Không có quyền | component `<Forbidden />` render trong layout khu vực (giữ nguyên URL) | Server | – | "Bạn không có quyền truy cập trang này" + nút về `defaultPathFor(role)`; HTTP vẫn 200 vì App Router không đặt 403 dễ dàng; `noindex` |
+
+Trang công khai (`/`, `/venues`, `/venues/[slug]`) không bị chặn; chỉ dùng thanh điều hướng.
+
+## 5. Rủi ro và cách xử lý
+| Rủi ro | Cách xử lý |
+| --- | --- |
+| Hai request đăng ký cùng email song song tạo 2 tài khoản | Không "kiểm tra rồi tạo"; dựa vào UNIQUE `users.email`, bắt `P2002` → 409. Test bằng `Promise.all` 2 request: 1 × 201, 1 × 409 |
+| Email khác hoa thường / khoảng trắng lọt qua | Zod `trim().toLowerCase()` cả khi đăng ký và đăng nhập; collation `_ci` của MySQL là lớp chặn thứ hai |
+| Dò email qua đăng nhập (thời gian trả lời) | Cùng thông báo + `bcrypt.compare` với `DUMMY_HASH` khi không có user. Dò qua đăng ký là rủi ro R-02 đã chấp nhận, giới hạn 5 / giờ / IP |
+| Gán vai trò qua body (mass assignment) | `validate` strip trường lạ; service gán cứng `CUSTOMER`. Test gửi `role: "ADMIN"` → tài khoản là CUSTOMER |
+| Lộ `password_hash` | Mọi truy vấn trả ra ngoài dùng `publicUserSelect`; chỉ `login` lấy hash và không trả nó. Test kiểm tra response không có khoá `passwordHash` |
+| Tài khoản bị xoá vẫn dùng phiên (BR-18); write route lỗi khoá ngoại 500 | `requireAuth` tra DB mỗi request → 401 `SESSION_EXPIRED`. Chi phí: 1 truy vấn theo khoá chính |
+| Rate limit theo IP sai sau proxy (Railway, Vercel `rewrites`): mọi người chung 1 IP, hoặc client giả `X-Forwarded-For` | Biến `TRUST_PROXY` = đúng số lớp proxy; khi deploy (tuần 6) kiểm tra `req.ip` trên demo. Ghi vào checklist deploy |
+| Test tự động bị chặn bởi rate limit | Limit nới thành 1000 khi `NODE_ENV=test`; test 429 dựng limiter riêng bằng `createAuthLimiter` với limit nhỏ |
+| Cookie bị chặn khi frontend và API khác domain | Gọi qua Next `rewrites` cùng domain, `SameSite=Lax` (ADR-0002) |
+| CSRF | Cookie `SameSite=Lax`, API chỉ nhận JSON (`express.json`), CORS giới hạn `ALLOWED_ORIGINS`. Đăng xuất bị CSRF chỉ gây phiền, không mất dữ liệu |
+| Open redirect qua `?next=` | `safeNext`: chỉ đường dẫn nội bộ bắt đầu bằng `/`, loại `//` và `/\`, đúng quyền vai trò; ngược lại dùng BR-11 |
+| Mật khẩu tiếng Việt có dấu dài quá 72 byte bị bcrypt cắt bớt | BR-03 giới hạn 64 ký tự; 64 ký tự ASCII < 72 byte nên chỉ ảnh hưởng mật khẩu nhiều ký tự có dấu. Chấp nhận ở bản 1, ghi trong code |
+| Lộ bí mật trong log | Không log body của `/api/auth/*`, token, cookie. `errorHandler` hiện chỉ `console.error(err)` lỗi lạ; Prisma error không chứa mật khẩu gốc vì chỉ lưu hash |
+| Múi giờ, tiền | Không áp dụng cho chức năng này (`exp` của JWT tính bằng giây Unix, không phụ thuộc múi giờ) |
+
+## 6. Danh sách task
+### Backend
+- [ ] **BE-1** `lib/errors.ts`: thêm `sessionExpired()`; `config/env.ts`: thêm `TRUST_PROXY` (số nguyên ≥ 0, mặc định 0); `app.ts`: `app.set("trust proxy", env.TRUST_PROXY)`. Kiểm tra: `npm run typecheck`.
+- [ ] **BE-2** `modules/auth/auth.token.ts`: `signAccessToken`, `accessCookieOptions`, `setAuthCookie`, `clearAuthCookie`. Test đơn vị: token verify được, `sub`/`role`/`exp` đúng 7 ngày.
+- [ ] **BE-3** Sửa `middlewares/auth.ts` `requireAuth` theo mục 2.6 (async, `algorithms: ["HS256"]`, tra DB, xoá cookie, `SESSION_EXPIRED`). Test: không cookie → 401 `UNAUTHORIZED`; token sai chữ ký / hết hạn → 401 `SESSION_EXPIRED`; user đã xoá → 401 `SESSION_EXPIRED`; vai trò lấy từ DB. Chạy lại test bookings hiện có.
+- [ ] **BE-4** `modules/auth/auth.schema.ts`: `registerSchema`, `loginSchema` + type. Test đơn vị: các trường hợp BR-01..BR-04, email `" A@Gmail.com "` → `"a@gmail.com"`, `phone: ""` → không có, `role` bị bỏ.
+- [ ] **BE-5** `modules/auth/auth.rateLimit.ts`: `createAuthLimiter`, `loginLimiter`, `registerLimiter` (nới khi test, handler JSON 429). Đổi limiter chung trong `app.ts` sang cùng handler JSON. Test: limiter `limit: 2` → request thứ 3 nhận 429 `TOO_MANY_REQUESTS` đúng thông báo.
+- [ ] **BE-6** `modules/auth/auth.service.ts`: `publicUserSelect`, `register` (bcrypt 10, `role: CUSTOMER`, `P2002` → 409 `EMAIL_TAKEN`), `login` (`DUMMY_HASH`, 401 `INVALID_CREDENTIALS`), `getMe`.
+- [ ] **BE-7** `auth.controller.ts` + `auth.routes.ts` (4 route theo bảng mục 2), gắn `app.use("/api/auth", authRouter)` vào `app.ts`.
+- [ ] **BE-8** Test tích hợp `auth.test.ts` (Vitest + Supertest, DB test): đăng ký thành công có `Set-Cookie` httpOnly + Lax, không có `passwordHash`; email trùng (khác hoa thường) → 409; 2 đăng ký song song cùng email → 1 × 201 + 1 × 409; gửi `role: "ADMIN"` → CUSTOMER; đăng nhập đúng (cả `A@GMAIL.COM`) / sai mật khẩu / email không có → cùng 401 và cùng message; `/me` với cookie từ đăng nhập → 200; đăng xuất → cookie bị xoá, gọi lại khi không có cookie vẫn 204; user bị xoá → `/me` 401 `SESSION_EXPIRED`; STAFF gọi `POST /api/bookings` → 403 `FORBIDDEN`.
+- [ ] **BE-9** `prisma/seed.ts`: nhánh `update` đặt lại `passwordHash`. README: bảng 3 tài khoản thử + lệnh seed; `.env.example`: thêm `TRUST_PROXY=0`.
+- [ ] **BE-10** Chạy `npm run typecheck`, `npm run lint`, `npm test` – tất cả pass.
+
+### Frontend
+Tất cả phụ thuộc **FE-0**; lần này hoãn vì `web/` chưa khởi tạo.
+- [ ] **FE-0** (tiền đề, nên là chore riêng) Khởi tạo `web/`: Next.js App Router + TypeScript, Tailwind, shadcn/ui (button, input, label, form, sonner/toast, dropdown-menu), TanStack Query provider, React Hook Form + Zod; script `lint`, `build`.
+- [ ] **FE-1** `next.config.ts` rewrites `/api/*`; `lib/api.ts` (`apiFetch`, `ApiError`); `lib/auth.ts` `getCurrentUser()` (server).
+- [ ] **FE-2** `lib/roles.ts`: `defaultPathFor`, `canAccess` (BR-15), `safeNext` (BR-12) + test đơn vị (đặc biệt `//evil.com`, `/\evil.com`, `https://...`, đường dẫn sai vai trò).
+- [ ] **FE-3** `lib/validation/auth.ts` (schema form trùng quy tắc / thông báo với API) + `hooks/useMe.ts`, `useLogin`, `useRegister`, `useLogout`.
+- [ ] **FE-4** Trang `/login`: form, 4 trạng thái, banner `expired`, xoá ô mật khẩu khi 401, chuyển trang theo BR-11/BR-12, redirect nếu đã đăng nhập.
+- [ ] **FE-5** Trang `/register`: form 5 trường, map lỗi 400/409 vào ô, khoá nút khi gửi, toast thành công.
+- [ ] **FE-6** `SiteHeader` + menu theo vai trò + đăng xuất (luôn về `/login`).
+- [ ] **FE-7** `middleware.ts` (chưa có cookie → `/login?next=`) + layout server `/account`, `/booking`, `/staff`, `/admin` kiểm tra vai trò, component `<Forbidden />`, `no-store` cho trang cần đăng nhập.
+- [ ] **FE-8** Chạy `npm run lint`, `npm run build` – pass; thử tay 3 tài khoản demo.
+
+## 7. Quyết định kiến trúc
+- [ADR-0002: Phiên đăng nhập bằng JWT trong cookie httpOnly, kiểm tra tài khoản trong DB mỗi request](../../adr/0002-phien-dang-nhap-jwt-cookie-httponly.md) – gồm cả việc frontend gọi API qua Next `rewrites` cùng domain.
+
+## 8. Điểm cần chủ dự án quyết định
+| Mã | Câu hỏi | Đề xuất |
+| --- | --- | --- |
+| D-1 | `requireAuth` lấy vai trò từ DB (để làm BR-18 phải tra DB rồi, lấy luôn vai trò không tốn thêm gì). Như vậy đổi vai trò có hiệu lực ngay, vượt mức R-01 đã chấp nhận. Đồng ý? | Đồng ý; R-01 coi như đã xử lý ở bản 1 |
+| D-2 | Frontend gọi API qua Next `rewrites` cùng domain (cookie `SameSite=Lax`) thay vì gọi thẳng API khác domain (`SameSite=None`, bị Safari chặn). Đồng ý? | Đồng ý (ADR-0002) |
+| D-3 | Thêm biến môi trường `TRUST_PROXY` và đổi limiter chung sang trả JSON + nới khi test. Đồng ý? | Đồng ý; nhỏ, cần cho BR-10 chạy đúng khi deploy |

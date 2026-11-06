@@ -1,0 +1,38 @@
+# Tiến độ: Đăng ký và đăng nhập
+
+- **Slug:** `auth`
+- **Branch:** `feature/auth`
+- **Cập nhật lần cuối:** 2026-11-06
+
+PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
+
+## Các bước
+
+| # | Bước | Trạng thái | Ghi chú |
+| --- | --- | --- | --- |
+| 1 | BA – yêu cầu | Đã duyệt | 2026-11-06; Q1–Q9 chốt theo đề xuất PM, thêm BR-17/BR-18, rủi ro R-01/R-02 |
+| 2 | Tech Lead – thiết kế | Chờ duyệt | design.md (Nháp) + ADR-0002; không đổi schema; 3 quyết định D-1..D-3 chờ chủ dự án |
+| 3 | UI/UX – Figma | Chưa làm | |
+| 4 | QA – viết test case | Chưa làm | |
+| 5 | Backend | Chưa làm | |
+| 6 | Frontend | Chưa làm | `web/` chưa khởi tạo (chưa có `web/package.json`) – dự kiến bỏ qua |
+| 7 | QA – chạy test | Chưa làm | |
+| 8 | Review code + bảo mật | Chưa làm | |
+| 9 | Nghiệm thu | Chưa làm | |
+| 10 | Pull Request | Chưa làm | link PR |
+
+## Đồng bộ công cụ
+
+| Tài liệu | Dịch vụ | Trạng thái | Link | Ghi chú |
+| --- | --- | --- | --- | --- |
+| requirements.md | Google Docs | ĐÃ ĐỒNG BỘ | https://docs.google.com/document/d/17xODGDj5L-3DuX4K_dNj-Kw-XaC9sjPRqRCqIspfMGw/edit | Tạo mới 2026-11-06 14:41 UTC; cập nhật bản "Đã duyệt" (Q1–Q9 đã chốt, BR-17/BR-18, mục 8 Rủi ro) 2026-11-06 UTC. Sơ đồ Mermaid chuyển thành danh sách bước; mục 7, 8 trong Doc ở dạng danh sách thay cho bảng |
+| design.md | Google Docs | ĐÃ ĐỒNG BỘ | https://docs.google.com/document/d/13s1inostyA1qzuQIZNS0IBy-T0D4csrN3IIer0aGcXA/edit | Tạo mới 2026-11-06 14:55 UTC (bản Nháp). Sơ đồ sequence và ERD chuyển thành danh sách bước / danh sách quan hệ |
+| Giao diện | Figma | | | |
+
+### Lần dừng gần nhất
+- **Dịch vụ:**
+- **Loại lỗi:**
+- **Thông báo lỗi:**
+- **Thời gian:**
+- **Đã xong:**
+- **Còn lại:**
