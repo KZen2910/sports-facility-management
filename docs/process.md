@@ -78,6 +78,10 @@ Trong Claude Code, tại thư mục gốc dự án:
 
 `/feature` **dừng ở bước 1, 2, 3 và 9** để bạn duyệt (đọc Google Doc, xem Figma, dùng thử), các bước còn lại tự chạy.
 
+**Không cần gõ lệnh.** Nói tự nhiên là đủ: "làm chức năng đặt sân", "trang đăng nhập bị lỗi không hiện thông báo", "mình đã kết nối lại Google rồi". Claude tự chọn skill hoặc agent phù hợp (bảng "Tự chọn skill / agent" trong `CLAUDE.md`), và **hỏi xác nhận một câu** trước khi chạy quy trình lớn. Gõ lệnh trực tiếp thì bỏ qua bước xác nhận.
+
+**Đầu mỗi phiên**, hook `.claude/hooks/session-start.mjs` đọc các `progress.md` và báo chức năng nào đang làm dở, để Claude hỏi bạn có muốn làm tiếp không.
+
 Gọi riêng một vai trò khi cần, ví dụ: "Dùng agent code-reviewer review branch hiện tại".
 
 ## Cấu trúc tài liệu
