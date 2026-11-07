@@ -16,9 +16,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong | 2026-11-08; 158 TC (28 Unit, 102 API, 28 Thủ công), commit da408d2; Q-QA-01..10 chốt theo đề xuất (1423be4, ce4fb14) |
 | 5 | Backend | Xong | 2026-11-08; BE-1..BE-11 + BE-3b, commit 487e184..68d6983; migration venue_sport_status; api lint + typecheck + 509/509 test pass |
 | 6 | Frontend | Xong | 2026-11-08; FE-1..FE-10, commit 48c307a..8baf052; web lint + typecheck + 474 test + build pass; thử 375px với API thật |
-| 7 | QA – chạy test | Đang làm | |
-| 8 | Review code + bảo mật | Chưa làm | |
-| 9 | Nghiệm thu | Chưa làm | |
+| 7 | QA – chạy test | Xong | 2026-11-08; commit 7ddd048 (+19 test biên); 158 TC: 152 Pass, 2 Fail (BUG-01 Thấp, BUG-02 Trung bình → đã sửa 9537e07, 867d3ab), 4 Thủ công |
+| 8 | Review code + bảo mật | Xong | Code review: Đồng ý, 3 Nên sửa đã sửa (4ee3060, 2b42ba0, c2f299b) + gợi ý NFC q, closeTime, SelectField generic. Bảo mật: không Nghiêm trọng/Cao/Trung bình; L1, L3 đã sửa; L2 (escape JSON-LD) chuyển bước 4. PM kiểm: api lint + typecheck + 537/537, web lint + typecheck + 495/495 + build pass |
+| 9 | Nghiệm thu | Chờ chủ dự án | |
 | 10 | Pull Request | Chưa làm | link PR |
 
 ## Đồng bộ công cụ
