@@ -1,0 +1,40 @@
+# Tiến độ: Quản lý cụm sân, sân con và môn
+
+- **Slug:** `venues`
+- **Branch:** `feature/venues`
+- **Cập nhật lần cuối:** 2026-11-08
+
+PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
+
+## Các bước
+
+| # | Bước | Trạng thái | Ghi chú |
+| --- | --- | --- | --- |
+| 1 | BA – yêu cầu (bản gọn) | Đã duyệt | 2026-11-08; 6 user story, BR-01..BR-14; Q1–Q12 chốt theo đề xuất mặc định |
+| 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-11-08; design.md: 12 endpoint `/api/admin/*`, migration `venue_sport_status`, sửa khoá dòng `booking.service.ts`, ADR-0003, ADR-0004, câu hỏi TL-1..TL-7; duyệt cùng Q1–Q12 |
+| 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | |
+| 4 | QA – viết test case | Đang làm | |
+| 5 | Backend | Chưa làm | |
+| 6 | Frontend | Chưa làm | |
+| 7 | QA – chạy test | Chưa làm | |
+| 8 | Review code + bảo mật | Chưa làm | |
+| 9 | Nghiệm thu | Chưa làm | |
+| 10 | Pull Request | Chưa làm | link PR |
+
+## Đồng bộ công cụ
+
+Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔNG DÙNG`.
+
+| Tài liệu | Dịch vụ | Trạng thái | Link | Ghi chú |
+| --- | --- | --- | --- | --- |
+| Giao diện | Figma | CHƯA VẼ | | |
+| requirements.md | Google Docs | KHÔNG DÙNG | | |
+| design.md | Google Docs | KHÔNG DÙNG | | |
+
+### Lần dừng gần nhất
+- **Dịch vụ:**
+- **Loại lỗi:**
+- **Thông báo lỗi:**
+- **Thời gian:**
+- **Đã xong:**
+- **Còn lại:**
