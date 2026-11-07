@@ -12,7 +12,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { activeNavItem } from "../nav";
+import { activeNavItem } from "./nav-items";
 import { AdminNav } from "./admin-nav";
 
 /**

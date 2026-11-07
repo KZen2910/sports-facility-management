@@ -1,6 +1,6 @@
 import { AreaGate } from "@/features/auth/components/area-gate";
 import { privateMetadata } from "@/features/auth/server";
-import { AdminShell } from "@/features/venues/components/admin-shell";
+import { AdminShell } from "@/components/layout/admin/admin-shell";
 
 // Chỉ Quản lý (BR-15). AreaGate hiện <Forbidden /> THAY CHO cả khung, nên khách / nhân viên
 // không thấy menu quản trị (AC-01.4).

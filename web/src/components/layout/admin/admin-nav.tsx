@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ADMIN_NAV, isNavItemActive } from "../nav";
+import { ADMIN_NAV, isNavItemActive } from "./nav-items";
 
 const ICONS: Record<string, LucideIcon> = {
   "/admin": LayoutDashboard,
