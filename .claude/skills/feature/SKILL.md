@@ -78,8 +78,8 @@ Chạy cả hai (có thể song song, cả hai chỉ đọc).
 ## Bước 10 – Mở Pull Request (PM)
 1. Push branch `feature/<slug>`.
 2. Mở PR vào `main` theo mẫu `.github/pull_request_template.md`: tóm tắt, link requirements / design / ui-design / test-cases, link Figma (và Google Docs nếu có), kết quả test, kết quả review code và bảo mật, việc còn lại.
-3. Cập nhật `docs/features/README.md` (bảng chức năng) và progress.md (bước 10 + link PR).
-4. Báo người dùng: link PR, việc đã làm, việc còn lại. Nhắc **tự đọc code trong PR trước khi merge**.
+3. Cập nhật `docs/features/README.md` (bảng chức năng), progress.md (bước 10 + link PR), và **trạng thái của bước tương ứng trong `docs/roadmap.md`** (khớp theo slug): `Xong (PR #n)`, hoặc `Chờ giao diện` nếu frontend bị bỏ qua vì chưa có `web/`. Commit vào branch rồi push để thay đổi vào `main` cùng PR.
+4. Báo người dùng: link PR, việc đã làm, việc còn lại, và **bước tiếp theo trong lộ trình** (gợi ý gõ `/buoc tiep` sau khi merge). Nhắc **tự đọc code trong PR trước khi merge**.
 
 ## Khi một agent trả về "DỪNG – <dịch vụ> – <hết lượt | hết phiên>"
 Theo `docs/tool-errors.md` mục 3:

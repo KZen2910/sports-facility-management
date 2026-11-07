@@ -7,6 +7,7 @@ Kế hoạch đầy đủ (chức năng, màn hình, database, lộ trình): @do
 ## Quy trình làm việc
 Làm theo quy trình doanh nghiệp, chi tiết trong `docs/process.md`:
 - **Chế độ gọn, tối ưu cho Frontend / Backend**: tài liệu vừa đủ, thời gian dồn cho code, test và để chủ dự án hiểu code
+- **Lộ trình 15 bước** (thứ tự chức năng, trạng thái, mô tả từng bước): `docs/roadmap.md`. Chủ dự án gọi bằng `/buoc <số>` hoặc `/buoc tiep`
 - Chức năng mới (hoặc làm tiếp chức năng dở): `/feature <mô tả>` → BA (bản gọn) + Tech Lead (API, ERD Mermaid) → ⏸ duyệt 1 lần → Figma (chỉ 5 màn hình chính) → ⏸ → QA viết test case → Backend → Frontend → QA chạy test → Review code + bảo mật → ⏸ nghiệm thu → Pull Request
 - Không làm: mô hình khái niệm, swimlane, ERD draw.io, Google Docs mặc định. Google Docs chỉ khi chủ dự án yêu cầu (`/sync-docs`)
 - Tiến độ từng chức năng: `docs/features/<slug>/progress.md`. Figma / Google Docs hết lượt hoặc hết phiên → dừng và hỏi chủ dự án theo `docs/tool-errors.md`
@@ -21,6 +22,7 @@ Chủ dự án không cần gõ lệnh; tự chọn theo bảng dưới. Với s
 
 | Người dùng nói kiểu | Dùng |
 | --- | --- |
+| "làm bước 3", "làm bước tiếp theo", "đang ở bước nào", `/buoc` | skill `buoc` (lộ trình trong `docs/roadmap.md`) |
 | "làm / thêm / xây chức năng X", "làm màn hình X", "tiếp tục chức năng X" | skill `feature` |
 | "X bị lỗi", "X chạy sai", "sửa issue #12" (chức năng đã có) | skill `bugfix` |
 | "xuất Google Docs", "cập nhật Google Docs", "đã kết nối lại Google" | skill `sync-docs` |

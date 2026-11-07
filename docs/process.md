@@ -76,7 +76,8 @@ Trong Claude Code, tại thư mục gốc dự án:
 
 | Lệnh | Dùng khi |
 | --- | --- |
-| `/feature đăng ký và đăng nhập` | Làm chức năng mới, hoặc làm tiếp chức năng đang dở |
+| `/buoc`, `/buoc tiep`, `/buoc 3` | Xem bảng trạng thái, làm bước tiếp theo, hoặc làm bước số 3 trong `docs/roadmap.md` (**cách dùng chính**) |
+| `/feature đăng ký và đăng nhập` | Làm chức năng ngoài lộ trình, hoặc làm tiếp chức năng đang dở |
 | `/bugfix khách huỷ đơn trước 24 giờ vẫn bị báo lỗi` hoặc `/bugfix #12` | Sửa lỗi |
 | `/sync-docs` hoặc `/sync-docs auth` | Xuất / đồng bộ tài liệu sang Google Docs khi cần chia sẻ (tuỳ chọn) |
 
