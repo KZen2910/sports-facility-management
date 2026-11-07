@@ -82,20 +82,15 @@ beforeAll(async () => {
   }
 });
 
+// Chỉ dọn dẹp, không assert: dọn dữ liệu và đóng kết nối luôn chạy kể cả khi có test đỏ.
+// Kiểm tra log (TC-115) là test cuối file.
 afterAll(async () => {
-  if (!dbReady) return;
-  // TC-115 (BR-05): không lần log nào chứa mật khẩu test, token hay chuỗi băm
-  const logged = consoleSpies
-    .flatMap((spy) => spy.mock.calls)
-    .map((args) => args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))))
-    .join("\n");
-  expect(logged).not.toContain(TEST_PASSWORD);
-  for (const token of seenTokens) expect(logged).not.toContain(token);
-  expect(logged).not.toMatch(/\$2[aby]\$/);
   consoleSpies.forEach((spy) => spy.mockRestore());
-
-  await cleanupTestUsers();
-  await prisma.$disconnect();
+  try {
+    if (dbReady) await cleanupTestUsers();
+  } finally {
+    await prisma.$disconnect();
+  }
 });
 
 describe("POST /api/auth/register – thành công", () => {
@@ -220,7 +215,8 @@ describe("POST /api/auth/register – email đã dùng", () => {
       error: { code: "EMAIL_TAKEN", message: "Email này đã được sử dụng" },
     });
     expect(accessCookie(res)).toBeUndefined();
-    expect(res.text).not.toMatch(/P2002|Unique constraint|users_email_key|prisma|at /i);
+    expect(res.text).not.toMatch(/P2002|Unique constraint|users_email_key|prisma/i);
+    expect(res.text).not.toMatch(/\n\s+at /); // không có dòng stack trace
     expect(await prisma.user.count({ where: { email } })).toBe(1);
   });
 
@@ -281,7 +277,6 @@ describe("POST /api/auth/register – cố chọn vai trò (AC-01.4)", () => {
 
   it("TC-042: id, passwordHash, createdAt trong body bị bỏ qua", async () => {
     const email = uniqueEmail("mass");
-    const before = Date.now();
     const res = await register(
       registerBody({ email, id: 999_999, passwordHash: "$2b$10$abc", createdAt: "2000-01-01" }),
     );
@@ -289,7 +284,9 @@ describe("POST /api/auth/register – cố chọn vai trò (AC-01.4)", () => {
     expect(res.body.data.id).not.toBe(999_999);
     expect((await login(email)).status).toBe(200);
     const row = await prisma.user.findUniqueOrThrow({ where: { email } });
-    expect(row.createdAt.getTime()).toBeGreaterThan(before - 60_000);
+    // createdAt do DB đặt, không lấy "2000-01-01" từ body. Dung sai 1 ngày để không phụ thuộc
+    // múi giờ của máy chạy test và của MySQL.
+    expect(Math.abs(row.createdAt.getTime() - Date.now())).toBeLessThan(24 * 60 * 60 * 1000);
   });
 });
 
@@ -461,5 +458,18 @@ describe("Phân quyền POST /api/bookings (US-05, BR-15)", () => {
     const user = await createUser({ role: Role.STAFF });
     const res = await postBooking(await loginToken(user.email), {});
     expect(res.status).toBe(403);
+  });
+});
+
+// Đặt cuối file: chạy sau mọi test khác trong file (Vitest chạy tuần tự theo thứ tự khai báo).
+describe("Không log bí mật (TC-115, BR-05)", () => {
+  it("không lần log nào chứa mật khẩu test, token hay chuỗi băm", () => {
+    const logged = consoleSpies
+      .flatMap((spy) => spy.mock.calls)
+      .map((args) => args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))))
+      .join("\n");
+    expect(logged).not.toContain(TEST_PASSWORD);
+    for (const token of seenTokens) expect(logged).not.toContain(token);
+    expect(logged).not.toMatch(/\$2[aby]\$/);
   });
 });
