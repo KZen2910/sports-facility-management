@@ -159,14 +159,19 @@ Kiểm tra trong `api/src/config/envSchema.ts` (`parseEnv`), lỗi thì dừng a
 | `NODE_ENV` | **Bắt buộc khai báo** (`development` / `test` / `production`), không còn mặc định – tránh quên đặt production và chạy với cookie không `secure` |
 | `JWT_SECRET` | ≥ 32 ký tự. Khi `production`: không được là chuỗi đã biết (ví dụ giá trị mẫu trong `.env.example`), không được chứa `thay_bang`, `test_only`, `ci_only` |
 | `TRUST_PROXY` | Số lớp proxy (số nguyên ≥ 0). Khi `production`: **bắt buộc khai báo** |
+| `INTERNAL_API_KEY` | Mới (CAO-1). Khoá bí mật dùng chung giữa api và web, ≥ 32 ký tự, **đặt giống nhau ở `api/.env` và `web/.env.local`**. Dev/test: tuỳ chọn (để trống = không tin `x-client-ip`). Khi `production`: **bắt buộc**, không được là chuỗi mẫu (cùng quy tắc với `JWT_SECRET`). Sinh: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `ALLOW_DEMO_SEED` | Mới. `api/prisma/seed.ts` **từ chối chạy khi `NODE_ENV=production`** trừ khi `ALLOW_DEMO_SEED=true` (seed tạo tài khoản demo có mật khẩu công khai) |
 
+- **Rate limit theo IP người dùng khi đi qua server Next (CAO-1):** server Next gọi API thay trình duyệt (rewrites `/api/*`, `GET /api/auth/me` khi render trang riêng tư) nên `req.ip` là IP của server Next; nếu đếm theo `req.ip`, mọi người dùng chung một bộ đếm (một người sai mật khẩu 10 lần khoá đăng nhập của tất cả). Next gửi kèm `x-internal-key: <INTERNAL_API_KEY>` và `x-client-ip: <IP người dùng>`. `clientKey(req)` trong `api/src/middlewares/rateLimit.ts` (là `keyGenerator` của `createRateLimiter`, áp cho `globalLimiter`, `loginLimiter`, `registerLimiter`): **chỉ tin `x-client-ip` khi API có `INTERNAL_API_KEY`, khoá khớp** (so sánh hằng thời gian `timingSafeEqual` trên SHA-256 của hai chuỗi nên không lộ độ dài) **và `x-client-ip` là IP hợp lệ** (`net.isIP`); ngược lại đếm theo `req.ip`. Cả hai nhánh qua `ipKeyGenerator` (IPv6 gom subnet /56). Không log giá trị hai header.
 - `DUMMY_HASH` (mục 2.2) không còn là chuỗi cố định: sinh một lần lúc khởi động bằng `bcrypt.hashSync(..., BCRYPT_ROUNDS)` trong `auth.service.ts`, nên luôn cùng cost với hash thật (thời gian so sánh như nhau).
 - `.env.example` và `.env.test` cập nhật theo bảng trên.
 
 ### 2.12 Checklist deploy (tuần 6)
 Chưa làm trong chức năng này; ghi lại để không sót khi deploy Vercel + Railway.
 - [ ] **Chặn gọi thẳng API** ở domain `*.up.railway.app`: chỉ nhận request đi qua Next `rewrites` (ví dụ proxy thêm header bí mật và API từ chối request thiếu header), để rate limit theo IP và cookie `SameSite=Lax` không bị vòng qua.
+- [ ] **`INTERNAL_API_KEY` giống nhau ở api (Railway) và web (Vercel)**, mới sinh, không dùng lại giá trị dev. API chỉ tin `x-client-ip` khi khoá đúng; sai khoá thì mọi người dùng lại bị gộp chung IP server Next (kiểm bằng cách sai mật khẩu 10 lần từ một máy rồi đăng nhập từ máy khác).
+- [ ] **IP người dùng mà Next gửi trong `x-client-ip` phải tin được**: Vercel tự ghi đè `X-Forwarded-For`; nếu tự host Next thì **bắt buộc có reverse proxy (Nginx, Caddy...) ghi đè `X-Forwarded-For`** bằng IP kết nối thật, không nối thêm giá trị client gửi.
+- [ ] **Kiểm tra gửi `X-Forwarded-For` giả lên bản demo** (ví dụ `curl -H "X-Forwarded-For: 1.2.3.4"` lặp nhiều lần với IP khác nhau): không được lách giới hạn đăng nhập; cũng thử gửi thẳng `x-client-ip` giả tới API không kèm khoá – phải bị bỏ qua.
 - [ ] **Giới hạn đăng nhập sai theo email** (ngoài giới hạn theo IP), chống dò mật khẩu một tài khoản từ nhiều IP.
 - [ ] **Xác nhận `TRUST_PROXY`** đúng số lớp proxy (Railway, cộng Vercel khi đi qua `rewrites`) bằng cách kiểm `req.ip` trên bản demo (log tạm IP, không log token / cookie).
 - [ ] `api/.env` trên server có `NODE_ENV=production` và `JWT_SECRET` **mới sinh** (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`), không dùng lại giá trị dev.

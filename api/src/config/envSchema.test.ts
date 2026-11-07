@@ -6,6 +6,7 @@ import { parseEnv } from "./envSchema";
 
 // Sinh lúc chạy test, không viết chuỗi giống secret thật vào code (để gitleaks không báo nhầm).
 const STRONG_SECRET = randomBytes(32).toString("hex");
+const INTERNAL_KEY = randomBytes(32).toString("hex");
 // Chuỗi mẫu trong api/.env.example
 const EXAMPLE_PLACEHOLDER = "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu";
 
@@ -13,7 +14,12 @@ const base = {
   DATABASE_URL: "mysql://u:p@localhost:3306/db",
   JWT_SECRET: STRONG_SECRET,
 };
-const production = { ...base, NODE_ENV: "production", TRUST_PROXY: "1" };
+const production = {
+  ...base,
+  NODE_ENV: "production",
+  TRUST_PROXY: "1",
+  INTERNAL_API_KEY: INTERNAL_KEY,
+};
 
 const errorsOf = (source: Record<string, string | undefined>) => {
   const r = parseEnv(source);
@@ -90,5 +96,44 @@ describe("parseEnv – production (M-2, M-3)", () => {
     for (const NODE_ENV of ["development", "test"]) {
       expect(parseEnv({ ...base, NODE_ENV, JWT_SECRET: EXAMPLE_PLACEHOLDER }).ok).toBe(true);
     }
+  });
+});
+
+describe("parseEnv – INTERNAL_API_KEY (CAO-1)", () => {
+  it("development / test: không khai báo hoặc để trống vẫn hợp lệ", () => {
+    for (const NODE_ENV of ["development", "test"]) {
+      const r = parseEnv({ ...base, NODE_ENV });
+      expect(r.ok && r.env.INTERNAL_API_KEY).toBeUndefined();
+      expect(parseEnv({ ...base, NODE_ENV, INTERNAL_API_KEY: "" }).ok).toBe(true);
+    }
+  });
+
+  it("ngắn hơn 32 ký tự → lỗi ở mọi môi trường", () => {
+    expect(
+      errorsOf({ ...base, NODE_ENV: "development", INTERNAL_API_KEY: "short" }).some((e) =>
+        e.startsWith("INTERNAL_API_KEY"),
+      ),
+    ).toBe(true);
+  });
+
+  it("production thiếu INTERNAL_API_KEY → lỗi", () => {
+    const { INTERNAL_API_KEY: _omit, ...noKey } = production;
+    expect(errorsOf(noKey).some((e) => e.startsWith("INTERNAL_API_KEY"))).toBe(true);
+    expect(
+      errorsOf({ ...production, INTERNAL_API_KEY: "" }).some((e) =>
+        e.startsWith("INTERNAL_API_KEY"),
+      ),
+    ).toBe(true);
+  });
+
+  it("production dùng chuỗi mẫu → lỗi, thông báo không chứa giá trị", () => {
+    const errors = errorsOf({ ...production, INTERNAL_API_KEY: EXAMPLE_PLACEHOLDER });
+    expect(errors.some((e) => e.startsWith("INTERNAL_API_KEY"))).toBe(true);
+    expect(errors.join(" ")).not.toContain(EXAMPLE_PLACEHOLDER);
+  });
+
+  it("production có khoá mạnh → hợp lệ", () => {
+    const r = parseEnv(production);
+    expect(r.ok && r.env.INTERNAL_API_KEY).toBe(INTERNAL_KEY);
   });
 });
