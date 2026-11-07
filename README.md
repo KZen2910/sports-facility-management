@@ -65,12 +65,14 @@ npm test                        # tất cả, gồm test tích hợp (*.int.test
 Test tích hợp dùng **database riêng** tên kết thúc bằng `_test` (test từ chối chạy nếu không phải), không đụng tới database dev:
 
 ```bash
-# 1. Tạo database test (một lần). Docker:
+# 1. Tạo database test (một lần).
+#    MySQL cài trực tiếp (mẫu dùng cổng 3307, user root):
+mysql -uroot -p -P 3307 -e "CREATE DATABASE IF NOT EXISTS sports_facility_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+#    Hoặc Docker:
 docker compose exec mysql mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS sports_facility_test; GRANT ALL PRIVILEGES ON sports_facility_test.* TO 'sfm'@'%';"
-#    MySQL cài trực tiếp: chạy hai câu lệnh SQL trên bằng tài khoản root
 # 2. Cấu hình và áp migration
 cd api
-cp .env.test.example .env.test  # sửa DATABASE_URL nếu cần
+cp .env.test.example .env.test  # điền mật khẩu vào DATABASE_URL (sửa cổng / user nếu khác)
 npm run test:db:prepare
 npm run test:int
 ```
