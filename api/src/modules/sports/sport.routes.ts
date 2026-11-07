@@ -2,7 +2,7 @@ import { Router } from "express";
 import { Role } from "../../generated/prisma/enums";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
-import { idParamSchema, statusSchema } from "../venues/venue.schema";
+import { idParamSchema, statusSchema } from "../../lib/commonSchemas";
 import * as controller from "./sport.controller";
 import { sportSchema } from "./sport.schema";
 

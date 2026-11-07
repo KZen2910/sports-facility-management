@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import type { IdParam, StatusInput } from "../venues/venue.schema";
+import type { IdParam, StatusInput } from "../../lib/commonSchemas";
 import type { SportInput } from "./sport.schema";
 import * as sportService from "./sport.service";
 

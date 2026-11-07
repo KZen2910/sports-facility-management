@@ -1,17 +1,12 @@
 import { Router } from "express";
 import { Role } from "../../generated/prisma/enums";
+import { idParamSchema, statusSchema } from "../../lib/commonSchemas";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
 import * as courtController from "../courts/court.controller";
 import { courtSchema } from "../courts/court.schema";
 import * as controller from "./venue.controller";
-import {
-  createVenueSchema,
-  idParamSchema,
-  listVenuesQuery,
-  statusSchema,
-  updateVenueSchema,
-} from "./venue.schema";
+import { createVenueSchema, listVenuesQuery, updateVenueSchema } from "./venue.schema";
 
 // /api/admin/venues – quản lý cụm sân (US-02..US-05). Không có route DELETE (BR-07).
 export const adminVenueRouter = Router();

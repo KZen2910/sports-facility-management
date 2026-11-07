@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { idParamSchema, statusSchema } from "../../lib/commonSchemas";
 import {
   VENUE_MESSAGES as M,
+  MAX_PAGE,
   createVenueSchema,
-  idParamSchema,
   listVenuesQuery,
-  statusSchema,
   updateVenueSchema,
 } from "./venue.schema";
 
@@ -200,11 +200,36 @@ describe("listVenuesQuery (TC-063)", () => {
     { page: "-1" },
     { page: "abc" },
     { page: "1.5" },
+    { page: "10001" },
+    { page: "2147483647" },
     { pageSize: "0" },
     { pageSize: "51" },
     { q: "a".repeat(101) },
   ])("%o → lỗi", (query) => {
     expect(listVenuesQuery.safeParse(query).success).toBe(false);
+  });
+});
+
+describe("listVenuesQuery – page tối đa, q chuẩn hoá NFC", () => {
+  it("page = MAX_PAGE hợp lệ; vượt → câu 'Số trang không hợp lệ'", () => {
+    expect(listVenuesQuery.parse({ page: String(MAX_PAGE) }).page).toBe(10000);
+    const r = listVenuesQuery.safeParse({ page: "10001" });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.message).toBe(M.pageInvalid);
+  });
+
+  it("q dạng NFD được chuẩn hoá NFC và cắt khoảng trắng", () => {
+    const nfd = "  Sân Việt  ".normalize("NFD");
+    expect(listVenuesQuery.parse({ q: nfd }).q).toBe("Sân Việt".normalize("NFC"));
+  });
+
+  it("q NFD đếm độ dài theo NFC: 100 chữ 'ệ' (NFD 300 mã) vẫn hợp lệ", () => {
+    const q = "ệ".repeat(100).normalize("NFD");
+    expect(listVenuesQuery.safeParse({ q }).success).toBe(true);
+  });
+
+  it("q chỉ có khoảng trắng → bỏ qua", () => {
+    expect(listVenuesQuery.parse({ q: "   " }).q).toBeUndefined();
   });
 });
 

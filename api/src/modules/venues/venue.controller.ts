@@ -1,11 +1,6 @@
 import type { Request, Response } from "express";
-import type {
-  CreateVenueInput,
-  IdParam,
-  ListVenuesQuery,
-  StatusInput,
-  UpdateVenueInput,
-} from "./venue.schema";
+import type { IdParam, StatusInput } from "../../lib/commonSchemas";
+import type { CreateVenueInput, ListVenuesQuery, UpdateVenueInput } from "./venue.schema";
 import * as venueService from "./venue.service";
 
 // Controller chỉ đọc request đã qua validate và trả response; logic nằm trong service.

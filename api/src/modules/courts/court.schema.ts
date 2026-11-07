@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { nfcText } from "../../lib/zodText";
-import { MAX_INT_ID } from "../venues/venue.schema";
+import { MAX_INT_ID } from "../../lib/commonSchemas";
 
 // Quy tắc dữ liệu sân con (design 2.1, BR-11). Web dùng cùng câu ở web/src/lib/validation/venues.ts.
 

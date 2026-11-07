@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nfcText, optionalNfcText } from "../../lib/zodText";
+import { nfcText, optionalNfcText, toNfc } from "../../lib/zodText";
 import { hhmmToMinutes } from "../../utils/time";
 
 // Quy tắc dữ liệu cụm sân (design 2.1, BR-02..BR-04, ADR-0004). Web dùng cùng quy tắc và cùng câu
@@ -23,8 +23,6 @@ export const VENUE_MESSAGES = {
   statusFilterInvalid: "Bộ lọc trạng thái không hợp lệ",
   pageInvalid: "Số trang không hợp lệ",
   pageSizeInvalid: "Số dòng mỗi trang cần từ 1 đến 50",
-  idInvalid: "Mã không hợp lệ",
-  isActiveInvalid: "Trạng thái không hợp lệ",
 } as const;
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -32,8 +30,8 @@ export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const OPEN_TIME_PATTERN = /^(?:(?:[01]\d|2[0-2]):(?:00|30)|23:00)$/;
 export const CLOSE_TIME_PATTERN = /^(?:(?:0[1-9]|1\d|2[0-3]):(?:00|30)|24:00)$/;
 const MIN_OPEN_MINUTES = 60;
-// Giới hạn kiểu INT của MySQL: mã lớn hơn không thể tồn tại, trả 400 thay vì để Prisma báo lỗi
-export const MAX_INT_ID = 2_147_483_647;
+// Số trang tối đa: chặn OFFSET quá lớn làm MySQL quét nhiều dòng vô ích (review bảo mật L3)
+export const MAX_PAGE = 10_000;
 
 // Slug: trim + chữ thường rồi mới kiểm (BR-03). Sai kiểu → câu sai định dạng.
 const slugSchema = z
@@ -110,10 +108,11 @@ export const VENUE_STATUS_FILTERS = ["all", "active", "inactive"] as const;
 
 // Query của GET /api/admin/venues (design 2.1). Giá trị đã ép kiểu nằm ở req.validated.query.
 export const listVenuesQuery = z.object({
+  // NFC + trim trước khi kiểm độ dài và tìm, để từ khoá gõ dạng NFD vẫn khớp tên đã lưu NFC
   q: z
     .string({ error: VENUE_MESSAGES.queryTooLong })
-    .trim()
-    .max(100, VENUE_MESSAGES.queryTooLong)
+    .transform(toNfc)
+    .pipe(z.string().max(100, VENUE_MESSAGES.queryTooLong))
     .optional()
     .transform((v) => (v === "" ? undefined : v)),
   status: z
@@ -123,7 +122,7 @@ export const listVenuesQuery = z.object({
     .number({ error: VENUE_MESSAGES.pageInvalid })
     .int(VENUE_MESSAGES.pageInvalid)
     .min(1, VENUE_MESSAGES.pageInvalid)
-    .max(MAX_INT_ID, VENUE_MESSAGES.pageInvalid)
+    .max(MAX_PAGE, VENUE_MESSAGES.pageInvalid)
     .default(1),
   pageSize: z.coerce
     .number({ error: VENUE_MESSAGES.pageSizeInvalid })
@@ -133,22 +132,6 @@ export const listVenuesQuery = z.object({
     .default(20),
 });
 
-// `:id` trên đường dẫn của mọi route quản trị (cụm, sân con, môn).
-export const idParamSchema = z.object({
-  id: z.coerce
-    .number({ error: VENUE_MESSAGES.idInvalid })
-    .int(VENUE_MESSAGES.idInvalid)
-    .positive(VENUE_MESSAGES.idInvalid)
-    .max(MAX_INT_ID, VENUE_MESSAGES.idInvalid),
-});
-
-// Body của các route /status (cụm, sân con, môn). Chỉ nhận boolean thật, không nhận "false", 0.
-export const statusSchema = z.object({
-  isActive: z.boolean({ error: VENUE_MESSAGES.isActiveInvalid }),
-});
-
 export type CreateVenueInput = z.infer<typeof createVenueSchema>;
 export type UpdateVenueInput = z.infer<typeof updateVenueSchema>;
 export type ListVenuesQuery = z.infer<typeof listVenuesQuery>;
-export type IdParam = z.infer<typeof idParamSchema>;
-export type StatusInput = z.infer<typeof statusSchema>;
