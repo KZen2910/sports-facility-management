@@ -2,7 +2,8 @@
 
 - **Slug:** `auth`
 - **Yêu cầu:** [requirements.md](requirements.md) (đã duyệt 2026-11-06) · **Thiết kế:** [design.md](design.md) (D-1, D-2, D-3 được chấp nhận)
-- **Lần chạy gần nhất:** 2026-11-07, branch `feature/auth` (sau commit 1cdb6d5 + test mới `auth.flow.test.ts`), QA. Lint, typecheck pass; `npm test` 185/185 test pass (gồm 40 test MySQL trong `auth.int.test.ts`). 141 test case: 101 Pass, 3 Fail (TC-130, TC-147, TC-148), 7 Thủ công chờ nghiệm thu, 30 Hoãn chờ `web/`. 4 bug mức Thấp, không có bug Cao / Trung bình.
+- **Lần chạy gần nhất:** 2026-11-07, branch `feature/auth-ui` (sau commit 503f295 + 3 file test QA thêm ở `web/`), QA. `web/`: lint, typecheck, build pass, `npm test` 258/258 (158 cũ + 100 QA thêm). `api/`: typecheck pass, `npm test` 217/217 (gồm test MySQL). 141 test case: **125 Pass, 0 Fail, 16 Thủ công chờ nghiệm thu** (7 phía API + 9 giao diện), không còn Hoãn. Không có bug mới; BUG-01..03 đã sửa (test hồi quy pass, TC-130, TC-147, TC-148 chuyển Pass), BUG-04 đã chốt tài liệu.
+- **Lần chạy trước:** 2026-11-07, branch `feature/auth` (commit 1cdb6d5): 185/185 test API; 101 Pass, 3 Fail (TC-130, TC-147, TC-148), 7 Thủ công, 30 Hoãn chờ `web/`.
 
 ## Quy ước
 
@@ -13,7 +14,7 @@
 | **Unit** | Gọi thẳng hàm / schema, không cần DB | `api/src/modules/auth/auth.schema.test.ts` (S), `auth.token.test.ts` (T), `auth.service.test.ts` (SV, mock Prisma) |
 | **Tích hợp API** | Vitest + Supertest gọi `app`, DB MySQL test thật | `api/src/modules/auth/auth.test.ts` (I), `api/src/middlewares/auth.test.ts` (M), `api/src/modules/auth/auth.rateLimit.test.ts` (R – app Express riêng dùng `createAuthLimiter`) |
 | **Thủ công** | Kiểm bằng Postman collection `docs/api/sports-facility.postman_collection.json`, thư mục **Xác thực (tuần 1)** (request Đăng ký / Đăng nhập / Đăng xuất / Tôi là ai – developer thêm khi làm BE-7), tài khoản demo trong `docs/api/README.md` | – |
-| **Hoãn – chờ web/** | Test giao diện; `web/` chưa khởi tạo (FE-0). Khi có `web/`: unit cho `lib/roles.ts`, `lib/validation/auth.ts`; phần còn lại thử tay trên trình duyệt | `web/src/lib/*.test.ts` hoặc Thủ công |
+| **Giao diện** (trước đây "Hoãn – chờ web/") | Unit Vitest trong `web/` cho hàm thuần, proxy và lớp server (`getCurrentUser`, `getAreaAccess`, page `/login`, `/register`); kiểm HTTP qua web dev server; phần còn lại thử tay trên trình duyệt | `web/src/**/*.test.ts` hoặc Thủ công |
 
 **Dữ liệu dùng chung trong test tích hợp:** mỗi test tạo user riêng với email duy nhất (ví dụ `qa-<uuid>@test.local`), mật khẩu hợp lệ `abcd1234`; user STAFF / ADMIN tạo thẳng bằng Prisma (mật khẩu băm bcrypt). Dọn dữ liệu sau mỗi test.
 
@@ -167,7 +168,7 @@
 | TC-127 | BR-10 (bộ đếm riêng) | App riêng gắn 2 limiter `limit: 1` cho `/login` và `/register`; gọi `/login` 2 lần rồi `/register` 1 lần | `/login` lần 2 `429`; `/register` vẫn `200` | `auth.rateLimit.test.ts` | Pass |
 | TC-128 | D-3 (`TRUST_PROXY=0`) | App riêng `app.set("trust proxy", 0)` + limiter `limit: 1`; gửi 2 request với `X-Forwarded-For` khác nhau | Lần 2 vẫn `429` (không lách giới hạn bằng header giả) | `auth.rateLimit.test.ts` | Pass |
 | TC-129 | D-3 | Đọc env khi thiếu `TRUST_PROXY`; khi `TRUST_PROXY=-1` hoặc `abc` | Thiếu → `0`; giá trị sai → app dừng với thông báo lỗi biến môi trường | Thủ công (chạy `npm run dev` với giá trị sai) | Thủ công – chờ nghiệm thu |
-| TC-130 | D-3 (limiter chung JSON) | Postman Runner gọi **Hệ thống → Health check** 301 lần với `NODE_ENV=development` | Lần 301 `429` dạng JSON `{ error: { code: "TOO_MANY_REQUESTS", message: <tiếng Việt> } }`, không phải chuỗi mặc định của thư viện | Thủ công | **Fail** – BUG-02 (đọc code; xác nhận bằng Postman khi nghiệm thu) |
+| TC-130 | D-3 (limiter chung JSON) | Postman Runner gọi **Hệ thống → Health check** 301 lần với `NODE_ENV=development` | Lần 301 `429` dạng JSON `{ error: { code: "TOO_MANY_REQUESTS", message: <tiếng Việt> } }`, không phải chuỗi mặc định của thư viện | `auth.rateLimit.test.ts` (BUG-02, câu chữ) + Thủ công | Pass (BUG-02 đã sửa, test hồi quy pass; đếm 301 lần bằng Postman vẫn để nghiệm thu) |
 | TC-131 | BR-10 (nới khi test) | Trong `auth.test.ts` gọi đăng nhập 20 lần liên tiếp | Không lần nào `429` | `auth.flow.test.ts`, `auth.int.test.ts` (MySQL) | Pass |
 
 ### 11. Bảo mật chung (BR-05, BR-14, BR-16)
@@ -180,8 +181,8 @@
 | TC-143 | Thiết kế 5 (CORS) | `POST /api/auth/login` với `Origin: https://evil.example`; với `Origin: http://localhost:3000` | Evil: không có `Access-Control-Allow-Origin`; localhost: có `Access-Control-Allow-Origin: http://localhost:3000` và `Access-Control-Allow-Credentials: true` | `auth.http.test.ts` | Pass |
 | TC-144 | Bảo mật header | Gọi bất kỳ route `/api/auth/*` | Không có `X-Powered-By`; có header Helmet (ví dụ `X-Content-Type-Options: nosniff`) | `auth.http.test.ts` | Pass |
 | TC-145 | XSS lưu trữ | Đăng ký với `name: "<script>alert(1)</script>"` | `201`; `Content-Type: application/json`; `name` trả về đúng nguyên văn (API không render HTML; frontend phải escape – kiểm ở TC-229) | `auth.flow.test.ts`, `auth.int.test.ts` (MySQL) | Pass |
-| TC-147 | BR-13, BR-16 (QA thêm khi chạy test) | `POST /api/auth/login` body JSON hợp lệ nhưng header `Content-Type: application/json; charset=latin1`; lần 2 header `Content-Encoding: br` với body không nén | `4xx` (`400` hoặc `415`) dạng `{ error }` tiếng Việt, không `500`, không ghi log lỗi hệ thống | Thủ công (Postman **Xác thực → Đăng nhập**, sửa header) | **Fail** – BUG-01 |
-| TC-148 | BR-18, AC-04.4 (QA thêm, biên song song) | Tài khoản bị xoá **giữa** lúc `requireAuth` tra DB (còn) và lúc `getMe` tra DB (đã mất). Tái hiện bằng Prisma giả: `findUnique` lần 1 trả user, lần 2 trả `null`, gọi `GET /api/auth/me` với token hợp lệ | `401 SESSION_EXPIRED` **và** `Set-Cookie` xoá `access_token` (như TC-089) | Thủ công (tái hiện bằng script Vitest giả lập, không commit vì sẽ đỏ) | **Fail** – BUG-03 |
+| TC-147 | BR-13, BR-16 (QA thêm khi chạy test) | `POST /api/auth/login` body JSON hợp lệ nhưng header `Content-Type: application/json; charset=latin1`; lần 2 header `Content-Encoding: br` với body không nén | `4xx` (`400` hoặc `415`) dạng `{ error }` tiếng Việt, không `500`, không ghi log lỗi hệ thống | `auth.http.test.ts` (3 test BUG-01) | Pass (BUG-01 đã sửa: `415` / `4xx`, không `500`) |
+| TC-148 | BR-18, AC-04.4 (QA thêm, biên song song) | Tài khoản bị xoá **giữa** lúc `requireAuth` tra DB (còn) và lúc `getMe` tra DB (đã mất). Tái hiện bằng Prisma giả: `findUnique` lần 1 trả user, lần 2 trả `null`, gọi `GET /api/auth/me` với token hợp lệ | `401 SESSION_EXPIRED` **và** `Set-Cookie` xoá `access_token` (như TC-089) | `auth.flow.test.ts` (BUG-03) | Pass (BUG-03 đã sửa: có `Set-Cookie` xoá cookie) |
 | TC-146 | Sai method | `GET /api/auth/login`, `GET /api/auth/logout` | `404 NOT_FOUND` dạng JSON, không làm gì phiên | `auth.http.test.ts` | Pass |
 
 ### 12. Dữ liệu mẫu (BR-06, thiết kế 2.8)
@@ -192,42 +193,42 @@
 | TC-151 | Thiết kế 2.8 | Đổi `password_hash` của `customer@demo.local` trong Prisma Studio; chạy lại seed; đăng nhập `Demo@12345` | `200` (seed đặt lại mật khẩu demo); chạy seed nhiều lần không tạo trùng user | Thủ công | Thủ công – chờ nghiệm thu |
 | TC-152 | BR-06, BE-9 | Đọc `README.md` và `api/.env.example` | README có bảng 3 tài khoản thử, mật khẩu, lệnh `npm run db:seed`, ghi chú chỉ dùng demo; `.env.example` có `TRUST_PROXY=0` | Thủ công (review) | Pass (QA review 2026-11-07: README có bảng 3 tài khoản, `Demo@12345`, `npm run db:seed`, ghi chú chỉ dùng demo; `api/.env.example` có `TRUST_PROXY=0`) |
 
-### 13. Giao diện (Hoãn – chờ web/)
+### 13. Giao diện (`web/`, chạy 2026-11-07 trên branch `feature/auth-ui`)
 
-Tất cả test case dưới đây phụ thuộc FE-0 (khởi tạo `web/`). Thử tay với 3 tài khoản demo trên Chrome; các hàm thuần (`roles.ts`, schema form) viết unit test nếu `web/` có Vitest.
+Cách kiểm: unit test Vitest trong `web/` (cột "Tự động?"), gọi HTTP qua web dev server `http://localhost:3000` (rewrites → API `:5000`, DB dev đã seed) bằng `curl` với cookie thật, và đọc code. **Pass** = QA đã xác nhận kết quả mong đợi chính bằng test tự động hoặc HTTP. **Thủ công – chờ nghiệm thu** = cần nhìn / thao tác trên trình duyệt mà QA không có trình duyệt để tự xác nhận (cột kết quả ghi rõ Frontend đã thử tay hay chưa).
 
 | Mã | Tiêu chí | Bước thực hiện | Kết quả mong đợi | Tự động? (file test) | Kết quả |
 | --- | --- | --- | --- | --- | --- |
-| TC-200 | AC-01.1 | Chưa đăng nhập, mở `/register`, nhập đúng 5 trường, bấm "Đăng ký" | Toast "Đăng ký thành công"; chuyển `/`; thanh điều hướng hiện họ tên | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-201 | AC-01.1, BR-12 | Chưa đăng nhập mở `/booking/new` → bị chuyển `/login?next=...` → bấm link "Đăng ký" → đăng ký | Sau đăng ký quay về `/booking/new` (xem Q-QA-11) | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-202 | AC-01.2 | Đăng ký bằng `customer@demo.local` và `CUSTOMER@demo.local ` | "Email này đã được sử dụng" ngay dưới ô email; không chuyển trang | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-203 | AC-01.3 | Để trống từng trường bắt buộc; email sai; mật khẩu `abcdefgh`; nhập lại không khớp; SĐT `12345` | Lỗi tiếng Việt dưới đúng ô; tab Network **không** có request `register` | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-204 | BR-13 | So sánh quy tắc và câu thông báo `web/src/lib/validation/auth.ts` với `api/src/modules/auth/auth.schema.ts` (chạy cùng bộ dữ liệu TC-012..TC-026 qua cả hai schema) | Cùng kết quả hợp lệ / không hợp lệ, cùng câu thông báo | Hoãn – chờ web/ (Unit `web/src/lib/validation/auth.test.ts`) | Hoãn – chờ web/ |
-| TC-205 | AC-01.5, BR-11 | Đăng nhập lần lượt 3 vai trò rồi mở `/register` | Khách → `/`; Nhân viên → `/staff`; Quản lý → `/admin`; không thấy form | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-206 | AC-01.6 | Bấm "Đăng ký" 2 lần thật nhanh (hoặc throttle mạng "Slow 3G") | Nút bị khoá + spinner sau lần 1; Network chỉ 1 request; DB 1 tài khoản | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-207 | AC-02.1 | Đăng nhập `customer@demo.local` ở `/login` | Chuyển `/`; thanh điều hướng hiện họ tên | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-208 | AC-02.2 | Đăng nhập `staff@demo.local` | Chuyển `/staff` | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-209 | AC-02.3 | Đăng nhập `admin@demo.local` | Chuyển `/admin` | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-210 | AC-02.4 | Đăng nhập sai mật khẩu; rồi email không tồn tại | Cùng câu "Email hoặc mật khẩu không đúng"; ô mật khẩu bị xoá trắng; ô email giữ nguyên | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-211 | AC-02.6 | Bỏ trống email / mật khẩu; email `abc` | Lỗi dưới ô tương ứng; Network không có request `login` | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-212 | AC-02.7 | Đăng nhập 11 lần trong 15 phút (`NODE_ENV=development`) | Lần 11 hiện banner "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút" | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-213 | AC-02.8 | Đã đăng nhập (3 vai trò) mở `/login` | Chuyển về trang mặc định theo vai trò | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-214 | AC-03.1 | Bấm "Đăng xuất" | Chuyển `/login`; thanh điều hướng hiện "Đăng nhập", "Đăng ký"; DevTools → Cookies không còn `access_token` | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-215 | AC-03.2 | Đăng nhập khách → mở `/account/bookings` → đăng xuất → bấm Back | Không thấy dữ liệu cũ, bị chuyển `/login`; response trang có `Cache-Control: no-store` | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-216 | AC-03.3 | Xoá cookie bằng DevTools (hoặc tắt API) rồi bấm "Đăng xuất" | Vẫn chuyển `/login`, không báo lỗi | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-217 | AC-04.1 | Đăng nhập (3 vai trò); F5; mở tab mới cùng trình duyệt | Vẫn đăng nhập; họ tên + menu đúng vai trò (Khách: Đơn của tôi, Hồ sơ; Nhân viên: Lịch sân hôm nay, Việc của tôi; Quản lý: Tổng quan + khu nhân viên) | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-218 | AC-04.3 | Sửa giá trị cookie `access_token` trong DevTools (giả mạo) rồi mở `/account` | Chuyển `/login?expired=1`, banner "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại" (trường hợp quá 7 ngày: xem Q-QA-10) | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-219 | AC-04.4 | Đăng nhập khách; xoá user trong Prisma Studio; tải lại trang `/account` | Chuyển `/login` | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-220 | AC-05.1, BR-12 | Chưa đăng nhập mở lần lượt `/account`, `/account/bookings`, `/booking/new?courtId=1`, `/staff`, `/staff/tasks`, `/admin`, `/admin/pricing` | Mỗi trang chuyển `/login?next=<đường dẫn + query>`; đăng nhập đúng vai trò xong quay lại đúng trang đó | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-221 | AC-05.2 | Đăng nhập khách mở `/staff`, `/admin` | Trang "Bạn không có quyền truy cập trang này" + nút về `/`; Network không có request lấy dữ liệu khu vực đó | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-222 | AC-05.5, BR-15 | Ma trận: 3 vai trò + chưa đăng nhập × `/`, `/venues`, `/account`, `/account/bookings`, `/booking/new`, `/staff`, `/admin` | Khớp bảng BR-15: Khách vào `/account*`, `/booking/new`, không vào `/staff`, `/admin`; Nhân viên vào `/account`, `/staff`, bị chặn `/booking/new`, `/account/bookings`, `/admin`; Quản lý vào `/account`, `/staff`, `/admin`, bị chặn `/booking/new`, `/account/bookings`; trang công khai ai cũng vào | Hoãn – chờ web/ (Unit `canAccess` trong `web/src/lib/roles.test.ts` + Thủ công) | Hoãn – chờ web/ |
-| TC-223 | BR-12 (open redirect) | `safeNext(next, role)` với `/booking/new` (khách), `//evil.com`, `/\evil.com`, `https://evil.com`, `javascript:alert(1)`, `evil.com`, `""`, `/admin` (khách), `/%2F%2Fevil.com` | Chỉ `/booking/new` cho khách được giữ; mọi trường hợp còn lại trả trang mặc định BR-11 | Hoãn – chờ web/ (Unit `web/src/lib/roles.test.ts`) | Hoãn – chờ web/ |
-| TC-224 | BR-11, BR-12 | Đăng nhập nhân viên từ `/login?next=/admin` | Chuyển `/staff` (next không đúng quyền thì bỏ) | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-225 | BR-11 | `defaultPathFor` cho 3 vai trò | `CUSTOMER → /`, `STAFF → /staff`, `ADMIN → /admin` | Hoãn – chờ web/ (Unit `web/src/lib/roles.test.ts`) | Hoãn – chờ web/ |
-| TC-226 | BR-07 (httpOnly) | Sau đăng nhập, mở Console chạy `document.cookie` | Không chứa `access_token` | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-227 | D-2 | Tab Network khi đăng nhập | Request đi tới `/api/auth/login` cùng domain web (qua rewrites), không gọi thẳng `localhost:5000` | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-228 | Thiết kế 4.2 | Xem `<head>` của `/login`, `/register`; tắt API rồi bấm Đăng nhập | Có title đúng và `robots: noindex`; khi API lỗi / 500 hiện banner lỗi tiếng Việt, nút mở khoá lại | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
-| TC-229 | XSS | Đăng nhập tài khoản ở TC-145 (`name` chứa `<script>`) | Thanh điều hướng hiển thị nguyên văn chuỗi, không chạy script | Hoãn – chờ web/ (Thủ công) | Hoãn – chờ web/ |
+| TC-200 | AC-01.1 | Chưa đăng nhập, mở `/register`, nhập đúng 5 trường, bấm "Đăng ký" | Toast "Đăng ký thành công"; chuyển `/`; thanh điều hướng hiện họ tên | Thủ công | Thủ công – chờ nghiệm thu (FE đã thử đạt; QA kiểm HTTP: `POST /api/auth/register` qua `:3000` → `201` + cookie, sau đó `/account` `200`) |
+| TC-201 | AC-01.1, BR-12 | Chưa đăng nhập mở `/booking/new` → bị chuyển `/login?next=...` → bấm link "Đăng ký" → đăng ký | Sau đăng ký quay về `/booking/new` (Q-QA-11) | `web/src/proxy.test.ts` (chuyển `/login?next=`), `features/auth/components/auth-link.test.ts` (link mang `next`), `lib/roles.test.ts` (`safeNext` giữ `/booking/new` cho khách) + Thủ công | Pass (từng bước logic tự động; FE đã thử tay đạt cả luồng) |
+| TC-202 | AC-01.2 | Đăng ký bằng `customer@demo.local` và `CUSTOMER@demo.local ` | "Email này đã được sử dụng" ngay dưới ô email; không chuyển trang | `features/auth/errors.test.ts` (`409 EMAIL_TAKEN` → lỗi ô `email`) + API TC-030, TC-031 | Pass (FE đã thử tay đạt phần hiển thị) |
+| TC-203 | AC-01.3 | Để trống từng trường bắt buộc; email sai; mật khẩu `abcdefgh`; nhập lại không khớp; SĐT `12345` | Lỗi tiếng Việt dưới đúng ô; tab Network **không** có request `register` | `lib/validation/auth.test.ts` (form trống, từng quy tắc), `lib/validation/auth.parity.test.ts` | Pass (schema; React Hook Form không gọi `onSubmit` khi schema lỗi; FE đã thử tay đạt phần Network) |
+| TC-204 | BR-13 | Chạy cùng bộ dữ liệu TC-009..TC-026, TC-043, TC-060..TC-063 qua schema web và schema API | Cùng kết quả hợp lệ / không hợp lệ, cùng giá trị sau parse, cùng câu thông báo từng ô | `web/src/lib/validation/auth.parity.test.ts` (**QA thêm**, 68 test, nạp thẳng `api/src/modules/auth/auth.schema.ts`; tự bỏ qua khi thiếu `api/node_modules` như job CI `web`), `lib/validation/auth.test.ts` | Pass |
+| TC-205 | AC-01.5, BR-11 | Đăng nhập lần lượt 3 vai trò rồi mở `/register` | Khách → `/`; Nhân viên → `/staff`; Quản lý → `/admin`; không thấy form | `web/src/features/auth/server.test.ts` (**QA thêm**) + HTTP | Pass (curl với cookie 3 tài khoản demo: `/register` → `307` tới `/`, `/staff`, `/admin`; chuyển ở server nên không render form; chưa đăng nhập `/register` → `200`) |
+| TC-206 | AC-01.6 | Bấm "Đăng ký" 2 lần thật nhanh (hoặc throttle mạng "Slow 3G") | Nút bị khoá + spinner sau lần 1; Network chỉ 1 request; DB 1 tài khoản | Thủ công | Thủ công – chờ nghiệm thu (chưa ai thử. Đọc code: nút `disabled` khi `isPending` / `isSuccess` + chặn trong `onSubmit`; nếu vẫn lọt 2 request thì API chỉ tạo 1 tài khoản, TC-033) |
+| TC-207 | AC-02.1 | Đăng nhập `customer@demo.local` ở `/login` | Chuyển `/`; thanh điều hướng hiện họ tên | `lib/roles.test.ts` (`defaultPathFor`, `safeNext`) + Thủ công | Thủ công – chờ nghiệm thu (FE đã thử đạt; QA kiểm HTTP: đăng nhập qua `:3000` → `200`, `role = CUSTOMER`) |
+| TC-208 | AC-02.2 | Đăng nhập `staff@demo.local` | Chuyển `/staff` | như TC-207 | Thủ công – chờ nghiệm thu (FE đã thử đạt; HTTP `200`, `role = STAFF`) |
+| TC-209 | AC-02.3 | Đăng nhập `admin@demo.local` | Chuyển `/admin` | như TC-207 | Thủ công – chờ nghiệm thu (FE đã thử đạt; HTTP `200`, `role = ADMIN`) |
+| TC-210 | AC-02.4 | Đăng nhập sai mật khẩu; rồi email không tồn tại | Cùng câu "Email hoặc mật khẩu không đúng"; ô mật khẩu bị xoá trắng; ô email giữ nguyên | `features/auth/errors.test.ts` (câu chung) + Thủ công | Thủ công – chờ nghiệm thu (câu thông báo Pass tự động; xoá ô mật khẩu FE đã thử đạt, code `resetField("password")`) |
+| TC-211 | AC-02.6 | Bỏ trống email / mật khẩu; email `abc` | Lỗi dưới ô tương ứng; Network không có request `login` | `lib/validation/auth.test.ts`, `lib/validation/auth.parity.test.ts` | Pass (schema; FE đã thử tay đạt phần hiển thị và Network) |
+| TC-212 | AC-02.7 | Đăng nhập 11 lần trong 15 phút (`NODE_ENV=development`) | Lần 11 hiện banner "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút" | `features/auth/errors.test.ts` (`429` → banner đúng câu) + HTTP | Pass (QA: 10 lần `customer@demo.local` sai mật khẩu qua `:3000/api/auth/login` → `401` × 10; lần 11 mật khẩu **đúng** → `429 TOO_MANY_REQUESTS` đúng câu. Banner trên trình duyệt chưa nhìn tận mắt) |
+| TC-213 | AC-02.8 | Đã đăng nhập (3 vai trò) mở `/login` | Chuyển về trang mặc định theo vai trò | `features/auth/server.test.ts` (**QA thêm**) + HTTP | Pass (curl: `/login` → `307` tới `/`, `/staff`, `/admin`) |
+| TC-214 | AC-03.1 | Bấm "Đăng xuất" | Chuyển `/login`; thanh điều hướng hiện "Đăng nhập", "Đăng ký"; DevTools → Cookies không còn `access_token` | Thủ công | Thủ công – chờ nghiệm thu (FE đã thử đạt; phần API TC-070, TC-071 Pass) |
+| TC-215 | AC-03.2 | Đăng nhập khách → mở `/account/bookings` → đăng xuất → bấm Back | Không thấy dữ liệu cũ, bị chuyển `/login`; response trang có `Cache-Control: no-store` | Thủ công + HTTP | Thủ công – chờ nghiệm thu (FE đã thử đạt nút Back; QA kiểm HTTP: `/account`, `/account/bookings` có `Cache-Control: no-store`, kể cả response `307`) |
+| TC-216 | AC-03.3 | Xoá cookie bằng DevTools (hoặc tắt API) rồi bấm "Đăng xuất" | Vẫn chuyển `/login`, không báo lỗi | HTTP + đọc code | Pass (`POST /api/auth/logout` qua `:3000` không cookie → `204`. Tắt API: `useLogout` bắt mọi lỗi trong `mutationFn` và luôn `window.location.assign("/login")` ở `onSettled`. QA chưa bấm nút trên trình duyệt) |
+| TC-217 | AC-04.1 | Đăng nhập (3 vai trò); F5; mở tab mới cùng trình duyệt | Vẫn đăng nhập; họ tên + menu đúng vai trò (Khách: Đơn của tôi, Hồ sơ; Nhân viên: Lịch sân hôm nay, Việc của tôi; Quản lý: Tổng quan + khu nhân viên) | `features/auth/nav.test.ts` (menu theo vai trò) + HTTP | Pass (request mới cùng cookie: `/api/auth/me` trả đúng họ tên + vai trò cả 3 tài khoản, `/account` và `/` `200`. Menu hiển thị: FE đã thử đạt) |
+| TC-218 | AC-04.3 (**sửa theo Q-QA-10**) | Sửa giá trị cookie `access_token` trong DevTools (giả mạo) rồi mở `/account` | Bị coi là chưa đăng nhập: chuyển `/login?next=%2Faccount`, **không** có `?expired=1`, **không** có banner hết hạn; `/login` hiện form bình thường. Phiên quá 7 ngày: trình duyệt tự xoá cookie, xử lý như chưa đăng nhập (Q-QA-10) | `features/auth/server.test.ts` (**QA thêm**) + HTTP | Pass (curl cookie `access_token=forged`: `/account` → `307 /login?next=%2Faccount`; `/login` `200`, có form, không có chữ "hết hạn"; `/api/auth/me` qua rewrites trả `401 SESSION_EXPIRED` + `Set-Cookie` xoá cookie, nên header phía trình duyệt dọn cookie hỏng) |
+| TC-219 | AC-04.4 | Đăng nhập khách; xoá user trong Prisma Studio; tải lại trang `/account` | Chuyển `/login` | `features/auth/server.test.ts` (**QA thêm**) + HTTP | Pass (QA đăng ký `qa-tc219-...@test.local` qua `:3000`, `/account` `200`; xoá user bằng Prisma; `/account` → `307 /login?next=%2Faccount`; `/api/auth/me` → `401 SESSION_EXPIRED` + xoá cookie) |
+| TC-220 | AC-05.1, BR-12 | Chưa đăng nhập mở lần lượt `/account`, `/account/bookings`, `/booking/new?courtId=1`, `/staff`, `/staff/tasks`, `/admin`, `/admin/pricing` | Mỗi trang chuyển `/login?next=<đường dẫn + query>`; đăng nhập đúng vai trò xong quay lại đúng trang đó | `web/src/proxy.test.ts` (**QA thêm**), `lib/roles.test.ts` (`safeNext`) + Thủ công | Pass (FE đã thử tay đạt phần quay lại) |
+| TC-221 | AC-05.2 | Đăng nhập khách mở `/staff`, `/admin` | Trang "Bạn không có quyền truy cập trang này" + nút về `/`; Network không có request lấy dữ liệu khu vực đó | `features/auth/server.test.ts` (**QA thêm**: chỉ gọi `/me` 1 lần) + HTTP | Pass (curl khách `/staff`, nhân viên `/admin`: có câu "Bạn không có quyền truy cập trang này". Status HTTP là `200`, không phải `403`; requirements không quy định nên không tính bug) |
+| TC-222 | AC-05.5, BR-15 | Ma trận: 3 vai trò + chưa đăng nhập × `/`, `/venues`, `/account`, `/account/bookings`, `/booking/new`, `/staff`, `/admin` | Khớp bảng BR-15: Khách vào `/account*`, `/booking/new`, không vào `/staff`, `/admin`; Nhân viên vào `/account`, `/staff`, bị chặn `/booking/new`, `/account/bookings`, `/admin`; Quản lý vào `/account`, `/staff`, `/admin`, bị chặn `/booking/new`, `/account/bookings`; trang công khai ai cũng vào | `lib/roles.test.ts` (`canAccess`), `features/auth/server.test.ts` (`getAreaAccess`) + HTTP | Pass (FE đã thử tay đạt) |
+| TC-223 | BR-12 (open redirect) | `safeNext(next, role)` với `/booking/new` (khách), `//evil.com`, `/\evil.com`, `https://evil.com`, `javascript:alert(1)`, `evil.com`, `""`, `/admin` (khách), `/%2F%2Fevil.com` | Chỉ `/booking/new` cho khách được giữ; mọi trường hợp còn lại trả trang mặc định BR-11 | `web/src/lib/roles.test.ts` | Pass |
+| TC-224 | BR-11, BR-12 | Đăng nhập nhân viên từ `/login?next=/admin` | Chuyển `/staff` (next không đúng quyền thì bỏ) | `lib/roles.test.ts` + Thủ công | Pass (FE đã thử tay đạt) |
+| TC-225 | BR-11 | `defaultPathFor` cho 3 vai trò | `CUSTOMER → /`, `STAFF → /staff`, `ADMIN → /admin` | `web/src/lib/roles.test.ts` | Pass |
+| TC-226 | BR-07 (httpOnly) | Sau đăng nhập, mở Console chạy `document.cookie` | Không chứa `access_token` | HTTP + Thủ công | Pass (cookie nhận qua rewrites `:3000` có cờ `HttpOnly`, `Path=/`; FE đã thử `document.cookie` đạt) |
+| TC-227 | D-2 | Tab Network khi đăng nhập | Request đi tới `/api/auth/login` cùng domain web (qua rewrites), không gọi thẳng `localhost:5000` | `lib/api.test.ts` (gọi đường dẫn tương đối) + HTTP | Pass (đăng nhập qua `http://localhost:3000/api/auth/login` chạy; FE đã thử Network đạt) |
+| TC-228 | Thiết kế 4.2 | Xem `<head>` của `/login`, `/register`; tắt API rồi bấm Đăng nhập | Có title đúng và `robots: noindex`; khi API lỗi / 500 hiện banner lỗi tiếng Việt, nút mở khoá lại | `features/auth/errors.test.ts`, `features/auth/server.test.ts` (API lỗi vẫn hiện form) + HTTP | Pass (title "Đăng nhập \| Đặt Sân Thể Thao", "Đăng ký tài khoản \| Đặt Sân Thể Thao"; `<meta name="robots" content="noindex, nofollow">`; FE đã thử tắt API đạt) |
+| TC-229 | XSS | Đăng nhập tài khoản ở TC-145 (`name` chứa `<script>`) | Thanh điều hướng hiển thị nguyên văn chuỗi, không chạy script | Thủ công | Thủ công – chờ nghiệm thu (FE đã thử đạt; code render `{user.name}` qua React, không có `dangerouslySetInnerHTML` trong `web/src`) |
 
 ## Tổng hợp
 
@@ -242,16 +243,25 @@ Tất cả test case dưới đây phụ thuộc FE-0 (khởi tạo `web/`). Th�
 
 Ghi chú đếm: test case ghi "Unit + Tích hợp API" (TC-022, TC-060) tính vào Tích hợp API; TC-123 tính Unit. Trong nhóm Giao diện có 4 test case dự kiến tự động bằng unit test ở `web/` (TC-204, TC-222, TC-223, TC-225), còn lại thử tay. Bảng trên là kế hoạch ban đầu (139 test case); khi chạy test QA thêm TC-147, TC-148 (bảo mật / biên, Thủ công) → **141**.
 
-### Kết quả lần chạy 2026-11-07
+### Kết quả lần chạy 2026-11-07 (lần 2, branch `feature/auth-ui`)
 
-| Nhóm | Pass | Fail | Thủ công – chờ nghiệm thu | Hoãn – chờ web/ | Cộng |
-| --- | --- | --- | --- | --- | --- |
-| Thành công | 26 | – | 2 (TC-150, TC-151) | – | 28 |
-| Lỗi / dữ liệu sai | 29 | – | – | – | 29 |
-| Biên / đồng thời / giới hạn | 15 | 2 (TC-130, TC-148) | 4 (TC-124, TC-125, TC-126, TC-129) | – | 20 + 1 |
-| Bảo mật / phân quyền | 31 | 1 (TC-147) | 1 (TC-056) | – | 32 + 1 |
-| Giao diện | – | – | – | 30 | 30 |
-| **Cộng** | **101** | **3** | **7** | **30** | **141** |
+| Nhóm | Pass | Fail | Thủ công – chờ nghiệm thu | Cộng |
+| --- | --- | --- | --- | --- |
+| Thành công | 26 | – | 2 (TC-150, TC-151) | 28 |
+| Lỗi / dữ liệu sai | 29 | – | – | 29 |
+| Biên / đồng thời / giới hạn | 17 (TC-130, TC-148 chuyển Pass) | – | 4 (TC-124, TC-125, TC-126, TC-129) | 21 |
+| Bảo mật / phân quyền | 32 (TC-147 chuyển Pass) | – | 1 (TC-056) | 33 |
+| Giao diện (TC-200..229) | 21 | – | 9 (TC-200, 206, 207, 208, 209, 210, 214, 215, 229) | 30 |
+| **Cộng** | **125** | **0** | **16** | **141** |
+
+Lần 1 (branch `feature/auth`, trước khi có `web/`): 101 Pass, 3 Fail (TC-130, TC-147, TC-148), 7 Thủ công, 30 Hoãn chờ `web/`.
+
+**Ghi chú lần chạy 2 (không tính bug):**
+- QA không có trình duyệt tự động; 9 test case giao diện còn lại cần nhìn / thao tác (toast, chuyển trang phía client, xoá ô mật khẩu, nút Back, bấm đúp, XSS hiển thị). Frontend đã thử tay đạt 8/9; **TC-206 chưa ai thử**.
+- TC-212 làm lộ trạng thái giới hạn đăng nhập của API dev (bộ đếm trong bộ nhớ, theo IP `localhost`): sau khi chạy, đăng nhập từ máy này bị `429` tới khi hết 15 phút hoặc khởi động lại API.
+- TC-218, TC-219: khi layout server nhận `401` thì chuyển `/login` nhưng không xoá được cookie hỏng (server component không đặt cookie được; `Set-Cookie` của API ở lời gọi server-to-server không tới trình duyệt). Cookie hỏng được dọn khi header gọi `/api/auth/me` từ trình duyệt (qua rewrites, có `Set-Cookie` xoá). Không gây vòng lặp chuyển trang (proxy chỉ chặn 4 khu vực, `/login` không qua proxy).
+- TC-221: trang "không có quyền" trả HTTP `200`; requirements không quy định mã, ghi nhận để Tech Lead cân nhắc `403` nếu muốn.
+- TC-206 (đọc code): `onSubmit` chặn bằng `registerUser.isPending` đọc từ lần render trước; hai lần submit trong cùng một khung (trước khi React render lại) vẫn có thể lọt qua chặn này. Thực tế nút đã `disabled` ngay sau render kế tiếp và API chống tạo trùng (TC-033), nên chỉ cần kiểm khi nghiệm thu.
 
 Test tự động tương ứng (cột "Tự động?" đã ghi file thật):
 
@@ -265,6 +275,13 @@ Test tự động tương ứng (cột "Tự động?" đã ghi file thật):
 | `api/src/modules/auth/auth.http.test.ts` | HTTP qua `app`, dừng trước DB | Không | 22 |
 | `api/src/modules/auth/auth.flow.test.ts` (**QA thêm 2026-11-07**) | HTTP qua `app` cả luồng, Prisma giả | Không | 25 |
 | `api/src/modules/auth/auth.int.test.ts` | Tích hợp, MySQL test thật | Có | 40 |
+| `web/src/lib/roles.test.ts` | Unit `defaultPathFor`, `canAccess`, `safeNext` | Không | 67 |
+| `web/src/lib/validation/auth.test.ts` | Unit schema form | Không | 47 |
+| `web/src/lib/validation/auth.parity.test.ts` (**QA thêm lần 2**) | So sánh schema web ↔ API cùng bộ dữ liệu (TC-204) | Không (cần `api/node_modules`, thiếu thì bỏ qua) | 68 |
+| `web/src/proxy.test.ts` (**QA thêm lần 2**) | Unit `proxy` (TC-220) | Không | 11 |
+| `web/src/features/auth/server.test.ts` (**QA thêm lần 2**) | `getCurrentUser`, `getAreaAccess`, page `/login` `/register` với `next/headers`, `next/navigation`, `fetch` giả (TC-205, 213, 218, 219, 221, 222, 228) | Không | 21 |
+| `web/src/features/auth/errors.test.ts`, `nav.test.ts`, `components/auth-link.test.ts` | Unit lỗi form, menu, link `next` | Không | 9 + 6 + 2 |
+| `web/src/lib/api.test.ts`, `format.test.ts` | Unit `apiFetch`, định dạng | Không | 11 + 16 |
 
 `auth.flow.test.ts` phủ lại phần lớn test case tích hợp ở mức HTTP (đăng ký / đăng nhập / đăng xuất / `/me` / phân quyền đặt sân, cookie BR-07, không lộ `passwordHash`, gán cứng `CUSTOMER`, DUMMY_HASH cost 10, TC-115 không log bí mật) để máy không có MySQL vẫn kiểm được. Các hành vi chỉ DB thật mới chứng minh được (unique index khi gọi song song TC-033..035, utf8mb4 TC-007, dữ liệu thật trong bảng TC-005, TC-008, TC-032) chỉ dựa vào `auth.int.test.ts`.
 
@@ -287,35 +304,37 @@ Tiêu chí mơ hồ, mâu thuẫn hoặc không kiểm tra được (viết ở 
 **Ghi chú cho Tech Lead / developer (không phải câu hỏi nghiệp vụ):**
 - ~~`errorHandler` hiện chỉ nhận `AppError`; lỗi của `express.json` sẽ thành 500.~~ Đã xử lý JSON hỏng (400) và body quá lớn (413), TC-027, TC-029 Pass. Còn sót các loại lỗi body-parser khác, xem BUG-01.
 - ~~Repo chưa có cấu hình chạy test tích hợp với DB.~~ Đã có (`vitest.config.mts`, `test/`, `npm run test:db:prepare`, `npm run test:int`).
-- Chưa có khung test cho `web/` (stack không ghi Vitest cho web). Nếu không thêm, TC-204, TC-222, TC-223, TC-225 chuyển sang Thủ công.
+- ~~Chưa có khung test cho `web/`.~~ Đã có Vitest (`web/vitest.config.mts`, môi trường `node`). Chưa có jsdom / Testing Library nên các test case cần render component (TC-206, TC-210 phần xoá ô) vẫn thử tay.
 - Ghi nhận (không phải bug, không lộ bí mật): `src/lib/prisma.ts` bật `log: ["error"]` nên mỗi lần đăng ký trùng email (P2002, đã đổi thành 409 đúng) Prisma vẫn in `prisma:error Invalid prisma.user.create() invocation ... Unique constraint failed` ra stdout (thấy khi chạy TC-033..035). Khi gắn Sentry / pino ở tuần 6 nên cân nhắc tắt log `error` của Prisma hoặc lọc lỗi đã xử lý để log không đầy lỗi giả.
 
 ## Bug
 
-Không có bug mức Cao hoặc Trung bình. Các điểm QA kiểm kỹ theo yêu cầu đều đúng: không lộ `passwordHash` (TC-140, `publicUserSelect` + bỏ `passwordHash` sau login), vai trò gán cứng `CUSTOMER` (TC-040..043), chuẩn hoá số điện thoại (TC-024..026), `DUMMY_HASH` là bcrypt cost 10 thật nên email không tồn tại vẫn tốn cùng thời gian so sánh (TC-055 + test `getRounds`), giới hạn đăng nhập chỉ đếm lần sai và chặn cả lần đúng khi đã chạm giới hạn (Q-QA-08), `errorHandler` trả 400 / 413 cho JSON hỏng / quá lớn, `requireAuth` xoá cookie khi `SESSION_EXPIRED` (trừ trường hợp BUG-03).
+**Lần chạy 2 (2026-11-07, `feature/auth-ui`):** không có bug mới ở `web/` (không có BUG-05). BUG-01, BUG-02, BUG-03 đã được sửa ở bước 8 và có test hồi quy pass (`auth.http.test.ts` 3 test TC-147, `auth.rateLimit.test.ts` TC-130, `auth.flow.test.ts` TC-148). BUG-04 đã chốt ở tài liệu (requirements BR-04 dùng câu của design). Các mô tả bên dưới giữ lại làm lịch sử.
 
-### BUG-01 (Thấp) – Lỗi body-parser ngoài "JSON hỏng" và "quá lớn" trả 500 INTERNAL_ERROR
+Lần chạy 1: không có bug mức Cao hoặc Trung bình. Các điểm QA kiểm kỹ theo yêu cầu đều đúng: không lộ `passwordHash` (TC-140, `publicUserSelect` + bỏ `passwordHash` sau login), vai trò gán cứng `CUSTOMER` (TC-040..043), chuẩn hoá số điện thoại (TC-024..026), `DUMMY_HASH` là bcrypt cost 10 thật nên email không tồn tại vẫn tốn cùng thời gian so sánh (TC-055 + test `getRounds`), giới hạn đăng nhập chỉ đếm lần sai và chặn cả lần đúng khi đã chạm giới hạn (Q-QA-08), `errorHandler` trả 400 / 413 cho JSON hỏng / quá lớn, `requireAuth` xoá cookie khi `SESSION_EXPIRED` (trừ trường hợp BUG-03).
+
+### BUG-01 (Thấp, ĐÃ SỬA) – Lỗi body-parser ngoài "JSON hỏng" và "quá lớn" trả 500 INTERNAL_ERROR
 - **Test case:** TC-147 (liên quan TC-027, BR-13, BR-16)
 - **Bước tái hiện:** `POST http://localhost:5000/api/auth/login`, body `{"email":"a@b.cd","password":"x"}`, header `Content-Type: application/json; charset=latin1`. Hoặc header `Content-Type: application/json` + `Content-Encoding: br` với body không nén.
 - **Mong đợi:** lỗi của client (`400` hoặc `415`) dạng `{ error: { code, message } }` tiếng Việt; không ghi log lỗi hệ thống.
 - **Thực tế:** `500 { error: { code: "INTERNAL_ERROR", message: "Lỗi hệ thống, vui lòng thử lại sau" } }` và `console.error` in lỗi (body-parser ném `type: "charset.unsupported"` / `"encoding.unsupported"`, `status: 415`). Không lộ dữ liệu, nhưng lỗi do client bị tính là lỗi server (sau này sẽ báo nhầm lên Sentry).
 - **File nghi ngờ:** `api/src/middlewares/errorHandler.ts` – chỉ nhận 2 giá trị `type`; design 2.8 gợi ý dựa vào cả `status` (lỗi body-parser có `status` 4xx và `expose: true`).
 
-### BUG-02 (Thấp) – Câu thông báo 429 của giới hạn chung khác câu BA đã chốt
+### BUG-02 (Thấp, ĐÃ SỬA) – Câu thông báo 429 của giới hạn chung khác câu BA đã chốt
 - **Test case:** TC-130 (BR-10, Q-QA-12)
 - **Bước tái hiện:** đọc `GLOBAL_LIMIT.message`; hoặc chạy API `NODE_ENV=development`, Postman Runner **Hệ thống → Health check** 301 lần.
 - **Mong đợi:** `"Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút"` (requirements BR-10, Q-QA-12).
 - **Thực tế:** `"Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau ít phút"`. Định dạng JSON `TOO_MANY_REQUESTS` đã đúng.
 - **File nghi ngờ:** `api/src/modules/auth/auth.rateLimit.ts` dòng `GLOBAL_LIMIT.message`.
 
-### BUG-03 (Thấp) – `/me` trả SESSION_EXPIRED nhưng không xoá cookie khi tài khoản bị xoá ngay sau `requireAuth`
+### BUG-03 (Thấp, ĐÃ SỬA) – `/me` trả SESSION_EXPIRED nhưng không xoá cookie khi tài khoản bị xoá ngay sau `requireAuth`
 - **Test case:** TC-148 (biên của TC-089, BR-18)
 - **Bước tái hiện:** (khó tái hiện tay; tái hiện bằng Vitest) mock `prisma.user.findUnique` lần 1 trả `{ id: 1, role: "CUSTOMER" }`, lần 2 trả `null`; `GET /api/auth/me` với token hợp lệ của user 1.
 - **Mong đợi:** `401 SESSION_EXPIRED` kèm `Set-Cookie: access_token=; Expires=Thu, 01 Jan 1970 ...` như TC-089.
 - **Thực tế:** `401 SESSION_EXPIRED` nhưng **không** có `Set-Cookie`; trình duyệt giữ cookie chết, request sau mới bị xoá ở `requireAuth`. Ảnh hưởng nhỏ (chỉ xảy ra khi xoá tài khoản đúng lúc đang gọi `/me`).
 - **File nghi ngờ:** `api/src/modules/auth/auth.service.ts` (`getMe` ném `sessionExpired()`) và `auth.controller.ts` (`me` không gọi `clearAuthCookie` khi gặp lỗi này).
 
-### BUG-04 (Thấp, lệch tài liệu) – Câu lỗi số điện thoại khác requirements
+### BUG-04 (Thấp, lệch tài liệu, ĐÃ CHỐT) – Câu lỗi số điện thoại khác requirements
 - **Test case:** TC-024 (BR-04)
 - **Bước tái hiện:** `POST /api/auth/register` hợp lệ với `phone: "12345"`.
 - **Mong đợi theo requirements BR-04:** `"Số điện thoại không hợp lệ"`.
@@ -323,7 +342,18 @@ Không có bug mức Cao hoặc Trung bình. Các điểm QA kiểm kỹ theo y�
 - **File nghi ngờ:** `api/src/modules/auth/auth.schema.ts` hoặc `docs/features/auth/requirements.md`. Cần BA / Tech Lead chốt một câu (và `web/` dùng cùng câu, BR-13); TC-024 đang Pass theo design.
 
 ## Kết quả lệnh
-Chạy 2026-11-07 trong `api/` (Windows, Node, MySQL test đã chuẩn bị bằng `npm run test:db:prepare`).
+**Lần 2** – 2026-11-07, branch `feature/auth-ui` (Windows, Node 24, MySQL local cổng 3307):
+```
+web/  npm run lint      → eslint: không lỗi
+web/  npm run typecheck → next typegen ✓, tsc --noEmit: không lỗi
+web/  npm test          → Test Files 10 passed (10) · Tests 258 passed (258)  (158 cũ + 68 parity + 11 proxy + 21 server)
+web/  npm run build     → Compiled successfully; 11 route (/login, /register, /account*, /staff*, /admin, /booking/new động; Proxy bật)
+api/  npm run typecheck → prisma generate ✔, tsc --noEmit + tsconfig.test.json: không lỗi
+api/  npm test          → Test Files 13 passed (13) · Tests 217 passed (217)  (gồm test MySQL)
+```
+Kiểm HTTP: API `npm run dev` (`:5000`, DB dev đã seed) + web dev server có sẵn `http://localhost:3000` (rewrites tới `:5000`), `curl` với cookie thật của 3 tài khoản demo.
+
+**Lần 1** – chạy 2026-11-07 trong `api/` (Windows, Node, MySQL test đã chuẩn bị bằng `npm run test:db:prepare`).
 ```
 npm run typecheck → prisma generate ✔, tsc --noEmit: không lỗi
 npm run lint      → eslint .: không lỗi
@@ -342,7 +372,18 @@ Dùng collection `docs/api/sports-facility.postman_collection.json`, environment
 | TC-125 | **Xác thực → Đăng nhập** ×10 thiếu `password`, rồi 1 lần đúng → 429 | `customer@demo.local` |
 | TC-126 | **Xác thực → Đăng ký** ×6 trong 1 giờ, email khác nhau → lần 6 `429` | – |
 | TC-129 | Chạy `npm run dev` với `TRUST_PROXY=-1` / `abc` → app dừng, báo lỗi biến môi trường | – |
-| TC-130 | **Hệ thống → Health check** ×301 → 429 JSON (kiểm câu chữ, BUG-02) | – |
-| TC-147 | **Xác thực → Đăng nhập**, sửa header `Content-Type` charset latin1 (BUG-01) | `customer@demo.local` |
+| TC-130 | (Đã Pass tự động; tuỳ chọn) **Hệ thống → Health check** ×301 → 429 JSON | – |
 | TC-150 | **Xác thực → Đăng nhập** + **Tôi là ai** cho 3 tài khoản | `admin@`, `staff@`, `customer@demo.local` / `Demo@12345` |
 | TC-151 | Đổi hash trong Prisma Studio, chạy lại seed, **Đăng nhập** | `customer@demo.local` |
+
+**Giao diện** (Chrome, `cd web && npm run dev` + API dev, tài khoản demo `Demo@12345`):
+
+| Mã | Thao tác trên trình duyệt | Tài khoản |
+| --- | --- | --- |
+| TC-200 | `/register` nhập đủ 5 trường → toast "Đăng ký thành công", về `/`, header hiện họ tên | email mới |
+| TC-206 | DevTools → Network "Slow 3G", bấm "Đăng ký" 2 lần nhanh / Enter 2 lần → nút khoá + spinner, Network chỉ 1 request `register` | email mới |
+| TC-207..209 | `/login` lần lượt 3 tài khoản → về `/`, `/staff`, `/admin`; header hiện họ tên | `customer@`, `staff@`, `admin@demo.local` |
+| TC-210 | Sai mật khẩu, rồi email không tồn tại → cùng câu "Email hoặc mật khẩu không đúng", ô mật khẩu trống, ô email giữ nguyên | `customer@demo.local` |
+| TC-214 | Menu tài khoản → "Đăng xuất" → về `/login`, header có "Đăng nhập" / "Đăng ký", DevTools → Cookies không còn `access_token` | bất kỳ |
+| TC-215 | Khách mở `/account/bookings` → đăng xuất → Back → bị chuyển `/login`, không thấy dữ liệu cũ | `customer@demo.local` |
+| TC-229 | Đăng ký `name = <script>alert(1)</script>` → header hiện nguyên văn, không bật alert | email mới |
