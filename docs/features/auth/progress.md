@@ -1,8 +1,8 @@
 # Tiến độ: Đăng ký và đăng nhập
 
 - **Slug:** `auth`
-- **Branch:** `feature/auth`
-- **Cập nhật lần cuối:** 2026-11-06
+- **Branch:** `feature/auth` (API, PR #22 đã merge) · `feature/auth-ui` (giao diện)
+- **Cập nhật lần cuối:** 2026-11-07
 
 PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
 
@@ -15,11 +15,11 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | UI/UX – Figma | BỎ QUA – không có màn hình chính | `/login`, `/register` không thuộc 5 màn hình chính (quy trình gọn); frontend làm theo design.md khi khởi tạo `web/` |
 | 4 | QA – viết test case | Xong | 139 test case (20 unit, 80 API, 9 thủ công, 30 hoãn chờ web/); Q-QA-01..12 chốt theo đề xuất PM (2026-11-06) |
 | 5 | Backend | Xong | 2026-11-07; commit 10f0191, aa27670, e5c6eb7, 1cdb6d5; CI có MySQL service. Vòng sửa sau review: 43de8aa..da48b43 |
-| 6 | Frontend | BỎ QUA | `web/` chưa khởi tạo (chưa có `web/package.json`); FE-0..FE-8 làm sau |
+| 6 | Frontend | Xong | 2026-11-07; FE-0 = PR #23. FE-1..FE-8 trên `feature/auth-ui`, commit c07553d..40a94b5; web: lint, typecheck, 158 test, build pass; thử tay 3 vai trò với API thật |
 | 7 | QA – chạy test | Xong | 2026-11-07; commit a856257 (+25 test `auth.flow.test.ts`); 141 TC: 101 Pass, 3 Fail (BUG-01..03, mức Thấp, đã sửa ở bước 8), 7 Thủ công, 30 Hoãn chờ web/. BUG-04 (tài liệu) PM sửa BR-04. MySQL local cổng 3307 |
 | 8 | Review code + bảo mật | Xong | Code review: Đồng ý, 0 Phải sửa, 5 Nên sửa (đã sửa). Bảo mật: 1 Cao (H-1) + M-2, L-1, L-3 đã khắc phục; còn M-3 (Trung bình: `.env.example` để `NODE_ENV=development`) và 2 mục Thấp → ghi trong PR + checklist deploy design.md 2.12. PM kiểm 2026-11-07: typecheck + lint pass, `npm test` 217/217 pass |
 | 9 | Nghiệm thu | Đạt | 2026-11-07; chủ dự án nghiệm thu phần API bằng Postman (14 mục); tiêu chí giao diện hoãn chờ `web/` |
-| 10 | Pull Request | Đã mở, chờ chủ dự án merge | https://github.com/KZen2910/sports-facility-management/pull/22 |
+| 10 | Pull Request | API: đã merge (PR #22). Giao diện: chưa mở | https://github.com/KZen2910/sports-facility-management/pull/22 |
 
 ## Đồng bộ công cụ
 
