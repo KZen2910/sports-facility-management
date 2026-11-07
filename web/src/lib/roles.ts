@@ -56,7 +56,6 @@ export function safeNext(next: string | null | undefined, role: Role): string {
   const fallback = defaultPathFor(role);
   if (typeof next !== "string" || !next.startsWith("/")) return fallback;
   // Trình duyệt bỏ qua tab / xuống dòng trong URL ("/\t/evil.com" thành "//evil.com") và coi dấu gạch ngược như "/".
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f\\]/.test(next) || next.startsWith("//")) return fallback;
 
   let url: URL;

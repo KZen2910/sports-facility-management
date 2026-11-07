@@ -71,6 +71,8 @@ export function useLogout() {
     },
     onSettled: () => {
       queryClient.clear();
+      // Cố ý tải lại hẳn trang (không dùng router.push) để xoá cả Router Cache của Next.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/login");
     },
   });
