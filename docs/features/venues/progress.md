@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-11-08; design.md: 12 endpoint `/api/admin/*`, migration `venue_sport_status`, sửa khoá dòng `booking.service.ts`, ADR-0003, ADR-0004, câu hỏi TL-1..TL-7; duyệt cùng Q1–Q12 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | |
 | 4 | QA – viết test case | Xong | 2026-11-08; 158 TC (28 Unit, 102 API, 28 Thủ công), commit da408d2; Q-QA-01..10 chốt theo đề xuất (1423be4, ce4fb14) |
-| 5 | Backend | Đang làm | |
-| 6 | Frontend | Chưa làm | |
+| 5 | Backend | Xong | 2026-11-08; BE-1..BE-11 + BE-3b, commit 487e184..68d6983; migration venue_sport_status; api lint + typecheck + 509/509 test pass |
+| 6 | Frontend | Đang làm | |
 | 7 | QA – chạy test | Chưa làm | |
 | 8 | Review code + bảo mật | Chưa làm | |
 | 9 | Nghiệm thu | Chưa làm | |
