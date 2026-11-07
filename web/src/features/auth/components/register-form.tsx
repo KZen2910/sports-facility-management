@@ -2,58 +2,22 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentProps } from "react";
-import {
-  useForm,
-  type FieldErrors,
-  type Resolver,
-  type UseFormRegisterReturn,
-} from "react-hook-form";
+import { useState } from "react";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { FieldGroup } from "@/components/ui/field";
 import { safeNext } from "@/lib/roles";
 import { registerSchema, type RegisterFormValues, type RegisterInput } from "@/lib/validation/auth";
 import { REGISTER_ERROR_MESSAGES, toFormError } from "../errors";
 import { useRegister } from "../hooks";
 import { authLink } from "./auth-link";
 import { FormAlert } from "./form-alert";
+import { TextField } from "./text-field";
 
 const FIELDS = ["name", "email", "password", "confirmPassword", "phone"] as const;
-type FieldName = (typeof FIELDS)[number];
-
-type TextFieldProps = {
-  name: FieldName;
-  label: string;
-  description?: string;
-  errors: FieldErrors<RegisterFormValues>;
-  registration: UseFormRegisterReturn<FieldName>;
-} & Pick<ComponentProps<"input">, "type" | "autoComplete" | "inputMode">;
-
-function TextField({ name, label, description, errors, registration, ...input }: TextFieldProps) {
-  const id = `register-${name}`;
-  const error = errors[name];
-  const describedBy = [description && `${id}-desc`, error && `${id}-error`]
-    .filter(Boolean)
-    .join(" ");
-  return (
-    <Field data-invalid={!!error}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        aria-invalid={!!error}
-        aria-describedby={describedBy || undefined}
-        {...input}
-        {...registration}
-      />
-      {description && <FieldDescription id={`${id}-desc`}>{description}</FieldDescription>}
-      <FieldError id={`${id}-error`} errors={[error]} />
-    </Field>
-  );
-}
 
 export function RegisterForm({ next }: { next: string | null }) {
   const router = useRouter();
@@ -98,45 +62,45 @@ export function RegisterForm({ next }: { next: string | null }) {
       {banner && <FormAlert message={banner} />}
       <FieldGroup className="gap-5">
         <TextField
-          name="name"
+          id="register-name"
           label="Họ tên"
           autoComplete="name"
-          errors={errors}
+          error={errors.name}
           registration={form.register("name")}
         />
         <TextField
-          name="email"
+          id="register-email"
           label="Email"
           type="email"
           inputMode="email"
           autoComplete="email"
-          errors={errors}
+          error={errors.email}
           registration={form.register("email")}
         />
         <TextField
-          name="password"
+          id="register-password"
           label="Mật khẩu"
           type="password"
           autoComplete="new-password"
           description="Ít nhất 8 ký tự, gồm cả chữ và số."
-          errors={errors}
+          error={errors.password}
           registration={form.register("password")}
         />
         <TextField
-          name="confirmPassword"
+          id="register-confirmPassword"
           label="Nhập lại mật khẩu"
           type="password"
           autoComplete="new-password"
-          errors={errors}
+          error={errors.confirmPassword}
           registration={form.register("confirmPassword")}
         />
         <TextField
-          name="phone"
+          id="register-phone"
           label="Số điện thoại (không bắt buộc)"
           type="tel"
           inputMode="tel"
           autoComplete="tel"
-          errors={errors}
+          error={errors.phone}
           registration={form.register("phone")}
         />
       </FieldGroup>

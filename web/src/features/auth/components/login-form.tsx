@@ -7,8 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { FieldGroup } from "@/components/ui/field";
 import { isApiError } from "@/lib/api";
 import { safeNext } from "@/lib/roles";
 import { loginSchema, type LoginFormValues, type LoginInput } from "@/lib/validation/auth";
@@ -16,6 +15,7 @@ import { LOGIN_ERROR_MESSAGES, toFormError } from "../errors";
 import { useLogin } from "../hooks";
 import { FormAlert } from "./form-alert";
 import { authLink } from "./auth-link";
+import { TextField } from "./text-field";
 
 const FIELDS = ["email", "password"] as const;
 
@@ -55,31 +55,23 @@ export function LoginForm({ next }: { next: string | null }) {
     <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
       {banner && <FormAlert message={banner} />}
       <FieldGroup className="gap-5">
-        <Field data-invalid={!!errors.email}>
-          <FieldLabel htmlFor="login-email">Email</FieldLabel>
-          <Input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            inputMode="email"
-            aria-invalid={!!errors.email}
-            aria-describedby={errors.email ? "login-email-error" : undefined}
-            {...form.register("email")}
-          />
-          <FieldError id="login-email-error" errors={[errors.email]} />
-        </Field>
-        <Field data-invalid={!!errors.password}>
-          <FieldLabel htmlFor="login-password">Mật khẩu</FieldLabel>
-          <Input
-            id="login-password"
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={!!errors.password}
-            aria-describedby={errors.password ? "login-password-error" : undefined}
-            {...form.register("password")}
-          />
-          <FieldError id="login-password-error" errors={[errors.password]} />
-        </Field>
+        <TextField
+          id="login-email"
+          label="Email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          error={errors.email}
+          registration={form.register("email")}
+        />
+        <TextField
+          id="login-password"
+          label="Mật khẩu"
+          type="password"
+          autoComplete="current-password"
+          error={errors.password}
+          registration={form.register("password")}
+        />
       </FieldGroup>
       <Button type="submit" size="lg" disabled={busy} aria-busy={busy}>
         {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
