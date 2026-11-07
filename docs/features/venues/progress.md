@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | |
 | 4 | QA – viết test case | Xong | 2026-11-08; 158 TC (28 Unit, 102 API, 28 Thủ công), commit da408d2; Q-QA-01..10 chốt theo đề xuất (1423be4, ce4fb14) |
 | 5 | Backend | Xong | 2026-11-08; BE-1..BE-11 + BE-3b, commit 487e184..68d6983; migration venue_sport_status; api lint + typecheck + 509/509 test pass |
-| 6 | Frontend | Đang làm | |
-| 7 | QA – chạy test | Chưa làm | |
+| 6 | Frontend | Xong | 2026-11-08; FE-1..FE-10, commit 48c307a..8baf052; web lint + typecheck + 474 test + build pass; thử 375px với API thật |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | Chưa làm | |
 | 9 | Nghiệm thu | Chưa làm | |
 | 10 | Pull Request | Chưa làm | link PR |
