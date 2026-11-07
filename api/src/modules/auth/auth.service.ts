@@ -1,0 +1,71 @@
+import bcrypt from "bcryptjs";
+import { Prisma } from "../../generated/prisma/client";
+import { Role } from "../../generated/prisma/enums";
+import { AppError, conflict, sessionExpired } from "../../lib/errors";
+import { prisma } from "../../lib/prisma";
+import type { LoginInput, RegisterInput } from "./auth.schema";
+
+const BCRYPT_ROUNDS = 10;
+
+// Chuỗi bcrypt hợp lệ (cost 10) của một mật khẩu ngẫu nhiên không ai biết. Khi email không tồn tại
+// vẫn so sánh với chuỗi này để thời gian trả lời giống trường hợp sai mật khẩu (BR-09).
+export const DUMMY_HASH = "$2b$10$VTepUmt9w3AKlCToPSyCTe3v9X1w/jVMVWBnZmBqgynyo6zs4EZ0S";
+
+// Các cột được phép trả ra ngoài. KHÔNG bao giờ có passwordHash (BR-05, BR-14).
+export const publicUserSelect = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  role: true,
+} as const satisfies Prisma.UserSelect;
+
+export type PublicUser = Prisma.UserGetPayload<{ select: typeof publicUserSelect }>;
+
+export const invalidCredentials = () =>
+  new AppError(401, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng");
+
+const isUniqueViolation = (err: unknown): boolean =>
+  err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
+
+// Không "kiểm tra email rồi mới tạo" (hai request song song đều thấy chưa có);
+// để unique index users.email chặn và đổi lỗi P2002 thành 409.
+export const register = async (input: RegisterInput): Promise<PublicUser> => {
+  const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+  try {
+    return await prisma.user.create({
+      data: {
+        name: input.name,
+        email: input.email,
+        phone: input.phone ?? null,
+        passwordHash,
+        role: Role.CUSTOMER, // tự đăng ký luôn là khách (BR-06), không đọc từ input
+      },
+      select: publicUserSelect,
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) throw conflict("EMAIL_TAKEN", "Email này đã được sử dụng");
+    throw err;
+  }
+};
+
+export const login = async (input: LoginInput): Promise<PublicUser> => {
+  const user = await prisma.user.findUnique({
+    where: { email: input.email },
+    select: { ...publicUserSelect, passwordHash: true },
+  });
+
+  // Luôn chạy bcrypt.compare đúng 1 lần, kể cả khi không có user.
+  const matches = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);
+  if (!user || !matches) throw invalidCredentials();
+
+  const { passwordHash: _passwordHash, ...publicUser } = user;
+  return publicUser;
+};
+
+export const getMe = async (userId: number): Promise<PublicUser> => {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: publicUserSelect });
+  // Tài khoản bị xoá ngay sau khi requireAuth kiểm tra: coi như mất phiên (BR-18).
+  if (!user) throw sessionExpired();
+  return user;
+};

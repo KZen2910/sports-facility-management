@@ -9,6 +9,9 @@ const envSchema = z.object({
   DATABASE_URL: z.string().startsWith("mysql://"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET phải dài ít nhất 32 ký tự"),
   ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
+  // Số lớp proxy đứng trước API (Railway, Nginx...). 0 = không tin X-Forwarded-For.
+  // Đặt sai thì rate limit theo IP bị lách (quá lớn) hoặc mọi người chung 1 IP (quá nhỏ).
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });
 
 const parsed = envSchema.safeParse(process.env);
