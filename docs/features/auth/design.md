@@ -57,7 +57,7 @@ Phân quyền theo vai trò cho các route khác (US-05) dùng lại `requireAut
 
 ### 2.2 `POST /api/auth/login`
 - **Body (Zod, `loginSchema`):** `email` (trim, toLowerCase, định dạng email, tối đa 191 – trống: "Vui lòng nhập email", sai: "Email không hợp lệ"), `password` (string, 1–64 ký tự – trống: "Vui lòng nhập mật khẩu"). Không áp BR-03 khi đăng nhập (chỉ kiểm tra có nhập).
-- **Xử lý (service `login`):** `findUnique({ where: { email } })` lấy cả `passwordHash`. Không thấy user thì vẫn chạy `bcrypt.compare` với một chuỗi băm giả cố định (`DUMMY_HASH`) để thời gian trả lời như nhau, tránh dò email qua thời gian (BR-09). Sai → 401 `INVALID_CREDENTIALS`. Đúng → ký token, trả user đã bỏ `passwordHash`.
+- **Xử lý (service `login`):** `findUnique({ where: { email } })` lấy cả `passwordHash`. Không thấy user thì vẫn chạy `bcrypt.compare` với một chuỗi băm giả (`DUMMY_HASH`, sinh lúc khởi động theo `BCRYPT_ROUNDS`, mục 2.11) để thời gian trả lời như nhau, tránh dò email qua thời gian (BR-09). Sai → 401 `INVALID_CREDENTIALS`. Đúng → ký token, trả user đã bỏ `passwordHash`.
 - **200:** `Set-Cookie: access_token=...` + `{ data: PublicUser }`. Frontend tự chọn trang chuyển tới theo `role` và `next` (BR-11, BR-12).
 - **Lỗi:**
 
@@ -87,15 +87,17 @@ Ghi chú (Q-QA-10): cookie có `maxAge` 7 ngày trùng hạn JWT, nên sau 7 ng�
 ### 2.5 Cookie phiên và token
 | Thuộc tính | Giá trị | Lý do |
 | --- | --- | --- |
-| Tên | `access_token` (hằng `ACCESS_TOKEN_COOKIE` đã có) | Khớp `requireAuth` |
+| Tên | `access_token` (hằng `ACCESS_TOKEN_COOKIE`) | Khớp `requireAuth` |
 | `httpOnly` | `true` | JS không đọc được (BR-07) |
 | `sameSite` | `"lax"` | Frontend gọi qua `rewrites` cùng domain (ADR-0002); chặn gửi cookie trong POST từ site khác (giảm CSRF) |
 | `secure` | `env.NODE_ENV === "production"` | Dev chạy http://localhost |
 | `path` | `"/"` | |
-| `maxAge` | `7 * 24 * 60 * 60 * 1000` ms | Khớp `expiresIn: "7d"` của JWT, không tự gia hạn (BR-07) |
+| `maxAge` | `SESSION_DAYS` (7) ngày, tính bằng ms | Khớp `expiresIn` 7 ngày của JWT, không tự gia hạn (BR-07) |
 
 - JWT: `jwt.sign({ role }, env.JWT_SECRET, { subject: String(id), expiresIn: "7d", algorithm: "HS256" })`. Verify: `jwt.verify(token, secret, { algorithms: ["HS256"] })`.
-- Đặt trong `api/src/modules/auth/auth.token.ts`: `signAccessToken(user)`, `setAuthCookie(res, token)`, `clearAuthCookie(res)`, `accessCookieOptions`. Không log token (quy tắc bảo mật).
+- **`api/src/lib/authCookie.ts`** (dùng chung cho module auth và `requireAuth` / `errorHandler`, nên đặt ở `lib`): `ACCESS_TOKEN_COOKIE`, `SESSION_DAYS`, `accessCookieOptions`, `setAuthCookie(res, token)`, `clearAuthCookie(res)`. `clearAuthCookie` dùng cùng `path` / `sameSite` / `secure` (không có `maxAge`) để trình duyệt xoá đúng cookie.
+- **`api/src/modules/auth/auth.token.ts`**: chỉ có `signAccessToken(user)`.
+- Không log token (quy tắc bảo mật).
 
 ### 2.6 Sửa `requireAuth` (`api/src/middlewares/auth.ts`) – BR-18
 Hiện tại `requireAuth` chỉ verify JWT, không biết tài khoản đã bị xoá. Thay đổi:
@@ -109,27 +111,34 @@ Hiện tại `requireAuth` chỉ verify JWT, không biết tài khoản đã b�
 - Giữ `role` trong payload JWT (tương thích, và để `middleware.ts` của web có thể đọc nếu cần), nhưng server không tin giá trị này.
 
 ### 2.7 Rate limit (BR-10)
-File `api/src/modules/auth/auth.rateLimit.ts`, dùng `express-rate-limit` như giới hạn chung trong `app.ts`:
+Hai file:
+- **`api/src/middlewares/rateLimit.ts`** (dùng chung): `createRateLimiter({ windowMs, limit, message, skipSuccessfulRequests? })` bọc `express-rate-limit` với `handler` trả 429 đúng định dạng lỗi chung `{ error: { code: "TOO_MANY_REQUESTS", message } }`; `GLOBAL_LIMIT` (300 / 15 phút / IP, nới khi `NODE_ENV=test`, câu "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút") và `globalLimiter` gắn vào `/api` trong `app.ts`.
+- **`api/src/modules/auth/auth.rateLimit.ts`**: chỉ có `LOGIN_LIMIT` / `loginLimiter` và `REGISTER_LIMIT` / `registerLimiter`, đều tạo bằng `createRateLimiter`.
 
 | Limiter | `windowMs` | `limit` mặc định | `limit` khi `NODE_ENV=test` | Thông báo |
 | --- | --- | --- | --- | --- |
+| `globalLimiter` | 15 phút | 300 | 100 000 | "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút" |
 | `loginLimiter` | 15 phút | 10 (chỉ đếm lần sai: `skipSuccessfulRequests: true`, Q-QA-08) | 1000 | "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút" |
 | `registerLimiter` | 60 phút | 5 | 1000 | "Bạn đã thử đăng ký quá nhiều lần. Vui lòng thử lại sau 1 giờ" |
 
-- Xuất thêm hàm `createAuthLimiter({ windowMs, limit, message })` để test 429 dựng limiter với `limit` nhỏ trên một app Express riêng (không phụ thuộc giá trị nới khi test).
-- `handler` trả đúng định dạng lỗi chung: `res.status(429).json({ error: { code: "TOO_MANY_REQUESTS", message } })`. Đề nghị đổi luôn limiter chung 300/15 phút trong `app.ts` sang cùng định dạng JSON (hiện trả chuỗi mặc định của thư viện) và nới khi `NODE_ENV=test`.
+- Test 429 dựng limiter bằng `createRateLimiter` với `limit` nhỏ trên một app Express riêng (không phụ thuộc giá trị nới khi test).
 - Limiter đặt **trước** `validate` để cả request sai dữ liệu cũng bị đếm.
-- **`trust proxy`:** thêm biến `TRUST_PROXY` (số lớp proxy, mặc định `0`) vào `config/env.ts` và `app.set("trust proxy", env.TRUST_PROXY)` trong `app.ts`. Không đặt thì trên Railway mọi người dùng chung IP của proxy. Giá trị khi deploy xác định ở tuần 6 (mục 5).
+- **`trust proxy`:** `app.set("trust proxy", env.TRUST_PROXY)` trong `app.ts`. Không đặt thì trên Railway mọi người dùng chung IP của proxy. Ràng buộc biến ở mục 2.11; giá trị khi deploy kiểm ở mục 2.12.
 
-### 2.8 Lỗi đọc body JSON (`errorHandler`)
-Hiện `express.json({ limit: "100kb" })` ném lỗi khi body hỏng hoặc quá lớn, và `errorHandler` trả 500. Sửa `api/src/middlewares/errorHandler.ts` nhận diện lỗi của body-parser (thuộc tính `type` và `status`) trước nhánh 500:
+### 2.8 `errorHandler`: lỗi đọc body, phiên hết hạn, log lỗi Prisma
+`express.json({ limit: "100kb" })` ném lỗi `http-errors` khi body hỏng, quá lớn hoặc sai mã hoá; trước đây `errorHandler` trả 500. `api/src/middlewares/errorHandler.ts` nhận diện lỗi body (có `type` và `status` 4xx) trước nhánh 500:
 
 | Trường hợp | `err.type` | HTTP | `error.code` | Thông báo |
 | --- | --- | --- | --- | --- |
 | JSON sai cú pháp | `entity.parse.failed` | 400 | `BAD_REQUEST` | "Dữ liệu gửi lên không đúng định dạng JSON" |
 | Body vượt 100 KB | `entity.too.large` | 413 | `PAYLOAD_TOO_LARGE` | "Dữ liệu gửi lên quá lớn" |
+| Charset / encoding không hỗ trợ | `charset.unsupported`, `encoding.unsupported` | 415 | `UNSUPPORTED_MEDIA_TYPE` | "Định dạng dữ liệu gửi lên không được hỗ trợ" |
+| Lỗi body 4xx khác | (khác) | 400 | `BAD_REQUEST` | "Dữ liệu gửi lên không hợp lệ" |
 
-Không log nội dung body (có thể chứa mật khẩu). Áp dụng cho mọi route, không riêng `/api/auth`.
+Ngoài ra:
+- **`SESSION_EXPIRED` từ bất kỳ đâu**: khi `AppError` có code `SESSION_EXPIRED`, `errorHandler` gọi `clearAuthCookie(res)` trước khi trả 401, nên mọi chỗ ném `sessionExpired()` (không riêng `requireAuth`) đều xoá cookie hỏng.
+- **Log lỗi Prisma**: chỉ log tóm tắt `name`, `code`, `meta` đơn giản và 5 dòng đầu stack, không log cả object (có thể chứa dữ liệu truy vấn). `PrismaClient` (`src/lib/prisma.ts`) chỉ bật `log: ["warn"]`; lỗi đi qua `errorHandler`.
+- Không log nội dung body (có thể chứa mật khẩu). Áp dụng cho mọi route, không riêng `/api/auth`.
 
 ### 2.9 Seed 3 tài khoản thử (BR-06)
 `api/prisma/seed.ts` đã tạo `admin@demo.local` (ADMIN), `staff@demo.local` (STAFF), `customer@demo.local` (CUSTOMER), mật khẩu chung `Demo@12345` (thoả BR-03), và in ra khi seed. Việc cần làm:
@@ -141,6 +150,27 @@ Không log nội dung body (có thể chứa mật khẩu). Áp dụng cho mọi
 - `api/.env.test` (không chứa bí mật thật; nếu chứa thì thêm vào `.gitignore` và có `api/.env.test.example`): `NODE_ENV=test`, `DATABASE_URL` trỏ tới **database MySQL riêng cho test** (ví dụ `sports_facility_test`, cùng container `mysql`), `JWT_SECRET` chuỗi test ≥ 32 ký tự.
 - Chuẩn bị DB test: `npx prisma migrate deploy` với `DATABASE_URL` của test (script ví dụ `test:db:prepare`); mỗi file test tự dọn dữ liệu nó tạo (xoá user theo email có tiền tố `test-`). Tạo database test bằng script init của MySQL trong `docker-compose.yml` hoặc hướng dẫn trong README.
 - Collection Postman của dự án: thêm thư mục "Auth" với 4 request `Register`, `Login`, `Me`, `Logout` dùng biến `{{baseUrl}}`; Postman tự giữ cookie `access_token` giữa các request.
+
+### 2.11 Biến môi trường và hằng bảo mật
+Kiểm tra trong `api/src/config/envSchema.ts` (`parseEnv`), lỗi thì dừng app và chỉ in tên biến + lý do, không in giá trị.
+
+| Biến | Ràng buộc |
+| --- | --- |
+| `NODE_ENV` | **Bắt buộc khai báo** (`development` / `test` / `production`), không còn mặc định – tránh quên đặt production và chạy với cookie không `secure` |
+| `JWT_SECRET` | ≥ 32 ký tự. Khi `production`: không được là chuỗi đã biết (ví dụ giá trị mẫu trong `.env.example`), không được chứa `thay_bang`, `test_only`, `ci_only` |
+| `TRUST_PROXY` | Số lớp proxy (số nguyên ≥ 0). Khi `production`: **bắt buộc khai báo** |
+| `ALLOW_DEMO_SEED` | Mới. `api/prisma/seed.ts` **từ chối chạy khi `NODE_ENV=production`** trừ khi `ALLOW_DEMO_SEED=true` (seed tạo tài khoản demo có mật khẩu công khai) |
+
+- `DUMMY_HASH` (mục 2.2) không còn là chuỗi cố định: sinh một lần lúc khởi động bằng `bcrypt.hashSync(..., BCRYPT_ROUNDS)` trong `auth.service.ts`, nên luôn cùng cost với hash thật (thời gian so sánh như nhau).
+- `.env.example` và `.env.test` cập nhật theo bảng trên.
+
+### 2.12 Checklist deploy (tuần 6)
+Chưa làm trong chức năng này; ghi lại để không sót khi deploy Vercel + Railway.
+- [ ] **Chặn gọi thẳng API** ở domain `*.up.railway.app`: chỉ nhận request đi qua Next `rewrites` (ví dụ proxy thêm header bí mật và API từ chối request thiếu header), để rate limit theo IP và cookie `SameSite=Lax` không bị vòng qua.
+- [ ] **Giới hạn đăng nhập sai theo email** (ngoài giới hạn theo IP), chống dò mật khẩu một tài khoản từ nhiều IP.
+- [ ] **Xác nhận `TRUST_PROXY`** đúng số lớp proxy (Railway, cộng Vercel khi đi qua `rewrites`) bằng cách kiểm `req.ip` trên bản demo (log tạm IP, không log token / cookie).
+- [ ] `api/.env` trên server có `NODE_ENV=production` và `JWT_SECRET` **mới sinh** (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`), không dùng lại giá trị dev.
+- [ ] **Quyết định có bật `ALLOW_DEMO_SEED`** cho bản demo công khai hay không (README cần tài khoản thử cho 3 vai trò). Nếu bật, cân nhắc reset DB định kỳ vì ai cũng đăng nhập được tài khoản Quản lý demo.
 
 ### Luồng xử lý
 
@@ -309,7 +339,7 @@ Trang công khai (`/`, `/venues`, `/venues/[slug]`) không bị chặn; chỉ d�
 | Lộ `password_hash` | Mọi truy vấn trả ra ngoài dùng `publicUserSelect`; chỉ `login` lấy hash và không trả nó. Test kiểm tra response không có khoá `passwordHash` |
 | Tài khoản bị xoá vẫn dùng phiên (BR-18); write route lỗi khoá ngoại 500 | `requireAuth` tra DB mỗi request → 401 `SESSION_EXPIRED`. Chi phí: 1 truy vấn theo khoá chính |
 | Rate limit theo IP sai sau proxy (Railway, Vercel `rewrites`): mọi người chung 1 IP, hoặc client giả `X-Forwarded-For` | Biến `TRUST_PROXY` = đúng số lớp proxy; khi deploy (tuần 6) kiểm tra `req.ip` trên demo. Ghi vào checklist deploy |
-| Test tự động bị chặn bởi rate limit | Limit nới thành 1000 khi `NODE_ENV=test`; test 429 dựng limiter riêng bằng `createAuthLimiter` với limit nhỏ |
+| Test tự động bị chặn bởi rate limit | Limit nới thành 1000 khi `NODE_ENV=test`; test 429 dựng limiter riêng bằng `createRateLimiter` với limit nhỏ |
 | Cookie bị chặn khi frontend và API khác domain | Gọi qua Next `rewrites` cùng domain, `SameSite=Lax` (ADR-0002) |
 | CSRF | Cookie `SameSite=Lax`, API chỉ nhận JSON (`express.json`), CORS giới hạn `ALLOWED_ORIGINS`. Đăng xuất bị CSRF chỉ gây phiền, không mất dữ liệu |
 | Open redirect qua `?next=` | `safeNext`: chỉ đường dẫn nội bộ bắt đầu bằng `/`, loại `//` và `/\`, đúng quyền vai trò; ngược lại dùng BR-11 |
@@ -319,16 +349,16 @@ Trang công khai (`/`, `/venues`, `/venues/[slug]`) không bị chặn; chỉ d�
 
 ## 6. Danh sách task
 ### Backend
-- [ ] **BE-1** `lib/errors.ts`: thêm `sessionExpired()`; `config/env.ts`: thêm `TRUST_PROXY` (số nguyên ≥ 0, mặc định 0); `app.ts`: `app.set("trust proxy", env.TRUST_PROXY)`. Kiểm tra: `npm run typecheck`.
-- [ ] **BE-2** `modules/auth/auth.token.ts`: `signAccessToken`, `accessCookieOptions`, `setAuthCookie`, `clearAuthCookie`. Test đơn vị: token verify được, `sub`/`role`/`exp` đúng 7 ngày.
+- [ ] **BE-1** `lib/errors.ts`: thêm `sessionExpired()`; `config/envSchema.ts` + `config/env.ts`: các ràng buộc mục 2.11 (`NODE_ENV` bắt buộc, `TRUST_PROXY`, `JWT_SECRET` production, `ALLOW_DEMO_SEED`); `app.ts`: `app.set("trust proxy", env.TRUST_PROXY)`. Kiểm tra: `npm run typecheck`.
+- [ ] **BE-2** `lib/authCookie.ts`: `ACCESS_TOKEN_COOKIE`, `SESSION_DAYS`, `accessCookieOptions`, `setAuthCookie`, `clearAuthCookie`; `modules/auth/auth.token.ts`: `signAccessToken`. Test đơn vị: token verify được, `sub`/`role`/`exp` đúng 7 ngày.
 - [ ] **BE-3** Sửa `middlewares/auth.ts` `requireAuth` theo mục 2.6 (async, `algorithms: ["HS256"]`, tra DB, xoá cookie, `SESSION_EXPIRED`). Test: không cookie → 401 `UNAUTHORIZED`; token sai chữ ký / hết hạn → 401 `SESSION_EXPIRED`; user đã xoá → 401 `SESSION_EXPIRED`; vai trò lấy từ DB. Chạy lại test bookings hiện có.
-- [ ] **BE-0** Hạ tầng test (mục 2.10): `vitest.config.ts`, `.env.test`, DB MySQL riêng cho test + script migrate. Sửa `errorHandler` cho lỗi `express.json` (mục 2.8) + test JSON hỏng → 400, body > 100 KB → 413 `PAYLOAD_TOO_LARGE`.
+- [ ] **BE-0** Hạ tầng test (mục 2.10): `vitest.config.ts`, `.env.test`, DB MySQL riêng cho test + script migrate. Sửa `errorHandler` theo mục 2.8 (lỗi body 400 / 413 / 415, xoá cookie khi `SESSION_EXPIRED`, log Prisma tóm tắt; `PrismaClient` log `["warn"]`) + test JSON hỏng → 400, body > 100 KB → 413 `PAYLOAD_TOO_LARGE`, charset lạ → 415 `UNSUPPORTED_MEDIA_TYPE`.
 - [ ] **BE-4** `modules/auth/auth.schema.ts`: `registerSchema`, `loginSchema` + type. Test đơn vị: các trường hợp BR-01..BR-04, thông báo trống "Vui lòng nhập ...", email `" A@Gmail.com "` → `"a@gmail.com"`, phone `""`/`null` → không có, `"0912 345 678"`/`"0912-345-678"`/`"+84912345678"` → `"0912345678"`, phone kiểu số → 400, `role` bị bỏ, `"đđđđđđđ1"` bị từ chối.
-- [ ] **BE-5** `modules/auth/auth.rateLimit.ts`: `createAuthLimiter`, `loginLimiter` (`skipSuccessfulRequests: true`), `registerLimiter` (nới khi test, handler JSON 429). Đổi limiter chung trong `app.ts` sang cùng handler JSON. Test: limiter `limit: 2` → request thứ 3 nhận 429 `TOO_MANY_REQUESTS` đúng thông báo; với login, các lần thành công không bị đếm.
+- [ ] **BE-5** `middlewares/rateLimit.ts`: `createRateLimiter` (handler JSON 429), `GLOBAL_LIMIT`, `globalLimiter` (thay limiter chung trong `app.ts`); `modules/auth/auth.rateLimit.ts`: `loginLimiter` (`skipSuccessfulRequests: true`), `registerLimiter` (nới khi test). Test: limiter `limit: 2` → request thứ 3 nhận 429 `TOO_MANY_REQUESTS` đúng thông báo; với login, các lần thành công không bị đếm.
 - [ ] **BE-6** `modules/auth/auth.service.ts`: `publicUserSelect`, `register` (bcrypt 10, `role: CUSTOMER`, `P2002` → 409 `EMAIL_TAKEN`), `login` (`DUMMY_HASH`, 401 `INVALID_CREDENTIALS`), `getMe`.
 - [ ] **BE-7** `auth.controller.ts` + `auth.routes.ts` (4 route theo bảng mục 2), gắn `app.use("/api/auth", authRouter)` vào `app.ts`.
 - [ ] **BE-8** Test tích hợp `auth.test.ts` (Vitest + Supertest, DB test): đăng ký thành công có `Set-Cookie` httpOnly + Lax, không có `passwordHash`; email trùng (khác hoa thường) → 409; 2 đăng ký song song cùng email → 1 × 201 + 1 × 409; gửi `role: "ADMIN"` → CUSTOMER; đăng nhập đúng (cả `A@GMAIL.COM`) / sai mật khẩu / email không có → cùng 401 và cùng message; `/me` với cookie từ đăng nhập → 200; đăng xuất → cookie bị xoá, gọi lại khi không có cookie vẫn 204; user bị xoá → `/me` 401 `SESSION_EXPIRED`; STAFF gọi `POST /api/bookings` → 403 `FORBIDDEN`.
-- [ ] **BE-9** `prisma/seed.ts`: nhánh `update` đặt lại `passwordHash`. README: bảng 3 tài khoản thử + lệnh seed + cách chạy test với DB riêng; `.env.example`: thêm `TRUST_PROXY=0`; collection Postman thêm 4 request Auth (mục 2.10).
+- [ ] **BE-9** `prisma/seed.ts`: nhánh `update` đặt lại `passwordHash`; từ chối chạy ở production nếu không có `ALLOW_DEMO_SEED=true`. README: bảng 3 tài khoản thử + lệnh seed + cách chạy test với DB riêng; `.env.example`: thêm `TRUST_PROXY=0`; collection Postman thêm 4 request Auth (mục 2.10).
 - [ ] **BE-10** Chạy `npm run typecheck`, `npm run lint`, `npm test` – tất cả pass.
 
 ### Frontend
@@ -368,5 +398,6 @@ Chủ dự án duyệt ngày 2026-11-06, đồng ý cả 3 đề xuất.
 | Q-QA-10 | Frontend không có thông báo riêng cho phiên hết hạn; API giữ `SESSION_EXPIRED` cho token hỏng / tài khoản bị xoá | Mục 2.4, 4 |
 | Q-QA-11 | Frontend giữ `next` khi chuyển giữa `/login` và `/register` | Mục 4 |
 | Bổ sung | `errorHandler` xử lý lỗi `express.json` (400 / 413); hạ tầng test với DB riêng; Postman 4 request auth | Mục 2.8, 2.10, BE-0, BE-9 |
+| Sau review code (2026-11-07) | Tách `lib/authCookie.ts`, `middlewares/rateLimit.ts`; `errorHandler` thêm 415, xoá cookie khi `SESSION_EXPIRED`, log Prisma tóm tắt; ràng buộc biến môi trường và `ALLOW_DEMO_SEED`; `DUMMY_HASH` sinh lúc khởi động; checklist deploy | Mục 2.5, 2.7, 2.8, 2.11, 2.12 |
 
 **Ghi chú quy trình:** bước UI/UX Figma bỏ qua lần này; làm cùng frontend sau khi khởi tạo `web/` (FE-0).
