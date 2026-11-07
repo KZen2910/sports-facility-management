@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Quy tắc biến môi trường. Tách khỏi env.ts (nơi đọc process.env và dừng app) để test được.
 
-// JWT_SECRET đã xuất hiện công khai trong repo (.env.example, test, CI): không được dùng khi production.
+// JWT_SECRET (và chuỗi mẫu INTERNAL_API_KEY) đã xuất hiện công khai trong repo (.env.example, test, CI): không được dùng khi production.
 const KNOWN_SECRETS = new Set([
   "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu",
   "test_only_jwt_secret_do_not_use_in_production_0123456789",
@@ -30,6 +30,14 @@ const envSchema = z
       .regex(/^\d+$/, "TRUST_PROXY phải là số nguyên ≥ 0")
       .transform(Number)
       .optional(),
+    // Khoá bí mật dùng chung giữa api và web (server Next). Next gửi kèm header
+    // x-internal-key + x-client-ip để rate limit đếm theo IP người dùng thật thay vì IP server Next.
+    // Tuỳ chọn khi dev/test; bắt buộc khi production. Chuỗi rỗng coi như không đặt.
+    INTERNAL_API_KEY: z
+      .string()
+      .optional()
+      .transform((v) => (v === "" ? undefined : v))
+      .pipe(z.string().min(32, "INTERNAL_API_KEY phải dài ít nhất 32 ký tự").optional()),
   })
   .superRefine((v, ctx) => {
     if (v.NODE_ENV !== "production") return;
@@ -47,6 +55,22 @@ const envSchema = z
         code: "custom",
         path: ["TRUST_PROXY"],
         message: "TRUST_PROXY bắt buộc khi production: số lớp proxy trước API (Railway: 1)",
+      });
+    }
+    const internalKeyHint =
+      "Sinh chuỗi mới: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\" " +
+      "và đặt giống nhau ở api và web";
+    if (v.INTERNAL_API_KEY === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["INTERNAL_API_KEY"],
+        message: `INTERNAL_API_KEY bắt buộc khi production. ${internalKeyHint}`,
+      });
+    } else if (isPublicSecret(v.INTERNAL_API_KEY)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["INTERNAL_API_KEY"],
+        message: `INTERNAL_API_KEY đang là chuỗi mẫu / test, không dùng được khi production. ${internalKeyHint}`,
       });
     }
   })

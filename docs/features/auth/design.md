@@ -159,14 +159,19 @@ Kiểm tra trong `api/src/config/envSchema.ts` (`parseEnv`), lỗi thì dừng a
 | `NODE_ENV` | **Bắt buộc khai báo** (`development` / `test` / `production`), không còn mặc định – tránh quên đặt production và chạy với cookie không `secure` |
 | `JWT_SECRET` | ≥ 32 ký tự. Khi `production`: không được là chuỗi đã biết (ví dụ giá trị mẫu trong `.env.example`), không được chứa `thay_bang`, `test_only`, `ci_only` |
 | `TRUST_PROXY` | Số lớp proxy (số nguyên ≥ 0). Khi `production`: **bắt buộc khai báo** |
+| `INTERNAL_API_KEY` | Mới (CAO-1). Khoá bí mật dùng chung giữa api và web, ≥ 32 ký tự, **đặt giống nhau ở `api/.env` và `web/.env.local`**. Dev/test: tuỳ chọn (để trống = không tin `x-client-ip`). Khi `production`: **bắt buộc**, không được là chuỗi mẫu (cùng quy tắc với `JWT_SECRET`). Sinh: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `ALLOW_DEMO_SEED` | Mới. `api/prisma/seed.ts` **từ chối chạy khi `NODE_ENV=production`** trừ khi `ALLOW_DEMO_SEED=true` (seed tạo tài khoản demo có mật khẩu công khai) |
 
+- **Rate limit theo IP người dùng khi đi qua server Next (CAO-1):** server Next gọi API thay trình duyệt (rewrites `/api/*`, `GET /api/auth/me` khi render trang riêng tư) nên `req.ip` là IP của server Next; nếu đếm theo `req.ip`, mọi người dùng chung một bộ đếm (một người sai mật khẩu 10 lần khoá đăng nhập của tất cả). Next gửi kèm `x-internal-key: <INTERNAL_API_KEY>` và `x-client-ip: <IP người dùng>`. `clientKey(req)` trong `api/src/middlewares/rateLimit.ts` (là `keyGenerator` của `createRateLimiter`, áp cho `globalLimiter`, `loginLimiter`, `registerLimiter`): **chỉ tin `x-client-ip` khi API có `INTERNAL_API_KEY`, khoá khớp** (so sánh hằng thời gian `timingSafeEqual` trên SHA-256 của hai chuỗi nên không lộ độ dài) **và `x-client-ip` là IP hợp lệ** (`net.isIP`); ngược lại đếm theo `req.ip`. Cả hai nhánh qua `ipKeyGenerator` (IPv6 gom subnet /56). Không log giá trị hai header.
 - `DUMMY_HASH` (mục 2.2) không còn là chuỗi cố định: sinh một lần lúc khởi động bằng `bcrypt.hashSync(..., BCRYPT_ROUNDS)` trong `auth.service.ts`, nên luôn cùng cost với hash thật (thời gian so sánh như nhau).
 - `.env.example` và `.env.test` cập nhật theo bảng trên.
 
 ### 2.12 Checklist deploy (tuần 6)
 Chưa làm trong chức năng này; ghi lại để không sót khi deploy Vercel + Railway.
 - [ ] **Chặn gọi thẳng API** ở domain `*.up.railway.app`: chỉ nhận request đi qua Next `rewrites` (ví dụ proxy thêm header bí mật và API từ chối request thiếu header), để rate limit theo IP và cookie `SameSite=Lax` không bị vòng qua.
+- [ ] **`INTERNAL_API_KEY` giống nhau ở api (Railway) và web (Vercel)**, mới sinh, không dùng lại giá trị dev. API chỉ tin `x-client-ip` khi khoá đúng; sai khoá thì mọi người dùng lại bị gộp chung IP server Next (kiểm bằng cách sai mật khẩu 10 lần từ một máy rồi đăng nhập từ máy khác).
+- [ ] **IP người dùng mà Next gửi trong `x-client-ip` phải tin được**: Vercel tự ghi đè `X-Forwarded-For`; nếu tự host Next thì **bắt buộc có reverse proxy (Nginx, Caddy...) ghi đè `X-Forwarded-For`** bằng IP kết nối thật, không nối thêm giá trị client gửi.
+- [ ] **Kiểm tra gửi `X-Forwarded-For` giả lên bản demo** (ví dụ `curl -H "X-Forwarded-For: 1.2.3.4"` lặp nhiều lần với IP khác nhau): không được lách giới hạn đăng nhập; cũng thử gửi thẳng `x-client-ip` giả tới API không kèm khoá – phải bị bỏ qua.
 - [ ] **Giới hạn đăng nhập sai theo email** (ngoài giới hạn theo IP), chống dò mật khẩu một tài khoản từ nhiều IP.
 - [ ] **Xác nhận `TRUST_PROXY`** đúng số lớp proxy (Railway, cộng Vercel khi đi qua `rewrites`) bằng cách kiểm `req.ip` trên bản demo (log tạm IP, không log token / cookie).
 - [ ] `api/.env` trên server có `NODE_ENV=production` và `JWT_SECRET` **mới sinh** (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`), không dùng lại giá trị dev.
@@ -306,16 +311,17 @@ erDiagram
 ```
 
 ## 4. Frontend
-`web/` **chưa khởi tạo** (chưa có `web/package.json`): toàn bộ phần này làm sau task FE-0. Danh sách này là đầu vào cho agent ui-designer.
+`web/` đã khởi tạo (FE-0). Hook và component của chức năng nằm trong `web/src/features/auth/`, trang trong `web/src/app/`.
 
 ### 4.1 Hạ tầng chung
 - `web/next.config.ts`: `rewrites` `/api/:path*` → `${API_URL}/api/:path*` (biến `API_URL`, dev `http://localhost:5000`). Mọi `fetch` dùng đường dẫn tương đối, cookie đi kèm tự động (ADR-0002).
 - `web/src/lib/api.ts`: hàm `apiFetch` ném `ApiError { status, code, message, details }` từ định dạng `{ error }`.
-- `web/src/lib/auth.ts` (server): `getCurrentUser()` gọi `GET {API_URL}/api/auth/me` kèm header `cookie` từ `cookies()`; 401 → `null`.
-- `web/src/hooks/useMe.ts` (client): TanStack Query key `["me"]`; `login`/`register` thành công thì `setQueryData(["me"], user)`; `logout` thì `queryClient.clear()`.
+- `web/src/lib/auth.ts` (server): `getCurrentUser()` gọi `GET {API_URL}/api/auth/me` chỉ kèm cookie `access_token` (tên cookie ở `lib/session-cookie.ts`); 401 → `null`; 429 → ném `ApiError` mã `TOO_MANY_REQUESTS`; lỗi khác → ném cho `error.tsx`. Có `INTERNAL_API_KEY` thì gửi thêm `x-internal-key` + `x-client-ip` (`lib/internal-api.ts`, CAO-1, mục 2.11).
+- `web/src/features/auth/hooks.ts` (client): `useMe` (TanStack Query key `["me"]`), `useLogin`, `useRegister` (thành công: xoá các query của phiên trước rồi `setQueryData(["me"], user)`), `useLogout` (`queryClient.clear()` rồi tải lại `/login`).
 - `web/src/lib/roles.ts`: `defaultPathFor(role)` (BR-11), `canAccess(role, pathname)` theo bảng BR-15, `safeNext(next, role)` chỉ nhận chuỗi bắt đầu bằng `/` nhưng không bắt đầu bằng `//` hoặc `/\`, và `canAccess` đúng (BR-12).
-- `web/src/middleware.ts`: với `/account/:path*`, `/booking/:path*`, `/staff/:path*`, `/admin/:path*` – không có cookie `access_token` → redirect `/login?next=<pathname+search>` (AC-05.1). Với `/login`, `/register` – có cookie thì để layout xử lý (không tin cookie ở middleware vì có thể đã hết hạn).
-- Layout server theo khu vực: `app/(customer)/...`, `app/staff/layout.tsx`, `app/admin/layout.tsx`, `app/account/layout.tsx` gọi `getCurrentUser()`: `null` → redirect `/login?next=...` (không có thông báo hết hạn, Q-QA-10); sai vai trò → render `<Forbidden />` (không fetch dữ liệu khu vực). Lớp này chỉ là trải nghiệm; quyền thật do API quyết định.
+- `web/src/proxy.ts` (Next 16 đổi tên `middleware.ts` thành `proxy.ts`): với `/account/:path*`, `/booking/:path*`, `/staff/:path*`, `/admin/:path*` – không có cookie `access_token` → redirect `/login?next=<pathname+search>` (AC-05.1), URL dựng từ `request.nextUrl.clone()`. Với `/api/:path*` – không chặn đăng nhập, chỉ xoá `x-internal-key`, `x-client-ip` do client tự gửi rồi đặt lại khi có `INTERNAL_API_KEY` (header đã sửa được chuyển tiếp tới đích của rewrites). `/login`, `/register` không qua proxy; page tự hỏi `getCurrentUser()`.
+- Layout server theo khu vực (`app/account/layout.tsx`, `app/account/bookings/layout.tsx`, `app/booking/layout.tsx`, `app/staff/layout.tsx`, `app/admin/layout.tsx`) bọc nội dung bằng `<AreaGate>` (`getAreaAccess()` trong `features/auth/server.ts`): chưa đăng nhập → redirect `/login?next=...` (không có thông báo hết hạn, Q-QA-10); sai vai trò → `<Forbidden />`; API trả 429 → thông báo "Hệ thống đang bận, vui lòng thử lại sau ít phút" kèm nút thử lại.
+- Mọi `page.tsx` trong các khu vực trên gọi `await requireArea("<đường dẫn>")` **đầu tiên** (TB-2): Next render page song song với layout nên không thể chỉ dựa vào layout. Sai vai trò → `notFound()` (page dừng render; giao diện vẫn là `<Forbidden />` của layout). Test `app/private-pages.test.ts` kiểm tra điều này. Lớp này chỉ là trải nghiệm; quyền thật do API quyết định.
 - Trang cần đăng nhập đặt `export const dynamic = "force-dynamic"` và header `Cache-Control: no-store` để nút Back không hiện dữ liệu cũ sau khi đăng xuất (AC-03.2).
 - Schema Zod của form đặt ở `web/src/lib/validation/auth.ts`, cùng quy tắc và cùng câu thông báo với `api/src/modules/auth/auth.schema.ts` (BR-13).
 
@@ -324,7 +330,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | Đăng nhập | `/login` (`?next=`) | Page server (đã đăng nhập → redirect BR-11) + form client (React Hook Form + Zod) | `POST /api/auth/login` | Metadata title "Đăng nhập", `robots: noindex`. **Trống:** form rỗng (không có banner hết hạn, Q-QA-10). **Đang tải:** nút khoá + spinner. **Lỗi:** lỗi dưới ô (400), câu chung trên form và xoá ô mật khẩu (401), banner 429, banner lỗi mạng/500. **Thành công:** chuyển tới `safeNext(next)` hoặc trang mặc định vai trò. Link "Đăng ký" mang theo `next` hiện tại: `/register?next=...` (Q-QA-11) |
 | Đăng ký | `/register` (`?next=`) | Như trên | `POST /api/auth/register` | Title "Đăng ký tài khoản", `noindex`. Trường: họ tên, email, mật khẩu, nhập lại, SĐT (tuỳ chọn). **Đang tải:** khoá nút, chống bấm 2 lần (AC-01.6). **Lỗi:** 409 gắn "Email này đã được sử dụng" vào ô email; 400 map `details` vào từng ô; 429 banner. **Thành công:** toast "Đăng ký thành công", chuyển tới `safeNext(next)` hoặc trang mặc định (Q-QA-11). Link "Đăng nhập" cũng mang theo `next` |
-| Thanh điều hướng | mọi trang (`components/SiteHeader.tsx`) | Server lấy `getCurrentUser()`, menu người dùng là client | `GET /api/auth/me`, `POST /api/auth/logout` | **Đang tải:** skeleton chỗ tên (khi refetch phía client). **Chưa đăng nhập:** nút "Đăng nhập", "Đăng ký". **Đã đăng nhập:** họ tên + menu theo vai trò (Khách: Đơn của tôi, Hồ sơ; Nhân viên: Lịch sân hôm nay, Việc của tôi; Quản lý: Tổng quan + khu nhân viên) + "Đăng xuất". **Lỗi đăng xuất / mạng:** vẫn xoá cache và chuyển `/login` (AC-03.3) |
+| Thanh điều hướng | mọi trang (`components/layout/site-header.tsx`) | Header server, phần tài khoản `UserNav` là client và dùng `useMe` (để trang công khai vẫn tĩnh / ISR được) | `GET /api/auth/me`, `POST /api/auth/logout` | **Đang tải:** skeleton chỗ tên (`role="status"`). Nút "Đăng nhập" mang `next` là trang đang xem. **Chưa đăng nhập:** nút "Đăng nhập", "Đăng ký". **Đã đăng nhập:** họ tên + menu theo vai trò (Khách: Đơn của tôi, Hồ sơ; Nhân viên: Lịch sân hôm nay, Việc của tôi; Quản lý: Tổng quan + khu nhân viên) + "Đăng xuất". **Lỗi đăng xuất / mạng:** vẫn xoá cache và chuyển `/login` (AC-03.3) |
 | Không có quyền | component `<Forbidden />` render trong layout khu vực (giữ nguyên URL) | Server | – | "Bạn không có quyền truy cập trang này" + nút về `defaultPathFor(role)`; HTTP vẫn 200 vì App Router không đặt 403 dễ dàng; `noindex` |
 
 Trang công khai (`/`, `/venues`, `/venues/[slug]`) không bị chặn; chỉ dùng thanh điều hướng.
@@ -362,16 +368,23 @@ Trang công khai (`/`, `/venues`, `/venues/[slug]`) không bị chặn; chỉ d�
 - [ ] **BE-10** Chạy `npm run typecheck`, `npm run lint`, `npm test` – tất cả pass.
 
 ### Frontend
-Tất cả phụ thuộc **FE-0**; lần này hoãn vì `web/` chưa khởi tạo.
-- [ ] **FE-0** (tiền đề, nên là chore riêng) Khởi tạo `web/`: Next.js App Router + TypeScript, Tailwind, shadcn/ui (button, input, label, form, sonner/toast, dropdown-menu), TanStack Query provider, React Hook Form + Zod; script `lint`, `build`.
-- [ ] **FE-1** `next.config.ts` rewrites `/api/*`; `lib/api.ts` (`apiFetch`, `ApiError`); `lib/auth.ts` `getCurrentUser()` (server).
-- [ ] **FE-2** `lib/roles.ts`: `defaultPathFor`, `canAccess` (BR-15), `safeNext` (BR-12) + test đơn vị (đặc biệt `//evil.com`, `/\evil.com`, `https://...`, đường dẫn sai vai trò).
-- [ ] **FE-3** `lib/validation/auth.ts` (schema form trùng quy tắc / thông báo với API) + `hooks/useMe.ts`, `useLogin`, `useRegister`, `useLogout`.
-- [ ] **FE-4** Trang `/login`: form, 4 trạng thái, xoá ô mật khẩu khi 401, link "Đăng ký" giữ `next`, chuyển trang theo BR-11/BR-12, redirect nếu đã đăng nhập.
-- [ ] **FE-5** Trang `/register`: form 5 trường, map lỗi 400/409 vào ô, khoá nút khi gửi, toast thành công.
-- [ ] **FE-6** `SiteHeader` + menu theo vai trò + đăng xuất (luôn về `/login`).
-- [ ] **FE-7** `middleware.ts` (chưa có cookie → `/login?next=`) + layout server `/account`, `/booking`, `/staff`, `/admin` kiểm tra vai trò, component `<Forbidden />`, `no-store` cho trang cần đăng nhập.
-- [ ] **FE-8** Chạy `npm run lint`, `npm run build` – pass; thử tay 3 tài khoản demo.
+FE-0 xong ở PR #23 (bước 0 lộ trình); FE-1..FE-8 xong 2026-11-07 trên branch `feature/auth-ui`.
+
+Khác so với mục 4 khi hiện thực (lý do ghi trong code):
+- `middleware.ts` → `web/src/proxy.ts` (Next 16 đổi tên quy ước). Proxy chuyển đường dẫn đang mở cho layout qua header nội bộ `x-current-path`.
+- Thanh điều hướng: phần tài khoản (`features/auth/components/user-nav.tsx`) chạy ở client bằng `useMe`, không gọi `getCurrentUser()` trong root layout, để trang công khai vẫn tĩnh / ISR (gọi `cookies()` ở root layout làm mọi trang render động).
+- Hook và component đặt trong `web/src/features/auth/` (quy ước frontend) thay cho `web/src/hooks/useMe.ts`; layout khu vực dùng `AreaGate` + `getAreaAccess()` (`features/auth/server.ts`). Thêm `app/account/bookings/layout.tsx` (chỉ Khách hàng) và các trang giữ chỗ cho `/account/bookings`, `/booking/new`, `/staff`, `/staff/tasks`, `/admin`; `/account` hiện thông tin tài khoản.
+- Không có `Cache-Control` tự đặt: trang `force-dynamic` của Next đã trả `private, no-cache, no-store, max-age=0, must-revalidate`.
+- Lưu ý: Next render layout và page song song, nên khi layout hiện `<Forbidden />` thì payload RSC của page vẫn được tạo. Page nào lấy dữ liệu ở server phải gọi `getAreaAccess()` và không fetch khi `allowed = false` (API vẫn chặn 403).
+- [x] **FE-0** (tiền đề, nên là chore riêng) Khởi tạo `web/`: Next.js App Router + TypeScript, Tailwind, shadcn/ui (button, input, label, form, sonner/toast, dropdown-menu), TanStack Query provider, React Hook Form + Zod; script `lint`, `build`.
+- [x] **FE-1** `next.config.ts` rewrites `/api/*`; `lib/api.ts` (`apiFetch`, `ApiError`); `lib/auth.ts` `getCurrentUser()` (server).
+- [x] **FE-2** `lib/roles.ts`: `defaultPathFor`, `canAccess` (BR-15), `safeNext` (BR-12) + test đơn vị (đặc biệt `//evil.com`, `/\evil.com`, `https://...`, đường dẫn sai vai trò).
+- [x] **FE-3** `lib/validation/auth.ts` (schema form trùng quy tắc / thông báo với API) + `features/auth/hooks.ts`: `useMe`, `useLogin`, `useRegister`, `useLogout`.
+- [x] **FE-4** Trang `/login`: form, 4 trạng thái, xoá ô mật khẩu khi 401, link "Đăng ký" giữ `next`, chuyển trang theo BR-11/BR-12, redirect nếu đã đăng nhập.
+- [x] **FE-5** Trang `/register`: form 5 trường, map lỗi 400/409 vào ô, khoá nút khi gửi, toast thành công.
+- [x] **FE-6** `SiteHeader` + menu theo vai trò + đăng xuất (luôn về `/login`).
+- [x] **FE-7** `proxy.ts` (chưa có cookie → `/login?next=`; header nội bộ cho `/api/*`) + layout `AreaGate` và `requireArea()` trong từng page `/account`, `/booking`, `/staff`, `/admin`, component `<Forbidden />`, `no-store` cho trang cần đăng nhập.
+- [x] **FE-8** Chạy `npm run lint`, `npm run build` – pass; thử tay 3 tài khoản demo.
 
 ## 7. Quyết định kiến trúc
 - [ADR-0002: Phiên đăng nhập bằng JWT trong cookie httpOnly, kiểm tra tài khoản trong DB mỗi request](../../adr/0002-phien-dang-nhap-jwt-cookie-httponly.md) – gồm cả việc frontend gọi API qua Next `rewrites` cùng domain.

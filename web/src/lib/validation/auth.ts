@@ -1,0 +1,131 @@
+import { z } from "zod";
+
+// Schema form đăng ký / đăng nhập. Cùng quy tắc và cùng câu thông báo với
+// api/src/modules/auth/auth.schema.ts (BR-01..BR-04, BR-13, BR-19): sửa một bên thì sửa cả bên kia,
+// test auth.test.ts chạy cùng bộ dữ liệu với test của API để phát hiện lệch.
+
+export const AUTH_MESSAGES = {
+  nameRequired: "Vui lòng nhập họ tên",
+  nameLength: "Họ tên cần từ 2 đến 100 ký tự",
+  emailRequired: "Vui lòng nhập email",
+  emailInvalid: "Email không hợp lệ",
+  passwordRequired: "Vui lòng nhập mật khẩu",
+  passwordPolicy: "Mật khẩu cần ít nhất 8 ký tự, gồm cả chữ và số",
+  passwordMax: "Mật khẩu tối đa 64 ký tự",
+  confirmRequired: "Vui lòng nhập lại mật khẩu",
+  confirmMismatch: "Mật khẩu nhập lại không khớp",
+  phoneInvalid: "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0",
+} as const;
+
+const PASSWORD_MAX = 64;
+const EMAIL_MAX = 191;
+
+// Thiếu trường (undefined / null) → "Vui lòng nhập ..."; sai kiểu → câu sai định dạng.
+const requiredString = <T extends z.ZodType<unknown, string>>(
+  requiredMessage: string,
+  invalidMessage: string,
+  rules: T,
+) =>
+  z
+    .string({
+      error: (issue) =>
+        issue.input === undefined || issue.input === null ? requiredMessage : invalidMessage,
+    })
+    .pipe(rules);
+
+// Email: bỏ khoảng trắng hai đầu, đổi về chữ thường rồi mới kiểm tra (BR-02).
+const emailSchema = requiredString(
+  AUTH_MESSAGES.emailRequired,
+  AUTH_MESSAGES.emailInvalid,
+  z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, { message: AUTH_MESSAGES.emailRequired, abort: true })
+    .pipe(z.email(AUTH_MESSAGES.emailInvalid).max(EMAIL_MAX, AUTH_MESSAGES.emailInvalid)),
+);
+
+// Mật khẩu KHÔNG trim: khoảng trắng là một phần mật khẩu. Chỉ chữ Latin tính là "chữ cái" (Q-QA-02).
+const newPasswordSchema = requiredString(
+  AUTH_MESSAGES.passwordRequired,
+  AUTH_MESSAGES.passwordPolicy,
+  z
+    .string()
+    .min(1, { message: AUTH_MESSAGES.passwordRequired, abort: true })
+    .max(PASSWORD_MAX, AUTH_MESSAGES.passwordMax)
+    .refine((v) => v.length >= 8 && /[A-Za-z]/.test(v) && /\d/.test(v), {
+      message: AUTH_MESSAGES.passwordPolicy,
+    }),
+);
+
+/** Chuẩn hoá số điện thoại (Q-QA-03/04): rỗng → không nhập; bỏ dấu cách, gạch; "+84" → "0". */
+export const normalizePhone = (value: unknown): unknown => {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value !== "string") return value;
+  const compact = value.replace(/[\s-]/g, "");
+  if (compact === "") return undefined;
+  return compact.startsWith("+84") ? `0${compact.slice(3)}` : compact;
+};
+
+const phoneSchema = z
+  .preprocess(
+    normalizePhone,
+    z
+      .string({ error: AUTH_MESSAGES.phoneInvalid })
+      .regex(/^0\d{9}$/, AUTH_MESSAGES.phoneInvalid)
+      .optional(),
+  )
+  .optional();
+
+export const registerSchema = z
+  .object({
+    name: requiredString(
+      AUTH_MESSAGES.nameRequired,
+      AUTH_MESSAGES.nameLength,
+      z
+        .string()
+        .trim()
+        .min(1, { message: AUTH_MESSAGES.nameRequired, abort: true })
+        .min(2, AUTH_MESSAGES.nameLength)
+        .max(100, AUTH_MESSAGES.nameLength),
+    ),
+    email: emailSchema,
+    password: newPasswordSchema,
+    confirmPassword: requiredString(
+      AUTH_MESSAGES.confirmRequired,
+      AUTH_MESSAGES.confirmMismatch,
+      z.string().min(1, AUTH_MESSAGES.confirmRequired),
+    ),
+    phone: phoneSchema,
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    message: AUTH_MESSAGES.confirmMismatch,
+    path: ["confirmPassword"],
+  });
+
+// Đăng nhập chỉ kiểm tra có nhập, không áp quy tắc BR-03 (không lộ quy tắc mật khẩu).
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: requiredString(
+    AUTH_MESSAGES.passwordRequired,
+    AUTH_MESSAGES.passwordRequired,
+    z
+      .string()
+      .min(1, { message: AUTH_MESSAGES.passwordRequired, abort: true })
+      .max(PASSWORD_MAX, AUTH_MESSAGES.passwordMax),
+  ),
+});
+
+/** Giá trị các ô trong form (luôn là chuỗi, ô trống là ""). */
+export type RegisterFormValues = {
+  name: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  phone: string;
+};
+export type LoginFormValues = { email: string; password: string };
+
+/** Dữ liệu đã qua kiểm tra, gửi lên API. */
+export type RegisterInput = z.output<typeof registerSchema>;
+export type LoginInput = z.output<typeof loginSchema>;

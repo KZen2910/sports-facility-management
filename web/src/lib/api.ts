@@ -5,6 +5,8 @@
 /** Mã lỗi do frontend tự đặt khi không nhận được phản hồi hợp lệ từ API. */
 export const NETWORK_ERROR = "NETWORK_ERROR";
 export const INVALID_RESPONSE = "INVALID_RESPONSE";
+/** Mã lỗi API trả khi vượt rate limit (HTTP 429). */
+export const TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS";
 
 export class ApiError extends Error {
   constructor(

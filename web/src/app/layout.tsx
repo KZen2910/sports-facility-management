@@ -7,6 +7,10 @@ import { Toaster } from "@/components/ui/sonner";
 import { siteConfig } from "@/lib/site";
 import "./globals.css";
 
+// Không thêm app/loading.tsx (ở gốc): layout các khu vực cần đăng nhập sẽ nằm trong Suspense và
+// redirect về /login thành chuyển trang phía trình duyệt (HTTP 200) thay vì 307. Skeleton đặt ở
+// thư mục từng trang, ví dụ app/account/loading.tsx.
+
 // Font có đủ dấu tiếng Việt; biến --font-sans được globals.css dùng làm font mặc định.
 const fontSans = Be_Vietnam_Pro({
   variable: "--font-sans",
