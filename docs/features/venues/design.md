@@ -1,7 +1,7 @@
 # Thiết kế: Quản lý cụm sân, sân con và môn
 
 - **Slug:** `venues`
-- **Trạng thái:** Đã duyệt (2026-11-08; Q1–Q12 và TL-1..TL-7 chốt theo đề xuất; giờ đóng tối đa `24:00`)
+- **Trạng thái:** Đã duyệt (2026-11-08; Q1–Q12 và TL-1..TL-7 chốt theo đề xuất; giờ đóng tối đa `24:00`). Cập nhật 2026-11-08 theo Q-QA-01..10 đã chốt (mục 9)
 - **Yêu cầu:** [requirements.md](requirements.md) (đã duyệt – Q1–Q12 theo **đề xuất mặc định**; chỗ ghi `[Qn]` là theo đề xuất đó)
 - **Google Doc:** không dùng
 - **Giao diện:** không có màn hình Figma (xem mục 4)
@@ -39,26 +39,28 @@ Quy ước chung:
 
 Bản giống hệt ở `web/src/lib/validation/venues.ts` (cùng câu thông báo), có test so khớp như `auth.parity.test.ts`.
 
+**Chuẩn hoá Unicode NFC (Q-QA-07):** mọi trường văn bản tự do – `name` (cụm, sân con, môn), `address`, `description` – đi qua helper dùng chung `nfcText = z.string().transform(s => s.normalize("NFC").trim())` (hoặc `z.preprocess` tương đương) **trước** khi kiểm độ dài, và giá trị lưu DB là bản đã NFC. Lý do: chữ Việt dạng tổ hợp (NFD, ví dụ copy từ macOS) đếm nhiều mã hơn số chữ người dùng thấy, và "Sân 1" NFC / NFD có thể lọt qua unique index. Vì `transform` trả về `ZodEffects`/pipe, ràng buộc độ dài viết bằng `.pipe(z.string().min(..).max(..))` sau bước chuẩn hoá. Áp dụng cả schema web (`web/src/lib/validation/venues.ts`); parity test thêm ca NFD. `slug` không cần (regex chỉ cho ASCII).
+
 | Trường | Ràng buộc | Thông báo |
 | --- | --- | --- |
 | `name` (cụm) | `trim()`, 2–150 (BR-02) | Trống: "Vui lòng nhập tên cụm sân"; dài: "Tên cụm sân cần từ 2 đến 150 ký tự" |
 | `slug` | `trim().toLowerCase()`, 3–100, regex `^[a-z0-9]+(?:-[a-z0-9]+)*$` (BR-03) | Trống: "Vui lòng nhập đường dẫn"; sai: "Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch ngang (3–100 ký tự)" |
 | `address` | `trim()`, 5–255 | Trống: "Vui lòng nhập địa chỉ"; sai: "Địa chỉ cần từ 5 đến 255 ký tự" |
-| `description` | tuỳ chọn, `trim()`, tối đa 2.000; chuỗi rỗng / `null` → `null` | "Mô tả tối đa 2.000 ký tự" |
+| `description` | tuỳ chọn, NFC + `trim()`, tối đa 2.000; chuỗi rỗng / `null` → `null`. Văn bản thường: **nhận và lưu nguyên văn**, không lọc / từ chối thẻ HTML (Q-QA-03); hiển thị dạng chữ (React tự escape) | "Mô tả tối đa 2.000 ký tự" |
 | `openTime` | regex `^([01]\d\|2[0-3]):(00\|30)$`, ≤ `23:00` (BR-04) | "Giờ mở cửa không hợp lệ (00:00–23:00, phút 00 hoặc 30)" |
 | `closeTime` | regex `^(([01]\d\|2[0-3]):(00\|30)\|24:00)$`, ≥ `01:00` (ADR-0004) | "Giờ đóng cửa không hợp lệ (01:00–24:00, phút 00 hoặc 30)" |
 | (refine) | `close > open` → `path: ["closeTime"]`; `close − open ≥ 60` phút | "Giờ đóng cửa phải sau giờ mở cửa"; "Khung giờ mở cửa tối thiểu 1 giờ" |
 | `confirmOutsideHours` | `boolean`, mặc định `false` (chỉ ở PUT) | – |
 | `name` (sân con) | `trim()`, 1–50 (BR-11) | "Vui lòng nhập tên sân con"; "Tên sân con tối đa 50 ký tự" |
 | `sportId` | `number().int().positive()` | Thiếu: "Vui lòng chọn môn" |
-| `name` (môn) | `trim()`, 2–50 (BR-10) | "Vui lòng nhập tên môn"; "Tên môn cần từ 2 đến 50 ký tự" |
+| `name` (môn) | NFC + `trim()`, 2–50 (BR-10) | Trống: "Vui lòng nhập tên môn"; ngắn **hoặc** dài (1 hay ≥ 51 ký tự): "Tên môn cần từ 2 đến 50 ký tự" (Q-QA-01, thay câu "Tên môn tối đa 50 ký tự") |
 | `isActive` (route `/status`) | `boolean` | – |
 
 Query của `GET /api/admin/venues` (`validate(listVenuesQuery, "query")`): `q` (tuỳ chọn, `trim()`, tối đa 100), `status` (`all` \| `active` \| `inactive`, mặc định `all`), `page` (`coerce` int ≥ 1, mặc định 1), `pageSize` (`coerce` int 1–50, mặc định 20) `[Q9]`.
 
 ### 2.2 `GET /api/admin/venues`
 - Tìm `q` trong `name` **hoặc** `slug` (`contains`, collation `utf8mb4_unicode_ci` đã không phân biệt hoa thường; thoát `%` `_` trong `q`). Sắp xếp `name ASC, id ASC` (BR-12).
-- Số sân con: `court.groupBy({ by: ["venueId", "isActive"], where: { venueId: { in: idsCủaTrang } } })`, không N+1.
+- Số sân con: `court.groupBy({ by: ["venueId", "isActive"], where: { venueId: { in: idsCủaTrang } } })`, không N+1. `activeCourtCount` chỉ tính theo **cờ của sân con** (`courts.is_active`), không trừ sân con thuộc môn đang ngừng (Q-QA-04); trạng thái môn ngừng hiện riêng ở trang chi tiết (`court.sport.isActive`).
 - **200:**
 ```json
 {
@@ -90,11 +92,23 @@ Query của `GET /api/admin/venues` (`validate(listVenuesQuery, "query")`): `q` 
   }
 }
 ```
+  `upcomingBookingCount` của cụm = tổng đơn sắp tới của **mọi** sân con trong cụm, kể cả sân con đã ngừng (Q-QA-05, các đơn đó vẫn diễn ra).
   `hasBookings` = sân con có đơn chưa huỷ (bất kỳ thời điểm) → giao diện khoá ô "Môn" (BR-11). Sân con sắp theo `name`, frontend sắp lại bằng `Intl.Collator("vi", { numeric: true })` để "Sân 2" đứng trước "Sân 10".
 
 ### 2.5 `PUT /api/admin/venues/:id`
 - **Body:** như POST + `confirmOutsideHours?`.
 - **Xử lý:** transaction: `SELECT id, open_time, close_time FROM venues WHERE id = ? FOR UPDATE` → không có → 404. Nếu giờ mở / đóng đổi: lấy đơn sắp tới của mọi sân con trong cụm, đếm đơn nằm ngoài khung mới (đổi `startAt` sang phút trong ngày giờ VN bằng `toVietnamParts`, `endMinute = startMinute + diffMinutes`; ngoài khung khi `startMinute < open` hoặc `endMinute > close`). Có đơn ngoài khung và `confirmOutsideHours !== true` → 409 `HOURS_CONFLICT_BOOKINGS`, `details: { count }` (BR-05). Ngược lại cập nhật. Không sửa / huỷ đơn nào.
+- **Kiểu `details` (Q-QA-09):** giữ dạng object, khác với mảng của 400. Frontend phân biệt theo `error.code`, khai báo kiểu rõ trong `web/src/features/venues/types.ts`:
+  ```ts
+  type FieldErrorDetails = { field: string; message: string }[];        // 400 BAD_REQUEST
+  type HoursConflictDetails = { count: number };                        // 409 HOURS_CONFLICT_BOOKINGS
+  type ApiErrorBody =
+    | { error: { code: "BAD_REQUEST"; message: string; details: FieldErrorDetails } }
+    | { error: { code: "HOURS_CONFLICT_BOOKINGS"; message: string; details: HoursConflictDetails } }
+    | { error: { code: string; message: string; details?: unknown } };
+  ```
+  Kèm type guard `isHoursConflict(err)` và test trong `errors.test.ts`.
+- **Ngoài phạm vi (Q-QA-02):** bước này **chưa** chặn đặt sân ngoài giờ mở cửa – `POST /api/bookings` chưa kiểm tra đơn nằm trong `[open_time, close_time)` của cụm. Kiểm tra đó (kèm mã lỗi riêng, dự kiến `OUTSIDE_OPENING_HOURS`) làm ở bước 5 (đặt sân). Ở bước này chỉ nghiệm thu phần cảnh báo khi sửa giờ.
 - **200:** `{ data: VenueDetail }`.
 
 ### 2.6 `PATCH /api/admin/venues/:id/status`
@@ -104,11 +118,14 @@ Query của `GET /api/admin/venues` (`validate(listVenuesQuery, "query")`): `q` 
 
 ### 2.7 `POST /api/admin/venues/:id/courts` và `PUT /api/admin/courts/:id`
 - **Body:** `{ name, sportId }`.
-- **POST:** cụm không có → 404 `VENUE_NOT_FOUND`; môn không có → 422 `INVALID_SPORT`; môn ngừng → 422 `SPORT_INACTIVE`. Cụm đang ngừng vẫn thêm sân con được. Trùng tên trong cụm → `P2002` trên `courts_venue_id_name_key` → 409. **201:** `{ data: CourtItem }`.
+- **POST:** cụm không có → 404 `VENUE_NOT_FOUND`; môn không có → 422 `INVALID_SPORT`; môn ngừng → 422 `SPORT_INACTIVE`. Cụm đang ngừng vẫn thêm sân con được (Q-QA-06); sân con mới vẫn không nhận đơn cho tới khi cụm mở lại. Trùng tên trong cụm → `P2002` trên `courts_venue_id_name_key` → 409. **201:** `{ data: CourtItem }`.
+- **`CourtItem`** (dùng chung cho POST, PUT, `courts[]` ở 2.4): `{ id, name, isActive, sport: { id, name, isActive }, venueActive: boolean, bookable: boolean, upcomingBookingCount, hasBookings }`, trong đó `bookable = isActive && venueActive && sport.isActive` (cùng điều kiện `court.policy.ts`). Web dùng `bookable` / `sport.isActive` / `venueActive` để hiện chú thích khi sân đang bật nhưng chưa nhận đơn (Q-QA-06).
 - **PUT:** xem sơ đồ 2.10. Đổi môn chỉ khi sân con chưa có đơn chưa huỷ `[Q7]`; giữ nguyên `sportId` thì bỏ qua kiểm tra này và không kiểm tra môn cũ còn hoạt động hay không. **200:** `{ data: CourtItem }`.
 
 ### 2.8 `PATCH /api/admin/courts/:id/status`
-- **Body:** `{ isActive }`. `UPDATE courts` tự xếp hàng sau các transaction đặt sân đang giữ khoá `FOR UPDATE` trên dòng sân đó. **200:** `{ data: { id, isActive, upcomingBookingCount } }`.
+- **Body:** `{ isActive }`. `UPDATE courts` tự xếp hàng sau các transaction đặt sân đang giữ khoá `FOR UPDATE` trên dòng sân đó. **200:** `{ data: { id, isActive, upcomingBookingCount, venueActive, sportActive, bookable } }`.
+- **Mở lại khi môn hoặc cụm đang ngừng (Q-QA-06):** cho phép, không chặn. Cờ sân con bật nhưng `bookable = false`; web hiện chú thích "Môn đang ngừng – sân chưa nhận đơn" (hoặc "Cụm sân đang ngừng – sân chưa nhận đơn").
+- `upcomingBookingCount` trong response `PATCH` (2.6, 2.8) là con số tham khảo đọc sau `UPDATE`, không bắt buộc chính xác tuyệt đối khi có đơn đang tạo song song; con số đúng lấy từ `GET /api/admin/venues/:id` tải lại sau đó (Q-QA-10).
 
 ### 2.9 Môn: `GET / POST /api/admin/sports`, `PUT /api/admin/sports/:id`, `PATCH /api/admin/sports/:id/status`
 - **GET 200:** `{ data: [{ id, name, isActive, courtCount, activeCourtCount }] }`, sắp theo `name`. Ô chọn môn ở form sân con lọc `isActive` ở frontend (không cần route riêng).
@@ -343,7 +360,8 @@ Tổ chức code `web/src/features/venues/`:
 | Collation `utf8mb4_unicode_ci` coi chữ có dấu và không dấu là một ("Sân 1" = "San 1", "Cầu lông" = "Cau long") | Chặt hơn BR một chút, chấp nhận (thực tế đây là trùng); ghi vào test case. Xem TL-2 |
 | Múi giờ khi đếm đơn ngoài giờ mở cửa | Dùng `toVietnamParts` + `diffMinutes` có sẵn, `endMinute = startMinute + thời lượng` để ca kết thúc `24:00` tính đúng 1440; test với đơn 23:00–24:00 |
 | `24:00` lọt vào chỗ code cũ chỉ hiểu `00–23` | Sửa `hhmmToMinutes` một chỗ + test; bước 3, 4 dùng chung hàm này (ADR-0004) |
-| Mô tả cụm sân chứa HTML / script | Lưu văn bản thô; React tự escape. Bước 4 khi đưa vào JSON-LD phải thay `<` bằng `<` |
+| Tên tiếng Việt dạng NFD (copy từ macOS) đếm sai độ dài / lọt unique | Chuẩn hoá `normalize("NFC")` trong Zod trước khi kiểm và lưu, cả API lẫn web (Q-QA-07); test NFD |
+| Mô tả cụm sân chứa HTML / script | Lưu nguyên văn, không lọc (Q-QA-03); React tự escape. Bước 4 khi đưa vào JSON-LD phải thay `<` bằng `<` |
 | Người không phải admin gọi thẳng API | Router-level `requireAuth` + `requireRole(ADMIN)`; test 401 / 403 cho mỗi route ghi |
 | `?page=` vượt số trang sau khi lọc | API trả `data: []` + `meta.totalPages`; frontend tự về trang cuối |
 | Thoát ký tự `%` `_` khi tìm kiếm | Escape trước khi đưa vào `contains`; test tìm "50%" |
@@ -354,9 +372,10 @@ Tổ chức code `web/src/features/venues/`:
 - [ ] BE-1 Prisma: thêm `isActive` cho `Venue`, `Sport`; `address @db.VarChar(255)`; `@@index([isActive, name])` trên `Venue`. `npx prisma migrate dev --name venue_sport_status` + `npx prisma generate`
 - [ ] BE-2 `utils/time.ts`: `hhmmToMinutes` nhận `24:00` → 1440; cập nhật `time.test.ts`
 - [ ] BE-3 `middlewares/validate.ts` thêm `source` (`body` / `query` / `params`), `req.validated` trong `types/express.d.ts`; `src/lib/prismaErrors.ts` (`isUniqueViolation(err, target?)`), auth dùng lại; test
+- [ ] BE-3b `src/lib/zodText.ts` (hoặc trong schema chung): helper `nfcText(min, max, messages)` = NFC + `trim()` rồi kiểm độ dài; test chuỗi NFD (ví dụ "Sân" dạng tổ hợp) được lưu dạng NFC và đếm đúng số chữ (Q-QA-07)
 - [ ] BE-4 Module `sports`: schema, service, controller, routes (GET, POST, PUT, PATCH status) + test schema và test HTTP (401, 403, 400, 409 `SPORT_NAME_TAKEN`)
-- [ ] BE-5 Module `venues`: schema (`venueSchema`, `listVenuesQuery`, `statusSchema`, `idParamSchema`), `venue.hours.ts` (đếm đơn ngoài khung, test thuần gồm ca `24:00`), service + controller + routes (GET list có phân trang và đếm sân con, POST, GET :id, PUT với `HOURS_CONFLICT_BOOKINGS`, PATCH status) + test
-- [ ] BE-6 Module `courts`: `court.policy.ts`, POST `/api/admin/venues/:id/courts`, PUT `/api/admin/courts/:id` (khoá dòng, `COURT_HAS_BOOKINGS`, `SPORT_INACTIVE`), PATCH status + test
+- [ ] BE-5 Module `venues`: schema (`venueSchema`, `listVenuesQuery`, `statusSchema`, `idParamSchema`), `venue.hours.ts` (đếm đơn ngoài khung, test thuần gồm ca `24:00`), service + controller + routes (GET list có phân trang và đếm sân con, POST, GET :id, PUT với `HOURS_CONFLICT_BOOKINGS`, PATCH status) + test. Test thêm: `activeCourtCount` không trừ sân thuộc môn ngừng (Q-QA-04); `upcomingBookingCount` của cụm tính cả sân con đã ngừng (Q-QA-05); mô tả có `<script>` lưu nguyên văn (Q-QA-03)
+- [ ] BE-6 Module `courts`: `court.policy.ts` (kèm hàm `toCourtItem` tính `venueActive`, `bookable`), POST `/api/admin/venues/:id/courts`, PUT `/api/admin/courts/:id` (khoá dòng, `COURT_HAS_BOOKINGS`, `SPORT_INACTIVE`), PATCH status + test. Test thêm: mở lại sân con khi môn ngừng → 200, `bookable: false`; thêm sân con vào cụm ngừng → 201, `bookable: false` (Q-QA-06)
 - [ ] BE-7 Gắn 3 router vào `app.ts`; test mỗi route ghi trả 401 khi chưa đăng nhập, 403 với CUSTOMER và STAFF, dữ liệu không đổi (AC-01.5)
 - [ ] BE-8 Sửa `booking.service.ts` theo 2.13 (`COURT_UNAVAILABLE`), thêm test: sân con ngừng / cụm ngừng / môn ngừng → 422; sân bình thường vẫn đặt được
 - [ ] BE-9 Seed: `isActive` trong upsert, thêm cụm ngừng hoạt động và sân con ngừng hoạt động; chạy lại seed 2 lần không lỗi
@@ -365,14 +384,14 @@ Tổ chức code `web/src/features/venues/`:
 
 ### Frontend
 - [ ] FE-1 Thêm shadcn `sheet`, `table`, `badge`, `select`, `textarea`, `tabs`, `alert-dialog`
-- [ ] FE-2 `lib/slugify.ts`, `lib/validation/venues.ts` (+ parity test với schema API), `formatOpeningHours` trong `lib/format.ts`; test Vitest
-- [ ] FE-3 `features/venues/types.ts`, `api.ts` (hook query / mutation), `errors.ts`
+- [ ] FE-2 `lib/slugify.ts`, `lib/validation/venues.ts` (NFC + `trim()` cho tên / địa chỉ / mô tả như API, + parity test với schema API gồm ca NFD), `formatOpeningHours` trong `lib/format.ts`; test Vitest
+- [ ] FE-3 `features/venues/types.ts` (gồm `CourtItem` có `venueActive`, `bookable`; `HoursConflictDetails = { count: number }` và union lỗi theo 2.5), `api.ts` (hook query / mutation), `errors.ts` (+ type guard `isHoursConflict`, test `errors.test.ts`)
 - [ ] FE-4 `AdminShell` + `AdminNav` (desktop cột trái, mobile `Sheet`, mục "Sắp có", `aria-current`), gắn vào `app/admin/layout.tsx` bên trong `AreaGate`; kiểm tra 375px
 - [ ] FE-5 `/admin/venues` tab Cụm sân: tìm, lọc, phân trang theo URL, thẻ / bảng, 4 trạng thái
 - [ ] FE-6 `/admin/venues` tab Môn thể thao: danh sách, dialog thêm / đổi tên, ngừng / mở lại, 4 trạng thái
 - [ ] FE-7 `/admin/venues/new`: `VenueForm` (slug tự gợi ý, chọn giờ, khoá nút khi gửi, lỗi máy chủ vào từng ô)
 - [ ] FE-8 `/admin/venues/[id]`: form sửa (cảnh báo đổi slug, hộp thoại `HOURS_CONFLICT_BOOKINGS`), ngừng / mở lại cụm với số đơn sắp tới, 4 trạng thái + 404
-- [ ] FE-9 Danh sách sân con trong chi tiết: dialog thêm / sửa (khoá ô môn khi `hasBookings`), ngừng / mở lại
+- [ ] FE-9 Danh sách sân con trong chi tiết: dialog thêm / sửa (khoá ô môn khi `hasBookings`), ngừng / mở lại; sân con có `isActive` nhưng `bookable = false` hiện chú thích "Môn đang ngừng – sân chưa nhận đơn" hoặc "Cụm sân đang ngừng – sân chưa nhận đơn" (Q-QA-06)
 - [ ] FE-10 Kiểm tra mỗi page gọi `requireArea("/admin")` đầu tiên; `npm run lint`, `npm test`, `npm run build` pass
 
 ## 7. Quyết định kiến trúc
@@ -391,3 +410,18 @@ Mỗi câu kèm đề xuất; không có ý kiến khác thì làm theo đề xu
 - [ ] **TL-5 – Mã lỗi khi đặt sân không nhận đơn:** đổi từ 404 hiện tại sang 422 `COURT_UNAVAILABLE` (404 chỉ khi sân không tồn tại) để giao diện báo đúng. Đề xuất: đồng ý.
 - [ ] **TL-6 – Sửa giờ mở cửa khi có đơn ngoài khung (BR-05):** làm theo 2 bước (409 `HOURS_CONFLICT_BOOKINGS` → xác nhận → gửi lại `confirmOutsideHours: true`). Đề xuất: đồng ý.
 - [ ] **TL-7 – Mâu thuẫn nhỏ trong requirements:** BR-02 cho địa chỉ tối đa 255 nhưng cột đang `VARCHAR(191)` → đã đưa vào migration. AC-02.2 chỉ nói "tìm theo tên", BR-12 nói "tên hoặc slug" → thiết kế tìm cả hai.
+
+## 9. Câu hỏi QA đã chốt (2026-11-08, theo đề xuất)
+
+| Câu | Chốt | Chỗ sửa trong thiết kế |
+| --- | --- | --- |
+| Q-QA-01 | Câu lỗi độ dài tên môn: "Tên môn cần từ 2 đến 50 ký tự" (cả ngắn lẫn dài) | 2.1 |
+| Q-QA-02 | Chặn đặt sân ngoài giờ mở cửa **ngoài phạm vi**, làm ở bước 5 (`OUTSIDE_OPENING_HOURS`) | 2.5 |
+| Q-QA-03 | Mô tả nhận và lưu nguyên văn, không lọc HTML | 2.1, mục 5 |
+| Q-QA-04 | `activeCourtCount` chỉ theo cờ sân con | 2.2 |
+| Q-QA-05 | `upcomingBookingCount` của cụm gồm cả sân con đã ngừng | 2.4 |
+| Q-QA-06 | Cho mở lại sân con khi môn / cụm ngừng và thêm sân con vào cụm ngừng; trả `venueActive`, `sport.isActive`, `bookable` để web hiện chú thích | 2.7, 2.8, FE-9 |
+| Q-QA-07 | NFC + `trim()` trong Zod trước khi kiểm độ dài và lưu (tên, địa chỉ, mô tả), cả API và web | 2.1, BE-3b, FE-2 |
+| Q-QA-08 | Tìm kiếm theo hành vi collation hiện tại; tìm không dấu hoàn toàn để bước 4 nếu cần | – (không đổi) |
+| Q-QA-09 | Giữ `details: { count }` dạng object, khai báo kiểu rõ ở `types.ts` | 2.5, FE-3 |
+| Q-QA-10 | `upcomingBookingCount` trong response `PATCH` chỉ tham khảo; số đúng lấy từ `GET` chi tiết | 2.8 |
