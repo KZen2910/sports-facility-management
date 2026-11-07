@@ -4,9 +4,7 @@ import type { Role } from "../generated/prisma/enums";
 import { env } from "../config/env";
 import { forbidden, sessionExpired, unauthorized } from "../lib/errors";
 import { prisma } from "../lib/prisma";
-import { ACCESS_TOKEN_COOKIE, clearAuthCookie } from "../modules/auth/auth.token";
-
-export { ACCESS_TOKEN_COOKIE };
+import { ACCESS_TOKEN_COOKIE, clearAuthCookie } from "../lib/authCookie";
 
 // Lấy id người dùng từ token. Trả về null nếu token hết hạn, sai chữ ký, sai thuật toán
 // hoặc `sub` không phải số nguyên dương.

@@ -1,12 +1,9 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  LOGIN_LIMIT,
-  REGISTER_LIMIT,
-  TOO_MANY_REQUESTS,
-  createAuthLimiter,
-} from "./auth.rateLimit";
+import { TOO_MANY_REQUESTS, createRateLimiter } from "../../middlewares/rateLimit";
+import type * as GlobalLimitModule from "../../middlewares/rateLimit";
+import { LOGIN_LIMIT, REGISTER_LIMIT } from "./auth.rateLimit";
 import type * as RateLimitModule from "./auth.rateLimit";
 
 // App Express riêng với limiter nhỏ, không phụ thuộc giá trị nới khi NODE_ENV=test (TC-120..128).
@@ -24,9 +21,9 @@ const appWith = (limiter: express.RequestHandler, trustProxy = 0) => {
   return app;
 };
 
-describe("createAuthLimiter", () => {
+describe("createRateLimiter với cấu hình đăng nhập / đăng ký", () => {
   it("TC-120: limit 2 → lần 3 nhận 429 đúng định dạng và câu đăng nhập", async () => {
-    const app = appWith(createAuthLimiter({ ...LOGIN_LIMIT, limit: 2 }));
+    const app = appWith(createRateLimiter({ ...LOGIN_LIMIT, limit: 2 }));
     expect((await request(app).post("/ok")).status).toBe(200);
     expect((await request(app).post("/ok")).status).toBe(200);
     const third = await request(app).post("/ok");
@@ -40,7 +37,7 @@ describe("createAuthLimiter", () => {
   });
 
   it("TC-121: câu thông báo của đăng ký", async () => {
-    const app = appWith(createAuthLimiter({ ...REGISTER_LIMIT, limit: 2 }));
+    const app = appWith(createRateLimiter({ ...REGISTER_LIMIT, limit: 2 }));
     await request(app).post("/ok");
     await request(app).post("/ok");
     const third = await request(app).post("/ok");
@@ -51,7 +48,7 @@ describe("createAuthLimiter", () => {
   });
 
   it("TC-122: hết khung thời gian thì được gọi lại", async () => {
-    const app = appWith(createAuthLimiter({ windowMs: 300, limit: 1, message: "x" }));
+    const app = appWith(createRateLimiter({ windowMs: 300, limit: 1, message: "x" }));
     expect((await request(app).post("/ok")).status).toBe(200);
     expect((await request(app).post("/ok")).status).toBe(429);
     await new Promise((r) => setTimeout(r, 450));
@@ -60,10 +57,10 @@ describe("createAuthLimiter", () => {
 
   it("TC-127: mỗi limiter đếm riêng", async () => {
     const app = express();
-    app.post("/login", createAuthLimiter({ ...LOGIN_LIMIT, limit: 1 }), (_q, s) => {
+    app.post("/login", createRateLimiter({ ...LOGIN_LIMIT, limit: 1 }), (_q, s) => {
       s.json({});
     });
-    app.post("/register", createAuthLimiter({ ...REGISTER_LIMIT, limit: 1 }), (_q, s) => {
+    app.post("/register", createRateLimiter({ ...REGISTER_LIMIT, limit: 1 }), (_q, s) => {
       s.json({});
     });
     expect((await request(app).post("/login")).status).toBe(200);
@@ -72,14 +69,14 @@ describe("createAuthLimiter", () => {
   });
 
   it("TC-128: trust proxy = 0 → đổi X-Forwarded-For không lách được giới hạn", async () => {
-    const app = appWith(createAuthLimiter({ ...LOGIN_LIMIT, limit: 1 }), 0);
+    const app = appWith(createRateLimiter({ ...LOGIN_LIMIT, limit: 1 }), 0);
     expect((await request(app).post("/ok").set("X-Forwarded-For", "1.1.1.1")).status).toBe(200);
     expect((await request(app).post("/ok").set("X-Forwarded-For", "2.2.2.2")).status).toBe(429);
   });
 
   it("Q-QA-08: skipSuccessfulRequests – lần thành công không bị đếm, chạm giới hạn thì chặn cả lần đúng", async () => {
     const app = appWith(
-      createAuthLimiter({ ...LOGIN_LIMIT, limit: 2, skipSuccessfulRequests: true }),
+      createRateLimiter({ ...LOGIN_LIMIT, limit: 2, skipSuccessfulRequests: true }),
     );
     // 5 lần đúng liên tiếp không bị chặn
     for (let i = 0; i < 5; i++) {
@@ -112,6 +109,7 @@ describe("cấu hình limiter (TC-123)", () => {
     const mod = await vi.importActual<typeof RateLimitModule>("./auth.rateLimit");
     expect(mod.LOGIN_LIMIT).toMatchObject({ windowMs: 900_000, limit: 10 });
     expect(mod.REGISTER_LIMIT).toMatchObject({ windowMs: 3_600_000, limit: 5 });
-    expect(mod.GLOBAL_LIMIT).toMatchObject({ windowMs: 900_000, limit: 300 });
+    const global = await vi.importActual<typeof GlobalLimitModule>("../../middlewares/rateLimit");
+    expect(global.GLOBAL_LIMIT).toMatchObject({ windowMs: 900_000, limit: 300 });
   });
 });

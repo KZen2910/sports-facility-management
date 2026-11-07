@@ -2,7 +2,8 @@ import type { Request, Response } from "express";
 import { unauthorized } from "../../lib/errors";
 import type { LoginInput, RegisterInput } from "./auth.schema";
 import * as authService from "./auth.service";
-import { clearAuthCookie, setAuthCookie, signAccessToken } from "./auth.token";
+import { clearAuthCookie, setAuthCookie } from "../../lib/authCookie";
+import { signAccessToken } from "./auth.token";
 
 // Controller chỉ đọc request, gọi service và đặt cookie / trả response.
 // req.body đã qua validate(schema) nên đúng kiểu và đã bỏ trường lạ.

@@ -4,8 +4,8 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
+import { globalLimiter } from "./middlewares/rateLimit";
 import { authRouter } from "./modules/auth/auth.routes";
-import { globalLimiter } from "./modules/auth/auth.rateLimit";
 import { bookingRouter } from "./modules/bookings/booking.routes";
 
 export const app = express();
