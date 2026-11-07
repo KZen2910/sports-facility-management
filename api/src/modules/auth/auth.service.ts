@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Prisma } from "../../generated/prisma/client";
 import { Role } from "../../generated/prisma/enums";
@@ -5,11 +6,12 @@ import { AppError, conflict, sessionExpired } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import type { LoginInput, RegisterInput } from "./auth.schema";
 
-const BCRYPT_ROUNDS = 10;
+export const BCRYPT_ROUNDS = 10;
 
-// Chuỗi bcrypt hợp lệ (cost 10) của một mật khẩu ngẫu nhiên không ai biết. Khi email không tồn tại
-// vẫn so sánh với chuỗi này để thời gian trả lời giống trường hợp sai mật khẩu (BR-09).
-export const DUMMY_HASH = "$2b$10$VTepUmt9w3AKlCToPSyCTe3v9X1w/jVMVWBnZmBqgynyo6zs4EZ0S";
+// Chuỗi bcrypt của một mật khẩu ngẫu nhiên không ai biết, sinh lúc khởi động với CÙNG cost như
+// hash thật. Khi email không tồn tại vẫn so sánh với chuỗi này để thời gian trả lời giống trường hợp
+// sai mật khẩu (BR-09); đổi BCRYPT_ROUNDS thì chuỗi này đổi theo. Tốn khoảng 50–100 ms một lần.
+export const DUMMY_HASH = bcrypt.hashSync(randomBytes(32).toString("hex"), BCRYPT_ROUNDS);
 
 // Các cột được phép trả ra ngoài. KHÔNG bao giờ có passwordHash (BR-05, BR-14).
 export const publicUserSelect = {

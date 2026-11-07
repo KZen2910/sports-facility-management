@@ -3,7 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "../../generated/prisma/client";
 import { Role } from "../../generated/prisma/enums";
 import { AppError } from "../../lib/errors";
-import { DUMMY_HASH, getMe, login, publicUserSelect, register } from "./auth.service";
+import {
+  BCRYPT_ROUNDS,
+  DUMMY_HASH,
+  getMe,
+  login,
+  publicUserSelect,
+  register,
+} from "./auth.service";
 
 // Unit test service với Prisma giả (không cần DB): TC-055, P2002 → 409, vai trò cố định, TC-142.
 
@@ -115,8 +122,10 @@ describe("login", () => {
     expect(compare).toHaveBeenCalledWith("x", DUMMY_HASH);
   });
 
-  it("DUMMY_HASH là chuỗi bcrypt hợp lệ cost 10 (để thời gian so sánh như hash thật)", () => {
-    expect(DUMMY_HASH).toMatch(/^\$2b\$10\$[./A-Za-z0-9]{53}$/);
+  it("L-3: DUMMY_HASH là bcrypt hợp lệ với đúng cost của hash thật (BCRYPT_ROUNDS)", () => {
+    expect(DUMMY_HASH).toMatch(/^\$2[ab]\$\d{2}\$[./A-Za-z0-9]{53}$/);
+    expect(bcrypt.getRounds(DUMMY_HASH)).toBe(BCRYPT_ROUNDS);
+    expect(BCRYPT_ROUNDS).toBe(10);
   });
 });
 
