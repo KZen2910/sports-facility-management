@@ -5,6 +5,6 @@
     "noEmit": true,
     "rootDir": "."
   },
-  "include": ["src", "test", "scripts"],
+  "include": ["src", "test", "scripts", "prisma/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

@@ -46,7 +46,7 @@ npm run dev                     # http://localhost:5000/api/health
 
 ### Tài khoản thử
 
-Sau khi chạy `cd api && npm run db:seed`. **Chỉ dùng cho dev / demo**, không dùng ở môi trường thật. Chạy lại seed sẽ đặt lại mật khẩu về `Demo@12345`.
+Sau khi chạy `cd api && npm run db:seed`. **Chỉ dùng cho dev / demo**, không dùng ở môi trường thật. Chạy lại seed sẽ đặt lại mật khẩu về `Demo@12345`. Seed từ chối chạy khi `NODE_ENV=production`; chỉ bản demo công khai mới đặt thêm `ALLOW_DEMO_SEED=true`.
 
 | Vai trò | Email | Mật khẩu | Trang sau khi đăng nhập |
 | --- | --- | --- | --- |

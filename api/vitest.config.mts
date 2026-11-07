@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "prisma/**/*.test.ts"],
     setupFiles: ["./test/setup-env.ts"],
     // Các file test dùng chung một database: chạy tuần tự để không dẫm dữ liệu của nhau.
     fileParallelism: false,

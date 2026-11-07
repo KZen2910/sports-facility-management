@@ -5,6 +5,7 @@ import { Prisma } from "../src/generated/prisma/client";
 import { BookingStatus, Role, TaskStatus } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
+import { seedPolicy } from "./seedPolicy";
 
 // Mật khẩu chung của tài khoản demo. CHỈ dùng cho dev / demo, không dùng ở môi trường thật.
 const DEMO_PASSWORD = "Demo@12345";
@@ -60,10 +61,18 @@ const priceRulesFor = (courtId: number, p: PriceTable) => {
 };
 
 async function main() {
+  // Kiểm tra sau khi import (lib/prisma đã nạp .env) để đọc đúng NODE_ENV
+  const policy = seedPolicy(process.env);
+  if (!policy.allowed) {
+    console.error(policy.reason);
+    process.exitCode = 1;
+    return;
+  }
+
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
   // 1. Tài khoản cho 3 vai trò
-  const [admin, staff, customer] = await Promise.all(
+  const accounts = await Promise.all(
     [
       { email: "admin@demo.local", name: "Quản lý Demo", role: Role.ADMIN },
       { email: "staff@demo.local", name: "Nhân viên Demo", role: Role.STAFF },
@@ -82,6 +91,9 @@ async function main() {
       }),
     ),
   );
+
+  const [admin, staff, customer] = accounts;
+  if (!admin || !staff || !customer) throw new Error("Không tạo được đủ 3 tài khoản demo");
 
   // 2. Môn thể thao
   const sportNames = ["Bóng đá mini", "Pickleball", "Cầu lông"] as const;
@@ -243,7 +255,11 @@ async function main() {
   }
 
   console.log("Đã seed dữ liệu mẫu.");
-  console.log(`Tài khoản demo (mật khẩu chung: ${DEMO_PASSWORD}):`);
+  console.log(
+    policy.printPassword
+      ? `Tài khoản demo (mật khẩu chung: ${DEMO_PASSWORD}):`
+      : "Tài khoản demo (mật khẩu: xem README, mục Tài khoản thử):",
+  );
   console.log("  admin@demo.local    – Quản lý");
   console.log("  staff@demo.local    – Nhân viên");
   console.log("  customer@demo.local – Khách hàng");
