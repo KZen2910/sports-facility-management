@@ -311,16 +311,17 @@ erDiagram
 ```
 
 ## 4. Frontend
-`web/` **chưa khởi tạo** (chưa có `web/package.json`): toàn bộ phần này làm sau task FE-0. Danh sách này là đầu vào cho agent ui-designer.
+`web/` đã khởi tạo (FE-0). Hook và component của chức năng nằm trong `web/src/features/auth/`, trang trong `web/src/app/`.
 
 ### 4.1 Hạ tầng chung
 - `web/next.config.ts`: `rewrites` `/api/:path*` → `${API_URL}/api/:path*` (biến `API_URL`, dev `http://localhost:5000`). Mọi `fetch` dùng đường dẫn tương đối, cookie đi kèm tự động (ADR-0002).
 - `web/src/lib/api.ts`: hàm `apiFetch` ném `ApiError { status, code, message, details }` từ định dạng `{ error }`.
-- `web/src/lib/auth.ts` (server): `getCurrentUser()` gọi `GET {API_URL}/api/auth/me` kèm header `cookie` từ `cookies()`; 401 → `null`.
-- `web/src/hooks/useMe.ts` (client): TanStack Query key `["me"]`; `login`/`register` thành công thì `setQueryData(["me"], user)`; `logout` thì `queryClient.clear()`.
+- `web/src/lib/auth.ts` (server): `getCurrentUser()` gọi `GET {API_URL}/api/auth/me` chỉ kèm cookie `access_token` (tên cookie ở `lib/session-cookie.ts`); 401 → `null`; 429 → ném `ApiError` mã `TOO_MANY_REQUESTS`; lỗi khác → ném cho `error.tsx`. Có `INTERNAL_API_KEY` thì gửi thêm `x-internal-key` + `x-client-ip` (`lib/internal-api.ts`, CAO-1, mục 2.11).
+- `web/src/features/auth/hooks.ts` (client): `useMe` (TanStack Query key `["me"]`), `useLogin`, `useRegister` (thành công: xoá các query của phiên trước rồi `setQueryData(["me"], user)`), `useLogout` (`queryClient.clear()` rồi tải lại `/login`).
 - `web/src/lib/roles.ts`: `defaultPathFor(role)` (BR-11), `canAccess(role, pathname)` theo bảng BR-15, `safeNext(next, role)` chỉ nhận chuỗi bắt đầu bằng `/` nhưng không bắt đầu bằng `//` hoặc `/\`, và `canAccess` đúng (BR-12).
-- `web/src/middleware.ts`: với `/account/:path*`, `/booking/:path*`, `/staff/:path*`, `/admin/:path*` – không có cookie `access_token` → redirect `/login?next=<pathname+search>` (AC-05.1). Với `/login`, `/register` – có cookie thì để layout xử lý (không tin cookie ở middleware vì có thể đã hết hạn).
-- Layout server theo khu vực: `app/(customer)/...`, `app/staff/layout.tsx`, `app/admin/layout.tsx`, `app/account/layout.tsx` gọi `getCurrentUser()`: `null` → redirect `/login?next=...` (không có thông báo hết hạn, Q-QA-10); sai vai trò → render `<Forbidden />` (không fetch dữ liệu khu vực). Lớp này chỉ là trải nghiệm; quyền thật do API quyết định.
+- `web/src/proxy.ts` (Next 16 đổi tên `middleware.ts` thành `proxy.ts`): với `/account/:path*`, `/booking/:path*`, `/staff/:path*`, `/admin/:path*` – không có cookie `access_token` → redirect `/login?next=<pathname+search>` (AC-05.1), URL dựng từ `request.nextUrl.clone()`. Với `/api/:path*` – không chặn đăng nhập, chỉ xoá `x-internal-key`, `x-client-ip` do client tự gửi rồi đặt lại khi có `INTERNAL_API_KEY` (header đã sửa được chuyển tiếp tới đích của rewrites). `/login`, `/register` không qua proxy; page tự hỏi `getCurrentUser()`.
+- Layout server theo khu vực (`app/account/layout.tsx`, `app/account/bookings/layout.tsx`, `app/booking/layout.tsx`, `app/staff/layout.tsx`, `app/admin/layout.tsx`) bọc nội dung bằng `<AreaGate>` (`getAreaAccess()` trong `features/auth/server.ts`): chưa đăng nhập → redirect `/login?next=...` (không có thông báo hết hạn, Q-QA-10); sai vai trò → `<Forbidden />`; API trả 429 → thông báo "Hệ thống đang bận, vui lòng thử lại sau ít phút" kèm nút thử lại.
+- Mọi `page.tsx` trong các khu vực trên gọi `await requireArea("<đường dẫn>")` **đầu tiên** (TB-2): Next render page song song với layout nên không thể chỉ dựa vào layout. Sai vai trò → `notFound()` (page dừng render; giao diện vẫn là `<Forbidden />` của layout). Test `app/private-pages.test.ts` kiểm tra điều này. Lớp này chỉ là trải nghiệm; quyền thật do API quyết định.
 - Trang cần đăng nhập đặt `export const dynamic = "force-dynamic"` và header `Cache-Control: no-store` để nút Back không hiện dữ liệu cũ sau khi đăng xuất (AC-03.2).
 - Schema Zod của form đặt ở `web/src/lib/validation/auth.ts`, cùng quy tắc và cùng câu thông báo với `api/src/modules/auth/auth.schema.ts` (BR-13).
 
@@ -329,7 +330,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | Đăng nhập | `/login` (`?next=`) | Page server (đã đăng nhập → redirect BR-11) + form client (React Hook Form + Zod) | `POST /api/auth/login` | Metadata title "Đăng nhập", `robots: noindex`. **Trống:** form rỗng (không có banner hết hạn, Q-QA-10). **Đang tải:** nút khoá + spinner. **Lỗi:** lỗi dưới ô (400), câu chung trên form và xoá ô mật khẩu (401), banner 429, banner lỗi mạng/500. **Thành công:** chuyển tới `safeNext(next)` hoặc trang mặc định vai trò. Link "Đăng ký" mang theo `next` hiện tại: `/register?next=...` (Q-QA-11) |
 | Đăng ký | `/register` (`?next=`) | Như trên | `POST /api/auth/register` | Title "Đăng ký tài khoản", `noindex`. Trường: họ tên, email, mật khẩu, nhập lại, SĐT (tuỳ chọn). **Đang tải:** khoá nút, chống bấm 2 lần (AC-01.6). **Lỗi:** 409 gắn "Email này đã được sử dụng" vào ô email; 400 map `details` vào từng ô; 429 banner. **Thành công:** toast "Đăng ký thành công", chuyển tới `safeNext(next)` hoặc trang mặc định (Q-QA-11). Link "Đăng nhập" cũng mang theo `next` |
-| Thanh điều hướng | mọi trang (`components/SiteHeader.tsx`) | Server lấy `getCurrentUser()`, menu người dùng là client | `GET /api/auth/me`, `POST /api/auth/logout` | **Đang tải:** skeleton chỗ tên (khi refetch phía client). **Chưa đăng nhập:** nút "Đăng nhập", "Đăng ký". **Đã đăng nhập:** họ tên + menu theo vai trò (Khách: Đơn của tôi, Hồ sơ; Nhân viên: Lịch sân hôm nay, Việc của tôi; Quản lý: Tổng quan + khu nhân viên) + "Đăng xuất". **Lỗi đăng xuất / mạng:** vẫn xoá cache và chuyển `/login` (AC-03.3) |
+| Thanh điều hướng | mọi trang (`components/layout/site-header.tsx`) | Header server, phần tài khoản `UserNav` là client và dùng `useMe` (để trang công khai vẫn tĩnh / ISR được) | `GET /api/auth/me`, `POST /api/auth/logout` | **Đang tải:** skeleton chỗ tên (`role="status"`). Nút "Đăng nhập" mang `next` là trang đang xem. **Chưa đăng nhập:** nút "Đăng nhập", "Đăng ký". **Đã đăng nhập:** họ tên + menu theo vai trò (Khách: Đơn của tôi, Hồ sơ; Nhân viên: Lịch sân hôm nay, Việc của tôi; Quản lý: Tổng quan + khu nhân viên) + "Đăng xuất". **Lỗi đăng xuất / mạng:** vẫn xoá cache và chuyển `/login` (AC-03.3) |
 | Không có quyền | component `<Forbidden />` render trong layout khu vực (giữ nguyên URL) | Server | – | "Bạn không có quyền truy cập trang này" + nút về `defaultPathFor(role)`; HTTP vẫn 200 vì App Router không đặt 403 dễ dàng; `noindex` |
 
 Trang công khai (`/`, `/venues`, `/venues/[slug]`) không bị chặn; chỉ dùng thanh điều hướng.
@@ -378,11 +379,11 @@ Khác so với mục 4 khi hiện thực (lý do ghi trong code):
 - [x] **FE-0** (tiền đề, nên là chore riêng) Khởi tạo `web/`: Next.js App Router + TypeScript, Tailwind, shadcn/ui (button, input, label, form, sonner/toast, dropdown-menu), TanStack Query provider, React Hook Form + Zod; script `lint`, `build`.
 - [x] **FE-1** `next.config.ts` rewrites `/api/*`; `lib/api.ts` (`apiFetch`, `ApiError`); `lib/auth.ts` `getCurrentUser()` (server).
 - [x] **FE-2** `lib/roles.ts`: `defaultPathFor`, `canAccess` (BR-15), `safeNext` (BR-12) + test đơn vị (đặc biệt `//evil.com`, `/\evil.com`, `https://...`, đường dẫn sai vai trò).
-- [x] **FE-3** `lib/validation/auth.ts` (schema form trùng quy tắc / thông báo với API) + `hooks/useMe.ts`, `useLogin`, `useRegister`, `useLogout`.
+- [x] **FE-3** `lib/validation/auth.ts` (schema form trùng quy tắc / thông báo với API) + `features/auth/hooks.ts`: `useMe`, `useLogin`, `useRegister`, `useLogout`.
 - [x] **FE-4** Trang `/login`: form, 4 trạng thái, xoá ô mật khẩu khi 401, link "Đăng ký" giữ `next`, chuyển trang theo BR-11/BR-12, redirect nếu đã đăng nhập.
 - [x] **FE-5** Trang `/register`: form 5 trường, map lỗi 400/409 vào ô, khoá nút khi gửi, toast thành công.
 - [x] **FE-6** `SiteHeader` + menu theo vai trò + đăng xuất (luôn về `/login`).
-- [x] **FE-7** `middleware.ts` (chưa có cookie → `/login?next=`) + layout server `/account`, `/booking`, `/staff`, `/admin` kiểm tra vai trò, component `<Forbidden />`, `no-store` cho trang cần đăng nhập.
+- [x] **FE-7** `proxy.ts` (chưa có cookie → `/login?next=`; header nội bộ cho `/api/*`) + layout `AreaGate` và `requireArea()` trong từng page `/account`, `/booking`, `/staff`, `/admin`, component `<Forbidden />`, `no-store` cho trang cần đăng nhập.
 - [x] **FE-8** Chạy `npm run lint`, `npm run build` – pass; thử tay 3 tài khoản demo.
 
 ## 7. Quyết định kiến trúc
