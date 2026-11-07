@@ -76,7 +76,8 @@ async function main() {
     ].map((u) =>
       prisma.user.upsert({
         where: { email: u.email },
-        update: { name: u.name, role: u.role },
+        // Chạy lại seed luôn đưa mật khẩu demo về đúng giá trị trong README
+        update: { name: u.name, role: u.role, passwordHash },
         create: { ...u, passwordHash },
       }),
     ),

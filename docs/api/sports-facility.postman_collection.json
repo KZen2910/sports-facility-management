@@ -33,8 +33,131 @@
     },
     {
       "name": "Xác thực (tuần 1)",
-      "description": "Thêm request đăng ký, đăng nhập, đăng xuất, lấy user hiện tại khi làm chức năng auth.",
-      "item": []
+      "description": "Đăng ký, đăng nhập, đăng xuất, tôi là ai. Phiên là cookie httpOnly access_token (7 ngày); Postman tự lưu và gửi cookie giữa các request. Tài khoản demo: docs/api/README.md.",
+      "item": [
+        {
+          "name": "Đăng ký",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "description": "Tạo tài khoản CUSTOMER và đăng nhập luôn. Mỗi lần chạy dùng email ngẫu nhiên. Giới hạn 5 lần / giờ / IP. Lỗi: 400 BAD_REQUEST, 409 EMAIL_TAKEN, 429 TOO_MANY_REQUESTS.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Khách Postman\",\n  \"email\": \"postman-{{$randomInt}}{{$timestamp}}@demo.local\",\n  \"password\": \"abcd1234\",\n  \"confirmPassword\": \"abcd1234\",\n  \"phone\": \"0912345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả về 201 và vai trò CUSTOMER', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().data.role).to.eql('CUSTOMER');",
+                  "});",
+                  "pm.test('Có cookie access_token, không có passwordHash', () => {",
+                  "  pm.expect(pm.cookies.has('access_token')).to.be.true;",
+                  "  pm.expect(pm.response.json().data).to.not.have.property('passwordHash');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đổi email thành admin@demo.local / staff@demo.local để thử vai trò khác. Sai email hoặc mật khẩu: 401 INVALID_CREDENTIALS. 10 lần sai / 15 phút / IP: 429.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả về 200 và có cookie access_token', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.cookies.has('access_token')).to.be.true;",
+                  "  pm.expect(pm.response.json().data.email).to.eql('customer@demo.local');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tôi là ai",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me",
+            "description": "Cần cookie access_token (gọi Đăng nhập trước). Không có cookie: 401 UNAUTHORIZED; token hỏng hoặc tài khoản đã bị xoá: 401 SESSION_EXPIRED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả về 200 và thông tin công khai', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data).to.have.all.keys('id', 'name', 'email', 'phone', 'role');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng xuất",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout",
+            "description": "Xoá cookie phiên. Luôn trả 204, kể cả khi chưa đăng nhập hoặc phiên đã hết hạn."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả về 204', () => {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "Đặt sân",
@@ -43,12 +166,21 @@
           "name": "Đặt sân một lần",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/bookings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"courtId\": {{courtId}},\n  \"startAt\": \"{{startAt}}\",\n  \"endAt\": \"{{endAt}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Cần đăng nhập bằng tài khoản CUSTOMER. Giờ gửi dạng ISO UTC (ví dụ 18:00 giờ Việt Nam = 11:00Z), theo mốc 30 phút, dài 1–4 giờ.\n\nKết quả mong đợi: 201 khi thành công; 409 BOOKING_CONFLICT khi trùng giờ; 401 khi chưa đăng nhập; 403 khi không phải khách; 400 khi dữ liệu sai."
           },
