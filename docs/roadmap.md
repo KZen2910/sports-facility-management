@@ -63,7 +63,7 @@ Mục **Mô tả** là nội dung `/buoc` giao cho quy trình. Sửa mô tả �
 - **Mô tả:** Khách đặt sân từ lưới giờ trống: trang `/booking/new` chọn sân con và giờ, xem giá, xác nhận; hoàn thiện API `POST /api/bookings` đã có (transaction + `FOR UPDATE`); test 2 request đặt trùng song song chỉ 1 thành công; thông báo tiếng Việt khi trùng giờ.
 - **Màn hình:** `/booking/new`
 - **Figma:** Đặt sân
-- **Lưu ý:** Chức năng quan trọng nhất khi phỏng vấn. Duyệt thiết kế kỹ, tự đọc hiểu phần transaction (ADR-0001).
+- **Lưu ý:** Chức năng quan trọng nhất khi phỏng vấn. Duyệt thiết kế kỹ, tự đọc hiểu phần transaction (ADR-0001). Thêm kiểm tra đơn phải nằm trong giờ mở cửa của cụm sân (giờ Việt Nam), sai thì trả lỗi có mã riêng (ví dụ `OUTSIDE_OPENING_HOURS`); bước 2 chỉ cảnh báo khi đổi giờ (venues Q-QA-02, chốt 2026-11-08).
 
 ### Bước 6 – Đơn của tôi, huỷ đơn, hồ sơ
 - **Mô tả:** Trang `/account/bookings` (đơn sắp tới, đã qua); khách huỷ đơn trước giờ chơi 24 giờ; chỉ xem / huỷ đơn của chính mình; trang `/account` đổi họ tên, số điện thoại, mật khẩu.

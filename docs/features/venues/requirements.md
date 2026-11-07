@@ -1,6 +1,6 @@
 # Yêu cầu: Quản lý cụm sân, sân con và môn
 
-- **Slug:** `venues` · **Trạng thái:** Đã duyệt (2026-11-08; Q1–Q12 chốt theo đề xuất mặc định) · **Màn hình:** `/admin/venues` (và layout chung khu vực `/admin`) – theo mục 3 của `docs/plan.md`, bước 2 trong `docs/roadmap.md`
+- **Slug:** `venues` · **Trạng thái:** Đã duyệt (2026-11-08; Q1–Q12 và Q-QA-01..10 chốt theo đề xuất, xem mục 5) · **Màn hình:** `/admin/venues` (và layout chung khu vực `/admin`) – theo mục 3 của `docs/plan.md`, bước 2 trong `docs/roadmap.md`
 - **Liên quan:** bảng `venues`, `sports`, `courts` (mục 4 `docs/plan.md`); dùng lại phân quyền của chức năng `auth` (BR-11, AC-05.x). Bước 3 (bảng giá theo sân con) và bước 4 (trang công khai `/venues/[slug]`) dùng dữ liệu của chức năng này.
 
 ## 1. User story và tiêu chí chấp nhận
@@ -17,7 +17,7 @@
 ### US-02: Xem danh sách cụm sân
 **Là** Quản lý, **tôi muốn** xem danh sách cụm sân kèm trạng thái và số sân con **để** nắm nhanh hệ thống đang có gì.
 
-- **AC-02.1** Given có cụm sân When mở `/admin/venues` Then thấy mỗi cụm: tên, địa chỉ, giờ mở cửa (`06:00 – 23:00`), số sân con đang hoạt động / tổng, trạng thái "Đang hoạt động" / "Ngừng hoạt động"; sắp xếp theo tên A→Z (BR-12).
+- **AC-02.1** Given có cụm sân When mở `/admin/venues` Then thấy mỗi cụm: tên, địa chỉ, giờ mở cửa (`06:00 – 23:00`), số sân con đang hoạt động / tổng (chỉ đếm cờ trạng thái của sân con, không trừ sân con thuộc môn đang ngừng; Q-QA-04), trạng thái "Đang hoạt động" / "Ngừng hoạt động"; sắp xếp theo tên A→Z (BR-12).
 - **AC-02.2** Given danh sách có cả cụm ngừng hoạt động When chọn bộ lọc "Đang hoạt động" / "Ngừng hoạt động" / "Tất cả" hoặc gõ tìm theo tên Then danh sách lọc đúng; mặc định "Tất cả" (BR-12).
 - **AC-02.3** (rỗng) Given chưa có cụm sân nào When mở trang Then thấy "Chưa có cụm sân nào" kèm nút "Thêm cụm sân".
 - **AC-02.4** (đang tải / lỗi) Given đang lấy dữ liệu Then hiện skeleton; Given lấy dữ liệu lỗi Then hiện "Không tải được danh sách cụm sân" kèm nút "Thử lại".
@@ -37,7 +37,7 @@
 **Là** Quản lý, **tôi muốn** ngừng hoạt động một cụm sân thay vì xoá **để** khách không đặt được nữa nhưng lịch sử đơn vẫn còn.
 
 - **AC-04.1** Given cụm sân đang hoạt động, không có đơn sắp tới When bấm "Ngừng hoạt động" và xác nhận ở hộp thoại Then cụm chuyển "Ngừng hoạt động"; không hiện ở trang công khai, không đặt mới được trên mọi sân con của cụm (BR-08); đơn cũ giữ nguyên.
-- **AC-04.2** (còn đơn sắp tới) Given cụm sân còn đơn chưa huỷ có giờ bắt đầu trong tương lai When bấm "Ngừng hoạt động" Then hộp thoại báo "Cụm sân còn N đơn sắp tới" và xử lý theo BR-09 (xem Q5).
+- **AC-04.2** (còn đơn sắp tới) Given cụm sân còn đơn chưa huỷ có giờ bắt đầu trong tương lai When bấm "Ngừng hoạt động" Then hộp thoại báo "Cụm sân còn N đơn sắp tới" và xử lý theo BR-09 (xem Q5). N tính cả đơn của sân con đã ngừng trong cụm (Q-QA-05).
 - **AC-04.3** Given cụm sân đang ngừng hoạt động When bấm "Mở lại" Then cụm chuyển "Đang hoạt động"; các sân con giữ nguyên trạng thái riêng của chúng (BR-08).
 - **AC-04.4** Given giao diện quản trị When xem bất kỳ cụm sân, sân con hay môn Then không có nút "Xoá" (BR-07).
 
@@ -48,7 +48,8 @@
 - **AC-05.2** Given sân con đã có When sửa tên Then cập nhật thành công. Đổi môn theo BR-11.
 - **AC-05.3** (trùng tên) Given cụm đã có "Sân 1" When thêm hoặc đổi tên sân con khác thành "Sân 1" hoặc "sân 1" Then báo "Tên sân con đã có trong cụm sân này". Cụm khác được phép có "Sân 1".
 - **AC-05.4** (dữ liệu sai) Given form sân con When bỏ trống tên, tên quá 50 ký tự, không chọn môn, hoặc chọn môn đang ngừng hoạt động Then báo "Vui lòng nhập tên sân con" / "Vui lòng chọn môn" / "Môn này đang ngừng hoạt động".
-- **AC-05.5** Given sân con đang hoạt động When bấm "Ngừng hoạt động" và xác nhận Then sân con không nhận đơn mới; đơn cũ giữ nguyên; còn đơn sắp tới thì xử lý như BR-09. Given sân con đã ngừng When bấm "Mở lại" Then nhận đơn trở lại (nếu cụm đang hoạt động).
+- **AC-05.5** Given sân con đang hoạt động When bấm "Ngừng hoạt động" và xác nhận Then sân con không nhận đơn mới; đơn cũ giữ nguyên; còn đơn sắp tới thì xử lý như BR-09. Given sân con đã ngừng When bấm "Mở lại" Then nhận đơn trở lại (nếu cụm và môn đang hoạt động).
+- **AC-05.6** (môn / cụm đang ngừng, Q-QA-06) Given sân con đã ngừng thuộc môn đang ngừng When bấm "Mở lại" Then được phép, sân con chuyển "Đang hoạt động" nhưng hiện chú thích "Môn đang ngừng – sân chưa nhận đơn". Given cụm đang ngừng When thêm sân con mới Then được phép, sân con hiện chú thích "Cụm đang ngừng – sân chưa nhận đơn" cho tới khi mở lại cụm (BR-08).
 
 ### US-06: Quản lý danh sách môn
 **Là** Quản lý, **tôi muốn** thêm và đổi tên môn thể thao **để** mở thêm loại sân mới (ví dụ "Tennis") mà không cần sửa code.
@@ -56,7 +57,7 @@
 - **AC-06.1** Given Quản lý mở mục "Môn thể thao" When thêm môn "Tennis" Then môn được tạo và xuất hiện trong ô chọn môn của form sân con.
 - **AC-06.2** Given môn "Cầu lông" When đổi tên thành "Cầu lông đơn" Then mọi sân con thuộc môn đó hiển thị tên mới.
 - **AC-06.3** (trùng tên) Given đã có "Pickleball" When thêm hoặc đổi tên môn khác thành "pickleball" hoặc " Pickleball " Then báo "Môn này đã có".
-- **AC-06.4** (dữ liệu sai) Given form môn When bỏ trống hoặc nhập quá 50 ký tự Then báo "Vui lòng nhập tên môn" / "Tên môn tối đa 50 ký tự".
+- **AC-06.4** (dữ liệu sai) Given form môn When bỏ trống hoặc nhập quá 50 ký tự Then báo "Vui lòng nhập tên môn" / "Tên môn cần từ 2 đến 50 ký tự" (dùng chung cho cả 1 ký tự và quá 50 ký tự; Q-QA-01).
 - **AC-06.5** Mỗi môn hiển thị số sân con đang dùng. Ngừng hoạt động môn theo BR-10 (xem Q6).
 
 ## 2. Quy tắc nghiệp vụ
@@ -64,17 +65,17 @@
 | Mã | Quy tắc |
 | --- | --- |
 | BR-01 | Chỉ vai trò `ADMIN` vào được `/admin/*` và gọi được mọi thao tác ghi của chức năng này; kiểm tra ở cả giao diện và máy chủ. Menu admin gồm đủ mục theo mục 3 `docs/plan.md` (Tổng quan, Cụm sân, Bảng giá, Đơn đặt sân, Lịch tổng, Công việc, Nhân viên, Khách hàng); mục chưa làm thì xử lý theo Q8. |
-| BR-02 | Cụm sân: **tên** bắt buộc, 2–150 ký tự (cắt khoảng trắng hai đầu); **địa chỉ** bắt buộc, 5–255 ký tự; **mô tả** tuỳ chọn, tối đa 2.000 ký tự, văn bản thường (không HTML). Tên cụm sân được phép trùng nhau, slug thì không. |
+| BR-02 | Cụm sân: **tên** bắt buộc, 2–150 ký tự (cắt khoảng trắng hai đầu); **địa chỉ** bắt buộc, 5–255 ký tự; **mô tả** tuỳ chọn, tối đa 2.000 ký tự, văn bản thường: lưu nguyên văn (không từ chối, không lọc thẻ HTML), luôn escape khi hiển thị, kể cả khi đưa vào JSON-LD ở bước 4 (Q-QA-03). Tên, địa chỉ, mô tả được chuẩn hoá Unicode NFC trước khi kiểm tra độ dài, so trùng và lưu (Q-QA-07; áp dụng cả tên sân con và tên môn). Tên cụm sân được phép trùng nhau, slug thì không. |
 | BR-03 | **Slug**: 3–100 ký tự, chỉ `a-z`, `0-9`, `-`; không bắt đầu / kết thúc bằng `-`, không có `--`; duy nhất trong toàn hệ thống (so sánh không phân biệt hoa thường, lưu chữ thường). Khi thêm mới, slug tự gợi ý từ tên (bỏ dấu tiếng Việt, `đ`→`d`, khoảng trắng → `-`), Quản lý sửa được trước khi lưu (xem Q1). Ví dụ: "Sân Pickleball Ánh Dương" → `san-pickleball-anh-duong`. |
 | BR-04 | **Giờ mở cửa**: một khung chung cho mọi ngày trong tuần (xem Q3), định dạng `HH:mm` 24h, giờ Việt Nam, phút là `00` hoặc `30`. Giờ đóng cửa phải **sau** giờ mở cửa trong cùng ngày, khung tối thiểu 1 giờ (không hỗ trợ qua nửa đêm). Giờ mở từ `00:00` đến `23:00`; giờ đóng tối đa `24:00` hoặc `23:30` tuỳ Q4. |
-| BR-05 | Đổi giờ mở cửa không tự huỷ hay sửa đơn đã có; chỉ áp dụng cho đơn đặt mới. Nếu có đơn sắp tới nằm ngoài khung giờ mới, hệ thống cảnh báo số đơn bị ảnh hưởng trước khi lưu (xem Q5). |
+| BR-05 | Đổi giờ mở cửa không tự huỷ hay sửa đơn đã có; chỉ áp dụng cho đơn đặt mới. Nếu có đơn sắp tới nằm ngoài khung giờ mới, hệ thống cảnh báo số đơn bị ảnh hưởng trước khi lưu (xem Q5). Bước này **chỉ cảnh báo**; việc chặn đơn mới nằm ngoài giờ mở cửa làm ở bước 5 (Đặt sân) với mã lỗi riêng (Q-QA-02). |
 | BR-06 | Đổi slug sau khi tạo: xem Q2. Mặc định đề xuất cho phép đổi, có cảnh báo "Link cũ sẽ không còn dùng được". |
 | BR-07 | Không xoá cụm sân, sân con, môn qua giao diện hay API; chỉ **ngừng hoạt động / mở lại** để giữ lịch sử đơn. |
 | BR-08 | Một sân con **nhận đơn mới** khi và chỉ khi: sân con đang hoạt động **và** cụm sân đang hoạt động (**và** môn đang hoạt động nếu chọn phương án môn có trạng thái, Q6). Ngừng hoạt động cụm sân không đổi cờ của từng sân con; mở lại cụm thì sân con trở về đúng trạng thái riêng trước đó. Cụm ngừng hoạt động không hiện ở `/`, `/venues`, `/venues/[slug]` và sitemap (bước 4 tuân theo). |
-| BR-09 | Ngừng hoạt động cụm sân / sân con khi còn **đơn chưa huỷ có giờ bắt đầu ≥ thời điểm hiện tại**: đề xuất mặc định là **vẫn cho ngừng**, hộp thoại hiện số đơn sắp tới, các đơn đó giữ nguyên và vẫn diễn ra; Quản lý tự huỷ thay khách nếu cần (chức năng huỷ đơn ở bước sau). Xem Q5. |
+| BR-09 | Ngừng hoạt động cụm sân / sân con khi còn **đơn chưa huỷ có giờ bắt đầu ≥ thời điểm hiện tại**: đề xuất mặc định là **vẫn cho ngừng**, hộp thoại hiện số đơn sắp tới, các đơn đó giữ nguyên và vẫn diễn ra; Quản lý tự huỷ thay khách nếu cần (chức năng huỷ đơn ở bước sau). Xem Q5. Khi có đơn được tạo song song với lệnh ngừng, số đơn trả về ngay sau lệnh ngừng có thể chưa tính đơn đó; số đúng hiển thị khi tải lại chi tiết cụm (Q-QA-10). |
 | BR-10 | Môn: tên bắt buộc, 2–50 ký tự, duy nhất không phân biệt hoa thường và khoảng trắng hai đầu. Không xoá môn. Ngừng hoạt động môn: xem Q6. |
 | BR-11 | Sân con: tên bắt buộc, 1–50 ký tự, duy nhất trong cùng cụm sân (không phân biệt hoa thường); bắt buộc chọn một môn đang hoạt động. **Đổi môn** của sân con chỉ được khi sân con chưa có đơn nào chưa huỷ; nếu đã có, báo "Sân con đã có đơn đặt, không đổi được môn. Hãy tạo sân con mới" (xem Q7). |
-| BR-12 | Danh sách cụm sân: sắp xếp theo tên A→Z; lọc theo trạng thái (mặc định "Tất cả"); tìm theo tên hoặc slug (không phân biệt hoa thường). Phân trang 20 cụm / trang (xem Q9). Danh sách môn không phân trang. |
+| BR-12 | Danh sách cụm sân: sắp xếp theo tên A→Z; lọc theo trạng thái (mặc định "Tất cả"); tìm theo tên hoặc slug (không phân biệt hoa thường; theo collation của DB, bản 1 không hỗ trợ tìm không dấu, ví dụ "dong" không ra "Đông" – Q-QA-08). Phân trang 20 cụm / trang (xem Q9). Danh sách môn không phân trang. |
 | BR-13 | Mọi dữ liệu ghi phải được kiểm tra hợp lệ ở máy chủ, kể cả khi giao diện đã kiểm tra; lỗi trả về theo mã lỗi để giao diện hiện thông báo tiếng Việt như ở mục 1. |
 | BR-14 | Trang `/admin/*` không được lập chỉ mục (`robots: { index: false }`), theo quy tắc SEO trong `CLAUDE.md`. |
 
@@ -133,3 +134,20 @@ Mỗi câu kèm đề xuất mặc định; nếu chủ dự án không trả l�
 - [ ] **Q10 – Nhân viên (STAFF) có được xem `/admin/venues` hoặc dữ liệu cụm sân không?** Đề xuất: không vào được `/admin/venues`; nhân viên chỉ thấy cụm sân mình được gán (qua `staff_venues`) ở khu vực `/staff` của bước sau. Đọc thông tin cụm sân đang hoạt động là dữ liệu công khai (bước 4).
 - [ ] **Q11 – Sân con / chi tiết cụm sân hiển thị ở đâu trên `/admin/venues`?** Đề xuất: bấm một cụm mở trang hoặc panel chi tiết (`/admin/venues/[id]`) gồm form thông tin cụm và danh sách sân con; quản lý môn là một tab hoặc hộp thoại trên cùng trang `/admin/venues`. Cần xác nhận vì ảnh hưởng thiết kế Figma (màn hình chính).
 - [ ] **Q12 – Có cần trường số điện thoại liên hệ của cụm sân không?** Đề xuất: chưa cần ở bước này (schema chưa có); cân nhắc khi làm trang công khai bước 4 vì JSON-LD và khách thường cần gọi sân.
+
+## 5. Ghi chú quyết định
+
+**2026-11-08 – Chủ dự án chốt câu hỏi QA Q-QA-01..10 (`test-cases.md`) theo đề xuất:**
+
+| Mã | Quyết định | Chỗ đã sửa |
+| --- | --- | --- |
+| Q-QA-01 | Câu lỗi độ dài tên môn: "Tên môn cần từ 2 đến 50 ký tự" (cả biên dưới và biên trên) | AC-06.4 |
+| Q-QA-02 | Kiểm tra "đơn nằm trong giờ mở cửa" làm ở bước 5 (Đặt sân), có mã lỗi riêng; bước này chỉ cảnh báo khi đổi giờ (TC-080..TC-088) | BR-05, `docs/roadmap.md` bước 5 |
+| Q-QA-03 | Mô tả lưu nguyên văn, không lọc HTML; escape khi hiển thị (kể cả JSON-LD bước 4) | BR-02 |
+| Q-QA-04 | "Số sân con đang hoạt động" chỉ đếm cờ trạng thái của sân con | AC-02.1 |
+| Q-QA-05 | Số đơn sắp tới khi ngừng cụm tính cả đơn của sân con đã ngừng | AC-04.2 |
+| Q-QA-06 | Cho mở lại sân con khi môn đang ngừng và thêm sân con vào cụm đang ngừng, kèm chú thích "chưa nhận đơn" | AC-05.5, AC-05.6 |
+| Q-QA-07 | Chuẩn hoá NFC tên / địa chỉ / mô tả (và tên sân con, tên môn) trước khi kiểm tra và lưu | BR-02 |
+| Q-QA-08 | Bản 1 không hỗ trợ tìm không dấu; theo collation của DB | BR-12 |
+| Q-QA-09 | `409 HOURS_CONFLICT_BOOKINGS` giữ `details` dạng object `{ count }`; frontend phân biệt theo `code` | Thiết kế API (Tech Lead), không đổi nghiệp vụ |
+| Q-QA-10 | `upcomingBookingCount` trong response lệnh ngừng không cần chính xác tuyệt đối khi chạy song song; con số đúng lấy khi tải lại chi tiết cụm | BR-09 (ghi chú) |
