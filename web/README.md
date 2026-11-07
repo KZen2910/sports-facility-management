@@ -1,37 +1,65 @@
 # web – Frontend (Next.js)
 
-Thư mục này sẽ chứa ứng dụng Next.js cho cả 3 khu vực: khách hàng, nhân viên (`/staff`) và quản trị (`/admin`).
+Ứng dụng Next.js (App Router) cho cả 3 khu vực: khách hàng, nhân viên (`/staff`) và quản trị (`/admin`).
 
-## Khởi tạo (làm ở tuần 1)
+Next.js 16 · React 19 · TypeScript strict · Tailwind CSS 4 · shadcn/ui (Radix) · TanStack Query · React Hook Form + Zod · Vitest.
 
-Chạy ở **thư mục gốc** của repo (xoá file README này trước, vì create-next-app cần thư mục trống):
+## Chạy trên máy
+
+Yêu cầu: Node.js 22 (`.nvmrc` ở thư mục gốc). API chạy ở `http://localhost:5000` (xem README gốc).
 
 ```bash
-npx create-next-app@latest web --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"
 cd web
-npm install @tanstack/react-query react-hook-form zod @hookform/resolvers date-fns @dnd-kit/core @dnd-kit/sortable lucide-react
-npx shadcn@latest init
-npx shadcn@latest add button input form card dialog sonner
+cp .env.example .env.local   # không bắt buộc: mặc định đã là http://localhost:5000
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Tạo file `web/.env.local`:
+| Lệnh | Việc |
+| --- | --- |
+| `npm run dev` | Chạy dev server |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Sinh kiểu route (`next typegen`) rồi `tsc --noEmit` |
+| `npm test` | Vitest (chạy một lần); `npm run test:watch` để chạy theo dõi |
+| `npm run build` / `npm start` | Build và chạy bản production |
 
-```
-NEXT_PUBLIC_API_URL=http://localhost:5000/api
-```
+Thêm component shadcn/ui: `npx shadcn@latest add <tên>` (cấu hình trong `components.json`, style `radix-nova`). Sau đó chạy `npm run format` ở thư mục gốc.
 
-## Cấu trúc dự kiến
+## Biến môi trường
+
+| Biến | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `API_URL` | `http://localhost:5000` | Địa chỉ API Express. Chỉ dùng ở server, không có tiền tố `NEXT_PUBLIC_` |
+
+Trình duyệt luôn gọi đường dẫn tương đối `/api/...`; `next.config.ts` dùng `rewrites` chuyển `/api/:path*` sang `${API_URL}/api/:path*`. Nhờ vậy cookie phiên `access_token` (httpOnly, `SameSite=Lax`) là cookie cùng domain trên mọi trình duyệt (ADR-0002). `rewrites` được tính lúc build, nên trên nơi deploy phải đặt `API_URL` trước khi build.
+
+## Cấu trúc thư mục
 
 ```
 src/
-├── app/
-│   ├── (public)/      trang chủ, tìm sân, chi tiết sân
-│   ├── (auth)/        login, register
-│   ├── account/       đơn của tôi, hồ sơ
-│   ├── staff/         lịch hôm nay, việc của tôi
-│   └── admin/         quản trị, Kanban
-├── components/        component dùng chung (shadcn/ui nằm trong components/ui)
-├── features/          booking, venues, tasks: hook + component theo chức năng
-├── lib/               api client, format tiền và giờ
-└── schemas/           schema Zod cho form
+├── app/                 route (App Router): layout.tsx, page.tsx, robots.ts
+│   ├── (public)/        (sẽ có) trang chủ, tìm sân, chi tiết sân
+│   ├── (auth)/          (sẽ có) login, register
+│   ├── account/         (sẽ có) đơn của tôi, hồ sơ – noindex
+│   ├── staff/           (sẽ có) lịch hôm nay, việc của tôi – noindex
+│   └── admin/           (sẽ có) quản trị, Kanban – noindex
+├── components/
+│   ├── ui/              component shadcn/ui (sinh bằng CLI, sửa khi cần)
+│   ├── layout/          header, footer
+│   └── providers/       QueryProvider (TanStack Query)
+├── features/            (sẽ có) theo chức năng: hook gọi API + component
+└── lib/
+    ├── api.ts           apiFetch + ApiError { status, code, message, details }
+    ├── error-messages.ts  câu thông báo tiếng Việt theo error.code
+    ├── format.ts        formatVnd, formatDate, formatTime, formatDateTime (giờ Việt Nam)
+    ├── site.ts          tên, mô tả trang web
+    └── utils.ts         cn() của shadcn/ui
 ```
+
+## Quy ước
+
+- Tiền, ngày, giờ chỉ định dạng qua `@/lib/format` (luôn theo Asia/Ho_Chi_Minh).
+- Gọi API qua `apiFetch` và hiện lỗi bằng `getErrorMessage(error, { MA_LOI: "Câu riêng" })`.
+- Form: React Hook Form + Zod, dựng bằng component `Field` của shadcn/ui (bản Radix mới không còn component `form`).
+- Mọi màn hình lấy dữ liệu có đủ 4 trạng thái: đang tải (`Skeleton`), lỗi (có nút thử lại), rỗng, có dữ liệu.
+- Chi tiết: mục "Quy tắc frontend" và "Quy tắc SEO" trong `CLAUDE.md` ở thư mục gốc.
