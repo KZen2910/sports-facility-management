@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TOO_MANY_REQUESTS, createRateLimiter } from "../../middlewares/rateLimit";
+import { GLOBAL_LIMIT, TOO_MANY_REQUESTS, createRateLimiter } from "../../middlewares/rateLimit";
 import type * as GlobalLimitModule from "../../middlewares/rateLimit";
 import { LOGIN_LIMIT, REGISTER_LIMIT } from "./auth.rateLimit";
 import type * as RateLimitModule from "./auth.rateLimit";
@@ -89,6 +89,12 @@ describe("createRateLimiter với cấu hình đăng nhập / đăng ký", () =>
     const blocked = await request(app).post("/login");
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.code).toBe(TOO_MANY_REQUESTS);
+  });
+});
+
+describe("giới hạn chung (TC-130)", () => {
+  it("BUG-02: câu 429 đúng câu BA đã chốt (BR-10, Q-QA-12)", () => {
+    expect(GLOBAL_LIMIT.message).toBe("Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút");
   });
 });
 

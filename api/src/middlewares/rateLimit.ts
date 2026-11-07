@@ -36,7 +36,7 @@ export const createRateLimiter = ({
 export const GLOBAL_LIMIT = {
   windowMs: 15 * 60_000,
   limit: env.NODE_ENV === "test" ? 100_000 : 300,
-  message: "Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau ít phút",
+  message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
 } as const;
 
 export const globalLimiter = createRateLimiter(GLOBAL_LIMIT);
