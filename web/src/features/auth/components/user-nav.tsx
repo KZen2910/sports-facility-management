@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,10 +13,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ROLE_LABEL } from "@/lib/roles";
 import { useLogout, useMe } from "../hooks";
 import { menuItemsFor } from "../nav";
-
-const ROLE_LABEL = { CUSTOMER: "Khách hàng", STAFF: "Nhân viên", ADMIN: "Quản lý" } as const;
+import { loginLinkFrom } from "./auth-link";
 
 /**
  * Phần bên phải thanh điều hướng. Chạy ở trình duyệt (useMe) để header chung không bắt mọi trang
@@ -24,9 +25,15 @@ const ROLE_LABEL = { CUSTOMER: "Khách hàng", STAFF: "Nhân viên", ADMIN: "Qu�
 export function UserNav() {
   const me = useMe();
   const logout = useLogout();
+  const pathname = usePathname();
 
   if (me.isPending) {
-    return <Skeleton className="h-9 w-28" aria-label="Đang tải thông tin tài khoản" />;
+    return (
+      <div role="status">
+        <Skeleton className="h-9 w-28" />
+        <span className="sr-only">Đang tải thông tin tài khoản</span>
+      </div>
+    );
   }
 
   // Chưa đăng nhập, hoặc không hỏi được API (header không chặn trang, chỉ hiện nút đăng nhập).
@@ -34,7 +41,7 @@ export function UserNav() {
     return (
       <div className="flex items-center gap-2">
         <Button asChild variant="ghost" size="sm">
-          <Link href="/login">Đăng nhập</Link>
+          <Link href={loginLinkFrom(pathname)}>Đăng nhập</Link>
         </Button>
         <Button asChild size="sm">
           <Link href="/register">Đăng ký</Link>
