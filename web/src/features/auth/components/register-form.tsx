@@ -15,7 +15,7 @@ import { REGISTER_ERROR_MESSAGES, toFormError } from "../errors";
 import { useRegister } from "../hooks";
 import { authLink } from "./auth-link";
 import { FormAlert } from "./form-alert";
-import { TextField } from "./text-field";
+import { TextField } from "@/components/form/text-field";
 
 const FIELDS = ["name", "email", "password", "confirmPassword", "phone"] as const;
 

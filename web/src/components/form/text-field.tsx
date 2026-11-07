@@ -12,7 +12,7 @@ type TextFieldProps = {
   registration: UseFormRegisterReturn;
 } & Pick<ComponentProps<"input">, "type" | "autoComplete" | "inputMode">;
 
-/** Một ô nhập của form đăng nhập / đăng ký: label, input, mô tả và lỗi gắn bằng aria-describedby. */
+/** Một ô nhập của form: label, input, mô tả và lỗi gắn bằng aria-describedby. */
 export function TextField({
   id,
   label,
