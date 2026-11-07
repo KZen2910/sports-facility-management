@@ -27,3 +27,7 @@ export const notFound = (message = "Không tìm thấy dữ liệu") =>
 export const conflict = (code: string, message: string) => new AppError(409, code, message);
 
 export const unprocessable = (code: string, message: string) => new AppError(422, code, message);
+
+// Token hết hạn / sai chữ ký / payload sai, hoặc tài khoản đã bị xoá (BR-18).
+export const sessionExpired = () =>
+  new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại");

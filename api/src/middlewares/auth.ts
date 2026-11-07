@@ -1,30 +1,43 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
-import { Role } from "../generated/prisma/enums";
+import type { Role } from "../generated/prisma/enums";
 import { env } from "../config/env";
-import { forbidden, unauthorized } from "../lib/errors";
+import { forbidden, sessionExpired, unauthorized } from "../lib/errors";
+import { prisma } from "../lib/prisma";
+import { ACCESS_TOKEN_COOKIE } from "../lib/authCookie";
 
-export const ACCESS_TOKEN_COOKIE = "access_token";
-
-type TokenPayload = { sub: string; role: Role };
-
-// Đọc JWT từ cookie httpOnly và gán req.user.
-// Module auth (tuần 1) sẽ tạo token này khi đăng nhập.
-export const requireAuth = (req: Request, _res: Response, next: NextFunction) => {
-  const token: unknown = req.cookies?.[ACCESS_TOKEN_COOKIE];
-  if (typeof token !== "string") return next(unauthorized());
-
+// Lấy id người dùng từ token. Trả về null nếu token hết hạn, sai chữ ký, sai thuật toán
+// hoặc `sub` không phải số nguyên dương.
+const userIdFromToken = (token: string): number | null => {
+  let payload: string | jwt.JwtPayload;
   try {
-    const payload = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
-    const id = Number(payload.sub);
-    if (!Number.isInteger(id) || !Object.values(Role).includes(payload.role)) {
-      return next(unauthorized("Phiên đăng nhập không hợp lệ"));
-    }
-    req.user = { id, role: payload.role };
-    next();
+    // Chỉ nhận HS256: chặn token "alg: none" và token ký bằng thuật toán khác.
+    payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] });
   } catch {
-    next(unauthorized("Phiên đăng nhập đã hết hạn hoặc không hợp lệ"));
+    return null;
   }
+  if (typeof payload === "string" || typeof payload.sub !== "string") return null;
+  if (!/^[1-9]\d*$/.test(payload.sub)) return null;
+  const id = Number(payload.sub);
+  return Number.isSafeInteger(id) ? id : null;
+};
+
+// Đọc JWT từ cookie httpOnly, kiểm tra tài khoản còn trong DB, rồi gán req.user.
+// Vai trò lấy từ DB (không tin `role` trong token): đổi vai trò có hiệu lực ngay,
+// tài khoản bị xoá mất phiên ngay (BR-18).
+export const requireAuth = async (req: Request, _res: Response, next: NextFunction) => {
+  const token: unknown = req.cookies?.[ACCESS_TOKEN_COOKIE];
+  if (typeof token !== "string" || token === "") throw unauthorized();
+
+  const id = userIdFromToken(token);
+  // SESSION_EXPIRED: errorHandler xoá cookie phiên.
+  if (id === null) throw sessionExpired();
+
+  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true } });
+  if (!user) throw sessionExpired();
+
+  req.user = { id: user.id, role: user.role };
+  next();
 };
 
 // Dùng sau requireAuth: chỉ cho các vai trò được liệt kê đi tiếp.

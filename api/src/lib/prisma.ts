@@ -25,5 +25,8 @@ const createAdapter = () => {
 // Một PrismaClient dùng chung cho cả app (mỗi client giữ một connection pool riêng).
 export const prisma = new PrismaClient({
   adapter: createAdapter(),
-  log: process.env["NODE_ENV"] === "development" ? ["warn", "error"] : ["error"],
+  // Không bật mức "error": mọi lỗi truy vấn đều được ném lên code gọi. Lỗi đã xử lý (ví dụ P2002
+  // → 409 EMAIL_TAKEN) không nên in ra log; lỗi chưa xử lý đi tới errorHandler và được log dạng
+  // tóm tắt (không có tham số truy vấn như email, passwordHash).
+  log: ["warn"],
 });

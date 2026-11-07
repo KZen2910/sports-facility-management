@@ -25,7 +25,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/server.ts", "prisma/seed.ts"],
+    files: ["src/server.ts", "prisma/seed.ts", "scripts/**/*.ts"],
     rules: { "no-console": "off" },
   },
   // Tắt các quy tắc trùng với Prettier (để Prettier lo định dạng)

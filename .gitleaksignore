@@ -1,0 +1,6 @@
+# Báo nhầm của gitleaks (rule generic-api-key): chuỗi giả dùng trong test, không phải secret thật.
+# Các dòng này đã được sửa ở commit sau (secret test sinh lúc chạy); giữ fingerprint để quét lịch sử PR không báo lại.
+da1dee6d2bddf0d69f165155cb7370e98e94bed7:api/src/lib/authCookie.test.ts:generic-api-key:57
+da1dee6d2bddf0d69f165155cb7370e98e94bed7:api/src/config/envSchema.test.ts:generic-api-key:6
+da1dee6d2bddf0d69f165155cb7370e98e94bed7:api/src/config/envSchema.test.ts:generic-api-key:51
+da1dee6d2bddf0d69f165155cb7370e98e94bed7:api/src/config/envSchema.test.ts:generic-api-key:88

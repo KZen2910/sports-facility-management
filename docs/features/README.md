@@ -4,4 +4,4 @@ Mỗi chức năng một thư mục `<slug>/` gồm `requirements.md`, `design.m
 
 | Slug | Chức năng | Trạng thái | PR |
 | --- | --- | --- | --- |
-| | | | |
+| `auth` | Đăng ký, đăng nhập, đăng xuất, phân quyền 3 vai trò (API; giao diện chờ khởi tạo `web/`) | Chờ merge | [#22](https://github.com/KZen2910/sports-facility-management/pull/22) |

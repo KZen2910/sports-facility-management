@@ -1,0 +1,10 @@
+{
+  // Kiểm tra kiểu cho test và script (tsconfig.json chỉ build src, bỏ qua *.test.ts)
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "."
+  },
+  "include": ["src", "test", "scripts", "prisma/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

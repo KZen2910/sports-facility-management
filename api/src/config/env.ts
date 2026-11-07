@@ -1,29 +1,15 @@
 import "dotenv/config";
-import { z } from "zod";
+import { parseEnv } from "./envSchema";
 
 // Đọc và kiểm tra biến môi trường một lần khi khởi động.
 // Thiếu hoặc sai biến nào thì dừng app ngay, thay vì lỗi lúc đang chạy.
-const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().int().positive().default(5000),
-  DATABASE_URL: z.string().startsWith("mysql://"),
-  JWT_SECRET: z.string().min(32, "JWT_SECRET phải dài ít nhất 32 ký tự"),
-  ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
-});
+// Không in giá trị biến (có thể là bí mật), chỉ in tên biến và lý do.
+const result = parseEnv(process.env);
 
-const parsed = envSchema.safeParse(process.env);
-
-if (!parsed.success) {
+if (!result.ok) {
   console.error("Biến môi trường không hợp lệ:");
-  for (const issue of parsed.error.issues) {
-    console.error(`  - ${issue.path.join(".")}: ${issue.message}`);
-  }
+  for (const error of result.errors) console.error(`  - ${error}`);
   process.exit(1);
 }
 
-export const env = {
-  ...parsed.data,
-  allowedOrigins: parsed.data.ALLOWED_ORIGINS.split(",")
-    .map((o) => o.trim())
-    .filter(Boolean),
-};
+export const env = result.env;

@@ -1,0 +1,131 @@
+import { z } from "zod";
+
+// Quy tắc dữ liệu đăng ký / đăng nhập (BR-01..BR-04). Web dùng cùng quy tắc và cùng câu
+// thông báo ở web/src/lib/validation/auth.ts (BR-13).
+
+export const AUTH_MESSAGES = {
+  nameRequired: "Vui lòng nhập họ tên",
+  nameLength: "Họ tên cần từ 2 đến 100 ký tự",
+  emailRequired: "Vui lòng nhập email",
+  emailInvalid: "Email không hợp lệ",
+  passwordRequired: "Vui lòng nhập mật khẩu",
+  passwordPolicy: "Mật khẩu cần ít nhất 8 ký tự, gồm cả chữ và số",
+  passwordMax: "Mật khẩu tối đa 64 ký tự",
+  confirmRequired: "Vui lòng nhập lại mật khẩu",
+  confirmMismatch: "Mật khẩu nhập lại không khớp",
+  phoneInvalid: "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0",
+  bodyInvalid: "Dữ liệu gửi lên phải là JSON",
+} as const;
+
+const PASSWORD_MAX = 64;
+const EMAIL_MAX = 191;
+
+// Thiếu trường (undefined / null) → "Vui lòng nhập ..."; sai kiểu (số, mảng...) → câu sai định dạng.
+// Dùng pipe để khi sai kiểu thì dừng luôn, không chạy tiếp các kiểm tra độ dài (mảng cũng có length).
+const requiredString = <T extends z.ZodType<unknown, string>>(
+  requiredMessage: string,
+  invalidMessage: string,
+  rules: T,
+) =>
+  z
+    .string({
+      error: (issue) =>
+        issue.input === undefined || issue.input === null ? requiredMessage : invalidMessage,
+    })
+    .pipe(rules);
+
+// Email: bỏ khoảng trắng hai đầu, đổi về chữ thường rồi mới kiểm tra (BR-02).
+const emailSchema = requiredString(
+  AUTH_MESSAGES.emailRequired,
+  AUTH_MESSAGES.emailInvalid,
+  z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, { message: AUTH_MESSAGES.emailRequired, abort: true })
+    .pipe(z.email(AUTH_MESSAGES.emailInvalid).max(EMAIL_MAX, AUTH_MESSAGES.emailInvalid)),
+);
+
+// Mật khẩu KHÔNG trim: khoảng trắng là một phần mật khẩu.
+// Chỉ chữ Latin tính là "chữ cái" (đã chốt Q-QA-02). Tối đa 64 ký tự để không vượt 72 byte
+// mà bcrypt dùng (mật khẩu nhiều ký tự có dấu vẫn có thể vượt; chấp nhận ở bản 1).
+const newPasswordSchema = requiredString(
+  AUTH_MESSAGES.passwordRequired,
+  AUTH_MESSAGES.passwordPolicy,
+  z
+    .string()
+    .min(1, { message: AUTH_MESSAGES.passwordRequired, abort: true })
+    .max(PASSWORD_MAX, AUTH_MESSAGES.passwordMax)
+    .refine((v) => v.length >= 8 && /[A-Za-z]/.test(v) && /\d/.test(v), {
+      message: AUTH_MESSAGES.passwordPolicy,
+    }),
+);
+
+// Số điện thoại tuỳ chọn (Q-QA-03/04): null / "" coi như không nhập; bỏ dấu cách, dấu gạch;
+// "+84" đổi thành "0". Kiểu khác (ví dụ số) để nguyên cho Zod báo lỗi.
+const normalizePhone = (value: unknown): unknown => {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value !== "string") return value;
+  const compact = value.replace(/[\s-]/g, "");
+  if (compact === "") return undefined;
+  return compact.startsWith("+84") ? `0${compact.slice(3)}` : compact;
+};
+
+const phoneSchema = z
+  .preprocess(
+    normalizePhone,
+    z
+      .string({ error: AUTH_MESSAGES.phoneInvalid })
+      .regex(/^0\d{9}$/, AUTH_MESSAGES.phoneInvalid)
+      .optional(),
+  )
+  .optional();
+
+// z.object mặc định bỏ trường lạ (role, id, passwordHash...) → chống gán vai trò qua body.
+export const registerSchema = z
+  .object(
+    {
+      name: requiredString(
+        AUTH_MESSAGES.nameRequired,
+        AUTH_MESSAGES.nameLength,
+        z
+          .string()
+          .trim()
+          .min(1, { message: AUTH_MESSAGES.nameRequired, abort: true })
+          .min(2, AUTH_MESSAGES.nameLength)
+          .max(100, AUTH_MESSAGES.nameLength),
+      ),
+      email: emailSchema,
+      password: newPasswordSchema,
+      confirmPassword: requiredString(
+        AUTH_MESSAGES.confirmRequired,
+        AUTH_MESSAGES.confirmMismatch,
+        z.string().min(1, AUTH_MESSAGES.confirmRequired),
+      ),
+      phone: phoneSchema,
+    },
+    { error: AUTH_MESSAGES.bodyInvalid },
+  )
+  .refine((v) => v.password === v.confirmPassword, {
+    message: AUTH_MESSAGES.confirmMismatch,
+    path: ["confirmPassword"],
+  });
+
+// Đăng nhập chỉ kiểm tra có nhập, không áp quy tắc BR-03 (không lộ quy tắc mật khẩu).
+export const loginSchema = z.object(
+  {
+    email: emailSchema,
+    password: requiredString(
+      AUTH_MESSAGES.passwordRequired,
+      AUTH_MESSAGES.passwordRequired,
+      z
+        .string()
+        .min(1, { message: AUTH_MESSAGES.passwordRequired, abort: true })
+        .max(PASSWORD_MAX, AUTH_MESSAGES.passwordMax),
+    ),
+  },
+  { error: AUTH_MESSAGES.bodyInvalid },
+);
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;

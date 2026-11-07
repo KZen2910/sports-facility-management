@@ -14,6 +14,22 @@ jobs:
   api:
     name: API – lint, typecheck và test
     runs-on: ubuntu-latest
+    # Test tích hợp (*.int.test.ts) cần MySQL thật, database riêng tên "*_test"
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root
+          MYSQL_DATABASE: sports_facility_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pci_root"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      TEST_DATABASE_URL: mysql://root:ci_root@127.0.0.1:3306/sports_facility_test
     defaults:
       run:
         working-directory: api
@@ -27,6 +43,7 @@ jobs:
       - run: npx prisma generate
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:db:prepare
       - run: npm test
 
   database:
@@ -67,11 +84,14 @@ jobs:
       # Biên dịch và chạy thử server thật (kiểm tra Prisma Client + driver adapter sau khi build)
       - name: Build
         run: npm run build
+      # Chạy như production thật: secret ngẫu nhiên (production từ chối chuỗi mẫu), TRUST_PROXY rõ ràng
       - name: Chạy thử server và gọi /api/health
         env:
-          JWT_SECRET: ci_only_secret_with_at_least_32_characters
+          NODE_ENV: production
+          TRUST_PROXY: "0"
           PORT: "5000"
         run: |
+          export JWT_SECRET="$(openssl rand -hex 48)"
           node dist/server.js &
           for i in $(seq 1 20); do
             if curl -fsS http://localhost:5000/api/health; then echo; exit 0; fi

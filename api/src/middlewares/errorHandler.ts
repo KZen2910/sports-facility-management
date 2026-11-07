@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { clearAuthCookie } from "../lib/authCookie";
 import { AppError } from "../lib/errors";
 
 export const notFoundHandler = (req: Request, res: Response) => {
@@ -7,16 +8,85 @@ export const notFoundHandler = (req: Request, res: Response) => {
   });
 };
 
+type ClientError = { status: number; code: string; message: string };
+
+// Lỗi khi đọc body (express.json / body-parser) theo chuẩn http-errors: có `status` 4xx và
+// `expose: true`, nhiều loại có thêm `type` (ví dụ "entity.parse.failed"). Đây là lỗi của client
+// (JSON hỏng, quá lớn, charset / nén không hỗ trợ, body nén hỏng), không phải 500.
+const bodyClientError = (err: unknown): ClientError | undefined => {
+  if (typeof err !== "object" || err === null) return undefined;
+  const status = "status" in err && typeof err.status === "number" ? err.status : undefined;
+  const expose = "expose" in err && err.expose === true;
+  if (!status || !expose || status < 400 || status >= 500) return undefined;
+
+  const type = "type" in err && typeof err.type === "string" ? err.type : undefined;
+  if (type === "entity.parse.failed") {
+    return {
+      status: 400,
+      code: "BAD_REQUEST",
+      message: "Dữ liệu gửi lên không đúng định dạng JSON",
+    };
+  }
+  if (status === 413) {
+    return { status: 413, code: "PAYLOAD_TOO_LARGE", message: "Dữ liệu gửi lên quá lớn" };
+  }
+  if (status === 415) {
+    return {
+      status: 415,
+      code: "UNSUPPORTED_MEDIA_TYPE",
+      message: "Định dạng dữ liệu gửi lên không được hỗ trợ",
+    };
+  }
+  return { status: 400, code: "BAD_REQUEST", message: "Dữ liệu gửi lên không hợp lệ" };
+};
+
+// Lỗi Prisma có thể chứa tham số truy vấn (email, passwordHash...) trong message và meta.
+// Chỉ log tên, mã, các giá trị meta đơn giản và vài dòng stack (không có dòng message).
+const isPrismaError = (err: unknown): err is Error =>
+  err instanceof Error && err.name.startsWith("PrismaClient");
+
+const safeMeta = (meta: unknown): Record<string, unknown> | undefined => {
+  if (typeof meta !== "object" || meta === null) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(meta)) {
+    if (/message/i.test(key)) continue;
+    if (["string", "number", "boolean"].includes(typeof value)) out[key] = value;
+    else if (Array.isArray(value) && value.every((v) => typeof v === "string")) out[key] = value;
+  }
+  return out;
+};
+
+const summarizePrismaError = (err: Error) => ({
+  name: err.name,
+  code: "code" in err ? err.code : undefined,
+  meta: "meta" in err ? safeMeta(err.meta) : undefined,
+  stack: (err.stack ?? "")
+    .split("\n")
+    .filter((line) => line.trimStart().startsWith("at "))
+    .slice(0, 5)
+    .join("\n"),
+});
+
 // Middleware xử lý lỗi tập trung: phải có đủ 4 tham số để Express nhận ra.
 export const errorHandler = (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
+    // Phiên hỏng hoặc tài khoản không còn: luôn xoá cookie, dù lỗi ném từ requireAuth hay service.
+    if (err.code === "SESSION_EXPIRED") clearAuthCookie(res);
     return res.status(err.status).json({
       error: { code: err.code, message: err.message, details: err.details },
     });
   }
 
+  // Lỗi đọc body: không log (body có thể chứa mật khẩu).
+  const clientError = bodyClientError(err);
+  if (clientError) {
+    return res
+      .status(clientError.status)
+      .json({ error: { code: clientError.code, message: clientError.message } });
+  }
+
   // Lỗi không lường trước: ghi log ở server, không lộ chi tiết ra client.
-  console.error(err);
+  console.error(isPrismaError(err) ? summarizePrismaError(err) : err);
   res.status(500).json({
     error: { code: "INTERNAL_ERROR", message: "Lỗi hệ thống, vui lòng thử lại sau" },
   });

@@ -2,14 +2,17 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import { rateLimit } from "express-rate-limit";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
+import { globalLimiter } from "./middlewares/rateLimit";
+import { authRouter } from "./modules/auth/auth.routes";
 import { bookingRouter } from "./modules/bookings/booking.routes";
 
 export const app = express();
 
 app.disable("x-powered-by");
+// Số lớp proxy được tin để lấy IP thật của client (rate limit theo IP). Mặc định 0.
+app.set("trust proxy", env.TRUST_PROXY);
 app.use(helmet());
 app.use(
   cors({
@@ -20,23 +23,16 @@ app.use(
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
-// Giới hạn chung: 300 request / 15 phút / IP. Route đăng nhập sẽ có giới hạn chặt hơn.
-app.use(
-  "/api",
-  rateLimit({
-    windowMs: 15 * 60_000,
-    limit: 300,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-  }),
-);
+// Giới hạn chung: 300 request / 15 phút / IP, trả JSON như các lỗi khác.
+// Route đăng nhập, đăng ký có giới hạn chặt hơn (modules/auth/auth.rateLimit.ts).
+app.use("/api", globalLimiter);
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
+app.use("/api/auth", authRouter);
 app.use("/api/bookings", bookingRouter);
-// Tuần 1: app.use("/api/auth", authRouter);
 // Tuần 2: app.use("/api/venues", venueRouter);
 // Tuần 5: app.use("/api/tasks", taskRouter);
 

@@ -44,7 +44,38 @@ npm run dev                     # http://localhost:5000/api/health
 # 4. Frontend: xem web/README.md
 ```
 
-Tài khoản demo sau khi seed (mật khẩu chung `Demo@12345`, chỉ dùng cho dev): `admin@demo.local`, `staff@demo.local`, `customer@demo.local`.
+### Tài khoản thử
+
+Sau khi chạy `cd api && npm run db:seed`. **Chỉ dùng cho dev / demo**, không dùng ở môi trường thật. Chạy lại seed sẽ đặt lại mật khẩu về `Demo@12345`. Seed từ chối chạy khi `NODE_ENV=production`; chỉ bản demo công khai mới đặt thêm `ALLOW_DEMO_SEED=true`.
+
+| Vai trò | Email | Mật khẩu | Trang sau khi đăng nhập |
+| --- | --- | --- | --- |
+| Quản lý | `admin@demo.local` | `Demo@12345` | `/admin` |
+| Nhân viên | `staff@demo.local` | `Demo@12345` | `/staff` |
+| Khách hàng | `customer@demo.local` | `Demo@12345` | `/` |
+
+### Chạy test API
+
+```bash
+cd api
+npm run test:unit               # test không cần database
+npm test                        # tất cả, gồm test tích hợp (*.int.test.ts) cần MySQL
+```
+
+Test tích hợp dùng **database riêng** tên kết thúc bằng `_test` (test từ chối chạy nếu không phải), không đụng tới database dev:
+
+```bash
+# 1. Tạo database test (một lần).
+#    MySQL cài trực tiếp (mẫu dùng cổng 3307, user root):
+mysql -uroot -p -P 3307 -e "CREATE DATABASE IF NOT EXISTS sports_facility_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+#    Hoặc Docker:
+docker compose exec mysql mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS sports_facility_test; GRANT ALL PRIVILEGES ON sports_facility_test.* TO 'sfm'@'%';"
+# 2. Cấu hình và áp migration
+cd api
+cp .env.test.example .env.test  # điền mật khẩu vào DATABASE_URL (sửa cổng / user nếu khác)
+npm run test:db:prepare
+npm run test:int
+```
 
 ## Cấu trúc thư mục
 

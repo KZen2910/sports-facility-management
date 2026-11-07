@@ -1,0 +1,94 @@
+import { randomBytes } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { parseEnv } from "./envSchema";
+
+// M-2, M-3: kiểm tra biến môi trường, đặc biệt khi NODE_ENV=production.
+
+// Sinh lúc chạy test, không viết chuỗi giống secret thật vào code (để gitleaks không báo nhầm).
+const STRONG_SECRET = randomBytes(32).toString("hex");
+// Chuỗi mẫu trong api/.env.example
+const EXAMPLE_PLACEHOLDER = "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu";
+
+const base = {
+  DATABASE_URL: "mysql://u:p@localhost:3306/db",
+  JWT_SECRET: STRONG_SECRET,
+};
+const production = { ...base, NODE_ENV: "production", TRUST_PROXY: "1" };
+
+const errorsOf = (source: Record<string, string | undefined>) => {
+  const r = parseEnv(source);
+  return r.ok ? [] : r.errors;
+};
+
+describe("parseEnv – mọi môi trường", () => {
+  it("development hợp lệ, TRUST_PROXY mặc định 0, tách ALLOWED_ORIGINS", () => {
+    const r = parseEnv({
+      ...base,
+      NODE_ENV: "development",
+      ALLOWED_ORIGINS: "http://a.test, http://b.test",
+    });
+    expect(r.ok && r.env.TRUST_PROXY).toBe(0);
+    expect(r.ok && r.env.allowedOrigins).toEqual(["http://a.test", "http://b.test"]);
+  });
+
+  it("thiếu NODE_ENV → lỗi (không âm thầm chạy chế độ development, cookie mất Secure)", () => {
+    expect(errorsOf(base).some((e) => e.startsWith("NODE_ENV"))).toBe(true);
+  });
+
+  it.each(["-1", "abc", "1.5"])("TRUST_PROXY=%s → lỗi", (value) => {
+    expect(
+      errorsOf({ ...base, NODE_ENV: "development", TRUST_PROXY: value }).some((e) =>
+        e.startsWith("TRUST_PROXY"),
+      ),
+    ).toBe(true);
+  });
+
+  it("JWT_SECRET ngắn hơn 32 ký tự → lỗi", () => {
+    expect(errorsOf({ ...base, NODE_ENV: "development", JWT_SECRET: "short" })).toEqual([
+      "JWT_SECRET: JWT_SECRET phải dài ít nhất 32 ký tự",
+    ]);
+  });
+
+  it("thông báo lỗi không chứa giá trị bí mật", () => {
+    const leaked = errorsOf({
+      ...production,
+      JWT_SECRET: EXAMPLE_PLACEHOLDER,
+    });
+    expect(leaked.join(" ")).not.toContain("thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu");
+  });
+});
+
+describe("parseEnv – production (M-2, M-3)", () => {
+  it("secret mạnh + TRUST_PROXY khai báo rõ → hợp lệ", () => {
+    const r = parseEnv(production);
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.env.TRUST_PROXY).toBe(1);
+  });
+
+  it("TRUST_PROXY=0 khai báo rõ vẫn hợp lệ", () => {
+    expect(parseEnv({ ...production, TRUST_PROXY: "0" }).ok).toBe(true);
+  });
+
+  it("M-3: thiếu TRUST_PROXY → lỗi", () => {
+    const { TRUST_PROXY: _omit, ...noProxy } = production;
+    expect(errorsOf(noProxy).some((e) => e.startsWith("TRUST_PROXY"))).toBe(true);
+  });
+
+  it.each([
+    "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu", // placeholder trong .env.example
+    "test_only_jwt_secret_do_not_use_in_production_0123456789", // chuỗi test
+    "ci_only_secret_with_at_least_32_characters", // chuỗi CI
+    "my_app_secret_thay_bang_gia_tri_that_1234567", // chứa "thay_bang"
+    "prefix_test_only_but_long_enough_to_pass_length", // chứa "test_only"
+  ])("M-2: JWT_SECRET đã biết / mẫu (%s) → lỗi", (secret) => {
+    expect(
+      errorsOf({ ...production, JWT_SECRET: secret }).some((e) => e.startsWith("JWT_SECRET")),
+    ).toBe(true);
+  });
+
+  it("M-2: các chuỗi mẫu vẫn dùng được khi development / test", () => {
+    for (const NODE_ENV of ["development", "test"]) {
+      expect(parseEnv({ ...base, NODE_ENV, JWT_SECRET: EXAMPLE_PLACEHOLDER }).ok).toBe(true);
+    }
+  });
+});
