@@ -383,16 +383,16 @@ Tổ chức code `web/src/features/venues/`:
 - [x] BE-11 `npm run lint`, `npm run typecheck`, `npm test` pass
 
 ### Frontend
-- [ ] FE-1 Thêm shadcn `sheet`, `table`, `badge`, `select`, `textarea`, `tabs`, `alert-dialog`
-- [ ] FE-2 `lib/slugify.ts`, `lib/validation/venues.ts` (NFC + `trim()` cho tên / địa chỉ / mô tả như API, + parity test với schema API gồm ca NFD), `formatOpeningHours` trong `lib/format.ts`; test Vitest
-- [ ] FE-3 `features/venues/types.ts` (gồm `CourtItem` có `venueActive`, `bookable`; `HoursConflictDetails = { count: number }` và union lỗi theo 2.5), `api.ts` (hook query / mutation), `errors.ts` (+ type guard `isHoursConflict`, test `errors.test.ts`)
-- [ ] FE-4 `AdminShell` + `AdminNav` (desktop cột trái, mobile `Sheet`, mục "Sắp có", `aria-current`), gắn vào `app/admin/layout.tsx` bên trong `AreaGate`; kiểm tra 375px
-- [ ] FE-5 `/admin/venues` tab Cụm sân: tìm, lọc, phân trang theo URL, thẻ / bảng, 4 trạng thái
-- [ ] FE-6 `/admin/venues` tab Môn thể thao: danh sách, dialog thêm / đổi tên, ngừng / mở lại, 4 trạng thái
-- [ ] FE-7 `/admin/venues/new`: `VenueForm` (slug tự gợi ý, chọn giờ, khoá nút khi gửi, lỗi máy chủ vào từng ô)
-- [ ] FE-8 `/admin/venues/[id]`: form sửa (cảnh báo đổi slug, hộp thoại `HOURS_CONFLICT_BOOKINGS`), ngừng / mở lại cụm với số đơn sắp tới, 4 trạng thái + 404
-- [ ] FE-9 Danh sách sân con trong chi tiết: dialog thêm / sửa (khoá ô môn khi `hasBookings`), ngừng / mở lại; sân con có `isActive` nhưng `bookable = false` hiện chú thích "Môn đang ngừng – sân chưa nhận đơn" hoặc "Cụm sân đang ngừng – sân chưa nhận đơn" (Q-QA-06)
-- [ ] FE-10 Kiểm tra mỗi page gọi `requireArea("/admin")` đầu tiên; `npm run lint`, `npm test`, `npm run build` pass
+- [x] FE-1 Thêm shadcn `sheet`, `table`, `badge`, `select`, `textarea`, `tabs`, `alert-dialog`
+- [x] FE-2 `lib/slugify.ts`, `lib/validation/venues.ts` (NFC + `trim()` cho tên / địa chỉ / mô tả như API, + parity test với schema API gồm ca NFD), `formatOpeningHours` trong `lib/format.ts`; test Vitest
+- [x] FE-3 `features/venues/types.ts` (gồm `CourtItem` có `venueActive`, `bookable`; `HoursConflictDetails = { count: number }` và union lỗi theo 2.5), `api.ts` (hook query / mutation), `errors.ts` (+ type guard `isHoursConflict`, test `errors.test.ts`)
+- [x] FE-4 `AdminShell` + `AdminNav` (desktop cột trái, mobile `Sheet`, mục "Sắp có", `aria-current`), gắn vào `app/admin/layout.tsx` bên trong `AreaGate`; kiểm tra 375px
+- [x] FE-5 `/admin/venues` tab Cụm sân: tìm, lọc, phân trang theo URL, thẻ / bảng, 4 trạng thái
+- [x] FE-6 `/admin/venues` tab Môn thể thao: danh sách, dialog thêm / đổi tên, ngừng / mở lại, 4 trạng thái
+- [x] FE-7 `/admin/venues/new`: `VenueForm` (slug tự gợi ý, chọn giờ, khoá nút khi gửi, lỗi máy chủ vào từng ô)
+- [x] FE-8 `/admin/venues/[id]`: form sửa (cảnh báo đổi slug, hộp thoại `HOURS_CONFLICT_BOOKINGS`), ngừng / mở lại cụm với số đơn sắp tới, 4 trạng thái + 404
+- [x] FE-9 Danh sách sân con trong chi tiết: dialog thêm / sửa (khoá ô môn khi `hasBookings`), ngừng / mở lại; sân con có `isActive` nhưng `bookable = false` hiện chú thích "Môn đang ngừng – sân chưa nhận đơn" hoặc "Cụm sân đang ngừng – sân chưa nhận đơn" (Q-QA-06)
+- [x] FE-10 Kiểm tra mỗi page gọi `requireArea("/admin")` đầu tiên; `npm run lint`, `npm test`, `npm run build` pass
 
 ## 7. Quyết định kiến trúc
 
