@@ -13,6 +13,11 @@ export const REGISTER_ERROR_MESSAGES: ErrorMessages = {
   TOO_MANY_REQUESTS: "Bạn đã thử đăng ký quá nhiều lần. Vui lòng thử lại sau 1 giờ",
 };
 
+/** Trang khu vực cần đăng nhập khi không hỏi được API /me (getAreaAccess trạng thái "busy"). */
+export const AREA_ERROR_MESSAGES: ErrorMessages = {
+  TOO_MANY_REQUESTS: "Hệ thống đang bận, vui lòng thử lại sau ít phút",
+};
+
 export type FieldError<F extends string> = { field: F; message: string };
 
 export type FormErrorResult<F extends string> = {

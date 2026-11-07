@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAreaAccess } from "@/features/auth/server";
+import { requireArea } from "@/features/auth/server";
+import { ROLE_LABEL } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Hồ sơ" };
 
-const ROLE_LABEL = { CUSTOMER: "Khách hàng", STAFF: "Nhân viên", ADMIN: "Quản lý" } as const;
-
 // Bản 1 của chức năng auth chỉ xem thông tin; đổi thông tin, mật khẩu làm ở chức năng hồ sơ.
 export default async function AccountPage() {
-  const { user } = await getAreaAccess("/account");
+  const user = await requireArea("/account");
   const rows = [
     { label: "Họ tên", value: user.name },
     { label: "Email", value: user.email },

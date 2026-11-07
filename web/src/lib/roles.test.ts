@@ -93,6 +93,16 @@ describe("safeNext (TC-223, BR-12)", () => {
     expect(safeNext("/account/bookings", "STAFF")).toBe("/staff");
   });
 
+  it("THẤP-4: kiểm tra quyền và trang /login, /register trên đường dẫn đã giải mã", () => {
+    expect(safeNext("/%61dmin", "CUSTOMER")).toBe("/");
+    expect(safeNext("/%61dmin/pricing", "STAFF")).toBe("/staff");
+    expect(safeNext("/%73taff", "CUSTOMER")).toBe("/");
+    expect(safeNext("/%6Cogin", "CUSTOMER")).toBe("/");
+    expect(safeNext("/%72egister", "ADMIN")).toBe("/admin");
+    // Đúng quyền thì vẫn giữ nguyên chuỗi gốc
+    expect(safeNext("/%61dmin", "ADMIN")).toBe("/%61dmin");
+  });
+
   it("không có next → trang mặc định", () => {
     expect(safeNext(null, "STAFF")).toBe("/staff");
     expect(safeNext(undefined, "CUSTOMER")).toBe("/");

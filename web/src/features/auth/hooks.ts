@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { apiFetch, isApiError } from "@/lib/api";
 import type { LoginInput, RegisterInput } from "@/lib/validation/auth";
 import type { CurrentUser } from "./types";
@@ -22,6 +22,18 @@ export async function fetchMe(): Promise<CurrentUser | null> {
   }
 }
 
+/**
+ * Sau khi đăng nhập / đăng ký: xoá dữ liệu của phiên trước (người khác có thể vừa dùng cùng trình
+ * duyệt) rồi mới ghi người dùng mới vào ["me"].
+ * Không dùng queryClient.clear(): clear() xoá cả query ["me"] mà useMe ở thanh điều hướng đang theo
+ * dõi; observer vẫn giữ query cũ nên header không nhận người dùng mới cho tới lần render sau.
+ * Ghi đè ["me"] ngay sau đó nên không còn dữ liệu cũ nào sót lại.
+ */
+function startSession(queryClient: QueryClient, user: CurrentUser) {
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_QUERY_KEY[0] });
+  queryClient.setQueryData(ME_QUERY_KEY, user);
+}
+
 export function useMe() {
   return useQuery({ queryKey: ME_QUERY_KEY, queryFn: fetchMe });
 }
@@ -36,7 +48,7 @@ export function useLogin() {
       });
       return data;
     },
-    onSuccess: (user) => queryClient.setQueryData(ME_QUERY_KEY, user),
+    onSuccess: (user) => startSession(queryClient, user),
   });
 }
 
@@ -51,7 +63,7 @@ export function useRegister() {
       });
       return data;
     },
-    onSuccess: (user) => queryClient.setQueryData(ME_QUERY_KEY, user),
+    onSuccess: (user) => startSession(queryClient, user),
   });
 }
 

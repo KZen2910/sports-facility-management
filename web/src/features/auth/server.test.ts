@@ -1,4 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CLIENT_IP_HEADER, INTERNAL_KEY_HEADER } from "@/lib/internal-api";
 import { PATH_HEADER } from "@/lib/request-path";
 
 // Lớp server của giao diện: getCurrentUser (hỏi API /me) và getAreaAccess (layout khu vực),
@@ -23,9 +25,18 @@ vi.mock("next/headers", () => ({
   headers: async () => ({ get: (name: string) => headerStore.get(name) ?? null }),
 }));
 
+class NotFoundSignal extends Error {
+  constructor() {
+    super("NEXT_HTTP_ERROR_FALLBACK;404");
+  }
+}
+
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new RedirectSignal(url);
+  },
+  notFound: () => {
+    throw new NotFoundSignal();
   },
   useRouter: () => ({ replace: () => undefined }),
 }));
@@ -78,7 +89,15 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
+
+const TOO_MANY = {
+  error: {
+    code: "TOO_MANY_REQUESTS",
+    message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
+  },
+};
 
 describe("getCurrentUser", () => {
   it("không có cookie → null, không gọi API", async () => {
@@ -110,6 +129,45 @@ describe("getCurrentUser", () => {
     vi.resetModules();
     const { getCurrentUser } = await import("@/lib/auth");
     await expect(getCurrentUser()).rejects.toThrow();
+  });
+
+  it("CAO-1: có INTERNAL_API_KEY → gửi khoá và IP người dùng (phần tử đầu x-forwarded-for)", async () => {
+    const key = randomBytes(32).toString("hex");
+    vi.stubEnv("INTERNAL_API_KEY", key);
+    cookieStore.set("access_token", "tok");
+    headerStore.set("x-forwarded-for", " 203.0.113.7 , 10.0.0.1");
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: USERS.CUSTOMER }));
+    vi.resetModules();
+    const { getCurrentUser } = await import("@/lib/auth");
+
+    await getCurrentUser();
+    const sent = new Headers(fetchMock.mock.calls[0][1]?.headers);
+    expect(sent.get(INTERNAL_KEY_HEADER)).toBe(key);
+    expect(sent.get(CLIENT_IP_HEADER)).toBe("203.0.113.7");
+  });
+
+  it("CAO-1: không có INTERNAL_API_KEY → không gửi khoá, không gửi IP", async () => {
+    vi.stubEnv("INTERNAL_API_KEY", "");
+    cookieStore.set("access_token", "tok");
+    headerStore.set("x-forwarded-for", "203.0.113.7");
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: USERS.CUSTOMER }));
+    vi.resetModules();
+    const { getCurrentUser } = await import("@/lib/auth");
+
+    await getCurrentUser();
+    const sent = new Headers(fetchMock.mock.calls[0][1]?.headers);
+    expect(sent.has(INTERNAL_KEY_HEADER)).toBe(false);
+    expect(sent.has(CLIENT_IP_HEADER)).toBe(false);
+  });
+
+  it("API trả 429 → ném ApiError mã TOO_MANY_REQUESTS", async () => {
+    cookieStore.set("access_token", "tok");
+    fetchMock.mockResolvedValue(jsonResponse(429, TOO_MANY));
+    vi.resetModules();
+    const { getCurrentUser } = await import("@/lib/auth");
+    const error = await getCurrentUser().catch((e: unknown) => e);
+    // vi.resetModules() nạp lại lib/api nên so tên lớp thay cho instanceof
+    expect(error).toMatchObject({ name: "ApiError", status: 429, code: "TOO_MANY_REQUESTS" });
   });
 
   it("dữ liệu /me sai dạng (có passwordHash nhưng thiếu role) → ném lỗi, không tin", async () => {
@@ -158,15 +216,70 @@ describe("getAreaAccess – layout khu vực cần đăng nhập", () => {
     ["ADMIN", "/admin", true],
     ["ADMIN", "/staff", true],
     ["ADMIN", "/booking", false],
-  ] as const)("TC-221 / TC-222: %s vào %s → allowed = %s", async (role, area, allowed) => {
+  ] as const)("TC-221 / TC-222: %s vào %s → được vào = %s", async (role, area, allowed) => {
     cookieStore.set("access_token", "tok");
     fetchMock.mockResolvedValue(jsonResponse(200, { data: USERS[role] }));
     const { getAreaAccess } = await loadServer();
 
     const result = await catchRedirect(() => getAreaAccess(area));
-    expect(result).toEqual({ value: { user: USERS[role], allowed } });
+    const status = allowed ? "allowed" : "forbidden";
+    expect(result).toEqual({ value: { status, user: USERS[role] } });
     // Chỉ hỏi /me đúng 1 lần; không gọi API dữ liệu của khu vực
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("API trả 429 → trạng thái busy (layout hiện thông báo bận), không chuyển /login", async () => {
+    cookieStore.set("access_token", "tok");
+    fetchMock.mockResolvedValue(jsonResponse(429, TOO_MANY));
+    const { getAreaAccess } = await loadServer();
+
+    const result = await catchRedirect(() => getAreaAccess("/account"));
+    expect(result).toMatchObject({
+      value: { status: "busy", error: { code: "TOO_MANY_REQUESTS" } },
+    });
+  });
+
+  it("TC-228: API lỗi 500 → vẫn ném lỗi cho error.tsx", async () => {
+    cookieStore.set("access_token", "tok");
+    fetchMock.mockResolvedValue(
+      jsonResponse(500, { error: { code: "INTERNAL_ERROR", message: "x" } }),
+    );
+    const { getAreaAccess } = await loadServer();
+    await expect(getAreaAccess("/account")).rejects.toThrow();
+  });
+});
+
+describe("requireArea – gọi đầu tiên trong page khu vực (TB-2)", () => {
+  it("đúng vai trò → trả người dùng", async () => {
+    cookieStore.set("access_token", "tok");
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: USERS.STAFF }));
+    const { requireArea } = await loadServer();
+    expect(await requireArea("/staff/tasks")).toEqual(USERS.STAFF);
+  });
+
+  it("chưa đăng nhập → /login?next=<trang đang mở>", async () => {
+    headerStore.set(PATH_HEADER, "/booking/new?courtId=1");
+    const { requireArea } = await loadServer();
+    const result = await catchRedirect(() => requireArea("/booking/new"));
+    expect(result).toEqual({ redirect: "/login?next=%2Fbooking%2Fnew%3FcourtId%3D1" });
+  });
+
+  it.each([
+    ["CUSTOMER", "/admin"],
+    ["STAFF", "/account/bookings"],
+    ["ADMIN", "/booking/new"],
+  ] as const)("%s mở page %s → notFound(), page dừng render", async (role, area) => {
+    cookieStore.set("access_token", "tok");
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: USERS[role] }));
+    const { requireArea } = await loadServer();
+    await expect(requireArea(area)).rejects.toBeInstanceOf(NotFoundSignal);
+  });
+
+  it("API bận (429) → ném ApiError, page dừng render", async () => {
+    cookieStore.set("access_token", "tok");
+    fetchMock.mockResolvedValue(jsonResponse(429, TOO_MANY));
+    const { requireArea } = await loadServer();
+    await expect(requireArea("/account")).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
   });
 });
 

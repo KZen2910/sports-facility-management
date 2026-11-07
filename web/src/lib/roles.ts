@@ -7,6 +7,13 @@ export type Role = (typeof ROLES)[number];
 export const isRole = (value: unknown): value is Role =>
   typeof value === "string" && (ROLES as readonly string[]).includes(value);
 
+/** Tên vai trò hiển thị cho người dùng. */
+export const ROLE_LABEL: Record<Role, string> = {
+  CUSTOMER: "Khách hàng",
+  STAFF: "Nhân viên",
+  ADMIN: "Quản lý",
+};
+
 const DEFAULT_PATH: Record<Role, string> = {
   CUSTOMER: "/",
   STAFF: "/staff",
@@ -73,8 +80,9 @@ export function safeNext(next: string | null | undefined, role: Role): string {
     return fallback;
   }
   if (decodedPath.startsWith("//") || decodedPath.includes("\\")) return fallback;
-  if (AUTH_PAGES.some((page) => matchesPrefix(url.pathname, page))) return fallback;
-  if (!canAccess(role, url.pathname)) return fallback;
+  // Kiểm tra trên đường dẫn đã giải mã: "/%61dmin" trình duyệt / Next hiểu là "/admin".
+  if (AUTH_PAGES.some((page) => matchesPrefix(decodedPath, page))) return fallback;
+  if (!canAccess(role, decodedPath)) return fallback;
 
   return `${url.pathname}${url.search}${url.hash}`;
 }

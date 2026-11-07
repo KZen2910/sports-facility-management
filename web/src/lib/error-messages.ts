@@ -1,4 +1,4 @@
-import { INVALID_RESPONSE, NETWORK_ERROR, isApiError } from "./api";
+import { INVALID_RESPONSE, NETWORK_ERROR, TOO_MANY_REQUESTS, isApiError } from "./api";
 
 // Câu thông báo tiếng Việt theo error.code (không hiện mã HTTP hay lỗi kỹ thuật cho người dùng).
 // Mỗi chức năng truyền thêm bảng riêng, ví dụ { BOOKING_CONFLICT: "Khung giờ này đã có người đặt..." }.
@@ -15,7 +15,7 @@ const COMMON_MESSAGES: ErrorMessages = {
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này",
   NOT_FOUND: "Không tìm thấy dữ liệu",
   BAD_REQUEST: "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại",
-  TOO_MANY_REQUESTS: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
+  [TOO_MANY_REQUESTS]: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
   PAYLOAD_TOO_LARGE: "Dữ liệu gửi lên quá lớn",
 };
 
