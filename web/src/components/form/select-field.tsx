@@ -1,0 +1,83 @@
+"use client";
+
+import type { ReactNode } from "react";
+import type { FieldError as FormFieldError } from "react-hook-form";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+export type SelectOption = { value: string; label: string; disabled?: boolean };
+
+type SelectFieldProps = {
+  /** id của nút mở danh sách; label trỏ vào id này. */
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: () => void;
+  options: readonly SelectOption[];
+  placeholder?: string;
+  description?: ReactNode;
+  error?: FormFieldError;
+  disabled?: boolean;
+  name?: string;
+};
+
+/**
+ * Ô chọn một giá trị (Radix Select): label, nút chọn, mô tả và lỗi gắn bằng aria-describedby.
+ * Dùng với Controller của React Hook Form; chỉ chọn được giá trị trong `options`.
+ */
+export function SelectField({
+  id,
+  label,
+  value,
+  onChange,
+  onBlur,
+  options,
+  placeholder,
+  description,
+  error,
+  disabled,
+  name,
+}: SelectFieldProps) {
+  const describedBy = [description && `${id}-desc`, error && `${id}-error`]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <Field data-invalid={!!error}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Select
+        value={value}
+        onValueChange={onChange}
+        disabled={disabled}
+        name={name}
+        onOpenChange={(open) => {
+          if (!open) onBlur?.();
+        }}
+      >
+        <SelectTrigger
+          id={id}
+          className="w-full"
+          aria-invalid={!!error}
+          aria-describedby={describedBy || undefined}
+        >
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent position="popper" className="max-h-72">
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {description && <FieldDescription id={`${id}-desc`}>{description}</FieldDescription>}
+      <FieldError id={`${id}-error`} errors={[error]} />
+    </Field>
+  );
+}

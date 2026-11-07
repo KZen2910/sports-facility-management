@@ -212,22 +212,15 @@ export const sportSchema = z.object({
 // Ô chọn môn trả chuỗi ("" khi chưa chọn); đổi sang số rồi kiểm như courtSchema.
 export const courtFormSchema = z.object({
   name: courtSchema.shape.name,
-  sportId: z.preprocess(
-    (v) => (v === "" || v === undefined ? undefined : Number(v)),
-    courtSchema.shape.sportId,
-  ),
+  sportId: z
+    .string()
+    .transform((v) => (v === "" ? undefined : Number(v)))
+    .pipe(courtSchema.shape.sportId),
 });
 
-/** Giá trị các ô trong form (luôn là chuỗi, ô trống là ""). */
-export type VenueFormValues = {
-  name: string;
-  slug: string;
-  address: string;
-  description: string;
-  openTime: string;
-  closeTime: string;
-};
-export type CourtFormValues = { name: string; sportId: string };
+/** Giá trị các ô trong form (chuỗi, ô trống là ""; mô tả không bắt buộc). */
+export type VenueFormValues = z.input<typeof venueSchema>;
+export type CourtFormValues = z.input<typeof courtFormSchema>;
 export type SportFormValues = { name: string };
 
 /** Dữ liệu đã qua kiểm tra, gửi lên API. */
