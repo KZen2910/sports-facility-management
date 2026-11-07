@@ -362,16 +362,23 @@ Trang công khai (`/`, `/venues`, `/venues/[slug]`) không bị chặn; chỉ d�
 - [ ] **BE-10** Chạy `npm run typecheck`, `npm run lint`, `npm test` – tất cả pass.
 
 ### Frontend
-Tất cả phụ thuộc **FE-0**; lần này hoãn vì `web/` chưa khởi tạo.
-- [ ] **FE-0** (tiền đề, nên là chore riêng) Khởi tạo `web/`: Next.js App Router + TypeScript, Tailwind, shadcn/ui (button, input, label, form, sonner/toast, dropdown-menu), TanStack Query provider, React Hook Form + Zod; script `lint`, `build`.
-- [ ] **FE-1** `next.config.ts` rewrites `/api/*`; `lib/api.ts` (`apiFetch`, `ApiError`); `lib/auth.ts` `getCurrentUser()` (server).
-- [ ] **FE-2** `lib/roles.ts`: `defaultPathFor`, `canAccess` (BR-15), `safeNext` (BR-12) + test đơn vị (đặc biệt `//evil.com`, `/\evil.com`, `https://...`, đường dẫn sai vai trò).
-- [ ] **FE-3** `lib/validation/auth.ts` (schema form trùng quy tắc / thông báo với API) + `hooks/useMe.ts`, `useLogin`, `useRegister`, `useLogout`.
-- [ ] **FE-4** Trang `/login`: form, 4 trạng thái, xoá ô mật khẩu khi 401, link "Đăng ký" giữ `next`, chuyển trang theo BR-11/BR-12, redirect nếu đã đăng nhập.
-- [ ] **FE-5** Trang `/register`: form 5 trường, map lỗi 400/409 vào ô, khoá nút khi gửi, toast thành công.
-- [ ] **FE-6** `SiteHeader` + menu theo vai trò + đăng xuất (luôn về `/login`).
-- [ ] **FE-7** `middleware.ts` (chưa có cookie → `/login?next=`) + layout server `/account`, `/booking`, `/staff`, `/admin` kiểm tra vai trò, component `<Forbidden />`, `no-store` cho trang cần đăng nhập.
-- [ ] **FE-8** Chạy `npm run lint`, `npm run build` – pass; thử tay 3 tài khoản demo.
+FE-0 xong ở PR #23 (bước 0 lộ trình); FE-1..FE-8 xong 2026-11-07 trên branch `feature/auth-ui`.
+
+Khác so với mục 4 khi hiện thực (lý do ghi trong code):
+- `middleware.ts` → `web/src/proxy.ts` (Next 16 đổi tên quy ước). Proxy chuyển đường dẫn đang mở cho layout qua header nội bộ `x-current-path`.
+- Thanh điều hướng: phần tài khoản (`features/auth/components/user-nav.tsx`) chạy ở client bằng `useMe`, không gọi `getCurrentUser()` trong root layout, để trang công khai vẫn tĩnh / ISR (gọi `cookies()` ở root layout làm mọi trang render động).
+- Hook và component đặt trong `web/src/features/auth/` (quy ước frontend) thay cho `web/src/hooks/useMe.ts`; layout khu vực dùng `AreaGate` + `getAreaAccess()` (`features/auth/server.ts`). Thêm `app/account/bookings/layout.tsx` (chỉ Khách hàng) và các trang giữ chỗ cho `/account/bookings`, `/booking/new`, `/staff`, `/staff/tasks`, `/admin`; `/account` hiện thông tin tài khoản.
+- Không có `Cache-Control` tự đặt: trang `force-dynamic` của Next đã trả `private, no-cache, no-store, max-age=0, must-revalidate`.
+- Lưu ý: Next render layout và page song song, nên khi layout hiện `<Forbidden />` thì payload RSC của page vẫn được tạo. Page nào lấy dữ liệu ở server phải gọi `getAreaAccess()` và không fetch khi `allowed = false` (API vẫn chặn 403).
+- [x] **FE-0** (tiền đề, nên là chore riêng) Khởi tạo `web/`: Next.js App Router + TypeScript, Tailwind, shadcn/ui (button, input, label, form, sonner/toast, dropdown-menu), TanStack Query provider, React Hook Form + Zod; script `lint`, `build`.
+- [x] **FE-1** `next.config.ts` rewrites `/api/*`; `lib/api.ts` (`apiFetch`, `ApiError`); `lib/auth.ts` `getCurrentUser()` (server).
+- [x] **FE-2** `lib/roles.ts`: `defaultPathFor`, `canAccess` (BR-15), `safeNext` (BR-12) + test đơn vị (đặc biệt `//evil.com`, `/\evil.com`, `https://...`, đường dẫn sai vai trò).
+- [x] **FE-3** `lib/validation/auth.ts` (schema form trùng quy tắc / thông báo với API) + `hooks/useMe.ts`, `useLogin`, `useRegister`, `useLogout`.
+- [x] **FE-4** Trang `/login`: form, 4 trạng thái, xoá ô mật khẩu khi 401, link "Đăng ký" giữ `next`, chuyển trang theo BR-11/BR-12, redirect nếu đã đăng nhập.
+- [x] **FE-5** Trang `/register`: form 5 trường, map lỗi 400/409 vào ô, khoá nút khi gửi, toast thành công.
+- [x] **FE-6** `SiteHeader` + menu theo vai trò + đăng xuất (luôn về `/login`).
+- [x] **FE-7** `middleware.ts` (chưa có cookie → `/login?next=`) + layout server `/account`, `/booking`, `/staff`, `/admin` kiểm tra vai trò, component `<Forbidden />`, `no-store` cho trang cần đăng nhập.
+- [x] **FE-8** Chạy `npm run lint`, `npm run build` – pass; thử tay 3 tài khoản demo.
 
 ## 7. Quyết định kiến trúc
 - [ADR-0002: Phiên đăng nhập bằng JWT trong cookie httpOnly, kiểm tra tài khoản trong DB mỗi request](../../adr/0002-phien-dang-nhap-jwt-cookie-httponly.md) – gồm cả việc frontend gọi API qua Next `rewrites` cùng domain.
