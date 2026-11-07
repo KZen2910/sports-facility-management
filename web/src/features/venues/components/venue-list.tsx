@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { getErrorMessage } from "@/lib/error-messages";
 import { formatOpeningHours } from "@/lib/format";
+import { TOUCH_TARGET } from "@/lib/touch";
 import type { VenueStatusFilter } from "@/lib/validation/venues";
 import { useVenueList } from "../api";
 import { LOAD_ERROR, VENUE_ERROR_MESSAGES } from "../errors";
@@ -149,7 +150,7 @@ export function VenueList() {
               value={text}
               maxLength={100}
               placeholder="Tên hoặc đường dẫn"
-              className="h-10 pl-8"
+              className={`${TOUCH_TARGET} pl-8`}
               onChange={(event) => setText(event.target.value)}
             />
           </div>

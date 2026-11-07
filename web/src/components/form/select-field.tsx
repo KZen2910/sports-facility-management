@@ -10,6 +10,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TOUCH_SELECT } from "@/lib/touch";
+import { cn } from "@/lib/utils";
 
 export type SelectOption = { value: string; label: string; disabled?: boolean };
 
@@ -62,7 +64,7 @@ export function SelectField({
       >
         <SelectTrigger
           id={id}
-          className="w-full"
+          className={cn("w-full", TOUCH_SELECT)}
           aria-invalid={!!error}
           aria-describedby={describedBy || undefined}
         >
@@ -70,7 +72,12 @@ export function SelectField({
         </SelectTrigger>
         <SelectContent position="popper" className="max-h-72">
           {options.map((option) => (
-            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+            <SelectItem
+              key={option.value}
+              value={option.value}
+              disabled={option.disabled}
+              className="min-h-11 lg:min-h-0"
+            >
               {option.label}
             </SelectItem>
           ))}

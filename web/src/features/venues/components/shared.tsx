@@ -13,12 +13,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 
 // Thành phần nhỏ dùng chung cho các màn hình cụm sân / sân con / môn.
 
 /** Lớp cho nút bấm: cao 44px trên điện thoại (TC-221), gọn lại trên máy tính. */
-export const TOUCH_BUTTON = "h-11 lg:h-9";
+export const TOUCH_BUTTON = TOUCH_TARGET;
 
 /** Nhãn trạng thái "Đang hoạt động" / "Ngừng hoạt động". */
 export function StatusBadge({ active, className }: { active: boolean; className?: string }) {

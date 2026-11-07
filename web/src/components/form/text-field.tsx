@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import type { FieldError as FormFieldError, UseFormRegisterReturn } from "react-hook-form";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { TOUCH_TARGET } from "@/lib/touch";
 
 type TextFieldProps = {
   /** id của input; id lỗi / mô tả là `${id}-error`, `${id}-desc`. */
@@ -29,6 +30,7 @@ export function TextField({
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
         id={id}
+        className={TOUCH_TARGET}
         aria-invalid={!!error}
         aria-describedby={describedBy || undefined}
         {...input}

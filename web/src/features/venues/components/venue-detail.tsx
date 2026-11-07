@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ChevronLeft, MapPinOff, Power, PowerOff, TriangleAlert } from "lucide-react";
+import { MapPinOff, Power, PowerOff, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { BackLink } from "@/components/layout/back-link";
 import { ErrorState } from "@/components/layout/error-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,9 +18,6 @@ import type { VenueDetail as Venue } from "../types";
 import { CourtList } from "./court-list";
 import { ConfirmDialog, StatusBadge, TOUCH_BUTTON } from "./shared";
 import { VenueForm } from "./venue-form";
-
-const BACK_LINK_CLASS =
-  "flex w-fit items-center gap-1 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 /** /admin/venues/[id]: thông tin cụm sân, ngừng hoạt động / mở lại, sân con (US-03..US-05). */
 export function VenueDetailView({ id }: { id: number | null }) {
@@ -92,10 +90,7 @@ function VenueDetailContent({
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 lg:py-8">
       <div className="flex flex-col gap-3">
-        <Link href="/admin/venues" className={BACK_LINK_CLASS}>
-          <ChevronLeft className="size-4" aria-hidden="true" />
-          Danh sách cụm sân
-        </Link>
+        <BackLink href="/admin/venues">Danh sách cụm sân</BackLink>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="text-2xl font-semibold tracking-tight break-words">{venue.name}</h1>

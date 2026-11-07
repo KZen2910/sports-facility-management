@@ -44,11 +44,11 @@ export function VenuesPage() {
       </div>
 
       <Tabs value={tab} onValueChange={changeTab} className="gap-4">
-        <TabsList className="w-full sm:w-fit">
-          <TabsTrigger value="venues" className="min-h-9 flex-1 sm:flex-none">
+        <TabsList className="w-full group-data-horizontal/tabs:h-auto sm:w-fit">
+          <TabsTrigger value="venues" className="h-11 flex-1 sm:flex-none lg:h-8">
             Cụm sân
           </TabsTrigger>
-          <TabsTrigger value="sports" className="min-h-9 flex-1 sm:flex-none">
+          <TabsTrigger value="sports" className="h-11 flex-1 sm:flex-none lg:h-8">
             Môn thể thao
           </TabsTrigger>
         </TabsList>
