@@ -369,18 +369,18 @@ Tổ chức code `web/src/features/venues/`:
 ## 6. Danh sách task
 
 ### Backend
-- [ ] BE-1 Prisma: thêm `isActive` cho `Venue`, `Sport`; `address @db.VarChar(255)`; `@@index([isActive, name])` trên `Venue`. `npx prisma migrate dev --name venue_sport_status` + `npx prisma generate`
-- [ ] BE-2 `utils/time.ts`: `hhmmToMinutes` nhận `24:00` → 1440; cập nhật `time.test.ts`
-- [ ] BE-3 `middlewares/validate.ts` thêm `source` (`body` / `query` / `params`), `req.validated` trong `types/express.d.ts`; `src/lib/prismaErrors.ts` (`isUniqueViolation(err, target?)`), auth dùng lại; test
-- [ ] BE-3b `src/lib/zodText.ts` (hoặc trong schema chung): helper `nfcText(min, max, messages)` = NFC + `trim()` rồi kiểm độ dài; test chuỗi NFD (ví dụ "Sân" dạng tổ hợp) được lưu dạng NFC và đếm đúng số chữ (Q-QA-07)
-- [ ] BE-4 Module `sports`: schema, service, controller, routes (GET, POST, PUT, PATCH status) + test schema và test HTTP (401, 403, 400, 409 `SPORT_NAME_TAKEN`)
-- [ ] BE-5 Module `venues`: schema (`venueSchema`, `listVenuesQuery`, `statusSchema`, `idParamSchema`), `venue.hours.ts` (đếm đơn ngoài khung, test thuần gồm ca `24:00`), service + controller + routes (GET list có phân trang và đếm sân con, POST, GET :id, PUT với `HOURS_CONFLICT_BOOKINGS`, PATCH status) + test. Test thêm: `activeCourtCount` không trừ sân thuộc môn ngừng (Q-QA-04); `upcomingBookingCount` của cụm tính cả sân con đã ngừng (Q-QA-05); mô tả có `<script>` lưu nguyên văn (Q-QA-03)
-- [ ] BE-6 Module `courts`: `court.policy.ts` (kèm hàm `toCourtItem` tính `venueActive`, `bookable`), POST `/api/admin/venues/:id/courts`, PUT `/api/admin/courts/:id` (khoá dòng, `COURT_HAS_BOOKINGS`, `SPORT_INACTIVE`), PATCH status + test. Test thêm: mở lại sân con khi môn ngừng → 200, `bookable: false`; thêm sân con vào cụm ngừng → 201, `bookable: false` (Q-QA-06)
-- [ ] BE-7 Gắn 3 router vào `app.ts`; test mỗi route ghi trả 401 khi chưa đăng nhập, 403 với CUSTOMER và STAFF, dữ liệu không đổi (AC-01.5)
-- [ ] BE-8 Sửa `booking.service.ts` theo 2.13 (`COURT_UNAVAILABLE`), thêm test: sân con ngừng / cụm ngừng / môn ngừng → 422; sân bình thường vẫn đặt được
-- [ ] BE-9 Seed: `isActive` trong upsert, thêm cụm ngừng hoạt động và sân con ngừng hoạt động; chạy lại seed 2 lần không lỗi
-- [ ] BE-10 Postman: thêm thư mục "Admin – Cụm sân / Sân con / Môn" vào `docs/api/sports-facility.postman_collection.json`
-- [ ] BE-11 `npm run lint`, `npm run typecheck`, `npm test` pass
+- [x] BE-1 Prisma: thêm `isActive` cho `Venue`, `Sport`; `address @db.VarChar(255)`; `@@index([isActive, name])` trên `Venue`. `npx prisma migrate dev --name venue_sport_status` + `npx prisma generate`
+- [x] BE-2 `utils/time.ts`: `hhmmToMinutes` nhận `24:00` → 1440; cập nhật `time.test.ts`
+- [x] BE-3 `middlewares/validate.ts` thêm `source` (`body` / `query` / `params`), `req.validated` trong `types/express.d.ts`; `src/lib/prismaErrors.ts` (`isUniqueViolation(err, target?)`), auth dùng lại; test
+- [x] BE-3b `src/lib/zodText.ts` (hoặc trong schema chung): helper `nfcText(min, max, messages)` = NFC + `trim()` rồi kiểm độ dài; test chuỗi NFD (ví dụ "Sân" dạng tổ hợp) được lưu dạng NFC và đếm đúng số chữ (Q-QA-07)
+- [x] BE-4 Module `sports`: schema, service, controller, routes (GET, POST, PUT, PATCH status) + test schema và test HTTP (401, 403, 400, 409 `SPORT_NAME_TAKEN`)
+- [x] BE-5 Module `venues`: schema (`venueSchema`, `listVenuesQuery`, `statusSchema`, `idParamSchema`), `venue.hours.ts` (đếm đơn ngoài khung, test thuần gồm ca `24:00`), service + controller + routes (GET list có phân trang và đếm sân con, POST, GET :id, PUT với `HOURS_CONFLICT_BOOKINGS`, PATCH status) + test. Test thêm: `activeCourtCount` không trừ sân thuộc môn ngừng (Q-QA-04); `upcomingBookingCount` của cụm tính cả sân con đã ngừng (Q-QA-05); mô tả có `<script>` lưu nguyên văn (Q-QA-03)
+- [x] BE-6 Module `courts`: `court.policy.ts` (kèm hàm `toCourtItem` tính `venueActive`, `bookable`), POST `/api/admin/venues/:id/courts`, PUT `/api/admin/courts/:id` (khoá dòng, `COURT_HAS_BOOKINGS`, `SPORT_INACTIVE`), PATCH status + test. Test thêm: mở lại sân con khi môn ngừng → 200, `bookable: false`; thêm sân con vào cụm ngừng → 201, `bookable: false` (Q-QA-06)
+- [x] BE-7 Gắn 3 router vào `app.ts`; test mỗi route ghi trả 401 khi chưa đăng nhập, 403 với CUSTOMER và STAFF, dữ liệu không đổi (AC-01.5)
+- [x] BE-8 Sửa `booking.service.ts` theo 2.13 (`COURT_UNAVAILABLE`), thêm test: sân con ngừng / cụm ngừng / môn ngừng → 422; sân bình thường vẫn đặt được
+- [x] BE-9 Seed: `isActive` trong upsert, thêm cụm ngừng hoạt động và sân con ngừng hoạt động; chạy lại seed 2 lần không lỗi
+- [x] BE-10 Postman: thêm thư mục "Admin – Cụm sân / Sân con / Môn" vào `docs/api/sports-facility.postman_collection.json`
+- [x] BE-11 `npm run lint`, `npm run typecheck`, `npm test` pass
 
 ### Frontend
 - [ ] FE-1 Thêm shadcn `sheet`, `table`, `badge`, `select`, `textarea`, `tabs`, `alert-dialog`
