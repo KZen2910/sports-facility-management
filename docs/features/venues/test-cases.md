@@ -10,7 +10,7 @@
 
 | Loại | Ý nghĩa | File dự kiến |
 | --- | --- | --- |
-| **Unit** | Gọi thẳng hàm / schema Zod, không cần DB | `api/src/modules/venues/venue.schema.test.ts`, `api/src/modules/courts/court.schema.test.ts`, `api/src/modules/sports/sport.schema.test.ts`, `api/src/modules/venues/venue.hours.test.ts`, `api/src/utils/time.test.ts`, `api/src/lib/prismaErrors.test.ts`, `api/src/middlewares/validate.test.ts`; phía web: `web/src/lib/slugify.test.ts`, `web/src/lib/validation/venues.parity.test.ts`, `web/src/lib/format.test.ts`, `web/src/features/venues/errors.test.ts`, `web/src/features/venues/nav.test.ts` |
+| **Unit** | Gọi thẳng hàm / schema Zod, không cần DB | `api/src/modules/venues/venue.schema.test.ts`, `api/src/modules/courts/court.schema.test.ts`, `api/src/modules/sports/sport.schema.test.ts`, `api/src/modules/venues/venue.hours.test.ts`, `api/src/utils/time.test.ts`, `api/src/lib/prismaErrors.test.ts`, `api/src/middlewares/validate.test.ts`; phía web: `web/src/lib/slugify.test.ts`, `web/src/lib/validation/venues.parity.test.ts`, `web/src/lib/format.test.ts`, `web/src/features/venues/errors.test.ts`, `web/src/features/venues/nav.test.ts`, `web/src/features/venues/search-text.test.ts`, `web/src/components/layout/admin/nav-items.test.ts` |
 | **API** | Vitest + Supertest gọi `app`, DB MySQL test thật | `api/src/modules/venues/admin.authz.int.test.ts` (phân quyền mọi route `/api/admin/*`), `venue.int.test.ts`, `api/src/modules/courts/court.int.test.ts`, `api/src/modules/sports/sport.int.test.ts`, `api/src/modules/bookings/booking.int.test.ts` (đặt sân bị ảnh hưởng + đồng thời) |
 | **Thủ công** | Postman collection `docs/api/sports-facility.postman_collection.json`, thư mục **Admin – Cụm sân / Sân con / Môn** (developer thêm ở BE-10), tài khoản demo trong `docs/api/README.md` (`admin@demo.local`, `staff@demo.local`, `customer@demo.local`, mật khẩu `Demo@12345`); hoặc thử trên trình duyệt (giao diện, DevTools ở 375px) | – |
 
@@ -222,7 +222,7 @@ Mỗi test lặp 10 vòng để tăng cơ hội gặp chạy xen; dùng `Promise
 
 | Mã | Tiêu chí | Bước thực hiện | Kết quả mong đợi | Tự động? (file test) | Kết quả |
 | --- | --- | --- | --- | --- | --- |
-| TC-200 | AC-01.1, BR-01 | Đăng nhập `admin@demo.local`, mở `/admin/venues` ở desktop ≥ 1024px | Menu cột trái đủ 8 mục (Tổng quan, Cụm sân, Bảng giá, Đơn đặt sân, Lịch tổng, Công việc, Nhân viên, Khách hàng); "Cụm sân" có `aria-current="page"` | Unit – `web/src/features/venues/nav.test.ts` (danh sách mục, mục đang mở theo pathname) + Thủ công | Pass (unit + Playwright 1280px) |
+| TC-200 | AC-01.1, BR-01 | Đăng nhập `admin@demo.local`, mở `/admin/venues` ở desktop ≥ 1024px | Menu cột trái đủ 8 mục (Tổng quan, Cụm sân, Bảng giá, Đơn đặt sân, Lịch tổng, Công việc, Nhân viên, Khách hàng); "Cụm sân" có `aria-current="page"` | Unit – `web/src/components/layout/admin/nav-items.test.ts` (danh sách mục, mục đang mở theo pathname) + Thủ công | Pass (unit + Playwright 1280px) |
 | TC-201 | AC-01.1 (375px) | DevTools 375px, mở `/admin/venues` | Menu thu gọn thành nút có `aria-label="Mở menu"`; bấm mở `Sheet`, dùng được bằng bàn phím (Tab, Esc đóng); không cuộn ngang trang | Thủ công | Pass (Playwright 375px: nút "Mở menu", Enter mở, Tab ở trong Sheet, Esc đóng) |
 | TC-202 | AC-01.2, Q8 | Bấm / Tab tới "Bảng giá", "Công việc"... | Hiện mờ, nhãn "Sắp có", là `span aria-disabled`, không điều hướng, không ra trang lỗi | Unit – `nav.test.ts` + Thủ công | Pass (unit + Playwright) |
 | TC-203 | AC-01.3 | Chưa đăng nhập mở `/admin/venues?status=inactive` | Chuyển `/login?next=...`; đăng nhập admin xong quay lại đúng `/admin/venues?status=inactive` | Thủ công (proxy đã có test ở `auth`) | Pass (Playwright) |
@@ -232,7 +232,7 @@ Mỗi test lặp 10 vòng để tăng cơ hội gặp chạy xen; dùng `Promise
 | TC-207 | AC-02.3 (rỗng) | DB không có cụm nào (DB test riêng); và lọc `q=khongtontai` | Rỗng: "Chưa có cụm sân nào" + nút "Thêm cụm sân"; rỗng do lọc: "Không có cụm sân phù hợp" + "Xoá bộ lọc" | Thủ công | Pass (Playwright; DB rỗng mô phỏng bằng response rỗng) |
 | TC-208 | AC-02.2, BR-12 | Gõ tìm, đổi bộ lọc trạng thái, sang trang 2, rồi F5 và copy URL sang tab khác | Bộ lọc nằm trên URL, F5 / tab mới giữ nguyên; tìm có debounce (không gọi API mỗi phím); `page` vượt trang cuối → tự về trang cuối | Thủ công | Pass (Playwright: 1 request khi gõ 7 ký tự) |
 | TC-209 | AC-03.1, Q1 | `/admin/venues/new`: gõ tên "Sân Pickleball Ánh Dương"; sau đó sửa tay ô slug rồi sửa tên tiếp | Slug tự điền `san-pickleball-anh-duong`; sau khi sửa tay, đổi tên không ghi đè slug; Lưu → toast "Đã thêm cụm sân", chuyển `/admin/venues/[id]` | Thủ công | Pass (Playwright) |
-| TC-210 | AC-03.3, AC-03.5 (form lỗi tiếng Việt) | Để trống tên, địa chỉ; slug `"Sân ABC"`; chọn giờ đóng ≤ giờ mở | Không gửi request; dưới từng ô: "Vui lòng nhập tên cụm sân", "Vui lòng nhập địa chỉ", câu slug, "Giờ đóng cửa phải sau giờ mở cửa"; ô lỗi có `aria-invalid` và liên kết câu lỗi | Thủ công | **Fail** – BUG-01 |
+| TC-210 | AC-03.3, AC-03.5 (form lỗi tiếng Việt) | Để trống tên, địa chỉ; slug `"Sân ABC"`; chọn giờ đóng ≤ giờ mở | Không gửi request; dưới từng ô: "Vui lòng nhập tên cụm sân", "Vui lòng nhập địa chỉ", câu slug, "Giờ đóng cửa phải sau giờ mở cửa"; ô lỗi có `aria-invalid` và liên kết câu lỗi | Thủ công | **Đã sửa – chờ kiểm lại** (BUG-01, `9537e07`) |
 | TC-211 | BR-04 | Mở ô chọn giờ | Giờ mở chỉ có mốc 30 phút `00:00`…`23:00`; giờ đóng `01:00`…`24:00`; không gõ được `24:30` | Thủ công | Pass (Playwright: 47 mốc mỗi ô) |
 | TC-212 | AC-03.4 (lỗi máy chủ theo `error.code`) | Tạo cụm với slug của cụm seed (`clb-pickleball-sao-mai`) | Câu "Đường dẫn này đã được dùng cho cụm sân khác" hiện **dưới ô slug** (không phải toast chung), không hiện `409` | Unit – `errors.test.ts` (map) + Thủ công | Pass (unit + Playwright) |
 | TC-213 | AC-03.6 | Network "Slow 3G", bấm "Lưu" 2–3 lần nhanh | Nút bị khoá khi đang gửi; chỉ 1 request `POST`, chỉ 1 cụm | Thủ công | Pass (Playwright, POST trễ 2 s: 1 request) |
@@ -243,7 +243,7 @@ Mỗi test lặp 10 vòng để tăng cơ hội gặp chạy xen; dùng `Promise
 | TC-218 | AC-05.x, design 4 | Chi tiết cụm: thêm sân con (ô môn chỉ liệt kê môn đang hoạt động); sửa sân con có đơn | Ô "Môn" bị khoá kèm chú thích; trùng tên → "Tên sân con đã có trong cụm sân này" dưới ô tên; sân con sắp xếp "Sân 2" trước "Sân 10"; rỗng → "Cụm sân chưa có sân con nào" + "Thêm sân con" | Thủ công | Pass (Playwright) |
 | TC-219 | 4 trạng thái chi tiết cụm | `/admin/venues/[id]`: Slow 3G, tắt API, id không tồn tại `/admin/venues/999999` | Skeleton form + 3 dòng; lỗi + "Thử lại"; 404: "Không tìm thấy cụm sân" + link về danh sách | Thủ công | Pass (Playwright; lỗi mô phỏng bằng API 500) |
 | TC-220 | US-06, Q11 | Tab "Môn thể thao" (`?tab=sports`): thêm, đổi tên, trùng tên, ngừng / mở lại; 4 trạng thái | Câu lỗi "Vui lòng nhập tên môn" / "Môn này đã có"; hộp thoại ngừng ghi "N sân con thuộc môn này sẽ không nhận đơn mới"; đổi tên xong chi tiết cụm hiện tên mới (AC-06.2, invalidate query) | Thủ công | Pass (Playwright) |
-| TC-221 | 375px toàn bộ | DevTools 375px qua `/admin/venues`, `/new`, `/[id]`, tab môn, các dialog | Không cuộn ngang, nút bấm ≥ 44px, dialog vừa màn hình | Thủ công | **Fail** – BUG-02 |
+| TC-221 | 375px toàn bộ | DevTools 375px qua `/admin/venues`, `/new`, `/[id]`, tab môn, các dialog | Không cuộn ngang, nút bấm ≥ 44px, dialog vừa màn hình | Thủ công | **Đã sửa – chờ kiểm lại** (BUG-02, `867d3ab`) |
 | TC-222 | BR-14, SEO | Xem nguồn `/admin/venues` và `/admin/venues/1`; mở `/robots.txt` | Có `<meta name="robots" content="noindex...">`; `robots.txt` chặn `/admin`; đúng một `h1` mỗi trang | Thủ công (`app/private-pages.test.ts` đã có kiểm tra layout `/admin`) | Pass (Playwright) |
 | TC-223 | Phiên hết khi đang thao tác | Đang ở form sửa, xoá cookie trong DevTools rồi bấm Lưu | Chuyển `/login?next=/admin/venues/[id]`, không hiện lỗi kỹ thuật | Thủ công | Pass (Playwright, xoá cookie trong context) |
 
@@ -314,6 +314,8 @@ File `api/src/modules/venues/venue.qa-edge.int.test.ts` (19 test, chạy lặp 5
 
 ### BUG-01 – Lỗi "Giờ đóng cửa phải sau giờ mở cửa" không hiện cùng các lỗi khác (TC-210) · Mức độ: **Thấp**
 
+- **Trạng thái:** Đã sửa – chờ kiểm lại (commit `9537e07`). `venueSchema` = `z.intersection(venueFieldsSchema, openingHoursCheck)`: kiểm cặp giờ chạy độc lập nên lỗi giờ hiện cùng lỗi tên / địa chỉ (`when` của superRefine không đủ vì ô trống dùng `abort`). Đổi giờ mở sau khi đã bấm Lưu thì kiểm lại ô giờ đóng. Test: `venues.parity.test.ts` (nhóm "venueSchema báo lỗi giờ cả khi ô khác đang lỗi" + ca BUG-01 so với API: lỗi API là tập con lỗi web). Đã chạy lại bằng Playwright 375px: đủ 4 câu, ô giờ đóng `aria-invalid="true"`.
+
 - **File:** `web/src/lib/validation/venues.ts` (`venueSchema` dùng `.superRefine(checkOpeningHours)` trên `z.object`); hiển thị ở `web/src/features/venues/components/venue-form.tsx`.
 - **Bước tái hiện:** đăng nhập admin, mở `/admin/venues/new`; để trống tên và địa chỉ, chọn giờ đóng `06:00` (bằng giờ mở mặc định `06:00`); bấm "Lưu".
 - **Mong đợi (TC-210):** hiện cùng lúc 4 câu dưới từng ô, gồm "Giờ đóng cửa phải sau giờ mở cửa" dưới ô giờ đóng (có `aria-invalid`).
@@ -322,6 +324,8 @@ File `api/src/modules/venues/venue.qa-edge.int.test.ts` (19 test, chạy lặp 5
 - **Gợi ý:** kiểm giờ đóng / giờ mở ở mức trường (ví dụ `z.object(...).check(...)` với `when` trong Zod 4, hoặc tách bước kiểm cặp giờ chạy riêng trong resolver) để lỗi giờ hiện cùng lúc với lỗi khác; giữ parity với API (TC-181).
 
 ### BUG-02 – Ô nhập và ô chọn trên điện thoại cao 32px, dưới mức 44px (TC-221) · Mức độ: **Trung bình**
+
+- **Trạng thái:** Đã sửa – chờ kiểm lại (commit `867d3ab`). `web/src/lib/touch.ts` (`TOUCH_TARGET` = `h-11 lg:h-9`) dùng cho TextField, SelectField, ô tìm, tab, nút đóng Dialog / Sheet, link quay lại (`BackLink`), logo và nút ở header. Playwright 375px: `/admin/venues`, tab môn, `/new`, `/1`, hộp thoại thêm sân con, menu Sheet không còn phần tử bấm được dưới 44px, không cuộn ngang; 1280px ô nhập / ô chọn 36px.
 
 - **File:** `web/src/components/ui/input.tsx` (`h-8`), `web/src/components/ui/select.tsx` (`data-[size=default]:h-8`), `web/src/components/ui/tabs.tsx` (trigger 36px), ô lọc trạng thái `#venue-status` trong `web/src/features/venues/components/venue-list.tsx`, nút "Đóng" của dialog (`web/src/components/ui/dialog.tsx`, 28px).
 - **Bước tái hiện:** Playwright / DevTools 375px, đăng nhập admin, mở `/admin/venues`, `/admin/venues/new`, `/admin/venues/1`, tab "Môn thể thao", hộp thoại "Thêm sân con"; đo chiều cao phần tử bấm được.
