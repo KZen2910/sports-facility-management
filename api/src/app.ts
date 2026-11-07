@@ -7,6 +7,9 @@ import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
 import { globalLimiter } from "./middlewares/rateLimit";
 import { authRouter } from "./modules/auth/auth.routes";
 import { bookingRouter } from "./modules/bookings/booking.routes";
+import { adminCourtRouter } from "./modules/courts/court.routes";
+import { adminSportRouter } from "./modules/sports/sport.routes";
+import { adminVenueRouter } from "./modules/venues/venue.routes";
 
 export const app = express();
 
@@ -33,7 +36,11 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api/bookings", bookingRouter);
-// Tuần 2: app.use("/api/venues", venueRouter);
+// Quản trị: mỗi router tự chặn bằng requireAuth + requireRole(ADMIN)
+app.use("/api/admin/venues", adminVenueRouter);
+app.use("/api/admin/courts", adminCourtRouter);
+app.use("/api/admin/sports", adminSportRouter);
+// Bước 4: app.use("/api/venues", venueRouter); (trang công khai)
 // Tuần 5: app.use("/api/tasks", taskRouter);
 
 app.use(notFoundHandler);
