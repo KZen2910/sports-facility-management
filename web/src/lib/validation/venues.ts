@@ -1,8 +1,18 @@
 import { z } from "zod";
 
 // Schema form cụm sân, sân con, môn. Cùng quy tắc và cùng câu thông báo với
-// api/src/modules/{venues,courts,sports}/*.schema.ts (design 2.1, BR-02..BR-04, BR-10, BR-11, BR-13):
-// sửa một bên thì sửa cả bên kia; venues.parity.test.ts chạy cùng bộ dữ liệu qua hai bên để phát hiện lệch.
+// api/src/modules/{venues,courts,sports}/*.schema.ts và api/src/lib/commonSchemas.ts (design 2.1,
+// BR-02..BR-04, BR-10, BR-11, BR-13): sửa một bên thì sửa cả bên kia; venues.parity.test.ts chạy cùng
+// bộ dữ liệu qua hai bên để phát hiện lệch.
+
+/** Câu dùng chung cho mã trên đường dẫn và route /status (giống COMMON_MESSAGES của API). */
+export const COMMON_MESSAGES = {
+  idInvalid: "Mã không hợp lệ",
+  isActiveInvalid: "Trạng thái không hợp lệ",
+} as const;
+
+/** Giới hạn kiểu INT của MySQL: mã lớn hơn không thể tồn tại (giống MAX_INT_ID của API). */
+export const MAX_INT_ID = 2_147_483_647;
 
 export const VENUE_MESSAGES = {
   nameRequired: "Vui lòng nhập tên cụm sân",
@@ -22,8 +32,6 @@ export const VENUE_MESSAGES = {
   statusFilterInvalid: "Bộ lọc trạng thái không hợp lệ",
   pageInvalid: "Số trang không hợp lệ",
   pageSizeInvalid: "Số dòng mỗi trang cần từ 1 đến 50",
-  idInvalid: "Mã không hợp lệ",
-  isActiveInvalid: "Trạng thái không hợp lệ",
 } as const;
 
 export const COURT_MESSAGES = {
@@ -43,7 +51,8 @@ export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const OPEN_TIME_PATTERN = /^(?:(?:[01]\d|2[0-2]):(?:00|30)|23:00)$/;
 export const CLOSE_TIME_PATTERN = /^(?:(?:0[1-9]|1\d|2[0-3]):(?:00|30)|24:00)$/;
 const MIN_OPEN_MINUTES = 60;
-const MAX_INT_ID = 2_147_483_647;
+/** Số trang tối đa của danh sách (giống MAX_PAGE của API). */
+export const MAX_PAGE = 10_000;
 
 /** "06:30" → 390, "24:00" → 1440. Chỉ gọi với chuỗi đã khớp OPEN/CLOSE_TIME_PATTERN. */
 export const timeToMinutes = (hhmm: string): number => {
@@ -134,36 +143,52 @@ const checkOpeningHours = (
   }
 };
 
-/** Form thêm / sửa cụm sân (giống createVenueSchema của API; confirmOutsideHours gửi riêng khi sửa). */
-export const venueSchema = z
-  .object({
-    name: nfcText(2, 150, {
-      required: VENUE_MESSAGES.nameRequired,
-      length: VENUE_MESSAGES.nameLength,
-    }),
-    slug: slugSchema,
-    address: nfcText(5, 255, {
-      required: VENUE_MESSAGES.addressRequired,
-      length: VENUE_MESSAGES.addressLength,
-    }),
-    description: optionalNfcText(2000, {
-      length: VENUE_MESSAGES.descriptionLength,
-      invalid: VENUE_MESSAGES.descriptionInvalid,
-    }),
-    openTime: timeSchema(OPEN_TIME_PATTERN, VENUE_MESSAGES.openTimeInvalid),
-    closeTime: timeSchema(CLOSE_TIME_PATTERN, VENUE_MESSAGES.closeTimeInvalid),
+// Các ô của form cụm sân, chưa kiểm quan hệ giữa giờ mở và giờ đóng.
+const venueFieldsSchema = z.object({
+  name: nfcText(2, 150, {
+    required: VENUE_MESSAGES.nameRequired,
+    length: VENUE_MESSAGES.nameLength,
+  }),
+  slug: slugSchema,
+  address: nfcText(5, 255, {
+    required: VENUE_MESSAGES.addressRequired,
+    length: VENUE_MESSAGES.addressLength,
+  }),
+  description: optionalNfcText(2000, {
+    length: VENUE_MESSAGES.descriptionLength,
+    invalid: VENUE_MESSAGES.descriptionInvalid,
+  }),
+  openTime: timeSchema(OPEN_TIME_PATTERN, VENUE_MESSAGES.openTimeInvalid),
+  closeTime: timeSchema(CLOSE_TIME_PATTERN, VENUE_MESSAGES.closeTimeInvalid),
+});
+
+// Kiểm giờ đóng sau giờ mở trên dữ liệu thô, tách khỏi venueFieldsSchema: superRefine gắn vào object
+// bị Zod bỏ qua khi một ô con lỗi (tên trống dùng abort), nên lỗi giờ không hiện cùng lỗi tên / địa chỉ
+// (BUG-01, TC-210). Trả {} để phần gộp của z.intersection giữ nguyên dữ liệu của venueFieldsSchema.
+const openingHoursCheck = z
+  .unknown()
+  .superRefine((value, ctx) => {
+    if (typeof value === "object" && value !== null) checkOpeningHours(value, ctx);
   })
-  .superRefine(checkOpeningHours);
+  .transform(() => ({}));
+
+/**
+ * Form thêm / sửa cụm sân (giống createVenueSchema của API; confirmOutsideHours gửi riêng khi sửa).
+ * Hai phần chạy độc lập rồi gộp lỗi, nên web báo cả lỗi giờ lẫn lỗi ô khác; API dừng ở lỗi ô khác.
+ * Hai bên vẫn cùng hợp lệ / không hợp lệ và cùng câu thông báo (venues.parity.test.ts).
+ */
+export const venueSchema = z.intersection(venueFieldsSchema, openingHoursCheck);
 
 export const VENUE_STATUS_FILTERS = ["all", "active", "inactive"] as const;
 export type VenueStatusFilter = (typeof VENUE_STATUS_FILTERS)[number];
 
 /** Bộ lọc danh sách cụm sân (giống listVenuesQuery của API); web dùng để đọc tham số trên URL. */
 export const listVenuesQuery = z.object({
+  // NFC + trim trước khi kiểm độ dài (giống API)
   q: z
     .string({ error: VENUE_MESSAGES.queryTooLong })
-    .trim()
-    .max(100, VENUE_MESSAGES.queryTooLong)
+    .transform(toNfc)
+    .pipe(z.string().max(100, VENUE_MESSAGES.queryTooLong))
     .optional()
     .transform((v) => (v === "" ? undefined : v)),
   status: z
@@ -173,7 +198,7 @@ export const listVenuesQuery = z.object({
     .number({ error: VENUE_MESSAGES.pageInvalid })
     .int(VENUE_MESSAGES.pageInvalid)
     .min(1, VENUE_MESSAGES.pageInvalid)
-    .max(MAX_INT_ID, VENUE_MESSAGES.pageInvalid)
+    .max(MAX_PAGE, VENUE_MESSAGES.pageInvalid)
     .default(1),
   pageSize: z.coerce
     .number({ error: VENUE_MESSAGES.pageSizeInvalid })

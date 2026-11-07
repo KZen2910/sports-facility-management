@@ -2,11 +2,14 @@ import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  COMMON_MESSAGES,
   COURT_MESSAGES,
   SPORT_MESSAGES,
   VENUE_MESSAGES,
   courtFormSchema,
   courtSchema,
+  MAX_INT_ID,
+  MAX_PAGE,
   listVenuesQuery,
   sportSchema,
   venueSchema,
@@ -18,11 +21,12 @@ import {
 // cài api/node_modules nên khi thiếu thì bỏ qua; máy dev và lần chạy QA luôn chạy test này.
 
 const apiFile = (relative: string) =>
-  fileURLToPath(new URL(`../../../../api/src/modules/${relative}`, import.meta.url));
+  fileURLToPath(new URL(`../../../../api/src/${relative}`, import.meta.url));
 const apiPaths = {
-  venue: apiFile("venues/venue.schema.ts"),
-  court: apiFile("courts/court.schema.ts"),
-  sport: apiFile("sports/sport.schema.ts"),
+  common: apiFile("lib/commonSchemas.ts"),
+  venue: apiFile("modules/venues/venue.schema.ts"),
+  court: apiFile("modules/courts/court.schema.ts"),
+  sport: apiFile("modules/sports/sport.schema.ts"),
 };
 const apiZodPath = fileURLToPath(new URL("../../../../api/node_modules/zod", import.meta.url));
 const apiAvailable = Object.values(apiPaths).every(existsSync) && existsSync(apiZodPath);
@@ -34,6 +38,9 @@ type SafeParse = (input: unknown) => {
 };
 type Schema = { safeParse: SafeParse };
 type ApiSchemas = {
+  COMMON_MESSAGES: Record<string, string>;
+  MAX_INT_ID: number;
+  MAX_PAGE: number;
   VENUE_MESSAGES: Record<string, string>;
   COURT_MESSAGES: Record<string, string>;
   SPORT_MESSAGES: Record<string, string>;
@@ -46,12 +53,8 @@ type ApiSchemas = {
 async function loadApiSchemas(): Promise<ApiSchemas> {
   const load = async (path: string): Promise<unknown> =>
     import(/* @vite-ignore */ pathToFileURL(path).href);
-  const [venue, court, sport] = await Promise.all([
-    load(apiPaths.venue),
-    load(apiPaths.court),
-    load(apiPaths.sport),
-  ]);
-  return { ...(venue as object), ...(court as object), ...(sport as object) } as ApiSchemas;
+  const modules = await Promise.all(Object.values(apiPaths).map(load));
+  return Object.assign({}, ...(modules as object[])) as ApiSchemas;
 }
 
 /** Kết quả rút gọn để so sánh hai bên: hợp lệ + dữ liệu, hoặc danh sách [ô, câu]. */
@@ -220,7 +223,20 @@ const QUERY_CASES: Case[] = [
   ["status sai", { status: "deleted" }],
   ["page 0", { page: "0" }],
   ["page chữ", { page: "abc" }],
+  ["page 10000", { page: "10000" }],
+  ["page 10001", { page: "10001" }],
+  ["q NFD", { q: nfd(" Sân Ánh Dương ") }],
+  ["q NFD 100 chữ", { q: nfd("ệ".repeat(100)) }],
+  ["q 100 chữ + khoảng trắng", { q: `  ${"a".repeat(100)}  ` }],
   ["pageSize 51", { pageSize: "51" }],
+];
+
+// Tên / địa chỉ lỗi cùng lúc với giờ đóng không sau giờ mở (TC-210)
+const HOURS_WITH_OTHER_ERRORS: Case[] = [
+  ["tên rỗng + 10:00/09:00", { ...hours("10:00", "09:00"), name: "" }],
+  ["địa chỉ ngắn + 10:00/10:00", { ...hours("10:00", "10:00"), address: "ab" }],
+  ["slug sai + 23:00/23:30", { ...hours("23:00", "23:30"), slug: "a" }],
+  ["mô tả dài + 22:00/06:00", { ...hours("22:00", "06:00"), description: "a".repeat(2001) }],
 ];
 
 describe.skipIf(!apiAvailable)("TC-181: schema web và API cho cùng kết quả (BR-13)", () => {
@@ -229,6 +245,25 @@ describe.skipIf(!apiAvailable)("TC-181: schema web và API cho cùng kết quả
     expect(VENUE_MESSAGES).toEqual(api.VENUE_MESSAGES);
     expect(COURT_MESSAGES).toEqual(api.COURT_MESSAGES);
     expect(SPORT_MESSAGES).toEqual(api.SPORT_MESSAGES);
+    expect(COMMON_MESSAGES).toEqual(api.COMMON_MESSAGES);
+    expect(MAX_INT_ID).toBe(api.MAX_INT_ID);
+    expect(MAX_PAGE).toBe(api.MAX_PAGE);
+  });
+
+  // BUG-01: khi ô khác lỗi "bắt buộc" (abort), API bỏ qua kiểm tra giờ còn web vẫn báo. Hai bên cùng
+  // không hợp lệ, mọi lỗi API trả về web đều có, web chỉ có thể thêm đúng một lỗi của ô giờ đóng.
+  it.each(HOURS_WITH_OTHER_ERRORS)("cụm sân (BUG-01) – %s", async (_, input) => {
+    const api = await loadApiSchemas();
+    const web = outcome(venueSchema, input);
+    const fromApi = outcome(api.createVenueSchema, input);
+    expect(web.ok).toBe(false);
+    expect(fromApi.ok).toBe(false);
+    expect(web.issues).toEqual(expect.arrayContaining(fromApi.issues ?? []));
+    const extra = (web.issues ?? []).filter(
+      (issue) => !(fromApi.issues ?? []).some((i) => i.join() === issue.join()),
+    );
+    expect(extra.every(([path]) => path === "closeTime")).toBe(true);
+    expect(web.issues?.filter(([path]) => path === "closeTime")).toHaveLength(1);
   });
 
   it.each(VENUE_CASES)("cụm sân – %s", async (_, input) => {
@@ -249,6 +284,42 @@ describe.skipIf(!apiAvailable)("TC-181: schema web và API cho cùng kết quả
   it.each(QUERY_CASES)("bộ lọc danh sách – %s", async (_, input) => {
     const api = await loadApiSchemas();
     expect(outcome(listVenuesQuery, input)).toEqual(outcome(api.listVenuesQuery, input));
+  });
+});
+
+// BUG-01 (TC-210): lỗi giờ đóng hiện cùng lúc với lỗi tên / địa chỉ
+describe("venueSchema báo lỗi giờ cả khi ô khác đang lỗi", () => {
+  const issues = (input: Record<string, unknown>) =>
+    (venueSchema.safeParse(input).error?.issues ?? []).map((i) => [i.path.join("."), i.message]);
+
+  it("tên + địa chỉ trống, giờ đóng trước giờ mở → đủ 3 lỗi", () => {
+    expect(issues({ ...hours("10:00", "09:00"), name: "", address: "" })).toEqual([
+      ["name", VENUE_MESSAGES.nameRequired],
+      ["address", VENUE_MESSAGES.addressRequired],
+      ["closeTime", VENUE_MESSAGES.closeNotAfterOpen],
+    ]);
+  });
+
+  it("tên lỗi, khung dưới 1 giờ → có lỗi khung tối thiểu", () => {
+    expect(issues({ ...hours("10:00", "10:30"), name: "A" })).toContainEqual([
+      "closeTime",
+      VENUE_MESSAGES.minOpenDuration,
+    ]);
+  });
+
+  it("giờ sai định dạng → chỉ báo lỗi định dạng, không thêm lỗi so sánh", () => {
+    expect(issues({ ...hours("06:15", "05:00"), name: "" })).toEqual([
+      ["name", VENUE_MESSAGES.nameRequired],
+      ["openTime", VENUE_MESSAGES.openTimeInvalid],
+    ]);
+  });
+
+  it("giờ đúng thì không thêm lỗi giờ khi tên lỗi", () => {
+    expect(issues({ ...venue, name: "" })).toEqual([["name", VENUE_MESSAGES.nameRequired]]);
+  });
+
+  it("dữ liệu không phải object → chỉ một lỗi kiểu, không lỗi giờ", () => {
+    expect(venueSchema.safeParse(null).error?.issues).toHaveLength(1);
   });
 });
 

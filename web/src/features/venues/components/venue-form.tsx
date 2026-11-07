@@ -283,7 +283,11 @@ function VenueFields({
                 label="Giờ mở cửa"
                 name={field.name}
                 value={field.value}
-                onChange={field.onChange}
+                onChange={(value) => {
+                  field.onChange(value);
+                  // Lỗi so sánh giờ nằm ở ô giờ đóng: đổi giờ mở sau khi đã bấm Lưu thì kiểm lại ô đó
+                  if (form.formState.isSubmitted) void form.trigger("closeTime");
+                }}
                 onBlur={field.onBlur}
                 options={OPEN_OPTIONS}
                 error={errors.openTime}
