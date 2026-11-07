@@ -25,6 +25,7 @@ import type { VenueStatusFilter } from "@/lib/validation/venues";
 import { useVenueList } from "../api";
 import { LOAD_ERROR, VENUE_ERROR_MESSAGES } from "../errors";
 import { readVenueListState, venueListSearch, type VenueListState } from "../nav";
+import { initialSearchText, requestSearch, syncSearchWithUrl, toSearchQ } from "../search-text";
 import type { VenueListItem } from "../types";
 import { EmptyState, StatusBadge, TOUCH_BUTTON } from "./shared";
 
@@ -48,14 +49,23 @@ export function VenueList() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const state = readVenueListState(searchParams);
-  const [text, setText] = useState(state.q);
+  const [search, setSearch] = useState(() => initialSearchText(state.q));
+  // q trên URL đổi từ bên ngoài (menu "Cụm sân", nút Back) → ô tìm theo URL, không ghi lại q cũ.
+  // Cập nhật ngay trong lúc render (không dùng effect) để không có lượt render nào lệch.
+  if (search.seenQ !== state.q) setSearch(syncSearchWithUrl(search, state.q));
+  const text = search.text;
+  const setText = (value: string) => setSearch((current) => ({ ...current, text: value }));
 
-  const navigate = (next: VenueListState) =>
+  const replaceUrl = (next: VenueListState) =>
     router.replace(`${pathname}${venueListSearch(next)}`, { scroll: false });
+  const navigate = (next: VenueListState) => {
+    setSearch((current) => requestSearch(current, next.q));
+    replaceUrl(next);
+  };
 
   // Tìm có debounce: chỉ ghi URL (và gọi API) khi ngừng gõ 300ms
   useEffect(() => {
-    const q = text.trim();
+    const q = toSearchQ(text);
     if (q === state.q) return;
     const timer = setTimeout(() => navigate({ ...state, q, page: 1 }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -68,7 +78,8 @@ export function VenueList() {
   // Trang vượt quá số trang (vừa lọc, hoặc sửa tay URL) → về trang cuối (design 2.2)
   const outOfRange = !!meta && meta.totalPages > 0 && state.page > meta.totalPages;
   useEffect(() => {
-    if (outOfRange && meta) navigate({ ...state, page: meta.totalPages });
+    // Chỉ đổi trang, giữ nguyên q nên không cần báo ô tìm
+    if (outOfRange && meta) replaceUrl({ ...state, page: meta.totalPages });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ phản ứng khi trang vượt quá
   }, [outOfRange, meta?.totalPages]);
 
@@ -160,7 +171,7 @@ export function VenueList() {
           label="Trạng thái"
           value={state.status}
           options={STATUS_OPTIONS}
-          onChange={(status) => navigate({ ...state, status, q: text.trim(), page: 1 })}
+          onChange={(status) => navigate({ ...state, status, q: toSearchQ(text), page: 1 })}
         />
       </div>
       <div aria-busy={query.isFetching}>{content}</div>
