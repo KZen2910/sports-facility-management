@@ -42,6 +42,19 @@ describe("hhmmToMinutes", () => {
   it("báo lỗi khi sai định dạng", () => {
     expect(() => hhmmToMinutes("25:00")).toThrow();
   });
+
+  it("TC-090 / ADR-0004: biên 00:00, 23:30 và 24:00 là cuối ngày", () => {
+    expect(hhmmToMinutes("00:00")).toBe(0);
+    expect(hhmmToMinutes("23:30")).toBe(1410);
+    expect(hhmmToMinutes("24:00")).toBe(1440);
+  });
+
+  it.each(["24:30", "24:01", "25:00", "6:00", "06:60", "", " 24:00"])(
+    "TC-090: '%s' ném lỗi",
+    (value) => {
+      expect(() => hhmmToMinutes(value)).toThrow();
+    },
+  );
 });
 
 describe("diffMinutes", () => {

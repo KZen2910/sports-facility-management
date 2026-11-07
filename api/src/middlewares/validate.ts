@@ -2,18 +2,27 @@ import type { NextFunction, Request, Response } from "express";
 import type { ZodType } from "zod";
 import { badRequest } from "../lib/errors";
 
-// Kiểm tra req.body theo schema Zod.
+export type ValidationSource = "body" | "query" | "params";
+
+// Kiểm tra req.body / req.query / req.params theo schema Zod.
 // Chỉ giữ lại các trường có trong schema (Zod bỏ trường lạ), nên client
 // không thể gửi kèm totalPrice, status, userId... để sửa dữ liệu (chống mass assignment).
-export const validate = (schema: ZodType) => (req: Request, _res: Response, next: NextFunction) => {
-  const result = schema.safeParse(req.body);
-  if (!result.success) {
-    const details = result.error.issues.map((issue) => ({
-      field: issue.path.join("."),
-      message: issue.message,
-    }));
-    return next(badRequest("Dữ liệu không hợp lệ", details));
-  }
-  req.body = result.data;
-  next();
-};
+//
+// - "body" (mặc định): kết quả gán lại vào req.body.
+// - "query" / "params": Express 5 không cho gán req.query, nên kết quả (đã ép kiểu, có giá trị
+//   mặc định) nằm ở req.validated.query / req.validated.params; controller đọc từ đó.
+export const validate =
+  (schema: ZodType, source: ValidationSource = "body") =>
+  (req: Request, _res: Response, next: NextFunction) => {
+    const result = schema.safeParse(req[source]);
+    if (!result.success) {
+      const details = result.error.issues.map((issue) => ({
+        field: issue.path.join("."),
+        message: issue.message,
+      }));
+      return next(badRequest("Dữ liệu không hợp lệ", details));
+    }
+    if (source === "body") req.body = result.data;
+    else req.validated = { ...req.validated, [source]: result.data };
+    next();
+  };
