@@ -1,0 +1,74 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { EMPTY_VALUE, formatDate, formatDateTime, formatTime, formatVnd } from "./format";
+
+// Intl.NumberFormat("vi-VN") đặt khoảng trắng không ngắt dòng (U+00A0) trước ký hiệu ₫.
+const NBSP = " ";
+
+describe("formatVnd", () => {
+  it("định dạng số nguyên theo kiểu Việt Nam", () => {
+    expect(formatVnd(120000)).toBe(`120.000${NBSP}₫`);
+    expect(formatVnd(1500000)).toBe(`1.500.000${NBSP}₫`);
+    expect(formatVnd(0)).toBe(`0${NBSP}₫`);
+  });
+
+  it("nhận chuỗi Decimal từ API", () => {
+    expect(formatVnd("120000")).toBe(`120.000${NBSP}₫`);
+    expect(formatVnd("120000.00")).toBe(`120.000${NBSP}₫`);
+  });
+
+  it("trả ký tự rỗng thay vì NaN khi giá trị không hợp lệ", () => {
+    expect(formatVnd("abc")).toBe(EMPTY_VALUE);
+    expect(formatVnd("")).toBe(EMPTY_VALUE);
+    expect(formatVnd(Number.NaN)).toBe(EMPTY_VALUE);
+  });
+});
+
+// Đổi múi giờ của tiến trình để chứng minh kết quả luôn theo giờ Việt Nam (UTC+7),
+// dù code chạy trên máy chủ UTC hay trình duyệt ở Mỹ, Nhật.
+const ORIGINAL_TZ = process.env.TZ;
+// Kèm độ lệch (phút, theo getTimezoneOffset) vào ngày 09/11/2026 để kiểm tra việc đổi TZ có tác dụng.
+const HOST_TIME_ZONES: Array<[string, number]> = [
+  ["UTC", 0],
+  ["America/Los_Angeles", 480],
+  ["Asia/Tokyo", -540],
+  ["Asia/Ho_Chi_Minh", -420],
+];
+
+describe.each(HOST_TIME_ZONES)("ngày giờ khi máy chạy ở múi giờ %s", (tz, offset) => {
+  afterAll(() => {
+    if (ORIGINAL_TZ === undefined) delete process.env.TZ;
+    else process.env.TZ = ORIGINAL_TZ;
+  });
+
+  it("qua nửa đêm UTC: 17:30 UTC ngày 09/11 là 00:30 ngày 10/11 ở Việt Nam", () => {
+    process.env.TZ = tz;
+    const iso = "2026-11-09T17:30:00.000Z";
+    // Máy đã thật sự chạy ở múi giờ tz (nếu không, test này không chứng minh được gì)
+    expect(new Date(iso).getTimezoneOffset()).toBe(offset);
+    expect(formatDate(iso)).toBe("10/11/2026");
+    expect(formatTime(iso)).toBe("00:30");
+    expect(formatDateTime(iso)).toBe("10/11/2026 00:30");
+  });
+
+  it("giờ 24h, có số 0 đứng đầu", () => {
+    process.env.TZ = tz;
+    expect(formatTime("2026-11-09T11:30:00Z")).toBe("18:30");
+    expect(formatTime("2026-03-01T02:05:00Z")).toBe("09:05");
+    expect(formatDate("2026-03-01T02:05:00Z")).toBe("01/03/2026");
+  });
+
+  it("nhận Date và epoch milliseconds", () => {
+    process.env.TZ = tz;
+    const date = new Date(Date.UTC(2026, 0, 31, 16, 59));
+    expect(formatDateTime(date)).toBe("31/01/2026 23:59");
+    expect(formatDateTime(date.getTime() + 60_000)).toBe("01/02/2026 00:00");
+  });
+});
+
+describe("ngày giờ không hợp lệ", () => {
+  it("trả ký tự rỗng thay vì Invalid Date", () => {
+    expect(formatDate("not-a-date")).toBe(EMPTY_VALUE);
+    expect(formatTime(Number.NaN)).toBe(EMPTY_VALUE);
+    expect(formatDateTime(new Date("x"))).toBe(EMPTY_VALUE);
+  });
+});
