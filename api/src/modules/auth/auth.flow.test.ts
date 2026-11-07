@@ -397,6 +397,18 @@ describe("Đăng xuất và /me (luồng HTTP, Prisma giả)", () => {
     expect(res.body.error.code).toBe("SESSION_EXPIRED");
     expect(accessCookie(res)).toMatch(/^access_token=;.*Expires=Thu, 01 Jan 1970/);
   });
+
+  it("TC-148 / BUG-03: tài khoản bị xoá giữa requireAuth và getMe → 401 SESSION_EXPIRED và xoá cookie", async () => {
+    const token = signFor(1);
+    // Lần 1 (requireAuth) còn user, lần 2 (getMe) đã bị xoá
+    db.user.findUnique
+      .mockResolvedValueOnce({ id: 1, role: Role.CUSTOMER })
+      .mockResolvedValueOnce(null);
+    const res = await me(token);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("SESSION_EXPIRED");
+    expect(accessCookie(res)).toMatch(/^access_token=;.*Expires=Thu, 01 Jan 1970/);
+  });
 });
 
 describe("Phân quyền POST /api/bookings (luồng HTTP, Prisma giả)", () => {

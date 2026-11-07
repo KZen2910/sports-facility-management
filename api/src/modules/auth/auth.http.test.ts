@@ -86,6 +86,41 @@ describe("POST /api/auth/register – dữ liệu sai (không cần DB)", () => 
     });
   });
 
+  it("TC-147 / BUG-01: charset không hỗ trợ → 415, không 500", async () => {
+    const res = await request(app)
+      .post("/api/auth/login")
+      .set("Content-Type", "application/json; charset=latin1")
+      .send('{"email":"a@b.cd","password":"x"}');
+    expect(res.status).toBe(415);
+    expect(res.body).toEqual({
+      error: {
+        code: "UNSUPPORTED_MEDIA_TYPE",
+        message: "Định dạng dữ liệu gửi lên không được hỗ trợ",
+      },
+    });
+  });
+
+  it("TC-147 / BUG-01: Content-Encoding không hỗ trợ → 415, không 500", async () => {
+    const res = await request(app)
+      .post("/api/auth/login")
+      .set("Content-Type", "application/json")
+      .set("Content-Encoding", "compress")
+      .send('{"email":"a@b.cd","password":"x"}');
+    expect(res.status).toBe(415);
+    expect(res.body.error.code).toBe("UNSUPPORTED_MEDIA_TYPE");
+  });
+
+  it("TC-147 / BUG-01: Content-Encoding br nhưng body không nén → 4xx, không 500", async () => {
+    const res = await request(app)
+      .post("/api/auth/login")
+      .set("Content-Type", "application/json")
+      .set("Content-Encoding", "br")
+      .send('{"email":"a@b.cd","password":"x"}');
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBeLessThan(500);
+    expect(res.body.error.code).not.toBe("INTERNAL_ERROR");
+  });
+
   it("TC-028: form urlencoded (API chỉ nhận JSON) → 400", async () => {
     const res = await request(app).post("/api/auth/register").type("form").send(validRegister);
     expect(res.status).toBe(400);
