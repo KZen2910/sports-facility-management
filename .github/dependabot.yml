@@ -3,7 +3,6 @@
 # Bản major (vd Prisma 6 → 7, ESLint 9 → 10) bỏ qua: nâng thủ công thành một việc riêng,
 # vì thường phải sửa code. Cảnh báo lỗ hổng vẫn hiện ở tab Security (Dependabot alerts).
 # GitHub Actions vẫn nhận cả bản major (chỉ ảnh hưởng CI, CI tự kiểm tra).
-# Khi đã khởi tạo web/ (có web/package.json), bỏ dấu # ở khối "web" bên dưới.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -44,18 +43,18 @@ updates:
     commit-message:
       prefix: "ci"
 
-  # - package-ecosystem: npm
-  #   directory: /web
-  #   schedule:
-  #     interval: weekly
-  #     day: monday
-  #     timezone: Asia/Ho_Chi_Minh
-  #   open-pull-requests-limit: 5
-  #   commit-message:
-  #     prefix: "chore(web)"
-  #   ignore:
-  #     - dependency-name: "*"
-  #       update-types: ["version-update:semver-major"]
-  #   groups:
-  #     web-minor-patch:
-  #       update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Ho_Chi_Minh
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(web)"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      web-minor-patch:
+        update-types: [minor, patch]

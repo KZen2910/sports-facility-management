@@ -99,6 +99,28 @@ jobs:
           done
           echo "Server không phản hồi"; exit 1
 
+  web:
+    name: Web – lint, typecheck, test và build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # Build không cần API chạy: rewrites chỉ ghi địa chỉ, không gọi tới API lúc build
+      - run: npm run build
+        env:
+          API_URL: http://localhost:5000
+
   format:
     name: Định dạng (Prettier)
     runs-on: ubuntu-latest
