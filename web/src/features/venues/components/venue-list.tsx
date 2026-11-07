@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, MapPin, Plus, Search, SearchX } from "lucide-react";
 import { ErrorState } from "@/components/layout/error-state";
-import { SelectField } from "@/components/form/select-field";
+import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,7 @@ import { EmptyState, StatusBadge, TOUCH_BUTTON } from "./shared";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-const STATUS_OPTIONS: { value: VenueStatusFilter; label: string }[] = [
+const STATUS_OPTIONS: SelectOption<VenueStatusFilter>[] = [
   { value: "all", label: "Tất cả" },
   { value: "active", label: "Đang hoạt động" },
   { value: "inactive", label: "Ngừng hoạt động" },
@@ -160,9 +160,7 @@ export function VenueList() {
           label="Trạng thái"
           value={state.status}
           options={STATUS_OPTIONS}
-          onChange={(value) =>
-            navigate({ ...state, status: value as VenueStatusFilter, q: text.trim(), page: 1 })
-          }
+          onChange={(status) => navigate({ ...state, status, q: text.trim(), page: 1 })}
         />
       </div>
       <div aria-busy={query.isFetching}>{content}</div>

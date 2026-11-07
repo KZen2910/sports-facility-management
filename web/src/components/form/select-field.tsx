@@ -10,19 +10,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { TOUCH_SELECT } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { TOUCH_SELECT } from "@/lib/touch";
 
-export type SelectOption = { value: string; label: string; disabled?: boolean };
+export type SelectOption<T extends string = string> = {
+  value: T;
+  label: string;
+  disabled?: boolean;
+};
 
-type SelectFieldProps = {
+type SelectFieldProps<T extends string> = {
   /** id của nút mở danh sách; label trỏ vào id này. */
   id: string;
   label: string;
-  value: string;
-  onChange: (value: string) => void;
+  value: T;
+  /** Chỉ nhận giá trị trong `options` (Radix không cho chọn giá trị khác). */
+  onChange: (value: T) => void;
   onBlur?: () => void;
-  options: readonly SelectOption[];
+  options: readonly SelectOption<T>[];
   placeholder?: string;
   description?: ReactNode;
   error?: FormFieldError;
@@ -34,7 +39,7 @@ type SelectFieldProps = {
  * Ô chọn một giá trị (Radix Select): label, nút chọn, mô tả và lỗi gắn bằng aria-describedby.
  * Dùng với Controller của React Hook Form; chỉ chọn được giá trị trong `options`.
  */
-export function SelectField({
+export function SelectField<T extends string>({
   id,
   label,
   value,
@@ -46,7 +51,7 @@ export function SelectField({
   error,
   disabled,
   name,
-}: SelectFieldProps) {
+}: SelectFieldProps<T>) {
   const describedBy = [description && `${id}-desc`, error && `${id}-error`]
     .filter(Boolean)
     .join(" ");
@@ -55,7 +60,7 @@ export function SelectField({
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select
         value={value}
-        onValueChange={onChange}
+        onValueChange={(next) => onChange(next as T)}
         disabled={disabled}
         name={name}
         onOpenChange={(open) => {
