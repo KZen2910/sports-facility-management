@@ -56,22 +56,25 @@ model Venue {
   id          Int          @id @default(autoincrement())
   name        String       @db.VarChar(150)
   slug        String       @unique @db.VarChar(191)
-  address     String
+  address     String       @db.VarChar(255)
   description String?      @db.Text
   openTime    String       @map("open_time") @db.Char(5) // "06:00" giờ Việt Nam
-  closeTime   String       @map("close_time") @db.Char(5) // "23:00" giờ Việt Nam
+  closeTime   String       @map("close_time") @db.Char(5) // "23:00" giờ Việt Nam, tối đa "24:00" (ADR-0004)
+  isActive    Boolean      @default(true) @map("is_active") // ngừng hoạt động thay vì xoá (ADR-0003)
   courts      Court[]
   staff       StaffVenue[]
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
 
+  @@index([isActive, name])
   @@map("venues")
 }
 
 model Sport {
-  id     Int     @id @default(autoincrement())
-  name   String  @unique @db.VarChar(50)
-  courts Court[]
+  id       Int     @id @default(autoincrement())
+  name     String  @unique @db.VarChar(50)
+  isActive Boolean @default(true) @map("is_active")
+  courts   Court[]
 
   @@map("sports")
 }
