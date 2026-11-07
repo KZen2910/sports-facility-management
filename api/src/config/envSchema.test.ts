@@ -1,9 +1,13 @@
+import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { parseEnv } from "./envSchema";
 
 // M-2, M-3: kiểm tra biến môi trường, đặc biệt khi NODE_ENV=production.
 
-const STRONG_SECRET = "9f2c7a41d0b84e6a8c3f5e1b7d9a2c4e6f8b0d2a4c6e8f0a1b3c5d7e9f1a3b5c";
+// Sinh lúc chạy test, không viết chuỗi giống secret thật vào code (để gitleaks không báo nhầm).
+const STRONG_SECRET = randomBytes(32).toString("hex");
+// Chuỗi mẫu trong api/.env.example
+const EXAMPLE_PLACEHOLDER = "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu";
 
 const base = {
   DATABASE_URL: "mysql://u:p@localhost:3306/db",
@@ -48,7 +52,7 @@ describe("parseEnv – mọi môi trường", () => {
   it("thông báo lỗi không chứa giá trị bí mật", () => {
     const leaked = errorsOf({
       ...production,
-      JWT_SECRET: "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu",
+      JWT_SECRET: EXAMPLE_PLACEHOLDER,
     });
     expect(leaked.join(" ")).not.toContain("thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu");
   });
@@ -84,10 +88,7 @@ describe("parseEnv – production (M-2, M-3)", () => {
 
   it("M-2: các chuỗi mẫu vẫn dùng được khi development / test", () => {
     for (const NODE_ENV of ["development", "test"]) {
-      expect(
-        parseEnv({ ...base, NODE_ENV, JWT_SECRET: "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu" })
-          .ok,
-      ).toBe(true);
+      expect(parseEnv({ ...base, NODE_ENV, JWT_SECRET: EXAMPLE_PLACEHOLDER }).ok).toBe(true);
     }
   });
 });

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { Response } from "express";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as AuthCookieModule from "./authCookie";
@@ -54,7 +55,7 @@ describe("accessCookieOptions khi NODE_ENV=production (TC-111)", () => {
   it("bật secure", async () => {
     // Production đòi secret không phải chuỗi mẫu và TRUST_PROXY khai báo rõ (envSchema)
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("JWT_SECRET", "9f2c7a41d0b84e6a8c3f5e1b7d9a2c4e6f8b0d2a4c6e8f0a1b3c5d7e9f1a3b5c");
+    vi.stubEnv("JWT_SECRET", randomBytes(32).toString("hex"));
     vi.stubEnv("TRUST_PROXY", "1");
     vi.resetModules();
     const mod = await vi.importActual<typeof AuthCookieModule>("./authCookie");
