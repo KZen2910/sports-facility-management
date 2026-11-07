@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | BỎ QUA | `web/` chưa khởi tạo (chưa có `web/package.json`); FE-0..FE-8 làm sau |
 | 7 | QA – chạy test | Xong | 2026-11-07; commit a856257 (+25 test `auth.flow.test.ts`); 141 TC: 101 Pass, 3 Fail (BUG-01..03, mức Thấp, đã sửa ở bước 8), 7 Thủ công, 30 Hoãn chờ web/. BUG-04 (tài liệu) PM sửa BR-04. MySQL local cổng 3307 |
 | 8 | Review code + bảo mật | Xong | Code review: Đồng ý, 0 Phải sửa, 5 Nên sửa (đã sửa). Bảo mật: 1 Cao (H-1) + M-2, L-1, L-3 đã khắc phục; còn M-3 (Trung bình: `.env.example` để `NODE_ENV=development`) và 2 mục Thấp → ghi trong PR + checklist deploy design.md 2.12. PM kiểm 2026-11-07: typecheck + lint pass, `npm test` 217/217 pass |
-| 9 | Nghiệm thu | Chờ chủ dự án | |
-| 10 | Pull Request | Chưa làm | link PR |
+| 9 | Nghiệm thu | Đạt | 2026-11-07; chủ dự án nghiệm thu phần API bằng Postman (14 mục); tiêu chí giao diện hoãn chờ `web/` |
+| 10 | Pull Request | Đang mở | link PR |
 
 ## Đồng bộ công cụ
 
