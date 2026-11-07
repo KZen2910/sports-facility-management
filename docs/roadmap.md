@@ -8,7 +8,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 
 | # | Bước | Loại | Slug | Cần xong trước | Figma | Trạng thái |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Khởi tạo giao diện web (Next.js) | Thiết lập | `web-setup` | – | Không | Xong (PR #?) |
+| 0 | Khởi tạo giao diện web (Next.js) | Thiết lập | `web-setup` | – | Không | Xong (PR #23) |
 | 1 | Đăng ký, đăng nhập, phân quyền | Chức năng | `auth` | – | Không | Chờ giao diện |
 | 2 | Admin quản lý cụm sân, sân con, môn | Chức năng | `venues` | 0, 1 | Không | Chưa làm |
 | 3 | Admin quản lý bảng giá | Chức năng | `pricing` | 2 | Không | Chưa làm |
