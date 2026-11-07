@@ -60,6 +60,23 @@ const priceRulesFor = (courtId: number, p: PriceTable) => {
   return rules;
 };
 
+type SeedCourt = {
+  name: string;
+  sport: "Bóng đá mini" | "Pickleball" | "Cầu lông";
+  price: PriceTable;
+  isActive?: boolean;
+};
+type SeedVenue = {
+  name: string;
+  slug: string;
+  address: string;
+  description: string;
+  openTime?: string;
+  closeTime?: string;
+  isActive?: boolean;
+  courts: SeedCourt[];
+};
+
 async function main() {
   // Kiểm tra sau khi import (lib/prisma đã nạp .env) để đọc đúng NODE_ENV
   const policy = seedPolicy(process.env);
@@ -101,13 +118,17 @@ async function main() {
     await Promise.all(
       sportNames.map(async (name) => [
         name,
-        await prisma.sport.upsert({ where: { name }, update: {}, create: { name } }),
+        await prisma.sport.upsert({
+          where: { name },
+          update: { isActive: true },
+          create: { name, isActive: true },
+        }),
       ]),
     ),
   ) as Record<(typeof sportNames)[number], { id: number }>;
 
   // 3. Cụm sân, sân con, bảng giá (tên và địa chỉ là dữ liệu giả)
-  const venues = [
+  const venues: SeedVenue[] = [
     {
       name: "Sân thể thao Ánh Dương",
       slug: "san-the-thao-anh-duong",
@@ -128,6 +149,13 @@ async function main() {
           name: "Sân cầu lông 1",
           sport: "Cầu lông",
           price: { normal: 80_000, peak: 120_000, weekend: 120_000 },
+        },
+        // Sân con ngừng hoạt động: demo trạng thái trong /admin/venues
+        {
+          name: "Sân cầu lông 2",
+          sport: "Cầu lông",
+          price: { normal: 80_000, peak: 120_000, weekend: 120_000 },
+          isActive: false,
         },
       ],
     },
@@ -154,28 +182,52 @@ async function main() {
         },
       ],
     },
-  ] as const;
+    // Cụm ngừng hoạt động, mở tới nửa đêm (24:00, ADR-0004): demo bộ lọc trạng thái
+    {
+      name: "Sân bóng Hoàng Hôn",
+      slug: "san-bong-hoang-hon",
+      address: "Số 3 Đường Mẫu, Phường Demo",
+      description: "Cụm sân bóng đá mini đang tạm ngừng hoạt động để sửa chữa.",
+      openTime: "05:30",
+      closeTime: "24:00",
+      isActive: false,
+      courts: [
+        {
+          name: "Sân bóng 1",
+          sport: "Bóng đá mini",
+          price: { normal: 300_000, peak: 450_000, weekend: 500_000 },
+        },
+      ],
+    },
+  ];
 
   const courtIds: Record<string, number> = {};
   for (const v of venues) {
+    // Ghi rõ giờ và trạng thái ở cả update và create: chạy lại seed đưa về trạng thái chuẩn
+    const venueData = {
+      name: v.name,
+      address: v.address,
+      description: v.description,
+      openTime: v.openTime ?? "06:00",
+      closeTime: v.closeTime ?? "23:00",
+      isActive: v.isActive ?? true,
+    };
     const venue = await prisma.venue.upsert({
       where: { slug: v.slug },
-      update: { name: v.name, address: v.address, description: v.description },
-      create: {
-        name: v.name,
-        slug: v.slug,
-        address: v.address,
-        description: v.description,
-        openTime: "06:00",
-        closeTime: "23:00",
-      },
+      update: venueData,
+      create: { ...venueData, slug: v.slug },
     });
 
     for (const c of v.courts) {
       const court = await prisma.court.upsert({
         where: { venueId_name: { venueId: venue.id, name: c.name } },
-        update: { sportId: sports[c.sport].id },
-        create: { name: c.name, venueId: venue.id, sportId: sports[c.sport].id },
+        update: { sportId: sports[c.sport].id, isActive: c.isActive ?? true },
+        create: {
+          name: c.name,
+          venueId: venue.id,
+          sportId: sports[c.sport].id,
+          isActive: c.isActive ?? true,
+        },
       });
       courtIds[`${v.slug}/${c.name}`] = court.id;
 
