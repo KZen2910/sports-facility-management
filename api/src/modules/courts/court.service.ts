@@ -77,24 +77,31 @@ const getCourtItem = async (id: number): Promise<CourtItem> => {
 };
 
 // Môn chọn cho sân con phải tồn tại (422 INVALID_SPORT) và đang hoạt động (422 SPORT_INACTIVE).
-const assertSportSelectable = async (db: Tx, sportId: number) => {
-  const sport = await db.sport.findUnique({ where: { id: sportId }, select: { isActive: true } });
+// Khoá dòng môn FOR SHARE tới khi transaction commit: lệnh ngừng môn (UPDATE sports) phải chờ,
+// nên không có sân con mới thuộc môn đã ngừng được tạo sau khi lệnh ngừng commit.
+// Thứ tự khoá giống đặt sân (courts trước, rồi sports) để không gây deadlock.
+const lockSelectableSport = async (tx: Tx, sportId: number) => {
+  const rows = await tx.$queryRaw<{ isActive: unknown }[]>`
+    SELECT is_active AS isActive FROM sports WHERE id = ${sportId} FOR SHARE`;
+  const sport = rows[0];
   if (!sport) throw invalidSport();
-  if (!sport.isActive) throw sportInactive();
+  // BOOLEAN của MySQL là TINYINT(1): driver có thể trả 1 / 0 hoặc true / false
+  if (Number(sport.isActive) !== 1) throw sportInactive();
 };
 
 // POST /api/admin/venues/:id/courts (design 2.7). Cụm đang ngừng vẫn thêm được (Q-QA-06);
 // sân con mới không nhận đơn cho tới khi cụm mở lại (bookable = false).
 // Trùng tên trong cụm: dựa vào unique index (venue_id, name), không "kiểm tra rồi tạo".
 export const createCourt = async (venueId: number, input: CourtInput): Promise<CourtItem> => {
-  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true } });
-  if (!venue) throw venueNotFound();
-  await assertSportSelectable(prisma, input.sportId);
-
   try {
-    const court = await prisma.court.create({
-      data: { name: input.name, venueId, sportId: input.sportId },
-      select: courtItemSelect,
+    const court = await prisma.$transaction(async (tx) => {
+      const venue = await tx.venue.findUnique({ where: { id: venueId }, select: { id: true } });
+      if (!venue) throw venueNotFound();
+      await lockSelectableSport(tx, input.sportId);
+      return tx.court.create({
+        data: { name: input.name, venueId, sportId: input.sportId },
+        select: courtItemSelect,
+      });
     });
     return toCourtItem(court, { upcomingBookingCount: 0, hasBookings: false });
   } catch (err) {
@@ -106,6 +113,7 @@ export const createCourt = async (venueId: number, input: CourtInput): Promise<C
 // PUT /api/admin/courts/:id (design 2.12). Khoá dòng sân con FOR UPDATE – cùng khoá với đặt sân
 // (ADR-0001) – để không có đơn nào lọt vào giữa bước "chưa có đơn" và bước đổi môn.
 // Giữ nguyên sportId: chỉ đổi tên, không kiểm tra môn hiện tại còn hoạt động hay không.
+// Đổi môn: khoá tiếp dòng môn mới FOR SHARE (courts trước, sports sau – cùng thứ tự với đặt sân).
 export const updateCourt = async (id: number, input: CourtInput): Promise<CourtItem> => {
   try {
     await prisma.$transaction(async (tx) => {
@@ -115,7 +123,7 @@ export const updateCourt = async (id: number, input: CourtInput): Promise<CourtI
       if (!current) throw courtNotFound();
 
       if (Number(current.sportId) !== input.sportId) {
-        await assertSportSelectable(tx, input.sportId);
+        await lockSelectableSport(tx, input.sportId);
         const booking = await tx.booking.findFirst({
           where: { courtId: id, ...activeBookingWhere },
           select: { id: true },

@@ -285,3 +285,92 @@ describe("PATCH /api/admin/courts/:id/status", () => {
     expect((await api.status(c.id, { isActive: "yes" })).status).toBe(400);
   });
 });
+
+// Review code Nên sửa 3 / bảo mật L1: kiểm tra môn và tạo / đổi sân con nằm trong cùng transaction,
+// dòng môn khoá FOR SHARE. Lệnh ngừng môn commit trước → sân con mới thuộc môn đó bị từ chối.
+describe("Thêm / đổi môn sân con song song với ngừng môn", () => {
+  const sportStatus = (id: number, isActive: boolean) =>
+    request(app).patch(`/api/admin/sports/${id}/status`).set("Cookie", admin).send({ isActive });
+
+  // Giữ lệnh ngừng môn chưa commit (khoá X trên dòng môn), chạy `action`, rồi mới commit.
+  const whileStoppingSport = async <T>(id: number, action: () => Promise<T>) => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let lockAcquired: () => void = () => undefined;
+    const acquired = new Promise<void>((resolve) => {
+      lockAcquired = resolve;
+    });
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`UPDATE sports SET is_active = false WHERE id = ${id}`;
+        lockAcquired();
+        await gate;
+      },
+      { timeout: 15_000 },
+    );
+    await acquired;
+
+    let done = false;
+    const pending = action().then((res) => {
+      done = true;
+      return res;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const waitedForLock = !done;
+    release();
+    await holder;
+    return { res: await pending, waitedForLock };
+  };
+
+  it("thêm sân con chờ lệnh ngừng môn commit rồi nhận 422 SPORT_INACTIVE", async () => {
+    const v = await createVenue();
+    const s = await createSport();
+    const { res, waitedForLock } = await whileStoppingSport(s.id, () =>
+      api.create(v.id, { name: "Sân chờ khoá", sportId: s.id }),
+    );
+    expect(waitedForLock).toBe(true);
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe("SPORT_INACTIVE");
+    expect(await prisma.court.count({ where: { venueId: v.id } })).toBe(0);
+  });
+
+  it("đổi sang môn đang bị ngừng (chưa commit) chờ rồi nhận 422, môn giữ nguyên", async () => {
+    const v = await createVenue();
+    const c = await createCourt(v.id, sportId, { withPrices: false });
+    const s = await createSport();
+    const { res, waitedForLock } = await whileStoppingSport(s.id, () =>
+      api.update(c.id, { name: c.name, sportId: s.id }),
+    );
+    expect(waitedForLock).toBe(true);
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe("SPORT_INACTIVE");
+    expect((await prisma.court.findUnique({ where: { id: c.id } }))?.sportId).toBe(sportId);
+  });
+
+  it("song song nhiều vòng: 201 (thêm trước khi ngừng) hoặc 422; không có sân con mới sau khi ngừng", async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const v = await createVenue();
+      const s = await createSport();
+      const [created, stopped] = await Promise.all([
+        api.create(v.id, { name: `Sân ${round}`, sportId: s.id }),
+        sportStatus(s.id, false),
+      ]);
+      expect(stopped.status).toBe(200);
+      expect([201, 422]).toContain(created.status);
+      const courts = await prisma.court.count({ where: { venueId: v.id } });
+      if (created.status === 201) {
+        expect(courts).toBe(1);
+      } else {
+        expect(created.body.error.code).toBe("SPORT_INACTIVE");
+        expect(courts).toBe(0);
+      }
+      // Sau khi lệnh ngừng đã commit: thêm tiếp luôn bị từ chối
+      const after = await api.create(v.id, { name: `Sân sau ${round}`, sportId: s.id });
+      expect(after.status).toBe(422);
+      expect(after.body.error.code).toBe("SPORT_INACTIVE");
+      expect(await prisma.court.count({ where: { venueId: v.id } })).toBe(courts);
+    }
+  });
+});
