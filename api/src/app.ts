@@ -8,6 +8,7 @@ import { globalLimiter } from "./middlewares/rateLimit";
 import { authRouter } from "./modules/auth/auth.routes";
 import { bookingRouter } from "./modules/bookings/booking.routes";
 import { adminCourtRouter } from "./modules/courts/court.routes";
+import { adminPricingRouter } from "./modules/pricing/pricing.routes";
 import { adminSportRouter } from "./modules/sports/sport.routes";
 import { adminVenueRouter } from "./modules/venues/venue.routes";
 
@@ -38,6 +39,9 @@ app.use("/api/auth", authRouter);
 app.use("/api/bookings", bookingRouter);
 // Quản trị: mỗi router tự chặn bằng requireAuth + requireRole(ADMIN)
 app.use("/api/admin/venues", adminVenueRouter);
+// Bảng giá gắn TRƯỚC adminCourtRouter: adminCourtRouter chạy requireAuth cho mọi đường dẫn con
+// của /api/admin/courts, gắn sau thì requireAuth chạy hai lần (design pricing 2).
+app.use("/api/admin/courts/:id/price-rules", adminPricingRouter);
 app.use("/api/admin/courts", adminCourtRouter);
 app.use("/api/admin/sports", adminSportRouter);
 // Bước 4: app.use("/api/venues", venueRouter); (trang công khai)
