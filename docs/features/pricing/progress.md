@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Lộ trình bước 3 không vẽ Figma |
 | 4 | QA – viết test case | Xong | 2026-11-09; 114 TC (32 Unit, 59 API, 23 Thủ công), 3efe37c; Q-QA-01..07 chốt theo đề xuất (7c4226f, 4cce1c1) |
 | 5 | Backend | Xong | 2026-11-09; BE-1..BE-12 + BE-3b, commit caa603a..889ec77; không migration; api lint + typecheck + 756/756 test pass; test đồng thời 0 lần retry deadlock |
-| 6 | Frontend | Đang làm | |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong | 2026-11-09; FE-1..FE-11, commit 49c5bb6..a12d7c7; web lint + typecheck + 683 test + build pass; thử 375px/1280px với API thật |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
