@@ -416,19 +416,19 @@ Không có màn hình nào thuộc **5 màn hình chính cần Figma**; dựng t
 ## 6. Danh sách task
 
 ### Backend
-- [ ] BE-1 `utils/time.ts`: `overlaps` generic (`number | Date`), thêm test số phút; `npm run typecheck`
-- [ ] BE-2 `pricing.calc.ts` + `pricing.calc.test.ts`: `toSlot`, `formatRange`, `calcPriceFromRules`, `findGaps`, `isWithinHours`, `findOverlap` với mọi ca ở 2.2 (gồm `24:00`, khoảng hở, kề nhau, dữ liệu chồng, 30 phút lẻ)
-- [ ] BE-3 `pricing.schema.ts` + `pricing.schema.test.ts`: các schema 2.1 và `PRICING_MESSAGES`; ca chồng nhau báo đúng `path` và câu có giờ của khung kia (chỉ cặp đầu tiên); `endTime = "00:00"` → "Giờ kết thúc phải sau giờ bắt đầu"; giá `0` → câu giới hạn, chuỗi / `null` / thiếu → "Vui lòng nhập giá", mỗi ô một câu
-- [ ] BE-3b `lib/prismaErrors.ts` `isDeadlock` + `lib/transaction.ts` `withDeadlockRetry` (2.12) + test đơn vị: thử lại đúng 1213 / P2034, tối đa 3 lần, không thử lại `AppError` / 1205, hết lượt → 503 `SERVER_BUSY`
-- [ ] BE-4 `pricing.service.ts`: `getPricing` (2.3) + `saveDay` (2.4, khoá, `PRICE_OUTSIDE_OPENING_HOURS`, xoá theo khoá chính, bọc `withDeadlockRetry`), routes + controller, gắn `app.ts` trước `adminCourtRouter`; `pricing.int.test.ts`: 200, 404, 400, 422, ngày rỗng xoá hết, sân ngừng vẫn lưu được
-- [ ] BE-5 `copyDays` (2.5): `PRICE_SOURCE_EMPTY`, nguồn ngoài giờ, thay thế ngày đích, xoá theo khoá chính, bọc retry; test
-- [ ] BE-6 `listCopyTargets` (2.6) + `copyToCourts` (2.7): khoá `courts` rồi `venues` theo thứ tự id, `INVALID_TARGET_COURT`, `SPORT_MISMATCH`, `PRICE_OUTSIDE_OPENING_HOURS` gom mọi đích (chỉ theo giờ cụm đích – thêm ca khung `05:00–06:00` ngoài giờ cụm nguồn sao chép được sang cụm mở `05:00`), tất cả hoặc không, xoá theo khoá chính, bọc retry; test (một đích lỗi → không đích nào đổi)
-- [ ] BE-7 Sửa `booking.service.ts` theo 2.9: `quoteBookingPrice`, xoá `calcPrice` + TODO, ghi chú câu khoá đầu tiên; test tích hợp AC-05.1..05.5 (16:00–18:00 = 500.000, 16:30–18:00 = 400.000, 22:00–24:00, thiếu giá → 422 không tạo đơn)
-- [ ] BE-8 `pricing.concurrency.int.test.ts`: 2 PUT cùng ngày song song → không chồng; PUT giá + POST đơn song song → `totalPrice` là giá cũ hoặc mới; các ca deadlock của 2.12 (copy-courts tập đích giao nhau, đích chưa có khung liền nhau, 2 PUT cho 2 sân khác nhau chưa có khung, copy-courts + đặt sân + sửa giờ cụm) × 10 vòng → không 500 / 503, số lần thử lại = 0
-- [ ] BE-9 Test phân quyền: 5 route trả 401 khi chưa đăng nhập, 403 với CUSTOMER / STAFF, dữ liệu không đổi
-- [ ] BE-10 Seed (mục 3, Q13): khung theo giờ mở cửa từng cụm, tự kiểm `findGaps` / `findOverlap`; chạy seed 2 lần không lỗi
-- [ ] BE-11 Postman: thư mục "Admin – Bảng giá" (5 request) trong `docs/api/sports-facility.postman_collection.json`
-- [ ] BE-12 `npm run lint`, `npm run typecheck`, `npm test` pass
+- [x] BE-1 `utils/time.ts`: `overlaps` generic (`number | Date`), thêm test số phút; `npm run typecheck`
+- [x] BE-2 `pricing.calc.ts` + `pricing.calc.test.ts`: `toSlot`, `formatRange`, `calcPriceFromRules`, `findGaps`, `isWithinHours`, `findOverlap` với mọi ca ở 2.2 (gồm `24:00`, khoảng hở, kề nhau, dữ liệu chồng, 30 phút lẻ)
+- [x] BE-3 `pricing.schema.ts` + `pricing.schema.test.ts`: các schema 2.1 và `PRICING_MESSAGES`; ca chồng nhau báo đúng `path` và câu có giờ của khung kia (chỉ cặp đầu tiên); `endTime = "00:00"` → "Giờ kết thúc phải sau giờ bắt đầu"; giá `0` → câu giới hạn, chuỗi / `null` / thiếu → "Vui lòng nhập giá", mỗi ô một câu
+- [x] BE-3b `lib/prismaErrors.ts` `isDeadlock` + `lib/transaction.ts` `withDeadlockRetry` (2.12) + test đơn vị: thử lại đúng 1213 / P2034, tối đa 3 lần, không thử lại `AppError` / 1205, hết lượt → 503 `SERVER_BUSY`
+- [x] BE-4 `pricing.service.ts`: `getPricing` (2.3) + `saveDay` (2.4, khoá, `PRICE_OUTSIDE_OPENING_HOURS`, xoá theo khoá chính, bọc `withDeadlockRetry`), routes + controller, gắn `app.ts` trước `adminCourtRouter`; `pricing.int.test.ts`: 200, 404, 400, 422, ngày rỗng xoá hết, sân ngừng vẫn lưu được
+- [x] BE-5 `copyDays` (2.5): `PRICE_SOURCE_EMPTY`, nguồn ngoài giờ, thay thế ngày đích, xoá theo khoá chính, bọc retry; test
+- [x] BE-6 `listCopyTargets` (2.6) + `copyToCourts` (2.7): khoá `courts` rồi `venues` theo thứ tự id, `INVALID_TARGET_COURT`, `SPORT_MISMATCH`, `PRICE_OUTSIDE_OPENING_HOURS` gom mọi đích (chỉ theo giờ cụm đích – thêm ca khung `05:00–06:00` ngoài giờ cụm nguồn sao chép được sang cụm mở `05:00`), tất cả hoặc không, xoá theo khoá chính, bọc retry; test (một đích lỗi → không đích nào đổi)
+- [x] BE-7 Sửa `booking.service.ts` theo 2.9: `quoteBookingPrice`, xoá `calcPrice` + TODO, ghi chú câu khoá đầu tiên; test tích hợp AC-05.1..05.5 (16:00–18:00 = 500.000, 16:30–18:00 = 400.000, 22:00–24:00, thiếu giá → 422 không tạo đơn)
+- [x] BE-8 `pricing.concurrency.int.test.ts`: 2 PUT cùng ngày song song → không chồng; PUT giá + POST đơn song song → `totalPrice` là giá cũ hoặc mới; các ca deadlock của 2.12 (copy-courts tập đích giao nhau, đích chưa có khung liền nhau, 2 PUT cho 2 sân khác nhau chưa có khung, copy-courts + đặt sân + sửa giờ cụm) × 10 vòng → không 500 / 503, số lần thử lại = 0
+- [x] BE-9 Test phân quyền: 5 route trả 401 khi chưa đăng nhập, 403 với CUSTOMER / STAFF, dữ liệu không đổi
+- [x] BE-10 Seed (mục 3, Q13): khung theo giờ mở cửa từng cụm, tự kiểm `findGaps` / `findOverlap`; chạy seed 2 lần không lỗi
+- [x] BE-11 Postman: thư mục "Admin – Bảng giá" (5 request) trong `docs/api/sports-facility.postman_collection.json`
+- [x] BE-12 `npm run lint`, `npm run typecheck`, `npm test` pass
 
 ### Frontend
 - [ ] FE-1 Thêm shadcn `checkbox`; `formatPricePerHour` trong `lib/format.ts` + test
