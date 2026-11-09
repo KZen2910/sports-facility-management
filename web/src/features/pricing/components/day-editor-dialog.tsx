@@ -1,18 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  Controller,
-  useFieldArray,
-  useForm,
-  useWatch,
-  type FieldError as FormFieldError,
-} from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Loader2, Plus, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { FormAlert } from "@/components/form/form-alert";
-import { SelectField } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,12 +15,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
-import { formatInteger, formatOpeningHours } from "@/lib/format";
-import { toFormError } from "@/lib/form-errors";
+import { formatOpeningHours } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import {
@@ -38,12 +28,12 @@ import {
 } from "@/lib/validation/pricing";
 import type { z } from "zod";
 import { useSaveDay } from "../api";
-import { gapWarning, previewGaps } from "../coverage";
+import { gapWarning, previewGaps, suggestNewRow } from "../coverage";
+import { applyServerErrors } from "../day-form-errors";
 import { dayLabel, type DayOfWeek } from "../days";
-import { PRICING_ERROR_MESSAGES } from "../errors";
-import { endTimeOptions, startTimeOptions } from "../time-options";
 import type { DayPricing, PricingVenue } from "../types";
 import { FULLSCREEN_DIALOG } from "./dialog-layout";
+import { RuleRow } from "./rule-row";
 
 type DayEditorDialogProps = {
   courtId: number;
@@ -55,10 +45,6 @@ type DayEditorDialogProps = {
 };
 
 type FormOutput = z.output<DayRulesFormSchema>;
-type RowField = "startTime" | "endTime" | "pricePerHour";
-
-/** Lỗi của một ô trong dòng `rules.i` (RHF lồng theo đường dẫn). */
-type RowErrors = Partial<Record<RowField, FormFieldError>>;
 
 /**
  * Dialog sửa khung giá của một ngày (US-02, design 4): RHF + useFieldArray, giờ mốc 30 phút, ô giá
@@ -97,8 +83,6 @@ export function DayEditorDialog({
 
   const label = dayLabel(dayOfWeek);
   const gaps = gapWarning(previewGaps(rows, openTime, closeTime));
-  const rowErrors = (index: number): RowErrors =>
-    (errors.rules?.[index] as RowErrors | undefined) ?? {};
   const listError = errors.rules?.root?.message ?? errors.rules?.message;
 
   const requestClose = () => {
@@ -107,21 +91,11 @@ export function DayEditorDialog({
     else onClose();
   };
 
-  // Dòng mới: bắt đầu từ giờ kết thúc của dòng cuối (hoặc giờ mở cửa), kết thúc ở giờ đóng cửa.
-  // Dòng cuối đã tới giờ đóng cửa thì gợi ý khoảng chưa có giá đầu tiên (nếu còn).
-  const addRow = () => {
-    const start = rows.at(-1)?.endTime ?? openTime;
-    const firstGap = previewGaps(rows, openTime, closeTime)[0]?.split(" – ");
-    const useGap = start >= closeTime && firstGap?.length === 2;
+  const addRow = () =>
     append(
-      {
-        startTime: useGap ? (firstGap[0] ?? start) : start,
-        endTime: useGap ? (firstGap[1] ?? closeTime) : closeTime,
-        pricePerHour: undefined,
-      },
+      { ...suggestNewRow(rows, openTime, closeTime), pricePerHour: undefined },
       { shouldFocus: false },
     );
-  };
 
   const onSubmit = (input: FormOutput) => {
     if (save.isPending) return;
@@ -133,19 +107,7 @@ export function DayEditorDialog({
           toast.success("Đã lưu bảng giá");
           onClose();
         },
-        onError: (error) => {
-          const fieldNames = rows.flatMap((_, i) =>
-            (["startTime", "endTime", "pricePerHour"] as const).map(
-              (f) => `rules.${i}.${f}` as const,
-            ),
-          );
-          const result = toFormError(error, {
-            fields: fieldNames,
-            messages: PRICING_ERROR_MESSAGES,
-          });
-          result.fieldErrors.forEach(({ field, message }) => form.setError(field, { message }));
-          setBanner(result.banner);
-        },
+        onError: (error) => setBanner(applyServerErrors(error, rows.length, form.setError)),
       },
     );
   };
@@ -179,76 +141,16 @@ export function DayEditorDialog({
                   {fields.map((field, index) => {
                     const row = rows[index];
                     const rowLabel = row ? `${row.startTime} – ${row.endTime}` : `${index + 1}`;
-                    const rowError = rowErrors(index);
                     return (
                       <li key={field.id}>
-                        <fieldset className="grid grid-cols-2 gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_1.4fr_auto] sm:items-start">
-                          <legend className="sr-only">Khung {index + 1}</legend>
-                          <Controller
-                            control={form.control}
-                            name={`rules.${index}.startTime`}
-                            render={({ field: f }) => (
-                              <SelectField
-                                id={`rule-${index}-start`}
-                                label="Bắt đầu"
-                                name={f.name}
-                                value={f.value}
-                                onChange={f.onChange}
-                                onBlur={f.onBlur}
-                                options={startTimeOptions(openTime, closeTime, f.value).map(
-                                  (t) => ({ value: t, label: t }),
-                                )}
-                                error={rowError.startTime}
-                              />
-                            )}
-                          />
-                          <Controller
-                            control={form.control}
-                            name={`rules.${index}.endTime`}
-                            render={({ field: f }) => (
-                              <SelectField
-                                id={`rule-${index}-end`}
-                                label="Kết thúc"
-                                name={f.name}
-                                value={f.value}
-                                onChange={f.onChange}
-                                onBlur={f.onBlur}
-                                options={endTimeOptions(openTime, closeTime, f.value).map((t) => ({
-                                  value: t,
-                                  label: t,
-                                }))}
-                                error={rowError.endTime}
-                              />
-                            )}
-                          />
-                          <Controller
-                            control={form.control}
-                            name={`rules.${index}.pricePerHour`}
-                            render={({ field: f }) => (
-                              <PriceField
-                                id={`rule-${index}-price`}
-                                name={f.name}
-                                value={f.value}
-                                onChange={f.onChange}
-                                onBlur={f.onBlur}
-                                inputRef={f.ref}
-                                error={rowError.pricePerHour}
-                              />
-                            )}
-                          />
-                          <div className="col-span-2 flex justify-end sm:col-span-1 sm:pt-[1.375rem]">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className={cn(TOUCH_TARGET, "text-destructive")}
-                              aria-label={`Xoá khung ${rowLabel}`}
-                              onClick={() => remove(index)}
-                            >
-                              <Trash2 aria-hidden="true" />
-                              <span className="sm:sr-only">Xoá</span>
-                            </Button>
-                          </div>
-                        </fieldset>
+                        <RuleRow
+                          index={index}
+                          control={form.control}
+                          openTime={openTime}
+                          closeTime={closeTime}
+                          rowLabel={rowLabel}
+                          onRemove={() => remove(index)}
+                        />
                       </li>
                     );
                   })}
@@ -317,53 +219,5 @@ export function DayEditorDialog({
         }}
       />
     </>
-  );
-}
-
-type PriceFieldProps = {
-  id: string;
-  name: string;
-  value: number | undefined;
-  onChange: (value: number | undefined) => void;
-  onBlur: () => void;
-  inputRef: (element: HTMLInputElement | null) => void;
-  error?: FormFieldError;
-};
-
-/**
- * Ô giá mỗi giờ: hiện `300.000`, lưu số trong form (bỏ dấu chấm); ô trống → undefined để báo
- * "Vui lòng nhập giá" (Q-QA-03). Chỉ nhận chữ số, nên không có giá âm / lẻ từ bàn phím.
- */
-function PriceField({ id, name, value, onChange, onBlur, inputRef, error }: PriceFieldProps) {
-  const describedBy = `${id}-suffix${error ? ` ${id}-error` : ""}`;
-  return (
-    <Field data-invalid={!!error} className="col-span-2 sm:col-span-1">
-      <FieldLabel htmlFor={id}>Giá mỗi giờ</FieldLabel>
-      <div className="relative">
-        <Input
-          id={id}
-          name={name}
-          ref={inputRef}
-          inputMode="numeric"
-          autoComplete="off"
-          className={cn(TOUCH_TARGET, "pr-16 tabular-nums")}
-          value={value === undefined ? "" : formatInteger(value)}
-          onChange={(event) => {
-            const digits = event.target.value.replace(/\D/g, "").slice(0, 12);
-            onChange(digits === "" ? undefined : Number(digits));
-          }}
-          onBlur={onBlur}
-          aria-invalid={!!error}
-          aria-describedby={describedBy}
-        />
-        <span
-          id={`${id}-suffix`}
-          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground"
-        >
-          ₫/giờ
-        </span>
-      </div>
-      <FieldError id={`${id}-error`} errors={[error]} />
-    </Field>
   );
 }

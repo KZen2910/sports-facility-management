@@ -1,33 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Building2, Copy, LandPlot, Plus, Tags, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
 import { ErrorState } from "@/components/layout/error-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useVenue, useVenueList } from "@/features/venues/api";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { isApiError } from "@/lib/api";
 import { formatOpeningHours } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { usePricing } from "../api";
 import { DEFAULT_DAY, type DayOfWeek } from "../days";
-import { LOAD_ERROR, PRICING_ERROR_MESSAGES, pricingErrorMessage } from "../errors";
-import { pickItem, pricingSearch, readPricingState, type PricingUrlState } from "../nav";
+import { LOAD_ERROR, pricingErrorMessage } from "../errors";
+import { pricingSearch, readPricingState, type PricingUrlState } from "../nav";
 import type { PricingTable } from "../types";
+import { useCourtSelection } from "../use-court-selection";
 import { CopyCourtsDialog } from "./copy-courts-dialog";
 import { CopyDaysDialog } from "./copy-days-dialog";
 import { CourtPicker } from "./court-picker";
 import { DayEditorDialog } from "./day-editor-dialog";
 import { WeekView } from "./week-view";
-
-/** Ô chọn cụm sân lấy tối đa 50 cụm (TL-1). */
-const VENUE_PAGE_SIZE = 50;
 
 /** /admin/pricing: chọn cụm + sân con (trên URL), xem và sửa bảng giá 7 ngày (US-01..US-04). */
 export function PricingPage() {
@@ -57,49 +52,9 @@ type ContentProps = {
   navigate: (next: Partial<PricingUrlState>) => void;
 };
 
-/** Báo "Không tìm thấy …" một lần cho mỗi mã sai trên URL rồi về mục đầu tiên (TC-135). */
-function useFallback(missing: boolean, key: string, message: string, fallback: () => void) {
-  const handled = useRef<string | null>(null);
-  useEffect(() => {
-    if (!missing || handled.current === key) return;
-    handled.current = key;
-    toast.error(message);
-    fallback();
-  });
-}
-
 function PricingContent({ state, navigate }: ContentProps) {
-  const venues = useVenueList({ q: "", status: "all", page: 1, pageSize: VENUE_PAGE_SIZE });
-  const list = venues.data?.data ?? [];
-  const total = venues.data?.meta.total ?? 0;
-
-  // Cụm trên URL có thể nằm ngoài 50 cụm đầu (TL-1): khi đó vẫn tin URL, chi tiết cụm sẽ kiểm.
-  const picked = pickItem(list, state.venueId);
-  const trustUrl = state.venueId !== null && picked.missing && total > list.length;
-  const venueId = trustUrl ? (state.venueId ?? undefined) : picked.item?.id;
-  const venueMissing = venues.isSuccess && picked.missing && !trustUrl && list.length > 0;
-
-  const venue = useVenue(venueId ?? 0, venueId !== undefined);
-  const venueNotFound =
-    venue.isError &&
-    isApiError(venue.error) &&
-    (venue.error.code === "VENUE_NOT_FOUND" || venue.error.code === "BAD_REQUEST");
-
-  useFallback(
-    venueMissing || venueNotFound,
-    `venue-${state.venueId}`,
-    PRICING_ERROR_MESSAGES.VENUE_NOT_FOUND ?? "",
-    () => navigate({ venueId: null, courtId: null }),
-  );
-
-  const courts = venue.data?.courts;
-  const court = courts ? pickItem(courts, state.courtId) : undefined;
-  useFallback(
-    !!court?.missing && courts !== undefined && courts.length > 0,
-    `court-${state.courtId}`,
-    PRICING_ERROR_MESSAGES.COURT_NOT_FOUND ?? "",
-    () => navigate({ courtId: court?.item?.id ?? null }),
-  );
+  const { venues, venue, venueId, venueNotFound, pickerVenues, courts, pickedCourtId, courtId } =
+    useCourtSelection(state, navigate);
 
   if (venues.isPending) return <PageSkeleton />;
   if (venues.isError) {
@@ -112,7 +67,7 @@ function PricingContent({ state, navigate }: ContentProps) {
       />
     );
   }
-  if (list.length === 0) {
+  if (pickerVenues.length === 0) {
     return (
       <EmptyState
         icon={<Building2 aria-hidden="true" />}
@@ -126,11 +81,6 @@ function PricingContent({ state, navigate }: ContentProps) {
       />
     );
   }
-
-  const pickerVenues =
-    trustUrl && venue.data && !list.some((v) => v.id === venue.data.id)
-      ? [...list, venue.data]
-      : list;
 
   let body;
   if (venue.isPending) {
@@ -159,11 +109,11 @@ function PricingContent({ state, navigate }: ContentProps) {
         }
       />
     );
-  } else if (court?.item && !court.missing) {
+  } else if (courtId !== undefined) {
     body = (
       <PricingTableView
-        key={court.item.id}
-        courtId={court.item.id}
+        key={courtId}
+        courtId={courtId}
         day={state.day}
         onDayChange={(day) => navigate({ day })}
       />
@@ -179,7 +129,7 @@ function PricingContent({ state, navigate }: ContentProps) {
         venueId={venueId}
         onVenueChange={(id) => navigate({ venueId: id, courtId: null })}
         courts={courts}
-        courtId={court?.item?.id}
+        courtId={pickedCourtId}
         onCourtChange={(id) => navigate({ venueId, courtId: id })}
       />
       {body}
