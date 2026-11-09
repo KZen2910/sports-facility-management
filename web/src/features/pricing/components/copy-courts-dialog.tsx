@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { ErrorList } from "@/components/feedback/error-list";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -22,7 +23,6 @@ import { MAX_TARGET_COURTS } from "@/lib/validation/pricing";
 import { useCopyCourts, useCopyTargets } from "../api";
 import { LOAD_TARGETS_ERROR, detailMessages, pricingErrorMessage } from "../errors";
 import type { CopyTarget } from "../types";
-import { ErrorList } from "./copy-days-dialog";
 import { FULLSCREEN_DIALOG_NARROW } from "./dialog-layout";
 
 type CopyCourtsDialogProps = {

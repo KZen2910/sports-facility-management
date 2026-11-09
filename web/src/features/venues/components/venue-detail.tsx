@@ -16,7 +16,8 @@ import { useSetVenueStatus, useVenue } from "../api";
 import { LOAD_ERROR, VENUE_ERROR_MESSAGES } from "../errors";
 import type { VenueDetail as Venue } from "../types";
 import { CourtList } from "./court-list";
-import { ConfirmDialog, StatusBadge, TOUCH_BUTTON } from "./shared";
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
+import { StatusBadge, TOUCH_BUTTON } from "./shared";
 import { VenueForm } from "./venue-form";
 
 /** /admin/venues/[id]: thông tin cụm sân, ngừng hoạt động / mở lại, sân con (US-03..US-05). */

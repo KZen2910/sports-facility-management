@@ -35,7 +35,8 @@ import {
   isHoursConflict,
 } from "../errors";
 import type { VenueDetail } from "../types";
-import { ConfirmDialog, TOUCH_BUTTON } from "./shared";
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
+import { TOUCH_BUTTON } from "./shared";
 
 const FIELDS = ["name", "slug", "address", "description", "openTime", "closeTime"] as const;
 

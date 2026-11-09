@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { ConfirmDialog } from "@/features/venues/components/shared";
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { formatInteger, formatOpeningHours } from "@/lib/format";
 import { toFormError } from "@/lib/form-errors";

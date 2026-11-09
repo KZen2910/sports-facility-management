@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useVenue, useVenueList } from "@/features/venues/api";
-import { EmptyState } from "@/features/venues/components/shared";
+import { EmptyState } from "@/components/feedback/empty-state";
 import { isApiError } from "@/lib/api";
 import { formatOpeningHours } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";

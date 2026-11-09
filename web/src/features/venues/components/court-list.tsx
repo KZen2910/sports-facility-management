@@ -10,7 +10,9 @@ import { COURT_NOTES, courtNote, sortCourts } from "../court-note";
 import { COURT_ERROR_MESSAGES } from "../errors";
 import type { CourtItem, VenueDetail } from "../types";
 import { CourtDialog } from "./court-dialog";
-import { ConfirmDialog, EmptyState, StatusBadge, TOUCH_BUTTON } from "./shared";
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { StatusBadge, TOUCH_BUTTON } from "./shared";
 
 type CourtListProps = {
   venue: VenueDetail;
