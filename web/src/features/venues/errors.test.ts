@@ -106,6 +106,44 @@ describe("lỗi nghiệp vụ hiển thị dưới từng ô (fieldCodes)", () =
     ]);
   });
 
+  it("400 BAD_REQUEST: ô không có trên form bị bỏ, ô có trên form vẫn nhận lỗi", () => {
+    const error = new ApiError(400, "BAD_REQUEST", "x", [
+      { field: "unknown", message: "y" },
+      { field: "slug", message: "Đường dẫn chỉ gồm chữ thường, số và dấu gạch ngang" },
+    ]);
+    expect(venueForm(error)).toEqual({
+      fieldErrors: [
+        { field: "slug", message: "Đường dẫn chỉ gồm chữ thường, số và dấu gạch ngang" },
+      ],
+      banner: null,
+    });
+  });
+
+  it("409 HOURS_CONFLICT_BOOKINGS (details { count }) → thông báo chung, không gắn vào ô", () => {
+    const result = venueForm(new ApiError(409, "HOURS_CONFLICT_BOOKINGS", "x", { count: 2 }));
+    expect(result.fieldErrors).toEqual([]);
+    expect(result.banner).toBe(DEFAULT_ERROR_MESSAGE);
+  });
+
+  it("mã ngoài danh sách cho phép: details dạng ô không được đưa lên giao diện (L3)", () => {
+    const error = new ApiError(409, "SLUG_TAKEN", "x", [{ field: "name", message: "<lạ>" }]);
+    expect(venueForm(error)).toEqual({
+      fieldErrors: [{ field: "slug", message: "Đường dẫn này đã được dùng cho cụm sân khác" }],
+      banner: null,
+    });
+    const unknown = new ApiError(500, "INTERNAL_ERROR", "x", [{ field: "name", message: "stack" }]);
+    expect(venueForm(unknown)).toEqual({
+      fieldErrors: [],
+      banner: "Máy chủ đang gặp sự cố, vui lòng thử lại sau",
+    });
+  });
+
+  it("503 SERVER_BUSY → câu chung tiếng Việt", () => {
+    expect(venueForm(new ApiError(503, "SERVER_BUSY", "x")).banner).toBe(
+      "Hệ thống đang bận, vui lòng thử lại",
+    );
+  });
+
   it("lỗi không gắn được vào ô → thông báo chung", () => {
     expect(courtForm(new ApiError(404, "VENUE_NOT_FOUND", "x")).banner).toBe(
       "Không tìm thấy cụm sân",

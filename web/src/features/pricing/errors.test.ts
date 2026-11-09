@@ -54,7 +54,7 @@ describe("PRICE_SOURCE_EMPTY: một mã, câu theo dialog (Q-QA-02)", () => {
   });
 });
 
-describe("toFormError đọc details của mọi mã lỗi (design 4)", () => {
+describe("toFormError đọc details của mã trong danh sách cho phép (design 4)", () => {
   const fields = ["rules.0.startTime", "rules.1.startTime", "rules.1.pricePerHour"] as const;
   const form = (error: unknown) => toFormError(error, { fields, messages: PRICING_ERROR_MESSAGES });
 
@@ -87,6 +87,18 @@ describe("toFormError đọc details của mọi mã lỗi (design 4)", () => {
       banner: PRICING_ERROR_MESSAGES.PRICE_OUTSIDE_OPENING_HOURS,
     });
     expect(form(new ApiError(409, "X", "x", { count: 2 })).banner).toBe(DEFAULT_ERROR_MESSAGE);
+  });
+
+  it("mã ngoài danh sách cho phép → không đọc details lên ô (L3)", () => {
+    const error = new ApiError(409, "X", "x", [{ field: "rules.0.startTime", message: "lạ" }]);
+    expect(form(error)).toEqual({ fieldErrors: [], banner: DEFAULT_ERROR_MESSAGE });
+  });
+
+  it('503 SERVER_BUSY → "Hệ thống đang bận, vui lòng thử lại"', () => {
+    const busy = new ApiError(503, "SERVER_BUSY", "x");
+    expect(form(busy).banner).toBe("Hệ thống đang bận, vui lòng thử lại");
+    expect(pricingErrorMessage(busy, "copy-courts")).toBe("Hệ thống đang bận, vui lòng thử lại");
+    expect(pricingErrorMessage(busy, "load")).toBe("Hệ thống đang bận, vui lòng thử lại");
   });
 });
 
