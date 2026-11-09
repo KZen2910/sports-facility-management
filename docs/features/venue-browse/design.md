@@ -1,0 +1,440 @@
+# Thiết kế: Trang chủ, tìm sân, chi tiết cụm sân
+
+- **Slug:** `venue-browse`
+- **Trạng thái:** Đã duyệt (2026-11-09; Q1–Q15 và TL-1..TL-11 chốt theo đề xuất)
+- **Yêu cầu:** [requirements.md](requirements.md) (Q1–Q15, Q3b, Q7b chưa duyệt; thiết kế theo **đề xuất mặc định**, chỗ ghi `[Qn]` phụ thuộc đề xuất đó)
+- **Google Doc:** không dùng
+- **Giao diện:** [ui-design.md](ui-design.md) (sau bước Figma) – **Trang chủ** và **Chi tiết cụm sân** thuộc 5 màn hình chính cần Figma; `/venues` dựng thẳng bằng shadcn/ui
+- **ADR mới:** [ADR-0006](../../adr/0006-trang-cong-khai-isr-va-du-lieu-tuoi.md) (trang công khai: HTML render trên server có cache, lưới giờ tươi phía trình duyệt; server Next gọi API bằng khoá nội bộ có hạn mức riêng)
+
+## 1. Tóm tắt giải pháp
+
+Thêm module backend `browse` với 5 route **công khai, chỉ đọc** tách khỏi `/api/admin/*` (venues TL-3): danh sách môn, danh sách cụm (lọc môn / từ khoá / giá / giờ trống, phân trang 12), chi tiết cụm theo slug (sân con hiển thị + bảng giá đã gom ngày + "giá từ"), lưới giờ trống 1 cụm × 1 ngày (ô 30 phút, 4 trạng thái, không lộ người đặt) và danh sách slug cho sitemap. Mọi phép tính là **hàm thuần** dùng lại `calcPriceFromRules` / `findGaps` / `isWithinHours` / `overlaps`; mỗi request tối đa 3 câu truy vấn (không N+1). **Không cần migration** `[Q1]`. Frontend: `/`, `/venues`, `/venues/[slug]` là Server Component có metadata, Open Graph, canonical, JSON-LD, sitemap; `/venues/[slug]` dùng ISR 300 giây, còn lưới giờ là client component gọi API bằng TanStack Query (luôn tươi, `no-store`).
+
+## 2. API
+
+Quy ước chung:
+- Không `requireAuth`: khách vãng lai và mọi vai trò nhận cùng dữ liệu (BR-01, `[Q7b]`). Không đọc cookie, không trả cờ nội bộ (`isActive`, `createdAt`), không trả thông tin người đặt (BR-10). Chỉ `GET`; không có route ghi.
+- Mọi query / params qua `validate(schema, "query" | "params")`; controller đọc `req.validated` (BR-15).
+- **"Sân con hiển thị"** (BR-02) = `court.isActive && venue.isActive && sport.isActive`. Một `where` dùng chung trong service: `visibleCourtWhere(sportId?) = { isActive: true, sport: { isActive: true, ...(sportId && { id: sportId }) } }`. **"Cụm hiển thị"** = `venue.isActive && courts.some(visibleCourtWhere())`.
+- Tiền trong response là **chuỗi Decimal** (`"120000"`), `null` khi chưa có giá – giống pricing TL-9. Giờ là `HH:mm` giờ Việt Nam, `24:00` giữ nguyên (ADR-0004). Ngày là `yyyy-MM-dd` theo giờ Việt Nam.
+- Router mount trong `app.ts` (thay dòng chú thích "Bước 4"): `app.use("/api/sports", publicSportRouter)`, `app.use("/api/venues", publicVenueRouter)`, `app.use("/api/sitemap", sitemapRouter)`. Không đụng `/api/admin/sports` (khác tiền tố).
+- **Cache-Control** (middleware nhỏ `cacheControl(value)` trong `browse.routes.ts`, chỉ đặt cho response 200; lỗi không cache): danh sách môn / cụm / chi tiết / sitemap `public, max-age=60`; lưới giờ `no-store` (AC-04.8). Server Next tự cache bằng `fetch(..., { next: { revalidate } })` (mục 4.1), header này chỉ có tác dụng khi trình duyệt gọi trực tiếp.
+- **Rate limit:** dùng `globalLimiter` chung (BR-15, 300 / 15 phút / IP người dùng). Thêm một quy tắc cho request **render của server Next** – xem 2.8 và ADR-0006.
+
+| Method | Đường dẫn | Quyền | Mô tả | User story |
+| --- | --- | --- | --- | --- |
+| GET | `/api/sports` | Công khai | Môn đang hoạt động có ≥ 1 sân con hiển thị `[TL-6]` (ô chọn môn) | US-01, US-02 |
+| GET | `/api/venues` | Công khai | Danh sách cụm hiển thị: lọc `sport`, `q`, `minPrice`/`maxPrice`, `date`+`time`; sắp `name` hoặc `newest`; phân trang (trang chủ dùng `?sort=newest&pageSize=6`) | US-01, US-02 |
+| GET | `/api/venues/:slug` | Công khai | Chi tiết cụm + sân con hiển thị + bảng giá đã gom ngày + giá từ | US-03, US-05 |
+| GET | `/api/venues/:slug/availability` | Công khai | Lưới ô 30 phút của mọi sân con hiển thị trong cụm cho 1 ngày | US-04 |
+| GET | `/api/sitemap/venues` | Công khai | `slug` + `updatedAt` của mọi cụm hiển thị (cho `app/sitemap.ts`) | US-05 |
+
+### 2.1 Schema Zod (`browse.schema.ts`)
+
+Bản cho web nằm ở `web/src/features/browse/search-params.ts` (lọc **mềm**: bỏ tham số sai thay vì báo lỗi, AC-02.6); API thì **chặt** (400). Hai bên dùng chung hằng số (`PAGE_SIZE = 12`, `MAX_DAYS_AHEAD = 13`, mốc giá) và có test cùng bộ ca (`browse.parity.test.ts` phía web, như `venues.parity.test.ts`).
+
+| Trường | Ràng buộc | Thông báo (400 `BAD_REQUEST`, `details[].field`) |
+| --- | --- | --- |
+| `sport` | `z.coerce` số nguyên 1..`MAX_INT_ID`, tuỳ chọn | "Môn không hợp lệ" |
+| `q` | `toNfc` + trim, rỗng → bỏ; 2–100 ký tự `[Q3b]` | "Từ khoá cần từ 2 đến 100 ký tự" |
+| `minPrice`, `maxPrice` | `z.coerce` số nguyên 0..10.000.000, bội số 1.000, tuỳ chọn; refine `minPrice ≤ maxPrice` | "Khoảng giá không hợp lệ" |
+| `date` | `browseDateSchema`: regex `^\d{4}-\d{2}-\d{2}$`, là ngày có thật (chặn `2026-02-30`), nằm trong `[hôm nay VN, hôm nay VN + 13]` (BR-07, `[Q6]`) | "Chỉ xem được từ hôm nay đến 13 ngày tới" |
+| `time` | regex `^([01]\d\|2[0-3]):(00\|30)$` | "Giờ phải là mốc 00 hoặc 30 phút" |
+| `date` + `time` (list) | refine: có `time` thì phải có `date`. Có `date` mà không có `time` → không lọc (web chỉ dùng `date` để gắn vào link) | "Vui lòng chọn ngày" (field `date`) |
+| `page` | `z.coerce` số nguyên 1..`MAX_PAGE` (10.000), mặc định 1 | "Số trang không hợp lệ" |
+| `pageSize` | `z.coerce` số nguyên 1..12, mặc định 12 `[Q11]` | "Số cụm mỗi trang cần từ 1 đến 12" |
+| `sort` | `enum ["name", "newest"]`, mặc định `name` | "Cách sắp xếp không hợp lệ" |
+| `:slug` | `SLUG_PATTERN` + 3–100 ký tự (dùng lại từ `venue.schema.ts`), **không** `toLowerCase` (URL phân biệt hoa thường) | "Đường dẫn không hợp lệ" |
+
+`browseDateSchema` đọc "hôm nay" lúc parse (`Date.now()`); test dùng `vi.useFakeTimers`. Hàm ngày mới đặt trong `utils/time.ts` (bước 5, 7 dùng lại):
+
+```ts
+vietnamDateString(at: Date): string                 // "2026-11-12" theo giờ VN
+addDaysToDateString(date: string, days: number): string
+vietnamDayStartUtc(date: string): Date              // 00:00 giờ VN của ngày đó, dạng UTC (= date 00:00Z − 7h)
+dayOfWeekOfDateString(date: string): number         // 0 = Chủ nhật … 6 = Thứ 7 (Date.UTC(...).getUTCDay())
+isRealDateString(date: string): boolean             // khứ hồi qua Date.UTC giữ nguyên y/m/d
+```
+
+### 2.2 Hàm thuần (`browse.calc.ts`, test `browse.calc.test.ts`)
+
+Làm việc trên phút trong ngày (0–1440) và `Date` truyền vào; không đụng DB, không gọi `new Date()` (nhận `now`).
+
+```ts
+type RuleRow = { dayOfWeek: number; startTime: string; endTime: string; pricePerHour: Prisma.Decimal };
+
+// BR-06. Giá mỗi giờ thấp nhất trong các khung có phần nằm trong giờ mở cửa
+// (rule.start < close && rule.end > open), mọi ngày trong tuần. null khi không có khung nào.
+minPriceWithinHours(rules: RuleRow[], open: number, close: number): Prisma.Decimal | null
+
+// BR-08, [Q9]. Bảng giá công khai của 1 sân con: cắt khung về [open, close), bỏ khung nằm ngoài,
+// sắp theo giờ; gom các ngày có danh sách khung giống hệt nhau; thứ tự nhóm theo ngày đầu tiên,
+// Thứ 2 → Chủ nhật. Ngày không có khung nào → nhóm có slots [] (web hiện "Chưa nhận đặt").
+groupPriceTable(rules: RuleRow[], open: number, close: number):
+  Array<{ days: number[]; slots: Array<{ startTime: string; endTime: string; pricePerHour: string }> }>
+
+// BR-04, [Q4]. Sân con còn trống trọn khung [start, start + 60) ngày đó không:
+// trong giờ mở cửa (isWithinHours), khung giá phủ kín (calcPriceFromRules ≠ null), start > now,
+// không trùng (overlaps) đơn nào trong `bookings` (đã lọc bỏ CANCELLED ở câu truy vấn).
+isCourtFreeFor(args: { rules: PricedSlot[]; open: number; close: number;
+  slotStartUtc: Date; slotEndUtc: Date; startMinute: number; now: Date;
+  bookings: Array<{ startAt: Date; endAt: Date }> }): boolean
+
+// BR-09. Ô 30 phút từ open tới close (ô cuối bắt đầu close − 30). Trạng thái ưu tiên:
+// PAST (ô bắt đầu ≤ now) → BOOKED (overlaps một đơn) → UNAVAILABLE (ô chạm khoảng findGaps)
+// → AVAILABLE.
+buildCourtCells(args: { dayStartUtc: Date; open: number; close: number; rules: Slot[];
+  bookings: Array<{ startAt: Date; endAt: Date }>; now: Date }):
+  Array<{ start: string; status: "AVAILABLE" | "BOOKED" | "UNAVAILABLE" | "PAST" }>
+```
+
+Ghi chú: `UNAVAILABLE` dùng `findGaps(rulesCuaNgay, open, close)` một lần cho mỗi sân rồi `overlaps` từng ô với các khoảng hở (O(ô + khung)), không gọi `calcPriceFromRules` 48 lần. Ô của ngày `date` có thời điểm UTC = `vietnamDayStartUtc(date) + phút × 60.000`. Ca test bắt buộc: `closeTime = 24:00` (ô cuối `23:30`), đơn `18:00–19:30` phủ 3 ô, đơn chạm mép `19:30` không phủ ô `19:30`, đơn `CANCELLED` không tính (lọc ở truy vấn – test tích hợp), `now = 14:10` → ô `14:00` PAST, ô `14:30` theo trạng thái thật, khung giá có khoảng hở `11:00–13:00` → 4 ô UNAVAILABLE, khung "ngoài giờ mở cửa" không tạo thêm ô.
+
+### 2.3 `GET /api/sports`
+- **200:** `{ data: [{ id, name }] }` – môn `isActive` **và** có ≥ 1 sân con hiển thị `[TL-6]`, sắp theo `name`. `Cache-Control: public, max-age=60`.
+
+### 2.4 `GET /api/venues` (US-01, US-02)
+- **Query:** `sport?`, `q?`, `minPrice?`, `maxPrice?`, `date?`, `time?`, `page`, `pageSize`, `sort` (2.1).
+- **200:**
+  ```json
+  { "data": [{ "id": 1, "slug": "clb-pickleball-sao-mai", "name": "CLB Pickleball Sao Mai",
+      "address": "…", "openTime": "06:00", "closeTime": "23:00",
+      "sports": [{ "id": 2, "name": "Pickleball" }], "fromPrice": "120000" }],
+    "meta": { "page": 1, "pageSize": 12, "total": 3, "totalPages": 1 } }
+  ```
+  - `sports`: mọi môn có sân con hiển thị của cụm (nhãn trên thẻ), sắp theo tên. `fromPrice` (BR-06): chỉ xét sân con đúng môn khi có `sport`.
+  - `page` lớn hơn `totalPages` → API **trả trang cuối** và `meta.page` là trang thực trả (AC-02.6). `total = 0` → `data: []`, `meta.page = 1`, `totalPages = 0`.
+- **Truy vấn (tối đa 2 câu, không N+1):**
+  1. `venue.findMany` – `where: { isActive: true, courts: { some: visibleCourtWhere(sport) }, OR q: [name contains, address contains] }` (`escapeLike` – chuyển từ `venue.service.ts` sang `lib/like.ts` để hai module dùng chung), `select` cột công khai + `courts: { where: visibleCourtWhere(), select: { id, sportId, sport: { id, name }, priceRules: { select: { dayOfWeek, startTime, endTime, pricePerHour } } } }`, `orderBy` `[{ name: "asc" }, { id: "asc" }]` hoặc `[{ createdAt: "desc" }, { id: "desc" }]`, `take: MAX_BROWSE_CANDIDATES + 1` (500). Prisma nạp quan hệ bằng câu `IN (...)` theo lô, không theo từng cụm.
+  2. Chỉ khi có `date` + `time`: tính `slotStartUtc`, `slotEndUtc = +60 phút`; nếu `slotStartUtc ≤ now` → không cụm nào khớp, bỏ câu 2. Ngược lại lọc trong bộ nhớ các sân con có thể trống (giờ mở cửa + khung giá ngày `dayOfWeekOfDateString(date)`), rồi **một** câu `booking.findMany({ where: { courtId: { in: ids }, status: { not: CANCELLED }, startAt: { lt: slotEndUtc }, endAt: { gt: slotStartUtc } }, select: { courtId, startAt, endAt } })` – đi đúng index `bookings(court_id, start_at, end_at)`.
+  3. Trong bộ nhớ: `minPriceWithinHours` → lọc giá (cụm `fromPrice = null` bị loại khi có `minPrice`/`maxPrice`, AC-02.3) → lọc giờ trống (`isCourtFreeFor` cho ít nhất 1 sân đúng môn) → giữ thứ tự câu 1 → cắt trang.
+  - Vượt 500 ứng viên: ghi log cảnh báo (không log query người dùng), vẫn trả kết quả từ 500 cụm đầu – giới hạn đã biết của bản 1 (mục 5).
+- **Lỗi:** 400 `BAD_REQUEST` (2.1), 429 `TOO_MANY_REQUESTS`.
+
+### 2.5 `GET /api/venues/:slug` (US-03, US-05)
+- **200:**
+  ```json
+  { "data": { "id": 1, "slug": "…", "name": "…", "address": "…", "description": "Dòng 1\nDòng 2",
+      "openTime": "06:00", "closeTime": "23:00", "updatedAt": "2026-11-09T03:00:00.000Z",
+      "fromPrice": "120000", "sports": [{ "id": 2, "name": "Pickleball" }],
+      "courts": [{ "id": 5, "name": "Sân 1", "sport": { "id": 2, "name": "Pickleball" },
+        "fromPrice": "120000",
+        "priceTable": [{ "days": [1,2,3,4,5], "slots": [{ "startTime": "06:00", "endTime": "17:00", "pricePerHour": "120000" }] },
+                       { "days": [6,0], "slots": [ … ] }] }] } }
+  ```
+  - `courts`: chỉ sân con hiển thị, sắp theo tên môn rồi tên sân (`Intl.Collator("vi", { numeric: true })` – "Sân 2" trước "Sân 10"). Rỗng khi cụm đang hoạt động nhưng không có sân con hiển thị (AC-03.4, `[Q2]`).
+  - `description` trả nguyên văn bản (đã lưu NFC); web tự hiển thị dạng văn bản thuần (BR-12).
+- **Truy vấn:** 1 câu `venue.findFirst({ where: { slug, isActive: true }, select: … courts: { where: visibleCourtWhere(), … priceRules } })`.
+- **Lỗi:** 400 `BAD_REQUEST` (slug sai định dạng); 404 `VENUE_NOT_FOUND` "Không tìm thấy cụm sân" (không có / ngừng hoạt động / slug cũ – `[Q13]`).
+
+### 2.6 `GET /api/venues/:slug/availability?date=yyyy-MM-dd` (US-04)
+- **Query:** `date` bắt buộc (`browseDateSchema`). Mỗi lần gọi đúng 1 cụm × 1 ngày (BR-15).
+- **200** (`Cache-Control: no-store`):
+  ```json
+  { "data": { "date": "2026-11-12", "slotMinutes": 30, "openTime": "06:00", "closeTime": "23:00",
+      "generatedAt": "2026-11-12T07:10:00.000Z",
+      "courts": [{ "id": 5, "name": "Sân 1", "sportId": 2,
+        "cells": [{ "start": "06:00", "status": "PAST" }, { "start": "18:00", "status": "BOOKED" }, …] }] } }
+  ```
+  Không có mã đơn, người đặt, giá đơn (BR-10). `courts` cùng thứ tự với 2.5. Cụm không có sân con hiển thị → `courts: []`.
+- **Truy vấn (2 câu):** (1) `venue.findFirst` theo slug + đang hoạt động, kèm sân con hiển thị và `priceRules` **chỉ của `dayOfWeek` ngày đó**; (2) `booking.findMany({ courtId in ids, status in [PENDING, CONFIRMED, CHECKED_IN], startAt < dayStart + close, endAt > dayStart + open }, select { courtId, startAt, endAt })`. Sau đó `buildCourtCells` cho từng sân. Không transaction, không khoá: chỉ đọc, kết quả là ảnh chụp tại thời điểm gọi; bước 5 kiểm tra lại dưới khoá dòng sân (ADR-0001).
+- **Lỗi:** 400 `BAD_REQUEST` (ngày sai / ngoài 14 ngày); 404 `VENUE_NOT_FOUND`.
+
+```mermaid
+sequenceDiagram
+    participant B as Trình duyệt (TanStack Query)
+    participant N as Next (proxy.ts + rewrites)
+    participant A as API browse
+    participant D as MySQL
+    B->>N: GET /api/venues/:slug/availability?date=2026-11-12
+    N->>A: chuyển tiếp + x-internal-key + x-client-ip (CAO-1)
+    A->>A: globalLimiter theo IP người dùng; validate params + query
+    alt date sai / ngoài 14 ngày
+        A-->>B: 400 BAD_REQUEST (details)
+    else hợp lệ
+        A->>D: SELECT venue (slug, is_active) + courts hiển thị + price_rules của thứ đó
+        alt không có / ngừng hoạt động
+            A-->>B: 404 VENUE_NOT_FOUND
+        else có
+            A->>D: SELECT court_id, start_at, end_at FROM bookings WHERE court_id IN (...) AND status <> CANCELLED AND start_at < closeUtc AND end_at > openUtc
+            A->>A: buildCourtCells (PAST → BOOKED → UNAVAILABLE → AVAILABLE)
+            A-->>B: 200 { data } + Cache-Control no-store
+        end
+    end
+```
+
+```mermaid
+sequenceDiagram
+    participant S as Server Next (/venues, force-dynamic)
+    participant A as API browse
+    participant D as MySQL
+    S->>A: GET /api/venues?sport=2&date=2026-11-12&time=18:00&page=1 (+ khoá + IP người dùng)
+    A->>D: (1) venues hiển thị + courts hiển thị + price_rules (lọc sport, q)
+    A->>A: slot 18:00–19:00 VN đã qua? → có: kết quả rỗng
+    A->>A: lọc sân có giờ mở cửa + khung giá phủ kín khung đó
+    A->>D: (2) bookings chưa huỷ trùng khung của các sân đó (1 câu IN)
+    A->>A: fromPrice, lọc giá, lọc giờ trống, cắt trang (giữ thứ tự câu 1)
+    A-->>S: 200 { data, meta }
+```
+
+### 2.7 `GET /api/sitemap/venues`
+- **200:** `{ data: [{ slug, updatedAt }] }` – mọi cụm hiển thị (BR-02, `[Q2]`), sắp theo `slug`, `take: 5000`. `updatedAt` là của bảng `venues` (đổi giá / sân con không làm đổi – chấp nhận, `[TL-9]`).
+
+### 2.8 Rate limit cho request render của server Next (ADR-0006)
+
+Trang ISR (`/venues/[slug]`) và `sitemap.ts` **không được đọc `headers()`** (đọc là trang thành động, mất ISR), nên không có IP người dùng để gửi. Khi đó API thấy IP của server Next cho mọi lần render; với 300 / 15 phút, sitemap + render lại hàng loạt trang có thể chạm giới hạn và làm cả web công khai báo lỗi.
+
+Sửa `middlewares/rateLimit.ts`:
+- `clientKey` trả khoá riêng `"internal-render"` khi **khoá nội bộ đúng và không có `x-client-ip`** (hiện đang rơi về `req.ip`).
+- `globalLimiter` dùng `limit` dạng hàm: khoá `"internal-render"` → `INTERNAL_RENDER_LIMIT = 3000` / 15 phút; còn lại 300 như cũ. Không bỏ qua hẳn (khoá lộ vẫn bị chặn ở mức hữu hạn).
+- Máy dev / CI không có `INTERNAL_API_KEY`: vẫn đếm theo IP server Next như hiện tại (đủ cho dev; `NODE_ENV=test` đã nới).
+- Test: khoá đúng + không IP → đếm vào `internal-render` với hạn mức 3000; khoá sai + không IP → `req.ip`, hạn mức 300; khoá đúng + IP → IP người dùng (giữ hành vi cũ).
+
+### 2.9 Bảng mã lỗi
+
+| HTTP | `error.code` | Khi nào | Thông báo web (`features/browse/errors.ts`) |
+| --- | --- | --- | --- |
+| 400 | `BAD_REQUEST` | Query / slug sai (2.1). Web đã lọc tham số trước khi gọi nên hiếm gặp; ngày lệch do qua nửa đêm | Lưới: tự chuyển về hôm nay; danh sách: bỏ bộ lọc sai |
+| 404 | `VENUE_NOT_FOUND` | Slug không có / cụm ngừng hoạt động / slug cũ | Trang 404 "Không tìm thấy cụm sân" |
+| 429 | `TOO_MANY_REQUESTS` | Vượt rate limit | "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút" |
+| 500 / mạng | `INTERNAL_ERROR`, `NETWORK_ERROR`, `INVALID_RESPONSE` | API lỗi / không chạy | "Không tải được lịch sân" / "Không tải được danh sách cụm sân" + "Thử lại" |
+
+### 2.10 Cấu trúc module backend
+
+```
+api/src/modules/browse/
+  browse.routes.ts      publicSportRouter, publicVenueRouter, sitemapRouter; validate + cacheControl
+  browse.controller.ts  đọc req.validated, gọi service, res.json
+  browse.service.ts     listSports, listVenues, getVenueBySlug, getAvailability, listSitemapVenues
+                        (nhận `now: Date = new Date()` để test cố định giờ)
+  browse.schema.ts      schema 2.1 + BROWSE_MESSAGES + hằng số dùng chung
+  browse.calc.ts        hàm thuần 2.2
+  *.test.ts             browse.calc.test.ts, browse.schema.test.ts, browse.int.test.ts, browse.query.int.test.ts
+api/src/lib/like.ts     escapeLike (chuyển từ venue.service.ts, venue.service import lại)
+api/src/utils/time.ts   thêm 5 hàm ngày (2.1)
+```
+
+## 3. Database
+
+**Không có thay đổi schema, không migration.**
+- `[Q1]` Cụm nổi bật = 6 cụm hiển thị **mới tạo nhất** (`sort=newest`). Không cần index `venues.created_at`: lọc / sắp / cắt trang làm trên tối đa 500 ứng viên trong bộ nhớ (2.4), bảng `venues` của bản 1 chỉ vài chục dòng. Khi cần (hàng nghìn cụm) mới thêm `@@index([isActive, createdAt])` cùng việc chuyển "giá từ" vào SQL (mục 5).
+- Lưới giờ và lọc giờ trống dùng index có sẵn `bookings(court_id, start_at, end_at)`: điều kiện `court_id IN (...) AND start_at < ? AND end_at > ?` – MySQL dùng cột đầu `court_id` + khoảng `start_at`.
+- Chi tiết theo slug dùng unique `venues.slug`; `price_rules(court_id, day_of_week)` phục vụ nạp bảng giá theo sân / theo thứ.
+- `[Q3b]` không thêm cột quận / thành phố; `[Q8]` không thêm slug môn.
+
+Bảng liên quan (chỉ đọc):
+
+```mermaid
+erDiagram
+    venues ||--o{ courts : "có"
+    sports ||--o{ courts : "thuộc môn"
+    courts ||--o{ price_rules : "bảng giá"
+    courts ||--o{ bookings : "được đặt"
+    venues {
+        int id PK
+        varchar name
+        varchar slug UK
+        varchar address
+        text description
+        char open_time
+        char close_time
+        boolean is_active
+        datetime created_at
+        datetime updated_at
+    }
+    sports {
+        int id PK
+        varchar name UK
+        boolean is_active
+    }
+    courts {
+        int id PK
+        varchar name
+        boolean is_active
+        int venue_id FK
+        int sport_id FK
+    }
+    price_rules {
+        int id PK
+        int court_id FK
+        int day_of_week
+        char start_time
+        char end_time
+        decimal price_per_hour
+    }
+    bookings {
+        int id PK
+        int court_id FK
+        datetime start_at
+        datetime end_at
+        enum status
+    }
+```
+
+**Seed (`[Q15]`, BE-9)** – giữ cơ chế `seedPolicy`, `priceRulesFor`, `assertFullCoverage` hiện có:
+- Cụm hiển thị ≥ 3, đủ 3 môn: giữ "Sân thể thao Ánh Dương" (bóng đá + cầu lông) và "CLB Pickleball Sao Mai"; thêm **"Nhà thi đấu Bình Minh"** (cầu lông + pickleball, `05:00 – 22:00`, mô tả nhiều dòng). Một sân của cụm này cố ý **thiếu giá `11:00 – 13:00` mọi ngày** (cờ `priceGap` trong dữ liệu seed, bỏ qua `assertFullCoverage` cho đúng sân đó) để lưới có trạng thái "Không nhận đặt".
+- Thêm **"Sân Pickleball Gió Nam"** đang hoạt động nhưng mọi sân con ngừng → kiểm AC-03.4 và ẩn khỏi danh sách / sitemap. Giữ "Sân bóng Hoàng Hôn" ngừng hoạt động (404).
+- Đơn cho lưới: thêm tài khoản demo **`khach2@demo.local`** (CUSTOMER, cùng mật khẩu demo; bước 6 dùng để kiểm "chỉ xem đơn của mình"). Mỗi lần chạy seed: xoá đơn **tương lai của riêng khach2** rồi tạo lại theo ngày chạy: hôm nay 2 giờ tới (nếu còn trong giờ mở cửa), ngày mai `18:00–19:30` CONFIRMED, +5 ngày `19:00–20:00` PENDING, +12 ngày `07:00–08:00` CONFIRMED, và 1 đơn `CANCELLED` ngày mai `20:00–21:00` (ô đó phải hiện Trống). Giá tính bằng `calcPriceFromRules`. Chọn sân / giờ không trùng đơn mẫu của khách demo cũ. Cập nhật `docs/api/README.md` (tài khoản demo).
+
+## 4. Frontend
+
+| Màn hình | Đường dẫn | Server / Client | API dùng | Figma | Ghi chú |
+| --- | --- | --- | --- | --- | --- |
+| Trang chủ | `/` | Server, `dynamic = "force-dynamic"`, dữ liệu cache 60 giây `[TL-3]` | `/api/sports`, `/api/venues?sort=newest&pageSize=6` | **Có** (màn hình chính) | Ô tìm là client component |
+| Kết quả tìm kiếm | `/venues` | Server, động (đọc `searchParams`), `no-store` | `/api/sports`, `/api/venues?…` | Không | Bộ lọc client, phân trang bằng link |
+| Chi tiết cụm sân | `/venues/[slug]` | Server, ISR `revalidate = 300`, `generateStaticParams` trả `[]`; lưới giờ client | `/api/venues/:slug` (server), `/api/venues/:slug/availability` (trình duyệt) | **Có** (màn hình chính) | JSON-LD, 404 riêng |
+| Sitemap | `/sitemap.xml` | `app/sitemap.ts`, `force-dynamic`, dữ liệu cache 1 giờ | `/api/sitemap/venues` | – | |
+
+### 4.1 Lấy dữ liệu trên server (`web/src/features/browse/server.ts`, `import "server-only"`)
+
+```ts
+publicApiGet<T>(path: string, opts: { revalidate: number | false; forwardClientIp: boolean }): Promise<T | null>
+// fetch(`${resolveApiUrl(process.env)}${path}`, { headers: { accept, ...internalApiHeaders(src) },
+//   ...(revalidate === false ? { cache: "no-store" } : { next: { revalidate } }) })
+// src = forwardClientIp ? await headers() : new Headers()   ← ISR / sitemap KHÔNG gọi headers()
+// 404 → null; lỗi khác → ném ApiError (error.tsx / khối lỗi bắt).
+getSports()               revalidate 300, không IP
+getFeaturedVenues()       revalidate 60,  không IP
+searchVenues(params)      no-store,       có IP (trang /venues đã động)
+getVenue(slug)            revalidate 300, không IP; bọc React `cache` để generateMetadata + page gọi API 1 lần
+getSitemapVenues()        revalidate 3600, không IP
+```
+- Dùng lại `resolveApiUrl`, `internalApiHeaders` (khoá + IP, chỉ server – `server-only` chặn import nhầm vào client). Gửi khoá không kèm IP → API đếm vào hạn mức `internal-render` (2.8).
+- Vì sao `/` không ISR: CI build web **không chạy API** (`ci.yml`), trang tĩnh sẽ gọi API lúc build và hỏng build. `force-dynamic` + data cache 60 giây vẫn cho HTML render trên server (SEO), không gọi API lúc build. `/venues/[slug]` có `generateStaticParams` trả `[]` nên cũng không render lúc build (ISR khi có người mở lần đầu).
+- `metadataBase`: thêm `SITE_URL` (server, mặc định `http://localhost:3000`) vào `lib/site.ts` + `.env.example`; dùng cho canonical, Open Graph, sitemap, JSON-LD, dòng `sitemap:` trong `robots.ts`.
+
+### 4.2 Trang chủ `/` (Figma)
+
+- **Metadata:** giữ title / description hiện có; `alternates.canonical: "/"`; Open Graph lấy từ root (ảnh `app/opengraph-image.tsx`, 4.6).
+- **Bố cục (mobile 375px trước):**
+  1. **Hero** (`section`): `h1` "Đặt sân thể thao online, xem giờ trống ngay", 1 dòng mô tả. **Ô tìm sân** (`SearchForm`, client, thẻ nổi trên nền hero): Môn (`Select`: "Tất cả môn" + môn từ API), Ngày (`Select` 14 mục "Hôm nay, 09/11", "Thứ 3, 10/11"… – không dùng `<input type="date">` vì trình duyệt tiếng Anh hiện `MM/dd/yyyy`; hôm nay → +13 nên không chọn được ngày sai, AC-01.5), Giờ (`Select` tuỳ chọn "Giờ bất kỳ" + mốc 30 phút `05:00`…`23:00` `[TL-8]`), nút "Tìm sân" (chính, rộng hết hàng trên mobile). Mỗi ô có `label`, cao 44px. Mobile: 4 hàng dọc; desktop: 1 hàng ngang 4 cột. Bấm → `router.push("/venues?" + buildVenueSearch(...))` (AC-01.2). Ngày mặc định tính lại ở trình duyệt (`vnToday()`), tránh lệch khi trang cache qua nửa đêm.
+  2. **Cụm sân nổi bật** (`section`, `h2`): tối đa 6 `VenueCard` (1 cột mobile, 2 cột ≥ 640px, 3 cột ≥ 1024px) + link "Xem tất cả cụm sân" → `/venues`.
+  3. **Các môn** (`section`, `h2`, giữ phần đang có): 3 thẻ môn, mỗi thẻ là link `/venues?sport=<id>` (id lấy từ `/api/sports`, khớp theo tên `[TL-5]`).
+- **VenueCard** (`features/browse/components/venue-card.tsx`, Server Component dùng chung với `/venues`): `article` toàn thẻ là một link; ảnh minh hoạ theo môn (`next/image`, tỉ lệ 16:9, `alt` "Minh hoạ sân <môn>"), tên (`h3`), địa chỉ (1 dòng, cắt `…`), nhãn môn (`Badge`), "Giá từ 120.000 ₫/giờ" (`formatPricePerHour`) hoặc "Chưa có giá", ở `/venues` thêm "06:00 – 23:00" (`formatOpeningHours`).
+- **4 trạng thái của mục nổi bật** (async Server Component `FeaturedVenues` trong `Suspense`):
+  - Đang tải: 3 thẻ skeleton (mobile 1).
+  - Lỗi: `try/catch` trong component → khối nhỏ "Không tải được cụm sân nổi bật" + "Thử lại" (`router.refresh()`), ô tìm vẫn dùng được.
+  - Rỗng: ẩn lưới thẻ, hiện "Chưa có cụm sân nào nhận đặt" (AC-01.4).
+  - Có dữ liệu: lưới thẻ.
+  - Ô chọn môn khi `/api/sports` lỗi: chỉ còn "Tất cả môn" (không chặn tìm).
+
+### 4.3 Kết quả tìm kiếm `/venues` (shadcn, không Figma)
+
+- **Metadata** (`generateMetadata`): title "Tìm sân thể thao", description cố định, `alternates.canonical: "/venues"` cho mọi tham số (BR-11, xem `[TL-7]` về trang ≥ 2).
+- **Đọc URL:** `parseVenueSearch(searchParams, { sports, now })` (hàm thuần, có test) bỏ tham số sai (AC-02.6): `sport` không có trong `/api/sports`, `q` < 2 hoặc > 100 ký tự, giá không thuộc mốc, `date` ngoài 14 ngày, `time` không phải mốc 30 phút, `time` không có `date`, `page < 1`. Sau đó mới gọi API (API chặt, web mềm).
+- **Bố cục:** `h1` "Tìm sân thể thao"; dưới đó dòng tóm tắt bộ lọc, ví dụ "Còn trống lúc 18:00, 12/11/2026" (AC-02.4) và số kết quả. **Bộ lọc** (`VenueFilters`, client): ô từ khoá "Tên hoặc địa chỉ" `[Q3b]`, Môn, Giá ("Tất cả", "Đến 100.000 ₫", "Đến 150.000 ₫", "Đến 200.000 ₫", "Đến 300.000 ₫" `[TL-4]` → `maxPrice`), Ngày, Giờ, nút "Lọc" và "Xoá bộ lọc". Mobile: nút "Bộ lọc (2)" mở `Sheet` từ dưới; ≥ 1024px: cột trái cố định. Áp dụng = `router.push` URL mới (về `page=1`). Form vẫn là `<form method="get" action="/venues">` để chạy được khi chưa có JS.
+- **Danh sách:** lưới `VenueCard` (link mang `?date=` khi URL có `date`, AC-02.4). **Phân trang**: `nav aria-label="Phân trang"` với link `<a href="/venues?…&page=n">` (Google đọc được, `[Q11]`), "Trang trước / Trang sau", trang hiện tại `aria-current="page"`.
+- **4 trạng thái:**
+  - Đang tải: kết quả bọc `<Suspense key={chuỗi tham số}>` → đổi bộ lọc hiện skeleton 6 thẻ (AC-02.7); `app/venues/loading.tsx` cho lần vào trang.
+  - Lỗi: `app/venues/error.tsx` → `ErrorState` "Không tải được danh sách cụm sân" + "Thử lại" (`reset` + `router.refresh`).
+  - Rỗng: `EmptyState` "Không tìm thấy cụm sân phù hợp" + nút "Xoá bộ lọc" (link `/venues`) (AC-02.5).
+  - Có dữ liệu: như trên.
+
+### 4.4 Chi tiết cụm sân `/venues/[slug]` (Figma)
+
+- **Route config:** `export const revalidate = 300` `[Q10]`, `generateStaticParams = async () => []`. Không đọc `searchParams` / `headers()` / `cookies()` ở server (giữ ISR); `?date=` đọc phía trình duyệt bằng `useSearchParams` **trong `Suspense`** (nếu không, Next bỏ render server của cả trang).
+- `getVenue(slug)` trả `null` (404 / 400) → `notFound()` → `app/venues/[slug]/not-found.tsx`: `h1` "Không tìm thấy cụm sân", link "Xem các cụm sân khác" → `/venues`; Next tự thêm `noindex` cho 404 (AC-03.3).
+- **`generateMetadata`:** title tuyệt đối "<Tên> – Đặt sân online, giá từ 120.000 ₫/giờ" (bỏ vế giá khi `fromPrice = null`); description = mô tả gộp khoảng trắng, cắt ≤ 160 ký tự ở ranh giới từ + "…", hoặc "<tên> tại <địa chỉ>, mở cửa 06:00 – 23:00"; `alternates.canonical: "/venues/<slug>"`; `openGraph` (type `website`, url, title, description, ảnh mặc định) (AC-05.2).
+- **JSON-LD** (`components/json-ld.tsx`, Server Component): `<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />` (BR-11, AC-05.3). Dữ liệu từ hàm thuần `venueJsonLd(venue, siteUrl)` (có test, gồm ca mô tả chứa `</script>`):
+  `@context` schema.org, `@type: "SportsActivityLocation"`, `name`, `description`, `url`, `image` (ảnh OG), `address: { @type: "PostalAddress", streetAddress: address, addressCountry: "VN" }`, `openingHoursSpecification` 7 ngày `opens`/`closes` (`24:00` → `23:59`), `priceRange: "Từ 120.000 ₫/giờ"` (bỏ khi không có giá).
+- **Bố cục (mobile 375px trước):**
+  1. `nav` breadcrumb "Trang chủ › Tìm sân › <Tên>" (link).
+  2. `article` thông tin cụm: ảnh minh hoạ môn chính (`next/image` `priority`, 16:9), `h1` tên cụm, địa chỉ (icon + chữ), "Mở cửa 06:00 – 23:00", nhãn môn, "Giá từ 120.000 ₫/giờ", mô tả (`whitespace-pre-line`, React tự escape, BR-12).
+  3. `section` **"Lịch sân"** (`h2`) – `AvailabilitySection` (client):
+     - **Dải ngày** 14 nút (`role="radiogroup"`, mỗi nút `role="radio"` + `aria-checked`, phím ← → chuyển ngày): nhãn 2 dòng "T5" / "12/11", "Hôm nay"; cuộn ngang **trong** dải, nút đang chọn tự cuộn vào giữa. Đổi ngày → `window.history.replaceState` cập nhật `?date=` (không tải lại trang) (AC-04.4).
+     - **Chọn sân con** (< 1024px): `Tabs` theo sân con, nhãn "Sân 1 · Pickleball", nhóm theo môn khi cụm có > 1 môn (tab cuộn ngang trong thanh tab). Lưới ô của sân đang chọn: **4 cột**, mỗi ô ≥ 44 × 44px, hiện giờ "18:00" + nhãn ngắn / biểu tượng trạng thái.
+     - **≥ 1024px:** bảng `table` hàng = sân con, cột = ô giờ; cột tên sân `sticky left-0`; cuộn ngang trong khung bảng (AC-04.6). Bấm tên sân chọn sân cho bảng giá.
+     - **Chú giải** 4 trạng thái (màu + chữ + biểu tượng, không chỉ màu – AC-04.1): Trống (viền màu chính, chữ "Trống"), Đã đặt (nền xám đậm, icon khoá, "Đã đặt"), Không nhận đặt (gạch chéo, "Không nhận"), Đã qua (mờ 50%, "Đã qua").
+     - **Ô Trống** là `Link` (`prefetch={false}` – trang riêng tư) tới `/booking/new?courtId=<id>&date=<yyyy-MM-dd>&start=<HH:mm>` (AC-04.5, BR-13); ô khác là `span` có `aria-disabled`. Mọi ô có `aria-label` "Sân 1, 18:00, còn trống" / "đã có người đặt" / "không nhận đặt" / "đã qua". Bàn phím: Tab đi qua các ô Trống (ô khác không nhận focus), Enter mở trang đặt.
+     - Dòng chú thích: "Lịch cập nhật lúc 14:10. Ô vừa có người đặt sẽ được báo khi xác nhận." (AC-04.8).
+  4. `section` **"Bảng giá"** (`h2`) – `PriceTable` theo sân đang chọn `[Q9]`: mỗi nhóm "Thứ 2 – Thứ 6" (ngày liên tiếp nối bằng "–", không liên tiếp nối bằng ", ") + danh sách "06:00 – 17:00 · 120.000 ₫/giờ"; nhóm không có khung → "Chưa nhận đặt" (AC-03.2). Server render bảng giá của **mọi** sân con (tab `forceMount`, sân không chọn bị ẩn bằng CSS) để nội dung có sẵn trong HTML (AC-05.1). Mobile: nằm dưới lưới; desktop: cột phải cạnh thông tin cụm hoặc dưới bảng lưới.
+- **Dữ liệu lưới:** `useAvailability(slug, date)` – `queryKey: ["public", "availability", slug, date]`, `apiFetch` qua rewrites (proxy gắn khoá + IP), `staleTime: 0`, `refetchOnMount: "always"`, `refetchOnWindowFocus: true` (AC-04.8). Ngày mặc định: `?date=` hợp lệ (theo `browseDates(now)`), sai / ngoài khoảng → hôm nay VN. API trả 400 (lệch nửa đêm) → chuyển về hôm nay và tải lại 1 lần.
+- **4 trạng thái của lưới** (phần thông tin cụm và bảng giá luôn hiển thị):
+  - Đang tải: skeleton lưới (mobile 4 × 6 ô; desktop 3 hàng). Đổi ngày: giữ lưới cũ mờ + spinner nhỏ (`placeholderData: keepPreviousData`) để không nhảy bố cục.
+  - Lỗi: khối "Không tải được lịch sân" + "Thử lại" (`refetch`) (AC-04.7); 404 (cụm vừa ngừng sau khi trang được cache) → "Cụm sân không còn nhận đặt".
+  - Rỗng: `courts = []` → "Cụm sân tạm thời chưa có sân nhận đặt", ẩn lưới và bảng giá (AC-03.4); ngày có ô nhưng không ô nào Trống → vẫn hiện lưới + dòng "Ngày này đã hết giờ trống, hãy chọn ngày khác" (AC-04.7).
+  - Có dữ liệu: như trên.
+
+### 4.5 SEO chung
+- `app/sitemap.ts`: `/` , `/venues`, `/venues/<slug>` (`lastModified = updatedAt`) của mọi cụm hiển thị (AC-05.4); `force-dynamic` + data cache 1 giờ (không gọi API lúc build); API lỗi → để Next trả 500 (Google thử lại), không trả sitemap thiếu.
+- `app/robots.ts` (đã có): giữ `disallow`, thêm `sitemap: ${SITE_URL}/sitemap.xml`.
+- Mỗi trang đúng một `h1`; `nav` (header + breadcrumb + phân trang), `main` (root layout có sẵn), `article` cho thông tin cụm (AC-05.1). Không đổi `/login`, `/register`.
+
+### 4.6 Ảnh (`[Q12]`, không vi phạm bản quyền)
+- **Minh hoạ theo môn:** 3 file SVG **tự vẽ** bằng hình khối đơn giản (mặt sân + vạch kẻ + quả bóng / vợt pickleball / quả cầu), cùng bảng màu của web, trong `web/public/images/sports/{bong-da,pickleball,cau-long}.svg` + `san-the-thao.svg` dự phòng. Ghi chú nguồn "tự vẽ cho dự án" trong README. `next/image` hiển thị SVG ở chế độ `unoptimized` (Next tự bỏ tối ưu file `.svg`), luôn có `width`/`height` để không nhảy bố cục. Ánh xạ môn → ảnh bằng tên đã chuẩn hoá (bỏ dấu, chữ thường) trong `features/browse/sport-image.ts` `[TL-5]`.
+- **Open Graph:** `app/opengraph-image.tsx` (`ImageResponse` 1200×630, `alt`, render lúc build – không gọi API): tên web + khẩu hiệu + 3 biểu tượng môn. Font Be Vietnam Pro dạng `.ttf` (giấy phép OFL) đặt trong `web/src/assets/fonts/` để có dấu tiếng Việt. Mọi trang dùng chung ảnh này (khai báo ở root, trang con kế thừa). Ảnh OG riêng cho từng cụm (có tên cụm) để sau `[TL-10]`.
+
+### 4.7 Tổ chức code `web/src/features/browse/`
+`types.ts` (`PublicVenueCard`, `PublicVenue`, `PublicCourt`, `PriceGroup`, `Availability`, `CellStatus`), `server.ts` (4.1), `api.ts` (`useAvailability`), `search-params.ts` (`parseVenueSearch`, `buildVenueSearch`, mốc giá, mốc giờ), `dates.ts` (`vnToday`, `browseDates(now)` 14 ngày, `isBrowseDate`, nhãn "Hôm nay" / "T5 12/11"), `price-groups.ts` (nhãn nhóm ngày, dùng `DAY_ORDER` / `dayLabel` của `features/pricing/days.ts`), `seo.ts` (`venueDescription`, `venueTitle`, `venueJsonLd`), `sport-image.ts`, `errors.ts`, `components/` (`search-form.tsx`, `venue-card.tsx`, `featured-venues.tsx`, `venue-filters.tsx`, `pagination.tsx`, `venue-info.tsx`, `availability-section.tsx`, `date-strip.tsx`, `court-grid.tsx`, `court-table.tsx`, `slot-cell.tsx`, `price-table.tsx`, `json-ld.tsx`). Thêm `features/browse/browse.parity.test.ts` (cùng bộ ca với `browse.schema.test.ts` của API: ngày biên 0 / 13 / 14, `2026-02-30`, mốc `18:15`, giá 150.500).
+
+## 5. Rủi ro và cách xử lý
+
+| Rủi ro | Cách xử lý |
+| --- | --- |
+| **Lộ thông tin người đặt** qua API công khai | `select` tường minh chỉ `courtId, startAt, endAt` cho đơn; response lưới chỉ có `start` + `status`. Test tích hợp so khớp đúng tập khoá của response (không có `userId`, `totalPrice`, `id` đơn) (BR-10) |
+| **Lộ dữ liệu ngừng hoạt động** (cụm / sân / môn ngừng) | Một hàm `visibleCourtWhere` dùng ở mọi câu; test: cụm ngừng → 404 ở chi tiết + lưới, không có trong danh sách / sitemap; sân con ngừng / môn ngừng không có trong `courts`; cụm 0 sân hiển thị: chi tiết 200 `courts: []`, không có trong danh sách |
+| **Múi giờ**: "hôm nay", ô đã qua, ngày trong tuần | Mọi ngày là chuỗi `yyyy-MM-dd` giờ VN; đổi sang UTC bằng `vietnamDayStartUtc` (UTC+7, không giờ mùa hè). `now` truyền vào hàm thuần. Test chạy với `TZ` máy bất kỳ: 23:30 VN (= 16:30 UTC cùng ngày), 00:10 VN (= 17:10 UTC hôm trước), ngày Chủ nhật lấy đúng `dayOfWeek = 0`, cụm đóng `24:00` |
+| Trình duyệt và API lệch ngày lúc nửa đêm (trang mở từ 23:59) | API 400 → web tự chuyển về hôm nay và tải lại 1 lần (4.4); dải ngày tính lại khi tab được focus |
+| **Tiền**: "giá từ", lọc giá | `Prisma.Decimal` suốt (so sánh bằng `.lte/.gte`), response chuỗi; web chỉ định dạng bằng `formatVnd`. Không tính giá đơn ở bước này |
+| Lưới cũ → khách bấm ô vừa có người đặt | Lưới `no-store`, làm mới khi đổi ngày / focus tab; bước 5 kiểm tra trùng dưới `FOR UPDATE` và báo `BOOKING_CONFLICT` (ADR-0001). Ghi rõ "không real-time" (Socket.io bản 2) |
+| ISR giữ thông tin cũ ≤ 5 phút (cụm vừa ngừng vẫn hiện) | Chấp nhận `[Q10]`; lưới gọi API tươi nên trả 404 → "Cụm sân không còn nhận đặt"; trang đặt sân (bước 5) chặn sân không nhận đơn |
+| Trang ISR lỡ gọi `headers()` / `cookies()` → thành trang động, mất cache | `server.ts` chỉ gọi `headers()` khi `forwardClientIp = true`; test build: `next build` in ra `/venues/[slug]` là ISR (●) – kiểm ở FE-12 |
+| Render server bị rate limit chung chặn (mọi request ISR mang IP server Next) | Hạn mức riêng `internal-render` 3000 / 15 phút cho request có khoá đúng không kèm IP (2.8, ADR-0006) |
+| Cào dữ liệu / gọi lưới dồn dập | Rate limit chung theo IP người dùng; mỗi request lưới chỉ 1 cụm × 1 ngày × ≤ 48 ô / sân; ngày giới hạn 14 ngày; `pageSize ≤ 12`, `page ≤ 10.000` |
+| **Hiệu năng** danh sách khi nhiều cụm (lọc giá / giờ trống làm trong bộ nhớ) | Tối đa 2 câu truy vấn, không N+1; trần 500 ứng viên + log cảnh báo. Đủ cho bản 1 (vài chục cụm). Hướng mở rộng ghi trong ADR-0006: "giá từ" tính bằng SQL `MIN … GROUP BY venue_id` + index `venues(is_active, created_at)`, phân trang ở DB |
+| `LIKE` với `%`, `_` trong từ khoá | `escapeLike` (chuyển sang `lib/like.ts`), test từ khoá `"50%"` |
+| XSS qua mô tả / tên cụm, JSON-LD bị phá bởi `</script>` | React escape văn bản; không dùng `dangerouslySetInnerHTML` trừ JSON-LD đã thay `<` bằng `<`; test `venueJsonLd` với mô tả `</script><script>alert(1)</script>` |
+| Bản đồ ảnh môn theo tên (không có slug môn) | Fallback ảnh chung khi không khớp; `[TL-5]` |
+| Seed tạo đơn theo ngày chạy làm hỏng dữ liệu thử tay | Chỉ xoá / tạo lại đơn **tương lai của `khach2@demo.local`**; không đụng đơn của tài khoản khác; `seedPolicy` vẫn chặn production |
+
+## 6. Danh sách task
+
+### Backend
+- [ ] BE-1 `utils/time.ts`: `vietnamDateString`, `addDaysToDateString`, `vietnamDayStartUtc`, `dayOfWeekOfDateString`, `isRealDateString` + test (biên nửa đêm VN, 29/02, `TZ` khác nhau)
+- [ ] BE-2 `lib/like.ts` (`escapeLike` chuyển từ `venue.service.ts`, sửa import, test cũ vẫn pass)
+- [ ] BE-3 `browse.calc.ts` + test: `minPriceWithinHours`, `groupPriceTable`, `isCourtFreeFor`, `buildCourtCells` với mọi ca ở 2.2
+- [ ] BE-4 `browse.schema.ts` + test: các schema 2.1, `BROWSE_MESSAGES`, ngày biên hôm nay / +13 / +14 / hôm qua (fake timers), `time` thiếu `date`, `minPrice > maxPrice`, giá lẻ 500, slug viết hoa
+- [ ] BE-5 `GET /api/sports` + `GET /api/sitemap/venues` (routes, controller, service, `cacheControl`), mount `app.ts`; test tích hợp: môn ngừng / môn không có sân hiển thị bị ẩn; sitemap không có cụm ngừng và cụm 0 sân hiển thị
+- [ ] BE-6 `GET /api/venues`: 2 câu truy vấn (2.4), lọc `sport` / `q` / giá / giờ trống, `sort=newest`, phân trang + kẹp trang cuối; test tích hợp AC-02.1..02.6 (gồm đơn `CANCELLED` không chặn, khung đã qua, khung không phủ giá, khung vượt giờ đóng cửa), đếm số câu truy vấn không đổi khi thêm cụm (Prisma `$on("query")` hoặc spy)
+- [ ] BE-7 `GET /api/venues/:slug`: sân con hiển thị, sắp theo môn + tên (numeric), `priceTable`, `fromPrice`; 404 `VENUE_NOT_FOUND`; test AC-03.1..03.5 và response không có trường nội bộ
+- [ ] BE-8 `GET /api/venues/:slug/availability`: test AC-04.1..04.3 (ô `18:00–19:30` Đã đặt, huỷ không tính, `now` 14:10, `24:00`, khoảng hở giá), 400 ngày ngoài khoảng, 404, `Cache-Control: no-store`, không lộ thông tin đơn
+- [ ] BE-9 `middlewares/rateLimit.ts`: khoá `internal-render` + `limit` dạng hàm (2.8) + test 3 ca
+- [ ] BE-10 Seed `[Q15]` (mục 3): cụm "Nhà thi đấu Bình Minh" (sân thiếu giá 11:00–13:00), "Sân Pickleball Gió Nam" (0 sân hiển thị), `khach2@demo.local` + đơn tương lai làm mới mỗi lần seed (có 1 đơn `CANCELLED`); chạy seed 2 lần không lỗi; cập nhật `docs/api/README.md`
+- [ ] BE-11 Postman: thư mục "Công khai – Tìm sân" (5 request, biến `slug`, `date`) trong `docs/api/sports-facility.postman_collection.json`
+- [ ] BE-12 `npm run lint`, `npm run typecheck`, `npm test` pass
+
+### Frontend
+- [ ] FE-1 `lib/site.ts` thêm `url` từ `SITE_URL` (+ `.env.example`), `metadataBase` ở root layout; `robots.ts` thêm dòng `sitemap`; test
+- [ ] FE-2 `features/browse/dates.ts`, `search-params.ts`, `price-groups.ts`, `seo.ts` (gồm `venueJsonLd` escape `<`), `sport-image.ts` + test Vitest; `browse.parity.test.ts`
+- [ ] FE-3 `features/browse/server.ts` (`server-only`, 5 hàm 4.1; ISR không gọi `headers()`), `types.ts`, `errors.ts` + test (404 → null, gửi khoá không kèm IP khi `forwardClientIp = false`)
+- [ ] FE-4 Ảnh: 4 SVG tự vẽ trong `public/images/sports/`; `app/opengraph-image.tsx` + font Be Vietnam Pro `.ttf` (OFL)
+- [ ] FE-5 `VenueCard` + skeleton; Trang chủ: `SearchForm` (3 `Select` + nút, URL theo AC-01.2), `FeaturedVenues` 4 trạng thái, thẻ môn link `/venues?sport=` – theo Figma
+- [ ] FE-6 `/venues`: `parseVenueSearch` → `searchVenues`, `VenueFilters` (Sheet mobile / cột trái desktop, form GET), `Suspense key`, phân trang link, `loading.tsx`, `error.tsx`, rỗng + "Xoá bộ lọc", canonical
+- [ ] FE-7 `/venues/[slug]`: `revalidate = 300`, `generateStaticParams` `[]`, `generateMetadata` (title, description 160 ký tự, canonical, OG), `not-found.tsx`, `venue-info.tsx` (`article`, mô tả `whitespace-pre-line`), breadcrumb, JSON-LD – theo Figma
+- [ ] FE-8 `useAvailability` + `AvailabilitySection` (`Suspense` quanh `useSearchParams`): dải 14 ngày (radiogroup, phím mũi tên, `replaceState ?date=`), tab sân con + lưới 4 cột (< 1024px), bảng sân × giờ cột tên sticky (≥ 1024px), ô Trống là link `/booking/new?courtId&date&start` (`prefetch={false}`), `aria-label` từng ô, chú giải 4 trạng thái; 4 trạng thái lưới + "hết giờ trống"
+- [ ] FE-9 `PriceTable`: nhóm ngày, "Chưa nhận đặt", theo sân đang chọn, render sẵn mọi sân trong HTML
+- [ ] FE-10 `app/sitemap.ts` (`force-dynamic`, cache 1 giờ)
+- [ ] FE-11 Kiểm tra 375px (không cuộn ngang trang, ô 44px), bàn phím, một `h1` mỗi trang, xem nguồn HTML có tên / địa chỉ / bảng giá / danh sách cụm khi tắt JS
+- [ ] FE-12 `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` pass (build không cần API; kiểm `/venues/[slug]` được đánh dấu ISR); Lighthouse `/` và `/venues/[slug]` ≥ 90 ở 4 hạng mục (BR-14) – ghi điểm vào progress
+
+## 7. Quyết định kiến trúc
+
+- [ADR-0006 – Trang công khai: HTML render trên server có cache, lưới giờ tươi phía trình duyệt, hạn mức riêng cho request render](../../adr/0006-trang-cong-khai-isr-va-du-lieu-tuoi.md) (Đề xuất – duyệt cùng thiết kế này)
+- Dùng lại: [ADR-0001](../../adr/0001-chong-dat-trung-bang-khoa-dong.md) (lưới chỉ là ảnh chụp, bước 5 kiểm lại dưới khoá), [ADR-0002](../../adr/0002-phien-dang-nhap-jwt-cookie-httponly.md) (trình duyệt gọi `/api` qua rewrites), [ADR-0003](../../adr/0003-ngung-hoat-dong-thay-vi-xoa.md) (ẩn thay vì xoá), [ADR-0004](../../adr/0004-gio-trong-ngay-hhmm-va-2400.md) (`24:00`), [ADR-0005](../../adr/0005-bang-gia-khoa-dong-san-va-tinh-gia-theo-phut.md) (`calcPriceFromRules`, `findGaps`)
+
+## 8. Câu hỏi mở của Tech Lead
+
+Mỗi câu kèm đề xuất; không có ý kiến khác thì làm theo đề xuất. Các câu Q1–Q15 của requirements: thiết kế đã theo đề xuất mặc định.
+
+- [ ] **TL-1 – Một route danh sách cho cả trang chủ và `/venues`:** cụm nổi bật = `GET /api/venues?sort=newest&pageSize=6` thay vì route `/featured` riêng `[Q1]`. Đề xuất đồng ý; đổi tiêu chí nổi bật sau này chỉ thêm giá trị `sort`.
+- [ ] **TL-2 – Hạn mức riêng cho request render của server Next** (2.8): khoá nội bộ đúng + không có IP người dùng → 3000 / 15 phút thay vì 300. Đề xuất đồng ý (không bỏ qua hẳn rate limit).
+- [ ] **TL-3 – `/` không dùng ISR mà dùng `force-dynamic` + data cache 60 giây** (CI build không có API; ISR lúc build sẽ gọi API và hỏng build). `/venues/[slug]` vẫn ISR 300 giây với `generateStaticParams` trả `[]`. Đề xuất đồng ý.
+- [ ] **TL-4 – Mốc lọc giá:** AC-02.3 dùng ví dụ "Đến 150.000 ₫" nhưng Q3 đề xuất 100k / 200k / 300k. Đề xuất gộp: "Đến 100.000 ₫", "Đến 150.000 ₫", "Đến 200.000 ₫", "Đến 300.000 ₫", "Tất cả".
+- [ ] **TL-5 – Ảnh minh hoạ theo môn khớp bằng tên môn** (bảng `sports` chưa có slug / icon, `[Q8]`): Đề xuất bản 1 khớp theo tên chuẩn hoá, môn lạ dùng ảnh chung. Bản 2 thêm cột `slug` / `icon` cho `sports`.
+- [ ] **TL-6 – `GET /api/sports` chỉ trả môn có ≥ 1 sân con hiển thị** (AC-01.1 chỉ nói "môn đang hoạt động"): tránh khách chọn môn chắc chắn không có kết quả. Đề xuất đồng ý.
+- [ ] **TL-7 – Canonical `/venues` trang ≥ 2:** BR-11 đặt canonical `/venues` cho mọi tham số; Google khuyên trang phân trang tự canonical. Đề xuất: bộ lọc → canonical `/venues`; riêng `page ≥ 2` không lọc → canonical `/venues?page=n` để Google đọc được các cụm ở trang sau. Nếu muốn giữ BR-11 nguyên văn thì sitemap vẫn đảm bảo Google thấy mọi cụm.
+- [ ] **TL-8 – Mốc giờ ở ô tìm trang chủ:** Đề xuất `05:00`…`23:00` (mốc 30 phút); giờ ngoài khoảng này hiếm và vẫn xem được trên lưới.
+- [ ] **TL-9 – `lastModified` của sitemap chỉ theo `venues.updated_at`** (đổi giá / sân con không cập nhật). Đề xuất chấp nhận ở bản 1.
+- [ ] **TL-10 – Ảnh Open Graph:** Đề xuất một ảnh chung sinh bằng `app/opengraph-image.tsx` lúc build (không ảnh nhị phân trong repo, có dấu tiếng Việt nhờ font OFL). Ảnh riêng từng cụm (`app/venues/[slug]/opengraph-image.tsx` có tên cụm, ISR) làm khi còn thời gian – thêm khoảng nửa ngày.
+- [ ] **TL-11 – Thêm tài khoản demo `khach2@demo.local` và làm mới đơn tương lai của tài khoản này mỗi lần seed** `[Q15]`: để lưới luôn có ô "Đã đặt" trong 14 ngày tới dù seed chạy lâu rồi. Đề xuất đồng ý.

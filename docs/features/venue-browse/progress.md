@@ -1,0 +1,40 @@
+# Tiến độ: Trang chủ, tìm sân, chi tiết cụm sân
+
+- **Slug:** `venue-browse`
+- **Branch:** `feature/venue-browse`
+- **Cập nhật lần cuối:** 2026-11-09
+
+PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
+
+## Các bước
+
+| # | Bước | Trạng thái | Ghi chú |
+| --- | --- | --- | --- |
+| 1 | BA – yêu cầu (bản gọn) | Đã duyệt (2026-11-09) | `requirements.md`: 5 user story, BR-01..BR-15, câu hỏi mở Q1–Q15 (có Q3b, Q7b; đều có đề xuất mặc định) |
+| 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-11-09) | `design.md`: 5 API công khai (`/api/sports`, `/api/venues`, `/api/venues/:slug`, `/api/venues/:slug/availability`, `/api/sitemap/venues`), không migration, seed Q15, câu hỏi TL-1..TL-11; ADR-0006 (Đề xuất) |
+| 3 | Figma – chỉ màn hình chính | Đang làm | Trang chủ, Chi tiết cụm sân |
+| 4 | QA – viết test case | Chưa làm | |
+| 5 | Backend | Chưa làm | |
+| 6 | Frontend | Chưa làm | |
+| 7 | QA – chạy test | Chưa làm | |
+| 8 | Review code + bảo mật | Chưa làm | |
+| 9 | Nghiệm thu | Chưa làm | |
+| 10 | Pull Request | Chưa làm | |
+
+## Đồng bộ công cụ
+
+Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔNG DÙNG`.
+
+| Tài liệu | Dịch vụ | Trạng thái | Link | Ghi chú |
+| --- | --- | --- | --- | --- |
+| Giao diện | Figma | CHƯA VẼ | | Trang chủ, Chi tiết cụm sân |
+| requirements.md | Google Docs | KHÔNG DÙNG | | |
+| design.md | Google Docs | KHÔNG DÙNG | | |
+
+### Lần dừng gần nhất
+- **Dịch vụ:**
+- **Loại lỗi:**
+- **Thông báo lỗi:**
+- **Thời gian:**
+- **Đã xong:**
+- **Còn lại:**
