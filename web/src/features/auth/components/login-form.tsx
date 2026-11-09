@@ -16,6 +16,8 @@ import { useLogin } from "../hooks";
 import { FormAlert } from "@/components/form/form-alert";
 import { authLink } from "./auth-link";
 import { TextField } from "@/components/form/text-field";
+import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
+import { cn } from "@/lib/utils";
 
 const FIELDS = ["email", "password"] as const;
 
@@ -52,7 +54,15 @@ export function LoginForm({ next }: { next: string | null }) {
   const busy = login.isPending || login.isSuccess;
 
   return (
-    <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+    // method="post": khi JS chưa chạy (đang tải, lỗi hydrate) trình duyệt gửi form theo kiểu HTML
+    // thuần; mặc định GET sẽ gắn email, mật khẩu lên URL (lịch sử, log). POST về chính trang này chỉ
+    // render lại form (Next bỏ qua body), không lộ mật khẩu. Có JS thì handleSubmit chặn gửi mặc định.
+    <form
+      method="post"
+      noValidate
+      onSubmit={form.handleSubmit(onSubmit)}
+      className="flex flex-col gap-6"
+    >
       {banner && <FormAlert message={banner} />}
       <FieldGroup className="gap-5">
         <TextField
@@ -73,7 +83,7 @@ export function LoginForm({ next }: { next: string | null }) {
           registration={form.register("password")}
         />
       </FieldGroup>
-      <Button type="submit" size="lg" disabled={busy} aria-busy={busy}>
+      <Button type="submit" size="lg" disabled={busy} aria-busy={busy} className={TOUCH_TARGET}>
         {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
         {busy ? "Đang đăng nhập..." : "Đăng nhập"}
       </Button>
@@ -81,7 +91,11 @@ export function LoginForm({ next }: { next: string | null }) {
         Chưa có tài khoản?{" "}
         <Link
           href={authLink("/register", next)}
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className={cn(
+            // Vùng bấm 44px trên điện thoại mà vẫn nằm trong câu: inline-flex + chiều cao tối thiểu
+            "inline-flex items-center px-1 align-middle font-medium text-primary underline-offset-4 hover:underline",
+            TOUCH_MIN,
+          )}
         >
           Đăng ký
         </Link>

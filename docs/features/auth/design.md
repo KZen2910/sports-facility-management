@@ -176,6 +176,16 @@ Chưa làm trong chức năng này; ghi lại để không sót khi deploy Verce
 - [ ] **Xác nhận `TRUST_PROXY`** đúng số lớp proxy (Railway, cộng Vercel khi đi qua `rewrites`) bằng cách kiểm `req.ip` trên bản demo (log tạm IP, không log token / cookie).
 - [ ] `api/.env` trên server có `NODE_ENV=production` và `JWT_SECRET` **mới sinh** (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`), không dùng lại giá trị dev.
 - [ ] **Quyết định có bật `ALLOW_DEMO_SEED`** cho bản demo công khai hay không (README cần tài khoản thử cho 3 vai trò). Nếu bật, cân nhắc reset DB định kỳ vì ai cũng đăng nhập được tài khoản Quản lý demo.
+- [ ] **`API_URL` của web trên Vercel là `https://...`** (bản production có `INTERNAL_API_KEY`): `next build` / `next start` tự dừng nếu là `http://` tới máy khác `localhost` (TH-B, xem dưới).
+
+#### Đã sửa sau review bảo mật PR #25 và nghiệm thu PR #26 (branch `fix/auth-hardening`)
+- [x] **TB-A – `/API/...` viết hoa lách `proxy.ts`**: rewrites mặc định khớp không phân biệt hoa thường còn matcher của `proxy.ts` thì có, nên `POST /API/auth/login` tới API mà không bị xoá / đặt lại header nội bộ. `web/next.config.ts` bật `experimental.caseSensitiveRoutes: true` (Next 16.4.5 vẫn có; chỉ ảnh hưởng `rewrites` / `redirects` / `headers`, dự án chỉ có một rewrite `/api/:path*`; trang trong `app/` vốn phân biệt hoa thường). Đã thử bằng `next start`: trước khi sửa `/API/auth/login` và `/Api/auth/login` trả JSON 400 của API; sau khi sửa trả 404, `/api/auth/login` vẫn 400 như cũ.
+- [x] **TH-B – khoá nội bộ đi qua `http://`**: `resolveApiUrl` (`web/src/lib/env-config.ts`, dùng ở `next.config.ts` và `lib/auth.ts`) kiểm `API_URL`: `NODE_ENV=production` **và** có `INTERNAL_API_KEY` thì bắt buộc `https://`, trừ `localhost` / `127.0.0.1` (CI build / start cùng máy). Sai thì build và `next start` dừng với thông báo chỉ nêu tên biến. CI build `API_URL=http://localhost:5000` không có khoá vẫn pass.
+- [x] **TH-C – `import "server-only"`** trong `web/src/lib/auth.ts` và `web/src/lib/internal-api.ts`: Client Component lỡ import thì build báo lỗi (đã thử). Vitest trỏ `server-only` về file rỗng (`web/src/test/server-only-stub.ts`).
+- [x] **Form có ô mật khẩu gửi `method="post"`** (login, register): khi JS chưa chạy, trình duyệt không gắn mật khẩu lên URL. POST về `/login?next=...` khi tắt JS trả 200 và render lại form (Next bỏ qua body vì không có header Server Action), không 500, không log mật khẩu. Test đọc mã nguồn bắt form mới có ô mật khẩu cũng phải có `method="post"`.
+- [x] **Dev qua IP LAN**: `allowedDevOrigins` đọc từ biến tuỳ chọn `DEV_ALLOWED_ORIGINS` (tách dấu phẩy, không ghi cứng IP), ghi trong `web/.env.example` và `web/README.md`.
+- [x] **Vùng bấm 44px ở 375px**: nút "Đăng nhập" / "Đăng ký" dùng `TOUCH_TARGET`; link "Đăng ký" / "Đăng nhập" trong câu dùng `inline-flex` + `TOUCH_MIN` (đo bằng Playwright: nút 44px, link cao 44px, không cuộn ngang).
+
 
 ### Luồng xử lý
 

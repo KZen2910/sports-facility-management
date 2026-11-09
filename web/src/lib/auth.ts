@@ -1,13 +1,15 @@
+import "server-only";
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { isCurrentUser, type CurrentUser } from "@/features/auth/types";
 import { ApiError, TOO_MANY_REQUESTS } from "./api";
+import { resolveApiUrl } from "./env-config";
 import { internalApiHeaders } from "./internal-api";
 import { ACCESS_TOKEN_COOKIE } from "./session-cookie";
 
 // Chỉ dùng ở server (layout, page). Trình duyệt gọi /api/auth/me qua hook useMe.
 
-const apiUrl = (process.env.API_URL ?? "http://localhost:5000").replace(/\/+$/, "");
+const apiUrl = resolveApiUrl(process.env);
 
 /**
  * Người đang đăng nhập, hỏi thẳng API (không tự giải mã token: API kiểm tra chữ ký, hạn
