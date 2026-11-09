@@ -20,7 +20,10 @@ type Options<F extends string> = {
   fieldCodes?: Partial<Record<string, F>>;
 };
 
-/** Đọc `details` của lỗi 400 (`[{ field, message }]`), chỉ giữ các ô có trên form. */
+/**
+ * Đọc `details` dạng `[{ field, message }]` (400 BAD_REQUEST, 422 PRICE_OUTSIDE_OPENING_HOURS...),
+ * chỉ giữ các ô có trên form. `details` dạng khác (object, thiếu) → mảng rỗng.
+ */
 export function parseFieldErrors<F extends string>(
   details: unknown,
   fields: readonly F[],
@@ -48,11 +51,10 @@ export function toFormError<F extends string>(
     const message = messages[error.code];
     if (field && message) return { fieldErrors: [{ field, message }], banner: null };
 
-    if (error.code === "BAD_REQUEST") {
-      // Câu trong details trùng câu của schema form (BR-13), đều là tiếng Việt.
-      const fieldErrors = parseFieldErrors(error.details, fields);
-      if (fieldErrors.length > 0) return { fieldErrors, banner: null };
-    }
+    // Mọi mã lỗi có `details` theo ô (design pricing 4): câu trong details là tiếng Việt, trùng
+    // câu của schema form (400) hoặc câu nghiệp vụ của API (422). Không khớp ô nào → thông báo chung.
+    const fieldErrors = parseFieldErrors(error.details, fields);
+    if (fieldErrors.length > 0) return { fieldErrors, banner: null };
   }
   return { fieldErrors: [], banner: getErrorMessage(error, messages) };
 }

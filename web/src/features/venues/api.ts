@@ -23,7 +23,13 @@ import type {
 
 type DataResponse<T> = { data: T };
 
-export type VenueListParams = { q: string; status: VenueStatusFilter; page: number };
+export type VenueListParams = {
+  q: string;
+  status: VenueStatusFilter;
+  page: number;
+  /** Mặc định 20; ô chọn cụm sân của trang bảng giá lấy 50 (pricing TL-1). */
+  pageSize?: number;
+};
 
 export const adminKeys = {
   all: ["admin"] as const,
@@ -38,7 +44,7 @@ export const adminKeys = {
  * Gọi API quản trị. Phiên hết hạn giữa chừng (401) → chuyển /login?next=<trang đang mở> (TC-223),
  * vẫn ném lỗi để màn hình không hiện dữ liệu cũ như thể đã lưu.
  */
-async function adminFetch<T>(path: string, options?: ApiFetchOptions): Promise<T> {
+export async function adminFetch<T>(path: string, options?: ApiFetchOptions): Promise<T> {
   try {
     return await apiFetch<T>(path, options);
   } catch (error) {
@@ -63,7 +69,7 @@ export function useVenueList(params: VenueListParams) {
       const search = new URLSearchParams({
         status: params.status,
         page: String(params.page),
-        pageSize: String(PAGE_SIZE),
+        pageSize: String(params.pageSize ?? PAGE_SIZE),
       });
       if (params.q) search.set("q", params.q);
       return adminFetch<Paginated<VenueListItem>>(`/api/admin/venues?${search}`, { signal });
