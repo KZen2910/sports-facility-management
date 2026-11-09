@@ -444,7 +444,7 @@ Không có màn hình nào thuộc **5 màn hình chính cần Figma**; dựng t
 - [x] FE-1 Thêm shadcn `checkbox`; `formatPricePerHour` trong `lib/format.ts` + test
 - [x] FE-2 `lib/validation/pricing.ts` (`ruleSchema`, `saveDaySchema`, `makeDayRulesFormSchema(open, close)`, copy schemas) + `pricing.parity.test.ts`
 - [x] FE-3 `features/pricing/days.ts`, `coverage.ts`, `nav.ts` (URL `venueId`, `courtId`, `day`) + test Vitest (coverage cùng bộ ca với API)
-- [x] FE-4 `types.ts`, `api.ts` (hook query / mutation, query key), `errors.ts` (`PRICING_ERROR_MESSAGES`, `pricingErrorMessage(code, context)` chọn câu `PRICE_SOURCE_EMPTY` theo dialog, `SERVER_BUSY`); `toFormError` đọc `details` của mọi mã lỗi + test (cả hai câu `PRICE_SOURCE_EMPTY`)
+- [x] FE-4 `types.ts`, `api.ts` (hook query / mutation, query key), `errors.ts` (`PRICING_ERROR_MESSAGES`, `pricingErrorMessage(code, context)` chọn câu `PRICE_SOURCE_EMPTY` theo dialog, `SERVER_BUSY`); `toFormError` đọc `details` của mã trong danh sách cho phép (`BAD_REQUEST`, `PRICE_OUTSIDE_OPENING_HOURS` – mục 10) + test (cả hai câu `PRICE_SOURCE_EMPTY`)
 - [x] FE-5 `nav-items.ts`: bật "Bảng giá" (AC-01.7) + sửa test; `app/admin/pricing/page.tsx` gọi `requireArea("/admin/pricing")` đầu tiên
 - [x] FE-6 `pricing-page.tsx` + `court-picker.tsx`: chọn cụm / sân con trên URL, tự chọn mặc định, 4 trạng thái (chưa có cụm, chưa có sân con, lỗi + Thử lại, 404)
 - [x] FE-7 `week-view.tsx` + `day-card.tsx`: tab theo ngày ở 375px / lưới 7 thẻ ≥ 1024px, khoảng chưa có giá, nhãn "Ngoài giờ mở cửa", chú thích sân ngừng nhận đơn, trạng thái "Sân con chưa có bảng giá"
@@ -498,3 +498,21 @@ Code đã làm khác bản thiết kế được duyệt ở các điểm sau; c
 | P2028 / 1205 | Không nêu (rơi vào 500 `INTERNAL_ERROR`) | 503 `SERVER_BUSY`, log gọn không tham số | Hệ thống bận không phải lỗi code; client thử lại được (code review Nên sửa 1, bảo mật M1) |
 | `overlaps` | Generic `<T extends number \| Date>` | Hai overload (số × 4, `Date` × 4) | Chặn trộn kiểu lúc biên dịch (gợi ý 5) |
 | id từ `$queryRaw` | `Number(...)` rải rác khi so sánh | Kiểu thô `number \| bigint`, đổi sang `number` ngay sau truy vấn | Kiểu đúng, phần còn lại chỉ dùng `number` (gợi ý 8) |
+
+### Phía web (`web/`)
+
+| Điểm | Thiết kế ban đầu | Code hiện tại | Lý do |
+| --- | --- | --- | --- |
+| Chọn câu lỗi | `pricingErrorMessage(code, context)`, context `"copy-days" \| "copy-courts" \| "day-editor"` | `pricingErrorMessage(error, context)` nhận cả lỗi (không chỉ mã), thêm context `"load"` cho trạng thái tải lỗi | Một hàm cho mọi chỗ hiện lỗi, kể cả lỗi mạng / `SERVER_BUSY` khi tải |
+| Bảng câu lỗi | 2.10 | Thêm khoá `VENUE_NOT_FOUND` ("Không tìm thấy cụm sân") | `venueId` sai trên URL (TC-135). `SERVER_BUSY` có ở cả bảng chung `lib/error-messages.ts` để màn hình cụm sân cũng hiện "Hệ thống đang bận, vui lòng thử lại" |
+| `details` lên ô nhập | `toFormError` đọc `details` của mọi mã lỗi | Chỉ mã trong `FIELD_DETAIL_CODES` (`BAD_REQUEST`, `PRICE_OUTSIDE_OPENING_HOURS`); mã khác → thông báo chung | Review bảo mật L3, gợi ý 11. Venues chỉ dùng `details` dạng ô với `BAD_REQUEST`; `HOURS_CONFLICT_BOOKINGS` (`{ count }`) xử lý riêng |
+| Gọi API admin | Không nêu | `adminFetch` của `features/venues/api.ts` được export và dùng lại trong `features/pricing/api.ts` | Một chỗ chuyển `/login` khi phiên hết |
+| Chi tiết cụm | `useVenue(id)` | `useVenue(id, enabled)` | Chưa có cụm (danh sách rỗng / đang tải) thì không gọi API |
+| Chọn cụm / sân trên URL | Trong trang | Hook `useCourtSelection(state, navigate)` (`features/pricing/use-court-selection.ts`) | Code review Nên sửa 3: tách logic chọn + báo "Không tìm thấy …" khỏi phần hiển thị |
+| Lưới 7 ngày ≥ 1024px | `grid-cols-7` hoặc 4 + 3 | Luôn 4 + 3 cột (`lg:grid-cols-4`) | 7 cột quá hẹp cho danh sách khung và nút ở 1024–1280px |
+| "Hiện sân ở cụm khác" | Công tắc (switch) | Checkbox + label, cao ≥ 44px | Dự án chưa có component Switch của shadcn; checkbox đủ nghĩa bật / tắt và dùng được bàn phím |
+| Ô chọn cụm > 50 cụm (TL-1) | Có thêm ô tìm (`q`) khi `meta.total > 50` | **Chưa làm**: chỉ 50 cụm đầu; cụm trên URL nằm ngoài 50 cụm đầu vẫn được tin và thêm vào ô chọn | Dữ liệu bản 1 ít cụm; làm khi có nhu cầu thật |
+| Tải bảng giá | Không nêu | `staleTime: 0` cho bảng giá và danh sách sân đích | Giờ mở cửa / trạng thái có thể vừa đổi ở trang cụm sân |
+| Lỗi copy | "Lỗi 422 → hiện danh sách câu trong `details`" | Danh sách câu (`ErrorList`, `components/feedback/`) hiện **trong dialog**, không dùng toast | Người dùng đọc được từng sân / khung bị lỗi và sửa lựa chọn ngay |
+| Giờ mở cửa vừa đổi | Không nêu | Lỗi `PRICE_OUTSIDE_OPENING_HOURS` / `COURT_NOT_FOUND` khi lưu / sao chép → tải lại bảng giá và danh sách sân đích; nội dung đang sửa trong dialog giữ nguyên. Dialog sao chép chỉ gửi sân `fitsOpeningHours` và bỏ chọn sân trở nên không hợp lệ sau khi tải lại | BUG-01, gợi ý 9 |
+| Thành phần dùng chung | `EmptyState`, `ConfirmDialog` trong `features/venues` | `ErrorList`, `ConfirmDialog`, `EmptyState` ở `web/src/components/feedback/` | Gợi ý 10: dùng chung giữa cụm sân và bảng giá |

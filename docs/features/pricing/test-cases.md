@@ -213,6 +213,7 @@ Thư mục **Admin – Bảng giá** trong `docs/api/sports-facility.postman_col
 ## Bug (lần chạy 2026-11-09)
 
 ### BUG-01 – Sau lỗi 422 `PRICE_OUTSIDE_OPENING_HOURS`, dialog và trang vẫn giữ giờ mở cửa cũ (Thấp)
+- **Trạng thái:** Đã sửa – chờ kiểm lại (commit `1911106`). Lỗi `PRICE_OUTSIDE_OPENING_HOURS` / `COURT_NOT_FOUND` của lưu ngày, áp dụng ngày, sao chép sân → invalidate bảng giá + danh sách sân đích (`isStaleDataError`, `features/pricing/errors.ts`). Dev thử lại 375px (Playwright, `next start -p 3800` + API `PORT=5200`): sau 422, mô tả dialog đổi thành "Giờ mở cửa 07:00 – 22:00", giá đang sửa giữ nguyên, ô bắt đầu chỉ còn mốc 07:00–21:30 (cộng giá trị đang chọn); đóng dialog → đầu trang "Giờ mở cửa 07:00 – 22:00", thẻ ngày có nhãn "Ngoài giờ mở cửa". Đã chạy lại `npm run db:seed`.
 - **TC liên quan:** TC-141 (vẫn Pass vì câu lỗi đúng ô), TC-138.
 - **File:** `web/src/features/pricing/components/day-editor-dialog.tsx` (`onError` của `save.mutate`), `web/src/features/pricing/api.ts` (`useSaveDay` không làm mới bảng giá khi lỗi).
 - **Bước tái hiện:** admin mở `/admin/pricing?venueId=2&courtId=6`, bấm "Sửa Thứ 2" (khung `06:00–17:00`, `17:00–23:00`); trong lúc dialog mở, đổi giờ cụm thành `07:00–22:00` (admin khác, hoặc `PUT /api/admin/venues/2` với `confirmOutsideHours: true`) mà tab này không mất focus; sửa giá, bấm "Lưu"; đóng dialog (Bỏ thay đổi).
@@ -221,6 +222,7 @@ Thư mục **Admin – Bảng giá** trong `docs/api/sports-facility.postman_col
 - **Gợi ý:** khi lỗi `PRICE_OUTSIDE_OPENING_HOURS` (và `COURT_NOT_FOUND`), `invalidateQueries(pricingKeys.table(courtId))`.
 
 ### BUG-02 – Dialog "Sao chép sang sân khác": vùng chạm của ô chọn sân đích nhỏ hơn 44px (Thấp)
+- **Trạng thái:** Đã sửa – chờ kiểm lại (commit `358c95d`). Cả dòng (tên + mô tả) là `label` của checkbox, `TOUCH_MIN`; tên đọc qua `aria-labelledby`, mô tả qua `aria-describedby`. Dev thử lại 375px: dòng cao 60–76px, rộng 341px, chạm dòng mô tả / phần trống bên phải đều đổi `aria-checked`; dòng "Ngoài giờ mở cửa của cụm" chạm không chọn được; trang không cuộn ngang.
 - **TC liên quan:** TC-146 (Fail).
 - **File:** `web/src/features/pricing/components/copy-courts-dialog.tsx` (component dòng sân đích, khoảng dòng 270–290).
 - **Bước tái hiện:** màn 375px, mở `/admin/pricing?venueId=2&courtId=6`, bấm "Sao chép sang sân khác"; chạm vào dòng mô tả "Đã có bảng giá" dưới tên "Sân 1", hoặc phần trống bên phải dòng.
