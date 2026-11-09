@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-11-09) | `design.md`: 5 route `/api/admin/courts/:id/price-rules...`, không migration, `calcPriceFromRules` (hàm thuần) thay `calcPrice`, khoá dòng `courts` cho mọi lệnh ghi giá, sửa seed theo giờ mở cửa; ADR-0005 (đề xuất); câu hỏi TL-1..TL-9 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Lộ trình bước 3 không vẽ Figma |
 | 4 | QA – viết test case | Xong | 2026-11-09; 114 TC (32 Unit, 59 API, 23 Thủ công), 3efe37c; Q-QA-01..07 chốt theo đề xuất (7c4226f, 4cce1c1) |
-| 5 | Backend | Đang làm | |
-| 6 | Frontend | | |
+| 5 | Backend | Xong | 2026-11-09; BE-1..BE-12 + BE-3b, commit caa603a..889ec77; không migration; api lint + typecheck + 756/756 test pass; test đồng thời 0 lần retry deadlock |
+| 6 | Frontend | Đang làm | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
