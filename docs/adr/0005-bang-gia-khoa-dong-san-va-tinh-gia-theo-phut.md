@@ -31,6 +31,10 @@ Bảng `price_rules` lưu các khung giá `[start_time, end_time)` theo sân con
   - Thứ tự khoá chung cho mọi transaction: `courts` (id tăng dần) trước, `venues` / `sports` `FOR SHARE` (id tăng dần) sau. Không đường nào giữ `venues` / `sports` rồi xin `courts`.
   - Xoá `price_rules` **theo khoá chính** (đọc `id` sau câu khoá rồi `DELETE ... WHERE id IN (...)`), không xoá theo `(court_id, day_of_week)`: xoá theo index không duy nhất lấy gap lock lan sang khe của **sân khác**, hai sân chưa có khung cùng `INSERT` vào một khe sẽ deadlock dù đã khoá dòng `courts`.
   - Lưới an toàn: các route ghi bảng giá chạy trong `withDeadlockRetry` – gặp 1213 (P2034) thì chạy lại cả transaction, tối đa 3 lần, chờ ngẫu nhiên 20–80 ms; hết lượt → 503 `SERVER_BUSY`. Retry không thay cho thứ tự khoá: test song song kỳ vọng 0 lần thử lại.
+- **Thời gian chờ khoá và giữ khoá** (cập nhật 2026-11-09 sau code review / review bảo mật; chi tiết design 2.12 (4)):
+  - Mọi kết nối của app đặt `innodb_lock_wait_timeout = 5` giây; mọi transaction có khoá dòng (ghi bảng giá, đặt sân, sửa sân con, sửa cụm) dùng `timeout` 10 giây, `maxWait` 2 giây. Chờ khoá quá lâu thì MySQL huỷ câu đang chờ (1205) trước khi Prisma cắt transaction (P2028), kết nối về pool ngay.
+  - 1205 và P2028 → 503 `SERVER_BUSY`, không thử lại tự động (kể cả đặt sân).
+  - Lệnh ghi lớn giữ khoá càng ngắn càng tốt: copy-courts đọc nguồn và dựng dữ liệu ghi trước transaction (sau khoá đọc lại, đổi thì dùng bản sau khoá), ghi bằng `INSERT` nhiều dòng có tham số chia lô 2.000 dòng. Ngưỡng: sao chép tối đa (16.800 dòng) dưới một nửa thời gian chờ khoá (2,5 giây), có test.
 - **Ghi:** thay thế cả ngày (hoặc cả 7 ngày khi sao chép sang sân khác), tất cả hoặc không.
 - **Đặt sân:** không khoá thêm gì. Đặt sân đã giữ `FOR UPDATE OF c`; đọc `price_rules` **sau** câu khoá trong cùng transaction. InnoDB (REPEATABLE READ) chỉ tạo snapshot ở lần đọc thường đầu tiên, tức là sau khi đã có khoá, nên đơn luôn thấy bảng giá đã commit mới nhất. Điều kiện: câu khoá phải là câu đầu tiên của transaction đặt sân (ghi chú trong code).
 - **Tính giá:** phương án 1, viết thành hàm thuần (không đụng DB) có unit test; ngày tính giá là ngày của giờ bắt đầu theo giờ Việt Nam; không tách đơn qua nửa đêm (đơn vượt `24:00` sẽ thiếu phút được phủ → `NO_PRICE_RULE`).
@@ -40,4 +44,5 @@ Bảng `price_rules` lưu các khung giá `[start_time, end_time)` theo sân con
 - Đơn tạo trước khi lưu giá commit → giá cũ; sau → giá mới. Đơn đã tạo giữ `total_price` (BR-08).
 - Thêm đường ghi `price_rules` mới về sau (import, API khác) phải theo cùng quy tắc khoá, cùng thứ tự khoá và xoá theo khoá chính; seed là ngoại lệ (chạy một mình).
 - Có thêm helper dùng chung `withDeadlockRetry` / `isDeadlock`; bước sau muốn áp cho đặt sân thì quyết định riêng ở bước đó.
+- Thêm đường ghi lớn mới (import bảng giá, sinh đơn định kỳ nhiều tuần) phải giữ khoá dưới `LOCK_WAIT_TIMEOUT_SECONDS`, nếu không các đơn đặt cùng sân sẽ nhận 503. Đổi `LOCK_WAIT_TIMEOUT_SECONDS` thì giữ `timeout` của transaction lớn hơn nó.
 - Bước 4 (hiển thị khoảng "không nhận đặt"), bước 5, bước 7 (từng buổi định kỳ) dùng lại cùng hàm tính giá và hàm tìm khoảng trống.

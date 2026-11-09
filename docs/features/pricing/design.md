@@ -165,12 +165,13 @@ total === null → throw unprocessable("NO_PRICE_RULE", "Sân chưa có giá cho
 ### 2.7 `POST /api/admin/courts/:id/price-rules/copy-courts` (US-04, BR-13)
 
 - **Body:** `{ targetCourtIds: [6, 7] }`.
+- **Trước transaction** (cập nhật sau review, mục 10): đọc bảng giá nguồn (đọc thường, không khoá) và dựng sẵn danh sách dòng cần ghi (khung nguồn × đích). Đây chỉ là **bản nháp** để rút ngắn thời gian giữ khoá; mọi quyết định dựa trên bản đọc sau khoá ở bước 3.
 - **Xử lý** (một transaction):
-  1. Khoá **sân nguồn + mọi sân đích** trong một câu, theo `id` tăng dần: `SELECT id, venue_id, sport_id FROM courts WHERE id IN (...) ORDER BY id FOR UPDATE` (không JOIN để thứ tự khoá chắc chắn theo khoá chính). Rồi `SELECT id, name, open_time, close_time FROM venues WHERE id IN (...) ORDER BY id FOR SHARE`. Thứ tự "mọi `courts` theo id → mọi `venues` theo id" là bắt buộc (2.12).
+  1. Khoá **sân nguồn + mọi sân đích** trong một câu, theo `id` tăng dần: `SELECT id, name, venue_id, sport_id FROM courts WHERE id IN (...) ORDER BY id FOR UPDATE` (không JOIN để thứ tự khoá chắc chắn theo khoá chính). Kiểm tra bước 2, **rồi** mới `SELECT id, name, open_time, close_time FROM venues WHERE id IN (<cụm của các sân đích>) ORDER BY id FOR SHARE` – chỉ khoá cụm **đích** (cụm nguồn không tham gia kiểm tra, Q-QA-07). Thứ tự "mọi `courts` theo id → mọi `venues` theo id" là bắt buộc (2.12).
   2. Không có sân nguồn → 404 `COURT_NOT_FOUND`. Thiếu sân đích nào, hoặc đích chứa chính sân nguồn → 422 `INVALID_TARGET_COURT` "Danh sách sân con không hợp lệ, vui lòng tải lại". Đích khác môn → 422 `SPORT_MISMATCH` "Chỉ sao chép được sang sân con cùng môn" (AC-04.2).
-  3. Khung của sân nguồn rỗng → 422 `PRICE_SOURCE_EMPTY` "Sân con chưa có bảng giá để sao chép".
+  3. Đọc lại khung của sân nguồn **sau khoá** (lần đọc thường đầu tiên của transaction nên thấy bản đã commit mới nhất). Rỗng → 422 `PRICE_SOURCE_EMPTY` "Sân con chưa có bảng giá để sao chép". Khác bản nháp (id, ngày, giờ, giá hoặc thứ tự) → dựng lại dữ liệu ghi từ bản sau khoá; giống → dùng bản nháp.
   4. Với **mọi** đích, mọi khung nguồn phải nằm trong giờ mở cửa của cụm đích; gom tất cả lỗi → 422 `PRICE_OUTSIDE_OPENING_HOURS`, `message` = câu đầu tiên, `details: [{ field: "targetCourtIds", message: "Sân 5 (Cụm XYZ): khung 05:00 – 06:00 nằm ngoài giờ mở cửa" }, ...]` – không sao chép đích nào (AC-04.3). **Chỉ kiểm giờ mở cửa của cụm đích** (Q-QA-07): khung nguồn nằm ngoài giờ cụm nguồn (ví dụ `05:00–06:00` khi cụm nguồn mở `06:00`) vẫn sao chép được sang cụm đích mở từ `05:00`. Khác copy-days (2.5, TL-8) vì ở đó ngày đích dùng chung giờ mở cửa với nguồn.
-  5. Xoá theo khoá chính mọi khung của các sân đích (đọc id trước, như 2.4 bước 3) + một `createMany` (khung nguồn × đích, tối đa 50 × 7 × 48 dòng).
+  5. Xoá theo khoá chính mọi khung của các sân đích (đọc id trước, như 2.4 bước 3) + ghi khung nguồn × đích (tối đa 50 × 7 × 48 = 16.800 dòng), **chia lô 2.000 dòng** (2.000 × 5 cột = 10.000 tham số mỗi câu, dưới giới hạn 65.535 placeholder của MySQL). Ghi bằng `INSERT ... VALUES (...), (...)` có tham số (`Prisma.sql` / `Prisma.join`, không ghép chuỗi) thay cho `createMany`: 16.800 dòng qua `createMany` + driver adapter mất ~2,4 giây giữ khoá, câu INSERT thô ~0,5 giây. Áp dụng cho mọi lệnh ghi `price_rules` (2.4, 2.5, 2.7).
 - **200:** `{ data: { courtCount: 2, ruleCount: 22 } }` → toast "Đã sao chép bảng giá sang 2 sân" (AC-04.1).
 
 ### 2.8 Luồng lưu cả ngày – khoá cùng dòng với đặt sân
@@ -244,7 +245,7 @@ sequenceDiagram
 | 404 | `COURT_NOT_FOUND` | Sân con không có (AC-02.7) | "Không tìm thấy sân con" |
 | 422 | `PRICE_OUTSIDE_OPENING_HOURS` | Khung ngoài giờ mở cửa của cụm (đích) (AC-02.5, AC-04.3) | Câu trong `details` (dưới khung lỗi / trong hộp thoại sao chép) |
 | 422 | `PRICE_SOURCE_EMPTY` | Ngày / sân nguồn chưa có khung (AC-03.3). Một mã cho cả hai route (Q-QA-02) | Web chọn theo dialog: copy-days → "Ngày này chưa có khung giá để sao chép"; copy-courts → "Sân con chưa có bảng giá để sao chép" |
-| 503 | `SERVER_BUSY` | Hết 3 lần thử lại do deadlock (2.12, đường lui, không mong đợi xảy ra) | "Hệ thống đang bận, vui lòng thử lại" |
+| 503 | `SERVER_BUSY` | Hết 3 lần thử lại do deadlock (2.12, đường lui, không mong đợi xảy ra); chờ khoá dòng quá `innodb_lock_wait_timeout` (MySQL 1205) hoặc transaction quá `timeout` / `maxWait` (Prisma P2028) – áp dụng cho **mọi** route, kể cả `POST /api/bookings` (2.12 (4)) | "Hệ thống đang bận, vui lòng thử lại" |
 | 422 | `INVALID_TARGET_COURT` | Sân đích không tồn tại / là sân nguồn | "Danh sách sân con không hợp lệ, vui lòng tải lại" |
 | 422 | `SPORT_MISMATCH` | Sân đích khác môn (AC-04.2) | "Chỉ sao chép được sang sân con cùng môn" |
 | 422 | `NO_PRICE_RULE` | **(đặt sân)** có phút của đơn chưa có giá (AC-05.5) | "Sân chưa có giá cho khung giờ này" |
@@ -261,7 +262,7 @@ api/src/modules/pricing/
   pricing.calc.test.ts · pricing.schema.test.ts · pricing.int.test.ts · pricing.concurrency.int.test.ts
 ```
 - Tận dụng: `idParamSchema` (`lib/commonSchemas.ts`), `validate(schema, "params")`, `hhmmToMinutes`, `toVietnamParts`, `diffMinutes`, `isBookable` / `toCourtItem` (`court.policy.ts`), `AppError` helpers (`unprocessable`, `notFound` – thêm `AppError(404, "COURT_NOT_FOUND", …)` như module `courts`).
-- `utils/time.ts`: `overlaps` thành generic `<T extends number | Date>` để dùng cho cả phút (khung giá) và `Date` (đơn); test cũ giữ nguyên, thêm ca số phút. Không viết lại phép so sánh chồng nhau ở chỗ khác.
+- `utils/time.ts`: `overlaps` có **hai overload** (4 tham số `number`, hoặc 4 tham số `Date`) để dùng cho cả phút (khung giá) và `Date` (đơn); trộn số với `Date` là lỗi biên dịch (bản đầu dùng generic `<T extends number | Date>`, đổi sau review). Test cũ giữ nguyên, thêm ca số phút. Không viết lại phép so sánh chồng nhau ở chỗ khác.
 - Helper `formatRange(start, end)` → `"06:00 – 17:00"` trong `pricing.calc.ts` để ghép câu lỗi tiếng Việt.
 
 ### 2.12 Thứ tự khoá và deadlock (Q-QA-06)
@@ -284,11 +285,19 @@ Không transaction nào giữ khoá `venues` / `sports` rồi xin khoá `courts`
 **(2) Không để `price_rules` sinh gap lock:** `DELETE ... WHERE court_id = ? AND day_of_week = ?` trên index không duy nhất ở REPEATABLE READ lấy **gap lock** tới bản ghi kế tiếp, mà bản ghi đó có thể thuộc **sân khác**. Hai transaction ghi giá cho hai sân **khác nhau** đang chưa có khung (ví dụ copy-courts sang sân 4 và lưu ngày cho sân 6, khung kế tiếp thuộc sân 7) cùng giữ gap lock trên một khe rồi cùng `INSERT` vào khe đó → deadlock 1213, khoá dòng `courts` không ngăn được. Vì vậy mọi lệnh xoá `price_rules` làm theo **khoá chính**: đọc thường lấy `id` (an toàn vì đã giữ khoá dòng sân, không ai khác ghi giá sân này; snapshot tạo sau câu khoá) → `DELETE ... WHERE id IN (...)` (chỉ khoá đúng các dòng đó) → `INSERT`. Không còn ai lấy gap lock trên `price_rules` (đặt sân và GET chỉ đọc thường), nên `INSERT` của các sân khác nhau không chặn nhau. Khoá kiểm khoá ngoại khi `INSERT` (S trên dòng `courts` cha) rơi vào dòng mình đã giữ X.
 
 **(3) Lưới an toàn – thử lại có giới hạn:** (1) và (2) loại bỏ mọi vòng chờ đã biết, nhưng không chứng minh được tuyệt đối với InnoDB (kế hoạch truy vấn, purge bản ghi đã xoá, đường ghi mới sau này). Nên 3 route ghi của pricing bọc transaction bằng `withDeadlockRetry`:
-- `api/src/lib/transaction.ts`: `withDeadlockRetry<T>(run: () => Promise<T>, maxAttempts = 3)`; `run` mở `prisma.$transaction` mới mỗi lần (thử lại **cả transaction** từ câu khoá, không thử lại từng câu).
+- `api/src/lib/transaction.ts`: `withDeadlockRetry<T>(run: () => Promise<T>, { label, maxAttempts = 3 })`; `label` (ví dụ `"pricing.copyToCourts"`) chỉ để ghi log; `run` mở `prisma.$transaction` mới mỗi lần (thử lại **cả transaction** từ câu khoá, không thử lại từng câu).
+- Bộ đếm số lần thử lại (`getDeadlockRetryCount` / `resetDeadlockRetryCount`) **chỉ phục vụ test** đồng thời (kỳ vọng 0); code chạy thật không đọc giá trị này.
 - Nhận diện deadlock bằng `isDeadlock(err)` trong `lib/prismaErrors.ts` (cạnh `isUniqueViolation`): Prisma `P2034` hoặc mã MySQL gốc `1213` / `ER_LOCK_DEADLOCK` trong lỗi của driver adapter (BE viết test đơn vị với lỗi thật lấy từ một deadlock dựng tay). Chỉ thử lại deadlock; **không** thử lại `1205` (lock wait timeout), `AppError` hay lỗi khác.
 - Chờ ngẫu nhiên 20–80 ms trước lần thử lại; ghi log cảnh báo (tên route, lần thử, không ghi body).
 - Hết 3 lần vẫn deadlock → 503 `SERVER_BUSY` "Hệ thống đang bận, vui lòng thử lại". Mã này chỉ là đường lui; QA vẫn coi 503 trong TC-104 là Fail.
 - Không bọc `POST /api/bookings` ở chức năng này: theo bảng (1) đặt sân không thể nằm trong vòng chờ với các route pricing; thêm retry cho đặt sân là thay đổi hành vi bước 5, để quyết định ở đó nếu cần.
+
+**(4) Chờ khoá quá lâu và thời gian transaction (cập nhật sau review, mục 10):** deadlock đã được loại trừ, nhưng một lệnh vẫn có thể phải **chờ** khoá dòng sân lâu (ví dụ đặt sân vào đúng sân đang được sao chép 16.800 dòng). Quy tắc:
+- `innodb_lock_wait_timeout = 5` giây cho mọi kết nối của app (`initSql` trong `lib/prisma.ts`, hằng `LOCK_WAIT_TIMEOUT_SECONDS`; mặc định MySQL là 50 giây).
+- Mọi transaction có khoá dòng – ghi bảng giá, **đặt sân**, sửa sân con, sửa cụm – dùng `LOCKING_TX_OPTIONS = { maxWait: 2_000, timeout: 10_000 }` (pricing trước đây `{ maxWait: 5_000, timeout: 15_000 }`, đặt sân / sân con / cụm dùng mặc định `{ 2_000, 5_000 }`).
+- Lý do `timeout` (10 giây) > chờ khoá (5 giây) + thời gian làm việc (sao chép tối đa đo được ~1–1,3 giây): chờ quá lâu thì **MySQL** huỷ câu đang chờ và trả 1205, transaction rollback và kết nối về pool ngay. Nếu ngược lại (Prisma cắt transaction trước, P2028) thì câu đang chờ vẫn treo trên kết nối tới khi MySQL tự hết hạn, chiếm một trong 10 kết nối của pool. Với đặt sân trước đây, mặc định 5 giây của Prisma < 50 giây của MySQL → luôn rơi vào trường hợp xấu đó và trả 500.
+- 1205 và P2028 → `errorHandler` trả 503 `SERVER_BUSY` (không lộ chi tiết, log một dòng: lý do + method + path, không có message gốc / tham số). **Không** thử lại tự động (kể cả đặt sân): chờ thêm một lượt 5 giây nữa chỉ làm request treo lâu hơn; người dùng bấm lại.
+- Ngưỡng hiệu năng (L1): copy-courts tải tối đa phải xong dưới **2,5 giây** = một nửa thời gian chờ khoá, để đơn đặt sân chờ sau nó không bao giờ chạm 1205 (`pricing.load.int.test.ts`, kèm một đơn đặt song song → 201).
 - Test (BE-8): copy-courts song song tập đích giao nhau **và** sang các sân chưa có khung (khe trống liền nhau), lưu ngày cho hai sân khác nhau chưa có khung, copy-courts + đặt sân + sửa giờ mở cửa cụm cùng lúc – 10 vòng, không có 500 / 503, và đếm số lần `withDeadlockRetry` phải thử lại (kỳ vọng 0; > 0 thì báo bug để xem lại thứ tự khoá, retry chỉ che chứ không phải lời giải).
 
 ## 3. Database
@@ -410,8 +419,9 @@ Không có màn hình nào thuộc **5 màn hình chính cần Figma**; dựng t
 | Dữ liệu cũ lỡ chồng nhau | `calcPriceFromRules` quét bằng con trỏ, không tính một phút hai lần; GET vẫn hiển thị; lưu lại ngày sẽ bị Zod chặn cho tới khi sửa |
 | Seed để lại khoảng trống → demo đặt sân lỗi `NO_PRICE_RULE` | Seed sinh khung theo giờ mở cửa từng cụm và tự kiểm `findGaps` (mục 3) |
 | Phân quyền | Router-level `requireAuth` + `requireRole(ADMIN)`; test 401 / 403 (CUSTOMER, STAFF) cho cả 5 route, dữ liệu không đổi |
-| Đổi `overlaps` thành generic làm hỏng chỗ dùng cũ | Test `time.test.ts` giữ nguyên + thêm ca số; typecheck |
-| Payload sao chép lớn (50 × 7 × 48 = 16.800 dòng) | Một `createMany`; giới hạn 50 đích ở Zod; `express.json` 100kb không ảnh hưởng (body chỉ chứa id) |
+| Đổi `overlaps` (overload số / `Date`) làm hỏng chỗ dùng cũ | Test `time.test.ts` giữ nguyên + thêm ca số + ca `@ts-expect-error` trộn kiểu; typecheck |
+| Payload sao chép lớn (50 × 7 × 48 = 16.800 dòng) giữ khoá lâu | Dựng dữ liệu trước transaction; INSERT có tham số chia lô 2.000 dòng; giới hạn 50 đích ở Zod; `express.json` 100kb không ảnh hưởng (body chỉ chứa id). Test tải tối đa < 2,5 giây (2.12 (4)) |
+| Chờ khoá dòng sân quá lâu (đơn đặt / lưu giá xếp sau lệnh sao chép lớn) | Lock wait 5 giây < `timeout` transaction 10 giây; 1205 / P2028 → 503 `SERVER_BUSY`, không 500 (2.12 (4)) |
 
 ## 6. Danh sách task
 
@@ -445,7 +455,7 @@ Không có màn hình nào thuộc **5 màn hình chính cần Figma**; dựng t
 
 ## 7. Quyết định kiến trúc
 
-- [ADR-0005 – Bảng giá: ghi dưới khoá dòng sân, thay thế cả ngày, tính giá theo phút qua nhiều khung](../../adr/0005-bang-gia-khoa-dong-san-va-tinh-gia-theo-phut.md) (mới, chờ duyệt)
+- [ADR-0005 – Bảng giá: ghi dưới khoá dòng sân, thay thế cả ngày, tính giá theo phút qua nhiều khung](../../adr/0005-bang-gia-khoa-dong-san-va-tinh-gia-theo-phut.md) (đã chấp nhận 2026-11-09; cập nhật thời gian chờ khoá sau review)
 - Dùng lại: [ADR-0001](../../adr/0001-chong-dat-trung-bang-khoa-dong.md) (khoá dòng sân), [ADR-0003](../../adr/0003-ngung-hoat-dong-thay-vi-xoa.md) (sân ngừng vẫn sửa giá được), [ADR-0004](../../adr/0004-gio-trong-ngay-hhmm-va-2400.md) (`24:00`)
 
 ## 8. Câu hỏi mở của Tech Lead
@@ -473,3 +483,18 @@ Mỗi câu kèm đề xuất; không có ý kiến khác thì làm theo đề xu
 | Q-QA-05 | Cảnh báo khi đóng dialog + `beforeunload`; không chặn Back | mục 4, FE-8 |
 | Q-QA-06 | Deadlock không chấp nhận: thứ tự khoá chung, xoá `price_rules` theo khoá chính, `withDeadlockRetry` 3 lần làm lưới an toàn (503 `SERVER_BUSY` khi hết lượt) | 2.12, 2.4, 2.5, 2.7, mục 5, BE-3b, BE-8, ADR-0005 |
 | Q-QA-07 | copy-courts chỉ kiểm giờ mở cửa cụm đích | 2.7, BE-6 |
+
+## 10. Khác thiết kế ban đầu sau code review / review bảo mật (2026-11-09)
+
+Code đã làm khác bản thiết kế được duyệt ở các điểm sau; các mục 2.7, 2.10, 2.11, 2.12, 5 ở trên đã sửa theo.
+
+| Điểm | Thiết kế ban đầu | Code hiện tại | Lý do |
+| --- | --- | --- | --- |
+| Tuỳ chọn transaction | Mặc định Prisma; pricing có `TX_OPTIONS { maxWait: 5_000, timeout: 15_000 }` | `LOCKING_TX_OPTIONS { maxWait: 2_000, timeout: 10_000 }` cho mọi transaction có khoá (pricing, đặt sân, sửa sân con, sửa cụm) + `innodb_lock_wait_timeout = 5` giây cho mọi kết nối | 2.12 (4): chờ khoá quá lâu do MySQL cắt (1205) trước khi Prisma cắt (P2028), kết nối không bị treo |
+| Ghi lô lớn | Một `createMany` | `INSERT` nhiều dòng có tham số, chia lô 2.000 dòng | Giới hạn tham số MySQL; `createMany` 16.800 dòng mất ~2,4 giây giữ khoá, INSERT thô ~0,5 giây |
+| copy-courts: đọc nguồn | Trong transaction, sau khoá | Đọc nháp + dựng dữ liệu ghi **trước** transaction; sau khoá đọc lại, khác thì dùng bản sau khoá | Rút ngắn thời gian giữ khoá (review bảo mật M1); đúng đắn vẫn dựa trên bản đọc sau khoá |
+| copy-courts: khoá `venues` | Ngay sau câu khoá `courts`, các cụm liên quan | Sau khi kiểm nguồn / đích / môn, **chỉ cụm đích** | Request sai bị từ chối mà không khoá cụm; cụm nguồn không tham gia kiểm tra (Q-QA-07). Thứ tự `courts` → `venues` giữ nguyên |
+| `withDeadlockRetry` | `(run, maxAttempts = 3)` | `(run, { label, maxAttempts = 3 })` + bộ đếm số lần thử lại | `label` cho log; bộ đếm **chỉ phục vụ test** đồng thời (kỳ vọng 0) |
+| P2028 / 1205 | Không nêu (rơi vào 500 `INTERNAL_ERROR`) | 503 `SERVER_BUSY`, log gọn không tham số | Hệ thống bận không phải lỗi code; client thử lại được (code review Nên sửa 1, bảo mật M1) |
+| `overlaps` | Generic `<T extends number \| Date>` | Hai overload (số × 4, `Date` × 4) | Chặn trộn kiểu lúc biên dịch (gợi ý 5) |
+| id từ `$queryRaw` | `Number(...)` rải rác khi so sánh | Kiểu thô `number \| bigint`, đổi sang `number` ngay sau truy vấn | Kiểu đúng, phần còn lại chỉ dùng `number` (gợi ý 8) |
