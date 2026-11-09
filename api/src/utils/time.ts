@@ -7,12 +7,17 @@ const VN_OFFSET_MINUTES = 7 * 60; // Việt Nam không có giờ mùa hè, luôn
 // cái này bắt đầu trước khi cái kia kết thúc, và kết thúc sau khi cái kia bắt đầu.
 // Chạm mép (18:00–19:00 và 19:00–20:00) KHÔNG tính là trùng.
 // Dùng chung cho đơn đặt sân (Date) và khung giá (số phút trong ngày, design pricing 2.11).
-export const overlaps = <T extends number | Date>(
-  aStart: T,
-  aEnd: T,
-  bStart: T,
-  bEnd: T,
-): boolean => aStart < bEnd && aEnd > bStart;
+// Hai overload: cả 4 tham số cùng là số hoặc cùng là Date; trộn số với Date là lỗi biên dịch.
+export function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean;
+export function overlaps(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date): boolean;
+export function overlaps(
+  aStart: number | Date,
+  aEnd: number | Date,
+  bStart: number | Date,
+  bEnd: number | Date,
+): boolean {
+  return aStart < bEnd && aEnd > bStart;
+}
 
 // Đổi thời điểm UTC sang thứ trong tuần và phút trong ngày theo giờ Việt Nam.
 export const toVietnamParts = (date: Date): { dayOfWeek: number; minuteOfDay: number } => {

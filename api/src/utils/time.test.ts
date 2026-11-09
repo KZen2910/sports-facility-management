@@ -39,6 +39,10 @@ describe("overlaps với số phút trong ngày (TC-046)", () => {
   it("khung lồng trong khung khác thì chồng, kể cả mốc 24:00 (1440)", () => {
     expect(overlaps(360, 1440, 1320, 1440)).toBe(true);
   });
+  it("trộn số phút với Date là lỗi biên dịch (overload, npm run typecheck)", () => {
+    // @ts-expect-error – 4 tham số phải cùng kiểu
+    expect(overlaps(360, 1020, at("2026-11-10T11:00:00Z"), 1200)).toBe(false);
+  });
 });
 
 describe("toVietnamParts", () => {
