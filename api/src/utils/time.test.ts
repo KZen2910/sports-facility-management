@@ -27,6 +27,20 @@ describe("overlaps", () => {
   });
 });
 
+describe("overlaps với số phút trong ngày (TC-046)", () => {
+  it("khung kề nhau đúng mốc không chồng", () => {
+    expect(overlaps(360, 1020, 1020, 1380)).toBe(false);
+  });
+
+  it("khung giao nhau thì chồng", () => {
+    expect(overlaps(360, 1020, 960, 1200)).toBe(true);
+  });
+
+  it("khung lồng trong khung khác thì chồng, kể cả mốc 24:00 (1440)", () => {
+    expect(overlaps(360, 1440, 1320, 1440)).toBe(true);
+  });
+});
+
 describe("toVietnamParts", () => {
   it("cộng 7 giờ và có thể sang ngày hôm sau", () => {
     // 20:00 UTC thứ Ba = 03:00 sáng thứ Tư giờ VN
