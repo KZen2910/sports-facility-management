@@ -1,4 +1,4 @@
-import { AppError } from "./errors";
+import { serverBusy } from "./errors";
 import { isDeadlock } from "./prismaErrors";
 
 // Lưới an toàn cho deadlock (design pricing 2.12, ADR-0005). Thứ tự khoá chung và xoá theo khoá
@@ -10,10 +10,8 @@ export const DEFAULT_MAX_ATTEMPTS = 3;
 const MIN_DELAY_MS = 20;
 const MAX_DELAY_MS = 80;
 
-export const serverBusy = () =>
-  new AppError(503, "SERVER_BUSY", "Hệ thống đang bận, vui lòng thử lại");
-
-// Số lần đã phải thử lại kể từ lần reset (test đồng thời kỳ vọng 0, design 2.12).
+// Bộ đếm số lần đã phải thử lại kể từ lần reset. CHỈ phục vụ test đồng thời (design 2.12: kỳ vọng
+// 0 lần thử lại); code chạy thật không đọc giá trị này.
 let retryCount = 0;
 export const getDeadlockRetryCount = (): number => retryCount;
 export const resetDeadlockRetryCount = (): void => {
@@ -25,10 +23,16 @@ const randomDelay = () =>
     setTimeout(resolve, MIN_DELAY_MS + Math.floor(Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS))),
   );
 
+export type DeadlockRetryOptions = {
+  // Tên thao tác ghi vào log cảnh báo (ví dụ "pricing.saveDay"); không ghi body / tham số
+  label: string;
+  // Tổng số lần chạy, gồm lần đầu (mặc định 3)
+  maxAttempts?: number;
+};
+
 export const withDeadlockRetry = async <T>(
   run: () => Promise<T>,
-  maxAttempts = DEFAULT_MAX_ATTEMPTS,
-  label = "transaction",
+  { label, maxAttempts = DEFAULT_MAX_ATTEMPTS }: DeadlockRetryOptions,
 ): Promise<T> => {
   for (let attempt = 1; ; attempt++) {
     try {

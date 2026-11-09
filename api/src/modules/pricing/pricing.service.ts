@@ -1,6 +1,6 @@
 import { Prisma } from "../../generated/prisma/client";
 import { AppError, unprocessable } from "../../lib/errors";
-import { prisma } from "../../lib/prisma";
+import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
 import { diffMinutes, hhmmToMinutes, toVietnamParts } from "../../utils/time";
 import { isBookable } from "../courts/court.policy";
@@ -26,11 +26,11 @@ type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
-// Chia nhỏ lệnh ghi lớn (sao chép 50 sân × 7 ngày × 48 khung) cho vừa giới hạn tham số của MySQL
+// Chia nhỏ lệnh ghi lớn (sao chép 50 sân × 7 ngày × 48 khung = 16.800 dòng): 2.000 dòng × 5 cột
+// = 10.000 tham số mỗi câu, xa giới hạn 65.535 placeholder của MySQL, gói tin vừa phải.
 const WRITE_CHUNK = 2_000;
-// Sao chép tối đa 16.800 dòng, hoặc phải chờ khoá dòng sân của lệnh khác: cho transaction thêm
-// thời gian (mặc định của Prisma là 5 giây)
-const TX_OPTIONS = { maxWait: 5_000, timeout: 15_000 } as const;
+// Mọi transaction ghi dùng LOCKING_TX_OPTIONS (lib/prisma.ts): timeout 10 giây > chờ khoá tối đa
+// LOCK_WAIT_TIMEOUT_SECONDS (5 giây).
 
 // --- Lỗi nghiệp vụ (design 2.10) -------------------------------------------------------------
 
@@ -154,9 +154,28 @@ const deleteRulesByPk = async (tx: Tx, where: Prisma.PriceRuleWhereInput) => {
   }
 };
 
-const createRules = async (tx: Tx, data: Prisma.PriceRuleCreateManyInput[]) => {
+// INSERT nhiều dòng bằng câu SQL có tham số (Prisma.sql, không ghép chuỗi): với 16.800 dòng,
+// `createMany` qua driver adapter mất khoảng 2,4 giây giữ khoá, câu INSERT thô khoảng 0,5 giây
+// (đo bằng pricing.load.int.test.ts). Dữ liệu đã qua Zod / dựng từ bảng giá nguồn.
+type RuleRowInput = {
+  courtId: number;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  pricePerHour: Prisma.Decimal;
+};
+
+const createRules = async (tx: Tx, data: RuleRowInput[]) => {
   for (let i = 0; i < data.length; i += WRITE_CHUNK) {
-    await tx.priceRule.createMany({ data: data.slice(i, i + WRITE_CHUNK) });
+    const values = data
+      .slice(i, i + WRITE_CHUNK)
+      .map(
+        (r) =>
+          Prisma.sql`(${r.courtId}, ${r.dayOfWeek}, ${r.startTime}, ${r.endTime}, ${r.pricePerHour})`,
+      );
+    await tx.$executeRaw`
+      INSERT INTO price_rules (court_id, day_of_week, start_time, end_time, price_per_hour)
+      VALUES ${Prisma.join(values)}`;
   }
 };
 
@@ -242,9 +261,8 @@ export const saveDay = (
           orderBy: ruleOrder,
         });
         return toDayPricing(dayOfWeek, saved, hours);
-      }, TX_OPTIONS),
-    undefined,
-    "pricing.saveDay",
+      }, LOCKING_TX_OPTIONS),
+    { label: "pricing.saveDay" },
   );
 
 // --- POST /api/admin/courts/:id/price-rules/copy-days (design 2.5) ----------------------------
@@ -294,9 +312,8 @@ export const copyDays = (
           ),
         );
         return readPricingTable(tx, courtId);
-      }, TX_OPTIONS),
-    undefined,
-    "pricing.copyDays",
+      }, LOCKING_TX_OPTIONS),
+    { label: "pricing.copyDays" },
   );
 
 // --- GET /api/admin/courts/:id/price-rules/copy-targets (design 2.6) --------------------------
@@ -340,25 +357,90 @@ export const listCopyTargets = async (courtId: number): Promise<CopyTarget[]> =>
 
 // --- POST /api/admin/courts/:id/price-rules/copy-courts (design 2.7) --------------------------
 
-type LockedCourt = { id: number; name: string; venueId: number; sportId: number };
-type LockedVenue = { id: number; name: string; openTime: string; closeTime: string };
+// $queryRaw trả cột INT dạng number hoặc bigint tuỳ driver: đổi sang number ngay sau truy vấn,
+// phần còn lại của hàm chỉ làm việc với number.
+type RawId = number | bigint;
+const toId = (value: RawId): number => Number(value);
 
-export const copyToCourts = (
+type LockedCourt = { id: number; name: string; venueId: number; sportId: number };
+type LockedVenue = Hours & { id: number; name: string };
+
+// Khoá sân nguồn + mọi sân đích trong MỘT câu, theo id tăng dần, không JOIN (design 2.12)
+const lockCourtsById = async (tx: Tx, ids: number[]): Promise<Map<number, LockedCourt>> => {
+  const rows = await tx.$queryRaw<{ id: RawId; name: string; venueId: RawId; sportId: RawId }[]>`
+    SELECT id, name, venue_id AS venueId, sport_id AS sportId
+    FROM courts
+    WHERE id IN (${Prisma.join(ids)})
+    ORDER BY id
+    FOR UPDATE`;
+  return new Map(
+    rows.map((c) => [
+      toId(c.id),
+      { id: toId(c.id), name: c.name, venueId: toId(c.venueId), sportId: toId(c.sportId) },
+    ]),
+  );
+};
+
+// Khoá các cụm (FOR SHARE) theo id tăng dần, SAU khi đã khoá mọi dòng courts
+const lockVenuesById = async (tx: Tx, ids: number[]): Promise<Map<number, LockedVenue>> => {
+  const rows = await tx.$queryRaw<
+    { id: RawId; name: string; openTime: string; closeTime: string }[]
+  >`
+    SELECT id, name, open_time AS openTime, close_time AS closeTime
+    FROM venues
+    WHERE id IN (${Prisma.join(ids)})
+    ORDER BY id
+    FOR SHARE`;
+  return new Map(rows.map((v) => [toId(v.id), { ...v, id: toId(v.id) }]));
+};
+
+const readCourtRules = (db: Db, courtId: number): Promise<RuleRow[]> =>
+  db.priceRule.findMany({ where: { courtId }, select: ruleSelect, orderBy: ruleOrder });
+
+// Khung nguồn × mọi sân đích
+const buildCopyData = (sourceRules: RuleRow[], targetCourtIds: number[]): RuleRowInput[] =>
+  targetCourtIds.flatMap((targetId) =>
+    sourceRules.map((r) => ({
+      courtId: targetId,
+      dayOfWeek: r.dayOfWeek,
+      startTime: r.startTime,
+      endTime: r.endTime,
+      pricePerHour: r.pricePerHour,
+    })),
+  );
+
+// Hai lần đọc bảng giá nguồn giống hệt (cùng dòng, cùng nội dung, cùng thứ tự)
+const sameRules = (a: RuleRow[], b: RuleRow[]): boolean =>
+  a.length === b.length &&
+  a.every((x, i) => {
+    const y = b[i];
+    return (
+      y !== undefined &&
+      x.id === y.id &&
+      x.dayOfWeek === y.dayOfWeek &&
+      x.startTime === y.startTime &&
+      x.endTime === y.endTime &&
+      x.pricePerHour.equals(y.pricePerHour)
+    );
+  });
+
+// Giảm thời gian giữ khoá (design 2.7, 2.12): đọc bảng giá nguồn và dựng sẵn tới 16.800 dòng cần
+// ghi TRƯỚC khi mở transaction. Trong transaction chỉ: khoá → kiểm tra → đọc lại nguồn (bản đã
+// commit mới nhất, sau khoá) → nguồn đã đổi thì dựng lại từ bản sau khoá → xoá + ghi.
+export const copyToCourts = async (
   courtId: number,
   targetCourtIds: number[],
-): Promise<{ courtCount: number; ruleCount: number }> =>
-  withDeadlockRetry(
+): Promise<{ courtCount: number; ruleCount: number }> => {
+  // 0. Ngoài transaction, không giữ khoá. Chỉ là bản nháp: mọi quyết định dựa trên bản đọc sau khoá
+  const draftRules = await readCourtRules(prisma, courtId);
+  const draftData = buildCopyData(draftRules, targetCourtIds);
+
+  return withDeadlockRetry(
     () =>
       prisma.$transaction(async (tx) => {
-        // 1. Khoá sân nguồn + mọi sân đích trong MỘT câu, theo id tăng dần, không JOIN
+        // 1. Khoá courts (nguồn + đích, id tăng dần) – câu đầu tiên của transaction
         const ids = [...new Set([courtId, ...targetCourtIds])].sort((a, b) => a - b);
-        const courts = await tx.$queryRaw<LockedCourt[]>`
-          SELECT id, name, venue_id AS venueId, sport_id AS sportId
-          FROM courts
-          WHERE id IN (${Prisma.join(ids)})
-          ORDER BY id
-          FOR UPDATE`;
-        const byId = new Map(courts.map((c) => [Number(c.id), c]));
+        const byId = await lockCourtsById(tx, ids);
 
         // 2. Nguồn trước (TC-067), rồi đích, rồi môn
         const source = byId.get(courtId);
@@ -367,29 +449,20 @@ export const copyToCourts = (
         const targets = targetCourtIds.map((id) => byId.get(id));
         if (targets.some((t) => t === undefined)) throw invalidTarget();
         const targetCourts = targets.filter((t): t is LockedCourt => t !== undefined);
-        if (targetCourts.some((t) => Number(t.sportId) !== Number(source.sportId))) {
-          throw sportMismatch();
-        }
+        if (targetCourts.some((t) => t.sportId !== source.sportId)) throw sportMismatch();
 
-        // Rồi mới khoá các cụm đích theo id tăng dần (courts → venues, design 2.12)
-        const venueIds = [...new Set(targetCourts.map((t) => Number(t.venueId)))].sort(
-          (a, b) => a - b,
-        );
-        const venues = await tx.$queryRaw<LockedVenue[]>`
-          SELECT id, name, open_time AS openTime, close_time AS closeTime
-          FROM venues
-          WHERE id IN (${Prisma.join(venueIds)})
-          ORDER BY id
-          FOR SHARE`;
-        const venueById = new Map(venues.map((v) => [Number(v.id), v]));
+        // Rồi mới khoá các cụm ĐÍCH theo id tăng dần (courts → venues, design 2.12). Cụm nguồn
+        // không khoá: giờ mở cửa của cụm nguồn không tham gia kiểm tra (Q-QA-07).
+        const venueIds = [...new Set(targetCourts.map((t) => t.venueId))].sort((a, b) => a - b);
+        const venueById = await lockVenuesById(tx, venueIds);
 
-        // 3. Nguồn phải có khung
-        const sourceRules = await tx.priceRule.findMany({
-          where: { courtId },
-          select: ruleSelect,
-          orderBy: ruleOrder,
-        });
+        // 3. Đọc lại nguồn sau khoá (lần đọc thường đầu tiên → snapshot tạo sau khoá); khác bản
+        //    nháp thì dùng bản này
+        const sourceRules = await readCourtRules(tx, courtId);
         if (sourceRules.length === 0) throw sourceEmpty("Sân con chưa có bảng giá để sao chép");
+        const data = sameRules(sourceRules, draftRules)
+          ? draftData
+          : buildCopyData(sourceRules, targetCourtIds);
 
         // 4. Chỉ kiểm giờ mở cửa của cụm ĐÍCH (Q-QA-07); gom lỗi của mọi đích, tất cả hoặc không
         const ranges = [
@@ -397,7 +470,7 @@ export const copyToCourts = (
         ].sort((a, b) => a.start - b.start || a.end - b.end);
         const details: { field: string; message: string }[] = [];
         for (const target of targetCourts) {
-          const venue = venueById.get(Number(target.venueId));
+          const venue = venueById.get(target.venueId);
           if (!venue) throw invalidTarget();
           const { open, close } = hoursOf(venue);
           for (const s of ranges) {
@@ -415,21 +488,12 @@ export const copyToCourts = (
 
         // 5. Thay toàn bộ bảng giá của các sân đích
         await deleteRulesByPk(tx, { courtId: { in: targetCourtIds } });
-        const data = targetCourtIds.flatMap((targetId) =>
-          sourceRules.map((r) => ({
-            courtId: targetId,
-            dayOfWeek: r.dayOfWeek,
-            startTime: r.startTime,
-            endTime: r.endTime,
-            pricePerHour: r.pricePerHour,
-          })),
-        );
         await createRules(tx, data);
         return { courtCount: targetCourtIds.length, ruleCount: data.length };
-      }, TX_OPTIONS),
-    undefined,
-    "pricing.copyToCourts",
+      }, LOCKING_TX_OPTIONS),
+    { label: "pricing.copyToCourts" },
   );
+};
 
 // --- Tính giá khi đặt sân (design 2.2, 2.9, BR-07) --------------------------------------------
 

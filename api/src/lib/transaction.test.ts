@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "../generated/prisma/client";
 import { AppError, unprocessable } from "./errors";
-import { isDeadlock } from "./prismaErrors";
+import { isDeadlock, isLockWaitTimeout, isTransactionTimeout } from "./prismaErrors";
 import { getDeadlockRetryCount, resetDeadlockRetryCount, withDeadlockRetry } from "./transaction";
 
 // BE-3b (design 2.12): isDeadlock + withDeadlockRetry. Lỗi thật lấy từ deadlock dựng tay nằm ở
@@ -59,6 +59,28 @@ describe("isDeadlock", () => {
   });
 });
 
+describe("isLockWaitTimeout / isTransactionTimeout (→ 503 SERVER_BUSY)", () => {
+  it("1205 trong lỗi driver adapter, errno / ER_LOCK_WAIT_TIMEOUT của driver thô → true", () => {
+    expect(isLockWaitTimeout(lockTimeoutError())).toBe(true);
+    expect(isLockWaitTimeout({ errno: 1205, code: "ER_LOCK_WAIT_TIMEOUT" })).toBe(true);
+    expect(isLockWaitTimeout(new Error("bọc", { cause: { errno: 1205 } }))).toBe(true);
+  });
+
+  it("deadlock, P2028, lỗi khác → isLockWaitTimeout = false", () => {
+    expect(isLockWaitTimeout(deadlockError())).toBe(false);
+    expect(isLockWaitTimeout(known("P2028"))).toBe(false);
+    expect(isLockWaitTimeout(new Error("1205"))).toBe(false);
+    expect(isLockWaitTimeout(undefined)).toBe(false);
+  });
+
+  it("chỉ P2028 là transaction quá thời gian", () => {
+    expect(isTransactionTimeout(known("P2028"))).toBe(true);
+    expect(isTransactionTimeout(known("P2034"))).toBe(false);
+    expect(isTransactionTimeout(lockTimeoutError())).toBe(false);
+    expect(isTransactionTimeout({ code: "P2028" })).toBe(false);
+  });
+});
+
 describe("withDeadlockRetry", () => {
   beforeEach(() => {
     resetDeadlockRetryCount();
@@ -68,7 +90,7 @@ describe("withDeadlockRetry", () => {
 
   it("thành công ngay → không thử lại", async () => {
     const run = vi.fn().mockResolvedValue("ok");
-    await expect(withDeadlockRetry(run)).resolves.toBe("ok");
+    await expect(withDeadlockRetry(run, { label: "test" })).resolves.toBe("ok");
     expect(run).toHaveBeenCalledTimes(1);
     expect(getDeadlockRetryCount()).toBe(0);
   });
@@ -79,14 +101,14 @@ describe("withDeadlockRetry", () => {
       .mockRejectedValueOnce(deadlockError())
       .mockRejectedValueOnce(deadlockError())
       .mockResolvedValue(42);
-    await expect(withDeadlockRetry(run, 3, "test")).resolves.toBe(42);
+    await expect(withDeadlockRetry(run, { label: "test", maxAttempts: 3 })).resolves.toBe(42);
     expect(run).toHaveBeenCalledTimes(3);
     expect(getDeadlockRetryCount()).toBe(2);
   });
 
   it("hết 3 lần vẫn deadlock → 503 SERVER_BUSY", async () => {
     const run = vi.fn().mockRejectedValue(deadlockError());
-    const err = await withDeadlockRetry(run).catch((e: unknown) => e);
+    const err = await withDeadlockRetry(run, { label: "test" }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AppError);
     expect(err).toMatchObject({
       status: 503,
@@ -96,6 +118,15 @@ describe("withDeadlockRetry", () => {
     expect(run).toHaveBeenCalledTimes(3);
   });
 
+  it("maxAttempts = 2 → chạy tối đa 2 lần rồi 503", async () => {
+    const run = vi.fn().mockRejectedValue(deadlockError());
+    await expect(withDeadlockRetry(run, { label: "test", maxAttempts: 2 })).rejects.toMatchObject({
+      code: "SERVER_BUSY",
+    });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(getDeadlockRetryCount()).toBe(1);
+  });
+
   it("không thử lại AppError, 1205 hay lỗi khác", async () => {
     for (const error of [
       unprocessable("PRICE_SOURCE_EMPTY", "x"),
@@ -103,7 +134,7 @@ describe("withDeadlockRetry", () => {
       new Error("x"),
     ]) {
       const run = vi.fn().mockRejectedValue(error);
-      await expect(withDeadlockRetry(run)).rejects.toBe(error);
+      await expect(withDeadlockRetry(run, { label: "test" })).rejects.toBe(error);
       expect(run).toHaveBeenCalledTimes(1);
     }
     expect(getDeadlockRetryCount()).toBe(0);
@@ -111,7 +142,7 @@ describe("withDeadlockRetry", () => {
 
   it("log cảnh báo chỉ có nhãn và lần thử", async () => {
     const run = vi.fn().mockRejectedValueOnce(deadlockError()).mockResolvedValue(1);
-    await withDeadlockRetry(run, 3, "pricing.saveDay");
+    await withDeadlockRetry(run, { label: "pricing.saveDay" });
     expect(console.warn).toHaveBeenCalledWith("[deadlock] pricing.saveDay: thử lại lần 2/3");
   });
 });

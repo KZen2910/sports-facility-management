@@ -1,9 +1,9 @@
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
 import { Prisma } from "../../generated/prisma/client";
 import { Role } from "../../generated/prisma/enums";
-import { prisma } from "../../lib/prisma";
+import { LOCK_WAIT_TIMEOUT_SECONDS, prisma } from "../../lib/prisma";
 import { getDeadlockRetryCount, resetDeadlockRetryCount } from "../../lib/transaction";
 import { createUser, ensureTestDatabase } from "../../../test/db";
 import {
@@ -316,5 +316,90 @@ describe("Đặt sân song song đổi giá", () => {
     expect(res.status).toBe(201);
     // 16–17 @400k + 17–18 @600k: giá mới đã commit, không phải snapshot cũ (R2 → 400.000)
     expect(res.body.data.totalPrice).toBe("1000000");
+  });
+});
+
+describe("copy-courts đọc nháp ngoài transaction (giảm thời gian giữ khoá)", () => {
+  it("nguồn đổi sau lần đọc nháp, trước khi có khoá → sao chép bản đã commit sau khoá", async () => {
+    const { sport, venue } = await freshVenue();
+    const [a, b] = await courtsIn(venue.id, sport.id, 2);
+    await insertRules(a!.id, 1, R);
+
+    // Giữ khoá dòng sân nguồn; copy-courts đọc nháp (R) rồi chờ khoá
+    const held = deferred();
+    const copySent = deferred();
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM courts WHERE id = ${a!.id} FOR UPDATE`;
+        held.resolve();
+        await copySent.promise;
+        await sleep(300);
+        // Thay nguồn: ngày 1 = R2 (xoá theo khoá chính như service)
+        const ids = (
+          await tx.priceRule.findMany({ where: { courtId: a!.id }, select: { id: true } })
+        ).map((x) => x.id);
+        await tx.priceRule.deleteMany({ where: { id: { in: ids } } });
+        await tx.priceRule.createMany({
+          data: R2.map((x: RuleBody) => ({
+            courtId: a!.id,
+            dayOfWeek: 1,
+            startTime: x.startTime,
+            endTime: x.endTime,
+            pricePerHour: new Prisma.Decimal(x.pricePerHour),
+          })),
+        });
+      },
+      { timeout: 15_000 },
+    );
+    await held.promise;
+    const copy = copyCourts(admin, a!.id, [b!.id]);
+    copySent.resolve();
+    await holder;
+
+    const res = await copy;
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ courtCount: 1, ruleCount: R2.length });
+    expect(await dayRules(b!.id, 1)).toEqual(R2);
+  });
+});
+
+describe(`Chờ khoá dòng sân quá ${LOCK_WAIT_TIMEOUT_SECONDS} giây → 503 SERVER_BUSY (không 500)`, () => {
+  it("lưu giá và đặt sân cùng chờ một sân đang bị giữ khoá → cả hai 503, dữ liệu không đổi", async () => {
+    const { sport, venue } = await freshVenue();
+    const [court] = await courtsIn(venue.id, sport.id, 1);
+    const id = court!.id;
+    await insertRules(id, TUE, R);
+
+    const held = deferred();
+    const release = deferred();
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM courts WHERE id = ${id} FOR UPDATE`;
+        held.resolve();
+        await release.promise;
+      },
+      { timeout: 15_000 },
+    );
+    await held.promise;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const [put, booking] = await Promise.all([
+        putDay(admin, id, TUE, R2),
+        postBooking(customer, id, at(TUE, 16), at(TUE, 18)),
+      ]);
+      for (const res of [put, booking]) {
+        expect(res.status).toBe(503);
+        expect(res.body).toEqual({
+          error: { code: "SERVER_BUSY", message: "Hệ thống đang bận, vui lòng thử lại" },
+        });
+      }
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[server-busy\] lock wait/));
+    } finally {
+      warn.mockRestore();
+      release.resolve();
+      await holder;
+    }
+    expect(await dayRules(id, TUE)).toEqual(R);
+    expect(await prisma.booking.count({ where: { courtId: id } })).toBe(0);
   });
 });
