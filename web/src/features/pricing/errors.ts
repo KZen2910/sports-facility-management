@@ -63,3 +63,12 @@ export function detailMessages(error: unknown): string[] {
   }
   return messages;
 }
+
+/**
+ * Lỗi cho thấy giờ mở cửa / sân con trên màn hình đã cũ (admin khác vừa thu hẹp giờ cụm hoặc xoá
+ * sân). Nơi gọi tải lại bảng giá để mô tả dialog, ô chọn giờ, đầu trang và nhãn "Ngoài giờ mở cửa"
+ * theo giờ mới (BUG-01); nội dung đang sửa nằm trong form nên không mất.
+ */
+export const isStaleDataError = (error: unknown): boolean =>
+  isApiError(error) &&
+  (error.code === "PRICE_OUTSIDE_OPENING_HOURS" || error.code === "COURT_NOT_FOUND");

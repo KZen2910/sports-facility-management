@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { CopyCourtsInput, CopyDaysInput, RuleInput } from "@/lib/validation/pricing";
 import { adminFetch } from "@/features/venues/api";
+import { isStaleDataError } from "./errors";
 import type { CopyCourtsResult, CopyTarget, DayPricing, PricingTable } from "./types";
 
 // Hook TanStack Query cho API bảng giá /api/admin/courts/:id/price-rules (design 2, 4).
@@ -57,6 +58,13 @@ const invalidateCopyTargets = (queryClient: QueryClient) =>
     predicate: (query) => query.queryKey[3] === "copy-targets",
   });
 
+/** Lỗi cho thấy dữ liệu trên màn hình đã cũ → tải lại bảng giá và danh sách sân đích (BUG-01). */
+function refreshIfStale(queryClient: QueryClient, courtId: number, error: unknown) {
+  if (!isStaleDataError(error)) return;
+  void queryClient.invalidateQueries({ queryKey: pricingKeys.table(courtId) });
+  void invalidateCopyTargets(queryClient);
+}
+
 export type SaveDayVariables = { dayOfWeek: number; rules: RuleInput[] };
 
 /** Lưu cả ngày (BR-12): thay toàn bộ khung của ngày bằng danh sách mới. */
@@ -81,6 +89,7 @@ export function useSaveDay(courtId: number) {
       );
       void invalidateCopyTargets(queryClient);
     },
+    onError: (error) => refreshIfStale(queryClient, courtId, error),
   });
 }
 
@@ -99,6 +108,7 @@ export function useCopyDays(courtId: number) {
       queryClient.setQueryData(pricingKeys.table(courtId), table);
       void invalidateCopyTargets(queryClient);
     },
+    onError: (error) => refreshIfStale(queryClient, courtId, error),
   });
 }
 
@@ -115,5 +125,7 @@ export function useCopyCourts(courtId: number) {
     },
     // Bảng giá của các sân đích và danh sách sân đích đều đổi
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: pricingKeys.all }),
+    // Sân đích vừa bị thu hẹp giờ → danh sách tải lại, fitsOpeningHours cập nhật
+    onError: (error) => refreshIfStale(queryClient, courtId, error),
   });
 }

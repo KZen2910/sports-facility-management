@@ -6,6 +6,7 @@ import {
   BOOKING_PRICE_ERROR_MESSAGES,
   PRICING_ERROR_MESSAGES,
   detailMessages,
+  isStaleDataError,
   pricingErrorMessage,
 } from "./errors";
 
@@ -125,5 +126,20 @@ describe("detailMessages (lỗi sao chép, AC-04.3)", () => {
     expect(detailMessages(new ApiError(422, "X", "a", { count: 1 }))).toEqual([]);
     expect(detailMessages(new ApiError(422, "X", "a", [{ field: "x" }]))).toEqual([]);
     expect(detailMessages(new Error("x"))).toEqual([]);
+  });
+});
+
+describe("isStaleDataError (BUG-01: tải lại bảng giá khi giờ mở cửa đã đổi)", () => {
+  it.each(["PRICE_OUTSIDE_OPENING_HOURS", "COURT_NOT_FOUND"])("%s → true", (code) => {
+    expect(isStaleDataError(new ApiError(422, code, "x"))).toBe(true);
+  });
+
+  it.each([
+    ["BAD_REQUEST", new ApiError(400, "BAD_REQUEST", "x")],
+    ["SERVER_BUSY", new ApiError(503, "SERVER_BUSY", "x")],
+    ["lỗi mạng", new ApiError(0, NETWORK_ERROR, "x")],
+    ["không phải ApiError", new Error("PRICE_OUTSIDE_OPENING_HOURS")],
+  ])("%s → false", (_, error) => {
+    expect(isStaleDataError(error)).toBe(false);
   });
 });
