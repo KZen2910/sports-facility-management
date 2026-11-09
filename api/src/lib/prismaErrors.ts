@@ -39,3 +39,37 @@ export const isUniqueViolation = (err: unknown, target?: string): boolean => {
 // true khi update / delete không tìm thấy dòng (P2025).
 export const isRecordNotFound = (err: unknown): boolean =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025";
+
+// MySQL báo deadlock: errno 1213 / ER_LOCK_DEADLOCK. Qua Prisma 7 + adapter MariaDB lỗi đến dưới
+// dạng P2034 (TransactionWriteConflict) với meta.driverAdapterError.cause.originalCode = "1213";
+// câu $queryRaw có thể bọc thành P2010 kèm mã gốc; driver thô có errno / code. Đọc mọi dạng, đi theo
+// chuỗi `cause`. KHÔNG nhận 1205 (lock wait timeout): chờ khoá quá lâu không phải vòng chờ.
+const DEADLOCK_ERRNO = 1213;
+const DEADLOCK_CODE = "ER_LOCK_DEADLOCK";
+
+const looksLikeDeadlock = (value: unknown): boolean => {
+  const v = asRecord(value);
+  if (!v) return false;
+  if (v["kind"] === "TransactionWriteConflict") return true;
+  if (v["errno"] === DEADLOCK_ERRNO || v["code"] === DEADLOCK_CODE) return true;
+  const errno = String(DEADLOCK_ERRNO);
+  return String(v["code"] ?? "") === errno || String(v["originalCode"] ?? "") === errno;
+};
+
+export const isDeadlock = (err: unknown): boolean => {
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") return true;
+  const seen = new Set<unknown>();
+  let current: unknown = err;
+  // Duyệt lỗi, meta / driverAdapterError của Prisma và chuỗi cause (giới hạn độ sâu)
+  for (let depth = 0; current !== undefined && depth < 8 && !seen.has(current); depth++) {
+    seen.add(current);
+    if (looksLikeDeadlock(current)) return true;
+    const rec = asRecord(current);
+    if (!rec) return false;
+    const adapterError = asRecord(asRecord(rec["meta"])?.["driverAdapterError"]);
+    if (adapterError && looksLikeDeadlock(adapterError["cause"])) return true;
+    if (looksLikeDeadlock(asRecord(rec["meta"]))) return true;
+    current = rec["cause"];
+  }
+  return false;
+};
