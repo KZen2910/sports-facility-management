@@ -182,7 +182,7 @@
                 }
               }
             },
-            "description": "Cần đăng nhập bằng tài khoản CUSTOMER. Giờ gửi dạng ISO UTC (ví dụ 18:00 giờ Việt Nam = 11:00Z), theo mốc 30 phút, dài 1–4 giờ.\n\nKết quả mong đợi: 201 khi thành công; 409 BOOKING_CONFLICT khi trùng giờ; 401 khi chưa đăng nhập; 403 khi không phải khách; 400 khi dữ liệu sai."
+            "description": "Cần đăng nhập bằng tài khoản CUSTOMER. Giờ gửi dạng ISO UTC (ví dụ 18:00 giờ Việt Nam = 11:00Z), theo mốc 30 phút, dài 1–4 giờ.\n\nKết quả mong đợi: 201 khi thành công; 409 BOOKING_CONFLICT khi trùng giờ; 422 COURT_UNAVAILABLE khi sân con / cụm / môn đang ngừng hoạt động; 404 NOT_FOUND khi sân không tồn tại; 401 khi chưa đăng nhập; 403 khi không phải khách; 400 khi dữ liệu sai."
           },
           "event": [
             {
@@ -206,6 +206,512 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Admin – Cụm sân / Sân con / Môn",
+      "description": "API quản trị (bước 2, docs/features/venues/design.md mục 2). Đăng nhập admin@demo.local (Xác thực → Đăng nhập, sửa email) trước. Chạy theo thứ tự: Thêm môn → Thêm cụm sân → Thêm sân con lưu id vào biến adminSportId / adminVenueId / adminCourtId của collection. Không có route xoá (BR-07): chỉ ngừng hoạt động / mở lại.",
+      "item": [
+        {
+          "name": "Danh sách môn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/sports",
+            "description": "Mọi môn (kể cả đang ngừng), sắp theo tên, kèm courtCount / activeCourtCount. 401 khi chưa đăng nhập, 403 khi không phải ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,401,403]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thêm môn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/sports",
+            "description": "201: môn mới isActive = true. 409 SPORT_NAME_TAKEN khi trùng tên (không phân biệt hoa thường). 400 khi tên trống hoặc ngoài 2–50 ký tự. 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tennis {{$randomInt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201,400,401,403,409]).to.include(pm.response.code);",
+                  "});",
+                  "if (![201].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('adminSportId', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đổi tên môn",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/sports/{{adminSportId}}",
+            "description": "200: môn sau khi đổi tên. 404 SPORT_NOT_FOUND, 409 SPORT_NAME_TAKEN, 400. 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tennis đơn {{$randomInt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,400,401,403,404,409]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ngừng / mở lại môn",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/sports/{{adminSportId}}/status",
+            "description": "isActive false: sân con thuộc môn này không nhận đơn mới (422 COURT_UNAVAILABLE khi đặt). Gọi lại vẫn 200. 404 SPORT_NOT_FOUND. 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,400,401,403,404]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách cụm sân",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/venues?q=&status=all&page=1&pageSize=20",
+            "description": "Tìm theo tên hoặc slug (q), lọc status = all | active | inactive, phân trang (pageSize 1–50). 400 khi query sai. 401 khi chưa đăng nhập, 403 khi không phải ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,400,401,403]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}",
+                  "pm.test('Có meta phân trang', () => {",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.json().meta).to.have.property('totalPages');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thêm cụm sân",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/venues",
+            "description": "201: VenueDetail (isActive = true, courts rỗng). 409 SLUG_TAKEN khi slug đã dùng. 400 khi dữ liệu sai (giờ mở 00:00–23:00, giờ đóng 01:00–24:00, phút 00 / 30, tối thiểu 1 giờ). 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sân Pickleball Postman\",\n  \"slug\": \"san-pickleball-postman-{{$randomInt}}\",\n  \"address\": \"Số 9 Đường Mẫu, Phường Demo\",\n  \"description\": \"Tạo từ Postman\",\n  \"openTime\": \"06:00\",\n  \"closeTime\": \"24:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201,400,401,403,409]).to.include(pm.response.code);",
+                  "});",
+                  "if (![201].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('adminVenueId', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi tiết cụm sân",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/venues/{{adminVenueId}}",
+            "description": "200: thông tin cụm, upcomingBookingCount, danh sách sân con (CourtItem: venueActive, bookable, hasBookings). 404 VENUE_NOT_FOUND, 400 khi id sai. 401 khi chưa đăng nhập, 403 khi không phải ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,400,401,403,404]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sửa cụm sân",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/venues/{{adminVenueId}}",
+            "description": "Gửi đủ trường. Đổi giờ làm đơn sắp tới nằm ngoài khung → 409 HOURS_CONFLICT_BOOKINGS với details.count; gửi lại với confirmOutsideHours: true để vẫn lưu. 409 SLUG_TAKEN, 404 VENUE_NOT_FOUND, 400. 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sân Pickleball Postman (đã sửa)\",\n  \"slug\": \"san-pickleball-postman-sua-{{$randomInt}}\",\n  \"address\": \"Số 9 Đường Mẫu, Phường Demo\",\n  \"description\": null,\n  \"openTime\": \"07:00\",\n  \"closeTime\": \"22:00\",\n  \"confirmOutsideHours\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,400,401,403,404,409]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ngừng / mở lại cụm sân",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/venues/{{adminVenueId}}/status",
+            "description": "200: { id, isActive, upcomingBookingCount }. Không đổi cờ của sân con; đơn cũ giữ nguyên. Gọi lại vẫn 200. 404 VENUE_NOT_FOUND. 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,400,401,403,404]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thêm sân con",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/venues/{{adminVenueId}}/courts",
+            "description": "201: CourtItem. 404 VENUE_NOT_FOUND, 422 INVALID_SPORT / SPORT_INACTIVE, 409 COURT_NAME_TAKEN (trùng tên trong cụm), 400. Cụm đang ngừng vẫn thêm được (bookable = false). 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sân {{$randomInt}}\",\n  \"sportId\": {{adminSportId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201,400,401,403,404,409,422]).to.include(pm.response.code);",
+                  "});",
+                  "if (![201].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('adminCourtId', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sửa sân con",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/courts/{{adminCourtId}}",
+            "description": "Đổi tên / môn. Đổi môn khi sân con đã có đơn chưa huỷ → 409 COURT_HAS_BOOKINGS. 409 COURT_NAME_TAKEN, 422 INVALID_SPORT / SPORT_INACTIVE, 404 COURT_NOT_FOUND, 400. 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sân VIP {{$randomInt}}\",\n  \"sportId\": {{adminSportId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,400,401,403,404,409,422]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ngừng / mở lại sân con",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/courts/{{adminCourtId}}/status",
+            "description": "200: { id, isActive, upcomingBookingCount, venueActive, sportActive, bookable }. Sân con ngừng → đặt sân trả 422 COURT_UNAVAILABLE. 404 COURT_NOT_FOUND. 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,400,401,403,404]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "adminVenueId",
+      "value": "1"
+    },
+    {
+      "key": "adminCourtId",
+      "value": "1"
+    },
+    {
+      "key": "adminSportId",
+      "value": "1"
     }
   ]
 }

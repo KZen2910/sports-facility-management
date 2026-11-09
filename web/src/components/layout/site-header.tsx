@@ -13,7 +13,7 @@ export function SiteHeader() {
       >
         <Link
           href="/"
-          className="flex min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="flex min-h-11 min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <CalendarCheck className="size-5 shrink-0 text-primary" aria-hidden="true" />
           <span className="truncate">{siteConfig.name}</span>

@@ -18,8 +18,12 @@ export const toVietnamParts = (date: Date): { dayOfWeek: number; minuteOfDay: nu
   };
 };
 
-// "17:30" → 1050
+export const MINUTES_PER_DAY = 24 * 60;
+
+// "17:30" → 1050. "24:00" → 1440 là mốc cuối ngày (ADR-0004): mọi khung giờ hiểu là nửa mở
+// [start, end) theo phút 0–1440, nên chỉ mốc kết thúc mới có thể là "24:00".
 export const hhmmToMinutes = (hhmm: string): number => {
+  if (hhmm === "24:00") return MINUTES_PER_DAY;
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm);
   if (!match) throw new Error(`Giờ không đúng định dạng HH:mm: ${hhmm}`);
   return Number(match[1]) * 60 + Number(match[2]);

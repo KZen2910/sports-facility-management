@@ -15,6 +15,12 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 | `staff@demo.local` | Nhân viên |
 | `customer@demo.local` | Khách hàng |
 
+## Thư mục Admin – Cụm sân / Sân con / Môn
+- Đăng nhập `admin@demo.local` trước (sửa email trong request **Xác thực → Đăng nhập**).
+- Chạy theo thứ tự **Thêm môn → Thêm cụm sân → Thêm sân con**: id mới được lưu vào biến collection `adminSportId`, `adminVenueId`, `adminCourtId` để các request sửa / ngừng hoạt động dùng.
+- Dữ liệu seed có sẵn cụm ngừng hoạt động **Sân bóng Hoàng Hôn** và sân con ngừng **Sân cầu lông 2** (trong Sân thể thao Ánh Dương). Đặt sân vào sân con / cụm / môn đang ngừng → `422 COURT_UNAVAILABLE`.
+- Không có route xoá: chỉ ngừng hoạt động / mở lại (`PATCH .../status`).
+
 ## Quy ước
 - Đăng nhập dùng cookie httpOnly; Postman tự lưu và gửi cookie. Thử trạng thái chưa đăng nhập: xoá cookie `localhost` trong mục **Cookies**.
 - Giờ gửi lên API là ISO UTC: 18:00 giờ Việt Nam = `11:00:00.000Z`.

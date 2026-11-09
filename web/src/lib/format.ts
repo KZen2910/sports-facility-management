@@ -88,3 +88,11 @@ export function formatDateTime(input: DateInput): string {
   const { day, month, year, hour, minute } = vnParts(date);
   return `${day}/${month}/${year} ${hour}:${minute}`;
 }
+
+/**
+ * Giờ mở cửa của cụm sân (chuỗi "HH:mm" giờ Việt Nam từ API): ("06:00", "24:00") → "06:00 – 24:00".
+ * Giữ nguyên "24:00" (cuối ngày, ADR-0004), không đổi thành "00:00".
+ */
+export function formatOpeningHours(open: string, close: string): string {
+  return `${open || EMPTY_VALUE} – ${close || EMPTY_VALUE}`;
+}

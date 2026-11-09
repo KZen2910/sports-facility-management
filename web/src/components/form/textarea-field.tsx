@@ -1,37 +1,38 @@
 import type { ComponentProps } from "react";
 import type { FieldError as FormFieldError, UseFormRegisterReturn } from "react-hook-form";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
-type TextFieldProps = {
-  /** id của input; id lỗi / mô tả là `${id}-error`, `${id}-desc`. */
+type TextareaFieldProps = {
+  /** id của textarea; id lỗi / mô tả là `${id}-error`, `${id}-desc`. */
   id: string;
   label: string;
   description?: string;
   error?: FormFieldError;
   registration: UseFormRegisterReturn;
-} & Pick<ComponentProps<"input">, "type" | "autoComplete" | "inputMode">;
+} & Pick<ComponentProps<"textarea">, "rows" | "maxLength" | "placeholder">;
 
-/** Một ô nhập của form đăng nhập / đăng ký: label, input, mô tả và lỗi gắn bằng aria-describedby. */
-export function TextField({
+/** Ô nhập nhiều dòng: label, textarea, mô tả và lỗi gắn bằng aria-describedby. */
+export function TextareaField({
   id,
   label,
   description,
   error,
   registration,
-  ...input
-}: TextFieldProps) {
+  ...textarea
+}: TextareaFieldProps) {
   const describedBy = [description && `${id}-desc`, error && `${id}-error`]
     .filter(Boolean)
     .join(" ");
   return (
     <Field data-invalid={!!error}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
+      <Textarea
         id={id}
         aria-invalid={!!error}
         aria-describedby={describedBy || undefined}
-        {...input}
+        className="min-h-24"
+        {...textarea}
         {...registration}
       />
       {description && <FieldDescription id={`${id}-desc`}>{description}</FieldDescription>}

@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROLE_LABEL } from "@/lib/roles";
+import { TOUCH_TARGET } from "@/lib/touch";
+import { cn } from "@/lib/utils";
 import { useLogout, useMe } from "../hooks";
 import { menuItemsFor } from "../nav";
 import { loginLinkFrom } from "./auth-link";
@@ -40,10 +42,10 @@ export function UserNav() {
   if (!me.data) {
     return (
       <div className="flex items-center gap-2">
-        <Button asChild variant="ghost" size="sm">
+        <Button asChild variant="ghost" size="sm" className={TOUCH_TARGET}>
           <Link href={loginLinkFrom(pathname)}>Đăng nhập</Link>
         </Button>
-        <Button asChild size="sm">
+        <Button asChild size="sm" className={TOUCH_TARGET}>
           <Link href="/register">Đăng ký</Link>
         </Button>
       </div>
@@ -54,7 +56,7 @@ export function UserNav() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="max-w-[60vw] sm:max-w-xs">
+        <Button variant="ghost" size="sm" className={cn("max-w-[60vw] sm:max-w-xs", TOUCH_TARGET)}>
           <UserRound aria-hidden="true" />
           {/* React tự escape chuỗi: tên có thẻ HTML vẫn hiện nguyên văn (TC-229) */}
           <span className="truncate">{user.name}</span>

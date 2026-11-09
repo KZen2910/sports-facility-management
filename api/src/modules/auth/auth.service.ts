@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { Prisma } from "../../generated/prisma/client";
 import { Role } from "../../generated/prisma/enums";
 import { AppError, conflict, sessionExpired } from "../../lib/errors";
+import { isUniqueViolation } from "../../lib/prismaErrors";
 import { prisma } from "../../lib/prisma";
 import type { LoginInput, RegisterInput } from "./auth.schema";
 
@@ -26,9 +27,6 @@ export type PublicUser = Prisma.UserGetPayload<{ select: typeof publicUserSelect
 
 export const invalidCredentials = () =>
   new AppError(401, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng");
-
-const isUniqueViolation = (err: unknown): boolean =>
-  err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 
 // Không "kiểm tra email rồi mới tạo" (hai request song song đều thấy chưa có);
 // để unique index users.email chặn và đổi lỗi P2002 thành 409.

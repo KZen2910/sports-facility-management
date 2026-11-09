@@ -1,5 +1,12 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { EMPTY_VALUE, formatDate, formatDateTime, formatTime, formatVnd } from "./format";
+import {
+  EMPTY_VALUE,
+  formatDate,
+  formatDateTime,
+  formatOpeningHours,
+  formatTime,
+  formatVnd,
+} from "./format";
 
 // Intl.NumberFormat("vi-VN") đặt khoảng trắng không ngắt dòng (U+00A0) trước ký hiệu ₫.
 const NBSP = " ";
@@ -70,5 +77,17 @@ describe("ngày giờ không hợp lệ", () => {
     expect(formatDate("not-a-date")).toBe(EMPTY_VALUE);
     expect(formatTime(Number.NaN)).toBe(EMPTY_VALUE);
     expect(formatDateTime(new Date("x"))).toBe(EMPTY_VALUE);
+  });
+});
+
+// TC-182 (design 4, ADR-0004)
+describe("formatOpeningHours", () => {
+  it("ghép giờ mở – giờ đóng, giữ nguyên 24:00", () => {
+    expect(formatOpeningHours("06:00", "23:00")).toBe("06:00 – 23:00");
+    expect(formatOpeningHours("05:30", "24:00")).toBe("05:30 – 24:00");
+  });
+
+  it("thiếu giá trị → ký tự trống", () => {
+    expect(formatOpeningHours("", "23:00")).toBe(`${EMPTY_VALUE} – 23:00`);
   });
 });

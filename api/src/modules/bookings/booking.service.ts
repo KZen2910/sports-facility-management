@@ -3,6 +3,7 @@ import { BookingStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { conflict, notFound, unprocessable } from "../../lib/errors";
 import { diffMinutes, hhmmToMinutes, toVietnamParts } from "../../utils/time";
+import { isBookable } from "../courts/court.policy";
 import type { CreateBookingInput } from "./booking.schema";
 
 const MIN_DURATION_MINUTES = 60;
@@ -49,12 +50,36 @@ export const createBooking = async (userId: number, input: CreateBookingInput) =
   }
 
   return prisma.$transaction(async (tx) => {
-    // 1. Khoá dòng sân: request thứ hai đặt cùng sân phải chờ request thứ nhất commit.
-    const locked = await tx.$queryRaw<{ id: number }[]>`
-      SELECT id FROM courts WHERE id = ${courtId} AND is_active = true FOR UPDATE`;
-    if (locked.length === 0) throw notFound("Sân không tồn tại hoặc đã ngừng hoạt động");
+    // 1. Khoá dòng sân: request thứ hai đặt cùng sân phải chờ request thứ nhất commit (ADR-0001).
+    //    Cùng câu đó đọc cờ hoạt động của sân con, cụm và môn (ADR-0003, design 2.13):
+    //    FOR SHARE trên cụm / môn không làm các đơn ở sân khác chặn nhau, nhưng lệnh admin
+    //    UPDATE ... SET is_active = false phải chờ đơn đang chạy commit.
+    const locked = await tx.$queryRaw<
+      { courtActive: unknown; venueActive: unknown; sportActive: unknown }[]
+    >`
+      SELECT c.is_active AS courtActive, v.is_active AS venueActive, s.is_active AS sportActive
+      FROM courts c
+      JOIN venues v ON v.id = c.venue_id
+      JOIN sports s ON s.id = c.sport_id
+      WHERE c.id = ${courtId}
+      FOR UPDATE OF c FOR SHARE OF v, s`;
+    const court = locked[0];
+    if (!court) throw notFound("Sân không tồn tại");
+    // BOOLEAN của MySQL là TINYINT(1): driver có thể trả 1 / 0 hoặc true / false
+    const bookable = isBookable({
+      courtActive: Number(court.courtActive) === 1,
+      venueActive: Number(court.venueActive) === 1,
+      sportActive: Number(court.sportActive) === 1,
+    });
+    if (!bookable) {
+      throw unprocessable(
+        "COURT_UNAVAILABLE",
+        "Sân này đang tạm ngừng nhận đặt, vui lòng chọn sân khác",
+      );
+    }
 
-    // 2. Tìm đơn trùng giờ trên sân này (bỏ qua đơn đã huỷ).
+    // 2. Kiểm tra trạng thái trước, rồi mới tìm trùng giờ (TC-157).
+    //    Tìm đơn trùng giờ trên sân này (bỏ qua đơn đã huỷ).
     const clash = await tx.booking.findFirst({
       where: {
         courtId,

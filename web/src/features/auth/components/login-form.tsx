@@ -13,9 +13,9 @@ import { safeNext } from "@/lib/roles";
 import { loginSchema, type LoginFormValues, type LoginInput } from "@/lib/validation/auth";
 import { LOGIN_ERROR_MESSAGES, toFormError } from "../errors";
 import { useLogin } from "../hooks";
-import { FormAlert } from "./form-alert";
+import { FormAlert } from "@/components/form/form-alert";
 import { authLink } from "./auth-link";
-import { TextField } from "./text-field";
+import { TextField } from "@/components/form/text-field";
 
 const FIELDS = ["email", "password"] as const;
 
