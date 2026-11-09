@@ -2,7 +2,14 @@ import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Slot } from "@/lib/validation/pricing";
-import { findGaps, gapWarning, previewGaps } from "./coverage";
+import {
+  findGaps,
+  formatTimeRange,
+  gapWarning,
+  previewGapRanges,
+  previewGaps,
+  suggestNewRow,
+} from "./coverage";
 
 // TC-113 (design 4, TL-2): findGaps của web ra cùng kết quả với findGaps của API trên bộ ca TC-044.
 
@@ -73,5 +80,66 @@ describe("xem trước khoảng chưa có giá trong dialog (BR-09)", () => {
     expect(
       gapWarning(previewGaps([{ startTime: "06:00", endTime: "23:00" }], "06:00", "23:00")),
     ).toBeNull();
+  });
+});
+
+describe('previewGapRanges (giá trị cho "Thêm khung")', () => {
+  it("trả giờ bắt đầu / kết thúc, không cần cắt chuỗi", () => {
+    const rows = [
+      { startTime: "06:00", endTime: "10:00" },
+      { startTime: "12:00", endTime: "17:00" },
+    ];
+    expect(previewGapRanges(rows, "06:00", "23:00")).toEqual([
+      { startTime: "10:00", endTime: "12:00" },
+      { startTime: "17:00", endTime: "23:00" },
+    ]);
+  });
+
+  it("giữ 24:00 và mốc 30 phút", () => {
+    expect(previewGapRanges([{ startTime: "06:00", endTime: "22:00" }], "05:30", "24:00")).toEqual([
+      { startTime: "05:30", endTime: "06:00" },
+      { startTime: "22:00", endTime: "24:00" },
+    ]);
+  });
+
+  it("chưa có dòng → cả giờ mở cửa; phủ kín → rỗng", () => {
+    expect(previewGapRanges([], "06:00", "23:00")).toEqual([
+      { startTime: "06:00", endTime: "23:00" },
+    ]);
+    expect(previewGapRanges([{ startTime: "06:00", endTime: "23:00" }], "06:00", "23:00")).toEqual(
+      [],
+    );
+  });
+});
+
+describe('suggestNewRow (nút "Thêm khung")', () => {
+  it("chưa có dòng → cả giờ mở cửa", () => {
+    expect(suggestNewRow([], "06:00", "23:00")).toEqual({ startTime: "06:00", endTime: "23:00" });
+  });
+
+  it("nối tiếp dòng cuối tới giờ đóng cửa", () => {
+    expect(suggestNewRow([{ startTime: "06:00", endTime: "17:00" }], "06:00", "23:00")).toEqual({
+      startTime: "17:00",
+      endTime: "23:00",
+    });
+  });
+
+  it("dòng cuối đã tới giờ đóng cửa → khoảng chưa có giá đầu tiên", () => {
+    const rows = [
+      { startTime: "06:00", endTime: "10:00" },
+      { startTime: "12:00", endTime: "24:00" },
+    ];
+    expect(suggestNewRow(rows, "05:30", "24:00")).toEqual({ startTime: "05:30", endTime: "06:00" });
+  });
+
+  it("đã phủ kín → giữ giờ đóng cửa (người dùng tự chọn)", () => {
+    expect(suggestNewRow([{ startTime: "06:00", endTime: "23:00" }], "06:00", "23:00")).toEqual({
+      startTime: "23:00",
+      endTime: "23:00",
+    });
+  });
+
+  it("formatTimeRange", () => {
+    expect(formatTimeRange({ startTime: "17:00", endTime: "24:00" })).toBe("17:00 – 24:00");
   });
 });
