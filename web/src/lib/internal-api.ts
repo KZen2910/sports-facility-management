@@ -4,6 +4,8 @@
 // (api/src/middlewares/rateLimit.ts `clientKey`). Không import next/headers: proxy.ts cũng dùng file này.
 // Không log giá trị các header này.
 
+import "server-only";
+
 export const INTERNAL_KEY_HEADER = "x-internal-key";
 export const CLIENT_IP_HEADER = "x-client-ip";
 
