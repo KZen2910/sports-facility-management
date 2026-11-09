@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseDevOrigins, resolveApiUrl } from "./env-config";
 
 // Khoá sinh ngẫu nhiên mỗi lần chạy, không ghi cứng chuỗi giống secret.
@@ -101,5 +101,42 @@ describe("parseDevOrigins", () => {
       "192.168.1.166",
       "192.168.1.20",
     ]);
+  });
+});
+
+describe("parseDevOrigins: wildcard quá rộng và IPv6", () => {
+  it("bỏ *, **, *.*, *.com và cảnh báo đúng một lần", () => {
+    const warn = vi.fn();
+    expect(
+      parseDevOrigins(
+        "*, **,192.168.1.166,*.*,**.com,*.tunnel.example.com,**.dev.example.com",
+        warn,
+      ),
+    ).toEqual(["192.168.1.166", "*.tunnel.example.com", "**.dev.example.com"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain("*, **, *.*, **.com");
+  });
+
+  it("không cảnh báo khi mọi mục đều hợp lệ", () => {
+    const warn = vi.fn();
+    expect(parseDevOrigins("192.168.1.166,*.example.com", warn)).toEqual([
+      "192.168.1.166",
+      "*.example.com",
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("giữ IPv6 trong ngoặc vuông, bỏ cổng và scheme", () => {
+    const warn = vi.fn();
+    expect(parseDevOrigins("[::1],http://[fe80::1]:3000/login,[FD00::2]", warn)).toEqual([
+      "[::1]",
+      "[fe80::1]",
+      "[fd00::2]",
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("bỏ mục IPv6 hỏng (thiếu ngoặc đóng hoặc rỗng)", () => {
+    expect(parseDevOrigins("[::1,[],192.168.1.20", vi.fn())).toEqual(["192.168.1.20"]);
   });
 });

@@ -36,17 +36,50 @@ export function resolveApiUrl(env: Env): string {
   return raw;
 }
 
+/** Bỏ scheme, cổng, đường dẫn; IPv6 trong ngoặc vuông giữ nguyên dạng `[::1]` như `URL.hostname`. */
+function toHostname(item: string): string {
+  const rest = item.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+  if (rest.startsWith("[")) {
+    const end = rest.indexOf("]");
+    return end > 1 ? rest.slice(0, end + 1).toLowerCase() : "";
+  }
+  return rest.replace(/[/:?#].*$/, "").toLowerCase();
+}
+
+/**
+ * Wildcard quá rộng: `*`, `**`, `*.*`, hay `*.com` (ít hơn 2 nhãn cụ thể). Cho phép thì trang lạ bất kỳ
+ * tải được `/_next/*` và HMR của dev server. Giữ wildcard có tên miền cụ thể như `*.example.com`.
+ */
+function isTooBroad(hostname: string): boolean {
+  if (!hostname.includes("*")) return false;
+  const concreteLabels = hostname
+    .split(".")
+    .filter((label) => label !== "" && !label.includes("*"));
+  return concreteLabels.length < 2;
+}
+
 /**
  * Hostname được phép mở `next dev` ngoài localhost (ví dụ IP LAN để thử trên điện thoại), từ biến tuỳ
  * chọn `DEV_ALLOWED_ORIGINS` tách bằng dấu phẩy. Chấp nhận cả dạng có scheme / cổng và chỉ giữ hostname,
- * vì Next chỉ so khớp hostname (tài liệu allowedDevOrigins).
+ * vì Next chỉ so khớp hostname (tài liệu allowedDevOrigins). Mục wildcard quá rộng bị bỏ và cảnh báo
+ * một lần qua `warn`.
  */
-export function parseDevOrigins(value: string | undefined): string[] {
+export function parseDevOrigins(
+  value: string | undefined,
+  warn: (message: string) => void = console.warn,
+): string[] {
   if (!value) return [];
-  return value
+  const hostnames = value
     .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .map((item) => item.replace(/^[a-z]+:\/\//i, "").replace(/[/:].*$/, ""))
+    .map((item) => toHostname(item.trim()))
     .filter(Boolean);
+
+  const rejected = hostnames.filter(isTooBroad);
+  if (rejected.length > 0) {
+    warn(
+      `DEV_ALLOWED_ORIGINS: bỏ qua ${rejected.join(", ")} vì wildcard quá rộng ` +
+        "(mọi trang lạ sẽ tải được JS dev và HMR). Ghi hostname cụ thể hoặc dạng *.example.com.",
+    );
+  }
+  return hostnames.filter((hostname) => !isTooBroad(hostname));
 }
