@@ -31,3 +31,8 @@ export const unprocessable = (code: string, message: string) => new AppError(422
 // Token hết hạn / sai chữ ký / payload sai, hoặc tài khoản đã bị xoá (BR-18).
 export const sessionExpired = () =>
   new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại");
+
+// Hệ thống đang bận (design pricing 2.10, 2.12): hết lượt thử lại deadlock, chờ khoá dòng quá lâu
+// (MySQL 1205) hoặc transaction quá thời gian (Prisma P2028). Client thử lại sau.
+export const serverBusy = () =>
+  new AppError(503, "SERVER_BUSY", "Hệ thống đang bận, vui lòng thử lại");

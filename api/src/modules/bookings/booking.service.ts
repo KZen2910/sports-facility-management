@@ -1,5 +1,5 @@
 import { BookingStatus } from "../../generated/prisma/enums";
-import { prisma } from "../../lib/prisma";
+import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { conflict, notFound, unprocessable } from "../../lib/errors";
 import { diffMinutes } from "../../utils/time";
 import { isBookable } from "../courts/court.policy";
@@ -13,6 +13,8 @@ const MAX_DURATION_MINUTES = 4 * 60;
 // Bước kiểm tra trùng và bước tạo đơn PHẢI nằm chung một transaction, và dòng sân
 // phải bị khoá (FOR UPDATE) trước khi kiểm tra. Nếu không, hai request đến cùng lúc
 // đều thấy "chưa ai đặt" và cùng tạo đơn.
+// Chờ khoá dòng sân quá LOCK_WAIT_TIMEOUT_SECONDS (ví dụ đang có lệnh sao chép bảng giá lớn) →
+// MySQL 1205 → 503 SERVER_BUSY; không thử lại tự động (design pricing 2.12).
 export const createBooking = async (userId: number, input: CreateBookingInput) => {
   const { courtId, startAt, endAt } = input;
 
@@ -83,5 +85,5 @@ export const createBooking = async (userId: number, input: CreateBookingInput) =
         status: true,
       },
     });
-  });
+  }, LOCKING_TX_OPTIONS);
 };
