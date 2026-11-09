@@ -96,3 +96,16 @@ export function formatDateTime(input: DateInput): string {
 export function formatOpeningHours(open: string, close: string): string {
   return `${open || EMPTY_VALUE} – ${close || EMPTY_VALUE}`;
 }
+
+/** Giá mỗi giờ của bảng giá: 300000 / "300000" → "300.000 ₫/giờ" (BR-14, dựa trên formatVnd). */
+export function formatPricePerHour(amount: MoneyInput): string {
+  const text = formatVnd(amount);
+  return text === EMPTY_VALUE ? EMPTY_VALUE : `${text}/giờ`;
+}
+
+const integerFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+
+/** Số nguyên có dấu chấm ngăn cách hàng nghìn, không ký hiệu tiền: 300000 → "300.000" (ô nhập giá). */
+export function formatInteger(value: number): string {
+  return Number.isFinite(value) ? integerFormatter.format(value) : "";
+}
