@@ -15,6 +15,14 @@ const nextConfig: NextConfig = {
   // Mở `next dev` qua IP LAN (thử trên điện thoại): Next chặn tải JS dev từ hostname lạ nên form không
   // hydrate. Khai báo hostname trong DEV_ALLOWED_ORIGINS (tách dấu phẩy), không ghi cứng IP ở đây.
   allowedDevOrigins: parseDevOrigins(process.env.DEV_ALLOWED_ORIGINS),
+  experimental: {
+    // TB-A: mặc định rewrites so khớp KHÔNG phân biệt hoa thường, còn matcher của proxy.ts thì có.
+    // `/API/auth/login` từng đi qua rewrites tới API mà không qua proxy.ts (không xoá / đặt lại header
+    // nội bộ). Cờ này làm rewrites (và redirects, headers nếu thêm sau) phân biệt hoa thường giống
+    // matcher, nên `/API/...` không khớp rewrite nào → 404. Trang trong app/ vốn đã phân biệt
+    // (`/LOGIN` → 404), nên không route nào khác đổi hành vi.
+    caseSensitiveRoutes: true,
+  },
   turbopack: {
     // Repo có package-lock.json ở thư mục gốc (Prettier, Husky): chỉ định gốc là web/
     root: path.join(__dirname),
