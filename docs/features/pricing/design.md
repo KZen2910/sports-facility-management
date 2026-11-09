@@ -1,7 +1,7 @@
 # Thiết kế: Admin quản lý bảng giá
 
 - **Slug:** `pricing`
-- **Trạng thái:** Đã duyệt (2026-11-09; Q1–Q13 và TL-1..TL-9 chốt theo đề xuất)
+- **Trạng thái:** Đã duyệt (2026-11-09; Q1–Q13 và TL-1..TL-9 chốt theo đề xuất). Cập nhật 2026-11-09 theo Q-QA-01..07 (`test-cases.md`) – xem mục 9
 - **Yêu cầu:** [requirements.md](requirements.md) (Q1–Q13 chưa duyệt; thiết kế theo **đề xuất mặc định**, chỗ ghi `[Qn]` phụ thuộc đề xuất đó)
 - **Google Doc:** không dùng
 - **Giao diện:** không có màn hình Figma (bước 3 lộ trình: Figma "Không"; `/admin/pricing` không thuộc 5 màn hình chính)
@@ -35,9 +35,9 @@ Bản giống hệt ở `web/src/lib/validation/pricing.ts` (cùng câu thông b
 | Trường | Ràng buộc | Thông báo |
 | --- | --- | --- |
 | `startTime` | `string`, regex `^([01]\d\|2[0-3]):(00\|30)$` (`00:00`–`23:30`) | "Giờ phải là mốc 00 hoặc 30 phút" |
-| `endTime` | `string`, regex `^((0\d\|1\d\|2[0-3]):(00\|30)\|24:00)$`, khác `00:00` (`00:30`–`24:00`) | "Giờ phải là mốc 00 hoặc 30 phút" |
-| (refine từng khung) | `hhmmToMinutes(end) > hhmmToMinutes(start)` → `path: ["endTime"]` (khung tối thiểu 30 phút là hệ quả của lưới 30 phút) | "Giờ kết thúc phải sau giờ bắt đầu" |
-| `pricePerHour` | `z.number()` thiếu / sai kiểu → "Vui lòng nhập giá"; `.int().min(10_000).max(10_000_000).multipleOf(1_000)` `[Q8]` | "Giá từ 10.000 ₫ đến 10.000.000 ₫ mỗi giờ, là bội số của 1.000 ₫" |
+| `endTime` | `string`, regex `^(([01]\d\|2[0-3]):(00\|30)\|24:00)$` – **nhận cả `00:00` về định dạng** (Q-QA-01); `00:00` bị chặn ở refine dưới | "Giờ phải là mốc 00 hoặc 30 phút" |
+| (refine từng khung) | `hhmmToMinutes(end) > hhmmToMinutes(start)` → `path: ["endTime"]`. `endTime = "00:00"` (0 phút) hoặc ≤ `startTime` (kể cả qua nửa đêm `23:30–00:30`) đều rơi vào đây (khung tối thiểu 30 phút là hệ quả của lưới 30 phút) | "Giờ kết thúc phải sau giờ bắt đầu" |
+| `pricePerHour` | `z.number({ error: "Vui lòng nhập giá" })` rồi **một** `.refine(isValidPrice, { error: <câu giới hạn> })` với `isValidPrice = v => Number.isInteger(v) && v >= 10_000 && v <= 10_000_000 && v % 1_000 === 0` `[Q8]` (Q-QA-03) | Thiếu / `null` / chuỗi / sai kiểu: "Vui lòng nhập giá"; `0`, âm, lẻ, ngoài biên: "Giá từ 10.000 ₫ đến 10.000.000 ₫ mỗi giờ, là bội số của 1.000 ₫" |
 | `rules` (body PUT) | mảng `0..48` phần tử (rỗng hợp lệ = xoá cả ngày) | "Mỗi ngày tối đa 48 khung giá" |
 | (refine `rules`) | sắp theo `start`, khung chồng khi `overlaps(aStart, aEnd, bStart, bEnd)` trên số phút (BR-04); lỗi gắn `path: ["rules", i, "startTime"]` của khung **bắt đầu sau** | "Khung giờ bị chồng với khung 06:00 – 17:00" (giờ của khung kia) |
 | `dayOfWeek` (params) | `z.coerce.number().int().min(0).max(6)`; schema `dayParamSchema = idParamSchema.extend({ dayOfWeek })` | "Ngày trong tuần không hợp lệ" |
@@ -45,6 +45,25 @@ Bản giống hệt ở `web/src/lib/validation/pricing.ts` (cùng câu thông b
 | `toDays` (copy-days) | mảng int 0–6, `1..6` phần tử, không trùng nhau, không chứa `fromDay` | "Chọn ít nhất một ngày"; "Ngày đích không được trùng ngày nguồn"; "Danh sách ngày bị trùng" |
 | `targetCourtIds` (copy-courts) | mảng id (như `idParamSchema`), `1..50` phần tử, không trùng (BR-13) | "Chọn ít nhất một sân con"; "Tối đa 50 sân con mỗi lần"; "Danh sách sân con bị trùng" |
 
+- **Cách viết Zod để ra đúng câu (Zod 4, Q-QA-01, Q-QA-03):**
+  ```ts
+  const ruleSchema = z
+    .object({
+      startTime: z.string().regex(START_RE, { error: MSG.timeStep }),
+      endTime: z.string().regex(END_RE, { error: MSG.timeStep }),   // END_RE nhận 00:00..23:30 và 24:00
+      pricePerHour: z
+        .number({ error: MSG.priceRequired })                       // undefined, null, "300000", true, [..], NaN
+        .refine(isValidPrice, { error: MSG.priceRange }),           // 0, -300000, 9000, 10500, 300000.5, 1e20
+    })
+    .superRefine((r, ctx) => {
+      // Zod 4 chỉ chạy refine của object khi mọi trường đã hợp lệ, nên ở đây cả hai giờ đúng định dạng
+      if (hhmmToMinutes(r.endTime) <= hhmmToMinutes(r.startTime))
+        ctx.addIssue({ code: "custom", path: ["endTime"], message: MSG.endAfterStart });
+    });
+  ```
+  - Không dùng `z.coerce.number()` và không `z.preprocess`: chuỗi `"300000"` phải báo "Vui lòng nhập giá" (TC-017). Ô giá ở web tự parse sang `number` trước khi đưa vào form, chuỗi rỗng → `undefined`.
+  - Một `refine` gộp thay cho chuỗi `.int().min().max().multipleOf()` để mỗi ô chỉ có **một** câu lỗi (TC-016).
+  - Refine chồng nhau của `rules` (dòng dưới cùng bảng) cũng là `superRefine` ở mức mảng, chỉ chạy khi mọi khung đã hợp lệ; dùng `findOverlap` (2.2) nên chỉ báo **cặp đầu tiên** (Q-QA-04, chấp nhận ở bản 1).
 - `z.object` bỏ trường lạ (`id`, `courtId`, `label`…): client không chọn được sân / ngày qua body, chỉ qua đường dẫn.
 - Kiểm tra giờ mở cửa (BR-03 vế sau) cần dữ liệu DB nên làm ở service (2.4), không ở Zod. Web có thêm refine giờ mở cửa phía client với cùng câu (2.1 bản web nhận `openTime`, `closeTime` qua hàm `makeDayRulesFormSchema(open, close)`).
 - Không có cột `label` `[Q6]`.
@@ -64,6 +83,7 @@ findGaps(rules: Slot[], open: number, close: number): Slot[]
 // BR-03. Khung có nằm trong giờ mở cửa không: open <= start && end <= close.
 isWithinHours(rule: Slot, open: number, close: number): boolean
 // BR-04. Cặp (i, j) chồng nhau đầu tiên theo thứ tự giờ bắt đầu, hoặc null. Zod refine dùng lại.
+// Chỉ báo một cặp (Q-QA-04): 3 khung chồng nhau thì sửa xong cặp đầu mới thấy cặp sau.
 findOverlap(rules: Slot[]): { index: number; otherIndex: number } | null
 ```
 
@@ -117,7 +137,7 @@ total === null → throw unprocessable("NO_PRICE_RULE", "Sân chưa có giá cho
 - **Xử lý** (một `prisma.$transaction`, xem sơ đồ 2.8):
   1. Khoá: `SELECT c.id, v.open_time, v.close_time FROM courts c JOIN venues v ON v.id = c.venue_id WHERE c.id = ? FOR UPDATE OF c FOR SHARE OF v`. Không có dòng → 404 `COURT_NOT_FOUND`.
   2. Mỗi khung phải `isWithinHours` theo giờ mở cửa vừa đọc; sai → 422 `PRICE_OUTSIDE_OPENING_HOURS`, `details: [{ field: "rules.1.startTime", message: "Khung giờ phải nằm trong giờ mở cửa 06:00 – 23:00" }]` (liệt kê mọi khung sai) (AC-02.5).
-  3. `priceRule.deleteMany({ where: { courtId, dayOfWeek } })` rồi `priceRule.createMany(rules đã sắp theo start)`.
+  3. Xoá **theo khoá chính** (2.12): `ids = priceRule.findMany({ where: { courtId, dayOfWeek }, select: { id } })` (đọc thường), có id thì `priceRule.deleteMany({ where: { id: { in: ids } } })`; rồi `priceRule.createMany(rules đã sắp theo start)`. Không dùng `deleteMany({ where: { courtId, dayOfWeek } })`.
   4. Đọc lại khung của ngày, trả `DayPricing`.
 - **200:** `{ data: DayPricing }`. Gọi lại cùng body → cùng kết quả (idempotent), nên bấm "Lưu" hai lần không tạo trùng (AC-02.7; web vẫn khoá nút khi đang gửi).
 - Hai Quản lý cùng lưu một ngày: lần sau chờ khoá rồi ghi đè `[Q10]`; không bao giờ ra khung chồng nhau vì "xoá + tạo" của hai bên không xen kẽ.
@@ -125,7 +145,8 @@ total === null → throw unprocessable("NO_PRICE_RULE", "Sân chưa có giá cho
 ### 2.5 `POST /api/admin/courts/:id/price-rules/copy-days` (US-03, BR-13)
 
 - **Body:** `{ fromDay: 1, toDays: [2, 3, 4, 5] }`.
-- **Xử lý:** khoá như 2.4 → đọc khung của `fromDay`; rỗng → 422 `PRICE_SOURCE_EMPTY` "Ngày này chưa có khung giá để sao chép" (AC-03.3). Khung nguồn phải nằm trong giờ mở cửa (nguồn có khung "Ngoài giờ mở cửa" do BR-10) → 422 `PRICE_OUTSIDE_OPENING_HOURS` "Khung 05:00 – 06:00 nằm ngoài giờ mở cửa 06:00 – 23:00, hãy sửa ngày nguồn trước". Rồi `deleteMany({ courtId, dayOfWeek: { in: toDays } })` + `createMany` (khung nguồn × mỗi ngày đích).
+- **Xử lý:** khoá như 2.4 → đọc khung của `fromDay`; rỗng → 422 `PRICE_SOURCE_EMPTY` "Ngày này chưa có khung giá để sao chép" (AC-03.3). Khung nguồn phải nằm trong giờ mở cửa (nguồn có khung "Ngoài giờ mở cửa" do BR-10) → 422 `PRICE_OUTSIDE_OPENING_HOURS` "Khung 05:00 – 06:00 nằm ngoài giờ mở cửa 06:00 – 23:00, hãy sửa ngày nguồn trước". Rồi xoá theo khoá chính các khung của `toDays` (đọc id trước, như 2.4 bước 3) + `createMany` (khung nguồn × mỗi ngày đích).
+- `PRICE_SOURCE_EMPTY`: API dùng **một mã** cho cả 2.5 và 2.7, `message` khác nhau chỉ để đọc log / Postman; web không hiện `message` mà chọn câu theo dialog đang mở (Q-QA-02, mục 4).
 - **200:** `{ data: PricingTable }` (giống 2.3) để web thay cache một lần. Hộp thoại "sẽ bị thay thế" (AC-03.2) tính ở web từ dữ liệu đang có.
 
 ### 2.6 `GET /api/admin/courts/:id/price-rules/copy-targets` (US-04, `[Q2]`)
@@ -145,11 +166,11 @@ total === null → throw unprocessable("NO_PRICE_RULE", "Sân chưa có giá cho
 
 - **Body:** `{ targetCourtIds: [6, 7] }`.
 - **Xử lý** (một transaction):
-  1. Khoá **sân nguồn + mọi sân đích** trong một câu, theo `id` tăng dần: `SELECT id, venue_id, sport_id FROM courts WHERE id IN (...) ORDER BY id FOR UPDATE` (tránh deadlock khi hai lần sao chép chạy song song; không JOIN để thứ tự khoá chắc chắn theo khoá chính). Rồi `SELECT id, name, open_time, close_time FROM venues WHERE id IN (...) FOR SHARE`.
+  1. Khoá **sân nguồn + mọi sân đích** trong một câu, theo `id` tăng dần: `SELECT id, venue_id, sport_id FROM courts WHERE id IN (...) ORDER BY id FOR UPDATE` (không JOIN để thứ tự khoá chắc chắn theo khoá chính). Rồi `SELECT id, name, open_time, close_time FROM venues WHERE id IN (...) ORDER BY id FOR SHARE`. Thứ tự "mọi `courts` theo id → mọi `venues` theo id" là bắt buộc (2.12).
   2. Không có sân nguồn → 404 `COURT_NOT_FOUND`. Thiếu sân đích nào, hoặc đích chứa chính sân nguồn → 422 `INVALID_TARGET_COURT` "Danh sách sân con không hợp lệ, vui lòng tải lại". Đích khác môn → 422 `SPORT_MISMATCH` "Chỉ sao chép được sang sân con cùng môn" (AC-04.2).
   3. Khung của sân nguồn rỗng → 422 `PRICE_SOURCE_EMPTY` "Sân con chưa có bảng giá để sao chép".
-  4. Với **mọi** đích, mọi khung nguồn phải nằm trong giờ mở cửa của cụm đích; gom tất cả lỗi → 422 `PRICE_OUTSIDE_OPENING_HOURS`, `message` = câu đầu tiên, `details: [{ field: "targetCourtIds", message: "Sân 5 (Cụm XYZ): khung 05:00 – 06:00 nằm ngoài giờ mở cửa" }, ...]` – không sao chép đích nào (AC-04.3).
-  5. `deleteMany({ courtId: { in: targetCourtIds } })` + một `createMany` (khung nguồn × đích, tối đa 50 × 7 × 48 dòng).
+  4. Với **mọi** đích, mọi khung nguồn phải nằm trong giờ mở cửa của cụm đích; gom tất cả lỗi → 422 `PRICE_OUTSIDE_OPENING_HOURS`, `message` = câu đầu tiên, `details: [{ field: "targetCourtIds", message: "Sân 5 (Cụm XYZ): khung 05:00 – 06:00 nằm ngoài giờ mở cửa" }, ...]` – không sao chép đích nào (AC-04.3). **Chỉ kiểm giờ mở cửa của cụm đích** (Q-QA-07): khung nguồn nằm ngoài giờ cụm nguồn (ví dụ `05:00–06:00` khi cụm nguồn mở `06:00`) vẫn sao chép được sang cụm đích mở từ `05:00`. Khác copy-days (2.5, TL-8) vì ở đó ngày đích dùng chung giờ mở cửa với nguồn.
+  5. Xoá theo khoá chính mọi khung của các sân đích (đọc id trước, như 2.4 bước 3) + một `createMany` (khung nguồn × đích, tối đa 50 × 7 × 48 dòng).
 - **200:** `{ data: { courtCount: 2, ruleCount: 22 } }` → toast "Đã sao chép bảng giá sang 2 sân" (AC-04.1).
 
 ### 2.8 Luồng lưu cả ngày – khoá cùng dòng với đặt sân
@@ -180,7 +201,7 @@ sequenceDiagram
     end
 ```
 
-Sao chép (2.5, 2.7) đi theo cùng khung: khoá → kiểm tra mọi đích → xoá + tạo → commit, lỗi ở bất kỳ đích nào thì rollback toàn bộ.
+Sao chép (2.5, 2.7) đi theo cùng khung: khoá → kiểm tra mọi đích → xoá + tạo → commit, lỗi ở bất kỳ đích nào thì rollback toàn bộ. Cả ba route ghi chạy trong `withDeadlockRetry` (2.12): MySQL báo deadlock (1213) thì chạy lại **cả transaction** từ câu khoá, tối đa 3 lần.
 
 ### 2.9 Sửa `POST /api/bookings` (code có sẵn) – tính giá nhiều khung (BR-07, ADR-0005)
 
@@ -222,7 +243,8 @@ sequenceDiagram
 | 403 | `FORBIDDEN` | Không phải ADMIN (AC-01.6) | "Bạn không có quyền thực hiện thao tác này" |
 | 404 | `COURT_NOT_FOUND` | Sân con không có (AC-02.7) | "Không tìm thấy sân con" |
 | 422 | `PRICE_OUTSIDE_OPENING_HOURS` | Khung ngoài giờ mở cửa của cụm (đích) (AC-02.5, AC-04.3) | Câu trong `details` (dưới khung lỗi / trong hộp thoại sao chép) |
-| 422 | `PRICE_SOURCE_EMPTY` | Ngày / sân nguồn chưa có khung (AC-03.3) | "Ngày này chưa có khung giá để sao chép" / "Sân con chưa có bảng giá để sao chép" |
+| 422 | `PRICE_SOURCE_EMPTY` | Ngày / sân nguồn chưa có khung (AC-03.3). Một mã cho cả hai route (Q-QA-02) | Web chọn theo dialog: copy-days → "Ngày này chưa có khung giá để sao chép"; copy-courts → "Sân con chưa có bảng giá để sao chép" |
+| 503 | `SERVER_BUSY` | Hết 3 lần thử lại do deadlock (2.12, đường lui, không mong đợi xảy ra) | "Hệ thống đang bận, vui lòng thử lại" |
 | 422 | `INVALID_TARGET_COURT` | Sân đích không tồn tại / là sân nguồn | "Danh sách sân con không hợp lệ, vui lòng tải lại" |
 | 422 | `SPORT_MISMATCH` | Sân đích khác môn (AC-04.2) | "Chỉ sao chép được sang sân con cùng môn" |
 | 422 | `NO_PRICE_RULE` | **(đặt sân)** có phút của đơn chưa có giá (AC-05.5) | "Sân chưa có giá cho khung giờ này" |
@@ -241,6 +263,33 @@ api/src/modules/pricing/
 - Tận dụng: `idParamSchema` (`lib/commonSchemas.ts`), `validate(schema, "params")`, `hhmmToMinutes`, `toVietnamParts`, `diffMinutes`, `isBookable` / `toCourtItem` (`court.policy.ts`), `AppError` helpers (`unprocessable`, `notFound` – thêm `AppError(404, "COURT_NOT_FOUND", …)` như module `courts`).
 - `utils/time.ts`: `overlaps` thành generic `<T extends number | Date>` để dùng cho cả phút (khung giá) và `Date` (đơn); test cũ giữ nguyên, thêm ca số phút. Không viết lại phép so sánh chồng nhau ở chỗ khác.
 - Helper `formatRange(start, end)` → `"06:00 – 17:00"` trong `pricing.calc.ts` để ghép câu lỗi tiếng Việt.
+
+### 2.12 Thứ tự khoá và deadlock (Q-QA-06)
+
+**Deadlock không được chấp nhận**: TC-104 (copy-courts song song, 10 vòng) ra `500` / 1213 là Fail. Bỏ cách "trả 500 cho người dùng thử lại" của bản trước. Giải pháp có 3 lớp:
+
+**(1) Một thứ tự khoá chung cho mọi transaction đụng tới sân:** `courts` (theo `id` tăng dần) → `venues` / `sports` (`FOR SHARE`, theo `id` tăng dần). Rà các transaction hiện có:
+
+| Transaction | Khoá theo thứ tự | Ghi chú |
+| --- | --- | --- |
+| Đặt sân (`booking.service.ts`) | 1 `courts` X → `venues` S, `sports` S | Một câu JOIN `WHERE c.id = ?`: khoá dòng `venues` / `sports` phụ thuộc `c.venue_id`, `c.sport_id` nên InnoDB luôn đọc (khoá) `courts` trước. Đọc `bookings`, `price_rules` là đọc thường (không khoá) |
+| Lưu ngày 2.4, copy-days 2.5 | 1 `courts` X → `venues` S | Cùng dạng câu JOIN với đặt sân |
+| copy-courts 2.7 | n `courts` X theo id → các `venues` S theo id | Hai câu riêng, `ORDER BY id` |
+| Sửa sân con (`court.service.ts`) | 1 `courts` X → `sports` S | Không đụng `venues`, `price_rules` |
+| Sửa cụm (`venue.service.ts`) | 1 `venues` X, không khoá `courts` | Chỉ đọc thường `bookings` rồi `UPDATE venues` |
+| Ngừng cụm / sân / môn | Một câu `UPDATE` một dòng | Không giữ khoá thứ hai |
+
+Không transaction nào giữ khoá `venues` / `sports` rồi xin khoá `courts`, và mọi transaction khoá nhiều sân đều xin theo `id` tăng dần, nên không có vòng chờ giữa các dòng `courts` / `venues` / `sports`. Đặt sân chỉ khoá một sân, chờ copy-courts thì chưa giữ khoá nào khác → không tạo vòng.
+
+**(2) Không để `price_rules` sinh gap lock:** `DELETE ... WHERE court_id = ? AND day_of_week = ?` trên index không duy nhất ở REPEATABLE READ lấy **gap lock** tới bản ghi kế tiếp, mà bản ghi đó có thể thuộc **sân khác**. Hai transaction ghi giá cho hai sân **khác nhau** đang chưa có khung (ví dụ copy-courts sang sân 4 và lưu ngày cho sân 6, khung kế tiếp thuộc sân 7) cùng giữ gap lock trên một khe rồi cùng `INSERT` vào khe đó → deadlock 1213, khoá dòng `courts` không ngăn được. Vì vậy mọi lệnh xoá `price_rules` làm theo **khoá chính**: đọc thường lấy `id` (an toàn vì đã giữ khoá dòng sân, không ai khác ghi giá sân này; snapshot tạo sau câu khoá) → `DELETE ... WHERE id IN (...)` (chỉ khoá đúng các dòng đó) → `INSERT`. Không còn ai lấy gap lock trên `price_rules` (đặt sân và GET chỉ đọc thường), nên `INSERT` của các sân khác nhau không chặn nhau. Khoá kiểm khoá ngoại khi `INSERT` (S trên dòng `courts` cha) rơi vào dòng mình đã giữ X.
+
+**(3) Lưới an toàn – thử lại có giới hạn:** (1) và (2) loại bỏ mọi vòng chờ đã biết, nhưng không chứng minh được tuyệt đối với InnoDB (kế hoạch truy vấn, purge bản ghi đã xoá, đường ghi mới sau này). Nên 3 route ghi của pricing bọc transaction bằng `withDeadlockRetry`:
+- `api/src/lib/transaction.ts`: `withDeadlockRetry<T>(run: () => Promise<T>, maxAttempts = 3)`; `run` mở `prisma.$transaction` mới mỗi lần (thử lại **cả transaction** từ câu khoá, không thử lại từng câu).
+- Nhận diện deadlock bằng `isDeadlock(err)` trong `lib/prismaErrors.ts` (cạnh `isUniqueViolation`): Prisma `P2034` hoặc mã MySQL gốc `1213` / `ER_LOCK_DEADLOCK` trong lỗi của driver adapter (BE viết test đơn vị với lỗi thật lấy từ một deadlock dựng tay). Chỉ thử lại deadlock; **không** thử lại `1205` (lock wait timeout), `AppError` hay lỗi khác.
+- Chờ ngẫu nhiên 20–80 ms trước lần thử lại; ghi log cảnh báo (tên route, lần thử, không ghi body).
+- Hết 3 lần vẫn deadlock → 503 `SERVER_BUSY` "Hệ thống đang bận, vui lòng thử lại". Mã này chỉ là đường lui; QA vẫn coi 503 trong TC-104 là Fail.
+- Không bọc `POST /api/bookings` ở chức năng này: theo bảng (1) đặt sân không thể nằm trong vòng chờ với các route pricing; thêm retry cho đặt sân là thay đổi hành vi bước 5, để quyết định ở đó nếu cần.
+- Test (BE-8): copy-courts song song tập đích giao nhau **và** sang các sân chưa có khung (khe trống liền nhau), lưu ngày cho hai sân khác nhau chưa có khung, copy-courts + đặt sân + sửa giờ mở cửa cụm cùng lúc – 10 vòng, không có 500 / 503, và đếm số lần `withDeadlockRetry` phải thử lại (kỳ vọng 0; > 0 thì báo bug để xem lại thứ tự khoá, retry chỉ che chứ không phải lời giải).
 
 ## 3. Database
 
@@ -335,13 +384,14 @@ Không có màn hình nào thuộc **5 màn hình chính cần Figma**; dựng t
 - Xem trước trong dialog: "Chưa có giá: …" tính bằng `features/pricing/coverage.ts` (bản web của `findGaps`, test so khớp cùng bộ dữ liệu với API).
 - Lỗi chồng nhau / ngoài giờ hiện dưới đúng khung (AC-02.4, AC-02.5). Lỗi máy chủ: `toFormError` – mở rộng để đọc `details` mảng của **mọi** mã lỗi (không chỉ `BAD_REQUEST`), field dạng `rules.1.startTime`.
 - "Lưu": vô hiệu khi `isPending` hoặc `!isDirty` (AC-02.7). Thành công: toast "Đã lưu bảng giá", `setQueryData` ngày đó trong `["admin", "pricing", courtId]`, đóng dialog.
-- **Rời trang chưa lưu** (AC-02.8): đóng dialog / bấm Esc khi `isDirty` → `AlertDialog` "Bạn có thay đổi chưa lưu. Bỏ thay đổi?". Đổi ngày / sân con / bấm menu chỉ làm được sau khi đóng dialog (dialog là modal), nên chỉ cần chặn ở bước đóng. Tải lại / đóng tab: hook `useUnsavedChangesGuard(isDirty)` (`web/src/hooks/`) gắn `beforeunload`. Nút Back của trình duyệt: App Router không có API chặn – chấp nhận (TL-6).
+- **Rời trang chưa lưu** (AC-02.8, Q-QA-05): chặn đúng hai chỗ – (a) đóng dialog (nút X, nút "Huỷ", bấm ra ngoài, Esc) khi `isDirty` → `AlertDialog` "Bạn có thay đổi chưa lưu. Bỏ thay đổi?"; (b) tải lại / đóng tab → hook `useUnsavedChangesGuard(isDirty)` (`web/src/hooks/`) gắn `beforeunload`. Đổi ngày / sân con / bấm menu chỉ làm được sau khi đóng dialog (dialog là modal) nên đã nằm trong (a). **Không chặn nút Back** của trình duyệt (App Router không có API chặn, TL-6) – giới hạn đã chấp nhận.
+- **Ô giá** (Q-QA-03): ô trống → giá trị form `undefined` → "Vui lòng nhập giá"; nhập `0` → câu giới hạn giá.
 
 **Dialog áp dụng cho ngày khác** (`copy-days-dialog.tsx`): `Checkbox` 6 ngày còn lại (`label` từng ô), nút nhanh "Ngày thường (T2–T6)" và "Cuối tuần (T7, CN)" `[Q4]` (bỏ ngày nguồn). Ngày đích đã có khung → câu "Bảng giá hiện có của Thứ 3, Thứ 4 sẽ bị thay thế" trước nút "Áp dụng" (AC-03.2). Thành công → `setQueryData` cả bảng, toast "Đã áp dụng cho 4 ngày".
 
 **Dialog sao chép sang sân khác** (`copy-courts-dialog.tsx`): tải `copy-targets` khi mở (4 trạng thái nhỏ: skeleton / lỗi + "Thử lại" / rỗng "Không có sân con nào cùng môn" / danh sách). Mặc định chỉ hiện sân cùng cụm; công tắc "Hiện sân ở cụm khác" `[Q2]`. Mỗi mục: tên sân, tên cụm, "Đã có bảng giá" nếu `ruleCount > 0`, nhãn "Ngừng hoạt động"; `fitsOpeningHours = false` → vô hiệu kèm "Ngoài giờ mở cửa của cụm". Bước xác nhận: "Bảng giá hiện có của N sân sẽ bị thay thế". Lỗi 422 → hiện danh sách câu trong `details`. Thành công → toast "Đã sao chép bảng giá sang N sân", invalidate `["admin", "pricing"]`.
 
-**Tổ chức code `web/src/features/pricing/`:** `types.ts` (`PricingTable`, `DayPricing`, `PriceRuleItem`, `CopyTarget`), `api.ts` (`usePricing(courtId)`, `useSaveDay`, `useCopyDays`, `useCopyTargets`, `useCopyCourts`; query key `["admin", "pricing", courtId]`, `["admin", "pricing", courtId, "copy-targets"]`), `errors.ts` (`PRICING_ERROR_MESSAGES` theo 2.10, thêm `NO_PRICE_RULE` vào bảng lỗi đặt sân dùng ở bước 5), `days.ts`, `coverage.ts`, `nav.ts`, `components/`. Dùng lại `useVenueList` / `useVenue` của `features/venues/api.ts`.
+**Tổ chức code `web/src/features/pricing/`:** `types.ts` (`PricingTable`, `DayPricing`, `PriceRuleItem`, `CopyTarget`), `api.ts` (`usePricing(courtId)`, `useSaveDay`, `useCopyDays`, `useCopyTargets`, `useCopyCourts`; query key `["admin", "pricing", courtId]`, `["admin", "pricing", courtId, "copy-targets"]`), `errors.ts` (`PRICING_ERROR_MESSAGES` theo 2.10, thêm `NO_PRICE_RULE` vào bảng lỗi đặt sân dùng ở bước 5; `PRICE_SOURCE_EMPTY` có hai khoá trong bảng web `PRICE_SOURCE_EMPTY_DAY` / `PRICE_SOURCE_EMPTY_COURT`, hàm `pricingErrorMessage(code, context: "copy-days" | "copy-courts" | "day-editor")` chọn câu theo dialog gọi – Q-QA-02), `days.ts`, `coverage.ts`, `nav.ts`, `components/`. Dùng lại `useVenueList` / `useVenue` của `features/venues/api.ts`.
 - `web/src/lib/validation/pricing.ts` + `pricing.parity.test.ts` (cùng câu, cùng kết quả với API trên bộ ca: mốc 15 phút, `24:00`, `00:00` làm giờ kết thúc, chồng / kề nhau, giá 9.000 / 10.000 / 10.000.500 / 10.001.000).
 - `web/src/lib/format.ts`: `formatPricePerHour(v)` → `"300.000 ₫/giờ"` (dựa trên `formatVnd`); dùng `formatOpeningHours` cho khoảng giờ.
 - `components/layout/admin/nav-items.ts`: bỏ `comingSoon` của "Bảng giá" (AC-01.7), cập nhật `nav-items.test.ts`.
@@ -353,7 +403,7 @@ Không có màn hình nào thuộc **5 màn hình chính cần Figma**; dựng t
 | Hai Quản lý / hai tab / bấm 2 lần lưu cùng ngày → khung chồng nhau hoặc deadlock (ngày trống không có dòng để khoá) | Khoá dòng `courts` `FOR UPDATE` trước khi xoá + tạo (ADR-0005); thay thế cả ngày nên idempotent. Test song song `Promise.all` 2 PUT khác nhau → cả hai 200, kết quả bằng đúng một trong hai danh sách, không chồng |
 | Đặt sân đúng lúc đổi giá | Cùng khoá dòng sân → xếp hàng; đơn đọc giá sau khoá (2.9). Test: PUT giá và POST đơn song song → `totalPrice` bằng giá cũ hoặc giá mới, không lẫn |
 | Ai đó thêm câu đọc trước câu khoá trong transaction đặt sân → snapshot cũ | Ghi chú "câu khoá phải là câu đầu tiên" ở code + ADR-0005; review code kiểm tra |
-| Sao chép sang nhiều sân song song deadlock | Khoá `courts` trong một câu `ORDER BY id`, không JOIN; đặt sân chỉ khoá 1 sân nên không tạo vòng. Nếu MySQL vẫn báo deadlock (hiếm) → 500, người dùng thử lại; không tự retry ở bản 1 |
+| Deadlock khi sao chép / lưu giá song song (Q-QA-06, không chấp nhận) | 2.12: thứ tự khoá chung `courts` theo id → `venues` theo id; xoá `price_rules` theo khoá chính để không có gap lock giữa các sân; `withDeadlockRetry` tối đa 3 lần làm lưới an toàn, hết lượt → 503 `SERVER_BUSY`. Test song song 10 vòng, kỳ vọng 0 lần thử lại |
 | Múi giờ: ngày tính giá, đơn kết thúc `24:00` | `toVietnamParts(startAt)` cho ngày và phút bắt đầu; phút kết thúc = bắt đầu + thời lượng (ADR-0004). Test đơn 22:00–24:00 và đơn bắt đầu 00:30 giờ VN (17:30 UTC hôm trước) |
 | Đơn qua nửa đêm | Không tách; `NO_PRICE_RULE` (2.2, TL-4). Bước 5 chặn ngoài giờ mở cửa |
 | Tiền: làm tròn, `Float` | `Prisma.Decimal` suốt từ DB tới tổng, làm tròn một lần `ROUND_HALF_UP`; request dùng số nguyên đã kiểm `int` + bội số 1.000; response chuỗi |
@@ -368,12 +418,13 @@ Không có màn hình nào thuộc **5 màn hình chính cần Figma**; dựng t
 ### Backend
 - [ ] BE-1 `utils/time.ts`: `overlaps` generic (`number | Date`), thêm test số phút; `npm run typecheck`
 - [ ] BE-2 `pricing.calc.ts` + `pricing.calc.test.ts`: `toSlot`, `formatRange`, `calcPriceFromRules`, `findGaps`, `isWithinHours`, `findOverlap` với mọi ca ở 2.2 (gồm `24:00`, khoảng hở, kề nhau, dữ liệu chồng, 30 phút lẻ)
-- [ ] BE-3 `pricing.schema.ts` + `pricing.schema.test.ts`: các schema 2.1 và `PRICING_MESSAGES`; ca chồng nhau báo đúng `path` và câu có giờ của khung kia
-- [ ] BE-4 `pricing.service.ts`: `getPricing` (2.3) + `saveDay` (2.4, khoá, `PRICE_OUTSIDE_OPENING_HOURS`), routes + controller, gắn `app.ts` trước `adminCourtRouter`; `pricing.int.test.ts`: 200, 404, 400, 422, ngày rỗng xoá hết, sân ngừng vẫn lưu được
-- [ ] BE-5 `copyDays` (2.5): `PRICE_SOURCE_EMPTY`, nguồn ngoài giờ, thay thế ngày đích; test
-- [ ] BE-6 `listCopyTargets` (2.6) + `copyToCourts` (2.7): khoá theo thứ tự id, `INVALID_TARGET_COURT`, `SPORT_MISMATCH`, `PRICE_OUTSIDE_OPENING_HOURS` gom mọi đích, tất cả hoặc không; test (một đích lỗi → không đích nào đổi)
+- [ ] BE-3 `pricing.schema.ts` + `pricing.schema.test.ts`: các schema 2.1 và `PRICING_MESSAGES`; ca chồng nhau báo đúng `path` và câu có giờ của khung kia (chỉ cặp đầu tiên); `endTime = "00:00"` → "Giờ kết thúc phải sau giờ bắt đầu"; giá `0` → câu giới hạn, chuỗi / `null` / thiếu → "Vui lòng nhập giá", mỗi ô một câu
+- [ ] BE-3b `lib/prismaErrors.ts` `isDeadlock` + `lib/transaction.ts` `withDeadlockRetry` (2.12) + test đơn vị: thử lại đúng 1213 / P2034, tối đa 3 lần, không thử lại `AppError` / 1205, hết lượt → 503 `SERVER_BUSY`
+- [ ] BE-4 `pricing.service.ts`: `getPricing` (2.3) + `saveDay` (2.4, khoá, `PRICE_OUTSIDE_OPENING_HOURS`, xoá theo khoá chính, bọc `withDeadlockRetry`), routes + controller, gắn `app.ts` trước `adminCourtRouter`; `pricing.int.test.ts`: 200, 404, 400, 422, ngày rỗng xoá hết, sân ngừng vẫn lưu được
+- [ ] BE-5 `copyDays` (2.5): `PRICE_SOURCE_EMPTY`, nguồn ngoài giờ, thay thế ngày đích, xoá theo khoá chính, bọc retry; test
+- [ ] BE-6 `listCopyTargets` (2.6) + `copyToCourts` (2.7): khoá `courts` rồi `venues` theo thứ tự id, `INVALID_TARGET_COURT`, `SPORT_MISMATCH`, `PRICE_OUTSIDE_OPENING_HOURS` gom mọi đích (chỉ theo giờ cụm đích – thêm ca khung `05:00–06:00` ngoài giờ cụm nguồn sao chép được sang cụm mở `05:00`), tất cả hoặc không, xoá theo khoá chính, bọc retry; test (một đích lỗi → không đích nào đổi)
 - [ ] BE-7 Sửa `booking.service.ts` theo 2.9: `quoteBookingPrice`, xoá `calcPrice` + TODO, ghi chú câu khoá đầu tiên; test tích hợp AC-05.1..05.5 (16:00–18:00 = 500.000, 16:30–18:00 = 400.000, 22:00–24:00, thiếu giá → 422 không tạo đơn)
-- [ ] BE-8 `pricing.concurrency.int.test.ts`: 2 PUT cùng ngày song song → không chồng; PUT giá + POST đơn song song → `totalPrice` là giá cũ hoặc mới; 2 copy-courts có tập đích giao nhau song song → không deadlock
+- [ ] BE-8 `pricing.concurrency.int.test.ts`: 2 PUT cùng ngày song song → không chồng; PUT giá + POST đơn song song → `totalPrice` là giá cũ hoặc mới; các ca deadlock của 2.12 (copy-courts tập đích giao nhau, đích chưa có khung liền nhau, 2 PUT cho 2 sân khác nhau chưa có khung, copy-courts + đặt sân + sửa giờ cụm) × 10 vòng → không 500 / 503, số lần thử lại = 0
 - [ ] BE-9 Test phân quyền: 5 route trả 401 khi chưa đăng nhập, 403 với CUSTOMER / STAFF, dữ liệu không đổi
 - [ ] BE-10 Seed (mục 3, Q13): khung theo giờ mở cửa từng cụm, tự kiểm `findGaps` / `findOverlap`; chạy seed 2 lần không lỗi
 - [ ] BE-11 Postman: thư mục "Admin – Bảng giá" (5 request) trong `docs/api/sports-facility.postman_collection.json`
@@ -383,11 +434,11 @@ Không có màn hình nào thuộc **5 màn hình chính cần Figma**; dựng t
 - [ ] FE-1 Thêm shadcn `checkbox`; `formatPricePerHour` trong `lib/format.ts` + test
 - [ ] FE-2 `lib/validation/pricing.ts` (`ruleSchema`, `saveDaySchema`, `makeDayRulesFormSchema(open, close)`, copy schemas) + `pricing.parity.test.ts`
 - [ ] FE-3 `features/pricing/days.ts`, `coverage.ts`, `nav.ts` (URL `venueId`, `courtId`, `day`) + test Vitest (coverage cùng bộ ca với API)
-- [ ] FE-4 `types.ts`, `api.ts` (hook query / mutation, query key), `errors.ts` (`PRICING_ERROR_MESSAGES`); `toFormError` đọc `details` của mọi mã lỗi + test
+- [ ] FE-4 `types.ts`, `api.ts` (hook query / mutation, query key), `errors.ts` (`PRICING_ERROR_MESSAGES`, `pricingErrorMessage(code, context)` chọn câu `PRICE_SOURCE_EMPTY` theo dialog, `SERVER_BUSY`); `toFormError` đọc `details` của mọi mã lỗi + test (cả hai câu `PRICE_SOURCE_EMPTY`)
 - [ ] FE-5 `nav-items.ts`: bật "Bảng giá" (AC-01.7) + sửa test; `app/admin/pricing/page.tsx` gọi `requireArea("/admin/pricing")` đầu tiên
 - [ ] FE-6 `pricing-page.tsx` + `court-picker.tsx`: chọn cụm / sân con trên URL, tự chọn mặc định, 4 trạng thái (chưa có cụm, chưa có sân con, lỗi + Thử lại, 404)
 - [ ] FE-7 `week-view.tsx` + `day-card.tsx`: tab theo ngày ở 375px / lưới 7 thẻ ≥ 1024px, khoảng chưa có giá, nhãn "Ngoài giờ mở cửa", chú thích sân ngừng nhận đơn, trạng thái "Sân con chưa có bảng giá"
-- [ ] FE-8 `day-editor-dialog.tsx`: RHF `useFieldArray`, chọn giờ mốc 30 phút, ô giá định dạng, lỗi dưới từng khung (client + máy chủ), xem trước khoảng trống, khoá nút khi gửi, cảnh báo bỏ thay đổi + `useUnsavedChangesGuard`
+- [ ] FE-8 `day-editor-dialog.tsx`: RHF `useFieldArray`, chọn giờ mốc 30 phút, ô giá định dạng, lỗi dưới từng khung (client + máy chủ), xem trước khoảng trống, khoá nút khi gửi, ô giá trống → `undefined`; cảnh báo bỏ thay đổi khi đóng dialog (X, Huỷ, bấm ngoài, Esc) + `useUnsavedChangesGuard` (`beforeunload`), không chặn Back
 - [ ] FE-9 `copy-days-dialog.tsx`: checkbox, chọn nhanh ngày thường / cuối tuần, cảnh báo ngày bị thay thế
 - [ ] FE-10 `copy-courts-dialog.tsx`: danh sách sân đích (cùng cụm mặc định, mở rộng cụm khác), mục không vừa giờ mở cửa bị vô hiệu, xác nhận, hiện lỗi `details`
 - [ ] FE-11 Kiểm tra 375px (không cuộn ngang trang, vùng bấm 44px, dialog toàn màn hình), bàn phím, `aria-label`; `npm run lint`, `npm test`, `npm run build` pass
@@ -410,3 +461,15 @@ Mỗi câu kèm đề xuất; không có ý kiến khác thì làm theo đề xu
 - [ ] **TL-7 – Sao chép sang sân khác, phạm vi (Q2):** Đề xuất API trả sân cùng môn ở mọi cụm, giao diện mặc định chỉ hiện cùng cụm, có công tắc mở rộng. Nếu chọn "chỉ cùng cụm": API thêm điều kiện `venueId` và trả 422 `INVALID_TARGET_COURT` cho sân cụm khác.
 - [ ] **TL-8 – Sao chép ngày khi ngày nguồn có khung "Ngoài giờ mở cửa"** (BR-10 + BR-13): Đề xuất từ chối (422 `PRICE_OUTSIDE_OPENING_HOURS`, yêu cầu sửa ngày nguồn trước) thay vì tự cắt khung, cho khớp quy tắc "không tự cắt" của Q9.
 - [ ] **TL-9 – Giá trong JSON:** request là số nguyên, response là chuỗi Decimal (giống `totalPrice` hiện có). Đề xuất đồng ý.
+
+## 9. Cập nhật theo câu hỏi QA (Q-QA-01..07, chốt 2026-11-09)
+
+| Câu | Quyết định | Chỗ sửa |
+| --- | --- | --- |
+| Q-QA-01 | `endTime = "00:00"` hoặc ≤ `startTime` → "Giờ kết thúc phải sau giờ bắt đầu" (regex nhận `00:00`, refine chặn) | 2.1, BE-3 |
+| Q-QA-02 | API một mã `PRICE_SOURCE_EMPTY`; web chọn câu theo dialog | 2.5, 2.10, mục 4, FE-4 |
+| Q-QA-03 | `0` → câu giới hạn; chuỗi / `null` / thiếu → "Vui lòng nhập giá"; `z.number` không coerce, một refine cho giới hạn | 2.1, mục 4, BE-3 |
+| Q-QA-04 | `findOverlap` báo cặp chồng đầu tiên | 2.1, 2.2 |
+| Q-QA-05 | Cảnh báo khi đóng dialog + `beforeunload`; không chặn Back | mục 4, FE-8 |
+| Q-QA-06 | Deadlock không chấp nhận: thứ tự khoá chung, xoá `price_rules` theo khoá chính, `withDeadlockRetry` 3 lần làm lưới an toàn (503 `SERVER_BUSY` khi hết lượt) | 2.12, 2.4, 2.5, 2.7, mục 5, BE-3b, BE-8, ADR-0005 |
+| Q-QA-07 | copy-courts chỉ kiểm giờ mở cửa cụm đích | 2.7, BE-6 |
