@@ -431,17 +431,17 @@ Không có màn hình nào thuộc **5 màn hình chính cần Figma**; dựng t
 - [x] BE-12 `npm run lint`, `npm run typecheck`, `npm test` pass
 
 ### Frontend
-- [ ] FE-1 Thêm shadcn `checkbox`; `formatPricePerHour` trong `lib/format.ts` + test
-- [ ] FE-2 `lib/validation/pricing.ts` (`ruleSchema`, `saveDaySchema`, `makeDayRulesFormSchema(open, close)`, copy schemas) + `pricing.parity.test.ts`
-- [ ] FE-3 `features/pricing/days.ts`, `coverage.ts`, `nav.ts` (URL `venueId`, `courtId`, `day`) + test Vitest (coverage cùng bộ ca với API)
-- [ ] FE-4 `types.ts`, `api.ts` (hook query / mutation, query key), `errors.ts` (`PRICING_ERROR_MESSAGES`, `pricingErrorMessage(code, context)` chọn câu `PRICE_SOURCE_EMPTY` theo dialog, `SERVER_BUSY`); `toFormError` đọc `details` của mọi mã lỗi + test (cả hai câu `PRICE_SOURCE_EMPTY`)
-- [ ] FE-5 `nav-items.ts`: bật "Bảng giá" (AC-01.7) + sửa test; `app/admin/pricing/page.tsx` gọi `requireArea("/admin/pricing")` đầu tiên
-- [ ] FE-6 `pricing-page.tsx` + `court-picker.tsx`: chọn cụm / sân con trên URL, tự chọn mặc định, 4 trạng thái (chưa có cụm, chưa có sân con, lỗi + Thử lại, 404)
-- [ ] FE-7 `week-view.tsx` + `day-card.tsx`: tab theo ngày ở 375px / lưới 7 thẻ ≥ 1024px, khoảng chưa có giá, nhãn "Ngoài giờ mở cửa", chú thích sân ngừng nhận đơn, trạng thái "Sân con chưa có bảng giá"
-- [ ] FE-8 `day-editor-dialog.tsx`: RHF `useFieldArray`, chọn giờ mốc 30 phút, ô giá định dạng, lỗi dưới từng khung (client + máy chủ), xem trước khoảng trống, khoá nút khi gửi, ô giá trống → `undefined`; cảnh báo bỏ thay đổi khi đóng dialog (X, Huỷ, bấm ngoài, Esc) + `useUnsavedChangesGuard` (`beforeunload`), không chặn Back
-- [ ] FE-9 `copy-days-dialog.tsx`: checkbox, chọn nhanh ngày thường / cuối tuần, cảnh báo ngày bị thay thế
-- [ ] FE-10 `copy-courts-dialog.tsx`: danh sách sân đích (cùng cụm mặc định, mở rộng cụm khác), mục không vừa giờ mở cửa bị vô hiệu, xác nhận, hiện lỗi `details`
-- [ ] FE-11 Kiểm tra 375px (không cuộn ngang trang, vùng bấm 44px, dialog toàn màn hình), bàn phím, `aria-label`; `npm run lint`, `npm test`, `npm run build` pass
+- [x] FE-1 Thêm shadcn `checkbox`; `formatPricePerHour` trong `lib/format.ts` + test
+- [x] FE-2 `lib/validation/pricing.ts` (`ruleSchema`, `saveDaySchema`, `makeDayRulesFormSchema(open, close)`, copy schemas) + `pricing.parity.test.ts`
+- [x] FE-3 `features/pricing/days.ts`, `coverage.ts`, `nav.ts` (URL `venueId`, `courtId`, `day`) + test Vitest (coverage cùng bộ ca với API)
+- [x] FE-4 `types.ts`, `api.ts` (hook query / mutation, query key), `errors.ts` (`PRICING_ERROR_MESSAGES`, `pricingErrorMessage(code, context)` chọn câu `PRICE_SOURCE_EMPTY` theo dialog, `SERVER_BUSY`); `toFormError` đọc `details` của mọi mã lỗi + test (cả hai câu `PRICE_SOURCE_EMPTY`)
+- [x] FE-5 `nav-items.ts`: bật "Bảng giá" (AC-01.7) + sửa test; `app/admin/pricing/page.tsx` gọi `requireArea("/admin/pricing")` đầu tiên
+- [x] FE-6 `pricing-page.tsx` + `court-picker.tsx`: chọn cụm / sân con trên URL, tự chọn mặc định, 4 trạng thái (chưa có cụm, chưa có sân con, lỗi + Thử lại, 404)
+- [x] FE-7 `week-view.tsx` + `day-card.tsx`: tab theo ngày ở 375px / lưới 7 thẻ ≥ 1024px, khoảng chưa có giá, nhãn "Ngoài giờ mở cửa", chú thích sân ngừng nhận đơn, trạng thái "Sân con chưa có bảng giá"
+- [x] FE-8 `day-editor-dialog.tsx`: RHF `useFieldArray`, chọn giờ mốc 30 phút, ô giá định dạng, lỗi dưới từng khung (client + máy chủ), xem trước khoảng trống, khoá nút khi gửi, ô giá trống → `undefined`; cảnh báo bỏ thay đổi khi đóng dialog (X, Huỷ, bấm ngoài, Esc) + `useUnsavedChangesGuard` (`beforeunload`), không chặn Back
+- [x] FE-9 `copy-days-dialog.tsx`: checkbox, chọn nhanh ngày thường / cuối tuần, cảnh báo ngày bị thay thế
+- [x] FE-10 `copy-courts-dialog.tsx`: danh sách sân đích (cùng cụm mặc định, mở rộng cụm khác), mục không vừa giờ mở cửa bị vô hiệu, xác nhận, hiện lỗi `details`
+- [x] FE-11 Kiểm tra 375px (không cuộn ngang trang, vùng bấm 44px, dialog toàn màn hình), bàn phím, `aria-label`; `npm run lint`, `npm test`, `npm run build` pass
 
 ## 7. Quyết định kiến trúc
 
