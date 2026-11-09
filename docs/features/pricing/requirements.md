@@ -1,6 +1,6 @@
 # Yêu cầu: Admin quản lý bảng giá
 
-- **Slug:** `pricing` · **Trạng thái:** Đã duyệt (2026-11-09; Q1–Q13 chốt theo đề xuất mặc định) · **Màn hình:** `/admin/pricing` (mục 3 `docs/plan.md`, bước 3 trong `docs/roadmap.md`)
+- **Slug:** `pricing` · **Trạng thái:** Đã duyệt (2026-11-09; Q1–Q13 và Q-QA-01..07 chốt theo đề xuất mặc định) · **Màn hình:** `/admin/pricing` (mục 3 `docs/plan.md`, bước 3 trong `docs/roadmap.md`)
 - **Liên quan:** bảng `price_rules` (giá theo sân con, ngày trong tuần, khung giờ); giờ mở cửa và trạng thái hoạt động của chức năng `venues` (ADR-0003, ADR-0004); hàm `calcPrice` trong `api/src/modules/bookings/booking.service.ts` (ADR-0001). Bước 4 hiển thị bảng giá công khai, bước 5 đặt sân dùng giá này.
 
 ## 1. User story và tiêu chí chấp nhận
@@ -22,18 +22,18 @@
 - **AC-02.1** Given Thứ 2 của "Sân 1" chưa có khung, cụm mở `06:00 – 23:00` When thêm `06:00 – 17:00` giá `200.000` và `17:00 – 23:00` giá `300.000` rồi bấm "Lưu" Then lưu cả hai khung, hiện "Đã lưu bảng giá", cảnh báo thiếu giá biến mất. Hai khung kề nhau (cùng mốc `17:00`) là hợp lệ.
 - **AC-02.2** Given ngày đã có khung When đổi mốc `17:00` thành `18:00` ở cả hai khung (`06:00 – 18:00`, `18:00 – 23:00`) và lưu Then cập nhật thành công trong một lần lưu (BR-12), không báo chồng nhau ở bước trung gian.
 - **AC-02.3** Given ngày có 2 khung When xoá khung `17:00 – 23:00` và lưu Then khung bị xoá, ngày hiện cảnh báo "Chưa có giá: 17:00 – 23:00". Đơn đã đặt trước đó giữ nguyên giá (BR-08).
-- **AC-02.4** (chồng nhau) Given khung `06:00 – 17:00` When thêm `16:00 – 20:00` trong cùng ngày Then không lưu, báo "Khung giờ bị chồng với khung 06:00 – 17:00" ở khung lỗi (BR-04).
+- **AC-02.4** (chồng nhau) Given khung `06:00 – 17:00` When thêm `16:00 – 20:00` trong cùng ngày Then không lưu, báo "Khung giờ bị chồng với khung 06:00 – 17:00" ở khung lỗi (BR-04). Có nhiều cặp chồng nhau thì bản 1 chỉ báo cặp đầu tiên; sửa xong mới thấy cặp tiếp theo (Q-QA-04).
 - **AC-02.5** (ngoài giờ mở cửa) Given cụm mở `06:00 – 23:00` When thêm `05:00 – 07:00` hoặc `22:00 – 24:00` Then báo "Khung giờ phải nằm trong giờ mở cửa 06:00 – 23:00" (BR-03).
-- **AC-02.6** (dữ liệu sai) Giờ không phải mốc 30 phút (`17:15`), giờ kết thúc không sau giờ bắt đầu, bỏ trống giá, giá có phần lẻ / âm / ngoài giới hạn BR-05 → không gửi đi, báo dưới ô: "Giờ phải là mốc 00 hoặc 30 phút", "Giờ kết thúc phải sau giờ bắt đầu", "Vui lòng nhập giá", "Giá từ 10.000 ₫ đến 10.000.000 ₫ mỗi giờ, là bội số của 1.000 ₫". Máy chủ cũng từ chối nếu dữ liệu sai lọt tới.
+- **AC-02.6** (dữ liệu sai) Giờ không phải mốc 30 phút (`17:15`), giờ kết thúc không sau giờ bắt đầu, bỏ trống giá, giá có phần lẻ / âm / ngoài giới hạn BR-05 → không gửi đi, báo dưới ô: "Giờ phải là mốc 00 hoặc 30 phút", "Giờ kết thúc phải sau giờ bắt đầu", "Vui lòng nhập giá", "Giá từ 10.000 ₫ đến 10.000.000 ₫ mỗi giờ, là bội số của 1.000 ₫". Giờ kết thúc `00:00` báo "Giờ kết thúc phải sau giờ bắt đầu" (Q-QA-01). Giá `0` báo câu giới hạn giá; giá thiếu, `null` hoặc gửi dạng chuỗi (`"300000"`) báo "Vui lòng nhập giá", máy chủ không tự đổi chuỗi sang số (Q-QA-03). Máy chủ cũng từ chối nếu dữ liệu sai lọt tới.
 - **AC-02.7** (bấm nhiều lần / sân không tồn tại) Bấm "Lưu" 2 lần liên tiếp → nút bị khoá khi đang xử lý, chỉ lưu 1 lần. Lưu cho sân con không tồn tại → "Không tìm thấy sân con".
-- **AC-02.8** (rời trang khi chưa lưu) Given đã sửa nhưng chưa lưu When chuyển ngày / sân con hoặc rời trang Then hỏi "Bạn có thay đổi chưa lưu. Bỏ thay đổi?".
+- **AC-02.8** (rời trang khi chưa lưu) Given đã sửa nhưng chưa lưu When đóng hộp thoại sửa (nút đóng, Esc), tải lại trang hoặc đóng tab Then hỏi "Bạn có thay đổi chưa lưu. Bỏ thay đổi?" (tải lại / đóng tab dùng hộp thoại của trình duyệt). Nút Back của trình duyệt không bị chặn – giới hạn đã chấp nhận (Q-QA-05).
 
 ### US-03: Áp dụng nhanh cho nhiều ngày (ngày thường, cuối tuần)
 **Là** Quản lý, **tôi muốn** sao chép các khung giá của một ngày sang nhiều ngày khác (ví dụ Thứ 2 → Thứ 3..Thứ 6) **để** không phải nhập lại 7 lần, và đặt giá cuối tuần riêng.
 
 - **AC-03.1** Given Thứ 2 đã có bảng giá When chọn "Áp dụng cho ngày khác", tick Thứ 3 → Thứ 6 và xác nhận Then 4 ngày đó có đúng các khung và giá như Thứ 2; khung cũ của các ngày đích bị thay thế (BR-13). Có lối chọn nhanh "Ngày thường (T2–T6)" và "Cuối tuần (T7, CN)".
 - **AC-03.2** Given ngày đích đã có khung When áp dụng Then hộp thoại cảnh báo "Bảng giá hiện có của Thứ 3, Thứ 4 sẽ bị thay thế" trước khi xác nhận.
-- **AC-03.3** (ngày nguồn trống) Given ngày nguồn chưa có khung When chọn "Áp dụng cho ngày khác" Then nút bị vô hiệu, gợi ý "Ngày này chưa có khung giá để sao chép".
+- **AC-03.3** (ngày nguồn trống) Given ngày nguồn chưa có khung When chọn "Áp dụng cho ngày khác" Then nút bị vô hiệu, gợi ý "Ngày này chưa có khung giá để sao chép". Nếu máy chủ vẫn từ chối vì nguồn trống, sao chép sang ngày khác hiện câu này, sao chép sang sân khác hiện "Sân con chưa có bảng giá để sao chép" (cùng một mã lỗi, giao diện chọn câu theo hộp thoại đang mở – Q-QA-02).
 
 ### US-04: Sao chép bảng giá sang sân con khác
 **Là** Quản lý, **tôi muốn** sao chép toàn bộ bảng giá 7 ngày của một sân con sang các sân con khác cùng môn **để** cụm có nhiều sân giống nhau chỉ cần nhập giá một lần.
@@ -68,7 +68,7 @@
 | BR-10 | Khi cụm thu hẹp giờ mở cửa, khung giá ngoài giờ mới **không tự xoá hay cắt**; hiển thị nhãn "Ngoài giờ mở cửa" (BR-03 chỉ kiểm tra khi lưu ngày / sao chép có khung đó). Việc chặn đơn ngoài giờ mở cửa thuộc bước 5 (xem Q9). |
 | BR-11 | Sửa giá được cho sân con / cụm / môn đang ngừng hoạt động (chuẩn bị mở lại); chỉ hiện chú thích "Sân đang ngừng nhận đơn". |
 | BR-12 | Lưu theo **cả ngày**: Quản lý sửa danh sách khung của một ngày rồi lưu một lần; máy chủ kiểm tra BR-03..BR-05 trên toàn bộ danh sách mới và thay thế khung cũ của ngày đó (tất cả hoặc không). Hai Quản lý cùng lưu một ngày: lần lưu sau ghi đè (xem Q10). |
-| BR-13 | **Sao chép** (sang ngày khác của cùng sân, hoặc sang sân con khác cùng môn): thay thế toàn bộ khung của ngày / sân đích; có hộp thoại xác nhận; kiểm tra BR-03 theo giờ mở cửa của cụm đích; một đích lỗi thì không sao chép đích nào (tất cả hoặc không). Tối đa 50 sân đích mỗi lần. |
+| BR-13 | **Sao chép** (sang ngày khác của cùng sân, hoặc sang sân con khác cùng môn): thay thế toàn bộ khung của ngày / sân đích; có hộp thoại xác nhận; kiểm tra BR-03 theo giờ mở cửa của cụm đích; một đích lỗi thì không sao chép đích nào (tất cả hoặc không). Tối đa 50 sân đích mỗi lần. Sao chép sang sân con khác **chỉ** kiểm giờ mở cửa của cụm đích: khung nguồn đang "Ngoài giờ mở cửa" của cụm nguồn (ví dụ `05:00 – 06:00`) vẫn sao chép được nếu nằm trong giờ mở cửa cụm đích (Q-QA-07). Hai lần sao chép song song không được gây lỗi máy chủ / deadlock; nếu xảy ra là lỗi cần sửa, không phải hành vi chấp nhận (Q-QA-06). |
 | BR-14 | Mọi dữ liệu ghi được kiểm tra hợp lệ ở máy chủ; lỗi trả theo mã lỗi để giao diện hiện thông báo tiếng Việt ở mục 1. Tiền hiển thị `300.000 ₫`, giờ `HH:mm` 24h, `24:00` hiển thị đúng là `24:00`. |
 
 **Ngoài phạm vi:** giá ngày lễ / ngày cụ thể, giá có khoảng ngày hiệu lực (áp dụng từ ngày X), giá theo môn / cụm dùng chung, khuyến mãi / mã giảm giá, giá theo số người, lịch sử thay đổi giá (audit log), hiển thị bảng giá công khai (bước 4), chặn đơn ngoài giờ mở cửa (bước 5).
@@ -130,3 +130,15 @@ Mỗi câu kèm đề xuất mặc định; nếu chủ dự án không trả l�
 - [ ] **Q11 – Có lịch sử thay đổi giá không?** Đề xuất: không ở bản 1 (đơn đã lưu `totalPrice` nên không cần tra giá cũ).
 - [ ] **Q12 – Bố cục `/admin/pricing` và Figma?** Đề xuất: chọn cụm + sân con ở đầu trang, bên dưới là 7 ngày (máy tính: 7 cột hoặc danh sách ngày; 375px: tab theo ngày), sửa một ngày trong hộp thoại / panel. Lộ trình ghi bước 3 không vẽ Figma, giữ nguyên.
 - [ ] **Q13 – Dữ liệu seed hiện có vi phạm quy tắc mới thì sao?** Đề xuất: Tech Lead rà `api/prisma/seed.ts`, sửa seed cho khung giá nằm trong giờ mở cửa, không chồng nhau và phủ kín giờ mở cửa của sân mẫu để demo đặt sân không gặp `NO_PRICE_RULE`.
+
+### Ghi chú quyết định (2026-11-09) – câu hỏi QA
+
+Chủ dự án chốt Q-QA-01..07 (cuối `test-cases.md`) theo đề xuất:
+
+- **Q-QA-01** Giờ kết thúc `00:00` báo "Giờ kết thúc phải sau giờ bắt đầu" (AC-02.6).
+- **Q-QA-02** Máy chủ giữ một mã `PRICE_SOURCE_EMPTY`; giao diện chọn câu theo hộp thoại đang mở (AC-03.3).
+- **Q-QA-03** Giá `0` → câu giới hạn giá; chuỗi / `null` / thiếu → "Vui lòng nhập giá", không tự đổi chuỗi sang số (AC-02.6).
+- **Q-QA-04** Chỉ báo cặp khung chồng nhau đầu tiên – chấp nhận ở bản 1 (AC-02.4).
+- **Q-QA-05** AC-02.8 sửa thành hỏi "Bỏ thay đổi?" khi đóng hộp thoại sửa, tải lại hoặc đóng tab; không chặn nút Back.
+- **Q-QA-06** Lỗi máy chủ / deadlock khi sao chép sang sân khác chạy song song là lỗi (Fail), không chấp nhận (BR-13).
+- **Q-QA-07** Sao chép sang sân con khác chỉ kiểm giờ mở cửa của cụm đích (BR-13).
