@@ -19,7 +19,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 7 | QA – chạy test | Xong | 2026-11-07; commit a856257 (+25 test `auth.flow.test.ts`); 141 TC: 101 Pass, 3 Fail (BUG-01..03, mức Thấp, đã sửa ở bước 8), 7 Thủ công, 30 Hoãn chờ web/. BUG-04 (tài liệu) PM sửa BR-04. MySQL local cổng 3307. Giao diện 2026-11-07: commit bfafa4a; 30 TC Hoãn → 21 Pass, 9 Thủ công; tổng 141 TC: 125 Pass, 0 Fail, 16 Thủ công |
 | 8 | Review code + bảo mật | Xong | Code review: Đồng ý, 0 Phải sửa, 5 Nên sửa (đã sửa). Bảo mật: 1 Cao (H-1) + M-2, L-1, L-3 đã khắc phục; còn M-3 (Trung bình: `.env.example` để `NODE_ENV=development`) và 2 mục Thấp → ghi trong PR + checklist deploy design.md 2.12. PM kiểm 2026-11-07: typecheck + lint pass, `npm test` 217/217 pass. Giao diện 2026-11-07: code review Đồng ý (5 Nên sửa đã sửa); bảo mật vòng 1: CAO-1 + TB-2 + THẤP-1..4 đã sửa (f8f89dc, 875edab..02fb34c); vòng 2: không còn Cao, còn TB-A (/API viết hoa lách proxy), TH-A..C → ghi PR. PM kiểm: api 232/232, web lint + 296/296 + build pass |
 | 9 | Nghiệm thu | Đạt (API + giao diện) | 2026-11-07; API nghiệm thu bằng Postman (14 mục); giao diện: TC-200, 206..210, 214, 215, 229 + màn 375px |
-| 10 | Pull Request | API: merge (PR #22). Giao diện: đã mở, chờ chủ dự án merge | https://github.com/KZen2910/sports-facility-management/pull/25 |
+| 10 | Pull Request | Đã merge (API PR #22, giao diện PR #25) | https://github.com/KZen2910/sports-facility-management/pull/25 |
 
 ## Đồng bộ công cụ
 

@@ -2,7 +2,7 @@
 
 - **Slug:** `venues`
 - **Branch:** `feature/venues`
-- **Cập nhật lần cuối:** 2026-11-08
+- **Cập nhật lần cuối:** 2026-11-09
 
 PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
 
@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong | 2026-11-08; FE-1..FE-10, commit 48c307a..8baf052; web lint + typecheck + 474 test + build pass; thử 375px với API thật |
 | 7 | QA – chạy test | Xong | 2026-11-08; commit 7ddd048 (+19 test biên); 158 TC: 152 Pass, 2 Fail (BUG-01 Thấp, BUG-02 Trung bình → đã sửa 9537e07, 867d3ab), 4 Thủ công |
 | 8 | Review code + bảo mật | Xong | Code review: Đồng ý, 3 Nên sửa đã sửa (4ee3060, 2b42ba0, c2f299b) + gợi ý NFC q, closeTime, SelectField generic. Bảo mật: không Nghiêm trọng/Cao/Trung bình; L1, L3 đã sửa; L2 (escape JSON-LD) chuyển bước 4. PM kiểm: api lint + typecheck + 537/537, web lint + typecheck + 495/495 + build pass |
-| 9 | Nghiệm thu | Chờ chủ dự án | |
-| 10 | Pull Request | Chưa làm | link PR |
+| 9 | Nghiệm thu | Đạt | 2026-11-09; chủ dự án nghiệm thu trên localhost (mở qua IP LAN bị Next dev chặn JS – ghi việc còn lại) |
+| 10 | Pull Request | Đã mở, chờ chủ dự án merge | https://github.com/KZen2910/sports-facility-management/pull/26 |
 
 ## Đồng bộ công cụ
 
