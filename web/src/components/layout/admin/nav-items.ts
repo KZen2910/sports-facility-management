@@ -11,7 +11,7 @@ export type AdminNavItem = {
 export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin", label: "Tổng quan" },
   { href: "/admin/venues", label: "Cụm sân" },
-  { href: "/admin/pricing", label: "Bảng giá", comingSoon: true },
+  { href: "/admin/pricing", label: "Bảng giá" },
   { href: "/admin/bookings", label: "Đơn đặt sân", comingSoon: true },
   { href: "/admin/calendar", label: "Lịch tổng", comingSoon: true },
   { href: "/admin/tasks", label: "Công việc", comingSoon: true },

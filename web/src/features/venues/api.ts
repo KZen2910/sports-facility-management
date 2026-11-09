@@ -79,8 +79,9 @@ export function useVenueList(params: VenueListParams) {
   });
 }
 
-export function useVenue(id: number) {
+export function useVenue(id: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: adminKeys.venue(id),
     queryFn: async ({ signal }) => {
       const { data } = await adminFetch<DataResponse<VenueDetail>>(`/api/admin/venues/${id}`, {
