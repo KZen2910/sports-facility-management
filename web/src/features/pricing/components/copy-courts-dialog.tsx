@@ -58,7 +58,20 @@ export function CopyCourtsDialog({ courtId, courtName, onClose }: CopyCourtsDial
   const all = sortTargets(targets.data ?? []);
   const visible = all.filter((t) => t.sameVenue || showOther);
   const otherCount = all.length - all.filter((t) => t.sameVenue).length;
-  const chosen = all.filter((t) => selected.has(t.id));
+  // Sân không vừa giờ mở cửa không bao giờ được gửi đi (AC-04.3, gợi ý 9)
+  const chosen = all.filter((t) => selected.has(t.id) && t.fitsOpeningHours);
+
+  // Sau khi tải lại (giờ mở cửa sân đích vừa đổi), bỏ chọn sân không còn hợp lệ / không còn trong
+  // danh sách. Điều chỉnh state ngay khi render (không dùng effect) theo khuyến nghị của React.
+  const [seenData, setSeenData] = useState(targets.data);
+  if (targets.data !== seenData) {
+    setSeenData(targets.data);
+    const valid = new Set((targets.data ?? []).filter((t) => t.fitsOpeningHours).map((t) => t.id));
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => valid.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }
   const replacedCount = chosen.filter((t) => t.ruleCount > 0).length;
 
   const toggle = (id: number, checked: boolean) =>
@@ -249,6 +262,11 @@ export function CopyCourtsDialog({ courtId, courtName, onClose }: CopyCourtsDial
   );
 }
 
+/**
+ * Một dòng sân đích: cả dòng (tên + mô tả, cao ≥ 44px) là `label` của checkbox nên chạm chỗ nào
+ * cũng chọn được (BUG-02, TC-146). Tên đọc qua aria-labelledby, mô tả qua aria-describedby. Sân
+ * không vừa giờ mở cửa: checkbox bị vô hiệu nên chạm dòng cũng không chọn được.
+ */
 function TargetRow({
   id,
   target,
@@ -265,27 +283,34 @@ function TargetRow({
     !target.sameVenue ? target.venue.name : null,
     target.ruleCount > 0 ? "Đã có bảng giá" : null,
     !target.isActive || !target.venue.isActive ? "Ngừng hoạt động" : null,
+    disabled ? "Ngoài giờ mở cửa của cụm" : null,
   ].filter((n): n is string => n !== null);
   return (
-    <div className={cn("flex items-start gap-3 px-3 py-2.5", TOUCH_MIN, disabled && "opacity-60")}>
+    <Label
+      htmlFor={id}
+      className={cn(
+        "items-start gap-3 px-3 py-2.5 leading-normal font-normal",
+        TOUCH_MIN,
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/50",
+      )}
+    >
       <Checkbox
         id={id}
         className="mt-0.5"
         checked={checked && !disabled}
         disabled={disabled}
         onCheckedChange={(value) => onChange(value === true)}
+        aria-labelledby={`${id}-name`}
         aria-describedby={`${id}-desc`}
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <Label htmlFor={id} className={cn("cursor-pointer", disabled && "cursor-not-allowed")}>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span id={`${id}-name`} className="font-medium break-words">
           {target.name}
-        </Label>
-        <p id={`${id}-desc`} className="text-xs text-muted-foreground">
-          {[...notes, disabled ? "Ngoài giờ mở cửa của cụm" : null]
-            .filter((n): n is string => n !== null)
-            .join(" · ") || target.venue.name}
-        </p>
-      </div>
-    </div>
+        </span>
+        <span id={`${id}-desc`} className="text-xs text-muted-foreground">
+          {notes.join(" · ") || target.venue.name}
+        </span>
+      </span>
+    </Label>
   );
 }
