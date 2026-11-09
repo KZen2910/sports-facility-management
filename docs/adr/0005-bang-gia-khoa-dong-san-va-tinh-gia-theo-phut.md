@@ -1,0 +1,38 @@
+# ADR-0005: Bảng giá – ghi dưới khoá dòng sân, thay thế cả ngày, tính giá theo phút qua nhiều khung
+
+- **Ngày:** 2026-11-09
+- **Trạng thái:** Chấp nhận (2026-11-09, duyệt cùng `docs/features/pricing/design.md`)
+
+## Bối cảnh
+Bảng `price_rules` lưu các khung giá `[start_time, end_time)` theo sân con và ngày trong tuần (giờ Việt Nam, ADR-0004). Bước 3 cho Quản lý sửa khung giá; bước 5, 7 tính giá đơn từ bảng này. Cần quyết định:
+
+1. Làm sao để **hai lần ghi bảng giá cùng lúc** (2 tab, 2 Quản lý, bấm "Lưu" hai lần) không tạo khung chồng nhau. MySQL không có ràng buộc "khoảng không chồng nhau"; kiểu "đọc – kiểm tra – ghi" không khoá thì cả hai đều thấy hợp lệ. Ngày đang trống thì cũng không có dòng `price_rules` nào để khoá (`DELETE` trên khoảng trống chỉ lấy gap lock, hai bên cùng `INSERT` sẽ deadlock).
+2. Đơn đặt sân đọc giá **cùng lúc** Quản lý đổi giá thì đơn nhận giá nào.
+3. Đơn kéo qua nhiều khung giá (16:00–18:00 qua mốc 17:00) tính thế nào; code hiện tại lấy giá của khung chứa giờ bắt đầu (TODO trong `booking.service.ts`).
+
+## Các phương án
+**Khoá khi ghi bảng giá**
+1. **Khoá dòng `courts` của sân bằng `SELECT ... FOR UPDATE`** trước mọi lệnh ghi `price_rules` của sân đó: dòng cha luôn tồn tại; dùng lại đúng khoá mà đặt sân đã giữ (ADR-0001), nên ghi giá và đặt sân cùng sân tự xếp hàng. Nhược: trong lúc lưu giá (vài ms), đơn đặt cùng sân phải chờ.
+2. **Khoá lạc quan** (cột `version` trên sân / ngày, trả 409 khi lệch): báo được "người khác vừa sửa", nhưng phải thêm cột, thêm luồng xử lý 409 ở giao diện; requirements Q10 chọn "lần lưu sau ghi đè".
+3. **`SERIALIZABLE`** cho transaction: đúng nhưng dễ deadlock, khó giải thích, khác cách làm của cả dự án.
+4. **Bảng khoá riêng / advisory lock (`GET_LOCK`)**: thêm khái niệm mới, không gắn với transaction của Prisma.
+
+**Cách ghi**
+- **Thay thế cả ngày** (xoá khung cũ của ngày rồi tạo lại danh sách mới, trong một transaction) thay cho CRUD từng khung: kiểm tra chồng nhau trên toàn bộ danh sách mới một lần, đổi mốc ở hai khung kề nhau không bị lỗi ở bước trung gian (BR-12).
+
+**Tính giá**
+1. **Theo phút qua từng khung**: tổng = Σ (phút trùng × giá/giờ) ÷ 60, làm tròn một lần ở tổng; thiếu phút nào → `NO_PRICE_RULE`.
+2. Giá của khung chứa giờ bắt đầu (hiện tại): đơn giản nhưng sai với khách hoặc sân.
+3. Tách theo từng giờ tròn: sai với lưới 30 phút.
+
+## Quyết định
+- **Khoá:** phương án 1. Quy tắc bất biến: *mọi lệnh ghi `price_rules` phải nằm trong transaction đã khoá dòng `courts` của (các) sân bị ghi bằng `FOR UPDATE`*; cụm sân khoá `FOR SHARE` để giờ mở cửa không đổi giữa lúc kiểm tra và lúc ghi. Sao chép sang nhiều sân khoá các dòng `courts` theo thứ tự `id` tăng dần trong một câu riêng để không deadlock.
+- **Ghi:** thay thế cả ngày (hoặc cả 7 ngày khi sao chép sang sân khác), tất cả hoặc không.
+- **Đặt sân:** không khoá thêm gì. Đặt sân đã giữ `FOR UPDATE OF c`; đọc `price_rules` **sau** câu khoá trong cùng transaction. InnoDB (REPEATABLE READ) chỉ tạo snapshot ở lần đọc thường đầu tiên, tức là sau khi đã có khoá, nên đơn luôn thấy bảng giá đã commit mới nhất. Điều kiện: câu khoá phải là câu đầu tiên của transaction đặt sân (ghi chú trong code).
+- **Tính giá:** phương án 1, viết thành hàm thuần (không đụng DB) có unit test; ngày tính giá là ngày của giờ bắt đầu theo giờ Việt Nam; không tách đơn qua nửa đêm (đơn vượt `24:00` sẽ thiếu phút được phủ → `NO_PRICE_RULE`).
+
+## Hệ quả
+- Không cần migration; không cần cột `version`. Hai Quản lý lưu cùng ngày: lần sau ghi đè, không bao giờ ra khung chồng nhau.
+- Đơn tạo trước khi lưu giá commit → giá cũ; sau → giá mới. Đơn đã tạo giữ `total_price` (BR-08).
+- Thêm đường ghi `price_rules` mới về sau (import, API khác) phải theo cùng quy tắc khoá; seed là ngoại lệ (chạy một mình).
+- Bước 4 (hiển thị khoảng "không nhận đặt"), bước 5, bước 7 (từng buổi định kỳ) dùng lại cùng hàm tính giá và hàm tìm khoảng trống.
