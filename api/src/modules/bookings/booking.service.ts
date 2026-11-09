@@ -1,38 +1,13 @@
-import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { conflict, notFound, unprocessable } from "../../lib/errors";
-import { diffMinutes, hhmmToMinutes, toVietnamParts } from "../../utils/time";
+import { diffMinutes } from "../../utils/time";
 import { isBookable } from "../courts/court.policy";
+import { quoteBookingPrice } from "../pricing/pricing.service";
 import type { CreateBookingInput } from "./booking.schema";
 
 const MIN_DURATION_MINUTES = 60;
 const MAX_DURATION_MINUTES = 4 * 60;
-
-type Tx = Prisma.TransactionClient;
-
-// Tính giá theo bảng giá của sân.
-// Bản đầu: dùng giá của khung giờ chứa giờ bắt đầu.
-// TODO (tuần 3): tách giá khi một đơn kéo qua nhiều khung giờ (ví dụ 16:00–18:00 qua mốc cao điểm 17:00).
-export const calcPrice = async (
-  tx: Tx,
-  courtId: number,
-  startAt: Date,
-  endAt: Date,
-): Promise<Prisma.Decimal> => {
-  const { dayOfWeek, minuteOfDay } = toVietnamParts(startAt);
-  const rules = await tx.priceRule.findMany({ where: { courtId, dayOfWeek } });
-
-  const rule = rules.find(
-    (r) => hhmmToMinutes(r.startTime) <= minuteOfDay && minuteOfDay < hhmmToMinutes(r.endTime),
-  );
-  if (!rule) {
-    throw unprocessable("NO_PRICE_RULE", "Sân chưa có giá cho khung giờ này");
-  }
-
-  const hours = new Prisma.Decimal(diffMinutes(startAt, endAt)).div(60);
-  return rule.pricePerHour.mul(hours).toDecimalPlaces(0);
-};
 
 // Đặt sân một lần, chống đặt trùng.
 // Bước kiểm tra trùng và bước tạo đơn PHẢI nằm chung một transaction, và dòng sân
@@ -51,6 +26,9 @@ export const createBooking = async (userId: number, input: CreateBookingInput) =
 
   return prisma.$transaction(async (tx) => {
     // 1. Khoá dòng sân: request thứ hai đặt cùng sân phải chờ request thứ nhất commit (ADR-0001).
+    //    CÂU KHOÁ PHẢI LÀ CÂU ĐẦU TIÊN của transaction (ADR-0005): snapshot REPEATABLE READ được
+    //    tạo ở lần đọc thường đầu tiên (tìm đơn trùng), tức là sau khi đã có khoá, nên bảng giá đọc
+    //    ở bước 3 luôn là bản đã commit mới nhất. Mọi lệnh ghi price_rules cũng khoá dòng này trước.
     //    Cùng câu đó đọc cờ hoạt động của sân con, cụm và môn (ADR-0003, design 2.13):
     //    FOR SHARE trên cụm / môn không làm các đơn ở sân khác chặn nhau, nhưng lệnh admin
     //    UPDATE ... SET is_active = false phải chờ đơn đang chạy commit.
@@ -91,8 +69,9 @@ export const createBooking = async (userId: number, input: CreateBookingInput) =
     });
     if (clash) throw conflict("BOOKING_CONFLICT", "Khung giờ này đã có người đặt");
 
-    // 3. Tính giá ở server và tạo đơn.
-    const totalPrice = await calcPrice(tx, courtId, startAt, endAt);
+    // 3. Tính giá ở server theo phút qua mọi khung giá (BR-07, design pricing 2.9) và tạo đơn.
+    //    Thiếu phút nào chưa có giá → 422 NO_PRICE_RULE, không tạo đơn.
+    const totalPrice = await quoteBookingPrice(tx, courtId, startAt, endAt);
     return tx.booking.create({
       data: { userId, courtId, startAt, endAt, totalPrice },
       select: {
