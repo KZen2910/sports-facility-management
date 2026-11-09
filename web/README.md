@@ -29,7 +29,17 @@ Thêm component shadcn/ui: `npx shadcn@latest add <tên>` (cấu hình trong `co
 
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `API_URL` | `http://localhost:5000` | Địa chỉ API Express. Chỉ dùng ở server, không có tiền tố `NEXT_PUBLIC_` |
+| `API_URL` | `http://localhost:5000` | Địa chỉ API Express. Chỉ dùng ở server, không có tiền tố `NEXT_PUBLIC_`. Khi `NODE_ENV=production` và có `INTERNAL_API_KEY` thì bắt buộc `https://` (trừ `localhost` / `127.0.0.1`), sai thì build / start dừng |
+| `INTERNAL_API_KEY` | (trống) | Khoá nội bộ dùng chung với API (xem `.env.example`). Chỉ dùng ở server |
+| `DEV_ALLOWED_ORIGINS` | (trống) | Chỉ cho `npm run dev`: hostname khác `localhost` được mở dev server, tách dấu phẩy (ví dụ `192.168.1.10`) |
+
+### Mở dev server từ điện thoại (IP LAN)
+
+Next 16 chặn tải JS dev từ hostname khác `localhost`, nên mở `http://<IP LAN>:3000` thì trang hiện ra nhưng không hydrate (bấm "Đăng nhập" không chạy). Thêm IP của máy vào `web/.env.local` rồi chạy lại `npm run dev`:
+
+```bash
+DEV_ALLOWED_ORIGINS=192.168.1.10   # IP LAN của máy chạy dev, nhiều giá trị thì tách dấu phẩy
+```
 
 Trình duyệt luôn gọi đường dẫn tương đối `/api/...`; `next.config.ts` dùng `rewrites` chuyển `/api/:path*` sang `${API_URL}/api/:path*`. Nhờ vậy cookie phiên `access_token` (httpOnly, `SameSite=Lax`) là cookie cùng domain trên mọi trình duyệt (ADR-0002). `rewrites` được tính lúc build, nên trên nơi deploy phải đặt `API_URL` trước khi build.
 

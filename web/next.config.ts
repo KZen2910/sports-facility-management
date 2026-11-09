@@ -1,14 +1,20 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { parseDevOrigins, resolveApiUrl } from "./src/lib/env-config";
 
 // Địa chỉ API chỉ dùng ở server (rewrites, server component); trình duyệt không thấy biến này.
-const apiUrl = (process.env.API_URL ?? "http://localhost:5000").replace(/\/+$/, "");
+// Kiểm tra lúc build và lúc `next start` (Next nạp lại file này): production có INTERNAL_API_KEY thì
+// bắt buộc https:// (TH-B, docs/features/auth/design.md mục 2.12).
+const apiUrl = resolveApiUrl(process.env);
 
 const nextConfig: NextConfig = {
   // Tắt Cache Components: thiết kế đã duyệt dùng route segment config (`revalidate` cho ISR
   // ở /venues/[slug], `dynamic = "force-dynamic"` cho trang cần đăng nhập), hai cấu hình
   // này báo lỗi khi bật Cache Components.
   cacheComponents: false,
+  // Mở `next dev` qua IP LAN (thử trên điện thoại): Next chặn tải JS dev từ hostname lạ nên form không
+  // hydrate. Khai báo hostname trong DEV_ALLOWED_ORIGINS (tách dấu phẩy), không ghi cứng IP ở đây.
+  allowedDevOrigins: parseDevOrigins(process.env.DEV_ALLOWED_ORIGINS),
   turbopack: {
     // Repo có package-lock.json ở thư mục gốc (Prettier, Husky): chỉ định gốc là web/
     root: path.join(__dirname),
