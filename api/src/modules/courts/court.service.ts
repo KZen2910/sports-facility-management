@@ -1,7 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { AppError, conflict, unprocessable } from "../../lib/errors";
-import { prisma } from "../../lib/prisma";
+import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
 import { type CourtItem, courtItemSelect, isBookable, toCourtItem } from "./court.policy";
 import type { CourtInput } from "./court.schema";
@@ -102,7 +102,7 @@ export const createCourt = async (venueId: number, input: CourtInput): Promise<C
         data: { name: input.name, venueId, sportId: input.sportId },
         select: courtItemSelect,
       });
-    });
+    }, LOCKING_TX_OPTIONS);
     return toCourtItem(court, { upcomingBookingCount: 0, hasBookings: false });
   } catch (err) {
     if (isUniqueViolation(err, COURT_NAME_INDEX)) throw courtNameTaken();
@@ -136,7 +136,7 @@ export const updateCourt = async (id: number, input: CourtInput): Promise<CourtI
         data: { name: input.name, sportId: input.sportId },
         select: { id: true },
       });
-    });
+    }, LOCKING_TX_OPTIONS);
   } catch (err) {
     if (isUniqueViolation(err, COURT_NAME_INDEX)) throw courtNameTaken();
     throw err;

@@ -27,7 +27,8 @@ import { LOAD_ERROR, VENUE_ERROR_MESSAGES } from "../errors";
 import { readVenueListState, venueListSearch, type VenueListState } from "../nav";
 import { initialSearchText, requestSearch, syncSearchWithUrl, toSearchQ } from "../search-text";
 import type { VenueListItem } from "../types";
-import { EmptyState, StatusBadge, TOUCH_BUTTON } from "./shared";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { StatusBadge, TOUCH_BUTTON } from "./shared";
 
 const SEARCH_DEBOUNCE_MS = 300;
 

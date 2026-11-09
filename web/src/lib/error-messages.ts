@@ -17,6 +17,8 @@ const COMMON_MESSAGES: ErrorMessages = {
   BAD_REQUEST: "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại",
   [TOO_MANY_REQUESTS]: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
   PAYLOAD_TOO_LARGE: "Dữ liệu gửi lên quá lớn",
+  // 503: hết lượt thử lại deadlock, chờ khoá quá lâu (MySQL 1205) hoặc transaction quá giờ (P2028)
+  SERVER_BUSY: "Hệ thống đang bận, vui lòng thử lại",
 };
 
 /** Lấy câu thông báo cho người dùng: bảng riêng của chức năng → bảng chung → câu mặc định. */

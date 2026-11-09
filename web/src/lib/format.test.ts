@@ -3,7 +3,9 @@ import {
   EMPTY_VALUE,
   formatDate,
   formatDateTime,
+  formatInteger,
   formatOpeningHours,
+  formatPricePerHour,
   formatTime,
   formatVnd,
 } from "./format";
@@ -89,5 +91,26 @@ describe("formatOpeningHours", () => {
 
   it("thiếu giá trị → ký tự trống", () => {
     expect(formatOpeningHours("", "23:00")).toBe(`${EMPTY_VALUE} – 23:00`);
+  });
+});
+
+// TC-114 (BR-14, design pricing 4)
+describe("formatPricePerHour", () => {
+  it("giá mỗi giờ theo formatVnd, thêm hậu tố /giờ", () => {
+    expect(formatPricePerHour(300000)).toBe(`300.000${NBSP}₫/giờ`);
+    expect(formatPricePerHour("10000000")).toBe(`10.000.000${NBSP}₫/giờ`);
+    expect(formatPricePerHour("125000")).toBe(`125.000${NBSP}₫/giờ`);
+  });
+
+  it("giá không hợp lệ → ký tự trống, không có hậu tố", () => {
+    expect(formatPricePerHour("abc")).toBe(EMPTY_VALUE);
+  });
+});
+
+describe("formatInteger", () => {
+  it("dấu chấm ngăn cách hàng nghìn, không ký hiệu tiền", () => {
+    expect(formatInteger(300000)).toBe("300.000");
+    expect(formatInteger(10000)).toBe("10.000");
+    expect(formatInteger(Number.NaN)).toBe("");
   });
 });

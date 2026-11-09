@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { clearAuthCookie } from "../lib/authCookie";
-import { AppError } from "../lib/errors";
+import { AppError, serverBusy } from "../lib/errors";
+import { isLockWaitTimeout, isTransactionTimeout } from "../lib/prismaErrors";
 
 export const notFoundHandler = (req: Request, res: Response) => {
   res.status(404).json({
@@ -67,8 +68,16 @@ const summarizePrismaError = (err: Error) => ({
     .join("\n"),
 });
 
+// Chờ khoá dòng quá lâu (MySQL 1205) hoặc transaction quá thời gian (Prisma P2028): hệ thống đang
+// bận, không phải lỗi code → 503 SERVER_BUSY để client thử lại (design pricing 2.10).
+const busyReason = (err: unknown): string | undefined => {
+  if (isTransactionTimeout(err)) return "transaction timeout (P2028)";
+  if (isLockWaitTimeout(err)) return "lock wait timeout (1205)";
+  return undefined;
+};
+
 // Middleware xử lý lỗi tập trung: phải có đủ 4 tham số để Express nhận ra.
-export const errorHandler = (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+export const errorHandler = (err: unknown, req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
     // Phiên hỏng hoặc tài khoản không còn: luôn xoá cookie, dù lỗi ném từ requireAuth hay service.
     if (err.code === "SESSION_EXPIRED") clearAuthCookie(res);
@@ -83,6 +92,14 @@ export const errorHandler = (err: unknown, _req: Request, res: Response, _next: 
     return res
       .status(clientError.status)
       .json({ error: { code: clientError.code, message: clientError.message } });
+  }
+
+  const busy = busyReason(err);
+  if (busy) {
+    // Log gọn: lý do + method + đường dẫn (không query string, không message gốc chứa tham số)
+    console.warn(`[server-busy] ${busy}: ${req.method} ${req.path}`);
+    const e = serverBusy();
+    return res.status(e.status).json({ error: { code: e.code, message: e.message } });
   }
 
   // Lỗi không lường trước: ghi log ở server, không lộ chi tiết ra client.

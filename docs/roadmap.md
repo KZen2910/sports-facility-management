@@ -11,7 +11,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 0 | Khởi tạo giao diện web (Next.js) | Thiết lập | `web-setup` | – | Không | Xong (PR #23) |
 | 1 | Đăng ký, đăng nhập, phân quyền | Chức năng | `auth` | – | Không | Xong (PR #25) |
 | 2 | Admin quản lý cụm sân, sân con, môn | Chức năng | `venues` | 0, 1 | Không | Xong (PR #26) |
-| 3 | Admin quản lý bảng giá | Chức năng | `pricing` | 2 | Không | Chưa làm |
+| 3 | Admin quản lý bảng giá | Chức năng | `pricing` | 2 | Không | Xong (PR #28) |
 | 4 | Trang chủ, tìm sân, chi tiết cụm sân | Chức năng | `venue-browse` | 3 | Trang chủ, Chi tiết cụm sân | Chưa làm |
 | 5 | Đặt sân một lần | Chức năng | `booking` | 4 | Đặt sân | Chưa làm |
 | 6 | Đơn của tôi, huỷ đơn, hồ sơ | Chức năng | `my-account` | 5 | Không | Chưa làm |

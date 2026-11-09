@@ -6,6 +6,7 @@ import { BookingStatus, Role, TaskStatus } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { seedPolicy } from "./seedPolicy";
+import { assertFullCoverage, type PriceTable, priceRulesFor } from "./seedPrices";
 
 // Mật khẩu chung của tài khoản demo. CHỈ dùng cho dev / demo, không dùng ở môi trường thật.
 const DEMO_PASSWORD = "Demo@12345";
@@ -24,40 +25,6 @@ const vnTime = (dayOffset: number, hour: number, minute = 0): Date => {
       minute,
     ),
   );
-};
-
-type PriceTable = { normal: number; peak: number; weekend: number };
-
-// Ngày thường: 06:00–17:00 giá thường, 17:00–23:00 giá cao điểm. Thứ bảy, chủ nhật: giá cuối tuần cả ngày.
-const priceRulesFor = (courtId: number, p: PriceTable) => {
-  const rules: Prisma.PriceRuleCreateManyInput[] = [];
-  for (let day = 0; day <= 6; day++) {
-    if (day === 0 || day === 6) {
-      rules.push({
-        courtId,
-        dayOfWeek: day,
-        startTime: "06:00",
-        endTime: "23:00",
-        pricePerHour: vnd(p.weekend),
-      });
-    } else {
-      rules.push({
-        courtId,
-        dayOfWeek: day,
-        startTime: "06:00",
-        endTime: "17:00",
-        pricePerHour: vnd(p.normal),
-      });
-      rules.push({
-        courtId,
-        dayOfWeek: day,
-        startTime: "17:00",
-        endTime: "23:00",
-        pricePerHour: vnd(p.peak),
-      });
-    }
-  }
-  return rules;
 };
 
 type SeedCourt = {
@@ -231,9 +198,12 @@ async function main() {
       });
       courtIds[`${v.slug}/${c.name}`] = court.id;
 
-      // Làm mới bảng giá của sân để luôn khớp với file seed
+      // Làm mới bảng giá của sân để luôn khớp với file seed. Khung theo giờ mở cửa của cụm,
+      // phủ kín (design pricing mục 3). Seed chạy một mình nên ghi thẳng, không khoá dòng sân.
+      const rules = priceRulesFor(court.id, c.price, venueData.openTime, venueData.closeTime);
+      assertFullCoverage(`${v.name} / ${c.name}`, rules, venueData.openTime, venueData.closeTime);
       await prisma.priceRule.deleteMany({ where: { courtId: court.id } });
-      await prisma.priceRule.createMany({ data: priceRulesFor(court.id, c.price) });
+      await prisma.priceRule.createMany({ data: rules });
     }
 
     await prisma.staffVenue.upsert({

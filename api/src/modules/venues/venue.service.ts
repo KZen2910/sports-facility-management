@@ -1,6 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { AppError, conflict } from "../../lib/errors";
-import { prisma } from "../../lib/prisma";
+import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
 import type { CourtItem } from "../courts/court.policy";
 import { listCourtItems, upcomingBookingWhere, venueNotFound } from "../courts/court.service";
@@ -159,7 +159,7 @@ export const updateVenue = async (id: number, input: UpdateVenueInput): Promise<
       }
 
       await tx.venue.update({ where: { id }, data: venueData(input), select: { id: true } });
-    });
+    }, LOCKING_TX_OPTIONS);
   } catch (err) {
     if (isUniqueViolation(err, SLUG_INDEX)) throw slugTaken();
     throw err;

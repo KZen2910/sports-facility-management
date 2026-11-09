@@ -698,6 +698,206 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Admin – Bảng giá",
+      "description": "API bảng giá sân con (bước 3, docs/features/pricing/design.md mục 2). Đăng nhập admin@demo.local trước. Đặt biến collection pricingCourtId = mã sân con cần sửa giá (mặc định 1 = Sân bóng 1 của dữ liệu seed). Chạy Sân đích có thể sao chép trước Sao chép sang sân khác để lưu pricingTargetCourtId. Giờ HH:mm giờ Việt Nam, 24:00 là cuối ngày; dayOfWeek 0 = Chủ nhật … 6 = Thứ bảy.",
+      "item": [
+        {
+          "name": "Xem bảng giá sân con",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/courts/{{pricingCourtId}}/price-rules",
+            "description": "200: { court { id, name, isActive, bookable, sport, venue { openTime, closeTime, ... } }, days: 7 phần tử (dayOfWeek 0 = CN … 6 = T7) { rules [{ id, startTime, endTime, pricePerHour (chuỗi), outsideOpeningHours }], gaps [{ startTime, endTime }] } }. 400 khi :id sai, 404 COURT_NOT_FOUND. 401 khi chưa đăng nhập, 403 khi không phải ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 401, 403, 404]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Đủ 7 ngày', () => pm.expect(pm.response.json().data.days).to.have.length(7));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lưu cả ngày",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/courts/{{pricingCourtId}}/price-rules/days/1",
+            "description": "Thay toàn bộ khung của một ngày (:dayOfWeek 0–6, ở đây Thứ 2). Giá gửi số nguyên, response trả chuỗi. rules rỗng = xoá hết khung của ngày. 200: { dayOfWeek, rules, gaps }. 400 BAD_REQUEST (mốc 30 phút, giờ kết thúc sau giờ bắt đầu, giá 10.000–10.000.000 bội 1.000, khung chồng nhau, tối đa 48 khung). 422 PRICE_OUTSIDE_OPENING_HOURS (details theo rules.i.startTime). 404 COURT_NOT_FOUND. 503 SERVER_BUSY (hiếm). 401 / 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rules\": [\n    { \"startTime\": \"06:00\", \"endTime\": \"17:00\", \"pricePerHour\": 200000 },\n    { \"startTime\": \"17:00\", \"endTime\": \"23:00\", \"pricePerHour\": 300000 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 401, 403, 404, 422, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Áp dụng cho ngày khác",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/courts/{{pricingCourtId}}/price-rules/copy-days",
+            "description": "Sao chép khung của fromDay sang toDays (thay thế khung cũ của ngày đích). 200: bảng giá 7 ngày như request Xem bảng giá. 400 (toDays rỗng, trùng, chứa fromDay). 422 PRICE_SOURCE_EMPTY (ngày nguồn chưa có khung), 422 PRICE_OUTSIDE_OPENING_HOURS (ngày nguồn có khung ngoài giờ mở cửa). 404 COURT_NOT_FOUND. 401 / 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromDay\": 1,\n  \"toDays\": [2, 3, 4, 5]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 401, 403, 404, 422, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sân đích có thể sao chép",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/courts/{{pricingCourtId}}/price-rules/copy-targets",
+            "description": "Sân con cùng môn ở mọi cụm (trừ sân nguồn, gồm cả sân / cụm đang ngừng): [{ id, name, isActive, venue, sameVenue, ruleCount, fitsOpeningHours }]. Lưu id sân đầu tiên vào biến pricingTargetCourtId cho request Sao chép sang sân khác. 404 COURT_NOT_FOUND. 401 / 403."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 401, 403, 404]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "  const first = pm.response.json().data[0];",
+                  "  if (first) pm.collectionVariables.set('pricingTargetCourtId', first.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sao chép sang sân khác",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/courts/{{pricingCourtId}}/price-rules/copy-courts",
+            "description": "Sao chép bảng giá 7 ngày sang các sân con cùng môn (1–50 sân, thay thế toàn bộ bảng giá của đích, tất cả hoặc không). 200: { courtCount, ruleCount }. 400 (rỗng, trùng, quá 50). 404 COURT_NOT_FOUND (sân nguồn). 422 INVALID_TARGET_COURT, SPORT_MISMATCH, PRICE_SOURCE_EMPTY, PRICE_OUTSIDE_OPENING_HOURS (details từng sân đích). 503 SERVER_BUSY (hiếm). 401 / 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetCourtIds\": [{{pricingTargetCourtId}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 401, 403, 404, 422, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -712,6 +912,14 @@
     {
       "key": "adminSportId",
       "value": "1"
+    },
+    {
+      "key": "pricingCourtId",
+      "value": "1"
+    },
+    {
+      "key": "pricingTargetCourtId",
+      "value": "2"
     }
   ]
 }

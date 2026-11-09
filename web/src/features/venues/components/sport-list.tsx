@@ -11,7 +11,9 @@ import { useSetSportStatus, useSports } from "../api";
 import { LOAD_ERROR, SPORT_ERROR_MESSAGES } from "../errors";
 import type { SportItem } from "../types";
 import { SportDialog } from "./sport-dialog";
-import { ConfirmDialog, EmptyState, StatusBadge, TOUCH_BUTTON } from "./shared";
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { StatusBadge, TOUCH_BUTTON } from "./shared";
 
 type DialogState =
   { kind: "form"; sport?: SportItem } | { kind: "status"; sport: SportItem } | null;
