@@ -16,7 +16,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong | 2026-11-11; 94 TC (23 Unit, 37 API, 34 Thủ công), 36fb9a2; Q-QA-01..13 chốt theo đề xuất (4f288a7, 3e31f27); TL-12 đơn seed hôm nay dùng Sân 1 CLB Pickleball Sao Mai |
 | 5 | Backend | Xong | 2026-11-11; BE-1..BE-12, commit 1b01b71..a35f5ca; không migration; api lint + typecheck + 949/949 test pass; seed chạy 2 lần trên DB dev |
 | 6 | Frontend | Xong | 2026-11-11; FE-1..FE-11, commit dc29bd4..24e987d; web lint + typecheck + 849 test + build (API tắt) pass, /venues/[slug] ISR; Figma hết lượt (Starter) nên dựng theo ui-design.md, chưa đối chiếu frame; FE-12 Lighthouse để QA |
-| 7 | QA – chạy test | Đang làm | |
+| 7 | QA – chạy test | Xong (có bug) | 2026-11-11; 94 TC: 87 Pass, 3 Fail (TC-137, TC-155, TC-169), 4 còn phần thủ công; BUG-01..03 Trung bình, BUG-04..06 Thấp (`test-cases.md`); api 949/949, web 849/849, build pass. Lighthouse Mobile (CLI headless): `/` 84 / 96 / 96 / 100, Bình Minh 91 / 95 / 96 / 100; Desktop: `/` 99 / 96 / 96 / 100, Bình Minh 100 / 96 / 96 / 100 |
 | 8 | Review code + bảo mật | Chưa làm | |
 | 9 | Nghiệm thu | Chưa làm | |
 | 10 | Pull Request | Chưa làm | |
