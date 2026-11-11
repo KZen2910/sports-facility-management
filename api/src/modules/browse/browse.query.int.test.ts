@@ -100,7 +100,8 @@ describe("TC-090 danh sách V2", () => {
     const withTime = await count(`/api/venues?q=${enc(big)}&date=${fx.TOMORROW}&time=18:00`);
     const sql = withTime.bookings[0] ?? "";
     expect(sql).toMatch(/`court_id` IN \(/i);
-    expect(sql).toMatch(/`status` <> /i);
+    // Cùng định nghĩa "đơn còn giữ chỗ" với lưới giờ (HOLDING_STATUSES)
+    expect(sql).toMatch(/`status` IN \(/i);
     expect(sql).toMatch(/`start_at` < /i);
     expect(sql).toMatch(/`end_at` > /i);
     // Chỉ select 3 cột của đơn

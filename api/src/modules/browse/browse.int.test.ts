@@ -137,6 +137,7 @@ describe("1. Công khai, tham số, bảo mật", () => {
       "pageSize",
       "total",
       "totalPages",
+      "truncated",
     ]);
     expect(sortedKeys(v3.body.data)).toEqual([
       "address",
@@ -378,6 +379,7 @@ describe("2. Danh sách cụm sân V2", () => {
       total: 5,
       totalPages: 1,
       availableSlot: null,
+      truncated: false,
     });
     expect(res.body.data.map((v: { id: number }) => v.id)).toEqual([
       venues[1]!.id,
@@ -696,7 +698,7 @@ describe("2. Danh sách cụm sân V2", () => {
     expect(res.body.data.map((v: { id: number }) => v.id)).toEqual(expected);
   });
 
-  it("TC-022: vượt trần ứng viên – chỉ xét N cụm đầu, cảnh báo 1 lần, log không chứa từ khoá", async () => {
+  it("TC-022: có lọc mà vượt trần ứng viên – chỉ xét N cụm đầu, truncated, cảnh báo 1 lần, log không chứa từ khoá", async () => {
     const t = uid();
     const sport = await mkSport("Pickleball");
     const ids: number[] = [];
@@ -705,15 +707,78 @@ describe("2. Danh sách cụm sân V2", () => {
       await mkCourt(v.id, sport.id, "Sân 1");
       ids.push(v.id);
     }
+    const base = { q: t, page: 1, pageSize: 12 } as const;
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      const result = await listVenues(
+      // Lọc giá: nạp tối đa 3 ứng viên theo thứ tự tên
+      const byPrice = await listVenues(
+        { ...base, sort: "name", maxPrice: 200_000 },
+        { now: NOW, maxCandidates: 3 },
+      );
+      expect(byPrice.data.map((v) => v.id)).toEqual(ids.slice(0, 3));
+      expect(byPrice.meta).toMatchObject({ total: 3, truncated: true });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(t);
+
+      // Lọc giờ trống + sort=newest: N ứng viên đầu theo thứ tự mới nhất
+      const byTime = await listVenues(
+        { ...base, sort: "newest", date: TOMORROW, time: "18:00" },
+        { now: NOW, maxCandidates: 3 },
+      );
+      expect(byTime.data.map((v) => v.id)).toEqual([...ids].reverse().slice(0, 3));
+      expect(byTime.meta.truncated).toBe(true);
+
+      // Có lọc nhưng không vượt trần → truncated false
+      const fits = await listVenues(
+        { ...base, sort: "name", maxPrice: 200_000 },
+        { now: NOW, maxCandidates: 5 },
+      );
+      expect(fits.meta).toMatchObject({ total: 5, truncated: false });
+      expect(warn).toHaveBeenCalledTimes(2);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("TC-023: không lọc giá / giờ – phân trang trong DB, không bị trần ứng viên cắt, giữ thứ tự", async () => {
+    const t = uid();
+    const sport = await mkSport("Pickleball");
+    const ids: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const v = await mkVenue({ name: `QA DB ${t} ${i}` });
+      await mkCourt(v.id, sport.id, "Sân 1", [["06:00", "23:00", 100_000 + i * 1_000]]);
+      ids.push(v.id);
+    }
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const all = await listVenues(
         { q: t, page: 1, pageSize: 12, sort: "name" },
         { now: NOW, maxCandidates: 3 },
       );
-      expect(result.data.map((v) => v.id)).toEqual(ids.slice(0, 3));
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(JSON.stringify(warn.mock.calls)).not.toContain(t);
+      expect(all.data.map((v) => v.id)).toEqual(ids);
+      expect(all.meta).toMatchObject({ total: 5, totalPages: 1, truncated: false });
+      expect(all.data.map((v) => v.fromPrice)).toEqual([
+        "100000",
+        "101000",
+        "102000",
+        "103000",
+        "104000",
+      ]);
+      // Chỉ có date (không time) vẫn là "không lọc giờ" → nhánh DB
+      const onlyDate = await listVenues(
+        { q: t, date: TOMORROW, page: 2, pageSize: 2, sort: "newest" },
+        { now: NOW, maxCandidates: 3 },
+      );
+      expect(onlyDate.data.map((v) => v.id)).toEqual([ids[2], ids[1]]);
+      expect(onlyDate.meta).toMatchObject({ page: 2, total: 5, totalPages: 3, truncated: false });
+      // Trang vượt → trang cuối (skip tính từ trang thực)
+      const last = await listVenues(
+        { q: t, page: 99, pageSize: 2, sort: "name" },
+        { now: NOW, maxCandidates: 3 },
+      );
+      expect(last.data.map((v) => v.id)).toEqual([ids[4]]);
+      expect(last.meta.page).toBe(3);
+      expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
     }
@@ -963,7 +1028,12 @@ describe("4. Lưới giờ V4", () => {
     expect((await grid(v.slug, "2026-11-25")).status).toBe(400);
 
     vi.setSystemTime(new Date("2026-11-11T17:10:00.000Z")); // 00:10 VN 12/11
-    expect((await grid(v.slug, "2026-11-11")).status).toBe(400);
+    const yesterday = await grid(v.slug, "2026-11-11");
+    expect(yesterday.status).toBe(400);
+    // details.today theo giờ VN của API để web hồi phục khi đồng hồ máy khách lệch (gợi ý 14)
+    expect(yesterday.body.error.details).toEqual([
+      { field: "date", message: MSG.dateOutOfRange, today: "2026-11-12" },
+    ]);
     const early = await grid(v.slug, "2026-11-12");
     expect(early.status).toBe(200);
     const c = cellsOf(early.body, s1.id);
@@ -980,7 +1050,9 @@ describe("4. Lưới giờ V4", () => {
     for (const date of ["2026-11-10", PLUS_14, "2026-02-30"]) {
       const res = await grid(venue.slug, date);
       expect(res.status, date).toBe(400);
-      expect(res.body.error.details).toEqual([{ field: "date", message: MSG.dateOutOfRange }]);
+      expect(res.body.error.details).toEqual([
+        { field: "date", message: MSG.dateOutOfRange, today: TODAY },
+      ]);
     }
     for (const date of [TODAY, PLUS_13]) expect((await grid(venue.slug, date)).status).toBe(200);
   });
