@@ -309,7 +309,7 @@ erDiagram
 | Trang chủ | `/` | Server, `dynamic = "force-dynamic"`, dữ liệu cache 60 giây `[TL-3]` | `/api/sports`, `/api/venues?sort=newest&pageSize=6` | **Có** (màn hình chính) | Ô tìm là client component |
 | Kết quả tìm kiếm | `/venues` | Server, động (đọc `searchParams`), `no-store` | `/api/sports`, `/api/venues?…` | Không | Bộ lọc client, phân trang bằng link |
 | Chi tiết cụm sân | `/venues/[slug]` | Server, ISR `revalidate = 300`, `generateStaticParams` trả `[]`; lưới giờ client | `/api/venues/:slug` (server), `/api/venues/:slug/availability` (trình duyệt) | **Có** (màn hình chính) | JSON-LD, 404 riêng |
-| Sitemap | `/sitemap.xml` | `app/sitemap.ts`, `force-dynamic`, dữ liệu cache 1 giờ | `/api/sitemap/venues` | – | |
+| Sitemap | `/sitemap.xml` | `app/sitemap.ts`, `force-dynamic`, dữ liệu cache 5 phút (TB-1) | `/api/sitemap/venues` | – | |
 
 ### 4.1 Lấy dữ liệu trên server (`web/src/features/browse/server.ts`, `import "server-only"`)
 
@@ -322,8 +322,9 @@ publicApiGet<T>(path: string, opts: { revalidate: number | false; forwardClientI
 getSports()               revalidate 300, không IP
 getFeaturedVenues()       revalidate 60,  không IP
 searchVenues(params)      no-store,       có IP (trang /venues đã động)
-getVenue(slug)            revalidate 300, không IP; bọc React `cache` để generateMetadata + page gọi API 1 lần
-getSitemapVenues()        revalidate 3600, không IP
+getVenue(slug)            revalidate 300, không IP; bọc React `cache` để generateMetadata + page gọi API 1 lần;
+                          slug không có trong getSitemapVenues() → null, không gọi API chi tiết (TB-1)
+getSitemapVenues()        revalidate 300, tag `public-venue-slugs`, không IP (sitemap + danh sách slug của getVenue)
 ```
 - Dùng lại `resolveApiUrl`, `internalApiHeaders` (khoá + IP, chỉ server – `server-only` chặn import nhầm vào client). Gửi khoá không kèm IP → API đếm vào hạn mức `internal-render` (2.8).
 - Vì sao `/` không ISR: CI build web **không chạy API** (`ci.yml`), trang tĩnh sẽ gọi API lúc build và hỏng build. `force-dynamic` + data cache 60 giây vẫn cho HTML render trên server (SEO), không gọi API lúc build. `/venues/[slug]` có `generateStaticParams` trả `[]` nên cũng không render lúc build (ISR khi có người mở lần đầu).
@@ -337,9 +338,9 @@ getSitemapVenues()        revalidate 3600, không IP
   1. **Hero** (`section`): `h1` "Đặt sân thể thao online, xem giờ trống ngay", 1 dòng mô tả. **Ô tìm sân** (`SearchForm`, client, thẻ nổi trên nền hero): Môn (`Select`: "Tất cả môn" + môn từ API), Ngày (`Select` 14 mục "Hôm nay, 09/11", "Thứ 3, 10/11"… – không dùng `<input type="date">` vì trình duyệt tiếng Anh hiện `MM/dd/yyyy`; hôm nay → +13 nên không chọn được ngày sai, AC-01.5), Giờ (`Select` tuỳ chọn "Giờ bất kỳ" + mốc 30 phút `05:00`…`23:00` `[TL-8]`), nút "Tìm sân" (chính, rộng hết hàng trên mobile). Mỗi ô có `label`, cao 44px. Mobile: 4 hàng dọc; desktop: 1 hàng ngang 4 cột. Bấm → `router.push("/venues?" + buildVenueSearch(...))` (AC-01.2). Ngày mặc định tính lại ở trình duyệt (`vnToday()`), tránh lệch khi trang cache qua nửa đêm.
   2. **Cụm sân nổi bật** (`section`, `h2`): tối đa 6 `VenueCard` (1 cột mobile, 2 cột ≥ 640px, 3 cột ≥ 1024px) + link "Xem tất cả cụm sân" → `/venues`.
   3. **Các môn** (`section`, `h2`, giữ phần đang có): 3 thẻ môn, mỗi thẻ là link `/venues?sport=<id>` (id lấy từ `/api/sports`, khớp theo tên `[TL-5]`).
-- **VenueCard** (`features/browse/components/venue-card.tsx`, Server Component dùng chung với `/venues`): `article` toàn thẻ là một link; ảnh minh hoạ theo môn (`next/image`, tỉ lệ 16:9, `alt` "Minh hoạ sân <môn>"), tên (`h3`), địa chỉ (1 dòng, cắt `…`), nhãn môn (`Badge`), "Giá từ 120.000 ₫/giờ" (`formatPricePerHour`) hoặc "Chưa có giá", ở `/venues` thêm "06:00 – 23:00" (`formatOpeningHours`).
-- **4 trạng thái của mục nổi bật** (async Server Component `FeaturedVenues` trong `Suspense`):
-  - Đang tải: 3 thẻ skeleton (mobile 1).
+- **VenueCard** (`features/browse/components/venue-card.tsx`, Server Component dùng chung với `/venues`): `article` toàn thẻ là một link; ảnh minh hoạ theo môn (`<svg>` vẽ thẳng trong HTML – `SportIllustration`, tỉ lệ 16:9, `role="img"` + `aria-label` "Minh hoạ sân <môn>"; xem 4.6), tên (`h3`), địa chỉ (1 dòng, cắt `…`), nhãn môn (`Badge`), "Giá từ 120.000 ₫/giờ" (`formatPricePerHour`) hoặc "Chưa có giá", ở `/venues` thêm "06:00 – 23:00" (`formatOpeningHours`).
+- **Trạng thái của mục nổi bật** (async Server Component `FeaturedVenues`, **không** bọc `Suspense` – BUG-02, BUG-03: thẻ có sẵn trong HTML ban đầu, tắt JS vẫn thấy, không chờ đoạn stream):
+  - Đang tải: không có skeleton; HTML trả về đã có dữ liệu (data cache 60 giây, hết hạn thì Next trả bản cũ và tải lại nền), nên chỉ lần đầu sau khởi động phải chờ API.
   - Lỗi: `try/catch` trong component → khối nhỏ "Không tải được cụm sân nổi bật" + "Thử lại" (`router.refresh()`), ô tìm vẫn dùng được.
   - Rỗng: ẩn lưới thẻ, hiện "Chưa có cụm sân nào nhận đặt" (AC-01.4).
   - Có dữ liệu: lưới thẻ.
@@ -356,7 +357,8 @@ getSitemapVenues()        revalidate 3600, không IP
 - **Bố cục:** `h1` "Tìm sân thể thao"; dưới đó dòng tóm tắt bộ lọc và số kết quả. Khi lọc giờ `[Q-QA-09]`: **"Còn trống 18:00 – 19:00, 12/11/2026"** dựng từ `meta.availableSlot` của API (2.4) – giờ giữ nguyên chuỗi `HH:mm` (kể cả `24:00`), ngày đổi `yyyy-MM-dd` → `dd/MM/yyyy` bằng hàm mới `formatDateString` trong `lib/format.ts` (tách chuỗi, không qua `Date` để khỏi lệch múi giờ) (AC-02.4). Câu nói rõ khung 60 phút nên khớp việc cụm có ô `18:00` Trống mà `18:30` Đã đặt không nằm trong danh sách (5.1). **Bộ lọc** (`VenueFilters`, client): ô từ khoá "Tên hoặc địa chỉ" `[Q3b]`, Môn, Giá ("Tất cả", "Đến 100.000 ₫", "Đến 150.000 ₫", "Đến 200.000 ₫", "Đến 300.000 ₫" `[TL-4]` → `maxPrice`), Ngày, Giờ, nút "Lọc" và "Xoá bộ lọc". Mobile: nút "Bộ lọc (2)" mở `Sheet` từ dưới; ≥ 1024px: cột trái cố định. Áp dụng = `router.push` URL mới (về `page=1`). Form vẫn là `<form method="get" action="/venues">` để chạy được khi chưa có JS.
 - **Danh sách:** lưới `VenueCard` (link mang `?date=` khi URL có `date`, AC-02.4). **Phân trang**: `nav aria-label="Phân trang"` với link `<a href="/venues?…&page=n">` (Google đọc được, `[Q11]`), "Trang trước / Trang sau", trang hiện tại `aria-current="page"`.
 - **4 trạng thái:**
-  - Đang tải: kết quả bọc `<Suspense key={chuỗi tham số}>` → đổi bộ lọc hiện skeleton 6 thẻ (AC-02.7); `app/venues/loading.tsx` cho lần vào trang.
+  - Đang tải: **không** dùng `loading.tsx` / `Suspense` (BUG-02: nội dung nằm trong `<div hidden>` chờ JS, tắt JS chỉ thấy skeleton). HTML ban đầu có sẵn bộ lọc + kết quả. Đổi bộ lọc / sang trang khi có JS: `SearchTransitionProvider` (`components/search-transition.tsx`) chạy `router.push` trong `startTransition`, vùng kết quả hiện skeleton 6 thẻ khi đang chờ (AC-02.7); link phân trang và "Xoá bộ lọc" là `SearchLink` (thẻ `a` có `href` thật). Tắt JS trên mobile: `<noscript>` hiện form cột trái thay nút mở `Sheet`.
+  - Heading: `h2` sr-only "Kết quả tìm kiếm" để thứ tự h1 → h2 → h3 (tên cụm).
   - Lỗi: `app/venues/error.tsx` → `ErrorState` "Không tải được danh sách cụm sân" + "Thử lại" (`reset` + `router.refresh`).
   - Rỗng: `EmptyState` "Không tìm thấy cụm sân phù hợp" + nút "Xoá bộ lọc" (link `/venues`) (AC-02.5).
   - Có dữ liệu: như trên.
@@ -370,10 +372,10 @@ getSitemapVenues()        revalidate 3600, không IP
   `@context` schema.org, `@type: "SportsActivityLocation"`, `name`, `description`, `url`, `image` (ảnh OG), `address: { @type: "PostalAddress", streetAddress: address, addressCountry: "VN" }`, `openingHoursSpecification` 7 ngày `opens`/`closes` (`24:00` → `23:59`), `priceRange: "Từ 120.000 ₫/giờ"` (bỏ khi không có giá).
 - **Bố cục (mobile 375px trước):**
   1. `nav` breadcrumb "Trang chủ › Tìm sân › <Tên>" (link).
-  2. `article` thông tin cụm: ảnh minh hoạ môn chính (`next/image` `priority`, 16:9), `h1` tên cụm, địa chỉ (icon + chữ), "Mở cửa 06:00 – 23:00", nhãn môn, "Giá từ 120.000 ₫/giờ", mô tả (`whitespace-pre-line`, React tự escape, BR-12).
+  2. `article` thông tin cụm: ảnh minh hoạ môn chính (`SportIllustration`, `<svg>` trong HTML, 16:9), `h1` tên cụm, địa chỉ (icon + chữ), "Mở cửa 06:00 – 23:00", nhãn môn, "Giá từ 120.000 ₫/giờ", mô tả (`whitespace-pre-line`, React tự escape, BR-12).
   3. `section` **"Lịch sân"** (`h2`) – `AvailabilitySection` (client):
      - **Dải ngày** 14 nút (`role="radiogroup"`, mỗi nút `role="radio"` + `aria-checked`, phím ← → chuyển ngày): nhãn 2 dòng "T5" / "12/11", "Hôm nay"; cuộn ngang **trong** dải, nút đang chọn tự cuộn vào giữa. Đổi ngày → `window.history.replaceState` cập nhật `?date=` (không tải lại trang) (AC-04.4).
-     - **Chọn sân con** (< 1024px): `Tabs` theo sân con, nhãn "Sân 1 · Pickleball", nhóm theo môn khi cụm có > 1 môn (tab cuộn ngang trong thanh tab). Lưới ô của sân đang chọn: **4 cột**, mỗi ô ≥ 44 × 44px, hiện giờ "18:00" + nhãn ngắn / biểu tượng trạng thái.
+     - **Chọn sân con** (< 1024px): nhóm nút `role="radiogroup"` (`CourtPicker` trong `court-grid.tsx`, phím ← → Home End, giống dải ngày) – **không** dùng `Tabs` (BUG-04: không có `TabsContent` nên `aria-controls` trỏ id không tồn tại), nhãn "Sân 1 · Pickleball", cuộn ngang trong thanh. Lưới ô của sân đang chọn: **4 cột**, mỗi ô ≥ 44 × 44px, hiện giờ "18:00" + nhãn ngắn / biểu tượng trạng thái.
      - **≥ 1024px:** bảng `table` hàng = sân con, cột = ô giờ; cột tên sân `sticky left-0` (168px); cuộn ngang trong khung bảng (AC-04.6). Bấm tên sân chọn sân cho bảng giá (hàng nền `muted` + chữ "Đang xem giá").
      - **Tự cuộn bảng desktop** `[Q-QA-04]` (`CourtTable`, `useLayoutEffect` sau khi có dữ liệu, `scrollLeft` của khung bảng, không cuộn trang, không animation): chỉ khi ngày đang xem là **hôm nay VN**. Đích = cột của **ô đầu tiên không phải `PAST`** (xét hàng tiêu đề giờ, chung mọi sân), đặt sát mép phải cột tên sân sticky. Trước giờ mở cửa (không ô nào `PAST`) → đầu bảng (`scrollLeft = 0`); sau giờ đóng cửa (mọi ô `PAST`) → cuối bảng. Chạy mỗi lần ngày chuyển **sang** hôm nay (kể cả chọn lại "Hôm nay" từ ngày khác); không chạy lại khi refetch cùng ngày (focus tab) để không giật vị trí người dùng đang xem. Ngày khác → đầu bảng (giờ mở cửa). **Mobile (< 1024px) không tự cuộn** (lưới 4 cột cuộn dọc theo trang). Hàm thuần `autoScrollTarget(cells): "start" | "end" | { index }` có test.
      - **Chú giải và ô** 4 trạng thái (màu + chữ + biểu tượng, không chỉ màu – AC-04.1; token theo ui-design.md, dùng thẳng lớp Tailwind, không thêm biến CSS):
@@ -383,7 +385,7 @@ getSitemapVenues()        revalidate 3600, không IP
        | Đã đặt | nền `neutral-700`, chữ trắng, icon `Lock` | "Đã đặt" | "…, đã có người đặt" |
        | Nghỉ `[Q-QA-01]` | nền `muted` + sọc chéo `neutral-300`, viền `border`, chữ `neutral-600` 11px, icon `Ban`, nhãn **"Nghỉ"** | "Nghỉ – không nhận đặt" | "…, không nhận đặt" |
        | Đã qua `[Q-QA-02]` | nền trắng, viền `border`, chữ + icon `History` màu `muted-foreground` (#737373, tương phản 4.7:1), **không làm mờ** (không `opacity`), không bấm được | "Đã qua" | "…, đã qua" |
-     - **Ô Trống** là `Link` (`prefetch={false}` – trang riêng tư) tới `/booking/new?courtId=<id>&date=<yyyy-MM-dd>&start=<HH:mm>` (AC-04.5, BR-13); ô khác là `span` có `aria-disabled`. Bàn phím: Tab đi qua các ô Trống (ô khác không nhận focus), Enter mở trang đặt.
+     - **Ô Trống** là `Link` (`prefetch={false}` – trang riêng tư) tới `/booking/new?courtId=<id>&date=<yyyy-MM-dd>&start=<HH:mm>` (AC-04.5, BR-13); ô khác là `span` thường (không `aria-disabled` – span không phải phần tử điều khiển; câu đọc nằm trong chữ sr-only). Bàn phím: Tab đi qua các ô Trống (ô khác không nhận focus), Enter mở trang đặt.
      - Dòng chú thích: "Lịch cập nhật lúc 14:10. Ô vừa có người đặt sẽ được báo khi xác nhận." (AC-04.8).
   4. `section` **"Bảng giá"** (`h2`) – `PriceTable` theo sân đang chọn `[Q9]`: mỗi nhóm có nhãn theo `priceGroupLabel` (2.2: "Cả tuần", "Thứ 2 – Thứ 6", "Thứ 7, Chủ nhật") + danh sách "06:00 – 17:00 · 120.000 ₫/giờ"; nhóm không có khung → "Chưa nhận đặt" (AC-03.2). Server render bảng giá của **mọi** sân con (tab `forceMount`, sân không chọn bị ẩn bằng CSS) để nội dung có sẵn trong HTML (AC-05.1). Mobile: nằm dưới lưới; desktop: cột phải cạnh thông tin cụm hoặc dưới bảng lưới.
 - **Dữ liệu lưới:** `useAvailability(slug, date)` – `queryKey: ["public", "availability", slug, date]`, `apiFetch` qua rewrites (proxy gắn khoá + IP), `staleTime: 0`, `refetchOnMount: "always"`, `refetchOnWindowFocus: true` (AC-04.8). Ngày mặc định: `?date=` hợp lệ (theo `browseDates(now)`), sai / ngoài khoảng → hôm nay VN. API trả 400 (lệch nửa đêm) → chuyển về hôm nay và tải lại 1 lần.
@@ -394,7 +396,7 @@ getSitemapVenues()        revalidate 3600, không IP
   - Có dữ liệu: như trên.
 
 ### 4.5 SEO chung
-- `app/sitemap.ts`: `/` , `/venues`, `/venues/<slug>` (`lastModified = updatedAt`) của mọi cụm hiển thị (AC-05.4); `force-dynamic` + data cache 1 giờ (không gọi API lúc build); API lỗi → để Next trả 500 (Google thử lại), không trả sitemap thiếu.
+- `app/sitemap.ts`: `/` , `/venues`, `/venues/<slug>` (`lastModified = updatedAt`) của mọi cụm hiển thị (AC-05.4); `force-dynamic` + data cache 5 phút (dùng chung với `getVenue`, TB-1; không gọi API lúc build); API lỗi → để Next trả 500 (Google thử lại), không trả sitemap thiếu.
 - `app/robots.ts` (đã có): giữ `disallow`, thêm `sitemap: ${SITE_URL}/sitemap.xml`.
 - Mỗi trang đúng một `h1`; `nav` (header + breadcrumb + phân trang), `main` (root layout có sẵn), `article` cho thông tin cụm (AC-05.1). Không đổi `/login`, `/register`.
 
@@ -431,6 +433,10 @@ getSitemapVenues()        revalidate 3600, không IP
 - **Từ khoá và thứ tự tên theo collation** `utf8mb4_unicode_ci` `[Q-QA-06]`: tìm không dấu được ("binh minh" → "Bình Minh"), nhưng "d" và "đ" có thể không khớp nhau như người dùng mong đợi, và `sort=name` xếp "Đ" theo collation (lẫn với / cạnh "D") chứ không theo từ điển tiếng Việt (sau "D"). Không đổi collation, không sắp trong bộ nhớ ở bản 1. Test không phụ thuộc hành vi này (TC-010 dùng tên không dấu đầu).
 - **Lọc giờ trống cần trọn 60 phút**, lưới hiện ô 30 phút `[Q-QA-09]`: cụm có ô `18:00` Trống nhưng `18:30` Đã đặt không có trong `/venues?time=18:00`. Dòng tóm tắt ghi "Còn trống 18:00 – 19:00, …" để khách hiểu.
 - Danh sách có lọc giá / giờ trống: lọc trong bộ nhớ, trần 500 ứng viên, vượt trần trả `meta.truncated: true` (2.4, ADR-0006). Không lọc giá / giờ: phân trang trong DB, không giới hạn.
+- **Slug trên URL** (BUG-01, `proxy.ts`): `/venues/<slug>` chỉ khác hoa thường → 308 về chữ thường (slug luôn chữ thường; một URL duy nhất cho SEO, người gõ / chia sẻ chữ hoa vẫn tới đúng trang). Sai định dạng khác (ký tự lạ, dấu, < 3 hoặc > 100 ký tự) → rewrite sang `/venues/_` (trang 404 của cụm sân, HTTP 404 + `noindex`); route ISR không bao giờ nhận slug sai nên không sinh file cache theo slug đó (ổ đĩa không phân biệt hoa thường từng làm `/venues/ABC` 404 đè lên `/venues/abc`). Slug đúng định dạng nhưng không tồn tại vẫn có một mục cache 404 (5 phút) mỗi slug, nhưng không gọi API (TB-1).
+- **Danh sách slug được phép** (TB-1): `getVenue` chỉ gọi `GET /api/venues/:slug` khi slug có trong `getSitemapVenues()` (data cache 5 phút, tag `public-venue-slugs`), để slug bịa không tiêu hạn mức `internal-render` dùng chung (ADR-0006). **Đánh đổi:** cụm vừa tạo / vừa mở lại chỉ có trang chi tiết sau tối đa 5 phút (cộng thêm tối đa 5 phút nếu slug đó đã bị cache 404 trước khi cụm tạo xong); cụm vừa ngừng vẫn hiện ≤ 5 phút như trước. API danh sách lỗi → trang chi tiết báo lỗi (`error.tsx`; trang đã cache vẫn giữ bản cũ), không gọi thêm API chi tiết. Hướng làm sau: API gọi một route bí mật của web để `revalidateTag("public-venue-slugs")` khi Quản lý thêm / sửa cụm (chưa làm).
+- **Minh hoạ môn là `<svg>` trong HTML** (BUG-03), không qua `next/image`: file SVG tự vẽ ~1 KB nên chèn thẳng bớt request; `<svg>` không phải ứng viên LCP nên phần tử LCP là tiêu đề / tên cụm. Lighthouse Mobile trên localhost trước đó đo LCP của ảnh sau khi tải hết JavaScript (Performance 77–88); sau khi đổi: `/` 94–96, chi tiết 98–99. File trong `public/images/sports/` vẫn dùng cho ảnh Open Graph.
+- Ô tìm trang chủ không dùng `zodResolver` (chỉ có 3 ô chọn trong danh sách cố định) để Zod không nằm trong JS trang chủ; hằng số / `isVenueSlug` dùng chung ở `lib/validation/venue-rules.ts` (không import Zod). CSS chèn inline (`experimental.inlineCss`), font không preload, `Toaster` tải sau hydrate.
 - Trang chi tiết (ISR) trễ tối đa 5 phút với thông tin cụm / bảng giá; `lastModified` sitemap chỉ theo `venues.updated_at` `[TL-9]`.
 - Lưới giờ không real-time (Socket.io để bản 2).
 - Ô Giờ ở trang chủ / bộ lọc chỉ có mốc `05:00`–`23:00` (TL-8). URL gõ tay `time=23:30` vẫn hợp lệ nhưng khung 60 phút vượt giờ đóng cửa của mọi cụm hiện có nên luôn rỗng – chấp nhận.
@@ -463,7 +469,7 @@ getSitemapVenues()        revalidate 3600, không IP
 - [x] FE-7 `/venues/[slug]`: `revalidate = 300`, `generateStaticParams` `[]`, `generateMetadata` (title, description 160 ký tự, canonical, OG), `not-found.tsx`, `venue-info.tsx` (`article`, mô tả `whitespace-pre-line`), breadcrumb, JSON-LD – theo Figma
 - [x] FE-8 `useAvailability` + `AvailabilitySection` (`Suspense` quanh `useSearchParams`): dải 14 ngày (radiogroup, phím mũi tên, `replaceState ?date=`), tab sân con + lưới 4 cột (< 1024px), bảng sân × giờ cột tên sticky (≥ 1024px), ô Trống là link `/booking/new?courtId&date&start` (`prefetch={false}`), `aria-label` từng ô, `SlotCell` / `TableCell` + chú giải 4 trạng thái theo bảng 4.4 (Trống emerald + `Check`, Đã qua chữ #737373 không `opacity`, nhãn "Nghỉ" / chú giải "Nghỉ – không nhận đặt" `[Q-QA-01]`, `[Q-QA-02]`); tự cuộn bảng desktop theo `autoScrollTarget` (hôm nay, kể cả chọn lại; mobile không) `[Q-QA-04]` + test hàm thuần; 4 trạng thái lưới + "hết giờ trống"
 - [x] FE-9 `PriceTable`: nhóm ngày, "Chưa nhận đặt", theo sân đang chọn, render sẵn mọi sân trong HTML
-- [x] FE-10 `app/sitemap.ts` (`force-dynamic`, cache 1 giờ)
+- [x] FE-10 `app/sitemap.ts` (`force-dynamic`, cache 1 giờ; sau TB-1: 5 phút)
 - [x] FE-11 Kiểm tra 375px (không cuộn ngang trang, ô 44px), bàn phím, một `h1` mỗi trang, xem nguồn HTML có tên / địa chỉ / bảng giá / danh sách cụm khi tắt JS
 - [ ] FE-12 *(lint, typecheck, test, build khi API tắt đã pass 2026-11-11, `/venues/[slug]` là ● ISR; còn thiếu đo Lighthouse – để bước QA)* `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` pass (build không cần API; kiểm `/venues/[slug]` được đánh dấu ISR); Lighthouse `/` và `/venues/[slug]` ≥ 90 ở 4 hạng mục (BR-14) – ghi điểm vào progress. **Điều kiện đo** `[Q-QA-13]`: Lighthouse trong Chrome DevTools, chế độ **Mobile** (mặc định, có giả lập mạng chậm) là điểm chấm; chạy trên `npm run build && npm run start` (không phải `npm run dev`) với API + dữ liệu seed; cửa sổ ẩn danh, không extension; trang chi tiết đo "Nhà thi đấu Bình Minh"; ghi thêm điểm Desktop để tham khảo
 

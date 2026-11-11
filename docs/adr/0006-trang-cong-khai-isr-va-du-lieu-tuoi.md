@@ -35,3 +35,8 @@ Bước 4 làm 3 trang công khai `/`, `/venues`, `/venues/[slug]`. Có ba yêu 
 - Khó hơn / giới hạn: thông tin cụm, bảng giá, việc ngừng hoạt động trễ tối đa 5 phút trên trang chi tiết (lưới tươi vẫn báo 404 khi cụm vừa ngừng); không có revalidate theo yêu cầu khi Quản lý sửa (cần cơ chế bí mật api → web, để sau). Trang ISR không bao giờ được gọi `headers()` / `cookies()` – review code phải kiểm, `next build` phải hiển thị route là ISR.
 - Danh sách `/api/venues` lọc giá và giờ trống trong bộ nhớ (≤ 500 ứng viên, 2 câu truy vấn). Khi số cụm lên hàng nghìn: chuyển "giá từ" sang SQL `MIN(price_per_hour) … GROUP BY venue_id` (so sánh chuỗi `HH:mm` với giờ mở cửa), thêm index `venues(is_active, created_at)`, phân trang trong DB.
 - Việc thêm: hằng số `INTERNAL_RENDER_LIMIT`, test rate limit 3 ca; biến `SITE_URL` cho web.
+
+## Cập nhật 2026-11-11 (review bảo mật venue-browse)
+- **TB-1:** trang ISR `/venues/[slug]` chỉ gọi API chi tiết khi slug nằm trong danh sách cụm hiển thị (`/api/sitemap/venues`, data cache 5 phút, tag `public-venue-slugs`; sitemap dùng chung nên cũng tươi 5 phút thay vì 1 giờ). Slug bịa không còn biến mỗi lượt mở thành 1 request vào hạn mức `internal-render`. Đánh đổi: cụm mới có trang chi tiết chậm tối đa 5 phút. Khi có cơ chế bí mật api → web thì `revalidateTag` tag này.
+- **TH-1:** request từ trình duyệt qua proxy `/api/*` không xác định được IP người dùng thì **không** gửi khoá nội bộ (`browserProxyHeaders`), để trình duyệt không lọt vào hạn mức `internal-render`; render server vẫn gửi khoá không kèm IP như cũ.
+- **BUG-01:** `proxy.ts` chặn slug sai định dạng trước route ISR (308 về chữ thường, còn lại trang 404 cố định) để không sinh mục cache theo slug tuỳ ý.

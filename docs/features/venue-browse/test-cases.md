@@ -227,36 +227,51 @@ Lighthouse CLI 13.6, Chrome headless `--incognito`, bản build + `next start`, 
 | `/venues/nha-thi-dau-binh-minh` | **Mobile** | **91** (đo lại: 86, 89) | 95 | 96 | 100 |
 | `/venues/nha-thi-dau-binh-minh` | Desktop | 100 | 96 | 96 | 100 |
 
+Sau khi sửa BUG-03..05 (cùng điều kiện, `next start -p 4100`, API `PORT=5500`, 3 lần đo):
+
+| Trang | Chế độ | Performance | Accessibility | Best Practices | SEO |
+| --- | --- | --- | --- | --- | --- |
+| `/` | **Mobile** | **96** (96, 94) | 100 | 96 | 100 |
+| `/` | Desktop | 100 | 100 | 96 | 100 |
+| `/venues/nha-thi-dau-binh-minh` | **Mobile** | **99** (99, 98) | 100 | 96 | 100 |
+| `/venues/nha-thi-dau-binh-minh` | Desktop | 100 | 100 | 96 | 100 |
+| `/venues?sport=2` | Mobile | 94 | 100 | 96 | 100 |
+
 ### Bug
 
-**BUG-01 – Slug viết hoa làm hỏng bộ nhớ đệm ISR của trang chi tiết (máy có ổ đĩa không phân biệt hoa thường) – Trung bình**
+**BUG-01 – Slug viết hoa làm hỏng bộ nhớ đệm ISR của trang chi tiết (máy có ổ đĩa không phân biệt hoa thường) – Trung bình** – **Đã sửa – chờ kiểm lại** (c49316d)
+- Sửa: `proxy.ts` (matcher thêm `/venues/:slug`): chỉ khác hoa thường → 308 về chữ thường; sai định dạng khác → rewrite `/venues/_` (404 + `noindex`, không gọi API). Test `proxy.test.ts`. Thử tay: `/venues/San-The-Thao-Anh-Duong` 308, chữ thường 200, `.next/server/route-cache` không có file chữ hoa / ký tự lạ.
 - TC: TC-137. File: `web/src/app/venues/[slug]/page.tsx`, `web/src/proxy.ts` (chỗ nên chặn), bộ nhớ đệm `.next/server/route-cache/...`
 - Bước: `next start` trên Windows (macOS mặc định cũng không phân biệt hoa thường). Mở `/venues/San-The-Thao-Anh-Duong` **trước** khi trang chữ thường được cache, rồi mở `/venues/san-the-thao-anh-duong`.
 - Mong đợi: chữ hoa `404`, chữ thường `200`.
 - Thực tế: chữ thường cũng `404` (Next ghi file cache `San-The-Thao-Anh-Duong.html` có `status: 404`; ổ không phân biệt hoa thường nên lượt chữ thường đọc trúng file đó, rồi giữ trong bộ nhớ). Hết khi tới hạn revalidate 5 phút hoặc khởi động lại; người ngoài lặp lại được bất cứ lúc nào để làm trang cụm sân thành 404. Chiều ngược lại: trang chữ thường đã cache thì `/venues/Nha-Thi-Dau-Binh-Minh` trả `200` kèm nội dung thật (trùng nội dung; canonical vẫn chữ thường). Linux (Vercel / Railway) phân biệt hoa thường nên không bị.
 - Gợi ý: chặn ở `proxy.ts` trước ISR – đường dẫn `/venues/<slug>` không khớp `^[a-z0-9-]{3,100}$` thì trả 404 (hoặc 308 về chữ thường), để không bao giờ sinh file cache cho slug sai định dạng.
 
-**BUG-02 – `/venues` không dùng được khi tắt JavaScript (chỉ có skeleton) – Trung bình**
+**BUG-02 – `/venues` không dùng được khi tắt JavaScript (chỉ có skeleton) – Trung bình** – **Đã sửa – chờ kiểm lại** (ac2510c)
+- Sửa: bỏ `loading.tsx` của `(list)` và `Suspense` quanh kết quả / cụm nổi bật; skeleton khi đổi bộ lọc nhờ `startTransition`; mobile tắt JS hiện form cột trái (`noscript`). Thử bằng Playwright tắt JS ở 375 / 1280px: `/venues?sport=2` thấy h1, form, 2 thẻ, gửi form chạy; trang chủ thấy 3 thẻ nổi bật.
 - TC: TC-155 (design 4.3: form `GET` phải chạy được khi chưa có JS). File: `web/src/app/venues/(list)/loading.tsx`, `web/src/app/venues/(list)/page.tsx`, `web/src/features/browse/components/venue-results.tsx`
 - Bước: Chrome tắt JS, mở `/venues` hoặc `/venues?sport=2` (375px hoặc 1280px).
 - Mong đợi: thấy `h1`, bộ lọc, kết quả; gửi form chạy được.
 - Thực tế: chỉ thấy skeleton. Toàn bộ nội dung (kể cả form) nằm trong `<div hidden>` của Suspense từ `loading.tsx`, cần script React để thay vào. Trang chủ khi tắt JS: form tìm vẫn hiện, nhưng khối "Cụm sân nổi bật" bị ẩn (cùng nguyên nhân). Bot tìm kiếm không bị ảnh hưởng (Next trả HTML đầy đủ cho bot; `curl` vẫn thấy chữ trong HTML).
 - Gợi ý: bỏ `loading.tsx` ở `(list)` và để form ngoài mọi Suspense; phần kết quả nếu cần skeleton khi đổi bộ lọc thì dùng trạng thái chuyển trang phía client.
 
-**BUG-03 – Lighthouse Mobile trang chủ Performance 83–84 (< 90) – Trung bình**
+**BUG-03 – Lighthouse Mobile trang chủ Performance 83–84 (< 90) – Trung bình** – **Đã sửa – chờ kiểm lại** (4ad43a2, ac2510c)
+- Sửa: minh hoạ môn vẽ bằng `<svg>` trong HTML (không còn là phần tử LCP, không request), khối nổi bật ra khỏi Suspense, CSS inline, font không preload, Toaster tải sau, bỏ Zod khỏi JS trang chủ. Đo lại (Lighthouse CLI 13.6 Mobile, headless incognito, build + start, 3 lần): `/` 96 / 96 / 94, Bình Minh 99 / 99 / 98 (bảng dưới).
 - TC: TC-169, BR-14 (bắt buộc ≥ 90). File: `web/src/app/page.tsx`, `web/src/features/browse/components/featured-venues.tsx`, `venue-card.tsx`
 - Thực tế: 3 lần đo 84 / 83 / 83, LCP 4,2 s. Phần tử LCP là ảnh thẻ cụm nổi bật đầu tiên (nằm trong Suspense stream); có `preload` nhưng thiếu `fetchpriority="high"` (Lighthouse "lcp-discovery"); CSS chặn hiển thị ~300 ms; chunk JS `3jn…js` chạy ~0,5 s. Trang chi tiết dao động 86–91 (LCP 3,5–3,6 s, ảnh `article` cũng thiếu `fetchpriority`), sát ngưỡng.
 - Gợi ý: đưa khối nổi bật (hoặc ít nhất thẻ đầu) ra ngoài Suspense / render ngay trong HTML, ảnh LCP dùng `preload` + `fetchPriority="high"` (Next 16), xem lại JS chung của layout.
 
-**BUG-04 – Tab sân con trên mobile có `aria-controls` trỏ tới id không tồn tại – Thấp**
+**BUG-04 – Tab sân con trên mobile có `aria-controls` trỏ tới id không tồn tại – Thấp** – **Đã sửa – chờ kiểm lại** (95b8594)
+- Sửa: chọn sân con là `radiogroup` (`CourtPicker`, phím ← → Home End), bỏ `Tabs`. axe (375 / 1280px) không lỗi, không còn `aria-controls` treo; Lighthouse Accessibility 100.
 - TC: TC-164, TC-169 (Lighthouse Accessibility, audit `aria-valid-attr-value`). File: `web/src/features/browse/components/availability-section.tsx`
 - Thực tế: dùng `Tabs` / `TabsTrigger` của Radix nhưng không có `TabsContent`, nên `aria-controls="radix-…-content-14"` không trỏ tới phần tử nào. Gợi ý: bọc lưới trong `TabsContent`, hoặc đổi sang nhóm nút `aria-pressed` như bảng desktop.
 
-**BUG-05 – Chữ `text-muted-foreground` trên nền `bg-muted` chỉ đạt 4,34:1 (< 4,5:1) – Thấp**
+**BUG-05 – Chữ `text-muted-foreground` trên nền `bg-muted` chỉ đạt 4,34:1 (< 4,5:1) – Thấp** – **Đã sửa – chờ kiểm lại** (ac2510c, 4ad43a2)
+- Sửa: mô tả hero và "<môn> · Đang xem giá" của hàng đang chọn dùng `neutral-600` (7:1 trên `muted`). axe `color-contrast` không lỗi.
 - TC: TC-169 (audit `color-contrast`). File: `web/src/app/page.tsx` (đoạn mô tả hero `p.text-muted-foreground` trên nền hero `muted`), `web/src/features/browse/components/court-table.tsx` (dòng "<môn> · Đang xem giá" của hàng đang chọn, nền `bg-muted`).
 - Gợi ý: dùng màu chữ đậm hơn (ví dụ `neutral-600`) khi nằm trên nền `muted`.
 
-**BUG-06 – Khách chưa đăng nhập: console báo lỗi 401 `/api/auth/me` – Thấp**
+**BUG-06 – Khách chưa đăng nhập: console báo lỗi 401 `/api/auth/me` – Thấp** – **Ngoài phạm vi – auth** (Best Practices vẫn 96 vì lý do này)
 - TC: TC-169 (Best Practices 96, audit `errors-in-console`). Ngoài phạm vi chức năng này (header dùng chung, chức năng auth). Gợi ý: API trả `200 { user: null }` cho khách, hoặc header không gọi `/me` khi không có cookie phiên.
 
 ### TC còn phần thủ công để chủ dự án nghiệm thu
