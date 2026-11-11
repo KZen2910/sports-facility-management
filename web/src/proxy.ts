@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { CLIENT_IP_HEADER, INTERNAL_KEY_HEADER, browserProxyHeaders } from "@/lib/internal-api";
 import { PATH_HEADER } from "@/lib/request-path";
 import { ACCESS_TOKEN_COOKIE } from "@/lib/session-cookie";
-import { isVenueSlug } from "@/lib/validation/venues";
+import { isVenueSlug } from "@/lib/validation/venue-rules";
 
 // Next 16: file middleware.ts đổi tên thành proxy.ts. Ba việc:
 // 1. /api/*: trước khi rewrites (next.config.ts) chuyển tiếp sang API, xoá header nội bộ do client tự

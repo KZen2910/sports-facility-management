@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
     // matcher, nên `/API/...` không khớp rewrite nào → 404. Trang trong app/ vốn đã phân biệt
     // (`/LOGIN` → 404), nên không route nào khác đổi hành vi.
     caseSensitiveRoutes: true,
+    // BUG-03: chèn CSS (Tailwind, ~16 KB nén) thẳng vào <head> thay vì file .css chặn hiển thị: bớt một
+    // vòng request trước lần vẽ đầu trên mạng chậm (Lighthouse Mobile "render-blocking").
+    inlineCss: true,
   },
   turbopack: {
     // Repo có package-lock.json ở thư mục gốc (Prettier, Husky): chỉ định gốc là web/

@@ -23,6 +23,7 @@ describe("sportImageKey", () => {
 describe("sportImage", () => {
   it("alt 'Minh hoạ sân <môn>', kích thước 16:9", () => {
     expect(sportImage("Pickleball")).toEqual({
+      key: "pickleball",
       src: "/images/sports/pickleball.svg",
       alt: "Minh hoạ sân Pickleball",
       width: 640,

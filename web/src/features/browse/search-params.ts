@@ -1,5 +1,5 @@
 import { formatVnd } from "@/lib/format";
-import { MAX_INT_ID, MAX_PAGE } from "@/lib/validation/venues";
+import { MAX_INT_ID, MAX_PAGE } from "@/lib/validation/venue-rules";
 import { isBrowseDate } from "./dates";
 
 // Tham số URL của /venues và ô tìm trang chủ (design venue-browse 2.1, 4.2, 4.3).

@@ -101,7 +101,13 @@ export function CourtTable({
                     className="flex h-11 w-full flex-col justify-center rounded-md px-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <span className="truncate text-sm leading-5 font-medium">{court.name}</span>
-                    <span className="truncate text-xs leading-4 text-muted-foreground">
+                    {/* Hàng đang chọn có nền muted: muted-foreground chỉ 4,34:1 → neutral-600 (BUG-05) */}
+                    <span
+                      className={cn(
+                        "truncate text-xs leading-4",
+                        selected ? "text-neutral-600" : "text-muted-foreground",
+                      )}
+                    >
                       {sportName(court.sportId)}
                       {selected && " · Đang xem giá"}
                     </span>

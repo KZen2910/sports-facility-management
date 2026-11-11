@@ -2,14 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Search } from "lucide-react";
 import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { addDays, dateOptionLabel, MAX_DAYS_AHEAD } from "../dates";
-import { filterSchema } from "../filter-schema";
 import {
   ANY,
   TIME_OPTIONS,
@@ -23,6 +21,9 @@ import { useToday } from "../use-today";
 // Ô tìm sân trang chủ (design venue-browse 4.2, Figma SearchForm): Môn, Ngày (14 mục, không dùng
 // <input type="date"> vì trình duyệt tiếng Anh hiện MM/dd/yyyy), Giờ (05:00–23:00, TL-8).
 // "Tìm sân" → /venues?… (AC-01.2). Ngày mặc định "Hôm nay" tính ở trình duyệt.
+// Không dùng zodResolver: form chỉ có 3 ô chọn trong danh sách cố định (không có ô gõ chữ) nên không
+// có gì để kiểm; bỏ Zod khỏi JS của trang chủ (~47 KB nén) giúp Lighthouse Mobile (BUG-03). Bộ lọc
+// /venues có ô từ khoá nên vẫn dùng filterSchema.
 
 export const sportOptions = (sports: readonly PublicSport[]): SelectOption[] => [
   { value: ANY, label: "Tất cả môn" },
@@ -45,7 +46,6 @@ export function SearchForm({ sports }: { sports: readonly PublicSport[] }) {
   const today = useToday();
   // date "" = hôm nay (tính lại theo trình duyệt mỗi lần hiển thị)
   const form = useForm<FilterValues>({
-    resolver: zodResolver(filterSchema),
     defaultValues: { q: "", sport: ANY, maxPrice: ANY, date: "", time: ANY },
   });
 

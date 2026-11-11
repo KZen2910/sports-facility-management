@@ -1,8 +1,8 @@
-import Image from "next/image";
 import { Clock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatOpeningHours, formatPricePerHour } from "@/lib/format";
 import { sportImage } from "../sport-image";
+import { SportIllustration } from "./sport-illustration";
 import type { PublicVenue } from "../types";
 
 // Thông tin cụm sân (design venue-browse 4.4, AC-03.1, BR-12): `article` render trên server. Mô tả
@@ -15,15 +15,10 @@ export function VenueInfo({ venue }: { venue: PublicVenue }) {
       aria-labelledby="venue-title"
       className="grid gap-5 lg:grid-cols-[440px_1fr] lg:items-start lg:gap-8"
     >
-      <Image
-        src={image.src}
-        alt={image.alt}
-        width={image.width}
-        height={image.height}
-        unoptimized
-        priority
-        sizes="(min-width: 1024px) 440px, 100vw"
-        className="aspect-video w-full rounded-xl border bg-muted object-cover"
+      <SportIllustration
+        imageKey={image.key}
+        label={image.alt}
+        className="aspect-video w-full rounded-xl border bg-muted"
       />
       <div className="flex min-w-0 flex-col gap-3">
         <h1

@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { MAX_INT_ID, MAX_PAGE, SLUG_PATTERN } from "./venue-rules";
+
+export { MAX_INT_ID, MAX_PAGE, SLUG_PATTERN, isVenueSlug } from "./venue-rules";
 
 // Schema form cụm sân, sân con, môn. Cùng quy tắc và cùng câu thông báo với
 // api/src/modules/{venues,courts,sports}/*.schema.ts và api/src/lib/commonSchemas.ts (design 2.1,
@@ -10,9 +13,6 @@ export const COMMON_MESSAGES = {
   idInvalid: "Mã không hợp lệ",
   isActiveInvalid: "Trạng thái không hợp lệ",
 } as const;
-
-/** Giới hạn kiểu INT của MySQL: mã lớn hơn không thể tồn tại (giống MAX_INT_ID của API). */
-export const MAX_INT_ID = 2_147_483_647;
 
 export const VENUE_MESSAGES = {
   nameRequired: "Vui lòng nhập tên cụm sân",
@@ -46,16 +46,10 @@ export const SPORT_MESSAGES = {
   nameLength: "Tên môn cần từ 2 đến 50 ký tự",
 } as const;
 
-export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-/** Slug có thể là của một cụm sân: đúng SLUG_PATTERN, dài 3–100 ký tự (giống schema của API). */
-export const isVenueSlug = (slug: string): boolean =>
-  slug.length >= 3 && slug.length <= 100 && SLUG_PATTERN.test(slug);
 // Giờ mở: 00:00–23:00, phút 00 / 30. Giờ đóng: 01:00–24:00, phút 00 / 30 (ADR-0004).
 export const OPEN_TIME_PATTERN = /^(?:(?:[01]\d|2[0-2]):(?:00|30)|23:00)$/;
 export const CLOSE_TIME_PATTERN = /^(?:(?:0[1-9]|1\d|2[0-3]):(?:00|30)|24:00)$/;
 const MIN_OPEN_MINUTES = 60;
-/** Số trang tối đa của danh sách (giống MAX_PAGE của API). */
-export const MAX_PAGE = 10_000;
 
 /** "06:30" → 390, "24:00" → 1440. Chỉ gọi với chuỗi đã khớp OPEN/CLOSE_TIME_PATTERN. */
 export const timeToMinutes = (hhmm: string): number => {

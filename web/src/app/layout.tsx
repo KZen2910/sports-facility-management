@@ -3,7 +3,7 @@ import { Be_Vietnam_Pro } from "next/font/google";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { QueryProvider } from "@/components/providers/query-provider";
-import { Toaster } from "@/components/ui/sonner";
+import { LazyToaster } from "@/components/ui/lazy-toaster";
 import { getSiteUrl, siteConfig } from "@/lib/site";
 import "./globals.css";
 
@@ -17,6 +17,10 @@ const fontSans = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
+  // BUG-03: 4 độ đậm × 2 subset = 8 file preload ưu tiên cao, tranh băng thông với ảnh LCP trên mạng
+  // chậm. Không preload: trình duyệt tải font khi gặp chữ cần dùng (display swap + font dự phòng đã
+  // chỉnh cỡ của next/font nên không nhảy bố cục).
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -52,7 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </main>
           <SiteFooter />
-          <Toaster richColors position="top-center" />
+          <LazyToaster richColors position="top-center" />
         </QueryProvider>
       </body>
     </html>

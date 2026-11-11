@@ -1,10 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Clock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatOpeningHours, formatPricePerHour } from "@/lib/format";
 import { sportImage } from "../sport-image";
+import { SportIllustration } from "./sport-illustration";
 import type { PublicVenueCard } from "../types";
 
 // Thẻ cụm sân dùng chung cho trang chủ và /venues (design venue-browse 4.2, Figma VenueCard).
@@ -16,24 +16,17 @@ type VenueCardProps = {
   date?: string;
   /** /venues hiện thêm giờ mở cửa. */
   showHours?: boolean;
-  /** Ảnh của 1–3 thẻ đầu tải sớm (LCP). */
-  priority?: boolean;
 };
 
-export function VenueCard({ venue, date, showHours = false, priority = false }: VenueCardProps) {
+export function VenueCard({ venue, date, showHours = false }: VenueCardProps) {
   const image = sportImage(venue.sports[0]?.name);
   const href = date ? `/venues/${venue.slug}?date=${date}` : `/venues/${venue.slug}`;
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-md">
-      <Image
-        src={image.src}
-        alt={image.alt}
-        width={image.width}
-        height={image.height}
-        unoptimized
-        priority={priority}
-        sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
-        className="aspect-video w-full bg-muted object-cover"
+      <SportIllustration
+        imageKey={image.key}
+        label={image.alt}
+        className="aspect-video w-full bg-muted"
       />
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h3 className="text-base leading-6 font-semibold">

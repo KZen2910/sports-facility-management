@@ -4,7 +4,7 @@ import { cache } from "react";
 import { ApiError, INVALID_RESPONSE, NETWORK_ERROR } from "@/lib/api";
 import { resolveApiUrl } from "@/lib/env-config";
 import { internalApiHeaders } from "@/lib/internal-api";
-import { isVenueSlug } from "@/lib/validation/venues";
+import { isVenueSlug } from "@/lib/validation/venue-rules";
 import { buildVenueSearch, PAGE_SIZE, type VenueSearch } from "./search-params";
 import type {
   PublicSport,
