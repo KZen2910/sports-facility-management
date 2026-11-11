@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -35,10 +33,11 @@ import {
 import type { PublicSport } from "../types";
 import { useToday } from "../use-today";
 import { dateOptions, sportOptions, timeOptions } from "./search-form";
+import { SearchLink, useSearchTransition } from "./search-transition";
 
 // Bộ lọc /venues (design venue-browse 4.3). Mobile: nút "Bộ lọc (n)" mở Sheet từ dưới; ≥ 1024px: cột
 // trái. Vẫn là <form method="get" action="/venues"> để chạy khi chưa có JS (ô chọn gửi "all" thì
-// parseVenueSearch tự bỏ). Có JS: "Lọc" → router.push URL mới, về trang 1.
+// parseVenueSearch tự bỏ). Có JS: "Lọc" → điều hướng trong transition (skeleton kết quả), về trang 1.
 
 type Props = { search: VenueSearch; sports: readonly PublicSport[] };
 
@@ -53,7 +52,7 @@ function FilterForm({
   idPrefix,
   onApplied,
 }: Props & { idPrefix: string; onApplied?: () => void }) {
-  const router = useRouter();
+  const { navigate } = useSearchTransition();
   const today = useToday();
   const form = useForm<FilterValues>({
     resolver: zodResolver(filterSchema),
@@ -64,7 +63,7 @@ function FilterForm({
   const id = (name: string) => `${idPrefix}-${name}`;
 
   const onSubmit = (values: FilterValues) => {
-    router.push(venuesHref(fromFilterValues(values)));
+    navigate(venuesHref(fromFilterValues(values)));
     onApplied?.();
   };
 
@@ -157,9 +156,9 @@ function FilterForm({
           Lọc
         </Button>
         <Button asChild variant="ghost" className={cn(TOUCH_TARGET, "w-full")}>
-          <Link href="/venues" onClick={onApplied}>
+          <SearchLink href="/venues" onClick={onApplied}>
             Xoá bộ lọc
-          </Link>
+          </SearchLink>
         </Button>
       </div>
     </form>
@@ -171,7 +170,15 @@ export function VenueFilters({ search, sports }: Props) {
   const count = activeFilterCount(search);
   return (
     <>
-      <div className="lg:hidden">
+      {/* Tắt JavaScript (BUG-02): Sheet không mở được → ẩn nút, hiện form cột trái ở mọi cỡ màn hình */}
+      <noscript>
+        <style>
+          {
+            "[data-filter-sheet]{display:none!important}[data-filter-aside]{display:block!important}"
+          }
+        </style>
+      </noscript>
+      <div className="lg:hidden" data-filter-sheet>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button variant="outline" className={cn(TOUCH_TARGET, "w-full")}>
@@ -195,7 +202,7 @@ export function VenueFilters({ search, sports }: Props) {
           </SheetContent>
         </Sheet>
       </div>
-      <aside aria-label="Bộ lọc" className="hidden lg:block">
+      <aside aria-label="Bộ lọc" className="hidden lg:block" data-filter-aside>
         <div className="sticky top-4 rounded-xl border p-4">
           <FilterForm search={search} sports={sports} idPrefix="filter" />
         </div>

@@ -8,10 +8,11 @@ import { LOAD_ERROR, browseErrorMessage } from "../errors";
 import { getFeaturedVenues } from "../server";
 import type { PublicVenueCard } from "../types";
 import { SectionError } from "./section-error";
-import { VENUE_GRID, VenueCard, VenueGridSkeleton } from "./venue-card";
+import { VENUE_GRID, VenueCard } from "./venue-card";
 
 // "Cụm sân nổi bật" trang chủ (design venue-browse 4.2, AC-01.3, AC-01.4): 6 cụm mới nhất.
-// 4 trạng thái: skeleton (Suspense), lỗi (Thử lại = router.refresh), rỗng, có dữ liệu.
+// Trạng thái: lỗi (Thử lại = router.refresh), rỗng, có dữ liệu. Không có skeleton: trang chủ render
+// khối này ngay trong HTML ban đầu (không Suspense – BUG-02, BUG-03), dữ liệu lấy từ data cache.
 
 const HEADING_ID = "featured-title";
 
@@ -46,14 +47,6 @@ function Section({ children, showAll }: { children: React.ReactNode; showAll: bo
   );
 }
 
-export function FeaturedVenuesSkeleton() {
-  return (
-    <Section showAll={false}>
-      <VenueGridSkeleton count={3} mobile={1} tablet={2} />
-    </Section>
-  );
-}
-
 export async function FeaturedVenues() {
   let venues: PublicVenueCard[];
   try {
@@ -81,9 +74,9 @@ export async function FeaturedVenues() {
   return (
     <Section showAll>
       <ul className={VENUE_GRID}>
-        {venues.map((venue, index) => (
+        {venues.map((venue) => (
           <li key={venue.id}>
-            <VenueCard venue={venue} priority={index === 0} />
+            <VenueCard venue={venue} />
           </li>
         ))}
       </ul>

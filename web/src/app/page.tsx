@@ -1,11 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { ArrowRight, Dumbbell, Goal, Volleyball } from "lucide-react";
-import {
-  FeaturedVenues,
-  FeaturedVenuesSkeleton,
-} from "@/features/browse/components/featured-venues";
+import { FeaturedVenues } from "@/features/browse/components/featured-venues";
 import { SearchForm } from "@/features/browse/components/search-form";
 import { getSports } from "@/features/browse/server";
 import { normalizeSportName } from "@/features/browse/sport-image";
@@ -14,6 +10,9 @@ import { siteConfig } from "@/lib/site";
 
 // Trang chủ (design venue-browse 4.2, Figma trang-chu). Không ISR: CI build không có API (TL-3) nên
 // render mỗi request, dữ liệu API nằm trong data cache của Next (môn 5 phút, cụm nổi bật 60 giây).
+// Cụm nổi bật KHÔNG bọc Suspense (BUG-02, BUG-03): thẻ có sẵn trong HTML ban đầu (tắt JS vẫn thấy) và
+// ảnh LCP (thẻ đầu) được trình duyệt tải ngay, không chờ đoạn stream sau. Dữ liệu nằm trong data
+// cache nên trang không chờ API thật trừ lần đầu sau khởi động.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -70,16 +69,15 @@ export default async function HomePage() {
             >
               Đặt sân thể thao online, xem giờ trống ngay
             </h1>
-            <p className="max-w-2xl text-base text-muted-foreground">{siteConfig.description}</p>
+            {/* Nền hero là muted: muted-foreground chỉ đạt 4,34:1, neutral-600 đạt 7:1 (BUG-05) */}
+            <p className="max-w-2xl text-base text-neutral-600">{siteConfig.description}</p>
           </div>
           <SearchForm sports={sports} />
         </div>
       </section>
 
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 lg:gap-14">
-        <Suspense fallback={<FeaturedVenuesSkeleton />}>
-          <FeaturedVenues />
-        </Suspense>
+        <FeaturedVenues />
 
         <section aria-labelledby="sports-title" className="flex flex-col gap-4">
           <h2 id="sports-title" className="text-xl leading-7 font-semibold">

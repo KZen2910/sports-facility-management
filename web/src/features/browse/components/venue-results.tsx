@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { SearchX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
@@ -10,19 +9,11 @@ import { searchVenues } from "../server";
 import type { VenueListResponse } from "../types";
 import { Pagination } from "./pagination";
 import { SectionError } from "./section-error";
-import { VENUE_GRID, VenueCard, VenueGridSkeleton } from "./venue-card";
+import { SearchLink } from "./search-transition";
+import { VENUE_GRID, VenueCard } from "./venue-card";
 
 // Kết quả /venues (design venue-browse 4.3). Lỗi API hiện khối lỗi ngay trong trang (câu theo
 // error.code, ví dụ 429 "Bạn thao tác quá nhanh…"); bộ lọc vẫn dùng được.
-
-export function VenueResultsSkeleton() {
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="h-5 w-48 animate-pulse rounded-md bg-muted" aria-hidden="true" />
-      <VenueGridSkeleton count={6} />
-    </div>
-  );
-}
 
 export async function VenueResults({ search }: { search: VenueSearch }) {
   let result: VenueListResponse;
@@ -46,7 +37,7 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
         action={
           hasFilters(search) ? (
             <Button asChild variant="outline" className={TOUCH_TARGET}>
-              <Link href="/venues">Xoá bộ lọc</Link>
+              <SearchLink href="/venues">Xoá bộ lọc</SearchLink>
             </Button>
           ) : undefined
         }
@@ -70,9 +61,9 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
         {meta.totalPages > 1 && ` · Trang ${meta.page}/${meta.totalPages}`}
       </p>
       <ul className={VENUE_GRID}>
-        {data.map((venue, index) => (
+        {data.map((venue) => (
           <li key={venue.id}>
-            <VenueCard venue={venue} date={search.date} showHours priority={index === 0} />
+            <VenueCard venue={venue} date={search.date} showHours />
           </li>
         ))}
       </ul>

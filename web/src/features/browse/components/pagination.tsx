@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { venuesHref, type VenueSearch } from "../search-params";
+import { SearchLink } from "./search-transition";
 
 // Phân trang /venues bằng link thật (Google đọc được, Q11): giữ bộ lọc, trang hiện tại
-// aria-current="page". Trang đầu / cuối: "Trang trước" / "Trang sau" là chữ không bấm được.
+// aria-current="page". Bấm thường thì chuyển trang trong transition (skeleton, BUG-02). Trang đầu / cuối: "Trang trước" / "Trang sau" là chữ không bấm được.
 
 /** Các trang hiển thị: luôn có 1 và cuối, quanh trang hiện tại ±1; "…" khi bị ngắt quãng. */
 export function pageItems(current: number, total: number): Array<number | "gap"> {
@@ -42,10 +42,10 @@ export function Pagination({
       <ul className="flex flex-wrap items-center gap-1">
         <li>
           {page > 1 ? (
-            <Link href={href(page - 1)} className={linkClass} rel="prev">
+            <SearchLink href={href(page - 1)} className={linkClass} rel="prev">
               <ChevronLeft className="size-4" aria-hidden="true" />
               <span>Trang trước</span>
-            </Link>
+            </SearchLink>
           ) : (
             <span className={cn(itemClass, "text-muted-foreground")} aria-disabled="true">
               <ChevronLeft className="size-4" aria-hidden="true" />
@@ -69,20 +69,20 @@ export function Pagination({
                   {item}
                 </span>
               ) : (
-                <Link href={href(item)} className={linkClass}>
+                <SearchLink href={href(item)} className={linkClass}>
                   <span className="sr-only">Trang </span>
                   {item}
-                </Link>
+                </SearchLink>
               )}
             </li>
           ),
         )}
         <li>
           {page < totalPages ? (
-            <Link href={href(page + 1)} className={linkClass} rel="next">
+            <SearchLink href={href(page + 1)} className={linkClass} rel="next">
               <span>Trang sau</span>
               <ChevronRight className="size-4" aria-hidden="true" />
-            </Link>
+            </SearchLink>
           ) : (
             <span className={cn(itemClass, "text-muted-foreground")} aria-disabled="true">
               <span>Trang sau</span>
