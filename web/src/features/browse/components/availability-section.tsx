@@ -147,7 +147,7 @@ export function AvailabilitySection({
           <Tabs value={String(current.id)} onValueChange={(value) => select(Number(value))}>
             <TabsList
               aria-label="Chọn sân con"
-              className="h-auto! w-full justify-start overflow-x-auto"
+              className="h-auto! w-full justify-start overflow-x-auto overflow-y-hidden"
             >
               {data.courts.map((court) => (
                 <TabsTrigger

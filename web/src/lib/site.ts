@@ -30,3 +30,14 @@ export const getSiteUrl = (): string => resolveSiteUrl(process.env.SITE_URL);
 /** Ghép đường dẫn tuyệt đối: ("http://a.vn", "/venues") → "http://a.vn/venues". */
 export const absoluteUrl = (path: string, siteUrl: string = getSiteUrl()): string =>
   `${siteUrl}${path.startsWith("/") ? path : `/${path}`}`;
+
+/**
+ * Ảnh Open Graph chung (app/opengraph-image.tsx). Trang tự đặt `openGraph` trong metadata sẽ thay cả
+ * khối openGraph của layout (Next gộp nông) nên phải khai báo lại `images: [OG_IMAGE]`.
+ */
+export const OG_IMAGE = {
+  url: "/opengraph-image",
+  width: 1200,
+  height: 630,
+  alt: `${siteConfig.name} – Đặt sân bóng đá mini, pickleball, cầu lông online`,
+} as const;

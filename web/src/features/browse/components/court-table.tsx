@@ -56,7 +56,9 @@ export function CourtTable({
   }, [date, isToday, ready, header]);
 
   return (
-    <div ref={scrollerRef} className="overflow-x-auto rounded-xl border">
+    // relative: chữ sr-only (position absolute) trong ô phải nằm trong khung cuộn, nếu không sẽ kéo
+    // rộng cả trang
+    <div ref={scrollerRef} className="relative overflow-x-auto rounded-xl border">
       <table className="border-separate border-spacing-1 text-sm">
         <caption className="sr-only">Lịch sân theo giờ, mỗi ô 30 phút</caption>
         <thead>

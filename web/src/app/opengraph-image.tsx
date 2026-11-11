@@ -1,14 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { siteConfig } from "@/lib/site";
+import { OG_IMAGE, siteConfig } from "@/lib/site";
 
 // Ảnh Open Graph chung cho mọi trang (design venue-browse 4.6, TL-10): tạo lúc build, không gọi API.
 // Font Be Vietnam Pro (OFL, src/assets/fonts/OFL.txt) để có dấu tiếng Việt; minh hoạ môn là SVG tự vẽ
 // trong public/images/sports. Trang con kế thừa ảnh này.
 
-export const alt = `${siteConfig.name} – Đặt sân bóng đá mini, pickleball, cầu lông online`;
-export const size = { width: 1200, height: 630 };
+export const alt = OG_IMAGE.alt;
+export const size = { width: OG_IMAGE.width, height: OG_IMAGE.height };
 export const contentType = "image/png";
 
 const fontDir = join(process.cwd(), "src/assets/fonts");

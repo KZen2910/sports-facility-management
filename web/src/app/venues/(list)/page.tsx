@@ -6,6 +6,7 @@ import { buildVenueSearch } from "@/features/browse/search-params";
 import { venuesCanonical } from "@/features/browse/seo";
 import { searchVenues } from "@/features/browse/server";
 import { loadVenueSearch } from "@/features/browse/venues-page-data";
+import { OG_IMAGE } from "@/lib/site";
 
 // Kết quả tìm kiếm (design venue-browse 4.3): Server Component động (đọc searchParams), gọi API
 // no-store kèm IP người dùng. Bộ lọc sai bị bỏ (AC-02.6), không chuyển hướng.
@@ -27,7 +28,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/venues">): 
     title: TITLE,
     description: DESCRIPTION,
     alternates: { canonical: venuesCanonical(search, actualPage) },
-    openGraph: { title: TITLE, description: DESCRIPTION, url: "/venues" },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: "/venues", images: [OG_IMAGE] },
   };
 }
 
@@ -39,9 +40,10 @@ export default async function VenuesPage({ searchParams }: PageProps<"/venues">)
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 lg:py-10">
       <h1 className="text-2xl leading-8 font-bold tracking-tight lg:text-3xl">{TITLE}</h1>
       <div className="grid gap-6 lg:grid-cols-[240px_1fr] lg:items-start">
-        {/* key: URL đổi → form bộ lọc lấy lại giá trị mới */}
-        <VenueFilters key={key} search={search} sports={sports} />
-        <Suspense key={key} fallback={<VenueResultsSkeleton />}>
+        {/* key theo URL: đổi bộ lọc → form lấy lại giá trị mới, kết quả hiện skeleton. Hai key phải
+            khác nhau vì là phần tử anh em (trùng key thì React giữ lại bản cũ). */}
+        <VenueFilters key={`filters-${key}`} search={search} sports={sports} />
+        <Suspense key={`results-${key}`} fallback={<VenueResultsSkeleton />}>
           <VenueResults search={search} />
         </Suspense>
       </div>

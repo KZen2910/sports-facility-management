@@ -14,7 +14,7 @@ import { PriceTable } from "@/features/browse/components/price-table";
 import { VenueInfo } from "@/features/browse/components/venue-info";
 import { venueDescription, venueJsonLd, venueTitle } from "@/features/browse/seo";
 import { getVenue } from "@/features/browse/server";
-import { getSiteUrl } from "@/lib/site";
+import { OG_IMAGE, getSiteUrl } from "@/lib/site";
 
 // Chi tiết cụm sân (design venue-browse 4.4, ADR-0006): ISR 5 phút, không render lúc build.
 // KHÔNG gọi headers() / cookies() / đọc searchParams ở đây (mất ISR). ?date= đọc ở trình duyệt
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: PageProps<"/venues/[slug]">):
     title: { absolute: title },
     description,
     alternates: { canonical: url },
-    openGraph: { type: "website", url, title, description },
+    openGraph: { type: "website", url, title, description, images: [OG_IMAGE] },
   };
 }
 

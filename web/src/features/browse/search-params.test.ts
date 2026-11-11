@@ -99,7 +99,7 @@ describe("TC-110 parseVenueSearch", () => {
 describe("TC-111 buildVenueSearch", () => {
   it("môn + ngày + giờ", () => {
     expect(buildVenueSearch({ sport: 2, date: "2026-11-12", time: "18:00" })).toBe(
-      "sport=2&date=2026-11-12&time=18%3A00",
+      "sport=2&date=2026-11-12&time=18:00",
     );
     expect(
       decodeURIComponent(buildVenueSearch({ sport: 2, date: "2026-11-12", time: "18:00" })),

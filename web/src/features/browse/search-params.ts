@@ -105,7 +105,8 @@ export function buildVenueSearch(search: Partial<VenueSearch>): string {
   if (search.date) params.set("date", search.date);
   if (search.time && search.date) params.set("time", search.time);
   if (search.page !== undefined && search.page > 1) params.set("page", String(search.page));
-  return params.toString();
+  // ":" hợp lệ trong query (RFC 3986): giữ "time=18:00" dễ đọc thay vì "18%3A00" (AC-01.2)
+  return params.toString().replace(/%3A/gi, ":");
 }
 
 /** "/venues" hoặc "/venues?…". */
