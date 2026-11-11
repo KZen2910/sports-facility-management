@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { AppError, conflict } from "../../lib/errors";
+import { escapeLike } from "../../lib/like";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
 import type { CourtItem } from "../courts/court.policy";
@@ -35,9 +36,6 @@ export type Paginated<T> = {
   data: T[];
   meta: { page: number; pageSize: number; total: number; totalPages: number };
 };
-
-// LIKE coi % và _ là ký tự đại diện, \ là ký tự thoát: thoát cả ba để tìm đúng chuỗi người dùng gõ.
-export const escapeLike = (q: string): string => q.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 // GET /api/admin/venues (design 2.2). Tìm trong tên hoặc slug (collation không phân biệt hoa
 // thường), lọc trạng thái, sắp name ASC, id ASC (BR-12). Đếm sân con bằng 1 câu groupBy.
