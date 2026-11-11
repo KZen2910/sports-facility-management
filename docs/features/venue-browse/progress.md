@@ -13,8 +13,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Đã duyệt (2026-11-09) | `requirements.md`: 5 user story, BR-01..BR-15, câu hỏi mở Q1–Q15 (có Q3b, Q7b; đều có đề xuất mặc định) |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-11-09) | `design.md`: 5 API công khai (`/api/sports`, `/api/venues`, `/api/venues/:slug`, `/api/venues/:slug/availability`, `/api/sitemap/venues`), không migration, seed Q15, câu hỏi TL-1..TL-11; ADR-0006 (Đề xuất) |
 | 3 | Figma – chỉ màn hình chính | Đã duyệt (2026-11-11) | [Page venue-browse](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=4-2): Trang chủ + Chi tiết cụm sân (mobile 375, desktop 1440), khung trạng thái, 404; chi tiết trong `ui-design.md`; 5 quyết định (ô Trống xanh lá, Đã qua không mờ, "Nghỉ", tự cuộn tới giờ hiện tại, giữ 6 thẻ) đã áp dụng |
-| 4 | QA – viết test case | Chưa làm | |
-| 5 | Backend | Chưa làm | |
+| 4 | QA – viết test case | Xong | 2026-11-11; 94 TC (23 Unit, 37 API, 34 Thủ công), 36fb9a2; Q-QA-01..13 chốt theo đề xuất (4f288a7, 3e31f27); TL-12 đơn seed hôm nay dùng Sân 1 CLB Pickleball Sao Mai |
+| 5 | Backend | Đang làm | |
 | 6 | Frontend | Chưa làm | |
 | 7 | QA – chạy test | Chưa làm | |
 | 8 | Review code + bảo mật | Chưa làm | |
