@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertFullCoverage, priceRulesFor } from "./seedPrices";
+import { assertFullCoverage, priceRulesFor, withPriceGap } from "./seedPrices";
 
 // TC-110 (Q13, BE-10): bảng giá seed theo giờ mở cửa từng cụm, phủ kín, không chồng.
 
@@ -43,5 +43,21 @@ describe("priceRulesFor", () => {
     expect(() => assertFullCoverage("Sân X", rules, "05:30", "24:00")).toThrow(/chưa có giá/);
     const overlap = [...rules, { dayOfWeek: 2, startTime: "16:00", endTime: "18:00" }];
     expect(() => assertFullCoverage("Sân X", overlap, "06:00", "23:00")).toThrow(/chồng nhau/);
+  });
+});
+
+describe("withPriceGap", () => {
+  it("bỏ 11:00–13:00 khỏi mọi ngày, tách khung chứa khoảng hở", () => {
+    const rules = withPriceGap(priceRulesFor(1, P, "05:00", "22:00"), "11:00", "13:00");
+    expect(view(rules, 1)).toEqual([
+      ["05:00", "11:00", "100000"],
+      ["13:00", "17:00", "100000"],
+      ["17:00", "22:00", "150000"],
+    ]);
+    expect(view(rules, 0)).toEqual([
+      ["05:00", "11:00", "180000"],
+      ["13:00", "22:00", "180000"],
+    ]);
+    expect(() => assertFullCoverage("Sân X", rules, "05:00", "22:00")).toThrow(/chưa có giá/);
   });
 });
