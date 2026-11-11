@@ -112,16 +112,22 @@ Ghi chú: `UNAVAILABLE` dùng `findGaps(rulesCuaNgay, open, close)` một lần 
       "address": "…", "openTime": "06:00", "closeTime": "23:00",
       "sports": [{ "id": 2, "name": "Pickleball" }], "fromPrice": "120000" }],
     "meta": { "page": 1, "pageSize": 12, "total": 3, "totalPages": 1,
-      "availableSlot": { "date": "2026-11-12", "start": "18:00", "end": "19:00" } } }
+      "availableSlot": { "date": "2026-11-12", "start": "18:00", "end": "19:00" },
+      "truncated": false } }
   ```
+  - `meta.truncated` (review TH-3): `true` khi có lọc giá / giờ trống và số cụm khớp `q` + `sport` vượt `MAX_BROWSE_CANDIDATES` (500) – kết quả (kể cả `total`) chỉ tính trên 500 cụm đầu theo thứ tự sắp xếp. Luôn `false` khi không lọc giá / giờ (phân trang trong DB, `total` chính xác). Web có thể hiện "Kết quả có thể chưa đầy đủ, hãy thêm từ khoá hoặc môn".
   - `meta.availableSlot` `[Q-QA-09]`: khung **thực sự dùng để lọc** giờ trống (`end = start + AVAILABILITY_FILTER_MINUTES` = 60, `time=23:30` → `end: "24:00"`), `null` khi không lọc giờ. Web dựng dòng tóm tắt "Còn trống 18:00 – 19:00, 12/11/2026" từ trường này (không tự cộng 60 phút), nên câu luôn khớp điều kiện API.
   - `sports`: mọi môn có sân con hiển thị của cụm (nhãn trên thẻ), sắp theo tên. `fromPrice` (BR-06): chỉ xét sân con đúng môn khi có `sport`.
   - `page` lớn hơn `totalPages` → API **trả trang cuối** và `meta.page` là trang thực trả (AC-02.6). `total = 0` → `data: []`, `meta.page = 1`, `totalPages = 0`.
-- **Truy vấn (tối đa 2 câu, không N+1):**
+- **Hai nhánh (review TH-2, TH-3):**
+  - **Không lọc giá và không lọc giờ trống** (không có `minPrice`/`maxPrice`, không đủ `date` + `time`): `venue.count({ where })` → kẹp trang → `venue.findMany({ where, select, orderBy, skip: (trangThực − 1) × pageSize, take: pageSize })`. Không nạp ứng viên vào bộ nhớ; `total = 0` thì bỏ câu `findMany`. "Giá từ" chỉ tính cho cụm của trang đó.
+  - **Có lọc** – như mô tả dưới đây (trần 500 ứng viên). Code: `listVenues` chỉ điều phối; `filterByPrice(candidates, minPrice, maxPrice)` và `filterByAvailability(candidates, date, time, now)` → `{ matched, availableSlot }`.
+- **Truy vấn khi có lọc (tối đa 2 câu, không N+1):**
   1. `venue.findMany` – `where: { isActive: true, courts: { some: visibleCourtWhere(sport) }, OR q: [name contains, address contains] }` (`escapeLike` – chuyển từ `venue.service.ts` sang `lib/like.ts` để hai module dùng chung), `select` cột công khai + `courts: { where: visibleCourtWhere(), select: { id, sportId, sport: { id, name }, priceRules: { select: { dayOfWeek, startTime, endTime, pricePerHour } } } }`, `orderBy` `[{ name: "asc" }, { id: "asc" }]` hoặc `[{ createdAt: "desc" }, { id: "desc" }]`, `take: MAX_BROWSE_CANDIDATES + 1` (500). Prisma nạp quan hệ bằng câu `IN (...)` theo lô, không theo từng cụm.
-  2. Chỉ khi có `date` + `time`: tính `slotStartUtc`, `slotEndUtc = +60 phút`; nếu `slotStartUtc ≤ now` → không cụm nào khớp, bỏ câu 2. Ngược lại lọc trong bộ nhớ các sân con có thể trống (giờ mở cửa + khung giá ngày `dayOfWeekOfDateString(date)`), rồi **một** câu `booking.findMany({ where: { courtId: { in: ids }, status: { not: CANCELLED }, startAt: { lt: slotEndUtc }, endAt: { gt: slotStartUtc } }, select: { courtId, startAt, endAt } })` – đi đúng index `bookings(court_id, start_at, end_at)`.
+  2. Chỉ khi có `date` + `time`: tính `slotStartUtc`, `slotEndUtc = +60 phút`; nếu `slotStartUtc ≤ now` → không cụm nào khớp, bỏ câu 2. Ngược lại lọc trong bộ nhớ các sân con có thể trống (giờ mở cửa + khung giá ngày `dayOfWeekOfDateString(date)`), rồi **một** câu `booking.findMany({ where: { courtId: { in: ids }, status: { in: HOLDING_STATUSES }, startAt: { lt: slotEndUtc }, endAt: { gt: slotStartUtc } }, select: { courtId, startAt, endAt } })` – đi đúng index `bookings(court_id, start_at, end_at)`.
   3. Trong bộ nhớ: `minPriceWithinHours` → lọc giá (cụm `fromPrice = null` bị loại khi có `minPrice`/`maxPrice`, AC-02.3) → lọc giờ trống (`isCourtFreeFor` cho ít nhất 1 sân đúng môn) → giữ thứ tự câu 1 → cắt trang.
-  - Vượt 500 ứng viên: ghi log cảnh báo (không log query người dùng), vẫn trả kết quả từ 500 cụm đầu – giới hạn đã biết của bản 1 (mục 5.1).
+  - Vượt 500 ứng viên (chỉ nhánh có lọc): ghi log cảnh báo (không log query người dùng), trả kết quả từ 500 cụm đầu kèm `meta.truncated: true` – giới hạn đã biết của bản 1 (mục 5.1).
+  - `HOLDING_STATUSES = [PENDING, CONFIRMED, CHECKED_IN]` (`browse.service.ts`) là định nghĩa "đơn còn giữ chỗ" dùng chung cho lọc giờ trống (2.4) và lưới giờ (2.6).
   - `q` và `sort=name` dựa vào collation `utf8mb4_unicode_ci` của bảng: "binh minh" khớp "Bình Minh" (không phân biệt dấu); "d"/"đ" và vị trí "Đ" khi sắp A→Z theo collation, không theo từ điển tiếng Việt – giới hạn đã biết `[Q-QA-06]` (5.1).
 - **Lỗi:** 400 `BAD_REQUEST` (2.1), 429 `TOO_MANY_REQUESTS`.
 
@@ -153,6 +159,12 @@ Ghi chú: `UNAVAILABLE` dùng `findGaps(rulesCuaNgay, open, close)` một lần 
   Không có mã đơn, người đặt, giá đơn (BR-10). `courts` cùng thứ tự với 2.5. Cụm không có sân con hiển thị → `courts: []`.
 - **Truy vấn (2 câu):** (1) `venue.findFirst` theo slug + đang hoạt động, kèm sân con hiển thị và `priceRules` **chỉ của `dayOfWeek` ngày đó**; (2) `booking.findMany({ courtId in ids, status in [PENDING, CONFIRMED, CHECKED_IN], startAt < dayStart + close, endAt > dayStart + open }, select { courtId, startAt, endAt })`. Sau đó `buildCourtCells` cho từng sân. Không transaction, không khoá: chỉ đọc, kết quả là ảnh chụp tại thời điểm gọi; bước 5 kiểm tra lại dưới khoá dòng sân (ADR-0001).
 - **Lỗi:** 400 `BAD_REQUEST` (ngày sai / ngoài 14 ngày); 404 `VENUE_NOT_FOUND`.
+  - Ngày sai / ngoài 14 ngày (gợi ý 14): phần tử `details` có thêm `today` – ngày hôm nay giờ VN theo đồng hồ API (`yyyy-MM-dd`), để web chuyển lưới về đúng "hôm nay" khi đồng hồ máy khách lệch:
+    ```json
+    { "error": { "code": "BAD_REQUEST", "message": "Dữ liệu không hợp lệ",
+        "details": [{ "field": "date", "message": "Chỉ xem được từ hôm nay đến 13 ngày tới", "today": "2026-11-12" }] } }
+    ```
+    Thiếu `date` → `details: [{ field: "date", message: "Vui lòng chọn ngày" }]` (không có `today`). Chỉ áp dụng cho `/availability`; `GET /api/venues?date=` giữ `details` như cũ. Cơ chế: issue Zod `custom` có `params` → middleware `validate` trải các giá trị đơn giản (chuỗi / số / boolean) vào phần tử `details`.
 
 ```mermaid
 sequenceDiagram
@@ -208,7 +220,7 @@ Sửa `middlewares/rateLimit.ts`:
 
 | HTTP | `error.code` | Khi nào | Thông báo web (`features/browse/errors.ts`) |
 | --- | --- | --- | --- |
-| 400 | `BAD_REQUEST` | Query / slug sai (2.1). Web đã lọc tham số trước khi gọi nên hiếm gặp; ngày lệch do qua nửa đêm | Lưới: tự chuyển về hôm nay; danh sách: bỏ bộ lọc sai |
+| 400 | `BAD_REQUEST` | Query / slug sai (2.1). Web đã lọc tham số trước khi gọi nên hiếm gặp; ngày lệch do qua nửa đêm / đồng hồ máy khách lệch | Lưới: tự chuyển về `details[0].today` (có ở `/availability`); danh sách: bỏ bộ lọc sai |
 | 404 | `VENUE_NOT_FOUND` | Slug không có / cụm ngừng hoạt động / slug cũ | Trang 404 "Không tìm thấy cụm sân" |
 | 429 | `TOO_MANY_REQUESTS` | Vượt rate limit | "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút" |
 | 500 / mạng | `INTERNAL_ERROR`, `NETWORK_ERROR`, `INVALID_RESPONSE` | API lỗi / không chạy | "Không tải được lịch sân" / "Không tải được danh sách cụm sân" + "Thử lại" |
@@ -418,7 +430,7 @@ getSitemapVenues()        revalidate 3600, không IP
 
 - **Từ khoá và thứ tự tên theo collation** `utf8mb4_unicode_ci` `[Q-QA-06]`: tìm không dấu được ("binh minh" → "Bình Minh"), nhưng "d" và "đ" có thể không khớp nhau như người dùng mong đợi, và `sort=name` xếp "Đ" theo collation (lẫn với / cạnh "D") chứ không theo từ điển tiếng Việt (sau "D"). Không đổi collation, không sắp trong bộ nhớ ở bản 1. Test không phụ thuộc hành vi này (TC-010 dùng tên không dấu đầu).
 - **Lọc giờ trống cần trọn 60 phút**, lưới hiện ô 30 phút `[Q-QA-09]`: cụm có ô `18:00` Trống nhưng `18:30` Đã đặt không có trong `/venues?time=18:00`. Dòng tóm tắt ghi "Còn trống 18:00 – 19:00, …" để khách hiểu.
-- Danh sách lọc trong bộ nhớ, trần 500 ứng viên (2.4, ADR-0006).
+- Danh sách có lọc giá / giờ trống: lọc trong bộ nhớ, trần 500 ứng viên, vượt trần trả `meta.truncated: true` (2.4, ADR-0006). Không lọc giá / giờ: phân trang trong DB, không giới hạn.
 - Trang chi tiết (ISR) trễ tối đa 5 phút với thông tin cụm / bảng giá; `lastModified` sitemap chỉ theo `venues.updated_at` `[TL-9]`.
 - Lưới giờ không real-time (Socket.io để bản 2).
 - Ô Giờ ở trang chủ / bộ lọc chỉ có mốc `05:00`–`23:00` (TL-8). URL gõ tay `time=23:30` vẫn hợp lệ nhưng khung 60 phút vượt giờ đóng cửa của mọi cụm hiện có nên luôn rỗng – chấp nhận.
