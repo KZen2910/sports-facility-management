@@ -122,3 +122,11 @@ export function formatDateString(date: string): string {
   const [, year, month, day] = match;
   return `${day}/${month}/${year}`;
 }
+
+/** Ngày dạng chuỗi "yyyy-MM-dd" (ngày Việt Nam) → "dd/MM" (dải ngày, ô chọn ngày). Sai định dạng → "—". */
+export function formatDayMonthString(date: string): string {
+  const match = DATE_STRING.exec(date);
+  if (!match) return EMPTY_VALUE;
+  const [, , month, day] = match;
+  return `${day}/${month}`;
+}

@@ -1,4 +1,5 @@
 import { dayLabel, dayShortLabel, type DayOfWeek } from "@/features/pricing/days";
+import { formatDayMonthString } from "@/lib/format";
 
 // Ngày theo lịch Việt Nam cho trang tra cứu (BR-03, BR-07). Mọi ngày là chuỗi "yyyy-MM-dd" giờ VN.
 // Việt Nam cố định UTC+7, không có giờ mùa hè, nên cộng 7 giờ rồi đọc phần UTC là đúng ở mọi múi giờ
@@ -52,15 +53,12 @@ export const isBrowseDate = (date: string, now: Date = new Date()): boolean => {
   return date >= today && date <= addDays(today, MAX_DAYS_AHEAD);
 };
 
-/** "2026-11-10" → "10/11". */
-export const dayMonth = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
-
 /** Nhãn 2 dòng của dải ngày: hôm nay → { top: "Hôm nay", bottom: "09/11" }; khác → "T3" / "10/11". */
 export const dateChipLabel = (date: string, today: string): { top: string; bottom: string } => ({
   top: date === today ? "Hôm nay" : dayShortLabel(dayOfWeekOf(date)),
-  bottom: dayMonth(date),
+  bottom: formatDayMonthString(date),
 });
 
 /** Nhãn đầy đủ (ô chọn ngày, aria-label): "Hôm nay, 09/11", "Thứ 3, 10/11", "Chủ nhật, 15/11". */
 export const dateOptionLabel = (date: string, today: string): string =>
-  `${date === today ? "Hôm nay" : dayLabel(dayOfWeekOf(date))}, ${dayMonth(date)}`;
+  `${date === today ? "Hôm nay" : dayLabel(dayOfWeekOf(date))}, ${formatDayMonthString(date)}`;

@@ -1,7 +1,6 @@
 "use client";
 
 import { formatPricePerHour } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { NO_PRICE_LABEL, priceGroupLabel } from "../price-groups";
 import type { PublicCourt } from "../types";
 import { useCourtSelection } from "./court-selection";
@@ -39,7 +38,7 @@ export function PriceTable({ courts }: { courts: readonly PublicCourt[] }) {
                     {group.slots.map((slot) => (
                       <li
                         key={slot.startTime}
-                        className={cn("flex items-baseline justify-between gap-3")}
+                        className="flex items-baseline justify-between gap-3"
                       >
                         <span className="text-muted-foreground tabular-nums">
                           {slot.startTime} – {slot.endTime}

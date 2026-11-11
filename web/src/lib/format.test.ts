@@ -3,6 +3,7 @@ import {
   EMPTY_VALUE,
   formatDate,
   formatDateString,
+  formatDayMonthString,
   formatDateTime,
   formatInteger,
   formatOpeningHours,
@@ -126,6 +127,18 @@ describe("formatDateString", () => {
   it("sai định dạng → ký tự trống", () => {
     expect(formatDateString("12/11/2026")).toBe(EMPTY_VALUE);
     expect(formatDateString("")).toBe(EMPTY_VALUE);
+  });
+});
+
+describe("formatDayMonthString", () => {
+  it("yyyy-MM-dd → dd/MM", () => {
+    expect(formatDayMonthString("2026-11-09")).toBe("09/11");
+    expect(formatDayMonthString("2027-01-31")).toBe("31/01");
+  });
+
+  it("sai định dạng → ký tự trống", () => {
+    expect(formatDayMonthString("09/11")).toBe(EMPTY_VALUE);
+    expect(formatDayMonthString("")).toBe(EMPTY_VALUE);
   });
 });
 

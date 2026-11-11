@@ -27,6 +27,8 @@ export type VenueListResponse = {
     total: number;
     totalPages: number;
     availableSlot: AvailableSlot | null;
+    /** Lọc giá / giờ trống vượt trần 500 ứng viên: kết quả có thể thiếu (design 2.4). Luôn có mặt. */
+    truncated: boolean;
   };
 };
 
