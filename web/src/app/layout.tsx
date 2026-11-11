@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
-import { siteConfig } from "@/lib/site";
+import { getSiteUrl, siteConfig } from "@/lib/site";
 import "./globals.css";
 
 // Không thêm app/loading.tsx (ở gốc): layout các khu vực cần đăng nhập sẽ nằm trong Suspense và
@@ -20,6 +20,8 @@ const fontSans = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
+  // URL tuyệt đối cho canonical, Open Graph (SITE_URL, design venue-browse 4.1)
+  metadataBase: new URL(getSiteUrl()),
   title: {
     default: `${siteConfig.name} – Đặt sân bóng đá mini, pickleball, cầu lông online`,
     template: `%s | ${siteConfig.name}`,

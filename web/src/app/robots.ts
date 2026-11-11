@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
+import { absoluteUrl } from "@/lib/site";
 
 // Trang riêng tư không cho lập chỉ mục (layout của từng khu vực cũng đặt robots: noindex).
-// Dòng sitemap thêm khi có app/sitemap.ts (bước 4) và biết tên miền deploy.
+// Dòng sitemap trỏ tới app/sitemap.ts theo SITE_URL (design venue-browse 4.5).
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
@@ -9,5 +10,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/admin", "/staff", "/account", "/booking"],
     },
+    sitemap: absoluteUrl("/sitemap.xml"),
   };
 }
