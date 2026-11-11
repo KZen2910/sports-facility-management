@@ -7,6 +7,11 @@ import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
 import { globalLimiter } from "./middlewares/rateLimit";
 import { authRouter } from "./modules/auth/auth.routes";
 import { bookingRouter } from "./modules/bookings/booking.routes";
+import {
+  publicSportRouter,
+  publicVenueRouter,
+  sitemapRouter,
+} from "./modules/browse/browse.routes";
 import { adminCourtRouter } from "./modules/courts/court.routes";
 import { adminPricingRouter } from "./modules/pricing/pricing.routes";
 import { adminSportRouter } from "./modules/sports/sport.routes";
@@ -44,7 +49,10 @@ app.use("/api/admin/venues", adminVenueRouter);
 app.use("/api/admin/courts/:id/price-rules", adminPricingRouter);
 app.use("/api/admin/courts", adminCourtRouter);
 app.use("/api/admin/sports", adminSportRouter);
-// Bước 4: app.use("/api/venues", venueRouter); (trang công khai)
+// Tra cứu công khai (venue-browse): chỉ GET, không cần đăng nhập. Tiền tố khác /api/admin/*.
+app.use("/api/sports", publicSportRouter);
+app.use("/api/venues", publicVenueRouter);
+app.use("/api/sitemap", sitemapRouter);
 // Tuần 5: app.use("/api/tasks", taskRouter);
 
 app.use(notFoundHandler);
