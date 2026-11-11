@@ -160,6 +160,276 @@
       ]
     },
     {
+      "name": "Công khai – Tìm sân",
+      "description": "Tra cứu công khai (venue-browse): không cần đăng nhập, chỉ GET. Biến collection `slug` (mặc định cụm seed `nha-thi-dau-binh-minh`) và `date` (tự đặt là ngày mai giờ VN trong pre-request script của thư mục). Response 200 có `Cache-Control: public, max-age=60` (lưới giờ: `no-store`); mọi lỗi có `Cache-Control: no-store`.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Ngày xem lưới: ngày mai theo giờ Việt Nam (API chỉ nhận hôm nay → 13 ngày tới)",
+              "const vn = new Date(Date.now() + 7 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000);",
+              "pm.collectionVariables.set('date', vn.toISOString().slice(0, 10));"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Danh sách môn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sports",
+            "description": "200: { data: [{ id, name }] } – môn đang hoạt động có ít nhất 1 sân con hiển thị, sắp theo tên."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Cache-Control public, max-age=60', () => {",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('public, max-age=60');",
+                  "  });",
+                  "  pm.test('Mỗi môn chỉ có id, name', () => {",
+                  "    for (const s of pm.response.json().data) pm.expect(Object.keys(s).sort()).to.eql(['id', 'name']);",
+                  "  });",
+                  "} else {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } } và không cache', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tìm cụm sân",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/venues?date={{date}}&time=18:00&maxPrice=200000&page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["venues"],
+              "query": [
+                {
+                  "key": "sport",
+                  "value": "2",
+                  "disabled": true,
+                  "description": "Mã môn (GET /sports)"
+                },
+                {
+                  "key": "q",
+                  "value": "binh minh",
+                  "disabled": true,
+                  "description": "Từ khoá trong tên hoặc địa chỉ, 2–100 ký tự"
+                },
+                {
+                  "key": "minPrice",
+                  "value": "0",
+                  "disabled": true,
+                  "description": "VND, bội số 1.000"
+                },
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "description": "yyyy-MM-dd, hôm nay → 13 ngày tới (giờ VN)"
+                },
+                {
+                  "key": "time",
+                  "value": "18:00",
+                  "description": "Mốc 00 / 30 phút; cần date. Lọc cụm còn trống trọn 60 phút"
+                },
+                {
+                  "key": "maxPrice",
+                  "value": "200000",
+                  "description": "Lọc theo \"giá từ\""
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "12",
+                  "disabled": true,
+                  "description": "1–12"
+                },
+                {
+                  "key": "sort",
+                  "value": "newest",
+                  "disabled": true,
+                  "description": "name (mặc định) | newest"
+                }
+              ]
+            },
+            "description": "200: { data: [{ id, slug, name, address, openTime, closeTime, sports [{ id, name }], fromPrice (chuỗi | null) }], meta { page, pageSize, total, totalPages, availableSlot { date, start, end } | null } }. page vượt số trang → trả trang cuối. 400 BAD_REQUEST khi tham số sai (details[].field)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Cache-Control public, max-age=60', () => {",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('public, max-age=60');",
+                  "  });",
+                  "  pm.test('Có meta phân trang và availableSlot', () => {",
+                  "    const meta = pm.response.json().meta;",
+                  "    pm.expect(meta).to.include.keys('page', 'pageSize', 'total', 'totalPages', 'availableSlot');",
+                  "  });",
+                  "} else {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } } và không cache', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi tiết cụm sân",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/venues/{{slug}}",
+            "description": "200: { data: { id, slug, name, address, description, openTime, closeTime, updatedAt, fromPrice, sports, courts [{ id, name, sport, fromPrice, priceTable [{ days, slots [{ startTime, endTime, pricePerHour }] }] }] } }. 400 khi slug sai định dạng; 404 VENUE_NOT_FOUND khi không có / ngừng hoạt động (thử slug `san-bong-hoang-hon`). Cụm Gió Nam (`san-pickleball-gio-nam`) trả 200 với courts []."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 404]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Cache-Control public, max-age=60', () => {",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('public, max-age=60');",
+                  "  });",
+                  "  pm.test('Không có trường nội bộ', () => {",
+                  "    pm.expect(pm.response.text()).to.not.include('isActive');",
+                  "  });",
+                  "} else {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } } và không cache', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lưới giờ trống",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/venues/{{slug}}/availability?date={{date}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["venues", "{{slug}}", "availability"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "description": "Bắt buộc, hôm nay → 13 ngày tới (giờ VN)"
+                }
+              ]
+            },
+            "description": "200 (no-store): { data: { date, slotMinutes: 30, openTime, closeTime, generatedAt, courts [{ id, name, sportId, cells [{ start, status: AVAILABLE | BOOKED | UNAVAILABLE | PAST }] }] } }. Không có thông tin người đặt. 400 khi date thiếu / ngoài khoảng; 404 VENUE_NOT_FOUND. Seed: Bình Minh ngày mai có Sân cầu lông 1 BOOKED 18:00–19:00, Sân cầu lông 2 UNAVAILABLE 11:00–12:30."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 404]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Cache-Control no-store', () => {",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "  });",
+                  "  pm.test('Ô chỉ có start, status', () => {",
+                  "    for (const c of pm.response.json().data.courts) {",
+                  "      for (const cell of c.cells) pm.expect(Object.keys(cell).sort()).to.eql(['start', 'status']);",
+                  "    }",
+                  "  });",
+                  "} else {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } } và không cache', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sitemap – cụm sân",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sitemap/venues",
+            "description": "200: { data: [{ slug, updatedAt }] } – mọi cụm hiển thị, sắp theo slug (cho app/sitemap.ts của web)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Cache-Control public, max-age=60', () => {",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('public, max-age=60');",
+                  "  });",
+                  "} else {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } } và không cache', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Đặt sân",
       "item": [
         {
@@ -920,6 +1190,14 @@
     {
       "key": "pricingTargetCourtId",
       "value": "2"
+    },
+    {
+      "key": "slug",
+      "value": "nha-thi-dau-binh-minh"
+    },
+    {
+      "key": "date",
+      "value": ""
     }
   ]
 }
