@@ -425,18 +425,18 @@ getSitemapVenues()        revalidate 3600, không IP
 ## 6. Danh sách task
 
 ### Backend
-- [ ] BE-1 `utils/time.ts`: `vietnamDateString`, `addDaysToDateString`, `vietnamDayStartUtc`, `dayOfWeekOfDateString`, `isRealDateString` + test (biên nửa đêm VN, 29/02, `TZ` khác nhau)
-- [ ] BE-2 `lib/like.ts` (`escapeLike` chuyển từ `venue.service.ts`, sửa import, test cũ vẫn pass)
-- [ ] BE-3 `browse.calc.ts` + test: `minPriceWithinHours`, `groupPriceTable` (`days` theo `DAY_ORDER`), `isCourtFreeFor`, `buildCourtCells` với mọi ca ở 2.2
-- [ ] BE-4 `browse.schema.ts` + test: các schema 2.1, `BROWSE_MESSAGES`, ngày biên hôm nay / +13 / +14 / hôm qua (fake timers), `time` thiếu `date`, `minPrice > maxPrice`, giá lẻ 500, slug viết hoa
-- [ ] BE-5 `GET /api/sports` + `GET /api/sitemap/venues` (routes, controller, service), middleware `noStore` đầu router + helper `sendJson(res, body, cache)` (mục 2, `[Q-QA-11]`), handler 429 của `createRateLimiter` thêm `no-store`; mount `app.ts`; test tích hợp: môn ngừng / môn không có sân hiển thị bị ẩn; sitemap không có cụm ngừng và cụm 0 sân hiển thị; 200 `public, max-age=60`, 400 / 404 / 429 `no-store`
-- [ ] BE-6 `GET /api/venues`: 2 câu truy vấn (2.4), lọc `sport` / `q` / giá / giờ trống, `sort=newest`, phân trang + kẹp trang cuối, `meta.availableSlot` (`null` khi không lọc giờ, `23:30` → `end: "24:00"`) `[Q-QA-09]`; test tích hợp AC-02.1..02.6 (gồm đơn `CANCELLED` không chặn, khung đã qua, khung không phủ giá, khung vượt giờ đóng cửa), đếm số câu truy vấn không đổi khi thêm cụm (Prisma `$on("query")` hoặc spy)
-- [ ] BE-7 `GET /api/venues/:slug`: sân con hiển thị, sắp theo môn + tên (numeric), `priceTable`, `fromPrice`; 404 `VENUE_NOT_FOUND`; test AC-03.1..03.5 và response không có trường nội bộ
-- [ ] BE-8 `GET /api/venues/:slug/availability`: test AC-04.1..04.3 (ô `18:00–19:30` Đã đặt, huỷ không tính, `now` 14:10, `24:00`, khoảng hở giá), 400 ngày ngoài khoảng, 404, `Cache-Control: no-store`, không lộ thông tin đơn
-- [ ] BE-9 `middlewares/rateLimit.ts`: khoá `internal-render` + `limit` dạng hàm (2.8) + test 3 ca
-- [ ] BE-10 Seed `[Q15]` (mục 3): cụm "Nhà thi đấu Bình Minh" (sân thiếu giá 11:00–13:00), "Sân Pickleball Gió Nam" (0 sân hiển thị), `khach2@demo.local` + đơn tương lai làm mới mỗi lần seed (có 1 đơn `CANCELLED`; đơn "hôm nay" theo quy tắc `[Q-QA-10]` ở mục 3, tách hàm thuần `nextTodaySlot(now, venueHours, rules)` có test: làm tròn lên mốc 30 phút, bỏ khi vượt giờ đóng / sang ngày sau); chạy seed 2 lần không lỗi; cập nhật `docs/api/README.md`
-- [ ] BE-11 Postman: thư mục "Công khai – Tìm sân" (5 request, biến `slug`, `date`) trong `docs/api/sports-facility.postman_collection.json`
-- [ ] BE-12 `npm run lint`, `npm run typecheck`, `npm test` pass
+- [x] BE-1 `utils/time.ts`: `vietnamDateString`, `addDaysToDateString`, `vietnamDayStartUtc`, `dayOfWeekOfDateString`, `isRealDateString` + test (biên nửa đêm VN, 29/02, `TZ` khác nhau)
+- [x] BE-2 `lib/like.ts` (`escapeLike` chuyển từ `venue.service.ts`, sửa import, test cũ vẫn pass)
+- [x] BE-3 `browse.calc.ts` + test: `minPriceWithinHours`, `groupPriceTable` (`days` theo `DAY_ORDER`), `isCourtFreeFor`, `buildCourtCells` với mọi ca ở 2.2
+- [x] BE-4 `browse.schema.ts` + test: các schema 2.1, `BROWSE_MESSAGES`, ngày biên hôm nay / +13 / +14 / hôm qua (fake timers), `time` thiếu `date`, `minPrice > maxPrice`, giá lẻ 500, slug viết hoa
+- [x] BE-5 `GET /api/sports` + `GET /api/sitemap/venues` (routes, controller, service), middleware `noStore` đầu router + helper `sendJson(res, body, cache)` (mục 2, `[Q-QA-11]`), handler 429 của `createRateLimiter` thêm `no-store`; mount `app.ts`; test tích hợp: môn ngừng / môn không có sân hiển thị bị ẩn; sitemap không có cụm ngừng và cụm 0 sân hiển thị; 200 `public, max-age=60`, 400 / 404 / 429 `no-store`
+- [x] BE-6 `GET /api/venues`: 2 câu truy vấn (2.4), lọc `sport` / `q` / giá / giờ trống, `sort=newest`, phân trang + kẹp trang cuối, `meta.availableSlot` (`null` khi không lọc giờ, `23:30` → `end: "24:00"`) `[Q-QA-09]`; test tích hợp AC-02.1..02.6 (gồm đơn `CANCELLED` không chặn, khung đã qua, khung không phủ giá, khung vượt giờ đóng cửa), đếm số câu truy vấn không đổi khi thêm cụm (Prisma `$on("query")` hoặc spy)
+- [x] BE-7 `GET /api/venues/:slug`: sân con hiển thị, sắp theo môn + tên (numeric), `priceTable`, `fromPrice`; 404 `VENUE_NOT_FOUND`; test AC-03.1..03.5 và response không có trường nội bộ
+- [x] BE-8 `GET /api/venues/:slug/availability`: test AC-04.1..04.3 (ô `18:00–19:30` Đã đặt, huỷ không tính, `now` 14:10, `24:00`, khoảng hở giá), 400 ngày ngoài khoảng, 404, `Cache-Control: no-store`, không lộ thông tin đơn
+- [x] BE-9 `middlewares/rateLimit.ts`: khoá `internal-render` + `limit` dạng hàm (2.8) + test 3 ca
+- [x] BE-10 Seed `[Q15]` (mục 3): cụm "Nhà thi đấu Bình Minh" (sân thiếu giá 11:00–13:00), "Sân Pickleball Gió Nam" (0 sân hiển thị), `khach2@demo.local` + đơn tương lai làm mới mỗi lần seed (có 1 đơn `CANCELLED`; đơn "hôm nay" theo quy tắc `[Q-QA-10]` ở mục 3, tách hàm thuần `nextTodaySlot(now, venueHours, rules)` có test: làm tròn lên mốc 30 phút, bỏ khi vượt giờ đóng / sang ngày sau); chạy seed 2 lần không lỗi; cập nhật `docs/api/README.md`
+- [x] BE-11 Postman: thư mục "Công khai – Tìm sân" (5 request, biến `slug`, `date`) trong `docs/api/sports-facility.postman_collection.json`
+- [x] BE-12 `npm run lint`, `npm run typecheck`, `npm test` pass
 
 ### Frontend
 - [ ] FE-1 `lib/site.ts` thêm `url` từ `SITE_URL` (+ `.env.example`), `metadataBase` ở root layout; `robots.ts` thêm dòng `sitemap`; test
