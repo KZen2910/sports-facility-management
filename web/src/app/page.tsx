@@ -1,15 +1,28 @@
 import type { Metadata } from "next";
-import { Dumbbell, Goal, Volleyball } from "lucide-react";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
+import { Suspense } from "react";
+import { ArrowRight, Dumbbell, Goal, Volleyball } from "lucide-react";
+import {
+  FeaturedVenues,
+  FeaturedVenuesSkeleton,
+} from "@/features/browse/components/featured-venues";
+import { SearchForm } from "@/features/browse/components/search-form";
+import { getSports } from "@/features/browse/server";
+import { normalizeSportName } from "@/features/browse/sport-image";
+import type { PublicSport } from "@/features/browse/types";
 import { siteConfig } from "@/lib/site";
 
-// Trang chủ tạm cho bước khởi tạo. Ô tìm sân và cụm sân nổi bật làm ở bước 4 (venue-browse).
+// Trang chủ (design venue-browse 4.2, Figma trang-chu). Không ISR: CI build không có API (TL-3) nên
+// render mỗi request, dữ liệu API nằm trong data cache của Next (môn 5 phút, cụm nổi bật 60 giây).
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { absolute: `${siteConfig.name} – Đặt sân bóng đá mini, pickleball, cầu lông online` },
   description: siteConfig.description,
+  alternates: { canonical: "/" },
 };
 
-const sports = [
+const SPORT_CARDS = [
   {
     name: "Bóng đá mini",
     description: "Sân 5 và 7 người, cỏ nhân tạo, có đèn đá tối.",
@@ -27,41 +40,71 @@ const sports = [
   },
 ] as const;
 
-export default function HomePage() {
+/** Ô chọn môn khi /api/sports lỗi: chỉ còn "Tất cả môn", không chặn tìm (design 4.2). */
+async function loadSports(): Promise<PublicSport[]> {
+  try {
+    return await getSports();
+  } catch {
+    return [];
+  }
+}
+
+/** Thẻ môn → /venues?sport=<id>, id khớp theo tên môn (TL-5); không khớp → /venues. */
+const sportHref = (name: string, sports: readonly PublicSport[]): string => {
+  const key = normalizeSportName(name);
+  const sport = sports.find((s) => normalizeSportName(s.name) === key);
+  return sport ? `/venues?sport=${sport.id}` : "/venues";
+};
+
+export default async function HomePage() {
+  const sports = await loadSports();
+
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-10 sm:py-16">
-      <section aria-labelledby="hero-title" className="flex flex-col gap-3">
-        <h1 id="hero-title" className="text-2xl font-bold tracking-tight text-balance sm:text-4xl">
-          Đặt sân thể thao online, xem giờ trống ngay
-        </h1>
-        <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">
-          {siteConfig.description}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Chức năng tìm và đặt sân đang được xây dựng.
-        </p>
+    <div className="flex flex-col gap-10 pb-10 lg:gap-14 lg:pb-14">
+      <section aria-labelledby="hero-title" className="bg-muted">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 lg:py-14">
+          <div className="flex flex-col gap-2">
+            <h1
+              id="hero-title"
+              className="text-2xl leading-8 font-bold tracking-tight text-balance lg:text-4xl lg:leading-11"
+            >
+              Đặt sân thể thao online, xem giờ trống ngay
+            </h1>
+            <p className="max-w-2xl text-base text-muted-foreground">{siteConfig.description}</p>
+          </div>
+          <SearchForm sports={sports} />
+        </div>
       </section>
 
-      <section aria-labelledby="sports-title" className="flex flex-col gap-4">
-        <h2 id="sports-title" className="text-lg font-semibold sm:text-xl">
-          Các môn có thể đặt
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-3">
-          {sports.map(({ name, description, icon: Icon }) => (
-            <li key={name}>
-              <Card className="h-full">
-                <CardHeader>
-                  <Icon className="size-6 text-primary" aria-hidden="true" />
-                  <CardTitle>
-                    <h3>{name}</h3>
-                  </CardTitle>
-                  <CardDescription>{description}</CardDescription>
-                </CardHeader>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 lg:gap-14">
+        <Suspense fallback={<FeaturedVenuesSkeleton />}>
+          <FeaturedVenues />
+        </Suspense>
+
+        <section aria-labelledby="sports-title" className="flex flex-col gap-4">
+          <h2 id="sports-title" className="text-xl leading-7 font-semibold">
+            Các môn có thể đặt
+          </h2>
+          <ul className="grid gap-4 sm:grid-cols-3">
+            {SPORT_CARDS.map(({ name, description, icon: Icon }) => (
+              <li key={name}>
+                <Link
+                  href={sportHref(name, sports)}
+                  className="flex h-full flex-col gap-2 rounded-xl border bg-card p-4 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <Icon className="size-6 text-emerald-700" aria-hidden="true" />
+                  <h3 className="text-base font-semibold">{name}</h3>
+                  <p className="text-sm text-muted-foreground">{description}</p>
+                  <span className="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-medium">
+                    Xem sân {name.toLocaleLowerCase("vi")}
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }

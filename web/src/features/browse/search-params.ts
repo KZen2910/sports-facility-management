@@ -121,3 +121,41 @@ export const activeFilterCount = (search: VenueSearch): number =>
   ).length;
 
 export const hasFilters = (search: VenueSearch): boolean => activeFilterCount(search) > 0;
+
+// ----- Form bộ lọc / ô tìm (giá trị chuỗi của ô chọn) -----
+
+/** Giá trị ô chọn "Tất cả môn", "Giờ bất kỳ", "Tất cả" (giá). Radix Select không nhận chuỗi rỗng;
+ * gửi form không JS thì parseVenueSearch tự bỏ giá trị này. */
+export const ANY = "all";
+
+export type FilterValues = {
+  q: string;
+  sport: string;
+  maxPrice: string;
+  date: string;
+  time: string;
+};
+
+/** Giá trị form từ bộ lọc đang dùng; `defaultDate` dùng khi URL chưa có ngày (ô tìm trang chủ). */
+export const toFilterValues = (search: Partial<VenueSearch>, defaultDate = ANY): FilterValues => ({
+  q: search.q ?? "",
+  sport: search.sport !== undefined ? String(search.sport) : ANY,
+  maxPrice: search.maxPrice !== undefined ? String(search.maxPrice) : ANY,
+  date: search.date ?? defaultDate,
+  time: search.time ?? ANY,
+});
+
+/** Form → bộ lọc (về trang 1). Bỏ giờ khi không chọn ngày. */
+export const fromFilterValues = (values: FilterValues): VenueSearch => {
+  const pick = (value: string) => (value === ANY || value === "" ? undefined : value);
+  const date = pick(values.date);
+  const q = values.q.normalize("NFC").trim();
+  return {
+    sport: pick(values.sport) !== undefined ? Number(values.sport) : undefined,
+    q: q === "" ? undefined : q,
+    maxPrice: pick(values.maxPrice) !== undefined ? Number(values.maxPrice) : undefined,
+    date,
+    time: date ? pick(values.time) : undefined,
+    page: 1,
+  };
+};

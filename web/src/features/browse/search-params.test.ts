@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   TIME_OPTIONS,
+  ANY,
   activeFilterCount,
+  fromFilterValues,
+  toFilterValues,
   buildVenueSearch,
   parseVenueSearch,
   venuesHref,
@@ -136,5 +139,25 @@ describe("mốc giờ và đếm bộ lọc", () => {
   it("activeFilterCount", () => {
     expect(activeFilterCount({ page: 2 })).toBe(0);
     expect(activeFilterCount({ sport: 1, date: "2026-11-10", page: 1 })).toBe(2);
+  });
+});
+
+describe("form bộ lọc", () => {
+  it("toFilterValues / fromFilterValues khứ hồi", () => {
+    const search = {
+      sport: 2,
+      q: "Sao Mai",
+      maxPrice: 150_000,
+      date: "2026-11-10",
+      time: "18:00",
+      page: 1,
+    };
+    expect(fromFilterValues(toFilterValues(search))).toEqual(search);
+  });
+
+  it("ô 'tất cả' → không lọc; bỏ giờ khi không có ngày", () => {
+    expect(
+      fromFilterValues({ q: "  ", sport: ANY, maxPrice: ANY, date: ANY, time: "18:00" }),
+    ).toEqual({ page: 1 });
   });
 });
