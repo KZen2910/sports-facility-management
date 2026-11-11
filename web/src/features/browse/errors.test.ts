@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, INVALID_RESPONSE, NETWORK_ERROR, TOO_MANY_REQUESTS } from "@/lib/api";
 import { DEFAULT_ERROR_MESSAGE } from "@/lib/error-messages";
-import { LOAD_ERROR, availabilityError, browseErrorMessage, isBadRequest } from "./errors";
+import {
+  LOAD_ERROR,
+  availabilityError,
+  browseErrorMessage,
+  isBadRequest,
+  serverTodayFrom,
+} from "./errors";
 
 // TC-117 (design 2.9)
 
@@ -43,5 +49,28 @@ describe("availabilityError", () => {
       message: "Máy chủ đang gặp sự cố, vui lòng thử lại sau",
       retry: true,
     });
+  });
+});
+
+describe("serverTodayFrom (gợi ý 14: details.today của lỗi ngày)", () => {
+  const badDate = (details: unknown) => new ApiError(400, "BAD_REQUEST", "Ngày sai", details);
+
+  it("lấy today hợp lệ đầu tiên trong details", () => {
+    expect(serverTodayFrom(badDate([{ field: "date", message: "x", today: "2026-11-12" }]))).toBe(
+      "2026-11-12",
+    );
+    expect(serverTodayFrom(badDate([{ field: "x" }, { today: "2026-11-13" }]))).toBe("2026-11-13");
+  });
+
+  it("không có / sai định dạng / ngày không có thật / lỗi khác → null", () => {
+    expect(serverTodayFrom(badDate(undefined))).toBeNull();
+    expect(serverTodayFrom(badDate({ today: "2026-11-12" }))).toBeNull();
+    expect(serverTodayFrom(badDate([{ today: "12/11/2026" }]))).toBeNull();
+    expect(serverTodayFrom(badDate([{ today: "2026-02-30" }]))).toBeNull();
+    expect(serverTodayFrom(badDate([{ today: 20261112 }]))).toBeNull();
+    expect(
+      serverTodayFrom(new ApiError(500, "INTERNAL_ERROR", "x", [{ today: "2026-11-12" }])),
+    ).toBeNull();
+    expect(serverTodayFrom(new Error("x"))).toBeNull();
   });
 });

@@ -62,3 +62,15 @@ export const dateChipLabel = (date: string, today: string): { top: string; botto
 /** Nhãn đầy đủ (ô chọn ngày, aria-label): "Hôm nay, 09/11", "Thứ 3, 10/11", "Chủ nhật, 15/11". */
 export const dateOptionLabel = (date: string, today: string): string =>
   `${date === today ? "Hôm nay" : dayLabel(dayOfWeekOf(date))}, ${formatDayMonthString(date)}`;
+
+/**
+ * Chuỗi query sau khi đặt (hoặc bỏ, khi `date` null) tham số `date`, giữ các tham số khác:
+ * ("?a=1&date=2026-11-10", "2026-11-12") → "?a=1&date=2026-11-12"; ("?date=x", null) → "".
+ */
+export const searchWithDate = (search: string, date: string | null): string => {
+  const params = new URLSearchParams(search);
+  if (date === null) params.delete("date");
+  else params.set("date", date);
+  const query = params.toString();
+  return query ? `?${query}` : "";
+};

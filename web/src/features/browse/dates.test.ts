@@ -7,6 +7,7 @@ import {
   dayOfWeekOf,
   isBrowseDate,
   isRealDate,
+  searchWithDate,
   vnMinuteOfDay,
   vnToday,
 } from "./dates";
@@ -92,5 +93,20 @@ describe("nhãn ngày", () => {
   it("dayOfWeekOf: Chủ nhật = 0", () => {
     expect(dayOfWeekOf("2026-11-15")).toBe(0);
     expect(dayOfWeekOf("2026-11-09")).toBe(1);
+  });
+});
+
+describe("searchWithDate (gợi ý 13: giữ tham số khác khi đổi ngày)", () => {
+  it("đặt / thay date, giữ tham số khác", () => {
+    expect(searchWithDate("", "2026-11-12")).toBe("?date=2026-11-12");
+    expect(searchWithDate("?utm_source=zalo", "2026-11-12")).toBe(
+      "?utm_source=zalo&date=2026-11-12",
+    );
+    expect(searchWithDate("?date=2026-11-10&ref=fb", "2026-11-12")).toBe("?date=2026-11-12&ref=fb");
+  });
+
+  it("date null → bỏ date; không còn gì → chuỗi rỗng", () => {
+    expect(searchWithDate("?date=2026-11-10", null)).toBe("");
+    expect(searchWithDate("?ref=fb&date=2026-11-10", null)).toBe("?ref=fb");
   });
 });

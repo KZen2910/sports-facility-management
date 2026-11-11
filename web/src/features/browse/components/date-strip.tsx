@@ -15,7 +15,8 @@ type Props = {
   onChange: (date: string) => void;
 };
 
-const KEY_STEP: Record<string, (index: number, last: number) => number> = {
+/** Phím của radiogroup (dải ngày, chọn sân con): vị trí mới theo vị trí hiện tại và vị trí cuối. */
+export const RADIO_KEY_STEP: Record<string, (index: number, last: number) => number> = {
   ArrowRight: (i, last) => Math.min(i + 1, last),
   ArrowLeft: (i) => Math.max(i - 1, 0),
   Home: () => 0,
@@ -33,7 +34,7 @@ export function DateStrip({ dates, today, value, onChange }: Props) {
   }, [value]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const step = KEY_STEP[event.key];
+    const step = RADIO_KEY_STEP[event.key];
     if (!step) return;
     event.preventDefault();
     const next = step(index, dates.length - 1);

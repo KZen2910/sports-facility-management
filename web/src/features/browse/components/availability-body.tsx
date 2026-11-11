@@ -1,0 +1,92 @@
+"use client";
+
+import { CalendarX } from "lucide-react";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { formatTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { hasNoAvailable } from "../grid";
+import type { Availability } from "../types";
+import { CourtGrid, CourtPicker } from "./court-grid";
+import { CourtTable } from "./court-table";
+import { SlotLegend } from "./slot-cell";
+
+// Phần dưới dải ngày của "Lịch sân" khi đã có dữ liệu (design venue-browse 4.4): rỗng (cụm không
+// còn sân nhận đặt) hoặc lưới mobile / bảng desktop. Đang tải và lỗi do AvailabilitySection xử lý.
+
+type Props = {
+  data: Availability;
+  date: string;
+  isToday: boolean;
+  /** Đang hiện lưới của ngày cũ chờ ngày mới (placeholder): làm mờ, chưa tự cuộn. */
+  showingOld: boolean;
+  /** Câu lỗi khi làm mới thất bại nhưng vẫn còn lưới cũ để xem. */
+  refreshError: string | null;
+  sportName: (sportId: number) => string;
+  selectedId: number | null;
+  onSelect: (id: number) => void;
+};
+
+export function AvailabilityBody({
+  data,
+  date,
+  isToday,
+  showingOld,
+  refreshError,
+  sportName,
+  selectedId,
+  onSelect,
+}: Props) {
+  if (data.courts.length === 0) {
+    return (
+      <EmptyState
+        icon={<CalendarX aria-hidden="true" />}
+        title="Cụm sân tạm thời chưa có sân nhận đặt"
+        description="Hãy quay lại sau hoặc xem các cụm sân khác."
+      />
+    );
+  }
+
+  const current = data.courts.find((c) => c.id === selectedId) ?? data.courts[0];
+  return (
+    <div className={cn("flex flex-col gap-4 transition-opacity", showingOld && "opacity-50")}>
+      {refreshError && (
+        <p role="alert" className="text-sm text-destructive">
+          {refreshError}
+        </p>
+      )}
+      {/* Mobile: chọn sân con + lưới 4 cột */}
+      <div className="flex flex-col gap-4 lg:hidden">
+        <CourtPicker
+          courts={data.courts}
+          sportName={sportName}
+          selectedId={current.id}
+          onSelect={onSelect}
+        />
+        <SlotLegend />
+        <CourtGrid court={current} date={date} />
+      </div>
+      {/* Desktop: bảng sân × giờ */}
+      <div className="hidden flex-col gap-3 lg:flex">
+        <SlotLegend />
+        <CourtTable
+          courts={data.courts}
+          sportName={sportName}
+          date={date}
+          isToday={isToday}
+          ready={!showingOld}
+          selectedId={current.id}
+          onSelect={onSelect}
+        />
+      </div>
+      {hasNoAvailable(data.courts) && (
+        <p className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">
+          Ngày này đã hết giờ trống, hãy chọn ngày khác
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Lịch cập nhật lúc {formatTime(data.generatedAt)}. Ô vừa có người đặt sẽ được báo khi xác
+        nhận.
+      </p>
+    </div>
+  );
+}

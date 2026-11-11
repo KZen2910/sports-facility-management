@@ -1,5 +1,6 @@
 import { isApiError } from "@/lib/api";
 import { getErrorMessage, type ErrorMessages } from "@/lib/error-messages";
+import { isRealDate } from "./dates";
 
 // Câu tiếng Việt theo error.code của API tra cứu công khai (design venue-browse 2.9). Không hiện mã
 // HTTP hay tên mã cho người dùng.
@@ -38,3 +39,17 @@ export function availabilityError(error: unknown): {
 /** API trả 400 cho ngày (thường do trình duyệt và máy chủ lệch ngày lúc qua nửa đêm). */
 export const isBadRequest = (error: unknown): boolean =>
   isApiError(error) && error.code === "BAD_REQUEST";
+
+/**
+ * "Hôm nay" theo đồng hồ API (yyyy-MM-dd giờ VN) trong `details[].today` của lỗi 400 ngày
+ * (design 2.6). Không có / sai định dạng → null (API cũ, lỗi khác).
+ */
+export function serverTodayFrom(error: unknown): string | null {
+  if (!isBadRequest(error) || !isApiError(error) || !Array.isArray(error.details)) return null;
+  for (const item of error.details as unknown[]) {
+    if (typeof item !== "object" || item === null || !("today" in item)) continue;
+    const { today } = item;
+    if (typeof today === "string" && isRealDate(today)) return today;
+  }
+  return null;
+}

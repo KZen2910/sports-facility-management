@@ -5,7 +5,8 @@ import { bookingHref, cellAriaLabel } from "../grid";
 import type { Cell, CellStatus } from "../types";
 
 // Ô giờ 4 trạng thái (design venue-browse 4.4, ui-design.md "Bốn trạng thái ô giờ"): màu + chữ +
-// biểu tượng, không chỉ dựa vào màu. Chỉ ô Trống là link (nhận focus); ô khác là span aria-disabled.
+// biểu tượng, không chỉ dựa vào màu. Chỉ ô Trống là link (nhận focus); ô khác là span thường (không
+// nhận focus, không cần aria-disabled vì span không phải phần tử điều khiển).
 
 type StatusStyle = { label: string; icon: LucideIcon; className: string; iconClassName?: string };
 
@@ -111,7 +112,7 @@ function CellShell({
   // span không có role: aria-label bị cấm trên phần tử chung (axe aria-prohibited-attr), nên câu đọc
   // cho trình đọc màn hình nằm trong chữ ẩn sr-only, phần hiển thị aria-hidden.
   return (
-    <span aria-disabled="true" className={classes}>
+    <span className={classes}>
       <span className="sr-only">{label}</span>
       <span aria-hidden="true" className="contents">
         {children}
