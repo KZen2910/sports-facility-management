@@ -20,13 +20,13 @@ const run = (source: "body" | "query" | "params" | undefined, req: Partial<Reque
 };
 
 describe("validate", () => {
-  it("issue custom có params → giá trị đơn giản được trải vào details, không ghi đè field/message", () => {
+  it("issue custom có params → chỉ khoá được phép (today) ra details, khoá khác bị bỏ, không ghi đè field/message", () => {
     const withParams = z.object({
       date: z.string().superRefine((_v, ctx) => {
         ctx.addIssue({
           code: "custom",
           message: "Ngày sai",
-          params: { today: "2026-11-11", field: "x", nested: { a: 1 } },
+          params: { today: "2026-11-11", field: "x", nested: { a: 1 }, userId: 7, sql: "SELECT 1" },
         });
       }),
     });
@@ -40,7 +40,10 @@ describe("validate", () => {
       details: [{ field: "date", message: "Ngày sai", today: "2026-11-11" }],
     });
     const details = (next.mock.calls[0]?.[0] as AppError).details as Array<Record<string, unknown>>;
+    expect(details[0]).toEqual({ field: "date", message: "Ngày sai", today: "2026-11-11" });
     expect(details[0]).not.toHaveProperty("nested");
+    expect(details[0]).not.toHaveProperty("userId");
+    expect(details[0]).not.toHaveProperty("sql");
   });
 
   it("mặc định là body: gán lại req.body đã parse, bỏ trường lạ", () => {

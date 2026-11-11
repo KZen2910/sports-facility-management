@@ -103,6 +103,8 @@ export const slugParamSchema = z.object({
 // Ngày sai / ngoài 14 ngày: issue mang thêm `params.today` (yyyy-MM-dd giờ VN theo đồng hồ API) →
 // validate đưa vào `details[].today`, để web chuyển về đúng "hôm nay" khi đồng hồ máy khách lệch
 // (design 2.6, gợi ý 14). Cùng thông báo / điều kiện với browseDateSchema.
+// `params` của issue custom có thể ra tới client: chỉ khoá trong ALLOWED_DETAIL_PARAMS
+// (middlewares/validate.ts) được trả về; KHÔNG đặt dữ liệu nội bộ (id, truy vấn, cấu hình...) vào `params`.
 export const availabilityDateSchema = z
   .string({
     error: (issue) =>

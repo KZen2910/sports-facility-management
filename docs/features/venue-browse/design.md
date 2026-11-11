@@ -164,7 +164,7 @@ Ghi chú: `UNAVAILABLE` dùng `findGaps(rulesCuaNgay, open, close)` một lần 
     { "error": { "code": "BAD_REQUEST", "message": "Dữ liệu không hợp lệ",
         "details": [{ "field": "date", "message": "Chỉ xem được từ hôm nay đến 13 ngày tới", "today": "2026-11-12" }] } }
     ```
-    Thiếu `date` → `details: [{ field: "date", message: "Vui lòng chọn ngày" }]` (không có `today`). Chỉ áp dụng cho `/availability`; `GET /api/venues?date=` giữ `details` như cũ. Cơ chế: issue Zod `custom` có `params` → middleware `validate` trải các giá trị đơn giản (chuỗi / số / boolean) vào phần tử `details`.
+    Thiếu `date` → `details: [{ field: "date", message: "Vui lòng chọn ngày" }]` (không có `today`). Chỉ áp dụng cho `/availability`; `GET /api/venues?date=` giữ `details` như cũ. Cơ chế: issue Zod `custom` có `params` → middleware `validate` chỉ đưa các khoá trong danh sách cho phép `ALLOWED_DETAIL_PARAMS` (hiện chỉ `today`, giá trị chuỗi / số / boolean) vào phần tử `details`; khoá khác bị bỏ, không đặt dữ liệu nội bộ vào `params`.
 
 ```mermaid
 sequenceDiagram
