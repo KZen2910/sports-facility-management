@@ -1,0 +1,120 @@
+"use client";
+
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { cn } from "@/lib/utils";
+import { autoScrollTarget } from "../grid";
+import type { CourtCells } from "../types";
+import { TableCell } from "./slot-cell";
+
+// Bảng sân × giờ cho màn hình ≥ 1024px (design venue-browse 4.4, AC-04.6): cột tên sân sticky,
+// chỉ khung bảng cuộn ngang. Bấm tên sân để chọn sân cho bảng giá.
+// Tự cuộn (Q-QA-04): mỗi lần ngày chuyển SANG hôm nay → cột ô đầu tiên chưa qua, sát mép phải cột
+// tên; ngày khác → đầu bảng. Không chạy lại khi refetch cùng ngày. Mobile không tự cuộn.
+
+type Props = {
+  courts: readonly CourtCells[];
+  sportName: (sportId: number) => string;
+  date: string;
+  isToday: boolean;
+  /** false khi đang hiện lưới cũ chờ ngày mới (placeholder): chưa tự cuộn. */
+  ready: boolean;
+  selectedId: number | null;
+  onSelect: (id: number) => void;
+};
+
+const DESKTOP = "(min-width: 1024px)";
+
+export function CourtTable({
+  courts,
+  sportName,
+  date,
+  isToday,
+  ready,
+  selectedId,
+  onSelect,
+}: Props) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrolledDate = useRef<string | null>(null);
+  const header = useMemo(() => courts[0]?.cells ?? [], [courts]);
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller || !ready || scrolledDate.current === date) return;
+    if (!window.matchMedia(DESKTOP).matches) return;
+    scrolledDate.current = date;
+
+    const target = isToday ? autoScrollTarget(header) : "start";
+    if (target === "start") {
+      scroller.scrollLeft = 0;
+    } else if (target === "end") {
+      scroller.scrollLeft = scroller.scrollWidth;
+    } else {
+      const column = scroller.querySelector<HTMLElement>(`[data-col="${target.index}"]`);
+      const sticky = scroller.querySelector<HTMLElement>("[data-sticky-col]");
+      if (column) scroller.scrollLeft = column.offsetLeft - (sticky?.offsetWidth ?? 0);
+    }
+  }, [date, isToday, ready, header]);
+
+  return (
+    <div ref={scrollerRef} className="overflow-x-auto rounded-xl border">
+      <table className="border-separate border-spacing-1 text-sm">
+        <caption className="sr-only">Lịch sân theo giờ, mỗi ô 30 phút</caption>
+        <thead>
+          <tr>
+            <th
+              scope="col"
+              data-sticky-col
+              className="sticky left-0 z-10 w-[168px] min-w-[168px] bg-background px-2 text-left text-xs font-medium text-muted-foreground"
+            >
+              Sân
+            </th>
+            {header.map((cell, index) => (
+              <th
+                key={cell.start}
+                scope="col"
+                data-col={index}
+                className="w-[76px] min-w-[76px] text-center text-xs font-medium text-muted-foreground tabular-nums"
+              >
+                {cell.start}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {courts.map((court) => {
+            const selected = court.id === selectedId;
+            return (
+              <tr key={court.id}>
+                <th
+                  scope="row"
+                  className={cn(
+                    "sticky left-0 z-10 rounded-md p-0 text-left font-normal",
+                    selected ? "bg-muted" : "bg-background",
+                  )}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => onSelect(court.id)}
+                    className="flex h-11 w-full flex-col justify-center rounded-md px-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <span className="truncate text-sm leading-5 font-medium">{court.name}</span>
+                    <span className="truncate text-xs leading-4 text-muted-foreground">
+                      {sportName(court.sportId)}
+                      {selected && " · Đang xem giá"}
+                    </span>
+                  </button>
+                </th>
+                {court.cells.map((cell) => (
+                  <td key={cell.start} className="p-0">
+                    <TableCell cell={cell} courtId={court.id} courtName={court.name} date={date} />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -1,0 +1,146 @@
+import Link from "next/link";
+import { Ban, Check, History, Lock, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { bookingHref, cellAriaLabel } from "../grid";
+import type { Cell, CellStatus } from "../types";
+
+// Ô giờ 4 trạng thái (design venue-browse 4.4, ui-design.md "Bốn trạng thái ô giờ"): màu + chữ +
+// biểu tượng, không chỉ dựa vào màu. Chỉ ô Trống là link (nhận focus); ô khác là span aria-disabled.
+
+type StatusStyle = { label: string; icon: LucideIcon; className: string; iconClassName?: string };
+
+export const STATUS_STYLE: Record<CellStatus, StatusStyle> = {
+  AVAILABLE: {
+    label: "Trống",
+    icon: Check,
+    className:
+      "border-[1.5px] border-emerald-700 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
+    iconClassName: "text-emerald-700",
+  },
+  BOOKED: {
+    label: "Đã đặt",
+    icon: Lock,
+    className: "border border-neutral-700 bg-neutral-700 text-white",
+  },
+  UNAVAILABLE: {
+    label: "Nghỉ",
+    icon: Ban,
+    className:
+      "border border-border bg-muted bg-[repeating-linear-gradient(135deg,var(--color-neutral-300)_0_1.5px,transparent_1.5px_7px)] text-neutral-600",
+  },
+  PAST: {
+    label: "Đã qua",
+    icon: History,
+    className: "border border-border bg-white text-muted-foreground",
+  },
+};
+
+/** Chú giải cạnh lưới; "Nghỉ" ghi rõ "không nhận đặt" (Q-QA-01). */
+const LEGEND_LABEL: Record<CellStatus, string> = {
+  AVAILABLE: "Trống",
+  BOOKED: "Đã đặt",
+  UNAVAILABLE: "Nghỉ – không nhận đặt",
+  PAST: "Đã qua",
+};
+
+const ORDER: CellStatus[] = ["AVAILABLE", "BOOKED", "UNAVAILABLE", "PAST"];
+
+export function SlotLegend() {
+  return (
+    <ul aria-label="Chú giải" className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
+      {ORDER.map((status) => {
+        const { icon: Icon, className, iconClassName } = STATUS_STYLE[status];
+        return (
+          <li key={status} className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none flex size-5 items-center justify-center rounded",
+                className,
+              )}
+            >
+              <Icon className={cn("size-3", iconClassName)} />
+            </span>
+            {LEGEND_LABEL[status]}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+type CellProps = { cell: Cell; courtId: number; courtName: string; date: string };
+
+function StatusLabel({ status }: { status: CellStatus }) {
+  const { label, icon: Icon, iconClassName } = STATUS_STYLE[status];
+  return (
+    <span
+      className={cn(
+        "flex items-center gap-1 leading-4",
+        status === "UNAVAILABLE" ? "text-[11px]" : "text-xs",
+      )}
+    >
+      <Icon className={cn("size-3.5 shrink-0", iconClassName)} aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+function CellShell({
+  cell,
+  courtId,
+  courtName,
+  date,
+  className,
+  children,
+}: CellProps & { className: string; children: React.ReactNode }) {
+  const label = cellAriaLabel(courtName, cell);
+  const classes = cn(className, STATUS_STYLE[cell.status].className);
+  if (cell.status === "AVAILABLE") {
+    return (
+      <Link
+        href={bookingHref(courtId, date, cell.start)}
+        prefetch={false}
+        aria-label={label}
+        className={classes}
+      >
+        {children}
+      </Link>
+    );
+  }
+  // span không có role: aria-label bị cấm trên phần tử chung (axe aria-prohibited-attr), nên câu đọc
+  // cho trình đọc màn hình nằm trong chữ ẩn sr-only, phần hiển thị aria-hidden.
+  return (
+    <span aria-disabled="true" className={classes}>
+      <span className="sr-only">{label}</span>
+      <span aria-hidden="true" className="contents">
+        {children}
+      </span>
+    </span>
+  );
+}
+
+/** Ô của lưới mobile: giờ + biểu tượng + nhãn, cao 52px (≥ 44px). */
+export function SlotCell(props: CellProps) {
+  return (
+    <CellShell
+      {...props}
+      className="flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5"
+    >
+      <span className="text-sm leading-5 font-semibold">{props.cell.start}</span>
+      <StatusLabel status={props.cell.status} />
+    </CellShell>
+  );
+}
+
+/** Ô của bảng desktop: không ghi giờ (giờ ở hàng tiêu đề), 76 × 44px. */
+export function TableCell(props: CellProps) {
+  return (
+    <CellShell
+      {...props}
+      className="flex h-11 w-[76px] items-center justify-center rounded-md px-1"
+    >
+      <StatusLabel status={props.cell.status} />
+    </CellShell>
+  );
+}

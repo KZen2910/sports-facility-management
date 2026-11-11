@@ -1,0 +1,29 @@
+"use client";
+
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api";
+import type { Availability } from "./types";
+
+// Lưới giờ trống gọi từ trình duyệt qua rewrites /api (proxy.ts gắn khoá + IP người dùng). Luôn tươi
+// (AC-04.8, ADR-0006): staleTime 0, tải lại khi mở trang / quay lại tab. Đổi ngày giữ lưới cũ (mờ)
+// tới khi có lưới mới để bố cục không nhảy.
+
+export const availabilityKey = (slug: string, date: string) =>
+  ["public", "availability", slug, date] as const;
+
+export function useAvailability(slug: string, date: string) {
+  return useQuery({
+    queryKey: availabilityKey(slug, date),
+    queryFn: async ({ signal }): Promise<Availability> => {
+      const body = await apiFetch<{ data: Availability }>(
+        `/api/venues/${encodeURIComponent(slug)}/availability?date=${date}`,
+        { signal, cache: "no-store" },
+      );
+      return body.data;
+    },
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    placeholderData: keepPreviousData,
+  });
+}
