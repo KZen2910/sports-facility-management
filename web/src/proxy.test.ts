@@ -57,13 +57,14 @@ describe("proxy – có cookie phiên", () => {
 });
 
 describe("proxy – phạm vi (matcher)", () => {
-  it("4 khu vực cần đăng nhập và /api; trang công khai, /login, /register không qua proxy", () => {
+  it("4 khu vực cần đăng nhập, /api và chi tiết cụm sân; /, /venues, /login, /register không qua proxy", () => {
     expect(config.matcher).toEqual([
       "/account/:path*",
       "/booking/:path*",
       "/staff/:path*",
       "/admin/:path*",
       "/api/:path*",
+      "/venues/:slug",
     ]);
   });
 });
@@ -116,11 +117,15 @@ describe("proxy – /api/* (CAO-1)", () => {
     expect(forwarded(response, CLIENT_IP_HEADER)).toBe("198.51.100.4");
   });
 
-  it("có khoá, không biết IP → gửi khoá, xoá x-client-ip giả", () => {
+  it("TH-1: có khoá, không biết IP → không gửi khoá, xoá cả khoá và x-client-ip giả", () => {
     vi.stubEnv("INTERNAL_API_KEY", realKey);
-    const response = proxy(apiRequest({ [CLIENT_IP_HEADER]: "6.6.6.6" }));
-    expect(forwarded(response, INTERNAL_KEY_HEADER)).toBe(realKey);
+    const response = proxy(
+      apiRequest({ [INTERNAL_KEY_HEADER]: forgedKey, [CLIENT_IP_HEADER]: "6.6.6.6" }),
+    );
+    expect(response.status).toBe(200);
+    expect(keptHeaders(response)).not.toContain(INTERNAL_KEY_HEADER);
     expect(keptHeaders(response)).not.toContain(CLIENT_IP_HEADER);
+    expect(forwarded(response, INTERNAL_KEY_HEADER)).toBeNull();
     expect(forwarded(response, CLIENT_IP_HEADER)).toBeNull();
   });
 
@@ -153,5 +158,50 @@ describe("proxy – URL chuyển trang (THẤP-3)", () => {
     expect(location.pathname).toBe("/login");
     expect([...location.searchParams.keys()]).toEqual(["next"]);
     expect(location.searchParams.get("next")).toBe("/admin/pricing?court=2&next=//evil.com");
+  });
+});
+
+// BUG-01 (TC-137): slug sai định dạng không được chạm route ISR /venues/[slug] (Next ghi file cache
+// theo slug; ổ đĩa không phân biệt hoa thường thì "/venues/ABC" 404 đè lên "/venues/abc").
+describe("proxy – /venues/<slug> (BUG-01)", () => {
+  const rewriteTarget = (response: Response) => response.headers.get("x-middleware-rewrite");
+
+  it.each(["nha-thi-dau-binh-minh", "abc", "san-1", "a".repeat(100)])(
+    "slug hợp lệ %s → đi tiếp, không chuyển, không rewrite, không đòi đăng nhập",
+    (slug) => {
+      const response = proxy(request(`/venues/${slug}?date=2026-11-12`));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+      expect(rewriteTarget(response)).toBeNull();
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+    },
+  );
+
+  it("chỉ khác hoa thường → 308 về chữ thường, giữ query", () => {
+    const response = proxy(request("/venues/Nha-Thi-Dau-Binh-Minh?date=2026-11-12"));
+    expect(response.status).toBe(308);
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.origin).toBe("http://localhost:3000");
+    expect(location.pathname).toBe("/venues/nha-thi-dau-binh-minh");
+    expect(location.search).toBe("?date=2026-11-12");
+  });
+
+  it.each([
+    "ab",
+    "a".repeat(101),
+    "san_1",
+    "san--1",
+    "-san",
+    "san-",
+    "s%C3%A2n-1",
+    "S%C3%A2n-1",
+    "san.1",
+    "_",
+  ])("sai định dạng %s → rewrite sang trang 404 cố định, không chuyển hướng", (slug) => {
+    const response = proxy(request(`/venues/${slug}?x=1`));
+    expect(response.headers.get("location")).toBeNull();
+    const target = new URL(rewriteTarget(response) ?? "");
+    expect(target.pathname).toBe("/venues/_");
+    expect(target.search).toBe("");
   });
 });

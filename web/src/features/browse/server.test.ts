@@ -112,12 +112,17 @@ describe("publicApiGet", () => {
 describe("các hàm lấy dữ liệu", () => {
   it("getSports / getFeaturedVenues / getVenue / getSitemapVenues không gửi IP, không gọi headers()", async () => {
     const server = await load();
-    fetchMock.mockImplementation(async () => json(200, { data: [] }));
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/sitemap/venues")
+        ? json(200, { data: [{ slug: "san-a", updatedAt: "2026-11-11T00:00:00.000Z" }] })
+        : url.endsWith("/api/venues/san-a")
+          ? json(200, { data: { slug: "san-a" } })
+          : json(200, { data: [] }),
+    );
     await server.getSports();
     await server.getFeaturedVenues();
     await server.getSitemapVenues();
-    fetchMock.mockImplementation(async () => json(200, { data: { slug: "san-a" } }));
-    await server.getVenue("san-a");
+    await expect(server.getVenue("san-a")).resolves.toEqual({ slug: "san-a" });
     expect(headersMock).not.toHaveBeenCalled();
     for (const call of fetchMock.mock.calls) {
       expect((call[1] as RequestInit).headers).not.toHaveProperty("x-client-ip");
@@ -125,6 +130,7 @@ describe("các hàm lấy dữ liệu", () => {
     const urls = fetchMock.mock.calls.map((c) => c[0] as string);
     expect(urls).toContain("http://localhost:5000/api/venues?sort=newest&pageSize=6");
     expect(urls).toContain("http://localhost:5000/api/sitemap/venues");
+    expect(urls).toContain("http://localhost:5000/api/venues/san-a");
   });
 
   it("searchVenues gửi IP, no-store, page + pageSize", async () => {
@@ -138,12 +144,35 @@ describe("các hàm lấy dữ liệu", () => {
     expect(lastInit().cache).toBe("no-store");
   });
 
-  it("getVenue 2 lần cùng slug → fetch 1 lần; 404 → null", async () => {
+  it("getVenue 2 lần cùng slug → mỗi API 1 lần; API chi tiết 404 (vừa ngừng) → null", async () => {
     const server = await load();
-    fetchMock.mockResolvedValue(json(404, { error: { code: "VENUE_NOT_FOUND", message: "x" } }));
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/sitemap/venues")
+        ? json(200, { data: [{ slug: "vua-ngung", updatedAt: "2026-11-11T00:00:00.000Z" }] })
+        : json(404, { error: { code: "VENUE_NOT_FOUND", message: "x" } }),
+    );
+    await expect(server.getVenue("vua-ngung")).resolves.toBeNull();
+    await expect(server.getVenue("vua-ngung")).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("TB-1: slug đúng định dạng nhưng không có trong danh sách cụm → null, không gọi API chi tiết", async () => {
+    const server = await load();
+    fetchMock.mockResolvedValue(
+      json(200, { data: [{ slug: "san-a", updatedAt: "2026-11-11T00:00:00.000Z" }] }),
+    );
     await expect(server.getVenue("khong-co")).resolves.toBeNull();
-    await expect(server.getVenue("khong-co")).resolves.toBeNull();
+    await expect(server.getVenue("bia-ra-1")).resolves.toBeNull();
+    const urls = fetchMock.mock.calls.map((c) => c[0] as string);
+    expect(urls).toEqual(["http://localhost:5000/api/sitemap/venues"]);
+  });
+
+  it("TB-1: danh sách cụm cache 5 phút, có tag; danh sách lỗi → ném lỗi, không gọi API chi tiết", async () => {
+    const server = await load();
+    fetchMock.mockResolvedValue(json(503, { error: { code: "INTERNAL_ERROR", message: "x" } }));
+    await expect(server.getVenue("san-a")).rejects.toMatchObject({ name: "ApiError" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(lastInit().next).toEqual({ revalidate: 300, tags: [server.VENUE_LIST_TAG] });
   });
 
   it("getVenue slug sai định dạng → null, không gọi API", async () => {

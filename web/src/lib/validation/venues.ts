@@ -47,6 +47,9 @@ export const SPORT_MESSAGES = {
 } as const;
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** Slug có thể là của một cụm sân: đúng SLUG_PATTERN, dài 3–100 ký tự (giống schema của API). */
+export const isVenueSlug = (slug: string): boolean =>
+  slug.length >= 3 && slug.length <= 100 && SLUG_PATTERN.test(slug);
 // Giờ mở: 00:00–23:00, phút 00 / 30. Giờ đóng: 01:00–24:00, phút 00 / 30 (ADR-0004).
 export const OPEN_TIME_PATTERN = /^(?:(?:[01]\d|2[0-2]):(?:00|30)|23:00)$/;
 export const CLOSE_TIME_PATTERN = /^(?:(?:0[1-9]|1\d|2[0-3]):(?:00|30)|24:00)$/;

@@ -37,3 +37,17 @@ export function internalApiHeaders(
   if (ip) result[CLIENT_IP_HEADER] = ip;
   return result;
 }
+
+/**
+ * Header nội bộ cho request TỪ TRÌNH DUYỆT đi qua proxy /api/* (proxy.ts). Không xác định được IP
+ * người dùng → không gửi gì, kể cả khoá (TH-1): request có khoá mà không kèm IP được API đếm vào
+ * hạn mức "internal-render" dành cho render server (ADR-0006), trình duyệt không được dùng hạn mức đó.
+ * Render server (server.ts, lib/auth.ts) vẫn dùng internalApiHeaders: gửi khoá dù không có IP.
+ */
+export function browserProxyHeaders(
+  incoming: HeaderSource,
+  internalApiKey: string | undefined = process.env.INTERNAL_API_KEY,
+): Record<string, string> {
+  if (clientIpFrom(incoming) === null) return {};
+  return internalApiHeaders(incoming, internalApiKey);
+}

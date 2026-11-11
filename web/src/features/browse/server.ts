@@ -4,7 +4,7 @@ import { cache } from "react";
 import { ApiError, INVALID_RESPONSE, NETWORK_ERROR } from "@/lib/api";
 import { resolveApiUrl } from "@/lib/env-config";
 import { internalApiHeaders } from "@/lib/internal-api";
-import { SLUG_PATTERN } from "@/lib/validation/venues";
+import { isVenueSlug } from "@/lib/validation/venues";
 import { buildVenueSearch, PAGE_SIZE, type VenueSearch } from "./search-params";
 import type {
   PublicSport,
@@ -23,6 +23,8 @@ export type PublicApiOptions = {
   /** Số giây giữ trong data cache của Next; `false` = không cache (no-store). */
   revalidate: number | false;
   forwardClientIp: boolean;
+  /** Tag của data cache (chỉ khi có revalidate), để sau này revalidateTag khi Quản lý sửa cụm. */
+  tags?: string[];
 };
 
 type ErrorBody = { error?: { code?: unknown; message?: unknown } };
@@ -33,11 +35,11 @@ type ErrorBody = { error?: { code?: unknown; message?: unknown } };
  */
 export async function publicApiGet<T>(path: string, options: PublicApiOptions): Promise<T | null> {
   const source = options.forwardClientIp ? await headers() : new Headers();
-  const init: RequestInit & { next?: { revalidate: number } } = {
+  const init: RequestInit & { next?: { revalidate: number; tags?: string[] } } = {
     headers: { accept: "application/json", ...internalApiHeaders(source) },
     ...(options.revalidate === false
       ? { cache: "no-store" }
-      : { next: { revalidate: options.revalidate } }),
+      : { next: { revalidate: options.revalidate, ...(options.tags && { tags: options.tags }) } }),
   };
 
   let response: Response;
@@ -117,14 +119,19 @@ export const venueSearchApiQuery = (search: VenueSearch): string => {
 export const searchVenues = (search: VenueSearch): Promise<VenueListResponse> =>
   searchVenuesByQuery(venueSearchApiQuery(search));
 
-const isSlug = (slug: string) => slug.length >= 3 && slug.length <= 100 && SLUG_PATTERN.test(slug);
-
 /**
- * Chi tiết cụm sân theo slug. Slug sai định dạng (viết hoa, quá ngắn…) → null mà không gọi API.
- * Cache 5 phút (ISR), không gửi IP; bọc `cache` để generateMetadata + page gọi API 1 lần.
+ * Chi tiết cụm sân theo slug. Cache 5 phút (ISR), không gửi IP; bọc `cache` để generateMetadata +
+ * page gọi API 1 lần. Không gọi API chi tiết khi (TB-1):
+ * - slug sai định dạng (viết hoa, quá ngắn…) – proxy.ts đã chặn trước, đây là lớp thứ hai;
+ * - slug không có trong danh sách cụm hiển thị (getSitemapVenues, cache 5 phút): slug bịa không làm
+ *   mỗi lượt mở thành 1 request render tới API (hạn mức internal-render dùng chung, ADR-0006).
+ *   Đánh đổi: cụm vừa tạo / vừa mở lại chỉ có trang sau tối đa 5 phút (design 5.1).
+ * Danh sách lỗi → ném lỗi (error.tsx; ISR giữ bản cũ của trang đã cache), không gọi thêm API chi tiết.
  */
 export const getVenue = cache(async (slug: string): Promise<PublicVenue | null> => {
-  if (!isSlug(slug)) return null;
+  if (!isVenueSlug(slug)) return null;
+  const listed = await getSitemapVenues();
+  if (!listed.some((venue) => venue.slug === slug)) return null;
   const body = await publicApiGet<DataBody<PublicVenue>>(
     `/api/venues/${encodeURIComponent(slug)}`,
     { revalidate: 300, forwardClientIp: false },
@@ -132,14 +139,21 @@ export const getVenue = cache(async (slug: string): Promise<PublicVenue | null> 
   return body?.data ?? null;
 });
 
-/** Slug + updatedAt cho sitemap. Cache 1 giờ, không gửi IP. */
-export async function getSitemapVenues(): Promise<SitemapVenue[]> {
+/** Tag data cache của danh sách cụm hiển thị (revalidateTag khi có cơ chế api → web, ADR-0006). */
+export const VENUE_LIST_TAG = "public-venue-slugs";
+
+/**
+ * Slug + updatedAt của mọi cụm hiển thị: cho sitemap và danh sách slug được phép của getVenue (TB-1).
+ * Cache 5 phút (bằng ISR của trang chi tiết), không gửi IP; bọc `cache` để mỗi lượt render gọi 1 lần.
+ */
+export const getSitemapVenues = cache(async (): Promise<SitemapVenue[]> => {
   const path = "/api/sitemap/venues";
   return dataOf(
     await publicApiGet<DataBody<SitemapVenue[]>>(path, {
-      revalidate: 3600,
+      revalidate: 300,
       forwardClientIp: false,
+      tags: [VENUE_LIST_TAG],
     }),
     path,
   );
-}
+});
