@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | Đã duyệt (2026-11-11) | [Page venue-browse](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=4-2): Trang chủ + Chi tiết cụm sân (mobile 375, desktop 1440), khung trạng thái, 404; chi tiết trong `ui-design.md`; 5 quyết định (ô Trống xanh lá, Đã qua không mờ, "Nghỉ", tự cuộn tới giờ hiện tại, giữ 6 thẻ) đã áp dụng |
 | 4 | QA – viết test case | Xong | 2026-11-11; 94 TC (23 Unit, 37 API, 34 Thủ công), 36fb9a2; Q-QA-01..13 chốt theo đề xuất (4f288a7, 3e31f27); TL-12 đơn seed hôm nay dùng Sân 1 CLB Pickleball Sao Mai |
 | 5 | Backend | Xong | 2026-11-11; BE-1..BE-12, commit 1b01b71..a35f5ca; không migration; api lint + typecheck + 949/949 test pass; seed chạy 2 lần trên DB dev |
-| 6 | Frontend | Xong (trừ Lighthouse) | 2026-11-11; FE-1..FE-11, commit dc29bd4..; web lint + typecheck + 849 test + build (API tắt) pass; Figma hết lượt MCP → dựng theo ui-design.md; Lighthouse chưa đo (FE-12) |
-| 7 | QA – chạy test | Chưa làm | |
+| 6 | Frontend | Xong | 2026-11-11; FE-1..FE-11, commit dc29bd4..24e987d; web lint + typecheck + 849 test + build (API tắt) pass, /venues/[slug] ISR; Figma hết lượt (Starter) nên dựng theo ui-design.md, chưa đối chiếu frame; FE-12 Lighthouse để QA |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | Chưa làm | |
 | 9 | Nghiệm thu | Chưa làm | |
 | 10 | Pull Request | Chưa làm | |
