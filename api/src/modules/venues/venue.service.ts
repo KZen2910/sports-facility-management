@@ -1,10 +1,10 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { AppError, conflict } from "../../lib/errors";
+import { AppError, conflict, venueNotFound } from "../../lib/errors";
 import { escapeLike } from "../../lib/like";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
 import type { CourtItem } from "../courts/court.policy";
-import { listCourtItems, upcomingBookingWhere, venueNotFound } from "../courts/court.service";
+import { listCourtItems, upcomingBookingWhere } from "../courts/court.service";
 import { countOutsideHours } from "./venue.hours";
 import type { CreateVenueInput, ListVenuesQuery, UpdateVenueInput } from "./venue.schema";
 

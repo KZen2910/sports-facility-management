@@ -36,3 +36,7 @@ export const sessionExpired = () =>
 // (MySQL 1205) hoặc transaction quá thời gian (Prisma P2028). Client thử lại sau.
 export const serverBusy = () =>
   new AppError(503, "SERVER_BUSY", "Hệ thống đang bận, vui lòng thử lại");
+
+// Lỗi 404 dùng chung giữa các module (venues, courts, pricing, browse).
+export const venueNotFound = () => new AppError(404, "VENUE_NOT_FOUND", "Không tìm thấy cụm sân");
+export const courtNotFound = () => new AppError(404, "COURT_NOT_FOUND", "Không tìm thấy sân con");

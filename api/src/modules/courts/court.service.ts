@@ -1,6 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
-import { AppError, conflict, unprocessable } from "../../lib/errors";
+import { conflict, courtNotFound, unprocessable, venueNotFound } from "../../lib/errors";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
 import { type CourtItem, courtItemSelect, isBookable, toCourtItem } from "./court.policy";
@@ -10,8 +10,6 @@ type Tx = Prisma.TransactionClient;
 
 const COURT_NAME_INDEX = "courts_venue_id_name_key";
 
-export const venueNotFound = () => new AppError(404, "VENUE_NOT_FOUND", "Không tìm thấy cụm sân");
-export const courtNotFound = () => new AppError(404, "COURT_NOT_FOUND", "Không tìm thấy sân con");
 const courtNameTaken = () => conflict("COURT_NAME_TAKEN", "Tên sân con đã có trong cụm sân này");
 const invalidSport = () => unprocessable("INVALID_SPORT", "Môn không hợp lệ, vui lòng chọn lại");
 const sportInactive = () => unprocessable("SPORT_INACTIVE", "Môn này đang ngừng hoạt động");
