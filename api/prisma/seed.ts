@@ -75,6 +75,49 @@ const hasOverlap = async (courtId: number, startAt: Date, endAt: Date) =>
     },
   })) > 0;
 
+// Đơn "hôm nay" của khach2 trên sân Pickleball đầu tiên (theo tên, kiểu số) của CLB Pickleball
+// Sao Mai, ở khung trống kế tiếp (nextTodaySlot). null khi hôm nay không còn khung hợp lệ / trùng.
+async function planTodayBooking(
+  userId: number,
+  now: Date,
+): Promise<Prisma.BookingCreateManyInput | null> {
+  const today = vietnamDateString(now);
+  const saoMai = await prisma.venue.findUniqueOrThrow({
+    where: { slug: "clb-pickleball-sao-mai" },
+    select: {
+      openTime: true,
+      closeTime: true,
+      courts: {
+        where: { isActive: true, sport: { name: "Pickleball" } },
+        select: { id: true, name: true },
+      },
+    },
+  });
+  const collator = new Intl.Collator("vi", { numeric: true });
+  const first = [...saoMai.courts].sort((a, b) => collator.compare(a.name, b.name))[0];
+  if (!first) throw new Error("Seed: CLB Pickleball Sao Mai không có sân Pickleball");
+  const todayRules = await prisma.priceRule.findMany({
+    where: { courtId: first.id, dayOfWeek: dayOfWeekOfDateString(today) },
+  });
+  const slot = nextTodaySlot(now, saoMai, todayRules.map(toSlot));
+  if (!slot.ok) {
+    console.log(`Bỏ đơn hôm nay: ${slot.reason}`);
+    return null;
+  }
+  if (await hasOverlap(first.id, slot.startAt, slot.endAt)) {
+    console.log("Bỏ đơn hôm nay: trùng giờ đơn khác");
+    return null;
+  }
+  return {
+    userId,
+    courtId: first.id,
+    startAt: slot.startAt,
+    endAt: slot.endAt,
+    totalPrice: slot.totalPrice,
+    status: BookingStatus.CONFIRMED,
+  };
+}
+
 // Đơn của khach2 cho lưới giờ trống (venue-browse mục 3, Q15, Q-QA-10, TL-12). Mỗi lần seed: xoá
 // đơn TƯƠNG LAI của riêng khach2 rồi tạo lại theo ngày chạy, để 14 ngày tới luôn có ô "Đã đặt".
 // Không đụng đơn của tài khoản khác.
@@ -111,39 +154,8 @@ async function seedKhach2Bookings(userId: number, courtIds: Record<string, numbe
     data.push({ userId, courtId: binhMinh, startAt, endAt, totalPrice, status: p.status });
   }
 
-  // Đơn "hôm nay": sân Pickleball đầu tiên (theo tên, kiểu số) của CLB Pickleball Sao Mai
-  const saoMai = await prisma.venue.findUniqueOrThrow({
-    where: { slug: "clb-pickleball-sao-mai" },
-    select: {
-      openTime: true,
-      closeTime: true,
-      courts: {
-        where: { isActive: true, sport: { name: "Pickleball" } },
-        select: { id: true, name: true },
-      },
-    },
-  });
-  const collator = new Intl.Collator("vi", { numeric: true });
-  const first = [...saoMai.courts].sort((a, b) => collator.compare(a.name, b.name))[0];
-  if (!first) throw new Error("Seed: CLB Pickleball Sao Mai không có sân Pickleball");
-  const todayRules = await prisma.priceRule.findMany({
-    where: { courtId: first.id, dayOfWeek: dayOfWeekOfDateString(today) },
-  });
-  const slot = nextTodaySlot(now, saoMai, todayRules.map(toSlot));
-  if (!slot.ok) {
-    console.log(`Bỏ đơn hôm nay: ${slot.reason}`);
-  } else if (await hasOverlap(first.id, slot.startAt, slot.endAt)) {
-    console.log("Bỏ đơn hôm nay: trùng giờ đơn khác");
-  } else {
-    data.push({
-      userId,
-      courtId: first.id,
-      startAt: slot.startAt,
-      endAt: slot.endAt,
-      totalPrice: slot.totalPrice,
-      status: BookingStatus.CONFIRMED,
-    });
-  }
+  const todayBooking = await planTodayBooking(userId, now);
+  if (todayBooking) data.push(todayBooking);
   await prisma.booking.createMany({ data });
 }
 
