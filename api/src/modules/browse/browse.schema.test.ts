@@ -160,4 +160,17 @@ describe("availabilityQuery (TC-047)", () => {
       { field: "date", message: MSG.dateOutOfRange },
     ]);
   });
+
+  it("ngày sai / ngoài khoảng → issue mang params.today (giờ VN); thiếu date thì không", () => {
+    for (const date of ["2026-11-25", "2026-11-10", "2026-02-30", "abc"]) {
+      const result = availabilityQuery.safeParse({ date });
+      expect(result.error?.issues[0], date).toMatchObject({
+        code: "custom",
+        params: { today: "2026-11-11" },
+      });
+    }
+    const missing = availabilityQuery.safeParse({});
+    expect(missing.error?.issues[0]).not.toHaveProperty("params");
+    expect(availabilityQuery.safeParse({ date: "2026-11-11" }).success).toBe(true);
+  });
 });

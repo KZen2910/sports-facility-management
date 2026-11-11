@@ -20,6 +20,29 @@ const run = (source: "body" | "query" | "params" | undefined, req: Partial<Reque
 };
 
 describe("validate", () => {
+  it("issue custom có params → giá trị đơn giản được trải vào details, không ghi đè field/message", () => {
+    const withParams = z.object({
+      date: z.string().superRefine((_v, ctx) => {
+        ctx.addIssue({
+          code: "custom",
+          message: "Ngày sai",
+          params: { today: "2026-11-11", field: "x", nested: { a: 1 } },
+        });
+      }),
+    });
+    const next = vi.fn<(err?: unknown) => void>();
+    validate(withParams, "query")(
+      { query: { date: "x" } } as unknown as Request,
+      {} as Response,
+      next as NextFunction,
+    );
+    expect(next.mock.calls[0]?.[0]).toMatchObject({
+      details: [{ field: "date", message: "Ngày sai", today: "2026-11-11" }],
+    });
+    const details = (next.mock.calls[0]?.[0] as AppError).details as Array<Record<string, unknown>>;
+    expect(details[0]).not.toHaveProperty("nested");
+  });
+
   it("mặc định là body: gán lại req.body đã parse, bỏ trường lạ", () => {
     const { next, request } = run(undefined, { body: { id: "5", role: "ADMIN" } });
     expect(next).toHaveBeenCalledWith();

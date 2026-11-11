@@ -99,8 +99,26 @@ export const slugParamSchema = z.object({
     .regex(SLUG_PATTERN, BROWSE_MESSAGES.slugInvalid),
 });
 
-// GET /api/venues/:slug/availability – date bắt buộc, đúng 1 cụm × 1 ngày (BR-15)
-export const availabilityQuery = z.object({ date: browseDateSchema });
+// GET /api/venues/:slug/availability – date bắt buộc, đúng 1 cụm × 1 ngày (BR-15).
+// Ngày sai / ngoài 14 ngày: issue mang thêm `params.today` (yyyy-MM-dd giờ VN theo đồng hồ API) →
+// validate đưa vào `details[].today`, để web chuyển về đúng "hôm nay" khi đồng hồ máy khách lệch
+// (design 2.6, gợi ý 14). Cùng thông báo / điều kiện với browseDateSchema.
+export const availabilityDateSchema = z
+  .string({
+    error: (issue) =>
+      issue.input === undefined ? BROWSE_MESSAGES.dateRequired : BROWSE_MESSAGES.dateOutOfRange,
+  })
+  .superRefine((value, ctx) => {
+    const now = new Date();
+    if (isBrowseDate(value, now)) return;
+    ctx.addIssue({
+      code: "custom",
+      message: BROWSE_MESSAGES.dateOutOfRange,
+      params: { today: vietnamDateString(now) },
+    });
+  });
+
+export const availabilityQuery = z.object({ date: availabilityDateSchema });
 
 export type ListVenuesQuery = z.infer<typeof listVenuesQuery>;
 export type SlugParam = z.infer<typeof slugParamSchema>;
