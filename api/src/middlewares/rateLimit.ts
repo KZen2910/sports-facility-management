@@ -28,16 +28,26 @@ const singleHeader = (req: Request, name: string): string | undefined => {
   return typeof value === "string" ? value : undefined;
 };
 
+// Khoá đếm riêng cho request render của server Next (trang ISR, sitemap): có khoá nội bộ đúng
+// nhưng KHÔNG gửi x-client-ip vì trang ISR không được đọc headers() (ADR-0006, design 2.8).
+// Không trùng được với khoá IP (chuỗi IP không có chữ "-").
+export const INTERNAL_RENDER_KEY = "internal-render";
+
 // Khoá đếm rate limit cho một request. IPv6 gom theo subnet /56 (mặc định của express-rate-limit v8).
+// - khoá nội bộ đúng + x-client-ip hợp lệ → IP người dùng
+// - khoá nội bộ đúng + không có header x-client-ip → "internal-render"
+// - còn lại (khoá sai / thiếu, API chưa cấu hình khoá, x-client-ip sai) → req.ip
 export const clientKey = (
   req: Request,
   internalApiKey: string | undefined = env.INTERNAL_API_KEY,
 ): string => {
   if (internalApiKey) {
     const key = singleHeader(req, INTERNAL_KEY_HEADER);
-    const clientIp = singleHeader(req, CLIENT_IP_HEADER)?.trim();
-    if (key !== undefined && clientIp && isIP(clientIp) !== 0 && sameSecret(key, internalApiKey)) {
-      return ipKeyGenerator(clientIp);
+    const rawClientIp = req.headers[CLIENT_IP_HEADER];
+    if (key !== undefined && sameSecret(key, internalApiKey)) {
+      if (rawClientIp === undefined) return INTERNAL_RENDER_KEY;
+      const clientIp = typeof rawClientIp === "string" ? rawClientIp.trim() : "";
+      if (clientIp && isIP(clientIp) !== 0) return ipKeyGenerator(clientIp);
     }
   }
   return ipKeyGenerator(req.ip ?? "");
@@ -51,6 +61,8 @@ type RateLimiterOptions = {
   skipSuccessfulRequests?: boolean;
   // Khoá nội bộ để tin x-client-ip; mặc định env.INTERNAL_API_KEY (test truyền khoá riêng)
   internalApiKey?: string | undefined;
+  // Hạn mức cho khoá "internal-render" (request render của server Next); mặc định bằng `limit`
+  internalRenderLimit?: number;
 };
 
 export const TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS";
@@ -61,23 +73,34 @@ export const createRateLimiter = ({
   message,
   skipSuccessfulRequests = false,
   internalApiKey = env.INTERNAL_API_KEY,
+  internalRenderLimit = limit,
 }: RateLimiterOptions): RequestHandler =>
   rateLimit({
     windowMs,
-    limit,
+    limit: (req) =>
+      clientKey(req, internalApiKey) === INTERNAL_RENDER_KEY ? internalRenderLimit : limit,
     skipSuccessfulRequests,
     keyGenerator: (req) => clientKey(req, internalApiKey),
     standardHeaders: "draft-8",
     legacyHeaders: false,
     handler: (_req, res, _next, options) => {
+      // Không để trình duyệt / CDN cache lỗi 429 (design venue-browse 2, Q-QA-11)
+      res.set("Cache-Control", "no-store");
       res.status(options.statusCode).json({ error: { code: TOO_MANY_REQUESTS, message } });
     },
   });
 
-// Giới hạn chung cho mọi route /api: 300 request / 15 phút / IP (nới khi NODE_ENV=test).
+// Hạn mức riêng của request render từ server Next (ADR-0006): cao hơn mức chung nhưng hữu hạn,
+// để khoá nội bộ lỡ lộ vẫn bị chặn.
+export const GLOBAL_USER_LIMIT = 300;
+export const INTERNAL_RENDER_LIMIT = 3000;
+
+// Giới hạn chung cho mọi route /api: 300 request / 15 phút / IP, 3000 cho "internal-render"
+// (nới khi NODE_ENV=test).
 export const GLOBAL_LIMIT = {
   windowMs: 15 * 60_000,
-  limit: env.NODE_ENV === "test" ? 100_000 : 300,
+  limit: env.NODE_ENV === "test" ? 100_000 : GLOBAL_USER_LIMIT,
+  internalRenderLimit: env.NODE_ENV === "test" ? 100_000 : INTERNAL_RENDER_LIMIT,
   message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
 } as const;
 
