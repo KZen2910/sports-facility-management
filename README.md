@@ -90,3 +90,5 @@ npm run test:int
 ## Giấy phép
 
 MIT
+
+Ảnh minh hoạ môn trong `web/public/images/sports/` tự vẽ cho dự án. Font Be Vietnam Pro dùng cho ảnh Open Graph (`web/src/assets/fonts/`) theo giấy phép SIL Open Font License 1.1 (`OFL.txt` đi kèm).

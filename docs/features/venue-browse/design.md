@@ -421,6 +421,9 @@ getSitemapVenues()        revalidate 3600, không IP
 - Danh sách lọc trong bộ nhớ, trần 500 ứng viên (2.4, ADR-0006).
 - Trang chi tiết (ISR) trễ tối đa 5 phút với thông tin cụm / bảng giá; `lastModified` sitemap chỉ theo `venues.updated_at` `[TL-9]`.
 - Lưới giờ không real-time (Socket.io để bản 2).
+- Ô Giờ ở trang chủ / bộ lọc chỉ có mốc `05:00`–`23:00` (TL-8). URL gõ tay `time=23:30` vẫn hợp lệ nhưng khung 60 phút vượt giờ đóng cửa của mọi cụm hiện có nên luôn rỗng – chấp nhận.
+- Web chỉ nhận `maxPrice` đúng các mốc của bộ lọc (100k, 150k, 200k, 300k); giá khác mà API vẫn nhận (ví dụ `120000`) bị web bỏ khi gõ tay trên URL.
+- Trang 404 của `/venues/[slug]` (ISR, `generateStaticParams` trả `[]`): HTTP 404 + `noindex` đúng, nhưng nội dung "Không tìm thấy cụm sân" do trình duyệt render từ payload RSC, không có sẵn trong HTML khi tắt JS (hành vi của Next 16 với `notFound()` ở route ISR).
 
 ## 6. Danh sách task
 
@@ -439,18 +442,18 @@ getSitemapVenues()        revalidate 3600, không IP
 - [x] BE-12 `npm run lint`, `npm run typecheck`, `npm test` pass
 
 ### Frontend
-- [ ] FE-1 `lib/site.ts` thêm `url` từ `SITE_URL` (+ `.env.example`), `metadataBase` ở root layout; `robots.ts` thêm dòng `sitemap`; test
-- [ ] FE-2 `features/browse/dates.ts`, `search-params.ts` (bỏ `minPrice` `[Q-QA-08]`), `price-groups.ts` (`priceGroupLabel`: "Cả tuần", đoạn 2 ngày ", ", ≥ 3 ngày "–" `[Q-QA-05]`), `seo.ts` (`venueJsonLd` escape `<`; `venueDescription` ≤ 160 ký tự NFC **kể cả "…"** `[Q-QA-12]`; `venuesCanonical` `[Q-QA-07]`), `sport-image.ts` + test Vitest; `lib/format.ts` thêm `formatDateString` + test; `browse.parity.test.ts`
-- [ ] FE-3 `features/browse/server.ts` (`server-only`, 5 hàm 4.1; ISR không gọi `headers()`), `types.ts`, `errors.ts` + test (404 → null, gửi khoá không kèm IP khi `forwardClientIp = false`)
-- [ ] FE-4 Ảnh: 4 SVG tự vẽ trong `public/images/sports/`; `app/opengraph-image.tsx` + font Be Vietnam Pro `.ttf` (OFL)
-- [ ] FE-5 `VenueCard` + skeleton; Trang chủ: `SearchForm` (3 `Select` + nút, URL theo AC-01.2), `FeaturedVenues` 4 trạng thái, thẻ môn link `/venues?sport=` – theo Figma
-- [ ] FE-6 `/venues`: `parseVenueSearch` → `searchVenues`, `VenueFilters` (Sheet mobile / cột trái desktop, form GET), `Suspense key`, phân trang link, `loading.tsx`, `error.tsx`, rỗng + "Xoá bộ lọc", canonical theo `venuesCanonical` + `meta.page` (không redirect trang vượt), dòng "Còn trống HH:mm – HH:mm, dd/MM/yyyy" từ `meta.availableSlot`
-- [ ] FE-7 `/venues/[slug]`: `revalidate = 300`, `generateStaticParams` `[]`, `generateMetadata` (title, description 160 ký tự, canonical, OG), `not-found.tsx`, `venue-info.tsx` (`article`, mô tả `whitespace-pre-line`), breadcrumb, JSON-LD – theo Figma
-- [ ] FE-8 `useAvailability` + `AvailabilitySection` (`Suspense` quanh `useSearchParams`): dải 14 ngày (radiogroup, phím mũi tên, `replaceState ?date=`), tab sân con + lưới 4 cột (< 1024px), bảng sân × giờ cột tên sticky (≥ 1024px), ô Trống là link `/booking/new?courtId&date&start` (`prefetch={false}`), `aria-label` từng ô, `SlotCell` / `TableCell` + chú giải 4 trạng thái theo bảng 4.4 (Trống emerald + `Check`, Đã qua chữ #737373 không `opacity`, nhãn "Nghỉ" / chú giải "Nghỉ – không nhận đặt" `[Q-QA-01]`, `[Q-QA-02]`); tự cuộn bảng desktop theo `autoScrollTarget` (hôm nay, kể cả chọn lại; mobile không) `[Q-QA-04]` + test hàm thuần; 4 trạng thái lưới + "hết giờ trống"
-- [ ] FE-9 `PriceTable`: nhóm ngày, "Chưa nhận đặt", theo sân đang chọn, render sẵn mọi sân trong HTML
-- [ ] FE-10 `app/sitemap.ts` (`force-dynamic`, cache 1 giờ)
-- [ ] FE-11 Kiểm tra 375px (không cuộn ngang trang, ô 44px), bàn phím, một `h1` mỗi trang, xem nguồn HTML có tên / địa chỉ / bảng giá / danh sách cụm khi tắt JS
-- [ ] FE-12 `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` pass (build không cần API; kiểm `/venues/[slug]` được đánh dấu ISR); Lighthouse `/` và `/venues/[slug]` ≥ 90 ở 4 hạng mục (BR-14) – ghi điểm vào progress. **Điều kiện đo** `[Q-QA-13]`: Lighthouse trong Chrome DevTools, chế độ **Mobile** (mặc định, có giả lập mạng chậm) là điểm chấm; chạy trên `npm run build && npm run start` (không phải `npm run dev`) với API + dữ liệu seed; cửa sổ ẩn danh, không extension; trang chi tiết đo "Nhà thi đấu Bình Minh"; ghi thêm điểm Desktop để tham khảo
+- [x] FE-1 `lib/site.ts` thêm `url` từ `SITE_URL` (+ `.env.example`), `metadataBase` ở root layout; `robots.ts` thêm dòng `sitemap`; test
+- [x] FE-2 `features/browse/dates.ts`, `search-params.ts` (bỏ `minPrice` `[Q-QA-08]`), `price-groups.ts` (`priceGroupLabel`: "Cả tuần", đoạn 2 ngày ", ", ≥ 3 ngày "–" `[Q-QA-05]`), `seo.ts` (`venueJsonLd` escape `<`; `venueDescription` ≤ 160 ký tự NFC **kể cả "…"** `[Q-QA-12]`; `venuesCanonical` `[Q-QA-07]`), `sport-image.ts` + test Vitest; `lib/format.ts` thêm `formatDateString` + test; `browse.parity.test.ts`
+- [x] FE-3 `features/browse/server.ts` (`server-only`, 5 hàm 4.1; ISR không gọi `headers()`), `types.ts`, `errors.ts` + test (404 → null, gửi khoá không kèm IP khi `forwardClientIp = false`)
+- [x] FE-4 Ảnh: 4 SVG tự vẽ trong `public/images/sports/`; `app/opengraph-image.tsx` + font Be Vietnam Pro `.ttf` (OFL)
+- [x] FE-5 `VenueCard` + skeleton; Trang chủ: `SearchForm` (3 `Select` + nút, URL theo AC-01.2), `FeaturedVenues` 4 trạng thái, thẻ môn link `/venues?sport=` – theo Figma
+- [x] FE-6 `/venues`: `parseVenueSearch` → `searchVenues`, `VenueFilters` (Sheet mobile / cột trái desktop, form GET), `Suspense key`, phân trang link, `loading.tsx`, `error.tsx`, rỗng + "Xoá bộ lọc", canonical theo `venuesCanonical` + `meta.page` (không redirect trang vượt), dòng "Còn trống HH:mm – HH:mm, dd/MM/yyyy" từ `meta.availableSlot`
+- [x] FE-7 `/venues/[slug]`: `revalidate = 300`, `generateStaticParams` `[]`, `generateMetadata` (title, description 160 ký tự, canonical, OG), `not-found.tsx`, `venue-info.tsx` (`article`, mô tả `whitespace-pre-line`), breadcrumb, JSON-LD – theo Figma
+- [x] FE-8 `useAvailability` + `AvailabilitySection` (`Suspense` quanh `useSearchParams`): dải 14 ngày (radiogroup, phím mũi tên, `replaceState ?date=`), tab sân con + lưới 4 cột (< 1024px), bảng sân × giờ cột tên sticky (≥ 1024px), ô Trống là link `/booking/new?courtId&date&start` (`prefetch={false}`), `aria-label` từng ô, `SlotCell` / `TableCell` + chú giải 4 trạng thái theo bảng 4.4 (Trống emerald + `Check`, Đã qua chữ #737373 không `opacity`, nhãn "Nghỉ" / chú giải "Nghỉ – không nhận đặt" `[Q-QA-01]`, `[Q-QA-02]`); tự cuộn bảng desktop theo `autoScrollTarget` (hôm nay, kể cả chọn lại; mobile không) `[Q-QA-04]` + test hàm thuần; 4 trạng thái lưới + "hết giờ trống"
+- [x] FE-9 `PriceTable`: nhóm ngày, "Chưa nhận đặt", theo sân đang chọn, render sẵn mọi sân trong HTML
+- [x] FE-10 `app/sitemap.ts` (`force-dynamic`, cache 1 giờ)
+- [x] FE-11 Kiểm tra 375px (không cuộn ngang trang, ô 44px), bàn phím, một `h1` mỗi trang, xem nguồn HTML có tên / địa chỉ / bảng giá / danh sách cụm khi tắt JS
+- [ ] FE-12 *(lint, typecheck, test, build khi API tắt đã pass 2026-11-11, `/venues/[slug]` là ● ISR; còn thiếu đo Lighthouse – để bước QA)* `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` pass (build không cần API; kiểm `/venues/[slug]` được đánh dấu ISR); Lighthouse `/` và `/venues/[slug]` ≥ 90 ở 4 hạng mục (BR-14) – ghi điểm vào progress. **Điều kiện đo** `[Q-QA-13]`: Lighthouse trong Chrome DevTools, chế độ **Mobile** (mặc định, có giả lập mạng chậm) là điểm chấm; chạy trên `npm run build && npm run start` (không phải `npm run dev`) với API + dữ liệu seed; cửa sổ ẩn danh, không extension; trang chi tiết đo "Nhà thi đấu Bình Minh"; ghi thêm điểm Desktop để tham khảo
 
 ## 7. Quyết định kiến trúc
 
