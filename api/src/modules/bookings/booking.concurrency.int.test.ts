@@ -330,6 +330,37 @@ describe("Đồng thời: giới hạn 10 đơn với khoá khách (ADR-0007)", 
   });
 });
 
+describe("Tài khoản bị xoá giữa lúc đặt (bảo mật T-4)", () => {
+  // requireAuth đã thấy user, rồi tài khoản bị xoá khi request đang chờ khoá sân: câu khoá users
+  // không có dòng → 401 SESSION_EXPIRED (xoá cookie), không để INSERT vướng khoá ngoại thành 500.
+  it("T-4: user bị xoá khi request đang chờ khoá sân → 401 SESSION_EXPIRED, xoá cookie, không tạo đơn", async () => {
+    const { court } = await singleCourtVenue();
+    const ka = await createCustomer();
+    const lock = await hold(
+      (tx) => tx.$queryRaw`SELECT id FROM courts WHERE id = ${court.id} FOR UPDATE`,
+    );
+    let res: request.Response;
+    try {
+      const pending = Promise.all([post(ka.cookie, bookingBody(court.id, TOMORROW, "18:00"))]);
+      expect(await waitForLockWaits(1)).toBe(1);
+      await prisma.user.delete({ where: { id: ka.user.id } });
+      await lock.release();
+      [res] = await pending;
+    } finally {
+      await lock.release();
+    }
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({
+      error: {
+        code: "SESSION_EXPIRED",
+        message: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại",
+      },
+    });
+    expect(String(res.headers["set-cookie"])).toMatch(/access_token=;/);
+    expect(await countBookings({ courtId: court.id })).toBe(0);
+  }, 30_000);
+});
+
 describe("Đồng thời với thao tác của Quản lý", () => {
   it(`TC-068: đặt kèm expectedPrice song song đổi giá → 201 đúng giá kỳ vọng hoặc PRICE_CHANGED (${ROUNDS} vòng)`, async () => {
     for (let i = 0; i < ROUNDS; i++) {

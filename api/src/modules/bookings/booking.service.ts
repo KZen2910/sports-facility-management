@@ -1,7 +1,7 @@
 import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
-import { AppError, conflict, notFound, unprocessable } from "../../lib/errors";
+import { AppError, conflict, notFound, sessionExpired, unprocessable } from "../../lib/errors";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
 import { diffMinutes } from "../../utils/time";
@@ -120,7 +120,8 @@ type LockedCourt = {
 // Thứ tự kiểm tra (BR-06, bảng 2.3) – đổi thứ tự là đổi kết quả QA đã chốt:
 //   ngoài tx: 2 thời lượng → 3 giờ đã qua → 4 cửa sổ 14 ngày (booking.rules)
 //   tx câu 1: khoá sân + đọc cờ, giờ mở cửa → 5 không có → 6 ngừng → 7 ngoài giờ mở cửa
-//   tx câu 2: khoá khách → 8 trùng (ALREADY_BOOKED / BOOKING_CONFLICT) → 8b giới hạn 10 đơn
+//   tx câu 2: khoá khách (không còn dòng → 401 SESSION_EXPIRED, T-4) → 8 trùng (ALREADY_BOOKED /
+//             BOOKING_CONFLICT) → 8b giới hạn 10 đơn
 //             → 9 thiếu giá → 10 giá kỳ vọng → INSERT
 // Chờ khoá quá LOCK_WAIT_TIMEOUT_SECONDS → MySQL 1205 → 503 SERVER_BUSY (errorHandler), không thử
 // lại. Deadlock (không được xảy ra nhờ thứ tự khoá cố định) → withDeadlockRetry thử lại cả
@@ -165,7 +166,11 @@ export const createBooking = async (
         // (FOR UPDATE). Không đường nào giữ users rồi xin courts → không có vòng chờ.
         // PHẢI đứng TRƯỚC câu đọc thường đầu tiên: InnoDB (REPEATABLE READ) tạo snapshot ở câu
         // đọc thường đầu tiên; khoá sau đó thì phép đếm đọc snapshot cũ và giới hạn bị lọt.
-        await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+        const me = await tx.$queryRaw<{ id: number }[]>`
+          SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+        // Tài khoản bị xoá sau requireAuth (bảo mật T-4): báo phiên hết hạn (errorHandler xoá
+        // cookie) thay vì để INSERT vướng khoá ngoại user_id thành lỗi 500.
+        if (me.length === 0) throw sessionExpired();
 
         // 8 – câu đọc thường đầu tiên (snapshot tạo ở đây, sau cả hai khoá). Đơn chưa huỷ trùng giờ
         // trên sân này: [startAt, endAt) chồng [otherStart, otherEnd) khi start < otherEnd && end >
