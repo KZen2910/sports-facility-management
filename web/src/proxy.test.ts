@@ -25,8 +25,9 @@ describe("proxy – chưa đăng nhập (TC-220)", () => {
   ])("%s → /login?next=<đường dẫn + query>", (path) => {
     const response = proxy(request(path));
     expect(response.status).toBe(307);
-    const location = new URL(response.headers.get("location") ?? "");
-    expect(location.origin).toBe("http://localhost:3000");
+    const raw = response.headers.get("location") ?? "";
+    expect(raw.startsWith("/") && !raw.startsWith("//")).toBe(true);
+    const location = new URL(raw, "http://base.invalid");
     expect(location.pathname).toBe("/login");
     expect(location.searchParams.get("next")).toBe(path);
   });
@@ -151,10 +152,11 @@ describe("proxy – /api/* (CAO-1)", () => {
 });
 
 describe("proxy – URL chuyển trang (THẤP-3)", () => {
-  it("dựng từ nextUrl, giữ origin của request, bỏ query cũ khỏi /login", () => {
+  it("Location tương đối (TB-3), bỏ query cũ khỏi /login", () => {
     const response = proxy(request("/admin/pricing?court=2&next=//evil.com"));
-    const location = new URL(response.headers.get("location") ?? "");
-    expect(location.origin).toBe("http://localhost:3000");
+    const raw = response.headers.get("location") ?? "";
+    expect(raw.startsWith("/") && !raw.startsWith("//")).toBe(true);
+    const location = new URL(raw, "http://base.invalid");
     expect(location.pathname).toBe("/login");
     expect([...location.searchParams.keys()]).toEqual(["next"]);
     expect(location.searchParams.get("next")).toBe("/admin/pricing?court=2&next=//evil.com");
@@ -180,8 +182,9 @@ describe("proxy – /venues/<slug> (BUG-01)", () => {
   it("chỉ khác hoa thường → 308 về chữ thường, giữ query", () => {
     const response = proxy(request("/venues/Nha-Thi-Dau-Binh-Minh?date=2026-11-12"));
     expect(response.status).toBe(308);
-    const location = new URL(response.headers.get("location") ?? "");
-    expect(location.origin).toBe("http://localhost:3000");
+    const raw = response.headers.get("location") ?? "";
+    expect(raw.startsWith("/") && !raw.startsWith("//")).toBe(true);
+    const location = new URL(raw, "http://base.invalid");
     expect(location.pathname).toBe("/venues/nha-thi-dau-binh-minh");
     expect(location.search).toBe("?date=2026-11-12");
   });
@@ -203,5 +206,22 @@ describe("proxy – /venues/<slug> (BUG-01)", () => {
     const target = new URL(rewriteTarget(response) ?? "");
     expect(target.pathname).toBe("/venues/_");
     expect(target.search).toBe("");
+  });
+});
+
+// TB-3: Location không lấy origin từ Host / X-Forwarded-Host do client gửi.
+describe("proxy – Location tương đối (TB-3)", () => {
+  const forgedHost = (path: string) =>
+    new NextRequest(new URL(path, "http://localhost:3000"), {
+      headers: { host: "evil.example", "x-forwarded-host": "evil.example" },
+    });
+
+  it.each([
+    ["/venues/ABC-def?date=2026-11-12", 308, "/venues/abc-def?date=2026-11-12"],
+    ["/admin?x=1", 307, "/login?next=%2Fadmin%3Fx%3D1"],
+  ])("%s → %i, Location %s", (path, status, location) => {
+    const response = proxy(forgedHost(path));
+    expect(response.status).toBe(status);
+    expect(response.headers.get("location")).toBe(location);
   });
 });

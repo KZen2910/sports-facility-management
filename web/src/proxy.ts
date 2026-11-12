@@ -36,14 +36,19 @@ const VENUE_DETAIL_PATH = /^\/venues\/([^/]+)$/;
 /** Đích rewrite của slug sai định dạng: có "_" nên không bao giờ là slug thật (getVenue → null). */
 const INVALID_SLUG_PATH = "/venues/_";
 
+/**
+ * Chuyển hướng với Location TƯƠNG ĐỐI (TB-3): không dựng origin từ Host / X-Forwarded-Host của
+ * request (client tự gửi được), trình duyệt tự ghép với origin đang mở. `path` luôn bắt đầu bằng "/"
+ * và do proxy tự dựng (không phải "//…").
+ */
+function redirectTo(path: string, status: 307 | 308) {
+  return new NextResponse(null, { status, headers: { location: path } });
+}
+
 function guardVenueSlug(request: NextRequest, slug: string) {
   if (isVenueSlug(slug)) return NextResponse.next();
   const lower = slug.toLowerCase();
-  if (isVenueSlug(lower)) {
-    const url = request.nextUrl.clone();
-    url.pathname = `/venues/${lower}`;
-    return NextResponse.redirect(url, 308);
-  }
+  if (isVenueSlug(lower)) return redirectTo(`/venues/${lower}${request.nextUrl.search}`, 308);
   const url = request.nextUrl.clone();
   url.pathname = INVALID_SLUG_PATH;
   url.search = "";
@@ -58,12 +63,8 @@ export function proxy(request: NextRequest) {
 
   const currentPath = `${pathname}${search}`;
   if (!request.cookies.has(ACCESS_TOKEN_COOKIE)) {
-    // Dựng từ nextUrl (đã chuẩn hoá theo cấu hình Next) thay vì ghép chuỗi với Host header thô.
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.search = "";
-    loginUrl.searchParams.set("next", currentPath);
-    return NextResponse.redirect(loginUrl);
+    // Location tương đối (TB-3), next là đường dẫn + query hiện tại (đã mã hoá).
+    return redirectTo(`/login?${new URLSearchParams({ next: currentPath })}`, 307);
   }
 
   // Layout không đọc được URL: chuyển qua header nội bộ, ghi đè giá trị client tự gửi (nếu có).
