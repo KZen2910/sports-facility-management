@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app } from "../../app";
 import { BookingStatus, Role } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
+import { customerCookie } from "../../../test/bookingFixtures";
 import { createUser, ensureTestDatabase } from "../../../test/db";
 import {
   at,
@@ -24,13 +25,19 @@ import {
 
 // Đặt sân dùng bảng giá theo phút qua nhiều khung (design pricing 2.9, BR-07, BR-08, ADR-0005):
 // TC-080..TC-091. Cần MySQL test.
+// Sau booking: mỗi đơn dùng khách mới (giới hạn 10 đơn sắp tới, BR-14); TC-086, TC-089 đổi kỳ vọng
+// theo booking BR-04 (giờ mở cửa kiểm ở bước 7, trước giá ở bước 9) [booking Q-QA-11].
 
 const TUE = 2;
 const R = [r("06:00", "17:00", 200_000), r("17:00", "23:00", 300_000)];
 const NO_PRICE = { code: "NO_PRICE_RULE", message: "Sân chưa có giá cho khung giờ này" };
 
+const OUTSIDE = (hours: string) => ({
+  code: "OUTSIDE_OPENING_HOURS",
+  message: `Khung giờ này nằm ngoài giờ mở cửa của sân (${hours})`,
+});
+
 let admin = "";
-let customer = "";
 let customerId = 0;
 
 // Sân con mới (chưa có khung giá) trong cụm mới, mặc định 06:00–23:00
@@ -41,16 +48,15 @@ const freshCourt = async (hours: { openTime?: string; closeTime?: string } = {})
   return { sport, venue, court };
 };
 
-const book = (courtId: number, start: string, end: string) =>
-  postBooking(customer, courtId, start, end);
+// Mỗi đơn một khách mới
+const book = async (courtId: number, start: string, end: string) =>
+  postBooking(await customerCookie(), courtId, start, end);
 
 beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
   admin = cookieFor(await createUser({ role: Role.ADMIN }));
-  const c = await createUser({ role: Role.CUSTOMER });
-  customerId = c.id;
-  customer = cookieFor(c);
+  customerId = (await createUser({ role: Role.CUSTOMER })).id;
 });
 
 afterAll(async () => {
@@ -124,12 +130,14 @@ describe("POST /api/bookings – tính giá theo phút qua nhiều khung", () =>
     ).toBe(0);
   });
 
-  it("TC-086: đơn qua nửa đêm 23:00–01:00 → 422 NO_PRICE_RULE, không 500", async () => {
+  it("TC-086: đơn qua nửa đêm 23:00–01:00 → 422 OUTSIDE_OPENING_HOURS, không 500", async () => {
+    // Đổi theo booking BR-04: trước đây 422 NO_PRICE_RULE; nay bước 7 (giờ mở cửa, không cho đơn
+    // qua nửa đêm) đứng trước bước 9 (giá) nên trả OUTSIDE_OPENING_HOURS [booking Q-QA-11].
     const { court } = await freshCourt({ openTime: "00:00", closeTime: "24:00" });
     for (let d = 0; d <= 6; d++) await putDay(admin, court.id, d, [r("00:00", "24:00")]);
     const res = await book(court.id, at(TUE, 23), at(TUE, 25));
     expect(res.status).toBe(422);
-    expect(res.body.error).toMatchObject(NO_PRICE);
+    expect(res.body.error).toMatchObject(OUTSIDE("00:00 – 24:00"));
     expect(await prisma.booking.count({ where: { courtId: court.id } })).toBe(0);
   });
 
@@ -172,12 +180,15 @@ describe("POST /api/bookings – tính giá theo phút qua nhiều khung", () =>
     await expectUnchanged();
   });
 
-  it("TC-089: khung ngoài giờ mở cửa vẫn dùng để tính giá (bước 5 mới chặn)", async () => {
+  it("TC-089: đặt 05:00–06:00 ở cụm mở 06:00 → 422 OUTSIDE_OPENING_HOURS dù có khung giá", async () => {
+    // Đổi theo booking BR-04: trước đây 201 (giá tính từ khung ngoài giờ mở cửa); nay đơn phải nằm
+    // trong giờ mở cửa của cụm [booking Q-QA-11]. Khung giá ngoài giờ vẫn không gây 500.
     const { court } = await freshCourt();
     await insertRules(court.id, TUE, [r("05:00", "06:00", 150_000)]);
     const res = await book(court.id, at(TUE, 5), at(TUE, 6));
-    expect(res.status).toBe(201);
-    expect(res.body.data.totalPrice).toBe("150000");
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatchObject(OUTSIDE("06:00 – 23:00"));
+    expect(await prisma.booking.count({ where: { courtId: court.id } })).toBe(0);
   });
 
   it("TC-090: thứ tự kiểm tra – trạng thái sân → trùng giờ → giá", async () => {
@@ -205,7 +216,7 @@ describe("POST /api/bookings – tính giá theo phút qua nhiều khung", () =>
     await putDay(admin, court.id, TUE, R);
     const res = await request(app)
       .post("/api/bookings")
-      .set("Cookie", customer)
+      .set("Cookie", await customerCookie())
       .send({
         courtId: court.id,
         startAt: at(TUE, 16),
