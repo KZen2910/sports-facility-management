@@ -14,6 +14,16 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 | `admin@demo.local` | Quản lý |
 | `staff@demo.local` | Nhân viên |
 | `customer@demo.local` | Khách hàng |
+| `khach2@demo.local` | Khách hàng (đơn mẫu cho lưới giờ trống) |
+
+Đơn **tương lai** của `khach2@demo.local` được xoá và tạo lại theo ngày chạy mỗi lần seed (đơn của tài khoản khác không đổi): hôm nay ở **Sân 1 – CLB Pickleball Sao Mai** (bắt đầu ở mốc 30 phút kế tiếp sau giờ chạy seed + 2 giờ, dài 60 phút; bỏ qua nếu vượt giờ đóng cửa), và ở **Sân cầu lông 1 – Nhà thi đấu Bình Minh**: ngày mai `18:00–19:30` (đã xác nhận), ngày mai `20:00–21:00` (đã huỷ), +5 ngày `19:00–20:00` (chờ xác nhận), +12 ngày `07:00–08:00` (đã xác nhận).
+
+## Thư mục Công khai – Tìm sân
+- Không cần đăng nhập (xoá cookie `localhost` để thử như khách vãng lai); chỉ có `GET`.
+- Biến collection `slug` (mặc định `nha-thi-dau-binh-minh`) và `date` (pre-request script của thư mục tự đặt là **ngày mai giờ VN**, vì API chỉ nhận hôm nay → 13 ngày tới).
+- Dữ liệu seed để thử: **Nhà thi đấu Bình Minh** (`05:00–22:00`, Sân cầu lông 2 không nhận đặt `11:00–13:00` mọi ngày → ô `UNAVAILABLE`); **Sân Pickleball Gió Nam** (đang hoạt động nhưng mọi sân con ngừng → chi tiết `200` với `courts: []`, không có trong danh sách / sitemap); **Sân bóng Hoàng Hôn** ngừng hoạt động → `404 VENUE_NOT_FOUND`.
+- `Cache-Control`: `200` của môn / danh sách / chi tiết / sitemap là `public, max-age=60`; lưới giờ `no-store`; mọi lỗi (400, 404, 429) `no-store`.
+- Lọc giờ trống ở **Tìm cụm sân** cần cả `date` và `time`, kiểm khung 60 phút; `meta.availableSlot` cho biết khung đã dùng để lọc.
 
 ## Thư mục Admin – Cụm sân / Sân con / Môn
 - Đăng nhập `admin@demo.local` trước (sửa email trong request **Xác thực → Đăng nhập**).

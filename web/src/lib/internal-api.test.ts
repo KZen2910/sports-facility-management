@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   CLIENT_IP_HEADER,
   INTERNAL_KEY_HEADER,
+  browserProxyHeaders,
   clientIpFrom,
   internalApiHeaders,
 } from "./internal-api";
@@ -43,5 +44,23 @@ describe("internalApiHeaders", () => {
 
   it("có khoá nhưng không biết IP → chỉ gửi khoá", () => {
     expect(internalApiHeaders(new Headers(), key)).toEqual({ [INTERNAL_KEY_HEADER]: key });
+  });
+});
+
+describe("browserProxyHeaders (TH-1)", () => {
+  it("có khoá và IP → khoá + IP", () => {
+    expect(browserProxyHeaders(new Headers({ "x-real-ip": "198.51.100.4" }), key)).toEqual({
+      [INTERNAL_KEY_HEADER]: key,
+      [CLIENT_IP_HEADER]: "198.51.100.4",
+    });
+  });
+
+  it("có khoá nhưng không biết IP → không gửi gì (không dùng hạn mức internal-render)", () => {
+    expect(browserProxyHeaders(new Headers(), key)).toEqual({});
+    expect(browserProxyHeaders(new Headers({ "x-forwarded-for": " , " }), key)).toEqual({});
+  });
+
+  it("không có khoá → không gửi gì", () => {
+    expect(browserProxyHeaders(new Headers({ "x-forwarded-for": "203.0.113.7" }), "")).toEqual({});
   });
 });

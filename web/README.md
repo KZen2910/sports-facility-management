@@ -31,6 +31,7 @@ Thêm component shadcn/ui: `npx shadcn@latest add <tên>` (cấu hình trong `co
 | --- | --- | --- |
 | `API_URL` | `http://localhost:5000` | Địa chỉ API Express. Chỉ dùng ở server, không có tiền tố `NEXT_PUBLIC_`. Khi `NODE_ENV=production` và có `INTERNAL_API_KEY` thì bắt buộc `https://` (trừ `localhost` / `127.0.0.1`), sai thì build / start dừng |
 | `INTERNAL_API_KEY` | (trống) | Khoá nội bộ dùng chung với API (xem `.env.example`). Chỉ dùng ở server |
+| `SITE_URL` | `http://localhost:3000` | Địa chỉ gốc của web (không có `/` cuối) cho canonical, Open Graph, `sitemap.xml`, `robots.txt`, JSON-LD. Bản deploy đặt đúng tên miền |
 | `DEV_ALLOWED_ORIGINS` | (trống) | Chỉ cho `npm run dev`: hostname khác `localhost` được mở dev server, tách dấu phẩy (ví dụ `192.168.1.10`) |
 
 ### Mở dev server từ điện thoại (IP LAN)

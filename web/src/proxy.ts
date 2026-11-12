@@ -1,12 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { CLIENT_IP_HEADER, INTERNAL_KEY_HEADER, internalApiHeaders } from "@/lib/internal-api";
+import { CLIENT_IP_HEADER, INTERNAL_KEY_HEADER, browserProxyHeaders } from "@/lib/internal-api";
 import { PATH_HEADER } from "@/lib/request-path";
 import { ACCESS_TOKEN_COOKIE } from "@/lib/session-cookie";
+import { isVenueSlug } from "@/lib/validation/venue-rules";
 
-// Next 16: file middleware.ts đổi tên thành proxy.ts. Hai việc:
+// Next 16: file middleware.ts đổi tên thành proxy.ts. Ba việc:
 // 1. /api/*: trước khi rewrites (next.config.ts) chuyển tiếp sang API, xoá header nội bộ do client tự
-//    gửi rồi đặt lại khoá + IP người dùng (CAO-1). Không chặn đăng nhập ở đây: API tự kiểm tra.
-// 2. Trang cần đăng nhập: chặn sớm khi không có cookie phiên (AC-05.1). Chỉ xem cookie có hay không,
+//    gửi rồi đặt lại khoá + IP người dùng (CAO-1); không biết IP thì không gửi khoá (TH-1). Không chặn
+//    đăng nhập ở đây: API tự kiểm tra.
+// 2. /venues/<slug> (BUG-01): slug sai định dạng không được chạm route ISR, nếu không Next ghi file
+//    cache theo slug đó (ổ đĩa không phân biệt hoa thường: "/venues/ABC" 404 đè lên "/venues/abc").
+//    Chỉ khác hoa thường → 308 về chữ thường (slug luôn chữ thường, một URL duy nhất cho SEO). Sai
+//    kiểu khác → rewrite sang một slug cố định sai định dạng: trang 404 của cụm sân (HTTP 404,
+//    noindex), getVenue trả null mà không gọi API, cả web chỉ có đúng một mục cache 404 như vậy.
+// 3. Trang cần đăng nhập: chặn sớm khi không có cookie phiên (AC-05.1). Chỉ xem cookie có hay không,
 //    không tin nội dung của nó: layout / page hỏi lại API (getCurrentUser) và kiểm tra vai trò.
 // Không import lib/auth.ts ở đây vì file đó dùng next/headers của server component.
 
@@ -17,25 +24,47 @@ function forwardToApi(request: NextRequest) {
   // Client không được tự gửi khoá hay IP giả: luôn xoá, chỉ đặt lại giá trị do server tính.
   headers.delete(INTERNAL_KEY_HEADER);
   headers.delete(CLIENT_IP_HEADER);
-  for (const [name, value] of Object.entries(internalApiHeaders(request.headers))) {
+  for (const [name, value] of Object.entries(browserProxyHeaders(request.headers))) {
     headers.set(name, value);
   }
   // Header request đã sửa được chuyển tiếp cả tới đích của rewrites (tài liệu proxy.md của Next).
   return NextResponse.next({ request: { headers } });
 }
 
+const VENUE_DETAIL_PATH = /^\/venues\/([^/]+)$/;
+
+/** Đích rewrite của slug sai định dạng: có "_" nên không bao giờ là slug thật (getVenue → null). */
+const INVALID_SLUG_PATH = "/venues/_";
+
+/**
+ * Chuyển hướng với Location TƯƠNG ĐỐI (TB-3): không dựng origin từ Host / X-Forwarded-Host của
+ * request (client tự gửi được), trình duyệt tự ghép với origin đang mở. `path` luôn bắt đầu bằng "/"
+ * và do proxy tự dựng (không phải "//…").
+ */
+function redirectTo(path: string, status: 307 | 308) {
+  return new NextResponse(null, { status, headers: { location: path } });
+}
+
+function guardVenueSlug(request: NextRequest, slug: string) {
+  if (isVenueSlug(slug)) return NextResponse.next();
+  const lower = slug.toLowerCase();
+  if (isVenueSlug(lower)) return redirectTo(`/venues/${lower}${request.nextUrl.search}`, 308);
+  const url = request.nextUrl.clone();
+  url.pathname = INVALID_SLUG_PATH;
+  url.search = "";
+  return NextResponse.rewrite(url);
+}
+
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (isApiPath(pathname)) return forwardToApi(request);
+  const venue = VENUE_DETAIL_PATH.exec(pathname);
+  if (venue) return guardVenueSlug(request, venue[1]);
 
   const currentPath = `${pathname}${search}`;
   if (!request.cookies.has(ACCESS_TOKEN_COOKIE)) {
-    // Dựng từ nextUrl (đã chuẩn hoá theo cấu hình Next) thay vì ghép chuỗi với Host header thô.
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.search = "";
-    loginUrl.searchParams.set("next", currentPath);
-    return NextResponse.redirect(loginUrl);
+    // Location tương đối (TB-3), next là đường dẫn + query hiện tại (đã mã hoá).
+    return redirectTo(`/login?${new URLSearchParams({ next: currentPath })}`, 307);
   }
 
   // Layout không đọc được URL: chuyển qua header nội bộ, ghi đè giá trị client tự gửi (nếu có).
@@ -45,5 +74,12 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/account/:path*", "/booking/:path*", "/staff/:path*", "/admin/:path*", "/api/:path*"],
+  matcher: [
+    "/account/:path*",
+    "/booking/:path*",
+    "/staff/:path*",
+    "/admin/:path*",
+    "/api/:path*",
+    "/venues/:slug",
+  ],
 };

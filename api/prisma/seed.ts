@@ -5,8 +5,18 @@ import { Prisma } from "../src/generated/prisma/client";
 import { BookingStatus, Role, TaskStatus } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
+import { calcPriceFromRules, toSlot } from "../src/modules/pricing/pricing.calc";
+import {
+  addDaysToDateString,
+  dayOfWeekOfDateString,
+  hhmmToMinutes,
+  toVietnamParts,
+  vietnamDateString,
+  vietnamDayStartUtc,
+} from "../src/utils/time";
+import { nextTodaySlot } from "./seedBookings";
 import { seedPolicy } from "./seedPolicy";
-import { assertFullCoverage, type PriceTable, priceRulesFor } from "./seedPrices";
+import { assertFullCoverage, type PriceTable, priceRulesFor, withPriceGap } from "./seedPrices";
 
 // Mật khẩu chung của tài khoản demo. CHỈ dùng cho dev / demo, không dùng ở môi trường thật.
 const DEMO_PASSWORD = "Demo@12345";
@@ -32,6 +42,8 @@ type SeedCourt = {
   sport: "Bóng đá mini" | "Pickleball" | "Cầu lông";
   price: PriceTable;
   isActive?: boolean;
+  // Cố ý thiếu giá trong khoảng này mọi ngày (demo ô "Nghỉ" trên lưới giờ, venue-browse Q15)
+  priceGap?: { start: string; end: string };
 };
 type SeedVenue = {
   name: string;
@@ -43,6 +55,109 @@ type SeedVenue = {
   isActive?: boolean;
   courts: SeedCourt[];
 };
+
+// Giá đơn theo bảng giá hiện hành của sân (calcPriceFromRules, ADR-0005); null khi thiếu giá.
+const priceOf = async (courtId: number, startAt: Date, endAt: Date) => {
+  const { dayOfWeek, minuteOfDay } = toVietnamParts(startAt);
+  const rules = await prisma.priceRule.findMany({ where: { courtId, dayOfWeek } });
+  const minutes = Math.round((endAt.getTime() - startAt.getTime()) / 60_000);
+  return calcPriceFromRules(rules.map(toSlot), minuteOfDay, minuteOfDay + minutes);
+};
+
+// Có đơn chưa huỷ nào trùng giờ trên sân này không (quy tắc overlaps, ADR-0001)
+const hasOverlap = async (courtId: number, startAt: Date, endAt: Date) =>
+  (await prisma.booking.count({
+    where: {
+      courtId,
+      status: { not: BookingStatus.CANCELLED },
+      startAt: { lt: endAt },
+      endAt: { gt: startAt },
+    },
+  })) > 0;
+
+// Đơn "hôm nay" của khach2 trên sân Pickleball đầu tiên (theo tên, kiểu số) của CLB Pickleball
+// Sao Mai, ở khung trống kế tiếp (nextTodaySlot). null khi hôm nay không còn khung hợp lệ / trùng.
+async function planTodayBooking(
+  userId: number,
+  now: Date,
+): Promise<Prisma.BookingCreateManyInput | null> {
+  const today = vietnamDateString(now);
+  const saoMai = await prisma.venue.findUniqueOrThrow({
+    where: { slug: "clb-pickleball-sao-mai" },
+    select: {
+      openTime: true,
+      closeTime: true,
+      courts: {
+        where: { isActive: true, sport: { name: "Pickleball" } },
+        select: { id: true, name: true },
+      },
+    },
+  });
+  const collator = new Intl.Collator("vi", { numeric: true });
+  const first = [...saoMai.courts].sort((a, b) => collator.compare(a.name, b.name))[0];
+  if (!first) throw new Error("Seed: CLB Pickleball Sao Mai không có sân Pickleball");
+  const todayRules = await prisma.priceRule.findMany({
+    where: { courtId: first.id, dayOfWeek: dayOfWeekOfDateString(today) },
+  });
+  const slot = nextTodaySlot(now, saoMai, todayRules.map(toSlot));
+  if (!slot.ok) {
+    console.log(`Bỏ đơn hôm nay: ${slot.reason}`);
+    return null;
+  }
+  if (await hasOverlap(first.id, slot.startAt, slot.endAt)) {
+    console.log("Bỏ đơn hôm nay: trùng giờ đơn khác");
+    return null;
+  }
+  return {
+    userId,
+    courtId: first.id,
+    startAt: slot.startAt,
+    endAt: slot.endAt,
+    totalPrice: slot.totalPrice,
+    status: BookingStatus.CONFIRMED,
+  };
+}
+
+// Đơn của khach2 cho lưới giờ trống (venue-browse mục 3, Q15, Q-QA-10, TL-12). Mỗi lần seed: xoá
+// đơn TƯƠNG LAI của riêng khach2 rồi tạo lại theo ngày chạy, để 14 ngày tới luôn có ô "Đã đặt".
+// Không đụng đơn của tài khoản khác.
+async function seedKhach2Bookings(userId: number, courtIds: Record<string, number>) {
+  const now = new Date();
+  await prisma.booking.deleteMany({ where: { userId, endAt: { gt: now } } });
+
+  const today = vietnamDateString(now);
+  // Giờ VN của ngày (hôm nay + dayOffset) → Date UTC
+  const at = (dayOffset: number, hhmm: string) =>
+    new Date(
+      vietnamDayStartUtc(addDaysToDateString(today, dayOffset)).getTime() +
+        hhmmToMinutes(hhmm) * 60_000,
+    );
+  const binhMinh = courtIds["nha-thi-dau-binh-minh/Sân cầu lông 1"];
+  if (binhMinh === undefined) throw new Error("Seed: thiếu Sân cầu lông 1 của Bình Minh");
+  const plans = [
+    { day: 1, start: "18:00", end: "19:30", status: BookingStatus.CONFIRMED },
+    // Đơn đã huỷ: ô 20:00, 20:30 vẫn phải hiện "Trống"
+    { day: 1, start: "20:00", end: "21:00", status: BookingStatus.CANCELLED },
+    { day: 5, start: "19:00", end: "20:00", status: BookingStatus.PENDING },
+    { day: 12, start: "07:00", end: "08:00", status: BookingStatus.CONFIRMED },
+  ];
+  const data: Prisma.BookingCreateManyInput[] = [];
+  for (const p of plans) {
+    const startAt = at(p.day, p.start);
+    const endAt = at(p.day, p.end);
+    const totalPrice = await priceOf(binhMinh, startAt, endAt);
+    if (!totalPrice) throw new Error(`Seed: đơn khach2 ${p.start}–${p.end} chưa có giá`);
+    if (p.status !== BookingStatus.CANCELLED && (await hasOverlap(binhMinh, startAt, endAt))) {
+      console.log(`Bỏ đơn mẫu khach2 +${p.day} ngày ${p.start}–${p.end}: trùng giờ đơn khác`);
+      continue;
+    }
+    data.push({ userId, courtId: binhMinh, startAt, endAt, totalPrice, status: p.status });
+  }
+
+  const todayBooking = await planTodayBooking(userId, now);
+  if (todayBooking) data.push(todayBooking);
+  await prisma.booking.createMany({ data });
+}
 
 async function main() {
   // Kiểm tra sau khi import (lib/prisma đã nạp .env) để đọc đúng NODE_ENV
@@ -66,6 +181,14 @@ async function main() {
         role: Role.CUSTOMER,
         phone: "0900000000",
       },
+      // Khách thứ hai: đơn mẫu cho lưới giờ trống (venue-browse TL-11); bước 6 dùng để kiểm
+      // "chỉ xem đơn của mình"
+      {
+        email: "khach2@demo.local",
+        name: "Khách hàng Demo 2",
+        role: Role.CUSTOMER,
+        phone: "0900000002",
+      },
     ].map((u) =>
       prisma.user.upsert({
         where: { email: u.email },
@@ -76,8 +199,10 @@ async function main() {
     ),
   );
 
-  const [admin, staff, customer] = accounts;
-  if (!admin || !staff || !customer) throw new Error("Không tạo được đủ 3 tài khoản demo");
+  const [admin, staff, customer, khach2] = accounts;
+  if (!admin || !staff || !customer || !khach2) {
+    throw new Error("Không tạo được đủ 4 tài khoản demo");
+  }
 
   // 2. Môn thể thao
   const sportNames = ["Bóng đá mini", "Pickleball", "Cầu lông"] as const;
@@ -149,6 +274,54 @@ async function main() {
         },
       ],
     },
+    // Cụm thứ 3 đang hoạt động (venue-browse Q15): cầu lông + pickleball, mô tả nhiều dòng.
+    // "Sân cầu lông 2" cố ý thiếu giá 11:00–13:00 mọi ngày để lưới có ô "Nghỉ".
+    {
+      name: "Nhà thi đấu Bình Minh",
+      slug: "nha-thi-dau-binh-minh",
+      address: "Số 4 Đường Mẫu, Phường Demo",
+      description: [
+        "Nhà thi đấu trong nhà, sàn gỗ tiêu chuẩn.",
+        "Có phòng thay đồ, nước uống và chỗ để xe máy.",
+        "Sân cầu lông 2 nghỉ trưa 11:00 – 13:00 để vệ sinh sàn.",
+      ].join("\n"),
+      openTime: "05:00",
+      closeTime: "22:00",
+      courts: [
+        {
+          name: "Sân cầu lông 1",
+          sport: "Cầu lông",
+          price: { normal: 70_000, peak: 110_000, weekend: 110_000 },
+        },
+        {
+          name: "Sân cầu lông 2",
+          sport: "Cầu lông",
+          price: { normal: 70_000, peak: 110_000, weekend: 110_000 },
+          priceGap: { start: "11:00", end: "13:00" },
+        },
+        {
+          name: "Sân pickleball 1",
+          sport: "Pickleball",
+          price: { normal: 100_000, peak: 150_000, weekend: 150_000 },
+        },
+      ],
+    },
+    // Cụm đang hoạt động nhưng mọi sân con ngừng: trang chi tiết mở được nhưng không có trong
+    // danh sách / sitemap (venue-browse AC-03.4, Q2)
+    {
+      name: "Sân Pickleball Gió Nam",
+      slug: "san-pickleball-gio-nam",
+      address: "Số 5 Đường Mẫu, Phường Demo",
+      description: "Cụm sân pickleball ngoài trời, đang thay mặt sân.",
+      courts: [
+        {
+          name: "Sân 1",
+          sport: "Pickleball",
+          price: { normal: 100_000, peak: 150_000, weekend: 150_000 },
+          isActive: false,
+        },
+      ],
+    },
     // Cụm ngừng hoạt động, mở tới nửa đêm (24:00, ADR-0004): demo bộ lọc trạng thái
     {
       name: "Sân bóng Hoàng Hôn",
@@ -200,8 +373,13 @@ async function main() {
 
       // Làm mới bảng giá của sân để luôn khớp với file seed. Khung theo giờ mở cửa của cụm,
       // phủ kín (design pricing mục 3). Seed chạy một mình nên ghi thẳng, không khoá dòng sân.
-      const rules = priceRulesFor(court.id, c.price, venueData.openTime, venueData.closeTime);
-      assertFullCoverage(`${v.name} / ${c.name}`, rules, venueData.openTime, venueData.closeTime);
+      const fullRules = priceRulesFor(court.id, c.price, venueData.openTime, venueData.closeTime);
+      const label = `${v.name} / ${c.name}`;
+      assertFullCoverage(label, fullRules, venueData.openTime, venueData.closeTime);
+      // Sân có priceGap: bỏ đúng khoảng đó (không kiểm phủ kín cho sân này)
+      const rules = c.priceGap
+        ? withPriceGap(fullRules, c.priceGap.start, c.priceGap.end)
+        : fullRules;
       await prisma.priceRule.deleteMany({ where: { courtId: court.id } });
       await prisma.priceRule.createMany({ data: rules });
     }
@@ -246,6 +424,9 @@ async function main() {
     });
   }
 
+  // 4b. Đơn của khach2 cho lưới giờ trống (làm mới mỗi lần seed)
+  await seedKhach2Bookings(khach2.id, courtIds);
+
   // 5. Công việc mẫu trên bảng Kanban
   const existingTasks = await prisma.task.count({ where: { createdById: admin.id } });
   if (existingTasks === 0) {
@@ -285,6 +466,7 @@ async function main() {
   console.log("  admin@demo.local    – Quản lý");
   console.log("  staff@demo.local    – Nhân viên");
   console.log("  customer@demo.local – Khách hàng");
+  console.log("  khach2@demo.local   – Khách hàng (đơn mẫu cho lưới giờ trống)");
 }
 
 main()

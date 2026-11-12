@@ -18,7 +18,8 @@ export const LOCKING_TX_OPTIONS = { maxWait: 2_000, timeout: 10_000 } as const;
 
 // Prisma 7 kết nối database qua driver adapter. MySQL dùng adapter MariaDB (tương thích MySQL 8).
 // Tách DATABASE_URL (mysql://user:pass@host:port/db) thành các trường adapter cần.
-const createAdapter = () => {
+// Export để test đếm câu truy vấn tạo client riêng có log "query" (browse.query.int.test.ts).
+export const createAdapter = () => {
   const raw = process.env["DATABASE_URL"];
   if (!raw) throw new Error("Thiếu biến môi trường DATABASE_URL");
   const url = new URL(raw);

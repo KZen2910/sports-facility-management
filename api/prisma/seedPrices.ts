@@ -67,3 +67,23 @@ export const assertFullCoverage = (
     }
   }
 };
+
+// Cố ý bỏ một khoảng giá (ví dụ "11:00"–"13:00") khỏi mọi ngày để demo ô "Nghỉ – không nhận đặt"
+// trên lưới giờ (design venue-browse mục 3). Khung chứa khoảng này bị tách thành phần trước / sau.
+export const withPriceGap = (
+  rules: Prisma.PriceRuleCreateManyInput[],
+  gapStart: string,
+  gapEnd: string,
+): Prisma.PriceRuleCreateManyInput[] => {
+  const gs = hhmmToMinutes(gapStart);
+  const ge = hhmmToMinutes(gapEnd);
+  return rules.flatMap((r) => {
+    const start = hhmmToMinutes(r.startTime);
+    const end = hhmmToMinutes(r.endTime);
+    if (end <= gs || start >= ge) return [r];
+    const parts: Prisma.PriceRuleCreateManyInput[] = [];
+    if (start < gs) parts.push({ ...r, endTime: gapStart });
+    if (end > ge) parts.push({ ...r, startTime: gapEnd });
+    return parts;
+  });
+};

@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { diffMinutes, hhmmToMinutes, overlaps, toVietnamParts } from "./time";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  addDaysToDateString,
+  dayOfWeekOfDateString,
+  diffMinutes,
+  hhmmToMinutes,
+  isRealDateString,
+  overlaps,
+  toVietnamParts,
+  vietnamDateString,
+  vietnamDayStartUtc,
+} from "./time";
 
 const at = (iso: string) => new Date(iso);
 
@@ -78,5 +88,62 @@ describe("hhmmToMinutes", () => {
 describe("diffMinutes", () => {
   it("tính số phút giữa hai thời điểm", () => {
     expect(diffMinutes(at("2026-11-10T11:00:00Z"), at("2026-11-10T12:30:00Z"))).toBe(90);
+  });
+});
+
+// Hàm ngày VN (venue-browse BE-1, TC-060..TC-063): kết quả không phụ thuộc TZ của máy.
+describe("ngày theo lịch Việt Nam", () => {
+  const originalTz = process.env["TZ"];
+  afterEach(() => {
+    if (originalTz === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = originalTz;
+  });
+  const ZONES = ["UTC", "Asia/Ho_Chi_Minh", "America/New_York"];
+
+  it.each(ZONES)("TC-060: vietnamDateString qua nửa đêm VN (TZ=%s)", (tz) => {
+    process.env["TZ"] = tz;
+    expect(vietnamDateString(at("2026-11-11T16:30:00Z"))).toBe("2026-11-11"); // 23:30 VN
+    expect(vietnamDateString(at("2026-11-11T16:59:59.999Z"))).toBe("2026-11-11");
+    expect(vietnamDateString(at("2026-11-11T17:00:00Z"))).toBe("2026-11-12");
+    expect(vietnamDateString(at("2026-11-11T17:10:00Z"))).toBe("2026-11-12"); // 00:10 VN
+    expect(vietnamDateString(at("2026-12-31T17:00:00Z"))).toBe("2027-01-01");
+  });
+
+  it("TC-061: addDaysToDateString qua tháng, năm, năm nhuận, số âm", () => {
+    expect(addDaysToDateString("2026-11-25", 13)).toBe("2026-12-08");
+    expect(addDaysToDateString("2026-12-25", 13)).toBe("2027-01-07");
+    expect(addDaysToDateString("2028-02-28", 1)).toBe("2028-02-29");
+    expect(addDaysToDateString("2027-02-28", 1)).toBe("2027-03-01");
+    expect(addDaysToDateString("2026-11-01", -1)).toBe("2026-10-31");
+  });
+
+  it.each(ZONES)("TC-062: vietnamDayStartUtc, dayOfWeekOfDateString (TZ=%s)", (tz) => {
+    process.env["TZ"] = tz;
+    expect(vietnamDayStartUtc("2026-11-12").toISOString()).toBe("2026-11-11T17:00:00.000Z");
+    expect(vietnamDayStartUtc("2027-01-01").toISOString()).toBe("2026-12-31T17:00:00.000Z");
+    expect(dayOfWeekOfDateString("2026-11-15")).toBe(0);
+    expect(dayOfWeekOfDateString("2026-11-14")).toBe(6);
+    expect(dayOfWeekOfDateString("2026-11-16")).toBe(1);
+    expect(dayOfWeekOfDateString("2028-02-29")).toBe(2);
+  });
+
+  it("TC-063: isRealDateString", () => {
+    const cases: [string, boolean][] = [
+      ["2026-02-30", false],
+      ["2027-02-29", false],
+      ["2028-02-29", true],
+      ["2026-13-01", false],
+      ["2026-00-10", false],
+      ["2026-11-31", false],
+      ["2026-11-30", true],
+      ["2026-11-1", false],
+      ["12/11/2026", false],
+    ];
+    for (const [input, expected] of cases) expect(isRealDateString(input), input).toBe(expected);
+  });
+
+  it("hàm nhận chuỗi sai định dạng thì ném lỗi (không trả ngày sai)", () => {
+    expect(() => vietnamDayStartUtc("2026-11-1")).toThrow();
+    expect(() => addDaysToDateString("abc", 1)).toThrow();
   });
 });

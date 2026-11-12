@@ -2,7 +2,15 @@ import { randomBytes } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { CLIENT_IP_HEADER, INTERNAL_KEY_HEADER, createRateLimiter } from "./rateLimit";
+import {
+  CLIENT_IP_HEADER,
+  GLOBAL_USER_LIMIT,
+  INTERNAL_KEY_HEADER,
+  INTERNAL_RENDER_KEY,
+  INTERNAL_RENDER_LIMIT,
+  clientKey,
+  createRateLimiter,
+} from "./rateLimit";
 
 // CAO-1: server Next gọi API thay trình duyệt nên req.ip là IP server Next.
 // API chỉ đếm theo x-client-ip khi x-internal-key đúng; ngược lại đếm theo req.ip.
@@ -11,12 +19,18 @@ import { CLIENT_IP_HEADER, INTERNAL_KEY_HEADER, createRateLimiter } from "./rate
 const INTERNAL_KEY = randomBytes(32).toString("hex");
 const WRONG_KEY = randomBytes(32).toString("hex");
 
-const appWith = (internalApiKey: string | undefined, limit = 1) => {
+const appWith = (internalApiKey: string | undefined, limit = 1, internalRenderLimit?: number) => {
   const app = express();
   app.set("trust proxy", 0);
   app.get(
     "/ok",
-    createRateLimiter({ windowMs: 60_000, limit, message: "x", internalApiKey }),
+    createRateLimiter({
+      windowMs: 60_000,
+      limit,
+      message: "x",
+      internalApiKey,
+      internalRenderLimit,
+    }),
     (_q, s) => {
       s.json({ ok: true });
     },
@@ -74,4 +88,80 @@ describe("rate limit theo IP người dùng do server Next chuyển tiếp (CAO-
       expect((await call(app)).status).toBe(429);
     },
   );
+});
+
+// ADR-0006, design venue-browse 2.8 (TC-009): request render của server Next (trang ISR, sitemap)
+// gửi khoá nội bộ nhưng không gửi IP người dùng → khoá đếm "internal-render", hạn mức riêng.
+describe("hạn mức internal-render (TC-009)", () => {
+  const keyOf = (
+    headers: Record<string, string>,
+    { apiKey }: { apiKey: string | undefined } = { apiKey: INTERNAL_KEY },
+  ) => {
+    let key = "";
+    const app = express();
+    app.set("trust proxy", 0);
+    app.get("/k", (req, res) => {
+      key = clientKey(req, apiKey);
+      res.end();
+    });
+    return request(app)
+      .get("/k")
+      .set(headers)
+      .then(() => key);
+  };
+
+  it("hạn mức sản phẩm: 300 / 15 phút theo IP, 3000 cho internal-render", () => {
+    expect(GLOBAL_USER_LIMIT).toBe(300);
+    expect(INTERNAL_RENDER_LIMIT).toBe(3000);
+  });
+
+  it("chọn khoá đếm theo khoá nội bộ và x-client-ip", async () => {
+    const ok = { [INTERNAL_KEY_HEADER]: INTERNAL_KEY };
+    const wrong = { [INTERNAL_KEY_HEADER]: WRONG_KEY };
+    const ip = { [CLIENT_IP_HEADER]: "1.2.3.4" };
+    expect(await keyOf(ok)).toBe(INTERNAL_RENDER_KEY);
+    const reqIp = await keyOf({});
+    expect(reqIp).not.toBe(INTERNAL_RENDER_KEY);
+    expect(await keyOf(wrong)).toBe(reqIp);
+    expect(await keyOf({ ...ok, ...ip })).toBe("1.2.3.4");
+    expect(await keyOf(ip)).toBe(reqIp); // không khoá: IP giả bị bỏ qua
+    expect(await keyOf(ok, { apiKey: undefined })).toBe(reqIp); // API chưa cấu hình INTERNAL_API_KEY
+  });
+
+  it("request thứ 301 của internal-render không bị chặn; thứ 301 theo IP thường bị 429", async () => {
+    const app = appWith(INTERNAL_KEY, GLOBAL_USER_LIMIT, INTERNAL_RENDER_LIMIT);
+    const internal = { [INTERNAL_KEY_HEADER]: INTERNAL_KEY };
+    const user = { [INTERNAL_KEY_HEADER]: INTERNAL_KEY, [CLIENT_IP_HEADER]: "1.2.3.4" };
+    const agent = request.agent(app);
+    for (let i = 0; i < GLOBAL_USER_LIMIT; i++) {
+      expect((await agent.get("/ok").set(internal)).status).toBe(200);
+      expect((await agent.get("/ok").set(user)).status).toBe(200);
+    }
+    expect((await agent.get("/ok").set(internal)).status).toBe(200);
+    const blocked = await agent.get("/ok").set(user);
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe("TOO_MANY_REQUESTS");
+  });
+
+  it("internal-render cũng bị chặn khi vượt hạn mức riêng (khoá lộ vẫn hữu hạn)", async () => {
+    const app = appWith(INTERNAL_KEY, 1, 3);
+    const internal = { [INTERNAL_KEY_HEADER]: INTERNAL_KEY };
+    for (let i = 0; i < 3; i++) expect((await call(app, internal)).status).toBe(200);
+    expect((await call(app, internal)).status).toBe(429);
+  });
+
+  it("khoá sai + không IP → đếm theo req.ip với hạn mức thường", async () => {
+    const app = appWith(INTERNAL_KEY, 1, 3);
+    const wrong = { [INTERNAL_KEY_HEADER]: WRONG_KEY };
+    expect((await call(app, wrong)).status).toBe(200);
+    expect((await call(app, wrong)).status).toBe(429);
+  });
+
+  it("response 429 có Cache-Control: no-store (Q-QA-11)", async () => {
+    const app = appWith(INTERNAL_KEY);
+    await call(app);
+    const res = await call(app);
+    expect(res.status).toBe(429);
+    expect(res.headers["cache-control"]).toBe("no-store");
+  });
 });

@@ -4,7 +4,7 @@ import { cache } from "react";
 import { isCurrentUser, type CurrentUser } from "@/features/auth/types";
 import { ApiError, TOO_MANY_REQUESTS } from "./api";
 import { resolveApiUrl } from "./env-config";
-import { internalApiHeaders } from "./internal-api";
+import { browserProxyHeaders } from "./internal-api";
 import { ACCESS_TOKEN_COOKIE } from "./session-cookie";
 
 // Chỉ dùng ở server (layout, page). Trình duyệt gọi /api/auth/me qua hook useMe.
@@ -27,8 +27,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       // Chỉ chuyển tiếp cookie phiên, không gửi kèm cookie khác của trình duyệt.
       cookie: `${ACCESS_TOKEN_COOKIE}=${token}`,
       accept: "application/json",
-      // Khoá nội bộ + IP người dùng để API đếm rate limit đúng người (CAO-1)
-      ...internalApiHeaders(await headers()),
+      // Khoá nội bộ + IP người dùng để API đếm rate limit đúng người (CAO-1). Đây là request của
+      // trình duyệt: không biết IP thì không gửi khoá (TH-1, không lọt vào hạn mức internal-render).
+      ...browserProxyHeaders(await headers()),
     },
     cache: "no-store",
   });

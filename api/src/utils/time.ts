@@ -41,3 +41,55 @@ export const hhmmToMinutes = (hhmm: string): number => {
 
 export const diffMinutes = (start: Date, end: Date): number =>
   Math.round((end.getTime() - start.getTime()) / 60_000);
+
+// ----- Ngày theo lịch Việt Nam dạng chuỗi "yyyy-MM-dd" (design venue-browse 2.1) -----
+// Mọi phép tính dùng Date.UTC / getUTC*, không phụ thuộc múi giờ của máy chạy (TZ).
+
+const VN_OFFSET_MS = VN_OFFSET_MINUTES * 60_000;
+const DATE_STRING_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const parseDateString = (date: string): { y: number; m: number; d: number } => {
+  const match = DATE_STRING_PATTERN.exec(date);
+  if (!match) throw new Error(`Ngày không đúng định dạng yyyy-MM-dd: ${date}`);
+  return { y: Number(match[1]), m: Number(match[2]), d: Number(match[3]) };
+};
+
+// Date.UTC hiểu năm 0–99 là 1900–1999; đặt lại năm để khứ hồi đúng với mọi năm 4 chữ số.
+const utcMidnight = (y: number, m: number, d: number): Date => {
+  const date = new Date(Date.UTC(2000, m - 1, d));
+  date.setUTCFullYear(y);
+  return date;
+};
+
+// 2026-11-11T17:10:00Z (00:10 giờ VN ngày 12/11) → "2026-11-12".
+export const vietnamDateString = (at: Date): string =>
+  new Date(at.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+
+// ("2026-11-25", 13) → "2026-12-08". Số âm lùi ngày.
+export const addDaysToDateString = (date: string, days: number): string => {
+  const { y, m, d } = parseDateString(date);
+  const result = utcMidnight(y, m, d);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().slice(0, 10);
+};
+
+// 00:00 giờ VN của ngày đó, dạng UTC: "2026-11-12" → 2026-11-11T17:00:00.000Z.
+export const vietnamDayStartUtc = (date: string): Date => {
+  const { y, m, d } = parseDateString(date);
+  return new Date(utcMidnight(y, m, d).getTime() - VN_OFFSET_MS);
+};
+
+// 0 = Chủ nhật … 6 = Thứ 7 (cùng quy ước với price_rules.day_of_week).
+export const dayOfWeekOfDateString = (date: string): number => {
+  const { y, m, d } = parseDateString(date);
+  return utcMidnight(y, m, d).getUTCDay();
+};
+
+// Đúng định dạng và là ngày có thật: "2026-02-30", "2026-13-01" → false; "2028-02-29" → true.
+export const isRealDateString = (date: string): boolean => {
+  const match = DATE_STRING_PATTERN.exec(date);
+  if (!match) return false;
+  const { y, m, d } = parseDateString(date);
+  const back = utcMidnight(y, m, d);
+  return back.getUTCFullYear() === y && back.getUTCMonth() === m - 1 && back.getUTCDate() === d;
+};

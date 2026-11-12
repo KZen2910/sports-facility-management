@@ -109,3 +109,24 @@ const integerFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits:
 export function formatInteger(value: number): string {
   return Number.isFinite(value) ? integerFormatter.format(value) : "";
 }
+
+const DATE_STRING = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Ngày dạng chuỗi "yyyy-MM-dd" (đã là ngày Việt Nam, từ API) → "dd/MM/yyyy". Tách chuỗi, không qua
+ * Date để khỏi lệch múi giờ (design venue-browse 4.3). Sai định dạng → "—".
+ */
+export function formatDateString(date: string): string {
+  const match = DATE_STRING.exec(date);
+  if (!match) return EMPTY_VALUE;
+  const [, year, month, day] = match;
+  return `${day}/${month}/${year}`;
+}
+
+/** Ngày dạng chuỗi "yyyy-MM-dd" (ngày Việt Nam) → "dd/MM" (dải ngày, ô chọn ngày). Sai định dạng → "—". */
+export function formatDayMonthString(date: string): string {
+  const match = DATE_STRING.exec(date);
+  if (!match) return EMPTY_VALUE;
+  const [, , month, day] = match;
+  return `${day}/${month}`;
+}

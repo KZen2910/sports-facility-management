@@ -146,6 +146,19 @@ describe("getCurrentUser", () => {
     expect(sent.get(CLIENT_IP_HEADER)).toBe("203.0.113.7");
   });
 
+  it("TH-1 / TB-1 vòng 2: có khoá nhưng request không có IP → không gửi khoá (không lọt hạn mức internal-render)", async () => {
+    vi.stubEnv("INTERNAL_API_KEY", randomBytes(32).toString("hex"));
+    cookieStore.set("access_token", "tok");
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: USERS.CUSTOMER }));
+    vi.resetModules();
+    const { getCurrentUser } = await import("@/lib/auth");
+
+    await getCurrentUser();
+    const sent = new Headers(fetchMock.mock.calls[0][1]?.headers);
+    expect(sent.has(INTERNAL_KEY_HEADER)).toBe(false);
+    expect(sent.has(CLIENT_IP_HEADER)).toBe(false);
+  });
+
   it("CAO-1: không có INTERNAL_API_KEY → không gửi khoá, không gửi IP", async () => {
     vi.stubEnv("INTERNAL_API_KEY", "");
     cookieStore.set("access_token", "tok");

@@ -2,6 +2,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   EMPTY_VALUE,
   formatDate,
+  formatDateString,
+  formatDayMonthString,
   formatDateTime,
   formatInteger,
   formatOpeningHours,
@@ -112,5 +114,38 @@ describe("formatInteger", () => {
     expect(formatInteger(300000)).toBe("300.000");
     expect(formatInteger(10000)).toBe("10.000");
     expect(formatInteger(Number.NaN)).toBe("");
+  });
+});
+
+// TC-120 / design venue-browse 4.3 (dòng "Còn trống 18:00 – 19:00, 12/11/2026")
+describe("formatDateString", () => {
+  it("yyyy-MM-dd → dd/MM/yyyy, không phụ thuộc múi giờ máy", () => {
+    expect(formatDateString("2026-11-12")).toBe("12/11/2026");
+    expect(formatDateString("2027-01-01")).toBe("01/01/2027");
+  });
+
+  it("sai định dạng → ký tự trống", () => {
+    expect(formatDateString("12/11/2026")).toBe(EMPTY_VALUE);
+    expect(formatDateString("")).toBe(EMPTY_VALUE);
+  });
+});
+
+describe("formatDayMonthString", () => {
+  it("yyyy-MM-dd → dd/MM", () => {
+    expect(formatDayMonthString("2026-11-09")).toBe("09/11");
+    expect(formatDayMonthString("2027-01-31")).toBe("31/01");
+  });
+
+  it("sai định dạng → ký tự trống", () => {
+    expect(formatDayMonthString("09/11")).toBe(EMPTY_VALUE);
+    expect(formatDayMonthString("")).toBe(EMPTY_VALUE);
+  });
+});
+
+describe("TC-120 định dạng trang tra cứu", () => {
+  it("giá giờ và giờ mở cửa", () => {
+    expect(formatPricePerHour("120000")).toBe(`120.000${NBSP}₫/giờ`);
+    expect(formatOpeningHours("06:00", "23:00")).toBe("06:00 – 23:00");
+    expect(formatOpeningHours("05:30", "24:00")).toBe("05:30 – 24:00");
   });
 });
