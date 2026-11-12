@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_INT_ID } from "../../lib/commonSchemas";
+import { COMMON_MESSAGES, positiveIntId } from "../../lib/commonSchemas";
 import { SLOT_MINUTES } from "../browse/browse.calc";
 import { MAX_DAYS_AHEAD } from "../browse/browse.schema";
 
@@ -14,7 +14,7 @@ export const UPCOMING_BOOKING_LIMIT = 10;
 export { MAX_DAYS_AHEAD, SLOT_MINUTES };
 
 export const BOOKING_MESSAGES = {
-  idInvalid: "Mã không hợp lệ",
+  idInvalid: COMMON_MESSAGES.idInvalid,
   instantInvalid: "Thời điểm không hợp lệ (cần ISO 8601 có múi giờ)",
   endAfterStart: "Giờ kết thúc phải sau giờ bắt đầu",
   slotMark: "Chỉ đặt theo mốc 30 phút (ví dụ 18:00, 18:30)",
@@ -26,28 +26,6 @@ export const BOOKING_MESSAGES = {
 const isoInstant = z.iso
   .datetime({ offset: true, error: BOOKING_MESSAGES.instantInvalid })
   .transform((s) => new Date(s));
-
-// [Q-QA-04] KHÔNG dùng z.coerce.number() (nó đổi true → 1, [5] → 5, "0x10" → 16, "1e1" → 10,
-// " 5 " → 5). Chỉ nhận số nguyên dương hoặc chuỗi chỉ gồm chữ số; body "5" vẫn nhận (cùng schema
-// với query / params). Vượt INT của MySQL → 400, không để Prisma báo lỗi 500.
-export const positiveIntId = z
-  .union(
-    [
-      z.number(),
-      z
-        .string()
-        .regex(/^\d+$/)
-        .transform((s) => Number(s)),
-    ],
-    { error: BOOKING_MESSAGES.idInvalid },
-  )
-  .pipe(
-    z
-      .number()
-      .int(BOOKING_MESSAGES.idInvalid)
-      .positive(BOOKING_MESSAGES.idInvalid)
-      .max(MAX_INT_ID, BOOKING_MESSAGES.idInvalid),
-  );
 
 const SLOT_MS = SLOT_MINUTES * 60_000;
 
@@ -94,10 +72,6 @@ export const createBookingSchema = z
   })
   .superRefine(checkSlot);
 
-// GET /api/courts/:id/booking-context
-export const courtIdParamSchema = z.object({ id: positiveIntId });
-
 export type BookingSlotInput = z.infer<typeof bookingSlotSchema>;
 export type QuoteQuery = z.infer<typeof quoteQuerySchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
-export type CourtIdParam = z.infer<typeof courtIdParamSchema>;

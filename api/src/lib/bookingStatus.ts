@@ -1,0 +1,10 @@
+import { BookingStatus } from "../generated/prisma/enums";
+
+// Đơn còn giữ chỗ (đơn CANCELLED không tính). Một định nghĩa "đã có người đặt" dùng chung cho lọc
+// giờ trống ở danh sách cụm, lưới giờ (venue-browse 2.4, 2.6) và kiểm trùng / đếm giới hạn 10 đơn
+// khi đặt sân (booking 2.3).
+export const HOLDING_STATUSES = [
+  BookingStatus.PENDING,
+  BookingStatus.CONFIRMED,
+  BookingStatus.CHECKED_IN,
+];

@@ -1,18 +1,15 @@
-import { type RequestHandler, Router } from "express";
+import { Router } from "express";
+import { courtIdParamSchema } from "../../lib/commonSchemas";
+import { noStore } from "../../lib/http";
 import { validate } from "../../middlewares/validate";
-import { courtIdParamSchema } from "../bookings/booking.schema";
 import * as controller from "./browse.controller";
 import { availabilityQuery, listVenuesQuery, slugParamSchema } from "./browse.schema";
 
 // Route tra cứu công khai (design venue-browse 2): chỉ GET, không requireAuth (BR-01), không đọc
 // cookie. Mount ở /api/sports, /api/venues, /api/sitemap – khác tiền tố /api/admin/*, /api/auth/*.
 
-// Đặt ĐẦU mỗi router: mọi response (kể cả 400 từ validate, 404 / 500 qua errorHandler) mặc định
-// không được cache; chỉ response 200 mới được controller ghi đè (Q-QA-11).
-const noStore: RequestHandler = (_req, res, next) => {
-  res.set("Cache-Control", controller.NO_STORE);
-  next();
-};
+// noStore (lib/http) đặt ĐẦU mỗi router: mọi response (kể cả 400 từ validate, 404 / 500 qua
+// errorHandler) mặc định không được cache; chỉ response 200 mới được controller ghi đè (Q-QA-11).
 
 // GET /api/sports
 export const publicSportRouter = Router();

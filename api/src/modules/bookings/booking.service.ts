@@ -1,10 +1,10 @@
 import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
+import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { AppError, conflict, notFound, unprocessable } from "../../lib/errors";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
 import { diffMinutes } from "../../utils/time";
-import { HOLDING_STATUSES } from "../browse/browse.service";
 import { isBookable } from "../courts/court.policy";
 import type { PriceBreakdownItem } from "../pricing/pricing.calc";
 import { quoteBookingPriceDetail } from "../pricing/pricing.service";

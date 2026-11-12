@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { unauthorized } from "../../lib/errors";
-import { NO_STORE, sendJson } from "../browse/browse.controller";
+import { NO_STORE, sendJson } from "../../lib/http";
 import type { CreateBookingInput, QuoteQuery } from "./booking.schema";
 import * as bookingService from "./booking.service";
 

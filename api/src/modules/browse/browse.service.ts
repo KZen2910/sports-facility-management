@@ -1,5 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { BookingStatus } from "../../generated/prisma/enums";
+import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { courtNotFound, venueNotFound } from "../../lib/errors";
 import { escapeLike } from "../../lib/like";
 import { prisma } from "../../lib/prisma";
@@ -35,14 +35,6 @@ export const AVAILABILITY_FILTER_MINUTES = 60;
 export const MAX_SITEMAP_VENUES = 5000;
 
 const MINUTE_MS = 60_000;
-
-// Đơn còn giữ chỗ (đơn CANCELLED không tính, BR-09). Dùng chung cho lọc giờ trống ở danh sách
-// (2.4) và lưới giờ (2.6) để hai nơi luôn cùng một định nghĩa "đã có người đặt".
-export const HOLDING_STATUSES = [
-  BookingStatus.PENDING,
-  BookingStatus.CONFIRMED,
-  BookingStatus.CHECKED_IN,
-];
 
 // BR-02. Sân con hiển thị = sân con, môn đang hoạt động (cụm kiểm ở câu ngoài). Dùng ở MỌI câu.
 export const visibleCourtWhere = (sportId?: number): Prisma.CourtWhereInput => ({

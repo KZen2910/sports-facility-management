@@ -6,10 +6,10 @@ import {
   MIN_DURATION_MINUTES,
   SLOT_MINUTES,
   UPCOMING_BOOKING_LIMIT,
-  courtIdParamSchema,
   createBookingSchema,
   quoteQuerySchema,
 } from "./booking.schema";
+import { courtIdParamSchema } from "../../lib/commonSchemas";
 
 // Schema Zod của đặt sân và báo giá (design booking 2.1): booking TC-004..TC-007, TC-104.
 // "Ngày mai 18:00–19:00 giờ VN" = 11:00Z–12:00Z 13/11/2026.
