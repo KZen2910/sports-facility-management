@@ -17,8 +17,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong | 2026-11-11; BE-1..BE-12, commit 1b01b71..a35f5ca; không migration; api lint + typecheck + 949/949 test pass; seed chạy 2 lần trên DB dev |
 | 6 | Frontend | Xong | 2026-11-11; FE-1..FE-11, commit dc29bd4..24e987d; web lint + typecheck + 849 test + build (API tắt) pass, /venues/[slug] ISR; Figma hết lượt (Starter) nên dựng theo ui-design.md, chưa đối chiếu frame; FE-12 Lighthouse để QA |
 | 7 | QA – chạy test | Xong (có bug) | 2026-11-11; 94 TC: 87 Pass, 3 Fail (TC-137, TC-155, TC-169), 4 còn phần thủ công; BUG-01..03 Trung bình, BUG-04..06 Thấp (`test-cases.md`); api 949/949, web 849/849, build pass. Lighthouse Mobile (CLI headless): `/` 84 / 96 / 96 / 100, Bình Minh 91 / 95 / 96 / 100; Desktop: `/` 99 / 96 / 96 / 100, Bình Minh 100 / 96 / 96 / 100 |
-| 8 | Review code + bảo mật | Chưa làm | |
-| 9 | Nghiệm thu | Chưa làm | |
+| 8 | Review code + bảo mật | Xong | Code review: 1 Phải sửa (tab sân con aria-controls) + Nên sửa + gợi ý đã sửa. Bảo mật vòng 1: TB-1, TH-1..3 đã sửa; vòng 2: TB-1 sót, TB-3, TB-4, TH-3 đã sửa (55c574f, 3c520df, 43bd4f2, 4598786), TB-2 cache 404 ghi giới hạn 5.1. Lighthouse Mobile: / 94–96/100/96/100, Bình Minh 98–99/100/96/100. PM kiểm 2026-11-12: api lint + typecheck + 952/952, web lint + typecheck + 887/887 + build (API tắt, /venues/[slug] ISR) pass |
+| 9 | Nghiệm thu | Chờ chủ dự án | Figma hết lượt khi FE: chủ dự án so giao diện lúc nghiệm thu (cách 3) |
 | 10 | Pull Request | Chưa làm | |
 
 ## Đồng bộ công cụ
