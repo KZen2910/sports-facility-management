@@ -1,6 +1,7 @@
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
+import type { Prisma } from "../../generated/prisma/client";
 import { Role } from "../../generated/prisma/enums";
 import { LOCK_WAIT_TIMEOUT_SECONDS, prisma } from "../../lib/prisma";
 import { getDeadlockRetryCount, resetDeadlockRetryCount } from "../../lib/transaction";
@@ -18,7 +19,7 @@ import {
   singleCourtVenue,
 } from "../../../test/bookingFixtures";
 import { ensureTestDatabase } from "../../../test/db";
-import { deferred, putDay } from "../../../test/pricingFixtures";
+import { deferred, putDay, sleep } from "../../../test/pricingFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 
 // Đặt sân đồng thời (test-cases booking mục 5–6: TC-052, TC-060..TC-072; AC-05.x, ADR-0001,
@@ -27,6 +28,8 @@ import { cleanupVenueData } from "../../../test/venueFixtures";
 // deadlock – TL-11). Cần MySQL test.
 
 const ROUNDS = 10;
+// Ca tất định không phụ thuộc may rủi nên ít vòng hơn
+const DETERMINISTIC_ROUNDS = 3;
 const post = postBookingBody;
 const statuses = (results: request.Response[]) => results.map((r) => r.status).sort();
 const codeOf = (res: request.Response): string | undefined => res.body?.error?.code;
@@ -62,6 +65,53 @@ afterAll(async () => {
   }
 });
 
+// --- Giữ khoá và chờ request xếp hàng (test tất định) -----------------------------------------
+
+// Transaction test giữ một khoá dòng cho tới khi được nhả (`release`).
+const hold = async (lockSql: (tx: Prisma.TransactionClient) => Promise<unknown>) => {
+  const held = deferred();
+  const release = deferred();
+  const holder = prisma.$transaction(
+    async (tx) => {
+      await lockSql(tx);
+      held.resolve();
+      await release.promise;
+    },
+    { timeout: 20_000 },
+  );
+  await held.promise;
+  // Gọi nhiều lần vô hại (nhả trong thân test và lần nữa trong finally)
+  return {
+    release: async () => {
+      release.resolve();
+      await holder;
+    },
+  };
+};
+
+// Số transaction InnoDB đang đứng chờ khoá dòng (trx_state = 'LOCK WAIT'). DB test chỉ có file này
+// chạy (fileParallelism: false) nên mọi transaction đang chờ là request của test.
+const lockWaitCount = async (): Promise<number> => {
+  const rows = await prisma.$queryRaw<{ n: bigint | number }[]>`
+    SELECT COUNT(*) AS n FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'`;
+  return Number(rows[0]?.n ?? 0);
+};
+
+// Poll tới khi đúng `expected` transaction đang chờ khoá. Hạn chờ nhỏ hơn hẳn
+// LOCK_WAIT_TIMEOUT_SECONDS để request chưa bị MySQL huỷ (1205) lúc test nhả khoá.
+// Khoảng giữa hai lần poll. Đo trên Windows: poll 20 ms liên tục làm request supertest không chen
+// được vào vòng sự kiện (cả 3 giây không thấy transaction nào chờ); 100 ms ổn định.
+const POLL_MS = 100;
+const waitForLockWaits = async (expected: number, timeoutMs = 3_000): Promise<number> => {
+  const deadline = performance.now() + timeoutMs;
+  let n = await lockWaitCount();
+  while (n < expected && performance.now() < deadline) {
+    await sleep(POLL_MS);
+    n = await lockWaitCount();
+  }
+  return n;
+};
+
 describe("Đồng thời: cùng sân (ADR-0001)", () => {
   it(`TC-060: 2 khách cùng sân cùng giờ → [201, 409 BOOKING_CONFLICT], DB 1 đơn (${ROUNDS} vòng)`, async () => {
     for (let i = 0; i < ROUNDS; i++) {
@@ -84,6 +134,36 @@ describe("Đồng thời: cùng sân (ADR-0001)", () => {
       expect(rows[0]!.userId).toBe(winner.user.id);
     }
   });
+
+  // Tất định (review Nên sửa 2): không trông vào việc Promise.all "may mắn" chạy chồng nhau. Test giữ
+  // khoá dòng sân, đợi tới khi CẢ HAI request đang đứng chờ đúng khoá đó (innodb_trx LOCK WAIT), rồi
+  // mới nhả: chắc chắn hai transaction cùng có mặt ở câu khoá. Bỏ `FOR UPDATE OF c` → request không
+  // chờ, phép đợi không thấy 2 transaction chờ khoá → test đỏ (mutation test, design 5).
+  it(`TC-060b: giữ khoá sân, 2 request cùng chờ rồi nhả → [201, 409 BOOKING_CONFLICT] (${DETERMINISTIC_ROUNDS} vòng)`, async () => {
+    for (let i = 0; i < DETERMINISTIC_ROUNDS; i++) {
+      const { court } = await singleCourtVenue();
+      const [ka, kb] = [await createCustomer(), await createCustomer()];
+      const body = bookingBody(court.id, TOMORROW, "18:00");
+      const lock = await hold(
+        (tx) => tx.$queryRaw`SELECT id FROM courts WHERE id = ${court.id} FOR UPDATE`,
+      );
+      let results: request.Response[];
+      let waiting = 0;
+      try {
+        // Promise.all gọi .then() của supertest → request được gửi ngay, chưa cần await
+        const pending = Promise.all([post(ka.cookie, body), post(kb.cookie, body)]);
+        waiting = await waitForLockWaits(2);
+        await lock.release();
+        results = await pending;
+      } finally {
+        await lock.release();
+      }
+      expect(waiting).toBe(2);
+      expect(statuses(results)).toEqual([201, 409]);
+      expect(codeOf(results.find((r) => r.status === 409)!)).toBe("BOOKING_CONFLICT");
+      expect(await countBookings({ courtId: court.id })).toBe(1);
+    }
+  }, 30_000);
 
   it(`TC-061: chồng một phần 18:00–19:30 / 19:00–20:00 → đúng 1 thành công (${ROUNDS} vòng)`, async () => {
     for (let i = 0; i < ROUNDS; i++) {
@@ -161,9 +241,10 @@ describe("Đồng thời: cùng sân (ADR-0001)", () => {
       const cookies = [];
       for (let k = 0; k < 5; k++) cookies.push((await createCustomer()).cookie);
       const body = bookingBody(court.id, TOMORROW, "18:00");
-      const started = performance.now();
       const results = await Promise.all(cookies.map((c) => post(c, body)));
-      expect(performance.now() - started).toBeLessThan(5_000);
+      // Gợi ý 14: không đo thời gian (máy CI chậm làm test chập chờn); chỉ cần không ai phải chờ
+      // khoá quá hạn (503 SERVER_BUSY) và không lỗi 500
+      expectNo500(results);
       expect(statuses(results)).toEqual([201, 409, 409, 409, 409]);
       for (const r of results.filter((x) => x.status === 409)) {
         expect(codeOf(r)).toBe("BOOKING_CONFLICT");
@@ -189,6 +270,39 @@ describe("Đồng thời: giới hạn 10 đơn với khoá khách (ADR-0007)", 
       expect(await countBookings({ userId: ka.user.id, startAt: { gt: NOW } })).toBe(10);
     }
   });
+
+  // Tất định (review Nên sửa 2): khách có 9 đơn, test giữ khoá dòng users của khách; 2 request ở 2
+  // sân khác nhau đã khoá được sân của mình và cùng đứng chờ khoá khách → nhả. Dời câu khoá users
+  // xuống sau câu đọc thường đầu tiên → snapshot của request thứ hai tạo TRƯỚC khi request thứ nhất
+  // commit, phép đếm vẫn thấy 9 → 11 đơn, [201, 201] → test đỏ (mutation test, design 5).
+  it(`TC-066b: giữ khoá khách 9 đơn, 2 request 2 sân cùng chờ rồi nhả → [201, 422], đúng 10 đơn (${DETERMINISTIC_ROUNDS} vòng)`, async () => {
+    for (let i = 0; i < DETERMINISTIC_ROUNDS; i++) {
+      const ka = await createCustomer();
+      await seedUpcoming(ka.user.id, 9);
+      const x = await singleCourtVenue();
+      const y = await singleCourtVenue();
+      const lock = await hold(
+        (tx) => tx.$queryRaw`SELECT id FROM users WHERE id = ${ka.user.id} FOR UPDATE`,
+      );
+      let results: request.Response[];
+      let waiting = 0;
+      try {
+        const pending = Promise.all([
+          post(ka.cookie, bookingBody(x.court.id, TOMORROW, "18:00")),
+          post(ka.cookie, bookingBody(y.court.id, TOMORROW, "18:00")),
+        ]);
+        waiting = await waitForLockWaits(2);
+        await lock.release();
+        results = await pending;
+      } finally {
+        await lock.release();
+      }
+      expect(waiting).toBe(2);
+      expect(statuses(results)).toEqual([201, 422]);
+      expect(codeOf(results.find((r) => r.status === 422)!)).toBe("BOOKING_LIMIT_REACHED");
+      expect(await countBookings({ userId: ka.user.id, startAt: { gt: NOW } })).toBe(10);
+    }
+  }, 30_000);
 
   it(`TC-067: 8 đơn + 2 song song → cả hai 201; 2 khách 9 đơn mỗi người không chặn nhau (${ROUNDS} vòng)`, async () => {
     for (let i = 0; i < ROUNDS; i++) {
@@ -274,29 +388,6 @@ describe("Đồng thời với thao tác của Quản lý", () => {
 });
 
 describe(`Chờ khoá quá ${LOCK_WAIT_TIMEOUT_SECONDS} giây → 503 SERVER_BUSY (TC-052)`, () => {
-  // Transaction test giữ một khoá cho tới khi được nhả
-  const hold = async (
-    lockSql: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<unknown>,
-  ) => {
-    const held = deferred();
-    const release = deferred();
-    const holder = prisma.$transaction(
-      async (tx) => {
-        await lockSql(tx);
-        held.resolve();
-        await release.promise;
-      },
-      { timeout: 20_000 },
-    );
-    await held.promise;
-    return {
-      release: async () => {
-        release.resolve();
-        await holder;
-      },
-    };
-  };
-
   const expectBusy = async (courtId: number, cookie: string) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
