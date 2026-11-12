@@ -91,7 +91,7 @@ function Body({ state, date, courtLabel, oldTotal }: Omit<Props, "children">) {
           <Separator />
           <ul className="flex flex-col gap-2 text-sm">
             {quote.breakdown.map((item) => (
-              <li key={`${item.start}-${item.end}`} className="flex justify-between gap-3">
+              <li key={`${item.start}-${item.end}`} className="flex justify-between gap-2">
                 <span className="text-muted-foreground">
                   {item.start} – {item.end} · {formatPricePerHour(item.pricePerHour)}
                 </span>

@@ -65,7 +65,7 @@ export function ConfirmButton({
       onClick={() => {
         if (!disabled && request) onConfirm(request);
       }}
-      className={cn("h-12 text-base", className)}
+      className={cn("h-12", className)}
     >
       {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
       {pending ? "Đang đặt sân…" : LABEL[mode]}

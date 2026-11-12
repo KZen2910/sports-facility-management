@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Clock, MapPin } from "lucide-react";
 import { BackLink } from "@/components/layout/back-link";
 import { formatOpeningHours } from "@/lib/format";
+import { TOUCH_MIN } from "@/lib/touch";
+import { cn } from "@/lib/utils";
 import type { BookingContext } from "../types";
 
 // Đầu trang đặt sân (design booking 4.5, Figma venue-summary): link "‹ Về <cụm>" (cao 44px) trên h1
@@ -25,7 +27,10 @@ function VenueSummary({ venue }: { venue: BookingContext["venue"] }) {
     <div className="flex flex-col gap-2 text-sm text-muted-foreground lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6">
       <Link
         href={`/venues/${venue.slug}`}
-        className="w-fit rounded-sm text-base leading-6 font-semibold text-foreground underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className={cn(
+          "flex w-fit items-center rounded-sm text-base leading-6 font-semibold text-foreground underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          TOUCH_MIN,
+        )}
       >
         {venue.name}
       </Link>
