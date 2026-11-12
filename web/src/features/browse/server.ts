@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { ApiError, INVALID_RESPONSE, NETWORK_ERROR } from "@/lib/api";
 import { resolveApiUrl } from "@/lib/env-config";
-import { internalApiHeaders } from "@/lib/internal-api";
+import { browserProxyHeaders, internalApiHeaders } from "@/lib/internal-api";
 import { isVenueSlug } from "@/lib/validation/venue-rules";
 import { buildVenueSearch, PAGE_SIZE, type VenueSearch } from "./search-params";
 import type {
@@ -34,9 +34,13 @@ type ErrorBody = { error?: { code?: unknown; message?: unknown } };
  * lỗi của từng vùng bắt. Đọc API_URL lúc gọi (không lúc build).
  */
 export async function publicApiGet<T>(path: string, options: PublicApiOptions): Promise<T | null> {
-  const source = options.forwardClientIp ? await headers() : new Headers();
+  // Trang động (request của trình duyệt): khoá + IP, không biết IP thì không gửi khoá (TH-1).
+  // Trang ISR / sitemap (render server, không đọc headers()): chỉ khoá → hạn mức internal-render.
+  const internal = options.forwardClientIp
+    ? browserProxyHeaders(await headers())
+    : internalApiHeaders(new Headers());
   const init: RequestInit & { next?: { revalidate: number; tags?: string[] } } = {
-    headers: { accept: "application/json", ...internalApiHeaders(source) },
+    headers: { accept: "application/json", ...internal },
     ...(options.revalidate === false
       ? { cache: "no-store" }
       : { next: { revalidate: options.revalidate, ...(options.tags && { tags: options.tags }) } }),

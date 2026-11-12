@@ -109,6 +109,33 @@ describe("publicApiGet", () => {
   });
 });
 
+describe("TH-1 / TB-1 vòng 2: request trình duyệt không có IP", () => {
+  it("forwardClientIp true, không có x-forwarded-for / x-real-ip → không gửi khoá, không gửi IP", async () => {
+    const { publicApiGet } = await load();
+    headersMock.mockResolvedValue(new Headers());
+    fetchMock.mockResolvedValue(json(200, {}));
+    await publicApiGet("/x", { revalidate: false, forwardClientIp: true });
+    expect(sentHeaders()).not.toHaveProperty("x-internal-key");
+    expect(sentHeaders()).not.toHaveProperty("x-client-ip");
+  });
+
+  it("searchVenues khi không biết IP → không gửi khoá", async () => {
+    const server = await load();
+    headersMock.mockResolvedValue(new Headers({ "x-forwarded-for": " " }));
+    fetchMock.mockResolvedValue(json(200, { data: [], meta: { page: 1 } }));
+    await server.searchVenues({ page: 1 });
+    expect(sentHeaders()).not.toHaveProperty("x-internal-key");
+  });
+
+  it("ISR / sitemap (forwardClientIp false) vẫn gửi khoá không kèm IP", async () => {
+    const server = await load();
+    fetchMock.mockResolvedValue(json(200, { data: [] }));
+    await server.getSitemapVenues();
+    expect(sentHeaders()["x-internal-key"]).toBe(KEY);
+    expect(sentHeaders()).not.toHaveProperty("x-client-ip");
+  });
+});
+
 describe("các hàm lấy dữ liệu", () => {
   it("getSports / getFeaturedVenues / getVenue / getSitemapVenues không gửi IP, không gọi headers()", async () => {
     const server = await load();
