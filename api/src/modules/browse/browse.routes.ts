@@ -1,5 +1,6 @@
 import { type RequestHandler, Router } from "express";
 import { validate } from "../../middlewares/validate";
+import { courtIdParamSchema } from "../bookings/booking.schema";
 import * as controller from "./browse.controller";
 import { availabilityQuery, listVenuesQuery, slugParamSchema } from "./browse.schema";
 
@@ -34,3 +35,13 @@ publicVenueRouter.get(
 export const sitemapRouter = Router();
 sitemapRouter.use(noStore);
 sitemapRouter.get("/venues", controller.listSitemapVenues);
+
+// GET /api/courts/:id/booking-context (design booking 2.5) – khác tiền tố /api/admin/courts.
+// `:id` chỉ nhận số nguyên dương / chuỗi chữ số (positiveIntId): "1e1", "0x10" → 400.
+export const publicCourtRouter = Router();
+publicCourtRouter.use(noStore);
+publicCourtRouter.get(
+  "/:id/booking-context",
+  validate(courtIdParamSchema, "params"),
+  controller.getBookingContext,
+);

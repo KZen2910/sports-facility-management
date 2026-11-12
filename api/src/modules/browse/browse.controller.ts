@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import type { CourtIdParam } from "../bookings/booking.schema";
 import type { AvailabilityQuery, ListVenuesQuery, SlugParam } from "./browse.schema";
 import * as browseService from "./browse.service";
 
@@ -36,4 +37,10 @@ export const getAvailability = async (req: Request, res: Response) => {
 
 export const listSitemapVenues = async (_req: Request, res: Response) => {
   sendJson(res, await browseService.listSitemapVenues(), PUBLIC_CACHE);
+};
+
+// Ngữ cảnh trang đặt sân: không cache (sân có thể vừa bị ngừng; design booking 2.5)
+export const getBookingContext = async (req: Request, res: Response) => {
+  const { id } = req.validated?.params as CourtIdParam;
+  sendJson(res, await browseService.getBookingContext(id), NO_STORE);
 };

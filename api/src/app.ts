@@ -8,6 +8,7 @@ import { globalLimiter } from "./middlewares/rateLimit";
 import { authRouter } from "./modules/auth/auth.routes";
 import { bookingRouter } from "./modules/bookings/booking.routes";
 import {
+  publicCourtRouter,
   publicSportRouter,
   publicVenueRouter,
   sitemapRouter,
@@ -52,6 +53,8 @@ app.use("/api/admin/sports", adminSportRouter);
 // Tra cứu công khai (venue-browse): chỉ GET, không cần đăng nhập. Tiền tố khác /api/admin/*.
 app.use("/api/sports", publicSportRouter);
 app.use("/api/venues", publicVenueRouter);
+// Ngữ cảnh trang đặt sân (booking 2.5): công khai, chỉ GET
+app.use("/api/courts", publicCourtRouter);
 app.use("/api/sitemap", sitemapRouter);
 // Tuần 5: app.use("/api/tasks", taskRouter);
 
