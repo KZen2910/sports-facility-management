@@ -322,6 +322,23 @@ async function main() {
         },
       ],
     },
+    // Cụm ĐANG HOẠT ĐỘNG mở tới nửa đêm (booking Q15, TL-7): thử đặt 23:00–24:00 và bị từ chối
+    // khi qua nửa đêm (23:30–00:30 → OUTSIDE_OPENING_HOURS). Bảng giá phủ kín 06:00–24:00.
+    {
+      name: "Sân cầu lông Đêm Xanh",
+      slug: "san-cau-long-dem-xanh",
+      address: "Số 6 Đường Mẫu, Phường Demo",
+      description: "Sân cầu lông mở tới nửa đêm cho người đi làm về muộn.",
+      openTime: "06:00",
+      closeTime: "24:00",
+      courts: [
+        {
+          name: "Sân cầu lông 1",
+          sport: "Cầu lông",
+          price: { normal: 70_000, peak: 110_000, weekend: 110_000 },
+        },
+      ],
+    },
     // Cụm ngừng hoạt động, mở tới nửa đêm (24:00, ADR-0004): demo bộ lọc trạng thái
     {
       name: "Sân bóng Hoàng Hôn",
