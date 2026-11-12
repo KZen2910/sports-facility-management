@@ -15,7 +15,7 @@ afterEach(() => {
 const loadWithEnv = async (nodeEnv: string): Promise<typeof BookingRateLimitModule> => {
   vi.resetModules();
   vi.stubEnv("NODE_ENV", nodeEnv);
-  return import("./booking.rateLimit");
+  return vi.importActual<typeof BookingRateLimitModule>("./booking.rateLimit");
 };
 
 describe("BOOKING_LIMIT", () => {
