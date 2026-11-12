@@ -1,7 +1,7 @@
 # Thiết kế: Đặt sân một lần
 
 - **Slug:** `booking`
-- **Trạng thái:** Đã duyệt (2026-11-12; Q1–Q15 và TL-1..TL-13 chốt theo đề xuất)
+- **Trạng thái:** Đã duyệt (2026-11-12; Q1–Q15 và TL-1..TL-13 chốt theo đề xuất). Cập nhật 2026-11-12 theo Q-QA-01..11 (test-cases.md, chốt theo đề xuất QA) và quyết định Figma UI-1..3 (mục 9)
 - **Yêu cầu:** [requirements.md](requirements.md) (Q1–Q15 chưa duyệt; thiết kế theo **đề xuất mặc định**, chỗ ghi `[Qn]` phụ thuộc đề xuất đó)
 - **Google Doc:** không dùng
 - **Giao diện:** [ui-design.md](ui-design.md) (sau bước Figma) – **Đặt sân** (`/booking/new`) thuộc 5 màn hình chính cần Figma
@@ -30,20 +30,40 @@ Quy ước chung (giống các module trước):
 ```ts
 // Dùng chung cho POST và quote
 const isoInstant = z.iso.datetime({ offset: true }).transform((s) => new Date(s)); // thay z.coerce.date [TL-12]
+
+// [Q-QA-04] KHÔNG dùng z.coerce.number() (nó đổi true → 1, [5] → 5, "0x10" → 16, "1e1" → 10, " 5 " → 5).
+// Chỉ nhận số nguyên dương hoặc chuỗi chỉ gồm chữ số; body "5" vẫn nhận (cùng schema với query / params).
+export const positiveIntId = z
+  .union([z.number(), z.string().regex(/^\d+$/, "Mã không hợp lệ").transform(Number)])
+  .pipe(z.number().int().positive().max(MAX_INT_ID));
+
 export const bookingSlotSchema = z.object({
-  courtId: z.coerce.number().int().positive().max(MAX_INT_ID),   // coerce để dùng cho cả query
+  courtId: positiveIntId,
   startAt: isoInstant,
   endAt: isoInstant,
 }).refine(endAfterStart, { path: ["endAt"], message: "Giờ kết thúc phải sau giờ bắt đầu" })
-  .refine(on30MinuteMarks, { path: ["startAt"], message: "Chỉ đặt theo mốc 30 phút (ví dụ 18:00, 18:30)" });
+  // [Q-QA-03] kiểm CẢ startAt và endAt (BR-02): sai mốc → 400 tại field tương ứng
+  .refine((v) => on30MinuteMark(v.startAt), { path: ["startAt"], message: "Chỉ đặt theo mốc 30 phút (ví dụ 18:00, 18:30)" })
+  .refine((v) => on30MinuteMark(v.endAt), { path: ["endAt"], message: "Chỉ đặt theo mốc 30 phút (ví dụ 18:00, 18:30)" });
 
 export const createBookingSchema = bookingSlotSchema.and(z.object({
   // [Q8] Tổng khách đã thấy ở báo giá. Tuỳ chọn [TL-1]: thiếu → không kiểm (Postman, test cũ).
-  expectedPrice: z.string().regex(/^\d{1,12}$/, "Giá không hợp lệ").optional(),
+  // [Q-QA-05] Không số 0 ở đầu ("0300000" → 400), tối đa 12 chữ số. Service so bằng Decimal.equals, không so chuỗi.
+  expectedPrice: z.string().regex(/^(0|[1-9]\d{0,11})$/, "Giá không hợp lệ").optional(),
 }));
 export const quoteQuerySchema = bookingSlotSchema;          // validate(…, "query")
-export const courtIdParamSchema = z.object({ id: z.coerce.number().int().positive().max(MAX_INT_ID) });
+export const courtIdParamSchema = z.object({ id: positiveIntId });   // booking-context
 ```
+
+`on30MinuteMark(d)`: giây và mili giây bằng 0, phút UTC ∈ {0, 30} (VN là +07:00 nên mốc 30 phút VN trùng mốc UTC; `"…+05:45"` bị chặn đúng). Hệ quả phân loại thời lượng `[Q-QA-03]`:
+
+| Thời lượng | Kết quả |
+| --- | --- |
+| 59, 75, 241 phút (không phải bội 30) | `400 BAD_REQUEST` "Chỉ đặt theo mốc 30 phút…" ở field `endAt` (mốc `startAt` đúng) |
+| 30, 270, 300 phút (bội 30 ngoài 60–240) | `422 INVALID_DURATION` |
+| 60 … 240 bước 30 | qua bước kiểm thời lượng |
+
+Hàm thuần `assertBookingWindow` (2.2) vẫn ném `INVALID_DURATION` cho mọi giá trị ngoài [60, 240] kể cả 59 / 241 khi gọi trực tiếp (unit test); qua HTTP thì `validate` chặn trước.
 
 Hằng số dùng chung (export, web dùng cùng giá trị): `MIN_DURATION_MINUTES = 60`, `MAX_DURATION_MINUTES = 240`, `SLOT_MINUTES = 30`, `MAX_DAYS_AHEAD = 13` (lấy từ `browse.schema.ts`), `UPCOMING_BOOKING_LIMIT = 10`.
 
@@ -86,7 +106,7 @@ Trong `pricing.calc.ts` thêm `priceBreakdown(rules, start, end)` – cùng vòn
 | # | Ở đâu | Kiểm tra | Lỗi |
 | --- | --- | --- | --- |
 | 0 | middleware | chưa đăng nhập / phiên hỏng; sai vai trò; quá 20 request | 401 `UNAUTHORIZED` / `SESSION_EXPIRED`; 403 `FORBIDDEN`; 429 `TOO_MANY_REQUESTS` |
-| 1 | `validate` | kiểu dữ liệu, ISO có múi giờ, `endAt > startAt`, mốc 30 phút, `expectedPrice` | 400 `BAD_REQUEST` (`details[]`) |
+| 1 | `validate` | kiểu dữ liệu (`courtId` số nguyên dương / chuỗi `^\d+$`), ISO có múi giờ, `endAt > startAt`, mốc 30 phút của **cả** `startAt` và `endAt`, `expectedPrice` `^(0\|[1-9]\d{0,11})$` | 400 `BAD_REQUEST` (`details[]`) |
 | 2 | service, ngoài tx | thời lượng 60–240 | 422 `INVALID_DURATION` |
 | 3 | service, ngoài tx | `startAt ≤ now` | 422 `PAST_TIME` |
 | 4 | service, ngoài tx | ngày VN ngoài [hôm nay, +13] | 422 `OUT_OF_BOOKING_WINDOW` |
@@ -98,7 +118,7 @@ Trong `pricing.calc.ts` thêm `priceBreakdown(rules, start, end)` – cùng vòn
 | 8 | tx (câu đọc thường đầu tiên → snapshot) | đơn chưa huỷ trùng giờ cùng sân. Nếu đơn trùng **của chính khách, cùng sân, đúng `startAt` và `endAt`** → `ALREADY_BOOKED` `[Q10]`, ngược lại `BOOKING_CONFLICT` | 409 `ALREADY_BOOKED` (kèm `details.booking`) / 409 `BOOKING_CONFLICT` |
 | 8b | tx | số đơn của khách: `status ∈ HOLDING_STATUSES` và `startAt > now` ≥ 10 `[Q6]` | 422 `BOOKING_LIMIT_REACHED` |
 | 9 | tx | bảng giá không phủ kín | 422 `NO_PRICE_RULE` |
-| 10 | tx | có `expectedPrice` và khác giá vừa tính `[Q8]` | 409 `PRICE_CHANGED` (`details.totalPrice`, `details.breakdown`) |
+| 10 | tx | có `expectedPrice` và `!new Prisma.Decimal(expectedPrice).equals(totalPrice)` `[Q8]` `[Q-QA-05]` | 409 `PRICE_CHANGED` "Giá sân vừa thay đổi, vui lòng xác nhận lại" `[Q-QA-10]` (`details.totalPrice`, `details.breakdown`) |
 | – | tx | `INSERT` đơn, commit → 201 | chờ khoá > 5 s / tx > 10 s → 503 `SERVER_BUSY` (không tự thử lại) |
 
 Vì sao 8b đứng sau 8: request gửi lại của đơn thứ 10 vừa tạo phải nhận `ALREADY_BOOKED`, không phải "đã đủ 10 đơn". Vì sao 7 dùng giờ mở cửa từ câu khoá: `venues` đang được giữ `FOR SHARE`, Quản lý không đổi được giờ giữa lúc kiểm và lúc ghi.
@@ -110,22 +130,22 @@ Vì sao 8b đứng sau 8: request gửi lại của đơn thứ 10 vừa tạo p
 | 400 | `BAD_REQUEST` | Không đặt được sân, vui lòng thử lại | (web đã kiểm trước, hiếm gặp) |
 | 401 | `UNAUTHORIZED`, `SESSION_EXPIRED` | – | chuyển `/login?next=<URL hiện tại có duration>` |
 | 403 | `FORBIDDEN` | Chỉ tài khoản khách hàng được đặt sân | |
-| 404 | `NOT_FOUND` | Không tìm thấy sân để đặt | tải lại ngữ cảnh |
+| 404 | `NOT_FOUND`, `COURT_NOT_FOUND` | Không tìm thấy sân để đặt | khối "Không tìm thấy sân" + "Tìm sân khác" (cả hai mã ánh xạ chung một câu `[Q-QA-06]`) |
 | 409 | `BOOKING_CONFLICT` | Khung giờ này đã có người đặt, vui lòng chọn giờ khác | tải lại lưới, bỏ chọn giờ |
 | 409 | `ALREADY_BOOKED` | Bạn đã đặt khung giờ này rồi | hiện khối kết quả từ `details.booking` |
-| 409 | `PRICE_CHANGED` | Giá sân vừa thay đổi, tổng mới là {formatVnd(details.totalPrice)}. Vui lòng xác nhận lại | cập nhật báo giá, nút "Xác nhận với giá mới" |
+| 409 | `PRICE_CHANGED` | Giá sân vừa thay đổi, tổng mới là {formatVnd(details.totalPrice)}. Vui lòng xác nhận lại (web tự ghép; `message` API chỉ là "Giá sân vừa thay đổi, vui lòng xác nhận lại", không định dạng tiền `[Q-QA-10]`) | cập nhật báo giá, tổng cũ gạch + tổng mới, nút đổi thành "Xác nhận với giá mới" |
 | 422 | `INVALID_DURATION` | Mỗi lần đặt từ 1 đến 4 giờ | |
 | 422 | `PAST_TIME` | Không thể đặt khung giờ đã qua | tải lại lưới |
 | 422 | `OUT_OF_BOOKING_WINDOW` | Chỉ đặt được từ hôm nay đến 13 ngày tới | chọn hôm nay |
 | 422 | `COURT_UNAVAILABLE` | Sân này đang tạm ngừng nhận đặt, vui lòng chọn sân khác | tải lại ngữ cảnh |
 | 422 | `OUTSIDE_OPENING_HOURS` | (dùng `message` của API, có giờ mở cửa thật) | |
 | 422 | `NO_PRICE_RULE` | Sân chưa có giá cho khung giờ này | |
-| 422 | `BOOKING_LIMIT_REACHED` | Bạn đã có 10 đơn sắp tới, hãy huỷ bớt hoặc chờ sau khi chơi | |
+| 422 | `BOOKING_LIMIT_REACHED` | Bạn đã có 10 đơn sắp tới, hãy huỷ bớt hoặc chờ sau khi chơi | khoá nút Xác nhận + link "Xem đơn của tôi →" (`/account/bookings`) |
 | 429 | `TOO_MANY_REQUESTS` | Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút | |
-| 503 | `SERVER_BUSY` | Hệ thống đang bận, vui lòng thử lại sau ít giây | nút "Thử lại" |
+| 503 | `SERVER_BUSY` | Hệ thống đang bận, vui lòng thử lại sau ít giây | nút chính đổi chữ thành "Thử lại" (không thêm nút riêng), gửi lại đúng dữ liệu |
 | 500 / mạng | `INTERNAL_ERROR`, `NETWORK_ERROR` | Không đặt được sân, vui lòng thử lại | |
 
-API cũng đổi `message` của `BOOKING_CONFLICT` thành câu đầy đủ ở bảng trên. `details` chỉ có ở `ALREADY_BOOKED` (`{ booking: <như data của 201> }` – chỉ đơn của chính người gọi) và `PRICE_CHANGED` (`{ totalPrice, breakdown }` – dữ liệu công khai). Không trả đơn của người khác trong bất kỳ lỗi nào.
+API cũng đổi `message` của `BOOKING_CONFLICT` thành câu đầy đủ ở bảng trên; `message` của `PRICE_CHANGED` là "Giá sân vừa thay đổi, vui lòng xác nhận lại" `[Q-QA-10]`. `details` chỉ có ở `ALREADY_BOOKED` (`{ booking: <như data của 201> }` – chỉ đơn của chính người gọi) và `PRICE_CHANGED` (`{ totalPrice, breakdown }` – dữ liệu công khai). Không trả đơn của người khác trong bất kỳ lỗi nào.
 
 #### Luồng xử lý
 
@@ -181,7 +201,7 @@ sequenceDiagram
 ### 2.4 `GET /api/bookings/quote` (US-02, `[Q7]`)
 
 - **Quyền:** công khai `[TL-5]` – chỉ trả dữ liệu đã công khai trên trang cụm (bảng giá), không cần cookie; trang `/booking/new` vẫn chỉ Khách hàng mở được. Rate limit chung 300 / 15 phút / IP.
-- **Query:** `courtId`, `startAt`, `endAt` (`quoteQuerySchema`, cùng quy tắc với POST).
+- **Query:** `courtId`, `startAt`, `endAt` (`quoteQuerySchema`, cùng quy tắc với POST: `courtId` chỉ `^\d+$`, mốc 30 phút cả hai đầu).
 - **Xử lý:** `assertBookingWindow` (2–4) → 1 câu `court.findUnique` (cờ sân / cụm / môn + giờ mở cửa) → 404 / 422 như bước 5–7 → `price_rules` của thứ đó → `priceBreakdown`. **Không** transaction, **không** khoá, **không** kiểm trùng giờ (lưới lo phần gợi ý; POST kiểm lại dưới khoá).
 - **200** (`Cache-Control: no-store`):
   ```json
@@ -191,6 +211,7 @@ sequenceDiagram
   ```
 - **Lỗi:** 400, 404 `NOT_FOUND`, 422 `INVALID_DURATION` / `PAST_TIME` / `OUT_OF_BOOKING_WINDOW` / `COURT_UNAVAILABLE` / `OUTSIDE_OPENING_HOURS` / `NO_PRICE_RULE`, 429.
 - Route khai báo **trước** `POST /` trong `booking.routes.ts` (không có `requireAuth` ở mức router).
+- **Phân biệt `404 NOT_FOUND` / `422 COURT_UNAVAILABLE` được chấp nhận** `[Q-QA-06]`: sân tạm ngừng không phải thông tin nhạy cảm (lưới và trang cụm vốn đã ẩn sân ngừng), và trang đặt cần câu riêng "Sân này đang tạm ngừng nhận đặt". Web ánh xạ `NOT_FOUND` của báo giá và `COURT_NOT_FOUND` của booking-context về **cùng một câu** "Không tìm thấy sân để đặt".
 
 ### 2.5 `GET /api/courts/:id/booking-context` (US-01, `[Q14]`)
 
@@ -203,7 +224,7 @@ sequenceDiagram
       "courts": [ { "id": 5, "name": "Sân 1", "sport": { "id": 2, "name": "Pickleball" } }, … ] } }
   ```
   `courts` sắp như trang chi tiết (`byCourtOrder`: tên môn rồi tên sân, `numeric`), luôn chứa `courtId`. Web nhóm theo môn.
-- **Lỗi:** 400 (`:id` sai), 404 `COURT_NOT_FOUND` "Không tìm thấy sân con" (không có / sân, cụm hoặc môn ngừng – không phân biệt để không lộ trạng thái nội bộ).
+- **Lỗi:** 400 (`:id` sai – `positiveIntId`, `"1e1"`, `"0x10"` cũng 400), 404 `COURT_NOT_FOUND` "Không tìm thấy sân con" (không có / sân, cụm hoặc môn ngừng). Gộp một mã vì **giao diện chỉ cần một trạng thái** ("Không tìm thấy sân để đặt" + "Tìm sân khác"), không phải để giấu trạng thái: báo giá vẫn phân biệt `NOT_FOUND` / `COURT_UNAVAILABLE` (2.4, `[Q-QA-06]`).
 - **Lưới giờ:** web gọi tiếp `GET /api/venues/:slug/availability?date=` bằng hook `useAvailability` có sẵn (cùng query key với trang cụm → đặt xong invalidate một chỗ, cả hai trang đều tươi). Không viết lại `buildCourtCells`. Lý do không gộp ô giờ vào route này: đổi ngày chỉ gọi lại lưới, không tải lại thông tin cụm.
 
 ### 2.6 Cấu trúc module
@@ -283,7 +304,7 @@ erDiagram
     }
 ```
 
-**Seed `[Q15]` `[TL-7]`:** thêm cụm **đang hoạt động** mở `06:00 – 24:00` (ví dụ "Sân cầu lông Đêm Xanh", slug `san-cau-long-dem-xanh`, 1 sân cầu lông, bảng giá phủ kín tới `24:00`) để thử `23:00 – 24:00` và từ chối qua nửa đêm từ giao diện. Khung giá thiếu đã có sẵn ("Nhà thi đấu Bình Minh / Sân cầu lông 1", trống `11:00 – 13:00`) – lưới hiện "Nghỉ" nên giao diện không chọn được; `NO_PRICE_RULE` thử bằng Postman. Không sửa cụm cũ (test-cases `venue-browse` đang dùng). Đơn mẫu hiện có của `customer@demo.local` (2) và `khach2` (≤ 5) dưới giới hạn 10.
+**Seed `[Q15]` `[TL-7]`:** thêm cụm **đang hoạt động** mở `06:00 – 24:00` (ví dụ "Sân cầu lông Đêm Xanh", slug `san-cau-long-dem-xanh`, 1 sân cầu lông, bảng giá phủ kín tới `24:00`) để thử `23:00 – 24:00` và từ chối qua nửa đêm từ giao diện. Khung giá thiếu đã có sẵn ("Nhà thi đấu Bình Minh / **Sân cầu lông 2**", trống `11:00 – 13:00` mọi ngày – đã đối chiếu `seed.ts`, `[Q-QA-09]`) – lưới hiện "Nghỉ" nên giao diện không chọn được; `NO_PRICE_RULE` thử bằng Postman. Không sửa cụm cũ (test-cases `venue-browse` đang dùng). Đơn mẫu hiện có của `customer@demo.local` (2) và `khach2` (≤ 5) dưới giới hạn 10.
 
 ## 4. Frontend
 
@@ -296,7 +317,7 @@ Lưới `venue-browse`: **không đổi link** – `bookingHref(courtId, date, s
 ### 4.1 URL và tham số (`features/booking/search-params.ts`, lọc **mềm**)
 
 `?courtId=5&date=2026-11-12&start=18:00&duration=90`
-- `courtId` thiếu / không phải số nguyên dương → khối "Không tìm thấy sân để đặt" + link "Tìm sân khác" (`/venues`), không gọi API. API trả 404 → cùng khối.
+- `courtId` thiếu / không khớp `^\d+$` hoặc ≤ 0 → khối "Không tìm thấy sân để đặt" + link "Tìm sân khác" (`/venues`), không gọi API. API trả 404 → cùng khối.
 - `date` sai / ngoài 14 ngày → hôm nay (`vnToday()`), không báo lỗi.
 - `start` không phải mốc 30 phút / ô không chọn được theo lưới → để trống.
 - `duration` (mới, tuỳ chọn `[Q1]`) ∉ {60, 90, …, 240} → 60; nếu thời lượng không hợp với giờ bắt đầu đã chọn → hạ về thời lượng hợp lệ lớn nhất ≤ giá trị cũ (tối thiểu 60).
@@ -307,16 +328,27 @@ Lưới `venue-browse`: **không đổi link** – `bookingHref(courtId, date, s
 ```ts
 startOptions(cells: Cell[]): Array<{ start: string; selectable: boolean; reason?: "PAST" | "BOOKED" | "UNAVAILABLE" | "TOO_SHORT" }>
 //   selectable khi ô start và ô start+30 đều AVAILABLE (đủ 60 phút trước giờ đóng cửa, AC-02.2, AC-02.3)
+//   Lý do khi không chọn được [Q-QA-07], theo thứ tự:
+//     1. ô start tự nó không AVAILABLE → lý do của chính ô đó (PAST / BOOKED / UNAVAILABLE)
+//     2. ô start AVAILABLE nhưng không đủ 60 phút liền nhau (ô start+30 Đã đặt / Nghỉ / Đã qua,
+//        hoặc không có trong lưới vì chạm giờ đóng cửa) → "TOO_SHORT" (ô hiện "< 1 giờ")
 durationOptions(cells: Cell[], start: string): Array<{ minutes: number; selectable: boolean }>
 //   60..240 bước 30; selectable khi mọi ô trong [start, start+minutes) có trong lưới và AVAILABLE
+slotView(option, selection: { start: string; minutes: number } | null): "available" | "selected" | "in-range" | "booked" | "past" | "unavailable" | "too-short"
+//   [UI-1] ô = start → "selected"; ô nằm trong (start, start+minutes) → "in-range" (ưu tiên hơn too-short,
+//   vì ô sau giờ bắt đầu có thể bị đánh TOO_SHORT khi tính như giờ bắt đầu riêng); còn lại theo selectable / reason
 toInstantRange(date: string, start: string, minutes: number): { startAt: string; endAt: string }
 //   `${date}T${start}:00+07:00` → ISO UTC; endAt = startAt + minutes (không tự tính "24:00")
 ```
 Lưới chỉ là gợi ý; máy chủ kiểm lại mọi thứ (BR-06).
 
+**Hàm định dạng mới trong `lib/format.ts`** (dùng chung cho cả bước 6, có unit test, chạy đúng khi `TZ` máy khác VN):
+- `formatWeekdayDate("2026-11-12") → "Thứ Năm 12/11/2026"`; chữ đầy đủ "Thứ Hai" … "Thứ Bảy", "Chủ nhật" `[Q-QA-01]` (dải ngày `DateStrip` giữ dạng ngắn của browse).
+- `formatTimeRange(startAt, endAt)` (ISO UTC) → `"18:00 – 19:30"`; khi `endAt` rơi đúng 00:00 VN của **ngày sau ngày bắt đầu** thì hiện `"24:00"` → `"23:00 – 24:00"`, ngày hiển thị là ngày bắt đầu `[Q-QA-02]` (khớp ADR-0004 và `breakdown.end "24:00"` của API). Dùng ở giờ kết thúc dưới thời lượng, thẻ Chi phí, khối thành công. Phiên bản theo `HH:mm` + phút (`formatRangeFrom(start, minutes)`) cho giao diện trước khi có ISO, cùng quy tắc `24:00`.
+
 ### 4.3 Form (RHF + Zod, `features/booking/schema.ts`)
 
-`bookingFormSchema = { courtId: number, date: string (isBrowseDate), start: HH:mm (00|30), duration: 60..240 bước 30 }` dùng cùng hằng số với API (2.1). Test parity `booking.parity.test.ts` (web) cùng bộ ca với `booking.schema.test.ts` + `booking.rules.test.ts` (API): thời lượng 30 / 60 / 240 / 270, mốc `18:15`, ngày biên 0 / 13 / 14, `2026-02-30`.
+`bookingFormSchema = { courtId: number, date: string (isBrowseDate), start: HH:mm (00|30), duration: 60..240 bước 30 }` dùng cùng hằng số với API (2.1). Test parity `booking.parity.test.ts` (web) cùng bộ ca với `booking.schema.test.ts` + `booking.rules.test.ts` (API): thời lượng 30 / 60 / 240 / 270 (`INVALID_DURATION`) và 59 / 75 / 241 (sai mốc `endAt`, 400), mốc `18:15`, ngày biên 0 / 13 / 14, `2026-02-30`.
 
 ### 4.4 Dữ liệu (TanStack Query, `features/booking/api.ts`)
 
@@ -330,26 +362,30 @@ Lưới chỉ là gợi ý; máy chủ kiểm lại mọi thứ (BR-06).
 ### 4.5 Bố cục và component (`features/booking/components/`)
 
 - `booking-page.tsx` – điều phối 4 trạng thái: **đang tải** (`booking-skeleton.tsx`: khối cụm, hàng chip, lưới ô, thẻ tổng); **lỗi** ("Không tải được thông tin sân" + "Thử lại"); **không tìm thấy** ("Không tìm thấy sân để đặt" + "Tìm sân khác"); **có dữ liệu** (form).
-- `venue-summary.tsx` – tên cụm (link về `/venues/[slug]`), địa chỉ, giờ mở cửa (`formatOpeningHours`). Trang có đúng một `h1` "Đặt sân".
+- `venue-summary.tsx` – link quay lại "‹ Về <tên cụm>" (cao 44 px, `/venues/[slug]`) đặt **trên** `h1` (theo Figma); tên cụm (link về `/venues/[slug]`), địa chỉ (`MapPin`), giờ mở cửa (`Clock`, `formatOpeningHours`). Trang có đúng một `h1` "Đặt sân".
 - `court-picker.tsx` – radiogroup sân con, nhóm theo môn (chip, cuộn ngang ở 375px).
 - `DateStrip` (dùng lại từ browse) – 14 ngày.
-- `start-time-picker.tsx` – radiogroup ô giờ 30 phút (4 cột ở mobile, 8 cột desktop), mỗi ô ≥ 44 × 44 px; trạng thái: Trống (chọn được), Đang chọn, Đã đặt, Đã qua, Nghỉ, "Không đủ 1 giờ" (TOO_SHORT); ô không chọn được `aria-disabled` + chữ sr-only lý do; phím mũi tên như `DateStrip`. Hết ô chọn được → "Ngày này đã hết giờ trống, hãy chọn ngày khác hoặc sân khác" (AC-02.6). Lỗi lưới → khối lỗi + "Thử lại" (dùng `SectionError` của browse).
-- `duration-picker.tsx` – nhóm nút 1 giờ / 1 giờ 30 / … / 4 giờ, lựa chọn không hợp lệ bị khoá; hiện giờ kết thúc ngay ("18:00 – 19:30").
-- `price-summary.tsx` – "16:00 – 18:00, Thứ Năm 12/11/2026", danh sách `breakdown` ("16:00 – 17:00 · 200.000 ₫"), **Tổng** đậm; đang tải → skeleton dòng; lỗi → "Không lấy được giá, vui lòng thử lại" + "Thử lại" (AC-02.7); chưa chọn giờ → "Chọn giờ bắt đầu".
+- `start-time-picker.tsx` – radiogroup ô giờ 30 phút (4 cột ở mobile, 8 cột desktop), mỗi ô ≥ 44 × 44 px (Figma: cao 52 px); 7 trạng thái theo `slotView` (4.2), màu / icon theo bảng `StartSlot` ở ui-design.md: Trống, **Đã chọn** (nền emerald-700, chữ trắng, `CircleCheck` – `[UI-3]`, không dùng primary đen để khỏi lẫn "Đã đặt" #404040), **Trong khoảng đã chọn** (`in-range`, `[UI-1]`: các ô sau ô bắt đầu trong `[start, start+duration)`, ví dụ 18:30 khi chọn 18:00 – 19:00; tô nhạt hơn "Đã chọn", gợi ý nền emerald-100 viền emerald-700, không phải nút chọn riêng – bấm vào thì chọn lại giờ bắt đầu tại ô đó; sr-only "trong khoảng đã chọn"), Đã đặt, Đã qua, Nghỉ, Không đủ 1 giờ (`too-short`, viền nét đứt, `Hourglass`, chữ ngắn "< 1 giờ"; chú giải và sr-only ghi đầy đủ "không đủ 1 giờ liền nhau"); chú giải liệt kê đủ các trạng thái; ô không chọn được `aria-disabled` + chữ sr-only lý do; phím mũi tên như `DateStrip`. Hết ô chọn được → "Ngày này đã hết giờ trống, hãy chọn ngày khác hoặc sân khác" (AC-02.6). Lỗi lưới → khối lỗi + "Thử lại" (dùng `SectionError` của browse).
+- `duration-picker.tsx` – nhóm nút 1 giờ / 1 giờ 30 / … / 4 giờ, lựa chọn không hợp lệ bị khoá (nét đứt + chữ gạch); hiện "Giờ chơi: 18:00 – 19:30" ngay (`formatRangeFrom`, đơn kết thúc nửa đêm hiện "23:00 – 24:00" `[Q-QA-02]`).
+- `price-summary.tsx` – "16:00 – 18:00, Thứ Năm 12/11/2026", "Sân 1 · Pickleball · 2 giờ", danh sách `breakdown` ("16:00 – 17:00 · 200.000 ₫/giờ … 200.000 ₫"), **Tổng** 20 px đậm; đang tải → skeleton dòng; chưa chọn giờ → "Chọn giờ bắt đầu". **Lỗi báo giá chia 2 nhóm** `[Q-QA-08]`:
+  - mạng / `500` / `429` → "Không lấy được giá, vui lòng thử lại" + nút "Thử lại" (AC-02.7);
+  - lỗi nghiệp vụ (`NO_PRICE_RULE`, `PAST_TIME`, `OUT_OF_BOOKING_WINDOW`, `INVALID_DURATION`, `COURT_UNAVAILABLE`, `OUTSIDE_OPENING_HOURS`, `NOT_FOUND`) → câu theo bảng mã lỗi 2.3 (cùng `errors.ts`), **không** có "Thử lại"; hành động như khi xác nhận (`PAST_TIME` → tải lại lưới, bỏ chọn giờ; `COURT_UNAVAILABLE` / `NOT_FOUND` → tải lại ngữ cảnh; `OUT_OF_BOOKING_WINDOW` → về hôm nay). Nút Xác nhận khoá khi chưa có báo giá hợp lệ. Hàm `isRetryableError(code)` trong `errors.ts` quyết định nhóm (dùng chung cho `booking-alert`).
 - `customer-info.tsx` `[Q11]` – họ tên, email, số điện thoại (nếu có) từ `CurrentUser` (truyền từ `requireArea`); trống số điện thoại → gợi ý "Thêm số điện thoại ở Hồ sơ" (link `/account`).
 - `confirm-bar.tsx` – mobile: thanh dính đáy (Tổng + nút "Xác nhận đặt sân" cao 48 px, `padding-bottom: env(safe-area-inset-bottom)`); desktop: nằm trong cột phải. Nút khoá khi: chưa đủ lựa chọn, chưa có báo giá, đang gửi. **Chống bấm 2 lần:** `useRef` cờ đang gửi (đặt đồng bộ trước `mutate`, vì `isPending` cập nhật sau một lần render) + `disabled` + `aria-busy`, chữ "Đang đặt sân…" (AC-03.3). Gửi kèm `expectedPrice = quote.totalPrice`.
-- `booking-alert.tsx` – khối báo lỗi (`role="alert"`) theo bảng 2.3. `PRICE_CHANGED`: hiện tổng mới, refetch báo giá, nút đổi thành "Xác nhận với giá mới". `SERVER_BUSY`: nút "Thử lại" gửi lại đúng dữ liệu. 401: `router.push("/login?next=" + encodeURIComponent(pathname + search))`.
+- `booking-alert.tsx` – khối báo lỗi (`role="alert"`, focus chuyển vào khối) theo bảng 2.3, kiểu shadcn `Alert` destructive / warning / neutral. **Vị trí `[UI-2]`:** mobile nằm **trong vùng dính đáy, ngay trên thanh xác nhận** (thấy ngay không cần cuộn; trang tăng `padding-bottom` tương ứng để footer không bị che); desktop nằm trong thẻ cột phải, ngay trên nút. `BOOKING_CONFLICT`: tải lại lưới, ô vừa chọn thành "Đã đặt", bỏ chọn giờ, thẻ Chi phí về "Chọn giờ bắt đầu". `PRICE_CHANGED`: cảnh báo vàng, nhãn "Giá mới", tổng cũ gạch + tổng mới đậm, refetch báo giá, nút chính đổi thành "Xác nhận với giá mới" (gửi `expectedPrice` mới). `SERVER_BUSY`: giữ lựa chọn, **nút chính đổi chữ thành "Thử lại"** (không thêm nút thứ hai), bấm gửi lại đúng dữ liệu. `BOOKING_LIMIT_REACHED`: khoá nút Xác nhận, khối lỗi có link "Xem đơn của tôi →" (`/account/bookings`). 401: `router.push("/login?next=" + encodeURIComponent(pathname + search))`.
 - `booking-success.tsx` – thay form sau 201 (hoặc `ALREADY_BOOKED`, tiêu đề "Bạn đã đặt khung giờ này rồi"): biểu tượng thành công, "Đặt sân thành công", mã đơn `#123`, cụm, sân con (môn), ngày `dd/MM/yyyy`, giờ `18:00 – 19:00`, tổng, trạng thái "Đã xác nhận"; nút "Đặt thêm sân" (về form, giữ cụm và ngày, bỏ giờ) và "Xem đơn của tôi" → `/account/bookings` `[Q9]` (trang giữ chỗ đã có, bước 6 thay nội dung). Focus chuyển vào tiêu đề kết quả (`tabIndex=-1`). Tải lại trang sau khi đặt → về form (không có API xem đơn tới bước 6) `[TL-10]`.
 - Bố cục desktop (≥ 1024 px): 2 cột – trái (2/3) các bước chọn, phải (1/3) thẻ tóm tắt + giá + khách + nút, `sticky top`.
 
-Định dạng tiền / ngày / giờ qua `lib/format.ts` (thêm `formatWeekdayDate("2026-11-12") → "Thứ Năm 12/11/2026"` nếu chưa có).
+Định dạng tiền / ngày / giờ qua `lib/format.ts` (`formatVnd`, `formatWeekdayDate`, `formatTimeRange`, `formatRangeFrom` – mục 4.2). Khối thành công hiện giờ bằng `formatTimeRange` ("23:00 – 24:00 (1 giờ)").
 
 ### 4.6 Mô tả cho Figma (màn hình chính "Đặt sân")
+
+> Đã vẽ và duyệt: xem [ui-design.md](ui-design.md). Các chỗ Figma khác bản mô tả dưới đây đã đưa vào 4.5 và mục 9.
 
 Vẽ **mobile 375 px** và **desktop 1280 px**, dùng token / component đã có ở file Figma của dự án (Trang chủ, Chi tiết cụm sân):
 1. **Mặc định có dữ liệu** – từ ô Trống: sân "Sân 1 · Pickleball", hôm nay, `18:00`, 60 phút; thẻ giá 1 dòng; thanh xác nhận dính đáy (mobile).
 2. **Đơn qua 2 khung giá** – `16:00`, 120 phút, chi tiết 2 dòng, Tổng 500.000 ₫.
-3. **Ô giờ** – đủ 6 trạng thái (Trống, Đang chọn, Đã đặt, Đã qua, Nghỉ, Không đủ 1 giờ) + chú giải; thời lượng có lựa chọn bị khoá.
+3. **Ô giờ** – đủ 7 trạng thái (Trống, Đã chọn, Trong khoảng đã chọn `[UI-1]`, Đã đặt, Đã qua, Nghỉ, Không đủ 1 giờ) + chú giải; thời lượng có lựa chọn bị khoá.
 4. **Đang tải** (skeleton) và **lỗi tải** (Thử lại); **không tìm thấy sân**; **ngày hết giờ trống**.
 5. **Đang gửi** – nút "Đang đặt sân…" khoá.
 6. **Thành công** – khối kết quả + 2 nút.
@@ -381,25 +417,26 @@ Yêu cầu: vùng chạm ≥ 44 px, tương phản AA, mọi lựa chọn dùng 
 ### Backend
 - [ ] BE-1 Migration `booking_user_start_index` (`@@index([userId, startAt])` thay `@@index([userId])`, kiểm thứ tự SQL), `npx prisma generate`
 - [ ] BE-2 `pricing.calc.ts`: `priceBreakdown` + unit test (ca TC-080..086, `Σ amount = calcPriceFromRules`); `pricing.service.ts`: `quoteBookingPriceDetail`
-- [ ] BE-3 `booking.schema.ts` (2.1: ISO có múi giờ, `courtId` coerce + max, `expectedPrice`, hằng số) + `booking.schema.test.ts`
+- [ ] BE-3 `booking.schema.ts` (2.1: ISO có múi giờ; `positiveIntId` – số nguyên dương hoặc chuỗi `^\d+$`, **không** `z.coerce` – dùng cho POST, quote, booking-context; mốc 30 phút cả `startAt` và `endAt`; `expectedPrice` `^(0|[1-9]\d{0,11})$`; hằng số) + `booking.schema.test.ts` (TC-005, TC-006: `true`, `[5]`, `"0x10"`, `"1e1"`, `" 5 "` → 400, `"5"` → nhận; TC-007: `"0300000"` → 400; 59 / 75 / 241 phút → 400)
 - [ ] BE-4 `booking.rules.ts`: `assertBookingWindow`, `assertWithinOpeningHours` + unit test (biên 60 / 240, `now`, ngày 0 / 13 / 14 theo giờ VN quanh nửa đêm, `24:00`, qua nửa đêm, mở `05:30`)
 - [ ] BE-5 `createRateLimiter` thêm `keyGenerator`; `booking.rateLimit.ts` (20 / 15 phút / `user:<id>`, test 1000) + test 429 bằng limiter limit nhỏ (khoá theo tài khoản: 2 tài khoản cùng IP không chặn nhau)
-- [ ] BE-6 `createBooking` theo bảng 2.3: câu khoá sân thêm giờ mở cửa; câu khoá `users`; `ALREADY_BOOKED` (details.booking); `BOOKING_LIMIT_REACHED`; `PRICE_CHANGED`; `status: CONFIRMED`; response có `court`, `venue`; message `BOOKING_CONFLICT` mới; `withDeadlockRetry`; ghi chú code về snapshot + thứ tự khoá
+- [ ] BE-6 `createBooking` theo bảng 2.3: câu khoá sân thêm giờ mở cửa; câu khoá `users`; `ALREADY_BOOKED` (details.booking); `BOOKING_LIMIT_REACHED`; `PRICE_CHANGED` (so `Decimal.equals`, message "Giá sân vừa thay đổi, vui lòng xác nhận lại"); `status: CONFIRMED`; response có `court`, `venue`; message `BOOKING_CONFLICT` mới; `withDeadlockRetry`; ghi chú code về snapshot + thứ tự khoá
 - [ ] BE-7 Test tích hợp đơn lẻ: mỗi mã lỗi 401 / 403 / 400 / 422×7 / 409×3 / 404, **thứ tự kiểm tra** (ví dụ sân ngừng + ngoài giờ → `COURT_UNAVAILABLE`; ngoài giờ + trùng → `OUTSIDE_OPENING_HOURS`; trùng + đủ 10 đơn → `BOOKING_CONFLICT`; đủ 10 đơn + thiếu giá → `BOOKING_LIMIT_REACHED`), đơn `CANCELLED` không trùng, liền kề được, `23:00–24:00` ở cụm mở `24:00`, trường lạ (`totalPrice`, `status`, `userId`) bị bỏ, đơn hết hạn / đã bắt đầu không tính vào giới hạn
 - [ ] BE-8 Test đồng thời (≥ 10 vòng mỗi ca, kiểm DB sau mỗi vòng, `getDeadlockRetryCount() === 0`): (a) 2 khách cùng sân cùng giờ → `[201, 409 BOOKING_CONFLICT]`, đúng 1 đơn; (b) chồng một phần `18:00–19:30` / `19:00–20:00` → đúng 1 thành công; (c) liền kề → 2 × 201; (d) 2 sân khác nhau cùng giờ → 2 × 201; (e) cùng khách bấm 2 lần cùng khung → `[201, 409 ALREADY_BOOKED]`, `details.booking.id` = id đơn đã tạo; (f) khách đang có 9 đơn đặt song song 2 sân → `[201, 422 BOOKING_LIMIT_REACHED]`, đúng 10 đơn; (g) đặt kèm `expectedPrice` song song với `PUT` bảng giá → 201 với giá = expected **hoặc** 409 `PRICE_CHANGED`, không bao giờ 201 với giá khác; (h) giữ nguyên TC-170..176 (ngừng sân / cụm / môn, đổi môn) với status mới
 - [ ] BE-9 `GET /api/bookings/quote` (route, controller, service) + test (200 chi tiết 2 khung, các lỗi, không cần cookie, `no-store`)
 - [ ] BE-10 `publicCourtRouter` + `getBookingContext` + mount `/api/courts` + test (200, 404 cho sân / cụm / môn ngừng, thứ tự sân, không trả `isActive`, `no-store`)
-- [ ] BE-11 Seed: cụm "Đêm Xanh" `06:00 – 24:00` `[TL-7]`; cập nhật `docs/api/README.md` nếu có tài khoản / dữ liệu mới
+- [ ] BE-10b **Sửa kỳ vọng test cũ của `pricing` trong cùng PR** `[Q-QA-11]`: `pricing` TC-086 (23:00–01:00 → nay `422 OUTSIDE_OPENING_HOURS` thay vì `NO_PRICE_RULE`) và TC-089 (05:00–06:00 ở cụm mở 06:00 → nay `422 OUTSIDE_OPENING_HOURS` thay vì `201`); ghi chú trong test "đổi theo booking BR-04"; thêm một dòng ghi nhận vào `docs/features/pricing/test-cases.md`
+- [ ] BE-11 Seed: cụm "Đêm Xanh" `06:00 – 24:00` `[TL-7]`; cập nhật `docs/api/README.md` nếu có tài khoản / dữ liệu mới (README đã đúng: sân thiếu giá là "Sân cầu lông 2" của Bình Minh)
 - [ ] BE-12 Postman: thêm quote, booking-context, các ca lỗi POST (`expectedPrice`, `ALREADY_BOOKED`)
 
 ### Frontend
-- [ ] FE-1 `features/booking/types.ts`, `errors.ts` (bảng 2.3) + test
-- [ ] FE-2 `search-params.ts` (lọc mềm 4.1) + `options.ts` (4.2) + `schema.ts` + test, `booking.parity.test.ts`
+- [ ] FE-1 `features/booking/types.ts`, `errors.ts` (bảng 2.3; `NOT_FOUND` và `COURT_NOT_FOUND` cùng câu; `isRetryableError`) + test; `lib/format.ts`: `formatWeekdayDate` (chữ đầy đủ), `formatTimeRange` / `formatRangeFrom` ("23:00 – 24:00") + test chạy với `TZ=America/New_York` (TC-126)
+- [ ] FE-2 `search-params.ts` (lọc mềm 4.1) + `options.ts` (4.2: lý do `TOO_SHORT` theo Q-QA-07, `slotView` có `in-range`) + `schema.ts` + test, `booking.parity.test.ts`
 - [ ] FE-3 `api.ts`: `useBookingContext`, `useQuote`, `useCreateBooking` (invalidate lưới)
 - [ ] FE-4 `app/booking/new/page.tsx`: `requireArea`, đọc `searchParams`, truyền `CurrentUser`; khung `booking-page.tsx` 4 trạng thái + skeleton + "Không tìm thấy sân"
-- [ ] FE-5 `venue-summary`, `court-picker`, `DateStrip`, `start-time-picker`, `duration-picker` – đồng bộ URL bằng `router.replace` – theo Figma
-- [ ] FE-6 `price-summary`, `customer-info`, `confirm-bar` (chống bấm 2 lần bằng `useRef`, `expectedPrice`) + test component
-- [ ] FE-7 `booking-alert` (mọi mã lỗi, `PRICE_CHANGED`, `SERVER_BUSY` thử lại, 401 → `/login?next=`), `booking-success` (cả `ALREADY_BOOKED`, focus) – theo Figma
+- [ ] FE-5 `venue-summary` (link "‹ Về <tên cụm>"), `court-picker`, `DateStrip`, `start-time-picker` (7 trạng thái: Đã chọn emerald-700, Trong khoảng đã chọn, "< 1 giờ"; tách `SlotBadge` dùng chung với `SlotCell` của browse nếu gọn), `duration-picker` – đồng bộ URL bằng `router.replace` – theo Figma
+- [ ] FE-6 `price-summary` (lỗi báo giá 2 nhóm: chỉ mạng / 500 / 429 có "Thử lại"), `customer-info`, `confirm-bar` (chống bấm 2 lần bằng `useRef`, `expectedPrice`; chữ nút theo trạng thái: "Xác nhận đặt sân" / "Đang đặt sân…" / "Xác nhận với giá mới" / "Thử lại") + test component
+- [ ] FE-7 `booking-alert` (mọi mã lỗi; mobile trong vùng dính đáy trên thanh xác nhận, desktop trên nút trong thẻ phải; `PRICE_CHANGED` tổng cũ gạch; `SERVER_BUSY` nút chính "Thử lại"; `BOOKING_LIMIT_REACHED` khoá nút + link "Xem đơn của tôi →"; 401 → `/login?next=`), `booking-success` (cả `ALREADY_BOOKED`, focus, giờ "23:00 – 24:00") – theo Figma
 - [ ] FE-8 Kiểm tra 375 px, vùng chạm 44 px, bàn phím, `robots.ts` chặn `/booking`; `npm run lint`, `npm run build`
 
 ## 7. Quyết định kiến trúc
@@ -424,3 +461,27 @@ Mỗi câu kèm đề xuất; không có ý kiến khác thì làm theo đề xu
 - [ ] **TL-11 – Bọc đặt sân trong `withDeadlockRetry`** (ADR-0005 để bước này quyết). Đề xuất có, như lưới an toàn; test kỳ vọng 0 lần thử lại.
 - [ ] **TL-12 – Siết `startAt` / `endAt` thành ISO 8601 có múi giờ** (`z.iso.datetime({ offset: true })`) thay vì `z.coerce.date` (đang nhận cả `1731400000000`, `"2026"`). Đề xuất đồng ý; test hiện có gửi `toISOString()` nên không vỡ.
 - [ ] **TL-13 – Sai sót trong requirements (không tự sửa):** AC-02.4 và ví dụ trong requirements ghi "Thứ 3 12/11/2026" nhưng 12/11/2026 là **Thứ Năm**. Đề xuất QA dùng thứ đúng của ngày test (giá chọn theo thứ thật).
+
+## 9. Thay đổi sau câu hỏi QA và Figma (2026-11-12)
+
+Chủ dự án chốt Q-QA-01..11 theo đề xuất QA và duyệt Figma với UI-1..3. Tóm tắt chỗ đã sửa trong tài liệu này:
+
+| Mã | Quyết định | Mục |
+| --- | --- | --- |
+| Q-QA-01 | Thứ viết đầy đủ "Thứ Năm 12/11/2026", "Chủ nhật" | 4.2 |
+| Q-QA-02 | Đơn kết thúc nửa đêm hiện "23:00 – 24:00", ngày là ngày bắt đầu | 4.2, 4.5 |
+| Q-QA-03 | Mốc 30 phút kiểm cả `startAt`, `endAt` → 59 / 75 / 241 phút là 400; `INVALID_DURATION` chỉ cho bội 30 ngoài 60–240 | 2.1, 2.3 |
+| Q-QA-04 | `courtId` chỉ số nguyên dương / chuỗi `^\d+$`, không `z.coerce` (POST, quote, booking-context) | 2.1, 2.5 |
+| Q-QA-05 | `expectedPrice` `^(0\|[1-9]\d{0,11})$`, so bằng `Decimal.equals` | 2.1, 2.3 |
+| Q-QA-06 | Báo giá phân biệt `NOT_FOUND` / `COURT_UNAVAILABLE` được chấp nhận; web ánh xạ `NOT_FOUND` và `COURT_NOT_FOUND` về một câu | 2.3, 2.4, 2.5 |
+| Q-QA-07 | Ô Trống không đủ 60 phút liền nhau → `TOO_SHORT`; ô tự không Trống → lý do của chính ô | 4.2 |
+| Q-QA-08 | Lỗi nghiệp vụ của báo giá không có "Thử lại" | 4.5 |
+| Q-QA-09 | Sân thiếu giá là "Sân cầu lông 2" của Bình Minh (theo `seed.ts`) | 3 |
+| Q-QA-10 | `message` của `PRICE_CHANGED`: "Giá sân vừa thay đổi, vui lòng xác nhận lại" | 2.3 |
+| Q-QA-11 | BE sửa kỳ vọng `pricing` TC-086 / TC-089 trong cùng PR | 6 (BE-10b) |
+| UI-1 | Tô cả khoảng giờ đã chọn: thêm trạng thái ô `in-range` | 4.2, 4.5 |
+| UI-2 | Mobile: khối lỗi trong vùng dính đáy, ngay trên nút | 4.5 |
+| UI-3 | Ô "Đã chọn" nền emerald-700 | 4.5 |
+| Figma | Link "‹ Về <cụm>"; ô "< 1 giờ"; `SERVER_BUSY` nút chính đổi thành "Thử lại"; `BOOKING_LIMIT_REACHED` khoá nút + link "Xem đơn của tôi →" | 2.3, 4.5 |
+
+Không đổi API (đường dẫn, response), database hay ADR-0007 về bản chất; chỉ siết validate và chốt câu chữ / giao diện.

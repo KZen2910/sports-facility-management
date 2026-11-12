@@ -28,7 +28,7 @@ Bước 5 hoàn thiện `POST /api/bookings` (ADR-0001: transaction + `FOR UPDAT
 
 ## Quyết định
 - **Giới hạn đơn:** phương án 1. Thứ tự khoá toàn hệ thống mở rộng từ ADR-0005: `courts` (id tăng dần, `FOR UPDATE`) → `venues` / `sports` (`FOR SHARE`) → `users` (`FOR UPDATE`). Không đường nào giữ `users` rồi xin `courts`; transaction giữ khoá khách chỉ còn làm việc trên sân đã khoá → không có vòng chờ. Cả hai câu khoá đứng **trước** câu đọc thường đầu tiên, vì InnoDB (REPEATABLE READ) tạo snapshot ở câu đọc thường đầu tiên; khoá sau đó thì phép đếm đọc snapshot cũ.
-- **Giá đổi:** phương án 1; `expectedPrice` tuỳ chọn ở API (thiếu thì không kiểm), web luôn gửi.
+- **Giá đổi:** phương án 1; `expectedPrice` tuỳ chọn ở API (thiếu thì không kiểm), web luôn gửi. Định dạng `^(0|[1-9]\d{0,11})$` và so bằng `Decimal.equals`, không so chuỗi (cập nhật 2026-11-12 theo Q-QA-05 của booking).
 - **Bấm 2 lần:** phương án 1, cộng khoá nút phía giao diện. Kiểm giới hạn đơn đặt **sau** kiểm trùng để request gửi lại của đơn thứ 10 vẫn nhận `ALREADY_BOOKED`.
 - Bọc transaction đặt sân trong `withDeadlockRetry` như lưới an toàn; test song song kỳ vọng 0 lần thử lại. 1205 / P2028 vẫn trả 503 không thử lại.
 
