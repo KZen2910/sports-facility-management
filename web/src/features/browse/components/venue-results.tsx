@@ -1,13 +1,13 @@
 import { SearchX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
-import { formatDateString } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { LOAD_ERROR, browseErrorMessage } from "../errors";
 import { hasFilters, type VenueSearch } from "../search-params";
 import { searchVenues } from "../server";
 import type { VenueListResponse } from "../types";
 import { Pagination } from "./pagination";
+import { TRUNCATED_NOTE, ResultsSummary } from "./results-summary";
 import { SectionError } from "./section-error";
 import { SearchLink } from "./search-transition";
 import { VENUE_GRID, VenueCard } from "./venue-card";
@@ -30,9 +30,11 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
         icon={<SearchX aria-hidden="true" />}
         title="Không tìm thấy cụm sân phù hợp"
         description={
-          hasFilters(search)
-            ? "Hãy thử bỏ bớt bộ lọc, chọn ngày hoặc giờ khác."
-            : "Hiện chưa có cụm sân nào nhận đặt online."
+          meta.truncated
+            ? TRUNCATED_NOTE
+            : hasFilters(search)
+              ? "Hãy thử bỏ bớt bộ lọc, chọn ngày hoặc giờ khác."
+              : "Hiện chưa có cụm sân nào nhận đặt online."
         }
         action={
           hasFilters(search) ? (
@@ -45,21 +47,9 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
     );
   }
 
-  const slot = meta.availableSlot;
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground" role="status">
-        {slot && (
-          <>
-            <span className="font-medium text-foreground">
-              Còn trống {slot.start} – {slot.end}, {formatDateString(slot.date)}
-            </span>
-            {" · "}
-          </>
-        )}
-        {meta.total} cụm sân
-        {meta.totalPages > 1 && ` · Trang ${meta.page}/${meta.totalPages}`}
-      </p>
+      <ResultsSummary meta={meta} />
       <ul className={VENUE_GRID}>
         {data.map((venue) => (
           <li key={venue.id}>
