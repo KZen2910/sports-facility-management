@@ -430,14 +430,14 @@ Yêu cầu: vùng chạm ≥ 44 px, tương phản AA, mọi lựa chọn dùng 
 - [x] BE-12 Postman: thêm quote, booking-context, các ca lỗi POST (`expectedPrice`, `ALREADY_BOOKED`)
 
 ### Frontend
-- [ ] FE-1 `features/booking/types.ts`, `errors.ts` (bảng 2.3; `NOT_FOUND` và `COURT_NOT_FOUND` cùng câu; `isRetryableError`) + test; `lib/format.ts`: `formatWeekdayDate` (chữ đầy đủ), `formatTimeRange` / `formatRangeFrom` ("23:00 – 24:00") + test chạy với `TZ=America/New_York` (TC-126)
-- [ ] FE-2 `search-params.ts` (lọc mềm 4.1) + `options.ts` (4.2: lý do `TOO_SHORT` theo Q-QA-07, `slotView` có `in-range`) + `schema.ts` + test, `booking.parity.test.ts`
-- [ ] FE-3 `api.ts`: `useBookingContext`, `useQuote`, `useCreateBooking` (invalidate lưới)
-- [ ] FE-4 `app/booking/new/page.tsx`: `requireArea`, đọc `searchParams`, truyền `CurrentUser`; khung `booking-page.tsx` 4 trạng thái + skeleton + "Không tìm thấy sân"
-- [ ] FE-5 `venue-summary` (link "‹ Về <tên cụm>"), `court-picker`, `DateStrip`, `start-time-picker` (7 trạng thái: Đã chọn emerald-700, Trong khoảng đã chọn, "< 1 giờ"; tách `SlotBadge` dùng chung với `SlotCell` của browse nếu gọn), `duration-picker` – đồng bộ URL bằng `router.replace` – theo Figma
-- [ ] FE-6 `price-summary` (lỗi báo giá 2 nhóm: chỉ mạng / 500 / 429 có "Thử lại"), `customer-info`, `confirm-bar` (chống bấm 2 lần bằng `useRef`, `expectedPrice`; chữ nút theo trạng thái: "Xác nhận đặt sân" / "Đang đặt sân…" / "Xác nhận với giá mới" / "Thử lại") + test component
-- [ ] FE-7 `booking-alert` (mọi mã lỗi; mobile trong vùng dính đáy trên thanh xác nhận, desktop trên nút trong thẻ phải; `PRICE_CHANGED` tổng cũ gạch; `SERVER_BUSY` nút chính "Thử lại"; `BOOKING_LIMIT_REACHED` khoá nút + link "Xem đơn của tôi →"; 401 → `/login?next=`), `booking-success` (cả `ALREADY_BOOKED`, focus, giờ "23:00 – 24:00") – theo Figma
-- [ ] FE-8 Kiểm tra 375 px, vùng chạm 44 px, bàn phím, `robots.ts` chặn `/booking`; `npm run lint`, `npm run build`
+- [x] FE-1 `features/booking/types.ts`, `errors.ts` (bảng 2.3; `NOT_FOUND` và `COURT_NOT_FOUND` cùng câu; `isRetryableError`) + test; `lib/format.ts`: `formatWeekdayDate` (chữ đầy đủ), `formatTimeRange` / `formatRangeFrom` ("23:00 – 24:00") + test chạy với `TZ=America/New_York` (TC-126)
+- [x] FE-2 `search-params.ts` (lọc mềm 4.1) + `options.ts` (4.2: lý do `TOO_SHORT` theo Q-QA-07, `slotView` có `in-range`) + `schema.ts` + test, `booking.parity.test.ts`
+- [x] FE-3 `api.ts`: `useBookingContext`, `useQuote`, `useCreateBooking` (invalidate lưới)
+- [x] FE-4 `app/booking/new/page.tsx`: `requireArea`, đọc `searchParams`, truyền `CurrentUser`; khung `booking-page.tsx` 4 trạng thái + skeleton + "Không tìm thấy sân"
+- [x] FE-5 `venue-summary` (link "‹ Về <tên cụm>"), `court-picker`, `DateStrip`, `start-time-picker` (7 trạng thái: Đã chọn emerald-700, Trong khoảng đã chọn, "< 1 giờ"; tách `SlotBadge` dùng chung với `SlotCell` của browse nếu gọn), `duration-picker` – đồng bộ URL bằng `router.replace` – theo Figma
+- [x] FE-6 `price-summary` (lỗi báo giá 2 nhóm: chỉ mạng / 500 / 429 có "Thử lại"), `customer-info`, `confirm-bar` (chống bấm 2 lần bằng `useRef`, `expectedPrice`; chữ nút theo trạng thái: "Xác nhận đặt sân" / "Đang đặt sân…" / "Xác nhận với giá mới" / "Thử lại") + test component
+- [x] FE-7 `booking-alert` (mọi mã lỗi; mobile trong vùng dính đáy trên thanh xác nhận, desktop trên nút trong thẻ phải; `PRICE_CHANGED` tổng cũ gạch; `SERVER_BUSY` nút chính "Thử lại"; `BOOKING_LIMIT_REACHED` khoá nút + link "Xem đơn của tôi →"; 401 → `/login?next=`), `booking-success` (cả `ALREADY_BOOKED`, focus, giờ "23:00 – 24:00") – theo Figma
+- [x] FE-8 Kiểm tra 375 px, vùng chạm 44 px, bàn phím, `robots.ts` chặn `/booking`; `npm run lint`, `npm run build`
 
 ## 7. Quyết định kiến trúc
 
