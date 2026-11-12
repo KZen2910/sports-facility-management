@@ -13,8 +13,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Đã duyệt (2026-11-12) | 2026-11-12; `requirements.md`: 5 user story, BR-01..BR-14, bảng thông báo theo mã lỗi, câu hỏi mở Q1–Q15 (đều có đề xuất mặc định) |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-11-12) | 2026-11-12; `design.md`: POST hoàn thiện (11 bước kiểm tra, khoá sân → khoá khách), quote + booking-context công khai, migration index `bookings(user_id, start_at)`, seed cụm mở 24:00, BE-1..12 / FE-1..8, câu hỏi TL-1..TL-13; ADR-0007 (Đề xuất) |
 | 3 | Figma – chỉ màn hình chính | Đã duyệt (2026-11-12) | 2026-11-12; [Page booking](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=24-1168): dat-san/mobile, dat-san/desktop (1280), trang-thai, loi, thanh-cong (mobile + desktop), khong-co-quyen; `ui-design.md` quyết định UI-1..3. Còn trên Figma: trạng thái ô `in-range` (UI-1) chưa vẽ, 2 frame chưa chụp kiểm tra – Figma hết lượt |
-| 4 | QA – viết test case | | |
-| 5 | Backend | | |
+| 4 | QA – viết test case | Xong | 2026-11-12; 108 TC (14 Unit, 68 API, 26 Thủ công), 6480057; Q-QA-01..11 chốt theo đề xuất (fd721d6, cae1d2c) |
+| 5 | Backend | Đang làm | |
 | 6 | Frontend | | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
