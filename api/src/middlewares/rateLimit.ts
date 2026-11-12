@@ -63,6 +63,9 @@ type RateLimiterOptions = {
   internalApiKey?: string | undefined;
   // Hạn mức cho khoá "internal-render" (request render của server Next); mặc định bằng `limit`
   internalRenderLimit?: number;
+  // Khoá đếm riêng (ví dụ `user:<id>` cho đặt sân – design booking 2.3). Mặc định theo IP
+  // (clientKey). Khi truyền keyGenerator, mọi khoá dùng chung hạn mức `limit`.
+  keyGenerator?: (req: Request) => string;
 };
 
 export const TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS";
@@ -74,13 +77,16 @@ export const createRateLimiter = ({
   skipSuccessfulRequests = false,
   internalApiKey = env.INTERNAL_API_KEY,
   internalRenderLimit = limit,
+  keyGenerator,
 }: RateLimiterOptions): RequestHandler =>
   rateLimit({
     windowMs,
-    limit: (req) =>
-      clientKey(req, internalApiKey) === INTERNAL_RENDER_KEY ? internalRenderLimit : limit,
+    limit: keyGenerator
+      ? limit
+      : (req) =>
+          clientKey(req, internalApiKey) === INTERNAL_RENDER_KEY ? internalRenderLimit : limit,
     skipSuccessfulRequests,
-    keyGenerator: (req) => clientKey(req, internalApiKey),
+    keyGenerator: keyGenerator ?? ((req) => clientKey(req, internalApiKey)),
     standardHeaders: "draft-8",
     legacyHeaders: false,
     handler: (_req, res, _next, options) => {

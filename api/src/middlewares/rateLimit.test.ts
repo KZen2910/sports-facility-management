@@ -165,3 +165,55 @@ describe("hạn mức internal-render (TC-009)", () => {
     expect(res.headers["cache-control"]).toBe("no-store");
   });
 });
+
+describe("tuỳ chọn keyGenerator (booking TC-105, design booking 2.3)", () => {
+  // Giả lập requireAuth bằng header x-test-user; trust proxy 1 để đổi IP bằng X-Forwarded-For
+  const appByUser = (limit = 1) => {
+    const app = express();
+    app.set("trust proxy", 1);
+    app.use((req, _res, next) => {
+      const id = req.get("x-test-user");
+      if (id) req.user = { id: Number(id), role: "CUSTOMER" };
+      next();
+    });
+    app.get(
+      "/ok",
+      createRateLimiter({
+        windowMs: 60_000,
+        limit,
+        message: "x",
+        keyGenerator: (req) => `user:${req.user?.id ?? 0}`,
+      }),
+      (_q, s) => {
+        s.json({ ok: true });
+      },
+    );
+    return app;
+  };
+  const as = (app: express.Express, user: string, ip: string) =>
+    request(app).get("/ok").set({ "x-test-user": user, "X-Forwarded-For": ip });
+
+  it("2 tài khoản cùng IP đếm riêng", async () => {
+    const app = appByUser();
+    expect((await as(app, "1", "203.0.113.1")).status).toBe(200);
+    expect((await as(app, "1", "203.0.113.1")).status).toBe(429);
+    expect((await as(app, "2", "203.0.113.1")).status).toBe(200);
+  });
+
+  it("1 tài khoản đổi IP vẫn đếm chung", async () => {
+    const app = appByUser();
+    expect((await as(app, "7", "203.0.113.1")).status).toBe(200);
+    expect((await as(app, "7", "198.51.100.9")).status).toBe(429);
+  });
+
+  it("không truyền keyGenerator → vẫn theo IP như cũ (2 tài khoản cùng IP bị chặn chung)", async () => {
+    const app = express();
+    app.set("trust proxy", 1);
+    app.get("/ok", createRateLimiter({ windowMs: 60_000, limit: 1, message: "x" }), (_q, s) => {
+      s.json({ ok: true });
+    });
+    expect((await as(app, "1", "203.0.113.5")).status).toBe(200);
+    expect((await as(app, "2", "203.0.113.5")).status).toBe(429);
+    expect((await as(app, "2", "203.0.113.6")).status).toBe(200);
+  });
+});
