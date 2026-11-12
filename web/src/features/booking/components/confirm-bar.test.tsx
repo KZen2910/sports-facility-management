@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CreateBookingBody } from "../types";
+import { ConfirmButton, useSubmitGuard } from "./confirm-bar";
+
+// booking TC-125 (bắt buộc, AC-03.3, BR-12): bấm 2 lần liên tiếp chỉ gửi 1 request; khi đang gửi
+// nút khoá, aria-busy, chữ "Đang đặt sân…"; chưa có báo giá → nút khoá, không gửi.
+
+const BODY: CreateBookingBody = {
+  courtId: 5,
+  startAt: "2026-11-13T11:00:00.000Z",
+  endAt: "2026-11-13T12:00:00.000Z",
+  expectedPrice: "300000",
+};
+
+/** Ghép như trang: cổng gửi chung + nút; `pending` giữ false để mô phỏng lúc isPending chưa kịp đổi. */
+function Harness({
+  mutate,
+  request = BODY,
+  pending = false,
+}: {
+  mutate: (body: CreateBookingBody) => void;
+  request?: CreateBookingBody | null;
+  pending?: boolean;
+}) {
+  const submit = useSubmitGuard(pending, mutate);
+  return <ConfirmButton request={request} pending={pending} onConfirm={submit} />;
+}
+
+afterEach(cleanup);
+
+describe("ConfirmButton + useSubmitGuard", () => {
+  it("click 2 lần liên tiếp đồng bộ → mutate đúng 1 lần, có expectedPrice", () => {
+    const mutate = vi.fn();
+    render(<Harness mutate={mutate} />);
+    const button = screen.getByRole("button", { name: "Xác nhận đặt sân" });
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    fireEvent.click(button);
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ expectedPrice: "300000" }));
+  });
+
+  it("đang gửi: disabled, aria-busy, chữ Đang đặt sân…, không gọi thêm", () => {
+    const mutate = vi.fn();
+    render(<Harness mutate={mutate} pending />);
+    const button = screen.getByRole("button");
+    expect(button).toHaveProperty("disabled", true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.textContent).toBe("Đang đặt sân…");
+    fireEvent.click(button);
+    fireEvent.keyDown(button, { key: "Enter" });
+    fireEvent.keyDown(button, { key: " " });
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("chưa có báo giá / chưa chọn giờ (request null) → nút khoá, không gửi", () => {
+    const mutate = vi.fn();
+    render(<Harness mutate={mutate} request={null} />);
+    const button = screen.getByRole("button", { name: "Xác nhận đặt sân" });
+    expect(button).toHaveProperty("disabled", true);
+    fireEvent.click(button);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("request kết thúc (pending true → false) mở lại cổng cho lần gửi sau", () => {
+    const mutate = vi.fn();
+    const { rerender } = render(<Harness mutate={mutate} />);
+    fireEvent.click(screen.getByRole("button"));
+    rerender(<Harness mutate={mutate} pending />);
+    rerender(<Harness mutate={mutate} pending={false} />);
+    fireEvent.click(screen.getByRole("button"));
+    expect(mutate).toHaveBeenCalledTimes(2);
+  });
+
+  it("chữ nút theo tình huống", () => {
+    const onConfirm = vi.fn();
+    const { rerender } = render(
+      <ConfirmButton request={BODY} pending={false} mode="price-changed" onConfirm={onConfirm} />,
+    );
+    expect(screen.getByRole("button").textContent).toBe("Xác nhận với giá mới");
+    rerender(<ConfirmButton request={BODY} pending={false} mode="retry" onConfirm={onConfirm} />);
+    expect(screen.getByRole("button").textContent).toBe("Thử lại");
+    rerender(<ConfirmButton request={BODY} pending={false} locked onConfirm={onConfirm} />);
+    expect(screen.getByRole("button")).toHaveProperty("disabled", true);
+  });
+});

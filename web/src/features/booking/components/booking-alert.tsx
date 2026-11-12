@@ -1,0 +1,69 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { CircleAlert, Info, TriangleAlert } from "lucide-react";
+import { TOUCH_MIN } from "@/lib/touch";
+import { cn } from "@/lib/utils";
+import { alertTone, bookingErrorMessage, errorCode, type AlertTone } from "../errors";
+
+// Khối báo lỗi khi xác nhận (design booking 4.5, Figma dat-san/loi): role="alert", focus chuyển vào
+// khối. Trang đặt 2 bản (thẻ cột phải ở desktop, vùng dính đáy ở mobile – UI-2), bản bị ẩn bằng CSS
+// không vào cây trợ năng nên không đọc 2 lần; chỉ bản đang hiện nhận focus.
+
+const TONE: Record<AlertTone, { className: string; icon: typeof CircleAlert; iconClass: string }> =
+  {
+    destructive: {
+      className: "border-red-200 bg-red-50 text-red-900",
+      icon: CircleAlert,
+      iconClass: "text-red-700",
+    },
+    warning: {
+      className: "border-amber-200 bg-amber-50 text-amber-800",
+      icon: TriangleAlert,
+      iconClass: "text-amber-800",
+    },
+    neutral: { className: "border-border bg-muted text-foreground", icon: Info, iconClass: "" },
+  };
+
+export function BookingAlert({ error, className }: { error: unknown; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    // offsetParent null: bản đang bị ẩn (display: none) ở cỡ màn hình này
+    if (el && el.offsetParent !== null) el.focus();
+  }, [error]);
+
+  const message = bookingErrorMessage(error);
+  if (!message) return null;
+  const { className: toneClass, icon: Icon, iconClass } = TONE[alertTone(error)];
+  return (
+    <div
+      ref={ref}
+      role="alert"
+      tabIndex={-1}
+      className={cn(
+        "flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        toneClass,
+        className,
+      )}
+    >
+      <Icon className={cn("mt-0.5 size-4 shrink-0", iconClass)} aria-hidden="true" />
+      <div className="flex flex-col gap-1">
+        <p>{message}</p>
+        {errorCode(error) === "BOOKING_LIMIT_REACHED" && (
+          <Link
+            href="/account/bookings"
+            className={cn(
+              "flex w-fit items-center font-medium underline underline-offset-2",
+              TOUCH_MIN,
+            )}
+          >
+            Xem đơn của tôi →
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}

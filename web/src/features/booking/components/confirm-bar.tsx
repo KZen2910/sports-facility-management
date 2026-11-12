@@ -1,0 +1,113 @@
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import { LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { formatDuration, formatVnd } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { CreateBookingBody } from "../types";
+
+// Nút "Xác nhận đặt sân" và thanh dính đáy trên điện thoại (design booking 4.5, Figma confirm-bar).
+// Chống bấm 2 lần (AC-03.3, BR-12, ADR-0007): cờ useRef đặt ĐỒNG BỘ trước khi gọi mutate (isPending
+// chỉ cập nhật sau một lần render, hai cú bấm liên tiếp đều thấy isPending = false), cộng thêm
+// disabled + aria-busy khi đang gửi. Máy chủ vẫn chặn lần gửi thứ hai (ALREADY_BOOKED).
+
+/** Chữ trên nút chính theo tình huống (Figma dat-san/loi). */
+export type ConfirmMode = "default" | "price-changed" | "retry";
+
+const LABEL: Record<ConfirmMode, string> = {
+  default: "Xác nhận đặt sân",
+  "price-changed": "Xác nhận với giá mới",
+  retry: "Thử lại",
+};
+
+/**
+ * Cổng gửi dùng chung cho mọi nút xác nhận trên trang (nút trong thẻ desktop và nút ở thanh đáy
+ * mobile): mỗi lần chỉ một request. Mở lại khi request trước kết thúc (`pending` về false).
+ */
+export function useSubmitGuard(pending: boolean, onSubmit: (body: CreateBookingBody) => void) {
+  const lockRef = useRef(false);
+  useEffect(() => {
+    if (!pending) lockRef.current = false;
+  }, [pending]);
+  return (body: CreateBookingBody) => {
+    if (lockRef.current) return;
+    lockRef.current = true;
+    onSubmit(body);
+  };
+}
+
+type ButtonProps = {
+  /** Dữ liệu gửi đi (đã có báo giá hợp lệ); null → nút khoá. */
+  request: CreateBookingBody | null;
+  pending: boolean;
+  /** Khoá thêm (ví dụ đã đủ 10 đơn sắp tới). */
+  locked?: boolean;
+  mode?: ConfirmMode;
+  onConfirm: (body: CreateBookingBody) => void;
+  className?: string;
+};
+
+export function ConfirmButton({
+  request,
+  pending,
+  locked = false,
+  mode = "default",
+  onConfirm,
+  className,
+}: ButtonProps) {
+  const disabled = request === null || pending || locked;
+  return (
+    <Button
+      type="button"
+      disabled={disabled}
+      aria-busy={pending}
+      onClick={() => {
+        if (!disabled && request) onConfirm(request);
+      }}
+      className={cn("h-12 text-base", className)}
+    >
+      {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+      {pending ? "Đang đặt sân…" : LABEL[mode]}
+    </Button>
+  );
+}
+
+type BarProps = ButtonProps & {
+  totalPrice: string | null;
+  minutes: number | null;
+  /** Đổi giá: nhãn "Tổng mới". */
+  priceChanged?: boolean;
+  /** Khối báo lỗi nằm trong vùng dính đáy, ngay trên thanh (UI-2). */
+  alert?: ReactNode;
+};
+
+/**
+ * Thanh dính đáy (< 1024px): Tổng + nút cao 48px. `sticky bottom-0` (không `fixed`) nên khi cuộn
+ * tới cuối trang thanh nằm đúng chỗ của nó, không che nội dung cuối hay footer.
+ */
+export function MobileConfirmBar({
+  totalPrice,
+  minutes,
+  priceChanged = false,
+  alert,
+  ...button
+}: BarProps) {
+  return (
+    <div className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-col gap-3 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-2px_8px_rgba(0,0,0,0.08)] lg:hidden">
+      {alert}
+      <div className="flex items-center gap-3">
+        <div className="flex shrink-0 flex-col">
+          <span className="text-xs leading-4 font-medium text-muted-foreground">
+            {priceChanged ? "Tổng mới" : "Tổng"}
+            {minutes !== null && ` · ${formatDuration(minutes)}`}
+          </span>
+          <span className="text-lg leading-[26px] font-bold">
+            {totalPrice !== null ? formatVnd(totalPrice) : "–"}
+          </span>
+        </div>
+        <ConfirmButton {...button} className="min-w-0 flex-1" />
+      </div>
+    </div>
+  );
+}
