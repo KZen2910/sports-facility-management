@@ -19,7 +19,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 7 | QA – chạy test | Xong | 2026-11-09; commit 5020bf5; 114 TC: 109 Pass, 1 Fail (TC-146), 4 Thủ công; BUG-01, BUG-02 (Thấp) đã sửa 1911106, 358c95d |
 | 8 | Review code + bảo mật | Xong | Code review: Đồng ý, 4 Nên sửa + gợi ý 5–13 đã sửa. Bảo mật: không Nghiêm trọng/Cao; M1 (giữ khoá lâu, 500) đã sửa – 503 SERVER_BUSY, lock wait 5s, copy-courts ~1,1s (9ad8f3f, 6084c45); L1 test tải tối đa; L3 danh sách mã details (9b148c7); L2 để khi có pino. PM kiểm: api lint + typecheck + 770/770, web lint + typecheck + 706/706 + build pass |
 | 9 | Nghiệm thu | Đạt | 2026-11-09 |
-| 10 | Pull Request | Đã mở, chờ chủ dự án merge | https://github.com/KZen2910/sports-facility-management/pull/28 |
+| 10 | Pull Request | Đã merge | https://github.com/KZen2910/sports-facility-management/pull/28 |
 
 ## Đồng bộ công cụ
 
