@@ -10,6 +10,8 @@ import {
   formatRange,
   isWithinHours,
   minutesToHhmm,
+  type PriceBreakdownItem,
+  priceBreakdown,
   type Slot,
   toSlot,
 } from "./pricing.calc";
@@ -494,24 +496,50 @@ export const copyToCourts = async (
   );
 };
 
-// --- Tính giá khi đặt sân (design 2.2, 2.9, BR-07) --------------------------------------------
+// --- Tính giá khi đặt sân (design 2.2, 2.9, BR-07; design booking 2.2) --------------------------
 
-// Gọi trong transaction đặt sân, SAU câu khoá dòng sân: đọc bảng giá đã commit mới nhất.
 // Ngày tính giá = ngày của giờ bắt đầu theo giờ VN; phút kết thúc = bắt đầu + thời lượng
 // (có thể là 1440, ADR-0004; đơn qua nửa đêm > 1440 → thiếu phút → NO_PRICE_RULE, TL-4).
+const readBookingRules = async (db: Db, courtId: number, startAt: Date, endAt: Date) => {
+  const { dayOfWeek, minuteOfDay } = toVietnamParts(startAt);
+  const rules = await db.priceRule.findMany({
+    where: { courtId, dayOfWeek },
+    select: { startTime: true, endTime: true, pricePerHour: true },
+  });
+  return {
+    slots: rules.map(toSlot),
+    start: minuteOfDay,
+    end: minuteOfDay + diffMinutes(startAt, endAt),
+  };
+};
+
+// Gọi trong transaction đặt sân, SAU câu khoá dòng sân: đọc bảng giá đã commit mới nhất.
 export const quoteBookingPrice = async (
   tx: Tx,
   courtId: number,
   startAt: Date,
   endAt: Date,
 ): Promise<Prisma.Decimal> => {
-  const { dayOfWeek, minuteOfDay } = toVietnamParts(startAt);
-  const end = minuteOfDay + diffMinutes(startAt, endAt);
-  const rules = await tx.priceRule.findMany({
-    where: { courtId, dayOfWeek },
-    select: { startTime: true, endTime: true, pricePerHour: true },
-  });
-  const total = calcPriceFromRules(rules.map(toSlot), minuteOfDay, end);
+  const { slots, start, end } = await readBookingRules(tx, courtId, startAt, endAt);
+  const total = calcPriceFromRules(slots, start, end);
   if (total === null) throw noPriceRule();
   return total;
+};
+
+export type BookingPriceDetail = { totalPrice: Prisma.Decimal; breakdown: PriceBreakdownItem[] };
+
+// Tổng + chi tiết theo khung: báo giá (không transaction, `db` = prisma) và đặt sân (trong
+// transaction đã khoá sân, để trả `details` của PRICE_CHANGED). Tổng và chi tiết đi từ CÙNG một
+// vòng quét (pricing.calc), nên Σ amount luôn bằng tổng.
+export const quoteBookingPriceDetail = async (
+  db: Db,
+  courtId: number,
+  startAt: Date,
+  endAt: Date,
+): Promise<BookingPriceDetail> => {
+  const { slots, start, end } = await readBookingRules(db, courtId, startAt, endAt);
+  const totalPrice = calcPriceFromRules(slots, start, end);
+  const breakdown = priceBreakdown(slots, start, end);
+  if (totalPrice === null || breakdown === null) throw noPriceRule();
+  return { totalPrice, breakdown };
 };
