@@ -148,6 +148,8 @@ Gọi `POST /api/bookings` bằng khách đăng nhập; bảng giá tạo qua P2
 | TC-090 | Thứ tự kiểm tra, design 2.9 | Sân ngừng + không có giá → đặt; sân hoạt động, đã có đơn trùng giờ, khung không có giá → đặt | Lần lượt `422 COURT_UNAVAILABLE`, `409 BOOKING_CONFLICT` (kiểm tra trạng thái → trùng giờ → giá) | API – `booking.int.test.ts` | Pass |
 | TC-091 | Bảo mật (giá do máy chủ tính) | Body đặt sân kèm `totalPrice: 1`, `pricePerHour: 1` | `201`, `totalPrice` theo bảng giá (`"500000"`) | API – `booking.int.test.ts` | Pass |
 
+> **Ghi nhận 2026-11-12 (booking Q-QA-11, BE-10b):** TC-086 và TC-089 đổi kỳ vọng theo booking BR-04 (giờ mở cửa kiểm ở bước 7, trước giá ở bước 9): TC-086 nay là `422 OUTSIDE_OPENING_HOURS` "(00:00 – 24:00)", TC-089 nay là `422 OUTSIDE_OPENING_HOURS` "(06:00 – 23:00)", không tạo đơn. Test giữ nguyên tên, sửa kỳ vọng trong `api/src/modules/bookings/booking.pricing.int.test.ts` kèm ghi chú.
+
 ### 9. Đồng thời (ADR-0001, ADR-0005, design 2.4, 2.8, 2.9, mục 5)
 
 Mỗi test lặp 10 vòng bằng `Promise.all`. Ép thứ tự chắc chắn: mở transaction Prisma giữ `SELECT ... FROM courts WHERE id = ? FOR UPDATE`, bắn request, kiểm tra request chưa xong trong 300 ms, rồi commit. `500` hoặc lỗi MySQL `1213` (deadlock) ở bất kỳ vòng nào = **Fail**.

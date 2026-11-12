@@ -25,6 +25,13 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 - `Cache-Control`: `200` của môn / danh sách / chi tiết / sitemap là `public, max-age=60`; lưới giờ `no-store`; mọi lỗi (400, 404, 429) `no-store`.
 - Lọc giờ trống ở **Tìm cụm sân** cần cả `date` và `time`, kiểm khung 60 phút; `meta.availableSlot` cho biết khung đã dùng để lọc.
 
+## Thư mục Khách – Đặt sân
+- **Ngữ cảnh đặt sân** (`GET /api/courts/:id/booking-context`) và **Báo giá** (`GET /api/bookings/quote?courtId&startAt&endAt`) công khai, không cần đăng nhập, `Cache-Control: no-store`. Báo giá trả tổng + chi tiết theo khung giá (`breakdown`), không khoá, không kiểm trùng.
+- Các request `POST /api/bookings` cần đăng nhập `customer@demo.local` (nhân viên / quản lý → `403`). Chạy thư mục từ trên xuống: 3 request đầu lưu mã sân seed vào biến `bkCourtId`, `bkGapCourtId`, `bkNightCourtId`; pre-request script tự tính `bkStartAt`, `bkEndAt` (hôm nay + 3 ngày, giờ VN → ISO UTC).
+- **Đặt sân một lần** gửi `expectedPrice` = tổng ở **Báo giá**; đơn mới có trạng thái `CONFIRMED`. Gửi lại y hệt → `409 ALREADY_BOOKED` kèm đơn đã có; giá khác giá server tính → `409 PRICE_CHANGED` kèm `details.totalPrice`, `details.breakdown`.
+- Dữ liệu seed để thử: **Sân cầu lông Đêm Xanh** (`san-cau-long-dem-xanh`, mở `06:00–24:00`): `23:00–24:00` đặt được, `23:30–00:30` → `422 OUTSIDE_OPENING_HOURS`; **Nhà thi đấu Bình Minh – Sân cầu lông 2** `11:00–12:00` → `422 NO_PRICE_RULE`; **Sân cầu lông 2 – Sân thể thao Ánh Dương** (ngừng) → `422 COURT_UNAVAILABLE` (đặt tay biến `bkInactiveCourtId`).
+- Quy tắc: `startAt` / `endAt` là ISO 8601 **có múi giờ**, theo mốc 30 phút, dài 1–4 giờ, bắt đầu sau hiện tại và trong 14 ngày tới (giờ VN), nằm trọn giờ mở cửa; mỗi khách tối đa 10 đơn sắp tới (`422 BOOKING_LIMIT_REACHED`); rate limit 20 request / 15 phút / tài khoản (`429`).
+
 ## Thư mục Admin – Cụm sân / Sân con / Môn
 - Đăng nhập `admin@demo.local` trước (sửa email trong request **Xác thực → Đăng nhập**).
 - Chạy theo thứ tự **Thêm môn → Thêm cụm sân → Thêm sân con**: id mới được lưu vào biến collection `adminSportId`, `adminVenueId`, `adminCourtId` để các request sửa / ngừng hoạt động dùng.
@@ -39,6 +46,6 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 
 ## Quy ước
 - Đăng nhập dùng cookie httpOnly; Postman tự lưu và gửi cookie. Thử trạng thái chưa đăng nhập: xoá cookie `localhost` trong mục **Cookies**.
-- Giờ gửi lên API là ISO UTC: 18:00 giờ Việt Nam = `11:00:00.000Z`.
+- Giờ gửi lên API là ISO 8601 có múi giờ: 18:00 giờ Việt Nam = `11:00:00.000Z` (hoặc `18:00:00+07:00`).
 - Thêm endpoint mới → thêm request vào đúng thư mục trong Postman → **Export** (Collection v2.1) đè lên file collection ở đây và commit.
 - **Không** commit environment có mật khẩu hay token thật. Environment cho server thật (nếu có) để ngoài repo.
