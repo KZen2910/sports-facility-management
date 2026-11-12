@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Prisma } from "../../generated/prisma/client";
 import {
+  calcPriceDetail,
   calcPriceFromRules,
   findGaps,
   findOverlap,
@@ -209,6 +210,46 @@ describe("priceBreakdown (booking TC-103, design booking 2.2)", () => {
       priceBreakdown([rule("00:00", "24:00", 100_000)], h("23:00"), h("23:00") + 120),
     ).toBeNull();
     expect(priceBreakdown(R, 600, 600)).toBeNull();
+  });
+});
+
+describe("calcPriceDetail: một vòng quét cho tổng và chi tiết (review gợi ý 9)", () => {
+  const sum = (xs: Prisma.Decimal[]) => xs.reduce((a, x) => a.add(x), new Prisma.Decimal(0));
+
+  it("dữ liệu chuẩn: tổng = Σ amount, khớp calcPriceFromRules / priceBreakdown", () => {
+    const d = calcPriceDetail(R, h("16:30"), h("18:00"));
+    expect(d?.totalPrice.toString()).toBe("400000");
+    expect(d?.breakdown.map((x) => x.amount.toString())).toEqual(["100000", "300000"]);
+    expect(sum(d!.breakdown.map((x) => x.amount)).equals(d!.totalPrice)).toBe(true);
+    expect(d?.totalPrice.equals(calcPriceFromRules(R, h("16:30"), h("18:00"))!)).toBe(true);
+    expect(d?.breakdown).toEqual(priceBreakdown(R, h("16:30"), h("18:00")));
+  });
+
+  it("giá lẻ (dữ liệu cũ): tổng làm tròn MỘT lần, mọi amount nguyên, Σ amount = tổng", () => {
+    // 2 khung 30 phút giá 100.001/giờ: mỗi khung 50.000,5 → tổng 100.001 (không phải 100.002)
+    const rules = [rule("18:00", "18:30", 100_001), rule("18:30", "19:00", 100_001)];
+    const d = calcPriceDetail(rules, h("18:00"), h("19:00"));
+    expect(d?.totalPrice.toString()).toBe("100001");
+    const amounts = d!.breakdown.map((x) => x.amount);
+    for (const a of amounts) expect(a.isInteger()).toBe(true);
+    expect(amounts.map(String)).toEqual(["50001", "50000"]);
+    expect(sum(amounts).equals(d!.totalPrice)).toBe(true);
+  });
+
+  it("giá lẻ, 3 khung, phút không chia hết: vẫn nguyên và cộng đúng", () => {
+    const rules = [
+      rule("06:00", "06:20", 100_003),
+      rule("06:20", "06:40", 100_003),
+      rule("06:40", "07:00", 100_003),
+    ];
+    const d = calcPriceDetail(rules, h("06:00"), h("07:00"));
+    expect(d?.totalPrice.toString()).toBe("100003");
+    for (const x of d!.breakdown) expect(x.amount.isInteger()).toBe(true);
+    expect(sum(d!.breakdown.map((x) => x.amount)).equals(d!.totalPrice)).toBe(true);
+  });
+
+  it("thiếu giá → null", () => {
+    expect(calcPriceDetail([rule("06:00", "17:00", 200_000)], h("16:00"), h("18:00"))).toBeNull();
   });
 });
 

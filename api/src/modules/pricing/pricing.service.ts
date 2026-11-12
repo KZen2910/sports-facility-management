@@ -5,13 +5,12 @@ import { withDeadlockRetry } from "../../lib/transaction";
 import { diffMinutes, hhmmToMinutes, toVietnamParts } from "../../utils/time";
 import { isBookable } from "../courts/court.policy";
 import {
-  calcPriceFromRules,
+  calcPriceDetail,
   findGaps,
   formatRange,
   isWithinHours,
   minutesToHhmm,
-  type PriceBreakdownItem,
-  priceBreakdown,
+  type PriceDetail,
   type Slot,
   toSlot,
 } from "./pricing.calc";
@@ -513,33 +512,17 @@ const readBookingRules = async (db: Db, courtId: number, startAt: Date, endAt: D
   };
 };
 
-// Gọi trong transaction đặt sân, SAU câu khoá dòng sân: đọc bảng giá đã commit mới nhất.
-export const quoteBookingPrice = async (
-  tx: Tx,
-  courtId: number,
-  startAt: Date,
-  endAt: Date,
-): Promise<Prisma.Decimal> => {
-  const { slots, start, end } = await readBookingRules(tx, courtId, startAt, endAt);
-  const total = calcPriceFromRules(slots, start, end);
-  if (total === null) throw noPriceRule();
-  return total;
-};
-
-export type BookingPriceDetail = { totalPrice: Prisma.Decimal; breakdown: PriceBreakdownItem[] };
-
 // Tổng + chi tiết theo khung: báo giá (không transaction, `db` = prisma) và đặt sân (trong
 // transaction đã khoá sân, để trả `details` của PRICE_CHANGED). Tổng và chi tiết đi từ CÙNG một
-// vòng quét (pricing.calc), nên Σ amount luôn bằng tổng.
+// vòng quét (calcPriceDetail): Σ amount luôn bằng tổng, mỗi amount là số nguyên.
 export const quoteBookingPriceDetail = async (
   db: Db,
   courtId: number,
   startAt: Date,
   endAt: Date,
-): Promise<BookingPriceDetail> => {
+): Promise<PriceDetail> => {
   const { slots, start, end } = await readBookingRules(db, courtId, startAt, endAt);
-  const totalPrice = calcPriceFromRules(slots, start, end);
-  const breakdown = priceBreakdown(slots, start, end);
-  if (totalPrice === null || breakdown === null) throw noPriceRule();
-  return { totalPrice, breakdown };
+  const detail = calcPriceDetail(slots, start, end);
+  if (detail === null) throw noPriceRule();
+  return detail;
 };
