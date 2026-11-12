@@ -1,7 +1,7 @@
 # Thiết kế giao diện: Đặt sân một lần
 
 - **Slug:** `booking`
-- **Trạng thái:** Đã duyệt (2026-11-12). Còn **CHƯA VẼ** trên Figma: trạng thái ô "Trong khoảng đã chọn" (UI-1) và cập nhật lưới 2 frame `dat-san/mobile`, `dat-san/desktop`. Figma hết lượt, xem progress.md
+- **Trạng thái:** Đã duyệt (2026-11-12)
 - **Figma Page:** [booking](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=24-1168)
 - **Thiết kế kỹ thuật:** [design.md](design.md) (mục 4.5, 4.6)
 
@@ -20,7 +20,7 @@ Dữ liệu mẫu: hôm nay là Thứ Năm 12/11/2026, lúc 14:10. Cụm "CLB Pi
 
 Thành phần riêng của chức năng: section [Thành phần (booking)](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=26-2). Thành phần dùng chung lấy từ Page `venue-browse` (section 4-24) và đặt dưới dạng instance.
 
-> Chưa chụp màn hình kiểm tra 2 frame `dat-san/thanh-cong/mobile` và `dat-san/khong-co-quyen/mobile`: Figma hết lượt lần 2 (2026-11-12, kể cả sau khi đổi tài khoản). Hai frame này dùng cùng script với bản desktop, và bản desktop đã kiểm tra đạt.
+> Mọi frame đã được chụp kiểm tra và đạt, kể cả `dat-san/thanh-cong/mobile` và `dat-san/khong-co-quyen/mobile` (2026-11-12).
 
 ## Bố cục
 
@@ -29,7 +29,7 @@ Thành phần riêng của chức năng: section [Thành phần (booking)](https
 2. Link "‹ Về CLB Pickleball Sao Mai" (cao 44px, trỏ về `/venues/[slug]`). Tiếp theo là `h1` "Đặt sân" và `venue-summary`: tên cụm gạch chân (link), địa chỉ có icon `MapPin`, dòng "Mở cửa 06:00 – 23:00" có icon `Clock`.
 3. **Sân con** (`h2`): sân nhóm theo môn. Tên môn ở dạng caption màu muted, bên dưới là hàng `CourtChip`.
 4. **Ngày**: `DateStrip` 14 ô (`DateChip` của venue-browse), ô đầu ghi "Hôm nay", cuộn ngang.
-5. **Giờ bắt đầu**: dòng phụ "Thứ Năm 12/11/2026 · mỗi ô 30 phút, đặt tối thiểu 1 giờ", chú giải 7 trạng thái (Figma hiện mới có 6, thiếu "Trong khoảng") (xuống dòng), lưới `StartSlot` 4 cột, ô cách nhau 8px, ô cao 52px.
+5. **Giờ bắt đầu**: dòng phụ "Thứ Năm 12/11/2026 · mỗi ô 30 phút, đặt tối thiểu 1 giờ", chú giải 7 trạng thái (có mục "Trong khoảng đã chọn") (xuống dòng), lưới `StartSlot` 4 cột, ô cách nhau 8px, ô cao 52px.
 6. **Thời lượng**: 7 `DurationOption` (1 giờ … 4 giờ), 4 nút một hàng. Dòng phụ "Lựa chọn bị gạch: trùng giờ đã đặt, giờ nghỉ hoặc quá giờ đóng cửa". Dưới cùng là "Giờ chơi: **18:00 – 19:00**".
 7. Thẻ **Chi phí** (`price-summary`): khung giờ kèm thứ và ngày, "Sân 1 · Pickleball · 1 giờ", các dòng `breakdown` ("18:00 – 19:00 · 300.000 ₫/giờ … 300.000 ₫"), **Tổng** 20px Bold.
 8. Thẻ **Thông tin liên hệ** (`customer-info`): họ tên, email, số điện thoại, kèm câu "Nhân viên sân dùng thông tin này để liên hệ khi cần."
@@ -48,7 +48,7 @@ Thành phần riêng của chức năng: section [Thành phần (booking)](https
 | --- | --- | --- | --- |
 | Trống (`available`) | emerald-50, viền 1.5px emerald-700 | giờ SemiBold emerald-800 + `Check` "Trống" | Có |
 | Đã chọn (`selected`) | nền emerald-700, ring 2px emerald-700 ở ngoài | chữ trắng + `CircleCheck` "Đã chọn" (tương phản khoảng 5.5:1) | Có (`aria-checked`) |
-| Trong khoảng đã chọn (`in-range`, **CHƯA VẼ**, UI-1) | nền emerald-100, viền 1.5px emerald-700 (không ring) | giờ SemiBold emerald-900 + `Check` "Trong khoảng" (tương phản > 7:1) | Có (bấm để chọn làm giờ bắt đầu mới) |
+| Trong khoảng đã chọn (`in-range`, UI-1) | nền emerald-100, viền 1.5px emerald-700 (không ring) | giờ SemiBold emerald-900 + `CircleCheck` emerald-800, nhãn "Cùng lượt" (tương phản khoảng 9:1); sr-only "trong khoảng giờ đã chọn" | Ưu tiên hiển thị hơn trạng thái gốc của ô. Bấm được (thành giờ bắt đầu mới) chỉ khi trạng thái gốc là Trống; nếu không (ví dụ 18:30 vốn là "< 1 giờ") thì `aria-disabled` kèm lý do gốc |
 | Đã đặt (`booked`) | `slot/booked` #404040 | chữ trắng + `Lock` "Đã đặt" | Không |
 | Đã qua (`past`) | trắng, viền `border` | #737373 + `History` "Đã qua" | Không |
 | Nghỉ (`unavailable`) | `muted` + sọc chéo #D4D4D4 | #525252 + `Ban` "Nghỉ" | Không |
@@ -80,7 +80,7 @@ Thành phần riêng của chức năng: section [Thành phần (booking)](https
 | `DateChip` (venue-browse) | Ngày | Dùng lại `DateStrip` của browse |
 | `Badge` (venue-browse) | nhãn "Giá mới" | `Badge variant="secondary"` |
 | `SiteFooter` (venue-browse) | mọi frame | có sẵn |
-| `StartSlot` (mới, 7 trạng thái gồm `in-range`, thuộc tính `Time`; Figma mới có 6) | `start-time-picker` | Dựa trên `SlotCell` của browse, thêm `selected` và `too-short`; nên tách chung một `SlotBadge` để hai bên dùng cùng màu |
+| `StartSlot` (mới, 7 trạng thái gồm `in-range`, thuộc tính `Time`) | `start-time-picker` | Dựa trên `SlotCell` của browse, thêm `selected` và `too-short`; nên tách chung một `SlotBadge` để hai bên dùng cùng màu |
 | `CourtChip` (default / selected) | `court-picker` | `role="radio"`, chip `h-11 px-3.5 rounded-lg`; selected = primary + `Check` |
 | `DurationOption` (default / selected / disabled) | `duration-picker` | `role="radio"` |
 | `Alert` (destructive / warning / neutral) | `booking-alert`, lỗi báo giá | shadcn `Alert`; warning dùng amber-50 / amber-200 / amber-800 |
@@ -108,6 +108,6 @@ Thành phần riêng của chức năng: section [Thành phần (booking)](https
 
 ## Quyết định của chủ dự án (2026-11-12)
 
-- **UI-1:** Có tô cả khoảng giờ đã chọn. Thêm trạng thái `in-range` cho `StartSlot`: cùng tông emerald với "Đã chọn" nhưng nhạt hơn, vẫn có chữ và icon, tương phản đạt AA. Frame mobile / desktop phải hiện ví dụ 18:00 "Đã chọn" + 18:30 "Trong khoảng". **CHƯA VẼ** trên Figma (hết lượt); frontend làm theo bảng trạng thái ở trên.
+- **UI-1:** Có tô cả khoảng giờ đã chọn. Thêm trạng thái `in-range` cho `StartSlot`: cùng tông emerald với "Đã chọn" nhưng nhạt hơn, vẫn có chữ và icon, tương phản đạt AA. Đã vẽ (biến thể `status=in-range`, node 36:786). Mobile: 18:00 "Đã chọn" + 18:30 "Cùng lượt". Desktop (16:00, 2 giờ): 16:00 "Đã chọn" + 16:30, 17:00, 17:30 "Cùng lượt". Nhãn trong ô rút gọn thành "Cùng lượt" vì "Trong khoảng" không vừa ô 73px; chú giải ghi đầy đủ "Trong khoảng đã chọn".
 - **UI-2:** Mobile: khối báo lỗi nằm trong vùng dính đáy, ngay trên nút xác nhận (giữ như đề xuất).
 - **UI-3:** Ô "Đã chọn" giữ nền emerald-700.
