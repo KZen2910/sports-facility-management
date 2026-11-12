@@ -176,6 +176,7 @@ Chưa làm trong chức năng này; ghi lại để không sót khi deploy Verce
 - [ ] **Xác nhận `TRUST_PROXY`** đúng số lớp proxy (Railway, cộng Vercel khi đi qua `rewrites`) bằng cách kiểm `req.ip` trên bản demo (log tạm IP, không log token / cookie).
 - [ ] `api/.env` trên server có `NODE_ENV=production` và `JWT_SECRET` **mới sinh** (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`), không dùng lại giá trị dev.
 - [ ] **Quyết định có bật `ALLOW_DEMO_SEED`** cho bản demo công khai hay không (README cần tài khoản thử cho 3 vai trò). Nếu bật, cân nhắc reset DB định kỳ vì ai cũng đăng nhập được tài khoản Quản lý demo.
+- [ ] **`SITE_URL` của web khớp đúng origin công khai** (`https://<tên miền>`): `proxy.ts` dựng Location chuyển hướng về `/login` từ biến này (TB-3, BUG-booking-01); sai thì khách bị chuyển sang tên miền khác.
 - [ ] **`API_URL` của web trên Vercel là `https://...`** (bản production có `INTERNAL_API_KEY`): `next build` / `next start` tự dừng nếu là `http://` tới máy khác `localhost` (TH-B, xem dưới).
 
 #### Đã sửa sau review bảo mật PR #25 và nghiệm thu PR #26 (branch `fix/auth-hardening`)
