@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { vnToday } from "@/features/browse/dates";
+import { vnDateOf } from "@/features/browse/dates";
 import { formatDuration, formatTimeRange, formatVnd, formatWeekdayDate } from "@/lib/format";
 import type { Booking, BookingStatus } from "../types";
 
@@ -33,7 +33,7 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
   const rows: Array<[string, React.ReactNode]> = [
     ["Cụm sân", booking.venue.name],
     ["Sân", `${booking.court.name} · ${booking.court.sport.name}`],
-    ["Ngày", formatWeekdayDate(vnToday(new Date(booking.startAt)))],
+    ["Ngày", formatWeekdayDate(vnDateOf(booking.startAt))],
     ["Giờ", `${formatTimeRange(booking.startAt, booking.endAt)} (${formatDuration(minutes)})`],
   ];
 
@@ -57,19 +57,20 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
         <p className="text-sm text-muted-foreground">Mã đơn #{booking.id}</p>
       </div>
 
+      {/* BUG-02: nhãn dt dùng text-foreground/75 (≈ 6:1 trên bg-muted), không dùng muted-foreground (4.34:1) */}
       <dl className="flex w-full flex-col rounded-lg bg-muted px-4 py-1 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="text-muted-foreground">{label}</dt>
+            <dt className="text-foreground/75">{label}</dt>
             <dd className="text-right font-medium">{value}</dd>
           </div>
         ))}
         <div className="flex items-center justify-between gap-4 py-2.5">
-          <dt className="text-muted-foreground">Tổng</dt>
+          <dt className="text-foreground/75">Tổng</dt>
           <dd className="text-lg font-bold">{formatVnd(booking.totalPrice)}</dd>
         </div>
         <div className="flex items-center justify-between gap-4 py-2.5">
-          <dt className="text-muted-foreground">Trạng thái</dt>
+          <dt className="text-foreground/75">Trạng thái</dt>
           <dd className="flex items-center gap-1 rounded-md border border-emerald-700 bg-background px-2 py-0.5 text-xs font-medium text-emerald-800">
             <CircleCheck className="size-3.5" aria-hidden="true" />
             {STATUS_LABEL[booking.status] ?? booking.status}
@@ -77,11 +78,12 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
         </div>
       </dl>
 
+      {/* BUG-01: flex-1 chỉ ở hàng ngang; trong cột dọc flex-basis 0% ghi đè h-11 (nút còn 22px) */}
       <div className="flex w-full flex-col gap-3 lg:flex-row">
-        <Button asChild className="h-11 flex-1">
+        <Button asChild className="h-11 shrink-0 lg:flex-1">
           <Link href="/account/bookings">Xem đơn của tôi</Link>
         </Button>
-        <Button variant="outline" className="h-11 flex-1" onClick={onBookMore}>
+        <Button variant="outline" className="h-11 shrink-0 lg:flex-1" onClick={onBookMore}>
           Đặt thêm sân
         </Button>
       </div>
