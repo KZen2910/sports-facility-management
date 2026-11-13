@@ -238,10 +238,43 @@ api/src/modules/bookings/
   booking.rules.ts       assertBookingWindow, assertWithinOpeningHours (hàm thuần)
   booking.rateLimit.ts   BOOKING_LIMIT, bookingLimiter
 api/src/modules/browse/  publicCourtRouter + getBookingContext
-api/src/modules/pricing/pricing.calc.ts      priceBreakdown
+api/src/modules/pricing/pricing.calc.ts      calcPriceDetail (tổng + breakdown một vòng quét)
 api/src/modules/pricing/pricing.service.ts   quoteBookingPriceDetail
 api/src/middlewares/rateLimit.ts             tuỳ chọn keyGenerator
+api/src/lib/http.ts                          PUBLIC_CACHE, NO_STORE, sendJson, noStore (dùng chung)
+api/src/lib/commonSchemas.ts                 positiveIntId, courtIdParamSchema
+api/src/lib/bookingStatus.ts                 HOLDING_STATUSES
 ```
+
+### 2.7 Chỗ backend khác design (ghi lại sau review)
+
+| Chỗ | Design ghi | Code thực tế | Lý do |
+| --- | --- | --- | --- |
+| Câu `SERVER_BUSY` | "Hệ thống đang bận, vui lòng thử lại sau ít giây" (bảng 2.3) | Giữ câu cũ của `errors.ts`: "Hệ thống đang bận, vui lòng thử lại" | Mã lỗi dùng chung với `pricing` / `venues` đã có test; web hiển thị câu theo `error.code` nên không ảnh hưởng người dùng |
+| Router đặt sân | `booking.routes.ts` export router | `createBookingRouter(limiter = bookingLimiter)` + `bookingRouter = createBookingRouter()` | Test 429 dựng router với limiter nhỏ (TC-050) mà không phải gửi 20 request; app vẫn mount `bookingRouter` |
+| Migration `booking_user_start_index` | Kiểm thứ tự SQL Prisma sinh | Prisma chỉ sinh `CREATE INDEX`; câu `DROP INDEX bookings_user_id_idx` **thêm tay** sau `CREATE INDEX` | MySQL không cho xoá index đang phục vụ khoá ngoại khi chưa có index thay thế (mục 3, TC-110) |
+| Helper dùng chung | `NO_STORE` / `sendJson` ở `browse.controller`, `positiveIntId` / `courtIdParamSchema` ở `booking.schema`, `HOLDING_STATUSES` ở `browse.service` | Chuyển sang `lib/http.ts`, `lib/commonSchemas.ts`, `lib/bookingStatus.ts` (review Nên sửa 6) | Hết import controller ↔ controller và vòng `bookings` ↔ `browse`; còn một chiều `booking.schema` → hằng số `SLOT_MINUTES`, `MAX_DAYS_AHEAD` của browse |
+| Tính giá | `priceBreakdown` + `calcPriceFromRules` (hai lần quét), `quoteBookingPrice` | `calcPriceDetail` quét một lần: tổng = Σ (giá × phút) / 60 làm tròn một lần; `amount` mỗi dòng luôn nguyên (dữ liệu cũ giá lẻ: dòng cuối nhận phần chênh) nên Σ amount = tổng; xoá `quoteBookingPrice` không dùng (review Nên sửa 7, gợi ý 9) | Không bao giờ lệch tổng và chi tiết; không có số lẻ trong `breakdown` |
+| Tài khoản bị xoá giữa lúc đặt | Không nói | Câu `SELECT id FROM users … FOR UPDATE` không có dòng → 401 `SESSION_EXPIRED` (xoá cookie) (bảo mật T-4) | Trước đây `INSERT` vướng khoá ngoại `user_id` → 500 |
+
+### 2.8 Test đồng thời tất định và mutation test (review Nên sửa 2)
+
+Test `Promise.all` cũ (TC-060, TC-066) chỉ **thường** chạy chồng nhau; thêm hai ca **tất định** trong `booking.concurrency.int.test.ts`:
+
+- **TC-060b**: test giữ khoá dòng `courts` (`hold()`), bắn 2 request cùng sân cùng giờ, poll `information_schema.innodb_trx` (`trx_state = 'LOCK WAIT'`) tới khi **cả 2** đang chờ khoá rồi mới nhả → kỳ vọng `[201, 409 BOOKING_CONFLICT]`, đúng 1 đơn.
+- **TC-066b**: khách có 9 đơn, test giữ khoá dòng `users` của khách, bắn 2 request ở 2 sân khác nhau (mỗi request đã khoá được sân của mình), chờ cả 2 đang chờ, nhả → `[201, 422 BOOKING_LIMIT_REACHED]`, đúng 10 đơn.
+- Poll mỗi 100 ms, tối đa 3 s (< `LOCK_WAIT_TIMEOUT_SECONDS` = 5). Đo trên Windows: poll 20 ms liên tục thì request supertest không chen vào được, cả 3 s không thấy transaction nào chờ.
+- **T-4**: dùng cùng cách giữ khoá sân; xoá tài khoản khi request đang chờ, nhả → 401 `SESSION_EXPIRED`, không tạo đơn (trước khi sửa: 500).
+
+**Mutation test bằng tay (2026-11-12)**, mỗi lần sửa tạm `booking.service.ts` rồi hoàn lại:
+
+| Đột biến | TC-060b | TC-066b | Test cũ | Giải thích |
+| --- | --- | --- | --- | --- |
+| Bỏ `FOR UPDATE OF c` (còn `FOR SHARE OF v, s`) | **Đỏ** `[201, 201]` | **Đỏ** `[201, 201]` | TC-060 đỏ | Request không chờ ở câu khoá sân; cả hai đọc "không trùng" rồi `INSERT` (chỉ chờ khoá ngoại tới khi test nhả) → 2 đơn. Ở TC-066b, bảng `courts` thành đọc thường nên snapshot tạo ngay câu 1, trước khoá users → phép đếm thấy 9 |
+| Dời câu khoá `users` xuống sau câu đọc thường đầu tiên (`findMany` kiểm trùng) | Xanh (đúng: khoá sân vẫn còn) | **Đỏ** `[201, 201]` → 11 đơn | TC-066 đỏ | Snapshot của request thứ hai tạo trước khi request thứ nhất commit; phép đếm đọc snapshot cũ |
+| Code gốc | Xanh | Xanh | Xanh | `getDeadlockRetryCount() === 0` |
+
+TC-069 (5 khách cùng khung) bỏ ngưỡng 5 s, chỉ kiểm không có 5xx (gợi ý 14): ngưỡng thời gian làm test chập chờn trên máy chậm.
 
 ## 3. Database
 
@@ -448,19 +481,19 @@ Yêu cầu: vùng chạm ≥ 44 px, tương phản AA, mọi lựa chọn dùng 
 
 Mỗi câu kèm đề xuất; không có ý kiến khác thì làm theo đề xuất. Q1–Q15 của requirements: thiết kế đã theo đề xuất mặc định.
 
-- [ ] **TL-1 – `expectedPrice` tuỳ chọn hay bắt buộc?** Đề xuất **tuỳ chọn** ở API (Postman, test cũ, bước 7 không vỡ), web luôn gửi. Bắt buộc thì chặt hơn nhưng phải sửa toàn bộ test đặt sân hiện có.
-- [ ] **TL-2 – `ALREADY_BOOKED` chỉ khi trùng *đúng* khung** (cùng sân, cùng `startAt`, `endAt`). Khách tự chồng một phần lên đơn của mình (ví dụ đã có `18:00–19:00`, đặt `18:30–19:30`) → `BOOKING_CONFLICT` "đã có người đặt". Đề xuất chấp nhận; nếu muốn câu riêng ("Bạn đã có đơn chồng giờ này") thì thêm mã `OWN_BOOKING_OVERLAP` – rẻ, nhưng thêm một nhánh test.
-- [ ] **TL-3 – Định nghĩa "đơn sắp tới" cho giới hạn 10:** `status ∈ {PENDING, CONFIRMED, CHECKED_IN}` và `startAt > now`. **Ảnh hưởng bước 7:** một chuỗi định kỳ 8 tuần đã là 8 đơn → gần chạm trần. Đề xuất bước 7 quyết định riêng (ví dụ chuỗi định kỳ tính 1, hoặc trần riêng); bước này chỉ áp cho đơn một lần nhưng đếm mọi đơn.
-- [ ] **TL-4 – Khoá dòng `users` để giới hạn chính xác** (ADR-0007) thay vì chấp nhận "giới hạn mềm" (đôi khi lọt 11 đơn khi bấm song song 2 sân). Đề xuất khoá: thêm 1 câu theo khoá chính, giải thích được, có test.
-- [ ] **TL-5 – Báo giá và ngữ cảnh đặt sân là route công khai** (không cần đăng nhập): chỉ chứa dữ liệu đã công khai trên trang cụm, không phải xử lý 401 khi khách đang chọn. Đề xuất đồng ý.
-- [ ] **TL-6 – Index `(user_id, start_at)` thêm ngay ở bước này** (cần cho bước 6) thay vì để bước 6. Đề xuất đồng ý (một migration nhỏ).
-- [ ] **TL-7 – Seed cụm mới "Đêm Xanh" mở `06:00 – 24:00`** thay vì đổi giờ cụm cũ (cụm `24:00` hiện có "Hoàng Hôn" đang ngừng hoạt động). Đề xuất đồng ý.
-- [ ] **TL-8 – Rate limit đặt sân đếm cả request thất bại** (20 / 15 phút / tài khoản). Đề xuất đồng ý: khách bình thường không chạm; người cố dò giờ trống bằng API bị chặn.
-- [ ] **TL-9 – Không đổi `@default(PENDING)`**, service ghi `CONFIRMED`. Đề xuất đồng ý.
-- [ ] **TL-10 – Màn thành công không giữ khi tải lại trang** (chưa có `GET /api/bookings/:id` tới bước 6). Đề xuất chấp nhận; bước 6 có thể thêm `?booked=<id>`.
-- [ ] **TL-11 – Bọc đặt sân trong `withDeadlockRetry`** (ADR-0005 để bước này quyết). Đề xuất có, như lưới an toàn; test kỳ vọng 0 lần thử lại.
-- [ ] **TL-12 – Siết `startAt` / `endAt` thành ISO 8601 có múi giờ** (`z.iso.datetime({ offset: true })`) thay vì `z.coerce.date` (đang nhận cả `1731400000000`, `"2026"`). Đề xuất đồng ý; test hiện có gửi `toISOString()` nên không vỡ.
-- [ ] **TL-13 – Sai sót trong requirements (không tự sửa):** AC-02.4 và ví dụ trong requirements ghi "Thứ 3 12/11/2026" nhưng 12/11/2026 là **Thứ Năm**. Đề xuất QA dùng thứ đúng của ngày test (giá chọn theo thứ thật).
+- [x] **TL-1 – `expectedPrice` tuỳ chọn hay bắt buộc?** Đề xuất **tuỳ chọn** ở API (Postman, test cũ, bước 7 không vỡ), web luôn gửi. Bắt buộc thì chặt hơn nhưng phải sửa toàn bộ test đặt sân hiện có.
+- [x] **TL-2 – `ALREADY_BOOKED` chỉ khi trùng *đúng* khung** (cùng sân, cùng `startAt`, `endAt`). Khách tự chồng một phần lên đơn của mình (ví dụ đã có `18:00–19:00`, đặt `18:30–19:30`) → `BOOKING_CONFLICT` "đã có người đặt". Đề xuất chấp nhận; nếu muốn câu riêng ("Bạn đã có đơn chồng giờ này") thì thêm mã `OWN_BOOKING_OVERLAP` – rẻ, nhưng thêm một nhánh test.
+- [x] **TL-3 – Định nghĩa "đơn sắp tới" cho giới hạn 10:** `status ∈ {PENDING, CONFIRMED, CHECKED_IN}` và `startAt > now`. **Ảnh hưởng bước 7:** một chuỗi định kỳ 8 tuần đã là 8 đơn → gần chạm trần. Đề xuất bước 7 quyết định riêng (ví dụ chuỗi định kỳ tính 1, hoặc trần riêng); bước này chỉ áp cho đơn một lần nhưng đếm mọi đơn.
+- [x] **TL-4 – Khoá dòng `users` để giới hạn chính xác** (ADR-0007) thay vì chấp nhận "giới hạn mềm" (đôi khi lọt 11 đơn khi bấm song song 2 sân). Đề xuất khoá: thêm 1 câu theo khoá chính, giải thích được, có test.
+- [x] **TL-5 – Báo giá và ngữ cảnh đặt sân là route công khai** (không cần đăng nhập): chỉ chứa dữ liệu đã công khai trên trang cụm, không phải xử lý 401 khi khách đang chọn. Đề xuất đồng ý.
+- [x] **TL-6 – Index `(user_id, start_at)` thêm ngay ở bước này** (cần cho bước 6) thay vì để bước 6. Đề xuất đồng ý (một migration nhỏ).
+- [x] **TL-7 – Seed cụm mới "Đêm Xanh" mở `06:00 – 24:00`** thay vì đổi giờ cụm cũ (cụm `24:00` hiện có "Hoàng Hôn" đang ngừng hoạt động). Đề xuất đồng ý.
+- [x] **TL-8 – Rate limit đặt sân đếm cả request thất bại** (20 / 15 phút / tài khoản). Đề xuất đồng ý: khách bình thường không chạm; người cố dò giờ trống bằng API bị chặn.
+- [x] **TL-9 – Không đổi `@default(PENDING)`**, service ghi `CONFIRMED`. Đề xuất đồng ý.
+- [x] **TL-10 – Màn thành công không giữ khi tải lại trang** (chưa có `GET /api/bookings/:id` tới bước 6). Đề xuất chấp nhận; bước 6 có thể thêm `?booked=<id>`.
+- [x] **TL-11 – Bọc đặt sân trong `withDeadlockRetry`** (ADR-0005 để bước này quyết). Đề xuất có, như lưới an toàn; test kỳ vọng 0 lần thử lại.
+- [x] **TL-12 – Siết `startAt` / `endAt` thành ISO 8601 có múi giờ** (`z.iso.datetime({ offset: true })`) thay vì `z.coerce.date` (đang nhận cả `1731400000000`, `"2026"`). Đề xuất đồng ý; test hiện có gửi `toISOString()` nên không vỡ.
+- [x] **TL-13 – Sai sót trong requirements (không tự sửa):** AC-02.4 và ví dụ trong requirements ghi "Thứ 3 12/11/2026" nhưng 12/11/2026 là **Thứ Năm**. Đề xuất QA dùng thứ đúng của ngày test (giá chọn theo thứ thật).
 
 ## 9. Thay đổi sau câu hỏi QA và Figma (2026-11-12)
 
