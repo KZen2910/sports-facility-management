@@ -224,19 +224,19 @@ Thư mục **Đặt sân** trong `docs/api/sports-facility.postman_collection.js
 
 ### Bug
 
-**BUG-01 – Nút "Xem đơn của tôi" / "Đặt thêm sân" ở khối đặt thành công chỉ cao 22px trên điện thoại** · Mức độ: **Trung bình** · TC-147 · File: `web/src/features/booking/components/booking-success.tsx` (khối nút cuối)
+**BUG-01 – Nút "Xem đơn của tôi" / "Đặt thêm sân" ở khối đặt thành công chỉ cao 22px trên điện thoại** · Mức độ: **Trung bình** · TC-147 · **Trạng thái: Đã sửa – chờ kiểm lại** (commit `570549b`: `h-11 shrink-0 lg:flex-1`; thử lại 375px: 2 nút 294 × 44px, 1280px: 249 × 44px) · File: `web/src/features/booking/components/booking-success.tsx` (khối nút cuối)
 - Bước: 375 × 812, đăng nhập `customer@demo.local`, đặt một khung bất kỳ → khối "Đặt sân thành công" → đo `getBoundingClientRect()` 2 nút.
 - Mong đợi: mọi phần tử bấm được ≥ 44 × 44px (TC-147, plan 6.2); nút có `h-11`.
 - Thực tế: `309 × 22px` cả hai nút. Nguyên nhân: `className="h-11 flex-1"` nằm trong `div.flex.flex-col` – ở chiều dọc `flex-1` (`flex-basis: 0%`) ghi đè `height`, nút co về chiều cao chữ. Ở 1280px (`lg:flex-row`) đúng 44px.
 - Gợi ý: chỉ dùng `flex-1` ở hàng ngang (`lg:flex-1`) hoặc thêm `shrink-0` / `min-h-11`.
 
-**BUG-02 – Chữ nhãn trong khối đặt thành công thiếu độ tương phản (axe `color-contrast`, serious)** · Mức độ: **Thấp** · TC-148 · File: `web/src/features/booking/components/booking-success.tsx` (`<dt className="text-muted-foreground">` trong `<dl className="… bg-muted …">`)
+**BUG-02 – Chữ nhãn trong khối đặt thành công thiếu độ tương phản (axe `color-contrast`, serious)** · Mức độ: **Thấp** · TC-148 · **Trạng thái: Đã sửa – chờ kiểm lại** (commit `570549b`: `dt` dùng `text-foreground/75`; thử lại: axe 0 vi phạm ở khối thành công 375px) · File: `web/src/features/booking/components/booking-success.tsx` (`<dt className="text-muted-foreground">` trong `<dl className="… bg-muted …">`)
 - Bước: đặt thành công → chạy axe-core trên trang.
 - Mong đợi: axe 0 lỗi nghiêm trọng (TC-148, plan 6.2 Accessibility).
 - Thực tế: 6 phần tử `dt` (Cụm sân, Sân, Ngày, Giờ, Tổng, Trạng thái) màu `#737373` trên nền `#f5f5f5`, tỉ lệ **4.34:1** < 4.5:1. Form và trạng thái lỗi: 0 vi phạm.
 - Gợi ý: dùng chữ đậm hơn cho `dt` (ví dụ `text-neutral-600` / `text-foreground/70`) hoặc nền `bg-background`.
 
-**BUG-03 – Request Postman "Sân tạm ngừng → COURT_UNAVAILABLE" luôn Pass dù không kiểm được mã** · Mức độ: **Thấp** · TC-160 · File: `docs/api/sports-facility.postman_collection.json` (thư mục "Khách – Đặt sân")
+**BUG-03 – Request Postman "Sân tạm ngừng → COURT_UNAVAILABLE" luôn Pass dù không kiểm được mã** · Mức độ: **Thấp** · TC-160 · **Trạng thái: Đã sửa – chờ kiểm lại** (Backend, commit `aa0ab63`: request tự dò mã sân ngừng, chỉ nhận `422 COURT_UNAVAILABLE`) · File: `docs/api/sports-facility.postman_collection.json` (thư mục "Khách – Đặt sân")
 - Bước: chạy thư mục "Khách – Đặt sân" bằng Collection Runner / newman như README (không đặt tay `bkInactiveCourtId`).
 - Mong đợi: request trả `422 COURT_UNAVAILABLE` và test kiểm đúng mã đó.
 - Thực tế: biến `bkInactiveCourtId` mặc định rỗng → body `{"courtId": ,…}` là JSON hỏng → `400 BAD_REQUEST`; test chấp nhận `[400, 404, 422]` nên Runner báo xanh. Gọi tay với `courtId 7` (Sân cầu lông 2 – Ánh Dương) thì đúng `422 COURT_UNAVAILABLE`.

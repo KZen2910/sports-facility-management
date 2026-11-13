@@ -136,10 +136,10 @@ Vì sao 8b đứng sau 8: request gửi lại của đơn thứ 10 vừa tạo p
 | 409 | `PRICE_CHANGED` | Giá sân vừa thay đổi, tổng mới là {formatVnd(details.totalPrice)}. Vui lòng xác nhận lại (web tự ghép; `message` API chỉ là "Giá sân vừa thay đổi, vui lòng xác nhận lại", không định dạng tiền `[Q-QA-10]`) | cập nhật báo giá, tổng cũ gạch + tổng mới, nút đổi thành "Xác nhận với giá mới" |
 | 422 | `INVALID_DURATION` | Mỗi lần đặt từ 1 đến 4 giờ | |
 | 422 | `PAST_TIME` | Không thể đặt khung giờ đã qua | tải lại lưới |
-| 422 | `OUT_OF_BOOKING_WINDOW` | Chỉ đặt được từ hôm nay đến 13 ngày tới | chọn hôm nay |
-| 422 | `COURT_UNAVAILABLE` | Sân này đang tạm ngừng nhận đặt, vui lòng chọn sân khác | tải lại ngữ cảnh |
+| 422 | `OUT_OF_BOOKING_WINDOW` | Chỉ đặt được từ hôm nay đến 13 ngày tới | chọn hôm nay, bỏ chọn giờ. Web dùng lại nhánh này khi kiểm tra cuối ở trình duyệt thấy ngày đã ra ngoài cửa sổ (tab mở qua nửa đêm), không gửi request (4.8) |
+| 422 | `COURT_UNAVAILABLE` | Sân này đang tạm ngừng nhận đặt, vui lòng chọn sân khác | **chỉ tải lại lưới** (lưới mới không còn sân này → sân bị ẩn khỏi danh sách, bỏ chọn sân); không tải lại ngữ cảnh (4.8) |
 | 422 | `OUTSIDE_OPENING_HOURS` | (dùng `message` của API, có giờ mở cửa thật) | |
-| 422 | `NO_PRICE_RULE` | Sân chưa có giá cho khung giờ này | |
+| 422 | `NO_PRICE_RULE` | Sân chưa có giá cho khung giờ này | tải lại báo giá (thẻ Chi phí hiện câu lỗi nghiệp vụ, nút Xác nhận khoá) (4.8) |
 | 422 | `BOOKING_LIMIT_REACHED` | Bạn đã có 10 đơn sắp tới, hãy huỷ bớt hoặc chờ sau khi chơi | khoá nút Xác nhận + link "Xem đơn của tôi →" (`/account/bookings`) |
 | 429 | `TOO_MANY_REQUESTS` | Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút | |
 | 503 | `SERVER_BUSY` | Hệ thống đang bận, vui lòng thử lại sau ít giây | nút chính đổi chữ thành "Thử lại" (không thêm nút riêng), gửi lại đúng dữ liệu |
@@ -354,7 +354,7 @@ Lưới `venue-browse`: **không đổi link** – `bookingHref(courtId, date, s
 - `date` sai / ngoài 14 ngày → hôm nay (`vnToday()`), không báo lỗi.
 - `start` không phải mốc 30 phút / ô không chọn được theo lưới → để trống.
 - `duration` (mới, tuỳ chọn `[Q1]`) ∉ {60, 90, …, 240} → 60; nếu thời lượng không hợp với giờ bắt đầu đã chọn → hạ về thời lượng hợp lệ lớn nhất ≤ giá trị cũ (tối thiểu 60).
-- Mọi thay đổi lựa chọn → `router.replace` (không thêm lịch sử) cập nhật đủ 4 tham số, để tải lại / đăng nhập lại giữ nguyên lựa chọn (AC-02.1, AC-04.6).
+- Mọi thay đổi lựa chọn → `window.history.replaceState` (không thêm lịch sử) cập nhật đủ 4 tham số, để tải lại / đăng nhập lại giữ nguyên lựa chọn (AC-02.1, AC-04.6). Design ban đầu ghi `router.replace`; đổi vì lý do ở 4.8.
 
 ### 4.2 Hàm thuần (`features/booking/options.ts`, có unit test)
 
@@ -379,7 +379,7 @@ Lưới chỉ là gợi ý; máy chủ kiểm lại mọi thứ (BR-06).
 - `formatWeekdayDate("2026-11-12") → "Thứ Năm 12/11/2026"`; chữ đầy đủ "Thứ Hai" … "Thứ Bảy", "Chủ nhật" `[Q-QA-01]` (dải ngày `DateStrip` giữ dạng ngắn của browse).
 - `formatTimeRange(startAt, endAt)` (ISO UTC) → `"18:00 – 19:30"`; khi `endAt` rơi đúng 00:00 VN của **ngày sau ngày bắt đầu** thì hiện `"24:00"` → `"23:00 – 24:00"`, ngày hiển thị là ngày bắt đầu `[Q-QA-02]` (khớp ADR-0004 và `breakdown.end "24:00"` của API). Dùng ở giờ kết thúc dưới thời lượng, thẻ Chi phí, khối thành công. Phiên bản theo `HH:mm` + phút (`formatRangeFrom(start, minutes)`) cho giao diện trước khi có ISO, cùng quy tắc `24:00`.
 
-### 4.3 Form (RHF + Zod, `features/booking/schema.ts`)
+### 4.3 Form (Zod, `features/booking/schema.ts`; không dùng RHF – lý do ở 4.8)
 
 `bookingFormSchema = { courtId: number, date: string (isBrowseDate), start: HH:mm (00|30), duration: 60..240 bước 30 }` dùng cùng hằng số với API (2.1). Test parity `booking.parity.test.ts` (web) cùng bộ ca với `booking.schema.test.ts` + `booking.rules.test.ts` (API): thời lượng 30 / 60 / 240 / 270 (`INVALID_DURATION`) và 59 / 75 / 241 (sai mốc `endAt`, 400), mốc `18:15`, ngày biên 0 / 13 / 14, `2026-02-30`.
 
@@ -389,7 +389,7 @@ Lưới chỉ là gợi ý; máy chủ kiểm lại mọi thứ (BR-06).
 | --- | --- | --- |
 | `useBookingContext(courtId)` | `["booking", "context", courtId]` | staleTime 60 s; 404 → khối "Không tìm thấy sân" |
 | `useAvailability(slug, date)` (browse, có sẵn) | `availabilityKey(slug, date)` | chỉ bật khi có `slug`; staleTime 0 |
-| `useQuote({courtId, startAt, endAt})` | `["booking", "quote", courtId, startAt, endAt]` | chỉ bật khi tổ hợp hợp lệ trên giao diện; staleTime 30 s; `keepPreviousData` để tổng không nháy |
+| `useQuote({courtId, startAt, endAt})` | `["booking", "quote", courtId, startAt, endAt]` | chỉ bật khi tổ hợp hợp lệ trên giao diện; staleTime 30 s; `keepPreviousData` để tổng không nháy; tham số debounce 200 ms (bấm đổi thời lượng liên tục chỉ gọi một lần) |
 | `useCreateBooking()` | mutation | thành công / `BOOKING_CONFLICT` / `PAST_TIME` → `invalidateQueries(availabilityKey(slug, date))` |
 
 ### 4.5 Bố cục và component (`features/booking/components/`)
@@ -404,9 +404,9 @@ Lưới chỉ là gợi ý; máy chủ kiểm lại mọi thứ (BR-06).
   - mạng / `500` / `429` → "Không lấy được giá, vui lòng thử lại" + nút "Thử lại" (AC-02.7);
   - lỗi nghiệp vụ (`NO_PRICE_RULE`, `PAST_TIME`, `OUT_OF_BOOKING_WINDOW`, `INVALID_DURATION`, `COURT_UNAVAILABLE`, `OUTSIDE_OPENING_HOURS`, `NOT_FOUND`) → câu theo bảng mã lỗi 2.3 (cùng `errors.ts`), **không** có "Thử lại"; hành động như khi xác nhận (`PAST_TIME` → tải lại lưới, bỏ chọn giờ; `COURT_UNAVAILABLE` / `NOT_FOUND` → tải lại ngữ cảnh; `OUT_OF_BOOKING_WINDOW` → về hôm nay). Nút Xác nhận khoá khi chưa có báo giá hợp lệ. Hàm `isRetryableError(code)` trong `errors.ts` quyết định nhóm (dùng chung cho `booking-alert`).
 - `customer-info.tsx` `[Q11]` – họ tên, email, số điện thoại (nếu có) từ `CurrentUser` (truyền từ `requireArea`); trống số điện thoại → gợi ý "Thêm số điện thoại ở Hồ sơ" (link `/account`).
-- `confirm-bar.tsx` – mobile: thanh dính đáy (Tổng + nút "Xác nhận đặt sân" cao 48 px, `padding-bottom: env(safe-area-inset-bottom)`); desktop: nằm trong cột phải. Nút khoá khi: chưa đủ lựa chọn, chưa có báo giá, đang gửi. **Chống bấm 2 lần:** `useRef` cờ đang gửi (đặt đồng bộ trước `mutate`, vì `isPending` cập nhật sau một lần render) + `disabled` + `aria-busy`, chữ "Đang đặt sân…" (AC-03.3). Gửi kèm `expectedPrice = quote.totalPrice`.
+- `confirm-bar.tsx` – mobile: thanh dính đáy (`sticky bottom-0`, không `fixed` – 4.8) (Tổng + nút "Xác nhận đặt sân" cao 48 px, `padding-bottom: env(safe-area-inset-bottom)`); desktop: nằm trong cột phải. Nút khoá khi: chưa đủ lựa chọn, chưa có báo giá, đang gửi. **Chống bấm 2 lần:** `useRef` cờ đang gửi (đặt đồng bộ trước `mutate`, vì `isPending` cập nhật sau một lần render) + `disabled` + `aria-busy`, chữ "Đang đặt sân…" (AC-03.3). Gửi kèm `expectedPrice = quote.totalPrice`.
 - `booking-alert.tsx` – khối báo lỗi (`role="alert"`, focus chuyển vào khối) theo bảng 2.3, kiểu shadcn `Alert` destructive / warning / neutral. **Vị trí `[UI-2]`:** mobile nằm **trong vùng dính đáy, ngay trên thanh xác nhận** (thấy ngay không cần cuộn; trang tăng `padding-bottom` tương ứng để footer không bị che); desktop nằm trong thẻ cột phải, ngay trên nút. `BOOKING_CONFLICT`: tải lại lưới, ô vừa chọn thành "Đã đặt", bỏ chọn giờ, thẻ Chi phí về "Chọn giờ bắt đầu". `PRICE_CHANGED`: cảnh báo vàng, nhãn "Giá mới", tổng cũ gạch + tổng mới đậm, refetch báo giá, nút chính đổi thành "Xác nhận với giá mới" (gửi `expectedPrice` mới). `SERVER_BUSY`: giữ lựa chọn, **nút chính đổi chữ thành "Thử lại"** (không thêm nút thứ hai), bấm gửi lại đúng dữ liệu. `BOOKING_LIMIT_REACHED`: khoá nút Xác nhận, khối lỗi có link "Xem đơn của tôi →" (`/account/bookings`). 401: `router.push("/login?next=" + encodeURIComponent(pathname + search))`.
-- `booking-success.tsx` – thay form sau 201 (hoặc `ALREADY_BOOKED`, tiêu đề "Bạn đã đặt khung giờ này rồi"): biểu tượng thành công, "Đặt sân thành công", mã đơn `#123`, cụm, sân con (môn), ngày `dd/MM/yyyy`, giờ `18:00 – 19:00`, tổng, trạng thái "Đã xác nhận"; nút "Đặt thêm sân" (về form, giữ cụm và ngày, bỏ giờ) và "Xem đơn của tôi" → `/account/bookings` `[Q9]` (trang giữ chỗ đã có, bước 6 thay nội dung). Focus chuyển vào tiêu đề kết quả (`tabIndex=-1`). Tải lại trang sau khi đặt → về form (không có API xem đơn tới bước 6) `[TL-10]`.
+- `booking-success.tsx` – thay form sau 201 (hoặc `ALREADY_BOOKED`, tiêu đề "Bạn đã đặt khung giờ này rồi"): biểu tượng thành công, "Đặt sân thành công", mã đơn `#123`, cụm, sân con (môn), ngày dạng `formatWeekdayDate` "Thứ Sáu 13/11/2026" (cùng dạng với thẻ Chi phí, 4.8), giờ `18:00 – 19:00`, tổng, trạng thái "Đã xác nhận"; nút "Đặt thêm sân" (về form, giữ cụm và ngày, bỏ giờ) và "Xem đơn của tôi" → `/account/bookings` `[Q9]` (trang giữ chỗ đã có, bước 6 thay nội dung). Focus chuyển vào tiêu đề kết quả (`tabIndex=-1`). Tải lại trang sau khi đặt → về form (không có API xem đơn tới bước 6) `[TL-10]`.
 - Bố cục desktop (≥ 1024 px): 2 cột – trái (2/3) các bước chọn, phải (1/3) thẻ tóm tắt + giá + khách + nút, `sticky top`.
 
 Định dạng tiền / ngày / giờ qua `lib/format.ts` (`formatVnd`, `formatWeekdayDate`, `formatTimeRange`, `formatRangeFrom` – mục 4.2). Khối thành công hiện giờ bằng `formatTimeRange` ("23:00 – 24:00 (1 giờ)").
@@ -427,7 +427,20 @@ Yêu cầu: vùng chạm ≥ 44 px, tương phản AA, mọi lựa chọn dùng 
 
 ### 4.7 Tổ chức code `web/src/features/booking/`
 
-`types.ts`, `api.ts`, `schema.ts`, `search-params.ts`, `options.ts`, `errors.ts`, `components/` (mục 4.5), test: `options.test.ts`, `search-params.test.ts`, `errors.test.ts`, `booking.parity.test.ts`, test component `confirm-bar` (bấm 2 lần chỉ gọi 1 lần). `app/booking/new/page.tsx` thay `ComingSoon`.
+`types.ts`, `api.ts`, `schema.ts`, `search-params.ts`, `options.ts`, `errors.ts`, `price-state.ts` (`derivePriceState`, hàm thuần), `use-booking-selection.ts` (lựa chọn + chuẩn hoá theo lưới + URL; `deriveSelection` thuần), `use-booking-quote.ts` (báo giá + làm tươi theo lỗi báo giá), `use-booking-submit.ts` (gửi đơn; `ERROR_ACTIONS`: mã lỗi → hành động), `components/` (mục 4.5; `booking-page.tsx` chỉ ghép giao diện), test: `options.test.ts`, `search-params.test.ts`, `errors.test.ts`, `price-state.test.ts`, `use-booking-selection.test.ts`, `booking.parity.test.ts`, test component `confirm-bar` (bấm 2 lần chỉ gọi 1 lần; kiểm tra cuối thất bại thì lần bấm sau vẫn gửi được). `app/booking/new/page.tsx` thay `ComingSoon`.
+
+### 4.8 Chỗ web khác design (ghi lại sau review, 2026-11-13)
+
+| Design ghi | Code làm | Lý do |
+| --- | --- | --- |
+| 4.1: đồng bộ URL bằng `router.replace` | `window.history.replaceState` (trong `useBookingSelection`) | `/booking/new` là trang `force-dynamic`; `router.replace` bắt server render lại, gọi lại `requireArea` → `/api/auth/me` mỗi lần bấm ô giờ. `replaceState` vẫn không thêm lịch sử, tải lại / đăng nhập lại giữ lựa chọn; Next 16 đồng bộ `useSearchParams` với `replaceState` |
+| 1, 4.3: form dùng React Hook Form + Zod | Không dùng RHF; state lựa chọn trong `useBookingSelection`, `bookingFormSchema` (Zod) làm lớp kiểm tra cuối trước khi gửi | Form không có ô nhập chữ: mọi lựa chọn là radiogroup bị lưới giờ ràng buộc và phải chuẩn hoá theo dữ liệu máy chủ (giờ bị đặt → bỏ, thời lượng hạ mức). RHF thêm một nguồn state thứ hai phải đồng bộ với lưới mà không có lợi ích (không có lỗi từng ô để hiện). Quy tắc "form dùng RHF + Zod" vẫn áp dụng cho form có ô nhập (login, register, admin) |
+| 4.5: thanh xác nhận mobile "dính đáy" (Figma vẽ như `fixed`) | `sticky bottom-0` | Cuộn tới cuối trang thì thanh nằm đúng chỗ, không che nội dung cuối / footer, không cần tính `padding-bottom` bù |
+| Bảng 2.3: `COURT_UNAVAILABLE` → tải lại ngữ cảnh | Chỉ tải lại lưới | Ngữ cảnh (`booking-context`) chỉ đổi khi cụm / sân bị xoá hẳn; sân tạm ngừng biến mất khỏi lưới, `deriveSelection` ẩn sân đó và bỏ chọn. `NOT_FOUND` vẫn tải lại ngữ cảnh |
+| Bảng 2.3: `NO_PRICE_RULE` không có hành động | Tải lại báo giá | Báo giá mới trả lại `NO_PRICE_RULE` → thẻ Chi phí hiện câu lỗi nghiệp vụ, nút Xác nhận khoá (không gửi lại vô ích) |
+| 4.5: khối thành công hiện ngày `dd/MM/yyyy` | "Thứ Sáu 13/11/2026" (`formatWeekdayDate(vnDateOf(startAt))`) | Cùng dạng với thẻ Chi phí và tiêu đề bước "Giờ bắt đầu" `[Q-QA-01]`; khách thấy cùng một cách viết ngày trước và sau khi đặt |
+| (mới) | Kiểm tra cuối ở trình duyệt thất bại (tab mở qua nửa đêm, ngày đã ra ngoài 14 ngày) → xử lý như `OUT_OF_BOOKING_WINDOW` (về hôm nay + thông báo), không gửi request; `useSubmitGuard` mở cổng lại ngay (`onSubmit` trả `false`) | Trước đây cổng chỉ mở khi `isPending` về `false`; không có request thì nút khoá vĩnh viễn |
+| (mới) | `details` của `PRICE_CHANGED` / `ALREADY_BOOKED` kiểm bằng schema Zod (`errors.ts`) | Dữ liệu từ mạng, không ép kiểu `as`; sai dạng → coi như không có `details` |
 
 ## 5. Rủi ro và cách xử lý
 

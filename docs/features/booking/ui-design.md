@@ -33,7 +33,7 @@ Thành phần riêng của chức năng: section [Thành phần (booking)](https
 6. **Thời lượng**: 7 `DurationOption` (1 giờ … 4 giờ), 4 nút một hàng. Dòng phụ "Lựa chọn bị gạch: trùng giờ đã đặt, giờ nghỉ hoặc quá giờ đóng cửa". Dưới cùng là "Giờ chơi: **18:00 – 19:00**".
 7. Thẻ **Chi phí** (`price-summary`): khung giờ kèm thứ và ngày, "Sân 1 · Pickleball · 1 giờ", các dòng `breakdown` ("18:00 – 19:00 · 300.000 ₫/giờ … 300.000 ₫"), **Tổng** 20px Bold.
 8. Thẻ **Thông tin liên hệ** (`customer-info`): họ tên, email, số điện thoại, kèm câu "Nhân viên sân dùng thông tin này để liên hệ khi cần."
-9. `SiteFooter`. Trang chừa `padding-bottom` bằng chiều cao thanh dính đáy để footer không bị che.
+9. `SiteFooter`. (Code: thanh dùng `sticky bottom-0` nên không cần chừa `padding-bottom` – xem mục "Chỗ code khác Figma".)
 10. **Thanh xác nhận dính đáy** (`confirm-bar`): bên trái là "Tổng · 1 giờ" và giá (18px Bold), bên phải là nút "Xác nhận đặt sân" cao 48px giãn hết phần còn lại. Có viền trên, bóng nhẹ, `pb-[env(safe-area-inset-bottom)]`. Khi có lỗi, khối báo lỗi nằm **trong vùng dính đáy, phía trên thanh**.
 
 **Desktop (1280px)**: khung `max-w-5xl` (1024px) có `px-4`.
@@ -60,7 +60,7 @@ Thành phần riêng của chức năng: section [Thành phần (booking)](https
 
 ## Luồng tương tác
 1. Bấm ô Trống ở trang cụm sân → `/booking/new?courtId&date&start`. Trang chọn sẵn sân, ngày, giờ và thời lượng 1 giờ.
-2. Bấm `CourtChip` → đổi sân, tải lại lưới. Bấm `DateChip` → đổi ngày. Bấm ô giờ → chọn giờ bắt đầu; nếu thời lượng đang chọn không còn hợp lệ thì hạ xuống mức lớn nhất còn hợp lệ. Mọi thay đổi đều gọi `router.replace` để cập nhật URL.
+2. Bấm `CourtChip` → đổi sân, tải lại lưới. Bấm `DateChip` → đổi ngày. Bấm ô giờ → chọn giờ bắt đầu; nếu thời lượng đang chọn không còn hợp lệ thì hạ xuống mức lớn nhất còn hợp lệ. Mọi thay đổi đều cập nhật URL bằng `history.replaceState` (code; Figma / bản đầu ghi `router.replace` – xem mục "Chỗ code khác Figma").
 3. Có đủ sân, ngày, giờ, thời lượng → gọi `useQuote`, thẻ Chi phí hiện skeleton dòng rồi đến giá. Lỗi báo giá → "Không lấy được giá, vui lòng thử lại" + "Thử lại".
 4. Bấm "Xác nhận đặt sân" → nút khoá, opacity 50%, spinner `LoaderCircle`, chữ "Đang đặt sân…", `aria-busy`.
 5. Thành công → khối kết quả. "Xem đơn của tôi" dẫn tới `/account/bookings`. "Đặt thêm sân" quay về form, giữ cụm và ngày, bỏ giờ.
@@ -105,6 +105,18 @@ Thành phần riêng của chức năng: section [Thành phần (booking)](https
 5. `BOOKING_LIMIT_REACHED` thêm link "Xem đơn của tôi →" và khoá nút Xác nhận.
 6. Mobile: khối báo lỗi nằm trong vùng dính đáy, phía trên thanh xác nhận.
 7. Tô cả khoảng giờ đã chọn: ô đầu là "Đã chọn", các ô sau trong khoảng (ví dụ 18:30 khi chọn 18:00 – 19:00) là "Trong khoảng đã chọn" (UI-1).
+
+## Chỗ code khác Figma (ghi lại sau review, 2026-11-13)
+
+Chi tiết và lý do: design.md mục 4.8.
+
+1. **URL:** `history.replaceState` thay `router.replace` (trang `force-dynamic`, tránh render lại trên server mỗi lần bấm).
+2. **Form:** không dùng React Hook Form; mọi lựa chọn là radiogroup ràng buộc theo lưới, Zod (`bookingFormSchema`) chỉ làm lớp kiểm tra cuối trước khi gửi.
+3. **Thanh xác nhận mobile:** `sticky bottom-0` thay `fixed`; cuối trang thanh nằm đúng chỗ, không che footer, không cần `padding-bottom` bù.
+4. **`COURT_UNAVAILABLE`:** chỉ tải lại lưới (sân ngừng biến khỏi lưới → bị ẩn khỏi "Sân con", bỏ chọn sân), không tải lại ngữ cảnh.
+5. **`NO_PRICE_RULE`:** tải lại báo giá; thẻ Chi phí hiện câu lỗi, nút Xác nhận khoá.
+6. **Khối thành công:** ngày viết "Thứ Sáu 13/11/2026" (`formatWeekdayDate`), cùng dạng với thẻ Chi phí, thay vì chỉ `dd/MM/yyyy`.
+7. **Khối thành công (BUG-01, BUG-02):** ở 375px hai nút xếp dọc giữ cao 44px (chỉ giãn đều ở hàng ngang desktop); nhãn `dt` trên nền muted dùng chữ đậm hơn (`text-foreground/75`) để đạt tương phản ≥ 4.5:1.
 
 ## Quyết định của chủ dự án (2026-11-12)
 
