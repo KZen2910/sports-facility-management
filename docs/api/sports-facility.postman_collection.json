@@ -933,7 +933,7 @@
                 }
               }
             },
-            "description": "Đặt biến collection bkInactiveCourtId = id Sân cầu lông 2 của Sân thể thao Ánh Dương (sân con ngừng trong seed; xem bằng Admin → Chi tiết cụm sân). 422 COURT_UNAVAILABLE."
+            "description": "Sân con ngừng trong seed: Sân cầu lông 2 của Sân thể thao Ánh Dương. API công khai không liệt kê sân ngừng, nên khi biến bkInactiveCourtId còn mặc định \"0\", pre-request tự dò: đọc các sân đang hiển thị của Ánh Dương, rồi gọi Báo giá (công khai, không tính vào rate limit đặt sân) lần lượt cho mã từ Sân cầu lông 1 + 1 trở đi (tối đa 30 mã, bỏ sân đang hiển thị) tới khi gặp 422 COURT_UNAVAILABLE. Không tìm thấy → đặt tay bkInactiveCourtId (Admin → Chi tiết cụm sân). Test chỉ chấp nhận 422 COURT_UNAVAILABLE."
           },
           "event": [
             {
@@ -944,8 +944,35 @@
                   "// Khung 18:00 giờ VN, hôm nay + 3 ngày, dài 60 phút → ISO UTC (API chỉ nhận hôm nay → 13 ngày tới)",
                   "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
                   "const start = new Date(new Date(vnToday + 'T18:00:00+07:00').getTime() + 3 * 86400e3);",
+                  "const end = new Date(start.getTime() + 60 * 60e3);",
                   "pm.collectionVariables.set('bkStartAt', start.toISOString());",
-                  "pm.collectionVariables.set('bkEndAt', new Date(start.getTime() + 60 * 60e3).toISOString());"
+                  "pm.collectionVariables.set('bkEndAt', end.toISOString());",
+                  "",
+                  "// bkInactiveCourtId mặc định \"0\" (body luôn là JSON hợp lệ). Còn \"0\" / rỗng → dò sân ngừng bằng Báo giá.",
+                  "const current = pm.collectionVariables.get('bkInactiveCourtId');",
+                  "if (!current || current === '0') {",
+                  "  pm.collectionVariables.set('bkInactiveCourtId', '0');",
+                  "  const base = pm.variables.replaceIn('{{baseUrl}}');",
+                  "  const span = '&startAt=' + encodeURIComponent(start.toISOString()) + '&endAt=' + encodeURIComponent(end.toISOString());",
+                  "  pm.sendRequest(base + '/venues/san-the-thao-anh-duong', (err, res) => {",
+                  "    if (err || res.code !== 200) return console.warn('Không đọc được cụm Ánh Dương; đặt tay bkInactiveCourtId');",
+                  "    const visible = res.json().data.courts.map((c) => c.id);",
+                  "    const c1 = res.json().data.courts.find((c) => c.name === 'Sân cầu lông 1');",
+                  "    const from = c1 ? c1.id + 1 : 1;",
+                  "    const probe = (id) => {",
+                  "      if (id > from + 30) return console.warn('Không tìm thấy sân ngừng; đặt tay bkInactiveCourtId');",
+                  "      if (visible.includes(id)) return probe(id + 1);",
+                  "      pm.sendRequest(base + '/bookings/quote?courtId=' + id + span, (e, r) => {",
+                  "        if (!e && r.code === 422 && r.json().error.code === 'COURT_UNAVAILABLE') {",
+                  "          pm.collectionVariables.set('bkInactiveCourtId', String(id));",
+                  "        } else {",
+                  "          probe(id + 1);",
+                  "        }",
+                  "      });",
+                  "    };",
+                  "    probe(from);",
+                  "  });",
+                  "}"
                 ]
               }
             },
@@ -954,13 +981,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Mã trạng thái hợp lệ', () => {",
-                  "  pm.expect([400,404,422]).to.include(pm.response.code);",
+                  "pm.test('bkInactiveCourtId đã có giá trị (khác 0)', () => {",
+                  "  pm.expect(pm.collectionVariables.get('bkInactiveCourtId')).to.not.be.oneOf(['', '0']);",
                   "});",
-                  "pm.test('Lỗi có dạng { error: { code, message } }', () => {",
-                  "  const body = pm.response.json();",
-                  "  pm.expect(body.error).to.have.property('code');",
-                  "  pm.expect(body.error).to.have.property('message');",
+                  "pm.test('422 COURT_UNAVAILABLE (400 / 404 → mã sân trong bkInactiveCourtId sai)', () => {",
+                  "  pm.expect(pm.response.code).to.eql(422);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('COURT_UNAVAILABLE');",
                   "});"
                 ]
               }
@@ -1705,7 +1731,7 @@
     },
     {
       "key": "bkInactiveCourtId",
-      "value": ""
+      "value": "0"
     },
     {
       "key": "bkStartAt",
