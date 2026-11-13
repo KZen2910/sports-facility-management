@@ -13,10 +13,12 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 | --- | --- |
 | `admin@demo.local` | Quản lý |
 | `staff@demo.local` | Nhân viên |
-| `customer@demo.local` | Khách hàng |
+| `customer@demo.local` | Khách hàng (đơn tương lai làm mới mỗi lần seed) |
 | `khach2@demo.local` | Khách hàng (đơn mẫu cho lưới giờ trống) |
 
-Đơn **tương lai** của `khach2@demo.local` được xoá và tạo lại theo ngày chạy mỗi lần seed (đơn của tài khoản khác không đổi): hôm nay ở **Sân 1 – CLB Pickleball Sao Mai** (bắt đầu ở mốc 30 phút kế tiếp sau giờ chạy seed + 2 giờ, dài 60 phút; bỏ qua nếu vượt giờ đóng cửa), và ở **Sân cầu lông 1 – Nhà thi đấu Bình Minh**: ngày mai `18:00–19:30` (đã xác nhận), ngày mai `20:00–21:00` (đã huỷ), +5 ngày `19:00–20:00` (chờ xác nhận), +12 ngày `07:00–08:00` (đã xác nhận).
+Đơn **tương lai** của `customer@demo.local` được xoá và tạo lại mỗi lần seed (gồm cả đơn tạo khi chạy thử Postman / nghiệm thu), để khách demo không chạm giới hạn 10 đơn sắp tới (`BOOKING_LIMIT_REACHED`): còn đúng 2 đơn mẫu, ngày mai `18:00–19:30` ở **Sân 1 – CLB Pickleball Sao Mai** (đã xác nhận) và +3 ngày `19:00–20:00` ở **Sân bóng 1 – Sân thể thao Ánh Dương** (chờ xác nhận); giá theo bảng giá seed; khung nào đã có khách khác đặt thì bỏ. Đơn đã qua giữ nguyên. Chạy thư mục **Khách – Đặt sân** nhiều lần mà gặp `BOOKING_LIMIT_REACHED` → chạy lại `npm run db:seed`.
+
+Đơn **tương lai** của `khach2@demo.local` cũng được xoá và tạo lại theo ngày chạy mỗi lần seed (đơn của `admin`, `staff` và khách khác không đổi): hôm nay ở **Sân 1 – CLB Pickleball Sao Mai** (bắt đầu ở mốc 30 phút kế tiếp sau giờ chạy seed + 2 giờ, dài 60 phút; bỏ qua nếu vượt giờ đóng cửa), và ở **Sân cầu lông 1 – Nhà thi đấu Bình Minh**: ngày mai `18:00–19:30` (đã xác nhận), ngày mai `20:00–21:00` (đã huỷ), +5 ngày `19:00–20:00` (chờ xác nhận), +12 ngày `07:00–08:00` (đã xác nhận).
 
 ## Thư mục Công khai – Tìm sân
 - Không cần đăng nhập (xoá cookie `localhost` để thử như khách vãng lai); chỉ có `GET`.
@@ -29,7 +31,7 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 - **Ngữ cảnh đặt sân** (`GET /api/courts/:id/booking-context`) và **Báo giá** (`GET /api/bookings/quote?courtId&startAt&endAt`) công khai, không cần đăng nhập, `Cache-Control: no-store`. Báo giá trả tổng + chi tiết theo khung giá (`breakdown`), không khoá, không kiểm trùng.
 - Các request `POST /api/bookings` cần đăng nhập `customer@demo.local` (nhân viên / quản lý → `403`). Chạy thư mục từ trên xuống: 3 request đầu lưu mã sân seed vào biến `bkCourtId`, `bkGapCourtId`, `bkNightCourtId`; pre-request script tự tính `bkStartAt`, `bkEndAt` (hôm nay + 3 ngày, giờ VN → ISO UTC).
 - **Đặt sân một lần** gửi `expectedPrice` = tổng ở **Báo giá**; đơn mới có trạng thái `CONFIRMED`. Gửi lại y hệt → `409 ALREADY_BOOKED` kèm đơn đã có; giá khác giá server tính → `409 PRICE_CHANGED` kèm `details.totalPrice`, `details.breakdown`.
-- Dữ liệu seed để thử: **Sân cầu lông Đêm Xanh** (`san-cau-long-dem-xanh`, mở `06:00–24:00`): `23:00–24:00` đặt được, `23:30–00:30` → `422 OUTSIDE_OPENING_HOURS`; **Nhà thi đấu Bình Minh – Sân cầu lông 2** `11:00–12:00` → `422 NO_PRICE_RULE`; **Sân cầu lông 2 – Sân thể thao Ánh Dương** (ngừng) → `422 COURT_UNAVAILABLE` (đặt tay biến `bkInactiveCourtId`).
+- Dữ liệu seed để thử: **Sân cầu lông Đêm Xanh** (`san-cau-long-dem-xanh`, mở `06:00–24:00`): `23:00–24:00` đặt được, `23:30–00:30` → `422 OUTSIDE_OPENING_HOURS`; **Nhà thi đấu Bình Minh – Sân cầu lông 2** `11:00–12:00` → `422 NO_PRICE_RULE`; **Sân cầu lông 2 – Sân thể thao Ánh Dương** (ngừng) → `422 COURT_UNAVAILABLE` (biến `bkInactiveCourtId` mặc định `0`: pre-request tự dò mã sân ngừng bằng **Báo giá**; không dò được thì đặt tay).
 - Quy tắc: `startAt` / `endAt` là ISO 8601 **có múi giờ**, theo mốc 30 phút, dài 1–4 giờ, bắt đầu sau hiện tại và trong 14 ngày tới (giờ VN), nằm trọn giờ mở cửa; mỗi khách tối đa 10 đơn sắp tới (`422 BOOKING_LIMIT_REACHED`); rate limit 20 request / 15 phút / tài khoản (`429`).
 
 ## Thư mục Admin – Cụm sân / Sân con / Môn
