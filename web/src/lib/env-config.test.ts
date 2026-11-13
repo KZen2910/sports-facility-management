@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { parseDevOrigins, resolveApiUrl } from "./env-config";
+import { assertSiteUrl, parseDevOrigins, resolveApiUrl } from "./env-config";
 
 // Khoá sinh ngẫu nhiên mỗi lần chạy, không ghi cứng chuỗi giống secret.
 const key = randomBytes(32).toString("hex");
@@ -138,5 +138,44 @@ describe("parseDevOrigins: wildcard quá rộng và IPv6", () => {
 
   it("bỏ mục IPv6 hỏng (thiếu ngoặc đóng hoặc rỗng)", () => {
     expect(parseDevOrigins("[::1,[],192.168.1.20", vi.fn())).toEqual(["192.168.1.20"]);
+  });
+});
+
+describe("assertSiteUrl (bảo mật T-1)", () => {
+  it("không phải production → không kiểm (site.ts mặc định localhost:3000)", () => {
+    expect(assertSiteUrl({})).toBeUndefined();
+    expect(assertSiteUrl({ NODE_ENV: "development", SITE_URL: "rác" })).toBeUndefined();
+    expect(assertSiteUrl({ NODE_ENV: "test" })).toBeUndefined();
+  });
+
+  it("production hợp lệ → trả origin, bỏ / cuối", () => {
+    expect(assertSiteUrl({ NODE_ENV: "production", SITE_URL: "https://datsan.example.com/" })).toBe(
+      "https://datsan.example.com",
+    );
+    expect(assertSiteUrl({ NODE_ENV: "production", SITE_URL: " http://localhost:4500 " })).toBe(
+      "http://localhost:4500",
+    );
+  });
+
+  it("production thiếu SITE_URL → lỗi có tên biến", () => {
+    expect(() => assertSiteUrl({ NODE_ENV: "production" })).toThrow(/Thiếu SITE_URL/);
+    expect(() => assertSiteUrl({ NODE_ENV: "production", SITE_URL: "  " })).toThrow(
+      /Thiếu SITE_URL/,
+    );
+  });
+
+  it("production sai định dạng → lỗi", () => {
+    for (const SITE_URL of [
+      "datsan.example.com",
+      "ftp://datsan.example.com",
+      "javascript:alert(1)",
+      "https://datsan.example.com/app",
+      "https://datsan.example.com?x=1",
+      "https://user:pw@datsan.example.com",
+    ]) {
+      expect(() => assertSiteUrl({ NODE_ENV: "production", SITE_URL }), SITE_URL).toThrow(
+        /SITE_URL/,
+      );
+    }
   });
 });

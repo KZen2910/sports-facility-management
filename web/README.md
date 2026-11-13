@@ -31,8 +31,13 @@ Thêm component shadcn/ui: `npx shadcn@latest add <tên>` (cấu hình trong `co
 | --- | --- | --- |
 | `API_URL` | `http://localhost:5000` | Địa chỉ API Express. Chỉ dùng ở server, không có tiền tố `NEXT_PUBLIC_`. Khi `NODE_ENV=production` và có `INTERNAL_API_KEY` thì bắt buộc `https://` (trừ `localhost` / `127.0.0.1`), sai thì build / start dừng |
 | `INTERNAL_API_KEY` | (trống) | Khoá nội bộ dùng chung với API (xem `.env.example`). Chỉ dùng ở server |
-| `SITE_URL` | `http://localhost:3000` | Địa chỉ gốc của web (không có `/` cuối) cho canonical, Open Graph, `sitemap.xml`, `robots.txt`, JSON-LD và Location chuyển hướng của `proxy.ts` (về `/login`, slug chữ hoa). **Phải khớp origin đang mở** (cả cổng, ví dụ `next start -p 4200` → `http://localhost:4200`); bản deploy đặt đúng tên miền |
+| `SITE_URL` | `http://localhost:3000` (chỉ khi không phải production) | Địa chỉ gốc của web (không có `/` cuối) cho canonical, Open Graph, `sitemap.xml`, `robots.txt`, JSON-LD và Location chuyển hướng của `proxy.ts` (về `/login`, slug chữ hoa). **Phải khớp origin đang mở** (cả cổng, ví dụ `next start -p 4200` → `http://localhost:4200`). Khi `NODE_ENV=production` (`next build`, `next start`) **bắt buộc**: thiếu hoặc sai (không phải `http(s)://host[:cổng]`, có đường dẫn / query) thì build / start dừng kèm thông báo (T-1) |
 | `DEV_ALLOWED_ORIGINS` | (trống) | Chỉ cho `npm run dev`: hostname khác `localhost` được mở dev server, tách dấu phẩy (ví dụ `192.168.1.10`) |
+
+### SITE_URL khi deploy
+
+- Mỗi origin phục vụ web cần `SITE_URL` của chính nó. Bản preview (mỗi Pull Request một tên miền), staging và production là các môi trường riêng, đặt biến riêng cho từng môi trường; dùng chung `SITE_URL` của production thì `/login?next=…` ở bản preview chuyển khách sang production.
+- Một bản build chỉ có một `SITE_URL`. Nếu cùng một web mở được qua nhiều host (ví dụ `www.` và tên miền gốc), chọn một host chính làm `SITE_URL` và **chuyển hướng host còn lại ở tầng hạ tầng** (cấu hình tên miền / redirect của Vercel, CDN, reverse proxy), không xử lý trong `proxy.ts` bằng header `Host` (client tự gửi được, TB-3).
 
 ### Mở dev server từ điện thoại (IP LAN)
 
