@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { AUTH_MESSAGES as M, loginSchema, registerSchema } from "./auth.schema";
+import {
+  AUTH_MESSAGES as M,
+  confirmSchema,
+  loginSchema,
+  nameSchema,
+  newPasswordSchema,
+  phoneSchema,
+  registerSchema,
+  requiredPassword,
+} from "./auth.schema";
 
 // Unit test cho schema đăng ký / đăng nhập (test-cases.md nhóm 2, TC-043, TC-060, TC-061).
 
@@ -215,5 +224,33 @@ describe("loginSchema (TC-060, TC-061)", () => {
     expect(errorsOf({ ...login, email: { $ne: null } }, loginSchema)).toEqual([
       ["email", M.emailInvalid],
     ]);
+  });
+});
+
+// my-account TC-043, TC-093 (design 2.1 [TL-6]): họ tên chuẩn hoá NFC ở cả đăng ký; schema dùng chung
+describe("registerSchema – họ tên NFC (my-account TL-6)", () => {
+  const nfd = "Nguyễn Văn Bình".normalize("NFD");
+
+  it("my-account TC-043: tên dạng NFD được lưu dạng NFC", () => {
+    expect(nfd).not.toBe("Nguyễn Văn Bình");
+    expect(parseRegister({ ...valid, name: nfd }).name).toBe("Nguyễn Văn Bình".normalize("NFC"));
+  });
+
+  it("my-account TC-043: tên 100 chữ NFC (NFD dài hơn 100 mã) vẫn hợp lệ; 101 chữ thì không", () => {
+    const hundred = "ệ".repeat(100);
+    expect(hundred.normalize("NFD").length).toBeGreaterThan(100);
+    expect(errorsOf({ ...valid, name: hundred.normalize("NFD") })).toEqual([]);
+    expect(errorsOf({ ...valid, name: "ệ".repeat(101).normalize("NFD") })).toEqual([
+      ["name", M.nameLength],
+    ]);
+  });
+
+  it("my-account TC-093: export nameSchema, phoneSchema, newPasswordSchema, requiredPassword, confirmSchema", () => {
+    expect(nameSchema.parse(`  ${nfd}  `)).toBe("Nguyễn Văn Bình");
+    expect(phoneSchema.parse("+84 912 345 678")).toBe("0912345678");
+    expect(phoneSchema.parse("")).toBeUndefined();
+    expect(newPasswordSchema.safeParse("abcdefgh").success).toBe(false);
+    expect(requiredPassword.safeParse("abc").success).toBe(true);
+    expect(confirmSchema.safeParse("").success).toBe(false);
   });
 });
