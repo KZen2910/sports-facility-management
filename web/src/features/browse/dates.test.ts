@@ -8,6 +8,7 @@ import {
   isBrowseDate,
   isRealDate,
   searchWithDate,
+  vnDateOf,
   vnMinuteOfDay,
   vnToday,
 } from "./dates";
@@ -36,6 +37,14 @@ describe("vnToday", () => {
     vi.stubEnv("TZ", "America/New_York");
     expect(vnToday(AT_0010)).toBe("2026-11-10");
     expect(vnMinuteOfDay(AT_1410)).toBe(14 * 60 + 10);
+  });
+});
+
+describe("vnDateOf (booking gợi ý 16)", () => {
+  it("ISO UTC của đơn → ngày VN; 17:00Z là 00:00 VN ngày hôm sau", () => {
+    expect(vnDateOf("2026-11-13T16:59:00.000Z")).toBe("2026-11-13");
+    expect(vnDateOf("2026-11-13T17:00:00.000Z")).toBe("2026-11-14");
+    expect(vnDateOf(AT_0010)).toBe("2026-11-10");
   });
 });
 

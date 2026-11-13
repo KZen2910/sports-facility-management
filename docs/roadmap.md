@@ -13,7 +13,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 2 | Admin quản lý cụm sân, sân con, môn | Chức năng | `venues` | 0, 1 | Không | Xong (PR #26) |
 | 3 | Admin quản lý bảng giá | Chức năng | `pricing` | 2 | Không | Xong (PR #28) |
 | 4 | Trang chủ, tìm sân, chi tiết cụm sân | Chức năng | `venue-browse` | 3 | Trang chủ, Chi tiết cụm sân | Xong (PR #29) |
-| 5 | Đặt sân một lần | Chức năng | `booking` | 4 | Đặt sân | Chưa làm |
+| 5 | Đặt sân một lần | Chức năng | `booking` | 4 | Đặt sân | Xong (PR #30) |
 | 6 | Đơn của tôi, huỷ đơn, hồ sơ | Chức năng | `my-account` | 5 | Không | Chưa làm |
 | 7 | Đặt sân định kỳ hằng tuần | Chức năng | `recurring-booking` | 5 | Không | Chưa làm |
 | 8 | Lịch sân hôm nay, check-in (nhân viên) | Chức năng | `staff-schedule` | 5 | Không | Chưa làm |

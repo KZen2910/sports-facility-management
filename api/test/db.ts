@@ -39,9 +39,10 @@ export const createUser = async (opts: { role?: Role; email?: string; password?:
   });
 };
 
-// Xoá mọi user test (và đơn của họ, vì bookings.user_id là khoá ngoại).
+// Xoá mọi user test (và đơn, đơn định kỳ của họ, vì user_id là khoá ngoại).
 export const cleanupTestUsers = async () => {
   const where = { email: { startsWith: TEST_EMAIL_PREFIX } };
   await prisma.booking.deleteMany({ where: { user: where } });
+  await prisma.recurringBooking.deleteMany({ where: { user: where } });
   await prisma.user.deleteMany({ where });
 };

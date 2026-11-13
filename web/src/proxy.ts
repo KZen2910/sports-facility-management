@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { CLIENT_IP_HEADER, INTERNAL_KEY_HEADER, browserProxyHeaders } from "@/lib/internal-api";
 import { PATH_HEADER } from "@/lib/request-path";
+import { getSiteUrl } from "@/lib/site";
 import { ACCESS_TOKEN_COOKIE } from "@/lib/session-cookie";
 import { isVenueSlug } from "@/lib/validation/venue-rules";
 
@@ -37,12 +38,14 @@ const VENUE_DETAIL_PATH = /^\/venues\/([^/]+)$/;
 const INVALID_SLUG_PATH = "/venues/_";
 
 /**
- * Chuyển hướng với Location TƯƠNG ĐỐI (TB-3): không dựng origin từ Host / X-Forwarded-Host của
- * request (client tự gửi được), trình duyệt tự ghép với origin đang mở. `path` luôn bắt đầu bằng "/"
- * và do proxy tự dựng (không phải "//…").
+ * Chuyển hướng tới `path` trên origin của SITE_URL (TB-3): KHÔNG dựng origin từ Host /
+ * X-Forwarded-Host của request (client tự gửi được). Next 16 đọc Location của proxy bằng
+ * `new NextURL(location)` không có base, nên Location tương đối làm request lỗi 500 (BUG-booking-01);
+ * phải là URL tuyệt đối. Khi SITE_URL trùng host đang mở, Next tự rút lại thành đường dẫn tương đối.
+ * `path` luôn bắt đầu bằng "/" và do proxy tự dựng (không phải "//…").
  */
 function redirectTo(path: string, status: 307 | 308) {
-  return new NextResponse(null, { status, headers: { location: path } });
+  return NextResponse.redirect(new URL(path, getSiteUrl()), status);
 }
 
 function guardVenueSlug(request: NextRequest, slug: string) {
@@ -63,7 +66,7 @@ export function proxy(request: NextRequest) {
 
   const currentPath = `${pathname}${search}`;
   if (!request.cookies.has(ACCESS_TOKEN_COOKIE)) {
-    // Location tương đối (TB-3), next là đường dẫn + query hiện tại (đã mã hoá).
+    // Origin theo SITE_URL (TB-3), next là đường dẫn + query hiện tại (đã mã hoá).
     return redirectTo(`/login?${new URLSearchParams({ next: currentPath })}`, 307);
   }
 

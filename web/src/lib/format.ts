@@ -130,3 +130,68 @@ export function formatDayMonthString(date: string): string {
   const [, , month, day] = match;
   return `${day}/${month}`;
 }
+
+// --- Đặt sân (design booking 4.2) -------------------------------------------------------------
+
+const WEEKDAY_FULL = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+
+/**
+ * Ngày "yyyy-MM-dd" (ngày Việt Nam) → "Thứ Năm 12/11/2026"; Chủ nhật → "Chủ nhật 15/11/2026"
+ * (booking Q-QA-01). Tính thứ bằng Date.UTC nên không phụ thuộc múi giờ máy. Sai định dạng → "—".
+ */
+export function formatWeekdayDate(date: string): string {
+  const match = DATE_STRING.exec(date);
+  if (!match) return EMPTY_VALUE;
+  const [, year, month, day] = match;
+  const utc = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (utc.getUTCDate() !== Number(day)) return EMPTY_VALUE;
+  return `${WEEKDAY_FULL[utc.getUTCDay()]} ${day}/${month}/${year}`;
+}
+
+const DAY_MINUTES = 24 * 60;
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** Phút trong ngày → "HH:mm"; đúng 1440 → "24:00" (cuối ngày, ADR-0004). */
+export function minutesToHhmm(minutes: number): string {
+  if (minutes === DAY_MINUTES) return "24:00";
+  const m = ((minutes % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+  return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+}
+
+const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/**
+ * Dải giờ từ giờ bắt đầu "HH:mm" và số phút: ("18:00", 90) → "18:00 – 19:30";
+ * ("23:00", 60) → "23:00 – 24:00" (không "00:00", booking Q-QA-02). Sai định dạng → "—".
+ */
+export function formatRangeFrom(start: string, minutes: number): string {
+  const match = HHMM.exec(start);
+  if (!match || !Number.isFinite(minutes)) return EMPTY_VALUE;
+  const begin = Number(match[1]) * 60 + Number(match[2]);
+  return `${start} – ${minutesToHhmm(begin + minutes)}`;
+}
+
+/**
+ * Dải giờ của một đơn (ISO UTC) theo giờ Việt Nam: "18:00 – 19:30". Khi giờ kết thúc rơi đúng
+ * 00:00 của ngày sau ngày bắt đầu → "24:00" ("23:00 – 24:00", booking Q-QA-02).
+ */
+export function formatTimeRange(startAt: DateInput, endAt: DateInput): string {
+  const start = toDate(startAt);
+  const end = toDate(endAt);
+  if (!start || !end) return EMPTY_VALUE;
+  const s = vnParts(start);
+  const e = vnParts(end);
+  const sameDay = s.day === e.day && s.month === e.month && s.year === e.year;
+  const endText =
+    !sameDay && e.hour === "00" && e.minute === "00" ? "24:00" : `${e.hour}:${e.minute}`;
+  return `${s.hour}:${s.minute} – ${endText}`;
+}
+
+/** Thời lượng: 60 → "1 giờ", 90 → "1 giờ 30", 240 → "4 giờ", 30 → "30 phút". */
+export function formatDuration(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) return EMPTY_VALUE;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} phút`;
+  return rest === 0 ? `${hours} giờ` : `${hours} giờ ${rest}`;
+}

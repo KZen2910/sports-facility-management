@@ -1,11 +1,15 @@
 import path from "node:path";
 import type { NextConfig } from "next";
-import { parseDevOrigins, resolveApiUrl } from "./src/lib/env-config";
+import { assertSiteUrl, parseDevOrigins, resolveApiUrl } from "./src/lib/env-config";
 
 // Địa chỉ API chỉ dùng ở server (rewrites, server component); trình duyệt không thấy biến này.
 // Kiểm tra lúc build và lúc `next start` (Next nạp lại file này): production có INTERNAL_API_KEY thì
 // bắt buộc https:// (TH-B, docs/features/auth/design.md mục 2.12).
 const apiUrl = resolveApiUrl(process.env);
+// Production thiếu / sai SITE_URL thì dừng ngay (T-1), không lặng lẽ dùng http://localhost:3000.
+// Bỏ qua `next typegen` (npm run typecheck): lệnh này cũng nạp config với NODE_ENV=production và
+// PHASE_PRODUCTION_BUILD nhưng chỉ sinh kiểu route, không dùng SITE_URL.
+if (!process.argv.includes("typegen")) assertSiteUrl(process.env);
 
 const nextConfig: NextConfig = {
   // Tắt Cache Components: thiết kế đã duyệt dùng route segment config (`revalidate` cho ISR

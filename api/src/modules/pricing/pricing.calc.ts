@@ -27,32 +27,90 @@ export const formatRange = (start: number, end: number): string =>
 
 const byStart = <T extends Slot>(a: T, b: T) => a.start - b.start || a.end - b.end;
 
-// BR-07. Tổng giá của đơn [start, end) = Σ (phút trùng với khung × giá mỗi giờ) ÷ 60,
-// làm tròn MỘT LẦN ở tổng tới đồng (nửa lên). null khi có phút nào không thuộc khung nào.
-// Quét bằng con trỏ nên dữ liệu cũ lỡ chồng nhau cũng không bị tính một phút hai lần.
-export const calcPriceFromRules = (
+// Vòng quét con trỏ của calcPriceDetail (tổng và chi tiết cùng một lần quét), để hai
+// kết quả không bao giờ lệch nhau (design booking 2.2). Mỗi đoạn là phần của đơn nằm trong MỘT
+// khung giá; null khi có phút không thuộc khung nào (hở giá, qua nửa đêm, đơn rỗng).
+const scanPricedSegments = (
   rules: PricedSlot[],
   start: number,
   end: number,
-): Prisma.Decimal | null => {
+): PricedSlot[] | null => {
   if (end <= start) return null;
   const sorted = [...rules].sort(byStart);
+  const segments: PricedSlot[] = [];
   let cursor = start;
-  // Đơn vị: đồng × phút / giờ (chia 60 ở cuối)
-  let sum = new Prisma.Decimal(0);
 
   for (const rule of sorted) {
     if (cursor >= end) break;
     if (rule.end <= cursor || rule.start >= end) continue;
     if (rule.start > cursor) return null; // khoảng hở [cursor, rule.start)
     const segEnd = Math.min(rule.end, end);
-    sum = sum.add(rule.pricePerHour.mul(segEnd - cursor));
+    segments.push({ start: cursor, end: segEnd, pricePerHour: rule.pricePerHour });
     cursor = segEnd;
   }
   if (cursor < end) return null;
-
-  return sum.div(60).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP);
+  return segments;
 };
+
+export type PriceBreakdownItem = {
+  start: string; // "HH:mm" giờ VN, kết thúc lúc nửa đêm là "24:00" (ADR-0004)
+  end: string;
+  pricePerHour: Prisma.Decimal;
+  amount: Prisma.Decimal; // luôn là số nguyên (đồng)
+};
+
+export type PriceDetail = { totalPrice: Prisma.Decimal; breakdown: PriceBreakdownItem[] };
+
+const roundVnd = (x: Prisma.Decimal) => x.toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP);
+
+// BR-07 + chi tiết theo khung (design booking 2.2), MỘT vòng quét cho cả hai:
+// - tổng = Σ (phút trùng với khung × giá mỗi giờ) ÷ 60, làm tròn MỘT LẦN ở tổng tới đồng (nửa lên);
+// - mỗi dòng breakdown là phần của đơn nằm trong một khung (hai khung liền nhau cùng giá vẫn là hai
+//   dòng). Giá là bội 1.000 (PRICE_STEP) và phút là bội 30 nên amount vốn là số nguyên; dữ liệu cũ
+//   lỡ có giá lẻ thì mỗi dòng làm tròn tới đồng và DÒNG CUỐI nhận phần chênh, để luôn có
+//   Σ amount === totalPrice và không dòng nào có số lẻ (review gợi ý 9).
+// null khi có phút nào không thuộc khung nào. Quét bằng con trỏ nên dữ liệu cũ lỡ chồng nhau cũng
+// không bị tính một phút hai lần.
+export const calcPriceDetail = (
+  rules: PricedSlot[],
+  start: number,
+  end: number,
+): PriceDetail | null => {
+  const segments = scanPricedSegments(rules, start, end);
+  if (segments === null) return null;
+  // Đơn vị: đồng × phút / giờ (chia 60 ở cuối)
+  const weighted = segments.map((seg) => seg.pricePerHour.mul(seg.end - seg.start));
+  const totalPrice = roundVnd(
+    weighted.reduce((acc, x) => acc.add(x), new Prisma.Decimal(0)).div(60),
+  );
+
+  const amounts = weighted.map((x) => roundVnd(x.div(60)));
+  const last = amounts.length - 1;
+  const rest = amounts.slice(0, last).reduce((acc, x) => acc.add(x), new Prisma.Decimal(0));
+  amounts[last] = totalPrice.sub(rest);
+
+  const breakdown = segments.map((seg, i) => ({
+    start: minutesToHhmm(seg.start),
+    end: minutesToHhmm(seg.end),
+    pricePerHour: seg.pricePerHour,
+    amount: amounts[i] ?? new Prisma.Decimal(0),
+  }));
+  return { totalPrice, breakdown };
+};
+
+// Chỉ tổng (lưới giờ, lọc "còn trống" chỉ cần biết có giá hay không).
+export const calcPriceFromRules = (
+  rules: PricedSlot[],
+  start: number,
+  end: number,
+): Prisma.Decimal | null => calcPriceDetail(rules, start, end)?.totalPrice ?? null;
+
+// Chỉ chi tiết (cùng kết quả với calcPriceDetail(...).breakdown).
+export const priceBreakdown = (
+  rules: PricedSlot[],
+  start: number,
+  end: number,
+): PriceBreakdownItem[] | null => calcPriceDetail(rules, start, end)?.breakdown ?? null;
 
 // BR-09. Các khoảng trong [open, close) chưa được khung nào phủ (theo thứ tự giờ).
 // Khung vượt ra ngoài giờ mở cửa chỉ tính phần nằm trong; khung kề nhau không tạo khoảng rỗng.

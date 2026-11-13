@@ -21,8 +21,6 @@ import { assertFullCoverage, type PriceTable, priceRulesFor, withPriceGap } from
 // Mật khẩu chung của tài khoản demo. CHỈ dùng cho dev / demo, không dùng ở môi trường thật.
 const DEMO_PASSWORD = "Demo@12345";
 
-const vnd = (amount: number) => new Prisma.Decimal(amount);
-
 // Giờ Việt Nam (UTC+7) → Date UTC. dayOffset tính từ hôm nay theo lịch Việt Nam.
 const vnTime = (dayOffset: number, hour: number, minute = 0): Date => {
   const vnNow = new Date(Date.now() + 7 * 60 * 60_000);
@@ -156,6 +154,48 @@ async function seedKhach2Bookings(userId: number, courtIds: Record<string, numbe
 
   const todayBooking = await planTodayBooking(userId, now);
   if (todayBooking) data.push(todayBooking);
+  await prisma.booking.createMany({ data });
+}
+
+// Đơn mẫu của customer@demo.local. Mỗi lần seed: xoá đơn TƯƠNG LAI của riêng tài khoản này (gồm
+// đơn tạo khi chạy thử Postman / nghiệm thu) rồi tạo lại 2 đơn mẫu theo ngày chạy, để khách demo
+// không chạm giới hạn 10 đơn sắp tới (BOOKING_LIMIT_REACHED). Đơn đã qua giữ nguyên (lịch sử).
+// Giá tính theo bảng giá vừa seed. Không đụng đơn của tài khoản khác.
+async function seedCustomerBookings(userId: number, courtIds: Record<string, number>) {
+  await prisma.booking.deleteMany({ where: { userId, endAt: { gt: new Date() } } });
+
+  const pickleball1 = courtIds["clb-pickleball-sao-mai/Sân 1"];
+  const football1 = courtIds["san-the-thao-anh-duong/Sân bóng 1"];
+  if (pickleball1 === undefined || football1 === undefined) {
+    throw new Error("Seed: thiếu Sân 1 Sao Mai hoặc Sân bóng 1 Ánh Dương");
+  }
+  const plans = [
+    // Ngày mai 18:00–19:30, đã xác nhận
+    {
+      courtId: pickleball1,
+      startAt: vnTime(1, 18),
+      endAt: vnTime(1, 19, 30),
+      status: BookingStatus.CONFIRMED,
+    },
+    // 3 ngày nữa 19:00–20:00, chờ xác nhận
+    {
+      courtId: football1,
+      startAt: vnTime(3, 19),
+      endAt: vnTime(3, 20),
+      status: BookingStatus.PENDING,
+    },
+  ];
+  const data: Prisma.BookingCreateManyInput[] = [];
+  for (const p of plans) {
+    const totalPrice = await priceOf(p.courtId, p.startAt, p.endAt);
+    if (!totalPrice) throw new Error("Seed: đơn mẫu của customer chưa có giá");
+    // Khách khác đã đặt khung này (qua web) → bỏ đơn mẫu, không tạo đơn trùng giờ
+    if (await hasOverlap(p.courtId, p.startAt, p.endAt)) {
+      console.log(`Bỏ đơn mẫu customer ${p.startAt.toISOString()}: trùng giờ đơn khác`);
+      continue;
+    }
+    data.push({ userId, ...p, totalPrice });
+  }
   await prisma.booking.createMany({ data });
 }
 
@@ -322,6 +362,23 @@ async function main() {
         },
       ],
     },
+    // Cụm ĐANG HOẠT ĐỘNG mở tới nửa đêm (booking Q15, TL-7): thử đặt 23:00–24:00 và bị từ chối
+    // khi qua nửa đêm (23:30–00:30 → OUTSIDE_OPENING_HOURS). Bảng giá phủ kín 06:00–24:00.
+    {
+      name: "Sân cầu lông Đêm Xanh",
+      slug: "san-cau-long-dem-xanh",
+      address: "Số 6 Đường Mẫu, Phường Demo",
+      description: "Sân cầu lông mở tới nửa đêm cho người đi làm về muộn.",
+      openTime: "06:00",
+      closeTime: "24:00",
+      courts: [
+        {
+          name: "Sân cầu lông 1",
+          sport: "Cầu lông",
+          price: { normal: 70_000, peak: 110_000, weekend: 110_000 },
+        },
+      ],
+    },
     // Cụm ngừng hoạt động, mở tới nửa đêm (24:00, ADR-0004): demo bộ lọc trạng thái
     {
       name: "Sân bóng Hoàng Hôn",
@@ -391,38 +448,8 @@ async function main() {
     });
   }
 
-  // 4. Vài đơn đặt sân mẫu cho khách demo (chỉ tạo khi khách chưa có đơn nào)
-  const existingBookings = await prisma.booking.count({ where: { userId: customer.id } });
-  if (existingBookings === 0) {
-    const pickleball1 = courtIds["clb-pickleball-sao-mai/Sân 1"]!;
-    const football1 = courtIds["san-the-thao-anh-duong/Sân bóng 1"]!;
-    // Thứ trong tuần theo giờ Việt Nam, để giá mẫu khớp bảng giá (cuối tuần khác ngày thường)
-    const isWeekend = (d: Date) =>
-      [0, 6].includes(new Date(d.getTime() + 7 * 60 * 60_000).getUTCDay());
-    const footballStart = vnTime(3, 19);
-    await prisma.booking.createMany({
-      data: [
-        // Ngày mai 18:00–19:30, giá theo bảng giá hiện hành (ngày thường cao điểm 180.000 ₫/giờ)
-        {
-          userId: customer.id,
-          courtId: pickleball1,
-          startAt: vnTime(1, 18),
-          endAt: vnTime(1, 19, 30),
-          totalPrice: vnd(270_000),
-          status: BookingStatus.CONFIRMED,
-        },
-        // 3 ngày nữa 19:00–20:00 (cao điểm ngày thường 450.000 ₫, cuối tuần 500.000 ₫)
-        {
-          userId: customer.id,
-          courtId: football1,
-          startAt: footballStart,
-          endAt: vnTime(3, 20),
-          totalPrice: vnd(isWeekend(footballStart) ? 500_000 : 450_000),
-          status: BookingStatus.PENDING,
-        },
-      ],
-    });
-  }
+  // 4. Đơn mẫu của customer@demo.local (làm mới mỗi lần seed)
+  await seedCustomerBookings(customer.id, courtIds);
 
   // 4b. Đơn của khach2 cho lưới giờ trống (làm mới mỗi lần seed)
   await seedKhach2Bookings(khach2.id, courtIds);
@@ -465,7 +492,7 @@ async function main() {
   );
   console.log("  admin@demo.local    – Quản lý");
   console.log("  staff@demo.local    – Nhân viên");
-  console.log("  customer@demo.local – Khách hàng");
+  console.log("  customer@demo.local – Khách hàng (đơn tương lai làm mới mỗi lần seed)");
   console.log("  khach2@demo.local   – Khách hàng (đơn mẫu cho lưới giờ trống)");
 }
 

@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { apiParityReady } from "@/test/api-parity";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   MAX_DAYS_AHEAD,
@@ -13,13 +13,13 @@ import {
 
 // TC-072 (design 2.1): cùng bộ ca qua schema API (chặt, 400) và parseVenueSearch của web (mềm, bỏ
 // tham số sai). Ca API báo lỗi ở ô nào thì web bỏ đúng ô đó; ca API hợp lệ thì web giữ.
-// Nạp schema API trực tiếp từ api/src. Job CI "web" không cài api/node_modules nên khi thiếu thì bỏ qua.
+// Nạp schema API trực tiếp từ api/src. Thiếu api/ đã cài: máy dev bỏ qua, CI báo lỗi (apiParityReady).
 
 const apiFile = (relative: string) =>
   fileURLToPath(new URL(`../../../../api/src/${relative}`, import.meta.url));
 const apiSchemaPath = apiFile("modules/browse/browse.schema.ts");
 const apiZodPath = fileURLToPath(new URL("../../../../api/node_modules/zod", import.meta.url));
-const apiAvailable = existsSync(apiSchemaPath) && existsSync(apiZodPath);
+const apiAvailable = apiParityReady([apiSchemaPath, apiZodPath]);
 
 type Issue = { path: PropertyKey[]; message: string };
 type ApiModule = {

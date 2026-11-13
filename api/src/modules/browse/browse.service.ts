@@ -1,6 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { BookingStatus } from "../../generated/prisma/enums";
-import { venueNotFound } from "../../lib/errors";
+import { HOLDING_STATUSES } from "../../lib/bookingStatus";
+import { courtNotFound, venueNotFound } from "../../lib/errors";
 import { escapeLike } from "../../lib/like";
 import { prisma } from "../../lib/prisma";
 import {
@@ -35,14 +35,6 @@ export const AVAILABILITY_FILTER_MINUTES = 60;
 export const MAX_SITEMAP_VENUES = 5000;
 
 const MINUTE_MS = 60_000;
-
-// Đơn còn giữ chỗ (đơn CANCELLED không tính, BR-09). Dùng chung cho lọc giờ trống ở danh sách
-// (2.4) và lưới giờ (2.6) để hai nơi luôn cùng một định nghĩa "đã có người đặt".
-export const HOLDING_STATUSES = [
-  BookingStatus.PENDING,
-  BookingStatus.CONFIRMED,
-  BookingStatus.CHECKED_IN,
-];
 
 // BR-02. Sân con hiển thị = sân con, môn đang hoạt động (cụm kiểm ở câu ngoài). Dùng ở MỌI câu.
 export const visibleCourtWhere = (sportId?: number): Prisma.CourtWhereInput => ({
@@ -533,4 +525,56 @@ export const listSitemapVenues = async (): Promise<{
     take: MAX_SITEMAP_VENUES,
   });
   return { data };
+};
+
+// ----- GET /api/courts/:id/booking-context (design booking 2.5) -----
+
+export type BookingContext = {
+  courtId: number;
+  venue: {
+    id: number;
+    slug: string;
+    name: string;
+    address: string;
+    openTime: string;
+    closeTime: string;
+  };
+  courts: Array<{ id: number; name: string; sport: SportItem }>;
+};
+
+// Trang đặt sân chỉ có `courtId` (link của lưới giờ): trả cụm + các sân con hiển thị cùng cụm
+// (US-01, Q14). Một câu truy vấn. Không có / sân, cụm hoặc môn ngừng → cùng 404 COURT_NOT_FOUND:
+// giao diện chỉ cần một trạng thái "Không tìm thấy sân để đặt". Chỉ cột công khai (không isActive,
+// không đơn, không giá).
+export const getBookingContext = async (courtId: number): Promise<{ data: BookingContext }> => {
+  const court = await prisma.court.findFirst({
+    where: { id: courtId, ...visibleCourtWhere(), venue: { isActive: true } },
+    select: {
+      id: true,
+      venue: {
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          address: true,
+          openTime: true,
+          closeTime: true,
+          courts: {
+            where: visibleCourtWhere(),
+            select: { id: true, name: true, sport: { select: sportSelect } },
+          },
+        },
+      },
+    },
+  });
+  if (!court) throw courtNotFound();
+
+  const { courts, ...venue } = court.venue;
+  return {
+    data: {
+      courtId: court.id,
+      venue,
+      courts: [...courts].sort(byCourtOrder),
+    },
+  };
 };

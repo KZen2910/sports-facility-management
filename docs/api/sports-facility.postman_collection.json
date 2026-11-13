@@ -430,8 +430,166 @@
       ]
     },
     {
-      "name": "Đặt sân",
+      "name": "Khách – Đặt sân",
+      "description": "Báo giá và ngữ cảnh đặt sân công khai (không cần đăng nhập); các request POST cần đăng nhập CUSTOMER (customer@demo.local). Chạy từ trên xuống: 3 request đầu lấy mã sân từ dữ liệu seed vào biến collection. Giờ do pre-request script tính (hôm nay + 3 ngày, giờ VN → ISO UTC). Xem docs/api/README.md.",
       "item": [
+        {
+          "name": "Lấy mã sân – CLB Pickleball Sao Mai",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/venues/clb-pickleball-sao-mai",
+            "description": "Lưu id Sân 1 vào biến bkCourtId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const court = pm.response.json().data.courts.find((c) => c.name === 'Sân 1');",
+                  "  pm.test('Có sân \"Sân 1\"', () => pm.expect(court).to.be.an('object'));",
+                  "  if (court) pm.collectionVariables.set('bkCourtId', String(court.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấy mã sân – Nhà thi đấu Bình Minh (thiếu giá)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/venues/nha-thi-dau-binh-minh",
+            "description": "Lưu id Sân cầu lông 2 (seed cố ý thiếu giá 11:00–13:00 mọi ngày) vào biến bkGapCourtId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const court = pm.response.json().data.courts.find((c) => c.name === 'Sân cầu lông 2');",
+                  "  pm.test('Có sân \"Sân cầu lông 2\"', () => pm.expect(court).to.be.an('object'));",
+                  "  if (court) pm.collectionVariables.set('bkGapCourtId', String(court.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấy mã sân – Sân cầu lông Đêm Xanh (mở tới 24:00)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/venues/san-cau-long-dem-xanh",
+            "description": "Lưu id Sân cầu lông 1 của Đêm Xanh (06:00–24:00) vào biến bkNightCourtId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const court = pm.response.json().data.courts.find((c) => c.name === 'Sân cầu lông 1');",
+                  "  pm.test('Có sân \"Sân cầu lông 1\"', () => pm.expect(court).to.be.an('object'));",
+                  "  if (court) pm.collectionVariables.set('bkNightCourtId', String(court.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ngữ cảnh đặt sân",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/courts/{{bkCourtId}}/booking-context",
+            "description": "Công khai, no-store. 200: { data: { courtId, venue { id, slug, name, address, openTime, closeTime }, courts [{ id, name, sport { id, name } }] } }. 404 COURT_NOT_FOUND khi sân không có / sân, cụm hoặc môn ngừng; 400 khi :id không phải số nguyên dương."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,400,404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Đúng tập khoá', () => {",
+                  "    pm.expect(Object.keys(pm.response.json().data).sort()).to.eql(['courtId', 'courts', 'venue']);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Báo giá",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/bookings/quote?courtId={{bkCourtId}}&startAt={{bkStartAt}}&endAt={{bkEndAt}}",
+            "description": "Công khai, no-store, không khoá, không kiểm trùng. 200: { data: { courtId, startAt, endAt, durationMinutes, totalPrice, breakdown [{ start, end, pricePerHour, amount }] } } (tiền là chuỗi). Lỗi giống Đặt sân: 400, 404 NOT_FOUND, 422 INVALID_DURATION / PAST_TIME / OUT_OF_BOOKING_WINDOW / COURT_UNAVAILABLE / OUTSIDE_OPENING_HOURS / NO_PRICE_RULE. Lưu totalPrice vào biến bkQuotedPrice."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Khung 16:00 giờ VN, hôm nay + 3 ngày, dài 120 phút → ISO UTC (API chỉ nhận hôm nay → 13 ngày tới)",
+                  "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
+                  "const start = new Date(new Date(vnToday + 'T16:00:00+07:00').getTime() + 3 * 86400e3);",
+                  "pm.collectionVariables.set('bkStartAt', start.toISOString());",
+                  "pm.collectionVariables.set('bkEndAt', new Date(start.getTime() + 120 * 60e3).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200,400,404,422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.collectionVariables.set('bkQuotedPrice', d.totalPrice);",
+                  "  pm.test('Tổng = Σ amount', () => {",
+                  "    const sum = d.breakdown.reduce((s, x) => s + Number(x.amount), 0);",
+                  "    pm.expect(String(sum)).to.eql(d.totalPrice);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Đặt sân một lần",
           "request": {
@@ -445,31 +603,391 @@
             "url": "{{baseUrl}}/bookings",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"courtId\": {{courtId}},\n  \"startAt\": \"{{startAt}}\",\n  \"endAt\": \"{{endAt}}\"\n}",
+              "raw": "{\n  \"courtId\": {{bkCourtId}},\n  \"startAt\": \"{{bkStartAt}}\",\n  \"endAt\": \"{{bkEndAt}}\",\n  \"expectedPrice\": \"{{bkQuotedPrice}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "Cần đăng nhập bằng tài khoản CUSTOMER. Giờ gửi dạng ISO UTC (ví dụ 18:00 giờ Việt Nam = 11:00Z), theo mốc 30 phút, dài 1–4 giờ.\n\nKết quả mong đợi: 201 khi thành công; 409 BOOKING_CONFLICT khi trùng giờ; 422 COURT_UNAVAILABLE khi sân con / cụm / môn đang ngừng hoạt động; 404 NOT_FOUND khi sân không tồn tại; 401 khi chưa đăng nhập; 403 khi không phải khách; 400 khi dữ liệu sai."
+            "description": "Cần đăng nhập CUSTOMER. Cùng khung với Báo giá (hôm nay + 3 ngày 16:00–18:00), gửi expectedPrice = tổng đã báo. Chỉ nhận courtId, startAt, endAt (ISO có múi giờ, mốc 30 phút), expectedPrice (tuỳ chọn, chuỗi số nguyên); giá, trạng thái, userId do server quyết định.\n\n201: { data: { id, courtId, startAt, endAt, totalPrice, status: CONFIRMED, court { id, name, sport }, venue { id, slug, name, address } } }. Chạy lại → 409 ALREADY_BOOKED.\n\nLỗi: 400; 401; 403 (không phải khách); 404 NOT_FOUND; 409 BOOKING_CONFLICT / ALREADY_BOOKED / PRICE_CHANGED; 422 INVALID_DURATION / PAST_TIME / OUT_OF_BOOKING_WINDOW / COURT_UNAVAILABLE / OUTSIDE_OPENING_HOURS / BOOKING_LIMIT_REACHED / NO_PRICE_RULE; 429 (20 request / 15 phút / tài khoản); 503 SERVER_BUSY."
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Khung 16:00 giờ VN, hôm nay + 3 ngày, dài 120 phút → ISO UTC (API chỉ nhận hôm nay → 13 ngày tới)",
+                  "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
+                  "const start = new Date(new Date(vnToday + 'T16:00:00+07:00').getTime() + 3 * 86400e3);",
+                  "pm.collectionVariables.set('bkStartAt', start.toISOString());",
+                  "pm.collectionVariables.set('bkEndAt', new Date(start.getTime() + 120 * 60e3).toISOString());"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Mã trạng thái hợp lệ', () => {",
-                  "  pm.expect([201, 400, 401, 403, 404, 409, 422]).to.include(pm.response.code);",
+                  "  pm.expect([201,409]).to.include(pm.response.code);",
                   "});",
-                  "if (pm.response.code !== 201) {",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('CONFIRMED, đúng giá đã báo', () => {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.status).to.eql('CONFIRMED');",
+                  "    pm.expect(d.totalPrice).to.eql(pm.collectionVariables.get('bkQuotedPrice'));",
+                  "  });",
+                  "} else {",
                   "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body.error).to.have.property('code');",
                   "    pm.expect(body.error).to.have.property('message');",
                   "  });",
                   "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gửi lại (bấm 2 lần) → ALREADY_BOOKED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{bkCourtId}},\n  \"startAt\": \"{{bkStartAt}}\",\n  \"endAt\": \"{{bkEndAt}}\",\n  \"expectedPrice\": \"{{bkQuotedPrice}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Gửi lại y hệt request trước: 409 ALREADY_BOOKED, details.booking là đơn đã có của chính khách (không tạo đơn thứ hai)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Khung 16:00 giờ VN, hôm nay + 3 ngày, dài 120 phút → ISO UTC (API chỉ nhận hôm nay → 13 ngày tới)",
+                  "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
+                  "const start = new Date(new Date(vnToday + 'T16:00:00+07:00').getTime() + 3 * 86400e3);",
+                  "pm.collectionVariables.set('bkStartAt', start.toISOString());",
+                  "pm.collectionVariables.set('bkEndAt', new Date(start.getTime() + 120 * 60e3).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 ALREADY_BOOKED', () => {",
+                  "  pm.expect(pm.response.code).to.eql(409);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('ALREADY_BOOKED');",
+                  "});",
+                  "pm.test('details.booking có id', () => {",
+                  "  pm.expect(pm.response.json().error.details.booking.id).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Giá kỳ vọng sai → PRICE_CHANGED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{bkCourtId}},\n  \"startAt\": \"{{bkStartAt}}\",\n  \"endAt\": \"{{bkEndAt}}\",\n  \"expectedPrice\": \"1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "expectedPrice khác giá server tính (so bằng Decimal): 409 PRICE_CHANGED, details { totalPrice, breakdown }, không tạo đơn."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Khung 19:00 giờ VN, hôm nay + 3 ngày, dài 60 phút → ISO UTC (API chỉ nhận hôm nay → 13 ngày tới)",
+                  "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
+                  "const start = new Date(new Date(vnToday + 'T19:00:00+07:00').getTime() + 3 * 86400e3);",
+                  "pm.collectionVariables.set('bkStartAt', start.toISOString());",
+                  "pm.collectionVariables.set('bkEndAt', new Date(start.getTime() + 60 * 60e3).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 PRICE_CHANGED', () => {",
+                  "  pm.expect(pm.response.code).to.eql(409);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('PRICE_CHANGED');",
+                  "});",
+                  "pm.test('details có totalPrice, breakdown', () => {",
+                  "  pm.expect(Object.keys(pm.response.json().error.details).sort()).to.eql(['breakdown', 'totalPrice']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thiếu giá → NO_PRICE_RULE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{bkGapCourtId}},\n  \"startAt\": \"{{bkStartAt}}\",\n  \"endAt\": \"{{bkEndAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Nhà thi đấu Bình Minh – Sân cầu lông 2, 11:00–12:00 (seed hở giá 11:00–13:00 mọi ngày): 422 NO_PRICE_RULE."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Khung 11:00 giờ VN, hôm nay + 3 ngày, dài 60 phút → ISO UTC (API chỉ nhận hôm nay → 13 ngày tới)",
+                  "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
+                  "const start = new Date(new Date(vnToday + 'T11:00:00+07:00').getTime() + 3 * 86400e3);",
+                  "pm.collectionVariables.set('bkStartAt', start.toISOString());",
+                  "pm.collectionVariables.set('bkEndAt', new Date(start.getTime() + 60 * 60e3).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 NO_PRICE_RULE', () => {",
+                  "  pm.expect(pm.response.code).to.eql(422);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NO_PRICE_RULE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Qua nửa đêm → OUTSIDE_OPENING_HOURS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{bkNightCourtId}},\n  \"startAt\": \"{{bkStartAt}}\",\n  \"endAt\": \"{{bkEndAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đêm Xanh 23:30–00:30: 422 OUTSIDE_OPENING_HOURS \"Khung giờ này nằm ngoài giờ mở cửa của sân (06:00 – 24:00)\"."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Khung 23:30 giờ VN, hôm nay + 3 ngày, dài 60 phút → ISO UTC (API chỉ nhận hôm nay → 13 ngày tới)",
+                  "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
+                  "const start = new Date(new Date(vnToday + 'T23:30:00+07:00').getTime() + 3 * 86400e3);",
+                  "pm.collectionVariables.set('bkStartAt', start.toISOString());",
+                  "pm.collectionVariables.set('bkEndAt', new Date(start.getTime() + 60 * 60e3).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 OUTSIDE_OPENING_HOURS', () => {",
+                  "  pm.expect(pm.response.code).to.eql(422);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('OUTSIDE_OPENING_HOURS');",
+                  "});",
+                  "pm.test('Câu có giờ mở cửa thật', () => {",
+                  "  pm.expect(pm.response.json().error.message).to.include('06:00 – 24:00');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đặt tới nửa đêm 23:00–24:00",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{bkNightCourtId}},\n  \"startAt\": \"{{bkStartAt}}\",\n  \"endAt\": \"{{bkEndAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đêm Xanh mở tới 24:00 nên 23:00–24:00 đặt được (201; chạy lại → 409 ALREADY_BOOKED)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Khung 23:00 giờ VN, hôm nay + 3 ngày, dài 60 phút → ISO UTC (API chỉ nhận hôm nay → 13 ngày tới)",
+                  "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
+                  "const start = new Date(new Date(vnToday + 'T23:00:00+07:00').getTime() + 3 * 86400e3);",
+                  "pm.collectionVariables.set('bkStartAt', start.toISOString());",
+                  "pm.collectionVariables.set('bkEndAt', new Date(start.getTime() + 60 * 60e3).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201,409]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 409) {",
+                  "  pm.test('Chạy lại → ALREADY_BOOKED', () => pm.expect(pm.response.json().error.code).to.eql('ALREADY_BOOKED'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sân tạm ngừng → COURT_UNAVAILABLE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{bkInactiveCourtId}},\n  \"startAt\": \"{{bkStartAt}}\",\n  \"endAt\": \"{{bkEndAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sân con ngừng trong seed: Sân cầu lông 2 của Sân thể thao Ánh Dương. API công khai không liệt kê sân ngừng, nên khi biến bkInactiveCourtId còn mặc định \"0\", pre-request tự dò: đọc các sân đang hiển thị của Ánh Dương, rồi gọi Báo giá (công khai, không tính vào rate limit đặt sân) lần lượt cho mã từ Sân cầu lông 1 + 1 trở đi (tối đa 30 mã, bỏ sân đang hiển thị) tới khi gặp 422 COURT_UNAVAILABLE. Không tìm thấy → đặt tay bkInactiveCourtId (Admin → Chi tiết cụm sân). Test chỉ chấp nhận 422 COURT_UNAVAILABLE."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Khung 18:00 giờ VN, hôm nay + 3 ngày, dài 60 phút → ISO UTC (API chỉ nhận hôm nay → 13 ngày tới)",
+                  "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
+                  "const start = new Date(new Date(vnToday + 'T18:00:00+07:00').getTime() + 3 * 86400e3);",
+                  "const end = new Date(start.getTime() + 60 * 60e3);",
+                  "pm.collectionVariables.set('bkStartAt', start.toISOString());",
+                  "pm.collectionVariables.set('bkEndAt', end.toISOString());",
+                  "",
+                  "// bkInactiveCourtId mặc định \"0\" (body luôn là JSON hợp lệ). Còn \"0\" / rỗng → dò sân ngừng bằng Báo giá.",
+                  "const current = pm.collectionVariables.get('bkInactiveCourtId');",
+                  "if (!current || current === '0') {",
+                  "  pm.collectionVariables.set('bkInactiveCourtId', '0');",
+                  "  const base = pm.variables.replaceIn('{{baseUrl}}');",
+                  "  const span = '&startAt=' + encodeURIComponent(start.toISOString()) + '&endAt=' + encodeURIComponent(end.toISOString());",
+                  "  pm.sendRequest(base + '/venues/san-the-thao-anh-duong', (err, res) => {",
+                  "    if (err || res.code !== 200) return console.warn('Không đọc được cụm Ánh Dương; đặt tay bkInactiveCourtId');",
+                  "    const visible = res.json().data.courts.map((c) => c.id);",
+                  "    const c1 = res.json().data.courts.find((c) => c.name === 'Sân cầu lông 1');",
+                  "    const from = c1 ? c1.id + 1 : 1;",
+                  "    const probe = (id) => {",
+                  "      if (id > from + 30) return console.warn('Không tìm thấy sân ngừng; đặt tay bkInactiveCourtId');",
+                  "      if (visible.includes(id)) return probe(id + 1);",
+                  "      pm.sendRequest(base + '/bookings/quote?courtId=' + id + span, (e, r) => {",
+                  "        if (!e && r.code === 422 && r.json().error.code === 'COURT_UNAVAILABLE') {",
+                  "          pm.collectionVariables.set('bkInactiveCourtId', String(id));",
+                  "        } else {",
+                  "          probe(id + 1);",
+                  "        }",
+                  "      });",
+                  "    };",
+                  "    probe(from);",
+                  "  });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('bkInactiveCourtId đã có giá trị (khác 0)', () => {",
+                  "  pm.expect(pm.collectionVariables.get('bkInactiveCourtId')).to.not.be.oneOf(['', '0']);",
+                  "});",
+                  "pm.test('422 COURT_UNAVAILABLE (400 / 404 → mã sân trong bkInactiveCourtId sai)', () => {",
+                  "  pm.expect(pm.response.code).to.eql(422);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('COURT_UNAVAILABLE');",
+                  "});"
                 ]
               }
             }
@@ -1197,6 +1715,34 @@
     },
     {
       "key": "date",
+      "value": ""
+    },
+    {
+      "key": "bkCourtId",
+      "value": "1"
+    },
+    {
+      "key": "bkGapCourtId",
+      "value": ""
+    },
+    {
+      "key": "bkNightCourtId",
+      "value": ""
+    },
+    {
+      "key": "bkInactiveCourtId",
+      "value": "0"
+    },
+    {
+      "key": "bkStartAt",
+      "value": ""
+    },
+    {
+      "key": "bkEndAt",
+      "value": ""
+    },
+    {
+      "key": "bkQuotedPrice",
       "value": ""
     }
   ]

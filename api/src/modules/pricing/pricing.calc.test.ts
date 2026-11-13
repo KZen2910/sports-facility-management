@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Prisma } from "../../generated/prisma/client";
 import {
+  calcPriceDetail,
   calcPriceFromRules,
   findGaps,
   findOverlap,
   formatRange,
   isWithinHours,
   minutesToHhmm,
+  priceBreakdown,
   type PricedSlot,
   toSlot,
 } from "./pricing.calc";
@@ -122,6 +124,132 @@ describe("calcPriceFromRules (BR-07)", () => {
     const input = [R[1]!, R[0]!];
     calcPriceFromRules(input, h("16:00"), h("18:00"));
     expect(input[0]).toBe(R[1]);
+  });
+});
+
+describe("priceBreakdown (booking TC-103, design booking 2.2)", () => {
+  const detail = (rules: PricedSlot[], start: string, end: string) =>
+    priceBreakdown(rules, h(start), h(end))?.map((x) => ({
+      start: x.start,
+      end: x.end,
+      pricePerHour: x.pricePerHour.toString(),
+      amount: x.amount.toString(),
+    })) ?? null;
+
+  // Ca của pricing TC-080..086 (h(25:00) = 1500: đơn qua nửa đêm)
+  const cases: Array<[string, PricedSlot[], string, string]> = [
+    ["16–18 qua mốc 17:00", R, "16:00", "18:00"],
+    ["16:30–18:00", R, "16:30", "18:00"],
+    ["18–20 một khung", R, "18:00", "20:00"],
+    ["22–24", [rule("21:00", "24:00", 250_000)], "22:00", "24:00"],
+    ["CN 00:30–01:30", [rule("00:00", "24:00", 100_000)], "00:30", "01:30"],
+    [
+      "3 khung",
+      [
+        rule("06:00", "12:00", 150_000),
+        ...R.map((x) => ({ ...x, start: Math.max(x.start, h("12:00")) })),
+      ],
+      "11:00",
+      "18:00",
+    ],
+    ["khung truyền lộn thứ tự", [R[1]!, R[0]!], "16:00", "18:00"],
+    [
+      "2 khung cùng giá liền nhau",
+      [rule("06:00", "12:00", 200_000), rule("12:00", "23:00", 200_000)],
+      "11:00",
+      "13:00",
+    ],
+  ];
+
+  it.each(cases)(
+    "%s: Σ amount === calcPriceFromRules, mỗi dòng là số nguyên",
+    (_n, rules, s, e) => {
+      const items = priceBreakdown(rules, h(s), h(e));
+      const total = calcPriceFromRules(rules, h(s), h(e));
+      expect(items).not.toBeNull();
+      expect(total).not.toBeNull();
+      const sum = items!.reduce((acc, x) => acc.add(x.amount), new Prisma.Decimal(0));
+      expect(sum.equals(total!)).toBe(true);
+      for (const x of items!) {
+        expect(x.amount).toBeInstanceOf(Prisma.Decimal);
+        expect(x.pricePerHour).toBeInstanceOf(Prisma.Decimal);
+        expect(x.amount.isInteger()).toBe(true);
+      }
+    },
+  );
+
+  it("16:00–18:00 → 2 dòng theo khung, sắp theo giờ", () => {
+    expect(detail([R[1]!, R[0]!], "16:00", "18:00")).toEqual([
+      { start: "16:00", end: "17:00", pricePerHour: "200000", amount: "200000" },
+      { start: "17:00", end: "18:00", pricePerHour: "300000", amount: "300000" },
+    ]);
+  });
+
+  it("16:30–18:00 → 100.000 + 300.000; 18:00–19:30 một dòng 450.000", () => {
+    expect(detail(R, "16:30", "18:00")).toEqual([
+      { start: "16:30", end: "17:00", pricePerHour: "200000", amount: "100000" },
+      { start: "17:00", end: "18:00", pricePerHour: "300000", amount: "300000" },
+    ]);
+    expect(detail(R, "18:00", "19:30")).toEqual([
+      { start: "18:00", end: "19:30", pricePerHour: "300000", amount: "450000" },
+    ]);
+  });
+
+  it('kết thúc nửa đêm → end "24:00"; 2 khung cùng giá vẫn 2 dòng', () => {
+    expect(detail([rule("21:00", "24:00", 250_000)], "22:00", "24:00")).toEqual([
+      { start: "22:00", end: "24:00", pricePerHour: "250000", amount: "500000" },
+    ]);
+    expect(
+      detail([rule("06:00", "12:00", 200_000), rule("12:00", "23:00", 200_000)], "11:00", "13:00"),
+    ).toHaveLength(2);
+  });
+
+  it("thiếu giá, qua nửa đêm, đơn rỗng → null (như calcPriceFromRules)", () => {
+    expect(detail([rule("06:00", "17:00", 200_000)], "16:00", "18:00")).toBeNull();
+    expect(
+      priceBreakdown([rule("00:00", "24:00", 100_000)], h("23:00"), h("23:00") + 120),
+    ).toBeNull();
+    expect(priceBreakdown(R, 600, 600)).toBeNull();
+  });
+});
+
+describe("calcPriceDetail: một vòng quét cho tổng và chi tiết (review gợi ý 9)", () => {
+  const sum = (xs: Prisma.Decimal[]) => xs.reduce((a, x) => a.add(x), new Prisma.Decimal(0));
+
+  it("dữ liệu chuẩn: tổng = Σ amount, khớp calcPriceFromRules / priceBreakdown", () => {
+    const d = calcPriceDetail(R, h("16:30"), h("18:00"));
+    expect(d?.totalPrice.toString()).toBe("400000");
+    expect(d?.breakdown.map((x) => x.amount.toString())).toEqual(["100000", "300000"]);
+    expect(sum(d!.breakdown.map((x) => x.amount)).equals(d!.totalPrice)).toBe(true);
+    expect(d?.totalPrice.equals(calcPriceFromRules(R, h("16:30"), h("18:00"))!)).toBe(true);
+    expect(d?.breakdown).toEqual(priceBreakdown(R, h("16:30"), h("18:00")));
+  });
+
+  it("giá lẻ (dữ liệu cũ): tổng làm tròn MỘT lần, mọi amount nguyên, Σ amount = tổng", () => {
+    // 2 khung 30 phút giá 100.001/giờ: mỗi khung 50.000,5 → tổng 100.001 (không phải 100.002)
+    const rules = [rule("18:00", "18:30", 100_001), rule("18:30", "19:00", 100_001)];
+    const d = calcPriceDetail(rules, h("18:00"), h("19:00"));
+    expect(d?.totalPrice.toString()).toBe("100001");
+    const amounts = d!.breakdown.map((x) => x.amount);
+    for (const a of amounts) expect(a.isInteger()).toBe(true);
+    expect(amounts.map(String)).toEqual(["50001", "50000"]);
+    expect(sum(amounts).equals(d!.totalPrice)).toBe(true);
+  });
+
+  it("giá lẻ, 3 khung, phút không chia hết: vẫn nguyên và cộng đúng", () => {
+    const rules = [
+      rule("06:00", "06:20", 100_003),
+      rule("06:20", "06:40", 100_003),
+      rule("06:40", "07:00", 100_003),
+    ];
+    const d = calcPriceDetail(rules, h("06:00"), h("07:00"));
+    expect(d?.totalPrice.toString()).toBe("100003");
+    for (const x of d!.breakdown) expect(x.amount.isInteger()).toBe(true);
+    expect(sum(d!.breakdown.map((x) => x.amount)).equals(d!.totalPrice)).toBe(true);
+  });
+
+  it("thiếu giá → null", () => {
+    expect(calcPriceDetail([rule("06:00", "17:00", 200_000)], h("16:00"), h("18:00"))).toBeNull();
   });
 });
 

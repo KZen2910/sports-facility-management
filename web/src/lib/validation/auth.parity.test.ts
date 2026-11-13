@@ -1,18 +1,18 @@
-import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { apiParityReady } from "@/test/api-parity";
 import { describe, expect, it } from "vitest";
 import { AUTH_MESSAGES, loginSchema, registerSchema } from "./auth";
 
 // TC-204 (BR-13): chạy CÙNG bộ dữ liệu TC-012..TC-026, TC-060..TC-063 qua schema của web và của API,
 // so sánh kết quả hợp lệ / không hợp lệ, giá trị sau parse và câu thông báo từng ô.
-// Nạp schema API trực tiếp từ api/src (không sao chép). Job CI "web" không cài api/node_modules
-// nên khi thiếu thì bỏ qua; máy dev (có cả api/ và web/) và lần chạy QA luôn chạy test này.
+// Nạp schema API trực tiếp từ api/src (không sao chép). Thiếu api/ đã cài: máy dev bỏ qua, CI báo
+// lỗi (apiParityReady; job CI "web" cài api trước khi test).
 
 const apiSchemaPath = fileURLToPath(
   new URL("../../../../api/src/modules/auth/auth.schema.ts", import.meta.url),
 );
 const apiZodPath = fileURLToPath(new URL("../../../../api/node_modules/zod", import.meta.url));
-const apiAvailable = existsSync(apiSchemaPath) && existsSync(apiZodPath);
+const apiAvailable = apiParityReady([apiSchemaPath, apiZodPath]);
 
 type SafeParse = (input: unknown) => {
   success: boolean;

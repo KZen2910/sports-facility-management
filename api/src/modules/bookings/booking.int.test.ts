@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app } from "../../app";
 import { BookingStatus, Role } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
+import { customerCookie } from "../../../test/bookingFixtures";
 import { createUser, ensureTestDatabase } from "../../../test/db";
 import {
   cleanupVenueData,
@@ -16,11 +17,11 @@ import {
 
 // Đặt sân bị ảnh hưởng bởi trạng thái sân con / cụm / môn (TC-150..TC-158) và
 // đồng thời (TC-170..TC-176): ADR-0001, ADR-0003, design 2.12, 2.13. Cần MySQL test.
+// Hồi quy sau booking (booking TC-070, TC-112): mỗi đơn dùng khách MỚI (giới hạn 10 đơn sắp tới,
+// BR-14), khung trong 14 ngày tới, ISO có múi giờ; đơn 201 có status CONFIRMED.
 
 const ROUNDS = 10;
 let admin = "";
-let customer = "";
-let customer2 = "";
 let customerId = 0;
 
 const UNAVAILABLE = {
@@ -28,11 +29,11 @@ const UNAVAILABLE = {
   message: "Sân này đang tạm ngừng nhận đặt, vui lòng chọn sân khác",
 };
 
-// Khách đặt sân con courtId ngày mai (giờ VN) từ `hour` trong 1 giờ.
-const postBooking = (courtId: number, hour = 18, cookie = customer, day = 1) =>
+// Khách đặt sân con courtId ngày mai (giờ VN) từ `hour` trong 1 giờ. Không truyền cookie → khách mới.
+const postBooking = async (courtId: number, hour = 18, cookie?: string, day = 1) =>
   request(app)
     .post("/api/bookings")
-    .set("Cookie", cookie)
+    .set("Cookie", cookie ?? (await customerCookie()))
     .send({
       courtId,
       startAt: vnTime(day, hour).toISOString(),
@@ -43,9 +44,9 @@ const adminCall = (method: "patch" | "put", path: string, body: object) =>
   request(app)[method](path).set("Cookie", admin).send(body);
 
 // Sân con mới trong cụm mới, cùng môn mới; tất cả đang hoạt động, có bảng giá cả ngày.
-const freshCourt = async (opts: { courtActive?: boolean } = {}) => {
+const freshCourt = async (opts: { courtActive?: boolean; closeTime?: string } = {}) => {
   const sport = await createSport();
-  const venue = await createVenue();
+  const venue = await createVenue(opts.closeTime ? { closeTime: opts.closeTime } : {});
   const court = await createCourt(venue.id, sport.id, { isActive: opts.courtActive ?? true });
   return { sport, venue, court };
 };
@@ -57,10 +58,7 @@ beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
   admin = cookieFor(await createUser({ role: Role.ADMIN }));
-  const c1 = await createUser({ role: Role.CUSTOMER });
-  customerId = c1.id;
-  customer = cookieFor(c1);
-  customer2 = cookieFor(await createUser({ role: Role.CUSTOMER }));
+  customerId = (await createUser({ role: Role.CUSTOMER })).id;
 });
 
 afterAll(async () => {
@@ -76,11 +74,16 @@ describe("POST /api/bookings – sân nhận đơn (BR-08)", () => {
     const { court } = await freshCourt();
     const res = await postBooking(court.id);
     expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ courtId: court.id, totalPrice: "100000" });
+    expect(res.body.data).toMatchObject({
+      courtId: court.id,
+      totalPrice: "100000",
+      status: "CONFIRMED",
+    });
   });
 
   it("TC-090: bảng giá kết thúc 24:00 vẫn tính được giá cho ca 23:00–24:00", async () => {
-    const { court } = await freshCourt();
+    // Cụm mở tới 24:00: từ booking BR-04, đơn phải nằm trong giờ mở cửa (cụm mặc định đóng 23:00)
+    const { court } = await freshCourt({ closeTime: "24:00" });
     const res = await postBooking(court.id, 23);
     expect(res.status).toBe(201);
     expect(res.body.data.totalPrice).toBe("100000");
@@ -174,9 +177,10 @@ describe("Đồng thời", () => {
   it(`TC-170: 2 khách đặt cùng sân cùng giờ song song → 1 × 201, 1 × 409 (${ROUNDS} vòng)`, async () => {
     for (let i = 0; i < ROUNDS; i++) {
       const { court } = await freshCourt();
+      const [c1, c2] = [await customerCookie(), await customerCookie()];
       const results = await Promise.all([
-        postBooking(court.id, 18, customer),
-        postBooking(court.id, 18, customer2),
+        postBooking(court.id, 18, c1),
+        postBooking(court.id, 18, c2),
       ]);
       expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
       expect(results.find((r) => r.status === 409)?.body.error.code).toBe("BOOKING_CONFLICT");
@@ -191,7 +195,8 @@ describe("Đồng thời", () => {
       const courts = [];
       for (let k = 0; k < 4; k++)
         courts.push(await createCourt(venue.id, sport.id, { name: `Sân ${k}` }));
-      const results = await Promise.all(courts.map((c) => postBooking(c.id)));
+      const cookies = await Promise.all(courts.map(() => customerCookie()));
+      const results = await Promise.all(courts.map((c, k) => postBooking(c.id, 18, cookies[k])));
       expect(results.map((r) => r.status)).toEqual([201, 201, 201, 201]);
     }
   });
@@ -199,8 +204,9 @@ describe("Đồng thời", () => {
   it("TC-172: đặt sân song song với ngừng sân con → không 500, sau đó luôn 422", async () => {
     for (let i = 0; i < ROUNDS; i++) {
       const { venue, court } = await freshCourt();
+      const cookie = await customerCookie();
       const [booking, patch] = await Promise.all([
-        postBooking(court.id),
+        postBooking(court.id, 18, cookie),
         adminCall("patch", `/api/admin/courts/${court.id}/status`, { isActive: false }),
       ]);
       expect(patch.status).toBe(200);
@@ -219,9 +225,10 @@ describe("Đồng thời", () => {
       const venue = await createVenue();
       const a = await createCourt(venue.id, sport.id, { name: "Sân A" });
       const b = await createCourt(venue.id, sport.id, { name: "Sân B" });
+      const [ca, cb] = [await customerCookie(), await customerCookie()];
       const [ra, rb, patch] = await Promise.all([
-        postBooking(a.id),
-        postBooking(b.id),
+        postBooking(a.id, 18, ca),
+        postBooking(b.id, 18, cb),
         adminCall("patch", `/api/admin/venues/${venue.id}/status`, { isActive: false }),
       ]);
       expect(patch.status).toBe(200);
@@ -235,8 +242,9 @@ describe("Đồng thời", () => {
   it("TC-174: đặt sân song song với ngừng môn → không 500, sau đó 422", async () => {
     for (let i = 0; i < ROUNDS; i++) {
       const { sport, court } = await freshCourt();
+      const cookie = await customerCookie();
       const [booking, patch] = await Promise.all([
-        postBooking(court.id),
+        postBooking(court.id, 18, cookie),
         adminCall("patch", `/api/admin/sports/${sport.id}/status`, { isActive: false }),
       ]);
       expect(patch.status).toBe(200);
@@ -249,8 +257,9 @@ describe("Đồng thời", () => {
     for (let i = 0; i < ROUNDS; i++) {
       const { sport, court } = await freshCourt();
       const newSport = await createSport();
+      const cookie = await customerCookie();
       const [booking, put] = await Promise.all([
-        postBooking(court.id),
+        postBooking(court.id, 18, cookie),
         adminCall("put", `/api/admin/courts/${court.id}`, {
           name: court.name,
           sportId: newSport.id,

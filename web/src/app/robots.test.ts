@@ -21,3 +21,17 @@ describe("robots.ts", () => {
     expect(robots().sitemap).toBe("https://datsan.vn/sitemap.xml");
   });
 });
+
+// booking TC-127: /booking không cho lập chỉ mục (robots.txt + metadata layout).
+describe("booking TC-127 – /booking noindex", () => {
+  it("robots.txt chặn /booking", () => {
+    const rules = robots().rules;
+    const disallow = Array.isArray(rules) ? rules[0]?.disallow : rules?.disallow;
+    expect(disallow).toEqual(expect.arrayContaining(["/booking"]));
+  });
+
+  it("layout /booking có robots index: false", async () => {
+    const { metadata } = await import("./booking/layout");
+    expect(metadata.robots).toMatchObject({ index: false });
+  });
+});

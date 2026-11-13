@@ -5,6 +5,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { Role } from "../../generated/prisma/enums";
 import { LOCK_WAIT_TIMEOUT_SECONDS, prisma } from "../../lib/prisma";
 import { getDeadlockRetryCount, resetDeadlockRetryCount } from "../../lib/transaction";
+import { customerCookie } from "../../../test/bookingFixtures";
 import { createUser, ensureTestDatabase } from "../../../test/db";
 import {
   at,
@@ -40,7 +41,6 @@ const R2 = [r("06:00", "12:00", 150_000), r("12:00", "23:00", 250_000)];
 const RX = [r("06:00", "17:00", 400_000), r("17:00", "23:00", 600_000)];
 
 let admin = "";
-let customer = "";
 
 const freshVenue = async () => {
   const sport = await createSport();
@@ -68,7 +68,6 @@ beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
   admin = cookieFor(await createUser({ role: Role.ADMIN }));
-  customer = cookieFor(await createUser({ role: Role.CUSTOMER }));
 });
 
 beforeEach(() => resetDeadlockRetryCount());
@@ -194,6 +193,7 @@ describe("Sao chép sang sân khác song song", () => {
       const [a, b] = await courtsIn(venue.id, sport.id, 2);
       await insertRules(a!.id, TUE, R);
       await insertRules(b!.id, TUE, R);
+      const customer = await customerCookie(); // khách mới: giới hạn 10 đơn sắp tới (booking BR-14)
       const [copy, booking, hours] = await Promise.all([
         copyCourts(admin, a!.id, [b!.id]),
         postBooking(customer, b!.id, at(TUE, 16), at(TUE, 18)),
@@ -219,6 +219,7 @@ describe("Đặt sân song song đổi giá", () => {
       const { sport, venue } = await freshVenue();
       const [court] = await courtsIn(venue.id, sport.id, 1);
       await insertRules(court!.id, TUE, R);
+      const customer = await customerCookie(); // khách mới: giới hạn 10 đơn sắp tới (booking BR-14)
       const [booking, put] = await Promise.all([
         postBooking(customer, court!.id, at(TUE, 16), at(TUE, 18)),
         putDay(admin, court!.id, TUE, RX),
@@ -235,6 +236,7 @@ describe("Đặt sân song song đổi giá", () => {
       const [a, b] = await courtsIn(venue.id, sport.id, 2);
       await insertRules(a!.id, TUE, [r("06:00", "23:00", 400_000)]);
       await insertRules(b!.id, TUE, R);
+      const customer = await customerCookie(); // khách mới: giới hạn 10 đơn sắp tới (booking BR-14)
       const [copy, booking] = await Promise.all([
         copyCourts(admin, a!.id, [b!.id]),
         postBooking(customer, b!.id, at(TUE, 16), at(TUE, 18)),
@@ -304,6 +306,7 @@ describe("Đặt sân song song đổi giá", () => {
     );
     await held2.promise;
     let bookingDone = false;
+    const customer = await customerCookie(); // khách mới: giới hạn 10 đơn sắp tới (booking BR-14)
     const booking = postBooking(customer, id, at(TUE, 16), at(TUE, 18)).then((res) => {
       bookingDone = true;
       return res;
@@ -383,6 +386,7 @@ describe(`Chờ khoá dòng sân quá ${LOCK_WAIT_TIMEOUT_SECONDS} giây → 503
     await held.promise;
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
+      const customer = await customerCookie(); // khách mới: giới hạn 10 đơn sắp tới (booking BR-14)
       const [put, booking] = await Promise.all([
         putDay(admin, id, TUE, R2),
         postBooking(customer, id, at(TUE, 16), at(TUE, 18)),

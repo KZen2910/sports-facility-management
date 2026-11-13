@@ -36,6 +36,41 @@ export function resolveApiUrl(env: Env): string {
   return raw;
 }
 
+/**
+ * SITE_URL khi chạy production (bảo mật T-1). proxy.ts dựng Location chuyển hướng (/login?next=…)
+ * từ SITE_URL, canonical / Open Graph / sitemap cũng vậy; thiếu hoặc sai mà lặng lẽ dùng
+ * http://localhost:3000 thì bản deploy chuyển khách sang localhost và khai báo sai trang với Google.
+ * Production: bắt buộc origin http(s) hợp lệ, không đường dẫn / query / hash / tài khoản → sai thì ném
+ * lỗi (dừng `next build` / `next start`). Môi trường khác: không kiểm, lib/site.ts tự mặc định
+ * http://localhost:3000. Trả về giá trị đã bỏ "/" cuối, hoặc undefined khi không kiểm.
+ */
+export function assertSiteUrl(env: Env): string | undefined {
+  if (env.NODE_ENV !== "production") return undefined;
+  const example = "ví dụ SITE_URL=https://datsan.example.com";
+  const raw = env.SITE_URL?.trim().replace(/\/+$/, "");
+  if (!raw) {
+    throw new Error(
+      `Thiếu SITE_URL khi NODE_ENV=production (${example}). Mỗi môi trường (bản preview, tên miền ` +
+        "khác) cần SITE_URL của chính nó.",
+    );
+  }
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`SITE_URL không phải URL hợp lệ (${example}).`);
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error("SITE_URL phải bắt đầu bằng http:// hoặc https://.");
+  }
+  if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error(
+      `SITE_URL chỉ gồm giao thức + tên miền (+ cổng), không có đường dẫn, query hay tài khoản (${example}).`,
+    );
+  }
+  return raw;
+}
+
 /** Bỏ scheme, cổng, đường dẫn; IPv6 trong ngoặc vuông giữ nguyên dạng `[::1]` như `URL.hostname`. */
 function toHostname(item: string): string {
   const rest = item.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");

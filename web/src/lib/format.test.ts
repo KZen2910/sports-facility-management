@@ -4,6 +4,11 @@ import {
   formatDate,
   formatDateString,
   formatDayMonthString,
+  formatDuration,
+  formatRangeFrom,
+  formatTimeRange,
+  formatWeekdayDate,
+  minutesToHhmm,
   formatDateTime,
   formatInteger,
   formatOpeningHours,
@@ -147,5 +152,57 @@ describe("TC-120 định dạng trang tra cứu", () => {
     expect(formatPricePerHour("120000")).toBe(`120.000${NBSP}₫/giờ`);
     expect(formatOpeningHours("06:00", "23:00")).toBe("06:00 – 23:00");
     expect(formatOpeningHours("05:30", "24:00")).toBe("05:30 – 24:00");
+  });
+});
+
+describe("booking TC-126 định dạng đặt sân", () => {
+  afterAll(() => {
+    if (ORIGINAL_TZ === undefined) delete process.env.TZ;
+    else process.env.TZ = ORIGINAL_TZ;
+  });
+
+  it.each(["UTC", "America/New_York", "Asia/Ho_Chi_Minh"])("không đổi theo TZ=%s", (tz) => {
+    process.env.TZ = tz;
+    expect(formatWeekdayDate("2026-11-12")).toBe("Thứ Năm 12/11/2026");
+    expect(formatWeekdayDate("2026-11-15")).toBe("Chủ nhật 15/11/2026");
+    expect(formatWeekdayDate("2026-11-16")).toBe("Thứ Hai 16/11/2026");
+    expect(formatVnd("500000")).toBe(`500.000${NBSP}₫`);
+    // 23:00 – 24:00 VN ngày 25/11 = 16:00Z – 17:00Z
+    expect(formatTimeRange("2026-11-25T16:00:00.000Z", "2026-11-25T17:00:00.000Z")).toBe(
+      "23:00 – 24:00",
+    );
+    expect(formatTimeRange("2026-11-12T11:00:00.000Z", "2026-11-12T12:30:00.000Z")).toBe(
+      "18:00 – 19:30",
+    );
+    // Bắt đầu 00:00 VN không phải "24:00"
+    expect(formatTimeRange("2026-11-12T17:00:00.000Z", "2026-11-12T18:30:00.000Z")).toBe(
+      "00:00 – 01:30",
+    );
+  });
+
+  it("formatRangeFrom: 23:00 + 60 phút → 24:00, không 00:00", () => {
+    expect(formatRangeFrom("23:00", 60)).toBe("23:00 – 24:00");
+    expect(formatRangeFrom("18:00", 90)).toBe("18:00 – 19:30");
+    expect(formatRangeFrom("16:00", 120)).toBe("16:00 – 18:00");
+    expect(formatRangeFrom("18:15x", 60)).toBe(EMPTY_VALUE);
+    expect(minutesToHhmm(1440)).toBe("24:00");
+    expect(minutesToHhmm(0)).toBe("00:00");
+  });
+
+  it("minutesToHhmm: bản duy nhất, dùng chung cho đặt sân và bảng giá (review Nên sửa 6)", () => {
+    expect(minutesToHhmm(1440)).toBe("24:00");
+    expect(minutesToHhmm(1410)).toBe("23:30");
+    expect(minutesToHhmm(1050)).toBe("17:30");
+    expect(minutesToHhmm(30)).toBe("00:30");
+    // Quá 24:00 (cộng thời lượng qua nửa đêm) quay vòng, chỉ đúng 1440 là "24:00"
+    expect(minutesToHhmm(1470)).toBe("00:30");
+  });
+
+  it("formatDuration và ngày sai", () => {
+    expect(formatDuration(60)).toBe("1 giờ");
+    expect(formatDuration(90)).toBe("1 giờ 30");
+    expect(formatDuration(240)).toBe("4 giờ");
+    expect(formatWeekdayDate("2026-02-30")).toBe(EMPTY_VALUE);
+    expect(formatWeekdayDate("12/11/2026")).toBe(EMPTY_VALUE);
   });
 });

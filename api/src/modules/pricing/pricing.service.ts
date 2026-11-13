@@ -5,11 +5,12 @@ import { withDeadlockRetry } from "../../lib/transaction";
 import { diffMinutes, hhmmToMinutes, toVietnamParts } from "../../utils/time";
 import { isBookable } from "../courts/court.policy";
 import {
-  calcPriceFromRules,
+  calcPriceDetail,
   findGaps,
   formatRange,
   isWithinHours,
   minutesToHhmm,
+  type PriceDetail,
   type Slot,
   toSlot,
 } from "./pricing.calc";
@@ -494,24 +495,34 @@ export const copyToCourts = async (
   );
 };
 
-// --- Tính giá khi đặt sân (design 2.2, 2.9, BR-07) --------------------------------------------
+// --- Tính giá khi đặt sân (design 2.2, 2.9, BR-07; design booking 2.2) --------------------------
 
-// Gọi trong transaction đặt sân, SAU câu khoá dòng sân: đọc bảng giá đã commit mới nhất.
 // Ngày tính giá = ngày của giờ bắt đầu theo giờ VN; phút kết thúc = bắt đầu + thời lượng
 // (có thể là 1440, ADR-0004; đơn qua nửa đêm > 1440 → thiếu phút → NO_PRICE_RULE, TL-4).
-export const quoteBookingPrice = async (
-  tx: Tx,
-  courtId: number,
-  startAt: Date,
-  endAt: Date,
-): Promise<Prisma.Decimal> => {
+const readBookingRules = async (db: Db, courtId: number, startAt: Date, endAt: Date) => {
   const { dayOfWeek, minuteOfDay } = toVietnamParts(startAt);
-  const end = minuteOfDay + diffMinutes(startAt, endAt);
-  const rules = await tx.priceRule.findMany({
+  const rules = await db.priceRule.findMany({
     where: { courtId, dayOfWeek },
     select: { startTime: true, endTime: true, pricePerHour: true },
   });
-  const total = calcPriceFromRules(rules.map(toSlot), minuteOfDay, end);
-  if (total === null) throw noPriceRule();
-  return total;
+  return {
+    slots: rules.map(toSlot),
+    start: minuteOfDay,
+    end: minuteOfDay + diffMinutes(startAt, endAt),
+  };
+};
+
+// Tổng + chi tiết theo khung: báo giá (không transaction, `db` = prisma) và đặt sân (trong
+// transaction đã khoá sân, để trả `details` của PRICE_CHANGED). Tổng và chi tiết đi từ CÙNG một
+// vòng quét (calcPriceDetail): Σ amount luôn bằng tổng, mỗi amount là số nguyên.
+export const quoteBookingPriceDetail = async (
+  db: Db,
+  courtId: number,
+  startAt: Date,
+  endAt: Date,
+): Promise<PriceDetail> => {
+  const { slots, start, end } = await readBookingRules(db, courtId, startAt, endAt);
+  const detail = calcPriceDetail(slots, start, end);
+  if (detail === null) throw noPriceRule();
+  return detail;
 };

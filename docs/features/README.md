@@ -7,4 +7,5 @@ Mỗi chức năng một thư mục `<slug>/` gồm `requirements.md`, `design.m
 | `auth` | Đăng ký, đăng nhập, đăng xuất, phân quyền 3 vai trò (API + giao diện) | Đã merge | [#22](https://github.com/KZen2910/sports-facility-management/pull/22), [#25](https://github.com/KZen2910/sports-facility-management/pull/25) |
 | `venues` | Admin quản lý cụm sân, sân con, môn; khu vực /admin | Đã merge | [#26](https://github.com/KZen2910/sports-facility-management/pull/26) |
 | `pricing` | Admin quản lý bảng giá; đặt sân tính giá theo phút qua nhiều khung | Đã merge | [#28](https://github.com/KZen2910/sports-facility-management/pull/28) |
-| `venue-browse` | Trang chủ, tìm sân, chi tiết cụm sân, lưới giờ trống, SEO | Chờ merge | [#29](https://github.com/KZen2910/sports-facility-management/pull/29) |
+| `venue-browse` | Trang chủ, tìm sân, chi tiết cụm sân, lưới giờ trống, SEO | Đã merge | [#29](https://github.com/KZen2910/sports-facility-management/pull/29) |
+| `booking` | Đặt sân một lần: khoá dòng, chống đặt trùng, giá theo khung, test đồng thời | Chờ merge | [#30](https://github.com/KZen2910/sports-facility-management/pull/30) |

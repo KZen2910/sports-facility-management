@@ -3,7 +3,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { CLIENT_IP_HEADER, INTERNAL_KEY_HEADER } from "@/lib/internal-api";
 import { PATH_HEADER } from "@/lib/request-path";
+import { NextURL } from "next/dist/server/web/next-url";
+import { getSiteUrl } from "@/lib/site";
 import { config, proxy } from "./proxy";
+
+/** Location tuyệt đối, origin đúng SITE_URL (TB-3, BUG-booking-01). */
+function siteLocation(response: Response): URL {
+  const raw = response.headers.get("location") ?? "";
+  const location = new URL(raw); // ném nếu tương đối
+  expect(location.origin).toBe(new URL(getSiteUrl()).origin);
+  return location;
+}
 
 // TC-220 (AC-05.1, BR-12): trang cần đăng nhập mà không có cookie phiên → /login?next=<đường dẫn + query>.
 // proxy chỉ xem có cookie hay không; nội dung cookie do layout hỏi lại API (TC-218, TC-219).
@@ -25,9 +35,7 @@ describe("proxy – chưa đăng nhập (TC-220)", () => {
   ])("%s → /login?next=<đường dẫn + query>", (path) => {
     const response = proxy(request(path));
     expect(response.status).toBe(307);
-    const raw = response.headers.get("location") ?? "";
-    expect(raw.startsWith("/") && !raw.startsWith("//")).toBe(true);
-    const location = new URL(raw, "http://base.invalid");
+    const location = siteLocation(response);
     expect(location.pathname).toBe("/login");
     expect(location.searchParams.get("next")).toBe(path);
   });
@@ -152,11 +160,9 @@ describe("proxy – /api/* (CAO-1)", () => {
 });
 
 describe("proxy – URL chuyển trang (THẤP-3)", () => {
-  it("Location tương đối (TB-3), bỏ query cũ khỏi /login", () => {
+  it("Location trên origin SITE_URL (TB-3), bỏ query cũ khỏi /login", () => {
     const response = proxy(request("/admin/pricing?court=2&next=//evil.com"));
-    const raw = response.headers.get("location") ?? "";
-    expect(raw.startsWith("/") && !raw.startsWith("//")).toBe(true);
-    const location = new URL(raw, "http://base.invalid");
+    const location = siteLocation(response);
     expect(location.pathname).toBe("/login");
     expect([...location.searchParams.keys()]).toEqual(["next"]);
     expect(location.searchParams.get("next")).toBe("/admin/pricing?court=2&next=//evil.com");
@@ -182,9 +188,7 @@ describe("proxy – /venues/<slug> (BUG-01)", () => {
   it("chỉ khác hoa thường → 308 về chữ thường, giữ query", () => {
     const response = proxy(request("/venues/Nha-Thi-Dau-Binh-Minh?date=2026-11-12"));
     expect(response.status).toBe(308);
-    const raw = response.headers.get("location") ?? "";
-    expect(raw.startsWith("/") && !raw.startsWith("//")).toBe(true);
-    const location = new URL(raw, "http://base.invalid");
+    const location = siteLocation(response);
     expect(location.pathname).toBe("/venues/nha-thi-dau-binh-minh");
     expect(location.search).toBe("?date=2026-11-12");
   });
@@ -209,19 +213,47 @@ describe("proxy – /venues/<slug> (BUG-01)", () => {
   });
 });
 
-// TB-3: Location không lấy origin từ Host / X-Forwarded-Host do client gửi.
-describe("proxy – Location tương đối (TB-3)", () => {
+// TB-3: Location không lấy origin từ Host / X-Forwarded-Host do client gửi, mà từ SITE_URL.
+describe("proxy – Location theo SITE_URL (TB-3)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // URL của request cũng mang host giả: ở máy chủ thật nextUrl dựng từ header Host
   const forgedHost = (path: string) =>
-    new NextRequest(new URL(path, "http://localhost:3000"), {
+    new NextRequest(new URL(path, "http://evil.example"), {
       headers: { host: "evil.example", "x-forwarded-host": "evil.example" },
     });
 
   it.each([
     ["/venues/ABC-def?date=2026-11-12", 308, "/venues/abc-def?date=2026-11-12"],
     ["/admin?x=1", 307, "/login?next=%2Fadmin%3Fx%3D1"],
-  ])("%s → %i, Location %s", (path, status, location) => {
+  ])("%s → %i, Location %s trên origin SITE_URL", (path, status, location) => {
+    vi.stubEnv("SITE_URL", "https://datsan.example.com");
     const response = proxy(forgedHost(path));
     expect(response.status).toBe(status);
-    expect(response.headers.get("location")).toBe(location);
+    expect(response.headers.get("location")).toBe(`https://datsan.example.com${location}`);
+  });
+
+  it("thiếu SITE_URL → mặc định http://localhost:3000, không bao giờ host của request", () => {
+    vi.stubEnv("SITE_URL", "");
+    const response = proxy(forgedHost("/account"));
+    expect(new URL(response.headers.get("location") ?? "").origin).toBe("http://localhost:3000");
+  });
+});
+
+// BUG-booking-01 (hồi quy của 3c520df): Next 16 đọc Location của proxy bằng
+// `new NextURL(location, { headers, nextConfig })` KHÔNG có base (server/web/adapter.js). Location
+// tương đối làm hàm này ném "Invalid URL" → mọi trang riêng tư trả 500 khi chưa đăng nhập.
+describe("proxy – Location đọc được bằng NextURL như adapter của Next (BUG-booking-01)", () => {
+  it.each([
+    "/account",
+    "/booking/new?courtId=4&date=2026-11-13&start=18:00&duration=90",
+    "/venues/San-The-Thao-Anh-Duong",
+  ])("%s", (path) => {
+    const req = request(path);
+    const response = proxy(req);
+    const raw = response.headers.get("location") ?? "";
+    expect(() => new NextURL(raw, { headers: Object.fromEntries(req.headers) })).not.toThrow();
   });
 });

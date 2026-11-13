@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// Test cho hàm thuần (src/lib...). Khi cần test component thì thêm môi trường jsdom
-// và @testing-library/react ở bước có giao diện.
+// Test hàm thuần chạy môi trường node. Test component cần DOM đặt "// @vitest-environment jsdom"
+// ở đầu file và dùng @testing-library/react (ví dụ features/booking/components/confirm-bar.test.tsx).
 export default defineConfig({
   resolve: {
     alias: {

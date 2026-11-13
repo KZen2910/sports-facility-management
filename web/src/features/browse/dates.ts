@@ -12,9 +12,14 @@ export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Ngày theo giờ Việt Nam của một thời điểm (Date hoặc ISO UTC từ API): "2026-11-11T17:10Z" → "2026-11-12". */
+export const vnDateOf = (instant: Date | string): string => {
+  const ms = (instant instanceof Date ? instant : new Date(instant)).getTime();
+  return new Date(ms + VN_OFFSET_MS).toISOString().slice(0, 10);
+};
+
 /** Ngày hôm nay theo giờ Việt Nam: 2026-11-11T17:10Z (00:10 VN 12/11) → "2026-11-12". */
-export const vnToday = (now: Date = new Date()): string =>
-  new Date(now.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+export const vnToday = (now: Date = new Date()): string => vnDateOf(now);
 
 /** Số phút đã qua trong ngày theo giờ Việt Nam (0–1439). */
 export const vnMinuteOfDay = (now: Date): number => {

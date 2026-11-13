@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { apiParityReady } from "@/test/api-parity";
 import { describe, expect, it } from "vitest";
 import type { Slot } from "@/lib/validation/pricing";
 import {
@@ -45,7 +45,7 @@ const apiCalcPath = fileURLToPath(
 const apiClientPath = fileURLToPath(
   new URL("../../../../api/src/generated/prisma/client.ts", import.meta.url),
 );
-const apiAvailable = existsSync(apiCalcPath) && existsSync(apiClientPath);
+const apiAvailable = apiParityReady([apiCalcPath, apiClientPath]);
 
 describe.skipIf(!apiAvailable)("findGaps cùng kết quả với API (TL-2)", () => {
   it.each(CASES)("%s", async (_, rules, open, close) => {
