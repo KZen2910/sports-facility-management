@@ -27,6 +27,13 @@ enum BookingStatus {
   CANCELLED
 }
 
+// Ai huỷ đơn (design my-account 3, TL-3): enum, KHÔNG khoá ngoại tới users – ghi cột khoá ngoại làm
+// lệnh huỷ lấy khoá S trên dòng users, ngược thứ tự khoá của đặt sân (ADR-0009)
+enum CancelActor {
+  CUSTOMER
+  ADMIN
+}
+
 enum TaskStatus {
   NEW
   ASSIGNED
@@ -41,6 +48,7 @@ model User {
   name              String             @db.VarChar(100)
   phone             String?            @db.VarChar(20)
   role              Role               @default(CUSTOMER)
+  tokenVersion      Int                @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu (ADR-0008)
   bookings          Booking[]
   recurringBookings RecurringBooking[]
   assignedTasks     Task[]             @relation("TaskAssignee")
@@ -136,6 +144,8 @@ model Booking {
   endAt       DateTime          @map("end_at") // UTC
   totalPrice  Decimal           @map("total_price") @db.Decimal(12, 0) // VND
   status      BookingStatus     @default(PENDING)
+  cancelledAt DateTime?         @map("cancelled_at") // UTC, lúc huỷ (design my-account 3)
+  cancelledBy CancelActor?      @map("cancelled_by") // ai huỷ; enum, không khoá ngoại [TL-3]
   recurring   RecurringBooking? @relation(fields: [recurringId], references: [id])
   recurringId Int?              @map("recurring_id")
   tasks       Task[]
