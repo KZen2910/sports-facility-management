@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { apiParityReady } from "@/test/api-parity";
 import { describe, expect, it } from "vitest";
 import {
   COMMON_MESSAGES,
@@ -17,8 +17,8 @@ import {
 
 // TC-181 (design 2.1, BR-13): chạy CÙNG bộ dữ liệu TC-010..TC-023, TC-101, TC-102, TC-132 (kèm ca
 // NFD của Q-QA-07) qua schema của web và của API; so sánh hợp lệ / không hợp lệ, giá trị sau parse
-// và câu thông báo từng ô. Nạp schema API trực tiếp từ api/src (không sao chép). Job CI "web" không
-// cài api/node_modules nên khi thiếu thì bỏ qua; máy dev và lần chạy QA luôn chạy test này.
+// và câu thông báo từng ô. Nạp schema API trực tiếp từ api/src (không sao chép). Thiếu api/ đã cài:
+// máy dev bỏ qua, CI báo lỗi (apiParityReady; job CI "web" cài api trước khi test).
 
 const apiFile = (relative: string) =>
   fileURLToPath(new URL(`../../../../api/src/${relative}`, import.meta.url));
@@ -29,7 +29,7 @@ const apiPaths = {
   sport: apiFile("modules/sports/sport.schema.ts"),
 };
 const apiZodPath = fileURLToPath(new URL("../../../../api/node_modules/zod", import.meta.url));
-const apiAvailable = Object.values(apiPaths).every(existsSync) && existsSync(apiZodPath);
+const apiAvailable = apiParityReady([...Object.values(apiPaths), apiZodPath]);
 
 type SafeParse = (input: unknown) => {
   success: boolean;

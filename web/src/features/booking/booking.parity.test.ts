@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { apiParityReady } from "@/test/api-parity";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   MAX_DAYS_AHEAD,
@@ -13,7 +13,7 @@ import { bookingFormSchema } from "./schema";
 
 // booking TC-124 (design 4.3, bắt buộc): cùng bộ ca qua bookingFormSchema (web) và
 // createBookingSchema + assertBookingWindow (API). Hai bên cùng hợp lệ / cùng lỗi ở mọi ca.
-// Nạp code API trực tiếp từ api/src; job CI "web" không cài api/node_modules nên khi thiếu thì bỏ qua.
+// Nạp code API trực tiếp từ api/src; thiếu api/ đã cài: máy dev bỏ qua, CI báo lỗi (apiParityReady).
 
 const apiFile = (relative: string) =>
   fileURLToPath(new URL(`../../../../api/src/${relative}`, import.meta.url));
@@ -21,8 +21,7 @@ const schemaPath = apiFile("modules/bookings/booking.schema.ts");
 const rulesPath = apiFile("modules/bookings/booking.rules.ts");
 const apiNodeModules = fileURLToPath(new URL("../../../../api/node_modules/zod", import.meta.url));
 const generatedClient = apiFile("generated/prisma/client.ts");
-const apiAvailable =
-  existsSync(schemaPath) && existsSync(apiNodeModules) && existsSync(generatedClient);
+const apiAvailable = apiParityReady([schemaPath, rulesPath, apiNodeModules, generatedClient]);
 
 type ParseResult = { success: boolean; data?: { startAt: Date; endAt: Date } };
 type SchemaModule = {

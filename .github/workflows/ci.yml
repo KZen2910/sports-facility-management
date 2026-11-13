@@ -112,15 +112,30 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            api/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      # Test parity (*.parity.test.ts, coverage.test.ts) nạp code thật của api/src để so với web, nên
+      # cần api/node_modules và Prisma client đã sinh. Thiếu thì test BÁO LỖI khi có biến CI
+      # (web/src/test/api-parity.ts), không lặng lẽ bỏ qua. prisma generate không kết nối database;
+      # DATABASE_URL chỉ để prisma.config.ts có giá trị.
+      - name: Cài api cho test parity
+        working-directory: api
+        env:
+          DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/unused
+        run: |
+          npm ci
+          npx prisma generate
       - run: npm test
-      # Build không cần API chạy: rewrites chỉ ghi địa chỉ, không gọi tới API lúc build
+      # Build không cần API chạy: rewrites chỉ ghi địa chỉ, không gọi tới API lúc build.
+      # Production bắt buộc SITE_URL hợp lệ (web/src/lib/env-config.ts, bảo mật T-1).
       - run: npm run build
         env:
           API_URL: http://localhost:5000
+          SITE_URL: http://localhost:3000
 
   format:
     name: Định dạng (Prettier)

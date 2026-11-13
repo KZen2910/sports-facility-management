@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { apiParityReady } from "@/test/api-parity";
 import { describe, expect, it } from "vitest";
 import {
   MAX_PRICE,
@@ -19,7 +19,7 @@ import {
 // TC-112, TC-113 (design 2.1): chạy CÙNG bộ dữ liệu TC-010..TC-022 qua schema của web và của API;
 // so sánh hợp lệ / không hợp lệ, dữ liệu sau parse và câu thông báo từng ô. Nạp schema API trực tiếp
 // từ api/src (không sao chép). Schema API kéo theo Prisma client đã generate (pricing.calc.ts), nên
-// khi thiếu api/node_modules hoặc client chưa generate (job CI "web") thì bỏ qua.
+// khi thiếu api/node_modules hoặc client chưa generate thì máy dev bỏ qua, CI báo lỗi (apiParityReady).
 
 const apiFile = (relative: string) =>
   fileURLToPath(new URL(`../../../../api/src/${relative}`, import.meta.url));
@@ -30,7 +30,7 @@ const apiPaths = [
   apiFile("generated/prisma/client.ts"),
 ];
 const apiZodPath = fileURLToPath(new URL("../../../../api/node_modules/zod", import.meta.url));
-const apiAvailable = apiPaths.every(existsSync) && existsSync(apiZodPath);
+const apiAvailable = apiParityReady([...apiPaths, apiZodPath]);
 
 type SafeParse = (input: unknown) => {
   success: boolean;
