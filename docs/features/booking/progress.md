@@ -16,9 +16,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong | 2026-11-12; 108 TC (14 Unit, 68 API, 26 Thủ công), 6480057; Q-QA-01..11 chốt theo đề xuất (fd721d6, cae1d2c) |
 | 5 | Backend | Xong | 2026-11-12; BE-1..BE-12 + BE-10b, commit 5f08379..029fa85; migration booking_user_start_index (CREATE trước DROP); api lint + typecheck + 1160/1160 test pass, đồng thời 0 retry deadlock |
 | 6 | Frontend | Xong | 2026-11-12; FE-1..FE-8, commit dfb7d19..2f1e0dd; sửa hồi quy proxy 500 (PR #27) c2d1b9e – redirect dựng từ SITE_URL; web lint + typecheck + 985 test + build pass; thử luồng thật 375/1280px |
-| 7 | QA – chạy test | Đang làm | |
-| 8 | Review code + bảo mật | | |
-| 9 | Nghiệm thu | | |
+| 7 | QA – chạy test | Xong | 2026-11-12; commit 10f3eec; 108 TC: 106 Pass, 2 Fail (TC-147, TC-148); BUG-01..03 đã sửa (570549b, aa0ab63) |
+| 8 | Review code + bảo mật | Xong | Code review: 1 Phải sửa (nút xác nhận kẹt) + Nên sửa 2–8 + gợi ý đã sửa; test đồng thời tất định TC-060b/066b + mutation test (c7f4652). Bảo mật: không Nghiêm trọng/Cao; T-1 (SITE_URL fail fast) và T-4 đã sửa; TB-1 (giữ chỗ hàng loạt) chờ chủ dự án quyết; T-2, T-3 chấp nhận. Sửa hồi quy proxy 500 (c2d1b9e). PM kiểm 2026-11-13: api lint + typecheck + 1167/1167, web lint + typecheck + 1010/1010 + build pass |
+| 9 | Nghiệm thu | Chờ chủ dự án | |
 | 10 | Pull Request | | link PR |
 
 ## Đồng bộ công cụ
