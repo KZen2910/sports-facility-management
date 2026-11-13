@@ -1,36 +1,35 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { CalendarX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { SectionError } from "@/features/browse/components/section-error";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { CurrentUser } from "@/features/auth/types";
-import { availabilityKey, useAvailability } from "@/features/browse/api";
+import type { useAvailability } from "@/features/browse/api";
 import { DateStrip } from "@/features/browse/components/date-strip";
-import { addDays, isBrowseDate, vnToday } from "@/features/browse/dates";
-import { ApiError } from "@/lib/api";
+import { SectionError } from "@/features/browse/components/section-error";
 import { availabilityError } from "@/features/browse/errors";
 import { useToday } from "@/features/browse/use-today";
 import { getErrorMessage } from "@/lib/error-messages";
 import { formatWeekdayDate } from "@/lib/format";
-import { Skeleton } from "@/components/ui/skeleton";
-import { bookingContextKey, quoteKey, useBookingContext, useCreateBooking, useQuote } from "../api";
-import { MAX_DAYS_AHEAD } from "../constants";
-import { alreadyBookedBooking, errorCode, isAuthError, priceChangedDetails } from "../errors";
-import { durationOptions, fitDuration, startOptions, toInstantRange } from "../options";
-import { bookingFormSchema } from "../schema";
-import { bookingSearch, parseBookingParams } from "../search-params";
-import type { Booking, BookingContext, BookingSelection, CreateBookingBody, Quote } from "../types";
+import { useBookingContext } from "../api";
+import { errorCode } from "../errors";
+import type { StartOption } from "../options";
+import { derivePriceState } from "../price-state";
+import { parseBookingParams } from "../search-params";
+import type { BookingContext, BookingSelection } from "../types";
+import { useBookingQuote } from "../use-booking-quote";
+import { useBookingSelection } from "../use-booking-selection";
+import { useBookingSubmit } from "../use-booking-submit";
 import { BookingAlert } from "./booking-alert";
 import { BookingSkeleton, CourtNotFound } from "./booking-skeleton";
 import { BookingSuccess } from "./booking-success";
-import { ConfirmButton, MobileConfirmBar, useSubmitGuard, type ConfirmMode } from "./confirm-bar";
+import { ConfirmButton, MobileConfirmBar } from "./confirm-bar";
 import { CourtPicker } from "./court-picker";
 import { CustomerInfo } from "./customer-info";
 import { DurationPicker } from "./duration-picker";
-import { PriceSummary, type PriceState } from "./price-summary";
+import { PriceSummary } from "./price-summary";
 import { StartLegend, StartTimePicker } from "./start-time-picker";
 import { BookingHeading } from "./venue-summary";
 
@@ -40,6 +39,9 @@ import { BookingHeading } from "./venue-summary";
 // history.replaceState: không thêm lịch sử (Back về trang trước), tải lại / đăng nhập lại giữ nguyên
 // lựa chọn (AC-02.1, AC-04.6), và không bắt server render lại trang (router.replace của trang
 // force-dynamic sẽ gọi lại requireArea → /api/auth/me mỗi lần bấm).
+// BookingForm chỉ ghép giao diện; logic nằm trong useBookingSelection (lựa chọn + URL),
+// useBookingQuote (báo giá), useBookingSubmit (gửi đơn, bảng mã lỗi → hành động) và
+// derivePriceState (hàm thuần, thẻ Chi phí).
 
 const NOT_FOUND_CODES = new Set(["COURT_NOT_FOUND", "NOT_FOUND"]);
 
@@ -86,196 +88,45 @@ type FormProps = {
   today: string;
 };
 
-type Result = { booking: Booking; already: boolean };
-
 function BookingForm({ context, user, initial, today }: FormProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const queryClient = useQueryClient();
   const { venue } = context;
+  const selection = useBookingSelection(initial, context, today);
+  const { court, date, start, duration, setSel } = selection;
 
-  const [sel, setSel] = useState<BookingSelection>(initial);
-  const [submitError, setSubmitError] = useState<unknown>(null);
-  const [lastBody, setLastBody] = useState<CreateBookingBody | null>(null);
-  const [oldTotal, setOldTotal] = useState<string | null>(null);
-  const [limitReached, setLimitReached] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
-
-  const dates = useMemo(
-    () => Array.from({ length: MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i)),
-    [today],
-  );
-  const date = dates.includes(sel.date) ? sel.date : today;
-
-  // --- Lưới giờ (dùng lại query của trang cụm sân) -------------------------------------------
-  const availability = useAvailability(venue.slug, date);
-  const grid = availability.data && !availability.isPlaceholderData ? availability.data : null;
-  // Sân tạm ngừng (lưới đã ẩn) thì bỏ khỏi danh sách chọn (COURT_UNAVAILABLE)
-  const courts = grid
-    ? context.courts.filter((c) => grid.courts.some((g) => g.id === c.id))
-    : context.courts;
-  const court = courts.find((c) => c.id === sel.courtId) ?? null;
-  const cells = (grid && court && grid.courts.find((g) => g.id === court.id)?.cells) || [];
-  const options = startOptions(cells);
-  // Đổi ngày: hiện mờ lưới cũ (placeholder) tới khi có lưới mới để bố cục không nhảy
-  const shownOptions =
-    grid === null && court && availability.data
-      ? startOptions(availability.data.courts.find((g) => g.id === court.id)?.cells ?? [])
-      : options;
-  const startValid =
-    grid !== null &&
-    sel.start !== null &&
-    options.some((o) => o.start === sel.start && o.selectable);
-  const start = startValid ? sel.start : null;
-  const durOptions = durationOptions(cells, start);
-  const duration = start !== null ? fitDuration(durOptions, sel.duration) : sel.duration;
-
-  // Chuẩn hoá lựa chọn theo lưới vừa tải (design 4.1): giờ không chọn được → bỏ; thời lượng không
-  // hợp với giờ → hạ về mức lớn nhất còn hợp lệ; ngày ngoài 14 ngày → hôm nay. Điều chỉnh state ngay
-  // trong render (mẫu "điều chỉnh state theo dữ liệu mới" của React), không lặp vì lần sau đã khớp.
-  if (grid !== null && (sel.start !== start || sel.duration !== duration || sel.date !== date)) {
-    setSel({ ...sel, date, start, duration });
-  }
-
-  // Ghi lựa chọn lên URL (giữ tham số khác)
-  useEffect(() => {
-    const { search, hash } = window.location;
-    const next = bookingSearch(search, sel);
-    if (next !== search) window.history.replaceState(null, "", `${pathname}${next}${hash}`);
-  }, [sel, pathname]);
-
-  // --- Báo giá ----------------------------------------------------------------------------------
-  const params =
-    court !== null && start !== null
-      ? { courtId: court.id, ...toInstantRange(date, start, duration) }
-      : null;
-  const quote = useQuote(params);
-  const quoteData: Quote | undefined =
-    params && quote.data && quote.data.courtId === params.courtId ? quote.data : undefined;
-  const quoteReady =
-    params !== null &&
-    quoteData !== undefined &&
-    !quote.isPlaceholderData &&
-    !quote.isError &&
-    quoteData.startAt === params.startAt &&
-    quoteData.endAt === params.endAt;
-
-  // Lỗi nghiệp vụ của báo giá: làm tươi dữ liệu liên quan (design 4.5). Chỉ gọi invalidate (không
-  // đổi state ở đây); lưới mới tự làm giờ / sân không hợp lệ bị bỏ chọn qua phần chuẩn hoá ở trên.
-  const quoteErrorCode = quote.isError ? errorCode(quote.error) : null;
-  useEffect(() => {
-    if (quoteErrorCode === "PAST_TIME" || quoteErrorCode === "COURT_UNAVAILABLE") {
-      void queryClient.invalidateQueries({ queryKey: availabilityKey(venue.slug, date) });
-    }
-    if (quoteErrorCode === "NOT_FOUND") {
-      void queryClient.invalidateQueries({ queryKey: bookingContextKey(context.courtId) });
-    }
-  }, [quoteErrorCode, queryClient, venue.slug, date, context.courtId]);
-
-  // OUT_OF_BOOKING_WINDOW (đồng hồ máy khách lệch): về hôm nay. Điều chỉnh trong render, một lần
-  // cho mỗi lỗi.
-  const [seenQuoteError, setSeenQuoteError] = useState<unknown>(null);
-  if (quote.isError && quote.error !== seenQuoteError) {
-    setSeenQuoteError(quote.error);
-    if (quoteErrorCode === "OUT_OF_BOOKING_WINDOW") setSel({ ...sel, date: today, start: null });
-  }
-
-  // --- Gửi đơn ----------------------------------------------------------------------------------
-  const mutation = useCreateBooking(venue.slug, date);
-  const errorCodeNow = errorCode(submitError);
-  const mode: ConfirmMode =
-    errorCodeNow === "SERVER_BUSY" ? "retry" : oldTotal !== null ? "price-changed" : "default";
-
-  let request: CreateBookingBody | null = null;
-  if (mode === "retry" && lastBody) {
-    // SERVER_BUSY: gửi lại đúng dữ liệu cũ
-    request = lastBody;
-  } else if (quoteReady && params && quoteData) {
-    request = { ...params, expectedPrice: quoteData.totalPrice };
-  }
-
-  const handleError = (error: unknown, body: CreateBookingBody) => {
-    if (isAuthError(error)) {
-      const { pathname: path, search } = window.location;
-      router.push(`/login?next=${encodeURIComponent(`${path}${search}`)}`);
-      return;
-    }
-    const booking = alreadyBookedBooking(error);
-    if (booking) {
-      setResult({ booking, already: true });
-      return;
-    }
-    setSubmitError(error);
-    const code = errorCode(error);
-    if (code === "BOOKING_CONFLICT" || code === "PAST_TIME" || code === "OUTSIDE_OPENING_HOURS") {
-      setSel((s) => ({ ...s, start: null }));
-    } else if (code === "OUT_OF_BOOKING_WINDOW") {
-      // vnToday() tính lại lúc này: `today` của render trước có thể đã cũ (tab mở qua nửa đêm)
-      setSel((s) => ({ ...s, date: vnToday(), start: null }));
-    } else if (code === "PRICE_CHANGED") {
-      const details = priceChangedDetails(error);
-      const range = { courtId: body.courtId, startAt: body.startAt, endAt: body.endAt };
-      setOldTotal(body.expectedPrice);
-      if (details) {
-        queryClient.setQueryData<Quote>(quoteKey(range), (old) =>
-          old ? { ...old, totalPrice: details.totalPrice, breakdown: details.breakdown } : old,
-        );
-      }
-      void queryClient.invalidateQueries({ queryKey: quoteKey(range) });
-    } else if (code === "COURT_UNAVAILABLE") {
-      // Lưới mới không còn sân này → sân bị ẩn khỏi danh sách, bỏ chọn sân
-      void queryClient.invalidateQueries({ queryKey: availabilityKey(venue.slug, date) });
-    } else if (code === "NOT_FOUND") {
-      void queryClient.invalidateQueries({ queryKey: bookingContextKey(context.courtId) });
-    } else if (code === "NO_PRICE_RULE") {
-      void queryClient.invalidateQueries({ queryKey: ["booking", "quote"] });
-    } else if (code === "BOOKING_LIMIT_REACHED") {
-      setLimitReached(true);
-    }
-  };
-
-  const submit = useSubmitGuard(mutation.isPending, (body) => {
-    // Lớp kiểm tra cuối ở trình duyệt (cùng quy tắc với API); máy chủ vẫn kiểm lại mọi thứ
-    if (mode !== "retry") {
-      const check = bookingFormSchema().safeParse({ courtId: body.courtId, date, start, duration });
-      if (!check.success) {
-        // Thường gặp nhất: tab mở qua nửa đêm, ngày đã chọn ra ngoài cửa sổ 14 ngày. Xử lý như khi
-        // máy chủ trả OUT_OF_BOOKING_WINDOW (về hôm nay + thông báo); không gửi request → trả false
-        // để cổng mở lại.
-        const code = isBrowseDate(date) ? "BAD_REQUEST" : "OUT_OF_BOOKING_WINDOW";
-        handleError(new ApiError(422, code, ""), body);
-        return false;
-      }
-    }
-    setSubmitError(null);
-    setLastBody(body);
-    mutation.mutate(body, {
-      onSuccess: (booking) => {
-        setOldTotal(null);
-        setResult({ booking, already: false });
-      },
-      onError: (error) => handleError(error, body),
-    });
-    return true;
+  const { quote, quoteData, quoteReady, params } = useBookingQuote({
+    courtId: court?.id ?? null,
+    date,
+    start,
+    duration,
+    slug: venue.slug,
+    contextCourtId: context.courtId,
+    onOutOfWindow: () => setSel((s) => ({ ...s, date: today, start: null })),
   });
 
-  // Thao tác của khách: bỏ khối báo lỗi cũ (trừ giới hạn 10 đơn: vẫn khoá nút)
+  const booking = useBookingSubmit({
+    slug: venue.slug,
+    date,
+    start,
+    duration,
+    contextCourtId: context.courtId,
+    setSel,
+    quotedRequest:
+      quoteReady && params && quoteData ? { ...params, expectedPrice: quoteData.totalPrice } : null,
+  });
+
   const update = (patch: Partial<BookingSelection>) => {
-    setSubmitError(null);
-    setOldTotal(null);
+    booking.clearFeedback();
     setSel((s) => ({ ...s, ...patch }));
   };
 
-  if (result) {
+  if (booking.result) {
     return (
       <Shell venue={venue}>
         <BookingSuccess
-          booking={result.booking}
-          already={result.already}
+          booking={booking.result.booking}
+          already={booking.result.already}
           onBookMore={() => {
-            mutation.reset();
-            setResult(null);
-            setLastBody(null);
+            booking.reset();
             update({ start: null });
           }}
         />
@@ -283,28 +134,22 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     );
   }
 
-  // --- Thẻ Chi phí --------------------------------------------------------------------------
-  let priceState: PriceState;
-  if (court === null) priceState = { kind: "no-court" };
-  else if (start === null) {
-    priceState = sel.start !== null && grid === null ? { kind: "loading" } : { kind: "no-start" };
-  } else if (quote.isError && !quote.isFetching) {
-    priceState = { kind: "error", error: quote.error, onRetry: () => void quote.refetch() };
-  } else if (quoteData) {
-    priceState = {
-      kind: "ready",
-      quote: quoteData,
-      stale: quote.isPlaceholderData || quote.isFetching,
-    };
-  } else priceState = { kind: "loading" };
-
+  const priceState = derivePriceState({
+    hasCourt: court !== null,
+    start,
+    waitingForGrid: selection.sel.start !== null && !selection.gridReady,
+    quote,
+    quoteData,
+    onRetry: () => void quote.refetch(),
+  });
+  const { oldTotal, submitError } = booking;
   const courtLabel = court ? `${court.name} · ${court.sport.name}` : null;
   const buttonProps = {
-    request,
-    pending: mutation.isPending,
-    locked: limitReached,
-    mode,
-    onConfirm: submit,
+    request: booking.request,
+    pending: booking.pending,
+    locked: booking.limitReached,
+    mode: booking.mode,
+    onConfirm: booking.submit,
   };
 
   return (
@@ -313,7 +158,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
         <div className="flex min-w-0 flex-col gap-8">
           <Step id="step-court" title="Sân con">
             <CourtPicker
-              courts={courts}
+              courts={selection.courts}
               selectedId={court?.id ?? null}
               onSelect={(id) => update({ courtId: id })}
             />
@@ -321,7 +166,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
 
           <Step id="step-date" title="Ngày">
             <DateStrip
-              dates={dates}
+              dates={selection.dates}
               today={today}
               value={date}
               onChange={(next) => update({ date: next })}
@@ -335,9 +180,9 @@ function BookingForm({ context, user, initial, today }: FormProps) {
           >
             <StartSection
               hasCourt={court !== null}
-              availability={availability}
-              gridReady={grid !== null}
-              options={shownOptions}
+              availability={selection.availability}
+              gridReady={selection.gridReady}
+              options={selection.shownOptions}
               selection={start !== null ? { start, minutes: duration } : null}
               onSelect={(next) => update({ start: next })}
             />
@@ -349,7 +194,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
             subtitle="Lựa chọn bị gạch: trùng giờ đã đặt, giờ nghỉ hoặc quá giờ đóng cửa"
           >
             <DurationPicker
-              options={durOptions}
+              options={selection.durOptions}
               value={duration}
               start={start}
               onChange={(minutes) => update({ duration: minutes })}
@@ -419,7 +264,7 @@ type StartSectionProps = {
   hasCourt: boolean;
   availability: ReturnType<typeof useAvailability>;
   gridReady: boolean;
-  options: ReturnType<typeof startOptions>;
+  options: StartOption[];
   selection: { start: string; minutes: number } | null;
   onSelect: (start: string) => void;
 };

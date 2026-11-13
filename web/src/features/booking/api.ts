@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { availabilityKey } from "@/features/browse/api";
 import { apiFetch } from "@/lib/api";
@@ -32,8 +33,36 @@ export type QuoteParams = InstantRange & { courtId: number };
 export const quoteKey = (p: QuoteParams) =>
   ["booking", "quote", p.courtId, p.startAt, p.endAt] as const;
 
+/** Chờ khách ngừng bấm (đổi thời lượng / giờ liên tục) rồi mới gọi báo giá (gợi ý 12). */
+export const QUOTE_DEBOUNCE_MS = 200;
+
+const paramsKey = (p: QuoteParams | null): string | null =>
+  p ? `${p.courtId}|${p.startAt}|${p.endAt}` : null;
+
+function parseParamsKey(key: string): QuoteParams {
+  const [courtId, startAt, endAt] = key.split("|");
+  return { courtId: Number(courtId), startAt, endAt };
+}
+
+/**
+ * Giá trị `params` sau khi đứng yên `delay` ms. So theo chuỗi khoá (object `params` được dựng lại
+ * mỗi render). Về null thì trả null ngay (không cần chờ để tắt query).
+ */
+function useDebouncedParams(params: QuoteParams | null, delay: number): QuoteParams | null {
+  const key = paramsKey(params);
+  const [settled, setSettled] = useState(key);
+  useEffect(() => {
+    if (key === settled) return;
+    const timer = setTimeout(() => setSettled(key), delay);
+    return () => clearTimeout(timer);
+  }, [key, settled, delay]);
+  if (key === null || settled === null) return null;
+  return key === settled ? params : parseParamsKey(settled);
+}
+
 /** Báo giá từ máy chủ (không tự tính giá ở trình duyệt, BR-07). `params` null → chưa đủ lựa chọn. */
-export function useQuote(params: QuoteParams | null) {
+export function useQuote(input: QuoteParams | null) {
+  const params = useDebouncedParams(input, QUOTE_DEBOUNCE_MS);
   return useQuery({
     queryKey: params ? quoteKey(params) : ["booking", "quote", "none"],
     queryFn: async ({ signal }): Promise<Quote> => {

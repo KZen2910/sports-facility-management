@@ -8,6 +8,7 @@ import {
   bookingErrorMessage,
   isAuthError,
   isRetryableError,
+  priceChangedDetails,
 } from "./errors";
 
 // booking TC-120 (design 2.3): câu theo error.code, không lộ mã HTTP / tên mã.
@@ -118,5 +119,46 @@ describe("alreadyBookedBooking", () => {
     expect(alreadyBookedBooking(err(409, "ALREADY_BOOKED", "m", {}))).toBeNull();
     expect(alreadyBookedBooking(err(409, "BOOKING_CONFLICT", "m", { booking }))).toBeNull();
     expect(alertTone(err(409, "BOOKING_CONFLICT"))).toBe("destructive");
+  });
+});
+
+describe("details kiểm bằng Zod (gợi ý 11)", () => {
+  const booking = {
+    id: 128,
+    courtId: 5,
+    startAt: "2026-11-12T11:00:00.000Z",
+    endAt: "2026-11-12T12:00:00.000Z",
+    totalPrice: "300000",
+    status: "CONFIRMED",
+    court: { id: 5, name: "Sân 1", sport: { id: 2, name: "Pickleball" } },
+    venue: { id: 1, slug: "sao-mai", name: "CLB", address: "x" },
+  };
+
+  it("ALREADY_BOOKED: thiếu / sai kiểu trường lồng nhau → null (không ép kiểu)", () => {
+    const bad = [
+      { ...booking, court: { id: 5, name: "Sân 1" } },
+      { ...booking, venue: { ...booking.venue, slug: 3 } },
+      { ...booking, status: "LOST" },
+      { ...booking, totalPrice: "3e5" },
+    ];
+    for (const b of bad) {
+      expect(alreadyBookedBooking(err(409, "ALREADY_BOOKED", "m", { booking: b }))).toBeNull();
+    }
+  });
+
+  it("PRICE_CHANGED: breakdown hợp lệ giữ nguyên, sai dạng → [] nhưng vẫn có tổng mới", () => {
+    const item = { start: "18:00", end: "19:00", pricePerHour: "350000", amount: "350000" };
+    expect(
+      priceChangedDetails(
+        err(409, "PRICE_CHANGED", "m", { totalPrice: "350000", breakdown: [item] }),
+      ),
+    ).toEqual({ totalPrice: "350000", breakdown: [item] });
+    expect(
+      priceChangedDetails(
+        err(409, "PRICE_CHANGED", "m", { totalPrice: "350000", breakdown: [{ start: 1 }] }),
+      ),
+    ).toEqual({ totalPrice: "350000", breakdown: [] });
+    expect(priceChangedDetails(err(409, "PRICE_CHANGED", "m", { totalPrice: 350000 }))).toBeNull();
+    expect(priceChangedDetails(err(409, "BOOKING_CONFLICT", "m", { totalPrice: "1" }))).toBeNull();
   });
 });

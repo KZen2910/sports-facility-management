@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { INVALID_RESPONSE, NETWORK_ERROR, TOO_MANY_REQUESTS, isApiError } from "@/lib/api";
 import { formatVnd } from "@/lib/format";
 import type { Booking, BreakdownItem } from "./types";
@@ -34,39 +35,54 @@ export const isAuthError = (error: unknown): boolean =>
 
 export const errorCode = (error: unknown): string | null => (isApiError(error) ? error.code : null);
 
+// details của lỗi là dữ liệu từ mạng: kiểm bằng Zod thay vì ép kiểu `as` (gợi ý 11). Không dùng
+// .strict(): API thêm trường mới không làm hỏng giao diện.
+const moneySchema = z.string().regex(/^\d+$/);
+const sportSchema = z.object({ id: z.number().int(), name: z.string() });
+
+const breakdownItemSchema = z.object({
+  start: z.string(),
+  end: z.string(),
+  pricePerHour: moneySchema,
+  amount: moneySchema,
+});
+
+const priceChangedSchema = z.object({
+  totalPrice: moneySchema,
+  // Chi tiết sai dạng không chặn câu "tổng mới là …": bỏ chi tiết, báo giá được tải lại sau đó
+  breakdown: z.array(breakdownItemSchema).catch([]),
+});
+
+const bookingSchema = z.object({
+  id: z.number().int(),
+  courtId: z.number().int(),
+  startAt: z.string(),
+  endAt: z.string(),
+  totalPrice: moneySchema,
+  status: z.enum(["PENDING", "CONFIRMED", "CHECKED_IN", "CANCELLED"]),
+  court: z.object({ id: z.number().int(), name: z.string(), sport: sportSchema }),
+  venue: z.object({
+    id: z.number().int(),
+    slug: z.string(),
+    name: z.string(),
+    address: z.string(),
+  }),
+});
+
 type PriceChangedDetails = { totalPrice: string; breakdown: BreakdownItem[] };
 
 /** `details` của 409 PRICE_CHANGED (dữ liệu công khai). Sai dạng → null. */
 export function priceChangedDetails(error: unknown): PriceChangedDetails | null {
   if (!isApiError(error) || error.code !== "PRICE_CHANGED") return null;
-  const details = error.details;
-  if (typeof details !== "object" || details === null) return null;
-  const { totalPrice, breakdown } = details as Record<string, unknown>;
-  if (typeof totalPrice !== "string" || !/^\d+$/.test(totalPrice)) return null;
-  return { totalPrice, breakdown: Array.isArray(breakdown) ? (breakdown as BreakdownItem[]) : [] };
+  const parsed = priceChangedSchema.safeParse(error.details);
+  return parsed.success ? parsed.data : null;
 }
 
 /** Đơn của chính khách trong `details.booking` của 409 ALREADY_BOOKED. Sai dạng → null. */
 export function alreadyBookedBooking(error: unknown): Booking | null {
   if (!isApiError(error) || error.code !== "ALREADY_BOOKED") return null;
-  const details = error.details;
-  if (typeof details !== "object" || details === null || !("booking" in details)) return null;
-  const booking = (details as { booking: unknown }).booking;
-  if (typeof booking !== "object" || booking === null) return null;
-  const b = booking as Record<string, unknown>;
-  if (
-    typeof b.id !== "number" ||
-    typeof b.startAt !== "string" ||
-    typeof b.endAt !== "string" ||
-    typeof b.totalPrice !== "string" ||
-    typeof b.court !== "object" ||
-    b.court === null ||
-    typeof b.venue !== "object" ||
-    b.venue === null
-  ) {
-    return null;
-  }
-  return booking as Booking;
+  const parsed = z.object({ booking: bookingSchema }).safeParse(error.details);
+  return parsed.success ? parsed.data.booking : null;
 }
 
 /** Câu hiển thị cho một lỗi của đặt sân / báo giá (TC-120). 401 trả "" (nơi gọi chuyển trang). */

@@ -14,18 +14,11 @@ import {
 } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { QUOTE_RETRY_MESSAGE, bookingErrorMessage, isRetryableError } from "../errors";
-import type { Quote } from "../types";
+import type { PriceState } from "../price-state";
 
 // Thẻ "Chi phí" (design booking 4.5, Figma price-summary): giá luôn lấy từ máy chủ (BR-07). Lỗi báo
 // giá chia 2 nhóm [Q-QA-08]: mạng / 5xx / 429 → "Không lấy được giá…" + "Thử lại"; lỗi nghiệp vụ →
 // câu theo mã lỗi, không có "Thử lại". Desktop: nút xác nhận và khối báo lỗi nằm cuối thẻ (children).
-
-export type PriceState =
-  | { kind: "no-court" }
-  | { kind: "no-start" }
-  | { kind: "loading" }
-  | { kind: "error"; error: unknown; onRetry: () => void }
-  | { kind: "ready"; quote: Quote; stale: boolean };
 
 type Props = {
   state: PriceState;
