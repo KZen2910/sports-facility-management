@@ -54,7 +54,7 @@ const sign = (payload: object, opts: jwt.SignOptions = {}, secret = SECRET) =>
 beforeEach(() => {
   db.user.findUnique.mockReset();
   db.user.findUnique.mockImplementation(async ({ where }: { where: { id: number } }) =>
-    where.id === 1 ? { id: 1, role: Role.CUSTOMER } : null,
+    where.id === 1 ? { id: 1, role: Role.CUSTOMER, tokenVersion: 0 } : null,
   );
 });
 
@@ -73,7 +73,7 @@ describe("requireAuth – không có phiên", () => {
   });
 
   it("TC-088: token qua header Authorization (không có cookie) → 401 UNAUTHORIZED", async () => {
-    const token = signAccessToken({ id: 1, role: Role.CUSTOMER });
+    const token = signAccessToken({ id: 1, role: Role.CUSTOMER, tokenVersion: 0 });
     const res = await request(app).get("/private").set("Authorization", `Bearer ${token}`);
     expect(res.status).toBe(401);
     expect(res.body).toEqual(UNAUTHORIZED);
@@ -110,7 +110,11 @@ describe("requireAuth – token hỏng → 401 SESSION_EXPIRED và xoá cookie",
   });
 
   it("TC-084: sửa payload (role ADMIN) nhưng giữ chữ ký cũ", async () => {
-    const [header, , signature] = signAccessToken({ id: 1, role: Role.CUSTOMER }).split(".");
+    const [header, , signature] = signAccessToken({
+      id: 1,
+      role: Role.CUSTOMER,
+      tokenVersion: 0,
+    }).split(".");
     const forged = Buffer.from(
       JSON.stringify({ role: "ADMIN", sub: "1", iat: 1, exp: 9_999_999_999 }),
     ).toString("base64url");
@@ -146,27 +150,36 @@ describe("requireAuth – token hỏng → 401 SESSION_EXPIRED và xoá cookie",
   });
 
   it("BR-18: token hợp lệ nhưng tài khoản không còn trong DB", async () => {
-    const res = await withCookie("/private", signAccessToken({ id: 2, role: Role.CUSTOMER }));
+    const res = await withCookie(
+      "/private",
+      signAccessToken({ id: 2, role: Role.CUSTOMER, tokenVersion: 0 }),
+    );
     expect(res.status).toBe(401);
     expect(res.body).toEqual(EXPIRED);
     expectCookieCleared(res);
     expect(db.user.findUnique).toHaveBeenCalledWith({
       where: { id: 2 },
-      select: { id: true, role: true },
+      select: { id: true, role: true, tokenVersion: true },
     });
   });
 });
 
 describe("requireAuth – token hợp lệ", () => {
   it("gán req.user với vai trò lấy từ DB", async () => {
-    const res = await withCookie("/private", signAccessToken({ id: 1, role: Role.CUSTOMER }));
+    const res = await withCookie(
+      "/private",
+      signAccessToken({ id: 1, role: Role.CUSTOMER, tokenVersion: 0 }),
+    );
     expect(res.status).toBe(200);
-    expect(res.body.user).toEqual({ id: 1, role: "CUSTOMER" });
+    expect(res.body.user).toEqual({ id: 1, role: "CUSTOMER", tokenVersion: 0 });
     expect(res.get("Set-Cookie")).toBeUndefined();
   });
 
   it("TC-092: token ghi role ADMIN nhưng DB là CUSTOMER → route ADMIN trả 403", async () => {
-    const res = await withCookie("/admin-only", signAccessToken({ id: 1, role: Role.ADMIN }));
+    const res = await withCookie(
+      "/admin-only",
+      signAccessToken({ id: 1, role: Role.ADMIN, tokenVersion: 0 }),
+    );
     expect(res.status).toBe(403);
     expect(res.body).toEqual(FORBIDDEN);
   });
@@ -180,7 +193,7 @@ describe("requireAuth – token hợp lệ", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       const t0 = new Date("2026-11-07T00:00:00Z");
       vi.setSystemTime(t0);
-      const token = signAccessToken({ id: 1, role: Role.CUSTOMER });
+      const token = signAccessToken({ id: 1, role: Role.CUSTOMER, tokenVersion: 0 });
       const sevenDays = 7 * 24 * 60 * 60 * 1000;
 
       vi.setSystemTime(t0.getTime() + sevenDays - 1000);
@@ -199,11 +212,11 @@ describe("requireRole (AC-05.3, AC-05.5)", () => {
   beforeEach(() => {
     db.user.findUnique.mockImplementation(async ({ where }: { where: { id: number } }) => {
       const role = roleOf[where.id];
-      return role ? { id: where.id, role } : null;
+      return role ? { id: where.id, role, tokenVersion: 0 } : null;
     });
   });
   const as = (path: string, id: number) =>
-    withCookie(path, signAccessToken({ id, role: roleOf[id] ?? Role.CUSTOMER }));
+    withCookie(path, signAccessToken({ id, role: roleOf[id] ?? Role.CUSTOMER, tokenVersion: 0 }));
 
   it("TC-105: route chỉ ADMIN – CUSTOMER 403, STAFF 403, ADMIN 200", async () => {
     const [c, s, a] = await Promise.all([
@@ -227,5 +240,62 @@ describe("requireRole (AC-05.3, AC-05.5)", () => {
     expect(c.status).toBe(403);
     expect(s.status).toBe(200);
     expect(a.status).toBe(200);
+  });
+});
+
+// my-account TC-060..TC-062 (ADR-0008, design 2.6): claim `tv` so với users.token_version
+describe("requireAuth – token_version (my-account ADR-0008)", () => {
+  const withVersion = (tokenVersion: number) => {
+    db.user.findUnique.mockImplementation(async ({ where }: { where: { id: number } }) =>
+      where.id === 1 ? { id: 1, role: Role.CUSTOMER, tokenVersion } : null,
+    );
+  };
+
+  it("my-account TC-060: token không có `tv` – DB 0 → qua; DB 1 → 401 SESSION_EXPIRED + xoá cookie", async () => {
+    const token = sign({ role: "CUSTOMER" }, { subject: "1" });
+    withVersion(0);
+    const ok = await withCookie("/private", token);
+    expect(ok.status).toBe(200);
+    expect(ok.body.user).toEqual({ id: 1, role: "CUSTOMER", tokenVersion: 0 });
+
+    withVersion(1);
+    const res = await withCookie("/private", token);
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual(EXPIRED);
+    expectCookieCleared(res);
+  });
+
+  it.each([["0"], ["1"], [-1], [1.5], [null], [true], [[]], [{}], [Number.MAX_SAFE_INTEGER + 2]])(
+    "my-account TC-061: `tv` = %j (sai kiểu) → 401 SESSION_EXPIRED, không tra DB",
+    async (tv) => {
+      withVersion(0);
+      const res = await withCookie("/private", sign({ role: "CUSTOMER", tv }, { subject: "1" }));
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual(EXPIRED);
+      expectCookieCleared(res);
+      expect(db.user.findUnique).not.toHaveBeenCalled();
+    },
+  );
+
+  it("my-account TC-062: DB token_version 1 – `tv` 0 và 2 → 401; `tv` 1 → qua, req.user có tokenVersion 1", async () => {
+    withVersion(1);
+    for (const tv of [0, 2]) {
+      const res = await withCookie("/private", sign({ role: "CUSTOMER", tv }, { subject: "1" }));
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual(EXPIRED);
+      expectCookieCleared(res);
+    }
+    const ok = await withCookie(
+      "/private",
+      signAccessToken({ id: 1, role: Role.CUSTOMER, tokenVersion: 1 }),
+    );
+    expect(ok.status).toBe(200);
+    expect(ok.body.user).toEqual({ id: 1, role: "CUSTOMER", tokenVersion: 1 });
+  });
+
+  it("my-account TC-063: requireAuth vẫn đúng 1 câu truy vấn mỗi request", async () => {
+    withVersion(0);
+    await withCookie("/private", signAccessToken({ id: 1, role: Role.CUSTOMER, tokenVersion: 0 }));
+    expect(db.user.findUnique).toHaveBeenCalledTimes(1);
   });
 });

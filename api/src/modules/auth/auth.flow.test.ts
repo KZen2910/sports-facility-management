@@ -37,6 +37,7 @@ type StoredUser = {
   phone: string | null;
   role: Role;
   passwordHash: string;
+  tokenVersion: number;
 };
 
 let passwordHash = "";
@@ -52,8 +53,6 @@ const validRegister = (overrides: Record<string, unknown> = {}) => ({
   phone: "0912345678",
   ...overrides,
 });
-
-const publicOf = ({ passwordHash: _hash, ...rest }: StoredUser) => rest;
 
 const accessCookie = (res: request.Response): string | undefined =>
   (res.get("Set-Cookie") ?? []).find((c) => c.startsWith("access_token="));
@@ -117,6 +116,7 @@ beforeEach(() => {
     phone: null,
     role: Role.CUSTOMER,
     passwordHash,
+    tokenVersion: 0,
   });
   users.set(2, {
     ...users.get(1)!,
@@ -155,16 +155,23 @@ beforeEach(() => {
     },
   );
   db.user.create.mockImplementation(
-    async ({ data }: { data: Omit<StoredUser, "id">; select: Record<string, boolean> }) => {
+    async ({
+      data,
+      select,
+    }: {
+      data: Omit<StoredUser, "id" | "tokenVersion">;
+      select: Record<string, boolean>;
+    }) => {
       if ([...users.values()].some((u) => u.email === data.email)) {
         throw new Prisma.PrismaClientKnownRequestError(
           "Unique constraint failed on the constraint: `users_email_key`",
           { code: "P2002", clientVersion: "7.10.1" },
         );
       }
-      const created = { id: users.size + 1, ...data };
+      // token_version có DEFAULT 0 trong DB (ADR-0008)
+      const created: StoredUser = { id: users.size + 1, tokenVersion: 0, ...data };
       users.set(created.id, created);
-      return publicOf(created);
+      return Object.fromEntries(Object.entries(created).filter(([k]) => select[k]));
     },
   );
 });

@@ -11,8 +11,9 @@ import { cleanupTestUsers, createUser } from "./db";
 export const uid = () => randomUUID().replace(/-/g, "").slice(0, 8);
 
 // Cookie phiên ký trực tiếp (không đi qua /login để test nhanh). requireAuth vẫn đọc vai trò từ DB.
-export const cookieFor = (user: { id: number; role: Role }) =>
-  `access_token=${signAccessToken(user)}`;
+// `tokenVersion` mặc định 0 (user mới tạo); truyền user từ Prisma thì dùng giá trị thật (ADR-0008).
+export const cookieFor = (user: { id: number; role: Role; tokenVersion?: number }) =>
+  `access_token=${signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion ?? 0 })}`;
 
 export const createUserWithCookie = async (role: Role) => {
   const user = await createUser({ role });
