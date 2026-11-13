@@ -9,7 +9,8 @@ import { SectionError } from "@/features/browse/components/section-error";
 import type { CurrentUser } from "@/features/auth/types";
 import { availabilityKey, useAvailability } from "@/features/browse/api";
 import { DateStrip } from "@/features/browse/components/date-strip";
-import { addDays } from "@/features/browse/dates";
+import { addDays, isBrowseDate, vnToday } from "@/features/browse/dates";
+import { ApiError } from "@/lib/api";
 import { availabilityError } from "@/features/browse/errors";
 import { useToday } from "@/features/browse/use-today";
 import { getErrorMessage } from "@/lib/error-messages";
@@ -209,7 +210,8 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     if (code === "BOOKING_CONFLICT" || code === "PAST_TIME" || code === "OUTSIDE_OPENING_HOURS") {
       setSel((s) => ({ ...s, start: null }));
     } else if (code === "OUT_OF_BOOKING_WINDOW") {
-      setSel((s) => ({ ...s, date: today, start: null }));
+      // vnToday() tính lại lúc này: `today` của render trước có thể đã cũ (tab mở qua nửa đêm)
+      setSel((s) => ({ ...s, date: vnToday(), start: null }));
     } else if (code === "PRICE_CHANGED") {
       const details = priceChangedDetails(error);
       const range = { courtId: body.courtId, startAt: body.startAt, endAt: body.endAt };
@@ -236,7 +238,14 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     // Lớp kiểm tra cuối ở trình duyệt (cùng quy tắc với API); máy chủ vẫn kiểm lại mọi thứ
     if (mode !== "retry") {
       const check = bookingFormSchema().safeParse({ courtId: body.courtId, date, start, duration });
-      if (!check.success) return;
+      if (!check.success) {
+        // Thường gặp nhất: tab mở qua nửa đêm, ngày đã chọn ra ngoài cửa sổ 14 ngày. Xử lý như khi
+        // máy chủ trả OUT_OF_BOOKING_WINDOW (về hôm nay + thông báo); không gửi request → trả false
+        // để cổng mở lại.
+        const code = isBrowseDate(date) ? "BAD_REQUEST" : "OUT_OF_BOOKING_WINDOW";
+        handleError(new ApiError(422, code, ""), body);
+        return false;
+      }
     }
     setSubmitError(null);
     setLastBody(body);
@@ -247,6 +256,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
       },
       onError: (error) => handleError(error, body),
     });
+    return true;
   });
 
   // Thao tác của khách: bỏ khối báo lỗi cũ (trừ giới hạn 10 đơn: vẫn khoá nút)

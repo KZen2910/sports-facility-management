@@ -20,7 +20,7 @@ function Harness({
   request = BODY,
   pending = false,
 }: {
-  mutate: (body: CreateBookingBody) => void;
+  mutate: (body: CreateBookingBody) => boolean;
   request?: CreateBookingBody | null;
   pending?: boolean;
 }) {
@@ -32,7 +32,7 @@ afterEach(cleanup);
 
 describe("ConfirmButton + useSubmitGuard", () => {
   it("click 2 lần liên tiếp đồng bộ → mutate đúng 1 lần, có expectedPrice", () => {
-    const mutate = vi.fn();
+    const mutate = vi.fn(() => true);
     render(<Harness mutate={mutate} />);
     const button = screen.getByRole("button", { name: "Xác nhận đặt sân" });
     act(() => {
@@ -45,7 +45,7 @@ describe("ConfirmButton + useSubmitGuard", () => {
   });
 
   it("đang gửi: disabled, aria-busy, chữ Đang đặt sân…, không gọi thêm", () => {
-    const mutate = vi.fn();
+    const mutate = vi.fn(() => true);
     render(<Harness mutate={mutate} pending />);
     const button = screen.getByRole("button");
     expect(button).toHaveProperty("disabled", true);
@@ -58,7 +58,7 @@ describe("ConfirmButton + useSubmitGuard", () => {
   });
 
   it("chưa có báo giá / chưa chọn giờ (request null) → nút khoá, không gửi", () => {
-    const mutate = vi.fn();
+    const mutate = vi.fn(() => true);
     render(<Harness mutate={mutate} request={null} />);
     const button = screen.getByRole("button", { name: "Xác nhận đặt sân" });
     expect(button).toHaveProperty("disabled", true);
@@ -67,12 +67,25 @@ describe("ConfirmButton + useSubmitGuard", () => {
   });
 
   it("request kết thúc (pending true → false) mở lại cổng cho lần gửi sau", () => {
-    const mutate = vi.fn();
+    const mutate = vi.fn(() => true);
     const { rerender } = render(<Harness mutate={mutate} />);
     fireEvent.click(screen.getByRole("button"));
     rerender(<Harness mutate={mutate} pending />);
     rerender(<Harness mutate={mutate} pending={false} />);
     fireEvent.click(screen.getByRole("button"));
+    expect(mutate).toHaveBeenCalledTimes(2);
+  });
+
+  it("onSubmit không gửi request (trả false, ví dụ schema lỗi qua nửa đêm) → lần bấm sau vẫn gọi được", () => {
+    const mutate = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    render(<Harness mutate={mutate} />);
+    const button = screen.getByRole("button", { name: "Xác nhận đặt sân" });
+    fireEvent.click(button);
+    // pending không đổi (không có request) nhưng cổng đã mở lại
+    fireEvent.click(button);
+    expect(mutate).toHaveBeenCalledTimes(2);
+    // lần 2 đã gửi thật → cổng khoá tới khi request kết thúc
+    fireEvent.click(button);
     expect(mutate).toHaveBeenCalledTimes(2);
   });
 

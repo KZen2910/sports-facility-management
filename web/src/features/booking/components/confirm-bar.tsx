@@ -24,8 +24,12 @@ const LABEL: Record<ConfirmMode, string> = {
 /**
  * Cổng gửi dùng chung cho mọi nút xác nhận trên trang (nút trong thẻ desktop và nút ở thanh đáy
  * mobile): mỗi lần chỉ một request. Mở lại khi request trước kết thúc (`pending` về false).
+ *
+ * `onSubmit` trả `true` khi đã gửi request, `false` khi không gửi (ví dụ kiểm tra cuối ở trình duyệt
+ * thất bại vì tab mở qua nửa đêm): khi đó `pending` không bao giờ đổi, nên cổng phải mở lại ngay,
+ * nếu không nút bị khoá vĩnh viễn.
  */
-export function useSubmitGuard(pending: boolean, onSubmit: (body: CreateBookingBody) => void) {
+export function useSubmitGuard(pending: boolean, onSubmit: (body: CreateBookingBody) => boolean) {
   const lockRef = useRef(false);
   useEffect(() => {
     if (!pending) lockRef.current = false;
@@ -33,7 +37,7 @@ export function useSubmitGuard(pending: boolean, onSubmit: (body: CreateBookingB
   return (body: CreateBookingBody) => {
     if (lockRef.current) return;
     lockRef.current = true;
-    onSubmit(body);
+    if (!onSubmit(body)) lockRef.current = false;
   };
 }
 
