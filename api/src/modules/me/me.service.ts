@@ -1,0 +1,68 @@
+import bcrypt from "bcryptjs";
+import type { Role } from "../../generated/prisma/enums";
+import { AppError, conflict, sessionExpired } from "../../lib/errors";
+import { prisma } from "../../lib/prisma";
+import { isRecordNotFound } from "../../lib/prismaErrors";
+import { BCRYPT_ROUNDS, type PublicUser, publicUserSelect } from "../auth/auth.service";
+import type { ChangePasswordInput, UpdateProfileInput } from "./me.schema";
+
+// Hồ sơ và đổi mật khẩu của người đang đăng nhập (design my-account 2.4, 2.5). Mọi vai trò.
+// userId luôn lấy từ phiên. Không log mật khẩu, hash, token (BR-11).
+
+export const invalidCurrentPassword = () =>
+  new AppError(422, "INVALID_CURRENT_PASSWORD", "Mật khẩu hiện tại không đúng");
+
+export const passwordChangeConflict = () =>
+  conflict("PASSWORD_CHANGE_CONFLICT", "Mật khẩu vừa được đổi ở nơi khác, vui lòng tải lại trang");
+
+// PATCH /api/me – thay cả họ tên và số điện thoại [TL-8]; thiếu số → xoá (AC-04.3).
+// Một câu theo khoá chính. Chỉ ghi 2 cột này: email, vai trò, mật khẩu không đổi qua route này.
+export const updateProfile = async (
+  userId: number,
+  input: UpdateProfileInput,
+): Promise<PublicUser> => {
+  try {
+    return await prisma.user.update({
+      where: { id: userId },
+      data: { name: input.name, phone: input.phone ?? null },
+      select: publicUserSelect,
+    });
+  } catch (err) {
+    // Tài khoản bị xoá giữa lúc requireAuth và lúc ghi → mất phiên (errorHandler xoá cookie)
+    if (isRecordNotFound(err)) throw sessionExpired();
+    throw err;
+  }
+};
+
+export type ChangedSession = { id: number; role: Role; tokenVersion: number };
+
+// POST /api/me/password (ADR-0008). `user.tokenVersion` là giá trị requireAuth vừa đọc (= `tv` của
+// cookie đang dùng).
+//   1. đọc hash (không còn tài khoản → 401 SESSION_EXPIRED)
+//   2. so mật khẩu hiện tại; sai → 422 (không 401: 401 làm web chuyển /login – BR-11)
+//   3. băm mật khẩu mới NGOÀI mọi khoá (bcrypt ~70 ms)
+//   4. ghi có điều kiện: WHERE id AND token_version = giá trị của phiên, tăng 1. 0 dòng → một lần
+//      đổi khác vừa commit trước → 409 PASSWORD_CHANGE_CONFLICT, KHÔNG xoá cookie [Q-QA-02]
+//   5. trả tokenVersion mới để controller cấp cookie mới cho phiên hiện tại
+export const changePassword = async (
+  user: { id: number; role: Role; tokenVersion: number },
+  input: ChangePasswordInput,
+): Promise<ChangedSession> => {
+  const stored = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { passwordHash: true },
+  });
+  if (!stored) throw sessionExpired();
+
+  const matches = await bcrypt.compare(input.currentPassword, stored.passwordHash);
+  if (!matches) throw invalidCurrentPassword();
+
+  const passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_ROUNDS);
+  const { count } = await prisma.user.updateMany({
+    where: { id: user.id, tokenVersion: user.tokenVersion },
+    data: { passwordHash, tokenVersion: { increment: 1 } },
+  });
+  if (count === 0) throw passwordChangeConflict();
+
+  return { id: user.id, role: user.role, tokenVersion: user.tokenVersion + 1 };
+};

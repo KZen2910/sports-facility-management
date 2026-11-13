@@ -2,6 +2,7 @@ import type { Prisma } from "../../generated/prisma/client";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { courtNotFound, venueNotFound } from "../../lib/errors";
 import { escapeLike } from "../../lib/like";
+import { clampPage } from "../../lib/pagination";
 import { prisma } from "../../lib/prisma";
 import {
   MINUTES_PER_DAY,
@@ -174,12 +175,6 @@ const toVenueCard = ({ venue, fromPrice }: Candidate): VenueCard => ({
   sports: uniqueSports(venue.courts),
   fromPrice: decimalString(fromPrice),
 });
-
-// Trang vượt số trang → trang cuối (AC-02.6); rỗng → trang 1
-const clampPage = (page: number, total: number, pageSize: number) => {
-  const totalPages = Math.ceil(total / pageSize);
-  return { totalPages, actualPage: total === 0 ? 1 : Math.min(page, totalPages) };
-};
 
 // Lọc giá theo "giá từ"; cụm chưa có giá bị loại khi có lọc giá (AC-02.3). Giữ thứ tự.
 export const filterByPrice = (

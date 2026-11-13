@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
-import type { Request, RequestHandler } from "express";
+import type { Request, RequestHandler, Response } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { env } from "../config/env";
 
@@ -66,6 +66,9 @@ type RateLimiterOptions = {
   // Khoá đếm riêng (ví dụ `user:<id>` cho đặt sân – design booking 2.3). Mặc định theo IP
   // (clientKey). Khi truyền keyGenerator, mọi khoá dùng chung hạn mức `limit`.
   keyGenerator?: (req: Request) => string;
+  // Dùng cùng skipSuccessfulRequests: thế nào là "thành công" (không bị đếm). Mặc định của thư viện
+  // là status < 400. Đổi mật khẩu chỉ đếm 422 INVALID_CURRENT_PASSWORD (design my-account 2.5).
+  requestWasSuccessful?: (req: Request, res: Response) => boolean;
 };
 
 export const TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS";
@@ -78,6 +81,7 @@ export const createRateLimiter = ({
   internalApiKey = env.INTERNAL_API_KEY,
   internalRenderLimit = limit,
   keyGenerator,
+  requestWasSuccessful,
 }: RateLimiterOptions): RequestHandler =>
   rateLimit({
     windowMs,
@@ -86,6 +90,8 @@ export const createRateLimiter = ({
       : (req) =>
           clientKey(req, internalApiKey) === INTERNAL_RENDER_KEY ? internalRenderLimit : limit,
     skipSuccessfulRequests,
+    // Không truyền khoá khi không có: giữ mặc định của thư viện cho limiter cũ (TC-074)
+    ...(requestWasSuccessful ? { requestWasSuccessful } : {}),
     keyGenerator: keyGenerator ?? ((req) => clientKey(req, internalApiKey)),
     standardHeaders: "draft-8",
     legacyHeaders: false,
