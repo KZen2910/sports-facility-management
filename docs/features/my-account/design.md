@@ -1,7 +1,7 @@
 # Thiết kế: Đơn của tôi, huỷ đơn, hồ sơ
 
 - **Slug:** `my-account`
-- **Trạng thái:** Đã duyệt (2026-11-13; Q1–Q19 và TL-1..TL-13 chốt theo đề xuất)
+- **Trạng thái:** Đã duyệt (2026-11-13; Q1–Q19 và TL-1..TL-13 chốt theo đề xuất). Cập nhật 2026-11-13 theo Q-QA-01..07 của `test-cases.md` (mục 8.1)
 - **Yêu cầu:** [requirements.md](requirements.md) (Q1–Q19 chưa duyệt; thiết kế theo **đề xuất mặc định**, chỗ ghi `[Qn]` phụ thuộc đề xuất đó)
 - **Google Doc:** không dùng
 - **Giao diện:** không có Figma – `/account`, `/account/bookings` không thuộc 5 màn hình chính; dùng component có sẵn (shadcn, `ConfirmDialog`, `EmptyState`, `ErrorState`)
@@ -68,17 +68,25 @@ export const changePasswordSchema = z.object({
 
 | Tab | `where` (luôn có `userId = req.user.id`) | Sắp xếp |
 | --- | --- | --- |
-| `upcoming` | `status ∈ HOLDING_STATUSES` và `endAt > now` (gồm đơn đang diễn ra) và `startAt > now − 240 phút` (điều kiện thừa để MySQL quét theo khoảng của index `(user_id, start_at)`; đúng vì đơn dài tối đa 240 phút) | `startAt ASC, id ASC` |
+| `upcoming` | `status ∈ HOLDING_STATUSES` và `endAt > now` (gồm đơn đang diễn ra) và `startAt > now − MAX_DURATION_MINUTES` (điều kiện thừa để MySQL quét theo khoảng của index `(user_id, start_at)`; đúng nhờ **bất biến đơn ≤ 240 phút**, xem dưới) | `startAt ASC, id ASC` |
 | `past` | `status ∈ HOLDING_STATUSES` và `endAt ≤ now` và `startAt < now` (thừa, cùng lý do) | `startAt DESC, id DESC` |
 | `cancelled` | `status = CANCELLED` | `startAt DESC, id DESC` `[TL-4]` |
 
   `id` là khoá phụ để phân trang ổn định khi 2 đơn cùng giờ bắt đầu. Đơn quá giờ mà vẫn `CONFIRMED` nằm tab `past`, nhãn "Đã xác nhận" `[Q17]`.
+
+  **Bất biến "mọi đơn dài ≤ 240 phút" `[Q-QA-05]`.** Điều kiện thừa trên chỉ đúng khi không có đơn nào dài hơn 240 phút; đơn dài hơn đang diễn ra quá 240 phút sẽ không nằm ở tab nào. Giữ bất biến bằng **một hằng số dùng chung**: code đã có `MAX_DURATION_MINUTES = 240` ở `api/src/modules/bookings/booking.schema.ts` (đây chính là hằng số mà câu hỏi QA gọi là `MAX_BOOKING_MINUTES`; không tạo hằng số thứ hai, không viết số `240` trực tiếp). Chỗ phải dùng hằng số này:
+  - `booking.mine.service.ts` – điều kiện thừa của tab `upcoming` (`subMinutes(now, MAX_DURATION_MINUTES)`), kèm comment ghi bất biến và trỏ về mục này;
+  - `booking.rules.ts` `assertBookingWindow` (đã dùng) – **mọi** đường tạo đơn phải đi qua hàm này: đặt một lần (đã có), đặt định kỳ (bước 7), Quản lý tạo / sửa đơn (bước 9);
+  - `api/prisma/seed.ts` – đơn seed cũng ≤ 240 phút (thêm kiểm tra đơn giản khi tạo, ném lỗi nếu vượt);
+  - web `features/booking/constants.ts` giữ parity như hiện có (`booking.parity.test.ts`).
+  Test biên: đơn đúng 240 phút đang diễn ra (bắt đầu `now − 239 phút`) vẫn ở tab `upcoming`.
 - **Truy vấn:** `findMany({ where, orderBy, skip, take: 10, select })` và `count({ where })` chạy song song (`Promise.all`, không cần transaction – sai lệch vài ms giữa 2 câu không ảnh hưởng). `page` vượt số trang → kẹp về trang cuối như `browse` (`clampPage` chuyển từ `browse.service.ts` sang `lib/pagination.ts`), `meta.page` là trang thực tế.
 - **`select` chỉ cột cần** (không có `userId`, `recurringId`, `createdAt`, email…):
   `id, startAt, endAt, totalPrice, status, cancelledAt, court { id, name, sport { id, name }, venue { id, slug, name, address, isActive } }`.
 - **Tính ở service** bằng hàm thuần `cancelPolicy(booking, now)` (`booking.cancel.rules.ts`, dùng chung với lệnh huỷ để giao diện và máy chủ cùng một quy tắc):
   - `cancelDeadline = startAt − 24 giờ` (ISO), `null` khi đơn `CANCELLED`;
   - `cancellable = status ∈ {PENDING, CONFIRMED} && now ≤ cancelDeadline` `[Q1]` (đúng 24:00:00 vẫn huỷ được).
+  - **So tới mili giây** `[Q-QA-01]`: `now` là `new Date()` có mili giây, so trực tiếp với `startAt − 24 giờ`, không làm tròn giây. Đơn 18:00: `now` = 17:59:59.999 và 18:00:00.000 (hôm trước) → huỷ được; 18:00:00.001 → `CANCEL_DEADLINE_PASSED`. Cùng một phép so ở `cancelPolicy`, câu `UPDATE` (`start_at >= now + 24h`, cột `DATETIME(3)`) và `classifyCancelFailure`.
 - **200:**
   ```json
   { "data": [ { "id": 123, "startAt": "2026-11-14T11:00:00.000Z", "endAt": "2026-11-14T12:00:00.000Z",
@@ -118,6 +126,8 @@ export const changePasswordSchema = z.object({
 | 5 | phân loại | `startAt < now + 24 giờ` | 422 | `CANCEL_DEADLINE_PASSED` | Chỉ huỷ được trước giờ chơi 24 giờ |
 | – | phân loại | không rơi vào 2–5 (không thể xảy ra: trạng thái chỉ đi một chiều, `now` cố định trong request) | 409 | `BOOKING_ALREADY_CANCELLED` | (ghi `console.warn` có `bookingId`, không có dữ liệu cá nhân) |
 | – | DB | chờ khoá dòng > 5 s (1205) | 503 | `SERVER_BUSY` | (errorHandler có sẵn) |
+
+  **Cụm / sân ngừng hoạt động** `[Q-QA-06]`: huỷ **vẫn được** theo BR-06 (huỷ chỉ giải phóng chỗ). Cả câu `UPDATE` lẫn câu phân loại **không** lọc `court.isActive` / `venue.isActive` và không join `courts` / `venues` – chỉ điều kiện trên dòng `bookings`. Không thêm mã lỗi mới. Test: đơn > 24 giờ ở cụm `isActive = false` (và ở sân `isActive = false`) → 200.
 
   Hàm phân loại là hàm thuần `classifyCancelFailure(row | null, now)` (cùng file `booking.cancel.rules.ts`, unit test không cần DB). Đơn của người khác và đơn không tồn tại đi **cùng một nhánh** (điều kiện `userId` nằm trong `where`), nên phản hồi giống hệt nhau (không lộ mã đơn nào tồn tại). Không trả bất kỳ dữ liệu nào của đơn trong lỗi.
 
@@ -183,7 +193,10 @@ sequenceDiagram
   1. Đọc `passwordHash` theo `id` (không có → 401 `SESSION_EXPIRED`).
   2. `bcrypt.compare(currentPassword, hash)`; sai → 422 `INVALID_CURRENT_PASSWORD` "Mật khẩu hiện tại không đúng". Dùng 422, **không** 401: 401 làm web chuyển `/login` (BR-11).
   3. `newHash = bcrypt.hash(newPassword, BCRYPT_ROUNDS)` (ngoài mọi khoá – bcrypt ~70 ms).
-  4. **Ghi có điều kiện** chống đổi song song: `updateMany({ where: { id, tokenVersion: user.tokenVersion }, data: { passwordHash: newHash, tokenVersion: { increment: 1 } } })`. `count = 0` → phiên này đã bị vô hiệu bởi một lần đổi mật khẩu khác vừa xong → 401 `SESSION_EXPIRED` (đúng như requireAuth sẽ trả ở request sau).
+  4. **Ghi có điều kiện** chống đổi song song: `updateMany({ where: { id, tokenVersion: user.tokenVersion }, data: { passwordHash: newHash, tokenVersion: { increment: 1 } } })`. `count = 0` → một lần đổi mật khẩu khác (tab / máy khác) vừa commit trước → **409 `PASSWORD_CHANGE_CONFLICT`** "Mật khẩu vừa được đổi ở nơi khác, vui lòng tải lại trang" `[Q-QA-02]`.
+     - **Không** dùng 401 `SESSION_EXPIRED`: errorHandler xoá cookie khi gặp mã đó; nếu 2 tab cùng trình duyệt gửi gần như cùng lúc và response thua về sau response `204`, cookie mới của request thắng bị xoá → người dùng bị đăng xuất dù đổi thành công (trái BR-12). 409 đi nhánh lỗi thường của errorHandler, **không đụng cookie**, không đổi mật khẩu.
+     - Request thua chỉ tới bước này khi **cả hai** request đã qua `requireAuth` (đọc `tv` cũ) trước khi request thắng commit. Request mang `tv` cũ mà tới `requireAuth` **sau** lúc commit thì bị chặn ở đó với 401 `SESSION_EXPIRED` (xoá cookie) như mọi request khác – hành vi chung của ADR-0008, không đổi ở đây. Nghĩa là 409 thu hẹp chứ không xoá hẳn khả năng tab thua bị đăng xuất; khả năng còn lại cần request thua được gửi trước khi response `204` về nhưng tới máy chủ sau commit – rất hiếm, chấp nhận.
+     - Thêm `PASSWORD_CHANGE_CONFLICT` vào danh sách mã lỗi của `AppError` (nếu có kiểu liệt kê mã).
   5. Trả `{ id, role, tokenVersion: user.tokenVersion + 1 }` cho controller.
 - **Controller:** `setAuthCookie(res, signAccessToken({ id, role, tokenVersion }))` – phiên hiện tại giữ đăng nhập, cookie mới hạn 7 ngày tính từ lúc đổi (BR-12) – rồi **204** (không body). Không log body, không trả hash (BR-11).
 - **Rate limit `[Q13]`:** `passwordLimiter = createRateLimiter({ windowMs: 15 phút, limit: 5, keyGenerator: (req) => "pwd:user:" + req.user.id, skipSuccessfulRequests: true, requestWasSuccessful: (_req, res) => res.statusCode !== 422, message: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút" })`.
@@ -191,7 +204,19 @@ sequenceDiagram
   - express-rate-limit tăng bộ đếm **khi request tới** và trừ lại khi request "thành công", nên 10 request sai gửi song song không lọt quá 5. Vượt → 429 kể cả lần nhập đúng (AC-05.4).
   - Khoá theo tài khoản (đã đăng nhập): nhiều người chung wifi không chặn nhau; kẻ có cookie đổi IP vẫn bị đếm. Tiền tố `pwd:` để không dùng chung bộ đếm với `bookingLimiter` nếu sau này dùng chung store.
   - `NODE_ENV=test` → 1000; test 429 dựng router với limiter nhỏ (như booking TC-050: `createMeRouter({ passwordLimiter })`).
-- **Lỗi:** 400 (`details[]`: thiếu ô, mật khẩu mới sai quy tắc, nhập lại không khớp, trùng mật khẩu hiện tại), 401, 422 `INVALID_CURRENT_PASSWORD`, 429 `TOO_MANY_REQUESTS`.
+- **Lỗi:**
+
+| Thứ tự | Điều kiện | HTTP | `error.code` | Cookie |
+| --- | --- | --- | --- | --- |
+| 1 | chưa đăng nhập / `tv` lệch (requireAuth) | 401 | `UNAUTHORIZED` / `SESSION_EXPIRED` | `SESSION_EXPIRED` xoá cookie |
+| 2 | vượt 5 lần sai / 15 phút | 429 | `TOO_MANY_REQUESTS` | giữ |
+| 3 | body sai (`details[]`: thiếu ô, mật khẩu mới sai quy tắc, nhập lại không khớp, trùng mật khẩu hiện tại) | 400 | `BAD_REQUEST` | giữ |
+| 4 | user không còn (bước 1) | 401 | `SESSION_EXPIRED` | xoá |
+| 5 | sai mật khẩu hiện tại | 422 | `INVALID_CURRENT_PASSWORD` | giữ |
+| 6 | `updateMany` count = 0 (đổi song song, thua) | 409 | `PASSWORD_CHANGE_CONFLICT` | **giữ** |
+| – | thành công | 204 | – | đặt cookie mới (`tv` + 1) |
+
+  409 không bị `passwordLimiter` đếm (chỉ đếm 422).
 
 ### 2.6 Vô hiệu phiên: `token_version` (ADR-0008)
 
@@ -215,7 +240,7 @@ Mỗi ca chạy ≥ 10 vòng, kiểm DB sau mỗi vòng. Ngoài ca `Promise.all`
 1. **2 yêu cầu huỷ cùng đơn** song song → `[200, 409 BOOKING_ALREADY_CANCELLED]`; `cancelled_at` không đổi sau lần thứ 2. Tất định: test giữ `SELECT … FROM bookings WHERE id = ? FOR UPDATE`, bắn 2 yêu cầu, chờ cả 2 `LOCK WAIT`, nhả → đúng 1 thành công.
 2. **Huỷ song song với khách khác đặt cùng khung** → kết quả ∈ `{[200, 201], [200, 409 BOOKING_CONFLICT]}`, không bao giờ 2 đơn giữ chỗ chồng giờ. Tất định: test giữ khoá dòng `courts` → yêu cầu đặt chờ; gửi huỷ → **200 ngay** (huỷ không cần khoá sân); nhả → đặt **201** (snapshot tạo sau khi huỷ đã commit).
 3. **Huỷ song song với khách (đang có 10 đơn sắp tới) đặt đơn thứ 11** → `{[200, 201], [200, 422 BOOKING_LIMIT_REACHED]}`, số đơn sắp tới không bao giờ > 10. Tất định: test giữ khoá dòng `users` của khách → yêu cầu đặt chờ ở câu khoá khách; gửi huỷ → **200 ngay** (không chạm `users`, không có khoá ngoại mới); nhả → đặt **201**.
-4. **2 lần đổi mật khẩu song song** cùng phiên, cùng mật khẩu hiện tại → `[204, 401 SESSION_EXPIRED]`, `token_version` tăng đúng 1.
+4. **2 lần đổi mật khẩu song song** cùng phiên, cùng mật khẩu hiện tại → `[204, 409 PASSWORD_CHANGE_CONFLICT]` `[Q-QA-02]`, `token_version` tăng đúng 1, hash khớp mật khẩu của request `204`; response `409` **không** có `Set-Cookie` xoá `access_token`. (Với `Promise.all` thường, request thứ hai có thể tới `requireAuth` sau khi request đầu commit → `401 SESSION_EXPIRED`; kết quả hợp lệ ∈ `{[204, 409], [204, 401]}`.) Tất định: test giữ khoá dòng `users` sau khi cả 2 request đã qua `requireAuth` (poll tới khi cả 2 `LOCK WAIT` ở câu `updateMany`), nhả → đúng `[204, 409]`.
 - Mọi ca: `getDeadlockRetryCount() === 0` (đặt sân vẫn bọc `withDeadlockRetry`).
 - **Mutation test bằng tay** (ghi kết quả vào mục 2.9 khi BE xong): bỏ điều kiện `status IN (...)` khỏi `where` → ca 1 phải đỏ (cả hai 200); bỏ `userId` khỏi `where` của `UPDATE` → test "huỷ đơn người khác → 404, đơn không đổi" phải đỏ.
 
@@ -265,6 +290,8 @@ cancelledBy  CancelActor? @map("cancelled_by")
 - **Không thêm index.** Truy vấn tab dùng `@@index([userId, startAt])` (đã thêm ở bước 5); điều kiện thừa `startAt > now − 240'` / `startAt < now` (2.2) cho phép quét theo khoảng. Số đơn mỗi khách nhỏ (giới hạn 10 đơn sắp tới), tab `cancelled` lọc `status` trên các dòng của một khách là đủ.
 - Cột mới đều `NULL` / có mặc định → `ALTER TABLE` chạy tức thì trên MySQL 8, không cần dữ liệu chuyển đổi. Đơn `CANCELLED` cũ (seed) có `cancelled_at = NULL`: web không hiện dòng "Đã huỷ lúc".
 - **Seed** `[TL-10]`: cho `customer@demo.local` thêm đơn để thử đủ trường hợp – 1 đơn sắp tới còn > 24 giờ (huỷ được), 1 đơn trong 24 giờ tới (quá hạn huỷ), ≥ 11 đơn đã qua (thử phân trang trang 2), 1 đơn `CHECKED_IN` đã qua, đơn `CANCELLED` có `cancelled_at`, `cancelled_by = CUSTOMER`. Tổng đơn sắp tới vẫn < 10. Cập nhật `docs/api/README.md` mô tả dữ liệu thử.
+  - **Giờ tính theo lúc chạy seed** `[Q-QA-07]`: đơn "trong 24 giờ tới" = mốc 30 phút kế tiếp + 2 giờ (giờ VN), như đơn hôm nay của `khach2`; nếu khung đó ngoài giờ mở cửa của cụm mặc định thì dùng cụm mở tới 24:00 ("Đêm Xanh"); vẫn không được thì bỏ qua đơn này và in một dòng cảnh báo. Đơn "huỷ được" ≥ 3 ngày sau lúc chạy. Seed chạy lại 2 lần không nhân đôi (xoá rồi tạo lại đơn tương lai của khách demo như hiện có).
+  - **README** (`docs/api/README.md`) ghi: "Chạy lại `npm run db:seed` trước khi nghiệm thu / chạy Postman" (đơn tương đối theo giờ chạy; Postman huỷ mất đơn "huỷ được").
 
 ```mermaid
 erDiagram
@@ -323,7 +350,7 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
 
 ### 4.1 `/account/bookings` (US-01, US-02, US-03)
 
-**URL** `?tab=upcoming|past|cancelled&page=N` – lọc **mềm** (`features/my-bookings/search-params.ts`, có test): tab sai → `upcoming`; page không phải `^\d+$` hoặc < 1 → 1; đổi tab → về trang 1 (AC-01.2). Đổi tab / trang bằng `window.history.pushState` (nút Back quay lại tab trước; không bắt server render lại `requireArea` – cùng lý do booking 4.8). `meta.page` khác URL (trang vượt quá) → `replaceState` về `meta.page`.
+**URL** `?tab=upcoming|past|cancelled&page=N` – lọc **mềm** (`features/my-bookings/search-params.ts`, có test): tab sai (hoặc là mảng) → `upcoming` **và bỏ luôn `page`** (trang 1) `[Q-QA-03]`, đúng chữ AC-01.2 – `?tab=abc&page=2` → Sắp tới, trang 1; tab thiếu → `upcoming`, `page` vẫn đọc như thường; page không phải `^\d+$` hoặc < 1 → 1; đổi tab → về trang 1 (AC-01.2). Đổi tab / trang bằng `window.history.pushState` (nút Back quay lại tab trước; không bắt server render lại `requireArea` – cùng lý do booking 4.8). `meta.page` khác URL (trang vượt quá) → `replaceState` về `meta.page`.
 
 **Dữ liệu** (`features/my-bookings/api.ts`):
 
@@ -343,7 +370,10 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
   - tab `upcoming`, `PENDING` / `CONFIRMED` mà không `cancellable` → "Đã quá hạn huỷ online (trước giờ chơi 24 giờ)" `[Q19]`;
   - `CANCELLED` có `cancelledAt` → "Đã huỷ lúc 17:05 Thứ Sáu 13/11/2026".
 - `booking-status-badge.tsx` – BR-04 `[Q17]`: `PENDING` "Chờ xác nhận" (vàng, `Clock`), `CONFIRMED` "Đã xác nhận" (xanh lá, `CircleCheck`), `CHECKED_IN` "Đã nhận sân" (xanh dương, `MapPinCheck`), `CANCELLED` "Đã huỷ" (xám, `CircleX`). Luôn có chữ + icon, không chỉ màu; tương phản AA. Bảng nhãn đặt ở `features/my-bookings/status.ts` (bước 8, 9 dùng lại).
-- `cancel-booking-dialog.tsx` – dùng `ConfirmDialog` (thêm prop `cancelLabel`, mặc định "Huỷ" để không vỡ chỗ cũ): tiêu đề "Huỷ đơn #123?", nội dung "Sân 1, CLB Pickleball Sao Mai, 18:00 – 19:00 Thứ Bảy 14/11/2026", nút "Huỷ đơn" (destructive) và "Giữ lại". Focus vào hộp, `Esc` = "Giữ lại" (Radix AlertDialog có sẵn). Đang gửi → nút khoá, chữ "Đang huỷ…", không đóng được (`pending`). Chống bấm 2 lần: `ConfirmDialog` đã khoá theo `pending`; thêm cờ `useRef` như booking `confirm-bar` (AC-03.7).
+- `cancel-booking-dialog.tsx` – dùng `ConfirmDialog` (thêm prop `cancelLabel`, mặc định "Huỷ" để không vỡ chỗ cũ). Chữ chốt `[Q-QA-04]` (tiêu đề ngắn cho 375 px, đủ thông tin ở nội dung; BA sửa AC-03.1 theo):
+  - tiêu đề: `Huỷ đơn #123?`
+  - nội dung: `Sân 1, CLB Pickleball Sao Mai, 18:00 – 19:00 Thứ Bảy 14/11/2026` (`{court.name}, {venue.name}, {formatTimeRange} {formatWeekdayDate}`)
+  - nút: "Huỷ đơn" (destructive) và "Giữ lại". Focus vào hộp, `Esc` = "Giữ lại" (Radix AlertDialog có sẵn). Đang gửi → nút khoá, chữ "Đang huỷ…", không đóng được (`pending`). Chống bấm 2 lần: `ConfirmDialog` đã khoá theo `pending`; thêm cờ `useRef` như booking `confirm-bar` (AC-03.7).
 - `pagination.tsx` – tách `pageItems` (hàm thuần sẵn có trong `features/browse/components/pagination.tsx`) sang `lib/pagination.ts` để dùng chung; component mới nhận `page`, `totalPages`, `onPageChange` (nút, không phải link). Ẩn khi `totalPages ≤ 1`. Browse giữ nguyên component của mình (chỉ đổi import `pageItems`).
 
 **Tự ẩn nút khi hết hạn (AC-03.5):** hook `useServerNow(serverTime)` tính độ lệch `serverTime − Date.now()` lúc nhận dữ liệu và cập nhật mỗi 30 giây; thẻ hiện nút khi `cancellable && serverNow ≤ cancelDeadline`. Chỉ là gợi ý giao diện – máy chủ luôn kiểm lại (BR-06).
@@ -368,6 +398,7 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
   - 204 → `reset()` 3 ô, toast "Đã đổi mật khẩu" (cookie mới do API đặt; không đổi cache).
   - 422 `INVALID_CURRENT_PASSWORD` → `setError("currentPassword")` + xoá trắng ô đó (AC-05.2).
   - 429 → `FormAlert` "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút" (AC-05.4).
+  - 409 `PASSWORD_CHANGE_CONFLICT` `[Q-QA-02]` → `FormAlert` "Mật khẩu vừa được đổi ở nơi khác, vui lòng tải lại trang" kèm nút **"Tải lại trang"** (`window.location.reload()`); **không** đăng xuất, không chuyển `/login`, không xoá cache; `reset()` 3 ô (mật khẩu vừa gõ đã không còn đúng). Sau khi tải lại, trình duyệt dùng cookie hiện có: cookie mới của tab thắng (cùng trình duyệt) → vẫn đăng nhập; tab ở máy khác → request kế tiếp 401 → `/login` như bình thường.
   - 401 → `/login?next=/account` (AC-05.5).
 - **Schema web** `lib/validation/account.ts`: `profileFormSchema`, `changePasswordFormSchema` ghép từ phần export của `lib/validation/auth.ts` (thêm NFC cho họ tên ở cả hai bên). Test parity `account.parity.test.ts` chạy cùng bộ ca với `me.schema.test.ts` (họ tên 1 / 2 / 100 / 101 ký tự, NFD; số `+84 912 345 678`, `091234567`, `""`; mật khẩu thiếu số, 65 ký tự, trùng hiện tại, nhập lại lệch).
 
@@ -380,6 +411,7 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
 | `BOOKING_NOT_CANCELLABLE` | Đơn này không thể huỷ | toast + refetch |
 | `NOT_FOUND` | Không tìm thấy đơn | toast + refetch |
 | `INVALID_CURRENT_PASSWORD` | Mật khẩu hiện tại không đúng | dưới ô mật khẩu hiện tại |
+| `PASSWORD_CHANGE_CONFLICT` | Mật khẩu vừa được đổi ở nơi khác, vui lòng tải lại trang | `FormAlert` form đổi mật khẩu + nút "Tải lại trang"; không đăng xuất |
 | `TOO_MANY_REQUESTS` | Đổi mật khẩu: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút"; nơi khác: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút" | form / hộp huỷ |
 | `BAD_REQUEST` | câu theo ô (auth BR-01, BR-03, BR-04) | dưới ô |
 | `UNAUTHORIZED`, `SESSION_EXPIRED` | – | chuyển `/login?next=…` |
@@ -413,6 +445,9 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
 | Rate limit lưu trong bộ nhớ: khởi động lại API là reset; nhiều instance không chung bộ đếm | Chấp nhận ở bản 1 (một instance trên Railway), giống `loginLimiter` |
 | Lộ đơn của phiên trước trong cache TanStack | Key `["my-bookings", …]` (không bắt đầu bằng `"me"`) nên bị xoá ở `startSession`; đăng xuất `queryClient.clear()` có sẵn |
 | Lộ `passwordHash` / `tokenVersion` qua API hồ sơ | Luôn trả `publicUserSelect`; test response không có 2 khoá này |
+| Đổi mật khẩu song song ở 2 tab làm văng chính phiên vừa đổi thành công | Request thua trả 409 `PASSWORD_CHANGE_CONFLICT`, không xoá cookie (2.5, `[Q-QA-02]`); web báo + nút tải lại, không đăng xuất |
+| Đơn dài > 240 phút "biến mất" khỏi tab Sắp tới (điều kiện thừa) | Bất biến đơn ≤ `MAX_DURATION_MINUTES`; mọi đường tạo đơn qua `assertBookingWindow`, seed tự kiểm (2.2, `[Q-QA-05]`) |
+| Biên 24 giờ lệch giữa giây và mili giây | So `Date` có mili giây ở cả 3 chỗ, không làm tròn (2.2, `[Q-QA-01]`); test 17:59:59.999 / 18:00:00.000 / 18:00:00.001 |
 | Đổi tên `nameSchema` thêm NFC làm lệch test auth cũ | Thêm ca NFD vào test parity; ca cũ toàn NFC nên không đổi kết quả |
 
 ## 6. Danh sách task
@@ -422,23 +457,23 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
 - [ ] BE-2 ADR-0008: `auth.token.ts` ký `tv`; `auth.service.ts` (`login`, `register`) đọc `tokenVersion` (không đưa ra response); `requireAuth` so `tv` (thiếu = 0, sai kiểu → 401); `types/express.d.ts`; sửa test cũ theo 2.6 + test mới (`tv` lệch / sai kiểu / thiếu)
 - [ ] BE-3 `auth.schema.ts`: export `nameSchema` (thêm NFC), `phoneSchema`, `newPasswordSchema`, `requiredPassword`, `confirmSchema`; test NFD cho đăng ký
 - [ ] BE-4 `me.schema.ts` + `me.schema.test.ts` (tab / page: `"abc"`, `"0"`, `"1.5"`, `"1001"` → 400, mặc định; `:id`; hồ sơ; đổi mật khẩu gồm trùng mật khẩu hiện tại, trường lạ bị bỏ)
-- [ ] BE-5 `booking.cancel.rules.ts`: `cancelPolicy`, `classifyCancelFailure` + unit test (biên đúng 24 giờ / thiếu 1 giây / 1 ms, `CHECKED_IN`, đã bắt đầu, đã qua, `PENDING`, `null` → 404, thứ tự ưu tiên khi nhiều điều kiện cùng đúng: `CANCELLED` + đã qua → 409)
-- [ ] BE-6 `lib/pagination.ts` (`clampPage` chuyển từ browse, browse import lại) ; `booking.mine.service.ts` `listMyBookings` (where theo tab + điều kiện thừa, `orderBy` có `id`, `select` 2.2, `meta.serverTime`)
-- [ ] BE-7 `booking.cancel.service.ts` `cancelBooking` (`updateMany` có điều kiện → đọc lại / phân loại); kiểm log Prisma chỉ sinh 1 câu `UPDATE`
-- [ ] BE-8 `me.service.ts` (`updateProfile`, `changePassword` với `updateMany` theo `tokenVersion`); `createRateLimiter` thêm `requestWasSuccessful` + test; `me.rateLimit.ts`
+- [ ] BE-5 `booking.cancel.rules.ts`: `cancelPolicy`, `classifyCancelFailure` + unit test (biên mili giây `[Q-QA-01]`: còn 24 giờ + 1 ms / đúng 24 giờ → huỷ được, thiếu 1 ms / 1 giây → quá hạn, `CHECKED_IN`, đã bắt đầu, đã qua, `PENDING`, `null` → 404, thứ tự ưu tiên khi nhiều điều kiện cùng đúng: `CANCELLED` + đã qua → 409)
+- [ ] BE-6 `lib/pagination.ts` (`clampPage` chuyển từ browse, browse import lại) ; `booking.mine.service.ts` `listMyBookings` (where theo tab + điều kiện thừa dùng `MAX_DURATION_MINUTES` import từ `booking.schema.ts` kèm comment bất biến `[Q-QA-05]`, `orderBy` có `id`, `select` 2.2, `meta.serverTime`)
+- [ ] BE-7 `booking.cancel.service.ts` `cancelBooking` (`updateMany` có điều kiện → đọc lại / phân loại; **không** lọc / join `isActive` của sân, cụm `[Q-QA-06]`); kiểm log Prisma chỉ sinh 1 câu `UPDATE`
+- [ ] BE-8 `me.service.ts` (`updateProfile`, `changePassword` với `updateMany` theo `tokenVersion`, count = 0 → 409 `PASSWORD_CHANGE_CONFLICT` không xoá cookie `[Q-QA-02]`); `createRateLimiter` thêm `requestWasSuccessful` + test; `me.rateLimit.ts`
 - [ ] BE-9 `me.routes.ts` / `me.controller.ts` (`createMeRouter`, `noStore`, thứ tự middleware 2.2–2.5, cookie mới sau đổi mật khẩu), mount `/api/me` trong `app.ts`
-- [ ] BE-10 Test tích hợp `me.bookings.int.test.ts`: 401 / 403 (STAFF, ADMIN); chỉ đơn của mình; 3 tab đúng phân loại (đơn đang diễn ra ở `upcoming`, `CONFIRMED` đã qua ở `past`); sắp xếp + khoá phụ `id`; phân trang 10, trang vượt → trang cuối; response không có `userId`; `cancellable` / `cancelDeadline`. Huỷ: 200 (status, `cancelled_at`, `cancelled_by`), lưới availability thấy ô trống, đặt lại được, hạn mức giảm; 400 / 404 (không tồn tại, của người khác – cùng body) / 409 / 422 × 2 / biên 24 giờ với `now` cố định; đơn không đổi sau mỗi lỗi
-- [ ] BE-11 Test `me.profile.int.test.ts` + `me.password.int.test.ts`: lưu tên NFC / số chuẩn hoá / xoá số; trường lạ bị bỏ; response không có `passwordHash`, `tokenVersion`; đổi mật khẩu → 204 + `Set-Cookie`, cookie mới dùng được, cookie cũ (máy khác) → 401 + xoá cookie, đăng nhập bằng mật khẩu cũ → 401 `INVALID_CREDENTIALS`, mật khẩu mới được; sai mật khẩu hiện tại → 422, không đổi; 429 sau 5 lần sai (limiter nhỏ), lần đúng cũng 429, 400 không bị đếm, 2 tài khoản không chặn nhau
+- [ ] BE-10 Test tích hợp `me.bookings.int.test.ts`: 401 / 403 (STAFF, ADMIN); chỉ đơn của mình; 3 tab đúng phân loại (đơn đang diễn ra ở `upcoming`, đơn 240 phút đang diễn ra ở `upcoming` `[Q-QA-05]`, `CONFIRMED` đã qua ở `past`); sắp xếp + khoá phụ `id`; phân trang 10, trang vượt → trang cuối; response không có `userId`; `cancellable` / `cancelDeadline`. Huỷ: 200 (status, `cancelled_at`, `cancelled_by`), lưới availability thấy ô trống, đặt lại được, hạn mức giảm; huỷ đơn ở cụm / sân `isActive = false` → 200 `[Q-QA-06]`; 400 / 404 (không tồn tại, của người khác – cùng body) / 409 / 422 × 2 / biên 24 giờ tới mili giây với `now` cố định `[Q-QA-01]`; đơn không đổi sau mỗi lỗi
+- [ ] BE-11 Test `me.profile.int.test.ts` + `me.password.int.test.ts`: lưu tên NFC / số chuẩn hoá / xoá số; trường lạ bị bỏ; response không có `passwordHash`, `tokenVersion`; đổi mật khẩu → 204 + `Set-Cookie`, cookie mới dùng được, cookie cũ (máy khác) → 401 + xoá cookie, đăng nhập bằng mật khẩu cũ → 401 `INVALID_CREDENTIALS`, mật khẩu mới được; sai mật khẩu hiện tại → 422, không đổi; `updateMany` count = 0 (giả lập `tokenVersion` đã tăng sau requireAuth) → 409 `PASSWORD_CHANGE_CONFLICT`, không có `Set-Cookie` xoá cookie, mật khẩu không đổi; 429 sau 5 lần sai (limiter nhỏ), lần đúng cũng 429, 400 không bị đếm, 2 tài khoản không chặn nhau
 - [ ] BE-12 Test đồng thời `me.concurrency.int.test.ts` (2.7, 4 ca, có ca tất định, `getDeadlockRetryCount() === 0`) + mutation test bằng tay, ghi kết quả vào design 2.9 (thêm mục khi làm)
-- [ ] BE-13 Seed (mục 3) + `docs/api/README.md`; Postman: 4 route mới + các ca lỗi huỷ / đổi mật khẩu
+- [ ] BE-13 Seed (mục 3: giờ tính theo lúc chạy, fallback cụm "Đêm Xanh", tự kiểm đơn ≤ 240 phút) + `docs/api/README.md` (dữ liệu thử + "chạy lại `npm run db:seed` trước khi nghiệm thu") `[Q-QA-07]`; Postman: 4 route mới + các ca lỗi huỷ / đổi mật khẩu; request huỷ **lấy id động** từ request "Đơn của tôi" chạy trước (test script lưu `pm.collectionVariables.set("cancellableBookingId", …)` = đơn đầu tiên có `cancellable: true`; "quá hạn" = đơn tab `upcoming` có `cancellable: false`), không ghi cứng id
 
 ### Frontend
 - [ ] FE-1 `lib/format.ts` `formatDeadline` + test `TZ`; `lib/pagination.ts` (`pageItems` chuyển từ browse); `lib/validation/auth.ts` export + NFC; `lib/validation/account.ts` + `account.parity.test.ts`
-- [ ] FE-2 `features/my-bookings`: `types.ts`, `search-params.ts` (lọc mềm), `status.ts` (nhãn BR-04), `errors.ts` (bảng 4.3) + test
+- [ ] FE-2 `features/my-bookings`: `types.ts`, `search-params.ts` (lọc mềm; tab sai → bỏ `page` `[Q-QA-03]`), `status.ts` (nhãn BR-04), `errors.ts` (bảng 4.3) + test
 - [ ] FE-3 `api.ts`: `useMyBookings` (key `["my-bookings", tab, page]`, `keepPreviousData`), `useCancelBooking` (invalidate danh sách + `availabilityKey`)
 - [ ] FE-4 `app/account/bookings/page.tsx` thay `ComingSoon`; `my-bookings-page` (tab `pushState`, 4 trạng thái, skeleton, rỗng theo tab), `pagination`
-- [ ] FE-5 `booking-card`, `booking-status-badge`, `use-server-now`; `ConfirmDialog` thêm `cancelLabel`; `cancel-booking-dialog` (chống bấm 2 lần, xử lý lỗi 4.1) + test component
-- [ ] FE-6 `/account`: `profile-page`, `profile-form` (RHF, `isDirty`, cập nhật `["me"]`), `change-password-form` (422 / 429 / 204), `app/account/error.tsx`
+- [ ] FE-5 `booking-card`, `booking-status-badge`, `use-server-now`; `ConfirmDialog` thêm `cancelLabel`; `cancel-booking-dialog` (chữ chốt `[Q-QA-04]`, chống bấm 2 lần, xử lý lỗi 4.1) + test component (kiểm đúng tiêu đề / nội dung)
+- [ ] FE-6 `/account`: `profile-page`, `profile-form` (RHF, `isDirty`, cập nhật `["me"]`), `change-password-form` (422 / 429 / 204 / 409 `PASSWORD_CHANGE_CONFLICT` → `FormAlert` + nút "Tải lại trang", không đăng xuất `[Q-QA-02]`) + test component nhánh 409, `app/account/error.tsx`
 - [ ] FE-7 Kiểm 375 px (tab cuộn ngang, thẻ không tràn), vùng chạm 44 px, bàn phím (tab, hộp huỷ, `Esc`), `label` cho mọi ô, một `h1` mỗi trang, menu "Hồ sơ" ở `/staff`, `/admin`, `robots.ts` chặn `/account`; `npm run lint`, `npm run typecheck`, `npm run build`, test web
 
 ## 7. Quyết định kiến trúc
@@ -464,3 +499,15 @@ Mỗi câu kèm đề xuất; không có ý kiến khác thì làm theo đề xu
 - [ ] **TL-11 – Rate limit đổi mật khẩu chỉ đếm 422 `INVALID_CURRENT_PASSWORD`**, theo tài khoản, lưu trong bộ nhớ (reset khi khởi động lại). Đề xuất đồng ý (giống `loginLimiter`).
 - [ ] **TL-12 – Hai định nghĩa "sắp tới" khác nhau:** tab "Sắp tới" gồm đơn đang diễn ra (`endAt > now`, Q4), còn giới hạn 10 đơn đếm `startAt > now` (booking TL-3). Khách đang chơi thấy đơn ở tab "Sắp tới" nhưng đơn đó không tính vào hạn mức. Đề xuất chấp nhận, ghi chú cho QA.
 - [ ] **TL-13 – Đổi mật khẩu không gửi email báo** (để bước 12) và không có nút "Đăng xuất mọi thiết bị" riêng (đổi mật khẩu đã làm việc đó). Đề xuất chấp nhận ở bản 1.
+
+### 8.1 Câu hỏi QA đã chốt (2026-11-13, `test-cases.md` Q-QA-01..07)
+
+| Mã | Chốt | Chỗ sửa trong thiết kế |
+| --- | --- | --- |
+| Q-QA-01 | Biên 24 giờ so tới **mili giây**: huỷ được khi `now ≤ startAt − 24 giờ` | 2.2, BE-5, BE-10 |
+| Q-QA-02 | **Phương án chặt**: đổi mật khẩu song song, request thua → 409 `PASSWORD_CHANGE_CONFLICT`, không xoá cookie; web báo + nút "Tải lại trang", không đăng xuất | 2.5, 2.7 ca 4, 4.2, 4.3, ADR-0008, BE-8, BE-11, FE-6 |
+| Q-QA-03 | Tab sai trên URL → Sắp tới **và bỏ `page`** (trang 1) | 4.1, FE-2 |
+| Q-QA-04 | Hộp xác nhận: tiêu đề "Huỷ đơn #123?", nội dung "Sân 1, CLB …, 18:00 – 19:00 Thứ Bảy 14/11/2026" | 4.1, FE-5 |
+| Q-QA-05 | Bất biến **mọi đơn ≤ 240 phút**, dùng hằng số chung `MAX_DURATION_MINUTES` (đã có trong `booking.schema.ts`) | 2.2, BE-6, BE-10, BE-13 |
+| Q-QA-06 | Huỷ đơn ở cụm / sân ngừng hoạt động **được** (query huỷ không lọc `isActive`) | 2.3, BE-7, BE-10 |
+| Q-QA-07 | Seed tính giờ theo lúc chạy; Postman lấy id từ danh sách; README ghi chạy lại seed trước nghiệm thu | 3, BE-13 |
