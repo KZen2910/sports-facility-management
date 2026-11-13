@@ -1,0 +1,27 @@
+# ADR-0008: Vô hiệu phiên JWT bằng `token_version` khi đổi mật khẩu
+
+- **Ngày:** 2026-11-13
+- **Trạng thái:** Chấp nhận (2026-11-13, duyệt cùng `docs/features/my-account/design.md`)
+
+## Bối cảnh
+ADR-0002 chọn JWT trong cookie httpOnly, không có bảng phiên; `requireAuth` đã đọc dòng `users` theo `sub` ở mỗi request. Bước 6 (`my-account`, BR-12, Q12) yêu cầu: đổi mật khẩu thì **phiên đang dùng vẫn đăng nhập**, còn **mọi phiên khác** (trình duyệt / máy khác) bị từ chối ở request kế tiếp. JWT tự nó không thu hồi được trước `exp` (7 ngày), nên cần một giá trị trên `users` để so.
+
+## Các phương án
+1. **`users.password_changed_at` + so `iat` của JWT**: dễ hiểu ("token cấp trước lúc đổi mật khẩu thì hỏng"). Nhược: `iat` chỉ chính xác tới **giây**. Token mới cấp trong cùng giây đổi mật khẩu và token cũ cấp trong cùng giây đó có cùng `iat` → phải chọn từ chối nhầm token mới (`iat ≤ changedAt`) hoặc lọt token cũ (`iat < changedAt`), hoặc cộng / làm tròn giây – khó giải thích, phụ thuộc đồng hồ máy chủ.
+2. **`users.token_version INT` + claim `tv` trong JWT**: đổi mật khẩu tăng 1; `requireAuth` so bằng nhau. Không phụ thuộc thời gian; dùng lại được cho "đăng xuất mọi thiết bị", khoá tài khoản sau này. Nhược: thêm một claim, `signAccessToken` cần thêm tham số.
+3. **Bảng phiên / danh sách token bị thu hồi**: chính xác từng phiên. Nhược: thêm bảng, dọn dữ liệu hết hạn – vượt phạm vi bản 1 (ADR-0002 đã loại).
+4. **Không đăng xuất phiên khác**: đơn giản nhất, nhưng mất ý nghĩa bảo mật của việc đổi mật khẩu khi nghi bị lộ.
+
+## Quyết định
+Chọn **phương án 2** (đúng hướng ADR-0002 đã ghi cho bản sau).
+
+- Cột `users.token_version INT NOT NULL DEFAULT 0`. JWT payload `{ role, tv }` (+ `sub`, `exp` như cũ).
+- `requireAuth`: vẫn **một** câu `findUnique` theo id, thêm cột `tokenVersion`; `tv` khác DB → 401 `SESSION_EXPIRED` (errorHandler xoá cookie). Token **không có** `tv` coi như `0` (phiên đang mở lúc deploy và token test tự ký vẫn hợp lệ cho tới lần đổi mật khẩu đầu tiên); `tv` sai kiểu → 401.
+- Đổi mật khẩu: `UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ? AND token_version = ?` (giá trị của phiên đang gọi). 0 dòng → phiên này đã bị một lần đổi khác vô hiệu → 401. Thành công → controller đặt cookie mới ký với `tv` mới.
+
+## Hệ quả
+- Một migration thêm cột; không thêm truy vấn mỗi request.
+- `signAccessToken` bắt buộc `tokenVersion`; `login` / `register` đọc cột này (không trả ra response). Test gọi `signAccessToken` phải truyền `tokenVersion: 0`.
+- Đổi mật khẩu đăng xuất **mọi trình duyệt khác**; các tab cùng trình duyệt dùng chung cookie nên vẫn đăng nhập.
+- Bản sau: "đăng xuất mọi thiết bị", Quản lý khoá tài khoản nhân viên, quên mật khẩu (đặt lại) chỉ cần tăng `token_version`.
+- Đổi vai trò vẫn có hiệu lực ngay (vai trò đọc từ DB như ADR-0002), không cần tăng phiên bản.
