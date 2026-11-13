@@ -189,6 +189,15 @@ describe("booking TC-126 định dạng đặt sân", () => {
     expect(minutesToHhmm(0)).toBe("00:00");
   });
 
+  it("minutesToHhmm: bản duy nhất, dùng chung cho đặt sân và bảng giá (review Nên sửa 6)", () => {
+    expect(minutesToHhmm(1440)).toBe("24:00");
+    expect(minutesToHhmm(1410)).toBe("23:30");
+    expect(minutesToHhmm(1050)).toBe("17:30");
+    expect(minutesToHhmm(30)).toBe("00:30");
+    // Quá 24:00 (cộng thời lượng qua nửa đêm) quay vòng, chỉ đúng 1440 là "24:00"
+    expect(minutesToHhmm(1470)).toBe("00:30");
+  });
+
   it("formatDuration và ngày sai", () => {
     expect(formatDuration(60)).toBe("1 giờ");
     expect(formatDuration(90)).toBe("1 giờ 30");

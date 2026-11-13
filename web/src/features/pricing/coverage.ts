@@ -2,9 +2,9 @@ import {
   END_TIME_PATTERN,
   START_TIME_PATTERN,
   hhmmToMinutes,
-  minutesToHhmm,
   type Slot,
 } from "@/lib/validation/pricing";
+import { minutesToHhmm } from "@/lib/format";
 
 // Khoảng chưa có giá (BR-09) để xem trước trong dialog sửa ngày. Bảng giá đã lưu dùng `gaps` do
 // API trả sẵn (TL-2); hàm này là bản web của findGaps (api/src/modules/pricing/pricing.calc.ts),

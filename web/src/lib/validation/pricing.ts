@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { minutesToHhmm } from "../format";
 import { COMMON_MESSAGES, MAX_INT_ID } from "./venues";
 
 // Schema bảng giá. Cùng quy tắc và cùng câu thông báo với api/src/modules/pricing/pricing.schema.ts
@@ -53,10 +54,6 @@ export const hhmmToMinutes = (hhmm: string): number => {
   const [hour, minute] = hhmm.split(":").map(Number);
   return hour * 60 + minute;
 };
-
-/** 1440 → "24:00", 1050 → "17:30". */
-export const minutesToHhmm = (minutes: number): string =>
-  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 /** "06:00 – 17:00" để ghép câu lỗi và hiển thị khung. */
 export const formatRange = (start: number, end: number): string =>
