@@ -996,6 +996,649 @@
       ]
     },
     {
+      "name": "Khách – Tài khoản",
+      "description": "Đơn của tôi, huỷ đơn, hồ sơ, đổi mật khẩu (my-account). Chạy từ trên xuống ngay sau `cd api && npm run db:seed`: các request lấy mã đơn động từ danh sách (cancellableBookingId, lateBookingId, checkedInBookingId, otherBookingId), không ghi cứng id. Huỷ đơn làm mất đơn \"huỷ được\" của seed – chạy lại seed trước khi chạy lại thư mục. Cuối thư mục mật khẩu demo vẫn là Demo@12345. Xem docs/api/README.md.",
+      "item": [
+        {
+          "name": "Đăng nhập khach2 (lấy đơn của người khác)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đăng nhập khach2@demo.local để lấy mã một đơn của khách khác (dùng ở request 404).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"khach2@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn của khach2 → lưu otherBookingId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings?tab=upcoming",
+            "description": "Lưu id đơn đầu tiên của khach2 vào biến otherBookingId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const first = pm.response.json().data[0];",
+                  "pm.test('khach2 có đơn sắp tới (chạy lại npm run db:seed nếu không có)', () => pm.expect(first).to.be.an('object'));",
+                  "if (first) pm.collectionVariables.set('otherBookingId', String(first.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập khách",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đăng nhập customer@demo.local (cookie mới thay cookie khach2).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn của tôi – Sắp tới",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings?tab=upcoming&page=1",
+            "description": "Cần đăng nhập CUSTOMER. tab = upcoming | past | cancelled (mặc định upcoming), page ≥ 1 (10 đơn / trang, vượt số trang → trang cuối). Chỉ đơn của người đang đăng nhập.\n\n200: { data: [ { id, startAt, endAt, totalPrice, status, cancelledAt, cancellable, cancelDeadline, court { id, name, sport }, venue { id, slug, name, address, isActive } } ], meta: { tab, page, pageSize, total, totalPages, serverTime } }.\n\nLỗi: 400 (tab / page sai); 401; 403 (Nhân viên / Quản lý).\n\nTest script lưu cancellableBookingId (đơn đầu tiên có cancellable: true) và lateBookingId (đơn sắp tới có cancellable: false – trong 24 giờ tới). Seed tạo các đơn này theo giờ chạy: chạy lại `npm run db:seed` trước khi chạy thư mục này."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const data = pm.response.json().data;",
+                  "const ok = data.find((b) => b.cancellable === true);",
+                  "const late = data.find((b) => b.cancellable === false && (b.status === 'CONFIRMED' || b.status === 'PENDING'));",
+                  "pm.test('Có đơn huỷ được (chạy lại npm run db:seed nếu không có)', () => pm.expect(ok).to.be.an('object'));",
+                  "if (ok) pm.collectionVariables.set('cancellableBookingId', String(ok.id));",
+                  "if (late) pm.collectionVariables.set('lateBookingId', String(late.id));",
+                  "pm.test('Không lộ userId', () => pm.expect(pm.response.text()).to.not.include('userId'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn của tôi – Đã qua (trang 2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings?tab=past&page=2",
+            "description": "Seed có 12 đơn đã qua → trang 2 có 2 đơn. Lưu checkedInBookingId nếu có đơn CHECKED_IN ở trang này (nếu không, request trang 1 bên dưới sẽ lưu)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const m = pm.response.json().meta;",
+                  "pm.test('meta.tab = past', () => pm.expect(m.tab).to.eql('past'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn của tôi – Đã qua (trang 1) → lưu checkedInBookingId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings?tab=past",
+            "description": "Lưu id đơn CHECKED_IN đầu tiên vào biến checkedInBookingId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const ci = pm.response.json().data.find((b) => b.status === 'CHECKED_IN');",
+                  "pm.test('Có đơn CHECKED_IN', () => pm.expect(ci).to.be.an('object'));",
+                  "if (ci) pm.collectionVariables.set('checkedInBookingId', String(ci.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn của tôi – Đã huỷ",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings?tab=cancelled",
+            "description": "Sắp theo giờ bắt đầu giảm dần."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tab sai → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings?tab=abc",
+            "description": "400 BAD_REQUEST, details[0].field = tab."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ đơn",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{cancellableBookingId}}/cancel",
+            "description": "Cần đăng nhập CUSTOMER. Không có body. Huỷ được khi đơn PENDING / CONFIRMED và còn ≥ 24 giờ trước giờ chơi (so tới mili giây).\n\n200: { data: <đơn như danh sách>, status CANCELLED, cancellable false, cancelDeadline null, cancelledAt }.\n\nLỗi: 400 (:id sai); 401; 403; 404 NOT_FOUND (không có / của người khác); 409 BOOKING_ALREADY_CANCELLED; 422 BOOKING_NOT_CANCELLABLE (đã nhận sân / đã bắt đầu) / CANCEL_DEADLINE_PASSED (còn < 24 giờ); 503 SERVER_BUSY."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Đơn đã huỷ', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.status).to.eql('CANCELLED');",
+                  "  pm.expect(d.cancellable).to.eql(false);",
+                  "  pm.expect(d.cancelDeadline).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ lại → 409 BOOKING_ALREADY_CANCELLED",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{cancellableBookingId}}/cancel",
+            "description": "Gửi lại cùng đơn vừa huỷ."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BOOKING_ALREADY_CANCELLED', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BOOKING_ALREADY_CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn trong 24 giờ → 422 CANCEL_DEADLINE_PASSED",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{lateBookingId}}/cancel",
+            "description": "Đơn seed bắt đầu khoảng 2 giờ sau lúc chạy seed. Seed bỏ đơn này nếu lúc đó ngoài giờ mở cửa (xem log seed)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = CANCEL_DEADLINE_PASSED', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('CANCEL_DEADLINE_PASSED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn đã nhận sân → 422 BOOKING_NOT_CANCELLABLE",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{checkedInBookingId}}/cancel",
+            "description": "Đơn CHECKED_IN đã qua."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BOOKING_NOT_CANCELLABLE', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BOOKING_NOT_CANCELLABLE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn của khách khác → 404",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{otherBookingId}}/cancel",
+            "description": "Đơn của khach2: trả 404 giống hệt đơn không tồn tại (không lộ mã đơn nào có thật)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+                  "});",
+                  "pm.test('Câu báo', () => pm.expect(pm.response.json().error.message).to.eql('Không tìm thấy đơn'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mã đơn sai → 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/abc/cancel",
+            "description": "400 BAD_REQUEST \"Mã không hợp lệ\"."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sửa hồ sơ",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me",
+            "description": "Cần đăng nhập (mọi vai trò). Thay cả họ tên và số điện thoại: phone thiếu / null / \"\" → xoá số; \"+84 …\" được chuẩn hoá về 0xxxxxxxxx. Trường khác (email, role…) bị bỏ.\n\n200: { data: { id, name, email, phone, role } }. Lỗi: 400 (details theo ô); 401.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Khách hàng Demo\",\n  \"phone\": \"+84 900 000 000\",\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Số đã chuẩn hoá', () => pm.expect(pm.response.json().data.phone).to.eql('0900000000'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đổi mật khẩu – sai mật khẩu hiện tại → 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/password",
+            "description": "422 INVALID_CURRENT_PASSWORD (không phải 401 – web không bị đăng xuất). 5 lần sai / 15 phút / tài khoản → 429 kể cả khi nhập đúng.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Sai@12345\",\n  \"newPassword\": \"Demo@12346\",\n  \"confirmPassword\": \"Demo@12346\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = INVALID_CURRENT_PASSWORD', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('INVALID_CURRENT_PASSWORD');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đổi mật khẩu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/password",
+            "description": "Cần đăng nhập (mọi vai trò). 204 không body + cookie mới (phiên này vẫn đăng nhập); mọi phiên khác (trình duyệt / máy khác) bị 401 SESSION_EXPIRED ở request kế tiếp.\n\nLỗi: 400 (mật khẩu mới sai quy tắc / nhập lại lệch / trùng mật khẩu hiện tại); 401; 409 PASSWORD_CHANGE_CONFLICT (vừa đổi ở nơi khác – không xoá cookie); 422 INVALID_CURRENT_PASSWORD; 429.\n\nRequest kế tiếp đổi lại Demo@12345.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Demo@12345\",\n  \"newPassword\": \"Demo@12346\",\n  \"confirmPassword\": \"Demo@12346\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Có cookie mới', () => pm.expect(pm.cookies.has('access_token')).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đổi lại mật khẩu demo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/password",
+            "description": "Trả mật khẩu về Demo@12345 để tài khoản demo dùng tiếp được.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Demo@12346\",\n  \"newPassword\": \"Demo@12345\",\n  \"confirmPassword\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập nhân viên",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Thử vai trò STAFF.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nhân viên xem Đơn của tôi → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings",
+            "description": "Chỉ khách hàng có đơn đặt sân."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nhân viên sửa hồ sơ",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me",
+            "description": "Mọi vai trò sửa được hồ sơ của mình.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nhân viên Demo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Admin – Cụm sân / Sân con / Môn",
       "description": "API quản trị (bước 2, docs/features/venues/design.md mục 2). Đăng nhập admin@demo.local (Xác thực → Đăng nhập, sửa email) trước. Chạy theo thứ tự: Thêm môn → Thêm cụm sân → Thêm sân con lưu id vào biến adminSportId / adminVenueId / adminCourtId của collection. Không có route xoá (BR-07): chỉ ngừng hoạt động / mở lại.",
       "item": [
@@ -1743,6 +2386,22 @@
     },
     {
       "key": "bkQuotedPrice",
+      "value": ""
+    },
+    {
+      "key": "cancellableBookingId",
+      "value": ""
+    },
+    {
+      "key": "lateBookingId",
+      "value": ""
+    },
+    {
+      "key": "checkedInBookingId",
+      "value": ""
+    },
+    {
+      "key": "otherBookingId",
       "value": ""
     }
   ]

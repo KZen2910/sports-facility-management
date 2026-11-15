@@ -54,7 +54,7 @@ Sau khi chạy `cd api && npm run db:seed`. **Chỉ dùng cho dev / demo**, khô
 | Nhân viên | `staff@demo.local` | `Demo@12345` | `/staff` |
 | Khách hàng | `customer@demo.local` | `Demo@12345` | `/` |
 
-Mỗi lần chạy seed, đơn **sắp tới** của `customer@demo.local` bị xoá và tạo lại đúng 2 đơn mẫu (đơn đã qua giữ nguyên), nên khách demo không chạm giới hạn 10 đơn sắp tới khi thử hoặc nghiệm thu. Chi tiết: `docs/api/README.md`.
+Mỗi lần chạy seed, **mọi đơn** của `customer@demo.local` bị xoá và tạo lại theo giờ chạy (đơn huỷ được, đơn trong 24 giờ tới, 12 đơn đã qua, đơn đã huỷ), nên khách demo không chạm giới hạn 10 đơn sắp tới và thử được đủ trường hợp của **Đơn của tôi**. **Chạy lại `cd api && npm run db:seed` trước khi nghiệm thu hoặc chạy Postman.** Chi tiết: `docs/api/README.md`.
 
 ### Chạy test API
 

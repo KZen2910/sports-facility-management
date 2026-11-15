@@ -13,10 +13,20 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 | --- | --- |
 | `admin@demo.local` | Quản lý |
 | `staff@demo.local` | Nhân viên |
-| `customer@demo.local` | Khách hàng (đơn tương lai làm mới mỗi lần seed) |
+| `customer@demo.local` | Khách hàng (mọi đơn làm mới theo giờ chạy seed) |
 | `khach2@demo.local` | Khách hàng (đơn mẫu cho lưới giờ trống) |
 
-Đơn **tương lai** của `customer@demo.local` được xoá và tạo lại mỗi lần seed (gồm cả đơn tạo khi chạy thử Postman / nghiệm thu), để khách demo không chạm giới hạn 10 đơn sắp tới (`BOOKING_LIMIT_REACHED`): còn đúng 2 đơn mẫu, ngày mai `18:00–19:30` ở **Sân 1 – CLB Pickleball Sao Mai** (đã xác nhận) và +3 ngày `19:00–20:00` ở **Sân bóng 1 – Sân thể thao Ánh Dương** (chờ xác nhận); giá theo bảng giá seed; khung nào đã có khách khác đặt thì bỏ. Đơn đã qua giữ nguyên. Chạy thư mục **Khách – Đặt sân** nhiều lần mà gặp `BOOKING_LIMIT_REACHED` → chạy lại `npm run db:seed`.
+> **Chạy lại `cd api && npm run db:seed` trước khi nghiệm thu / chạy Postman.** Đơn mẫu của `customer@demo.local` tính theo giờ chạy seed (đơn "trong 24 giờ tới" sẽ thành đơn đã qua nếu để lâu), và Postman huỷ mất đơn "huỷ được".
+
+**Mọi đơn** của `customer@demo.local` được xoá và tạo lại theo giờ chạy mỗi lần seed (gồm cả đơn tạo khi chạy thử Postman / nghiệm thu; chạy lại không nhân đôi), để thử đủ trường hợp của **Đơn của tôi** mà không chạm giới hạn 10 đơn sắp tới (`BOOKING_LIMIT_REACHED`). Giá theo bảng giá seed; khung đã có khách khác đặt thì bỏ. Mọi đơn seed dài ≤ 240 phút (seed tự kiểm).
+
+| Tab | Đơn | Dùng để thử |
+| --- | --- | --- |
+| Sắp tới | Ngày mai `18:00–19:30`, **Sân 1 – CLB Pickleball Sao Mai**, đã xác nhận | huỷ được hay không tuỳ giờ chạy seed (trước / sau 18:00) |
+| Sắp tới | +3 ngày `19:00–20:00`, **Sân bóng 1 – Sân thể thao Ánh Dương**, chờ xác nhận | **huỷ được** (`200`) |
+| Sắp tới | Mốc 30 phút kế tiếp sau giờ chạy seed + 2 giờ, dài 60 phút, **Sân 2 – CLB Pickleball Sao Mai** (ngoài giờ mở cửa thì dùng **Sân cầu lông 1 – Đêm Xanh**, mở tới 24:00; vẫn không được thì bỏ và in cảnh báo) | trong 24 giờ tới → `422 CANCEL_DEADLINE_PASSED` |
+| Đã qua | 12 đơn `07:00–08:00` của 12 ngày trước, **Sân 1 – Sao Mai** (đơn hôm qua là `CHECKED_IN`, còn lại đã xác nhận) | phân trang (trang 2 có 2 đơn), `422 BOOKING_NOT_CANCELLABLE` |
+| Đã huỷ | +5 ngày `18:00–19:00`, **Sân 1 – Sao Mai**, `cancelled_at` = giờ chạy seed − 1 giờ, `cancelled_by = CUSTOMER` | dòng "Đã huỷ lúc …" |
 
 Đơn **tương lai** của `khach2@demo.local` cũng được xoá và tạo lại theo ngày chạy mỗi lần seed (đơn của `admin`, `staff` và khách khác không đổi): hôm nay ở **Sân 1 – CLB Pickleball Sao Mai** (bắt đầu ở mốc 30 phút kế tiếp sau giờ chạy seed + 2 giờ, dài 60 phút; bỏ qua nếu vượt giờ đóng cửa), và ở **Sân cầu lông 1 – Nhà thi đấu Bình Minh**: ngày mai `18:00–19:30` (đã xác nhận), ngày mai `20:00–21:00` (đã huỷ), +5 ngày `19:00–20:00` (chờ xác nhận), +12 ngày `07:00–08:00` (đã xác nhận).
 
@@ -33,6 +43,13 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 - **Đặt sân một lần** gửi `expectedPrice` = tổng ở **Báo giá**; đơn mới có trạng thái `CONFIRMED`. Gửi lại y hệt → `409 ALREADY_BOOKED` kèm đơn đã có; giá khác giá server tính → `409 PRICE_CHANGED` kèm `details.totalPrice`, `details.breakdown`.
 - Dữ liệu seed để thử: **Sân cầu lông Đêm Xanh** (`san-cau-long-dem-xanh`, mở `06:00–24:00`): `23:00–24:00` đặt được, `23:30–00:30` → `422 OUTSIDE_OPENING_HOURS`; **Nhà thi đấu Bình Minh – Sân cầu lông 2** `11:00–12:00` → `422 NO_PRICE_RULE`; **Sân cầu lông 2 – Sân thể thao Ánh Dương** (ngừng) → `422 COURT_UNAVAILABLE` (biến `bkInactiveCourtId` mặc định `0`: pre-request tự dò mã sân ngừng bằng **Báo giá**; không dò được thì đặt tay).
 - Quy tắc: `startAt` / `endAt` là ISO 8601 **có múi giờ**, theo mốc 30 phút, dài 1–4 giờ, bắt đầu sau hiện tại và trong 14 ngày tới (giờ VN), nằm trọn giờ mở cửa; mỗi khách tối đa 10 đơn sắp tới (`422 BOOKING_LIMIT_REACHED`); rate limit 20 request / 15 phút / tài khoản (`429`).
+
+## Thư mục Khách – Tài khoản
+- Đơn của tôi, huỷ đơn, hồ sơ, đổi mật khẩu (`/api/me`). Mọi response `Cache-Control: no-store`. **Chạy lại `npm run db:seed` ngay trước khi chạy thư mục** (xem trên).
+- Chạy từ trên xuống: đăng nhập `khach2` để lưu `otherBookingId` (đơn của khách khác → `404`), rồi đăng nhập `customer`. Request **Đơn của tôi** lưu mã đơn **động** vào biến collection: `cancellableBookingId` (đơn đầu tiên `cancellable: true`), `lateBookingId` (đơn sắp tới `cancellable: false`), `checkedInBookingId` (đơn `CHECKED_IN` ở tab Đã qua) – không ghi cứng id.
+- `GET /api/me/bookings?tab=upcoming|past|cancelled&page=` – chỉ `CUSTOMER` (nhân viên / quản lý → `403`), 10 đơn / trang, trang vượt → trang cuối; mỗi đơn có `cancellable`, `cancelDeadline` (= giờ chơi − 24 giờ), `meta.serverTime`.
+- `POST /api/me/bookings/:id/cancel` – không body. `200` đơn đã huỷ; `404` (không có / của người khác); `409 BOOKING_ALREADY_CANCELLED`; `422 BOOKING_NOT_CANCELLABLE` / `CANCEL_DEADLINE_PASSED`. Biên 24 giờ so tới mili giây.
+- `PATCH /api/me` – mọi vai trò, `{ name, phone }` (thiếu `phone` = xoá số). `POST /api/me/password` – `{ currentPassword, newPassword, confirmPassword }` → `204` + cookie mới, phiên khác bị `401`; sai mật khẩu hiện tại `422 INVALID_CURRENT_PASSWORD` (5 lần / 15 phút / tài khoản → `429`); đổi song song ở nơi khác `409 PASSWORD_CHANGE_CONFLICT`. Thư mục đổi sang `Demo@12346` rồi **đổi lại `Demo@12345`**; nếu chạy dở giữa chừng, chạy lại seed để đặt lại mật khẩu demo.
 
 ## Thư mục Admin – Cụm sân / Sân con / Môn
 - Đăng nhập `admin@demo.local` trước (sửa email trong request **Xác thực → Đăng nhập**).
