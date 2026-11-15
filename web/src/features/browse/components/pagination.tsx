@@ -1,22 +1,11 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { pageItems } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { venuesHref, type VenueSearch } from "../search-params";
 import { SearchLink } from "./search-transition";
 
 // Phân trang /venues bằng link thật (Google đọc được, Q11): giữ bộ lọc, trang hiện tại
 // aria-current="page". Bấm thường thì chuyển trang trong transition (skeleton, BUG-02). Trang đầu / cuối: "Trang trước" / "Trang sau" là chữ không bấm được.
-
-/** Các trang hiển thị: luôn có 1 và cuối, quanh trang hiện tại ±1; "…" khi bị ngắt quãng. */
-export function pageItems(current: number, total: number): Array<number | "gap"> {
-  const pages = new Set([1, total, current - 1, current, current + 1]);
-  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
-  const items: Array<number | "gap"> = [];
-  sorted.forEach((page, i) => {
-    if (i > 0 && page - sorted[i - 1] > 1) items.push("gap");
-    items.push(page);
-  });
-  return items;
-}
 
 const itemClass =
   "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-3 text-sm lg:min-h-9 lg:min-w-9";

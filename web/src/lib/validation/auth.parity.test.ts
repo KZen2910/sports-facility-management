@@ -58,6 +58,8 @@ const REGISTER_CASES: Array<[string, Record<string, unknown>]> = [
   ["TC-012 name rỗng", { ...valid, name: "" }],
   ["TC-013 name 2", { ...valid, name: "An" }],
   ["TC-013 name 100", { ...valid, name: "ệ".repeat(100) }],
+  ["my-account TL-6 name NFD 100 ký tự", { ...valid, name: "ệ".repeat(100).normalize("NFD") }],
+  ["my-account TL-6 name NFD 101 ký tự", { ...valid, name: "ệ".repeat(101).normalize("NFD") }],
   ["TC-013 name 101", { ...valid, name: "a".repeat(101) }],
   ["TC-014 name số", { ...valid, name: 123 }],
   ["TC-014 name null", { ...valid, name: null }],

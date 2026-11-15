@@ -195,3 +195,16 @@ export function formatDuration(minutes: number): string {
   if (hours === 0) return `${rest} phút`;
   return rest === 0 ? `${hours} giờ` : `${hours} giờ ${rest}`;
 }
+
+// --- Đơn của tôi (design my-account 4.4) -----------------------------------------------------
+
+/**
+ * Thời điểm (ISO UTC) → "18:00 Thứ Sáu 13/11/2026" theo giờ Việt Nam: hạn huỷ đơn, "Đã huỷ lúc …".
+ * Ngày lấy theo giờ VN rồi mới tính thứ, nên 17:00Z (00:00 VN hôm sau) → "00:00 Thứ Bảy 14/11/2026".
+ */
+export function formatDeadline(input: DateInput): string {
+  const date = toDate(input);
+  if (!date) return EMPTY_VALUE;
+  const { day, month, year, hour, minute } = vnParts(date);
+  return `${hour}:${minute} ${formatWeekdayDate(`${year}-${month}-${day}`)}`;
+}

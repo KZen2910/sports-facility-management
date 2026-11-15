@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   EMPTY_VALUE,
   formatDate,
+  formatDeadline,
   formatDateString,
   formatDayMonthString,
   formatDuration,
@@ -204,5 +205,30 @@ describe("booking TC-126 định dạng đặt sân", () => {
     expect(formatDuration(240)).toBe("4 giờ");
     expect(formatWeekdayDate("2026-02-30")).toBe(EMPTY_VALUE);
     expect(formatWeekdayDate("12/11/2026")).toBe(EMPTY_VALUE);
+  });
+});
+
+// my-account TC-113: hạn huỷ, "Đã huỷ lúc …" theo giờ VN, không đổi theo múi giờ máy.
+describe("formatDeadline (my-account 4.4)", () => {
+  afterAll(() => {
+    if (ORIGINAL_TZ === undefined) delete process.env.TZ;
+    else process.env.TZ = ORIGINAL_TZ;
+  });
+
+  it.each(["UTC", "America/New_York", "Asia/Ho_Chi_Minh"])("không đổi theo TZ=%s", (tz) => {
+    process.env.TZ = tz;
+    expect(formatDeadline("2026-11-13T11:00:00.000Z")).toBe("18:00 Thứ Sáu 13/11/2026");
+    // 17:00Z = 00:00 VN ngày hôm sau: ngày và thứ theo VN
+    expect(formatDeadline("2026-11-13T17:00:00.000Z")).toBe("00:00 Thứ Bảy 14/11/2026");
+    expect(formatDeadline("2026-11-14T17:30:00.000Z")).toBe("00:30 Chủ nhật 15/11/2026");
+    expect(formatTimeRange("2026-11-14T16:00:00.000Z", "2026-11-14T17:00:00.000Z")).toBe(
+      "23:00 – 24:00",
+    );
+    expect(formatWeekdayDate("2026-11-14")).toBe("Thứ Bảy 14/11/2026");
+    expect(formatWeekdayDate("2026-11-15")).toBe("Chủ nhật 15/11/2026");
+  });
+
+  it("giá trị sai → —", () => {
+    expect(formatDeadline("abc")).toBe(EMPTY_VALUE);
   });
 });
