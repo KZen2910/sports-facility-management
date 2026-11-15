@@ -267,6 +267,27 @@ app.ts: app.use("/api/me", meRouter)
 
 Service đơn đặt nằm trong `bookings` (logic đơn ở một chỗ, bước 8 / 9 dùng lại); `me` chỉ là cửa vào HTTP theo người đang đăng nhập. Mỗi hàm nhận `now` để test cố định "bây giờ" (biên 24 giờ AC-03.3).
 
+### 2.9 Kết quả BE: kiểm query, mutation test, chỗ khác thiết kế (2026-11-15)
+
+**Câu SQL của lệnh huỷ** (log query Prisma, `me.query.int.test.ts` – TC-030): `updateMany` sinh **đúng một** câu, không cần đổi sang `$executeRaw`:
+`UPDATE bookings SET status = ?, cancelled_at = ?, cancelled_by = ?, updated_at = ? WHERE (bookings.id = ? AND bookings.user_id = ? AND bookings.status IN (?,?) AND bookings.start_at >= ?)` – không transaction, không `FOR UPDATE`, không chạm `courts` / `users` / `venues`. Nhánh lỗi: `UPDATE` (0 dòng) + 1 `SELECT status, start_at` phân loại.
+
+**Mutation test bằng tay** (sửa `booking.cancel.service.ts`, chạy test, rồi khôi phục bằng `git checkout`):
+
+| Đột biến | Test chạy | Kết quả |
+| --- | --- | --- |
+| Bỏ `status: { in: CANCELLABLE_STATUSES }` khỏi `where` của `UPDATE` | `me.concurrency.int.test.ts` TC-080, TC-081 | **Đỏ** cả hai: `expected [200, 200] to deeply equal [200, 409]` |
+| Bỏ `userId` khỏi `where` của `UPDATE` | `me.bookings.int.test.ts` TC-023 | **Đỏ**: đơn của KB bị chuyển `CANCELLED` (`expected [{ status: 'CANCELLED', … }] to deeply equal [{ status: 'CONFIRMED', … }]`) |
+
+**Chỗ khác thiết kế (đã làm, cần biết):**
+- Đọc lại đơn sau khi huỷ thành công: Prisma nạp `court` / `sport` / `venue` bằng 3 câu `SELECT … WHERE id IN (?)` riêng, nên là 4 câu `SELECT` (không khoá) chứ không phải "1 `SELECT`" như 2.3 / TC-030. Câu ghi vẫn đúng một.
+- `GET /api/me/bookings`: `count` và `findMany` chạy song song như 2.2; khi `page` vượt số trang, đọc lại thêm một lần đúng trang cuối (không biết trước `total`). Không có dữ liệu → không đọc lại.
+- `login` / `register` trong `auth.service.ts` trả `{ user, tokenVersion }` (phương án "service trả" của 2.6); test có Prisma giả (`auth.service.test.ts`, `auth.flow.test.ts`) thêm `tokenVersion: 0` vào dữ liệu giả – ngoài danh sách "ảnh hưởng test cũ" của 2.6.
+- `classifyCancelFailure(row, now, bookingId)` nhận thêm `bookingId` để ghi cảnh báo nhánh "không thể".
+- `confirmPassword: ""` ở đổi mật khẩu trả 2 lỗi cùng ô (`Vui lòng nhập lại mật khẩu` + `Mật khẩu nhập lại không khớp`) – giống hệt `registerSchema` hiện có.
+- TC-071 ca 2 của `test-cases.md` (4 × 422, 1 × 204, 1 × 422, rồi lần đúng → `204`) mâu thuẫn TC-070 / AC-05.4: sau 5 lần 422 thì request kế tiếp là `429`. Test viết theo AC-05.4: lần sai thứ 5 vẫn `422` (chứng minh `204` không bị đếm), request sau đó `429`. QA cần sửa kỳ vọng TC-071.
+- Postman: thư mục tên **"Khách – Tài khoản"** (test-cases.md gọi "Tài khoản của tôi").
+
 ## 3. Database
 
 Một migration **`my_account_cancel_and_token_version`**:
@@ -453,19 +474,19 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
 ## 6. Danh sách task
 
 ### Backend
-- [ ] BE-1 Migration `my_account_cancel_and_token_version` (`bookings.cancelled_at`, `bookings.cancelled_by` enum `CancelActor`, `users.token_version`), `npx prisma generate`; kiểm SQL chỉ có `ALTER TABLE … ADD COLUMN`
-- [ ] BE-2 ADR-0008: `auth.token.ts` ký `tv`; `auth.service.ts` (`login`, `register`) đọc `tokenVersion` (không đưa ra response); `requireAuth` so `tv` (thiếu = 0, sai kiểu → 401); `types/express.d.ts`; sửa test cũ theo 2.6 + test mới (`tv` lệch / sai kiểu / thiếu)
-- [ ] BE-3 `auth.schema.ts`: export `nameSchema` (thêm NFC), `phoneSchema`, `newPasswordSchema`, `requiredPassword`, `confirmSchema`; test NFD cho đăng ký
-- [ ] BE-4 `me.schema.ts` + `me.schema.test.ts` (tab / page: `"abc"`, `"0"`, `"1.5"`, `"1001"` → 400, mặc định; `:id`; hồ sơ; đổi mật khẩu gồm trùng mật khẩu hiện tại, trường lạ bị bỏ)
-- [ ] BE-5 `booking.cancel.rules.ts`: `cancelPolicy`, `classifyCancelFailure` + unit test (biên mili giây `[Q-QA-01]`: còn 24 giờ + 1 ms / đúng 24 giờ → huỷ được, thiếu 1 ms / 1 giây → quá hạn, `CHECKED_IN`, đã bắt đầu, đã qua, `PENDING`, `null` → 404, thứ tự ưu tiên khi nhiều điều kiện cùng đúng: `CANCELLED` + đã qua → 409)
-- [ ] BE-6 `lib/pagination.ts` (`clampPage` chuyển từ browse, browse import lại) ; `booking.mine.service.ts` `listMyBookings` (where theo tab + điều kiện thừa dùng `MAX_DURATION_MINUTES` import từ `booking.schema.ts` kèm comment bất biến `[Q-QA-05]`, `orderBy` có `id`, `select` 2.2, `meta.serverTime`)
-- [ ] BE-7 `booking.cancel.service.ts` `cancelBooking` (`updateMany` có điều kiện → đọc lại / phân loại; **không** lọc / join `isActive` của sân, cụm `[Q-QA-06]`); kiểm log Prisma chỉ sinh 1 câu `UPDATE`
-- [ ] BE-8 `me.service.ts` (`updateProfile`, `changePassword` với `updateMany` theo `tokenVersion`, count = 0 → 409 `PASSWORD_CHANGE_CONFLICT` không xoá cookie `[Q-QA-02]`); `createRateLimiter` thêm `requestWasSuccessful` + test; `me.rateLimit.ts`
-- [ ] BE-9 `me.routes.ts` / `me.controller.ts` (`createMeRouter`, `noStore`, thứ tự middleware 2.2–2.5, cookie mới sau đổi mật khẩu), mount `/api/me` trong `app.ts`
-- [ ] BE-10 Test tích hợp `me.bookings.int.test.ts`: 401 / 403 (STAFF, ADMIN); chỉ đơn của mình; 3 tab đúng phân loại (đơn đang diễn ra ở `upcoming`, đơn 240 phút đang diễn ra ở `upcoming` `[Q-QA-05]`, `CONFIRMED` đã qua ở `past`); sắp xếp + khoá phụ `id`; phân trang 10, trang vượt → trang cuối; response không có `userId`; `cancellable` / `cancelDeadline`. Huỷ: 200 (status, `cancelled_at`, `cancelled_by`), lưới availability thấy ô trống, đặt lại được, hạn mức giảm; huỷ đơn ở cụm / sân `isActive = false` → 200 `[Q-QA-06]`; 400 / 404 (không tồn tại, của người khác – cùng body) / 409 / 422 × 2 / biên 24 giờ tới mili giây với `now` cố định `[Q-QA-01]`; đơn không đổi sau mỗi lỗi
-- [ ] BE-11 Test `me.profile.int.test.ts` + `me.password.int.test.ts`: lưu tên NFC / số chuẩn hoá / xoá số; trường lạ bị bỏ; response không có `passwordHash`, `tokenVersion`; đổi mật khẩu → 204 + `Set-Cookie`, cookie mới dùng được, cookie cũ (máy khác) → 401 + xoá cookie, đăng nhập bằng mật khẩu cũ → 401 `INVALID_CREDENTIALS`, mật khẩu mới được; sai mật khẩu hiện tại → 422, không đổi; `updateMany` count = 0 (giả lập `tokenVersion` đã tăng sau requireAuth) → 409 `PASSWORD_CHANGE_CONFLICT`, không có `Set-Cookie` xoá cookie, mật khẩu không đổi; 429 sau 5 lần sai (limiter nhỏ), lần đúng cũng 429, 400 không bị đếm, 2 tài khoản không chặn nhau
-- [ ] BE-12 Test đồng thời `me.concurrency.int.test.ts` (2.7, 4 ca, có ca tất định, `getDeadlockRetryCount() === 0`) + mutation test bằng tay, ghi kết quả vào design 2.9 (thêm mục khi làm)
-- [ ] BE-13 Seed (mục 3: giờ tính theo lúc chạy, fallback cụm "Đêm Xanh", tự kiểm đơn ≤ 240 phút) + `docs/api/README.md` (dữ liệu thử + "chạy lại `npm run db:seed` trước khi nghiệm thu") `[Q-QA-07]`; Postman: 4 route mới + các ca lỗi huỷ / đổi mật khẩu; request huỷ **lấy id động** từ request "Đơn của tôi" chạy trước (test script lưu `pm.collectionVariables.set("cancellableBookingId", …)` = đơn đầu tiên có `cancellable: true`; "quá hạn" = đơn tab `upcoming` có `cancellable: false`), không ghi cứng id
+- [x] BE-1 Migration `my_account_cancel_and_token_version` (`bookings.cancelled_at`, `bookings.cancelled_by` enum `CancelActor`, `users.token_version`), `npx prisma generate`; kiểm SQL chỉ có `ALTER TABLE … ADD COLUMN`
+- [x] BE-2 ADR-0008: `auth.token.ts` ký `tv`; `auth.service.ts` (`login`, `register`) đọc `tokenVersion` (không đưa ra response); `requireAuth` so `tv` (thiếu = 0, sai kiểu → 401); `types/express.d.ts`; sửa test cũ theo 2.6 + test mới (`tv` lệch / sai kiểu / thiếu)
+- [x] BE-3 `auth.schema.ts`: export `nameSchema` (thêm NFC), `phoneSchema`, `newPasswordSchema`, `requiredPassword`, `confirmSchema`; test NFD cho đăng ký
+- [x] BE-4 `me.schema.ts` + `me.schema.test.ts` (tab / page: `"abc"`, `"0"`, `"1.5"`, `"1001"` → 400, mặc định; `:id`; hồ sơ; đổi mật khẩu gồm trùng mật khẩu hiện tại, trường lạ bị bỏ)
+- [x] BE-5 `booking.cancel.rules.ts`: `cancelPolicy`, `classifyCancelFailure` + unit test (biên mili giây `[Q-QA-01]`: còn 24 giờ + 1 ms / đúng 24 giờ → huỷ được, thiếu 1 ms / 1 giây → quá hạn, `CHECKED_IN`, đã bắt đầu, đã qua, `PENDING`, `null` → 404, thứ tự ưu tiên khi nhiều điều kiện cùng đúng: `CANCELLED` + đã qua → 409)
+- [x] BE-6 `lib/pagination.ts` (`clampPage` chuyển từ browse, browse import lại) ; `booking.mine.service.ts` `listMyBookings` (where theo tab + điều kiện thừa dùng `MAX_DURATION_MINUTES` import từ `booking.schema.ts` kèm comment bất biến `[Q-QA-05]`, `orderBy` có `id`, `select` 2.2, `meta.serverTime`)
+- [x] BE-7 `booking.cancel.service.ts` `cancelBooking` (`updateMany` có điều kiện → đọc lại / phân loại; **không** lọc / join `isActive` của sân, cụm `[Q-QA-06]`); kiểm log Prisma chỉ sinh 1 câu `UPDATE`
+- [x] BE-8 `me.service.ts` (`updateProfile`, `changePassword` với `updateMany` theo `tokenVersion`, count = 0 → 409 `PASSWORD_CHANGE_CONFLICT` không xoá cookie `[Q-QA-02]`); `createRateLimiter` thêm `requestWasSuccessful` + test; `me.rateLimit.ts`
+- [x] BE-9 `me.routes.ts` / `me.controller.ts` (`createMeRouter`, `noStore`, thứ tự middleware 2.2–2.5, cookie mới sau đổi mật khẩu), mount `/api/me` trong `app.ts`
+- [x] BE-10 Test tích hợp `me.bookings.int.test.ts`: 401 / 403 (STAFF, ADMIN); chỉ đơn của mình; 3 tab đúng phân loại (đơn đang diễn ra ở `upcoming`, đơn 240 phút đang diễn ra ở `upcoming` `[Q-QA-05]`, `CONFIRMED` đã qua ở `past`); sắp xếp + khoá phụ `id`; phân trang 10, trang vượt → trang cuối; response không có `userId`; `cancellable` / `cancelDeadline`. Huỷ: 200 (status, `cancelled_at`, `cancelled_by`), lưới availability thấy ô trống, đặt lại được, hạn mức giảm; huỷ đơn ở cụm / sân `isActive = false` → 200 `[Q-QA-06]`; 400 / 404 (không tồn tại, của người khác – cùng body) / 409 / 422 × 2 / biên 24 giờ tới mili giây với `now` cố định `[Q-QA-01]`; đơn không đổi sau mỗi lỗi
+- [x] BE-11 Test `me.profile.int.test.ts` + `me.password.int.test.ts`: lưu tên NFC / số chuẩn hoá / xoá số; trường lạ bị bỏ; response không có `passwordHash`, `tokenVersion`; đổi mật khẩu → 204 + `Set-Cookie`, cookie mới dùng được, cookie cũ (máy khác) → 401 + xoá cookie, đăng nhập bằng mật khẩu cũ → 401 `INVALID_CREDENTIALS`, mật khẩu mới được; sai mật khẩu hiện tại → 422, không đổi; `updateMany` count = 0 (giả lập `tokenVersion` đã tăng sau requireAuth) → 409 `PASSWORD_CHANGE_CONFLICT`, không có `Set-Cookie` xoá cookie, mật khẩu không đổi; 429 sau 5 lần sai (limiter nhỏ), lần đúng cũng 429, 400 không bị đếm, 2 tài khoản không chặn nhau
+- [x] BE-12 Test đồng thời `me.concurrency.int.test.ts` (2.7, 4 ca, có ca tất định, `getDeadlockRetryCount() === 0`) + mutation test bằng tay, ghi kết quả vào design 2.9 (thêm mục khi làm)
+- [x] BE-13 Seed (mục 3: giờ tính theo lúc chạy, fallback cụm "Đêm Xanh", tự kiểm đơn ≤ 240 phút) + `docs/api/README.md` (dữ liệu thử + "chạy lại `npm run db:seed` trước khi nghiệm thu") `[Q-QA-07]`; Postman: 4 route mới + các ca lỗi huỷ / đổi mật khẩu; request huỷ **lấy id động** từ request "Đơn của tôi" chạy trước (test script lưu `pm.collectionVariables.set("cancellableBookingId", …)` = đơn đầu tiên có `cancellable: true`; "quá hạn" = đơn tab `upcoming` có `cancellable: false`), không ghi cứng id
 
 ### Frontend
 - [ ] FE-1 `lib/format.ts` `formatDeadline` + test `TZ`; `lib/pagination.ts` (`pageItems` chuyển từ browse); `lib/validation/auth.ts` export + NFC; `lib/validation/account.ts` + `account.parity.test.ts`
