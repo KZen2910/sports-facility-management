@@ -34,8 +34,10 @@ export function useMyBookings(tab: MyBookingTab, page: number) {
     },
     // Đơn đổi theo thời gian (sắp tới → đã qua, hết hạn huỷ): luôn tươi khi mở / quay lại trang
     staleTime: 0,
-    // Đổi trang / tab giữ danh sách cũ tới khi có dữ liệu mới (không nháy rỗng, TC-123)
-    placeholderData: keepPreviousData,
+    // Đổi TRANG giữ danh sách cũ tới khi có dữ liệu mới (không nháy rỗng, TC-123). Đổi TAB thì hiện
+    // skeleton: đơn của tab cũ dưới nhãn tab mới dễ gây nhầm.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === tab ? keepPreviousData(previous) : undefined,
   });
 }
 

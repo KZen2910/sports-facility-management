@@ -20,12 +20,18 @@ type ConfirmDialogProps = {
   title: string;
   description: ReactNode;
   confirmLabel: string;
+  /** Chữ nút đóng; mặc định "Huỷ" (hộp huỷ đơn dùng "Giữ lại" để khỏi nhầm với "Huỷ đơn"). */
+  cancelLabel?: string;
   onConfirm: () => void;
   /** Đang gửi: khoá nút, không cho đóng giữa chừng. */
   pending?: boolean;
   /** Đang tải dữ liệu cần cho câu xác nhận (ví dụ số đơn sắp tới mới nhất). */
   loading?: boolean;
   destructive?: boolean;
+  /** Khối lỗi / ghi chú dưới nội dung (ví dụ lỗi mạng khi huỷ đơn: hộp vẫn mở). */
+  children?: ReactNode;
+  /** Chặn focus tự trả về nút đã mở hộp (ví dụ nút đó biến mất sau khi huỷ đơn). */
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
@@ -38,23 +44,27 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = "Huỷ",
   onConfirm,
   pending = false,
   loading = false,
   destructive = false,
+  children,
+  onCloseAutoFocus,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="flex flex-col gap-2 text-sm text-muted-foreground">{description}</div>
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel className={TOUCH_TARGET} disabled={pending}>
-            Huỷ
+            {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
             className={TOUCH_TARGET}
