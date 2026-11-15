@@ -8,15 +8,21 @@ export const SAVE_FALLBACK_MESSAGE = "Không lưu được, vui lòng thử lạ
 export const PASSWORD_CHANGE_CONFLICT = "PASSWORD_CHANGE_CONFLICT";
 
 const BAD_REQUEST_MESSAGE = "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại";
+// 403 DEMO_ACCOUNT_READONLY (design 2.10, review bảo mật M1): tài khoản thử dùng chung trên bản demo
+export const DEMO_ACCOUNT_READONLY = "DEMO_ACCOUNT_READONLY";
+// (bảng 4.3: câu như API)
+const DEMO_READONLY_MESSAGE = "Tài khoản demo không cho đổi mật khẩu hoặc hồ sơ";
 
 export const PROFILE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   BAD_REQUEST: BAD_REQUEST_MESSAGE,
+  [DEMO_ACCOUNT_READONLY]: DEMO_READONLY_MESSAGE,
   TOO_MANY_REQUESTS: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
 };
 
 export const PASSWORD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   BAD_REQUEST: BAD_REQUEST_MESSAGE,
   INVALID_CURRENT_PASSWORD: "Mật khẩu hiện tại không đúng",
+  [DEMO_ACCOUNT_READONLY]: DEMO_READONLY_MESSAGE,
   // [Q-QA-02] đổi song song ở tab / máy khác: không đăng xuất, mời tải lại trang
   [PASSWORD_CHANGE_CONFLICT]: "Mật khẩu vừa được đổi ở nơi khác, vui lòng tải lại trang",
   TOO_MANY_REQUESTS: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút",

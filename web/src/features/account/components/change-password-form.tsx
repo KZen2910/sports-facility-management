@@ -10,6 +10,8 @@ import { FormAlert } from "@/components/form/form-alert";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { isApiError } from "@/lib/api";
 import { TOUCH_TARGET } from "@/lib/touch";
 import {
   changePasswordFormSchema,
@@ -17,12 +19,14 @@ import {
   type ChangePasswordInput,
 } from "@/lib/validation/account";
 import { useChangePassword } from "../api";
-import { PASSWORD_ERROR_MESSAGES, accountFormOutcome } from "../errors";
+import { DEMO_ACCOUNT_READONLY, PASSWORD_ERROR_MESSAGES, accountFormOutcome } from "../errors";
 
 // Form "Đổi mật khẩu" (design my-account 4.2, US-05). 204 → xoá 3 ô + toast (API đã đặt cookie mới,
 // phiên này vẫn đăng nhập). 422 sai mật khẩu hiện tại → lỗi dưới ô đó + xoá trắng ô đó. 409 đổi song
 // song ở nơi khác [Q-QA-02] → khối báo + nút "Tải lại trang", KHÔNG đăng xuất. 429 → khối báo 15 phút.
-// 401 → /login?next=/account.
+// 401 → /login?next=/account. 403 DEMO_ACCOUNT_READONLY → khối báo, xoá 3 ô (gửi lại cũng không
+// được, không để mật khẩu nằm lại trong ô), không đăng xuất. Nút khoá cho tới khi hydrate
+// (review L2).
 
 const FIELDS = ["currentPassword", "newPassword", "confirmPassword"] as const;
 const EMPTY: ChangePasswordFormValues = {
@@ -36,6 +40,7 @@ type Banner = { message: string; conflict: boolean };
 export function ChangePasswordForm() {
   const router = useRouter();
   const change = useChangePassword();
+  const hydrated = useHydrated();
   const [banner, setBanner] = useState<Banner | null>(null);
 
   const form = useForm<ChangePasswordFormValues, unknown, ChangePasswordInput>({
@@ -62,8 +67,10 @@ export function ChangePasswordForm() {
           router.push(`/login?next=${encodeURIComponent("/account")}`);
           return;
         }
-        // Mật khẩu vừa gõ không còn đúng sau khi nơi khác đã đổi: xoá cả 3 ô
-        if (outcome.conflict) form.reset(EMPTY);
+        // Mật khẩu vừa gõ không còn đúng sau khi nơi khác đã đổi / tài khoản demo không đổi được:
+        // xoá cả 3 ô
+        const demo = isApiError(error) && error.code === DEMO_ACCOUNT_READONLY;
+        if (outcome.conflict || demo) form.reset(EMPTY);
         for (const { field, message } of outcome.fieldErrors) {
           // Sai mật khẩu hiện tại: xoá trắng ô đó (giữ 2 ô kia), rồi mới gắn lỗi (resetField xoá lỗi)
           if (field === "currentPassword") form.resetField("currentPassword");
@@ -118,7 +125,7 @@ export function ChangePasswordForm() {
       </FieldGroup>
       <Button
         type="submit"
-        disabled={pending}
+        disabled={!hydrated || pending}
         aria-busy={pending}
         className={`${TOUCH_TARGET} sm:self-start`}
       >

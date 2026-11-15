@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChangePasswordForm } from "./change-password-form";
 
@@ -32,10 +33,11 @@ const errorResponse = (status: number, code: string) =>
     headers: { "Content-Type": "application/json" },
   });
 
+const newClient = () => new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+
 function setup() {
-  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   render(
-    <QueryClientProvider client={client}>
+    <QueryClientProvider client={newClient()}>
       <ChangePasswordForm />
     </QueryClientProvider>,
   );
@@ -57,6 +59,37 @@ describe("ChangePasswordForm", () => {
     expect(current.autocomplete).toBe("current-password");
     expect(next.autocomplete).toBe("new-password");
     expect(confirm.autocomplete).toBe("new-password");
+  });
+
+  it("review L2: HTML từ server có method=post và nút Đổi mật khẩu khoá (chưa hydrate)", () => {
+    const html = renderToString(
+      <QueryClientProvider client={newClient()}>
+        <ChangePasswordForm />
+      </QueryClientProvider>,
+    );
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    expect(doc.querySelector("form")?.getAttribute("method")).toBe("post");
+    expect(doc.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  });
+
+  it("sau khi hydrate nút Đổi mật khẩu bấm được", () => {
+    render(
+      <QueryClientProvider client={newClient()}>
+        <ChangePasswordForm />
+      </QueryClientProvider>,
+    );
+    const button = screen.getByRole("button", { name: "Đổi mật khẩu" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+  });
+
+  it("403 DEMO_ACCOUNT_READONLY: khối báo câu tiếng Việt, không chuyển /login, xoá 3 ô", async () => {
+    fetchMock.mockResolvedValue(errorResponse(403, "DEMO_ACCOUNT_READONLY"));
+    const { current, next, confirm } = setup();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Tài khoản demo không cho đổi mật khẩu hoặc hồ sơ");
+    expect(screen.queryByRole("button", { name: "Tải lại trang" })).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    expect([current.value, next.value, confirm.value]).toEqual(["", "", ""]);
   });
 
   it("409 PASSWORD_CHANGE_CONFLICT: khối báo + Tải lại trang, không chuyển /login, xoá 3 ô", async () => {

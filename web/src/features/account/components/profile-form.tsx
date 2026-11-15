@@ -11,6 +11,7 @@ import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import type { CurrentUser } from "@/features/auth/types";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { ROLE_LABEL } from "@/lib/roles";
 import { TOUCH_TARGET } from "@/lib/touch";
 import {
@@ -22,7 +23,9 @@ import { useUpdateProfile } from "../api";
 import { PROFILE_ERROR_MESSAGES, accountFormOutcome } from "../errors";
 
 // Form "Thông tin cá nhân" (design my-account 4.2, US-04). Email và vai trò chỉ hiển thị (dl), không
-// phải ô khoá. Nút "Lưu" khoá khi chưa sửa gì (sửa rồi sửa lại như cũ cũng khoá) hoặc đang gửi.
+// phải ô khoá. Nút "Lưu" khoá khi chưa sửa gì (sửa rồi sửa lại như cũ cũng khoá), đang gửi, hoặc JS
+// chưa hydrate (review L2: bấm sớm sẽ gửi form HTML thuần; method="post" để dữ liệu không lên URL).
+// 403 DEMO_ACCOUNT_READONLY → khối báo, giữ nguyên dữ liệu đang nhập, không đăng xuất.
 
 const FIELDS = ["name", "phone"] as const;
 
@@ -34,11 +37,13 @@ const toValues = (user: Pick<CurrentUser, "name" | "phone">): ProfileFormValues 
 export function ProfileForm({ user }: { user: CurrentUser }) {
   const router = useRouter();
   const update = useUpdateProfile();
+  const hydrated = useHydrated();
   const [banner, setBanner] = useState<string | null>(null);
 
   const form = useForm<ProfileFormValues, unknown, ProfileInput>({
     // phone dùng z.preprocess nên kiểu đầu vào của resolver là unknown, rộng hơn giá trị form (luôn
-    // là chuỗi): ép kiểu ở đây là an toàn (giống register-form).
+    // là chuỗi): ép kiểu ở đây là an toàn (giống register-form). Bỏ ép kiểu cần đổi phoneSchema sang
+    // đầu vào string, làm lệch parity với API ở ca phone: null (review gợi ý 8: giữ lại).
     resolver: zodResolver(profileFormSchema) as Resolver<ProfileFormValues, unknown, ProfileInput>,
     defaultValues: toValues(user),
   });
@@ -71,7 +76,12 @@ export function ProfileForm({ user }: { user: CurrentUser }) {
   const pending = update.isPending;
 
   return (
-    <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+    <form
+      method="post"
+      noValidate
+      onSubmit={form.handleSubmit(onSubmit)}
+      className="flex flex-col gap-6"
+    >
       {banner && <FormAlert message={banner} />}
       <FieldGroup className="gap-5">
         <TextField
@@ -103,7 +113,7 @@ export function ProfileForm({ user }: { user: CurrentUser }) {
       </dl>
       <Button
         type="submit"
-        disabled={!isDirty || pending}
+        disabled={!hydrated || !isDirty || pending}
         aria-busy={pending}
         className={`${TOUCH_TARGET} sm:self-start`}
       >

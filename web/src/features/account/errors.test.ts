@@ -22,6 +22,19 @@ const password = (error: unknown) =>
     fieldCodes: { INVALID_CURRENT_PASSWORD: "currentPassword" },
   });
 
+describe("accountFormOutcome – 403 DEMO_ACCOUNT_READONLY (review M1)", () => {
+  it("cả 2 form: khối báo câu tiếng Việt, không chuyển /login", () => {
+    const expected = {
+      kind: "form",
+      fieldErrors: [],
+      banner: "Tài khoản demo không cho đổi mật khẩu hoặc hồ sơ",
+      conflict: false,
+    };
+    expect(profile(err(403, "DEMO_ACCOUNT_READONLY"))).toEqual(expected);
+    expect(password(err(403, "DEMO_ACCOUNT_READONLY"))).toEqual(expected);
+  });
+});
+
 describe("accountFormOutcome – đổi mật khẩu", () => {
   it("422 INVALID_CURRENT_PASSWORD → dưới ô mật khẩu hiện tại", () => {
     expect(password(err(422, "INVALID_CURRENT_PASSWORD"))).toEqual({
