@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { LOAD_ERROR, browseErrorMessage } from "../errors";
 import { getFeaturedVenues } from "../server";
 import type { PublicVenueCard } from "../types";
-import { SectionError } from "./section-error";
+import { SectionError } from "@/components/feedback/section-error";
 import { VENUE_GRID, VenueCard } from "./venue-card";
 
 // "Cụm sân nổi bật" trang chủ (design venue-browse 4.2, AC-01.3, AC-01.4): 6 cụm mới nhất.

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarX, Search } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
-import { SectionError } from "@/features/browse/components/section-error";
+import { SectionError } from "@/components/feedback/section-error";
 import { getErrorMessage } from "@/lib/error-messages";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";

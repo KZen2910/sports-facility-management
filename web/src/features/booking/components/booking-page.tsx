@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { CurrentUser } from "@/features/auth/types";
 import type { useAvailability } from "@/features/browse/api";
 import { DateStrip } from "@/features/browse/components/date-strip";
-import { SectionError } from "@/features/browse/components/section-error";
+import { SectionError } from "@/components/feedback/section-error";
 import { availabilityError } from "@/features/browse/errors";
 import { useToday } from "@/features/browse/use-today";
 import { getErrorMessage } from "@/lib/error-messages";

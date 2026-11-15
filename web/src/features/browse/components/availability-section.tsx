@@ -9,7 +9,7 @@ import { useDateRecovery } from "../use-date-recovery";
 import { AvailabilityBody } from "./availability-body";
 import { useCourtSelection } from "./court-selection";
 import { DateStrip } from "./date-strip";
-import { SectionError } from "./section-error";
+import { SectionError } from "@/components/feedback/section-error";
 
 // "Lịch sân" (design venue-browse 4.4, US-04): dải 14 ngày + lưới giờ của mọi sân con hiển thị.
 // Client component: đọc ?date= bằng useSearchParams nên trang đặt nó trong <Suspense> (giữ ISR).
