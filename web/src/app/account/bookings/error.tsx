@@ -3,7 +3,7 @@
 import { ErrorState } from "@/components/layout/error-state";
 
 // Lỗi khi render /account/bookings ở server (không có thì app/account/error.tsx "Không tải được hồ
-// sơ" bắt thay). Lỗi tải danh sách đơn ở trình duyệt do MyBookingsPage tự hiện (SectionError).
+// sơ" bắt thay). Lỗi tải danh sách đơn ở trình duyệt do MyBookingsBody tự hiện (SectionError).
 export default function MyBookingsError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <ErrorState

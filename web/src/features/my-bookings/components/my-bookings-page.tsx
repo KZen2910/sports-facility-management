@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CalendarX, Search } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -11,9 +11,10 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { useMyBookings } from "../api";
-import { LIST_ERROR_MESSAGES, isAuthError } from "../errors";
+import { LIST_ERROR_MESSAGES } from "../errors";
 import { myBookingsHref, parseMyBookingsParams, tabHref } from "../search-params";
 import type { MyBooking, MyBookingTab } from "../types";
+import { useAuthRedirect } from "../use-auth-redirect";
 import { useServerNow } from "../use-server-now";
 import { BookingCard } from "./booking-card";
 import { CancelBookingDialog } from "./cancel-booking-dialog";
@@ -54,11 +55,10 @@ function MyBookingsHeading({
 }
 
 export function MyBookingsPage() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { tab, page } = parseMyBookingsParams(searchParams);
   const query = useMyBookings(tab, page);
-  const { data, error, isPending, isError, isPlaceholderData, refetch, dataUpdatedAt } = query;
+  const { data, error, isPending, isError, isPlaceholderData, dataUpdatedAt } = query;
   const serverNow = useServerNow(data?.meta.serverTime, dataUpdatedAt);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -67,12 +67,7 @@ export function MyBookingsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   // Phiên hết khi đang ở trang → đăng nhập lại rồi quay về đúng tab / trang
-  const authError = isError && isAuthError(error);
-  useEffect(() => {
-    if (!authError) return;
-    const { pathname, search } = window.location;
-    router.push(`/login?next=${encodeURIComponent(`${pathname}${search}`)}`);
-  }, [authError, router]);
+  const authError = useAuthRedirect(isError ? error : null);
 
   // Trang vượt số trang: API kẹp về trang cuối, sửa URL cho khớp (không thêm lịch sử, TL-9)
   const actualPage = data && !isPlaceholderData && data.meta.tab === tab ? data.meta.page : null;
@@ -81,19 +76,65 @@ export function MyBookingsPage() {
     window.history.replaceState(null, "", myBookingsHref({ tab, page: actualPage }));
   }, [actualPage, page, tab]);
 
-  let body: React.ReactNode;
-  if (isPending || authError) {
-    body = <MyBookingsSkeleton />;
-  } else if (!data) {
-    body = (
+  const openCancel = (booking: MyBooking) => {
+    // Nút vừa bấm (chuột hay bàn phím đều đang focus): "Giữ lại" / Esc trả focus về đây
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement ? active : null;
+    setTarget(booking);
+    setDialogOpen(true);
+  };
+
+  const total = data && !isPlaceholderData && data.meta.tab === tab ? data.meta.total : null;
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-10">
+      <MyBookingsHeading headingRef={headingRef} />
+      <MyBookingsTabs current={tab} />
+      <p className="min-h-5 text-sm text-foreground/75" aria-live="polite">
+        {total !== null && `${total} đơn`}
+      </p>
+      <MyBookingsBody
+        tab={tab}
+        query={query}
+        loading={isPending || authError}
+        serverNow={serverNow}
+        onCancel={openCancel}
+      />
+      <CancelBookingDialog
+        booking={target}
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        returnFocusRef={headingRef}
+        openerRef={openerRef}
+      />
+    </div>
+  );
+}
+
+type BodyProps = {
+  tab: MyBookingTab;
+  query: Pick<ReturnType<typeof useMyBookings>, "data" | "error" | "isPlaceholderData" | "refetch">;
+  /** Đang tải lần đầu, hoặc phiên hết và đang chuyển /login: giữ skeleton. */
+  loading: boolean;
+  serverNow: number | null;
+  onCancel: (booking: MyBooking) => void;
+};
+
+/** 4 trạng thái của danh sách: skeleton / lỗi + Thử lại / rỗng theo tab / danh sách + phân trang. */
+export function MyBookingsBody({ tab, query, loading, serverNow, onCancel }: BodyProps) {
+  const { data, error, isPlaceholderData, refetch } = query;
+  if (loading) return <MyBookingsSkeleton />;
+  if (!data) {
+    return (
       <SectionError
         title="Không tải được danh sách đơn"
         message={getErrorMessage(error, LIST_ERROR_MESSAGES)}
         onRetry={() => void refetch()}
       />
     );
-  } else if (data.data.length === 0) {
-    body = (
+  }
+  if (data.data.length === 0) {
+    return (
       <EmptyState
         icon={<CalendarX aria-hidden="true" />}
         title={EMPTY_TITLE[tab]}
@@ -112,54 +153,27 @@ export function MyBookingsPage() {
         }
       />
     );
-  } else {
-    body = (
-      <div
-        aria-busy={isPlaceholderData}
-        className={cn("flex flex-col gap-6 transition-opacity", isPlaceholderData && "opacity-60")}
-      >
-        <ul className="flex flex-col gap-3">
-          {data.data.map((booking) => (
-            <BookingCard
-              key={booking.id}
-              booking={booking}
-              tab={tab}
-              serverNow={serverNow}
-              onCancel={(b) => {
-                // Nút vừa bấm (chuột hay bàn phím đều đang focus): "Giữ lại" / Esc trả focus về đây
-                const active = document.activeElement;
-                openerRef.current = active instanceof HTMLElement ? active : null;
-                setTarget(b);
-                setDialogOpen(true);
-              }}
-            />
-          ))}
-        </ul>
-        <Pagination
-          page={data.meta.page}
-          totalPages={data.meta.totalPages}
-          hrefFor={(p) => myBookingsHref({ tab, page: p })}
-        />
-      </div>
-    );
   }
-
-  const total = data && !isPlaceholderData && data.meta.tab === tab ? data.meta.total : null;
-
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-10">
-      <MyBookingsHeading headingRef={headingRef} />
-      <MyBookingsTabs current={tab} />
-      <p className="min-h-5 text-sm text-foreground/75" aria-live="polite">
-        {total !== null && `${total} đơn`}
-      </p>
-      {body}
-      <CancelBookingDialog
-        booking={target}
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        returnFocusRef={headingRef}
-        openerRef={openerRef}
+    <div
+      aria-busy={isPlaceholderData}
+      className={cn("flex flex-col gap-6 transition-opacity", isPlaceholderData && "opacity-60")}
+    >
+      <ul className="flex flex-col gap-3">
+        {data.data.map((booking) => (
+          <BookingCard
+            key={booking.id}
+            booking={booking}
+            tab={tab}
+            serverNow={serverNow}
+            onCancel={onCancel}
+          />
+        ))}
+      </ul>
+      <Pagination
+        page={data.meta.page}
+        totalPages={data.meta.totalPages}
+        hrefFor={(p) => myBookingsHref({ tab, page: p })}
       />
     </div>
   );

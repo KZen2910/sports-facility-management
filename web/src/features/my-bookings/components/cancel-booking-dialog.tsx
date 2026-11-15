@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -11,6 +10,7 @@ import { formatTimeRange, formatWeekdayDate } from "@/lib/format";
 import { MY_BOOKINGS_KEY, useCancelBooking } from "../api";
 import { cancelErrorOutcome } from "../errors";
 import type { MyBooking } from "../types";
+import { useAuthRedirect } from "../use-auth-redirect";
 
 // Hộp xác nhận huỷ đơn (design my-account 4.1, chữ chốt Q-QA-04): tiêu đề "Huỷ đơn #123?", nội dung
 // "Sân 1, CLB …, 18:00 – 19:00 Thứ Bảy 14/11/2026", nút "Huỷ đơn" (đỏ) và "Giữ lại" (Esc).
@@ -45,12 +45,14 @@ export function CancelBookingDialog({
   returnFocusRef,
   openerRef,
 }: Props) {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const mutation = useCancelBooking();
   const [error, setError] = useState<string | null>(null);
   const lockRef = useRef(false);
   const focusAfterClose = useRef(false);
+
+  // 401 → /login?next=<trang đang mở> (hộp giữ nguyên, trang sắp chuyển)
+  useAuthRedirect(mutation.error);
 
   const pending = mutation.isPending;
   useEffect(() => {
@@ -74,11 +76,7 @@ export function CancelBookingDialog({
       },
       onError: (err) => {
         const outcome = cancelErrorOutcome(err);
-        if (outcome.kind === "login") {
-          const { pathname, search } = window.location;
-          router.push(`/login?next=${encodeURIComponent(`${pathname}${search}`)}`);
-          return;
-        }
+        if (outcome.kind === "login") return; // useAuthRedirect chuyển trang
         if (outcome.kind === "inline") {
           setError(outcome.message);
           return;
