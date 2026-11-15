@@ -2,7 +2,7 @@
 
 - **Slug:** `my-account`
 - **Branch:** `feature/my-account`
-- **Cập nhật lần cuối:** 2026-11-13
+- **Cập nhật lần cuối:** 2026-11-15
 
 PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
 
@@ -15,7 +15,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | `/account`, `/account/bookings` không thuộc 5 màn hình chính |
 | 4 | QA – viết test case | Xong | 2026-11-13; 105 TC (18 Unit, 60 API, 27 Thủ công), 2da1363; Q-QA-01..07 chốt (Q-QA-02 phương án chặt: 409 PASSWORD_CHANGE_CONFLICT) – b29e390, fa12cca |
 | 5 | Backend | Xong | 2026-11-15; BE-1..BE-13, commit 44de864..68ade5e; migration my_account_cancel_and_token_version; api lint + typecheck + 1326/1326 test pass; mutation test câu UPDATE huỷ đỏ đúng |
-| 6 | Frontend | Đang làm | |
+| 6 | Frontend | Xong | 2026-11-15; FE-1..FE-7; `/account` (2 form), `/account/bookings` (tab URL, thẻ đơn, hộp huỷ); web lint + typecheck + 1139/1139 test + build pass; thử thật Playwright 375/1280 + axe (TC-120..149 phần chạy được) |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |

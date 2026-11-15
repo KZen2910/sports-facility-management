@@ -449,6 +449,18 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
 `my-bookings/`: `types.ts`, `api.ts`, `search-params.ts`, `status.ts`, `errors.ts`, `use-server-now.ts`, `components/` (4.1); test `search-params.test.ts`, `errors.test.ts`, `status.test.ts`, test component `booking-card` (hiện nút / ghi chú quá hạn / dòng đã huỷ theo dữ liệu) và `cancel-booking-dialog` (bấm 2 lần chỉ gọi 1 lần, lỗi mạng giữ hộp).
 `account/`: `api.ts` (`useUpdateProfile`, `useChangePassword`), `errors.ts`, `components/profile-page.tsx`, `profile-form.tsx`, `change-password-form.tsx`.
 
+### 4.6 Kết quả FE: chỗ khác thiết kế (2026-11-15)
+
+- Phân trang `/account/bookings` dùng **link thật** (`HistoryLink`: `<a href>` + `pushState` khi bấm thường) thay vì nút `onPageChange` như 4.1 – giống thanh tab, mở tab mới / copy link được, Back vẫn đúng.
+- `keepPreviousData` chỉ áp khi đổi **trang** trong cùng tab; đổi tab hiện skeleton (đơn tab cũ dưới nhãn tab mới dễ nhầm).
+- `ConfirmDialog` thêm `cancelLabel`, `children` (khối lỗi trong hộp), `onCloseAutoFocus`; nút xác nhận `destructive` tô đặc (chữ trắng trên đỏ) vì biến thể cũ (chữ đỏ trên nền đỏ nhạt) bị axe báo thiếu tương phản – áp cho mọi hộp xác nhận nguy hiểm (cụm sân, bảng giá).
+- `ui/alert-dialog.tsx`: `className` của nút Action / Cancel truyền qua `Button` để `cn` gộp đúng (trước đó Slot chỉ nối chuỗi, lớp ghi đè có thể thua lớp biến thể).
+- Hộp huỷ mở bằng state (không có `AlertDialogTrigger`): page ghi lại nút đã mở hộp để "Giữ lại" / `Esc` trả focus về nút; sau khi máy chủ trả lời (thành công / 404 / 409 / 422) focus về `h1`.
+- 403 khi huỷ → đóng hộp + toast "Chỉ tài khoản khách hàng có đơn đặt sân" (4.1 không nói vị trí).
+- Form hồ sơ: dùng `user` của server làm giá trị đầu (không gọi `useMe` với `initialData`); `TextField` nhận thêm `defaultValue` để ô có sẵn giá trị trong HTML trước khi hydrate.
+- Thêm `app/account/bookings/loading.tsx`, `error.tsx` (không có thì skeleton / lỗi của `/account` hiện cho trang đơn).
+- `startSession` (`features/auth/hooks.ts`) được export để test TC-117.
+
 ## 5. Rủi ro và cách xử lý
 
 | Rủi ro | Cách xử lý |
@@ -489,13 +501,13 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
 - [x] BE-13 Seed (mục 3: giờ tính theo lúc chạy, fallback cụm "Đêm Xanh", tự kiểm đơn ≤ 240 phút) + `docs/api/README.md` (dữ liệu thử + "chạy lại `npm run db:seed` trước khi nghiệm thu") `[Q-QA-07]`; Postman: 4 route mới + các ca lỗi huỷ / đổi mật khẩu; request huỷ **lấy id động** từ request "Đơn của tôi" chạy trước (test script lưu `pm.collectionVariables.set("cancellableBookingId", …)` = đơn đầu tiên có `cancellable: true`; "quá hạn" = đơn tab `upcoming` có `cancellable: false`), không ghi cứng id
 
 ### Frontend
-- [ ] FE-1 `lib/format.ts` `formatDeadline` + test `TZ`; `lib/pagination.ts` (`pageItems` chuyển từ browse); `lib/validation/auth.ts` export + NFC; `lib/validation/account.ts` + `account.parity.test.ts`
-- [ ] FE-2 `features/my-bookings`: `types.ts`, `search-params.ts` (lọc mềm; tab sai → bỏ `page` `[Q-QA-03]`), `status.ts` (nhãn BR-04), `errors.ts` (bảng 4.3) + test
-- [ ] FE-3 `api.ts`: `useMyBookings` (key `["my-bookings", tab, page]`, `keepPreviousData`), `useCancelBooking` (invalidate danh sách + `availabilityKey`)
-- [ ] FE-4 `app/account/bookings/page.tsx` thay `ComingSoon`; `my-bookings-page` (tab `pushState`, 4 trạng thái, skeleton, rỗng theo tab), `pagination`
-- [ ] FE-5 `booking-card`, `booking-status-badge`, `use-server-now`; `ConfirmDialog` thêm `cancelLabel`; `cancel-booking-dialog` (chữ chốt `[Q-QA-04]`, chống bấm 2 lần, xử lý lỗi 4.1) + test component (kiểm đúng tiêu đề / nội dung)
-- [ ] FE-6 `/account`: `profile-page`, `profile-form` (RHF, `isDirty`, cập nhật `["me"]`), `change-password-form` (422 / 429 / 204 / 409 `PASSWORD_CHANGE_CONFLICT` → `FormAlert` + nút "Tải lại trang", không đăng xuất `[Q-QA-02]`) + test component nhánh 409, `app/account/error.tsx`
-- [ ] FE-7 Kiểm 375 px (tab cuộn ngang, thẻ không tràn), vùng chạm 44 px, bàn phím (tab, hộp huỷ, `Esc`), `label` cho mọi ô, một `h1` mỗi trang, menu "Hồ sơ" ở `/staff`, `/admin`, `robots.ts` chặn `/account`; `npm run lint`, `npm run typecheck`, `npm run build`, test web
+- [x] FE-1 `lib/format.ts` `formatDeadline` + test `TZ`; `lib/pagination.ts` (`pageItems` chuyển từ browse); `lib/validation/auth.ts` export + NFC; `lib/validation/account.ts` + `account.parity.test.ts`
+- [x] FE-2 `features/my-bookings`: `types.ts`, `search-params.ts` (lọc mềm; tab sai → bỏ `page` `[Q-QA-03]`), `status.ts` (nhãn BR-04), `errors.ts` (bảng 4.3) + test
+- [x] FE-3 `api.ts`: `useMyBookings` (key `["my-bookings", tab, page]`, `keepPreviousData`), `useCancelBooking` (invalidate danh sách + `availabilityKey`)
+- [x] FE-4 `app/account/bookings/page.tsx` thay `ComingSoon`; `my-bookings-page` (tab `pushState`, 4 trạng thái, skeleton, rỗng theo tab), `pagination`
+- [x] FE-5 `booking-card`, `booking-status-badge`, `use-server-now`; `ConfirmDialog` thêm `cancelLabel`; `cancel-booking-dialog` (chữ chốt `[Q-QA-04]`, chống bấm 2 lần, xử lý lỗi 4.1) + test component (kiểm đúng tiêu đề / nội dung)
+- [x] FE-6 `/account`: `profile-page`, `profile-form` (RHF, `isDirty`, cập nhật `["me"]`), `change-password-form` (422 / 429 / 204 / 409 `PASSWORD_CHANGE_CONFLICT` → `FormAlert` + nút "Tải lại trang", không đăng xuất `[Q-QA-02]`) + test component nhánh 409, `app/account/error.tsx`
+- [x] FE-7 Kiểm 375 px (tab cuộn ngang, thẻ không tràn), vùng chạm 44 px, bàn phím (tab, hộp huỷ, `Esc`), `label` cho mọi ô, một `h1` mỗi trang, menu "Hồ sơ" ở `/staff`, `/admin`, `robots.ts` chặn `/account`; `npm run lint`, `npm run typecheck`, `npm run build`, test web
 
 ## 7. Quyết định kiến trúc
 
