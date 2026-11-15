@@ -29,7 +29,7 @@ export async function fetchMe(): Promise<CurrentUser | null> {
  * dõi; observer vẫn giữ query cũ nên header không nhận người dùng mới cho tới lần render sau.
  * Ghi đè ["me"] ngay sau đó nên không còn dữ liệu cũ nào sót lại.
  */
-function startSession(queryClient: QueryClient, user: CurrentUser) {
+export function startSession(queryClient: QueryClient, user: CurrentUser) {
   queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_QUERY_KEY[0] });
   queryClient.setQueryData(ME_QUERY_KEY, user);
 }
