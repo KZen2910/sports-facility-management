@@ -13,7 +13,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { TOUCH_TARGET } from "@/lib/touch";
-import { cn } from "@/lib/utils";
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -68,13 +67,9 @@ export function ConfirmDialog({
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
-            // Nút nguy hiểm tô đặc (chữ trắng trên đỏ ≈ 4,8:1): biến thể destructive mặc định (chữ đỏ
-            // trên nền đỏ nhạt, đặt trên chân hộp xám) chỉ ≈ 4,3:1, axe báo thiếu tương phản AA.
-            className={cn(
-              TOUCH_TARGET,
-              destructive && "bg-destructive text-white hover:bg-destructive/90",
-            )}
-            variant={destructive ? "destructive" : "default"}
+            // Nút nguy hiểm tô đặc (đủ tương phản AA trên chân hộp xám, xem biến thể destructiveSolid)
+            className={TOUCH_TARGET}
+            variant={destructive ? "destructiveSolid" : "default"}
             disabled={pending || loading}
             aria-busy={pending}
             onClick={(event) => {
