@@ -13,8 +13,8 @@ import { apiFetch } from "@/lib/api";
 import type { MyBooking, MyBookingTab, MyBookingsResponse } from "./types";
 
 // Dữ liệu của /account/bookings (design my-account 4.1).
-// Query key KHÔNG bắt đầu bằng "me": startSession (features/auth/hooks.ts) giữ lại các query có
-// queryKey[0] === "me" khi người khác đăng nhập trên cùng trình duyệt; key "my-bookings" bị xoá nên
+// Query key KHÔNG bắt đầu bằng "me": startSession (features/auth/hooks.ts) chỉ giữ lại đúng query
+// ["me"] khi người khác đăng nhập trên cùng trình duyệt; key "my-bookings" bị xoá nên
 // không lộ đơn của phiên trước (TC-117, TC-129).
 
 export const MY_BOOKINGS_KEY = ["my-bookings"] as const;

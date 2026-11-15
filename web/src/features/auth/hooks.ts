@@ -28,9 +28,14 @@ export async function fetchMe(): Promise<CurrentUser | null> {
  * Không dùng queryClient.clear(): clear() xoá cả query ["me"] mà useMe ở thanh điều hướng đang theo
  * dõi; observer vẫn giữ query cũ nên header không nhận người dùng mới cho tới lần render sau.
  * Ghi đè ["me"] ngay sau đó nên không còn dữ liệu cũ nào sót lại.
+ * Chỉ giữ ĐÚNG key ["me"] (so cả độ dài): một query sau này đặt key ["me", ...] (ví dụ dữ liệu riêng
+ * của người dùng) vẫn bị xoá, không lộ sang người đăng nhập sau (review bảo mật).
  */
+export const isMeQueryKey = (queryKey: readonly unknown[]): boolean =>
+  queryKey.length === ME_QUERY_KEY.length && queryKey[0] === ME_QUERY_KEY[0];
+
 export function startSession(queryClient: QueryClient, user: CurrentUser) {
-  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_QUERY_KEY[0] });
+  queryClient.removeQueries({ predicate: (query) => !isMeQueryKey(query.queryKey) });
   queryClient.setQueryData(ME_QUERY_KEY, user);
 }
 
