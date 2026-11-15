@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MyBooking, MyBookingTab } from "../types";
-import { BookingCard } from "./booking-card";
+import { BookingCard, cardFooter } from "./booking-card";
 
 // my-account TC-115 (AC-01.1, AC-03.4, design 4.1): hiển thị thẻ đơn theo dữ liệu.
 
@@ -137,5 +137,36 @@ describe("BookingCard", () => {
   it("đơn 23:00 – 24:00 hiện 24:00", () => {
     renderCard({ startAt: "2026-11-14T16:00:00.000Z", endAt: "2026-11-14T17:00:00.000Z" });
     expect(screen.getByText("23:00 – 24:00")).toBeTruthy();
+  });
+});
+
+describe("cardFooter (gợi ý review 5: union mang mốc thời gian)", () => {
+  it("nút huỷ mang hạn huỷ; đã huỷ mang giờ huỷ; quá hạn không mang gì", () => {
+    expect(cardFooter(base, "upcoming", BEFORE)).toEqual({
+      kind: "cancel",
+      deadline: base.cancelDeadline,
+    });
+    expect(cardFooter(base, "upcoming", null)).toEqual({
+      kind: "cancel",
+      deadline: base.cancelDeadline,
+    });
+    expect(cardFooter({ ...base, cancellable: false }, "upcoming", BEFORE)).toEqual({
+      kind: "overdue",
+    });
+    const cancelledAt = "2026-11-12T10:05:00.000Z";
+    expect(
+      cardFooter(
+        { ...base, status: "CANCELLED", cancellable: false, cancelDeadline: null, cancelledAt },
+        "cancelled",
+        BEFORE,
+      ),
+    ).toEqual({ kind: "cancelled-at", cancelledAt });
+  });
+
+  it("cancellable nhưng thiếu cancelDeadline: không có nút huỷ", () => {
+    expect(cardFooter({ ...base, cancelDeadline: null }, "upcoming", null)).toEqual({
+      kind: "overdue",
+    });
+    expect(cardFooter({ ...base, cancelDeadline: null }, "past", null)).toBeNull();
   });
 });

@@ -11,12 +11,18 @@ import { BookingStatusBadge } from "./booking-status-badge";
 // Thẻ một đơn (design my-account 4.1, TC-115): mã, trạng thái, cụm (link khi còn hoạt động), sân,
 // ngày có thứ, giờ (nửa đêm "24:00"), tổng tiền, "Thanh toán tại sân" [Q7]; chân thẻ theo trạng thái.
 
-export type CardFooter = "cancel" | "overdue" | "cancelled-at" | null;
+/** Chân thẻ; mốc thời gian (ISO UTC) đi kèm nên khi hiển thị không phải đoán giá trị null. */
+export type CardFooter =
+  | { kind: "cancel"; deadline: string }
+  | { kind: "overdue" }
+  | { kind: "cancelled-at"; cancelledAt: string }
+  | null;
 
 /**
  * Phần chân thẻ: nút huỷ khi máy chủ báo `cancellable` VÀ "bây giờ" theo máy chủ chưa qua hạn
  * (AC-03.5); đơn sắp tới còn giữ chỗ mà không huỷ được → ghi chú quá hạn [Q19]; đơn đã huỷ có
  * `cancelledAt` → "Đã huỷ lúc …". `serverNow` null (chưa đo được) → tin `cancellable`.
+ * Đơn còn giữ chỗ luôn có `cancelDeadline` (API chỉ trả null cho đơn đã huỷ); thiếu → không có nút.
  */
 export function cardFooter(
   booking: MyBooking,
@@ -24,11 +30,15 @@ export function cardFooter(
   serverNow: number | null,
 ): CardFooter {
   const holding = booking.status === "PENDING" || booking.status === "CONFIRMED";
-  const deadline = booking.cancelDeadline === null ? NaN : Date.parse(booking.cancelDeadline);
-  const beforeDeadline = serverNow === null || (!Number.isNaN(deadline) && serverNow <= deadline);
-  if (holding && booking.cancellable && beforeDeadline) return "cancel";
-  if (holding && tab === "upcoming") return "overdue";
-  if (booking.status === "CANCELLED" && booking.cancelledAt) return "cancelled-at";
+  const { cancelDeadline, cancelledAt } = booking;
+  if (holding && booking.cancellable && cancelDeadline !== null) {
+    const deadline = Date.parse(cancelDeadline);
+    if (serverNow === null || (!Number.isNaN(deadline) && serverNow <= deadline)) {
+      return { kind: "cancel", deadline: cancelDeadline };
+    }
+  }
+  if (holding && tab === "upcoming") return { kind: "overdue" };
+  if (booking.status === "CANCELLED" && cancelledAt) return { kind: "cancelled-at", cancelledAt };
   return null;
 }
 
@@ -103,10 +113,10 @@ export function BookingCard({ booking, tab, serverNow, onCancel }: Props) {
 
         {footer !== null && (
           <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
-            {footer === "cancel" && (
+            {footer.kind === "cancel" && (
               <>
                 <p className="text-sm text-foreground/75">
-                  Huỷ được trước {formatDeadline(booking.cancelDeadline ?? "")}
+                  Huỷ được trước {formatDeadline(footer.deadline)}
                 </p>
                 <Button
                   type="button"
@@ -122,14 +132,14 @@ export function BookingCard({ booking, tab, serverNow, onCancel }: Props) {
                 </Button>
               </>
             )}
-            {footer === "overdue" && (
+            {footer.kind === "overdue" && (
               <p className="text-sm text-foreground/75">
                 Đã quá hạn huỷ online (trước giờ chơi 24 giờ)
               </p>
             )}
-            {footer === "cancelled-at" && (
+            {footer.kind === "cancelled-at" && (
               <p className="text-sm text-foreground/75">
-                Đã huỷ lúc {formatDeadline(booking.cancelledAt ?? "")}
+                Đã huỷ lúc {formatDeadline(footer.cancelledAt)}
               </p>
             )}
           </div>
