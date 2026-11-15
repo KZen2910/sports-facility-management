@@ -162,11 +162,22 @@ async function seedKhach2Bookings(userId: number, courtIds: Record<string, numbe
 // Giờ theo lúc chạy seed: mốc 30 phút kế tiếp sau now + 2 giờ (nextTodaySlot, như đơn hôm nay của
 // khach2). Thử lần lượt các sân (Sao Mai Sân 2 – tránh sân khach2 dùng; rồi Đêm Xanh mở tới 24:00);
 // không sân nào hợp lệ (ngoài giờ mở cửa, sang ngày hôm sau, trùng giờ) → bỏ và in cảnh báo.
+// Đơn mẫu sắp tạo: giờ là Date (không phải `string | Date` như BookingCreateManyInput) để kiểm độ
+// dài mà không cần ép kiểu; `data.push(soon)` bên dưới kiểm nó gán được vào BookingCreateManyInput.
+type SeedBookingRow = {
+  userId: number;
+  courtId: number;
+  startAt: Date;
+  endAt: Date;
+  totalPrice: Prisma.Decimal;
+  status: BookingStatus;
+};
+
 async function planSoonBooking(
   userId: number,
   now: Date,
   candidates: { venueSlug: string; courtId: number }[],
-): Promise<Prisma.BookingCreateManyInput | null> {
+): Promise<SeedBookingRow | null> {
   const reasons: string[] = [];
   for (const c of candidates) {
     const venue = await prisma.venue.findUniqueOrThrow({
@@ -290,7 +301,7 @@ async function seedCustomerBookings(userId: number, courtIds: Record<string, num
     { venueSlug: "san-cau-long-dem-xanh", courtId: demXanh },
   ]);
   if (soon) {
-    assertSeedDuration("customer trong 24 giờ tới", soon.startAt as Date, soon.endAt as Date);
+    assertSeedDuration("customer trong 24 giờ tới", soon.startAt, soon.endAt);
     data.push(soon);
   }
   await prisma.booking.createMany({ data });
@@ -329,8 +340,9 @@ async function main() {
     ].map((u) =>
       prisma.user.upsert({
         where: { email: u.email },
-        // Chạy lại seed luôn đưa mật khẩu demo về đúng giá trị trong README
-        update: { name: u.name, role: u.role, passwordHash },
+        // Chạy lại seed luôn đưa mật khẩu demo về đúng giá trị trong README. Mật khẩu vừa ghi đè
+        // nên tăng token_version: mọi phiên cũ của tài khoản demo hết hiệu lực (ADR-0008, review L1)
+        update: { name: u.name, role: u.role, passwordHash, tokenVersion: { increment: 1 } },
         create: { ...u, passwordHash },
       }),
     ),
