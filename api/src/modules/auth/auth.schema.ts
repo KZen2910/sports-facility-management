@@ -7,6 +7,7 @@ import { nfcText } from "../../lib/zodText";
 export const AUTH_MESSAGES = {
   nameRequired: "Vui lòng nhập họ tên",
   nameLength: "Họ tên cần từ 2 đến 100 ký tự",
+  nameInvalidChars: "Họ tên chứa ký tự không hợp lệ",
   emailRequired: "Vui lòng nhập email",
   emailInvalid: "Email không hợp lệ",
   passwordRequired: "Vui lòng nhập mật khẩu",
@@ -84,12 +85,17 @@ export const phoneSchema = z
 
 // Họ tên: chuẩn hoá Unicode NFC rồi trim TRƯỚC khi đếm độ dài, giống tên cụm sân (venues Q-QA-07).
 // Áp cho cả đăng ký và sửa hồ sơ (design my-account 2.1 [TL-6]). Sai kiểu → câu độ dài.
+// Chặn ký tự điều khiển (\p{Cc}: tab, xuống dòng, NUL...) và ký tự định dạng vô hình (\p{Cf}: gồm
+// U+200B–U+200F khoảng trắng / nối độ rộng 0 và dấu hướng LRM/RLM, U+202A–U+202E và U+2066–U+2069
+// điều khiển hướng chữ, U+FEFF): họ tên hiện ở lịch nhân viên, email, trang quản lý; các ký tự này
+// làm tên giả mạo trông giống người khác hoặc đảo ngược chữ hiển thị (review L3).
 export const NAME_MIN = 2;
 export const NAME_MAX = 100;
+const INVISIBLE_OR_CONTROL = /[\p{Cc}\p{Cf}]/u;
 export const nameSchema = nfcText(NAME_MIN, NAME_MAX, {
   required: AUTH_MESSAGES.nameRequired,
   length: AUTH_MESSAGES.nameLength,
-});
+}).refine((v) => !INVISIBLE_OR_CONTROL.test(v), AUTH_MESSAGES.nameInvalidChars);
 
 // Ô "nhập lại mật khẩu": chỉ kiểm có nhập; so khớp ở refine của object.
 export const confirmSchema = requiredString(

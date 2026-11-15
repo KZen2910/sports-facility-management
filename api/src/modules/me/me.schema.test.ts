@@ -85,6 +85,17 @@ describe("bookingIdParamSchema (my-account TC-022)", () => {
 });
 
 describe("updateProfileSchema (my-account TC-042..TC-046)", () => {
+  it("review L3: họ tên chứa ký tự điều khiển / định dạng → câu riêng", () => {
+    // Viết bằng mã thoát để file test không chứa ký tự vô hình
+    for (const name of ["Bình\u202Enib", "An\u0000h", "Bì\u200Bnh", "Bình\nAn"]) {
+      const r = updateProfileSchema.safeParse({ name: `Nguyễn ${name} X` });
+      expect(r.success, JSON.stringify(name)).toBe(false);
+      expect(r.error?.issues.map((i) => [i.path.join("."), i.message])).toEqual([
+        ["name", "Họ tên chứa ký tự không hợp lệ"],
+      ]);
+    }
+  });
+
   it("TC-040: chuẩn hoá số +84, trim họ tên", () => {
     expect(
       updateProfileSchema.parse({ name: "  Nguyễn Văn Bình ", phone: "+84 912 345 678" }),

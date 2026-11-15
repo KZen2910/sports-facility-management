@@ -56,6 +56,66 @@ describe("registerSchema – họ tên (BR-01)", () => {
   });
 });
 
+describe("registerSchema – họ tên có ký tự điều khiển / định dạng (review L3)", () => {
+  // Viết bằng mã thoát để file test không chứa ký tự vô hình
+  const bad = [
+    // \p{Cc}
+    "\u0000",
+    "\u0007",
+    "\t",
+    "\n",
+    "\r",
+    "\u007F",
+    "\u0085",
+    // \p{Cf}
+    "\u00AD",
+    "\u200B",
+    "\u200C",
+    "\u200D",
+    "\u200E",
+    "\u200F",
+    "\u202A",
+    "\u202B",
+    "\u202C",
+    "\u202D",
+    "\u202E",
+    "\u2066",
+    "\u2067",
+    "\u2068",
+    "\u2069",
+    "\u2060",
+    "\uFEFF",
+  ];
+
+  it("ký tự ở giữa tên → 400 'Họ tên chứa ký tự không hợp lệ'", () => {
+    expect(M.nameInvalidChars).toBe("Họ tên chứa ký tự không hợp lệ");
+    for (const ch of bad) {
+      const code = `U+${ch.codePointAt(0)?.toString(16)}`;
+      expect(errorsOf({ ...valid, name: `Nguyễn${ch}Văn A` }), code).toEqual([
+        ["name", M.nameInvalidChars],
+      ]);
+    }
+  });
+
+  it("giả mạo hướng chữ (RLO) và tên chỉ gồm ký tự vô hình bị chặn", () => {
+    expect(errorsOf({ ...valid, name: "Admin\u202Enimda" })).toContainEqual([
+      "name",
+      M.nameInvalidChars,
+    ]);
+    expect(errorsOf({ ...valid, name: "A\u200B\u200B" })).toContainEqual([
+      "name",
+      M.nameInvalidChars,
+    ]);
+  });
+
+  it("chữ Việt, dấu nháy, gạch nối, khoảng trắng thường vẫn hợp lệ; nameSchema (sửa hồ sơ) cùng quy tắc", () => {
+    for (const name of ["Nguyễn Thị Ánh Tuyết", "O'Brien Đặng", "Lê-Hoàng Minh", "Mai  An"]) {
+      expect(errorsOf({ ...valid, name }), name).toEqual([]);
+    }
+    expect(nameSchema.safeParse("Trần\u200BB").success).toBe(false);
+  });
+});
+
 describe("registerSchema – email (BR-02)", () => {
   it("BE-4: trim và đổi về chữ thường", () => {
     expect(parseRegister({ ...valid, email: " A@Gmail.com " }).email).toBe("a@gmail.com");
