@@ -86,7 +86,7 @@ describe("my-account TC-090: cancelPolicy (Q-QA-01 so tới mili giây)", () => 
 
 describe("my-account TC-091, TC-028: classifyCancelFailure theo thứ tự BR-07", () => {
   const classify = (row: { status: BookingStatus; startAt: Date } | null) =>
-    errOf(classifyCancelFailure(row, NOW, 123));
+    errOf(classifyCancelFailure(row, NOW).error);
 
   const NOT_FOUND = { status: 404, code: "NOT_FOUND", message: "Không tìm thấy đơn" };
   const ALREADY = {
@@ -132,12 +132,24 @@ describe("my-account TC-091, TC-028: classifyCancelFailure theo thứ tự BR-07
     expect(classify({ status: PENDING, startAt: at(24 * H - 1) })).toEqual(DEADLINE);
   });
 
-  it("trạng thái 'không thể' (CONFIRMED +48 giờ) → 409 + console.warn chỉ có bookingId", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    expect(classify({ status: CONFIRMED, startAt: at(48 * H) })).toEqual(ALREADY);
-    expect(warn).toHaveBeenCalledTimes(1);
-    const logged = String(warn.mock.calls[0]?.[0]);
-    expect(logged).toContain("bookingId=123");
-    expect(logged).not.toMatch(/@|CONFIRMED|2026/);
+  it("trạng thái 'không thể' (CONFIRMED +48 giờ) → 409 + cờ unclassified; hàm thuần không log", () => {
+    const spies = (["log", "info", "warn", "error"] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => undefined),
+    );
+    const failure = classifyCancelFailure({ status: CONFIRMED, startAt: at(48 * H) }, NOW);
+    expect(errOf(failure.error)).toEqual(ALREADY);
+    expect(failure.unclassified).toBe(true);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("các nhánh đã biết → unclassified = false", () => {
+    for (const row of [
+      null,
+      { status: CANCELLED, startAt: at(48 * H) },
+      { status: CHECKED_IN, startAt: at(48 * H) },
+      { status: CONFIRMED, startAt: at(H) },
+    ]) {
+      expect(classifyCancelFailure(row, NOW).unclassified).toBe(false);
+    }
   });
 });

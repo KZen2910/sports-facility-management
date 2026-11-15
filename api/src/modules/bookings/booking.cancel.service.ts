@@ -24,7 +24,14 @@ import { type MyBookingView, myBookingSelect, toMyBookingView } from "./booking.
 //
 // KHÔNG lọc / join isActive của sân, cụm [Q-QA-06]: huỷ đơn ở cụm / sân ngừng hoạt động vẫn được.
 
-export type CancelActorInput = { userId: number; kind: "CUSTOMER" };
+// Ai huỷ. Bước 9 (Quản lý huỷ hộ) thêm "ADMIN" vào union và vào bảng dưới; TypeScript bắt buộc
+// mọi `kind` có giá trị cancelled_by tương ứng.
+export type CancelActorKind = "CUSTOMER";
+export type CancelActorInput = { userId: number; kind: CancelActorKind };
+
+const CANCELLED_BY: Record<CancelActorKind, CancelActor> = {
+  CUSTOMER: CancelActor.CUSTOMER,
+};
 
 export const cancelBooking = async ({
   bookingId,
@@ -46,7 +53,7 @@ export const cancelBooking = async ({
     data: {
       status: BookingStatus.CANCELLED,
       cancelledAt: now,
-      cancelledBy: CancelActor.CUSTOMER,
+      cancelledBy: CANCELLED_BY[actor.kind],
     },
   });
 
@@ -66,5 +73,12 @@ export const cancelBooking = async ({
     where: { id: bookingId, userId },
     select: { status: true, startAt: true },
   });
-  throw classifyCancelFailure(current, now, bookingId);
+  const failure = classifyCancelFailure(current, now);
+  if (failure.unclassified) {
+    // Chỉ mã đơn, không dữ liệu cá nhân
+    console.warn(
+      `[booking.cancel] không phân loại được lý do huỷ thất bại, bookingId=${bookingId}`,
+    );
+  }
+  throw failure.error;
 };

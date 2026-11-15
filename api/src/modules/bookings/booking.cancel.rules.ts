@@ -64,20 +64,19 @@ export const cancelDeadlinePassed = () =>
 //   CHECKED_IN hoặc đã bắt đầu (startAt ≤ now)                    → 422 BOOKING_NOT_CANCELLABLE
 //   startAt < now + 24 giờ                                         → 422 CANCEL_DEADLINE_PASSED
 // Không rơi vào nhánh nào (không thể xảy ra: trạng thái chỉ đi một chiều, `now` cố định trong
-// request) → 409 BOOKING_ALREADY_CANCELLED và ghi cảnh báo chỉ có mã đơn (không dữ liệu cá nhân).
-export const classifyCancelFailure = (
-  row: CancelState | null,
-  now: Date,
-  bookingId: number,
-): AppError => {
-  if (!row) return bookingNotFound();
-  if (row.status === BookingStatus.CANCELLED) return bookingAlreadyCancelled();
+// request) → 409 BOOKING_ALREADY_CANCELLED kèm cờ `unclassified` để service ghi cảnh báo. Hàm thuần:
+// không log, không đọc DB.
+export type CancelFailure = { error: AppError; unclassified: boolean };
+
+export const classifyCancelFailure = (row: CancelState | null, now: Date): CancelFailure => {
+  const known = (error: AppError): CancelFailure => ({ error, unclassified: false });
+  if (!row) return known(bookingNotFound());
+  if (row.status === BookingStatus.CANCELLED) return known(bookingAlreadyCancelled());
   if (row.status === BookingStatus.CHECKED_IN || row.startAt.getTime() <= now.getTime()) {
-    return bookingNotCancellable();
+    return known(bookingNotCancellable());
   }
   if (row.startAt.getTime() < earliestCancellableStart(now).getTime()) {
-    return cancelDeadlinePassed();
+    return known(cancelDeadlinePassed());
   }
-  console.warn(`[booking.cancel] không phân loại được lý do huỷ thất bại, bookingId=${bookingId}`);
-  return bookingAlreadyCancelled();
+  return { error: bookingAlreadyCancelled(), unclassified: true };
 };
