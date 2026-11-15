@@ -1,5 +1,6 @@
 import type { Prisma } from "../src/generated/prisma/client";
 import { type PricedSlot, calcPriceFromRules } from "../src/modules/pricing/pricing.calc";
+import { MAX_DURATION_MINUTES } from "../src/modules/bookings/booking.schema";
 import { hhmmToMinutes, toVietnamParts, vietnamDateString } from "../src/utils/time";
 
 // Đơn mẫu "hôm nay" của khach2@demo.local (design venue-browse mục 3, Q-QA-10, TL-12). Tách khỏi
@@ -40,4 +41,15 @@ export const nextTodaySlot = (
   const totalPrice = calcPriceFromRules(rules, startMinute, endMinute);
   if (totalPrice === null) return { ok: false, reason: "khung chưa có giá" };
   return { ok: true, startAt, endAt, totalPrice };
+};
+
+// Bất biến "mọi đơn dài ≤ MAX_DURATION_MINUTES" (design my-account 2.2 [Q-QA-05]): tab "Sắp tới" dựa
+// vào nó để quét theo khoảng index. Đơn seed không đi qua assertBookingWindow nên tự kiểm ở đây.
+export const assertSeedDuration = (label: string, startAt: Date, endAt: Date): void => {
+  const minutes = (endAt.getTime() - startAt.getTime()) / MINUTE_MS;
+  if (!(minutes > 0) || minutes > MAX_DURATION_MINUTES) {
+    throw new Error(
+      `Seed: đơn ${label} dài ${minutes} phút, phải trong (0, ${MAX_DURATION_MINUTES}]`,
+    );
+  }
 };
