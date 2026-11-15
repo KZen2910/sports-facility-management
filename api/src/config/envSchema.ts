@@ -38,6 +38,18 @@ const envSchema = z
       .optional()
       .transform((v) => (v === "" ? undefined : v))
       .pipe(z.string().min(32, "INTERNAL_API_KEY phải dài ít nhất 32 ký tự").optional()),
+    // Tài khoản demo chỉ đọc (my-account M1): email phân tách dấu phẩy, không phân biệt hoa thường.
+    // Người dùng có email trong danh sách không đổi được mật khẩu / hồ sơ (403
+    // DEMO_ACCOUNT_READONLY). Chỉ nên đặt ở bản demo công khai; không đặt / rỗng → không chặn ai.
+    DEMO_READONLY_EMAILS: z
+      .string()
+      .optional()
+      .transform((v) =>
+        (v ?? "")
+          .split(",")
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean),
+      ),
   })
   .superRefine((v, ctx) => {
     if (v.NODE_ENV !== "production") return;
