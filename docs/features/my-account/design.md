@@ -61,7 +61,7 @@ export const changePasswordSchema = z.object({
 
 `z.object` bỏ trường lạ: `email`, `role`, `passwordHash`, `id`, `tokenVersion` gửi kèm bị bỏ (AC-04.4, BR-10).
 
-**Họ tên chặn ký tự điều khiển / định dạng** (review L3, 2026-11-15; áp cho cả đăng ký và sửa hồ sơ): `nameSchema` từ chối chuỗi có ký tự `\p{Cc}` (tab, xuống dòng, NUL, U+007F, U+0085...) hoặc `\p{Cf}` (gồm U+00AD, U+200B–U+200F, U+202A–U+202E, U+2060, U+2066–U+2069, U+FEFF) → 400 `BAD_REQUEST`, ô `name`, câu `AUTH_MESSAGES.nameInvalidChars` = **"Họ tên chứa ký tự không hợp lệ"**. Lý do: họ tên hiện ở lịch nhân viên, trang quản lý, email; ký tự vô hình / đảo hướng chữ (RLO) làm tên giả mạo trông giống người khác. Web `lib/validation/auth.ts` cần thêm cùng quy tắc + câu (parity, làm sau).
+**Họ tên chặn ký tự điều khiển / định dạng** (review L3, 2026-11-15; áp cho cả đăng ký và sửa hồ sơ): `nameSchema` từ chối chuỗi có ký tự `\p{Cc}` (tab, xuống dòng, NUL, U+007F, U+0085...) hoặc `\p{Cf}` (gồm U+00AD, U+200B–U+200F, U+202A–U+202E, U+2060, U+2066–U+2069, U+FEFF) → 400 `BAD_REQUEST`, ô `name`, câu `AUTH_MESSAGES.nameInvalidChars` = **"Họ tên chứa ký tự không hợp lệ"**. Lý do: họ tên hiện ở lịch nhân viên, trang quản lý, email; ký tự vô hình / đảo hướng chữ (RLO) làm tên giả mạo trông giống người khác. Web `lib/validation/auth.ts` có cùng quy tắc + câu (parity, xem 4.6).
 
 ### 2.2 `GET /api/me/bookings` (US-01, US-02)
 
@@ -313,7 +313,7 @@ Trên bản demo công khai mọi người dùng chung tài khoản thử (READM
 - **Middleware `demoReadonly`** (`me.demo.ts`, `createDemoReadonlyGuard(emails)`): sau `requireAuth`, đọc `email` theo `req.user.id` (một câu theo khoá chính; không còn tài khoản → 401 `SESSION_EXPIRED`); email trong danh sách → **403 `DEMO_ACCOUNT_READONLY` "Tài khoản demo không cho đổi mật khẩu hoặc hồ sơ"**.
 - Gắn ở `PATCH /api/me` và `POST /api/me/password`, **trước** `passwordLimiter` và `validate`: không chạy bcrypt, không bị đếm vào giới hạn đổi mật khẩu, body sai cũng nhận 403. Đơn của tôi / huỷ đơn không bị chặn (seed tạo lại đơn mỗi lần chạy).
 - `createMeRouter({ demoReadonlyEmails })` để test dựng router với danh sách riêng (`me.demo.int.test.ts`).
-- Web (làm sau): `DEMO_ACCOUNT_READONLY` → `FormAlert` ở form hồ sơ / đổi mật khẩu, câu như API, không đăng xuất.
+- Web (đã làm, xem 4.6): `DEMO_ACCOUNT_READONLY` → `FormAlert` ở form hồ sơ / đổi mật khẩu, câu như API, không đăng xuất.
 
 ## 3. Database
 
@@ -488,6 +488,18 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
 - Form hồ sơ: dùng `user` của server làm giá trị đầu (không gọi `useMe` với `initialData`); `TextField` nhận thêm `defaultValue` để ô có sẵn giá trị trong HTML trước khi hydrate.
 - Thêm `app/account/bookings/loading.tsx`, `error.tsx` (không có thì skeleton / lỗi của `/account` hiện cho trang đơn).
 - `startSession` (`features/auth/hooks.ts`) được export để test TC-117.
+
+**Sửa sau review code + bảo mật (2026-11-15, phía web):**
+
+- `DEMO_ACCOUNT_READONLY` (2.10, M1): `FormAlert` câu như API ở cả 2 form, không đăng xuất. Form hồ sơ giữ nguyên dữ liệu đang nhập; form đổi mật khẩu xoá 3 ô (gửi lại cũng bị chặn, không để mật khẩu nằm lại trong ô).
+- L3: `lib/validation/auth.ts` `nameSchema` chặn `\p{Cc}` / `\p{Cf}` với câu `AUTH_MESSAGES.nameInvalidChars` "Họ tên chứa ký tự không hợp lệ" (đăng ký + hồ sơ); parity test auth + account thêm ca U+202E, U+200B, xuống dòng, tab, NUL.
+- L2: form hồ sơ thêm `method="post"`; cả 2 form khoá nút submit tới khi hydrate (hook `hooks/use-hydrated.ts`, `useSyncExternalStore`: server `false`, trình duyệt `true`) – bấm trước khi JS chạy không gửi form HTML thuần.
+- `MyBookingsPage` tách `MyBookingsBody` (4 trạng thái + danh sách); hook `features/my-bookings/use-auth-redirect.ts` (`useAuthRedirect(error)`) dùng chung cho lỗi query của danh sách và lỗi mutation của hộp huỷ.
+- `cardFooter` trả union `{ kind: "cancel"; deadline } | { kind: "overdue" } | { kind: "cancelled-at"; cancelledAt } | null`; đơn giữ chỗ thiếu `cancelDeadline` không có nút huỷ.
+- `SectionError` chuyển sang `components/feedback/section-error.tsx` (browse, booking, my-bookings dùng chung).
+- `ui/button.tsx` thêm biến thể `destructiveSolid`; `ConfirmDialog` dùng biến thể này thay ghi đè `className` (tập lớp CSS kết quả giống hệt trước).
+- `startSession` chỉ giữ đúng key `["me"]` (so cả độ dài, `isMeQueryKey`): query `["me", ...]` của phiên trước bị xoá.
+- Giữ ép kiểu `as Resolver` ở `profile-form.tsx`: bỏ được thì phải đổi `phoneSchema` sang đầu vào `string`, lệch parity với API ở ca `phone: null`.
 
 ## 5. Rủi ro và cách xử lý
 

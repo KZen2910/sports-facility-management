@@ -2,7 +2,7 @@
 
 - **Slug:** `my-account`
 - **Yêu cầu:** [requirements.md](requirements.md) (đã duyệt 2026-11-13, Q1–Q19 theo đề xuất) · **Thiết kế:** [design.md](design.md) (đã duyệt 2026-11-13, TL-1..TL-13 theo đề xuất; [ADR-0008](../../adr/0008-vo-hieu-phien-bang-token-version.md) `token_version`, [ADR-0009](../../adr/0009-doi-trang-thai-don-bang-update-co-dieu-kien.md) huỷ bằng `UPDATE` có điều kiện) · **Giao diện:** không có Figma (không thuộc 5 màn hình chính) · **Q-QA-01..07:** đã chốt 2026-11-13 theo đề xuất, riêng Q-QA-02 chọn phương án chặt (cuối file)
-- **Lần chạy gần nhất:** 2026-11-15, branch `feature/my-account` – 104 Pass, 1 Fail (TC-160, BUG-01). Chi tiết ở mục "Kết quả chạy test" cuối bảng
+- **Lần chạy gần nhất:** 2026-11-15, branch `feature/my-account` – 104 Pass, 1 Fail (TC-160, BUG-01 – đã sửa ở `b21d138`, chờ kiểm lại). Chi tiết ở mục "Kết quả chạy test" cuối bảng
 
 ## Quy ước
 
@@ -10,7 +10,7 @@
 
 | Loại | Ý nghĩa | File dự kiến |
 | --- | --- | --- |
-| **Unit** | Hàm thuần / schema Zod / middleware / component, không cần DB | API: `api/src/modules/bookings/booking.cancel.rules.test.ts`, `api/src/modules/me/me.schema.test.ts`, `api/src/modules/auth/auth.schema.test.ts`, `auth.token.test.ts`, `api/src/middlewares/auth.test.ts`, `rateLimit.test.ts`, `api/src/lib/pagination.test.ts`. Web: `web/src/features/my-bookings/{search-params,errors,status,api}.test.ts`, `components/booking-card.test.tsx`, `components/cancel-booking-dialog.test.tsx`, `web/src/features/account/errors.test.ts`, `web/src/lib/format.test.ts`, `web/src/lib/pagination.test.ts`, `web/src/lib/validation/account.parity.test.ts`, `web/src/app/robots.test.ts` |
+| **Unit** | Hàm thuần / schema Zod / middleware / component, không cần DB | API: `api/src/modules/bookings/booking.cancel.rules.test.ts`, `api/src/modules/me/me.schema.test.ts`, `api/src/modules/auth/auth.schema.test.ts`, `auth.token.test.ts`, `api/src/middlewares/auth.test.ts`, `rateLimit.test.ts`, `api/src/lib/pagination.test.ts`. Web: `web/src/features/my-bookings/{search-params,errors,status,api}.test.ts`, `use-auth-redirect.test.ts`, `components/booking-card.test.tsx`, `components/cancel-booking-dialog.test.tsx`, `web/src/features/account/errors.test.ts`, `web/src/features/account/components/{profile-form,change-password-form}.test.tsx`, `web/src/lib/format.test.ts`, `web/src/lib/pagination.test.ts`, `web/src/lib/validation/account.parity.test.ts`, `web/src/app/robots.test.ts` |
 | **API** | Vitest + Supertest gọi `app`, MySQL test thật | `api/src/modules/me/me.bookings.int.test.ts` (danh sách + huỷ), `me.profile.int.test.ts`, `me.password.int.test.ts` (đổi mật khẩu, `token_version`, rate limit), `me.concurrency.int.test.ts` (đồng thời, khoá); hồi quy: `auth.*.test.ts`, `booking.*.int.test.ts`, `browse.int.test.ts` |
 | **Thủ công** | Postman `docs/api/sports-facility.postman_collection.json` thư mục **Tài khoản của tôi** (BE-13); Playwright / trình duyệt 375px và 1280px trên `npm run build && npm run start` + API + seed; tài khoản demo trong `docs/api/README.md` (`customer@demo.local`, `khach2@demo.local`, `staff@demo.local`, `admin@demo.local`, mật khẩu `Demo@12345`) | – |
 
@@ -213,7 +213,7 @@ Thư mục **Tài khoản của tôi** trong `docs/api/sports-facility.postman_c
 
 | Mã | Tiêu chí | Bước thực hiện | Kết quả mong đợi | Tự động? (file test) | Kết quả |
 | --- | --- | --- | --- | --- | --- |
-| TC-160 | US-01..US-05 | Đăng nhập `customer@demo.local`: **Đơn của tôi** 3 tab → **Huỷ đơn** (đơn seed > 24 giờ, `200`) → gửi lại (`409`) → đơn trong 24 giờ (`422 CANCEL_DEADLINE_PASSED`) → đơn `CHECKED_IN` (`422 BOOKING_NOT_CANCELLABLE`) → đơn của `khach2` (`404`) → `:id = abc` (`400`) → **Sửa hồ sơ** → **Đổi mật khẩu** sai (`422`) → đúng (`204`) → đổi lại `Demo@12345`. Đăng nhập `staff@demo.local`: Đơn của tôi (`403`), Sửa hồ sơ (`200`) | Mỗi request đúng mã / câu, header `no-store`; id đơn lấy động từ request danh sách (không cố định); newman chạy hết thư mục 0 lỗi; cuối thư mục mật khẩu demo vẫn là `Demo@12345` | Thủ công | **Fail** (BUG-01) |
+| TC-160 | US-01..US-05 | Đăng nhập `customer@demo.local`: **Đơn của tôi** 3 tab → **Huỷ đơn** (đơn seed > 24 giờ, `200`) → gửi lại (`409`) → đơn trong 24 giờ (`422 CANCEL_DEADLINE_PASSED`) → đơn `CHECKED_IN` (`422 BOOKING_NOT_CANCELLABLE`) → đơn của `khach2` (`404`) → `:id = abc` (`400`) → **Sửa hồ sơ** → **Đổi mật khẩu** sai (`422`) → đúng (`204`) → đổi lại `Demo@12345`. Đăng nhập `staff@demo.local`: Đơn của tôi (`403`), Sửa hồ sơ (`200`) | Mỗi request đúng mã / câu, header `no-store`; id đơn lấy động từ request danh sách (không cố định); newman chạy hết thư mục 0 lỗi; cuối thư mục mật khẩu demo vẫn là `Demo@12345` | Thủ công | **Fail** (BUG-01 đã sửa `b21d138`, chờ kiểm lại) |
 | TC-161 | BR-12, bảo mật | `curl` đăng nhập `khach2@demo.local` 2 lần (2 file cookie); đổi mật khẩu bằng file 1; gọi **Đơn của tôi** bằng file 2; đổi lại mật khẩu | File 2: `401 SESSION_EXPIRED` + `Set-Cookie` xoá cookie; file 1 (cookie mới): `200` | Thủ công | Pass (curl) |
 
 ## Kết quả chạy test (2026-11-15)
@@ -238,6 +238,7 @@ Thư mục **Tài khoản của tôi** trong `docs/api/sports-facility.postman_c
 - Mong đợi: 21 request, 0 assertion đỏ; "Huỷ đơn" `200`, "Huỷ lại" `409`, "Đơn trong 24 giờ" `422 CANCEL_DEADLINE_PASSED`.
 - Thực tế: script test của "Đơn của tôi – Sắp tới" ném `SyntaxError: Identifier 'data' has already been declared` (sandbox Postman có sẵn biến toàn cục `data` – dữ liệu iteration), nên `cancellableBookingId`, `lateBookingId` không được lưu; "Huỷ đơn", "Huỷ lại", "Đơn trong 24 giờ" gửi `POST /api/me/bookings//cancel` → `404` (6 assertion đỏ).
 - Gợi ý sửa: đổi `const data = pm.response.json().data;` thành tên khác (ví dụ `const list = …`) và các chỗ dùng `data.find` tương ứng.
+- **Trạng thái: Đã sửa – chờ kiểm lại** (commit `b21d138`: đổi tên biến `data` trong script test của "Đơn của tôi – Sắp tới"). QA chạy lại newman thư mục "Khách – Tài khoản" rồi cập nhật TC-160.
 
 ## Tổng hợp
 
