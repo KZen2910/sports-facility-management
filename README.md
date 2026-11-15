@@ -56,6 +56,10 @@ Sau khi chạy `cd api && npm run db:seed`. **Chỉ dùng cho dev / demo**, khô
 
 Mỗi lần chạy seed, **mọi đơn** của `customer@demo.local` bị xoá và tạo lại theo giờ chạy (đơn huỷ được, đơn trong 24 giờ tới, 12 đơn đã qua, đơn đã huỷ), nên khách demo không chạm giới hạn 10 đơn sắp tới và thử được đủ trường hợp của **Đơn của tôi**. **Chạy lại `cd api && npm run db:seed` trước khi nghiệm thu hoặc chạy Postman.** Chi tiết: `docs/api/README.md`.
 
+### Deploy bản demo công khai
+
+Ngoài checklist deploy (`docs/features/auth/design.md` mục 2.12): đặt biến `DEMO_READONLY_EMAILS` cho api bằng các email tài khoản thử ở trên (phân tách dấu phẩy). Các tài khoản này vẫn đăng nhập, đặt sân, huỷ đơn được, nhưng **không đổi được mật khẩu và hồ sơ** (API trả `403 DEMO_ACCOUNT_READONLY`), để một người xem không khoá mất tài khoản thử của người khác. Máy dev và môi trường khác để trống biến này. Chạy lại seed sẽ làm mọi phiên cũ của tài khoản demo hết hiệu lực (seed đặt lại mật khẩu).
+
 ### Chạy test API
 
 ```bash
@@ -63,6 +67,8 @@ cd api
 npm run test:unit               # test không cần database
 npm test                        # tất cả, gồm test tích hợp (*.int.test.ts) cần MySQL
 ```
+
+**Không chạy `npm test` của api song song nhiều lượt trên cùng database test** (hai terminal, hai agent, watch mode cùng lúc với một lượt chạy khác): các lượt dọn dữ liệu của nhau, test đỏ hàng loạt kiểu 401 / lỗi khoá ngoại / deadlock dù code đúng. Trong một lượt, các file test đã chạy tuần tự (`fileParallelism: false`). Thấy đỏ hàng loạt như vậy thì kiểm còn tiến trình `vitest` nào khác đang chạy không rồi chạy lại.
 
 Test tích hợp dùng **database riêng** tên kết thúc bằng `_test` (test từ chối chạy nếu không phải), không đụng tới database dev:
 

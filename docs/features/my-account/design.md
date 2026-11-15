@@ -22,17 +22,17 @@ Quy ước chung (giống các module trước):
 | --- | --- | --- | --- | --- |
 | GET | `/api/me/bookings?tab=upcoming\|past\|cancelled&page=` | `requireAuth` + `requireRole(CUSTOMER)` | Đơn của tôi theo tab, 10 đơn / trang, kèm `cancellable`, `cancelDeadline` | US-01, US-02 |
 | POST | `/api/me/bookings/:id/cancel` | `requireAuth` + `requireRole(CUSTOMER)` | Khách huỷ đơn của mình (≥ 24 giờ trước giờ chơi) | US-02, US-03 |
-| PATCH | `/api/me` | `requireAuth` (mọi vai trò) `[Q14]` | Sửa họ tên, số điện thoại | US-04 |
-| POST | `/api/me/password` | `requireAuth` (mọi vai trò) + `passwordLimiter` | Đổi mật khẩu, cấp cookie mới, vô hiệu phiên khác | US-05 |
+| PATCH | `/api/me` | `requireAuth` (mọi vai trò) `[Q14]` + `demoReadonly` (2.10) | Sửa họ tên, số điện thoại | US-04 |
+| POST | `/api/me/password` | `requireAuth` (mọi vai trò) + `demoReadonly` (2.10) + `passwordLimiter` | Đổi mật khẩu, cấp cookie mới, vô hiệu phiên khác | US-05 |
 
 Xem hồ sơ dùng lại `GET /api/auth/me` (đã có), không thêm route. Không có `GET /api/me/bookings/:id` `[Q6]`, xem TL-5.
 
 ### 2.1 Schema Zod (`api/src/modules/me/me.schema.ts`)
 
 ```ts
-// GET /api/me/bookings – query
-export const MY_BOOKING_TABS = ["upcoming", "past", "cancelled"] as const;
-export const MY_BOOKINGS_PAGE_SIZE = 10;
+// GET /api/me/bookings – query. MY_BOOKING_TABS, MyBookingTab, MY_BOOKINGS_PAGE_SIZE (= 10) nằm ở
+// bookings/booking.mine.rules.ts (sau review: me phụ thuộc bookings, không ngược lại)
+import { MY_BOOKING_TABS } from "../bookings/booking.mine.rules";
 export const MAX_PAGE = 1000;
 export const myBookingsQuerySchema = z.object({
   tab: z.enum(MY_BOOKING_TABS, { error: "Tab không hợp lệ" }).default("upcoming"),
@@ -60,6 +60,8 @@ export const changePasswordSchema = z.object({
 **Thay đổi `auth.schema.ts`** (cùng PR): tách và `export` `nameSchema`, `phoneSchema`, `newPasswordSchema`, `requiredPassword`, `confirmSchema` để `me` dùng lại – không viết lại quy tắc. `nameSchema` thêm **chuẩn hoá NFC** (`toNfc` của `lib/zodText.ts`) trước trim / đếm độ dài, giống tên cụm sân (venues Q-QA-07) – áp dụng cho cả đăng ký `[TL-6]`. Web `lib/validation/auth.ts` sửa tương ứng (parity test). `ME_MESSAGES.sameAsCurrent = "Mật khẩu mới phải khác mật khẩu hiện tại"`.
 
 `z.object` bỏ trường lạ: `email`, `role`, `passwordHash`, `id`, `tokenVersion` gửi kèm bị bỏ (AC-04.4, BR-10).
+
+**Họ tên chặn ký tự điều khiển / định dạng** (review L3, 2026-11-15; áp cho cả đăng ký và sửa hồ sơ): `nameSchema` từ chối chuỗi có ký tự `\p{Cc}` (tab, xuống dòng, NUL, U+007F, U+0085...) hoặc `\p{Cf}` (gồm U+00AD, U+200B–U+200F, U+202A–U+202E, U+2060, U+2066–U+2069, U+FEFF) → 400 `BAD_REQUEST`, ô `name`, câu `AUTH_MESSAGES.nameInvalidChars` = **"Họ tên chứa ký tự không hợp lệ"**. Lý do: họ tên hiện ở lịch nhân viên, trang quản lý, email; ký tự vô hình / đảo hướng chữ (RLO) làm tên giả mạo trông giống người khác. Web `lib/validation/auth.ts` cần thêm cùng quy tắc + câu (parity, làm sau).
 
 ### 2.2 `GET /api/me/bookings` (US-01, US-02)
 
@@ -179,18 +181,18 @@ sequenceDiagram
 
 ### 2.4 `PATCH /api/me` (US-04)
 
-- **Middleware:** `requireAuth` → `validate(updateProfileSchema)` → controller. Mọi vai trò `[Q14]`.
+- **Middleware:** `requireAuth` → `demoReadonly` (2.10) → `validate(updateProfileSchema)` → controller. Mọi vai trò `[Q14]`.
 - **Body:** `{ "name": "Nguyễn Văn Bình", "phone": "+84 912 345 678" }`. Ngữ nghĩa **thay cả hai trường** `[TL-8]`: `name` bắt buộc; `phone` thiếu / `null` / `""` → xoá số (AC-04.3), có giá trị → chuẩn hoá `0912345678`. Số được trùng giữa tài khoản `[Q16]`. Email, vai trò không đổi `[Q15]`.
 - **Service:** `prisma.user.update({ where: { id: req.user.id }, data: { name, phone: phone ?? null }, select: publicUserSelect })`. Tài khoản bị xoá giữa chừng (P2025) → 401 `SESSION_EXPIRED`. Một câu theo khoá chính, không giữ khoá nào khác.
 - **200:** `{ data: { id, name, email, phone, role } }` (`publicUserSelect`, không có `passwordHash`, `tokenVersion`).
-- **Lỗi:** 400 `BAD_REQUEST` (`details[]` theo ô, câu của auth), 401, 429 chung.
+- **Lỗi:** 400 `BAD_REQUEST` (`details[]` theo ô, câu của auth), 401, 403 `DEMO_ACCOUNT_READONLY` (2.10, kiểm trước validate), 429 chung.
 
 ### 2.5 `POST /api/me/password` (US-05)
 
-- **Middleware:** `requireAuth` → `passwordLimiter` → `validate(changePasswordSchema)` → controller.
+- **Middleware:** `requireAuth` → `demoReadonly` (2.10) → `passwordLimiter` → `validate(changePasswordSchema)` → controller.
 - **Body:** `{ currentPassword, newPassword, confirmPassword }`.
 - **Service** `changePassword(user: { id, tokenVersion }, input)`:
-  1. Đọc `passwordHash` theo `id` (không có → 401 `SESSION_EXPIRED`).
+  1. Đọc `passwordHash` **và `tokenVersion`** theo `id` (không có → 401 `SESSION_EXPIRED`). `tokenVersion` khác giá trị của phiên (một lần đổi khác vừa commit sau `requireAuth`) → **409 `PASSWORD_CHANGE_CONFLICT` ngay, trước `bcrypt.compare`** (review gợi ý 1, 2026-11-15): không so mật khẩu với hash mới của lần đổi kia (sẽ ra 422 và bị limiter đếm oan), đỡ ~70 ms. Điều kiện `tokenVersion` ở bước 4 vẫn giữ cho khe giữa bước 1 và câu ghi.
   2. `bcrypt.compare(currentPassword, hash)`; sai → 422 `INVALID_CURRENT_PASSWORD` "Mật khẩu hiện tại không đúng". Dùng 422, **không** 401: 401 làm web chuyển `/login` (BR-11).
   3. `newHash = bcrypt.hash(newPassword, BCRYPT_ROUNDS)` (ngoài mọi khoá – bcrypt ~70 ms).
   4. **Ghi có điều kiện** chống đổi song song: `updateMany({ where: { id, tokenVersion: user.tokenVersion }, data: { passwordHash: newHash, tokenVersion: { increment: 1 } } })`. `count = 0` → một lần đổi mật khẩu khác (tab / máy khác) vừa commit trước → **409 `PASSWORD_CHANGE_CONFLICT`** "Mật khẩu vừa được đổi ở nơi khác, vui lòng tải lại trang" `[Q-QA-02]`.
@@ -209,14 +211,16 @@ sequenceDiagram
 | Thứ tự | Điều kiện | HTTP | `error.code` | Cookie |
 | --- | --- | --- | --- | --- |
 | 1 | chưa đăng nhập / `tv` lệch (requireAuth) | 401 | `UNAUTHORIZED` / `SESSION_EXPIRED` | `SESSION_EXPIRED` xoá cookie |
-| 2 | vượt 5 lần sai / 15 phút | 429 | `TOO_MANY_REQUESTS` | giữ |
-| 3 | body sai (`details[]`: thiếu ô, mật khẩu mới sai quy tắc, nhập lại không khớp, trùng mật khẩu hiện tại) | 400 | `BAD_REQUEST` | giữ |
-| 4 | user không còn (bước 1) | 401 | `SESSION_EXPIRED` | xoá |
-| 5 | sai mật khẩu hiện tại | 422 | `INVALID_CURRENT_PASSWORD` | giữ |
-| 6 | `updateMany` count = 0 (đổi song song, thua) | 409 | `PASSWORD_CHANGE_CONFLICT` | **giữ** |
+| 2 | email trong `DEMO_READONLY_EMAILS` (2.10) | 403 | `DEMO_ACCOUNT_READONLY` | giữ |
+| 3 | vượt 5 lần sai / 15 phút | 429 | `TOO_MANY_REQUESTS` | giữ |
+| 4 | body sai (`details[]`: thiếu ô, mật khẩu mới sai quy tắc, nhập lại không khớp, trùng mật khẩu hiện tại) | 400 | `BAD_REQUEST` | giữ |
+| 5 | user không còn (bước 1) | 401 | `SESSION_EXPIRED` | xoá |
+| 6 | `tokenVersion` đọc ở bước 1 khác của phiên (trước bcrypt) | 409 | `PASSWORD_CHANGE_CONFLICT` | **giữ** |
+| 7 | sai mật khẩu hiện tại | 422 | `INVALID_CURRENT_PASSWORD` | giữ |
+| 8 | `updateMany` count = 0 (đổi song song, thua) | 409 | `PASSWORD_CHANGE_CONFLICT` | **giữ** |
 | – | thành công | 204 | – | đặt cookie mới (`tv` + 1) |
 
-  409 không bị `passwordLimiter` đếm (chỉ đếm 422).
+  403, 409 không bị `passwordLimiter` đếm (chỉ đếm 422; `demoReadonly` còn đứng trước limiter).
 
 ### 2.6 Vô hiệu phiên: `token_version` (ADR-0008)
 
@@ -248,14 +252,17 @@ Mỗi ca chạy ≥ 10 vòng, kiểm DB sau mỗi vòng. Ngoài ca `Promise.all`
 
 ```
 api/src/modules/me/
-  me.routes.ts        createMeRouter({ passwordLimiter }) – noStore, requireAuth ở đầu router;
+  me.routes.ts        createMeRouter({ passwordLimiter, demoReadonlyEmails }) – noStore, requireAuth ở đầu router;
                       GET /bookings, POST /bookings/:id/cancel (requireRole CUSTOMER); PATCH /; POST /password
+  me.demo.ts          createDemoReadonlyGuard(emails), demoAccountReadonly() – 2.10
   me.controller.ts    listMyBookings, cancelMyBooking, updateProfile, changePassword (đặt cookie mới)
   me.service.ts       updateProfile, changePassword
   me.schema.ts        2.1 + ME_MESSAGES
   me.rateLimit.ts     PASSWORD_LIMIT, passwordLimiter
 api/src/modules/bookings/
+  booking.mine.rules.ts      MY_BOOKING_TABS, MyBookingTab, MY_BOOKINGS_PAGE_SIZE, MyBookingsListQuery
   booking.mine.service.ts    listMyBookings(userId, query, now) – select, where theo tab, phân trang
+                             (không import ../me/*: me phụ thuộc bookings, không ngược lại)
   booking.cancel.service.ts  cancelBooking({ bookingId, actor, now })
   booking.cancel.rules.ts    CANCEL_NOTICE_HOURS = 24, CANCELLABLE_STATUSES, cancelPolicy, classifyCancelFailure (thuần)
 api/src/modules/auth/  auth.schema.ts (export + NFC), auth.token.ts (tv), auth.service.ts (đọc tokenVersion)
@@ -283,10 +290,30 @@ Service đơn đặt nằm trong `bookings` (logic đơn ở một chỗ, bướ
 - Đọc lại đơn sau khi huỷ thành công: Prisma nạp `court` / `sport` / `venue` bằng 3 câu `SELECT … WHERE id IN (?)` riêng, nên là 4 câu `SELECT` (không khoá) chứ không phải "1 `SELECT`" như 2.3 / TC-030. Câu ghi vẫn đúng một.
 - `GET /api/me/bookings`: `count` và `findMany` chạy song song như 2.2; khi `page` vượt số trang, đọc lại thêm một lần đúng trang cuối (không biết trước `total`). Không có dữ liệu → không đọc lại.
 - `login` / `register` trong `auth.service.ts` trả `{ user, tokenVersion }` (phương án "service trả" của 2.6); test có Prisma giả (`auth.service.test.ts`, `auth.flow.test.ts`) thêm `tokenVersion: 0` vào dữ liệu giả – ngoài danh sách "ảnh hưởng test cũ" của 2.6.
-- `classifyCancelFailure(row, now, bookingId)` nhận thêm `bookingId` để ghi cảnh báo nhánh "không thể".
+- ~~`classifyCancelFailure(row, now, bookingId)` nhận thêm `bookingId` để ghi cảnh báo nhánh "không thể".~~ Sau review (gợi ý 2): `classifyCancelFailure(row, now)` thuần, trả `{ error, unclassified }`; `cancelBooking` ghi `console.warn` (chỉ mã đơn) khi `unclassified`.
 - `confirmPassword: ""` ở đổi mật khẩu trả 2 lỗi cùng ô (`Vui lòng nhập lại mật khẩu` + `Mật khẩu nhập lại không khớp`) – giống hệt `registerSchema` hiện có.
 - TC-071 ca 2 của `test-cases.md` (4 × 422, 1 × 204, 1 × 422, rồi lần đúng → `204`) mâu thuẫn TC-070 / AC-05.4: sau 5 lần 422 thì request kế tiếp là `429`. Test viết theo AC-05.4: lần sai thứ 5 vẫn `422` (chứng minh `204` không bị đếm), request sau đó `429`. QA cần sửa kỳ vọng TC-071.
 - Postman: thư mục tên **"Khách – Tài khoản"** (test-cases.md gọi "Tài khoản của tôi").
+
+**Sửa sau review code + bảo mật (2026-11-15):**
+- M1: tài khoản demo chỉ đọc (2.10).
+- L1: seed `upsert` tài khoản demo, nhánh `update` tăng `tokenVersion` → phiên cũ của tài khoản demo hết hiệu lực sau mỗi lần seed (mật khẩu vừa bị ghi đè).
+- L3: `nameSchema` chặn ký tự điều khiển / định dạng (2.1).
+- L4: hạn gỡ đường "thiếu `tv` = 0" ghi trong ADR-0008.
+- Đảo chiều phụ thuộc: hằng số tab / cỡ trang sang `booking.mine.rules.ts` (2.1, 2.8).
+- `changePassword` so `tokenVersion` trước bcrypt (2.5 bước 1).
+- `cancelBooking` map `actor.kind` → `CancelActor` qua bảng `CANCELLED_BY` (bước 9 thêm `ADMIN` vào union và bảng), không ghi cứng `CUSTOMER`.
+- Seed: kiểu `SeedBookingRow` (giờ là `Date`), bỏ ép kiểu `as Date`.
+
+### 2.10 Tài khoản demo chỉ đọc (review bảo mật M1, 2026-11-15)
+
+Trên bản demo công khai mọi người dùng chung tài khoản thử (README); một người đổi mật khẩu hoặc họ tên là khoá / làm bẩn tài khoản của những người còn lại.
+
+- **Biến môi trường tuỳ chọn** `DEMO_READONLY_EMAILS` (`config/envSchema.ts`, `api/.env.example`): danh sách email phân tách dấu phẩy; bỏ khoảng trắng, đổi chữ thường. Chỉ đặt ở bản demo công khai. Không đặt / rỗng → không chặn ai, **không thêm câu SQL nào** (hành vi như trước).
+- **Middleware `demoReadonly`** (`me.demo.ts`, `createDemoReadonlyGuard(emails)`): sau `requireAuth`, đọc `email` theo `req.user.id` (một câu theo khoá chính; không còn tài khoản → 401 `SESSION_EXPIRED`); email trong danh sách → **403 `DEMO_ACCOUNT_READONLY` "Tài khoản demo không cho đổi mật khẩu hoặc hồ sơ"**.
+- Gắn ở `PATCH /api/me` và `POST /api/me/password`, **trước** `passwordLimiter` và `validate`: không chạy bcrypt, không bị đếm vào giới hạn đổi mật khẩu, body sai cũng nhận 403. Đơn của tôi / huỷ đơn không bị chặn (seed tạo lại đơn mỗi lần chạy).
+- `createMeRouter({ demoReadonlyEmails })` để test dựng router với danh sách riêng (`me.demo.int.test.ts`).
+- Web (làm sau): `DEMO_ACCOUNT_READONLY` → `FormAlert` ở form hồ sơ / đổi mật khẩu, câu như API, không đăng xuất.
 
 ## 3. Database
 
@@ -433,8 +460,9 @@ Link "Hồ sơ" trong menu người dùng đã có cho cả 3 vai trò (`feature
 | `NOT_FOUND` | Không tìm thấy đơn | toast + refetch |
 | `INVALID_CURRENT_PASSWORD` | Mật khẩu hiện tại không đúng | dưới ô mật khẩu hiện tại |
 | `PASSWORD_CHANGE_CONFLICT` | Mật khẩu vừa được đổi ở nơi khác, vui lòng tải lại trang | `FormAlert` form đổi mật khẩu + nút "Tải lại trang"; không đăng xuất |
+| `DEMO_ACCOUNT_READONLY` (403, 2.10) | Tài khoản demo không cho đổi mật khẩu hoặc hồ sơ | `FormAlert` form hồ sơ / đổi mật khẩu; không đăng xuất (thêm sau review M1) |
 | `TOO_MANY_REQUESTS` | Đổi mật khẩu: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút"; nơi khác: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút" | form / hộp huỷ |
-| `BAD_REQUEST` | câu theo ô (auth BR-01, BR-03, BR-04) | dưới ô |
+| `BAD_REQUEST` | câu theo ô (auth BR-01, BR-03, BR-04; họ tên có ký tự điều khiển / vô hình: "Họ tên chứa ký tự không hợp lệ" – 2.1) | dưới ô |
 | `UNAUTHORIZED`, `SESSION_EXPIRED` | – | chuyển `/login?next=…` |
 | `FORBIDDEN` | Chỉ tài khoản khách hàng có đơn đặt sân | |
 | `SERVER_BUSY`, `INTERNAL_ERROR`, `NETWORK_ERROR` | Không huỷ được đơn, vui lòng thử lại / Không lưu được, vui lòng thử lại | trong hộp / form |

@@ -27,3 +27,8 @@ Chọn **phương án 2** (đúng hướng ADR-0002 đã ghi cho bản sau).
 - Thêm mã lỗi `PASSWORD_CHANGE_CONFLICT` (409). Còn một khe rất hẹp: tab thua gửi trước khi `204` về nhưng tới `requireAuth` sau lúc commit → 401 và bị xoá cookie; chấp nhận (form đã khoá nút khi gửi, người dùng đăng nhập lại bằng mật khẩu mới).
 - Bản sau: "đăng xuất mọi thiết bị", Quản lý khoá tài khoản nhân viên, quên mật khẩu (đặt lại) chỉ cần tăng `token_version`.
 - Đổi vai trò vẫn có hiệu lực ngay (vai trò đọc từ DB như ADR-0002), không cần tăng phiên bản.
+
+## Bổ sung sau review (2026-11-15)
+- **Quy tắc bắt buộc: mọi đường ghi `password_hash` phải tăng `token_version` trong cùng câu `UPDATE`** (đổi mật khẩu, quên / đặt lại mật khẩu, Quản lý đặt lại mật khẩu nhân viên, seed). Quên tăng thì phiên cũ – có thể của kẻ đã biết mật khẩu cũ – vẫn dùng được tới `exp`. Seed (`upsert` tài khoản demo) đã tăng `token_version` ở nhánh `update` (review L1).
+- **Đổi mật khẩu so `token_version` trước bcrypt**: `changePassword` đọc `password_hash` + `token_version`; khác giá trị của phiên → 409 `PASSWORD_CHANGE_CONFLICT` ngay, không so mật khẩu với hash của lần đổi khác (tránh 422 bị limiter đếm oan). Câu ghi có điều kiện vẫn giữ.
+- **Hạn gỡ đường tương thích "thiếu `tv` = 0"** (review L4): token cấp trước khi có claim `tv` sống tối đa 7 ngày (`exp`). **7 ngày sau lần deploy đầu tiên có `token_version`** thì đổi `claimsFromToken` (`api/src/middlewares/auth.ts`): thiếu `tv` → `null` (401 `SESSION_EXPIRED`), sửa test tương ứng (token tự ký trong test phải có `tv`). Ghi ngày deploy đầu tiên vào checklist deploy (`docs/features/auth/design.md` 2.12) để tính hạn.
