@@ -7,6 +7,7 @@ import { z } from "zod";
 export const AUTH_MESSAGES = {
   nameRequired: "Vui lòng nhập họ tên",
   nameLength: "Họ tên cần từ 2 đến 100 ký tự",
+  nameInvalidChars: "Họ tên chứa ký tự không hợp lệ",
   emailRequired: "Vui lòng nhập email",
   emailInvalid: "Email không hợp lệ",
   passwordRequired: "Vui lòng nhập mật khẩu",
@@ -79,8 +80,11 @@ export const phoneSchema = z
 
 // Họ tên: chuẩn hoá Unicode NFC rồi trim TRƯỚC khi đếm độ dài (giống API, design my-account 2.1
 // [TL-6]): chữ Việt dạng tổ hợp (NFD, dán từ macOS) có nhiều mã hơn số chữ người dùng thấy.
+// Chặn ký tự điều khiển (\p{Cc}: tab, xuống dòng, NUL...) và ký tự định dạng vô hình (\p{Cf}: khoảng
+// trắng độ rộng 0, dấu đảo hướng chữ U+202E...) giống API (review L3): tên giả mạo trông như người khác.
 export const NAME_MIN = 2;
 export const NAME_MAX = 100;
+const INVISIBLE_OR_CONTROL = /[\p{Cc}\p{Cf}]/u;
 export const nameSchema = z
   .string({
     error: (issue) =>
@@ -95,7 +99,8 @@ export const nameSchema = z
       .min(1, { message: AUTH_MESSAGES.nameRequired, abort: true })
       .min(NAME_MIN, AUTH_MESSAGES.nameLength)
       .max(NAME_MAX, AUTH_MESSAGES.nameLength),
-  );
+  )
+  .refine((v) => !INVISIBLE_OR_CONTROL.test(v), AUTH_MESSAGES.nameInvalidChars);
 
 /** Ô "nhập lại mật khẩu": chỉ kiểm có nhập; so khớp ở refine của object. */
 export const confirmSchema = requiredString(

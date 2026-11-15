@@ -47,6 +47,12 @@ const PROFILE_CASES: Array<[string, Record<string, unknown>]> = [
   ["họ tên 101 ký tự", { ...profile, name: "ệ".repeat(101) }],
   ["họ tên NFD 100 ký tự", { ...profile, name: "ệ".repeat(100).normalize("NFD") }],
   ["họ tên NFD", { ...profile, name: "Nguyễn Văn Bình".normalize("NFD") }],
+  // review L3: ký tự điều khiển / định dạng vô hình (mã thoát, file test không chứa ký tự vô hình)
+  ["họ tên có U+202E", { ...profile, name: "Bình‮nib" }],
+  ["họ tên có U+200B", { ...profile, name: "Bì​nh" }],
+  ["họ tên có xuống dòng", { ...profile, name: "Bình\nAn" }],
+  ["họ tên có NUL", { ...profile, name: "An\u0000h" }],
+  ["họ tên 101 ký tự có U+200B", { ...profile, name: `${"a".repeat(100)}​` }],
   ["họ tên chỉ khoảng trắng", { ...profile, name: "    " }],
   ["họ tên rỗng", { ...profile, name: "" }],
   ["thiếu họ tên", { phone: "0912345678" }],
