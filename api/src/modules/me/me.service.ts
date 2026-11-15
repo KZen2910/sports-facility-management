@@ -38,21 +38,25 @@ export type ChangedSession = { id: number; role: Role; tokenVersion: number };
 
 // POST /api/me/password (ADR-0008). `user.tokenVersion` là giá trị requireAuth vừa đọc (= `tv` của
 // cookie đang dùng).
-//   1. đọc hash (không còn tài khoản → 401 SESSION_EXPIRED)
-//   2. so mật khẩu hiện tại; sai → 422 (không 401: 401 làm web chuyển /login – BR-11)
-//   3. băm mật khẩu mới NGOÀI mọi khoá (bcrypt ~70 ms)
-//   4. ghi có điều kiện: WHERE id AND token_version = giá trị của phiên, tăng 1. 0 dòng → một lần
+//   1. đọc hash + token_version (không còn tài khoản → 401 SESSION_EXPIRED)
+//   2. token_version đã khác giá trị của phiên → một lần đổi khác vừa commit sau requireAuth →
+//      409 PASSWORD_CHANGE_CONFLICT NGAY, trước bcrypt: không so với hash mới của người khác (nếu
+//      so thì ra 422 và bị đếm vào limiter oan) và đỡ ~70 ms
+//   3. so mật khẩu hiện tại; sai → 422 (không 401: 401 làm web chuyển /login – BR-11)
+//   4. băm mật khẩu mới NGOÀI mọi khoá (bcrypt ~70 ms)
+//   5. ghi có điều kiện: WHERE id AND token_version = giá trị của phiên, tăng 1. 0 dòng → một lần
 //      đổi khác vừa commit trước → 409 PASSWORD_CHANGE_CONFLICT, KHÔNG xoá cookie [Q-QA-02]
-//   5. trả tokenVersion mới để controller cấp cookie mới cho phiên hiện tại
+//   6. trả tokenVersion mới để controller cấp cookie mới cho phiên hiện tại
 export const changePassword = async (
   user: { id: number; role: Role; tokenVersion: number },
   input: ChangePasswordInput,
 ): Promise<ChangedSession> => {
   const stored = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { passwordHash: true },
+    select: { passwordHash: true, tokenVersion: true },
   });
   if (!stored) throw sessionExpired();
+  if (stored.tokenVersion !== user.tokenVersion) throw passwordChangeConflict();
 
   const matches = await bcrypt.compare(input.currentPassword, stored.passwordHash);
   if (!matches) throw invalidCurrentPassword();

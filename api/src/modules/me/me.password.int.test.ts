@@ -15,6 +15,7 @@ import {
 } from "vitest";
 import { app } from "../../app";
 import { Role } from "../../generated/prisma/enums";
+import { AppError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { errorHandler } from "../../middlewares/errorHandler";
 import { expectNoSecrets } from "../../../test/assertions";
@@ -33,6 +34,7 @@ import {
 import { cleanupVenueData } from "../../../test/venueFixtures";
 import { createPasswordLimiter } from "./me.rateLimit";
 import { createMeRouter } from "./me.routes";
+import * as meService from "./me.service";
 
 // my-account POST /api/me/password, token_version, rate limit (test-cases mục 6–8:
 // TC-050..TC-056, TC-060, TC-064, TC-070..TC-073). Cần MySQL test. "Bây giờ" giả = NOW.
@@ -260,6 +262,35 @@ describe("POST /api/me/password", () => {
       expect(res.status, next).toBe(204);
       expect(await bcrypt.compare(next, (await userRow(user.id)).passwordHash)).toBe(true);
     }
+  });
+
+  it("token_version đã đổi sau requireAuth → 409 PASSWORD_CHANGE_CONFLICT trước khi so mật khẩu", async () => {
+    const user = await mkUser();
+    // Mô phỏng: requireAuth đọc tv 0, rồi một lần đổi khác commit (tv 1, hash mới) trước khi
+    // changePassword đọc lại. Mật khẩu hiện tại gửi lên là mật khẩu CŨ (không khớp hash mới):
+    // nếu so trước thì ra 422 (bị đếm limiter oan); kiểm tv trước → 409.
+    const otherHash = await bcrypt.hash("Matkhau2099", 4);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: otherHash, tokenVersion: { increment: 1 } },
+    });
+    const session = { id: user.id, role: user.role, tokenVersion: 0 };
+
+    for (const current of [OLD, "SaiMatkhau1"]) {
+      const err: unknown = await meService.changePassword(session, pwBody(current)).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(AppError);
+      expect(err).toMatchObject({
+        status: 409,
+        code: "PASSWORD_CHANGE_CONFLICT",
+        message: "Mật khẩu vừa được đổi ở nơi khác, vui lòng tải lại trang",
+      });
+    }
+    const row = await userRow(user.id);
+    expect(row.tokenVersion).toBe(1);
+    expect(row.passwordHash).toBe(otherHash);
   });
 });
 
