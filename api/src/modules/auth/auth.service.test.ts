@@ -47,11 +47,15 @@ beforeEach(() => {
 
 describe("register", () => {
   it("băm bcrypt cost 10, gán cứng CUSTOMER, chỉ select cột công khai", async () => {
-    db.user.create.mockResolvedValue(publicUser);
-    await expect(register({ ...input, phone: "0912345678" })).resolves.toEqual(publicUser);
+    db.user.create.mockResolvedValue({ ...publicUser, tokenVersion: 0 });
+    await expect(register({ ...input, phone: "0912345678" })).resolves.toEqual({
+      user: publicUser,
+      tokenVersion: 0,
+    });
 
     const arg = db.user.create.mock.calls[0]?.[0];
-    expect(arg.select).toEqual(publicUserSelect);
+    // tokenVersion chỉ để ký cookie (ADR-0008), không nằm trong `user` trả ra response
+    expect(arg.select).toEqual({ ...publicUserSelect, tokenVersion: true });
     expect(arg.select).not.toHaveProperty("passwordHash");
     expect(arg.data).toMatchObject({
       name: input.name,
@@ -66,7 +70,7 @@ describe("register", () => {
   });
 
   it("không có phone thì lưu null", async () => {
-    db.user.create.mockResolvedValue(publicUser);
+    db.user.create.mockResolvedValue({ ...publicUser, tokenVersion: 0 });
     await register(input);
     expect(db.user.create.mock.calls[0]?.[0].data.phone).toBeNull();
   });
@@ -92,14 +96,17 @@ describe("register", () => {
 describe("login", () => {
   const stored = async (password = "abcd1234") => ({
     ...publicUser,
+    tokenVersion: 2,
     passwordHash: await bcrypt.hash(password, 4),
   });
 
-  it("đúng mật khẩu → trả user không có passwordHash", async () => {
+  it("đúng mật khẩu → trả user không có passwordHash, tokenVersion tách riêng", async () => {
     db.user.findUnique.mockResolvedValue(await stored());
-    const user = await login({ email: input.email, password: "abcd1234" });
+    const { user, tokenVersion } = await login({ email: input.email, password: "abcd1234" });
     expect(user).toEqual(publicUser);
     expect(user).not.toHaveProperty("passwordHash");
+    expect(user).not.toHaveProperty("tokenVersion");
+    expect(tokenVersion).toBe(2);
   });
 
   it("sai mật khẩu → 401 INVALID_CREDENTIALS", async () => {

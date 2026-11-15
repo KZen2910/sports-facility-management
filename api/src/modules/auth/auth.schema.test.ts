@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { AUTH_MESSAGES as M, loginSchema, registerSchema } from "./auth.schema";
+import {
+  AUTH_MESSAGES as M,
+  confirmSchema,
+  loginSchema,
+  nameSchema,
+  newPasswordSchema,
+  phoneSchema,
+  registerSchema,
+  requiredPassword,
+} from "./auth.schema";
 
 // Unit test cho schema đăng ký / đăng nhập (test-cases.md nhóm 2, TC-043, TC-060, TC-061).
 
@@ -44,6 +53,66 @@ describe("registerSchema – họ tên (BR-01)", () => {
       expect(errorsOf({ ...valid, name })).toEqual([["name", M.nameLength]]);
     }
     expect(errorsOf({ ...valid, name: null })).toEqual([["name", M.nameRequired]]);
+  });
+});
+
+describe("registerSchema – họ tên có ký tự điều khiển / định dạng (review L3)", () => {
+  // Viết bằng mã thoát để file test không chứa ký tự vô hình
+  const bad = [
+    // \p{Cc}
+    "\u0000",
+    "\u0007",
+    "\t",
+    "\n",
+    "\r",
+    "\u007F",
+    "\u0085",
+    // \p{Cf}
+    "\u00AD",
+    "\u200B",
+    "\u200C",
+    "\u200D",
+    "\u200E",
+    "\u200F",
+    "\u202A",
+    "\u202B",
+    "\u202C",
+    "\u202D",
+    "\u202E",
+    "\u2066",
+    "\u2067",
+    "\u2068",
+    "\u2069",
+    "\u2060",
+    "\uFEFF",
+  ];
+
+  it("ký tự ở giữa tên → 400 'Họ tên chứa ký tự không hợp lệ'", () => {
+    expect(M.nameInvalidChars).toBe("Họ tên chứa ký tự không hợp lệ");
+    for (const ch of bad) {
+      const code = `U+${ch.codePointAt(0)?.toString(16)}`;
+      expect(errorsOf({ ...valid, name: `Nguyễn${ch}Văn A` }), code).toEqual([
+        ["name", M.nameInvalidChars],
+      ]);
+    }
+  });
+
+  it("giả mạo hướng chữ (RLO) và tên chỉ gồm ký tự vô hình bị chặn", () => {
+    expect(errorsOf({ ...valid, name: "Admin\u202Enimda" })).toContainEqual([
+      "name",
+      M.nameInvalidChars,
+    ]);
+    expect(errorsOf({ ...valid, name: "A\u200B\u200B" })).toContainEqual([
+      "name",
+      M.nameInvalidChars,
+    ]);
+  });
+
+  it("chữ Việt, dấu nháy, gạch nối, khoảng trắng thường vẫn hợp lệ; nameSchema (sửa hồ sơ) cùng quy tắc", () => {
+    for (const name of ["Nguyễn Thị Ánh Tuyết", "O'Brien Đặng", "Lê-Hoàng Minh", "Mai  An"]) {
+      expect(errorsOf({ ...valid, name }), name).toEqual([]);
+    }
+    expect(nameSchema.safeParse("Trần\u200BB").success).toBe(false);
   });
 });
 
@@ -215,5 +284,33 @@ describe("loginSchema (TC-060, TC-061)", () => {
     expect(errorsOf({ ...login, email: { $ne: null } }, loginSchema)).toEqual([
       ["email", M.emailInvalid],
     ]);
+  });
+});
+
+// my-account TC-043, TC-093 (design 2.1 [TL-6]): họ tên chuẩn hoá NFC ở cả đăng ký; schema dùng chung
+describe("registerSchema – họ tên NFC (my-account TL-6)", () => {
+  const nfd = "Nguyễn Văn Bình".normalize("NFD");
+
+  it("my-account TC-043: tên dạng NFD được lưu dạng NFC", () => {
+    expect(nfd).not.toBe("Nguyễn Văn Bình");
+    expect(parseRegister({ ...valid, name: nfd }).name).toBe("Nguyễn Văn Bình".normalize("NFC"));
+  });
+
+  it("my-account TC-043: tên 100 chữ NFC (NFD dài hơn 100 mã) vẫn hợp lệ; 101 chữ thì không", () => {
+    const hundred = "ệ".repeat(100);
+    expect(hundred.normalize("NFD").length).toBeGreaterThan(100);
+    expect(errorsOf({ ...valid, name: hundred.normalize("NFD") })).toEqual([]);
+    expect(errorsOf({ ...valid, name: "ệ".repeat(101).normalize("NFD") })).toEqual([
+      ["name", M.nameLength],
+    ]);
+  });
+
+  it("my-account TC-093: export nameSchema, phoneSchema, newPasswordSchema, requiredPassword, confirmSchema", () => {
+    expect(nameSchema.parse(`  ${nfd}  `)).toBe("Nguyễn Văn Bình");
+    expect(phoneSchema.parse("+84 912 345 678")).toBe("0912345678");
+    expect(phoneSchema.parse("")).toBeUndefined();
+    expect(newPasswordSchema.safeParse("abcdefgh").success).toBe(false);
+    expect(requiredPassword.safeParse("abc").success).toBe(true);
+    expect(confirmSchema.safeParse("").success).toBe(false);
   });
 });

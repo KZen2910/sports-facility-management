@@ -8,7 +8,7 @@ import { searchVenues } from "../server";
 import type { VenueListResponse } from "../types";
 import { Pagination } from "./pagination";
 import { TRUNCATED_NOTE, ResultsSummary } from "./results-summary";
-import { SectionError } from "./section-error";
+import { SectionError } from "@/components/feedback/section-error";
 import { SearchLink } from "./search-transition";
 import { VENUE_GRID, VenueCard } from "./venue-card";
 

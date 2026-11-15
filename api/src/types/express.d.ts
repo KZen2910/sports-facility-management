@@ -10,6 +10,8 @@ declare global {
       user?: {
         id: number;
         role: Role;
+        // users.token_version lúc requireAuth đọc (ADR-0008): đổi mật khẩu dùng để ghi có điều kiện
+        tokenVersion: number;
       };
       validated?: {
         query?: unknown;

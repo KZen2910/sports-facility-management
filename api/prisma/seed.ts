@@ -2,7 +2,7 @@
 // Chạy lại nhiều lần vẫn an toàn (upsert theo khoá duy nhất, không tạo trùng).
 import bcrypt from "bcryptjs";
 import { Prisma } from "../src/generated/prisma/client";
-import { BookingStatus, Role, TaskStatus } from "../src/generated/prisma/enums";
+import { BookingStatus, CancelActor, Role, TaskStatus } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { calcPriceFromRules, toSlot } from "../src/modules/pricing/pricing.calc";
@@ -14,7 +14,7 @@ import {
   vietnamDateString,
   vietnamDayStartUtc,
 } from "../src/utils/time";
-import { nextTodaySlot } from "./seedBookings";
+import { assertSeedDuration, nextTodaySlot } from "./seedBookings";
 import { seedPolicy } from "./seedPolicy";
 import { assertFullCoverage, type PriceTable, priceRulesFor, withPriceGap } from "./seedPrices";
 
@@ -143,6 +143,7 @@ async function seedKhach2Bookings(userId: number, courtIds: Record<string, numbe
   for (const p of plans) {
     const startAt = at(p.day, p.start);
     const endAt = at(p.day, p.end);
+    assertSeedDuration(`khach2 +${p.day} ngày ${p.start}`, startAt, endAt);
     const totalPrice = await priceOf(binhMinh, startAt, endAt);
     if (!totalPrice) throw new Error(`Seed: đơn khach2 ${p.start}–${p.end} chưa có giá`);
     if (p.status !== BookingStatus.CANCELLED && (await hasOverlap(binhMinh, startAt, endAt))) {
@@ -157,44 +158,151 @@ async function seedKhach2Bookings(userId: number, courtIds: Record<string, numbe
   await prisma.booking.createMany({ data });
 }
 
-// Đơn mẫu của customer@demo.local. Mỗi lần seed: xoá đơn TƯƠNG LAI của riêng tài khoản này (gồm
-// đơn tạo khi chạy thử Postman / nghiệm thu) rồi tạo lại 2 đơn mẫu theo ngày chạy, để khách demo
-// không chạm giới hạn 10 đơn sắp tới (BOOKING_LIMIT_REACHED). Đơn đã qua giữ nguyên (lịch sử).
-// Giá tính theo bảng giá vừa seed. Không đụng đơn của tài khoản khác.
+// Đơn "trong 24 giờ tới" của customer (my-account TL-10, Q-QA-07): thử CANCEL_DEADLINE_PASSED.
+// Giờ theo lúc chạy seed: mốc 30 phút kế tiếp sau now + 2 giờ (nextTodaySlot, như đơn hôm nay của
+// khach2). Thử lần lượt các sân (Sao Mai Sân 2 – tránh sân khach2 dùng; rồi Đêm Xanh mở tới 24:00);
+// không sân nào hợp lệ (ngoài giờ mở cửa, sang ngày hôm sau, trùng giờ) → bỏ và in cảnh báo.
+// Đơn mẫu sắp tạo: giờ là Date (không phải `string | Date` như BookingCreateManyInput) để kiểm độ
+// dài mà không cần ép kiểu; `data.push(soon)` bên dưới kiểm nó gán được vào BookingCreateManyInput.
+type SeedBookingRow = {
+  userId: number;
+  courtId: number;
+  startAt: Date;
+  endAt: Date;
+  totalPrice: Prisma.Decimal;
+  status: BookingStatus;
+};
+
+async function planSoonBooking(
+  userId: number,
+  now: Date,
+  candidates: { venueSlug: string; courtId: number }[],
+): Promise<SeedBookingRow | null> {
+  const reasons: string[] = [];
+  for (const c of candidates) {
+    const venue = await prisma.venue.findUniqueOrThrow({
+      where: { slug: c.venueSlug },
+      select: { openTime: true, closeTime: true },
+    });
+    const rules = await prisma.priceRule.findMany({
+      where: { courtId: c.courtId, dayOfWeek: dayOfWeekOfDateString(vietnamDateString(now)) },
+    });
+    const slot = nextTodaySlot(now, venue, rules.map(toSlot));
+    if (!slot.ok) {
+      reasons.push(`${c.venueSlug}: ${slot.reason}`);
+      continue;
+    }
+    if (await hasOverlap(c.courtId, slot.startAt, slot.endAt)) {
+      reasons.push(`${c.venueSlug}: trùng giờ đơn khác`);
+      continue;
+    }
+    return {
+      userId,
+      courtId: c.courtId,
+      startAt: slot.startAt,
+      endAt: slot.endAt,
+      totalPrice: slot.totalPrice,
+      status: BookingStatus.CONFIRMED,
+    };
+  }
+  console.warn(`Cảnh báo: bỏ đơn "trong 24 giờ tới" của customer (${reasons.join("; ")})`);
+  return null;
+}
+
+// Đơn mẫu của customer@demo.local (my-account TL-10, Q-QA-07): đủ trường hợp cho "Đơn của tôi".
+// Mỗi lần seed: xoá MỌI đơn của riêng tài khoản này (gồm đơn tạo khi chạy thử Postman / nghiệm thu,
+// trừ đơn đã gắn công việc) rồi tạo lại theo giờ chạy – chạy lại không nhân đôi, khách demo không
+// chạm giới hạn 10 đơn sắp tới. Giá tính theo bảng giá vừa seed. Không đụng đơn tài khoản khác.
+//   Sắp tới: ngày mai 18:00 (CONFIRMED), +3 ngày 19:00 (PENDING, huỷ được), đơn trong 24 giờ tới
+//   Đã qua: 12 đơn (2 trang), 1 đơn CHECKED_IN
+//   Đã huỷ: +5 ngày 18:00, cancelled_at = lúc seed − 1 giờ, cancelled_by = CUSTOMER
 async function seedCustomerBookings(userId: number, courtIds: Record<string, number>) {
-  await prisma.booking.deleteMany({ where: { userId, endAt: { gt: new Date() } } });
+  const now = new Date();
+  await prisma.booking.deleteMany({ where: { userId, tasks: { none: {} } } });
 
   const pickleball1 = courtIds["clb-pickleball-sao-mai/Sân 1"];
+  const pickleball2 = courtIds["clb-pickleball-sao-mai/Sân 2"];
   const football1 = courtIds["san-the-thao-anh-duong/Sân bóng 1"];
-  if (pickleball1 === undefined || football1 === undefined) {
-    throw new Error("Seed: thiếu Sân 1 Sao Mai hoặc Sân bóng 1 Ánh Dương");
+  const demXanh = courtIds["san-cau-long-dem-xanh/Sân cầu lông 1"];
+  if (
+    pickleball1 === undefined ||
+    pickleball2 === undefined ||
+    football1 === undefined ||
+    demXanh === undefined
+  ) {
+    throw new Error("Seed: thiếu sân cho đơn mẫu của customer");
   }
-  const plans = [
-    // Ngày mai 18:00–19:30, đã xác nhận
+  type Plan = {
+    label: string;
+    courtId: number;
+    startAt: Date;
+    endAt: Date;
+    status: BookingStatus;
+    cancelledAt?: Date;
+  };
+  const plans: Plan[] = [
     {
+      label: "ngày mai 18:00",
       courtId: pickleball1,
       startAt: vnTime(1, 18),
       endAt: vnTime(1, 19, 30),
       status: BookingStatus.CONFIRMED,
     },
-    // 3 ngày nữa 19:00–20:00, chờ xác nhận
     {
+      label: "+3 ngày 19:00 (huỷ được)",
       courtId: football1,
       startAt: vnTime(3, 19),
       endAt: vnTime(3, 20),
       status: BookingStatus.PENDING,
     },
+    {
+      label: "+5 ngày 18:00 (đã huỷ)",
+      courtId: pickleball1,
+      startAt: vnTime(5, 18),
+      endAt: vnTime(5, 19),
+      status: BookingStatus.CANCELLED,
+      cancelledAt: new Date(now.getTime() - 60 * 60_000),
+    },
   ];
+  // 12 đơn đã qua (07:00–08:00 của 12 ngày trước), đơn mới nhất là CHECKED_IN
+  for (let day = 1; day <= 12; day++) {
+    plans.push({
+      label: `-${day} ngày 07:00`,
+      courtId: pickleball1,
+      startAt: vnTime(-day, 7),
+      endAt: vnTime(-day, 8),
+      status: day === 1 ? BookingStatus.CHECKED_IN : BookingStatus.CONFIRMED,
+    });
+  }
+
   const data: Prisma.BookingCreateManyInput[] = [];
   for (const p of plans) {
+    assertSeedDuration(`customer ${p.label}`, p.startAt, p.endAt);
     const totalPrice = await priceOf(p.courtId, p.startAt, p.endAt);
-    if (!totalPrice) throw new Error("Seed: đơn mẫu của customer chưa có giá");
+    if (!totalPrice) throw new Error(`Seed: đơn mẫu customer ${p.label} chưa có giá`);
     // Khách khác đã đặt khung này (qua web) → bỏ đơn mẫu, không tạo đơn trùng giờ
-    if (await hasOverlap(p.courtId, p.startAt, p.endAt)) {
-      console.log(`Bỏ đơn mẫu customer ${p.startAt.toISOString()}: trùng giờ đơn khác`);
+    if (p.status !== BookingStatus.CANCELLED && (await hasOverlap(p.courtId, p.startAt, p.endAt))) {
+      console.log(`Bỏ đơn mẫu customer ${p.label}: trùng giờ đơn khác`);
       continue;
     }
-    data.push({ userId, ...p, totalPrice });
+    data.push({
+      userId,
+      courtId: p.courtId,
+      startAt: p.startAt,
+      endAt: p.endAt,
+      status: p.status,
+      totalPrice,
+      cancelledAt: p.cancelledAt ?? null,
+      cancelledBy: p.cancelledAt ? CancelActor.CUSTOMER : null,
+    });
+  }
+  const soon = await planSoonBooking(userId, now, [
+    { venueSlug: "clb-pickleball-sao-mai", courtId: pickleball2 },
+    { venueSlug: "san-cau-long-dem-xanh", courtId: demXanh },
+  ]);
+  if (soon) {
+    assertSeedDuration("customer trong 24 giờ tới", soon.startAt, soon.endAt);
+    data.push(soon);
   }
   await prisma.booking.createMany({ data });
 }
@@ -232,8 +340,9 @@ async function main() {
     ].map((u) =>
       prisma.user.upsert({
         where: { email: u.email },
-        // Chạy lại seed luôn đưa mật khẩu demo về đúng giá trị trong README
-        update: { name: u.name, role: u.role, passwordHash },
+        // Chạy lại seed luôn đưa mật khẩu demo về đúng giá trị trong README. Mật khẩu vừa ghi đè
+        // nên tăng token_version: mọi phiên cũ của tài khoản demo hết hiệu lực (ADR-0008, review L1)
+        update: { name: u.name, role: u.role, passwordHash, tokenVersion: { increment: 1 } },
         create: { ...u, passwordHash },
       }),
     ),
@@ -492,7 +601,7 @@ async function main() {
   );
   console.log("  admin@demo.local    – Quản lý");
   console.log("  staff@demo.local    – Nhân viên");
-  console.log("  customer@demo.local – Khách hàng (đơn tương lai làm mới mỗi lần seed)");
+  console.log("  customer@demo.local – Khách hàng (mọi đơn làm mới theo giờ chạy seed)");
   console.log("  khach2@demo.local   – Khách hàng (đơn mẫu cho lưới giờ trống)");
 }
 

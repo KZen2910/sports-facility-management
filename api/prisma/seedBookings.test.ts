@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Prisma } from "../src/generated/prisma/client";
-import { nextTodaySlot } from "./seedBookings";
+import { assertSeedDuration, nextTodaySlot } from "./seedBookings";
 
 // BE-10, Q-QA-10: đơn seed "hôm nay" bắt đầu ở mốc 30 phút kế tiếp sau now + 2 giờ, dài 60 phút.
 
@@ -57,5 +57,16 @@ describe("nextTodaySlot", () => {
       ok: false,
       reason: "khung chưa có giá",
     });
+  });
+});
+
+// my-account Q-QA-05: đơn seed tự kiểm thời lượng ≤ 240 phút
+describe("assertSeedDuration", () => {
+  it("60 và 240 phút hợp lệ; 241 phút, 0 phút, âm → lỗi", () => {
+    expect(() => assertSeedDuration("a", vn(10), vn(11))).not.toThrow();
+    expect(() => assertSeedDuration("a", vn(10), vn(14))).not.toThrow();
+    expect(() => assertSeedDuration("a", vn(10), vn(14, 1))).toThrow(/240/);
+    expect(() => assertSeedDuration("a", vn(10), vn(10))).toThrow();
+    expect(() => assertSeedDuration("a", vn(11), vn(10))).toThrow();
   });
 });

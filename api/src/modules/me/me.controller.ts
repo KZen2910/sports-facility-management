@@ -1,0 +1,55 @@
+import type { Request, Response } from "express";
+import { setAuthCookie } from "../../lib/authCookie";
+import { unauthorized } from "../../lib/errors";
+import { signAccessToken } from "../auth/auth.token";
+import { cancelBooking } from "../bookings/booking.cancel.service";
+import { listMyBookings as listMine } from "../bookings/booking.mine.service";
+import type {
+  BookingIdParam,
+  ChangePasswordInput,
+  MyBookingsQuery,
+  UpdateProfileInput,
+} from "./me.schema";
+import * as meService from "./me.service";
+
+// Controller chỉ đọc request (đã qua requireAuth + validate) và trả response; logic ở service.
+// userId LUÔN lấy từ req.user (phiên), không bao giờ từ body / query (BR-02).
+// Router đặt Cache-Control: no-store cho mọi response (dữ liệu cá nhân).
+
+const currentUser = (req: Request) => {
+  if (!req.user) throw unauthorized();
+  return req.user;
+};
+
+// GET /api/me/bookings
+export const listMyBookings = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  const query = req.validated?.query as MyBookingsQuery;
+  res.json(await listMine(user.id, query));
+};
+
+// POST /api/me/bookings/:id/cancel – không đọc body (body gửi kèm bị bỏ qua)
+export const cancelMyBooking = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  const { id } = req.validated?.params as BookingIdParam;
+  const booking = await cancelBooking({
+    bookingId: id,
+    actor: { userId: user.id, kind: "CUSTOMER" },
+  });
+  res.json({ data: booking });
+};
+
+// PATCH /api/me
+export const updateProfile = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  res.json({ data: await meService.updateProfile(user.id, req.body as UpdateProfileInput) });
+};
+
+// POST /api/me/password – phiên hiện tại nhận cookie mới (tv mới, hạn 7 ngày tính từ lúc đổi –
+// BR-12); mọi phiên khác bị requireAuth từ chối ở request kế tiếp (ADR-0008). Không body.
+export const changePassword = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  const session = await meService.changePassword(user, req.body as ChangePasswordInput);
+  setAuthCookie(res, signAccessToken(session));
+  res.status(204).end();
+};

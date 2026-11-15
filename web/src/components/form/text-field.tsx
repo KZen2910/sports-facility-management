@@ -11,7 +11,7 @@ type TextFieldProps = {
   description?: string;
   error?: FormFieldError;
   registration: UseFormRegisterReturn;
-} & Pick<ComponentProps<"input">, "type" | "autoComplete" | "inputMode">;
+} & Pick<ComponentProps<"input">, "type" | "autoComplete" | "inputMode" | "defaultValue">;
 
 /** Một ô nhập của form: label, input, mô tả và lỗi gắn bằng aria-describedby. */
 export function TextField({

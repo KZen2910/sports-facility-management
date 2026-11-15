@@ -25,15 +25,24 @@ export const publicUserSelect = {
 
 export type PublicUser = Prisma.UserGetPayload<{ select: typeof publicUserSelect }>;
 
+// Kết quả đăng ký / đăng nhập: `tokenVersion` chỉ để controller ký cookie (claim `tv`, ADR-0008),
+// KHÔNG đưa vào response.
+export type SessionUser = { user: PublicUser; tokenVersion: number };
+
+const sessionSelect = {
+  ...publicUserSelect,
+  tokenVersion: true,
+} as const satisfies Prisma.UserSelect;
+
 export const invalidCredentials = () =>
   new AppError(401, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng");
 
 // Không "kiểm tra email rồi mới tạo" (hai request song song đều thấy chưa có);
 // để unique index users.email chặn và đổi lỗi P2002 thành 409.
-export const register = async (input: RegisterInput): Promise<PublicUser> => {
+export const register = async (input: RegisterInput): Promise<SessionUser> => {
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
   try {
-    return await prisma.user.create({
+    const { tokenVersion, ...user } = await prisma.user.create({
       data: {
         name: input.name,
         email: input.email,
@@ -41,26 +50,27 @@ export const register = async (input: RegisterInput): Promise<PublicUser> => {
         passwordHash,
         role: Role.CUSTOMER, // tự đăng ký luôn là khách (BR-06), không đọc từ input
       },
-      select: publicUserSelect,
+      select: sessionSelect,
     });
+    return { user, tokenVersion };
   } catch (err) {
     if (isUniqueViolation(err)) throw conflict("EMAIL_TAKEN", "Email này đã được sử dụng");
     throw err;
   }
 };
 
-export const login = async (input: LoginInput): Promise<PublicUser> => {
+export const login = async (input: LoginInput): Promise<SessionUser> => {
   const user = await prisma.user.findUnique({
     where: { email: input.email },
-    select: { ...publicUserSelect, passwordHash: true },
+    select: { ...sessionSelect, passwordHash: true },
   });
 
   // Luôn chạy bcrypt.compare đúng 1 lần, kể cả khi không có user.
   const matches = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !matches) throw invalidCredentials();
 
-  const { passwordHash: _passwordHash, ...publicUser } = user;
-  return publicUser;
+  const { passwordHash: _passwordHash, tokenVersion, ...publicUser } = user;
+  return { user: publicUser, tokenVersion };
 };
 
 export const getMe = async (userId: number): Promise<PublicUser> => {

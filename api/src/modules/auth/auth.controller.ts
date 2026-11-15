@@ -10,14 +10,14 @@ import { signAccessToken } from "./auth.token";
 
 // Đăng ký xong đăng nhập luôn (BR-08). Đang đăng nhập vẫn đăng ký được: cookie mới thay cookie cũ.
 export const register = async (req: Request, res: Response) => {
-  const user = await authService.register(req.body as RegisterInput);
-  setAuthCookie(res, signAccessToken(user));
+  const { user, tokenVersion } = await authService.register(req.body as RegisterInput);
+  setAuthCookie(res, signAccessToken({ id: user.id, role: user.role, tokenVersion }));
   res.status(201).json({ data: user });
 };
 
 export const login = async (req: Request, res: Response) => {
-  const user = await authService.login(req.body as LoginInput);
-  setAuthCookie(res, signAccessToken(user));
+  const { user, tokenVersion } = await authService.login(req.body as LoginInput);
+  setAuthCookie(res, signAccessToken({ id: user.id, role: user.role, tokenVersion }));
   res.json({ data: user });
 };
 

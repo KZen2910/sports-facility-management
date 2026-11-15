@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MyBooking, MyBookingTab } from "../types";
+import { BookingCard, cardFooter } from "./booking-card";
+
+// my-account TC-115 (AC-01.1, AC-03.4, design 4.1): hiển thị thẻ đơn theo dữ liệu.
+
+const NBSP = " ";
+
+const base: MyBooking = {
+  id: 123,
+  // 18:00 – 19:00 VN Thứ Bảy 14/11/2026
+  startAt: "2026-11-14T11:00:00.000Z",
+  endAt: "2026-11-14T12:00:00.000Z",
+  totalPrice: "300000",
+  status: "CONFIRMED",
+  cancelledAt: null,
+  cancellable: true,
+  cancelDeadline: "2026-11-13T11:00:00.000Z",
+  court: { id: 5, name: "Sân 1", sport: { id: 2, name: "Pickleball" } },
+  venue: {
+    id: 1,
+    slug: "clb-pickleball-sao-mai",
+    name: "CLB Pickleball Sao Mai",
+    address: "1 Lê Lợi",
+    isActive: true,
+  },
+};
+
+// 10:00 VN 12/11 – trước hạn huỷ
+const BEFORE = Date.parse("2026-11-12T03:00:00.000Z");
+const OVERDUE_TEXT = "Đã quá hạn huỷ online (trước giờ chơi 24 giờ)";
+
+function renderCard(
+  overrides: Partial<MyBooking> = {},
+  { tab = "upcoming", serverNow = BEFORE }: { tab?: MyBookingTab; serverNow?: number | null } = {},
+) {
+  const onCancel = vi.fn();
+  const view = render(
+    <ul>
+      <BookingCard
+        booking={{ ...base, ...overrides }}
+        tab={tab}
+        serverNow={serverNow}
+        onCancel={onCancel}
+      />
+    </ul>,
+  );
+  return { onCancel, ...view };
+}
+
+afterEach(cleanup);
+
+describe("BookingCard", () => {
+  it("luôn có mã, cụm (link), sân, ngày có thứ, giờ, tổng, thanh toán tại sân, nhãn trạng thái", () => {
+    const { container } = renderCard();
+    const article = container.querySelector("li > article");
+    expect(article).not.toBeNull();
+    const text = article?.textContent ?? "";
+    expect(text).toContain("#123");
+    expect(text).toContain("Sân 1 · Pickleball");
+    expect(text).toContain("Thứ Bảy 14/11/2026");
+    expect(text).toContain("18:00 – 19:00");
+    expect(text).toContain(`300.000${NBSP}₫`);
+    expect(text).toContain("Thanh toán tại sân");
+    expect(text).toContain("Đã xác nhận");
+    const link = screen.getByRole("link", { name: "CLB Pickleball Sao Mai" });
+    expect(link.getAttribute("href")).toBe("/venues/clb-pickleball-sao-mai");
+  });
+
+  it("cancellable: nút Huỷ đơn có aria-label + hạn huỷ; bấm gọi onCancel", () => {
+    const { onCancel } = renderCard();
+    expect(screen.getByText("Huỷ được trước 18:00 Thứ Sáu 13/11/2026")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ đơn #123" }));
+    expect(onCancel).toHaveBeenCalledWith(expect.objectContaining({ id: 123 }));
+  });
+
+  it("CONFIRMED không cancellable ở tab Sắp tới: ghi chú quá hạn, không nút", () => {
+    renderCard({ cancellable: false });
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(OVERDUE_TEXT)).toBeTruthy();
+  });
+
+  it("cancellable nhưng giờ máy chủ đã qua hạn: ẩn nút, hiện ghi chú quá hạn", () => {
+    renderCard({}, { serverNow: Date.parse("2026-11-13T11:00:00.001Z") });
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(OVERDUE_TEXT)).toBeTruthy();
+  });
+
+  it("đúng hạn (serverNow = cancelDeadline) vẫn hiện nút", () => {
+    renderCard({}, { serverNow: Date.parse("2026-11-13T11:00:00.000Z") });
+    expect(screen.getByRole("button", { name: "Huỷ đơn #123" })).toBeTruthy();
+  });
+
+  it("CONFIRMED đã qua (tab Đã qua): không nút, không ghi chú", () => {
+    renderCard({ cancellable: false }, { tab: "past" });
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(OVERDUE_TEXT)).toBeNull();
+  });
+
+  it("CHECKED_IN: nhãn Đã nhận sân, không nút, không ghi chú", () => {
+    renderCard({ status: "CHECKED_IN", cancellable: false }, { tab: "past" });
+    expect(screen.getByText("Đã nhận sân")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(OVERDUE_TEXT)).toBeNull();
+  });
+
+  it("CANCELLED có cancelledAt: dòng Đã huỷ lúc …", () => {
+    renderCard(
+      {
+        status: "CANCELLED",
+        cancellable: false,
+        cancelDeadline: null,
+        cancelledAt: "2026-11-13T10:05:00.000Z",
+      },
+      { tab: "cancelled" },
+    );
+    expect(screen.getByText("Đã huỷ lúc 17:05 Thứ Sáu 13/11/2026")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("CANCELLED không có cancelledAt (seed cũ): không có dòng Đã huỷ lúc", () => {
+    renderCard(
+      { status: "CANCELLED", cancellable: false, cancelDeadline: null },
+      { tab: "cancelled" },
+    );
+    expect(screen.queryByText(/Đã huỷ lúc/)).toBeNull();
+  });
+
+  it("cụm ngừng hoạt động: tên không có link", () => {
+    renderCard({ venue: { ...base.venue, isActive: false } });
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("CLB Pickleball Sao Mai")).toBeTruthy();
+  });
+
+  it("đơn 23:00 – 24:00 hiện 24:00", () => {
+    renderCard({ startAt: "2026-11-14T16:00:00.000Z", endAt: "2026-11-14T17:00:00.000Z" });
+    expect(screen.getByText("23:00 – 24:00")).toBeTruthy();
+  });
+});
+
+describe("cardFooter (gợi ý review 5: union mang mốc thời gian)", () => {
+  it("nút huỷ mang hạn huỷ; đã huỷ mang giờ huỷ; quá hạn không mang gì", () => {
+    expect(cardFooter(base, "upcoming", BEFORE)).toEqual({
+      kind: "cancel",
+      deadline: base.cancelDeadline,
+    });
+    expect(cardFooter(base, "upcoming", null)).toEqual({
+      kind: "cancel",
+      deadline: base.cancelDeadline,
+    });
+    expect(cardFooter({ ...base, cancellable: false }, "upcoming", BEFORE)).toEqual({
+      kind: "overdue",
+    });
+    const cancelledAt = "2026-11-12T10:05:00.000Z";
+    expect(
+      cardFooter(
+        { ...base, status: "CANCELLED", cancellable: false, cancelDeadline: null, cancelledAt },
+        "cancelled",
+        BEFORE,
+      ),
+    ).toEqual({ kind: "cancelled-at", cancelledAt });
+  });
+
+  it("cancellable nhưng thiếu cancelDeadline: không có nút huỷ", () => {
+    expect(cardFooter({ ...base, cancelDeadline: null }, "upcoming", null)).toEqual({
+      kind: "overdue",
+    });
+    expect(cardFooter({ ...base, cancelDeadline: null }, "past", null)).toBeNull();
+  });
+});

@@ -241,6 +241,7 @@ describe("Câu thông báo trùng với API (BR-13)", () => {
     expect(M).toEqual({
       nameRequired: "Vui lòng nhập họ tên",
       nameLength: "Họ tên cần từ 2 đến 100 ký tự",
+      nameInvalidChars: "Họ tên chứa ký tự không hợp lệ",
       emailRequired: "Vui lòng nhập email",
       emailInvalid: "Email không hợp lệ",
       passwordRequired: "Vui lòng nhập mật khẩu",

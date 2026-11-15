@@ -6,9 +6,13 @@ import { forbidden, sessionExpired, unauthorized } from "../lib/errors";
 import { prisma } from "../lib/prisma";
 import { ACCESS_TOKEN_COOKIE } from "../lib/authCookie";
 
-// Lấy id người dùng từ token. Trả về null nếu token hết hạn, sai chữ ký, sai thuật toán
-// hoặc `sub` không phải số nguyên dương.
-const userIdFromToken = (token: string): number | null => {
+type TokenClaims = { id: number; tv: number };
+
+// Lấy id người dùng và `tv` (token_version, ADR-0008) từ token. Trả về null nếu token hết hạn, sai
+// chữ ký, sai thuật toán, `sub` không phải số nguyên dương hoặc `tv` sai kiểu.
+// `tv` THIẾU → 0 (token cấp trước khi có cột token_version, design my-account 2.6 [TL-7]);
+// `tv` có nhưng không phải số nguyên ≥ 0 ("1", -1, 1.5, null, true, []) → null (401).
+export const claimsFromToken = (token: string): TokenClaims | null => {
   let payload: string | jwt.JwtPayload;
   try {
     // Chỉ nhận HS256: chặn token "alg: none" và token ký bằng thuật toán khác.
@@ -19,24 +23,35 @@ const userIdFromToken = (token: string): number | null => {
   if (typeof payload === "string" || typeof payload.sub !== "string") return null;
   if (!/^[1-9]\d*$/.test(payload.sub)) return null;
   const id = Number(payload.sub);
-  return Number.isSafeInteger(id) ? id : null;
+  if (!Number.isSafeInteger(id)) return null;
+
+  const rawTv: unknown = payload["tv"];
+  if (rawTv === undefined) return { id, tv: 0 };
+  if (typeof rawTv !== "number" || !Number.isSafeInteger(rawTv) || rawTv < 0) return null;
+  return { id, tv: rawTv };
 };
 
-// Đọc JWT từ cookie httpOnly, kiểm tra tài khoản còn trong DB, rồi gán req.user.
-// Vai trò lấy từ DB (không tin `role` trong token): đổi vai trò có hiệu lực ngay,
-// tài khoản bị xoá mất phiên ngay (BR-18).
+// Đọc JWT từ cookie httpOnly, kiểm tra tài khoản còn trong DB và `tv` khớp token_version, rồi gán
+// req.user. Vai trò lấy từ DB (không tin `role` trong token): đổi vai trò có hiệu lực ngay, tài
+// khoản bị xoá mất phiên ngay (BR-18), đổi mật khẩu làm mọi phiên khác mất hiệu lực (ADR-0008).
+// Vẫn đúng MỘT câu SQL mỗi request (thêm một cột).
 export const requireAuth = async (req: Request, _res: Response, next: NextFunction) => {
   const token: unknown = req.cookies?.[ACCESS_TOKEN_COOKIE];
   if (typeof token !== "string" || token === "") throw unauthorized();
 
-  const id = userIdFromToken(token);
+  const claims = claimsFromToken(token);
   // SESSION_EXPIRED: errorHandler xoá cookie phiên.
-  if (id === null) throw sessionExpired();
+  if (claims === null) throw sessionExpired();
 
-  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true } });
+  const user = await prisma.user.findUnique({
+    where: { id: claims.id },
+    select: { id: true, role: true, tokenVersion: true },
+  });
   if (!user) throw sessionExpired();
+  // Mật khẩu đã đổi sau khi token được cấp (hoặc token giả `tv`) → phiên hết hiệu lực
+  if (user.tokenVersion !== claims.tv) throw sessionExpired();
 
-  req.user = { id: user.id, role: user.role };
+  req.user = { id: user.id, role: user.role, tokenVersion: user.tokenVersion };
   next();
 };
 

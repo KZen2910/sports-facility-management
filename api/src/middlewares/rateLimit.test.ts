@@ -173,7 +173,7 @@ describe("tuỳ chọn keyGenerator (booking TC-105, design booking 2.3)", () =>
     app.set("trust proxy", 1);
     app.use((req, _res, next) => {
       const id = req.get("x-test-user");
-      if (id) req.user = { id: Number(id), role: "CUSTOMER" };
+      if (id) req.user = { id: Number(id), role: "CUSTOMER", tokenVersion: 0 };
       next();
     });
     app.get(
@@ -215,5 +215,47 @@ describe("tuỳ chọn keyGenerator (booking TC-105, design booking 2.3)", () =>
     expect((await as(app, "1", "203.0.113.5")).status).toBe(200);
     expect((await as(app, "2", "203.0.113.5")).status).toBe(429);
     expect((await as(app, "2", "203.0.113.6")).status).toBe(200);
+  });
+});
+
+// my-account TC-074 (design 2.5): requestWasSuccessful – chỉ status được coi là "không thành công"
+// mới bị đếm; limiter không truyền tuỳ chọn này giữ mặc định của thư viện (status < 400).
+describe("createRateLimiter – requestWasSuccessful (my-account TC-074)", () => {
+  const appWithStatus = (
+    requestWasSuccessful?: (req: express.Request, res: express.Response) => boolean,
+  ) => {
+    const app = express();
+    app.set("trust proxy", 0);
+    app.use(
+      createRateLimiter({
+        windowMs: 60_000,
+        limit: 2,
+        message: "x",
+        skipSuccessfulRequests: true,
+        requestWasSuccessful,
+        internalApiKey: undefined,
+      }),
+    );
+    app.get("/s/:code", (req, res) => {
+      res.status(Number(req.params["code"])).end();
+    });
+    return app;
+  };
+  const hit = (app: express.Express, code: number) => request(app).get(`/s/${code}`);
+
+  it("chỉ đếm 422: 400, 409, 204 không bị đếm; 422 thứ 3 bị chặn", async () => {
+    const app = appWithStatus((_req, res) => res.statusCode !== 422);
+    for (const code of [400, 400, 409, 204, 400]) expect((await hit(app, code)).status).toBe(code);
+    expect((await hit(app, 422)).status).toBe(422);
+    expect((await hit(app, 422)).status).toBe(422);
+    expect((await hit(app, 204)).status).toBe(429);
+  });
+
+  it("không truyền requestWasSuccessful → mặc định: mọi status >= 400 bị đếm", async () => {
+    const app = appWithStatus();
+    expect((await hit(app, 400)).status).toBe(400);
+    expect((await hit(app, 204)).status).toBe(204);
+    expect((await hit(app, 409)).status).toBe(409);
+    expect((await hit(app, 204)).status).toBe(429);
   });
 });

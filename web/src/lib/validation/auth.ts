@@ -7,6 +7,7 @@ import { z } from "zod";
 export const AUTH_MESSAGES = {
   nameRequired: "Vui lòng nhập họ tên",
   nameLength: "Họ tên cần từ 2 đến 100 ký tự",
+  nameInvalidChars: "Họ tên chứa ký tự không hợp lệ",
   emailRequired: "Vui lòng nhập email",
   emailInvalid: "Email không hợp lệ",
   passwordRequired: "Vui lòng nhập mật khẩu",
@@ -46,7 +47,7 @@ const emailSchema = requiredString(
 );
 
 // Mật khẩu KHÔNG trim: khoảng trắng là một phần mật khẩu. Chỉ chữ Latin tính là "chữ cái" (Q-QA-02).
-const newPasswordSchema = requiredString(
+export const newPasswordSchema = requiredString(
   AUTH_MESSAGES.passwordRequired,
   AUTH_MESSAGES.passwordPolicy,
   z
@@ -67,7 +68,7 @@ export const normalizePhone = (value: unknown): unknown => {
   return compact.startsWith("+84") ? `0${compact.slice(3)}` : compact;
 };
 
-const phoneSchema = z
+export const phoneSchema = z
   .preprocess(
     normalizePhone,
     z
@@ -77,25 +78,56 @@ const phoneSchema = z
   )
   .optional();
 
+// Họ tên: chuẩn hoá Unicode NFC rồi trim TRƯỚC khi đếm độ dài (giống API, design my-account 2.1
+// [TL-6]): chữ Việt dạng tổ hợp (NFD, dán từ macOS) có nhiều mã hơn số chữ người dùng thấy.
+// Chặn ký tự điều khiển (\p{Cc}: tab, xuống dòng, NUL...) và ký tự định dạng vô hình (\p{Cf}: khoảng
+// trắng độ rộng 0, dấu đảo hướng chữ U+202E...) giống API (review L3): tên giả mạo trông như người khác.
+export const NAME_MIN = 2;
+export const NAME_MAX = 100;
+const INVISIBLE_OR_CONTROL = /[\p{Cc}\p{Cf}]/u;
+export const nameSchema = z
+  .string({
+    error: (issue) =>
+      issue.input === undefined || issue.input === null
+        ? AUTH_MESSAGES.nameRequired
+        : AUTH_MESSAGES.nameLength,
+  })
+  .transform((v) => v.normalize("NFC").trim())
+  .pipe(
+    z
+      .string()
+      .min(1, { message: AUTH_MESSAGES.nameRequired, abort: true })
+      .min(NAME_MIN, AUTH_MESSAGES.nameLength)
+      .max(NAME_MAX, AUTH_MESSAGES.nameLength),
+  )
+  .refine((v) => !INVISIBLE_OR_CONTROL.test(v), AUTH_MESSAGES.nameInvalidChars);
+
+/** Ô "nhập lại mật khẩu": chỉ kiểm có nhập; so khớp ở refine của object. */
+export const confirmSchema = requiredString(
+  AUTH_MESSAGES.confirmRequired,
+  AUTH_MESSAGES.confirmMismatch,
+  z.string().min(1, AUTH_MESSAGES.confirmRequired),
+);
+
+/**
+ * Mật khẩu đang dùng (đăng nhập, mật khẩu hiện tại khi đổi): chỉ kiểm có nhập, tối đa 64, KHÔNG áp
+ * quy tắc BR-03 (không lộ quy tắc mật khẩu).
+ */
+export const requiredPassword = requiredString(
+  AUTH_MESSAGES.passwordRequired,
+  AUTH_MESSAGES.passwordRequired,
+  z
+    .string()
+    .min(1, { message: AUTH_MESSAGES.passwordRequired, abort: true })
+    .max(PASSWORD_MAX, AUTH_MESSAGES.passwordMax),
+);
+
 export const registerSchema = z
   .object({
-    name: requiredString(
-      AUTH_MESSAGES.nameRequired,
-      AUTH_MESSAGES.nameLength,
-      z
-        .string()
-        .trim()
-        .min(1, { message: AUTH_MESSAGES.nameRequired, abort: true })
-        .min(2, AUTH_MESSAGES.nameLength)
-        .max(100, AUTH_MESSAGES.nameLength),
-    ),
+    name: nameSchema,
     email: emailSchema,
     password: newPasswordSchema,
-    confirmPassword: requiredString(
-      AUTH_MESSAGES.confirmRequired,
-      AUTH_MESSAGES.confirmMismatch,
-      z.string().min(1, AUTH_MESSAGES.confirmRequired),
-    ),
+    confirmPassword: confirmSchema,
     phone: phoneSchema,
   })
   .refine((v) => v.password === v.confirmPassword, {
@@ -106,14 +138,7 @@ export const registerSchema = z
 // Đăng nhập chỉ kiểm tra có nhập, không áp quy tắc BR-03 (không lộ quy tắc mật khẩu).
 export const loginSchema = z.object({
   email: emailSchema,
-  password: requiredString(
-    AUTH_MESSAGES.passwordRequired,
-    AUTH_MESSAGES.passwordRequired,
-    z
-      .string()
-      .min(1, { message: AUTH_MESSAGES.passwordRequired, abort: true })
-      .max(PASSWORD_MAX, AUTH_MESSAGES.passwordMax),
-  ),
+  password: requiredPassword,
 });
 
 /** Giá trị các ô trong form (luôn là chuỗi, ô trống là ""). */

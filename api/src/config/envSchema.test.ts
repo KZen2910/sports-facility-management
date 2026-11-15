@@ -137,3 +137,20 @@ describe("parseEnv – INTERNAL_API_KEY (CAO-1)", () => {
     expect(r.ok && r.env.INTERNAL_API_KEY).toBe(INTERNAL_KEY);
   });
 });
+
+describe("parseEnv – DEMO_READONLY_EMAILS (my-account M1)", () => {
+  it("không đặt hoặc để trống → danh sách rỗng (không chặn ai)", () => {
+    const unset = parseEnv({ ...base, NODE_ENV: "development" });
+    const empty = parseEnv({ ...base, NODE_ENV: "development", DEMO_READONLY_EMAILS: " , " });
+    expect(unset.ok && unset.env.DEMO_READONLY_EMAILS).toEqual([]);
+    expect(empty.ok && empty.env.DEMO_READONLY_EMAILS).toEqual([]);
+  });
+
+  it("tách dấu phẩy, bỏ khoảng trắng, đổi về chữ thường", () => {
+    const r = parseEnv({
+      ...production,
+      DEMO_READONLY_EMAILS: " Customer@Demo.vn,staff@demo.vn ,, ",
+    });
+    expect(r.ok && r.env.DEMO_READONLY_EMAILS).toEqual(["customer@demo.vn", "staff@demo.vn"]);
+  });
+});

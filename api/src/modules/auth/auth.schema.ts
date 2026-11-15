@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { nfcText } from "../../lib/zodText";
 
 // Quy tắc dữ liệu đăng ký / đăng nhập (BR-01..BR-04). Web dùng cùng quy tắc và cùng câu
 // thông báo ở web/src/lib/validation/auth.ts (BR-13).
@@ -6,6 +7,7 @@ import { z } from "zod";
 export const AUTH_MESSAGES = {
   nameRequired: "Vui lòng nhập họ tên",
   nameLength: "Họ tên cần từ 2 đến 100 ký tự",
+  nameInvalidChars: "Họ tên chứa ký tự không hợp lệ",
   emailRequired: "Vui lòng nhập email",
   emailInvalid: "Email không hợp lệ",
   passwordRequired: "Vui lòng nhập mật khẩu",
@@ -49,7 +51,7 @@ const emailSchema = requiredString(
 // Mật khẩu KHÔNG trim: khoảng trắng là một phần mật khẩu.
 // Chỉ chữ Latin tính là "chữ cái" (đã chốt Q-QA-02). Tối đa 64 ký tự để không vượt 72 byte
 // mà bcrypt dùng (mật khẩu nhiều ký tự có dấu vẫn có thể vượt; chấp nhận ở bản 1).
-const newPasswordSchema = requiredString(
+export const newPasswordSchema = requiredString(
   AUTH_MESSAGES.passwordRequired,
   AUTH_MESSAGES.passwordPolicy,
   z
@@ -71,7 +73,7 @@ const normalizePhone = (value: unknown): unknown => {
   return compact.startsWith("+84") ? `0${compact.slice(3)}` : compact;
 };
 
-const phoneSchema = z
+export const phoneSchema = z
   .preprocess(
     normalizePhone,
     z
@@ -81,27 +83,46 @@ const phoneSchema = z
   )
   .optional();
 
+// Họ tên: chuẩn hoá Unicode NFC rồi trim TRƯỚC khi đếm độ dài, giống tên cụm sân (venues Q-QA-07).
+// Áp cho cả đăng ký và sửa hồ sơ (design my-account 2.1 [TL-6]). Sai kiểu → câu độ dài.
+// Chặn ký tự điều khiển (\p{Cc}: tab, xuống dòng, NUL...) và ký tự định dạng vô hình (\p{Cf}: gồm
+// U+200B–U+200F khoảng trắng / nối độ rộng 0 và dấu hướng LRM/RLM, U+202A–U+202E và U+2066–U+2069
+// điều khiển hướng chữ, U+FEFF): họ tên hiện ở lịch nhân viên, email, trang quản lý; các ký tự này
+// làm tên giả mạo trông giống người khác hoặc đảo ngược chữ hiển thị (review L3).
+export const NAME_MIN = 2;
+export const NAME_MAX = 100;
+const INVISIBLE_OR_CONTROL = /[\p{Cc}\p{Cf}]/u;
+export const nameSchema = nfcText(NAME_MIN, NAME_MAX, {
+  required: AUTH_MESSAGES.nameRequired,
+  length: AUTH_MESSAGES.nameLength,
+}).refine((v) => !INVISIBLE_OR_CONTROL.test(v), AUTH_MESSAGES.nameInvalidChars);
+
+// Ô "nhập lại mật khẩu": chỉ kiểm có nhập; so khớp ở refine của object.
+export const confirmSchema = requiredString(
+  AUTH_MESSAGES.confirmRequired,
+  AUTH_MESSAGES.confirmMismatch,
+  z.string().min(1, AUTH_MESSAGES.confirmRequired),
+);
+
+// Mật khẩu đang dùng (đăng nhập, mật khẩu hiện tại khi đổi): chỉ kiểm có nhập, tối đa 64,
+// KHÔNG áp quy tắc BR-03 (không lộ quy tắc mật khẩu).
+export const requiredPassword = requiredString(
+  AUTH_MESSAGES.passwordRequired,
+  AUTH_MESSAGES.passwordRequired,
+  z
+    .string()
+    .min(1, { message: AUTH_MESSAGES.passwordRequired, abort: true })
+    .max(PASSWORD_MAX, AUTH_MESSAGES.passwordMax),
+);
+
 // z.object mặc định bỏ trường lạ (role, id, passwordHash...) → chống gán vai trò qua body.
 export const registerSchema = z
   .object(
     {
-      name: requiredString(
-        AUTH_MESSAGES.nameRequired,
-        AUTH_MESSAGES.nameLength,
-        z
-          .string()
-          .trim()
-          .min(1, { message: AUTH_MESSAGES.nameRequired, abort: true })
-          .min(2, AUTH_MESSAGES.nameLength)
-          .max(100, AUTH_MESSAGES.nameLength),
-      ),
+      name: nameSchema,
       email: emailSchema,
       password: newPasswordSchema,
-      confirmPassword: requiredString(
-        AUTH_MESSAGES.confirmRequired,
-        AUTH_MESSAGES.confirmMismatch,
-        z.string().min(1, AUTH_MESSAGES.confirmRequired),
-      ),
+      confirmPassword: confirmSchema,
       phone: phoneSchema,
     },
     { error: AUTH_MESSAGES.bodyInvalid },
@@ -115,14 +136,7 @@ export const registerSchema = z
 export const loginSchema = z.object(
   {
     email: emailSchema,
-    password: requiredString(
-      AUTH_MESSAGES.passwordRequired,
-      AUTH_MESSAGES.passwordRequired,
-      z
-        .string()
-        .min(1, { message: AUTH_MESSAGES.passwordRequired, abort: true })
-        .max(PASSWORD_MAX, AUTH_MESSAGES.passwordMax),
-    ),
+    password: requiredPassword,
   },
   { error: AUTH_MESSAGES.bodyInvalid },
 );

@@ -176,6 +176,8 @@ Chưa làm trong chức năng này; ghi lại để không sót khi deploy Verce
 - [ ] **Xác nhận `TRUST_PROXY`** đúng số lớp proxy (Railway, cộng Vercel khi đi qua `rewrites`) bằng cách kiểm `req.ip` trên bản demo (log tạm IP, không log token / cookie).
 - [ ] `api/.env` trên server có `NODE_ENV=production` và `JWT_SECRET` **mới sinh** (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`), không dùng lại giá trị dev.
 - [ ] **Quyết định có bật `ALLOW_DEMO_SEED`** cho bản demo công khai hay không (README cần tài khoản thử cho 3 vai trò). Nếu bật, cân nhắc reset DB định kỳ vì ai cũng đăng nhập được tài khoản Quản lý demo.
+- [ ] **Bản demo công khai đặt `DEMO_READONLY_EMAILS`** (api, Railway) = các email tài khoản thử trong README (`admin@demo.local,staff@demo.local,customer@demo.local,khach2@demo.local`): tài khoản đó nhận 403 `DEMO_ACCOUNT_READONLY` khi đổi mật khẩu / hồ sơ, người xem không khoá được tài khoản thử của người khác (my-account design 2.10, review M1). Kiểm trên bản demo: đăng nhập `customer@demo.local`, đổi mật khẩu → 403. Môi trường không phải demo thì để trống.
+- [ ] **Ghi ngày deploy đầu tiên có `token_version`**; 7 ngày sau đó gỡ đường "thiếu `tv` = 0" trong `requireAuth` (ADR-0008, review L4).
 - [ ] **`SITE_URL` của web khớp đúng origin công khai** (`https://<tên miền>`): `proxy.ts` dựng Location chuyển hướng về `/login` từ biến này (TB-3, BUG-booking-01); sai thì khách bị chuyển sang tên miền khác.
 - [ ] **`API_URL` của web trên Vercel là `https://...`** (bản production có `INTERNAL_API_KEY`): `next build` / `next start` tự dừng nếu là `http://` tới máy khác `localhost` (TH-B, xem dưới).
 
