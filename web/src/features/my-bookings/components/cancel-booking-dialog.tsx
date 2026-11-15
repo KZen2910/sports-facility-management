@@ -31,9 +31,20 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   /** Sau khi máy chủ trả lời và hộp đóng, focus về đây (nút "Huỷ đơn" có thể đã biến mất). */
   returnFocusRef?: RefObject<HTMLElement | null>;
+  /**
+   * Nút đã mở hộp: "Giữ lại" / Esc trả focus về đây. Hộp mở bằng state (không có AlertDialogTrigger)
+   * nên Radix không tự biết nút nào để trả focus.
+   */
+  openerRef?: RefObject<HTMLElement | null>;
 };
 
-export function CancelBookingDialog({ booking, open, onOpenChange, returnFocusRef }: Props) {
+export function CancelBookingDialog({
+  booking,
+  open,
+  onOpenChange,
+  returnFocusRef,
+  openerRef,
+}: Props) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const mutation = useCancelBooking();
@@ -91,12 +102,12 @@ export function CancelBookingDialog({ booking, open, onOpenChange, returnFocusRe
       pending={pending}
       onConfirm={confirm}
       onCloseAutoFocus={(event) => {
-        const target = returnFocusRef?.current;
-        if (focusAfterClose.current && target) {
+        const target = focusAfterClose.current ? returnFocusRef?.current : openerRef?.current;
+        focusAfterClose.current = false;
+        if (target?.isConnected) {
           event.preventDefault();
           target.focus();
         }
-        focusAfterClose.current = false;
       }}
     >
       {error && <FormAlert message={error} />}

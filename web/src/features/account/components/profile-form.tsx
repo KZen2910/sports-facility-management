@@ -78,6 +78,8 @@ export function ProfileForm({ user }: { user: CurrentUser }) {
           id="profile-name"
           label="Họ tên"
           autoComplete="name"
+          // Có sẵn trong HTML từ server: ô không trống trong lúc chờ JS (RHF điền sau khi hydrate)
+          defaultValue={user.name}
           error={errors.name}
           registration={form.register("name")}
         />
@@ -87,6 +89,7 @@ export function ProfileForm({ user }: { user: CurrentUser }) {
           type="tel"
           inputMode="tel"
           autoComplete="tel"
+          defaultValue={user.phone ?? ""}
           description="10 chữ số, bắt đầu bằng 0. Để trống nếu không muốn lưu số."
           error={errors.phone}
           registration={form.register("phone")}

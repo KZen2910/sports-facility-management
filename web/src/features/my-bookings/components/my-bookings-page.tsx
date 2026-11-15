@@ -62,6 +62,7 @@ export function MyBookingsPage() {
   const serverNow = useServerNow(data?.meta.serverTime, dataUpdatedAt);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const [target, setTarget] = useState<MyBooking | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -125,6 +126,9 @@ export function MyBookingsPage() {
               tab={tab}
               serverNow={serverNow}
               onCancel={(b) => {
+                // Nút vừa bấm (chuột hay bàn phím đều đang focus): "Giữ lại" / Esc trả focus về đây
+                const active = document.activeElement;
+                openerRef.current = active instanceof HTMLElement ? active : null;
                 setTarget(b);
                 setDialogOpen(true);
               }}
@@ -155,6 +159,7 @@ export function MyBookingsPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         returnFocusRef={headingRef}
+        openerRef={openerRef}
       />
     </div>
   );
