@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { COMMON_MESSAGES } from "../../lib/commonSchemas";
 import { AUTH_MESSAGES as A } from "../auth/auth.schema";
+import { MY_BOOKINGS_PAGE_SIZE } from "../bookings/booking.mine.rules";
 import {
   MAX_PAGE,
   ME_MESSAGES as M,
-  MY_BOOKINGS_PAGE_SIZE,
   bookingIdParamSchema,
   changePasswordSchema,
   myBookingsQuerySchema,

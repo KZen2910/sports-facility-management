@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { positiveIntId } from "../../lib/commonSchemas";
+import { MY_BOOKING_TABS } from "../bookings/booking.mine.rules";
 import {
   AUTH_MESSAGES,
   confirmSchema,
@@ -19,10 +20,7 @@ export const ME_MESSAGES = {
   sameAsCurrent: "Mật khẩu mới phải khác mật khẩu hiện tại",
 } as const;
 
-// GET /api/me/bookings – query
-export const MY_BOOKING_TABS = ["upcoming", "past", "cancelled"] as const;
-export type MyBookingTab = (typeof MY_BOOKING_TABS)[number];
-export const MY_BOOKINGS_PAGE_SIZE = 10;
+// GET /api/me/bookings – query. Danh sách tab nằm ở module bookings (booking.mine.rules.ts).
 export const MAX_PAGE = 1000;
 
 export const myBookingsQuerySchema = z.object({

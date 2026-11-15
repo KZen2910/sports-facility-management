@@ -3,9 +3,12 @@ import { BookingStatus } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { clampPage } from "../../lib/pagination";
 import { prisma } from "../../lib/prisma";
-import type { MyBookingTab, MyBookingsQuery } from "../me/me.schema";
-import { MY_BOOKINGS_PAGE_SIZE } from "../me/me.schema";
 import { cancelPolicy } from "./booking.cancel.rules";
+import {
+  MY_BOOKINGS_PAGE_SIZE,
+  type MyBookingTab,
+  type MyBookingsListQuery,
+} from "./booking.mine.rules";
 import { MAX_DURATION_MINUTES } from "./booking.schema";
 
 // "Đơn của tôi" (design my-account 2.2, BR-03). userId LUÔN lấy từ phiên (BR-02) và nằm trong
@@ -118,7 +121,7 @@ export type MyBookingsResult = {
 // câu không ảnh hưởng). Trang vượt số trang → kẹp về trang cuối [TL-9] và đọc lại đúng trang đó.
 export const listMyBookings = async (
   userId: number,
-  query: MyBookingsQuery,
+  query: MyBookingsListQuery,
   now: Date = new Date(),
 ): Promise<MyBookingsResult> => {
   const { tab, page } = query;
