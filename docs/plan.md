@@ -71,7 +71,7 @@ Schema đầy đủ: `api/prisma/schema.prisma`.
 | `sports` | Môn: bóng đá mini, pickleball, cầu lông | 1 sport có nhiều court |
 | `courts` | Sân con: "Sân 1", "Sân 2" | thuộc 1 venue, 1 sport |
 | `price_rules` | Giá theo sân, ngày trong tuần, khung giờ | thuộc 1 court |
-| `recurring_bookings` | Đơn định kỳ: thứ mấy, giờ, từ ngày, số tuần | sinh ra nhiều booking |
+| `recurring_bookings` | Đơn định kỳ: thứ, giờ VN, ngày bắt đầu, số tuần (2–12); trạng thái suy ra từ các buổi | sinh ra nhiều booking |
 | `bookings` | Một lần đặt: sân, giờ bắt đầu, giờ kết thúc, giá, trạng thái | thuộc 1 user, 1 court |
 | `tasks` | Công việc: tiêu đề, trạng thái, người được giao, hạn | có thể gắn 1 court hoặc 1 booking |
 | `staff_venues` | Nhân viên làm ở cụm sân nào | bảng nối users ↔ venues |
@@ -90,10 +90,11 @@ Hai khoảng giờ trên cùng một sân bị trùng khi `start` mới < `end` 
 Mẫu code: `api/src/modules/bookings/booking.service.ts`.
 
 **Đặt định kỳ (ví dụ: tối thứ 3, 8 tuần):**
-1. Sinh danh sách 8 khoảng giờ từ `startDate`, `dayOfWeek`, `weeks`.
-2. Trong một transaction, khoá dòng sân rồi kiểm tra trùng cho cả 8 khoảng.
-3. Chính sách khi trùng: **CHƯA CHỐT** – "tất cả hoặc không" hay "tạo tuần còn trống và báo tuần bị trùng".
-4. Tạo 1 dòng `recurring_bookings` và các dòng `bookings` trỏ về nó.
+1. Khách chọn buổi đầu (sân, ngày bắt đầu trong 14 ngày, giờ) và số tuần 2–12; xem trước từng buổi kèm tình trạng và giá.
+2. Sinh danh sách buổi bằng cách cộng 7 ngày theo lịch Việt Nam (cùng thứ, cùng giờ VN).
+3. Trong một transaction: khoá dòng sân `FOR UPDATE`, khoá dòng khách, rồi kiểm tra trùng cho **tất cả** buổi bằng một câu truy vấn.
+4. Chính sách khi trùng: **tất cả hoặc không** (đã chốt 2026-11-15) – có buổi trùng thì trả 409 kèm danh sách ngày trùng, không tạo buổi nào (ADR-0010).
+5. Tạo 1 dòng `recurring_bookings` và các dòng `bookings` trỏ về nó. Mỗi khách tối đa 3 chuỗi đang hoạt động; giới hạn 10 đơn sắp tới chỉ đếm đơn một lần.
 
 **Test bắt buộc:** gửi 2 request đặt cùng sân, cùng giờ song song (`Promise.all`) → chỉ 1 request thành công, request còn lại nhận 409.
 
