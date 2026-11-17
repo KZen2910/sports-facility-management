@@ -1639,6 +1639,547 @@
       ]
     },
     {
+      "name": "Khách – Đặt định kỳ",
+      "description": "Đặt sân định kỳ hằng tuần (recurring-booking): xem trước, đặt chuỗi (tất cả hoặc không), gửi lại, trùng, xem / huỷ chuỗi. Chạy ngay sau `npm run db:seed`, từ trên xuống; mã sân, thời điểm, mã chuỗi lấy động (không ghi cứng ngày). Chuỗi tạo trong thư mục được huỷ hết ở cuối nên khách demo không bị kẹt giới hạn 3 chuỗi.",
+      "item": [
+        {
+          "name": "Lấy mã sân – CLB Pickleball Sao Mai (Sân 3)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/venues/clb-pickleball-sao-mai",
+            "description": "Lưu id Sân 3 vào rcCourtId (tránh Sân 1 / Sân 2 có đơn và chuỗi seed của customer). Pre-request tính buổi đầu: hôm nay + 2 ngày, 08:00–09:30 giờ VN (rcStartAt, rcEndAt) và khung chồng 08:30–10:00 (rcConflictStartAt, rcConflictEndAt) – không ghi cứng ngày."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Buổi đầu: hôm nay + 2 ngày theo giờ VN, 08:00–09:30 → ISO UTC (ngày bắt đầu phải trong 14 ngày tới)",
+                  "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
+                  "const start = new Date(new Date(vnToday + 'T08:00:00+07:00').getTime() + 2 * 86400e3);",
+                  "pm.collectionVariables.set('rcStartAt', start.toISOString());",
+                  "pm.collectionVariables.set('rcEndAt', new Date(start.getTime() + 90 * 60e3).toISOString());",
+                  "pm.collectionVariables.set('rcConflictStartAt', new Date(start.getTime() + 30 * 60e3).toISOString());",
+                  "pm.collectionVariables.set('rcConflictEndAt', new Date(start.getTime() + 120 * 60e3).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const court = pm.response.json().data.courts.find((c) => c.name === 'Sân 3');",
+                  "  pm.test('Có sân \"Sân 3\"', () => pm.expect(court).to.be.an('object'));",
+                  "  if (court) pm.collectionVariables.set('rcCourtId', String(court.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập khách",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đăng nhập customer@demo.local (chạy lại npm run db:seed trước để khách chưa chạm giới hạn 3 chuỗi).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem trước chuỗi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/recurring-bookings/preview?courtId={{rcCourtId}}&startAt={{rcStartAt}}&endAt={{rcEndAt}}&weeks=4",
+            "description": "Chỉ CUSTOMER (nhân viên / quản lý → 403). Không khoá, không tạo gì, không tiêu lượt rate limit đặt sân. Query: courtId, startAt, endAt (buổi đầu, ISO có múi giờ, mốc 30 phút), weeks (chuỗi chữ số 2–12). Thứ, giờ suy ra từ startAt theo giờ VN.\n\n200: { data: { courtId, weeks, dayOfWeek, startTime, endTime, startDate, endDate, durationMinutes, pricePerSession, totalPrice, breakdown[], sessions[{ index, date, startAt, endAt, price, availability: AVAILABLE | BOOKED | MINE }], conflictCount, conflictDates[] } }. Buổi trùng không phải lỗi. Lưu totalPrice vào rcExpectedTotal.\n\nLỗi: 400; 401; 403; 404 NOT_FOUND; 422 INVALID_DURATION / PAST_TIME / OUT_OF_BOOKING_WINDOW / COURT_UNAVAILABLE / OUTSIDE_OPENING_HOURS / NO_PRICE_RULE; 429."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "if (pm.response.code === 200) {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.test('4 buổi, tiền là chuỗi', () => {",
+                  "    pm.expect(d.sessions).to.have.lengthOf(4);",
+                  "    pm.expect(d.totalPrice).to.be.a('string');",
+                  "  });",
+                  "  pm.collectionVariables.set('rcExpectedTotal', d.totalPrice);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đặt chuỗi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/recurring-bookings",
+            "description": "Cần đăng nhập CUSTOMER. Tất cả hoặc không: một transaction khoá sân, kiểm trùng mọi buổi rồi tạo 1 chuỗi + n buổi CONFIRMED. Chỉ nhận courtId, startAt, endAt, weeks (số nguyên JSON 2–12), expectedTotal (tuỳ chọn, chuỗi số nguyên = totalPrice của Xem trước); thứ, giờ, giá, trạng thái, userId do server quyết định.\n\n201: { data: RecurringView { id, dayOfWeek, startTime, endTime, startDate, endDate, weeks, status, totalPrice, court, venue, sessions[{ id, index, startAt, endAt, totalPrice, status, cancelledAt, cancellable, cancelDeadline }], cancellableCount }, meta: { serverTime } }. Lưu id vào rcRecurringId. Chạy lại → 409 ALREADY_BOOKED.\n\nLỗi: 400 (Số tuần từ 2 đến 12, expectedTotal sai dạng, slot sai); 401; 403 (không phải khách); 404 NOT_FOUND; 409 BOOKING_CONFLICT (details.conflictDates) / ALREADY_BOOKED (details.recurring) / PRICE_CHANGED (details.totalPrice, pricePerSession, breakdown); 422 INVALID_DURATION / PAST_TIME / OUT_OF_BOOKING_WINDOW / COURT_UNAVAILABLE / OUTSIDE_OPENING_HOURS / RECURRING_LIMIT_REACHED / NO_PRICE_RULE; 429 (chung 20 request / 15 phút / tài khoản với đặt một lần); 503 SERVER_BUSY.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{rcCourtId}},\n  \"startAt\": \"{{rcStartAt}}\",\n  \"endAt\": \"{{rcEndAt}}\",\n  \"weeks\": 4,\n  \"expectedTotal\": \"{{rcExpectedTotal}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201,409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "const body = pm.response.json();",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('4 buổi CONFIRMED, tổng = xem trước', () => {",
+                  "    pm.expect(body.data.sessions).to.have.lengthOf(4);",
+                  "    pm.expect(body.data.sessions.every((s) => s.status === 'CONFIRMED')).to.eql(true);",
+                  "    pm.expect(body.data.totalPrice).to.eql(pm.collectionVariables.get('rcExpectedTotal'));",
+                  "  });",
+                  "  pm.collectionVariables.set('rcRecurringId', String(body.data.id));",
+                  "} else if (body.error && body.error.code === 'ALREADY_BOOKED') {",
+                  "  pm.collectionVariables.set('rcRecurringId', String(body.error.details.recurring.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gửi lại (bấm 2 lần) → ALREADY_BOOKED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/recurring-bookings",
+            "description": "Cùng khách, cùng sân, giờ, ngày bắt đầu, số tuần → 409 ALREADY_BOOKED \"Bạn đã đặt chuỗi này rồi\" kèm details.recurring (chuỗi đã có), không tạo chuỗi thứ hai.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{rcCourtId}},\n  \"startAt\": \"{{rcStartAt}}\",\n  \"endAt\": \"{{rcEndAt}}\",\n  \"weeks\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('error.code = ALREADY_BOOKED', () => pm.expect(pm.response.json().error.code).to.eql('ALREADY_BOOKED'));",
+                  "pm.test('details.recurring.id = chuỗi vừa đặt', () => pm.expect(String(pm.response.json().error.details.recurring.id)).to.eql(pm.collectionVariables.get('rcRecurringId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chuỗi chồng giờ → BOOKING_CONFLICT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/recurring-bookings",
+            "description": "Chuỗi 08:30–10:00 chồng lên chuỗi vừa đặt (khác giờ nên không phải gửi lại) → 409 BOOKING_CONFLICT, details.conflictDates = ngày VN các buổi bị trùng; không tạo buổi nào.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{rcCourtId}},\n  \"startAt\": \"{{rcConflictStartAt}}\",\n  \"endAt\": \"{{rcConflictEndAt}}\",\n  \"weeks\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('error.code = BOOKING_CONFLICT', () => pm.expect(pm.response.json().error.code).to.eql('BOOKING_CONFLICT'));",
+                  "pm.test('conflictDates có 4 ngày yyyy-MM-dd', () => {",
+                  "  const dates = pm.response.json().error.details.conflictDates;",
+                  "  pm.expect(dates).to.have.lengthOf(4);",
+                  "  pm.expect(dates[0]).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Số tuần 13 → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/recurring-bookings",
+            "description": "weeks ngoài 2–12 (hoặc không phải số nguyên JSON, ví dụ \"4\") → 400 BAD_REQUEST, details[].field = weeks \"Số tuần từ 2 đến 12\".",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{rcCourtId}},\n  \"startAt\": \"{{rcStartAt}}\",\n  \"endAt\": \"{{rcEndAt}}\",\n  \"weeks\": 13\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('details có field weeks', () => pm.expect(pm.response.json().error.details.map((d) => d.field)).to.include('weeks'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem chuỗi của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/recurring-bookings/{{rcRecurringId}}",
+            "description": "Chỉ CUSTOMER. Một chuỗi của chính mình kèm mọi buổi, cancellable / cancelDeadline từng buổi, cancellableCount (dữ liệu hộp \"Huỷ cả chuỗi\"). Chuỗi của người khác hoặc không tồn tại → cùng 404 \"Không tìm thấy chuỗi định kỳ\". :id sai → 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('ACTIVE, 4 buổi huỷ được', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.status).to.eql('ACTIVE');",
+                  "  pm.expect(d.cancellableCount).to.eql(4);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ cả chuỗi",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/me/recurring-bookings/{{rcRecurringId}}/cancel",
+            "description": "Không body. Huỷ mọi buổi còn huỷ được (PENDING / CONFIRMED, trước giờ chơi ≥ 24 giờ) bằng một câu UPDATE có điều kiện; buổi trong 24 giờ, đã nhận sân, đã qua, đã huỷ giữ nguyên. 200: { data: RecurringView, meta: { serverTime, cancelledCount } }. Không còn buổi nào huỷ được → 422 NOTHING_TO_CANCEL; không có chuỗi (gồm của người khác) → 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('cancelledCount = 4', () => pm.expect(pm.response.json().meta.cancelledCount).to.eql(4));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ lại → 422 NOTHING_TO_CANCEL",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/me/recurring-bookings/{{rcRecurringId}}/cancel",
+            "description": "Chuỗi đã huỷ hết → 422 NOTHING_TO_CANCEL, không đổi gì."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('error.code = NOTHING_TO_CANCEL', () => pm.expect(pm.response.json().error.code).to.eql('NOTHING_TO_CANCEL'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập khach2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đăng nhập khách khác để thử chuỗi của người khác → 404.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"khach2@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "khach2 xem chuỗi của customer → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/recurring-bookings/{{rcRecurringId}}",
+            "description": "Chuỗi của khách khác → 404 NOT_FOUND \"Không tìm thấy chuỗi định kỳ\" (giống mã không tồn tại)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "khach2 huỷ chuỗi của customer → 404",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/me/recurring-bookings/{{rcRecurringId}}/cancel",
+            "description": "Chuỗi của khách khác → 404 NOT_FOUND, chuỗi không đổi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập nhân viên",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Nhân viên / quản lý không được xem trước / đặt chuỗi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nhân viên xem trước → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/recurring-bookings/preview?courtId={{rcCourtId}}&startAt={{rcStartAt}}&endAt={{rcEndAt}}&weeks=4",
+            "description": "Chỉ CUSTOMER → 403 FORBIDDEN (vai trò kiểm trước validate)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('error.code = FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nhân viên đặt chuỗi → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/recurring-bookings",
+            "description": "Chỉ CUSTOMER → 403 FORBIDDEN, không tạo gì.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{rcCourtId}},\n  \"startAt\": \"{{rcStartAt}}\",\n  \"endAt\": \"{{rcEndAt}}\",\n  \"weeks\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('error.code = FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Admin – Cụm sân / Sân con / Môn",
       "description": "API quản trị (bước 2, docs/features/venues/design.md mục 2). Đăng nhập admin@demo.local (Xác thực → Đăng nhập, sửa email) trước. Chạy theo thứ tự: Thêm môn → Thêm cụm sân → Thêm sân con lưu id vào biến adminSportId / adminVenueId / adminCourtId của collection. Không có route xoá (BR-07): chỉ ngừng hoạt động / mở lại.",
       "item": [
@@ -2402,6 +2943,34 @@
     },
     {
       "key": "otherBookingId",
+      "value": ""
+    },
+    {
+      "key": "rcCourtId",
+      "value": ""
+    },
+    {
+      "key": "rcStartAt",
+      "value": ""
+    },
+    {
+      "key": "rcEndAt",
+      "value": ""
+    },
+    {
+      "key": "rcConflictStartAt",
+      "value": ""
+    },
+    {
+      "key": "rcConflictEndAt",
+      "value": ""
+    },
+    {
+      "key": "rcExpectedTotal",
+      "value": ""
+    },
+    {
+      "key": "rcRecurringId",
       "value": ""
     }
   ]
