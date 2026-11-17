@@ -371,6 +371,34 @@ app.ts: app.use("/api/recurring-bookings", recurringRouter)
 ```
 Phụ thuộc một chiều: `me` → `recurring` → `bookings` / `pricing`. Mỗi hàm nhận `now`.
 
+### 2.11 Kết quả mutation test (BE-10, TC-096 – chạy tay 2026-11-17)
+
+Mỗi đột biến áp vào code, chạy test liên quan, rồi `git checkout` hoàn tác. Tất cả 10 đột biến (thêm 6b) đều làm test đỏ.
+
+| # | Đột biến | Test đỏ |
+| --- | --- | --- |
+| 1 | Bỏ `FOR UPDATE OF c` ở câu khoá sân (`lockBookableCourt`) | TC-080, TC-080 tất định, TC-081, TC-081 tất định (cả 2 thứ tự) |
+| 2 | Dời câu khoá `users` xuống sau câu tìm trùng | TC-083, TC-083 tất định (khách có 4 chuỗi) |
+| 3 | Bỏ lọc `findConflicts` (mọi dòng trong khoảng bao là trùng) | TC-006, TC-007 (Thứ Tư / chạm mép chặn chuỗi), TC-024..TC-026, TC-036, TC-039, TC-046, unit `findConflicts` |
+| 4 | Kiểm trùng chỉ với buổi đầu (`occurrences.slice(0, 1)`) | TC-025 (ca "chỉ trùng buổi 4"), TC-024, TC-027, TC-036..TC-038 |
+| 5 | Bỏ `status IN (…)` khỏi `UPDATE` huỷ chuỗi | TC-084, TC-085 |
+| 6 | Bỏ `userId` khỏi câu đọc + `UPDATE` + đọc lại của huỷ chuỗi | TC-064 (chuỗi KB bị huỷ) |
+| 6b | Chỉ bỏ `userId` khỏi `UPDATE` (câu đọc vẫn lọc – phòng thủ chiều sâu, hành vi không đổi) | TC-067 (WHERE của `UPDATE` phải có `user_id`) |
+| 7 | Bỏ `recurringId: null` khỏi đếm 10 đơn (2.5) | `booking` TC-032 viết lại (= recurring TC-045). TC-087 **không** đỏ: khách đã có đủ 10 đơn lẻ nên đơn thứ 11 vẫn 422 dù đếm cả buổi định kỳ – ca này kiểm hai giới hạn độc lập khi chạy song song, không bắt được đột biến này |
+| 8 | `toDbDate` dùng `vietnamDayStartUtc` | unit khứ hồi `toDbDate`, TC-010, TC-011, TC-013, TC-015, TC-022, TC-027, TC-035, TC-038 (`startDate` lệch → không nhận ra "gửi lại") |
+| 9 | Sinh buổi bằng `setDate(getDate() + 7k)` theo giờ máy | TC-013 (`TZ=America/New_York`), unit TC-090 "12 tuần qua 14/03/2027" |
+| 10 | `overlaps` đổi `<` / `>` thành `<=` / `>=` | TC-007, TC-026 (chạm mép thành trùng), unit `findConflicts` |
+
+**Ghi chú kỹ thuật test:** `information_schema.innodb_trx` là bộ đệm InnoDB làm mới tối đa mỗi 100 ms; đọc ngay sau vòng trước có thể còn thấy transaction đã xong. Ca tất định gọi `waitForNoLockWaits()` (mới, `test/lockFixtures.ts`) trước khi giữ khoá để đếm "1 rồi 2 request chờ" bắt đầu từ 0 thật.
+
+**Khác thiết kế / test case khi hiện thực BE (2026-11-17):**
+- Mỗi buổi trong `RecurringView.sessions` có thêm `cancelledAt` (đã có trong `recurringViewSelect`; web hiện "Đã huỷ lúc …" không cần gọi thêm).
+- Câu khoá sân / đọc cờ sân của `createBooking` và `quoteBooking` tách thành `lockBookableCourt` / `readBookableCourt` trong `booking.service.ts` (SQL không đổi) để đặt chuỗi và xem trước dùng đúng một câu.
+- `booking.mine.service.ts` import hàm thuần `sessionIndex`, `fromDbDate` của `recurring.rules.ts` (chỉ phụ thuộc `utils/time`, `pricing.calc`) – chiều `bookings → recurring.rules` ngược với 2.10 nhưng không tạo vòng import.
+- Huỷ chuỗi bước 1: Prisma sinh 2 câu `SELECT` (`recurring_bookings WHERE id AND user_id`, rồi `bookings WHERE recurring_id IN (…)`), không phải 1 câu như TC-067 ghi; test kiểm câu đọc chuỗi có cả `id` và `user_id`.
+- Ngày trong test case nằm ngoài cửa sổ 14 ngày được dời: TC-016 xem lưới 08/12 với "bây giờ" 01/12; TC-066 xem lưới ngày 01/12 (08/12 là +15 so với 23/11); TC-080 chuỗi của KB bắt đầu 24/11 (thay 01/12); TC-081 đơn lẻ trùng buổi 2 (24/11, thay 15/12).
+- Postman chưa chạy bằng newman (không bật server ở bước BE).
+
 ## 3. Database
 
 **Không có migration.** Rà bảng hiện có:
@@ -550,18 +578,18 @@ Thứ tự trên trang (mobile 375 px trước): cụm → sân con → ngày �
 ## 6. Danh sách task
 
 ### Backend
-- [ ] BE-1 Rà DB: `SHOW INDEX` xác nhận index khoá ngoại `recurring_bookings(user_id)`, `bookings(recurring_id)`; comment model `RecurringBooking` trong `schema.prisma` (không migration)
-- [ ] BE-2 `booking.schema.ts` export `slotFields`, `checkSlot`; `recurring.schema.ts` + `recurring.schema.test.ts`
-- [ ] BE-3 `recurring.rules.ts` (2.2) + unit test (gồm `TZ=America/New_York`, chuỗi qua 14/03/2027, `24:00`, khứ hồi `toDbDate`)
-- [ ] BE-4 `findHoldingInRange` (cận dưới thừa, một câu) + `recurring.view.ts` (`recurringViewSelect`, `toRecurringView` dùng `cancelPolicy`, `seriesStatus`)
-- [ ] BE-5 `previewRecurring` + route `GET /preview` (noStore, CUSTOMER) + test tích hợp (`AVAILABLE` / `BOOKED` / `MINE`, lỗi, không lộ dữ liệu)
-- [ ] BE-6 `createRecurring` (thứ tự 2.4, khoá, `ALREADY_BOOKED`, `RECURRING_LIMIT_REACHED`, `PRICE_CHANGED`, `createMany`, `withDeadlockRetry`) + route `POST /` (dùng chung `bookingLimiter`) + mount `app.ts` + test tích hợp + log query / EXPLAIN câu tìm trùng
-- [ ] BE-7 Sửa `POST /api/bookings` 8b (`recurringId: null`), comment; sửa TC-032 + ca mới; cập nhật booking design TL-3
-- [ ] BE-8 `GET /api/me/bookings` thêm `recurring` (`index`, `cancellableCount` bằng `groupBy`); sửa TC-015, thêm test
-- [ ] BE-9 `getMyRecurring` + `cancelRecurring` + 2 route trong `me.routes.ts`; test tích hợp (AC-04.1 6 huỷ / 1 giữ, 404 người khác, 422, cụm ngừng → 200); EXPLAIN `UPDATE` `key = PRIMARY`
-- [ ] BE-10 `recurring.concurrency.int.test.ts` 8 ca (2.9) + mutation test bằng tay, ghi kết quả vào design (mục 2.11 mới)
-- [ ] BE-11 Seed chuỗi demo + `docs/api/README.md`; Postman thư mục "Khách – Đặt định kỳ" (xem trước, đặt, trùng, bấm 2 lần, xem chuỗi, huỷ chuỗi – id lấy động từ response)
-- [ ] BE-12 `npm run lint`, `npm run typecheck`, `npm test` toàn bộ API
+- [x] BE-1 Rà DB: `SHOW INDEX` xác nhận index khoá ngoại `recurring_bookings(user_id)`, `bookings(recurring_id)`; comment model `RecurringBooking` trong `schema.prisma` (không migration)
+- [x] BE-2 `booking.schema.ts` export `slotFields`, `checkSlot`; `recurring.schema.ts` + `recurring.schema.test.ts`
+- [x] BE-3 `recurring.rules.ts` (2.2) + unit test (gồm `TZ=America/New_York`, chuỗi qua 14/03/2027, `24:00`, khứ hồi `toDbDate`)
+- [x] BE-4 `findHoldingInRange` (cận dưới thừa, một câu) + `recurring.view.ts` (`recurringViewSelect`, `toRecurringView` dùng `cancelPolicy`, `seriesStatus`)
+- [x] BE-5 `previewRecurring` + route `GET /preview` (noStore, CUSTOMER) + test tích hợp (`AVAILABLE` / `BOOKED` / `MINE`, lỗi, không lộ dữ liệu)
+- [x] BE-6 `createRecurring` (thứ tự 2.4, khoá, `ALREADY_BOOKED`, `RECURRING_LIMIT_REACHED`, `PRICE_CHANGED`, `createMany`, `withDeadlockRetry`) + route `POST /` (dùng chung `bookingLimiter`) + mount `app.ts` + test tích hợp + log query / EXPLAIN câu tìm trùng
+- [x] BE-7 Sửa `POST /api/bookings` 8b (`recurringId: null`), comment; sửa TC-032 + ca mới; cập nhật booking design TL-3
+- [x] BE-8 `GET /api/me/bookings` thêm `recurring` (`index`, `cancellableCount` bằng `groupBy`); sửa TC-015, thêm test
+- [x] BE-9 `getMyRecurring` + `cancelRecurring` + 2 route trong `me.routes.ts`; test tích hợp (AC-04.1 6 huỷ / 1 giữ, 404 người khác, 422, cụm ngừng → 200); EXPLAIN `UPDATE` `key = PRIMARY`
+- [x] BE-10 `recurring.concurrency.int.test.ts` 8 ca (2.9) + mutation test bằng tay, ghi kết quả vào design (mục 2.11 mới)
+- [x] BE-11 Seed chuỗi demo + `docs/api/README.md`; Postman thư mục "Khách – Đặt định kỳ" (xem trước, đặt, trùng, bấm 2 lần, xem chuỗi, huỷ chuỗi – id lấy động từ response)
+- [x] BE-12 `npm run lint`, `npm run typecheck`, `npm test` toàn bộ API
 
 ### Frontend
 - [ ] FE-1 `constants.ts` (hằng số định kỳ) + `schema.ts` `recurringFormSchema` + parity test; `lib/format.ts` `formatRecurrence`, `formatWeekday` + test `TZ`
