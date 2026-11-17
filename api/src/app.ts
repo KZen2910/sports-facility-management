@@ -17,6 +17,7 @@ import { adminCourtRouter } from "./modules/courts/court.routes";
 import { adminPricingRouter } from "./modules/pricing/pricing.routes";
 import { adminSportRouter } from "./modules/sports/sport.routes";
 import { meRouter } from "./modules/me/me.routes";
+import { recurringRouter } from "./modules/recurring/recurring.routes";
 import { adminVenueRouter } from "./modules/venues/venue.routes";
 
 export const app = express();
@@ -44,6 +45,8 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api/bookings", bookingRouter);
+// Đặt định kỳ (recurring-booking): xem trước + đặt chuỗi, chỉ khách hàng; router tự chặn và no-store
+app.use("/api/recurring-bookings", recurringRouter);
 // Tài khoản của người đang đăng nhập (my-account): đơn của tôi, huỷ đơn, hồ sơ, đổi mật khẩu.
 // Router tự chặn bằng requireAuth và đặt Cache-Control: no-store.
 app.use("/api/me", meRouter);

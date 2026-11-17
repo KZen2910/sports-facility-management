@@ -20,8 +20,8 @@ import {
 
 // --- Lỗi nghiệp vụ (bảng mã lỗi design 2.3) ---------------------------------------------------
 
-const courtMissing = () => notFound("Sân không tồn tại");
-const courtUnavailable = () =>
+export const courtMissing = () => notFound("Sân không tồn tại");
+export const courtUnavailable = () =>
   unprocessable("COURT_UNAVAILABLE", "Sân này đang tạm ngừng nhận đặt, vui lòng chọn sân khác");
 const bookingConflict = () =>
   conflict("BOOKING_CONFLICT", "Khung giờ này đã có người đặt, vui lòng chọn giờ khác");
@@ -96,7 +96,7 @@ const toBookingView = (row: BookingRow): BookingView => ({
   venue: row.court.venue,
 });
 
-const toBreakdownView = (items: PriceBreakdownItem[]): BreakdownView[] =>
+export const toBreakdownView = (items: PriceBreakdownItem[]): BreakdownView[] =>
   items.map((x) => ({
     start: x.start,
     end: x.end,
@@ -113,6 +113,58 @@ type LockedCourt = {
   sportActive: unknown;
   openTime: string;
   closeTime: string;
+};
+
+// --- Khoá / đọc sân (dùng chung đặt một lần, báo giá và đặt định kỳ) ---------------------------
+
+// CÂU KHOÁ SÂN, PHẢI LÀ CÂU ĐẦU TIÊN của transaction đặt sân (ADR-0001, ADR-0005; đặt định kỳ
+// ADR-0010): request thứ hai đặt cùng sân chờ request thứ nhất commit; sân khác chạy song song.
+// Cùng câu đọc cờ hoạt động của sân con / cụm / môn (ADR-0003) và GIỜ MỞ CỬA: venues đang bị giữ
+// FOR SHARE nên Quản lý không đổi được giờ / ngừng cụm giữa lúc kiểm và lúc ghi (BR-04).
+// Không có sân → 404 (bước 5); sân / cụm / môn ngừng → 422 COURT_UNAVAILABLE (bước 6).
+export const lockBookableCourt = async (
+  tx: Prisma.TransactionClient,
+  courtId: number,
+): Promise<{ openTime: string; closeTime: string }> => {
+  const locked = await tx.$queryRaw<LockedCourt[]>`
+    SELECT c.is_active AS courtActive, v.is_active AS venueActive, s.is_active AS sportActive,
+           v.open_time AS openTime, v.close_time AS closeTime
+    FROM courts c
+    JOIN venues v ON v.id = c.venue_id
+    JOIN sports s ON s.id = c.sport_id
+    WHERE c.id = ${courtId}
+    FOR UPDATE OF c FOR SHARE OF v, s`;
+  const court = locked[0];
+  if (!court) throw courtMissing(); // 5
+  const bookable = isBookable({
+    courtActive: isTrue(court.courtActive),
+    venueActive: isTrue(court.venueActive),
+    sportActive: isTrue(court.sportActive),
+  });
+  if (!bookable) throw courtUnavailable(); // 6
+  return { openTime: court.openTime, closeTime: court.closeTime };
+};
+
+// Đọc sân KHÔNG khoá (báo giá, xem trước chuỗi): cùng kiểm tra 5, 6 với lockBookableCourt.
+export const readBookableCourt = async (
+  courtId: number,
+): Promise<{ openTime: string; closeTime: string }> => {
+  const court = await prisma.court.findUnique({
+    where: { id: courtId },
+    select: {
+      isActive: true,
+      sport: { select: { isActive: true } },
+      venue: { select: { isActive: true, openTime: true, closeTime: true } },
+    },
+  });
+  if (!court) throw courtMissing();
+  const bookable = isBookable({
+    courtActive: court.isActive,
+    venueActive: court.venue.isActive,
+    sportActive: court.sport.isActive,
+  });
+  if (!bookable) throw courtUnavailable();
+  return { openTime: court.venue.openTime, closeTime: court.venue.closeTime };
 };
 
 // --- POST /api/bookings (design 2.3) ----------------------------------------------------------
@@ -137,26 +189,8 @@ export const createBooking = async (
   return withDeadlockRetry(
     () =>
       prisma.$transaction(async (tx) => {
-        // CÂU 1 – KHOÁ SÂN, PHẢI LÀ CÂU ĐẦU TIÊN của transaction (ADR-0001, ADR-0005): request thứ
-        // hai đặt cùng sân chờ request thứ nhất commit; sân khác chạy song song. Cùng câu đọc cờ
-        // hoạt động của sân con / cụm / môn (ADR-0003) và GIỜ MỞ CỬA: venues đang bị giữ FOR SHARE
-        // nên Quản lý không đổi được giờ / ngừng cụm giữa lúc kiểm và lúc ghi (BR-04).
-        const locked = await tx.$queryRaw<LockedCourt[]>`
-          SELECT c.is_active AS courtActive, v.is_active AS venueActive, s.is_active AS sportActive,
-                 v.open_time AS openTime, v.close_time AS closeTime
-          FROM courts c
-          JOIN venues v ON v.id = c.venue_id
-          JOIN sports s ON s.id = c.sport_id
-          WHERE c.id = ${courtId}
-          FOR UPDATE OF c FOR SHARE OF v, s`;
-        const court = locked[0];
-        if (!court) throw courtMissing(); // 5
-        const bookable = isBookable({
-          courtActive: isTrue(court.courtActive),
-          venueActive: isTrue(court.venueActive),
-          sportActive: isTrue(court.sportActive),
-        });
-        if (!bookable) throw courtUnavailable(); // 6
+        // CÂU 1 – KHOÁ SÂN, PHẢI LÀ CÂU ĐẦU TIÊN của transaction (lockBookableCourt) → 5, 6, 7
+        const court = await lockBookableCourt(tx, courtId);
         assertWithinOpeningHours(startAt, endAt, court.openTime, court.closeTime); // 7
 
         // CÂU 2 – KHOÁ KHÁCH (ADR-0007): hai đơn của CÙNG một khách ở hai sân khác nhau xếp hàng ở
@@ -202,9 +236,16 @@ export const createBooking = async (
         }
 
         // 8b – SAU bước 8: request gửi lại của đơn thứ 10 vừa tạo nhận ALREADY_BOOKED, không phải
-        // "đã đủ 10 đơn". Đơn sắp tới = chưa huỷ và bắt đầu sau `now` (đơn định kỳ cũng tính, TL-3).
+        // "đã đủ 10 đơn". Đơn sắp tới = đơn MỘT LẦN chưa huỷ, bắt đầu sau `now`. Buổi của chuỗi định
+        // kỳ KHÔNG tính (recurringId null) – chuỗi có trần riêng 3 chuỗi đang hoạt động (ADR-0010,
+        // design recurring-booking 2.5; trước đây TL-3 của booking đếm cả buổi định kỳ).
         const upcoming = await tx.booking.count({
-          where: { userId, status: { in: HOLDING_STATUSES }, startAt: { gt: now } },
+          where: {
+            userId,
+            recurringId: null,
+            status: { in: HOLDING_STATUSES },
+            startAt: { gt: now },
+          },
         });
         if (upcoming >= UPCOMING_BOOKING_LIMIT) throw limitReached();
 
@@ -245,22 +286,8 @@ export const quoteBooking = async (
   const { courtId, startAt, endAt } = input;
   assertBookingWindow(startAt, endAt, now);
 
-  const court = await prisma.court.findUnique({
-    where: { id: courtId },
-    select: {
-      isActive: true,
-      sport: { select: { isActive: true } },
-      venue: { select: { isActive: true, openTime: true, closeTime: true } },
-    },
-  });
-  if (!court) throw courtMissing();
-  const bookable = isBookable({
-    courtActive: court.isActive,
-    venueActive: court.venue.isActive,
-    sportActive: court.sport.isActive,
-  });
-  if (!bookable) throw courtUnavailable();
-  assertWithinOpeningHours(startAt, endAt, court.venue.openTime, court.venue.closeTime);
+  const court = await readBookableCourt(courtId);
+  assertWithinOpeningHours(startAt, endAt, court.openTime, court.closeTime);
 
   const { totalPrice, breakdown } = await quoteBookingPriceDetail(prisma, courtId, startAt, endAt);
   return {

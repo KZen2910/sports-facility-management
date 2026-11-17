@@ -37,7 +37,7 @@ type Slot = { startAt: Date; endAt: Date };
 
 // [Q-QA-03] kiểm CẢ startAt và endAt (BR-02): sai mốc → 400 tại field tương ứng. Thời lượng
 // 59 / 75 / 241 phút vì thế dừng ở đây (endAt sai mốc); bội 30 ngoài 60–240 để service báo 422.
-const checkSlot = (v: Slot, ctx: z.RefinementCtx) => {
+export const checkSlot = (v: Slot, ctx: z.RefinementCtx) => {
   // Zod 4 vẫn chạy superRefine của object khi một field đã lỗi (giá trị lúc đó chưa phải Date):
   // field sai đã có issue riêng, không kiểm tiếp.
   if (!(v.startAt instanceof Date) || !(v.endAt instanceof Date)) return;
@@ -52,7 +52,9 @@ const checkSlot = (v: Slot, ctx: z.RefinementCtx) => {
   }
 };
 
-const slotFields = { courtId: positiveIntId, startAt: isoInstant, endAt: isoInstant };
+// slotFields + checkSlot dùng lại cho buổi đầu của đặt định kỳ (recurring.schema.ts, design
+// recurring-booking 2.1): cùng quy tắc courtId / ISO có múi giờ / mốc 30 phút.
+export const slotFields = { courtId: positiveIntId, startAt: isoInstant, endAt: isoInstant };
 
 // GET /api/bookings/quote (validate(…, "query")): cùng quy tắc với POST
 export const bookingSlotSchema = z.object(slotFields).superRefine(checkSlot);

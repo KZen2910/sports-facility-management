@@ -44,6 +44,9 @@ export const myBookingsQuerySchema = z.object({
 // POST /api/me/bookings/:id/cancel – params: "abc", "0", "-1", "1.5", "1e1" → 400 "Mã không hợp lệ"
 export const bookingIdParamSchema = z.object({ id: positiveIntId });
 
+// /api/me/recurring-bookings/:id và /:id/cancel – cùng quy tắc (recurring.schema.ts)
+export { type RecurringIdParam, recurringIdParamSchema } from "../recurring/recurring.schema";
+
 // PATCH /api/me – thay cả hai trường [TL-8]: thiếu / null / "" phone → xoá số (AC-04.3)
 export const updateProfileSchema = z.object(
   { name: nameSchema, phone: phoneSchema },
