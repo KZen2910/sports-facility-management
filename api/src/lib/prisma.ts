@@ -9,12 +9,16 @@ import { PrismaClient } from "../generated/prisma/client";
 // đang chờ vẫn treo trên kết nối tới khi MySQL tự hết hạn. Design pricing 2.12, ADR-0005.
 export const LOCK_WAIT_TIMEOUT_SECONDS = 5;
 
-// Tuỳ chọn cho mọi transaction có khoá dòng (đặt sân, ghi bảng giá, sửa sân con / cụm):
+// Tuỳ chọn cho mọi transaction có khoá dòng (đặt sân, đặt chuỗi, ghi bảng giá, sửa sân con / cụm):
 // - maxWait 2 giây (mặc định của Prisma) để lấy kết nối và mở transaction;
-// - timeout 10 giây = chờ khoá tối đa 5 giây + thời gian làm việc (sao chép bảng giá tối đa
-//   16.800 dòng đo được khoảng 1–1,3 giây, ngưỡng test 2,5 giây – pricing.load.int.test.ts) + dư.
+// - timeout 12 giây = HAI lần chờ khoá, mỗi lần tối đa LOCK_WAIT_TIMEOUT_SECONDS (đặt sân / đặt
+//   chuỗi chờ khoá courts rồi khoá users – ADR-0007, ADR-0010) + thời gian làm việc (sao chép bảng
+//   giá tối đa 16.800 dòng đo được khoảng 1–1,3 giây, ngưỡng test 2,5 giây – pricing.load.int.test.ts;
+//   giao dịch đó chỉ chờ một khoá). Với 10 giây, request chờ ~5 giây ở courts rồi chờ tiếp ở users
+//   có thể bị Prisma cắt (P2028) TRƯỚC khi MySQL trả 1205 ở lần chờ thứ hai – đúng trường hợp nêu ở
+//   trên: câu đang chờ vẫn treo trên kết nối. 12 giây giữ "1205 luôn tới trước P2028".
 // Quá timeout → Prisma P2028 → 503 SERVER_BUSY (errorHandler).
-export const LOCKING_TX_OPTIONS = { maxWait: 2_000, timeout: 10_000 } as const;
+export const LOCKING_TX_OPTIONS = { maxWait: 2_000, timeout: 12_000 } as const;
 
 // Prisma 7 kết nối database qua driver adapter. MySQL dùng adapter MariaDB (tương thích MySQL 8).
 // Tách DATABASE_URL (mysql://user:pass@host:port/db) thành các trường adapter cần.

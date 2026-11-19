@@ -29,7 +29,7 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 // Chia nhỏ lệnh ghi lớn (sao chép 50 sân × 7 ngày × 48 khung = 16.800 dòng): 2.000 dòng × 5 cột
 // = 10.000 tham số mỗi câu, xa giới hạn 65.535 placeholder của MySQL, gói tin vừa phải.
 const WRITE_CHUNK = 2_000;
-// Mọi transaction ghi dùng LOCKING_TX_OPTIONS (lib/prisma.ts): timeout 10 giây > chờ khoá tối đa
+// Mọi transaction ghi dùng LOCKING_TX_OPTIONS (lib/prisma.ts): timeout 12 giây > chờ khoá tối đa
 // LOCK_WAIT_TIMEOUT_SECONDS (5 giây).
 
 // --- Lỗi nghiệp vụ (design 2.10) -------------------------------------------------------------
