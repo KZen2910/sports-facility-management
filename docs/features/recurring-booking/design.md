@@ -646,6 +646,12 @@ Thứ tự trên trang (mobile 375 px trước): cụm → sân con → ngày �
 - **Hộp "Huỷ cả chuỗi":** chỉ 1 buổi huỷ được thì ghi một ngày ("Sẽ huỷ 1 buổi (05/01/2027)."); mỗi lần mở đều tải lại chuỗi, tải lỗi thì không dùng dữ liệu cũ trong cache. 429 dùng câu chung "Không huỷ được chuỗi…" theo TC-132.
 - **Màn kết quả** ghi thêm "Đã huỷ" cho buổi đã huỷ lẻ (gặp ở `ALREADY_BOOKED`, TL-6).
 - `applyCancelled` bỏ qua key `["my-bookings", "recurring", id]`: key này cùng tiền tố nhưng dữ liệu khác dạng danh sách.
+- **Sau review (2026-11-19, mục 2.12):**
+  - `RECURRING_VENUE_LIMIT_REACHED` và `RECURRING_DAILY_LIMIT_REACHED` khoá nút **tới khi tải lại trang** như `RECURRING_LIMIT_REACHED` (`SERIES_LOCK_CODES`): câu báo giữ nguyên khi đổi sân / ngày / số tuần, vì trang chỉ có một cụm (giới hạn theo cụm vẫn đúng với mọi sân con) và giới hạn 24 giờ không gỡ được bằng thao tác trên trang. Link "Xem đơn của tôi →" chỉ có ở giới hạn 3 chuỗi và giới hạn theo cụm (`LIMIT_LINK_CODES`); giới hạn 24 giờ không có link (huỷ chuỗi không làm giảm số chuỗi đã tạo).
+  - Câu `RECURRING_DAILY_LIMIT_REACHED` ghép từ hằng số web `DAILY_RECURRING_LIMIT`, `DAILY_RECURRING_WINDOW_HOURS` (parity với `recurring.schema.ts`), không dùng `message` của API.
+  - 429 của xem trước không cần sửa: `TOO_MANY_REQUESTS` đã là lỗi tạm thời (`SectionError` + "Thử lại").
+  - Thanh dính đáy ở chế độ Định kỳ ghi "Tổng · *n* buổi" theo `weeks` của xem trước đang hiện (không theo ô Số tuần), để số buổi luôn khớp tổng tiền khi đang tải xem trước mới. Chữ nút vẫn theo ô Số tuần (nút khoá trong lúc tải).
+  - Thẻ tóm tắt + thanh xác nhận theo kiểu đặt tách sang `components/booking-summary.tsx` (`SummaryCard`, `SummaryBar`); `formatSessionDates` chuyển sang `lib/format.ts`.
 
 ## 5. Rủi ro và cách xử lý
 
