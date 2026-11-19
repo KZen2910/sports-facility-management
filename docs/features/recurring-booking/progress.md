@@ -15,10 +15,10 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Chỉ thêm khối "Định kỳ hằng tuần" vào màn hình "Đặt sân" đã có Figma ở bước 5 |
 | 4 | QA – viết test case | Xong | 2026-11-17; 102 TC, fcf2ccf; Q-QA-01..07 chốt (cba6167) |
 | 5 | Backend | Xong | 2026-11-17; BE-1..BE-12, commit 7540f8b..b7faf8d; không migration; api lint + typecheck + 1478/1478 pass; 10 mutation đều đỏ |
-| 6 | Frontend | Xong | 2026-11-19; FE-1..FE-8, commit 69f7cee..9311f22; web lint + typecheck + 1283 test + build pass; thử thật 375/1280px |
-| 7 | QA – chạy test | Đang làm | |
-| 8 | Review code + bảo mật | Đang làm | 2026-11-19: sửa phía API xong (design 2.12) – C-1 phương án B (422 `RECURRING_VENUE_LIMIT_REACHED`, `RECURRING_DAILY_LIMIT_REACHED`), TB-2 (migration index), T-1 (limiter xem trước), TB-1 (checklist deploy), Nên sửa 1–3, gợi ý; api lint + typecheck + test pass. Web chưa thêm câu cho 2 mã mới (design 4.4) |
-| 9 | Nghiệm thu | | |
+| 6 | Frontend | Xong | 2026-11-19; FE-1..FE-8 (69f7cee..9311f22) + sửa review (44ff9fb..adbaf75); web 1294 test pass |
+| 7 | QA – chạy test | Xong | 2026-11-19; commit 46e2942; 102 TC: 101 Pass, 0 Fail, 1 Thủ công (TC-161); không bug |
+| 8 | Review code + bảo mật | Xong | Code review: Đồng ý, 6 Nên sửa + gợi ý đã sửa. Bảo mật: C-1 Cao → chủ dự án chọn B (1 chuỗi/cụm, 5 chuỗi/24 giờ) đã làm; TB-2 index có status + index court_id riêng; T-1 limiter xem trước; TB-1 checklist deploy (f81de84..39305fa). PM kiểm 2026-11-19: api lint + typecheck + 1495/1495, web lint + typecheck + 1294/1294 + build pass |
+| 9 | Nghiệm thu | Chờ chủ dự án | |
 | 10 | Pull Request | | link PR |
 
 ## Đồng bộ công cụ
