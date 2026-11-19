@@ -557,6 +557,18 @@ Thứ tự trên trang (mobile 375 px trước): cụm → sân con → ngày �
 `features/booking/`: `components/booking-mode-picker.tsx`, `weeks-picker.tsx`, `recurring-preview.tsx`, `recurring-success.tsx`; `use-booking-selection.ts` thêm `mode`, `weeks`; `use-booking-submit.ts` chọn mutation theo `mode`; test `search-params.test.ts` (mode / weeks), `errors.test.ts`, test component `recurring-preview` (4 trạng thái, buổi trùng khoá nút), `confirm-bar` (định kỳ, bấm 2 lần).
 `features/my-bookings/`: `types.ts` (`recurring`), `recurring.ts` (`seriesCancelSummary`), `api.ts` (2 hook), `components/cancel-series-dialog.tsx`; test `recurring.test.ts`, `booking-card.test.tsx` (nhãn, Buổi k/n, nút chuỗi theo `cancellableCount` / tab), `cancel-series-dialog.test.tsx`.
 
+### 4.8 Chỗ khác thiết kế khi hiện thực FE (2026-11-19)
+
+- **Tải lại lưới cả cụm** sau đặt chuỗi (`["public", "availability", slug]`), không chỉ ngày bắt đầu như 4.3: buổi 2 của chuỗi vẫn nằm trong dải 14 ngày, chỉ tải lại một ngày thì lưới ngày đó còn cũ.
+- **Danh sách buổi ở desktop cuộn tối đa `45vh`** (thay ~60vh): với 60vh, ở màn cao 720 px nút xác nhận rơi khỏi khung nhìn.
+- **Từ 768 px đến dưới 1024 px mỗi buổi là một hàng ngang** trong `ol` (thay bảng); từ 1024 px thẻ chỉ rộng 320 px nên quay lại xếp dọc.
+- **"Kiểu đặt" dùng `input type="radio"` gốc** trong `fieldset` (`role="radiogroup"`), hình thức như chip của `duration-picker`: phím mũi tên và nhãn có sẵn.
+- **Nút xác nhận khoá cả khi xem trước đang tải lại**, để không gửi `expectedTotal` cũ. Trạng thái "có buổi trùng" được tính trong `useRecurringBooking` (`request = null`), không qua callback từ `recurring-preview` như TC-104 mô tả.
+- **503 khi đặt chuỗi** hiện câu chung của 4.4, nút giữ nguyên chữ (không có chế độ "Thử lại" như đặt một lần).
+- **Hộp "Huỷ cả chuỗi":** chỉ 1 buổi huỷ được thì ghi một ngày ("Sẽ huỷ 1 buổi (05/01/2027)."); mỗi lần mở đều tải lại chuỗi, tải lỗi thì không dùng dữ liệu cũ trong cache. 429 dùng câu chung "Không huỷ được chuỗi…" theo TC-132.
+- **Màn kết quả** ghi thêm "Đã huỷ" cho buổi đã huỷ lẻ (gặp ở `ALREADY_BOOKED`, TL-6).
+- `applyCancelled` bỏ qua key `["my-bookings", "recurring", id]`: key này cùng tiền tố nhưng dữ liệu khác dạng danh sách.
+
 ## 5. Rủi ro và cách xử lý
 
 | Rủi ro | Cách xử lý |
@@ -592,14 +604,14 @@ Thứ tự trên trang (mobile 375 px trước): cụm → sân con → ngày �
 - [x] BE-12 `npm run lint`, `npm run typecheck`, `npm test` toàn bộ API
 
 ### Frontend
-- [ ] FE-1 `constants.ts` (hằng số định kỳ) + `schema.ts` `recurringFormSchema` + parity test; `lib/format.ts` `formatRecurrence`, `formatWeekday` + test `TZ`
-- [ ] FE-2 `search-params.ts` `mode`, `weeks` (lọc mềm) + test; `use-booking-selection.ts` giữ `mode` / `weeks` trên URL
-- [ ] FE-3 `types.ts` + `api.ts`: `useRecurringPreview`, `useCreateRecurring`; `errors.ts` bảng 4.4 + Zod cho `details` + test
-- [ ] FE-4 `booking-mode-picker`, `weeks-picker` (bàn phím, `label`, 44 px), tóm tắt chuỗi
-- [ ] FE-5 `recurring-preview` (4 trạng thái, buổi trùng có chữ + icon, cảnh báo, khoá nút) + test component
-- [ ] FE-6 `confirm-bar` chế độ định kỳ ("Xác nhận đặt n buổi", `expectedTotal`, chống bấm 2 lần) + `use-booking-submit` theo `mode` + `recurring-success` (201 và `ALREADY_BOOKED`)
-- [ ] FE-7 "Đơn của tôi": `types.ts` `recurring`; `booking-card` nhãn "Định kỳ", "Buổi k/n", nút "Huỷ cả chuỗi"; `recurring.ts` `seriesCancelSummary` + test; `cancel-series-dialog` + hook + test (bấm 2 lần, lỗi mạng giữ hộp, 0 buổi → khoá)
-- [ ] FE-8 Kiểm 375 px (danh sách buổi, 2 nút trên thẻ), vùng chạm 44 px, bàn phím, một `h1`; `npm run lint`, `npm run typecheck`, `npm run build`, test web
+- [x] FE-1 `constants.ts` (hằng số định kỳ) + `schema.ts` `recurringFormSchema` + parity test; `lib/format.ts` `formatRecurrence`, `formatWeekday` + test `TZ`
+- [x] FE-2 `search-params.ts` `mode`, `weeks` (lọc mềm) + test; `use-booking-selection.ts` giữ `mode` / `weeks` trên URL
+- [x] FE-3 `types.ts` + `api.ts`: `useRecurringPreview`, `useCreateRecurring`; `errors.ts` bảng 4.4 + Zod cho `details` + test
+- [x] FE-4 `booking-mode-picker`, `weeks-picker` (bàn phím, `label`, 44 px), tóm tắt chuỗi
+- [x] FE-5 `recurring-preview` (4 trạng thái, buổi trùng có chữ + icon, cảnh báo, khoá nút) + test component
+- [x] FE-6 `confirm-bar` chế độ định kỳ ("Xác nhận đặt n buổi", `expectedTotal`, chống bấm 2 lần) + `use-booking-submit` theo `mode` + `recurring-success` (201 và `ALREADY_BOOKED`)
+- [x] FE-7 "Đơn của tôi": `types.ts` `recurring`; `booking-card` nhãn "Định kỳ", "Buổi k/n", nút "Huỷ cả chuỗi"; `recurring.ts` `seriesCancelSummary` + test; `cancel-series-dialog` + hook + test (bấm 2 lần, lỗi mạng giữ hộp, 0 buổi → khoá)
+- [x] FE-8 Kiểm 375 px (danh sách buổi, 2 nút trên thẻ), vùng chạm 44 px, bàn phím, một `h1`; `npm run lint`, `npm run typecheck`, `npm run build`, test web
 
 ## 7. Quyết định kiến trúc
 
