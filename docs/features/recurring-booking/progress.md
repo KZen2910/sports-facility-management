@@ -2,7 +2,7 @@
 
 - **Slug:** `recurring-booking`
 - **Branch:** `feature/recurring-booking`
-- **Cập nhật lần cuối:** 2026-11-15
+- **Cập nhật lần cuối:** 2026-11-19
 
 PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
 
@@ -17,7 +17,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong | 2026-11-17; BE-1..BE-12, commit 7540f8b..b7faf8d; không migration; api lint + typecheck + 1478/1478 pass; 10 mutation đều đỏ |
 | 6 | Frontend | Xong | 2026-11-19; FE-1..FE-8, commit 69f7cee..9311f22; web lint + typecheck + 1283 test + build pass; thử thật 375/1280px |
 | 7 | QA – chạy test | Đang làm | |
-| 8 | Review code + bảo mật | | |
+| 8 | Review code + bảo mật | Đang làm | 2026-11-19: sửa phía API xong (design 2.12) – C-1 phương án B (422 `RECURRING_VENUE_LIMIT_REACHED`, `RECURRING_DAILY_LIMIT_REACHED`), TB-2 (migration index), T-1 (limiter xem trước), TB-1 (checklist deploy), Nên sửa 1–3, gợi ý; api lint + typecheck + test pass. Web chưa thêm câu cho 2 mã mới (design 4.4) |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
