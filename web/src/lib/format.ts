@@ -148,6 +148,16 @@ export function formatWeekdayDate(date: string): string {
   return `${WEEKDAY_FULL[utc.getUTCDay()]} ${day}/${month}/${year}`;
 }
 
+/** 0 = Chủ nhật … 6 = Thứ Bảy (như API): 2 → "Thứ Ba". Sai → "—". */
+export function formatWeekday(dayOfWeek: number): string {
+  return WEEKDAY_FULL[dayOfWeek] ?? EMPTY_VALUE;
+}
+
+/** Lịch của chuỗi định kỳ: (2, "18:00", "19:30") → "Thứ Ba hằng tuần, 18:00 – 19:30". */
+export function formatRecurrence(dayOfWeek: number, startTime: string, endTime: string): string {
+  return `${formatWeekday(dayOfWeek)} hằng tuần, ${startTime} – ${endTime}`;
+}
+
 const DAY_MINUTES = 24 * 60;
 const pad2 = (n: number) => String(n).padStart(2, "0");
 

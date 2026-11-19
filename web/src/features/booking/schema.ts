@@ -4,8 +4,11 @@ import {
   MAX_DURATION_MINUTES,
   MAX_INT_ID,
   MIN_DURATION_MINUTES,
+  RECURRING_MAX_WEEKS,
+  RECURRING_MIN_WEEKS,
   SLOT_MINUTES,
   START_PATTERN,
+  WEEKS_INVALID_MESSAGE,
 } from "./constants";
 
 // Lựa chọn trên form đặt sân (design booking 4.3). Cùng hằng số với API (booking.schema.ts) – test
@@ -22,6 +25,16 @@ export const bookingFormSchema = (now: Date = new Date()) =>
       .min(MIN_DURATION_MINUTES, "Mỗi lần đặt từ 1 đến 4 giờ")
       .max(MAX_DURATION_MINUTES, "Mỗi lần đặt từ 1 đến 4 giờ")
       .multipleOf(SLOT_MINUTES, "Chỉ đặt theo mốc 30 phút (ví dụ 18:00, 18:30)"),
+  });
+
+/** Đặt định kỳ: như đặt một lần (ngày = ngày bắt đầu) + số tuần (design recurring-booking 4.6). */
+export const recurringFormSchema = (now: Date = new Date()) =>
+  bookingFormSchema(now).extend({
+    weeks: z
+      .number({ error: WEEKS_INVALID_MESSAGE })
+      .int(WEEKS_INVALID_MESSAGE)
+      .min(RECURRING_MIN_WEEKS, WEEKS_INVALID_MESSAGE)
+      .max(RECURRING_MAX_WEEKS, WEEKS_INVALID_MESSAGE),
   });
 
 export type BookingFormValues = z.infer<ReturnType<typeof bookingFormSchema>>;
