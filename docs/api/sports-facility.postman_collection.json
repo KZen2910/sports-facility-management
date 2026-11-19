@@ -1640,15 +1640,15 @@
     },
     {
       "name": "Khách – Đặt định kỳ",
-      "description": "Đặt sân định kỳ hằng tuần (recurring-booking): xem trước, đặt chuỗi (tất cả hoặc không), gửi lại, trùng, xem / huỷ chuỗi. Chạy ngay sau `npm run db:seed`, từ trên xuống; mã sân, thời điểm, mã chuỗi lấy động (không ghi cứng ngày). Chuỗi tạo trong thư mục được huỷ hết ở cuối nên khách demo không bị kẹt giới hạn 3 chuỗi.",
+      "description": "Đặt sân định kỳ hằng tuần (recurring-booking): xem trước, đặt chuỗi (tất cả hoặc không), gửi lại, trùng, xem / huỷ chuỗi. Chạy ngay sau `npm run db:seed`, từ trên xuống; mã sân, thời điểm, mã chuỗi lấy động (không ghi cứng ngày). Chuỗi tạo trong thư mục được huỷ hết ở cuối nên khách demo không bị kẹt giới hạn 3 chuỗi; nhưng chuỗi đã huỷ vẫn tính vào giới hạn 5 chuỗi tạo trong 24 giờ – chạy thư mục quá 4 lần trong 24 giờ thì \"Đặt chuỗi\" trả 422 RECURRING_DAILY_LIMIT_REACHED, chạy lại `npm run db:seed` (xoá chuỗi của customer) để làm mới.",
       "item": [
         {
-          "name": "Lấy mã sân – CLB Pickleball Sao Mai (Sân 3)",
+          "name": "Lấy mã sân – Nhà thi đấu Bình Minh (Sân pickleball 1)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/venues/clb-pickleball-sao-mai",
-            "description": "Lưu id Sân 3 vào rcCourtId (tránh Sân 1 / Sân 2 có đơn và chuỗi seed của customer). Pre-request tính buổi đầu: hôm nay + 2 ngày, 08:00–09:30 giờ VN (rcStartAt, rcEndAt) và khung chồng 08:30–10:00 (rcConflictStartAt, rcConflictEndAt) – không ghi cứng ngày."
+            "url": "{{baseUrl}}/venues/nha-thi-dau-binh-minh",
+            "description": "Lưu id Sân pickleball 1 vào rcCourtId. Dùng cụm Bình Minh vì chuỗi seed của customer nằm ở CLB Pickleball Sao Mai (mỗi khách tối đa 1 chuỗi đang hoạt động / cụm – ADR-0010). Pre-request tính buổi đầu: hôm nay + 2 ngày, 08:00–09:30 giờ VN (rcStartAt, rcEndAt) và khung chồng 08:30–10:00 (rcConflictStartAt, rcConflictEndAt) – không ghi cứng ngày."
           },
           "event": [
             {
@@ -1675,8 +1675,8 @@
                   "  pm.expect([200]).to.include(pm.response.code);",
                   "});",
                   "if (pm.response.code === 200) {",
-                  "  const court = pm.response.json().data.courts.find((c) => c.name === 'Sân 3');",
-                  "  pm.test('Có sân \"Sân 3\"', () => pm.expect(court).to.be.an('object'));",
+                  "  const court = pm.response.json().data.courts.find((c) => c.name === 'Sân pickleball 1');",
+                  "  pm.test('Có sân \"Sân pickleball 1\"', () => pm.expect(court).to.be.an('object'));",
                   "  if (court) pm.collectionVariables.set('rcCourtId', String(court.id));",
                   "}"
                 ]
@@ -1726,7 +1726,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/recurring-bookings/preview?courtId={{rcCourtId}}&startAt={{rcStartAt}}&endAt={{rcEndAt}}&weeks=4",
-            "description": "Chỉ CUSTOMER (nhân viên / quản lý → 403). Không khoá, không tạo gì, không tiêu lượt rate limit đặt sân. Query: courtId, startAt, endAt (buổi đầu, ISO có múi giờ, mốc 30 phút), weeks (chuỗi chữ số 2–12). Thứ, giờ suy ra từ startAt theo giờ VN.\n\n200: { data: { courtId, weeks, dayOfWeek, startTime, endTime, startDate, endDate, durationMinutes, pricePerSession, totalPrice, breakdown[], sessions[{ index, date, startAt, endAt, price, availability: AVAILABLE | BOOKED | MINE }], conflictCount, conflictDates[] } }. Buổi trùng không phải lỗi. Lưu totalPrice vào rcExpectedTotal.\n\nLỗi: 400; 401; 403; 404 NOT_FOUND; 422 INVALID_DURATION / PAST_TIME / OUT_OF_BOOKING_WINDOW / COURT_UNAVAILABLE / OUTSIDE_OPENING_HOURS / NO_PRICE_RULE; 429."
+            "description": "Chỉ CUSTOMER (nhân viên / quản lý → 403). Không khoá, không tạo gì, không tiêu lượt rate limit đặt sân; rate limit riêng 120 request / 15 phút / tài khoản (T-1). Query: courtId, startAt, endAt (buổi đầu, ISO có múi giờ, mốc 30 phút), weeks (chuỗi chữ số 2–12). Thứ, giờ suy ra từ startAt theo giờ VN.\n\n200: { data: { courtId, weeks, dayOfWeek, startTime, endTime, startDate, endDate, durationMinutes, pricePerSession, totalPrice, breakdown[], sessions[{ index, date, startAt, endAt, price, availability: AVAILABLE | BOOKED | MINE }], conflictCount, conflictDates[] } }. Buổi trùng không phải lỗi. Lưu totalPrice vào rcExpectedTotal.\n\nLỗi: 400; 401; 403; 404 NOT_FOUND; 422 INVALID_DURATION / PAST_TIME / OUT_OF_BOOKING_WINDOW / COURT_UNAVAILABLE / OUTSIDE_OPENING_HOURS / NO_PRICE_RULE; 429."
           },
           "event": [
             {
@@ -1762,7 +1762,7 @@
               }
             ],
             "url": "{{baseUrl}}/recurring-bookings",
-            "description": "Cần đăng nhập CUSTOMER. Tất cả hoặc không: một transaction khoá sân, kiểm trùng mọi buổi rồi tạo 1 chuỗi + n buổi CONFIRMED. Chỉ nhận courtId, startAt, endAt, weeks (số nguyên JSON 2–12), expectedTotal (tuỳ chọn, chuỗi số nguyên = totalPrice của Xem trước); thứ, giờ, giá, trạng thái, userId do server quyết định.\n\n201: { data: RecurringView { id, dayOfWeek, startTime, endTime, startDate, endDate, weeks, status, totalPrice, court, venue, sessions[{ id, index, startAt, endAt, totalPrice, status, cancelledAt, cancellable, cancelDeadline }], cancellableCount }, meta: { serverTime } }. Lưu id vào rcRecurringId. Chạy lại → 409 ALREADY_BOOKED.\n\nLỗi: 400 (Số tuần từ 2 đến 12, expectedTotal sai dạng, slot sai); 401; 403 (không phải khách); 404 NOT_FOUND; 409 BOOKING_CONFLICT (details.conflictDates) / ALREADY_BOOKED (details.recurring) / PRICE_CHANGED (details.totalPrice, pricePerSession, breakdown); 422 INVALID_DURATION / PAST_TIME / OUT_OF_BOOKING_WINDOW / COURT_UNAVAILABLE / OUTSIDE_OPENING_HOURS / RECURRING_LIMIT_REACHED / NO_PRICE_RULE; 429 (chung 20 request / 15 phút / tài khoản với đặt một lần); 503 SERVER_BUSY.",
+            "description": "Cần đăng nhập CUSTOMER. Tất cả hoặc không: một transaction khoá sân, kiểm trùng mọi buổi rồi tạo 1 chuỗi + n buổi CONFIRMED. Chỉ nhận courtId, startAt, endAt, weeks (số nguyên JSON 2–12), expectedTotal (tuỳ chọn, chuỗi số nguyên = totalPrice của Xem trước); thứ, giờ, giá, trạng thái, userId do server quyết định.\n\n201: { data: RecurringView { id, dayOfWeek, startTime, endTime, startDate, endDate, weeks, status, totalPrice, court, venue, sessions[{ id, index, startAt, endAt, totalPrice, status, cancelledAt, cancellable, cancelDeadline }], cancellableCount }, meta: { serverTime } }. Lưu id vào rcRecurringId. Chạy lại → 409 ALREADY_BOOKED.\n\nLỗi: 400 (Số tuần từ 2 đến 12, expectedTotal sai dạng, slot sai); 401; 403 (không phải khách); 404 NOT_FOUND; 409 BOOKING_CONFLICT (details.conflictDates) / ALREADY_BOOKED (details.recurring) / PRICE_CHANGED (details.totalPrice, pricePerSession, breakdown); 422 INVALID_DURATION / PAST_TIME / OUT_OF_BOOKING_WINDOW / COURT_UNAVAILABLE / OUTSIDE_OPENING_HOURS / RECURRING_LIMIT_REACHED (3 chuỗi đang hoạt động) / RECURRING_VENUE_LIMIT_REACHED (đã có 1 chuỗi đang hoạt động ở cụm này) / RECURRING_DAILY_LIMIT_REACHED (đã tạo 5 chuỗi trong 24 giờ, kể cả chuỗi đã huỷ) / NO_PRICE_RULE; 429 (chung 20 request / 15 phút / tài khoản với đặt một lần); 503 SERVER_BUSY.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"courtId\": {{rcCourtId}},\n  \"startAt\": \"{{rcStartAt}}\",\n  \"endAt\": \"{{rcEndAt}}\",\n  \"weeks\": 4,\n  \"expectedTotal\": \"{{rcExpectedTotal}}\"\n}",
@@ -1914,6 +1914,71 @@
                   "});",
                   "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
                   "pm.test('details có field weeks', () => pm.expect(pm.response.json().error.details.map((d) => d.field)).to.include('weeks'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấy mã sân – CLB Pickleball Sao Mai (Sân 3)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/venues/clb-pickleball-sao-mai",
+            "description": "Lưu id Sân 3 vào rcVenueLimitCourtId cho request sau (cụm có chuỗi seed đang hoạt động của customer)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const court = pm.response.json().data.courts.find((c) => c.name === 'Sân 3');",
+                  "  pm.test('Có sân \"Sân 3\"', () => pm.expect(court).to.be.an('object'));",
+                  "  if (court) pm.collectionVariables.set('rcVenueLimitCourtId', String(court.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chuỗi thứ 2 cùng cụm → 422 RECURRING_VENUE_LIMIT_REACHED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/recurring-bookings",
+            "description": "customer đã có chuỗi seed đang hoạt động ở CLB Pickleball Sao Mai → chuỗi mới ở Sân 3 (không trùng giờ) bị từ chối: 422 RECURRING_VENUE_LIMIT_REACHED \"Bạn đã có một chuỗi định kỳ đang hoạt động ở cụm sân này, hãy huỷ chuỗi đó trước khi đặt thêm\". Không tạo gì. Kiểm SAU trùng giờ và trần 3 chuỗi (ADR-0010).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{rcVenueLimitCourtId}},\n  \"startAt\": \"{{rcStartAt}}\",\n  \"endAt\": \"{{rcEndAt}}\",\n  \"weeks\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "pm.test('error.code = RECURRING_VENUE_LIMIT_REACHED', () => pm.expect(pm.response.json().error.code).to.eql('RECURRING_VENUE_LIMIT_REACHED'));"
                 ]
               }
             }
@@ -2971,6 +3036,10 @@
     },
     {
       "key": "rcRecurringId",
+      "value": ""
+    },
+    {
+      "key": "rcVenueLimitCourtId",
       "value": ""
     }
   ]
