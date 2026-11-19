@@ -10,6 +10,13 @@ import { MAX_DAYS_AHEAD } from "../browse/browse.schema";
 // Hằng số dùng chung (web dùng cùng giá trị, test parity booking TC-124)
 export const MIN_DURATION_MINUTES = 60;
 export const MAX_DURATION_MINUTES = 240;
+// Độ dài TỐI ĐA của mọi đơn ĐÃ LƯU trong DB (ADR-0010, review recurring-booking). Khác
+// MAX_DURATION_MINUTES (luật nhận đơn MỚI): các câu đọc dùng cận dưới thừa
+// `start_at > from − MAX_STORED_BOOKING_MINUTES` (booking.overlap.ts, tab "Sắp tới" của
+// booking.mine.service.ts) – chỉ đúng khi KHÔNG có đơn nào dài hơn số này. Vì đơn cũ vẫn nằm trong
+// DB, hằng số này CHỈ ĐƯỢC TĂNG: giảm MAX_DURATION_MINUTES là đủ để siết luật đặt mới; tăng
+// MAX_DURATION_MINUTES thì phải tăng số này trước (test MAX_STORED >= MAX_DURATION).
+export const MAX_STORED_BOOKING_MINUTES = 240;
 export const UPCOMING_BOOKING_LIMIT = 10;
 export { MAX_DAYS_AHEAD, SLOT_MINUTES };
 

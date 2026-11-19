@@ -3,7 +3,7 @@ import { BookingStatus } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { clampPage } from "../../lib/pagination";
 import { prisma } from "../../lib/prisma";
-import { fromDbDate, sessionIndex } from "../recurring/recurring.rules";
+import { MINUTE_MS, fromDbDate, sessionIndex } from "../../utils/time";
 import {
   CANCELLABLE_STATUSES,
   cancelPolicy,
@@ -14,7 +14,7 @@ import {
   type MyBookingTab,
   type MyBookingsListQuery,
 } from "./booking.mine.rules";
-import { MAX_DURATION_MINUTES } from "./booking.schema";
+import { MAX_STORED_BOOKING_MINUTES } from "./booking.schema";
 
 // "Đơn của tôi" (design my-account 2.2, BR-03). userId LUÔN lấy từ phiên (BR-02) và nằm trong
 // `where` của mọi câu – không bao giờ đọc từ request. Nhận `now` để test cố định "bây giờ".
@@ -148,8 +148,6 @@ export const toMyBookingView = (
   };
 };
 
-const MINUTE_MS = 60_000;
-
 // Điều kiện và thứ tự sắp xếp của từng tab (bảng design 2.2). `id` là khoá phụ để phân trang ổn
 // định khi 2 đơn cùng giờ bắt đầu. Tab "Đã huỷ" sắp theo giờ bắt đầu, không theo lúc huỷ [TL-4].
 const tabQuery = (
@@ -167,10 +165,10 @@ const tabQuery = (
           status: { in: HOLDING_STATUSES },
           endAt: { gt: now }, // gồm đơn đang diễn ra [Q4]
           // ĐIỀU KIỆN THỪA để MySQL quét theo khoảng của index (user_id, start_at). Chỉ đúng nhờ
-          // BẤT BIẾN "mọi đơn dài ≤ MAX_DURATION_MINUTES" (design my-account 2.2 [Q-QA-05]): đơn
-          // đang diễn ra bắt đầu không sớm hơn now − 240 phút. Mọi đường tạo đơn phải qua
-          // assertBookingWindow (booking.rules.ts); seed tự kiểm.
-          startAt: { gt: new Date(now.getTime() - MAX_DURATION_MINUTES * MINUTE_MS) },
+          // BẤT BIẾN "mọi đơn đã lưu dài ≤ MAX_STORED_BOOKING_MINUTES" (design my-account 2.2
+          // [Q-QA-05], ADR-0010): đơn đang diễn ra bắt đầu không sớm hơn now − 240 phút. Mọi đường
+          // tạo đơn phải qua assertBookingWindow (booking.rules.ts); seed tự kiểm.
+          startAt: { gt: new Date(now.getTime() - MAX_STORED_BOOKING_MINUTES * MINUTE_MS) },
         },
         orderBy: asc,
       };

@@ -1,8 +1,8 @@
 import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
-import { addDaysToDateString } from "../../utils/time";
+import { addDaysToDateString, fromDbDate, sessionIndex } from "../../utils/time";
 import { cancelPolicy } from "../bookings/booking.cancel.rules";
-import { type SeriesStatus, fromDbDate, seriesStatus, sessionIndex } from "./recurring.rules";
+import { type SeriesStatus, seriesStatus } from "./recurring.rules";
 
 // RecurringView – dạng trả về chung của đặt chuỗi (201, details của ALREADY_BOOKED), xem một chuỗi
 // và huỷ chuỗi (design recurring-booking 2.4, 2.6). Chỉ cột cần hiển thị: KHÔNG có userId,
@@ -40,7 +40,7 @@ export type RecurringRow = Prisma.RecurringBookingGetPayload<{
   select: typeof recurringViewSelect;
 }>;
 
-export type RecurringSessionView = {
+type RecurringSessionView = {
   id: number;
   index: number; // "Buổi k/n", theo ngày VN (không đổi sau khi huỷ lẻ)
   startAt: Date;

@@ -3,6 +3,9 @@
 
 const VN_OFFSET_MINUTES = 7 * 60; // Việt Nam không có giờ mùa hè, luôn UTC+7
 
+export const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+
 // Hai khoảng [aStart, aEnd) và [bStart, bEnd) trùng nhau khi
 // cái này bắt đầu trước khi cái kia kết thúc, và kết thúc sau khi cái kia bắt đầu.
 // Chạm mép (18:00–19:00 và 19:00–20:00) KHÔNG tính là trùng.
@@ -21,7 +24,7 @@ export function overlaps(
 
 // Đổi thời điểm UTC sang thứ trong tuần và phút trong ngày theo giờ Việt Nam.
 export const toVietnamParts = (date: Date): { dayOfWeek: number; minuteOfDay: number } => {
-  const vn = new Date(date.getTime() + VN_OFFSET_MINUTES * 60_000);
+  const vn = new Date(date.getTime() + VN_OFFSET_MINUTES * MINUTE_MS);
   return {
     dayOfWeek: vn.getUTCDay(),
     minuteOfDay: vn.getUTCHours() * 60 + vn.getUTCMinutes(),
@@ -40,12 +43,12 @@ export const hhmmToMinutes = (hhmm: string): number => {
 };
 
 export const diffMinutes = (start: Date, end: Date): number =>
-  Math.round((end.getTime() - start.getTime()) / 60_000);
+  Math.round((end.getTime() - start.getTime()) / MINUTE_MS);
 
 // ----- Ngày theo lịch Việt Nam dạng chuỗi "yyyy-MM-dd" (design venue-browse 2.1) -----
 // Mọi phép tính dùng Date.UTC / getUTC*, không phụ thuộc múi giờ của máy chạy (TZ).
 
-const VN_OFFSET_MS = VN_OFFSET_MINUTES * 60_000;
+const VN_OFFSET_MS = VN_OFFSET_MINUTES * MINUTE_MS;
 const DATE_STRING_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const parseDateString = (date: string): { y: number; m: number; d: number } => {
@@ -85,7 +88,22 @@ export const dayOfWeekOfDateString = (date: string): number => {
   return utcMidnight(y, m, d).getUTCDay();
 };
 
-// Đúng định dạng và là ngày có thật: "2026-02-30", "2026-13-01" → false; "2028-02-29" → true.
+// Cột kiểu DATE (ví dụ recurring_bookings.start_date) lưu NỬA ĐÊM UTC của ngày VN:
+// "2026-11-17" → 2026-11-17T00:00:00.000Z. KHÔNG dùng vietnamDayStartUtc (17:00 UTC hôm trước) –
+// MySQL cắt phần giờ thành ngày hôm trước (design recurring-booking 2.2).
+export const toDbDate = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
+export const fromDbDate = (d: Date): string => d.toISOString().slice(0, 10);
+
+// "Buổi k/n" của chuỗi hằng tuần: số tuần từ ngày bắt đầu tới ngày VN của startAt, + 1. Hai ngày
+// "yyyy-MM-dd" đều đổi về nửa đêm UTC nên hiệu luôn là bội số nguyên của 24 giờ.
+export const sessionIndex = (startDate: string, startAt: Date): number => {
+  const days = Math.round(
+    (toDbDate(vietnamDateString(startAt)).getTime() - toDbDate(startDate).getTime()) / DAY_MS,
+  );
+  return Math.floor(days / 7) + 1;
+};
+
+// Đúng định dạng và là ngày có thật:"2026-02-30", "2026-13-01" → false; "2028-02-29" → true.
 export const isRealDateString = (date: string): boolean => {
   const match = DATE_STRING_PATTERN.exec(date);
   if (!match) return false;

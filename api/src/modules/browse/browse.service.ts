@@ -6,6 +6,7 @@ import { clampPage } from "../../lib/pagination";
 import { prisma } from "../../lib/prisma";
 import {
   MINUTES_PER_DAY,
+  MINUTE_MS,
   dayOfWeekOfDateString,
   hhmmToMinutes,
   vietnamDayStartUtc,
@@ -34,8 +35,6 @@ export const MAX_BROWSE_CANDIDATES = 500;
 export const AVAILABILITY_FILTER_MINUTES = 60;
 // Số cụm tối đa trong sitemap
 export const MAX_SITEMAP_VENUES = 5000;
-
-const MINUTE_MS = 60_000;
 
 // BR-02. Sân con hiển thị = sân con, môn đang hoạt động (cụm kiểm ở câu ngoài). Dùng ở MỌI câu.
 export const visibleCourtWhere = (sportId?: number): Prisma.CourtWhereInput => ({

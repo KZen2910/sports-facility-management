@@ -1,4 +1,4 @@
-import { unprocessable } from "../../lib/errors";
+import { type AppError, unprocessable } from "../../lib/errors";
 import {
   addDaysToDateString,
   diffMinutes,
@@ -22,14 +22,21 @@ export const outOfBookingWindow = () =>
 //   thời lượng ngoài [60, 240]     → 422 INVALID_DURATION
 //   startAt ≤ now                   → 422 PAST_TIME             [Q4: không thêm thời gian tối thiểu]
 //   ngày VN của startAt ngoài [hôm nay VN, hôm nay VN + 13] → 422 OUT_OF_BOOKING_WINDOW   [Q5]
-export const assertBookingWindow = (startAt: Date, endAt: Date, now: Date): void => {
+// `outOfWindow` tạo lỗi cửa sổ 14 ngày: đặt định kỳ truyền câu riêng cho NGÀY BẮT ĐẦU của chuỗi
+// (cùng mã OUT_OF_BOOKING_WINDOW), không cần bắt lỗi rồi ném lại.
+export const assertBookingWindow = (
+  startAt: Date,
+  endAt: Date,
+  now: Date,
+  outOfWindow: () => AppError = outOfBookingWindow,
+): void => {
   const minutes = diffMinutes(startAt, endAt);
   if (minutes < MIN_DURATION_MINUTES || minutes > MAX_DURATION_MINUTES) throw invalidDuration();
   if (startAt.getTime() <= now.getTime()) throw pastTime();
   const today = vietnamDateString(now);
   const day = vietnamDateString(startAt);
   // Chuỗi yyyy-MM-dd so theo thứ tự từ điển đúng bằng thứ tự ngày
-  if (day < today || day > addDaysToDateString(today, MAX_DAYS_AHEAD)) throw outOfBookingWindow();
+  if (day < today || day > addDaysToDateString(today, MAX_DAYS_AHEAD)) throw outOfWindow();
 };
 
 // Bước 7 (BR-04): khung [start, end) theo phút trong ngày VN của startAt nằm trọn [open, close].

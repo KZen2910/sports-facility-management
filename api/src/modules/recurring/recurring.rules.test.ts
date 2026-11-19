@@ -1,18 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { BookingStatus } from "../../generated/prisma/enums";
+import { fromDbDate, sessionIndex, toDbDate } from "../../utils/time";
 import {
   type Clash,
-  type StoredSeries,
+  type SeriesKey,
   buildOccurrences,
-  commonRecurringId,
   conflictDatesOf,
   findConflicts,
-  fromDbDate,
-  isSameSeriesResubmit,
+  isSameSeries,
+  ownSeriesIdOf,
   seriesShape,
   seriesStatus,
-  sessionIndex,
-  toDbDate,
 } from "./recurring.rules";
 
 // recurring TC-090..TC-092 (design recurring-booking 2.2). Hàm thuần, không cần DB. Mọi ca sinh buổi
@@ -199,11 +197,9 @@ describe("TC-092 findConflicts", () => {
   });
 });
 
-describe("TC-092 isSameSeriesResubmit / commonRecurringId", () => {
+describe("TC-092 ownSeriesIdOf / isSameSeries (gửi lại, BR-09)", () => {
   const userId = 7;
-  const series: StoredSeries = {
-    id: 12,
-    userId,
+  const stored: SeriesKey = {
     courtId: 5,
     weeks: 8,
     dayOfWeek: 2,
@@ -211,41 +207,42 @@ describe("TC-092 isSameSeriesResubmit / commonRecurringId", () => {
     endTime: "19:30",
     startDate: "2026-11-17",
   };
-  const wanted = {
-    courtId: 5,
-    weeks: 8,
-    dayOfWeek: 2,
-    startTime: "18:00",
-    endTime: "19:30",
-    startDate: "2026-11-17",
-  };
+  const wanted: SeriesKey = { ...stored };
   const own = S8.map((o) => clash(o.startAt, 90, { userId, recurringId: 12 }));
 
-  it("cùng chuỗi của chính khách → true (kể cả khi đã huỷ lẻ vài buổi, TL-6)", () => {
-    expect(commonRecurringId(own)).toBe(12);
-    expect(isSameSeriesResubmit(own, userId, series, wanted)).toBe(true);
-    expect(isSameSeriesResubmit(own.slice(1), userId, series, wanted)).toBe(true);
+  it("mọi dòng trùng thuộc cùng chuỗi của chính khách → mã chuỗi (kể cả đã huỷ lẻ vài buổi, TL-6)", () => {
+    expect(ownSeriesIdOf(own, userId)).toBe(12);
+    expect(ownSeriesIdOf(own.slice(1), userId)).toBe(12);
+    expect(isSameSeries(stored, wanted)).toBe(true);
   });
 
-  it("khác weeks / ngày bắt đầu / giờ / sân → false", () => {
-    expect(isSameSeriesResubmit(own, userId, series, { ...wanted, weeks: 10 })).toBe(false);
-    expect(isSameSeriesResubmit(own, userId, series, { ...wanted, startDate: "2026-11-24" })).toBe(
-      false,
-    );
-    expect(isSameSeriesResubmit(own, userId, series, { ...wanted, endTime: "19:00" })).toBe(false);
-    expect(isSameSeriesResubmit(own, userId, series, { ...wanted, courtId: 6 })).toBe(false);
+  it("khác weeks / ngày bắt đầu / thứ / giờ / sân → isSameSeries false", () => {
+    for (const diff of [
+      { weeks: 10 },
+      { startDate: "2026-11-24" },
+      { dayOfWeek: 3 },
+      { startTime: "18:30" },
+      { endTime: "19:00" },
+      { courtId: 6 },
+    ]) {
+      expect(isSameSeries(stored, { ...wanted, ...diff })).toBe(false);
+    }
   });
 
-  it("có thêm 1 đơn lẻ của chính khách / chuỗi của người khác / recurringId null → false", () => {
+  it("có thêm 1 đơn lẻ / chuỗi khác / chuỗi của người khác / không có dòng → null", () => {
     const single = clash(vn("2026-12-08", "19:30"), 60, { userId });
-    expect(commonRecurringId([...own, single])).toBeNull();
-    expect(isSameSeriesResubmit([...own, single], userId, series, wanted)).toBe(false);
+    expect(ownSeriesIdOf([...own, single], userId)).toBeNull();
+    expect(ownSeriesIdOf([single], userId)).toBeNull();
+    expect(
+      ownSeriesIdOf(
+        [...own, clash(vn("2026-12-08", "18:00"), 90, { userId, recurringId: 13 })],
+        userId,
+      ),
+    ).toBeNull();
     const others = S8.map((o) => clash(o.startAt, 90, { userId: 99, recurringId: 12 }));
-    expect(isSameSeriesResubmit(others, userId, { ...series, userId: 99 }, wanted)).toBe(false);
-    expect(isSameSeriesResubmit(others, userId, series, wanted)).toBe(false);
-    expect(isSameSeriesResubmit([single], userId, series, wanted)).toBe(false);
-    expect(isSameSeriesResubmit(own, userId, null, wanted)).toBe(false);
-    expect(isSameSeriesResubmit([], userId, series, wanted)).toBe(false);
+    expect(ownSeriesIdOf(others, userId)).toBeNull();
+    expect(ownSeriesIdOf([...own.slice(1), others[0]!], userId)).toBeNull();
+    expect(ownSeriesIdOf([], userId)).toBeNull();
   });
 });
 

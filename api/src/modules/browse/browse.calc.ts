@@ -1,5 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { overlaps } from "../../utils/time";
+import { MINUTE_MS, overlaps } from "../../utils/time";
 import {
   type PricedSlot,
   type Slot,
@@ -36,8 +36,6 @@ export const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 // Bước ô lưới giờ (Q5) và độ dài khung kiểm tra "còn trống" ở danh sách (Q4).
 export const SLOT_MINUTES = 30;
-
-const MINUTE_MS = 60_000;
 
 // BR-06. Giá mỗi giờ thấp nhất trong các khung có phần nằm trong giờ mở cửa
 // (rule.start < close && rule.end > open), xét mọi ngày trong tuần. null khi không có khung nào.

@@ -34,7 +34,7 @@ const nothingToCancel = () =>
     "Chuỗi không còn buổi nào huỷ được (chỉ huỷ được buổi trước giờ chơi 24 giờ)",
   );
 
-export type CancelRecurringResult = { view: RecurringView; cancelledCount: number };
+type CancelRecurringResult = { view: RecurringView; cancelledCount: number };
 
 export const cancelRecurring = async ({
   recurringId,

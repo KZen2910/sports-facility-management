@@ -6,11 +6,12 @@ import { BookingStatus, CancelActor, Role, TaskStatus } from "../src/generated/p
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { calcPriceFromRules, toSlot } from "../src/modules/pricing/pricing.calc";
-import { buildOccurrences, seriesShape, toDbDate } from "../src/modules/recurring/recurring.rules";
+import { buildOccurrences, seriesShape } from "../src/modules/recurring/recurring.rules";
 import {
   addDaysToDateString,
   dayOfWeekOfDateString,
   hhmmToMinutes,
+  toDbDate,
   toVietnamParts,
   vietnamDateString,
   vietnamDayStartUtc,
