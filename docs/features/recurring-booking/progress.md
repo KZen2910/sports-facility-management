@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Chỉ thêm khối "Định kỳ hằng tuần" vào màn hình "Đặt sân" đã có Figma ở bước 5 |
 | 4 | QA – viết test case | Xong | 2026-11-17; 102 TC, fcf2ccf; Q-QA-01..07 chốt (cba6167) |
 | 5 | Backend | Xong | 2026-11-17; BE-1..BE-12, commit 7540f8b..b7faf8d; không migration; api lint + typecheck + 1478/1478 pass; 10 mutation đều đỏ |
-| 6 | Frontend | Đang làm | |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong | 2026-11-19; FE-1..FE-8, commit 69f7cee..9311f22; web lint + typecheck + 1283 test + build pass; thử thật 375/1280px |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
