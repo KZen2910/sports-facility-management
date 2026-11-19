@@ -8,6 +8,7 @@ import { diffMinutes } from "../../utils/time";
 import { isBookable } from "../courts/court.policy";
 import type { PriceBreakdownItem } from "../pricing/pricing.calc";
 import { quoteBookingPriceDetail } from "../pricing/pricing.service";
+import { findHoldingInRange } from "./booking.overlap";
 import { assertBookingWindow, assertWithinOpeningHours } from "./booking.rules";
 import {
   type BookingSlotInput,
@@ -108,6 +109,7 @@ export const toBreakdownView = (items: PriceBreakdownItem[]): BreakdownView[] =>
 const isTrue = (value: unknown): boolean => Number(value) === 1;
 
 type LockedCourt = {
+  venueId: number;
   courtActive: unknown;
   venueActive: unknown;
   sportActive: unknown;
@@ -125,10 +127,10 @@ type LockedCourt = {
 export const lockBookableCourt = async (
   tx: Prisma.TransactionClient,
   courtId: number,
-): Promise<{ openTime: string; closeTime: string }> => {
+): Promise<{ venueId: number; openTime: string; closeTime: string }> => {
   const locked = await tx.$queryRaw<LockedCourt[]>`
-    SELECT c.is_active AS courtActive, v.is_active AS venueActive, s.is_active AS sportActive,
-           v.open_time AS openTime, v.close_time AS closeTime
+    SELECT v.id AS venueId, c.is_active AS courtActive, v.is_active AS venueActive,
+           s.is_active AS sportActive, v.open_time AS openTime, v.close_time AS closeTime
     FROM courts c
     JOIN venues v ON v.id = c.venue_id
     JOIN sports s ON s.id = c.sport_id
@@ -142,7 +144,8 @@ export const lockBookableCourt = async (
     sportActive: isTrue(court.sportActive),
   });
   if (!bookable) throw courtUnavailable(); // 6
-  return { openTime: court.openTime, closeTime: court.closeTime };
+  // venueId: giới hạn 1 chuỗi đang hoạt động / cụm của đặt định kỳ (ADR-0010)
+  return { venueId: Number(court.venueId), openTime: court.openTime, closeTime: court.closeTime };
 };
 
 // Đọc sân KHÔNG khoá (báo giá, xem trước chuỗi): cùng kiểm tra 5, 6 với lockBookableCourt.
@@ -209,15 +212,10 @@ export const createBooking = async (
         // 8 – câu đọc thường đầu tiên (snapshot tạo ở đây, sau cả hai khoá). Đơn chưa huỷ trùng giờ
         // trên sân này: [startAt, endAt) chồng [otherStart, otherEnd) khi start < otherEnd && end >
         // otherStart (utils/time overlaps). Đọc thường, không FOR UPDATE trên bookings → không gap lock.
-        const clashes = await tx.booking.findMany({
-          where: {
-            courtId,
-            status: { in: HOLDING_STATUSES },
-            startAt: { lt: endAt },
-            endAt: { gt: startAt },
-          },
-          select: { id: true, userId: true, startAt: true, endAt: true },
-        });
+        // Dùng chung câu của đặt chuỗi (booking.overlap.ts): thêm cận dưới thừa start_at > startAt −
+        // 240' để MySQL quét theo khoảng của index (court_id, start_at, end_at, status) thay vì cả
+        // lịch sử sân (TB-2; không có cận dưới thì MySQL chọn ref trên index court_id).
+        const clashes = await findHoldingInRange(tx, courtId, startAt, endAt);
         if (clashes.length > 0) {
           // Bấm 2 lần / trình duyệt gửi lại [Q10]: đơn gây trùng là của chính khách, cùng sân,
           // ĐÚNG khung → trả lại đơn đó. Chồng một phần lên đơn của mình vẫn là BOOKING_CONFLICT [TL-2].

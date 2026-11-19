@@ -252,14 +252,14 @@ describe("10. Đặt chuỗi đồng thời", () => {
     }
   };
 
-  it(`TC-083: có 2 chuỗi, song song 2 chuỗi ở 2 sân → [201, 422 RECURRING_LIMIT_REACHED], đúng 3 (${ROUNDS} vòng)`, async () => {
+  it(`TC-083: có 2 chuỗi, song song 2 chuỗi ở 2 sân (2 cụm) → [201, 422 RECURRING_LIMIT_REACHED], đúng 3 (${ROUNDS} vòng)`, async () => {
     for (let i = 0; i < ROUNDS; i++) {
-      const a = await clusterA();
+      const [a, b] = [await clusterA(), await clusterA()];
       const ka = await createCustomer();
       await twoSeries(ka.user.id);
       const results = await Promise.all([
         postRecurring(ka.cookie, s8(a.s1.id)),
-        postRecurring(ka.cookie, s8(a.s2.id)),
+        postRecurring(ka.cookie, s8(b.s1.id)),
       ]);
       expectNo500(results);
       expect(sorted(results)).toEqual([201, 422]);
@@ -270,7 +270,7 @@ describe("10. Đặt chuỗi đồng thời", () => {
 
   it(`TC-083 tất định: giữ khoá users sau khi cả 2 đã khoá sân của mình → [201, 422] (${DETERMINISTIC_ROUNDS} vòng)`, async () => {
     for (let i = 0; i < DETERMINISTIC_ROUNDS; i++) {
-      const a = await clusterA();
+      const [a, b] = [await clusterA(), await clusterA()];
       const ka = await createCustomer();
       await twoSeries(ka.user.id);
       await waitForNoLockWaits();
@@ -282,7 +282,7 @@ describe("10. Đặt chuỗi đồng thời", () => {
       try {
         const pending = Promise.all([
           postRecurring(ka.cookie, s8(a.s1.id)),
-          postRecurring(ka.cookie, s8(a.s2.id)),
+          postRecurring(ka.cookie, s8(b.s1.id)),
         ]);
         waiting = await waitForLockWaits(2);
         await lock.release();
@@ -317,6 +317,139 @@ describe("10. Đặt chuỗi đồng thời", () => {
     },
     (LOCK_WAIT_TIMEOUT_SECONDS + 10) * 1000,
   );
+});
+
+// C-1 phương án B (ADR-0010): hai giới hạn mới đếm SAU khoá users → chính xác khi cùng khách gửi
+// song song ở nhiều sân (mỗi request khoá sân của mình, rồi xếp hàng ở dòng users).
+describe("10. Giới hạn chống giữ sân đồng thời (C-1)", () => {
+  const usersLock = (userId: number) =>
+    hold((tx) => tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`);
+
+  // Giữ khoá users, chờ cả 2 request (đã khoá xong sân của mình) cùng LOCK WAIT, rồi nhả
+  const raceOnUser = async (userId: number, send: () => Promise<request.Response[]>) => {
+    await waitForNoLockWaits();
+    const lock = await usersLock(userId);
+    let results: request.Response[];
+    let waiting = 0;
+    try {
+      const pending = send();
+      waiting = await waitForLockWaits(2);
+      await lock.release();
+      results = await pending;
+    } finally {
+      await lock.release();
+    }
+    expect(waiting).toBe(2);
+    return results;
+  };
+
+  const activeInVenue = (userId: number, venueId: number) =>
+    prisma.recurringBooking.count({
+      where: {
+        userId,
+        court: { venueId },
+        bookings: {
+          some: {
+            status: {
+              in: [BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN],
+            },
+            endAt: { gt: NOW },
+          },
+        },
+      },
+    });
+
+  const expectVenueRace = async (results: request.Response[], userId: number, venueId: number) => {
+    expectNo500(results);
+    expect(sorted(results)).toEqual([201, 422]);
+    expect(codeOf(results.find((r) => r.status === 422))).toBe("RECURRING_VENUE_LIMIT_REACHED");
+    expect(await activeInVenue(userId, venueId)).toBe(1);
+  };
+
+  it(`C1-07: cùng khách, 2 chuỗi song song ở 2 sân CÙNG cụm → [201, 422 RECURRING_VENUE_LIMIT_REACHED], đúng 1 chuỗi (${ROUNDS} vòng + tất định)`, async () => {
+    for (let i = 0; i < ROUNDS; i++) {
+      const a = await clusterA();
+      const ka = await createCustomer();
+      const results = await Promise.all([
+        postRecurring(ka.cookie, s8(a.s1.id)),
+        postRecurring(ka.cookie, s8(a.s2.id)),
+      ]);
+      await expectVenueRace(results, ka.user.id, a.venue.id);
+    }
+    for (let i = 0; i < DETERMINISTIC_ROUNDS; i++) {
+      const a = await clusterA();
+      const ka = await createCustomer();
+      const results = await raceOnUser(ka.user.id, () =>
+        Promise.all([postRecurring(ka.cookie, s8(a.s1.id)), postRecurring(ka.cookie, s8(a.s2.id))]),
+      );
+      await expectVenueRace(results, ka.user.id, a.venue.id);
+    }
+  }, 60_000);
+
+  // 4 chuỗi (đã huỷ hết buổi) tạo 1 giờ trước, mỗi chuỗi một cụm riêng
+  const fourRecent = async (userId: number) => {
+    for (let k = 0; k < 4; k++) {
+      const c = await clusterA();
+      await createRecurringRow({
+        userId,
+        courtId: c.s1.id,
+        date: "2026-11-20",
+        start: "08:00",
+        weeks: 2,
+        statuses: [BookingStatus.CANCELLED, BookingStatus.CANCELLED],
+        createdAt: new Date(NOW.getTime() - 60 * 60_000),
+      });
+    }
+  };
+  const createdIn24h = (userId: number) =>
+    prisma.recurringBooking.count({
+      where: { userId, createdAt: { gt: new Date(NOW.getTime() - 24 * 60 * 60_000) } },
+    });
+  const expectDailyRace = async (results: request.Response[], userId: number) => {
+    expectNo500(results);
+    expect(sorted(results)).toEqual([201, 422]);
+    expect(codeOf(results.find((r) => r.status === 422))).toBe("RECURRING_DAILY_LIMIT_REACHED");
+    expect(await createdIn24h(userId)).toBe(5);
+  };
+
+  it(`C1-08: đã tạo 4 chuỗi trong 24 giờ, gửi song song chuỗi thứ 5 và 6 ở 2 cụm → [201, 422 RECURRING_DAILY_LIMIT_REACHED], đúng 5 (${ROUNDS} vòng + tất định)`, async () => {
+    for (let i = 0; i < ROUNDS; i++) {
+      const [a, b] = [await clusterA(), await clusterA()];
+      const ka = await createCustomer();
+      await fourRecent(ka.user.id);
+      const results = await Promise.all([
+        postRecurring(ka.cookie, s8(a.s1.id)),
+        postRecurring(ka.cookie, s8(b.s1.id)),
+      ]);
+      await expectDailyRace(results, ka.user.id);
+    }
+    for (let i = 0; i < DETERMINISTIC_ROUNDS; i++) {
+      const [a, b] = [await clusterA(), await clusterA()];
+      const ka = await createCustomer();
+      await fourRecent(ka.user.id);
+      const results = await raceOnUser(ka.user.id, () =>
+        Promise.all([postRecurring(ka.cookie, s8(a.s1.id)), postRecurring(ka.cookie, s8(b.s1.id))]),
+      );
+      await expectDailyRace(results, ka.user.id);
+    }
+  }, 60_000);
+
+  it("TB-2: đổi status (huỷ một đơn) KHÔNG chờ khoá dòng courts – index khoá ngoại court_id không chứa status", async () => {
+    const a = await clusterA();
+    const ka = await createCustomer();
+    const res = await postBookingBody(ka.cookie, bookingBody(a.s1.id, "2026-11-20", "10:00"));
+    expect(res.status).toBe(201);
+    await waitForNoLockWaits();
+    const lock = await lockCourt(a.s1.id);
+    try {
+      const t0 = performance.now();
+      const x = await cancelMine(ka.cookie, res.body.data.id);
+      expect(x.status).toBe(200);
+      expect(performance.now() - t0).toBeLessThan(1_000);
+    } finally {
+      await lock.release();
+    }
+  }, 30_000);
 });
 
 describe("10. Huỷ chuỗi đồng thời", () => {

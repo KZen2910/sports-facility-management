@@ -3,8 +3,7 @@ import { app } from "../src/app";
 import { Prisma } from "../src/generated/prisma/client";
 import { BookingStatus, type CancelActor } from "../src/generated/prisma/enums";
 import { prisma } from "../src/lib/prisma";
-import { toDbDate } from "../src/modules/recurring/recurring.rules";
-import { addDaysToDateString } from "../src/utils/time";
+import { addDaysToDateString, toDbDate } from "../src/utils/time";
 import { clusterA, rule, setRules } from "./bookingFixtures";
 import { createCourt, createSport, createVenue } from "./venueFixtures";
 
@@ -34,6 +33,10 @@ export const vn = (date: string, time: string): Date => {
 };
 
 export const plus = (d: Date, ms: number) => new Date(d.getTime() + ms);
+
+// created_at mặc định của chuỗi tạo thẳng bằng Prisma: đủ xa trước NOW để không tính vào giới hạn
+// "5 chuỗi tạo trong 24 giờ" (C-1). Ca cần chuỗi "vừa tạo" truyền createdAt riêng.
+export const OLD_CREATED_AT = new Date("2026-11-01T00:00:00.000Z");
 
 // Body buổi đầu + số tuần (ISO UTC)
 export const seriesBody = (
@@ -120,6 +123,7 @@ export const createRecurringRow = async (opts: {
   dayOfWeek?: number;
   statuses?: BookingStatus[];
   price?: number;
+  createdAt?: Date;
 }) => {
   const minutes = opts.minutes ?? 90;
   const first = vn(opts.date, opts.start);
@@ -134,6 +138,7 @@ export const createRecurringRow = async (opts: {
       endTime: hhmm(end) === "00:00" ? "24:00" : hhmm(end),
       startDate: toDbDate(opts.date),
       weeks: opts.weeks,
+      createdAt: opts.createdAt ?? OLD_CREATED_AT,
     },
   });
   const ids: number[] = [];

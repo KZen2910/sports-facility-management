@@ -11,6 +11,10 @@ export const RECURRING_MIN_WEEKS = 2;
 export const RECURRING_MAX_WEEKS = 12;
 export const RECURRING_DEFAULT_WEEKS = 4; // chỉ web dùng làm mặc định
 export const ACTIVE_RECURRING_LIMIT = 3; // [Q3]
+// Chống giữ sân hàng loạt (review bảo mật C-1, phương án B, ADR-0010):
+export const VENUE_ACTIVE_RECURRING_LIMIT = 1; // chuỗi đang hoạt động / khách / CỤM SÂN
+export const DAILY_RECURRING_LIMIT = 5; // chuỗi TẠO trong 24 giờ / khách (gồm chuỗi đã huỷ)
+export const DAILY_RECURRING_WINDOW_HOURS = 24;
 
 export const RECURRING_MESSAGES = {
   weeksInvalid: "Số tuần từ 2 đến 12",

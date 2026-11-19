@@ -13,7 +13,9 @@ import {
   clusterA,
   createCustomer,
   postBookingBody,
+  rule,
   seedUpcoming,
+  setRules,
 } from "../../../test/bookingFixtures";
 import { ensureTestDatabase } from "../../../test/db";
 import { cancelMine, listMine } from "../../../test/meFixtures";
@@ -21,6 +23,7 @@ import {
   HOUR,
   MINUTE,
   NOW,
+  OLD_CREATED_AT,
   S8_DATES,
   type World,
   activeSeriesCount,
@@ -765,14 +768,16 @@ describe("4. Gửi lại và giới hạn", () => {
     expect(await prisma.recurringBooking.count({ where: { id: c1.body.data.id } })).toBe(1);
   });
 
-  it("TC-039: đúng 3 chuỗi đang hoạt động; chuỗi thứ 4 → 422 RECURRING_LIMIT_REACHED", async () => {
+  it("TC-039: đúng 3 chuỗi đang hoạt động (3 cụm); chuỗi thứ 4 → 422 RECURRING_LIMIT_REACHED", async () => {
     const ka = await newCustomer();
     const a = await clusterA();
+    const b = await clusterA();
     expect((await postRecurring(ka.cookie, s8(a.s1.id))).status).toBe(201);
-    expect((await postRecurring(ka.cookie, s8(a.s2.id))).status).toBe(201);
+    expect((await postRecurring(ka.cookie, s8(b.s1.id))).status).toBe(201);
     expect(
       (await postRecurring(ka.cookie, seriesBody(W.n1.id, "2026-11-17", "18:00", 90, 8))).status,
     ).toBe(201);
+    // Chuỗi thứ 4 ở cụm Z (chưa có chuỗi) → giới hạn tài khoản, không phải giới hạn cụm
     const res = await expectNothingCreated(() =>
       postRecurring(ka.cookie, seriesBody(W.z1.id, "2026-11-17", "18:00", 90, 8)),
     );
@@ -795,6 +800,7 @@ describe("4. Gửi lại và giới hạn", () => {
           endTime: "18:00",
           startDate: new Date("2026-11-01T00:00:00.000Z"),
           weeks: sessions.length,
+          createdAt: OLD_CREATED_AT,
         },
       });
       for (const s of sessions) {
@@ -942,5 +948,179 @@ describe("5. Hai giới hạn độc lập (TC-046)", () => {
     ).toBe(201);
     const single = await postBookingBody(kb.cookie, bookingBody(a.s1.id, "2026-11-16", "10:00"));
     expect(single.status).toBe(201);
+  });
+});
+
+// --- C-1 phương án B (ADR-0010, design 2.4 bước 8c, 8d) ------------------------------------------
+
+const VENUE_LIMIT_ERROR = {
+  code: "RECURRING_VENUE_LIMIT_REACHED",
+  message:
+    "Bạn đã có một chuỗi định kỳ đang hoạt động ở cụm sân này, hãy huỷ chuỗi đó trước khi đặt thêm",
+};
+const DAILY_LIMIT_ERROR = {
+  code: "RECURRING_DAILY_LIMIT_REACHED",
+  message: "Bạn đã tạo 5 chuỗi định kỳ trong 24 giờ qua, vui lòng thử lại sau",
+};
+
+describe("6. Giới hạn 1 chuỗi đang hoạt động / cụm sân (8c)", () => {
+  it("C1-01: chuỗi thứ 2 cùng cụm (sân khác, không trùng giờ) → 422 RECURRING_VENUE_LIMIT_REACHED, không tạo gì; cụm khác / khách khác vẫn đặt được", async () => {
+    const ka = await newCustomer();
+    const kb = await newCustomer();
+    const a = await clusterA();
+    const b = await clusterA();
+    expect((await postRecurring(ka.cookie, s8(a.s1.id))).status).toBe(201);
+    for (const body of [
+      s8(a.s2.id),
+      seriesBody(a.cl.id, "2026-11-18", "09:00", 60, 2), // môn khác, ngày khác, vẫn cùng cụm
+    ]) {
+      const res = await expectNothingCreated(() => postRecurring(ka.cookie, body));
+      expect(res.status).toBe(422);
+      expect(res.body.error).toEqual(VENUE_LIMIT_ERROR);
+    }
+    expect((await postRecurring(ka.cookie, s8(b.s1.id))).status).toBe(201);
+    expect((await postRecurring(kb.cookie, s8(a.s2.id))).status).toBe(201);
+    // Đơn MỘT LẦN cùng cụm không bị giới hạn chuỗi
+    expect(
+      (await postBookingBody(ka.cookie, bookingBody(a.s2.id, "2026-11-16", "10:00"))).status,
+    ).toBe(201);
+  });
+
+  it("C1-02: chỉ đếm chuỗi ĐANG HOẠT ĐỘNG – huỷ cả chuỗi / chuỗi đã chơi hết / chuỗi người khác không chặn", async () => {
+    const ka = await newCustomer();
+    const kb = await newCustomer();
+    const a = await clusterA();
+    const first = await postRecurring(ka.cookie, s8(a.s1.id));
+    expect((await cancelSeries(ka.cookie, first.body.data.id)).status).toBe(200);
+    expect((await postRecurring(ka.cookie, s8(a.s2.id))).status).toBe(201);
+
+    const c = await clusterA();
+    // Chuỗi đã chơi hết (01/11, 08/11) của KA ở cụm C
+    await createRecurringRow({
+      userId: ka.user.id,
+      courtId: c.s1.id,
+      date: "2026-11-01",
+      start: "08:00",
+      weeks: 2,
+    });
+    // Chuỗi đang hoạt động của KB ở cụm C
+    await createRecurringRow({
+      userId: kb.user.id,
+      courtId: c.s2.id,
+      date: "2026-11-20",
+      start: "08:00",
+      weeks: 2,
+    });
+    expect((await postRecurring(ka.cookie, s8(c.s1.id))).status).toBe(201);
+  });
+
+  it("C1-03: thứ tự 8 → 8b → 8c – gửi lại đúng chuỗi → ALREADY_BOOKED; trùng → BOOKING_CONFLICT; đủ 3 chuỗi → RECURRING_LIMIT_REACHED", async () => {
+    const ka = await newCustomer();
+    const kb = await newCustomer();
+    const a = await clusterA();
+    const created = await postRecurring(ka.cookie, s8(a.s1.id));
+    const again = await expectNothingCreated(() => postRecurring(ka.cookie, s8(a.s1.id)));
+    expect(codeOf(again)).toBe("ALREADY_BOOKED");
+    expect(again.body.error.details.recurring.id).toBe(created.body.data.id);
+
+    await mkBooking({ userId: kb.user.id, courtId: a.s2.id, startAt: vn("2026-12-01", "18:00") });
+    const clash = await expectNothingCreated(() => postRecurring(ka.cookie, s8(a.s2.id)));
+    expect(codeOf(clash)).toBe("BOOKING_CONFLICT");
+
+    // 3 chuỗi đang hoạt động ở 3 cụm; chuỗi mới ở cụm của chuỗi thứ nhất → 8b báo trước 8c
+    const k3 = await newCustomer();
+    const three = await seedThreeSeries(k3.user.id);
+    const first = await prisma.court.findUniqueOrThrow({
+      where: { id: three[0]!.series.courtId },
+      select: { venueId: true, sportId: true },
+    });
+    const other = await prisma.court.create({
+      data: { name: "Sân phụ", venueId: first.venueId, sportId: first.sportId },
+    });
+    await setRules(other.id, [rule("06:00", "23:00", 100_000)]);
+    const res = await expectNothingCreated(() => postRecurring(k3.cookie, s8(other.id)));
+    expect(res.body.error).toEqual(LIMIT_ERROR);
+  });
+});
+
+describe("7. Giới hạn 5 chuỗi tạo trong 24 giờ (8d)", () => {
+  it("C1-04: đặt rồi huỷ 5 chuỗi → chuỗi thứ 6 → 422 RECURRING_DAILY_LIMIT_REACHED, không tạo gì; đủ 24 giờ sau → 201", async () => {
+    const ka = await newCustomer();
+    const kb = await newCustomer();
+    const a = await clusterA();
+    for (let i = 0; i < 5; i++) {
+      const res = await postRecurring(ka.cookie, s8(a.s1.id));
+      expect(res.status).toBe(201);
+      expect((await cancelSeries(ka.cookie, res.body.data.id)).status).toBe(200);
+    }
+    const sixth = await expectNothingCreated(() => postRecurring(ka.cookie, s8(a.s1.id)));
+    expect(sixth.status).toBe(422);
+    expect(sixth.body.error).toEqual(DAILY_LIMIT_ERROR);
+    // Không theo cụm: cụm khác cũng bị chặn; khách khác không bị ảnh hưởng
+    const b = await clusterA();
+    expect(codeOf(await postRecurring(ka.cookie, s8(b.s1.id)))).toBe(
+      "RECURRING_DAILY_LIMIT_REACHED",
+    );
+    expect((await postRecurring(kb.cookie, s8(a.s1.id))).status).toBe(201);
+
+    // Cửa sổ trượt: created_at > now − 24 giờ (5 chuỗi tạo lúc NOW)
+    vi.setSystemTime(plus(NOW, 24 * HOUR - 1));
+    expect(codeOf(await postRecurring(ka.cookie, s8(b.s1.id)))).toBe(
+      "RECURRING_DAILY_LIMIT_REACHED",
+    );
+    vi.setSystemTime(plus(NOW, 24 * HOUR));
+    const ok = await postRecurring(ka.cookie, s8(b.s1.id));
+    expect(ok.status).toBe(201);
+    const row = await prisma.recurringBooking.findUniqueOrThrow({
+      where: { id: ok.body.data.id },
+      select: { createdAt: true },
+    });
+    // created_at do service ghi = "bây giờ" của request (cùng đồng hồ với cửa sổ)
+    expect(row.createdAt.toISOString()).toBe(plus(NOW, 24 * HOUR).toISOString());
+  });
+
+  it("C1-05: đếm cả chuỗi đã huỷ tạo trong 24 giờ; chuỗi tạo đúng 24 giờ trước không đếm", async () => {
+    const { CANCELLED } = BookingStatus;
+    const make = async (userId: number, createdAt: Date) => {
+      const c = await clusterA();
+      await createRecurringRow({
+        userId,
+        courtId: c.s1.id,
+        date: "2026-11-20",
+        start: "08:00",
+        weeks: 2,
+        statuses: [CANCELLED, CANCELLED],
+        createdAt,
+      });
+    };
+    const ka = await newCustomer();
+    for (let i = 0; i < 4; i++) await make(ka.user.id, plus(NOW, -23 * HOUR));
+    await make(ka.user.id, plus(NOW, -24 * HOUR)); // đúng mốc → ngoài cửa sổ
+    const a = await clusterA();
+    expect((await postRecurring(ka.cookie, s8(a.s1.id))).status).toBe(201); // 4 + 1 = 5
+    const b = await clusterA();
+    const res = await expectNothingCreated(() => postRecurring(ka.cookie, s8(b.s1.id)));
+    expect(res.body.error).toEqual(DAILY_LIMIT_ERROR);
+  });
+
+  it("C1-06: thứ tự 8 → 8b → 8d – đủ 3 chuỗi đang hoạt động VÀ 5 chuỗi trong 24 giờ → RECURRING_LIMIT_REACHED; gửi lại chuỗi thứ 5 → ALREADY_BOOKED", async () => {
+    const ka = await newCustomer();
+    for (let i = 0; i < 2; i++) {
+      const c = await clusterA();
+      const r = await postRecurring(ka.cookie, s8(c.s1.id));
+      expect((await cancelSeries(ka.cookie, r.body.data.id)).status).toBe(200);
+    }
+    const made: { courtId: number; id: number }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const c = await clusterA();
+      const r = await postRecurring(ka.cookie, s8(c.s1.id));
+      expect(r.status).toBe(201);
+      made.push({ courtId: c.s1.id, id: r.body.data.id });
+    }
+    const d = await clusterA();
+    expect(codeOf(await postRecurring(ka.cookie, s8(d.s1.id)))).toBe("RECURRING_LIMIT_REACHED");
+    const again = await postRecurring(ka.cookie, s8(made[2]!.courtId));
+    expect(codeOf(again)).toBe("ALREADY_BOOKED");
+    expect(again.body.error.details.recurring.id).toBe(made[2]!.id);
   });
 });
