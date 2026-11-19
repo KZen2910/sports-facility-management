@@ -135,6 +135,8 @@ model RecurringBooking {
   bookings  Booking[]
   createdAt DateTime  @default(now()) @map("created_at")
 
+  // Đếm chuỗi tạo trong 24 giờ của khách (C-1, ADR-0010); cột đầu user_id thay index ngầm của khoá ngoại
+  @@index([userId, createdAt])
   @@map("recurring_bookings")
 }
 
@@ -156,7 +158,12 @@ model Booking {
   createdAt   DateTime          @default(now()) @map("created_at")
   updatedAt   DateTime          @updatedAt @map("updated_at")
 
-  @@index([courtId, startAt, endAt])
+  // Index RIÊNG cho khoá ngoại court_id (tạo trước index có status, migration 20261119083031): đổi
+  // status (huỷ, check-in) không đụng index của khoá ngoại → không kiểm khoá ngoại, không xin khoá
+  // dòng courts (giữ thứ tự khoá courts → users → bookings, ADR-0009 / ADR-0010)
+  @@index([courtId])
+  // Tìm trùng (đặt một lần, đặt chuỗi, lưới giờ): status trong index để bỏ đơn huỷ ngay trên index (TB-2)
+  @@index([courtId, startAt, endAt, status])
   @@index([userId, startAt])
   @@map("bookings")
 }
