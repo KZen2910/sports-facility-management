@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong | 2026-11-19; FE-1..FE-8 (69f7cee..9311f22) + sửa review (44ff9fb..adbaf75); web 1294 test pass |
 | 7 | QA – chạy test | Xong | 2026-11-19; commit 46e2942; 102 TC: 101 Pass, 0 Fail, 1 Thủ công (TC-161); không bug |
 | 8 | Review code + bảo mật | Xong | Code review: Đồng ý, 6 Nên sửa + gợi ý đã sửa. Bảo mật: C-1 Cao → chủ dự án chọn B (1 chuỗi/cụm, 5 chuỗi/24 giờ) đã làm; TB-2 index có status + index court_id riêng; T-1 limiter xem trước; TB-1 checklist deploy (f81de84..39305fa). PM kiểm 2026-11-19: api lint + typecheck + 1495/1495, web lint + typecheck + 1294/1294 + build pass |
-| 9 | Nghiệm thu | Chờ chủ dự án | |
-| 10 | Pull Request | | link PR |
+| 9 | Nghiệm thu | Đạt | 2026-11-19 |
+| 10 | Pull Request | Đã mở, chờ chủ dự án merge | https://github.com/KZen2910/sports-facility-management/pull/35 |
 
 ## Đồng bộ công cụ
 

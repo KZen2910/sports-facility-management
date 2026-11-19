@@ -15,7 +15,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 4 | Trang chủ, tìm sân, chi tiết cụm sân | Chức năng | `venue-browse` | 3 | Trang chủ, Chi tiết cụm sân | Xong (PR #29) |
 | 5 | Đặt sân một lần | Chức năng | `booking` | 4 | Đặt sân | Xong (PR #30) |
 | 6 | Đơn của tôi, huỷ đơn, hồ sơ | Chức năng | `my-account` | 5 | Không | Xong (PR #31) |
-| 7 | Đặt sân định kỳ hằng tuần | Chức năng | `recurring-booking` | 5 | Không | Chưa làm |
+| 7 | Đặt sân định kỳ hằng tuần | Chức năng | `recurring-booking` | 5 | Không | Xong (PR #35) |
 | 8 | Lịch sân hôm nay, check-in (nhân viên) | Chức năng | `staff-schedule` | 5 | Không | Chưa làm |
 | 9 | Admin quản lý đơn, lịch tổng | Chức năng | `admin-bookings` | 5 | Không | Chưa làm |
 | 10 | Admin quản lý nhân viên, khách hàng | Chức năng | `people` | 1 | Không | Chưa làm |
