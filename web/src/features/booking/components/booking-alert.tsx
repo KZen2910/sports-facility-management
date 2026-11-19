@@ -9,6 +9,7 @@ import {
   alertTone,
   bookingErrorMessage,
   errorCode,
+  LIMIT_LINK_CODES,
   recurringErrorMessage,
   type AlertTone,
 } from "../errors";
@@ -31,8 +32,6 @@ const TONE: Record<AlertTone, { className: string; icon: typeof CircleAlert; ico
     },
     neutral: { className: "border-border bg-muted text-foreground", icon: Info, iconClass: "" },
   };
-
-const LIMIT_CODES = new Set(["BOOKING_LIMIT_REACHED", "RECURRING_LIMIT_REACHED"]);
 
 type Props = {
   error: unknown;
@@ -67,7 +66,7 @@ export function BookingAlert({ error, recurring = false, className }: Props) {
       <Icon className={cn("mt-0.5 size-4 shrink-0", iconClass)} aria-hidden="true" />
       <div className="flex flex-col gap-1">
         <p>{message}</p>
-        {LIMIT_CODES.has(errorCode(error) ?? "") && (
+        {LIMIT_LINK_CODES.has(errorCode(error) ?? "") && (
           <Link
             href="/account/bookings"
             className={cn(

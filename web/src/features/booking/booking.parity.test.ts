@@ -6,6 +6,8 @@ import {
   MAX_DURATION_MINUTES,
   MIN_DURATION_MINUTES,
   ACTIVE_RECURRING_LIMIT,
+  DAILY_RECURRING_LIMIT,
+  DAILY_RECURRING_WINDOW_HOURS,
   RECURRING_DEFAULT_WEEKS,
   RECURRING_MAX_WEEKS,
   RECURRING_MIN_WEEKS,
@@ -50,6 +52,8 @@ type RecurringSchemaModule = {
   RECURRING_MAX_WEEKS: number;
   RECURRING_DEFAULT_WEEKS: number;
   ACTIVE_RECURRING_LIMIT: number;
+  DAILY_RECURRING_LIMIT: number;
+  DAILY_RECURRING_WINDOW_HOURS: number;
   RECURRING_MESSAGES: { weeksInvalid: string };
   createRecurringSchema: {
     safeParse: (input: unknown) => { success: boolean; error?: { issues: Issue[] } };
@@ -153,6 +157,9 @@ describe.skipIf(!apiAvailable)("parity recurringFormSchema ↔ API", () => {
     expect(RECURRING_MAX_WEEKS).toBe(recurringSchema.RECURRING_MAX_WEEKS);
     expect(RECURRING_DEFAULT_WEEKS).toBe(recurringSchema.RECURRING_DEFAULT_WEEKS);
     expect(ACTIVE_RECURRING_LIMIT).toBe(recurringSchema.ACTIVE_RECURRING_LIMIT);
+    // Câu RECURRING_DAILY_LIMIT_REACHED của web ghép từ 2 số này (C-1, design 2.12)
+    expect(DAILY_RECURRING_LIMIT).toBe(recurringSchema.DAILY_RECURRING_LIMIT);
+    expect(DAILY_RECURRING_WINDOW_HOURS).toBe(recurringSchema.DAILY_RECURRING_WINDOW_HOURS);
     expect(WEEKS_INVALID_MESSAGE).toBe(recurringSchema.RECURRING_MESSAGES.weeksInvalid);
   });
 

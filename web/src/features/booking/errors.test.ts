@@ -10,9 +10,11 @@ import {
   conflictDatesOf,
   isAuthError,
   isRetryableError,
+  LIMIT_LINK_CODES,
   priceChangedDetails,
   recurringErrorMessage,
   RECURRING_FALLBACK_MESSAGE,
+  SERIES_LOCK_CODES,
 } from "./errors";
 
 // booking TC-120 (design 2.3): câu theo error.code, không lộ mã HTTP / tên mã.
@@ -204,6 +206,16 @@ describe("recurringErrorMessage", () => {
       "RECURRING_LIMIT_REACHED",
       "Bạn đã có 3 chuỗi định kỳ đang hoạt động, hãy huỷ bớt trước khi đặt thêm",
     ],
+    [
+      422,
+      "RECURRING_VENUE_LIMIT_REACHED",
+      "Bạn đã có một chuỗi định kỳ đang hoạt động ở cụm sân này, hãy huỷ chuỗi đó trước khi đặt thêm",
+    ],
+    [
+      422,
+      "RECURRING_DAILY_LIMIT_REACHED",
+      "Bạn đã tạo 5 chuỗi định kỳ trong 24 giờ qua, vui lòng thử lại sau",
+    ],
     [422, "OUT_OF_BOOKING_WINDOW", "Ngày bắt đầu chỉ được từ hôm nay đến 13 ngày tới"],
     [422, "PAST_TIME", "Không thể đặt khung giờ đã qua"],
     [422, "NO_PRICE_RULE", "Sân chưa có giá cho khung giờ này"],
@@ -228,6 +240,21 @@ describe("recurringErrorMessage", () => {
     expect(recurringErrorMessage(err(400, "BAD_REQUEST"))).toBe(RECURRING_FALLBACK_MESSAGE);
     expect(recurringErrorMessage(err(401, "SESSION_EXPIRED"))).toBe("");
     expect(recurringErrorMessage(new Error("boom"))).toBe(RECURRING_FALLBACK_MESSAGE);
+  });
+});
+
+describe("mã giới hạn chuỗi (C-1)", () => {
+  it("3 mã giới hạn khoá nút và không có Thử lại; giới hạn 24 giờ không có link Đơn của tôi", () => {
+    for (const code of [
+      "RECURRING_LIMIT_REACHED",
+      "RECURRING_VENUE_LIMIT_REACHED",
+      "RECURRING_DAILY_LIMIT_REACHED",
+    ]) {
+      expect(SERIES_LOCK_CODES.has(code)).toBe(true);
+      expect(isRetryableError(err(422, code))).toBe(false);
+    }
+    expect(LIMIT_LINK_CODES.has("RECURRING_VENUE_LIMIT_REACHED")).toBe(true);
+    expect(LIMIT_LINK_CODES.has("RECURRING_DAILY_LIMIT_REACHED")).toBe(false);
   });
 });
 

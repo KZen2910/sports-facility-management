@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api";
 import { RECURRING_PREVIEW_KEY, useCreateRecurring, useRecurringPreview } from "./api";
 import type { ConfirmMode } from "./components/confirm-bar";
 import { useSubmitGuard } from "./components/confirm-bar";
-import { alreadyBookedRecurring, errorCode, isAuthError } from "./errors";
+import { SERIES_LOCK_CODES, alreadyBookedRecurring, errorCode, isAuthError } from "./errors";
 import { toInstantRange } from "./options";
 import { derivePriceState, type PriceState } from "./price-state";
 import { recurringFormSchema } from "./schema";
@@ -130,7 +130,7 @@ export function useRecurringBooking({
     const code = errorCode(error);
     // Xem trước đã được tải lại trong useCreateRecurring; nút mở lại khi có giá mới
     if (code === "PRICE_CHANGED") setOldTotal(body.expectedTotal);
-    if (code === "RECURRING_LIMIT_REACHED") setLimitReached(true);
+    if (SERIES_LOCK_CODES.has(code ?? "")) setLimitReached(true);
     SERIES_ERROR_ACTIONS[code ?? ""]?.({ setSel, queryClient, slug, date, contextCourtId });
   };
 
@@ -169,7 +169,7 @@ export function useRecurringBooking({
     oldTotal,
     limitReached,
     result,
-    /** Thao tác của khách: bỏ khối báo lỗi cũ (đã đủ 3 chuỗi thì câu và link vẫn giữ). */
+    /** Thao tác của khách: bỏ khối báo lỗi cũ (lỗi giới hạn chuỗi thì câu và link vẫn giữ). */
     clearFeedback: () => {
       if (!limitReached) setSubmitError(null);
       setOldTotal(null);

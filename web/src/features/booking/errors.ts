@@ -7,7 +7,12 @@ import {
   type ApiError,
 } from "@/lib/api";
 import { formatSessionDates, formatVnd } from "@/lib/format";
-import { ACTIVE_RECURRING_LIMIT, WEEKS_INVALID_MESSAGE } from "./constants";
+import {
+  ACTIVE_RECURRING_LIMIT,
+  DAILY_RECURRING_LIMIT,
+  DAILY_RECURRING_WINDOW_HOURS,
+  WEEKS_INVALID_MESSAGE,
+} from "./constants";
 import type { Booking, BreakdownItem, RecurringView } from "./types";
 
 // Câu tiếng Việt theo error.code của đặt sân (design booking 2.3, BR-13). Không hiện mã HTTP hay
@@ -133,8 +138,32 @@ const RECURRING_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ALREADY_BOOKED: "Bạn đã đặt chuỗi này rồi",
   OUT_OF_BOOKING_WINDOW: "Ngày bắt đầu chỉ được từ hôm nay đến 13 ngày tới",
   RECURRING_LIMIT_REACHED: `Bạn đã có ${ACTIVE_RECURRING_LIMIT} chuỗi định kỳ đang hoạt động, hãy huỷ bớt trước khi đặt thêm`,
+  // C-1 (design 2.12): một chuỗi đang hoạt động / cụm sân, 5 chuỗi tạo / 24 giờ
+  RECURRING_VENUE_LIMIT_REACHED:
+    "Bạn đã có một chuỗi định kỳ đang hoạt động ở cụm sân này, hãy huỷ chuỗi đó trước khi đặt thêm",
+  RECURRING_DAILY_LIMIT_REACHED: `Bạn đã tạo ${DAILY_RECURRING_LIMIT} chuỗi định kỳ trong ${DAILY_RECURRING_WINDOW_HOURS} giờ qua, vui lòng thử lại sau`,
   SERVER_BUSY: RECURRING_FALLBACK_MESSAGE,
 };
+
+/**
+ * Giới hạn số chuỗi: gửi lại vẫn bị chặn nên khoá nút cho tới khi tải lại trang (design 4.4). Câu báo
+ * giữ nguyên khi khách đổi lựa chọn. Mã có link "Xem đơn của tôi" nằm ở `LIMIT_LINK_CODES`.
+ */
+export const SERIES_LOCK_CODES: ReadonlySet<string> = new Set([
+  "RECURRING_LIMIT_REACHED",
+  "RECURRING_VENUE_LIMIT_REACHED",
+  "RECURRING_DAILY_LIMIT_REACHED",
+]);
+
+/**
+ * Lỗi giới hạn mà khách tự gỡ được bằng cách huỷ đơn / chuỗi ở "Đơn của tôi" → kèm link. Giới hạn
+ * 24 giờ không gỡ được bằng huỷ (chuỗi đã huỷ vẫn tính) nên không có link.
+ */
+export const LIMIT_LINK_CODES: ReadonlySet<string> = new Set([
+  "BOOKING_LIMIT_REACHED",
+  "RECURRING_LIMIT_REACHED",
+  "RECURRING_VENUE_LIMIT_REACHED",
+]);
 
 const recurringViewSchema = z.object({
   id: z.number().int(),
