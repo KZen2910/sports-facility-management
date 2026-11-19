@@ -12,7 +12,7 @@ import { SectionError } from "@/components/feedback/section-error";
 import { availabilityError } from "@/features/browse/errors";
 import { useToday } from "@/features/browse/use-today";
 import { getErrorMessage } from "@/lib/error-messages";
-import { formatDuration, formatWeekdayDate } from "@/lib/format";
+import { formatWeekdayDate } from "@/lib/format";
 import { useBookingContext } from "../api";
 import { errorCode } from "../errors";
 import type { StartOption } from "../options";
@@ -24,16 +24,13 @@ import { useBookingQuote } from "../use-booking-quote";
 import { useBookingSelection } from "../use-booking-selection";
 import { useBookingSubmit } from "../use-booking-submit";
 import { useRecurringBooking } from "../use-recurring-booking";
-import { BookingAlert } from "./booking-alert";
 import { BookingModePicker } from "./booking-mode-picker";
 import { BookingSkeleton, CourtNotFound } from "./booking-skeleton";
 import { BookingSuccess } from "./booking-success";
-import { ConfirmButton, MobileConfirmBar } from "./confirm-bar";
+import { SummaryBar, SummaryCard, type SummaryProps } from "./booking-summary";
 import { CourtPicker } from "./court-picker";
 import { CustomerInfo } from "./customer-info";
 import { DurationPicker } from "./duration-picker";
-import { PriceSummary } from "./price-summary";
-import { RecurringPreview } from "./recurring-preview";
 import { RecurringSuccess } from "./recurring-success";
 import { StartLegend, StartTimePicker } from "./start-time-picker";
 import { BookingHeading } from "./venue-summary";
@@ -48,7 +45,8 @@ import { WeeksPicker } from "./weeks-picker";
 // BookingForm chỉ ghép giao diện; logic nằm trong useBookingSelection (lựa chọn + URL),
 // useBookingQuote (báo giá), useBookingSubmit (gửi đơn, bảng mã lỗi → hành động),
 // derivePriceState (hàm thuần, thẻ Chi phí) và useRecurringBooking (chế độ Định kỳ hằng tuần: xem
-// trước + đặt chuỗi, thẻ Các buổi thay thẻ Chi phí, design recurring-booking 4.2).
+// trước + đặt chuỗi, thẻ Các buổi thay thẻ Chi phí, design recurring-booking 4.2). Thẻ tóm tắt và
+// thanh xác nhận theo kiểu đặt nằm ở booking-summary.tsx.
 
 const NOT_FOUND_CODES = new Set(["COURT_NOT_FOUND", "NOT_FOUND"]);
 
@@ -182,29 +180,17 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     quoteData,
     onRetry: () => void quote.refetch(),
   });
-  const { oldTotal, submitError } = booking;
-  const courtLabel = court ? `${court.name} · ${court.sport.name}` : null;
-  const buttonProps = {
-    request: booking.request,
-    pending: booking.pending,
-    locked: booking.limitReached,
-    mode: booking.mode,
-    onConfirm: booking.submit,
-  };
-  const onceAlert = submitError !== null ? <BookingAlert error={submitError} /> : undefined;
-
-  const seriesButtonProps = {
-    request: series.request,
-    pending: series.pending,
-    locked: series.limitReached,
-    mode: series.mode,
-    label: `Xác nhận đặt ${weeks} buổi`,
-    pendingLabel: "Đang đặt…",
-    onConfirm: series.submit,
-  };
-  const seriesAlert =
-    series.submitError !== null ? <BookingAlert error={series.submitError} recurring /> : undefined;
-  const seriesTotal = series.state.kind === "ready" ? series.state.quote.totalPrice : null;
+  const summary: SummaryProps = isRecurring
+    ? { kind: "recurring", series, weeks }
+    : {
+        kind: "once",
+        booking,
+        priceState,
+        date,
+        courtLabel: court ? `${court.name} · ${court.sport.name}` : null,
+        start,
+        duration,
+      };
 
   return (
     <Shell venue={venue}>
@@ -273,47 +259,12 @@ function BookingForm({ context, user, initial, today }: FormProps) {
           aria-label="Tóm tắt đơn"
           className="mt-8 flex flex-col gap-4 lg:sticky lg:top-6 lg:mt-0"
         >
-          {isRecurring ? (
-            <RecurringPreview state={series.state} weeks={weeks} oldTotal={series.oldTotal}>
-              <div className="hidden flex-col gap-3 lg:flex">
-                {seriesAlert}
-                <ConfirmButton {...seriesButtonProps} className="w-full" />
-              </div>
-            </RecurringPreview>
-          ) : (
-            <PriceSummary
-              state={priceState}
-              date={date}
-              courtLabel={courtLabel}
-              oldTotal={oldTotal}
-            >
-              <div className="hidden flex-col gap-3 lg:flex">
-                {onceAlert}
-                <ConfirmButton {...buttonProps} className="w-full" />
-              </div>
-            </PriceSummary>
-          )}
+          <SummaryCard {...summary} />
           <CustomerInfo user={user} />
         </aside>
       </div>
 
-      {isRecurring ? (
-        <MobileConfirmBar
-          {...seriesButtonProps}
-          totalPrice={seriesTotal}
-          caption={`${weeks} buổi`}
-          priceChanged={series.oldTotal !== null}
-          alert={seriesAlert}
-        />
-      ) : (
-        <MobileConfirmBar
-          {...buttonProps}
-          totalPrice={priceState.kind === "ready" ? priceState.quote.totalPrice : null}
-          caption={start !== null ? formatDuration(duration) : null}
-          priceChanged={oldTotal !== null}
-          alert={onceAlert}
-        />
-      )}
+      <SummaryBar {...summary} />
     </Shell>
   );
 }

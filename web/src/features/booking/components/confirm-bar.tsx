@@ -40,7 +40,7 @@ export function useSubmitGuard<B>(pending: boolean, onSubmit: (body: B) => boole
   };
 }
 
-type ButtonProps<B> = {
+export type ConfirmButtonProps<B> = {
   /** Dữ liệu gửi đi (đã có báo giá hợp lệ); null → nút khoá. */
   request: B | null;
   pending: boolean;
@@ -63,7 +63,7 @@ export function ConfirmButton<B>({
   pendingLabel = "Đang đặt sân…",
   onConfirm,
   className,
-}: ButtonProps<B>) {
+}: ConfirmButtonProps<B>) {
   const disabled = request === null || pending || locked;
   return (
     <Button
@@ -81,7 +81,7 @@ export function ConfirmButton<B>({
   );
 }
 
-type BarProps<B> = ButtonProps<B> & {
+type BarProps<B> = ConfirmButtonProps<B> & {
   totalPrice: string | null;
   /** Phần sau "Tổng · ": thời lượng ("1 giờ 30") hoặc số buổi ("8 buổi"). */
   caption: string | null;
