@@ -1,8 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { startSession, ME_QUERY_KEY } from "@/features/auth/hooks";
-import { availabilityKey } from "@/features/browse/api";
-import { applyCancelled, myBookingsKey } from "./api";
+import { availabilityKey, venueAvailabilityKey } from "@/features/browse/api";
+import { applyCancelled, applySeriesCancelled, myBookingsKey, myRecurringKey } from "./api";
 import type { MyBooking, MyBookingsResponse } from "./types";
 
 // my-account TC-117 (bắt buộc, design 4.1 + mục 5): cache theo phiên và invalidate sau khi huỷ.
@@ -18,6 +18,7 @@ const booking = (overrides: Partial<MyBooking> = {}): MyBooking => ({
   cancelDeadline: "2026-11-13T11:00:00.000Z",
   court: { id: 5, name: "Sân 1", sport: { id: 2, name: "Pickleball" } },
   venue: { id: 1, slug: "sao-mai", name: "CLB Sao Mai", address: "1 A", isActive: true },
+  recurring: null,
   ...overrides,
 });
 
@@ -92,5 +93,28 @@ describe("applyCancelled", () => {
     const spy = vi.spyOn(qc, "invalidateQueries");
     await applyCancelled(qc, booking({ startAt, endAt, status: "CANCELLED" }));
     expect(spy).toHaveBeenCalledWith({ queryKey: availabilityKey("sao-mai", date) });
+  });
+});
+
+// recurring TC-107 (design 4.3)
+describe("cache chuỗi định kỳ", () => {
+  it("applyCancelled không đụng cache của chuỗi (cùng tiền tố, khác dạng dữ liệu)", async () => {
+    const qc = new QueryClient();
+    const series = { data: { id: 12, sessions: [] }, meta: { serverTime: "x" } };
+    qc.setQueryData(myRecurringKey(12), series);
+    qc.setQueryData(myBookingsKey("upcoming", 1), list([booking()]));
+    await applyCancelled(qc, booking({ status: "CANCELLED" }));
+    expect(qc.getQueryData(myRecurringKey(12))).toEqual(series);
+  });
+
+  it("huỷ chuỗi: tải lại đơn của tôi và lưới mọi ngày của cụm", async () => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, "invalidateQueries");
+    await applySeriesCancelled(qc, "sao-mai");
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["my-bookings"] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: venueAvailabilityKey("sao-mai") });
+    expect(availabilityKey("sao-mai", "2026-11-14").slice(0, 3)).toEqual([
+      ...venueAvailabilityKey("sao-mai"),
+    ]);
   });
 });

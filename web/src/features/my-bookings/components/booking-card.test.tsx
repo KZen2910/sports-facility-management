@@ -26,6 +26,7 @@ const base: MyBooking = {
     address: "1 Lê Lợi",
     isActive: true,
   },
+  recurring: null,
 };
 
 // 10:00 VN 12/11 – trước hạn huỷ
@@ -37,6 +38,7 @@ function renderCard(
   { tab = "upcoming", serverNow = BEFORE }: { tab?: MyBookingTab; serverNow?: number | null } = {},
 ) {
   const onCancel = vi.fn();
+  const onCancelSeries = vi.fn();
   const view = render(
     <ul>
       <BookingCard
@@ -44,10 +46,11 @@ function renderCard(
         tab={tab}
         serverNow={serverNow}
         onCancel={onCancel}
+        onCancelSeries={onCancelSeries}
       />
     </ul>,
   );
-  return { onCancel, ...view };
+  return { onCancel, onCancelSeries, ...view };
 }
 
 afterEach(cleanup);
@@ -168,5 +171,57 @@ describe("cardFooter (gợi ý review 5: union mang mốc thời gian)", () => {
       kind: "overdue",
     });
     expect(cardFooter({ ...base, cancelDeadline: null }, "past", null)).toBeNull();
+  });
+});
+
+// recurring TC-108 (AC-03.1, AC-03.2, Q-QA-06)
+describe("BookingCard – buổi của chuỗi định kỳ", () => {
+  const recurring = {
+    id: 12,
+    index: 3,
+    weeks: 8,
+    dayOfWeek: 2,
+    startTime: "18:00",
+    endTime: "19:30",
+    cancellableCount: 5,
+  };
+  const SERIES_BUTTON = "Huỷ cả chuỗi định kỳ #12";
+
+  it("nhãn Định kỳ, Buổi k/n, 2 nút; bấm gọi onCancelSeries với mã chuỗi", () => {
+    const { onCancelSeries } = renderCard({ recurring });
+    expect(screen.getByText("Định kỳ")).toBeTruthy();
+    expect(screen.getByText("Buổi 3/8 · Thứ Ba hằng tuần, 18:00 – 19:30")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Huỷ đơn #123" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: SERIES_BUTTON }));
+    expect(onCancelSeries).toHaveBeenCalledWith(12);
+  });
+
+  it("buổi không tự huỷ được: có Huỷ cả chuỗi, không có Huỷ đơn", () => {
+    renderCard({ recurring, cancellable: false });
+    expect(screen.getByRole("button", { name: SERIES_BUTTON })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Huỷ đơn #123" })).toBeNull();
+    expect(screen.getByText(OVERDUE_TEXT)).toBeTruthy();
+  });
+
+  it("đã nhận sân ở tab Sắp tới vẫn có nút chuỗi", () => {
+    renderCard({ recurring, status: "CHECKED_IN", cancellable: false });
+    expect(screen.getByRole("button", { name: SERIES_BUTTON })).toBeTruthy();
+  });
+
+  it("cancellableCount 0: không có nút chuỗi", () => {
+    renderCard({ recurring: { ...recurring, cancellableCount: 0 } });
+    expect(screen.queryByRole("button", { name: SERIES_BUTTON })).toBeNull();
+  });
+
+  it.each(["past", "cancelled"] as const)("tab %s: có nhãn, không có nút chuỗi", (tab) => {
+    renderCard({ recurring, cancellable: false }, { tab });
+    expect(screen.getByText("Định kỳ")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: SERIES_BUTTON })).toBeNull();
+  });
+
+  it("đơn một lần: không nhãn, không nút chuỗi", () => {
+    renderCard();
+    expect(screen.queryByText("Định kỳ")).toBeNull();
+    expect(screen.queryByRole("button", { name: /chuỗi/ })).toBeNull();
   });
 });

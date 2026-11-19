@@ -6,6 +6,19 @@ export type MyBookingTab = (typeof MY_BOOKING_TABS)[number];
 
 export type BookingStatus = "PENDING" | "CONFIRMED" | "CHECKED_IN" | "CANCELLED";
 
+/** Khối `recurring` của một buổi thuộc chuỗi định kỳ (design recurring-booking 2.8). */
+export type MyBookingRecurring = {
+  id: number;
+  /** "Buổi k/n": k không đổi sau khi huỷ lẻ, n = weeks. */
+  index: number;
+  weeks: number;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  /** Số buổi của chuỗi còn huỷ được lúc máy chủ trả dữ liệu. */
+  cancellableCount: number;
+};
+
 export type MyBooking = {
   id: number;
   startAt: string;
@@ -19,6 +32,8 @@ export type MyBooking = {
   cancelDeadline: string | null;
   court: { id: number; name: string; sport: { id: number; name: string } };
   venue: { id: number; slug: string; name: string; address: string; isActive: boolean };
+  /** null với đơn một lần. */
+  recurring: MyBookingRecurring | null;
 };
 
 export type MyBookingsMeta = {

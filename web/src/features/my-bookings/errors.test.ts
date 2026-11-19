@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, NETWORK_ERROR } from "@/lib/api";
-import { CANCEL_FALLBACK_MESSAGE, cancelErrorOutcome } from "./errors";
+import {
+  CANCEL_FALLBACK_MESSAGE,
+  SERIES_CANCEL_FALLBACK_MESSAGE,
+  cancelErrorOutcome,
+  seriesCancelOutcome,
+} from "./errors";
 
 // my-account TC-111 (BR-14, bảng 4.3) phần huỷ đơn.
 
@@ -74,5 +79,43 @@ describe("cancelErrorOutcome", () => {
       const message = "message" in outcome ? outcome.message : "";
       expect(message).not.toMatch(/[A-Z_]{4,}|\b\d{3}\b/);
     }
+  });
+});
+
+// recurring TC-101, TC-132 (design 4.4, 4.5)
+describe("seriesCancelOutcome", () => {
+  it.each([
+    [
+      422,
+      "NOTHING_TO_CANCEL",
+      "Chuỗi không còn buổi nào huỷ được (chỉ huỷ được buổi trước giờ chơi 24 giờ)",
+    ],
+    [404, "NOT_FOUND", "Không tìm thấy chuỗi định kỳ"],
+  ])("%i %s → đóng hộp, toast, tải lại", (status, code, message) => {
+    expect(seriesCancelOutcome(err(status, code))).toEqual({
+      kind: "toast",
+      message,
+      refetch: true,
+    });
+  });
+
+  it("401 → /login", () => {
+    expect(seriesCancelOutcome(err(401, "SESSION_EXPIRED"))).toEqual({ kind: "login" });
+  });
+
+  it.each([
+    [429, "TOO_MANY_REQUESTS"],
+    [500, "INTERNAL_ERROR"],
+    [503, "SERVER_BUSY"],
+    [0, NETWORK_ERROR],
+  ])("%i %s → giữ hộp, câu chung", (status, code) => {
+    expect(seriesCancelOutcome(err(status, code))).toEqual({
+      kind: "inline",
+      message: SERIES_CANCEL_FALLBACK_MESSAGE,
+    });
+  });
+
+  it("lỗi không phải ApiError → giữ hộp", () => {
+    expect(seriesCancelOutcome(new Error("x")).kind).toBe("inline");
   });
 });
