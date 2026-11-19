@@ -5,11 +5,18 @@ import {
   MAX_DAYS_AHEAD,
   MAX_DURATION_MINUTES,
   MIN_DURATION_MINUTES,
+  ACTIVE_RECURRING_LIMIT,
+  DAILY_RECURRING_LIMIT,
+  DAILY_RECURRING_WINDOW_HOURS,
+  RECURRING_DEFAULT_WEEKS,
+  RECURRING_MAX_WEEKS,
+  RECURRING_MIN_WEEKS,
   SLOT_MINUTES,
   UPCOMING_BOOKING_LIMIT,
+  WEEKS_INVALID_MESSAGE,
 } from "./constants";
 import { toInstantRange } from "./options";
-import { bookingFormSchema } from "./schema";
+import { bookingFormSchema, recurringFormSchema } from "./schema";
 
 // booking TC-124 (design 4.3, bắt buộc): cùng bộ ca qua bookingFormSchema (web) và
 // createBookingSchema + assertBookingWindow (API). Hai bên cùng hợp lệ / cùng lỗi ở mọi ca.
@@ -19,9 +26,16 @@ const apiFile = (relative: string) =>
   fileURLToPath(new URL(`../../../../api/src/${relative}`, import.meta.url));
 const schemaPath = apiFile("modules/bookings/booking.schema.ts");
 const rulesPath = apiFile("modules/bookings/booking.rules.ts");
+const recurringSchemaPath = apiFile("modules/recurring/recurring.schema.ts");
 const apiNodeModules = fileURLToPath(new URL("../../../../api/node_modules/zod", import.meta.url));
 const generatedClient = apiFile("generated/prisma/client.ts");
-const apiAvailable = apiParityReady([schemaPath, rulesPath, apiNodeModules, generatedClient]);
+const apiAvailable = apiParityReady([
+  schemaPath,
+  rulesPath,
+  recurringSchemaPath,
+  apiNodeModules,
+  generatedClient,
+]);
 
 type ParseResult = { success: boolean; data?: { startAt: Date; endAt: Date } };
 type SchemaModule = {
@@ -32,6 +46,19 @@ type SchemaModule = {
   UPCOMING_BOOKING_LIMIT: number;
   createBookingSchema: { safeParse: (input: unknown) => ParseResult };
 };
+type Issue = { path: PropertyKey[]; message: string };
+type RecurringSchemaModule = {
+  RECURRING_MIN_WEEKS: number;
+  RECURRING_MAX_WEEKS: number;
+  RECURRING_DEFAULT_WEEKS: number;
+  ACTIVE_RECURRING_LIMIT: number;
+  DAILY_RECURRING_LIMIT: number;
+  DAILY_RECURRING_WINDOW_HOURS: number;
+  RECURRING_MESSAGES: { weeksInvalid: string };
+  createRecurringSchema: {
+    safeParse: (input: unknown) => { success: boolean; error?: { issues: Issue[] } };
+  };
+};
 type RulesModule = { assertBookingWindow: (startAt: Date, endAt: Date, now: Date) => void };
 
 // "Bây giờ" = Thứ Năm 12/11/2026 14:10 VN
@@ -39,6 +66,7 @@ const NOW = new Date("2026-11-12T07:10:00.000Z");
 
 let schema: SchemaModule;
 let rules: RulesModule;
+let recurringSchema: RecurringSchemaModule;
 
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -46,6 +74,9 @@ beforeAll(async () => {
   if (!apiAvailable) return;
   schema = (await import(/* @vite-ignore */ pathToFileURL(schemaPath).href)) as SchemaModule;
   rules = (await import(/* @vite-ignore */ pathToFileURL(rulesPath).href)) as RulesModule;
+  recurringSchema = (await import(
+    /* @vite-ignore */ pathToFileURL(recurringSchemaPath).href
+  )) as RecurringSchemaModule;
 });
 afterAll(() => {
   vi.useRealTimers();
@@ -113,6 +144,36 @@ describe.skipIf(!apiAvailable)("parity bookingFormSchema ↔ API", () => {
   it("ISO web gửi đi (toInstantRange) được API nhận", () => {
     const range = toInstantRange("2026-11-13", "18:00", 90);
     expect(schema.createBookingSchema.safeParse({ courtId: "5", ...range }).success).toBe(true);
+  });
+});
+
+// recurring TC-103 (bắt buộc, design 4.6)
+describe.skipIf(!apiAvailable)("parity recurringFormSchema ↔ API", () => {
+  const weeksMessage = (issues: Issue[] | undefined) =>
+    issues?.find((issue) => issue.path[0] === "weeks")?.message;
+
+  it("hằng số web = API", () => {
+    expect(RECURRING_MIN_WEEKS).toBe(recurringSchema.RECURRING_MIN_WEEKS);
+    expect(RECURRING_MAX_WEEKS).toBe(recurringSchema.RECURRING_MAX_WEEKS);
+    expect(RECURRING_DEFAULT_WEEKS).toBe(recurringSchema.RECURRING_DEFAULT_WEEKS);
+    expect(ACTIVE_RECURRING_LIMIT).toBe(recurringSchema.ACTIVE_RECURRING_LIMIT);
+    // Câu RECURRING_DAILY_LIMIT_REACHED của web ghép từ 2 số này (C-1, design 2.12)
+    expect(DAILY_RECURRING_LIMIT).toBe(recurringSchema.DAILY_RECURRING_LIMIT);
+    expect(DAILY_RECURRING_WINDOW_HOURS).toBe(recurringSchema.DAILY_RECURRING_WINDOW_HOURS);
+    expect(WEEKS_INVALID_MESSAGE).toBe(recurringSchema.RECURRING_MESSAGES.weeksInvalid);
+  });
+
+  it.each([1, 2, 12, 13, 2.5])("weeks %d: cùng kết quả, cùng câu", (weeks) => {
+    const web = recurringFormSchema(NOW).safeParse({ courtId: 5, ...base, duration: 90, weeks });
+    const api = recurringSchema.createRecurringSchema.safeParse({
+      courtId: 5,
+      ...toInstantRange(base.date, base.start, 90),
+      weeks,
+      expectedTotal: "900000",
+    });
+    expect(web.success).toBe(api.success);
+    expect(web.success).toBe(weeks === 2 || weeks === 12);
+    expect(weeksMessage(web.error?.issues)).toBe(weeksMessage(api.error?.issues));
   });
 });
 

@@ -63,6 +63,7 @@ const ITEM_KEYS = [
   "court",
   "endAt",
   "id",
+  "recurring",
   "startAt",
   "status",
   "totalPrice",
@@ -441,6 +442,25 @@ describe("GET /api/me/bookings – tab, sắp xếp, phân trang, dữ liệu", 
     expect(Object.keys(item.court).sort()).toEqual(["id", "name", "sport"]);
     expect(Object.keys(item.court.sport).sort()).toEqual(["id", "name"]);
     expect(Object.keys(item.venue).sort()).toEqual(["address", "id", "isActive", "name", "slug"]);
+    // recurring TC-051 (design recurring-booking 2.8): khối `recurring` đúng tập khoá, không userId
+    expect(Object.keys(item.recurring).sort()).toEqual([
+      "cancellableCount",
+      "dayOfWeek",
+      "endTime",
+      "id",
+      "index",
+      "startTime",
+      "weeks",
+    ]);
+    expect(item.recurring).toEqual({
+      id: recurring.id,
+      index: 1,
+      weeks: 1,
+      dayOfWeek: 6,
+      startTime: "18:00",
+      endTime: "19:00",
+      cancellableCount: 1,
+    });
     expect(item).toMatchObject({
       id: row.id,
       totalPrice: "300000",
@@ -455,6 +475,7 @@ describe("GET /api/me/bookings – tab, sắp xếp, phân trang, dữ liệu", 
     for (const word of [
       "userId",
       "recurringId",
+      "startDate",
       "createdAt",
       "updatedAt",
       "cancelledBy",

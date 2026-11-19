@@ -15,7 +15,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 4 | Trang chủ, tìm sân, chi tiết cụm sân | Chức năng | `venue-browse` | 3 | Trang chủ, Chi tiết cụm sân | Xong (PR #29) |
 | 5 | Đặt sân một lần | Chức năng | `booking` | 4 | Đặt sân | Xong (PR #30) |
 | 6 | Đơn của tôi, huỷ đơn, hồ sơ | Chức năng | `my-account` | 5 | Không | Xong (PR #31) |
-| 7 | Đặt sân định kỳ hằng tuần | Chức năng | `recurring-booking` | 5 | Không | Chưa làm |
+| 7 | Đặt sân định kỳ hằng tuần | Chức năng | `recurring-booking` | 5 | Không | Xong (PR #35) |
 | 8 | Lịch sân hôm nay, check-in (nhân viên) | Chức năng | `staff-schedule` | 5 | Không | Chưa làm |
 | 9 | Admin quản lý đơn, lịch tổng | Chức năng | `admin-bookings` | 5 | Không | Chưa làm |
 | 10 | Admin quản lý nhân viên, khách hàng | Chức năng | `people` | 1 | Không | Chưa làm |
@@ -108,7 +108,7 @@ Mục **Mô tả** là nội dung `/buoc` giao cho quy trình. Sửa mô tả �
     - [ ] Sentry cho `web/` và `api/`; log bằng pino
     - [ ] Trang Chính sách bảo mật, Điều khoản sử dụng, Chính sách huỷ đơn
     - [ ] Lighthouse trang chủ và chi tiết cụm sân ≥ 90 ở cả 4 hạng mục
-    - [ ] Deploy: web lên Vercel, API + MySQL lên Railway hoặc Render; seed dữ liệu demo (cần tài khoản của chủ dự án)
+    - [ ] Deploy: web lên Vercel, API + MySQL lên Railway hoặc Render; seed dữ liệu demo (cần tài khoản của chủ dự án); làm đủ checklist deploy ở `docs/features/auth/design.md` 2.12 (gồm chạy lại seed tài khoản demo theo lịch, ví dụ mỗi giờ – recurring-booking TB-1)
     - [ ] README: ảnh chụp màn hình, link demo, tài khoản thử, một hình ERD, điểm Lighthouse
     - [ ] Chuyển repo sang Public, bật CodeQL
 - **Xong khi:** đạt toàn bộ mục "Bản 1 được coi là xong khi" trong `docs/plan.md`.

@@ -33,6 +33,8 @@ const sel = (patch: Partial<BookingSelection> = {}): BookingSelection => ({
   date: "2026-11-13",
   start: "18:00",
   duration: 120,
+  mode: "once",
+  weeks: 4,
   ...patch,
 });
 

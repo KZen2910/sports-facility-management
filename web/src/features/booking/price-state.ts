@@ -3,12 +3,12 @@ import type { Quote } from "./types";
 // Trạng thái thẻ "Chi phí" (design booking 4.5). Hàm thuần để test được từng nhánh, tách khỏi
 // BookingForm (review Nên sửa 4).
 
-export type PriceState =
+export type PriceState<T = Quote> =
   | { kind: "no-court" }
   | { kind: "no-start" }
   | { kind: "loading" }
   | { kind: "error"; error: unknown; onRetry: () => void }
-  | { kind: "ready"; quote: Quote; stale: boolean };
+  | { kind: "ready"; quote: T; stale: boolean };
 
 /** Phần của kết quả useQuote mà thẻ Chi phí cần. */
 export type QuoteStatus = {
@@ -18,7 +18,7 @@ export type QuoteStatus = {
   error: unknown;
 };
 
-export type PriceStateInput = {
+export type PriceStateInput<T = Quote> = {
   hasCourt: boolean;
   /** Giờ bắt đầu hợp lệ theo lưới hiện tại (null: chưa chọn hoặc vừa bị bỏ). */
   start: string | null;
@@ -26,18 +26,19 @@ export type PriceStateInput = {
   waitingForGrid: boolean;
   quote: QuoteStatus;
   /** Báo giá đúng sân đang chọn (có thể là báo giá của khung trước, đang chờ khung mới). */
-  quoteData: Quote | undefined;
+  quoteData: T | undefined;
   onRetry: () => void;
 };
 
-export function derivePriceState({
+/** Dùng cho thẻ Chi phí (Quote) và thẻ Các buổi của đặt định kỳ (RecurringPreview). */
+export function derivePriceState<T = Quote>({
   hasCourt,
   start,
   waitingForGrid,
   quote,
   quoteData,
   onRetry,
-}: PriceStateInput): PriceState {
+}: PriceStateInput<T>): PriceState<T> {
   if (!hasCourt) return { kind: "no-court" };
   if (start === null) return waitingForGrid ? { kind: "loading" } : { kind: "no-start" };
   // Đang gọi lại sau lỗi (bấm Thử lại): hiện tổng cũ / skeleton, không nháy khối lỗi

@@ -7,7 +7,8 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { availabilityKey } from "@/features/browse/api";
+import type { RecurringView } from "@/features/booking/types";
+import { availabilityKey, venueAvailabilityKey } from "@/features/browse/api";
 import { vnDateOf } from "@/features/browse/dates";
 import { apiFetch } from "@/lib/api";
 import type { MyBooking, MyBookingTab, MyBookingsResponse } from "./types";
@@ -46,8 +47,13 @@ export function useMyBookings(tab: MyBookingTab, page: number) {
  * đúng ngày VN của giờ bắt đầu (trang cụm sân, trang đặt sân thấy ô trống, BR-08).
  */
 export function applyCancelled(queryClient: QueryClient, booking: MyBooking) {
-  queryClient.setQueriesData<MyBookingsResponse>({ queryKey: MY_BOOKINGS_KEY }, (old) =>
-    old ? { ...old, data: old.data.map((item) => (item.id === booking.id ? booking : item)) } : old,
+  // Bỏ qua cache của chuỗi (cùng tiền tố, dữ liệu khác dạng); nó được tải lại khi mở hộp
+  queryClient.setQueriesData<MyBookingsResponse>(
+    { queryKey: MY_BOOKINGS_KEY, predicate: (query) => query.queryKey[1] !== "recurring" },
+    (old) =>
+      old
+        ? { ...old, data: old.data.map((item) => (item.id === booking.id ? booking : item)) }
+        : old,
   );
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY }),
@@ -70,6 +76,52 @@ export function useCancelBooking() {
     mutationFn: cancelMyBooking,
     onSuccess: (booking) => {
       void applyCancelled(queryClient, booking);
+    },
+  });
+}
+
+// --- Chuỗi định kỳ (design recurring-booking 4.3, 4.5) ------------------------------------------
+
+export const myRecurringKey = (id: number) => [...MY_BOOKINGS_KEY, "recurring", id] as const;
+
+export type MyRecurringResponse = { data: RecurringView; meta: { serverTime: string } };
+
+/** Một chuỗi của mình + mọi buổi: chỉ tải khi hộp "Huỷ cả chuỗi" mở, luôn lấy mới. */
+export function useMyRecurring(id: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: myRecurringKey(id ?? 0),
+    queryFn: ({ signal }) =>
+      apiFetch<MyRecurringResponse>(`/api/me/recurring-bookings/${id}`, {
+        signal,
+        cache: "no-store",
+      }),
+    enabled: enabled && id !== null,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export type CancelRecurringResponse = {
+  data: RecurringView;
+  meta: { serverTime: string; cancelledCount: number };
+};
+
+export const cancelMyRecurring = (id: number): Promise<CancelRecurringResponse> =>
+  apiFetch<CancelRecurringResponse>(`/api/me/recurring-bookings/${id}/cancel`, { method: "POST" });
+
+/** Sau khi huỷ chuỗi: tải lại cả 3 tab và lưới mọi ngày của cụm (nhiều buổi, nhiều ngày). */
+export const applySeriesCancelled = (queryClient: QueryClient, slug: string) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY }),
+    queryClient.invalidateQueries({ queryKey: venueAvailabilityKey(slug) }),
+  ]);
+
+export function useCancelRecurring() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: cancelMyRecurring,
+    onSuccess: ({ data }) => {
+      void applySeriesCancelled(queryClient, data.venue.slug);
     },
   });
 }

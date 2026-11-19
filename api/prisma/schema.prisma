@@ -117,20 +117,26 @@ model PriceRule {
   @@map("price_rules")
 }
 
+// Chuỗi đặt định kỳ hằng tuần (design recurring-booking 3, ADR-0010). Trạng thái chuỗi KHÔNG lưu cột:
+// suy ra từ các buổi (bookings.recurring_id) – "đang hoạt động" khi còn buổi giữ chỗ chưa kết thúc.
+// Không có tổng tiền (Σ giá buổi chưa huỷ, tính khi trả về). Dòng không bao giờ bị xoá.
+// Index khoá ngoại user_id, court_id do MySQL tự tạo (không khai báo @@index để tránh index trùng).
 model RecurringBooking {
   id        Int       @id @default(autoincrement())
   user      User      @relation(fields: [userId], references: [id])
   userId    Int       @map("user_id")
   court     Court     @relation(fields: [courtId], references: [id])
   courtId   Int       @map("court_id")
-  dayOfWeek Int       @map("day_of_week")
-  startTime String    @map("start_time") @db.Char(5)
-  endTime   String    @map("end_time") @db.Char(5)
-  startDate DateTime  @map("start_date") @db.Date
-  weeks     Int
+  dayOfWeek Int       @map("day_of_week") // 0 = Chủ nhật ... 6 = Thứ bảy, theo giờ VN của buổi đầu
+  startTime String    @map("start_time") @db.Char(5) // "18:00" giờ VN
+  endTime   String    @map("end_time") @db.Char(5) // "19:30" giờ VN, có thể "24:00" (ADR-0004)
+  startDate DateTime  @map("start_date") @db.Date // ngày VN của buổi đầu, lưu nửa đêm UTC của ngày đó
+  weeks     Int // số buổi 2..12
   bookings  Booking[]
   createdAt DateTime  @default(now()) @map("created_at")
 
+  // Đếm chuỗi tạo trong 24 giờ của khách (C-1, ADR-0010); cột đầu user_id thay index ngầm của khoá ngoại
+  @@index([userId, createdAt])
   @@map("recurring_bookings")
 }
 
@@ -152,7 +158,12 @@ model Booking {
   createdAt   DateTime          @default(now()) @map("created_at")
   updatedAt   DateTime          @updatedAt @map("updated_at")
 
-  @@index([courtId, startAt, endAt])
+  // Index RIÊNG cho khoá ngoại court_id (tạo trước index có status, migration 20261119083031): đổi
+  // status (huỷ, check-in) không đụng index của khoá ngoại → không kiểm khoá ngoại, không xin khoá
+  // dòng courts (giữ thứ tự khoá courts → users → bookings, ADR-0009 / ADR-0010)
+  @@index([courtId])
+  // Tìm trùng (đặt một lần, đặt chuỗi, lưới giờ): status trong index để bỏ đơn huỷ ngay trên index (TB-2)
+  @@index([courtId, startAt, endAt, status])
   @@index([userId, startAt])
   @@map("bookings")
 }

@@ -1,15 +1,19 @@
 import Link from "next/link";
-import { CalendarDays, Clock } from "lucide-react";
+import { CalendarDays, Clock, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vnDateOf } from "@/features/browse/dates";
 import { formatDeadline, formatTimeRange, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { TOUCH_MIN } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { sessionLine } from "../recurring";
 import type { MyBooking, MyBookingTab } from "../types";
 import { BookingStatusBadge } from "./booking-status-badge";
 
 // Thẻ một đơn (design my-account 4.1, TC-115): mã, trạng thái, cụm (link khi còn hoạt động), sân,
 // ngày có thứ, giờ (nửa đêm "24:00"), tổng tiền, "Thanh toán tại sân" [Q7]; chân thẻ theo trạng thái.
+// Buổi của chuỗi định kỳ (design recurring-booking 4.5): nhãn "Định kỳ", dòng "Buổi k/n · …", và ở
+// tab Sắp tới nút "Huỷ cả chuỗi" khi chuỗi còn buổi huỷ được, kể cả thẻ tự nó không huỷ được
+// [Q-QA-06].
 
 /** Chân thẻ; mốc thời gian (ISO UTC) đi kèm nên khi hiển thị không phải đoán giá trị null. */
 export type CardFooter =
@@ -47,12 +51,21 @@ type Props = {
   tab: MyBookingTab;
   serverNow: number | null;
   onCancel: (booking: MyBooking) => void;
+  onCancelSeries: (recurringId: number) => void;
 };
 
-export function BookingCard({ booking, tab, serverNow, onCancel }: Props) {
-  const { court, venue } = booking;
+const CANCEL_BUTTON_CLASS =
+  "h-11 flex-1 border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive sm:flex-none";
+
+export function BookingCard({ booking, tab, serverNow, onCancel, onCancelSeries }: Props) {
+  const { court, venue, recurring } = booking;
   const footer = cardFooter(booking, tab, serverNow);
   const titleId = `booking-${booking.id}-title`;
+  const seriesId =
+    tab === "upcoming" && recurring !== null && recurring.cancellableCount > 0
+      ? recurring.id
+      : null;
+  const hasButtons = footer?.kind === "cancel" || seriesId !== null;
 
   return (
     <li>
@@ -62,7 +75,15 @@ export function BookingCard({ booking, tab, serverNow, onCancel }: Props) {
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-medium text-foreground/75">#{booking.id}</span>
-          <BookingStatusBadge status={booking.status} />
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {recurring !== null && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-400 bg-background px-2 py-0.5 text-xs font-medium text-zinc-800">
+                <Repeat className="size-3.5" aria-hidden="true" />
+                Định kỳ
+              </span>
+            )}
+            <BookingStatusBadge status={booking.status} />
+          </div>
         </div>
 
         <div className="flex flex-col gap-1">
@@ -84,6 +105,9 @@ export function BookingCard({ booking, tab, serverNow, onCancel }: Props) {
           <p className="text-sm text-foreground/75">
             {court.name} · {court.sport.name}
           </p>
+          {recurring !== null && (
+            <p className="text-sm text-foreground/75">{sessionLine(recurring)}</p>
+          )}
         </div>
 
         <ul className="flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-4">
@@ -111,36 +135,48 @@ export function BookingCard({ booking, tab, serverNow, onCancel }: Props) {
           <span className="text-sm text-foreground/75">Thanh toán tại sân</span>
         </p>
 
-        {footer !== null && (
+        {(footer !== null || seriesId !== null) && (
           <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
-            {footer.kind === "cancel" && (
-              <>
-                <p className="text-sm text-foreground/75">
-                  Huỷ được trước {formatDeadline(footer.deadline)}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-label={`Huỷ đơn #${booking.id}`}
-                  onClick={() => onCancel(booking)}
-                  className={cn(
-                    "border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive",
-                    "h-11 sm:shrink-0",
-                  )}
-                >
-                  Huỷ đơn
-                </Button>
-              </>
+            {footer?.kind === "cancel" && (
+              <p className="text-sm text-foreground/75">
+                Huỷ được trước {formatDeadline(footer.deadline)}
+              </p>
             )}
-            {footer.kind === "overdue" && (
+            {footer?.kind === "overdue" && (
               <p className="text-sm text-foreground/75">
                 Đã quá hạn huỷ online (trước giờ chơi 24 giờ)
               </p>
             )}
-            {footer.kind === "cancelled-at" && (
+            {footer?.kind === "cancelled-at" && (
               <p className="text-sm text-foreground/75">
                 Đã huỷ lúc {formatDeadline(footer.cancelledAt)}
               </p>
+            )}
+            {hasButtons && (
+              <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
+                {footer?.kind === "cancel" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={`Huỷ đơn #${booking.id}`}
+                    onClick={() => onCancel(booking)}
+                    className={CANCEL_BUTTON_CLASS}
+                  >
+                    Huỷ đơn
+                  </Button>
+                )}
+                {seriesId !== null && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={`Huỷ cả chuỗi định kỳ #${seriesId}`}
+                    onClick={() => onCancelSeries(seriesId)}
+                    className={CANCEL_BUTTON_CLASS}
+                  >
+                    Huỷ cả chuỗi
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         )}

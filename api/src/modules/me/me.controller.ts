@@ -4,10 +4,13 @@ import { unauthorized } from "../../lib/errors";
 import { signAccessToken } from "../auth/auth.token";
 import { cancelBooking } from "../bookings/booking.cancel.service";
 import { listMyBookings as listMine } from "../bookings/booking.mine.service";
+import { cancelRecurring } from "../recurring/recurring.cancel.service";
+import { getMyRecurring as getMine } from "../recurring/recurring.mine.service";
 import type {
   BookingIdParam,
   ChangePasswordInput,
   MyBookingsQuery,
+  RecurringIdParam,
   UpdateProfileInput,
 } from "./me.schema";
 import * as meService from "./me.service";
@@ -37,6 +40,27 @@ export const cancelMyBooking = async (req: Request, res: Response) => {
     actor: { userId: user.id, kind: "CUSTOMER" },
   });
   res.json({ data: booking });
+};
+
+// GET /api/me/recurring-bookings/:id – chuỗi của chính mình, kèm mọi buổi
+export const getMyRecurring = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  const { id } = req.validated?.params as RecurringIdParam;
+  const now = new Date();
+  res.json({ data: await getMine(user.id, id, now), meta: { serverTime: now } });
+};
+
+// POST /api/me/recurring-bookings/:id/cancel – không đọc body (body gửi kèm bị bỏ qua)
+export const cancelMyRecurring = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  const { id } = req.validated?.params as RecurringIdParam;
+  const now = new Date();
+  const { view, cancelledCount } = await cancelRecurring({
+    recurringId: id,
+    actor: { userId: user.id, kind: "CUSTOMER" },
+    now,
+  });
+  res.json({ data: view, meta: { serverTime: now, cancelledCount } });
 };
 
 // PATCH /api/me

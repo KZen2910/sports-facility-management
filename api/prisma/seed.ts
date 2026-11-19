@@ -6,10 +6,12 @@ import { BookingStatus, CancelActor, Role, TaskStatus } from "../src/generated/p
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { calcPriceFromRules, toSlot } from "../src/modules/pricing/pricing.calc";
+import { buildOccurrences, seriesShape } from "../src/modules/recurring/recurring.rules";
 import {
   addDaysToDateString,
   dayOfWeekOfDateString,
   hhmmToMinutes,
+  toDbDate,
   toVietnamParts,
   vietnamDateString,
   vietnamDayStartUtc,
@@ -307,6 +309,66 @@ async function seedCustomerBookings(userId: number, courtIds: Record<string, num
   await prisma.booking.createMany({ data });
 }
 
+// Chuỗi định kỳ mẫu của customer@demo.local (recurring-booking TL-10): 1 chuỗi 4 tuần ĐANG HOẠT
+// ĐỘNG ở CLB Pickleball Sao Mai, buổi đầu sau lúc chạy seed ≥ 3 ngày (cả 4 buổi huỷ được) để thử
+// "Đơn của tôi" (nhãn Định kỳ, Buổi k/4) và "Huỷ cả chuỗi". Chạy SAU seedCustomerBookings (hàm đó đã
+// xoá mọi đơn của khách, gồm buổi của chuỗi cũ): xoá chuỗi cũ của khách rồi tạo lại – chạy lại không
+// nhân đôi. Buổi tính theo đúng quy tắc của API (buildOccurrences: cộng 7 ngày theo lịch VN); giá theo
+// bảng giá seed; khung đã có khách khác đặt thì thử phương án kế tiếp. Không tính vào giới hạn 10 đơn
+// lẻ; khách demo còn đặt được 2 chuỗi nữa (giới hạn 3).
+const SEED_RECURRING_WEEKS = 4;
+async function seedCustomerRecurring(userId: number, courtIds: Record<string, number>) {
+  // Đơn còn gắn công việc không bị xoá; khoá ngoại recurring_id ON DELETE SET NULL
+  await prisma.recurringBooking.deleteMany({ where: { userId } });
+
+  const candidates = [
+    { court: "clb-pickleball-sao-mai/Sân 2", hour: 19 },
+    { court: "clb-pickleball-sao-mai/Sân 3", hour: 19 },
+    { court: "clb-pickleball-sao-mai/Sân 2", hour: 7 },
+  ];
+  for (const c of candidates) {
+    const courtId = courtIds[c.court];
+    if (courtId === undefined) continue;
+    // +4 ngày theo lịch VN → luôn ≥ 3 ngày sau lúc chạy seed, dù chạy lúc mấy giờ
+    const firstStart = vnTime(4, c.hour);
+    const firstEnd = vnTime(4, c.hour + 1, 30);
+    const sessions = buildOccurrences(firstStart, firstEnd, SEED_RECURRING_WEEKS);
+    const price = await priceOf(courtId, firstStart, firstEnd);
+    if (!price) continue;
+    let clash = false;
+    for (const o of sessions) {
+      assertSeedDuration(`chuỗi customer ${o.date}`, o.startAt, o.endAt);
+      if (await hasOverlap(courtId, o.startAt, o.endAt)) clash = true;
+    }
+    if (clash) continue;
+    const shape = seriesShape(firstStart, firstEnd);
+    const series = await prisma.recurringBooking.create({
+      data: {
+        userId,
+        courtId,
+        dayOfWeek: shape.dayOfWeek,
+        startTime: shape.startTime,
+        endTime: shape.endTime,
+        startDate: toDbDate(shape.startDate),
+        weeks: SEED_RECURRING_WEEKS,
+      },
+    });
+    await prisma.booking.createMany({
+      data: sessions.map((o) => ({
+        userId,
+        courtId,
+        startAt: o.startAt,
+        endAt: o.endAt,
+        totalPrice: price,
+        status: BookingStatus.CONFIRMED,
+        recurringId: series.id,
+      })),
+    });
+    return;
+  }
+  console.log("Bỏ chuỗi định kỳ mẫu của customer: mọi phương án đều trùng giờ hoặc thiếu giá");
+}
+
 async function main() {
   // Kiểm tra sau khi import (lib/prisma đã nạp .env) để đọc đúng NODE_ENV
   const policy = seedPolicy(process.env);
@@ -557,8 +619,9 @@ async function main() {
     });
   }
 
-  // 4. Đơn mẫu của customer@demo.local (làm mới mỗi lần seed)
+  // 4. Đơn mẫu của customer@demo.local (làm mới mỗi lần seed), kèm 1 chuỗi định kỳ 4 tuần
   await seedCustomerBookings(customer.id, courtIds);
+  await seedCustomerRecurring(customer.id, courtIds);
 
   // 4b. Đơn của khach2 cho lưới giờ trống (làm mới mỗi lần seed)
   await seedKhach2Bookings(khach2.id, courtIds);
@@ -601,7 +664,9 @@ async function main() {
   );
   console.log("  admin@demo.local    – Quản lý");
   console.log("  staff@demo.local    – Nhân viên");
-  console.log("  customer@demo.local – Khách hàng (mọi đơn làm mới theo giờ chạy seed)");
+  console.log(
+    "  customer@demo.local – Khách hàng (mọi đơn + 1 chuỗi định kỳ 4 tuần làm mới theo giờ chạy seed)",
+  );
   console.log("  khach2@demo.local   – Khách hàng (đơn mẫu cho lưới giờ trống)");
 }
 

@@ -47,5 +47,15 @@ export const waitForLockWaits = async (expected: number, timeoutMs = 3_000): Pro
   return n;
 };
 
+// information_schema.innodb_trx là BỘ ĐỆM, InnoDB làm mới tối đa mỗi 100 ms: đọc ngay sau vòng trước
+// có thể còn thấy transaction đã xong. Ca tất định phân biệt "1 rồi 2 request chờ" gọi hàm này
+// trước khi giữ khoá, để số đếm bắt đầu từ 0 thật (không trông vào bản đệm cũ).
+export const waitForNoLockWaits = async (timeoutMs = 3_000): Promise<void> => {
+  const deadline = performance.now() + timeoutMs;
+  while ((await lockWaitCount()) > 0 && performance.now() < deadline) {
+    await sleep(POLL_MS);
+  }
+};
+
 // Gửi ngay một request supertest (gọi .then) và trả Promise kết quả
 export const fire = <T>(req: PromiseLike<T>): Promise<T> => Promise.resolve(req);

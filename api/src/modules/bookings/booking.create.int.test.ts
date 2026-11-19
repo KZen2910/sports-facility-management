@@ -706,10 +706,15 @@ describe("3. Từng mã lỗi", () => {
     expect(againJson).not.toContain(ka.user.email);
   });
 
-  it("TC-032: 9 đơn sắp tới (mọi trạng thái giữ chỗ, có đơn định kỳ) → đơn 10 được, đơn 11 422", async () => {
+  // recurring-booking TC-045 (viết lại booking TC-032 theo ADR-0010, design recurring-booking 2.5):
+  // giới hạn 10 đơn sắp tới CHỈ đếm đơn một lần; buổi của chuỗi định kỳ không tính (trước đây TL-3
+  // của booking đếm cả buổi định kỳ).
+  it("TC-032 / recurring TC-045: 9 đơn lẻ (3 cụm, mọi trạng thái giữ chỗ) + chuỗi 3 buổi → đơn lẻ 10 được, 11 → 422 (ADR-0010)", async () => {
     const ka = await newCustomer();
-    const filler = await seedUpcoming(ka.user.id, 8);
-    // Đơn thứ 9 thuộc một chuỗi định kỳ (TL-3: vẫn được đếm)
+    await seedUpcoming(ka.user.id, 3);
+    await seedUpcoming(ka.user.id, 3);
+    const filler = await seedUpcoming(ka.user.id, 3);
+    // Chuỗi 3 buổi sắp tới (Thứ Bảy 20:00–21:00, 14/11, 21/11, 28/11) – không tính vào giới hạn 10
     const recurring = await prisma.recurringBooking.create({
       data: {
         userId: ka.user.id,
@@ -717,21 +722,23 @@ describe("3. Từng mã lỗi", () => {
         dayOfWeek: 6,
         startTime: "20:00",
         endTime: "21:00",
-        startDate: vnInstant(DAY_AFTER, "00:00"),
-        weeks: 1,
+        startDate: new Date(`${DAY_AFTER}T00:00:00.000Z`),
+        weeks: 3,
       },
     });
-    await prisma.booking.create({
-      data: {
-        userId: ka.user.id,
-        courtId: filler.id,
-        startAt: vnInstant(DAY_AFTER, "20:00"),
-        endAt: vnInstant(DAY_AFTER, "21:00"),
-        totalPrice: new Prisma.Decimal(100_000),
-        status: BookingStatus.CONFIRMED,
-        recurringId: recurring.id,
-      },
-    });
+    for (const date of [DAY_AFTER, "2026-11-21", "2026-11-28"]) {
+      await prisma.booking.create({
+        data: {
+          userId: ka.user.id,
+          courtId: filler.id,
+          startAt: vnInstant(date, "20:00"),
+          endAt: vnInstant(date, "21:00"),
+          totalPrice: new Prisma.Decimal(100_000),
+          status: BookingStatus.CONFIRMED,
+          recurringId: recurring.id,
+        },
+      });
+    }
     const a = await clusterA();
     expect((await post(ka.cookie, bookingBody(a.s1.id, TOMORROW, "18:00"))).status).toBe(201);
     const res = await post(ka.cookie, bookingBody(a.s2.id, TOMORROW, "18:00"));
@@ -741,6 +748,35 @@ describe("3. Từng mã lỗi", () => {
       message: "Bạn đã có 10 đơn sắp tới, hãy huỷ bớt hoặc chờ sau khi chơi",
     });
     expect(await countBookings({ courtId: a.s2.id })).toBe(0);
+  });
+
+  it("recurring TC-047 (TL-11): đặt lẻ đúng khung một buổi trong chuỗi của mình → ALREADY_BOOKED buổi đó; chồng một phần / KB → BOOKING_CONFLICT", async () => {
+    const ka = await newCustomer();
+    const kb = await newCustomer();
+    const a = await clusterA();
+    // Chuỗi Thứ Sáu 18:00–19:30 × 4 (13/11, 20/11, 27/11, 04/12) qua API đặt định kỳ
+    const series = await request(app)
+      .post("/api/recurring-bookings")
+      .set("Cookie", ka.cookie)
+      .send({ courtId: a.s1.id, ...slot(TOMORROW, "18:00", 90), weeks: 4 });
+    expect(series.status).toBe(201);
+    const session2 = series.body.data.sessions[1];
+    const before = await countBookings({ courtId: a.s1.id });
+
+    const exact = await post(ka.cookie, bookingBody(a.s1.id, "2026-11-20", "18:00", 90));
+    expect(exact.status).toBe(409);
+    expect(exact.body.error.code).toBe("ALREADY_BOOKED");
+    expect(exact.body.error.message).toBe("Bạn đã đặt khung giờ này rồi");
+    expect(exact.body.error.details.booking.id).toBe(session2.id);
+
+    const partial = await post(ka.cookie, bookingBody(a.s1.id, "2026-11-20", "18:30", 60));
+    expect(partial.status).toBe(409);
+    expect(partial.body.error).toEqual(CONFLICT);
+
+    const other = await post(kb.cookie, bookingBody(a.s1.id, "2026-11-20", "18:00", 90));
+    expect(other.status).toBe(409);
+    expect(other.body.error).toEqual(CONFLICT);
+    expect(await countBookings({ courtId: a.s1.id })).toBe(before);
   });
 
   it("TC-033: đơn huỷ, đã chơi, đang diễn ra, bắt đầu đúng now và đơn của KB không tính", async () => {

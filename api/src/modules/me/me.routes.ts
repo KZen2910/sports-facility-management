@@ -10,6 +10,7 @@ import { passwordLimiter as defaultPasswordLimiter } from "./me.rateLimit";
 import {
   bookingIdParamSchema,
   changePasswordSchema,
+  recurringIdParamSchema,
   myBookingsQuerySchema,
   updateProfileSchema,
 } from "./me.schema";
@@ -40,6 +41,21 @@ export const createMeRouter = ({
     requireRole(Role.CUSTOMER),
     validate(bookingIdParamSchema, "params"),
     controller.cancelMyBooking,
+  );
+
+  // Chuỗi định kỳ của tôi (design recurring-booking 2.6, 2.7): chỉ khách hàng, vai trò trước validate.
+  // Huỷ chuỗi không đọc body, chỉ rate limit chung theo IP.
+  router.get(
+    "/recurring-bookings/:id",
+    requireRole(Role.CUSTOMER),
+    validate(recurringIdParamSchema, "params"),
+    controller.getMyRecurring,
+  );
+  router.post(
+    "/recurring-bookings/:id/cancel",
+    requireRole(Role.CUSTOMER),
+    validate(recurringIdParamSchema, "params"),
+    controller.cancelMyRecurring,
   );
 
   // Hồ sơ: mọi vai trò [Q14]. Tài khoản demo chỉ đọc → 403 trước validate (M1).

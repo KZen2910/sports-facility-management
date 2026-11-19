@@ -18,6 +18,7 @@ import { useAuthRedirect } from "../use-auth-redirect";
 import { useServerNow } from "../use-server-now";
 import { BookingCard } from "./booking-card";
 import { CancelBookingDialog } from "./cancel-booking-dialog";
+import { CancelSeriesDialog } from "./cancel-series-dialog";
 import { HistoryLink } from "./history-link";
 import { MyBookingsSkeleton } from "./my-bookings-skeleton";
 import { Pagination } from "./pagination";
@@ -65,6 +66,8 @@ export function MyBookingsPage() {
   const openerRef = useRef<HTMLElement | null>(null);
   const [target, setTarget] = useState<MyBooking | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [seriesId, setSeriesId] = useState<number | null>(null);
+  const [seriesOpen, setSeriesOpen] = useState(false);
 
   // Phiên hết khi đang ở trang → đăng nhập lại rồi quay về đúng tab / trang
   const authError = useAuthRedirect(isError ? error : null);
@@ -76,12 +79,22 @@ export function MyBookingsPage() {
     window.history.replaceState(null, "", myBookingsHref({ tab, page: actualPage }));
   }, [actualPage, page, tab]);
 
-  const openCancel = (booking: MyBooking) => {
-    // Nút vừa bấm (chuột hay bàn phím đều đang focus): "Giữ lại" / Esc trả focus về đây
+  // Nút vừa bấm (chuột hay bàn phím đều đang focus): "Giữ lại" / Esc trả focus về đây
+  const rememberOpener = () => {
     const active = document.activeElement;
     openerRef.current = active instanceof HTMLElement ? active : null;
+  };
+
+  const openCancel = (booking: MyBooking) => {
+    rememberOpener();
     setTarget(booking);
     setDialogOpen(true);
+  };
+
+  const openCancelSeries = (recurringId: number) => {
+    rememberOpener();
+    setSeriesId(recurringId);
+    setSeriesOpen(true);
   };
 
   const total = data && !isPlaceholderData && data.meta.tab === tab ? data.meta.total : null;
@@ -99,11 +112,19 @@ export function MyBookingsPage() {
         loading={isPending || authError}
         serverNow={serverNow}
         onCancel={openCancel}
+        onCancelSeries={openCancelSeries}
       />
       <CancelBookingDialog
         booking={target}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
+        returnFocusRef={headingRef}
+        openerRef={openerRef}
+      />
+      <CancelSeriesDialog
+        recurringId={seriesId}
+        open={seriesOpen}
+        onOpenChange={setSeriesOpen}
         returnFocusRef={headingRef}
         openerRef={openerRef}
       />
@@ -118,10 +139,18 @@ type BodyProps = {
   loading: boolean;
   serverNow: number | null;
   onCancel: (booking: MyBooking) => void;
+  onCancelSeries: (recurringId: number) => void;
 };
 
 /** 4 trạng thái của danh sách: skeleton / lỗi + Thử lại / rỗng theo tab / danh sách + phân trang. */
-export function MyBookingsBody({ tab, query, loading, serverNow, onCancel }: BodyProps) {
+export function MyBookingsBody({
+  tab,
+  query,
+  loading,
+  serverNow,
+  onCancel,
+  onCancelSeries,
+}: BodyProps) {
   const { data, error, isPlaceholderData, refetch } = query;
   if (loading) return <MyBookingsSkeleton />;
   if (!data) {
@@ -167,6 +196,7 @@ export function MyBookingsBody({ tab, query, loading, serverNow, onCancel }: Bod
             tab={tab}
             serverNow={serverNow}
             onCancel={onCancel}
+            onCancelSeries={onCancelSeries}
           />
         ))}
       </ul>

@@ -40,6 +40,28 @@ export function cancelErrorOutcome(error: unknown): CancelOutcome {
   return { kind: "inline", message: CANCEL_FALLBACK_MESSAGE };
 }
 
+// --- Huỷ cả chuỗi (design recurring-booking 4.4, 4.5) --------------------------------------------
+
+export const SERIES_CANCEL_FALLBACK_MESSAGE = "Không huỷ được chuỗi, vui lòng thử lại";
+export const SERIES_LOAD_ERROR_MESSAGE = "Không tải được thông tin chuỗi";
+
+const SERIES_STALE_MESSAGES: Readonly<Record<string, string>> = {
+  NOTHING_TO_CANCEL: "Chuỗi không còn buổi nào huỷ được (chỉ huỷ được buổi trước giờ chơi 24 giờ)",
+  NOT_FOUND: "Không tìm thấy chuỗi định kỳ",
+};
+
+/** Mạng / 5xx / 429: giữ hộp mở, không buổi nào đổi (TC-132). */
+export function seriesCancelOutcome(error: unknown): CancelOutcome {
+  if (isAuthError(error)) return { kind: "login" };
+  if (!isApiError(error)) return { kind: "inline", message: SERIES_CANCEL_FALLBACK_MESSAGE };
+  const stale = SERIES_STALE_MESSAGES[error.code];
+  if (stale) return { kind: "toast", message: stale, refetch: true };
+  if (error.code === "FORBIDDEN") {
+    return { kind: "toast", message: FORBIDDEN_MESSAGE, refetch: false };
+  }
+  return { kind: "inline", message: SERIES_CANCEL_FALLBACK_MESSAGE };
+}
+
 /** Câu khi không tải được danh sách đơn (nút "Thử lại" đi kèm). */
 export const LIST_ERROR_MESSAGES: ErrorMessages = {
   FORBIDDEN: FORBIDDEN_MESSAGE,

@@ -29,6 +29,7 @@ const booking: MyBooking = {
   cancelDeadline: "2026-11-13T11:00:00.000Z",
   court: { id: 5, name: "Sân 1", sport: { id: 2, name: "Pickleball" } },
   venue: { id: 1, slug: "sao-mai", name: "CLB Pickleball Sao Mai", address: "x", isActive: true },
+  recurring: null,
 };
 
 function Harness() {

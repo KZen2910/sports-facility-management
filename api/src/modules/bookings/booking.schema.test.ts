@@ -3,6 +3,7 @@ import {
   BOOKING_MESSAGES,
   MAX_DAYS_AHEAD,
   MAX_DURATION_MINUTES,
+  MAX_STORED_BOOKING_MINUTES,
   MIN_DURATION_MINUTES,
   SLOT_MINUTES,
   UPCOMING_BOOKING_LIMIT,
@@ -36,6 +37,11 @@ describe("hằng số dùng chung (TC-104, TC-124)", () => {
     expect(SLOT_MINUTES).toBe(30);
     expect(MAX_DAYS_AHEAD).toBe(13);
     expect(UPCOMING_BOOKING_LIMIT).toBe(10);
+  });
+
+  it("MAX_STORED_BOOKING_MINUTES (cận dưới thừa của câu đọc) ≥ MAX_DURATION_MINUTES (ADR-0010)", () => {
+    expect(MAX_STORED_BOOKING_MINUTES).toBeGreaterThanOrEqual(MAX_DURATION_MINUTES);
+    expect(MAX_STORED_BOOKING_MINUTES).toBe(240);
   });
 });
 

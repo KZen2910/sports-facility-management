@@ -7,7 +7,10 @@ import {
   formatDayMonthString,
   formatDuration,
   formatRangeFrom,
+  formatRecurrence,
+  formatSessionDates,
   formatTimeRange,
+  formatWeekday,
   formatWeekdayDate,
   minutesToHhmm,
   formatDateTime,
@@ -167,6 +170,10 @@ describe("booking TC-126 định dạng đặt sân", () => {
     expect(formatWeekdayDate("2026-11-12")).toBe("Thứ Năm 12/11/2026");
     expect(formatWeekdayDate("2026-11-15")).toBe("Chủ nhật 15/11/2026");
     expect(formatWeekdayDate("2026-11-16")).toBe("Thứ Hai 16/11/2026");
+    expect(formatSessionDates(["2026-12-01", "2026-12-08"])).toBe(
+      "Thứ Ba 01/12/2026, Thứ Ba 08/12/2026",
+    );
+    expect(formatSessionDates([])).toBe("");
     expect(formatVnd("500000")).toBe(`500.000${NBSP}₫`);
     // 23:00 – 24:00 VN ngày 25/11 = 16:00Z – 17:00Z
     expect(formatTimeRange("2026-11-25T16:00:00.000Z", "2026-11-25T17:00:00.000Z")).toBe(
@@ -230,5 +237,33 @@ describe("formatDeadline (my-account 4.4)", () => {
 
   it("giá trị sai → —", () => {
     expect(formatDeadline("abc")).toBe(EMPTY_VALUE);
+  });
+});
+
+// recurring TC-102 (design 4.6)
+describe("formatWeekday, formatRecurrence", () => {
+  afterAll(() => {
+    if (ORIGINAL_TZ === undefined) delete process.env.TZ;
+    else process.env.TZ = ORIGINAL_TZ;
+  });
+
+  it.each(["UTC", "America/New_York"])("không đổi theo TZ=%s", (tz) => {
+    process.env.TZ = tz;
+    expect([0, 1, 2, 3, 4, 5, 6].map(formatWeekday)).toEqual([
+      "Chủ nhật",
+      "Thứ Hai",
+      "Thứ Ba",
+      "Thứ Tư",
+      "Thứ Năm",
+      "Thứ Sáu",
+      "Thứ Bảy",
+    ]);
+    expect(formatRecurrence(2, "18:00", "19:30")).toBe("Thứ Ba hằng tuần, 18:00 – 19:30");
+    expect(formatRecurrence(0, "06:00", "07:00")).toBe("Chủ nhật hằng tuần, 06:00 – 07:00");
+    expect(formatRecurrence(2, "23:00", "24:00")).toBe("Thứ Ba hằng tuần, 23:00 – 24:00");
+  });
+
+  it("thứ sai → —", () => {
+    expect(formatWeekday(7)).toBe(EMPTY_VALUE);
   });
 });

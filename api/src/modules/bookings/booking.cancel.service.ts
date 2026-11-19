@@ -6,7 +6,7 @@ import {
   classifyCancelFailure,
   earliestCancellableStart,
 } from "./booking.cancel.rules";
-import { type MyBookingView, myBookingSelect, toMyBookingView } from "./booking.mine.service";
+import { type MyBookingView, myBookingSelect, toMyBookingViews } from "./booking.mine.service";
 
 // Huỷ đơn (design my-account 2.3, ADR-0009). Đặt ở module bookings để bước 8 (check-in) và bước 9
 // (Quản lý huỷ hộ) dùng lại cùng mẫu.
@@ -29,7 +29,7 @@ import { type MyBookingView, myBookingSelect, toMyBookingView } from "./booking.
 export type CancelActorKind = "CUSTOMER";
 export type CancelActorInput = { userId: number; kind: CancelActorKind };
 
-const CANCELLED_BY: Record<CancelActorKind, CancelActor> = {
+export const CANCELLED_BY: Record<CancelActorKind, CancelActor> = {
   CUSTOMER: CancelActor.CUSTOMER,
 };
 
@@ -64,7 +64,9 @@ export const cancelBooking = async ({
     });
     // Không thể xảy ra (đơn không bị xoá); phòng hờ để không trả 200 rỗng
     if (!row) throw bookingNotFound();
-    return toMyBookingView(row, now);
+    const [view] = await toMyBookingViews([row], userId, now);
+    if (!view) throw bookingNotFound();
+    return view;
   }
 
   // 0 dòng: đọc lại SAU khi câu UPDATE đã xong nên thấy trạng thái mới nhất, phân loại theo BR-07.

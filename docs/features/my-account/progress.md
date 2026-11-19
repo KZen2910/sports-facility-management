@@ -19,7 +19,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 7 | QA – chạy test | Xong | 2026-11-15; commit a948b32; 105 TC: 104 Pass, 1 Fail (BUG-01 Postman, đã sửa b21d138) |
 | 8 | Review code + bảo mật | Xong | Code review: Đồng ý, 3 Nên sửa + gợi ý đã sửa. Bảo mật: không Nghiêm trọng/Cao; M1 (khoá tài khoản demo DEMO_READONLY_EMAILS), L1–L4 đã sửa (e53940b..b21d138, 86fad6f..f89dd29). PM kiểm 2026-11-15: api lint + typecheck + 1339/1339 (lần 1 pricing.load timeout khi máy bận, chạy lại pass), web lint + typecheck + 1173/1173 + build pass |
 | 9 | Nghiệm thu | Đạt | 2026-11-15 |
-| 10 | Pull Request | Đã mở, chờ chủ dự án merge | https://github.com/KZen2910/sports-facility-management/pull/31 |
+| 10 | Pull Request | Đã merge | https://github.com/KZen2910/sports-facility-management/pull/31 |
 
 ## Đồng bộ công cụ
 
