@@ -6,7 +6,7 @@ import {
   isApiError,
   type ApiError,
 } from "@/lib/api";
-import { formatVnd, formatWeekdayDate } from "@/lib/format";
+import { formatSessionDates, formatVnd } from "@/lib/format";
 import { ACTIVE_RECURRING_LIMIT, WEEKS_INVALID_MESSAGE } from "./constants";
 import type { Booking, BreakdownItem, RecurringView } from "./types";
 
@@ -185,10 +185,6 @@ export function conflictDatesOf(error: unknown): string[] {
     .safeParse(error.details);
   return parsed.success ? parsed.data.conflictDates : [];
 }
-
-/** "Thứ Ba 01/12/2026, Thứ Ba 08/12/2026". */
-export const formatSessionDates = (dates: readonly string[]): string =>
-  dates.map(formatWeekdayDate).join(", ");
 
 const isWeeksError = (error: ApiError): boolean => {
   const parsed = z.array(z.object({ field: z.string() })).safeParse(error.details);

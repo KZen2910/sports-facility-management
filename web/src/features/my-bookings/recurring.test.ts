@@ -20,7 +20,6 @@ const notCancellable = { cancellable: false };
 describe("seriesCancelSummary", () => {
   it("AC-04.1: 6 huỷ, 1 trong 24 giờ, 1 đã qua", () => {
     expect(seriesCancelSummary(view({ 1: notCancellable, 2: notCancellable }), NOW)).toEqual({
-      title: "Huỷ chuỗi định kỳ #12?",
       description:
         "Sẽ huỷ 6 buổi (01/12/2026 – 05/01/2027). Giữ lại 1 buổi trong 24 giờ tới (24/11/2026) và các buổi đã qua.",
       cancelCount: 6,

@@ -8,6 +8,7 @@ import {
   formatDuration,
   formatRangeFrom,
   formatRecurrence,
+  formatSessionDates,
   formatTimeRange,
   formatWeekday,
   formatWeekdayDate,
@@ -169,6 +170,10 @@ describe("booking TC-126 định dạng đặt sân", () => {
     expect(formatWeekdayDate("2026-11-12")).toBe("Thứ Năm 12/11/2026");
     expect(formatWeekdayDate("2026-11-15")).toBe("Chủ nhật 15/11/2026");
     expect(formatWeekdayDate("2026-11-16")).toBe("Thứ Hai 16/11/2026");
+    expect(formatSessionDates(["2026-12-01", "2026-12-08"])).toBe(
+      "Thứ Ba 01/12/2026, Thứ Ba 08/12/2026",
+    );
+    expect(formatSessionDates([])).toBe("");
     expect(formatVnd("500000")).toBe(`500.000${NBSP}₫`);
     // 23:00 – 24:00 VN ngày 25/11 = 16:00Z – 17:00Z
     expect(formatTimeRange("2026-11-25T16:00:00.000Z", "2026-11-25T17:00:00.000Z")).toBe(

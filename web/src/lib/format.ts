@@ -148,6 +148,11 @@ export function formatWeekdayDate(date: string): string {
   return `${WEEKDAY_FULL[utc.getUTCDay()]} ${day}/${month}/${year}`;
 }
 
+/** Các ngày "yyyy-MM-dd" → "Thứ Ba 01/12/2026, Thứ Ba 08/12/2026" (buổi trùng của chuỗi định kỳ). */
+export function formatSessionDates(dates: readonly string[]): string {
+  return dates.map(formatWeekdayDate).join(", ");
+}
+
 /** 0 = Chủ nhật … 6 = Thứ Bảy (như API): 2 → "Thứ Ba". Sai → "—". */
 export function formatWeekday(dayOfWeek: number): string {
   return WEEKDAY_FULL[dayOfWeek] ?? EMPTY_VALUE;

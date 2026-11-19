@@ -12,7 +12,7 @@ export const sessionLine = (r: MyBookingRecurring): string =>
 
 const dayText = (iso: string): string => formatDateString(vnDateOf(iso));
 
-export type SeriesCancelSummary = { title: string; description: string; cancelCount: number };
+export type SeriesCancelSummary = { description: string; cancelCount: number };
 
 /**
  * Nội dung hộp "Huỷ cả chuỗi": khoảng ngày từ buổi huỷ được đầu tiên đến cuối cùng; buổi đã huỷ
@@ -20,10 +20,9 @@ export type SeriesCancelSummary = { title: string; description: string; cancelCo
  * "Giữ lại k buổi trong 24 giờ tới"; vế nào không có buổi thì bỏ. `now` là giờ máy chủ (ms).
  */
 export function seriesCancelSummary(view: RecurringView, now: number): SeriesCancelSummary {
-  const title = `Huỷ chuỗi định kỳ #${view.id}?`;
   const cancellable = view.sessions.filter((s) => s.cancellable);
   if (cancellable.length === 0) {
-    return { title, description: "Chuỗi không còn buổi nào huỷ được", cancelCount: 0 };
+    return { description: "Chuỗi không còn buổi nào huỷ được", cancelCount: 0 };
   }
 
   const kept = view.sessions.filter((s) => !s.cancellable && s.status !== "CANCELLED");
@@ -43,5 +42,5 @@ export function seriesCancelSummary(view: RecurringView, now: number): SeriesCan
   if (hasPast) keptParts.push("các buổi đã qua");
   if (keptParts.length > 0) sentences.push(`Giữ lại ${keptParts.join(" và ")}.`);
 
-  return { title, description: sentences.join(" "), cancelCount: cancellable.length };
+  return { description: sentences.join(" "), cancelCount: cancellable.length };
 }
