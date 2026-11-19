@@ -108,7 +108,7 @@ Mục **Mô tả** là nội dung `/buoc` giao cho quy trình. Sửa mô tả �
     - [ ] Sentry cho `web/` và `api/`; log bằng pino
     - [ ] Trang Chính sách bảo mật, Điều khoản sử dụng, Chính sách huỷ đơn
     - [ ] Lighthouse trang chủ và chi tiết cụm sân ≥ 90 ở cả 4 hạng mục
-    - [ ] Deploy: web lên Vercel, API + MySQL lên Railway hoặc Render; seed dữ liệu demo (cần tài khoản của chủ dự án)
+    - [ ] Deploy: web lên Vercel, API + MySQL lên Railway hoặc Render; seed dữ liệu demo (cần tài khoản của chủ dự án); làm đủ checklist deploy ở `docs/features/auth/design.md` 2.12 (gồm chạy lại seed tài khoản demo theo lịch, ví dụ mỗi giờ – recurring-booking TB-1)
     - [ ] README: ảnh chụp màn hình, link demo, tài khoản thử, một hình ERD, điểm Lighthouse
     - [ ] Chuyển repo sang Public, bật CodeQL
 - **Xong khi:** đạt toàn bộ mục "Bản 1 được coi là xong khi" trong `docs/plan.md`.
