@@ -5,10 +5,14 @@ import {
   NOT_FOUND_MESSAGE,
   alertTone,
   alreadyBookedBooking,
+  alreadyBookedRecurring,
   bookingErrorMessage,
+  conflictDatesOf,
   isAuthError,
   isRetryableError,
   priceChangedDetails,
+  recurringErrorMessage,
+  RECURRING_FALLBACK_MESSAGE,
 } from "./errors";
 
 // booking TC-120 (design 2.3): câu theo error.code, không lộ mã HTTP / tên mã.
@@ -160,5 +164,95 @@ describe("details kiểm bằng Zod (gợi ý 11)", () => {
     ).toEqual({ totalPrice: "350000", breakdown: [] });
     expect(priceChangedDetails(err(409, "PRICE_CHANGED", "m", { totalPrice: 350000 }))).toBeNull();
     expect(priceChangedDetails(err(409, "BOOKING_CONFLICT", "m", { totalPrice: "1" }))).toBeNull();
+  });
+});
+
+// recurring TC-101 (bắt buộc, design 4.4)
+describe("recurringErrorMessage", () => {
+  it.each([
+    [
+      "1 ngày",
+      ["2026-12-01"],
+      "Có 1 buổi đã có người đặt: Thứ Ba 01/12/2026. Chưa có buổi nào được đặt",
+    ],
+    [
+      "3 ngày",
+      ["2026-12-01", "2026-12-08", "2026-12-15"],
+      "Có 3 buổi đã có người đặt: Thứ Ba 01/12/2026, Thứ Ba 08/12/2026, Thứ Ba 15/12/2026. Chưa có buổi nào được đặt",
+    ],
+  ])("BOOKING_CONFLICT %s", (_name, conflictDates, expected) => {
+    expect(recurringErrorMessage(err(409, "BOOKING_CONFLICT", "x", { conflictDates }))).toBe(
+      expected,
+    );
+  });
+
+  it.each([[undefined], [{ conflictDates: "2026-12-01" }], [{ conflictDates: ["01/12/2026"] }]])(
+    "BOOKING_CONFLICT details sai dạng %j → câu chung",
+    (details) => {
+      const error = err(409, "BOOKING_CONFLICT", "x", details);
+      expect(conflictDatesOf(error)).toEqual([]);
+      expect(recurringErrorMessage(error)).toBe(
+        "Có buổi đã có người đặt, chưa có buổi nào được đặt",
+      );
+    },
+  );
+
+  it.each<[number, string, string]>([
+    [409, "ALREADY_BOOKED", "Bạn đã đặt chuỗi này rồi"],
+    [
+      422,
+      "RECURRING_LIMIT_REACHED",
+      "Bạn đã có 3 chuỗi định kỳ đang hoạt động, hãy huỷ bớt trước khi đặt thêm",
+    ],
+    [422, "OUT_OF_BOOKING_WINDOW", "Ngày bắt đầu chỉ được từ hôm nay đến 13 ngày tới"],
+    [422, "PAST_TIME", "Không thể đặt khung giờ đã qua"],
+    [422, "NO_PRICE_RULE", "Sân chưa có giá cho khung giờ này"],
+    [429, "TOO_MANY_REQUESTS", "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút"],
+    [503, "SERVER_BUSY", RECURRING_FALLBACK_MESSAGE],
+    [500, "INTERNAL_ERROR", RECURRING_FALLBACK_MESSAGE],
+    [0, "NETWORK_ERROR", RECURRING_FALLBACK_MESSAGE],
+    [418, "MA_LA", RECURRING_FALLBACK_MESSAGE],
+  ])("%i %s", (status, code, expected) => {
+    expect(recurringErrorMessage(err(status, code))).toBe(expected);
+  });
+
+  it("PRICE_CHANGED có tổng mới; BAD_REQUEST số tuần; 401 rỗng; lỗi lạ", () => {
+    expect(recurringErrorMessage(err(409, "PRICE_CHANGED", "x", { totalPrice: "4000000" }))).toBe(
+      `Giá sân vừa thay đổi, tổng mới là 4.000.000${NBSP}₫. Vui lòng xác nhận lại`,
+    );
+    expect(
+      recurringErrorMessage(
+        err(400, "BAD_REQUEST", "x", [{ field: "weeks", message: "Số tuần từ 2 đến 12" }]),
+      ),
+    ).toBe("Số tuần từ 2 đến 12");
+    expect(recurringErrorMessage(err(400, "BAD_REQUEST"))).toBe(RECURRING_FALLBACK_MESSAGE);
+    expect(recurringErrorMessage(err(401, "SESSION_EXPIRED"))).toBe("");
+    expect(recurringErrorMessage(new Error("boom"))).toBe(RECURRING_FALLBACK_MESSAGE);
+  });
+});
+
+describe("alreadyBookedRecurring", () => {
+  const recurring = {
+    id: 12,
+    dayOfWeek: 2,
+    startTime: "18:00",
+    endTime: "19:30",
+    startDate: "2026-11-17",
+    endDate: "2026-11-24",
+    weeks: 2,
+    status: "ACTIVE",
+    totalPrice: "900000",
+    court: { id: 5, name: "Sân 1", sport: { id: 2, name: "Pickleball" } },
+    venue: { id: 1, slug: "sao-mai", name: "Sao Mai", address: "x", isActive: true },
+    sessions: [],
+    cancellableCount: 2,
+  };
+
+  it("đúng dạng → chuỗi; sai dạng hoặc mã khác → null", () => {
+    expect(alreadyBookedRecurring(err(409, "ALREADY_BOOKED", "x", { recurring }))?.id).toBe(12);
+    expect(
+      alreadyBookedRecurring(err(409, "ALREADY_BOOKED", "x", { recurring: { id: 12 } })),
+    ).toBeNull();
+    expect(alreadyBookedRecurring(err(409, "BOOKING_CONFLICT", "x", { recurring }))).toBeNull();
   });
 });

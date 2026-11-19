@@ -11,6 +11,9 @@ import type { Availability } from "./types";
 export const availabilityKey = (slug: string, date: string) =>
   ["public", "availability", slug, date] as const;
 
+/** Mọi ngày của một cụm: chuỗi định kỳ đổi lưới của nhiều ngày cùng lúc. */
+export const venueAvailabilityKey = (slug: string) => ["public", "availability", slug] as const;
+
 export function useAvailability(slug: string, date: string) {
   return useQuery({
     queryKey: availabilityKey(slug, date),

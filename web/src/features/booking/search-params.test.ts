@@ -13,6 +13,8 @@ describe("parseBookingParams", () => {
       date: "2026-11-13",
       start: "18:00",
       duration: 90,
+      mode: "once",
+      weeks: 4,
     });
   });
 
@@ -78,6 +80,8 @@ describe("bookingSearch", () => {
         date: "2026-11-13",
         start: "18:00",
         duration: 90,
+        mode: "once",
+        weeks: 4,
       }),
     ).toBe("?utm=x&courtId=6&date=2026-11-13&start=18:00&duration=90");
   });
@@ -89,7 +93,49 @@ describe("bookingSearch", () => {
         date: TODAY,
         start: null,
         duration: 60,
+        mode: "once",
+        weeks: 4,
       }),
     ).toBe("?courtId=5&date=2026-11-12&duration=60");
+  });
+
+  // recurring TC-100 (design 4.1, Q18)
+  it("định kỳ: ghi mode + weeks; về Một lần: xoá cả hai", () => {
+    const base = { courtId: 5, date: TODAY, start: null, duration: 60 };
+    const on = bookingSearch("?courtId=5", { ...base, mode: "recurring", weeks: 8 });
+    expect(on).toBe("?courtId=5&date=2026-11-12&duration=60&mode=recurring&weeks=8");
+    expect(bookingSearch(on, { ...base, mode: "once", weeks: 8 })).toBe(
+      "?courtId=5&date=2026-11-12&duration=60",
+    );
+  });
+});
+
+describe("mode / weeks (recurring TC-100)", () => {
+  it.each(["", "mode=once", "mode=RECURRING", "mode=abc", "mode=", "mode=recurring&mode=once"])(
+    "%s → Một lần",
+    (query) => {
+      expect(parse(query).mode).toBe("once");
+    },
+  );
+
+  it.each([
+    ["2", 2],
+    ["8", 8],
+    ["12", 12],
+    ["1", 4],
+    ["13", 4],
+    ["2.5", 4],
+    ["abc", 4],
+    ["", 4],
+  ])("weeks=%s → %i", (weeks, expected) => {
+    const selection = parse(`mode=recurring&weeks=${weeks}`);
+    expect(selection.mode).toBe("recurring");
+    expect(selection.weeks).toBe(expected);
+  });
+
+  it("weeks lặp hoặc thiếu → 4; weeks bị bỏ qua khi Một lần", () => {
+    expect(parse("mode=recurring&weeks=5&weeks=6").weeks).toBe(4);
+    expect(parse("mode=recurring").weeks).toBe(4);
+    expect(parse("weeks=8").weeks).toBe(4);
   });
 });

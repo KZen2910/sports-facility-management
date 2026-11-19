@@ -1,0 +1,87 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { CircleCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { vnDateOf } from "@/features/browse/dates";
+import { formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
+import type { RecurringView } from "../types";
+
+// Kết quả sau 201 hoặc 409 ALREADY_BOOKED (design recurring-booking 4.2, cùng kiểu khối thành công
+// của đặt một lần). Dữ liệu lấy từ máy chủ. Focus chuyển vào tiêu đề.
+
+type Props = { recurring: RecurringView; already: boolean; onBookMore: () => void };
+
+export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [recurring.id]);
+
+  const rows: Array<[string, string]> = [
+    ["Cụm sân", recurring.venue.name],
+    ["Sân", `${recurring.court.name} · ${recurring.court.sport.name}`],
+    ["Lịch", formatRecurrence(recurring.dayOfWeek, recurring.startTime, recurring.endTime)],
+  ];
+
+  return (
+    <section
+      aria-labelledby="recurring-result-title"
+      className="flex w-full flex-col items-center gap-6 rounded-xl border bg-background p-4 lg:max-w-[560px] lg:p-6"
+    >
+      <div className="flex flex-col items-center gap-2 text-center">
+        <span className="flex size-16 items-center justify-center rounded-full bg-emerald-50">
+          <CircleCheck className="size-8 text-emerald-700" aria-hidden="true" />
+        </span>
+        <h2
+          id="recurring-result-title"
+          ref={headingRef}
+          tabIndex={-1}
+          className="mt-2 text-xl leading-7 font-semibold focus-visible:outline-none"
+        >
+          {already ? "Bạn đã đặt chuỗi này rồi" : "Đặt chuỗi định kỳ thành công"}
+        </h2>
+        <p className="text-sm text-muted-foreground">Chuỗi #{recurring.id}</p>
+      </div>
+
+      <dl className="flex w-full flex-col rounded-lg bg-muted px-4 py-1 text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-center justify-between gap-4 py-2.5">
+            <dt className="shrink-0 text-foreground/75">{label}</dt>
+            <dd className="text-right font-medium">{value}</dd>
+          </div>
+        ))}
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <dt className="text-foreground/75">Tổng</dt>
+          <dd className="text-lg font-bold">{formatVnd(recurring.totalPrice)}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <dt className="text-foreground/75">Thanh toán</dt>
+          <dd className="text-right font-medium">Thanh toán tại sân</dd>
+        </div>
+      </dl>
+
+      <div className="flex w-full flex-col gap-2">
+        <h3 className="text-sm font-semibold">Các buổi đã đặt</h3>
+        <ol className="flex flex-col gap-1 text-sm">
+          {recurring.sessions.map((session) => (
+            <li key={session.id}>
+              Buổi {session.index} · {formatWeekdayDate(vnDateOf(session.startAt))} · #{session.id}
+              {session.status === "CANCELLED" && " · Đã huỷ"}
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div className="flex w-full flex-col gap-3 lg:flex-row">
+        <Button asChild className="h-11 shrink-0 lg:flex-1">
+          <Link href="/account/bookings">Xem đơn của tôi</Link>
+        </Button>
+        <Button variant="outline" className="h-11 shrink-0 lg:flex-1" onClick={onBookMore}>
+          Đặt thêm sân
+        </Button>
+      </div>
+    </section>
+  );
+}

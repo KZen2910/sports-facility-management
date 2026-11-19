@@ -4,12 +4,17 @@ import {
   DURATIONS,
   MAX_DAYS_AHEAD,
   MAX_INT_ID,
+  RECURRING_DEFAULT_WEEKS,
+  RECURRING_MAX_WEEKS,
+  RECURRING_MIN_WEEKS,
   START_PATTERN,
 } from "./constants";
-import type { BookingSelection } from "./types";
+import type { BookingMode, BookingSelection } from "./types";
 
 // Tham số URL của /booking/new (design booking 4.1), lọc MỀM: tham số sai không làm hỏng trang mà
 // thay bằng giá trị mặc định. ?courtId=5&date=2026-11-12&start=18:00&duration=90
+// Đặt định kỳ thêm &mode=recurring&weeks=8 (design recurring-booking 4.1); link từ lưới giờ không có
+// `mode` nên luôn mở "Một lần" [Q18].
 
 /** Đọc từ URLSearchParams (trình duyệt) hoặc searchParams của page (server). */
 export type RawParams = { getAll: (name: string) => string[] };
@@ -44,12 +49,29 @@ export function parseDuration(value: string | null): number {
   return DURATIONS.includes(minutes) ? minutes : DEFAULT_DURATION;
 }
 
+/** Chỉ đúng chữ "recurring" mới là định kỳ; thiếu / sai → "once". */
+export const parseMode = (value: string | null): BookingMode =>
+  value === "recurring" ? "recurring" : "once";
+
+/** Số nguyên 2–12; sai → 4. */
+export function parseWeeks(value: string | null): number {
+  if (value === null || !/^\d+$/.test(value)) return RECURRING_DEFAULT_WEEKS;
+  const weeks = Number(value);
+  return weeks >= RECURRING_MIN_WEEKS && weeks <= RECURRING_MAX_WEEKS
+    ? weeks
+    : RECURRING_DEFAULT_WEEKS;
+}
+
 export function parseBookingParams(params: RawParams, today: string): BookingSelection {
+  const mode = parseMode(single(params, "mode"));
   return {
     courtId: parseCourtId(single(params, "courtId")),
     date: parseDate(single(params, "date"), today),
     start: parseStart(single(params, "start")),
     duration: parseDuration(single(params, "duration")),
+    mode,
+    // `weeks` chỉ có nghĩa ở chế độ định kỳ
+    weeks: mode === "recurring" ? parseWeeks(single(params, "weeks")) : RECURRING_DEFAULT_WEEKS,
   };
 }
 
@@ -64,6 +86,13 @@ export function bookingSearch(current: string, selection: BookingSelection): str
   if (selection.start === null) params.delete("start");
   else params.set("start", selection.start);
   params.set("duration", String(selection.duration));
+  if (selection.mode === "recurring") {
+    params.set("mode", "recurring");
+    params.set("weeks", String(selection.weeks));
+  } else {
+    params.delete("mode");
+    params.delete("weeks");
+  }
   // Giữ "18:00" dễ đọc như link của lưới (bookingHref); ":" hợp lệ trong query
   const query = params.toString().replace(/%3A/gi, ":");
   return query ? `?${query}` : "";

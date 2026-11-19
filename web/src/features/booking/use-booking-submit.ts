@@ -18,31 +18,45 @@ import { useSubmitGuard } from "./components/confirm-bar";
 
 export type BookingResult = { booking: Booking; already: boolean };
 
-/** Những gì một hành động theo mã lỗi được phép đụng tới. */
-type ActionContext = {
-  error: unknown;
-  body: CreateBookingBody;
+/** Phần dùng chung của đặt một lần và đặt chuỗi. */
+export type FormActionContext = {
   setSel: Dispatch<SetStateAction<BookingSelection>>;
-  setOldTotal: (total: string) => void;
-  setLimitReached: (value: boolean) => void;
   queryClient: QueryClient;
   slug: string;
   date: string;
   contextCourtId: number;
 };
 
+/** Những gì một hành động theo mã lỗi được phép đụng tới. */
+type ActionContext = FormActionContext & {
+  error: unknown;
+  body: CreateBookingBody;
+  setOldTotal: (total: string) => void;
+  setLimitReached: (value: boolean) => void;
+};
+
 type ErrorAction = (ctx: ActionContext) => void;
 
-/** Lưới đã khác ảnh chụp trên trang: bỏ giờ đã chọn (lưới được tải lại trong useCreateBooking). */
-const clearStart: ErrorAction = ({ setSel }) => setSel((s) => ({ ...s, start: null }));
+/** Lưới đã khác ảnh chụp trên trang: bỏ giờ đã chọn (lưới được tải lại trong mutation). */
+const clearStart = ({ setSel }: FormActionContext) => setSel((s) => ({ ...s, start: null }));
 
-/** Mã lỗi → hành động trên form, ngoài việc hiện câu thông báo (BookingAlert). */
-export const ERROR_ACTIONS: Readonly<Record<string, ErrorAction>> = {
-  BOOKING_CONFLICT: clearStart,
+/** Hành động giống nhau ở đặt một lần và đặt chuỗi. */
+export const SHARED_ERROR_ACTIONS: Readonly<Record<string, (ctx: FormActionContext) => void>> = {
   PAST_TIME: clearStart,
   OUTSIDE_OPENING_HOURS: clearStart,
   // vnToday() tính lại lúc này: `today` của render trước có thể đã cũ (tab mở qua nửa đêm)
   OUT_OF_BOOKING_WINDOW: ({ setSel }) => setSel((s) => ({ ...s, date: vnToday(), start: null })),
+  // Chỉ tải lại lưới: lưới mới không còn sân này → sân bị ẩn khỏi danh sách, bỏ chọn sân
+  COURT_UNAVAILABLE: ({ queryClient, slug, date }) =>
+    void queryClient.invalidateQueries({ queryKey: availabilityKey(slug, date) }),
+  NOT_FOUND: ({ queryClient, contextCourtId }) =>
+    void queryClient.invalidateQueries({ queryKey: bookingContextKey(contextCourtId) }),
+};
+
+/** Mã lỗi → hành động trên form, ngoài việc hiện câu thông báo (BookingAlert). */
+export const ERROR_ACTIONS: Readonly<Record<string, ErrorAction>> = {
+  ...SHARED_ERROR_ACTIONS,
+  BOOKING_CONFLICT: clearStart,
   PRICE_CHANGED: ({ error, body, setOldTotal, queryClient }) => {
     const details = priceChangedDetails(error);
     const range = { courtId: body.courtId, startAt: body.startAt, endAt: body.endAt };
@@ -54,11 +68,6 @@ export const ERROR_ACTIONS: Readonly<Record<string, ErrorAction>> = {
     }
     void queryClient.invalidateQueries({ queryKey: quoteKey(range) });
   },
-  // Chỉ tải lại lưới: lưới mới không còn sân này → sân bị ẩn khỏi danh sách, bỏ chọn sân
-  COURT_UNAVAILABLE: ({ queryClient, slug, date }) =>
-    void queryClient.invalidateQueries({ queryKey: availabilityKey(slug, date) }),
-  NOT_FOUND: ({ queryClient, contextCourtId }) =>
-    void queryClient.invalidateQueries({ queryKey: bookingContextKey(contextCourtId) }),
   // Tải lại báo giá: thẻ Chi phí hiện câu NO_PRICE_RULE từ báo giá mới
   NO_PRICE_RULE: ({ queryClient }) =>
     void queryClient.invalidateQueries({ queryKey: ["booking", "quote"] }),
@@ -127,7 +136,7 @@ export function useBookingSubmit({
     });
   };
 
-  const submit = useSubmitGuard(mutation.isPending, (body) => {
+  const submit = useSubmitGuard<CreateBookingBody>(mutation.isPending, (body) => {
     // Lớp kiểm tra cuối ở trình duyệt (cùng quy tắc với API); máy chủ vẫn kiểm lại mọi thứ
     if (mode !== "retry") {
       const check = bookingFormSchema().safeParse({ courtId: body.courtId, date, start, duration });

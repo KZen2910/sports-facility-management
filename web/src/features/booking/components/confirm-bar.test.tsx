@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CreateBookingBody } from "../types";
-import { ConfirmButton, useSubmitGuard } from "./confirm-bar";
+import type { CreateBookingBody, CreateRecurringBody } from "../types";
+import { ConfirmButton, MobileConfirmBar, useSubmitGuard } from "./confirm-bar";
 
 // booking TC-125 (bắt buộc, AC-03.3, BR-12): bấm 2 lần liên tiếp chỉ gửi 1 request; khi đang gửi
 // nút khoá, aria-busy, chữ "Đang đặt sân…"; chưa có báo giá → nút khoá, không gửi.
@@ -99,5 +99,83 @@ describe("ConfirmButton + useSubmitGuard", () => {
     expect(screen.getByRole("button").textContent).toBe("Thử lại");
     rerender(<ConfirmButton request={BODY} pending={false} locked onConfirm={onConfirm} />);
     expect(screen.getByRole("button")).toHaveProperty("disabled", true);
+  });
+});
+
+// recurring TC-105 (bắt buộc, AC-02.4, design 4.2)
+describe("chế độ định kỳ", () => {
+  const SERIES: CreateRecurringBody = {
+    courtId: 5,
+    startAt: "2026-11-17T11:00:00.000Z",
+    endAt: "2026-11-17T12:30:00.000Z",
+    weeks: 8,
+    expectedTotal: "3600000",
+  };
+
+  function SeriesHarness({
+    mutate,
+    request = SERIES,
+    pending = false,
+  }: {
+    mutate: (body: CreateRecurringBody) => boolean;
+    request?: CreateRecurringBody | null;
+    pending?: boolean;
+  }) {
+    const submit = useSubmitGuard(pending, mutate);
+    return (
+      <MobileConfirmBar
+        request={request}
+        pending={pending}
+        label="Xác nhận đặt 8 buổi"
+        pendingLabel="Đang đặt…"
+        onConfirm={submit}
+        totalPrice="3600000"
+        caption="8 buổi"
+      />
+    );
+  }
+
+  it("hợp lệ: chữ nút + tổng; click và Enter 2 lần → gửi đúng 1 lần đúng body", () => {
+    const mutate = vi.fn(() => true);
+    const { container } = render(<SeriesHarness mutate={mutate} />);
+    expect(container.textContent).toContain("Tổng · 8 buổi");
+    expect(container.textContent).toContain("3.600.000");
+    const button = screen.getByRole("button", { name: "Xác nhận đặt 8 buổi" });
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    fireEvent.keyDown(button, { key: "Enter" });
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).toHaveBeenCalledWith(SERIES);
+  });
+
+  it("chưa có xem trước hợp lệ / có buổi trùng (request null) → khoá", () => {
+    const mutate = vi.fn(() => true);
+    render(<SeriesHarness mutate={mutate} request={null} />);
+    const button = screen.getByRole("button", { name: "Xác nhận đặt 8 buổi" });
+    expect(button).toHaveProperty("disabled", true);
+    fireEvent.click(button);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("đang gửi: Đang đặt…, khoá", () => {
+    render(<SeriesHarness mutate={vi.fn(() => true)} pending />);
+    const button = screen.getByRole("button", { name: "Đang đặt…" });
+    expect(button).toHaveProperty("disabled", true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("giá đổi: chữ nút ưu tiên Xác nhận với giá mới", () => {
+    render(
+      <ConfirmButton
+        request={SERIES}
+        pending={false}
+        mode="price-changed"
+        label="Xác nhận đặt 8 buổi"
+        onConfirm={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button").textContent).toBe("Xác nhận với giá mới");
   });
 });

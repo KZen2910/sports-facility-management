@@ -1,7 +1,14 @@
 import { z } from "zod";
-import { INVALID_RESPONSE, NETWORK_ERROR, TOO_MANY_REQUESTS, isApiError } from "@/lib/api";
-import { formatVnd } from "@/lib/format";
-import type { Booking, BreakdownItem } from "./types";
+import {
+  INVALID_RESPONSE,
+  NETWORK_ERROR,
+  TOO_MANY_REQUESTS,
+  isApiError,
+  type ApiError,
+} from "@/lib/api";
+import { formatVnd, formatWeekdayDate } from "@/lib/format";
+import { ACTIVE_RECURRING_LIMIT, WEEKS_INVALID_MESSAGE } from "./constants";
+import type { Booking, BreakdownItem, RecurringView } from "./types";
 
 // Câu tiếng Việt theo error.code của đặt sân (design booking 2.3, BR-13). Không hiện mã HTTP hay
 // tên mã cho người dùng. Dùng chung cho lỗi báo giá (price-summary) và lỗi xác nhận (booking-alert).
@@ -53,13 +60,15 @@ const priceChangedSchema = z.object({
   breakdown: z.array(breakdownItemSchema).catch([]),
 });
 
+const bookingStatusSchema = z.enum(["PENDING", "CONFIRMED", "CHECKED_IN", "CANCELLED"]);
+
 const bookingSchema = z.object({
   id: z.number().int(),
   courtId: z.number().int(),
   startAt: z.string(),
   endAt: z.string(),
   totalPrice: moneySchema,
-  status: z.enum(["PENDING", "CONFIRMED", "CHECKED_IN", "CANCELLED"]),
+  status: bookingStatusSchema,
   court: z.object({ id: z.number().int(), name: z.string(), sport: sportSchema }),
   venue: z.object({
     id: z.number().int(),
@@ -85,10 +94,8 @@ export function alreadyBookedBooking(error: unknown): Booking | null {
   return parsed.success ? parsed.data.booking : null;
 }
 
-/** Câu hiển thị cho một lỗi của đặt sân / báo giá (TC-120). 401 trả "" (nơi gọi chuyển trang). */
-export function bookingErrorMessage(error: unknown): string {
-  if (!isApiError(error)) return BOOKING_FALLBACK_MESSAGE;
-  if (isAuthError(error)) return "";
+/** Câu phụ thuộc dữ liệu trong lỗi, dùng chung cho đặt một lần và đặt chuỗi. */
+function dynamicMessage(error: ApiError): string | null {
   if (error.code === "PRICE_CHANGED") {
     const details = priceChangedDetails(error);
     // [Q-QA-10] web tự ghép câu có giá mới, không dùng message của API
@@ -102,7 +109,106 @@ export function bookingErrorMessage(error: unknown): string {
       ? error.message
       : "Khung giờ này nằm ngoài giờ mở cửa của sân";
   }
-  return BOOKING_ERROR_MESSAGES[error.code] ?? BOOKING_FALLBACK_MESSAGE;
+  return null;
+}
+
+/** Câu hiển thị cho một lỗi của đặt sân / báo giá (TC-120). 401 trả "" (nơi gọi chuyển trang). */
+export function bookingErrorMessage(error: unknown): string {
+  if (!isApiError(error)) return BOOKING_FALLBACK_MESSAGE;
+  if (isAuthError(error)) return "";
+  return dynamicMessage(error) ?? BOOKING_ERROR_MESSAGES[error.code] ?? BOOKING_FALLBACK_MESSAGE;
+}
+
+// --- Đặt định kỳ (design recurring-booking 4.4) -------------------------------------------------
+
+export const RECURRING_FALLBACK_MESSAGE = "Không đặt được chuỗi, vui lòng thử lại";
+export const PREVIEW_RETRY_MESSAGE = "Không lấy được thông tin các buổi";
+
+/** Mã không có ở đây dùng câu của đặt một lần (PAST_TIME, COURT_UNAVAILABLE, …). */
+const RECURRING_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  ...BOOKING_ERROR_MESSAGES,
+  BAD_REQUEST: RECURRING_FALLBACK_MESSAGE,
+  // Q-QA-03: dùng cả khi buổi trùng là đơn của chính khách
+  BOOKING_CONFLICT: "Có buổi đã có người đặt, chưa có buổi nào được đặt",
+  ALREADY_BOOKED: "Bạn đã đặt chuỗi này rồi",
+  OUT_OF_BOOKING_WINDOW: "Ngày bắt đầu chỉ được từ hôm nay đến 13 ngày tới",
+  RECURRING_LIMIT_REACHED: `Bạn đã có ${ACTIVE_RECURRING_LIMIT} chuỗi định kỳ đang hoạt động, hãy huỷ bớt trước khi đặt thêm`,
+  SERVER_BUSY: RECURRING_FALLBACK_MESSAGE,
+};
+
+const recurringViewSchema = z.object({
+  id: z.number().int(),
+  dayOfWeek: z.number().int(),
+  startTime: z.string(),
+  endTime: z.string(),
+  startDate: z.string(),
+  endDate: z.string(),
+  weeks: z.number().int(),
+  status: z.enum(["ACTIVE", "CANCELLED", "ENDED"]),
+  totalPrice: moneySchema,
+  court: z.object({ id: z.number().int(), name: z.string(), sport: sportSchema }),
+  venue: z.object({
+    id: z.number().int(),
+    slug: z.string(),
+    name: z.string(),
+    address: z.string(),
+    isActive: z.boolean(),
+  }),
+  sessions: z.array(
+    z.object({
+      id: z.number().int(),
+      index: z.number().int(),
+      startAt: z.string(),
+      endAt: z.string(),
+      totalPrice: moneySchema,
+      status: bookingStatusSchema,
+      cancelledAt: z.string().nullable(),
+      cancellable: z.boolean(),
+      cancelDeadline: z.string().nullable(),
+    }),
+  ),
+  cancellableCount: z.number().int(),
+});
+
+/** Chuỗi của chính khách trong `details.recurring` của 409 ALREADY_BOOKED. Sai dạng → null. */
+export function alreadyBookedRecurring(error: unknown): RecurringView | null {
+  if (!isApiError(error) || error.code !== "ALREADY_BOOKED") return null;
+  const parsed = z.object({ recurring: recurringViewSchema }).safeParse(error.details);
+  return parsed.success ? parsed.data.recurring : null;
+}
+
+/** Các ngày trùng trong `details.conflictDates` của 409 BOOKING_CONFLICT. Sai dạng → []. */
+export function conflictDatesOf(error: unknown): string[] {
+  if (!isApiError(error) || error.code !== "BOOKING_CONFLICT") return [];
+  const parsed = z
+    .object({ conflictDates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)) })
+    .safeParse(error.details);
+  return parsed.success ? parsed.data.conflictDates : [];
+}
+
+/** "Thứ Ba 01/12/2026, Thứ Ba 08/12/2026". */
+export const formatSessionDates = (dates: readonly string[]): string =>
+  dates.map(formatWeekdayDate).join(", ");
+
+const isWeeksError = (error: ApiError): boolean => {
+  const parsed = z.array(z.object({ field: z.string() })).safeParse(error.details);
+  return parsed.success && parsed.data.some((d) => d.field === "weeks");
+};
+
+/** Câu hiển thị cho lỗi của xem trước / đặt chuỗi. 401 trả "" (nơi gọi chuyển trang). */
+export function recurringErrorMessage(error: unknown): string {
+  if (!isApiError(error)) return RECURRING_FALLBACK_MESSAGE;
+  if (isAuthError(error)) return "";
+  if (error.code === "BOOKING_CONFLICT") {
+    const dates = conflictDatesOf(error);
+    if (dates.length > 0) {
+      return `Có ${dates.length} buổi đã có người đặt: ${formatSessionDates(dates)}. Chưa có buổi nào được đặt`;
+    }
+  }
+  if (error.code === "BAD_REQUEST" && isWeeksError(error)) return WEEKS_INVALID_MESSAGE;
+  return (
+    dynamicMessage(error) ?? RECURRING_ERROR_MESSAGES[error.code] ?? RECURRING_FALLBACK_MESSAGE
+  );
 }
 
 const RETRYABLE_CODES = new Set([

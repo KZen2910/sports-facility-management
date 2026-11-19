@@ -5,7 +5,13 @@ import { useEffect, useRef } from "react";
 import { CircleAlert, Info, TriangleAlert } from "lucide-react";
 import { TOUCH_MIN } from "@/lib/touch";
 import { cn } from "@/lib/utils";
-import { alertTone, bookingErrorMessage, errorCode, type AlertTone } from "../errors";
+import {
+  alertTone,
+  bookingErrorMessage,
+  errorCode,
+  recurringErrorMessage,
+  type AlertTone,
+} from "../errors";
 
 // Khối báo lỗi khi xác nhận (design booking 4.5, Figma dat-san/loi): role="alert", focus chuyển vào
 // khối. Trang đặt 2 bản (thẻ cột phải ở desktop, vùng dính đáy ở mobile – UI-2), bản bị ẩn bằng CSS
@@ -26,7 +32,16 @@ const TONE: Record<AlertTone, { className: string; icon: typeof CircleAlert; ico
     neutral: { className: "border-border bg-muted text-foreground", icon: Info, iconClass: "" },
   };
 
-export function BookingAlert({ error, className }: { error: unknown; className?: string }) {
+const LIMIT_CODES = new Set(["BOOKING_LIMIT_REACHED", "RECURRING_LIMIT_REACHED"]);
+
+type Props = {
+  error: unknown;
+  /** Đặt chuỗi dùng bảng câu riêng (design recurring-booking 4.4). */
+  recurring?: boolean;
+  className?: string;
+};
+
+export function BookingAlert({ error, recurring = false, className }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,7 +50,7 @@ export function BookingAlert({ error, className }: { error: unknown; className?:
     if (el && el.offsetParent !== null) el.focus();
   }, [error]);
 
-  const message = bookingErrorMessage(error);
+  const message = recurring ? recurringErrorMessage(error) : bookingErrorMessage(error);
   if (!message) return null;
   const { className: toneClass, icon: Icon, iconClass } = TONE[alertTone(error)];
   return (
@@ -52,7 +67,7 @@ export function BookingAlert({ error, className }: { error: unknown; className?:
       <Icon className={cn("mt-0.5 size-4 shrink-0", iconClass)} aria-hidden="true" />
       <div className="flex flex-col gap-1">
         <p>{message}</p>
-        {errorCode(error) === "BOOKING_LIMIT_REACHED" && (
+        {LIMIT_CODES.has(errorCode(error) ?? "") && (
           <Link
             href="/account/bookings"
             className={cn(

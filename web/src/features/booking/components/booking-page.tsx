@@ -12,17 +12,20 @@ import { SectionError } from "@/components/feedback/section-error";
 import { availabilityError } from "@/features/browse/errors";
 import { useToday } from "@/features/browse/use-today";
 import { getErrorMessage } from "@/lib/error-messages";
-import { formatWeekdayDate } from "@/lib/format";
+import { formatDuration, formatWeekdayDate } from "@/lib/format";
 import { useBookingContext } from "../api";
 import { errorCode } from "../errors";
 import type { StartOption } from "../options";
 import { derivePriceState } from "../price-state";
+import { recurrenceSummary } from "../recurring";
 import { parseBookingParams } from "../search-params";
 import type { BookingContext, BookingSelection } from "../types";
 import { useBookingQuote } from "../use-booking-quote";
 import { useBookingSelection } from "../use-booking-selection";
 import { useBookingSubmit } from "../use-booking-submit";
+import { useRecurringBooking } from "../use-recurring-booking";
 import { BookingAlert } from "./booking-alert";
+import { BookingModePicker } from "./booking-mode-picker";
 import { BookingSkeleton, CourtNotFound } from "./booking-skeleton";
 import { BookingSuccess } from "./booking-success";
 import { ConfirmButton, MobileConfirmBar } from "./confirm-bar";
@@ -30,8 +33,11 @@ import { CourtPicker } from "./court-picker";
 import { CustomerInfo } from "./customer-info";
 import { DurationPicker } from "./duration-picker";
 import { PriceSummary } from "./price-summary";
+import { RecurringPreview } from "./recurring-preview";
+import { RecurringSuccess } from "./recurring-success";
 import { StartLegend, StartTimePicker } from "./start-time-picker";
 import { BookingHeading } from "./venue-summary";
+import { WeeksPicker } from "./weeks-picker";
 
 // Trang /booking/new phía trình duyệt (design booking 4.1–4.5). Điều phối 4 trạng thái: đang tải
 // (skeleton), lỗi (Thử lại), không tìm thấy sân, có dữ liệu (form). Lựa chọn (sân, ngày, giờ, thời
@@ -40,8 +46,9 @@ import { BookingHeading } from "./venue-summary";
 // lựa chọn (AC-02.1, AC-04.6), và không bắt server render lại trang (router.replace của trang
 // force-dynamic sẽ gọi lại requireArea → /api/auth/me mỗi lần bấm).
 // BookingForm chỉ ghép giao diện; logic nằm trong useBookingSelection (lựa chọn + URL),
-// useBookingQuote (báo giá), useBookingSubmit (gửi đơn, bảng mã lỗi → hành động) và
-// derivePriceState (hàm thuần, thẻ Chi phí).
+// useBookingQuote (báo giá), useBookingSubmit (gửi đơn, bảng mã lỗi → hành động),
+// derivePriceState (hàm thuần, thẻ Chi phí) và useRecurringBooking (chế độ Định kỳ hằng tuần: xem
+// trước + đặt chuỗi, thẻ Các buổi thay thẻ Chi phí, design recurring-booking 4.2).
 
 const NOT_FOUND_CODES = new Set(["COURT_NOT_FOUND", "NOT_FOUND"]);
 
@@ -92,9 +99,13 @@ function BookingForm({ context, user, initial, today }: FormProps) {
   const { venue } = context;
   const selection = useBookingSelection(initial, context, today);
   const { court, date, start, duration, setSel } = selection;
+  const { mode: bookingMode, weeks } = selection.sel;
+  const isRecurring = bookingMode === "recurring";
+  const waitingForGrid = selection.sel.start !== null && !selection.gridReady;
 
+  // Chế độ định kỳ không gọi báo giá một lần (xem trước đã có giá, design 4.3)
   const { quote, quoteData, quoteReady, params } = useBookingQuote({
-    courtId: court?.id ?? null,
+    courtId: isRecurring ? null : (court?.id ?? null),
     date,
     start,
     duration,
@@ -114,10 +125,39 @@ function BookingForm({ context, user, initial, today }: FormProps) {
       quoteReady && params && quoteData ? { ...params, expectedPrice: quoteData.totalPrice } : null,
   });
 
+  const series = useRecurringBooking({
+    active: isRecurring,
+    courtId: court?.id ?? null,
+    date,
+    start,
+    duration,
+    weeks,
+    waitingForGrid,
+    slug: venue.slug,
+    contextCourtId: context.courtId,
+    setSel,
+  });
+
   const update = (patch: Partial<BookingSelection>) => {
     booking.clearFeedback();
+    series.clearFeedback();
     setSel((s) => ({ ...s, ...patch }));
   };
+
+  if (series.result) {
+    return (
+      <Shell venue={venue}>
+        <RecurringSuccess
+          recurring={series.result.recurring}
+          already={series.result.already}
+          onBookMore={() => {
+            series.reset();
+            update({ start: null });
+          }}
+        />
+      </Shell>
+    );
+  }
 
   if (booking.result) {
     return (
@@ -137,7 +177,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
   const priceState = derivePriceState({
     hasCourt: court !== null,
     start,
-    waitingForGrid: selection.sel.start !== null && !selection.gridReady,
+    waitingForGrid,
     quote,
     quoteData,
     onRetry: () => void quote.refetch(),
@@ -151,6 +191,20 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     mode: booking.mode,
     onConfirm: booking.submit,
   };
+  const onceAlert = submitError !== null ? <BookingAlert error={submitError} /> : undefined;
+
+  const seriesButtonProps = {
+    request: series.request,
+    pending: series.pending,
+    locked: series.limitReached,
+    mode: series.mode,
+    label: `Xác nhận đặt ${weeks} buổi`,
+    pendingLabel: "Đang đặt…",
+    onConfirm: series.submit,
+  };
+  const seriesAlert =
+    series.submitError !== null ? <BookingAlert error={series.submitError} recurring /> : undefined;
+  const seriesTotal = series.state.kind === "ready" ? series.state.quote.totalPrice : null;
 
   return (
     <Shell venue={venue}>
@@ -164,7 +218,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
             />
           </Step>
 
-          <Step id="step-date" title="Ngày">
+          <Step id="step-date" title={isRecurring ? "Ngày bắt đầu" : "Ngày"}>
             <DateStrip
               dates={selection.dates}
               today={today}
@@ -200,29 +254,66 @@ function BookingForm({ context, user, initial, today }: FormProps) {
               onChange={(minutes) => update({ duration: minutes })}
             />
           </Step>
+
+          <div className="flex flex-col gap-4">
+            <BookingModePicker value={bookingMode} onChange={(mode) => update({ mode })} />
+            {isRecurring && (
+              <WeeksPicker
+                weeks={weeks}
+                summary={
+                  start !== null ? recurrenceSummary({ date, start, duration, weeks }) : null
+                }
+                onChange={(next) => update({ weeks: next })}
+              />
+            )}
+          </div>
         </div>
 
         <aside
           aria-label="Tóm tắt đơn"
           className="mt-8 flex flex-col gap-4 lg:sticky lg:top-6 lg:mt-0"
         >
-          <PriceSummary state={priceState} date={date} courtLabel={courtLabel} oldTotal={oldTotal}>
-            <div className="hidden flex-col gap-3 lg:flex">
-              {submitError !== null && <BookingAlert error={submitError} />}
-              <ConfirmButton {...buttonProps} className="w-full" />
-            </div>
-          </PriceSummary>
+          {isRecurring ? (
+            <RecurringPreview state={series.state} weeks={weeks} oldTotal={series.oldTotal}>
+              <div className="hidden flex-col gap-3 lg:flex">
+                {seriesAlert}
+                <ConfirmButton {...seriesButtonProps} className="w-full" />
+              </div>
+            </RecurringPreview>
+          ) : (
+            <PriceSummary
+              state={priceState}
+              date={date}
+              courtLabel={courtLabel}
+              oldTotal={oldTotal}
+            >
+              <div className="hidden flex-col gap-3 lg:flex">
+                {onceAlert}
+                <ConfirmButton {...buttonProps} className="w-full" />
+              </div>
+            </PriceSummary>
+          )}
           <CustomerInfo user={user} />
         </aside>
       </div>
 
-      <MobileConfirmBar
-        {...buttonProps}
-        totalPrice={priceState.kind === "ready" ? priceState.quote.totalPrice : null}
-        minutes={start !== null ? duration : null}
-        priceChanged={oldTotal !== null}
-        alert={submitError !== null ? <BookingAlert error={submitError} /> : undefined}
-      />
+      {isRecurring ? (
+        <MobileConfirmBar
+          {...seriesButtonProps}
+          totalPrice={seriesTotal}
+          caption={`${weeks} buổi`}
+          priceChanged={series.oldTotal !== null}
+          alert={seriesAlert}
+        />
+      ) : (
+        <MobileConfirmBar
+          {...buttonProps}
+          totalPrice={priceState.kind === "ready" ? priceState.quote.totalPrice : null}
+          caption={start !== null ? formatDuration(duration) : null}
+          priceChanged={oldTotal !== null}
+          alert={onceAlert}
+        />
+      )}
     </Shell>
   );
 }
