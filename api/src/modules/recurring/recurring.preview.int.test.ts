@@ -24,6 +24,7 @@ import {
 } from "../../../test/recurringFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 import { bookingRateKey } from "../bookings/booking.rateLimit";
+import { createRecurringPreviewLimiter } from "./recurring.rateLimit";
 import { createRecurringRouter } from "./recurring.routes";
 
 // recurring TC-001..TC-009: GET /api/recurring-bookings/preview (design 2.3). Cần MySQL test.
@@ -395,5 +396,56 @@ describe("1. Xem trước", () => {
     expect(local.status).toBe(200);
     expect(local.body.data.sessions[0].startAt).toBe("2026-11-17T11:00:00.000Z");
     expect(local.body.data.dayOfWeek).toBe(2);
+  });
+});
+
+describe("T-1: limiter riêng của xem trước (recurring-preview:user:<id>)", () => {
+  it("limit 3: lượt thứ 4 → 429 TOO_MANY_REQUESTS (no-store), kể cả request sai dữ liệu; POST đặt chuỗi và khách khác không bị ảnh hưởng", async () => {
+    const limited = express();
+    limited.use(express.json());
+    limited.use(cookieParser());
+    limited.use(
+      "/api/recurring-bookings",
+      createRecurringRouter({ previewLimiter: createRecurringPreviewLimiter(3) }),
+    );
+    limited.use(notFoundHandler);
+    limited.use(errorHandler);
+    const a = await clusterA();
+    const kc = await createCustomer();
+    const kd = await createCustomer();
+    const preview = (cookie: string, query: Record<string, unknown>) =>
+      request(limited).get("/api/recurring-bookings/preview").query(query).set("Cookie", cookie);
+
+    expect((await preview(kc.cookie, q(s8(a.s1.id)))).status).toBe(200);
+    expect((await preview(kc.cookie, { weeks: "abc" })).status).toBe(400); // vẫn bị đếm
+    expect((await preview(kc.cookie, q(s8(a.s1.id)))).status).toBe(200);
+    const blocked = await preview(kc.cookie, q(s8(a.s1.id)));
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe("TOO_MANY_REQUESTS");
+    expect(blocked.headers["cache-control"]).toBe("no-store");
+
+    // Đặt chuỗi dùng bộ đếm khác (bookingLimiter) → vẫn đặt được
+    const post = await request(limited)
+      .post("/api/recurring-bookings")
+      .set("Cookie", kc.cookie)
+      .send(s8(a.s1.id));
+    expect(post.status).toBe(201);
+    // Đếm theo tài khoản: khách khác vẫn xem được
+    expect((await preview(kd.cookie, q(s8(a.s2.id)))).status).toBe(200);
+  });
+
+  it("chưa đăng nhập → 401 trước limiter (không tiêu lượt theo IP của limiter xem trước)", async () => {
+    const limited = express();
+    limited.use(cookieParser());
+    limited.use(
+      "/api/recurring-bookings",
+      createRecurringRouter({ previewLimiter: createRecurringPreviewLimiter(1) }),
+    );
+    limited.use(notFoundHandler);
+    limited.use(errorHandler);
+    for (let i = 0; i < 3; i++) {
+      const res = await request(limited).get("/api/recurring-bookings/preview");
+      expect(res.status).toBe(401);
+    }
   });
 });
