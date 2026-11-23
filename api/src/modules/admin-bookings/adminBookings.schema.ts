@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { positiveIntId } from "../../lib/commonSchemas";
-import { toNfc } from "../../lib/zodText";
+import { collapseText } from "../../lib/zodText";
 import { isRealDateString } from "../../utils/time";
 import { rangeDays } from "./adminBookings.view";
 
@@ -37,14 +37,12 @@ const dateString = z
   .string({ error: ADMIN_BOOKINGS_MESSAGES.dateInvalid })
   .refine(isAdminDate, ADMIN_BOOKINGS_MESSAGES.dateInvalid);
 
-// Q-QA-08: NFC + trim + gộp mọi khoảng trắng liên tiếp thành một dấu cách, RỒI mới kiểm 2..100.
-// Web dùng CÙNG logic (lib/validation/admin-bookings.ts).
-export const normalizeSearch = (s: string): string => toNfc(s).replace(/\s+/g, " ");
-
-// Q-QA-04: độ dài lý do = normalizeReason(s).length (đơn vị UTF-16 sau NFC). Xuống dòng, tab gộp
-// thành một dấu cách (một dòng văn bản thuần, TL-7). Web dùng CÙNG hàm cho bộ đếm "n/300".
-export const normalizeReason = (s: string): string =>
-  s.normalize("NFC").trim().replace(/\s+/g, " ");
+// Q-QA-08 (ô "Khách") và Q-QA-04 (lý do huỷ) dùng CÙNG một phép chuẩn hoá: collapseText (NFC + trim
+// + gộp mọi khoảng trắng liên tiếp, kể cả xuống dòng, thành một dấu cách), RỒI mới kiểm độ dài. Hai
+// tên giữ làm bí danh cho dễ đọc ở chỗ dùng. Web dùng CÙNG logic (lib/validation/admin-bookings.ts).
+// Độ dài lý do = normalizeReason(s).length (đơn vị UTF-16 sau NFC) – bộ đếm "n/300" của web.
+export const normalizeSearch = collapseText;
+export const normalizeReason = collapseText;
 
 export const ADMIN_BOOKING_SORTS = ["start_asc", "start_desc"] as const; // [Q6] (TL-11)
 export type AdminBookingSort = (typeof ADMIN_BOOKING_SORTS)[number];

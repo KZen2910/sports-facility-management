@@ -41,13 +41,17 @@ export const rangeDays = (from: string, to: string): number =>
 /** Chỉ có "Đến ngày" → "Từ ngày" = to − 6 (Q-QA-02), giống resolveRange của API. */
 export const fromOfTo = (to: string): string => addDays(to, -6);
 
-/** NFC + trim + gộp mọi khoảng trắng liên tiếp thành một dấu cách (Q-QA-08). */
-export const normalizeSearch = (s: string): string =>
-  s.normalize("NFC").trim().replace(/\s+/g, " ");
+/**
+ * Một dòng văn bản thuần: NFC + trim + gộp mọi khoảng trắng liên tiếp (kể cả xuống dòng) thành một
+ * dấu cách – giống `collapseText` của API (api/src/lib/zodText.ts).
+ */
+export const collapseText = (s: string): string => s.normalize("NFC").trim().replace(/\s+/g, " ");
 
-/** NFC + trim + gộp khoảng trắng (kể cả xuống dòng); `.length` của kết quả là bộ đếm "n/300". */
-export const normalizeReason = (s: string): string =>
-  s.normalize("NFC").trim().replace(/\s+/g, " ");
+/** Ô "Khách" (Q-QA-08): bí danh của collapseText. */
+export const normalizeSearch = collapseText;
+
+/** Lý do huỷ (Q-QA-04): bí danh của collapseText; `.length` của kết quả là bộ đếm "n/300". */
+export const normalizeReason = collapseText;
 
 /** Chuỗi "Mã đơn" / id: chỉ chữ số, 1..MAX_INT (như positiveIntId của API). */
 export const isPositiveIntString = (s: string): boolean =>

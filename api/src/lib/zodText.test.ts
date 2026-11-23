@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { nfcText, optionalNfcText, toNfc } from "./zodText";
+import { collapseText, nfcText, optionalNfcText, toNfc } from "./zodText";
 
 // BE-3b, Q-QA-07: chuẩn hoá NFC + trim trước khi kiểm độ dài và lưu.
 
@@ -70,5 +70,13 @@ describe("optionalNfcText", () => {
   it("quá dài / sai kiểu → lỗi", () => {
     expect(messagesOf(desc.safeParse({ description: "abcdef" }))).toEqual(["Tối đa 5"]);
     expect(messagesOf(desc.safeParse({ description: 5 }))).toEqual(["Không hợp lệ"]);
+  });
+});
+
+describe("collapseText (admin-bookings normalizeSearch / normalizeReason)", () => {
+  it("NFC + trim + gộp mọi khoảng trắng liên tiếp (kể cả xuống dòng, tab) thành một dấu cách", () => {
+    expect(collapseText("  An \n\t  Bình  ")).toBe("An Bình");
+    expect(collapseText(`  ${E_NFD}  `)).toBe("ệ");
+    expect(collapseText(" \n ")).toBe("");
   });
 });
