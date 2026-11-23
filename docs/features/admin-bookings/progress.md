@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không có màn hình chính |
 | 4 | QA – viết test case | Xong | 94 TC, d62f63e; Q-QA-01..08 chốt theo đề xuất 2026-11-23; Q-QA-09 theo đề xuất (ngày tự tính được vượt 2000..2099) |
 | 5 | Backend | Xong | 2026-11-23; BE-1..BE-13, commit aa4333d..af09fd7; migration admin_booking_cancel; api 1937/1937 pass; 13/13 mutation đỏ; chi tiết 6 câu SQL (Prisma 7), danh sách ≤ 8, lịch ≤ 7, không N+1; newman chưa chạy (để QA) |
-| 6 | Frontend | Đang làm | |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong | 2026-11-23; FE-1..FE-8, commit 1fc8670..50cda7e; web 1559 test + build pass; thử thật 375/1280px 75/75, axe 0 lỗi critical/serious |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
