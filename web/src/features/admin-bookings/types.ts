@@ -28,7 +28,8 @@ export type AdminBookingItem = {
   venue: { id: number; slug: string; name: string; isActive: boolean };
   court: { id: number; name: string; isActive: boolean };
   sport: { id: number; name: string };
-  customer: { name: string; phone: string | null };
+  /** contactMasked: true → `phone` đã che trên bản demo (design 2.11, C-1), chỉ để hiển thị. */
+  customer: { name: string; phone: string | null; contactMasked: boolean };
   /** null với đơn một lần. */
   recurring: { id: number; index: number; weeks: number } | null;
 };
@@ -47,7 +48,8 @@ export type AdminBookingsMeta = ServerMeta & {
 export type AdminBookingsResponse = { data: AdminBookingItem[]; meta: AdminBookingsMeta };
 
 export type AdminBookingDetail = Omit<AdminBookingItem, "customer" | "recurring"> & {
-  customer: { name: string; phone: string | null; email: string };
+  /** contactMasked: true → `phone`, `email` đã che (design 2.11, C-1): không tạo link tel: / mailto:. */
+  customer: { name: string; phone: string | null; email: string; contactMasked: boolean };
   checkedInAt: string | null;
   /** Chỉ tên; tài khoản đã xoá → null (BR-08). */
   checkedInBy: { name: string } | null;

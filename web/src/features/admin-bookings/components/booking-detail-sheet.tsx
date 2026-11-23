@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileQuestion, Mail, Phone, Repeat } from "lucide-react";
+import { FileQuestion, Repeat } from "lucide-react";
+import { EmailContact, PhoneContact } from "@/components/contact/customer-contact";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
@@ -19,13 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import {
-  formatPhone,
-  formatRecurrence,
-  formatVnd,
-  formatWeekdayDate,
-  phoneHref,
-} from "@/lib/format";
+import { formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
 import { useAdminBooking } from "../api";
 import { DETAIL_LOAD_ERROR_TITLE, isForbidden, isNotFound, readErrorMessage } from "../errors";
@@ -222,19 +217,21 @@ function DetailBody({ booking }: { booking: AdminBookingDetail }) {
         <Row label="Khách">{customer.name}</Row>
         <Row label="Số điện thoại">
           {customer.phone ? (
-            <a href={phoneHref(customer.phone)} className={LINK_CLASS}>
-              <Phone className="size-4" aria-hidden="true" />
-              {formatPhone(customer.phone)}
-            </a>
+            <PhoneContact
+              value={customer.phone}
+              masked={customer.contactMasked}
+              linkClassName={LINK_CLASS}
+            />
           ) : (
             <span className="text-muted-foreground">Chưa có số điện thoại</span>
           )}
         </Row>
         <Row label="Email">
-          <a href={`mailto:${customer.email}`} className={`${LINK_CLASS} break-all`}>
-            <Mail className="size-4 shrink-0" aria-hidden="true" />
-            {customer.email}
-          </a>
+          <EmailContact
+            value={customer.email}
+            masked={customer.contactMasked}
+            linkClassName={LINK_CLASS}
+          />
         </Row>
         {recurring && (
           <Row label="Định kỳ">

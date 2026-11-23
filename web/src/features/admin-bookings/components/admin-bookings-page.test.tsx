@@ -134,6 +134,20 @@ describe("TC-108 trạng thái danh sách", () => {
     expect(screen.getByRole("navigation", { name: "Phân trang" })).toBeTruthy();
   });
 
+  it("C-1 contactMasked: thẻ và bảng hiện SĐT đã che nguyên văn", async () => {
+    const masked = item({
+      customer: { name: "Khách thật", phone: "09******67", contactMasked: true },
+    });
+    serve(() => json(200, listResponse([masked])));
+    setup();
+    const card = await screen.findByRole("button", { name: /#123/ });
+    expect(card.textContent).toContain("Khách thật · 09******67");
+    cleanup();
+    setup("", true);
+    const table = await screen.findByRole("table");
+    expect(table.textContent).toContain("Khách thật · 09******67");
+  });
+
   it("≥ 1024px: bảng có th scope, nút Xem; skeleton 8 dòng", async () => {
     serve(() => json(200, listResponse()));
     setup("", true);

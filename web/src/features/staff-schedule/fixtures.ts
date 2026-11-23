@@ -13,7 +13,7 @@ export const booking = (overrides: Partial<StaffBooking> = {}): StaffBooking => 
   endTime: "19:30",
   status: "CONFIRMED",
   totalPrice: "270000",
-  customer: { name: "Nguyễn Văn An", phone: "0901234567" },
+  customer: { name: "Nguyễn Văn An", phone: "0901234567", contactMasked: false },
   recurring: null,
   checkIn: { opensAt: "2026-11-19T10:30:00.000Z", closesAt: "2026-11-19T12:30:00.000Z" },
   checkedInAt: null,

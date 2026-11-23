@@ -238,6 +238,14 @@ export function formatPhone(phone: string): string {
   return `${trimmed.slice(0, 4)} ${trimmed.slice(4, 7)} ${trimmed.slice(7)}`;
 }
 
+/**
+ * SĐT khách để hiển thị theo cờ `contactMasked` của API (admin-bookings 2.11, C-1): chuỗi đã che
+ * ("09******12") giữ nguyên văn, không qua formatPhone; số thật → formatPhone.
+ */
+export function displayPhone(phone: string, masked: boolean): string {
+  return masked ? phone : formatPhone(phone);
+}
+
 /** Link gọi điện: bỏ mọi khoảng trắng, "0901 234 567" → "tel:0901234567". */
 export function phoneHref(phone: string): string {
   return `tel:${phone.replace(/\s+/g, "")}`;

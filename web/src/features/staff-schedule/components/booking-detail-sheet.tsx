@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode, RefObject } from "react";
-import { Phone, Repeat } from "lucide-react";
+import { Repeat } from "lucide-react";
+import { PhoneContact } from "@/components/contact/customer-contact";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -13,7 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { formatDateString, formatPhone, formatTime, formatVnd, phoneHref } from "@/lib/format";
+import { formatDateString, formatTime, formatVnd } from "@/lib/format";
 import { checkInState } from "../schedule";
 import type { StaffBooking } from "../types";
 
@@ -80,13 +81,11 @@ export function BookingDetailSheet({
               <Row label="Khách">{booking.customer.name}</Row>
               <Row label="Số điện thoại">
                 {booking.customer.phone ? (
-                  <a
-                    href={phoneHref(booking.customer.phone)}
-                    className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4 lg:min-h-0"
-                  >
-                    <Phone className="size-4" aria-hidden="true" />
-                    {formatPhone(booking.customer.phone)}
-                  </a>
+                  <PhoneContact
+                    value={booking.customer.phone}
+                    masked={booking.customer.contactMasked}
+                    linkClassName="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4 lg:min-h-0"
+                  />
                 ) : (
                   <span className="text-muted-foreground">Chưa có số điện thoại</span>
                 )}

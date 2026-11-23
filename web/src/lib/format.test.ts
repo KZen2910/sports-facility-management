@@ -7,6 +7,7 @@ import {
   formatDayMonthString,
   formatDuration,
   formatPhone,
+  displayPhone,
   phoneHref,
   formatRangeFrom,
   formatRecurrence,
@@ -287,6 +288,16 @@ describe("formatPhone / phoneHref", () => {
     expect(formatPhone("09012345678")).toBe("09012345678");
     expect(phoneHref("+84 901 234 567")).toBe("tel:+84901234567");
     expect(phoneHref("12345")).toBe("tel:12345");
+  });
+});
+
+// admin-bookings 2.11 (C-1): chuỗi đã che trên bản demo không định dạng lại
+describe("displayPhone", () => {
+  it("không che → formatPhone; đã che → nguyên văn", () => {
+    expect(displayPhone("0901234567", false)).toBe("0901 234 567");
+    expect(displayPhone("09******67", true)).toBe("09******67");
+    expect(displayPhone("0901234567", true)).toBe("0901234567");
+    expect(displayPhone("******", true)).toBe("******");
   });
 });
 

@@ -132,6 +132,24 @@ describe("TC-109 bảng chi tiết – nội dung", () => {
     expect(screen.getByRole("button", { name: "Huỷ các buổi còn lại của chuỗi" })).toBeTruthy();
   });
 
+  it("C-1 contactMasked: SĐT / email đã che hiện nguyên văn, không tel: / mailto:, có chú thích", async () => {
+    serveDetail({
+      customer: {
+        name: "Khách thật",
+        phone: "09******67",
+        email: "t***@test.local",
+        contactMasked: true,
+      },
+    });
+    setup("123");
+    expect(await screen.findByText("t***@test.local")).toBeTruthy();
+    expect(screen.getByText("09******67")).toBeTruthy();
+    expect(screen.getAllByText("Đã ẩn trên bản demo")).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: /\*/ })).toBeNull();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector('a[href^="tel:"], a[href^="mailto:"]')).toBeNull();
+  });
+
   it("không huỷ được, chuỗi hết buổi: không có nút nào", async () => {
     serveDetail({
       status: "CHECKED_IN",

@@ -26,7 +26,7 @@ export const item = (overrides: Partial<AdminBookingItem> = {}): AdminBookingIte
   venue: { id: 2, slug: "cum-abc", name: "Cụm ABC", isActive: true },
   court: { id: 5, name: "Sân 1", isActive: true },
   sport: { id: 2, name: "Pickleball" },
-  customer: { name: "Nguyễn Văn An", phone: "0901234567" },
+  customer: { name: "Nguyễn Văn An", phone: "0901234567", contactMasked: false },
   recurring: { id: 12, index: 3, weeks: 8 },
   ...overrides,
 });
@@ -51,7 +51,12 @@ export const listResponse = (
 
 export const detail = (overrides: Partial<AdminBookingDetail> = {}): AdminBookingDetail => ({
   ...item(),
-  customer: { name: "Nguyễn Văn An", phone: "0901234567", email: "an@example.com" },
+  customer: {
+    name: "Nguyễn Văn An",
+    phone: "0901234567",
+    email: "an@example.com",
+    contactMasked: false,
+  },
   checkedInAt: null,
   checkedInBy: null,
   cancelledAt: null,

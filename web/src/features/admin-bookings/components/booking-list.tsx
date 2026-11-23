@@ -4,7 +4,7 @@ import { Repeat } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
-import { formatPhone, formatVnd, formatWeekdayDate } from "@/lib/format";
+import { displayPhone, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
 import type { AdminBookingItem } from "../types";
 
@@ -18,8 +18,11 @@ type Props = {
   onOpen: (id: number) => void;
 };
 
-const customerLine = (b: AdminBookingItem): string =>
-  b.customer.phone ? `${b.customer.name} · ${formatPhone(b.customer.phone)}` : b.customer.name;
+// SĐT đã che trên bản demo (contactMasked, design 2.11 C-1) hiện nguyên văn, không định dạng lại.
+const customerLine = ({ customer }: AdminBookingItem): string =>
+  customer.phone
+    ? `${customer.name} · ${displayPhone(customer.phone, customer.contactMasked)}`
+    : customer.name;
 
 const placeLine = (b: AdminBookingItem): string =>
   `${b.venue.name} – ${b.court.name} – ${b.sport.name}`;
