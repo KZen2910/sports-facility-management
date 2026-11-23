@@ -9,6 +9,7 @@ import {
   vietnamDateString,
   vietnamDayStartUtc,
 } from "../../utils/time";
+import { byCourtOrder } from "../../lib/courtOrder";
 import { checkInWindow } from "../bookings/booking.checkin.rules";
 import { minutesToHhmm } from "../pricing/pricing.calc";
 
@@ -114,6 +115,48 @@ export const toStaffBookingItem = (
     checkedInAt: row.checkedInAt ? row.checkedInAt.toISOString() : null,
     checkedInBy: checkerName !== undefined ? { name: checkerName } : null,
   };
+};
+
+export type StaffCourtSchedule = {
+  id: number;
+  name: string;
+  isActive: boolean;
+  sport: { id: number; name: string };
+  bookings: StaffBookingItem[];
+};
+
+// Sân con của cụm như câu đọc của lịch trả về
+export type StaffCourtRow = {
+  id: number;
+  name: string;
+  isActive: boolean;
+  sport: { id: number; name: string };
+};
+
+// Gom đơn theo sân (giữ thứ tự của `rows` – câu đọc đã sắp startAt, id), chỉ hiện sân đang hoạt động
+// + sân ngừng có đơn hôm nay (BR-10, Q10), sắp theo byCourtOrder. Đơn của sân không có trong
+// `courts` bị bỏ (không thể xảy ra vì câu đọc lọc court_id IN sân của cụm).
+export const buildCourts = (
+  courts: readonly StaffCourtRow[],
+  rows: readonly StaffBookingRow[],
+  checkerNames: ReadonlyMap<number, string>,
+): StaffCourtSchedule[] => {
+  const byCourt = new Map<number, StaffBookingItem[]>();
+  for (const row of rows) {
+    const list = byCourt.get(row.courtId) ?? [];
+    list.push(toStaffBookingItem(row, checkerNames));
+    byCourt.set(row.courtId, list);
+  }
+  return courts
+    .filter((c) => c.isActive || byCourt.has(c.id))
+    .sort(byCourtOrder)
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      isActive: c.isActive,
+      sport: { id: c.sport.id, name: c.sport.name },
+      bookings: byCourt.get(c.id) ?? [],
+    }));
 };
 
 // BR-11: total = mọi đơn trả về (đã lọc CANCELLED ở câu đọc), checkedIn = số đơn CHECKED_IN

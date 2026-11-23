@@ -3,6 +3,8 @@ import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
 import {
   type StaffBookingRow,
+  type StaffCourtRow,
+  buildCourts,
   checkerIdsOf,
   gridBounds,
   summarize,
@@ -160,5 +162,52 @@ describe("staff-schedule TC-072: toStaffBookingItem", () => {
         row({ checkedInById: 9 }),
       ]),
     ).toEqual([7, 9]);
+  });
+});
+
+describe("buildCourts (gom đơn theo sân – design 2.3, BR-10)", () => {
+  const pickle = { id: 1, name: "Pickleball" };
+  const badminton = { id: 2, name: "Cầu lông" };
+  const court = (id: number, name: string, isActive = true, sport = pickle): StaffCourtRow => ({
+    id,
+    name,
+    isActive,
+    sport,
+  });
+
+  it("gom đơn đúng sân, giữ thứ tự đơn; sân ngừng có đơn hiện, không đơn ẩn; sắp môn → tên số → id", () => {
+    const courts = [
+      court(10, "Sân 10"),
+      court(2, "Sân 2"),
+      court(3, "Sân 3", false), // ngừng, có đơn → hiện
+      court(4, "Sân 4", false), // ngừng, không đơn → ẩn
+      court(5, "Sân 1", true, badminton),
+    ];
+    const rows = [
+      row({ id: 201, courtId: 2, ...span("2026-11-19", "08:00", 60) }),
+      row({ id: 202, courtId: 3, ...span("2026-11-19", "09:00", 60) }),
+      row({ id: 203, courtId: 2, ...span("2026-11-19", "10:00", 60) }),
+    ];
+    const result = buildCourts(courts, rows, new Map());
+    expect(result.map((c) => c.id)).toEqual([5, 2, 3, 10]);
+    expect(result.find((c) => c.id === 2)?.bookings.map((b) => b.id)).toEqual([201, 203]);
+    expect(result.find((c) => c.id === 3)).toMatchObject({ isActive: false, name: "Sân 3" });
+    expect(result.find((c) => c.id === 10)?.bookings).toEqual([]);
+    expect(Object.keys(result[0]!).sort()).toEqual(["bookings", "id", "isActive", "name", "sport"]);
+    // Không đổi mảng đầu vào
+    expect(courts.map((c) => c.id)).toEqual([10, 2, 3, 4, 5]);
+  });
+
+  it("không sân / không đơn; đơn có tên người check-in đi qua checkerNames", () => {
+    expect(buildCourts([], [], new Map())).toEqual([]);
+    expect(buildCourts([court(4, "Sân 4", false)], [], new Map())).toEqual([]);
+    const checked = row({
+      courtId: 2,
+      status: BookingStatus.CHECKED_IN,
+      checkedInAt: new Date("2026-11-19T10:52:00.000Z"),
+      checkedInById: 7,
+    });
+    const [c] = buildCourts([court(2, "Sân 2")], [checked], new Map([[7, "Nhân viên QA"]]));
+    expect(c?.bookings[0]?.checkedInBy).toEqual({ name: "Nhân viên QA" });
   });
 });

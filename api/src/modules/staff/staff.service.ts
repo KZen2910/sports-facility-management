@@ -1,5 +1,5 @@
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
-import { byCourtOrder, viCollator } from "../../lib/courtOrder";
+import { viCollator } from "../../lib/courtOrder";
 import { venueNotFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { bookingNotFound } from "../bookings/booking.errors";
@@ -10,6 +10,8 @@ import { type StaffActor, bookingScopeWhere, venueScopeWhere } from "./staff.sco
 import {
   type StaffBookingItem,
   type StaffBookingRow,
+  type StaffCourtSchedule,
+  buildCourts,
   checkerIdsOf,
   gridBounds,
   staffBookingSelect,
@@ -71,13 +73,7 @@ export const listStaffVenues = async (
 
 // ----- GET /api/staff/venues/:slug/schedule (design 2.3, US-01, US-03) -----
 
-export type StaffCourtSchedule = {
-  id: number;
-  name: string;
-  isActive: boolean;
-  sport: { id: number; name: string };
-  bookings: StaffBookingItem[];
-};
+export type { StaffCourtSchedule };
 
 export type StaffSchedule = {
   date: string;
@@ -144,24 +140,8 @@ export const getStaffSchedule = async (
   // 3 – tên người check-in (chỉ khi có)
   const checkerNames = await loadCheckerNames(rows);
 
-  const byCourt = new Map<number, StaffBookingItem[]>();
-  for (const row of rows) {
-    const list = byCourt.get(row.courtId) ?? [];
-    list.push(toStaffBookingItem(row, checkerNames));
-    byCourt.set(row.courtId, list);
-  }
-
-  // Sân hiện: sân đang hoạt động + sân ngừng có đơn hôm nay (BR-10, Q10)
-  const courts = venue.courts
-    .filter((c) => c.isActive || byCourt.has(c.id))
-    .sort(byCourtOrder)
-    .map((c) => ({
-      id: c.id,
-      name: c.name,
-      isActive: c.isActive,
-      sport: { id: c.sport.id, name: c.sport.name },
-      bookings: byCourt.get(c.id) ?? [],
-    }));
+  // 4 – gom đơn theo sân, lọc, sắp (hàm thuần, không thêm câu SQL)
+  const courts = buildCourts(venue.courts, rows, checkerNames);
 
   const grid = gridBounds(venue.openTime, venue.closeTime, rows);
   return {
