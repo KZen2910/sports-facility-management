@@ -346,3 +346,28 @@ describe("9. Huỷ một buổi trong chuỗi (API my-account)", () => {
     expect(await snapshot(id)).toEqual(before);
   });
 });
+
+// admin-bookings TC-091 (TL-8): khách huỷ chuỗi kèm body lý do → bị bỏ; buổi bị huỷ không có lý do /
+// người huỷ; câu NOTHING_TO_CANCEL của khách giữ phần "24 giờ".
+describe("admin-bookings TC-091: khách huỷ chuỗi không ghi lý do / người huỷ", () => {
+  it("cancel_reason, cancelled_by_id NULL; lần 2 → câu cũ kèm 24 giờ", async () => {
+    const { ka, id } = await s8Series();
+    const res = await cancelSeries(ka.cookie, id, { reason: "abcdef", cancelledById: 1 });
+    expect(res.status).toBe(200);
+    const rows = await prisma.booking.findMany({
+      where: { recurringId: id, status: BookingStatus.CANCELLED },
+      select: { cancelledBy: true, cancelReason: true, cancelledById: true },
+    });
+    expect(rows.length).toBe(res.body.meta.cancelledCount);
+    for (const r of rows) {
+      expect(r).toEqual({
+        cancelledBy: CancelActor.CUSTOMER,
+        cancelReason: null,
+        cancelledById: null,
+      });
+    }
+    const again = await cancelSeries(ka.cookie, id, { reason: "abcdef" });
+    expect(again.status).toBe(422);
+    expect(again.body.error).toEqual(NOTHING);
+  });
+});

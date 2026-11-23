@@ -58,8 +58,10 @@ const DEADLINE = {
 
 const ITEM_KEYS = [
   "cancelDeadline",
+  "cancelReason",
   "cancellable",
   "cancelledAt",
+  "cancelledBy",
   "court",
   "endAt",
   "id",
@@ -478,7 +480,8 @@ describe("GET /api/me/bookings – tab, sắp xếp, phân trang, dữ liệu", 
       "startDate",
       "createdAt",
       "updatedAt",
-      "cancelledBy",
+      // admin-bookings 2.8: cancelledBy / cancelReason được trả; id người huỷ thì không
+      "cancelledById",
       "passwordHash",
       "tokenVersion",
       ka.user.email,
@@ -1030,5 +1033,100 @@ describe("TC-100: migration my_account_cancel_and_token_version", () => {
       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'
         AND COLUMN_NAME IN ('cancelled_by', 'cancelled_at') AND REFERENCED_TABLE_NAME IS NOT NULL`;
     expect(Number(fks[0]?.n)).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// admin-bookings TC-090, TC-091 (design 2.8, Q4, TL-8): khách thấy lý do huỷ hộ, không thấy người
+// huỷ; khách tự huỷ không ghi lý do / người huỷ dù body gửi kèm.
+describe("admin-bookings TC-090: đơn bị Quản lý huỷ hộ trong Đơn của tôi", () => {
+  it("cancelledBy, cancelReason đúng từng loại; không lộ cancelledById, tên / email Quản lý", async () => {
+    const ka = await createCustomer();
+    const ql = await createCustomer({ role: Role.ADMIN, name: "Quản lý Bí Mật" });
+    const qlEmail = (await prisma.user.findUniqueOrThrow({ where: { id: ql.user.id } })).email;
+    const start = vn("2026-11-20", "18:00");
+    const base = { userId: ka.user.id, courtId: A.s1.id };
+    const byAdmin = await mkRow({ ...base, startAt: start, status: CANCELLED });
+    await prisma.booking.update({
+      where: { id: byAdmin.id },
+      data: {
+        cancelledAt: plus(NOW, -HOUR),
+        cancelledBy: CancelActor.ADMIN,
+        cancelReason: "Sân 1 hỏng lưới",
+        cancelledById: ql.user.id,
+      },
+    });
+    const self = await mkRow({
+      ...base,
+      startAt: plus(start, 2 * HOUR),
+      status: CANCELLED,
+      cancelledAt: plus(NOW, -HOUR),
+      cancelledBy: CancelActor.CUSTOMER,
+    });
+    const oldAdmin = await mkRow({
+      ...base,
+      startAt: plus(start, 4 * HOUR),
+      status: CANCELLED,
+      cancelledAt: plus(NOW, -HOUR),
+      cancelledBy: CancelActor.ADMIN,
+    });
+    // Dữ liệu hỏng giả định: khách tự huỷ mà có lý do → vẫn không trả (chỉ trả khi ADMIN)
+    await prisma.booking.update({ where: { id: self.id }, data: { cancelReason: "rò rỉ" } });
+    const live = await mkRow({ ...base, startAt: plus(start, 24 * HOUR) });
+
+    const cancelled = await listMine(ka.cookie, { tab: "cancelled" });
+    expect(cancelled.status).toBe(200);
+    for (const item of cancelled.body.data as Item[]) {
+      expect(Object.keys(item).sort()).toEqual(ITEM_KEYS);
+    }
+    const pick = (id: number) =>
+      (cancelled.body.data as Array<Item & { cancelledBy: unknown; cancelReason: unknown }>).find(
+        (x) => x.id === id,
+      );
+    expect(pick(byAdmin.id)).toMatchObject({
+      cancelledBy: "ADMIN",
+      cancelReason: "Sân 1 hỏng lưới",
+    });
+    expect(pick(self.id)).toMatchObject({ cancelledBy: "CUSTOMER", cancelReason: null });
+    expect(pick(oldAdmin.id)).toMatchObject({ cancelledBy: "ADMIN", cancelReason: null });
+    const raw = JSON.stringify(cancelled.body);
+    expect(raw).not.toContain("cancelledById");
+    expect(raw).not.toContain("Quản lý Bí Mật");
+    expect(raw).not.toContain(qlEmail);
+    expect(raw).not.toContain("rò rỉ");
+
+    const upcoming = await listMine(ka.cookie, { tab: "upcoming" });
+    expect(itemOf(upcoming, live.id)).toMatchObject({ cancelledBy: null, cancelReason: null });
+  });
+});
+
+describe("admin-bookings TC-091: khách tự huỷ không ghi lý do / người huỷ (TL-8)", () => {
+  it("body kèm reason, cancelledById bị bỏ; DB cancel_reason, cancelled_by_id NULL; 23 giờ vẫn 422", async () => {
+    const ka = await createCustomer();
+    const ql = await createCustomer({ role: Role.ADMIN });
+    const far = await mkRow({
+      userId: ka.user.id,
+      courtId: A.s1.id,
+      startAt: plus(NOW, 48 * HOUR),
+    });
+    const res = await cancelMine(ka.cookie, far.id, {
+      reason: "abcdef",
+      cancelledById: ql.user.id,
+      cancelledBy: "ADMIN",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ cancelledBy: "CUSTOMER", cancelReason: null });
+    expect(Object.keys(res.body.data).sort()).toEqual(ITEM_KEYS);
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: far.id } });
+    expect(row).toMatchObject({ cancelledBy: "CUSTOMER", cancelReason: null, cancelledById: null });
+
+    const near = await mkRow({
+      userId: ka.user.id,
+      courtId: A.s1.id,
+      startAt: plus(NOW, 23 * HOUR),
+    });
+    const late = await cancelMine(ka.cookie, near.id, { reason: "abcdef" });
+    expect(late.status).toBe(422);
+    expect(late.body).toEqual(DEADLINE);
   });
 });
