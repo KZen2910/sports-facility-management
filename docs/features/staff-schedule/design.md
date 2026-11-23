@@ -313,6 +313,22 @@ Phụ thuộc một chiều: `staff` → `bookings` / `browse` (byCourtOrder) �
 
 **Hồi quy huỷ đơn (bước 6, 7):** không sửa `cancelBooking` / `cancelRecurring`; TC-045 (khách huỷ đơn `CHECKED_IN` → `422 BOOKING_NOT_CANCELLABLE`), TC-046 (huỷ chuỗi bỏ buổi đã check-in, `cancelledCount 3`) và toàn bộ test cũ (`me.bookings`, `recurring.cancel`, …) pass.
 
+### 4.6 Kết quả hiện thực FE (2026-11-23)
+
+Commit `7d28579`, `ef6c38e`, `504adc0`, `856be79`. Web: lint, typecheck, test (80 file / 1373 test), build đều pass. Thử thật (build + `next start`, API mới, seed lúc 10:17 VN, Playwright 375 × 812 và 1280 × 800, axe WCAG 2.1 AA 0 lỗi kể cả khi mở bảng chi tiết): check-in thật đơn Sân 3 (double-click → 1 request, toast, khối + tóm tắt đổi ngay, "bởi Nhân viên Demo"), 9 mã lỗi qua `page.route` đúng bảng 4.4, `?venue=nha-thi-dau-binh-minh` → về Sao Mai + toast, không gọi lịch Bình Minh; làm mới lỗi giữ lưới + "Không cập nhật được lúc …"; Tab theo sân → giờ, Enter mở, Esc trả focus về khối; Quản lý thấy 5 cụm, Gió Nam → "Cụm sân này chưa có sân con đang hoạt động"; Khách → "Không có quyền"; trang 375px không cuộn ngang (chỉ khung lưới cuộn).
+
+**Lệch so với thiết kế:**
+- **Khối đơn không dùng `aria-label`**: axe báo `label-content-name-mismatch` (WCAG 2.5.3 – tên đọc được phải chứa chữ đang hiện). Tên đọc được lấy từ nội dung theo thứ tự DOM, có phần chữ ẩn (`sr-only`) cho tên sân và "định kỳ buổi k trên n": đọc ra "Sân 1, 18:00 – 19:30, Nguyễn Văn An, Đã xác nhận, định kỳ buổi 3 trên 8" – cùng nội dung `bookingAriaLabel` (test so khớp, không phân biệt hoa). Vì vậy trên khối, giờ hiện **trước** tên khách.
+- **`h2` tên sân hiển thị** (là chính tiêu đề cột dính trên), không phải `h2` ẩn + tiêu đề riêng – tránh đọc trùng.
+- Tiêu đề "Lịch sân hôm nay – Thứ Năm, 19/11/2026": `formatWeekdayDate` thêm tham số dấu ngăn cách (mặc định " " như cũ).
+- `formatPhone` trả chuỗi hiển thị; link gọi điện dùng hàm riêng `phoneHref` (cùng `lib/format.ts`).
+- Ô ngoài giờ mở cửa: chú thích "Ngoài giờ mở cửa" đặt dưới lưới (một lần) + `title` trên ô, không ghi chữ trong từng ô.
+- 404 `VENUE_NOT_FOUND` của lịch: xử lý trong `queryFn` (gọi callback của trang), trang bỏ cụm đó khỏi danh sách đang hiện và tải lại danh sách cụm. Cụm bị bỏ chỉ hiện lại khi tải lại trang.
+- Bảng chi tiết / hộp check-in gắn với (đơn, cụm, ngày): đổi cụm, sang ngày mới (Q-QA-04) hoặc đơn biến mất khỏi lịch thì tự đóng – suy ra từ dữ liệu, không dùng effect.
+- Polling / tab ẩn kiểm bằng `focusManager` của TanStack Query trong unit test (`api.test.ts`); chưa chạy `page.clock` 60 giây trên trình duyệt thật (TC-108 để QA).
+- Test component dùng `fetch` giả (như các chức năng trước), không dùng MSW (dự án chưa cài).
+- Ngoài phạm vi chức năng: `booking-page.test.tsx` (bước 5) nâng thời gian chờ `waitFor` lên 5 giây – test này hết 1 giây mặc định khi cả bộ test chạy song song (lỗi thời gian có sẵn, lộ ra khi thêm 8 file test jsdom).
+
 ## 3. Database
 
 Migration `booking_checkin` (Prisma sinh được, kiểm SQL trước khi chạy):
@@ -522,13 +538,13 @@ Test: `schedule.test.ts` (biên `checkInState` tới mili giây, `pickVenue`, `b
 - [x] BE-10 `npm run lint`, `npm run typecheck`, `npm test` toàn bộ API
 
 ### Frontend
-- [ ] FE-1 `types.ts`, `api.ts` (3 hook, polling 60 s, 401 / 403), `errors.ts` + Zod `details` + test
-- [ ] FE-2 `schedule.ts` hàm thuần + test (`checkInState` biên, `blockRows`, `pickVenue`, `TZ`); `lib/format.ts` `formatPhone` + test
-- [ ] FE-3 `app/staff/page.tsx` + `staff-schedule-page.tsx`: chọn cụm theo `?venue` (4.1), trạng thái chưa được gán, toast cụm không được gán
-- [ ] FE-4 `schedule-grid` + `booking-block` + `schedule-summary` + `schedule-skeleton`: cột giờ dính, cuộn ngang 375 px, vạch giờ hiện tại, 4 trạng thái + không có sân, `aria-label`, bàn phím (Tab / Enter / Esc)
-- [ ] FE-5 `booking-detail-sheet` + `check-in-dialog`: `tel:`, không email, nút theo `checkInState`, xác nhận, chống bấm 2 lần, xử lý mã lỗi 4.4, cập nhật cache + invalidate + test component
-- [ ] FE-6 Nút "Làm mới", "Cập nhật lúc …", lỗi khi tự làm mới giữ dữ liệu cũ; test polling (fake timers)
-- [ ] FE-7 Kiểm tay 375 px / desktop, vùng chạm 44 px, một `h1`, bàn phím; `npm run lint`, `npm run typecheck`, `npm run build`, test web
+- [x] FE-1 `types.ts`, `api.ts` (3 hook, polling 60 s, 401 / 403), `errors.ts` + Zod `details` + test
+- [x] FE-2 `schedule.ts` hàm thuần + test (`checkInState` biên, `blockRows`, `pickVenue`, `TZ`); `lib/format.ts` `formatPhone` + test
+- [x] FE-3 `app/staff/page.tsx` + `staff-schedule-page.tsx`: chọn cụm theo `?venue` (4.1), trạng thái chưa được gán, toast cụm không được gán
+- [x] FE-4 `schedule-grid` + `booking-block` + `schedule-summary` + `schedule-skeleton`: cột giờ dính, cuộn ngang 375 px, vạch giờ hiện tại, 4 trạng thái + không có sân, `aria-label`, bàn phím (Tab / Enter / Esc)
+- [x] FE-5 `booking-detail-sheet` + `check-in-dialog`: `tel:`, không email, nút theo `checkInState`, xác nhận, chống bấm 2 lần, xử lý mã lỗi 4.4, cập nhật cache + invalidate + test component
+- [x] FE-6 Nút "Làm mới", "Cập nhật lúc …", lỗi khi tự làm mới giữ dữ liệu cũ; test polling (fake timers)
+- [x] FE-7 Kiểm tay 375 px / desktop, vùng chạm 44 px, một `h1`, bàn phím; `npm run lint`, `npm run typecheck`, `npm run build`, test web
 
 ## 7. Quyết định kiến trúc
 
