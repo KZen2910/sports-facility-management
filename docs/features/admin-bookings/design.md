@@ -262,6 +262,47 @@ Test bắt buộc ngoài test đơn vị / tích hợp từng route (danh sách 
 - Hạn mức: sau huỷ hộ, khách đang đủ 10 đơn đặt thêm được; khách đủ 3 chuỗi, chuỗi bị huỷ hết → tạo chuỗi mới được.
 - Ngày VN: lọc `from = to = 2026-11-23` lấy đơn `startAt` 00:00:00.000 VN, bỏ 23:59:59.999 VN hôm trước; tuần lấy Chủ Nhật 23:59:59.999 VN, bỏ Thứ Hai tuần sau 00:00 – chạy cả `TZ=America/New_York`.
 
+### 2.10 Kết quả hiện thực BE (2026-11-23)
+
+**Mutation test bằng tay (TC-085, BE-11)** – mỗi đột biến áp tạm vào code (riêng (6) áp lên DB test), chạy các file test liên quan, hoàn tác bằng `git checkout`. Cả 13 đột biến đều làm test đỏ:
+
+| # | Đột biến | Test đỏ |
+| --- | --- | --- |
+| 1 | Bỏ `status IN (PENDING, CONFIRMED)` khỏi điều kiện huỷ của Quản lý (bảng chính sách ADMIN – dùng chung cho huỷ một đơn và huỷ chuỗi) | TC-032 (CHECKED_IN, CANCELLED thành 200), TC-033 (c)(d)(e), TC-065 (thường + tất định), TC-066 (thường + 2 thứ tự), TC-067, TC-068 (a)(b)(c), TC-069 – 15 test |
+| 2 | Bỏ `start_at > now` | TC-031 (= startAt, +1 ms), TC-032 (đang diễn ra, đã qua) |
+| 3 | `gt` → `gte` | TC-031 (`now = startAt` phải `422`) |
+| 4 | Huỷ hộ áp 24 giờ như khách (câu `UPDATE` + `adminCancelPolicy`) | TC-030, TC-031 (−1 ms), TC-024, TC-080 |
+| 5 | Bỏ điều kiện `status` khỏi `updateMany` chuỗi | TC-068 (a)(b)(c), TC-069 (a)(b) |
+| 6 | Khoá ngoại tạm `cancelled_by_id → users` (`ON DELETE SET NULL`, trên DB test) | TC-070 tất định (huỷ hộ chờ khoá dòng `users`), TC-075 |
+| 7 | Trước câu huỷ hộ, mở transaction `SELECT … FROM courts … FOR UPDATE` | TC-070 tất định, TC-076 (log có `FOR UPDATE` / `BEGIN`), TC-065 tất định |
+| 8 | Lấy `cancelledById` từ body (schema nhận thêm trường) | TC-030, TC-063 |
+| 9 | `vnDateRange` dùng nửa đêm UTC | TC-008 (cả 2 `TZ`), TC-001, TC-012, TC-081 |
+| 10 | Thêm `email` vào `adminBookingSelect` | TC-078 (log SQL đọc `email`). Response vẫn không lộ email vì `toAdminBookingItem` chỉ map `{ name, phone }` nên TC-002 không đỏ (như staff-schedule mutation (9)) |
+| 11 | Bỏ `requireRole(ADMIN)` ở `adminCalendarRouter` | TC-061 |
+| 12 | `page` vượt kẹp về trang cuối | TC-012 |
+| 13 | `/api/me/bookings` trả `cancelReason` cả khi `CUSTOMER` | TC-090 |
+
+**SQL / EXPLAIN đo được (MySQL 8.4.13, có dữ liệu nền 2.400 đơn + `ANALYZE TABLE`):**
+- Migration `20261123081439_admin_booking_cancel`: Prisma sinh đúng 2 `ADD COLUMN` (`cancel_reason VARCHAR(300) NULL`, `cancelled_by_id INTEGER NULL`) + 1 `CREATE INDEX bookings_start_at_idx`; không khoá ngoại, không sửa tay (chỉ thêm chú thích đầu file). Khoá ngoại của `bookings` vẫn đúng 3 (court, user, recurring).
+- Huỷ hộ: `SELECT users` (requireAuth) → `UPDATE bookings SET … WHERE id = ? AND status IN (?, ?) AND start_at > ?` (không `user_id`, không JOIN / subquery, không `BEGIN` / `FOR UPDATE`) → 7 câu `SELECT` đọc lại chi tiết. `EXPLAIN UPDATE`: `type = range`, `key = PRIMARY`, `ref = const`, `rows = 1`. Lỗi: `UPDATE` (0 dòng) + 1 `SELECT status, start_at`.
+- Huỷ chuỗi: `SELECT recurring_bookings` + `SELECT bookings` (Prisma nạp buổi theo lô, đọc thường) → 1 `UPDATE … WHERE id IN (…) AND recurring_id = ? AND status IN (…) AND start_at > ?`. `EXPLAIN`: `type = range`, `key = PRIMARY` (không dùng index `recurring_id`), `rows = 6`.
+- Danh sách mọi cụm theo ngày: `type = range`, `key = bookings_start_at_idx`, `Using index condition`, **không filesort** (cả `start_desc`: `Backward index scan`). Theo cụm: optimizer chọn `bookings_start_at_idx` (`range`, `Using where`) – `type ≠ ALL`. Theo `id`: `const`. Theo `recurringId`: `ref` trên `bookings_recurring_id_fkey` + filesort (≤ 12 dòng).
+- Lịch tuần: `type = range`, `key = bookings_court_id_start_at_end_at_status_idx`, `Using index condition; Using filesort` (sắp `start_at, id` qua nhiều sân, ≤ vài trăm dòng một tuần).
+
+**Lệch so với thiết kế:**
+- **Số câu SQL** (cùng nguyên nhân staff-schedule 2.8: Prisma 7 không bật `relationJoins`, mỗi quan hệ lồng là một câu `IN (…)` theo lô): danh sách **7 câu** (count + bookings + courts + sports + venues + users + recurring_bookings), **8** khi có `venueId` – đúng giới hạn ≤ 8. Chi tiết **6 câu** (đơn lẻ, không người) thay vì "≤ 3"; + 1 câu tên người, + 1 câu `aggregate` khi thuộc chuỗi. Huỷ hộ thành công: `UPDATE` + 7 câu đọc lại. Lịch: 6 câu (+ 1 tên người check-in) ≤ 7. Số câu **cố định**, không phụ thuộc số dòng – TC-078, TC-079 kiểm đúng điều này.
+- **Zod 4 `.min` / `.max` của chuỗi đếm theo ký tự Unicode (code point)**, không theo `.length`: `"🏸".length = 2` nhưng `z.string().max(1)` vẫn nhận. Q-QA-04 chốt đếm `.length` (UTF-16) nên `reasonSchema` kiểm độ dài bằng `.refine(s => s.length …)` thay cho `.min/.max`. **FE-1 phải làm giống** (`lib/validation/admin-bookings.ts`), nếu không parity TC-106 lệch ở emoji ngoài BMP. Ô `q` vẫn dùng `.min(2).max(100)` của Zod (Q-QA-08 không chốt cách đếm; web dùng cùng Zod nên vẫn khớp).
+- **Ví dụ emoji của TC-034 / TC-106:** `"⚽"` (U+26BD) nằm trong BMP nên `.length = 1`, không phải 2 – "150 `⚽` = 300 đơn vị UTF-16" không đúng. Test API dùng `"🏸"` (U+1F3F8, `.length = 2`) cho đúng ý ca biên (150 → 200, 151 → 400, `"abc🏸"` → `.length 5`), thêm ca `"⚽" × 300` → 200. QA nên sửa ví dụ trong test-cases.md.
+- Ký tự ẩn trong lý do (`\u0000`, ZWSP, RLO) → 400 trường `reason` với câu **"Lý do huỷ chứa ký tự không hợp lệ"** (design không ghi câu; câu chung "5 đến 300 ký tự" dành cho thiếu / sai kiểu / ngắn / dài). Web dùng cùng câu.
+- Câu lỗi tham số khác (design không ghi): `status` "Trạng thái không hợp lệ", `sort` "Sắp xếp không hợp lệ", `page` "Trang không hợp lệ", `q` sai kiểu (mảng) "Từ khoá tìm kiếm không hợp lệ", id "Mã không hợp lệ" (`positiveIntId`). Không có body ở route huỷ → coi như `{}` để lỗi nằm ở trường `reason`.
+- `rangeDays`, `resolveRange` (điền mặc định `from` / `to`) nằm ở `adminBookings.view.ts`; schema import `rangeDays`.
+- Lõi huỷ: thay vì hai hàm riêng, `booking.cancel.service.ts` có `cancelRuleOf(actor, now)` (bảng chính sách CUSTOMER / ADMIN, `switch` đủ mọi `kind`) dùng chung cho `cancelBooking`, `cancelBookingAsAdmin` và cả lõi `cancelSeries` của `recurring.cancel.service.ts` (`cancelRecurring`, `cancelRecurringAsAdmin`). `CancelActorInput` thành union `{ kind: "CUSTOMER"; userId } | { kind: "ADMIN"; userId; reason }`; chữ ký `cancelBooking` / `cancelRecurring` của khách giữ nguyên, toàn bộ test my-account / recurring cũ pass không sửa (trừ danh sách khoá TC-015 theo 2.8: `ITEM_KEYS` thêm `cancelReason`, `cancelledBy`; từ cấm `cancelledBy` đổi thành `cancelledById`). `cancelBookingAsAdmin` trả `void`, `admin-bookings` tự đọc lại chi tiết.
+- TC-008 / TC-052 lọc thêm `venueId` của một cụm riêng để cô lập dữ liệu (cùng ngày với các nhóm test khác); ca (c) của TC-052 (`startAt` 23:59:59.999 VN) kết thúc đúng 24:00 – dữ liệu dài 30 phút sẽ vượt nửa đêm, trái ADR-0004, làm `gridEnd` thành `24:29`.
+- TC-039 kiểm bằng `vi.mock` `config/env` (đặt `DEMO_READONLY_EMAILS` chứa email một Quản lý test): `PATCH /api/me` → 403 chứng minh guard đang bật, còn huỷ hộ / huỷ chuỗi → 200.
+- TC-004 chốt hành vi collation thật (TL-6): `"duc"` **không** khớp "Đức" (`utf8mb4_unicode_ci` coi "đ" là chữ riêng); "nguyen van an", "NGUYỄN", "đức" khớp.
+- Postman: thư mục tên **"Quản lý – Đơn đặt sân"** (theo yêu cầu điều phối; BE-12 / TC-140 ghi "Admin – Đơn đặt sân" – lệnh newman dùng `--folder "Quản lý – Đơn đặt sân"`). Chưa chạy newman trên máy (TC-140 thủ công).
+- Seed: dùng chuỗi 4 tuần sẵn có của `khach2` (staff-schedule) cho demo huỷ chuỗi – chỉ được tạo khi seed chạy trong 08:00 – 19:00 giờ VN (ngoài khung, chuỗi bị bỏ và Postman bỏ qua 3 request chuỗi kèm ghi chú).
+
 ## 3. Database
 
 Migration **`admin_booking_cancel`** (Prisma sinh, kiểm SQL trước khi chạy):
@@ -434,19 +475,19 @@ Thông báo theo `error.code` (`errors.ts`): `BOOKING_NOT_CANCELLABLE` "Đơn n�
 ## 6. Danh sách task
 
 ### Backend
-- [ ] BE-1 Migration `admin_booking_cancel` (2 cột + index `start_at`) + `schema.prisma` + `npx prisma generate`; test: không khoá ngoại trên `cancelled_by_id`, có index `bookings_start_at_idx`
-- [ ] BE-2 `booking.cancel.rules.ts`: `adminCancelPolicy`, `classifyCancelFailure(…, noticeMs)` + unit test (biên mili giây, nhánh ADMIN không có `CANCEL_DEADLINE_PASSED`)
-- [ ] BE-3 Tách lõi huỷ theo bảng chính sách actor: `booking.cancel.service.ts` (`cancelBookingAsAdmin`) và `recurring.cancel.service.ts` (`cancelRecurringAsAdmin`, câu `NOTHING_TO_CANCEL` cho Quản lý); toàn bộ test my-account / recurring cũ pass không sửa
-- [ ] BE-4 `adminBookings.schema.ts` + unit test (mặc định ngày, 92 ngày, `to < from`, `courtId` thiếu `venueId`, `q` 1 ký tự, `q` có khoảng trắng thừa / chỉ khoảng trắng, chỉ có `to`, `id` kèm tham số sai → 400, ngày 1999-12-31 / 2100-01-01 → 400, `reason` khoảng trắng / xuống dòng / ký tự ẩn / 4 / 301 ký tự sau NFC, `week`)
-- [ ] BE-5 `adminBookings.view.ts` (`vnDateRange`, `rangeDays`, `weekStartOf`, `weekRange`, `customerSearch`, `toAdminBookingItem`, `toAdminBookingDetail`) + unit test chạy `TZ=America/New_York`; export `loadCheckerNames` từ `staff.service`
-- [ ] BE-6 `GET /api/admin/bookings` + 3 router + mount `app.ts` + test tích hợp (từng bộ lọc, ưu tiên `id` > `recurringId` > ngày, `+84…` / `84xxxxxxxxx` → `0…`, `8412` giữ nguyên, `%` / `_` được thoát, chữ không dấu khớp có dấu, trang vượt → rỗng, sắp tăng / giảm cùng giờ theo id, danh sách khoá, ≤ 8 câu SQL, EXPLAIN không `ALL`, 401 / 403 STAFF / CUSTOMER)
-- [ ] BE-7 `GET /api/admin/bookings/:id` + test (lịch sử, id mồ côi, khối chuỗi + số buổi huỷ được, email có mặt, không id người)
-- [ ] BE-8 `POST /bookings/:id/cancel` + `POST /recurring-bookings/:id/cancel` + test (mọi mã lỗi với `now` giả, huỷ < 24 giờ được, cụm ngừng vẫn huỷ, hạn mức 10 đơn / 3 chuỗi trả lại, log một `UPDATE` theo PK)
-- [ ] BE-9 `GET /api/admin/calendar` + test (tuần Thứ Hai, `week` giữa tuần → lùi, biên Chủ Nhật 23:59:59.999 / Thứ Hai 00:00 VN, sân ngừng có / không đơn, `24:00`, `totalAmount` Decimal, 404 cụm, ≤ 7 câu)
-- [ ] BE-10 `GET /api/me/bookings` thêm `cancelledBy`, `cancelReason` (chỉ khi ADMIN) + sửa test danh sách khoá
-- [ ] BE-11 `adminBookings.concurrency.int.test.ts` 5 ca (2.9) + mutation test bằng tay (bỏ điều kiện `status` / `start_at` khỏi `WHERE` → test phải đỏ); ghi kết quả vào mục 2.10 (mới)
-- [ ] BE-12 Postman thư mục "Admin – Đơn đặt sân" (đăng nhập admin, danh sách mặc định / lọc / theo mã, chi tiết, huỷ, huỷ lại 409, huỷ chuỗi, lịch tuần, khách 403) + `docs/api/README.md`; seed (mục 3)
-- [ ] BE-13 `npm run lint`, `npm run typecheck`, `npm test` toàn bộ API
+- [x] BE-1 Migration `admin_booking_cancel` (2 cột + index `start_at`) + `schema.prisma` + `npx prisma generate`; test: không khoá ngoại trên `cancelled_by_id`, có index `bookings_start_at_idx`
+- [x] BE-2 `booking.cancel.rules.ts`: `adminCancelPolicy`, `classifyCancelFailure(…, noticeMs)` + unit test (biên mili giây, nhánh ADMIN không có `CANCEL_DEADLINE_PASSED`)
+- [x] BE-3 Tách lõi huỷ theo bảng chính sách actor: `booking.cancel.service.ts` (`cancelBookingAsAdmin`) và `recurring.cancel.service.ts` (`cancelRecurringAsAdmin`, câu `NOTHING_TO_CANCEL` cho Quản lý); toàn bộ test my-account / recurring cũ pass không sửa
+- [x] BE-4 `adminBookings.schema.ts` + unit test (mặc định ngày, 92 ngày, `to < from`, `courtId` thiếu `venueId`, `q` 1 ký tự, `q` có khoảng trắng thừa / chỉ khoảng trắng, chỉ có `to`, `id` kèm tham số sai → 400, ngày 1999-12-31 / 2100-01-01 → 400, `reason` khoảng trắng / xuống dòng / ký tự ẩn / 4 / 301 ký tự sau NFC, `week`)
+- [x] BE-5 `adminBookings.view.ts` (`vnDateRange`, `rangeDays`, `weekStartOf`, `weekRange`, `customerSearch`, `toAdminBookingItem`, `toAdminBookingDetail`) + unit test chạy `TZ=America/New_York`; export `loadCheckerNames` từ `staff.service`
+- [x] BE-6 `GET /api/admin/bookings` + 3 router + mount `app.ts` + test tích hợp (từng bộ lọc, ưu tiên `id` > `recurringId` > ngày, `+84…` / `84xxxxxxxxx` → `0…`, `8412` giữ nguyên, `%` / `_` được thoát, chữ không dấu khớp có dấu, trang vượt → rỗng, sắp tăng / giảm cùng giờ theo id, danh sách khoá, ≤ 8 câu SQL, EXPLAIN không `ALL`, 401 / 403 STAFF / CUSTOMER)
+- [x] BE-7 `GET /api/admin/bookings/:id` + test (lịch sử, id mồ côi, khối chuỗi + số buổi huỷ được, email có mặt, không id người)
+- [x] BE-8 `POST /bookings/:id/cancel` + `POST /recurring-bookings/:id/cancel` + test (mọi mã lỗi với `now` giả, huỷ < 24 giờ được, cụm ngừng vẫn huỷ, hạn mức 10 đơn / 3 chuỗi trả lại, log một `UPDATE` theo PK)
+- [x] BE-9 `GET /api/admin/calendar` + test (tuần Thứ Hai, `week` giữa tuần → lùi, biên Chủ Nhật 23:59:59.999 / Thứ Hai 00:00 VN, sân ngừng có / không đơn, `24:00`, `totalAmount` Decimal, 404 cụm, ≤ 7 câu)
+- [x] BE-10 `GET /api/me/bookings` thêm `cancelledBy`, `cancelReason` (chỉ khi ADMIN) + sửa test danh sách khoá
+- [x] BE-11 `adminBookings.concurrency.int.test.ts` 5 ca (2.9) + mutation test bằng tay (bỏ điều kiện `status` / `start_at` khỏi `WHERE` → test phải đỏ); ghi kết quả vào mục 2.10 (mới)
+- [x] BE-12 Postman thư mục "Admin – Đơn đặt sân" (đăng nhập admin, danh sách mặc định / lọc / theo mã, chi tiết, huỷ, huỷ lại 409, huỷ chuỗi, lịch tuần, khách 403) + `docs/api/README.md`; seed (mục 3)
+- [x] BE-13 `npm run lint`, `npm run typecheck`, `npm test` toàn bộ API
 
 ### Frontend
 - [ ] FE-1 `types.ts`, `api.ts` (5 hook), `errors.ts`, `lib/validation/admin-bookings.ts` + test
