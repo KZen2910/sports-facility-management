@@ -342,6 +342,12 @@ Commit `7d28579`, `ef6c38e`, `504adc0`, `856be79`. Web: lint, typecheck, test (8
 - Test component dùng `fetch` giả (như các chức năng trước), không dùng MSW (dự án chưa cài).
 - Ngoài phạm vi chức năng: `booking-page.test.tsx` (bước 5) nâng thời gian chờ `waitFor` lên 5 giây – test này hết 1 giây mặc định khi cả bộ test chạy song song (lỗi thời gian có sẵn, lộ ra khi thêm 8 file test jsdom).
 
+**Sửa theo code review (2026-11-23):**
+- Ô ngoài giờ mở cửa **không** còn `title` (ô `aria-hidden`); chú thích chỉ ở dưới lưới. Cột sân là `section` **không** đặt tên (bỏ `aria-labelledby`) để không thành 6 landmark region; điều hướng bằng `h2` tên sân.
+- `aria-live="polite"` chỉ đặt trên dòng tóm tắt "x đơn · Đã nhận sân x/y" (không bỏ hẳn: toast chỉ báo check-in của chính mình, còn dòng này đổi cả khi người khác check-in qua polling). "Cập nhật lúc HH:mm" đổi mỗi 60 giây nên nằm ngoài vùng live.
+- `staff-schedule-page.tsx` tách 2 hook: `useVenueSelection(param)` (chọn cụm, cụm bị từ chối, toast, `router.replace`, `onVenueNotFound`, `isRejected`) và `useBookingSheet(schedule, slug)` (bảng chi tiết + hộp check-in); component chỉ ghép UI, hành vi giữ nguyên, có unit test riêng cho từng hook.
+- Việc refactor sau (không làm trong PR này): chuyển `useAuthRedirect`, `useServerNow` đang import từ `features/my-bookings` sang `web/src/hooks` hoặc `web/src/lib` vì đã dùng chung nhiều chức năng.
+
 ## 3. Database
 
 Migration `booking_checkin` (Prisma sinh được, kiểm SQL trước khi chạy):
