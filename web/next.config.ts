@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import { assertSiteUrl, parseDevOrigins, resolveApiUrl } from "./src/lib/env-config";
+import { securityHeaders } from "./src/lib/security-headers";
 
 // Địa chỉ API chỉ dùng ở server (rewrites, server component); trình duyệt không thấy biến này.
 // Kiểm tra lúc build và lúc `next start` (Next nạp lại file này): production có INTERNAL_API_KEY thì
@@ -39,6 +40,10 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  // Header theo đường dẫn (T-1 admin-bookings: Referrer-Policy same-origin cho /admin).
+  async headers() {
+    return securityHeaders();
   },
   // ADR-0002: trình duyệt gọi /api/... cùng domain với web, Next chuyển tiếp sang API.
   // Cookie phiên là cookie bên thứ nhất nên SameSite=Lax chạy được trên mọi trình duyệt.

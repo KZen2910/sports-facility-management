@@ -1,0 +1,17 @@
+import { describe, expect, it } from "vitest";
+import nextConfig from "../../next.config";
+import { securityHeaders } from "./security-headers";
+
+// admin-bookings T-1: Referrer-Policy same-origin cho khu Quản lý.
+
+describe("securityHeaders", () => {
+  it("/admin/:path* có Referrer-Policy: same-origin", () => {
+    const rule = securityHeaders().find((r) => r.source === "/admin/:path*");
+    expect(rule?.headers).toContainEqual({ key: "Referrer-Policy", value: "same-origin" });
+  });
+
+  it("next.config.ts trả đúng danh sách này trong headers()", async () => {
+    expect(nextConfig.headers).toBeTypeOf("function");
+    expect(await nextConfig.headers?.()).toEqual(securityHeaders());
+  });
+});
