@@ -6,6 +6,8 @@ import {
   formatDateString,
   formatDayMonthString,
   formatDuration,
+  formatPhone,
+  phoneHref,
   formatRangeFrom,
   formatRecurrence,
   formatSessionDates,
@@ -265,5 +267,31 @@ describe("formatWeekday, formatRecurrence", () => {
 
   it("thứ sai → —", () => {
     expect(formatWeekday(7)).toBe(EMPTY_VALUE);
+  });
+});
+
+// staff-schedule TC-083 (BR-04, Q-QA-07): số điện thoại khách cho nhân viên
+describe("formatPhone / phoneHref", () => {
+  it("10 chữ số bắt đầu 0 → nhóm 4-3-3; tel: bỏ khoảng trắng", () => {
+    expect(formatPhone("0901234567")).toBe("0901 234 567");
+    expect(phoneHref("0901234567")).toBe("tel:0901234567");
+    expect(phoneHref(formatPhone("0901234567"))).toBe("tel:0901234567");
+  });
+
+  it("dạng khác giữ nguyên văn, không ném lỗi", () => {
+    expect(formatPhone("+84901234567")).toBe("+84901234567");
+    expect(formatPhone("12345")).toBe("12345");
+    expect(formatPhone("090123456")).toBe("090123456");
+    expect(formatPhone("09012345678")).toBe("09012345678");
+    expect(phoneHref("+84 901 234 567")).toBe("tel:+84901234567");
+    expect(phoneHref("12345")).toBe("tel:12345");
+  });
+});
+
+describe("formatWeekdayDate với dấu ngăn cách (tiêu đề lịch nhân viên)", () => {
+  it('", " → "Thứ Năm, 19/11/2026"; mặc định giữ khoảng trắng', () => {
+    expect(formatWeekdayDate("2026-11-19", ", ")).toBe("Thứ Năm, 19/11/2026");
+    expect(formatWeekdayDate("2026-11-22", ", ")).toBe("Chủ nhật, 22/11/2026");
+    expect(formatWeekdayDate("2026-11-19")).toBe("Thứ Năm 19/11/2026");
   });
 });
