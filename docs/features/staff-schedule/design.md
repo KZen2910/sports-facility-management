@@ -110,7 +110,7 @@ summarize(bookings): { total; checkedIn }                     // BR-11: total = 
     "meta": { "serverTime": "2026-11-19T10:45:00.000Z" } }
   ```
   - `customer.phone`: `null` khi khách chưa có số (AC-03.2). Không có `userId`, `email`, `recurringId`, `cancelledAt` (test so **danh sách khoá** của item).
-  - `recurring`: `null` với đơn một lần `[Q16]`. `checkedInBy`: `{ id, name }` hoặc `null`.
+  - `recurring`: `null` với đơn một lần `[Q16]`. `checkedInBy`: `{ name }` hoặc `null` (chỉ tên, **không** id tài khoản – review bảo mật T3).
   - `checkIn` luôn có (cả đơn đã check-in – web chỉ dùng khi `CONFIRMED`). Web quyết định nút bằng `checkIn` + `serverTime` (gợi ý); máy chủ quyết định khi `POST` (BR-05).
 - **Lỗi:** 400 slug sai dạng, 401, 403 (CUSTOMER), 404 `VENUE_NOT_FOUND`.
 
@@ -312,6 +312,9 @@ Phụ thuộc một chiều: `staff` → `bookings` / `browse` (byCourtOrder) �
 - Seed: đơn "hôm nay" cũ của venue-browse (khach2, Sao Mai Sân 1, mốc 30 phút sau now + 2 giờ) thường trùng đơn "chưa tới giờ" `t0 + 120'` của lịch nhân viên nên bị bỏ ("Bỏ đơn hôm nay: trùng giờ đơn khác"); lưới công khai vẫn có ô "Đã đặt" hôm nay nhờ đơn lịch nhân viên.
 
 **Hồi quy huỷ đơn (bước 6, 7):** không sửa `cancelBooking` / `cancelRecurring`; TC-045 (khách huỷ đơn `CHECKED_IN` → `422 BOOKING_NOT_CANCELLABLE`), TC-046 (huỷ chuỗi bỏ buổi đã check-in, `cancelledCount 3`) và toàn bộ test cũ (`me.bookings`, `recurring.cancel`, …) pass.
+
+**Sửa theo review (2026-11-23):**
+- T3 (bảo mật): `checkedInBy` chỉ còn `{ name }`, bỏ `id` (không lộ `users.id` cho nhân viên). Test API kiểm chặt bằng `toEqual`, Postman "Check-in" kiểm `{ name }`, type web `StaffBooking.checkedInBy` đổi theo.
 
 ### 4.6 Kết quả hiện thực FE (2026-11-23)
 

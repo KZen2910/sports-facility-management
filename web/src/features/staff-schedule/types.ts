@@ -27,8 +27,8 @@ export type StaffBooking = {
   /** Cửa sổ check-in: startAt − 30 phút ≤ now < endAt (BR-05). */
   checkIn: { opensAt: string; closesAt: string };
   checkedInAt: string | null;
-  /** null khi chưa check-in hoặc tài khoản người check-in đã xoá (TL-3). */
-  checkedInBy: { id: number; name: string } | null;
+  /** Chỉ tên (API không trả id tài khoản – T3). null khi chưa check-in hoặc tài khoản người check-in đã xoá (TL-3). */
+  checkedInBy: { name: string } | null;
 };
 
 export type StaffCourt = {

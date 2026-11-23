@@ -125,10 +125,14 @@ describe("TC-060: 2 nhân viên check-in cùng đơn (AC-05.4, ca 1)", () => {
       }
       expect(waiting).toBe(2);
       expect(sortedStatuses(rs)).toEqual([200, 409]);
-      const winner = rs.find((r) => r.status === 200)!;
+      // rs giữ thứ tự [NV, NV2]; response chỉ có tên người check-in (T3), không có id
+      const winner = rs.findIndex((r) => r.status === 200);
       const row = await staffRowOf(d.id);
-      expect(row.checkedInById).toBe(winner.body.data.checkedInBy.id);
-      expect(row.checkedInAt?.toISOString()).toBe(winner.body.data.checkedInAt);
+      expect(row.checkedInById).toBe(winner === 0 ? w.NV.user.id : w.NV2.user.id);
+      expect(rs[winner]!.body.data.checkedInBy).toEqual({
+        name: winner === 0 ? "Nhân viên QA" : "Nhân viên QA 2",
+      });
+      expect(row.checkedInAt?.toISOString()).toBe(rs[winner]!.body.data.checkedInAt);
     }
   });
 });

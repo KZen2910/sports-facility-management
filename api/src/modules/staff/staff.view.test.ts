@@ -142,8 +142,8 @@ describe("staff-schedule TC-072: toStaffBookingItem", () => {
       checkedInAt: new Date("2026-11-19T10:52:00.000Z"),
       checkedInById: 7,
     });
+    // T3: chỉ tên, không id tài khoản (toEqual chặt: có thêm khoá `id` là fail)
     expect(toStaffBookingItem(checked, new Map([[7, "Nhân viên QA"]])).checkedInBy).toEqual({
-      id: 7,
       name: "Nhân viên QA",
     });
     const orphan = toStaffBookingItem(checked, new Map());

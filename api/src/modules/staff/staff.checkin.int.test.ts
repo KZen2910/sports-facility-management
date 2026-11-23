@@ -74,9 +74,11 @@ describe("TC-030: thành công lúc 17:45 (AC-04.1, BR-07)", () => {
       id: d.id,
       status: "CHECKED_IN",
       checkedInAt: "2026-11-19T10:45:00.000Z",
-      checkedInBy: { id: w.NV.user.id, name: "Nhân viên QA" },
+      checkedInBy: { name: "Nhân viên QA" },
       customer: { name: "Nguyễn Văn An", phone: "0901234567" },
     });
+    // T3: toMatchObject chỉ so một phần → kiểm chặt không có `id` người check-in
+    expect(res.body.data.checkedInBy).toEqual({ name: "Nhân viên QA" });
     expect(res.body.meta).toEqual({ serverTime: "2026-11-19T10:45:00.000Z" });
 
     const row = await staffRowOf(d.id);
@@ -327,7 +329,7 @@ describe("TC-038, TC-039: Quản lý mọi cụm; sân / cụm ngừng vẫn che
     expect((await staffRowOf(c.id)).checkedInById).toBe(w.QL.user.id);
     const s = await getSchedule(w.QL.cookie, w.C.slug);
     const item = s.body.data.courts[0].bookings.find((b: { id: number }) => b.id === c.id);
-    expect(item.checkedInBy).toEqual({ id: w.QL.user.id, name: "Quản lý QA" });
+    expect(item.checkedInBy).toEqual({ name: "Quản lý QA" });
   });
 
   it("A3 (sân ngừng) và X1 (cụm ngừng) → 200", async () => {

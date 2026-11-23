@@ -113,7 +113,7 @@ describe("TC-089 CheckInDialog", () => {
     const checked = booking({
       status: "CHECKED_IN",
       checkedInAt: "2026-11-19T10:45:00.000Z",
-      checkedInBy: { id: 3, name: "Nhân viên Demo" },
+      checkedInBy: { name: "Nhân viên Demo" },
     });
     fetchMock.mockResolvedValueOnce(json(200, { data: checked, meta: { serverTime: "x" } }));
     fetchMock.mockImplementation(() => new Promise<Response>(() => {})); // refetch lịch treo

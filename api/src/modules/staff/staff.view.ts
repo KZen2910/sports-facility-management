@@ -77,7 +77,8 @@ export type StaffBookingItem = {
   recurring: { index: number; weeks: number } | null;
   checkIn: { opensAt: string; closesAt: string };
   checkedInAt: string | null;
-  checkedInBy: { id: number; name: string } | null;
+  // Chỉ tên người check-in, KHÔNG id tài khoản (review bảo mật T3: không lộ users.id)
+  checkedInBy: { name: string } | null;
 };
 
 // Id người check-in cần tra tên (một câu IN, design 2.3 bước 3)
@@ -111,10 +112,7 @@ export const toStaffBookingItem = (
       : null,
     checkIn: { opensAt: window.opensAt.toISOString(), closesAt: window.closesAt.toISOString() },
     checkedInAt: row.checkedInAt ? row.checkedInAt.toISOString() : null,
-    checkedInBy:
-      row.checkedInById !== null && checkerName !== undefined
-        ? { id: row.checkedInById, name: checkerName }
-        : null,
+    checkedInBy: checkerName !== undefined ? { name: checkerName } : null,
   };
 };
 

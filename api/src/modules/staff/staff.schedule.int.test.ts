@@ -148,7 +148,7 @@ describe("TC-011: không lộ dữ liệu khách (so tập khoá)", () => {
         expect(Object.keys(item["recurring"] as object).sort()).toEqual(["index", "weeks"]);
       }
       if (item["checkedInBy"]) {
-        expect(Object.keys(item["checkedInBy"] as object).sort()).toEqual(["id", "name"]);
+        expect(Object.keys(item["checkedInBy"] as object).sort()).toEqual(["name"]);
       }
     }
     const json = JSON.stringify(res.body);
@@ -389,11 +389,9 @@ describe("TC-019: SĐT rỗng, người check-in (TL-3, TL-9)", () => {
     const byId = new Map(allItems(res.body).map((i) => [i.id, i]));
     expect(byId.get(kp.id)?.["customer"]).toEqual({ name: "Khách không số", phone: null });
     expect(byId.get(byNv2.id)?.["checkedInAt"]).toBe("2026-11-19T10:52:00.000Z");
-    expect(byId.get(byNv2.id)?.["checkedInBy"]).toEqual({
-      id: w.NV2.user.id,
-      name: "Nhân viên QA 2",
-    });
-    expect(byId.get(byQl.id)?.["checkedInBy"]).toEqual({ id: w.QL.user.id, name: "Quản lý QA" });
+    // T3: chỉ tên, không id tài khoản
+    expect(byId.get(byNv2.id)?.["checkedInBy"]).toEqual({ name: "Nhân viên QA 2" });
+    expect(byId.get(byQl.id)?.["checkedInBy"]).toEqual({ name: "Quản lý QA" });
     expect(byId.get(orphan.id)?.["checkedInAt"]).toBe("2026-11-19T02:55:00.000Z");
     expect(byId.get(orphan.id)?.["checkedInBy"]).toBeNull();
     expect(res.body.data.summary).toEqual({ total: 4, checkedIn: 3 });

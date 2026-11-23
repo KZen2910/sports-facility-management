@@ -2389,7 +2389,7 @@
                   "pm.test('Đơn chuyển CHECKED_IN, ghi người check-in', () => {",
                   "  const d = pm.response.json().data;",
                   "  pm.expect(d.status).to.eql('CHECKED_IN');",
-                  "  pm.expect(d.checkedInBy.name).to.eql('Nhân viên Demo');",
+                  "  pm.expect(d.checkedInBy).to.eql({ name: 'Nhân viên Demo' });",
                   "});"
                 ]
               }

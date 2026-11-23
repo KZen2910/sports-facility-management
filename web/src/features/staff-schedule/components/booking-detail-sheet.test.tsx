@@ -60,7 +60,7 @@ describe("TC-089 BookingDetailSheet", () => {
     const checked = booking({
       status: "CHECKED_IN",
       checkedInAt: "2026-11-19T10:52:00.000Z",
-      checkedInBy: { id: 3, name: "Nhân viên QA" },
+      checkedInBy: { name: "Nhân viên QA" },
     });
     const { unmount } = renderSheet(checked, vn("17:55"));
     expect(screen.getByText("Đã nhận sân lúc 17:52 – bởi Nhân viên QA")).toBeTruthy();
