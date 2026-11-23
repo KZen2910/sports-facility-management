@@ -56,6 +56,8 @@ Sau khi chạy `cd api && npm run db:seed`. **Chỉ dùng cho dev / demo**, khô
 
 Mỗi lần chạy seed, **mọi đơn** của `customer@demo.local` bị xoá và tạo lại theo giờ chạy (đơn huỷ được, đơn trong 24 giờ tới, 12 đơn đã qua, đơn đã huỷ), nên khách demo không chạm giới hạn 10 đơn sắp tới và thử được đủ trường hợp của **Đơn của tôi**. **Chạy lại `cd api && npm run db:seed` trước khi nghiệm thu hoặc chạy Postman.** Chi tiết: `docs/api/README.md`.
 
+`staff@demo.local` được gán 3 cụm (Ánh Dương, Sao Mai, Đêm Xanh); lịch **hôm nay** ở `/staff` có đơn mẫu đủ trạng thái (đã check-in, đang diễn ra, trong cửa sổ check-in, chưa tới giờ, định kỳ 2/4, sân ngừng) tính theo **giờ chạy seed**. **Trước khi demo `/staff`, chạy seed trong khung 08:00 – 19:00 giờ VN**; ngoài khung đó một số đơn mẫu bị bỏ (seed in lý do).
+
 ### Deploy bản demo công khai
 
 Ngoài checklist deploy (`docs/features/auth/design.md` mục 2.12): đặt biến `DEMO_READONLY_EMAILS` cho api bằng các email tài khoản thử ở trên (phân tách dấu phẩy). Các tài khoản này vẫn đăng nhập, đặt sân, huỷ đơn được, nhưng **không đổi được mật khẩu và hồ sơ** (API trả `403 DEMO_ACCOUNT_READONLY`), để một người xem không khoá mất tài khoản thử của người khác. Máy dev và môi trường khác để trống biến này. Chạy lại seed sẽ làm mọi phiên cũ của tài khoản demo hết hiệu lực (seed đặt lại mật khẩu).

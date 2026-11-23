@@ -2245,6 +2245,364 @@
       ]
     },
     {
+      "name": "Nhân viên – Lịch sân",
+      "description": "Lịch sân hôm nay và check-in (staff-schedule, bước 8). Chạy ngay sau `npm run db:seed` (trong 08:00 – 19:00 giờ VN để có đơn trong cửa sổ check-in; ngoài khung đó request check-in được bỏ qua kèm ghi chú).",
+      "item": [
+        {
+          "name": "Đăng nhập nhân viên",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "staff@demo.local được gán 3 cụm: Ánh Dương, Sao Mai, Đêm Xanh (seed, TL-4).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách cụm được gán",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/venues",
+            "description": "Cụm hiện trong ô chọn, A→Z (Intl.Collator vi). STAFF theo staff_venues, ADMIN mọi cụm; cụm ngừng chỉ hiện khi hôm nay còn đơn chưa huỷ. Mảng rỗng = chưa được gán."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('3 cụm của staff demo, A→Z', () => {",
+                  "  const names = pm.response.json().data.map((v) => v.name);",
+                  "  pm.expect(names).to.eql(['CLB Pickleball Sao Mai', 'Sân cầu lông Đêm Xanh', 'Sân thể thao Ánh Dương']);",
+                  "});",
+                  "pm.test('Có meta.serverTime', () => {",
+                  "  pm.expect(pm.response.json().meta.serverTime).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lịch hôm nay – Sao Mai → lưu staffBookingId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/venues/clb-pickleball-sao-mai/schedule",
+            "description": "Lịch hôm nay (giờ VN): sân con × đơn chưa huỷ, họ tên + số điện thoại khách (không email), nhãn định kỳ k/n, cửa sổ check-in, tóm tắt. Lưu id một đơn CONFIRMED có checkIn.opensAt ≤ serverTime < closesAt để check-in."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "const now = Date.parse(body.meta.serverTime);",
+                  "const open = body.data.courts",
+                  "  .flatMap((c) => c.bookings)",
+                  "  .find((b) => b.status === 'CONFIRMED' && Date.parse(b.checkIn.opensAt) <= now && now < Date.parse(b.checkIn.closesAt));",
+                  "pm.collectionVariables.set('staffBookingId', open ? String(open.id) : '');",
+                  "if (!open) console.log('Không có đơn trong cửa sổ check-in: các request check-in sẽ bị bỏ qua');",
+                  "pm.test('Không lộ email khách', () => {",
+                  "  pm.expect(pm.response.text()).to.not.include('@demo.local');",
+                  "});",
+                  "pm.test('Có tóm tắt x/y', () => {",
+                  "  pm.expect(body.data.summary).to.have.keys('total', 'checkedIn');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check-in",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/staff/bookings/{{staffBookingId}}/check-in",
+            "description": "Không có body; người check-in là tài khoản đang đăng nhập. Chỉ khi đơn CONFIRMED và startAt − 30 phút ≤ bây giờ < endAt."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('staffBookingId')) {",
+                  "  console.log('Bỏ qua: lịch Sao Mai không có đơn CONFIRMED trong cửa sổ check-in (chạy lại npm run db:seed trong 08:00 – 19:00 giờ VN)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Đơn chuyển CHECKED_IN, ghi người check-in', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.status).to.eql('CHECKED_IN');",
+                  "  pm.expect(d.checkedInBy.name).to.eql('Nhân viên Demo');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check-in lại → 409 BOOKING_ALREADY_CHECKED_IN",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/staff/bookings/{{staffBookingId}}/check-in",
+            "description": "Bấm 2 lần / 2 nhân viên cùng check-in: bên sau nhận 409."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('staffBookingId')) {",
+                  "  console.log('Bỏ qua: lịch Sao Mai không có đơn CONFIRMED trong cửa sổ check-in (chạy lại npm run db:seed trong 08:00 – 19:00 giờ VN)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BOOKING_ALREADY_CHECKED_IN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BOOKING_ALREADY_CHECKED_IN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lịch cụm không được gán → 404 VENUE_NOT_FOUND",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/venues/nha-thi-dau-binh-minh/schedule",
+            "description": "Cụm không được gán trả 404 giống cụm không tồn tại (không tiết lộ cụm có tồn tại)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = VENUE_NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('VENUE_NOT_FOUND');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check-in mã sai → 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/staff/bookings/abc/check-in",
+            "description": "Mã đơn phải là số nguyên dương."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check-in đơn không tồn tại → 404 NOT_FOUND",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/staff/bookings/2147483647/check-in",
+            "description": "Đơn không tồn tại hoặc ở cụm không được gán: cùng 404 NOT_FOUND."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập khách",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Khách hàng không vào được API nhân viên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách xem danh sách cụm → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/venues",
+            "description": "Chỉ STAFF, ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách check-in → 403",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/staff/bookings/1/check-in",
+            "description": "Khách (kể cả chủ đơn) không check-in được; vai trò kiểm trước mã đơn."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Admin – Cụm sân / Sân con / Môn",
       "description": "API quản trị (bước 2, docs/features/venues/design.md mục 2). Đăng nhập admin@demo.local (Xác thực → Đăng nhập, sửa email) trước. Chạy theo thứ tự: Thêm môn → Thêm cụm sân → Thêm sân con lưu id vào biến adminSportId / adminVenueId / adminCourtId của collection. Không có route xoá (BR-07): chỉ ngừng hoạt động / mở lại.",
       "item": [
@@ -3040,6 +3398,10 @@
     },
     {
       "key": "rcVenueLimitCourtId",
+      "value": ""
+    },
+    {
+      "key": "staffBookingId",
       "value": ""
     }
   ]
