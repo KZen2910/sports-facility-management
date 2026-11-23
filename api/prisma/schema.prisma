@@ -157,6 +157,11 @@ model Booking {
   // ghi cột khoá ngoại sẽ xin khoá S trên users trong lúc giữ khoá X dòng bookings.
   checkedInAt   DateTime?     @map("checked_in_at")
   checkedInById Int?          @map("checked_in_by_id")
+  // admin-bookings BR-06, Q17: lý do Quản lý huỷ hộ (đã chuẩn hoá, một dòng) và id Quản lý huỷ.
+  // Khách tự huỷ: cả hai NULL (TL-8). cancelledById là Int thường, KHÔNG @relation → không khoá
+  // ngoại tới users (ADR-0009 bổ sung 2026-11-23), cùng lý do với checkedInById.
+  cancelReason  String?       @map("cancel_reason") @db.VarChar(300)
+  cancelledById Int?          @map("cancelled_by_id")
   recurring   RecurringBooking? @relation(fields: [recurringId], references: [id])
   recurringId Int?              @map("recurring_id")
   tasks       Task[]
@@ -170,6 +175,9 @@ model Booking {
   // Tìm trùng (đặt một lần, đặt chuỗi, lưới giờ): status trong index để bỏ đơn huỷ ngay trên index (TB-2)
   @@index([courtId, startAt, endAt, status])
   @@index([userId, startAt])
+  // Danh sách đơn của Quản lý (admin-bookings 2.3, TL-5): lọc ngày mọi cụm + ORDER BY start_at, id.
+  // Huỷ / check-in không đổi start_at nên không chạm index này.
+  @@index([startAt])
   @@map("bookings")
 }
 
