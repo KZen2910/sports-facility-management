@@ -77,7 +77,7 @@
 | TC-036 | BR-05 (cụm / sân ngừng vẫn huỷ được) | QL huỷ đơn tương lai ở A3 (sân ngừng) và X1 (cụm ngừng) | `200` cả hai | Tự động API – `adminBookings.cancel.int.test.ts` | Pass |
 | TC-037 | AC-03.1, BR-11 (**bắt buộc**, khung giờ trống lại) | `now` N0. KB có đơn A1 25/11 18:00–19:00. `GET /api/venues/<slug A>/availability?date=2026-11-25` → ô 18:00 A1 `BOOKED`; QL huỷ hộ; gọi lại availability; KA gửi B A1 25/11 18:00–19:00 | Sau huỷ: ô `18:00`, `18:30` A1 không còn `BOOKED`; KA `201` | Tự động API – `adminBookings.cancel.int.test.ts` | Pass |
 | TC-038 | AC-03.6, BR-11 (**bắt buộc**, hạn mức 10 đơn trả lại ngay) | KA có đúng 10 đơn sắp tới (đơn một lần). KA gửi B đơn thứ 11 → `422 BOOKING_LIMIT_REACHED`; QL huỷ hộ 1 đơn của KA; KA gửi lại B | Lần đầu `422 BOOKING_LIMIT_REACHED`; sau huỷ hộ: `201` | Tự động API – `adminBookings.cancel.int.test.ts` | Pass |
-| TC-039 | Q18, TL-14 (Quản lý demo được huỷ) | Dựng app với `DEMO_READONLY_EMAILS` chứa email QL; QL gửi AC, AR | `200` cả hai (không `403 DEMO_ACCOUNT_READONLY`) | Tự động API – `adminBookings.cancel.int.test.ts` | Pass |
+| TC-039 | Q18, TL-14 – **thay một phần bởi TB-1** (2026-11-24) | Dựng app với `DEMO_READONLY_EMAILS` chứa email QL; QL gửi AC, AR cho đơn / chuỗi của khách **không phải** tài khoản seed | `PATCH /api/me` → `403` (guard bật); AC, AR → `403 DEMO_ACCOUNT_READONLY` "Tài khoản demo không được huỷ đơn này", đơn / chuỗi không đổi (ca tài khoản seed → `200` ở TC-153) | Tự động API – `adminBookings.cancel.int.test.ts` | Pass |
 
 ### 4. Huỷ phần còn lại của chuỗi `POST /api/admin/recurring-bookings/:id/cancel` (US-04, BR-09, design 2.6)
 
@@ -203,6 +203,20 @@ Thư mục **Quản lý – Đơn đặt sân** trong `docs/api/sports-facility.
 | TC-140 | US-01..US-05 | Đăng nhập `admin@demo.local`: **Danh sách mặc định** (`200`, lưu id đơn `cancellable` từ chi tiết) → **Lọc** (`status`, `venueId`, `q`) → **Theo mã** (`?id=`) → **Chi tiết** → **Huỷ hộ** (`200`) → **Huỷ lại** (`409 BOOKING_ALREADY_CANCELLED`) → **Huỷ lý do ngắn** (`400`) → **Huỷ chuỗi** (chuỗi khach2, `200`) → huỷ chuỗi lại (`422 NOTHING_TO_CANCEL`) → **Lịch tuần** (`200`) → lịch `week` sai (`400`). Đăng nhập `customer@demo.local`: Danh sách (`403`), Huỷ hộ (`403`) | Mỗi request đúng mã / câu, `no-store`; id lấy động từ response (không cố định id / ngày); không có đơn huỷ được → bỏ qua request huỷ kèm ghi chú, không lỗi giả; newman 0 lỗi | Thủ công | Pass (newman 20 request, 42 assertion, 0 lỗi; chuỗi khach2 tạo tạm) |
 | TC-141 | Demo nghiệm thu | Chạy seed ngay trước demo. Trên điện thoại thật (hoặc 375 px): `admin@demo.local` → `/admin/bookings` → lọc theo khách → mở chi tiết → huỷ hộ có lý do → `/admin/calendar` xem tuần, đổi ngày → đăng nhập `customer@demo.local` xem "Đơn của tôi" tab "Đã huỷ" | Làm được từ đầu đến cuối không lỗi; chữ tiếng Việt, giờ VN; khách thấy lý do | Thủ công | Thủ công – chờ nghiệm thu |
 
+### 15. Sửa sau review bảo mật và QA (C-1, TB-1, T-3, BUG-02, BUG-03 – 2026-11-24)
+
+Người xem demo = email trong `DEMO_READONLY_EMAILS`; tài khoản seed = danh sách cố định `SEED_ACCOUNT_EMAILS` (`api/src/lib/seedAccounts.ts`). Test API thay hai danh sách bằng email ngẫu nhiên của lần chạy (`vi.mock`).
+
+| Mã | Tiêu chí | Bước thực hiện | Kết quả mong đợi | Tự động? (file test) | Kết quả |
+| --- | --- | --- | --- | --- | --- |
+| TC-150 | C-1 (danh sách, chi tiết) | QL demo `GET` danh sách tuần có đơn của KA (khách thật) và của khách seed; mở chi tiết cả hai; QL thường gọi lại | KA: `customer { name, phone: "09******67", contactMasked: true }`, chi tiết `email "t***@test.local"`, response không chứa email / SĐT thật; khách seed: đủ, `contactMasked: false`; QL thường: đủ, `contactMasked: false`; `no-store` | Tự động API – `adminBookings.demo.int.test.ts`, `adminBookings.view.test.ts`, `lib/maskContact.test.ts` | Pass |
+| TC-151 | C-1 (tìm `q` không dò được liên hệ) | QL demo tìm `q` = phần trước `@` email KA, `"0901234567"`, `"090123"`, `"Nguyễn Văn An"`, email / SĐT khách seed; QL thường tìm email / SĐT KA | QL demo: email / SĐT KA **không** khớp, họ tên khớp, email / SĐT seed khớp; QL thường khớp như cũ | Tự động API – `adminBookings.demo.int.test.ts` | Pass |
+| TC-152 | C-1 (lịch tuần, lịch nhân viên) | QL demo `GET /api/admin/calendar`; nhân viên demo (được gán cụm) `GET /api/staff/venues/:slug/schedule` có đơn hôm nay của KA | SĐT KA che + `contactMasked: true`; khách seed đủ | Tự động API – `adminBookings.demo.int.test.ts`, `staff.view.test.ts` | Pass |
+| TC-153 | TB-1 (huỷ hộ của QL demo) | QL demo: AC đơn KA; AC đơn khách seed; AC id không tồn tại; AR chuỗi R12 (KB); AR chuỗi khách seed; AR id không tồn tại; QL thường AC đơn KA | `403 DEMO_ACCOUNT_READONLY` "Tài khoản demo không được huỷ đơn này" + đơn / chuỗi không đổi; seed → `200`; không tồn tại → `404` như cũ; AR seed → `200 cancelledCount 3`; QL thường `200` | Tự động API – `adminBookings.demo.int.test.ts` | Pass |
+| TC-154 | TB-1 (rate limit huỷ hộ) | App thu nhỏ, limiter 3: QL gửi AC, AR, AC body sai, 3 lần GET chi tiết; rồi AC, AR; QL2 gửi AC; khách gửi AC 3 lần với limiter 1 | Lượt 4 (AC) và 5 (AR) → `429 TOO_MANY_REQUESTS` `no-store` (chung bộ đếm 2 route, body sai cũng bị đếm, GET không bị đếm); QL2 không bị ảnh hưởng; khách luôn `403` (không tốn lượt). Khoá `admin-cancel:user:<id>` | Tự động API – `adminBookings.rateLimit.int.test.ts` | Pass |
+| TC-155 | BUG-02, T-3 (lý do huỷ) | `reason` chứa U+FFFF, surrogate lẻ (U+D800, U+DC00), U+E000 (dùng riêng), U+0378 (chưa gán), `"abcd"` + 4 × U+0301, `"abcde"` + 295 × U+0301; `"abcd"` + 1 × U+0301; hợp lệ: 3 dấu kết hợp liên tiếp, `❤️` (U+FE0F), keycap `1️⃣`, `🏸` | Ký tự lạ / từ 4 dấu liên tiếp → `400` `reason` "Lý do huỷ chứa ký tự không hợp lệ" (đúng một lỗi), đơn không đổi; `"abcd"` + 1 dấu (hiện 4 chữ) → "Lý do huỷ cần từ 5 đến 300 ký tự"; ca hợp lệ → `200`. Web cùng kết quả (parity TC-106 thêm 8 ca) | Tự động API – `adminBookings.schema.test.ts`, `adminBookings.cancel.int.test.ts`; web – `admin-bookings.parity.test.ts` | Pass |
+| TC-156 | BUG-03 (body không phải object) | AC với body `[]`, `["…"]`, `"…"` (schema) | `400`, `details: [{ field: "reason", message: "Lý do huỷ cần từ 5 đến 300 ký tự" }]` | Tự động API – `adminBookings.schema.test.ts`, `adminBookings.cancel.int.test.ts` | Pass |
+
 ## Tổng hợp
 
 | Nhóm | Số TC | Tự động API | Tự động web | Thủ công |
@@ -221,16 +235,17 @@ Thư mục **Quản lý – Đơn đặt sân** trong `docs/api/sports-facility.
 | 12. Web unit / component | 11 | 0 | 11 | 0 |
 | 13. Giao diện 375 / 1280 + axe | 9 | 0 | 0 | 9 |
 | 14. Postman, nghiệm thu | 2 | 0 | 0 | 2 |
-| **Tổng** | **94** | **69** | **12** | **13** |
+| 15. Sửa sau review (C-1, TB-1, BUG-02, BUG-03) | 7 | 7 | 0 | 0 |
+| **Tổng** | **101** | **76** | **12** | **13** |
 
 Theo loại (mỗi TC tính một lần theo mục đích chính):
 
 | Loại | Số TC | Mã |
 | --- | --- | --- |
 | Thành công | 17 | 001, 003, 004, 006, 007, 020, 021, 023, 030, 040, 044, 050, 087, 121, 122, 124, 125 |
-| Lỗi / dữ liệu sai | 15 | 009, 010, 011, 025, 032, 033, 034, 035, 042, 053, 054, 105, 106, 109, 123 |
+| Lỗi / dữ liệu sai | 17 | 009, 010, 011, 025, 032, 033, 034, 035, 042, 053, 054, 105, 106, 109, 123, 155, 156 |
 | Biên | 24 | 008, 012, 013, 014, 015, 022, 024, 031, 036, 041, 051, 052, 055, 056, 080..084, 100..104 |
-| Bảo mật / quyền | 12 | 002, 005, 039, 060, 061, 062, 063, 090, 091, 092, 107, 120 |
+| Bảo mật / quyền | 17 | 002, 005, 039, 060, 061, 062, 063, 090, 091, 092, 107, 120, 150..154 |
 | Nghiệp vụ liên chức năng (khung trống, hạn mức) | 3 | 037, 038, 043 |
 | Đồng thời + khoá + mutation | 15 | 065..073, 075..079, 085 |
 | Giao diện, seed, Postman, nghiệm thu | 8 | 086, 108, 110, 126, 127, 128, 140, 141 |
@@ -260,6 +275,7 @@ Q-QA-01..08: **đã chốt theo đề xuất** (chủ dự án, 2026-11-23); BA 
 - **File liên quan:** `web/src/features/admin-bookings/components/booking-detail-sheet.tsx` (`CancelBookingDialog` / `CancelSeriesDialog` render cạnh `<Sheet>`, không nằm trong `SheetContent`), `cancel-reason-dialog.tsx`. Gợi ý: chặn Esc của `SheetContent` (`onEscapeKeyDown` → `preventDefault`) khi `cancelOpen` / `seriesOpen`, hoặc đặt hộp vào trong `SheetContent`; thêm test component "Esc ngay sau khi mở hộp chỉ đóng hộp".
 
 ### BUG-02 – Lý do huỷ nhận ký tự không hiển thị được, lưu khác với dữ liệu đã kiểm (Thấp)
+- **Trạng thái:** Đã sửa 2026-11-24 (commit `74a80a0`) – chặn `\p{C}` (Cc, Cf, Cs, Co, Cn) và từ 4 dấu kết hợp liên tiếp; tối thiểu 5 không tính dấu kết hợp; web cùng logic. Kiểm lại: TC-155.
 - **TC:** ngoài bảng (mở rộng TC-034, BR-06, TL-7)
 - **Bước tái hiện:** `POST /api/admin/bookings/:id/cancel` (Quản lý) với body JSON `{"reason":"Sân 1 \uffffhỏng"}` (noncharacter U+FFFF); `{"reason":"abcde\ud800"}` (surrogate lẻ); `{"reason":"abcd\u0301\u0301\u0301\u0301"}` (4 dấu kết hợp chồng lên "d").
 - **Mong đợi:** `400` `reason` "Lý do huỷ chứa ký tự không hợp lệ" như với `\u0000`, ZWSP, RLO, U+00AD; lý do lưu đúng như đã kiểm.
@@ -268,6 +284,7 @@ Q-QA-01..08: **đã chốt theo đề xuất** (chủ dự án, 2026-11-23); BA 
 - **File liên quan:** `api/src/modules/admin-bookings/adminBookings.schema.ts` dòng 126 `INVISIBLE_OR_CONTROL = /[\p{Cc}\p{Cf}]/u` – nên thêm `\p{Cs}\p{Co}\p{Cn}` (và cân nhắc giới hạn số dấu kết hợp liên tiếp); `web/src/lib/validation/admin-bookings.ts` chép cùng logic (parity TC-106).
 
 ### BUG-03 – Body huỷ là mảng JSON trả `details.field` rỗng (Thấp)
+- **Trạng thái:** Đã sửa 2026-11-24 (commit `74a80a0`) – body không phải object coi như `{}`. Kiểm lại: TC-156.
 - **TC:** ngoài bảng (TC-034, TL-17)
 - **Bước tái hiện:** `POST /api/admin/bookings/:id/cancel` với `Content-Type: application/json`, body `[]`.
 - **Mong đợi:** `400 BAD_REQUEST`, `details: [{ field: "reason", message: "Lý do huỷ cần từ 5 đến 300 ký tự" }]` (như body rỗng / `text/plain`).

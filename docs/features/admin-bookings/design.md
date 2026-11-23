@@ -13,7 +13,7 @@ Module API mới `admin-bookings` gồm 3 router (mỗi router `noStore` → `re
 
 ## 2. API
 
-Quy ước chung (như các module trước): tiền là **chuỗi Decimal** (`"450000"`); thời điểm ISO UTC; ngày `yyyy-MM-dd` **giờ VN**; giờ `HH:mm` giờ VN (`24:00` giữ nguyên, ADR-0004). Vai trò kiểm **trước** `validate` (không lộ schema). Người huỷ **luôn** là `req.user.id`; body chỉ nhận `reason` (BR-02). `noStore` cho mọi response (có số điện thoại, email khách). Rate limit: chỉ giới hạn chung 300 / 15 phút / IP (BR-14).
+Quy ước chung (như các module trước): tiền là **chuỗi Decimal** (`"450000"`); thời điểm ISO UTC; ngày `yyyy-MM-dd` **giờ VN**; giờ `HH:mm` giờ VN (`24:00` giữ nguyên, ADR-0004). Vai trò kiểm **trước** `validate` (không lộ schema). Người huỷ **luôn** là `req.user.id`; body chỉ nhận `reason` (BR-02). `noStore` cho mọi response (có số điện thoại, email khách). Rate limit: giới hạn chung 300 / 15 phút / IP (BR-14), cộng 30 lần / 15 phút / tài khoản cho 2 route huỷ hộ (TB-1, mục 2.11). Người xem là tài khoản demo: che liên hệ khách thật, chỉ huỷ hộ đơn của tài khoản seed (C-1, TB-1, mục 2.11).
 
 | Method | Đường dẫn | Quyền | Mô tả | User story |
 | --- | --- | --- | --- | --- |
@@ -303,6 +303,39 @@ Test bắt buộc ngoài test đơn vị / tích hợp từng route (danh sách 
 - Postman: thư mục tên **"Quản lý – Đơn đặt sân"** (theo yêu cầu điều phối; BE-12 / TC-140 ghi "Admin – Đơn đặt sân" – lệnh newman dùng `--folder "Quản lý – Đơn đặt sân"`). Chưa chạy newman trên máy (TC-140 thủ công).
 - Seed: dùng chuỗi 4 tuần sẵn có của `khach2` (staff-schedule) cho demo huỷ chuỗi – chỉ được tạo khi seed chạy trong 08:00 – 19:00 giờ VN (ngoài khung, chuỗi bị bỏ và Postman bỏ qua 3 request chuỗi kèm ghi chú).
 
+### 2.11 Sửa sau review bảo mật và QA (2026-11-24)
+
+Chủ dự án duyệt phương án PM ngày 2026-11-23 (progress.md "Quyết định sau review"). **Thay một phần Q18 / TL-14**: tài khoản Quản lý demo vẫn dùng được mọi màn hình, nhưng không thấy liên hệ và không huỷ được đơn của khách thật.
+
+**Định nghĩa**
+- *Người xem demo*: email trong `DEMO_READONLY_EMAILS` (đã có từ my-account M1). Biến rỗng (máy dev, test, bản không công khai) → không che, không chặn, **không thêm câu SQL nào**.
+- *Tài khoản seed*: **danh sách cố định** `SEED_ACCOUNT_EMAILS` (`api/src/lib/seedAccounts.ts`: `admin@`, `staff@`, `customer@`, `khach2@demo.local`). Không chọn "email đuôi `@demo.local`" vì đăng ký không chặn đuôi đó – ai cũng tạo được `x@demo.local` và được coi là dữ liệu mẫu. Bốn email đã tồn tại sau khi seed (email unique) nên không ai chiếm được. `prisma/seed.ts` tự kiểm mọi tài khoản nó tạo đều có trong danh sách.
+- `lib/demoViewer.ts` `loadDemoViewer(viewerId)`: **một câu** `users WHERE id = viewer OR email IN (seed)` → `{ isDemo, seedUserIds }`; `hidesContactOf(viewer, userId)` = `isDemo && userId ∉ seedUserIds`.
+
+**C-1 – che liên hệ** (`GET /api/admin/bookings`, `/:id`, `/api/admin/calendar`, và cả `/api/staff/venues/:slug/schedule`, `POST /api/staff/bookings/:id/check-in` của bước 8 – cùng hàm, gọn nên làm luôn)
+- `maskEmail`: giữ ký tự đầu + tên miền: `nguyen.an@gmail.com` → `n***@gmail.com`. `maskPhone`: giữ 2 số đầu, 2 số cuối, che phần giữa theo độ dài: `0901234512` → `09******12`; < 6 ký tự → che hết; `null` giữ `null`. Họ tên **không** che (đối chiếu đơn cần tên; tên một mình ít nhạy cảm hơn liên hệ).
+- **Shape mới cho web** – `customer` LUÔN có `contactMasked: boolean`:
+  - danh sách, lịch tuần, lịch nhân viên (`StaffBookingItem`): `customer: { name, phone, contactMasked }`;
+  - chi tiết: `customer: { name, phone, email, contactMasked }`.
+  - `contactMasked: true` → `phone` / `email` là chuỗi **đã che** chỉ để hiển thị: web **không** tạo link `tel:` / `mailto:`, không định dạng lại SĐT (`formatPhone` sẽ làm hỏng chuỗi có `*`), nên hiện kèm chú thích "Đã ẩn trên bản demo".
+- `select` đọc thêm `bookings.user_id` (chỉ để so với `seedUserIds`, **không** trả về client). Không đọc thêm email ở danh sách / lịch (TL-13 giữ nguyên).
+- **Tìm `q` của người xem demo**: họ tên khớp mọi khách; email / SĐT **chỉ** khớp tài khoản seed (`user: { OR: [name, { id IN seed, OR: [email, phone] }] }`). Lý do: nếu email / SĐT khách thật vẫn khớp, gõ dần từng ký tự rồi xem đơn nào còn lại là dò ra liên hệ đã che; họ tên vốn hiện đủ nên tìm theo tên không lộ thêm gì. Vẫn tìm được "khach2" (email seed) để demo bộ lọc.
+
+**TB-1 – huỷ hộ của Quản lý demo**
+- `cancelAsAdmin` / `cancelSeriesAsAdmin`: người huỷ là demo → đọc `user_id` của đơn / chuỗi theo khoá chính (đọc thường, chủ đơn không đổi được) → không phải tài khoản seed → **403 `DEMO_ACCOUNT_READONLY`** "Tài khoản demo không được huỷ đơn này" (dùng lại mã của my-account M1; `demoAccountReadonly(message)` chuyển sang `lib/errors.ts`). Không tồn tại → bỏ qua, lõi huỷ trả `404` như cũ. Người huỷ không phải demo → không thêm câu SQL (TC-076 giữ đúng "một câu UPDATE").
+- Thứ tự lỗi: `400` (validate) → `404` → `403 DEMO_ACCOUNT_READONLY` → `409` / `422`.
+- **Rate limit riêng** (`adminBookings.rateLimit.ts`): 30 lần / 15 phút / **tài khoản**, khoá `admin-cancel:user:<id>`, **một bộ đếm chung** cho 2 route huỷ (một đơn + chuỗi), gắn sau `requireRole(ADMIN)` (khách / nhân viên bị 403 trước, không tốn lượt của ai), trước `validate` (body sai cũng bị đếm); đếm mọi kết quả. Vượt → `429 TOO_MANY_REQUESTS` "Bạn huỷ đơn quá nhiều lần, vui lòng thử lại sau 15 phút". Router dựng qua `createAdminBookingRouters({ cancelLimiter })` để test 429.
+
+**Lý do huỷ (BUG-02, review T-3, BUG-03)** – áp ở `reasonSchema` API và `web/src/lib/validation/admin-bookings.ts` (parity TC-106):
+1. `normalizeReason` rồi 5..300 theo `.length` (như cũ) → "Lý do huỷ cần từ 5 đến 300 ký tự".
+2. `/\p{C}|\p{M}{4,}/u` → "Lý do huỷ chứa ký tự không hợp lệ": `\p{C}` = Cc, Cf (như cũ) **+ Cs** (surrogate lẻ – MySQL lưu thành U+FFFD, khác chuỗi đã kiểm), **Co** (vùng dùng riêng), **Cn** (chưa gán, noncharacter U+FFFF); từ 4 dấu kết hợp liên tiếp ("Zalgo"). Sau NFC tiếng Việt không còn dấu kết hợp; emoji có tối đa 2 (U+FE0F + U+20E3) nên mức 4 an toàn. Lưu ý: `\p{Cn}` theo bảng Unicode của engine JS – ký tự mới hơn bản Unicode của Node / trình duyệt bị coi là "chưa gán" (chấp nhận).
+3. **Quyết định**: mức tối thiểu 5 đếm theo `.length` **không tính dấu kết hợp** (`"abcd"` + 1 dấu có `.length` 5 nhưng chỉ hiện 4 chữ → lỗi độ dài). Mức tối đa 300 vẫn đếm cả dấu (khớp `VARCHAR(300)` và bộ đếm "n/300").
+- BUG-03: `cancelBodySchema` coi mọi body không phải object (kể cả `[]`) là `{}` → `details.field = "reason"`.
+
+**Refactor theo code review**: `collapseText` (NFC + trim + gộp khoảng trắng) thay hai hàm trùng `normalizeSearch` / `normalizeReason` (giữ hai tên làm bí danh, api `lib/zodText.ts` và web); `loadUserNames(ids)` vào `api/src/lib/userNames.ts`, dùng chung cho staff và admin-bookings – `adminCalendar.service` không còn import `staff.service`.
+
+**Chưa làm ở đợt này (ngoài phạm vi API)**: web chưa dùng `contactMasked` (bỏ link `tel:` / `mailto:`, không `formatPhone` chuỗi đã che) và chưa có câu cho `403 DEMO_ACCOUNT_READONLY` / `429` trong hộp huỷ (hiện `403` → `router.refresh()` theo design 4.4) – cần task FE. T-1 (`Referrer-Policy: same-origin` cho `/admin`) thuộc web. requirements.md BR-14 / Q18 cần BA cập nhật theo quyết định này.
+
 ## 3. Database
 
 Migration **`admin_booking_cancel`** (Prisma sinh, kiểm SQL trước khi chạy):
@@ -490,7 +523,7 @@ Màn hình: `web/src/app/admin/bookings/page.tsx`, `web/src/app/admin/calendar/p
 | Đơn kết thúc nửa đêm hiện sai ngày | Đơn không vượt nửa đêm (ADR-0004); lọc theo `startAt`; `endTime = "24:00"` |
 | Tiền | `Decimal` cộng bằng `Prisma.Decimal`, trả chuỗi; web `formatVnd`; ghi rõ "Tạm tính, chưa phải doanh thu" |
 | Danh sách lớn | Phân trang 20 ở API + giao diện; khoảng ≤ 92 ngày; index `start_at`; số câu SQL cố định |
-| Tài khoản Quản lý demo huỷ đơn của nhau trên bản công khai `[Q18]` | Chấp nhận (dữ liệu demo, chạy lại seed); nếu muốn chặn: thêm guard `DEMO_READONLY_EMAILS` vào 2 route `POST` (TL-14) |
+| Tài khoản Quản lý demo huỷ đơn của nhau trên bản công khai `[Q18]` | ~~Chấp nhận~~ **Thay một phần 2026-11-24 (TB-1):** Quản lý demo chỉ huỷ hộ đơn / chuỗi của tài khoản seed (403 với khách thật) + rate limit 30 / 15 phút / tài khoản; người lạ dùng mật khẩu demo công khai không thấy liên hệ khách thật (C-1) – mục 2.11 |
 | Lưới công khai ISR chưa thấy khung trống ngay | Chấp nhận tới hết `revalidate` (ADR-0006, BR-11); trang đặt sân / báo giá vẫn kiểm DB thật |
 
 ## 6. Danh sách task
@@ -542,7 +575,7 @@ Màn hình: `web/src/app/admin/bookings/page.tsx`, `web/src/app/admin/calendar/p
 - [x] **TL-11 – Sắp xếp chỉ "Giờ bắt đầu tăng / giảm"**, chưa làm "Mới đặt nhất" `[Q6]`. Thêm sau chỉ là một giá trị `sort` mới. Đề xuất đồng ý.
 - [x] **TL-12 – Gọi API với `courtId` mà không có `venueId` → 400** (giao diện đã khoá ô "Sân" khi chưa chọn cụm). Đề xuất đồng ý.
 - [x] **TL-13 – Danh sách không trả email khách** (chỉ họ tên, số điện thoại); email ở chi tiết `[Q11]`. Đề xuất đồng ý.
-- [x] **TL-14 – Tài khoản Quản lý demo được huỷ hộ `[Q18]`.** Nếu muốn chặn: dùng lại `createDemoReadonlyGuard` cho 2 route `POST` với câu "Tài khoản demo không được huỷ đơn" (~10 dòng). Đề xuất: được huỷ.
+- [x] **TL-14 – Tài khoản Quản lý demo được huỷ hộ `[Q18]`.** **Thay một phần 2026-11-24** (review bảo mật TB-1, chủ dự án duyệt): chỉ được huỷ hộ đơn / chuỗi của tài khoản seed – mục 2.11. Nội dung gốc: Nếu muốn chặn: dùng lại `createDemoReadonlyGuard` cho 2 route `POST` với câu "Tài khoản demo không được huỷ đơn" (~10 dòng). Đề xuất: được huỷ.
 - [x] **TL-15 – Huỷ chuỗi bỏ qua buổi đang diễn ra**, nên chuỗi còn "đang hoạt động" (giữ hạn mức 3 chuỗi) tới khi buổi đó kết thúc – AC-04.4 hiểu theo nghĩa này. Đề xuất đồng ý.
 - [x] **TL-16 – Ví dụ AC-04.1 lệch số:** "2 buổi đã qua, buổi 24/11, 5 buổi sau, 1 buổi đã huỷ lẻ" là 9 buổi cho chuỗi 8 tuần, và "Sẽ huỷ 6 buổi (24/11 – 29/12)" chỉ đúng khi không buổi nào trong 6 buổi đó đã huỷ. Đề xuất BA sửa: "2 buổi đã qua (1 trong đó đã huỷ lẻ), buổi 24/11 bắt đầu sau 3 giờ, 5 buổi sau" → sẽ huỷ 6 buổi.
 - [x] **Q-QA-01..08 (QA, chốt 2026-11-23 theo đề xuất mặc định):** 01 có `id` / `recurringId` mà tham số khác sai → vẫn 400; 02 chỉ có `to` → `from = to − 6`; 03 chuẩn hoá số điện thoại chỉ khi `+84…` hoặc `^84\d{9}$`; 04 lý do đếm `.length` sau NFC + chuẩn hoá, cùng hàm API / web; 05 ngày 2000-01-01..2099-12-31; 06 đóng sheet → focus dòng của đơn, không có → `h1`; 07 nút huỷ chuỗi theo `cancellableCount > 0`; 08 `q` trim + gộp khoảng trắng trước khi kiểm 2–100.
