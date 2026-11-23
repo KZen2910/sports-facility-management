@@ -31,8 +31,12 @@ export function ScheduleSummary({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex flex-col gap-0.5 text-sm" aria-live="polite">
-          <p className="font-medium">{text ?? "Hôm nay chưa có đơn nào ở cụm này"}</p>
+        <div className="flex flex-col gap-0.5 text-sm">
+          {/* Chỉ dòng tóm tắt là vùng live: đổi khi có người check-in (kể cả qua polling). "Cập nhật lúc"
+              đổi mỗi 60 giây nên không đặt live, tránh trình đọc màn hình đọc lại mỗi phút. */}
+          <p className="font-medium" aria-live="polite">
+            {text ?? "Hôm nay chưa có đơn nào ở cụm này"}
+          </p>
           <p className="text-muted-foreground">Cập nhật lúc {formatTime(updatedAt)}</p>
         </div>
         <Button
