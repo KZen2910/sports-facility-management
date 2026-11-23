@@ -183,6 +183,49 @@ describe("BookingCard", () => {
     );
   });
 
+  // admin-bookings TC-092 (QA bổ sung): lý do có thẻ HTML / thuộc tính sự kiện hiện nguyên văn,
+  // không tạo phần tử b / img; lý do 300 ký tự có "Xem thêm"
+  it("admin-bookings TC-092: lý do '<b>x</b> <img src=x onerror=alert(1)>' hiện nguyên văn, không tạo phần tử", () => {
+    const reason = "<b>x</b> <img src=x onerror=alert(1)>";
+    const { container } = renderCard(
+      {
+        status: "CANCELLED",
+        cancellable: false,
+        cancelDeadline: null,
+        cancelledAt: "2026-11-13T10:05:00.000Z",
+        cancelledBy: "ADMIN",
+        cancelReason: reason,
+      },
+      { tab: "cancelled" },
+    );
+    const note = screen.getByText("Sân đã huỷ đơn này").closest("p");
+    expect(note?.textContent).toBe(`Sân đã huỷ đơn này: ${reason}`);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("b")).toBeNull();
+  });
+
+  it("admin-bookings TC-092: lý do 300 ký tự → cắt 2 dòng + 'Xem thêm' (aria-expanded false → true)", () => {
+    const reason = "a".repeat(300);
+    renderCard(
+      {
+        status: "CANCELLED",
+        cancellable: false,
+        cancelDeadline: null,
+        cancelledAt: "2026-11-13T10:05:00.000Z",
+        cancelledBy: "ADMIN",
+        cancelReason: reason,
+      },
+      { tab: "cancelled" },
+    );
+    const more = screen.getByRole("button", { name: "Xem thêm" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(more);
+    expect(screen.getByRole("button", { name: "Thu gọn" }).getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+    expect(screen.getByText("Sân đã huỷ đơn này").closest("p")?.textContent).toContain(reason);
+  });
+
   it("CANCELLED không có cancelledAt (seed cũ): không có dòng Đã huỷ lúc", () => {
     renderCard(
       { status: "CANCELLED", cancellable: false, cancelDeadline: null },
