@@ -182,6 +182,35 @@ describe("TC-109 hộp huỷ đơn", () => {
   });
 });
 
+describe("TB-1 hộp huỷ: tài khoản demo và huỷ quá nhiều lần", () => {
+  it.each([
+    ["booking", 403, "DEMO_ACCOUNT_READONLY", "Tài khoản demo không được huỷ đơn này"],
+    [
+      "booking",
+      429,
+      "TOO_MANY_REQUESTS",
+      "Bạn huỷ đơn quá nhiều lần, vui lòng thử lại sau 15 phút",
+    ],
+    ["series", 403, "DEMO_ACCOUNT_READONLY", "Tài khoản demo không được huỷ đơn này"],
+    ["series", 429, "TOO_MANY_REQUESTS", "Bạn huỷ đơn quá nhiều lần, vui lòng thử lại sau 15 phút"],
+  ])(
+    "%s %s %s → câu trong hộp, hộp mở, giữ lý do, không refresh / invalidate",
+    async (target, status, code, message) => {
+      fetchMock.mockResolvedValue(apiError(status as number, code));
+      setup(target === "booking" ? <BookingHarness /> : <SeriesHarness />);
+      fireEvent.change(reason(), { target: { value: "Sân 1 hỏng lưới" } });
+      fireEvent.click(confirm());
+      expect(await screen.findByText(message)).toBeTruthy();
+      expect(state()).toBe("open");
+      expect(reason().value).toBe("Sân 1 hỏng lưới");
+      expect(refresh).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+      expect(toastError).not.toHaveBeenCalled();
+      expect(client.invalidateQueries).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("TC-109 hộp huỷ chuỗi", () => {
   it("tiêu đề + 'Sẽ huỷ 6 buổi (…)'; 200 cancelledCount 5 → toast số thực tế", async () => {
     fetchMock.mockResolvedValue(

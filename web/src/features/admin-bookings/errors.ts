@@ -1,5 +1,5 @@
 import { isAuthError } from "@/features/my-bookings/errors";
-import { isApiError } from "@/lib/api";
+import { TOO_MANY_REQUESTS, isApiError } from "@/lib/api";
 import { getErrorMessage, type ErrorMessages } from "@/lib/error-messages";
 import { parseFieldErrors } from "@/lib/form-errors";
 
@@ -16,6 +16,11 @@ export const FORBIDDEN_MESSAGE = "Bạn không có quyền xem trang này";
 export const BOOKING_NOT_FOUND_MESSAGE = "Không tìm thấy đơn";
 export const SERIES_NOT_FOUND_MESSAGE = "Không tìm thấy chuỗi định kỳ";
 export const VENUE_NOT_FOUND_MESSAGE = "Không tìm thấy cụm sân";
+/** 403 của tài khoản Quản lý demo huỷ đơn khách thật (TB-1, design 2.11). */
+export const DEMO_ACCOUNT_READONLY = "DEMO_ACCOUNT_READONLY";
+export const DEMO_CANCEL_MESSAGE = "Tài khoản demo không được huỷ đơn này";
+/** 429 của giới hạn huỷ hộ 30 lần / 15 phút / tài khoản (TB-1, design 2.11). */
+export const CANCEL_RATE_LIMIT_MESSAGE = "Bạn huỷ đơn quá nhiều lần, vui lòng thử lại sau 15 phút";
 
 /** Câu của lỗi khi đọc dữ liệu (danh sách, chi tiết, lịch). */
 const READ_MESSAGES: ErrorMessages = {
@@ -77,7 +82,10 @@ export type CancelOutcome =
   | { kind: "forbidden" }
   /** Lý do sai (400 details.reason): lỗi dưới ô lý do, hộp mở. */
   | { kind: "field"; message: string }
-  /** Lỗi tạm thời (mạng, 5xx, 503, 429, mã lạ): hộp mở, giữ nội dung ô lý do. */
+  /**
+   * Hộp mở, giữ nội dung ô lý do: lỗi tạm thời (mạng, 5xx, 503, mã lạ), 429 huỷ quá nhiều lần,
+   * 403 DEMO_ACCOUNT_READONLY (không refresh – vai trò không đổi, chỉ đơn này bị chặn).
+   */
   | { kind: "inline"; message: string }
   /** Đơn / chuỗi đã đổi: đóng hộp, toast, chi tiết + danh sách + lịch tải lại. */
   | { kind: "toast"; message: string };
@@ -92,6 +100,10 @@ export function cancelErrorOutcome(error: unknown, target: CancelTarget): Cancel
   if (isAuthError(error)) return { kind: "login" };
   if (!isApiError(error)) return { kind: "inline", message: CANCEL_FALLBACK_MESSAGE };
   if (error.code === "FORBIDDEN") return { kind: "forbidden" };
+  if (error.code === DEMO_ACCOUNT_READONLY) return { kind: "inline", message: DEMO_CANCEL_MESSAGE };
+  if (error.code === TOO_MANY_REQUESTS) {
+    return { kind: "inline", message: CANCEL_RATE_LIMIT_MESSAGE };
+  }
   if (error.code === "NOT_FOUND") {
     return {
       kind: "toast",

@@ -68,7 +68,6 @@ describe("TC-105 cancelErrorOutcome", () => {
     ["500", err(500, "INTERNAL_ERROR")],
     ["502 không JSON", err(502, INVALID_RESPONSE)],
     ["503", err(503, "SERVER_BUSY")],
-    ["429", err(429, TOO_MANY_REQUESTS)],
     ["mã lạ", err(418, "TEAPOT")],
     ["không phải ApiError", new Error("x")],
   ])("%s → hộp mở, câu chung", (_, error) => {
@@ -77,6 +76,27 @@ describe("TC-105 cancelErrorOutcome", () => {
       message: CANCEL_FALLBACK_MESSAGE,
     });
     expect(isStaleCancelError(error)).toBe(false);
+  });
+});
+
+describe("TB-1 lỗi huỷ hộ của tài khoản demo và rate limit", () => {
+  it("403 DEMO_ACCOUNT_READONLY → câu trong hộp, không refresh", () => {
+    for (const target of ["booking", "series"] as const) {
+      expect(record(cancelErrorOutcome(err(403, "DEMO_ACCOUNT_READONLY"), target))).toEqual({
+        kind: "inline",
+        message: "Tài khoản demo không được huỷ đơn này",
+      });
+    }
+  });
+
+  it("429 → câu huỷ quá nhiều lần trong hộp", () => {
+    for (const target of ["booking", "series"] as const) {
+      expect(record(cancelErrorOutcome(err(429, TOO_MANY_REQUESTS), target))).toEqual({
+        kind: "inline",
+        message: "Bạn huỷ đơn quá nhiều lần, vui lòng thử lại sau 15 phút",
+      });
+    }
+    expect(isStaleCancelError(err(429, TOO_MANY_REQUESTS))).toBe(false);
   });
 });
 
