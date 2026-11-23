@@ -280,6 +280,39 @@ app.ts: app.use("/api/staff", staffRouter)
 ```
 Phụ thuộc một chiều: `staff` → `bookings` / `browse` (byCourtOrder) → `utils`. `checkInBooking` nhận `courtScope` dạng `Prisma.BookingWhereInput` do `staff` dựng, để `bookings` không import `staff`.
 
+### 2.8 Kết quả hiện thực BE (2026-11-23)
+
+**Mutation test bằng tay (TC-075)** – mỗi đột biến áp tạm vào code (hoặc DB test với (6)), chạy file test liên quan, hoàn tác bằng `git checkout`. Cả 10 đột biến đều làm test đỏ:
+
+| # | Đột biến | Test đỏ |
+| --- | --- | --- |
+| 1 | Bỏ `status: CONFIRMED` khỏi `UPDATE` | TC-033 (CHECKED_IN, CANCELLED, PENDING thành 200), TC-060 (thường + tất định), TC-061 (thường + 2 thứ tự tất định) – 8 test |
+| 2 | Bỏ cận `startAt <= now + 30'` | TC-032 (17:29:59.999), TC-033 (ngày mai, 17:20) |
+| 3a | `lte` → `lt` ở cận mở | TC-032 (17:30:00.000 phải 200) |
+| 3b | `gt` → `gte` ở `endAt` | TC-032 (19:30:00.000 phải 422) |
+| 4 | Câu đọc quyền bỏ điều kiện `staff` (STAFF như ADMIN) | TC-034 (c)(d), TC-035, TC-040 |
+| 5 | Dời điều kiện cụm vào `UPDATE` (relation filter → subquery `courts` / `staff_venues`) | TC-051 (log có subquery), TC-062 (a) tất định (check-in chờ khoá `courts`), TC-063 (b) tất định (chờ khoá `staff_venues`) |
+| 6 | Khoá ngoại tạm `checked_in_by_id → users` (`ON DELETE SET NULL`, trên DB test) | TC-062 (b) tất định (check-in chờ khoá dòng `users` của nhân viên), TC-050 |
+| 7 | Lịch bỏ lọc `HOLDING_STATUSES` | TC-016, TC-020 |
+| 8 | `todayRange` dùng nửa đêm UTC | TC-015 (cả 2 `TZ`), TC-017, TC-071 (cả 3 `TZ`) |
+| 9 | Thêm `email` vào `user.select` | TC-052 (log SQL có `email`). Response vẫn không lộ email vì `toStaffBookingItem` chỉ map `{ name, phone }` – nên TC-011 không đỏ; đã thêm assert "không câu SQL nào của lịch đọc `email` / `password_hash`" vào TC-052 |
+| 10 | Lịch bỏ `venueScopeWhere` | TC-012, TC-021 |
+
+**SQL / EXPLAIN đo được:**
+- Migration `20261123023930_booking_checkin`: đúng 2 `ADD COLUMN` (`checked_in_at DATETIME(3) NULL`, `checked_in_by_id INTEGER NULL`), không FK / index; `prisma migrate diff` rỗng.
+- Check-in (NV): `SELECT users` (requireAuth) → `SELECT bookings … staff_venues …` (đọc thường) → `UPDATE bookings SET … WHERE id = ? AND court_id = ? AND status = ? AND start_at <= ? AND end_at > ?` → `SELECT` đọc lại (bookings, users, recurring_bookings theo lô) → `SELECT users` tên người check-in. `EXPLAIN UPDATE`: `type = range`, `key = PRIMARY`, `ref = const`, `rows = 1`.
+- Lịch: `EXPLAIN` câu đọc đơn: `type = range`, `key = bookings_court_id_start_at_end_at_status_idx`, `Using index condition`.
+
+**Lệch so với thiết kế:**
+- **Số câu SQL của lịch là 6 (+1 khi có đơn đã check-in), không phải ≤ 4** (2.3, TC-052): Prisma 7 không bật `relationJoins` nên mỗi quan hệ lồng trong `select` là một câu `IN (…)` theo lô: `venues`, `courts`, `sports`, `bookings`, `users` (khách), `recurring_bookings`, + `users` (tên người check-in). Số câu **cố định**, mỗi bảng đọc đúng một lần, không phụ thuộc số sân / đơn (không N+1) – TC-052 kiểm đúng điều này (3 sân × 10 đơn = 1 sân × 1 đơn + 1). Cụm không có sân con: 3 câu (`venues`, `courts`, `sports`), không đọc đơn (TC-052 viết "chỉ 1 câu" – không thể với Prisma). Đạt ≤ 4 câu cần `$queryRaw` hoặc bật preview `relationJoins` cho cả app – không làm ở bước này.
+- Cụm E ("mọi sân ngừng, không đơn") vẫn có sân con nên lịch vẫn đọc đơn (sân ngừng có đơn hôm nay phải hiện – BR-10); ca "không đọc đơn" của TC-052 dùng cụm **không có sân con nào**.
+- `toStaffBookingItem(row, checkerNames)` không nhận `now` (2.2 ghi có `now`): item không phụ thuộc thời điểm.
+- `checkInBooking` trả `void`; module `staff` đọc lại item (`checkInForStaff` trong `staff.service.ts`) để `bookings` không import `staff.view`.
+- `byCourtOrder` chuyển sang `api/src/lib/courtOrder.ts` (kèm `viCollator`), `browse.service.ts` import lại.
+- Seed: đơn "hôm nay" cũ của venue-browse (khach2, Sao Mai Sân 1, mốc 30 phút sau now + 2 giờ) thường trùng đơn "chưa tới giờ" `t0 + 120'` của lịch nhân viên nên bị bỏ ("Bỏ đơn hôm nay: trùng giờ đơn khác"); lưới công khai vẫn có ô "Đã đặt" hôm nay nhờ đơn lịch nhân viên.
+
+**Hồi quy huỷ đơn (bước 6, 7):** không sửa `cancelBooking` / `cancelRecurring`; TC-045 (khách huỷ đơn `CHECKED_IN` → `422 BOOKING_NOT_CANCELLABLE`), TC-046 (huỷ chuỗi bỏ buổi đã check-in, `cancelledCount 3`) và toàn bộ test cũ (`me.bookings`, `recurring.cancel`, …) pass.
+
 ## 3. Database
 
 Migration `booking_checkin` (Prisma sinh được, kiểm SQL trước khi chạy):
@@ -477,16 +510,16 @@ Test: `schedule.test.ts` (biên `checkInState` tới mili giây, `pickVenue`, `b
 ## 6. Danh sách task
 
 ### Backend
-- [ ] BE-1 Migration `booking_checkin` (2 cột, không khoá ngoại) + `schema.prisma` + `npx prisma generate`; test `SHOW INDEX` / `information_schema.KEY_COLUMN_USAGE`: không có khoá ngoại / index trên `checked_in_by_id`
-- [ ] BE-2 `booking.checkin.rules.ts` + unit test (biên mili giây, 7 nhánh phân loại, `TZ`)
-- [ ] BE-3 `staff.scope.ts`, `staff.view.ts` (`todayRange`, `gridBounds`, `toStaffBookingItem`, `summarize`) + unit test; export `byCourtOrder`
-- [ ] BE-4 `listStaffVenues` + `GET /api/staff/venues` + router (`noStore`, `requireAuth`, `requireRole(STAFF, ADMIN)`) + mount `app.ts` + test tích hợp (STAFF / ADMIN / CUSTOMER 403 / cụm ngừng có-không đơn)
-- [ ] BE-5 `getStaffSchedule` + `GET /venues/:slug/schedule` + test tích hợp (2.6: 404 không gán, lọc ngày VN, huỷ không hiện, sân ngừng, danh sách khoá, `phone: null`, ≤ 4 câu SQL, EXPLAIN `range`)
-- [ ] BE-6 `checkInBooking` + `POST /bookings/:id/check-in` + test tích hợp (mọi mã lỗi với `now` giả, AC-04.1/04.2, ADMIN check-in, sau check-in khách huỷ → 422, huỷ chuỗi bỏ buổi đã check-in; log: một `UPDATE` không subquery, EXPLAIN `PRIMARY`)
-- [ ] BE-7 `staff.concurrency.int.test.ts` 5 ca (2.6) + mutation test bằng tay, ghi kết quả vào design mục 2.8 (mới)
-- [ ] BE-8 Postman thư mục "Nhân viên – Lịch sân" (đăng nhập staff, danh sách cụm, lịch, check-in, cụm không gán 404, check-in lại 409); `docs/api/README.md`
-- [ ] BE-9 Seed: đổi gán `staff@demo.local` (TL-4), đơn hôm nay + chuỗi khach2 (mục 3), điều kiện xoá đơn khach2 trong ngày
-- [ ] BE-10 `npm run lint`, `npm run typecheck`, `npm test` toàn bộ API
+- [x] BE-1 Migration `booking_checkin` (2 cột, không khoá ngoại) + `schema.prisma` + `npx prisma generate`; test `SHOW INDEX` / `information_schema.KEY_COLUMN_USAGE`: không có khoá ngoại / index trên `checked_in_by_id`
+- [x] BE-2 `booking.checkin.rules.ts` + unit test (biên mili giây, 7 nhánh phân loại, `TZ`)
+- [x] BE-3 `staff.scope.ts`, `staff.view.ts` (`todayRange`, `gridBounds`, `toStaffBookingItem`, `summarize`) + unit test; export `byCourtOrder`
+- [x] BE-4 `listStaffVenues` + `GET /api/staff/venues` + router (`noStore`, `requireAuth`, `requireRole(STAFF, ADMIN)`) + mount `app.ts` + test tích hợp (STAFF / ADMIN / CUSTOMER 403 / cụm ngừng có-không đơn)
+- [x] BE-5 `getStaffSchedule` + `GET /venues/:slug/schedule` + test tích hợp (2.6: 404 không gán, lọc ngày VN, huỷ không hiện, sân ngừng, danh sách khoá, `phone: null`, ≤ 4 câu SQL, EXPLAIN `range`)
+- [x] BE-6 `checkInBooking` + `POST /bookings/:id/check-in` + test tích hợp (mọi mã lỗi với `now` giả, AC-04.1/04.2, ADMIN check-in, sau check-in khách huỷ → 422, huỷ chuỗi bỏ buổi đã check-in; log: một `UPDATE` không subquery, EXPLAIN `PRIMARY`)
+- [x] BE-7 `staff.concurrency.int.test.ts` 5 ca (2.6) + mutation test bằng tay, ghi kết quả vào design mục 2.8 (mới)
+- [x] BE-8 Postman thư mục "Nhân viên – Lịch sân" (đăng nhập staff, danh sách cụm, lịch, check-in, cụm không gán 404, check-in lại 409); `docs/api/README.md`
+- [x] BE-9 Seed: đổi gán `staff@demo.local` (TL-4), đơn hôm nay + chuỗi khach2 (mục 3), điều kiện xoá đơn khach2 trong ngày
+- [x] BE-10 `npm run lint`, `npm run typecheck`, `npm test` toàn bộ API
 
 ### Frontend
 - [ ] FE-1 `types.ts`, `api.ts` (3 hook, polling 60 s, 401 / 403), `errors.ts` + Zod `details` + test
