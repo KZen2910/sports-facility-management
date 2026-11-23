@@ -1,12 +1,7 @@
 import { BookingStatus } from "../../generated/prisma/enums";
 import { unprocessable } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
-import {
-  CANCELLABLE_STATUSES,
-  cancelPolicy,
-  earliestCancellableStart,
-} from "../bookings/booking.cancel.rules";
-import { CANCELLED_BY, type CancelActorInput } from "../bookings/booking.cancel.service";
+import { type CancelActorInput, cancelRuleOf } from "../bookings/booking.cancel.service";
 import { recurringNotFound } from "./recurring.mine.service";
 import { type RecurringView, recurringViewSelect, toRecurringView } from "./recurring.view";
 
@@ -27,60 +22,86 @@ import { type RecurringView, recurringViewSelect, toRecurringView } from "./recu
 //      vừa qua mốc 24 giờ giữa bước 1 và 2 tự bị loại; mỗi buổi chỉ bị huỷ một lần (BR-12). Một câu
 //      UPDATE là nguyên tử (AC-04.5). recurringId, userId vẫn trong WHERE (phòng thủ chiều sâu).
 // KHÔNG lọc isActive của sân / cụm (BR-14, my-account Q-QA-06): cụm ngừng vẫn huỷ được.
+//
+// Quản lý huỷ phần còn lại của chuỗi (admin-bookings 2.6, BR-09) dùng CÙNG lõi `cancelSeries` với
+// bảng chính sách theo người huỷ (cancelRuleOf): không lọc user_id, điều kiện start_at > now (không
+// áp 24 giờ), ghi thêm cancel_reason, cancelled_by_id.
 
-const nothingToCancel = () =>
-  unprocessable(
-    "NOTHING_TO_CANCEL",
-    "Chuỗi không còn buổi nào huỷ được (chỉ huỷ được buổi trước giờ chơi 24 giờ)",
-  );
+// Câu lỗi theo người huỷ: khách giữ câu cũ kèm "24 giờ"; Quản lý câu ngắn (admin-bookings 2.6)
+const NOTHING_TO_CANCEL_MESSAGES: Record<CancelActorInput["kind"], string> = {
+  CUSTOMER: "Chuỗi không còn buổi nào huỷ được (chỉ huỷ được buổi trước giờ chơi 24 giờ)",
+  ADMIN: "Chuỗi không còn buổi nào huỷ được",
+};
+const nothingToCancel = (actor: CancelActorInput) =>
+  unprocessable("NOTHING_TO_CANCEL", NOTHING_TO_CANCEL_MESSAGES[actor.kind]);
+
+// Lõi: đọc buổi → lọc buổi còn huỷ được → một câu UPDATE theo khoá chính. Trả số buổi THỰC SỰ huỷ.
+const cancelSeries = async (
+  recurringId: number,
+  actor: CancelActorInput,
+  now: Date,
+): Promise<number> => {
+  const rule = cancelRuleOf(actor, now);
+
+  // 1 – đọc thường; khách: chuỗi của người khác = không tồn tại → 404 (AC-03.3)
+  const series = await prisma.recurringBooking.findFirst({
+    where: { id: recurringId, ...rule.scope },
+    select: { bookings: { select: { id: true, status: true, startAt: true } } },
+  });
+  if (!series) throw recurringNotFound();
+  const candidateIds = series.bookings.filter((b) => rule.canCancel(b)).map((b) => b.id);
+  if (candidateIds.length === 0) throw nothingToCancel(actor);
+
+  // 2 – một câu ghi có điều kiện theo khoá chính
+  const { count } = await prisma.booking.updateMany({
+    where: { id: { in: candidateIds }, recurringId, ...rule.scope, ...rule.cancellable },
+    data: { status: BookingStatus.CANCELLED, cancelledAt: now, ...rule.data },
+  });
+  // 3 – yêu cầu song song đã huỷ hết / buổi vừa qua mốc → không còn gì để huỷ
+  if (count === 0) throw nothingToCancel(actor);
+  return count;
+};
 
 type CancelRecurringResult = { view: RecurringView; cancelledCount: number };
 
+// POST /api/me/recurring-bookings/:id/cancel – khách. Chữ ký và hành vi giữ nguyên từ bước 7.
 export const cancelRecurring = async ({
   recurringId,
   actor,
   now = new Date(),
 }: {
   recurringId: number;
-  actor: CancelActorInput;
+  actor: Extract<CancelActorInput, { kind: "CUSTOMER" }>;
   now?: Date;
 }): Promise<CancelRecurringResult> => {
   const { userId } = actor;
-
-  // 1 – đọc thường; chuỗi của người khác = không tồn tại → 404 (AC-03.3)
-  const series = await prisma.recurringBooking.findFirst({
-    where: { id: recurringId, userId },
-    select: { bookings: { select: { id: true, status: true, startAt: true } } },
-  });
-  if (!series) throw recurringNotFound();
-  const candidateIds = series.bookings
-    .filter((b) => cancelPolicy(b, now).cancellable)
-    .map((b) => b.id);
-  if (candidateIds.length === 0) throw nothingToCancel();
-
-  // 2 – một câu ghi có điều kiện theo khoá chính
-  const { count } = await prisma.booking.updateMany({
-    where: {
-      id: { in: candidateIds },
-      recurringId,
-      userId,
-      status: { in: CANCELLABLE_STATUSES },
-      startAt: { gte: earliestCancellableStart(now) }, // so tới mili giây, như huỷ một buổi
-    },
-    data: {
-      status: BookingStatus.CANCELLED,
-      cancelledAt: now,
-      cancelledBy: CANCELLED_BY[actor.kind],
-    },
-  });
-  // 3 – yêu cầu song song đã huỷ hết / buổi vừa qua mốc 24 giờ → không còn gì để huỷ
-  if (count === 0) throw nothingToCancel();
-
+  const cancelledCount = await cancelSeries(recurringId, actor, now);
   const row = await prisma.recurringBooking.findFirst({
     where: { id: recurringId, userId },
     select: recurringViewSelect,
   });
   // Không thể xảy ra (dòng recurring_bookings không bao giờ bị xoá, BR-13)
   if (!row) throw recurringNotFound();
-  return { view: toRecurringView(row, now), cancelledCount: count };
+  return { view: toRecurringView(row, now), cancelledCount };
+};
+
+// POST /api/admin/recurring-bookings/:id/cancel – Quản lý huỷ mọi buổi còn huỷ được (BR-09).
+// Dòng recurring_bookings không đổi; trạng thái chuỗi vẫn suy ra từ các buổi.
+export const cancelRecurringAsAdmin = async ({
+  recurringId,
+  adminId,
+  reason,
+  now = new Date(),
+}: {
+  recurringId: number;
+  adminId: number;
+  reason: string;
+  now?: Date;
+}): Promise<{ recurringId: number; cancelledCount: number }> => {
+  const cancelledCount = await cancelSeries(
+    recurringId,
+    { kind: "ADMIN", userId: adminId, reason },
+    now,
+  );
+  return { recurringId, cancelledCount };
 };
