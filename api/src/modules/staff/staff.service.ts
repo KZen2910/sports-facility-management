@@ -1,7 +1,7 @@
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { viCollator } from "../../lib/courtOrder";
 import { venueNotFound } from "../../lib/errors";
-import { loadDemoViewer } from "../../lib/demoViewer";
+import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
 import { bookingNotFound } from "../bookings/booking.errors";

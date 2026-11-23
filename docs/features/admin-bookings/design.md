@@ -310,7 +310,7 @@ Chủ dự án duyệt phương án PM ngày 2026-11-23 (progress.md "Quyết đ
 **Định nghĩa**
 - *Người xem demo*: email trong `DEMO_READONLY_EMAILS` (đã có từ my-account M1). Biến rỗng (máy dev, test, bản không công khai) → không che, không chặn, **không thêm câu SQL nào**.
 - *Tài khoản seed*: **danh sách cố định** `SEED_ACCOUNT_EMAILS` (`api/src/lib/seedAccounts.ts`: `admin@`, `staff@`, `customer@`, `khach2@demo.local`). Không chọn "email đuôi `@demo.local`" vì đăng ký không chặn đuôi đó – ai cũng tạo được `x@demo.local` và được coi là dữ liệu mẫu. Bốn email đã tồn tại sau khi seed (email unique) nên không ai chiếm được. `prisma/seed.ts` tự kiểm mọi tài khoản nó tạo đều có trong danh sách.
-- `lib/demoViewer.ts` `loadDemoViewer(viewerId)`: **một câu** `users WHERE id = viewer OR email IN (seed)` → `{ isDemo, seedUserIds }`; `hidesContactOf(viewer, userId)` = `isDemo && userId ∉ seedUserIds`.
+- `lib/loadDemoViewer.ts` `loadDemoViewer(viewerId)` (kiểu và hàm thuần ở `lib/demoViewer.ts`, để schema / view không kéo theo env – test parity web nạp schema API): **một câu** `users WHERE id = viewer OR email IN (seed)` → `{ isDemo, seedUserIds }`; `hidesContactOf(viewer, userId)` = `isDemo && userId ∉ seedUserIds`.
 
 **C-1 – che liên hệ** (`GET /api/admin/bookings`, `/:id`, `/api/admin/calendar`, và cả `/api/staff/venues/:slug/schedule`, `POST /api/staff/bookings/:id/check-in` của bước 8 – cùng hàm, gọn nên làm luôn)
 - `maskEmail`: giữ ký tự đầu + tên miền: `nguyen.an@gmail.com` → `n***@gmail.com`. `maskPhone`: giữ 2 số đầu, 2 số cuối, che phần giữa theo độ dài: `0901234512` → `09******12`; < 6 ký tự → che hết; `null` giữ `null`. Họ tên **không** che (đối chiếu đơn cần tên; tên một mình ít nhạy cảm hơn liên hệ).

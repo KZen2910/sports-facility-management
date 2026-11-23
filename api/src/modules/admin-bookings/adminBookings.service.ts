@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { type DemoViewer, hidesContactOf, loadDemoViewer } from "../../lib/demoViewer";
+import { type DemoViewer, hidesContactOf } from "../../lib/demoViewer";
+import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { demoAccountReadonly } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
