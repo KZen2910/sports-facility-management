@@ -454,6 +454,27 @@ Thông báo theo `error.code` (`errors.ts`): `BOOKING_NOT_CANCELLABLE` "Đơn n�
 
 `features/my-bookings/types.ts` thêm `cancelledBy`, `cancelReason`. `booking-card.tsx`: đơn `CANCELLED` với `cancelledBy = "ADMIN"` → dưới "Đã huỷ lúc …" thêm "Sân đã huỷ đơn này: Sân 1 hỏng lưới" (không lý do → "Sân đã huỷ đơn này"). Lý do hiển thị dạng văn bản (React tự escape), cắt 2 dòng có nút "Xem thêm".
 
+### 4.6 Kết quả hiện thực FE (2026-11-23)
+
+Màn hình: `web/src/app/admin/bookings/page.tsx`, `web/src/app/admin/calendar/page.tsx`; code trong `web/src/features/admin-bookings/`; "Đơn của tôi" sửa `features/my-bookings` (`components/admin-cancel-note.tsx`). Menu admin mở 2 mục "Đơn đặt sân", "Lịch tổng" (trước đó là "Sắp có" – mục 4 ghi "đã có link" là chưa đúng).
+
+**Kiểm tra:** `npm run lint`, `npm run typecheck`, `npm test` (1.559 test, trong đó admin-bookings 121 + parity TC-106 40 ca, chạy cả `TZ=America/New_York`), `npm run build` đều pass. Thử thật trên Chrome (playwright-core + axe-core, API `PORT=6900`, `next start -p 5500`) ở 375 px và 1280 px: 75/75 kiểm tra pass – một `h1`, `title`, `noindex`, không cuộn ngang, vùng chạm ≥ 44 px (375), Sheet bộ lọc từ đáy, sheet chi tiết đáy / phải, focus khi đóng (về phần tử đã mở / `h1`), huỷ hộ đầu cuối (Giữ lại không gửi, lý do 3 ký tự bị chặn, bấm đúp 1 request, lịch sử "bởi Quản lý … – Lý do: …", khách thấy "Sân đã huỷ đơn này: …"), huỷ chuỗi (toast đúng số buổi), lịch tuần / dải ngày, tuần sau / tuần này / `week=abc`, customer → "Không có quyền", chưa đăng nhập → `/login?next=` giữ bộ lọc, `TZ=America/New_York` vẫn theo giờ VN; axe 0 lỗi critical / serious ở mọi màn hình kể cả khi Sheet / hộp mở.
+
+**Khác thiết kế:**
+- Đổi bộ lọc / sắp xếp / trang / tuần / cụm ghi URL bằng `history.pushState`, mở / đóng chi tiết và ngày (`?day`) bằng `replaceState` (thay `router.push` / `router.replace`) – cùng cách `my-bookings`: Next đồng bộ `useSearchParams`, Back vẫn quay lại, server không render lại trang `force-dynamic` (không gọi `/api/auth/me` mỗi lần bấm).
+- Lịch: thiếu / sai `?week` → gọi API không kèm `week` (API lấy tuần này theo giờ máy chủ), rồi ghi `weekStart` lên URL (dữ liệu chép sang key tuần cụ thể, `staleTime` lịch 10 giây để không tải lại; huỷ vẫn invalidate ngay). Trang chờ danh sách cụm rồi mới gọi lịch. Cụm trên URL không có trong danh sách "đang hoạt động" (cụm ngừng) vẫn xem được, ô chọn thêm một mục "<tên> (Ngừng hoạt động)".
+- `parseAdminBookingsParams`: chỉ có `to` → điền `from = to − 6` (TC-100), trừ khi kết quả trước 2000-01-01 (để web không gửi ngày ngoài khoảng, API vẫn tự lùi được).
+- Ô "Khách" toàn khoảng trắng trong form → lỗi "Nhập ít nhất 2 ký tự" (giống API, parity TC-106); ô trống mới là "không lọc".
+- "Mã đơn" có giá trị: các ô khác "mờ" bằng nền xám + nhãn màu phụ, **không** dùng `opacity` (axe báo tương phản 3,69:1 < 4,5:1). Ô vẫn sửa được và vẫn được kiểm tra (API kiểm mọi tham số, Q-QA-01).
+- Lỗi 400 `details.reason` khi huỷ (ví dụ "Lý do huỷ chứa ký tự không hợp lệ") hiện dưới ô lý do; `403` khi huỷ → đóng hộp + `router.refresh()`. Sau huỷ thành công / 404 / 409 / 422 ngoài `["admin-bookings"]` còn invalidate `["staff"]` và lưới giờ trống công khai trong bộ nhớ.
+- Nút xác nhận của hộp huỷ chuỗi ghi "Huỷ các buổi" (design không ghi chữ); hộp thêm dòng "Buổi đã bắt đầu, đã nhận sân hoặc đã huỷ giữ nguyên.".
+- Sheet chi tiết giữ mở sau khi huỷ (tải lại, hiện "Đã huỷ" + lịch sử); hộp đóng → focus về nút đã mở hộp, nút biến mất → khung sheet.
+- Dải ngày: tên đọc được bắt đầu bằng chữ đang hiện "T2 23, Thứ Hai, 23/11/2026, hôm nay" (axe `label-content-name-mismatch` nếu dùng `aria-label`). Cột hôm nay của bảng tuần: chấm màu + chữ ẩn ", hôm nay" (chữ "(hôm nay)" bị cắt ở 1280 px).
+- "Xem thêm" của lý do trong "Đơn của tôi" hiện khi lý do > 90 ký tự (ước lượng 2 dòng ở 375 px, không đo DOM).
+- Test web không dùng MSW (dự án chưa có): mock `fetch` như các chức năng trước. `api.test.tsx` (không phải `.ts`) vì có JSX.
+
+**TC chưa thử được / thử một phần:** TC-123 (chặn từng mã lỗi 401 / 403 / 429 / 503 / mất mạng trên trình duyệt thật – đã có test component cho 400 / 401 / 403 / 404 / 409 / 422 / mạng, chưa chặn route trên Chrome); TC-127 bàn phím đầy đủ (đã thử Enter mở chi tiết, Esc sheet / hộp, focus trả về; chưa Tab hết bộ lọc / lịch tuần bằng tay); TC-128 `page.clock` lệch giờ (đã thử `timezoneId` New York, "Tuần này" theo `serverTime` có test component); TC-121 phần sang trang 2 / sắp giảm trên dữ liệu seed (có test component, seed chỉ 10–11 đơn / tuần nên không có trang 2).
+
 ## 5. Rủi ro và cách xử lý
 
 | Rủi ro | Cách xử lý |
@@ -490,14 +511,14 @@ Thông báo theo `error.code` (`errors.ts`): `BOOKING_NOT_CANCELLABLE` "Đơn n�
 - [x] BE-13 `npm run lint`, `npm run typecheck`, `npm test` toàn bộ API
 
 ### Frontend
-- [ ] FE-1 `types.ts`, `api.ts` (5 hook), `errors.ts`, `lib/validation/admin-bookings.ts` + test
-- [ ] FE-2 `search-params.ts` (lọc mềm, href, về trang 1) + `calendar.ts` (`weekStartOf`, `weekDays`, `pickDay`, `toDaySchedule`, `pickVenueId`) + `history.ts` + `lib/format.ts` `formatWeekRange` – test thuần, `TZ=America/New_York`
-- [ ] FE-3 `app/admin/bookings/page.tsx` + trang danh sách: form bộ lọc (Sheet trên điện thoại), thẻ / bảng, sắp xếp, phân trang, dải lọc chuỗi, 4 trạng thái
-- [ ] FE-4 `booking-detail-sheet` theo `?bookingId=` (dùng chung), lịch sử, link chuỗi, 404 / lỗi / tải
-- [ ] FE-5 `cancel-booking-dialog`, `cancel-series-dialog`: lý do bắt buộc + bộ đếm, chống bấm 2 lần, giữ nội dung khi lỗi, xử lý mã lỗi, invalidate + toast; test component
-- [ ] FE-6 `app/admin/calendar/page.tsx`: chọn cụm, điều hướng tuần, tóm tắt, `week-table` (≥ 1024 px), `day-strip` + `ScheduleGrid` (< 1024 px), 4 trạng thái + không cụm / không sân
-- [ ] FE-7 "Đơn của tôi": ghi chú "Sân đã huỷ đơn này: …" + test `booking-card`
-- [ ] FE-8 Kiểm tay 375 px / 1024 px, bàn phím (Tab, Enter, `Esc`, focus trả về), một `h1`, vùng chạm 44 px; `npm run lint`, `npm run typecheck`, `npm run build`, test web
+- [x] FE-1 `types.ts`, `api.ts` (5 hook), `errors.ts`, `lib/validation/admin-bookings.ts` + test
+- [x] FE-2 `search-params.ts` (lọc mềm, href, về trang 1) + `calendar.ts` (`weekStartOf`, `weekDays`, `pickDay`, `toDaySchedule`, `pickVenueId`) + `history.ts` + `lib/format.ts` `formatWeekRange` – test thuần, `TZ=America/New_York`
+- [x] FE-3 `app/admin/bookings/page.tsx` + trang danh sách: form bộ lọc (Sheet trên điện thoại), thẻ / bảng, sắp xếp, phân trang, dải lọc chuỗi, 4 trạng thái
+- [x] FE-4 `booking-detail-sheet` theo `?bookingId=` (dùng chung), lịch sử, link chuỗi, 404 / lỗi / tải
+- [x] FE-5 `cancel-booking-dialog`, `cancel-series-dialog`: lý do bắt buộc + bộ đếm, chống bấm 2 lần, giữ nội dung khi lỗi, xử lý mã lỗi, invalidate + toast; test component
+- [x] FE-6 `app/admin/calendar/page.tsx`: chọn cụm, điều hướng tuần, tóm tắt, `week-table` (≥ 1024 px), `day-strip` + `ScheduleGrid` (< 1024 px), 4 trạng thái + không cụm / không sân
+- [x] FE-7 "Đơn của tôi": ghi chú "Sân đã huỷ đơn này: …" + test `booking-card`
+- [x] FE-8 Kiểm tay 375 px / 1024 px, bàn phím (Tab, Enter, `Esc`, focus trả về), một `h1`, vùng chạm 44 px; `npm run lint`, `npm run typecheck`, `npm run build`, test web
 
 ## 7. Quyết định kiến trúc
 
