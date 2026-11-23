@@ -145,7 +145,7 @@ export function pickVenue(
   venues: readonly StaffVenue[],
   param: string | readonly string[] | null | undefined,
 ): VenuePick {
-  const value = (Array.isArray(param) ? param[0] : param) as string | null | undefined;
+  const value = typeof param === "string" ? param : param?.[0];
   if (venues.length === 0) return { venue: null, denied: false };
   if (!value) return { venue: venues[0], denied: false };
   const found = venues.find((v) => v.slug === value);
