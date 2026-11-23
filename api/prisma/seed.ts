@@ -10,6 +10,7 @@ import { buildOccurrences, seriesShape } from "../src/modules/recurring/recurrin
 import {
   addDaysToDateString,
   dayOfWeekOfDateString,
+  MINUTE_MS,
   hhmmToMinutes,
   toDbDate,
   toVietnamParts,
@@ -20,6 +21,7 @@ import {
   SEED_CHECKED_IN_BEFORE_MINUTES,
   STAFF_TODAY_PLANS,
   STAFF_TODAY_SERIES,
+  type StaffTodayPlan,
   assertSeedDuration,
   ceilToSlot,
   nextTodaySlot,
@@ -141,8 +143,110 @@ const venueHoursOf = (courtKey: string) =>
     select: { openTime: true, closeTime: true },
   });
 
+// utils/time không có hằng số tuần; đơn mẫu cộng / trừ đúng 7 × 24 giờ (VN không đổi giờ mùa hè)
+const WEEK_MS = 7 * 24 * 60 * MINUTE_MS;
+
 const checkedInAtFor = (startAt: Date) =>
   new Date(startAt.getTime() - SEED_CHECKED_IN_BEFORE_MINUTES * 60_000);
+
+// Ngữ cảnh chung của đơn "hôm nay" cho lịch nhân viên
+type TodayContext = {
+  userId: number;
+  staffId: number;
+  courtIds: Record<string, number>;
+  now: Date;
+  today: string; // ngày VN yyyy-MM-dd của `now`
+  t0: Date; // mốc 30 phút kế tiếp của `now`
+};
+
+const courtIdOf = (ctx: TodayContext, courtKey: string): number => {
+  const courtId = ctx.courtIds[courtKey];
+  if (courtId === undefined) throw new Error(`Seed: thiếu sân ${courtKey}`);
+  return courtId;
+};
+
+// Một đơn "hôm nay" theo kế hoạch. Trả lý do bỏ (ngoài giờ mở cửa / qua ngày / trùng giờ / thiếu
+// giá) hoặc null khi đã tạo. Tạo NGAY để đơn sau thấy đơn trước khi kiểm trùng.
+async function seedTodayPlan(ctx: TodayContext, p: StaffTodayPlan): Promise<string | null> {
+  const courtId = courtIdOf(ctx, p.court);
+  const startAt = planStart(ctx.t0, p.offset);
+  const endAt = planStart(ctx.t0, p.offset + p.minutes);
+  assertSeedDuration(`khach2 hôm nay ${p.label}`, startAt, endAt);
+  let problem = todaySlotProblem(ctx.today, startAt, endAt, await venueHoursOf(p.court));
+  if (!problem && p.status !== "CANCELLED" && (await hasOverlap(courtId, startAt, endAt))) {
+    problem = "trùng giờ đơn khác";
+  }
+  const totalPrice = problem ? null : await priceOf(courtId, startAt, endAt);
+  if (problem || !totalPrice) return `${p.label} (${p.court}): ${problem ?? "khung chưa có giá"}`;
+
+  const cancelled = p.status === "CANCELLED";
+  const checkedIn = p.status === "CHECKED_IN";
+  await prisma.booking.create({
+    data: {
+      userId: ctx.userId,
+      courtId,
+      startAt,
+      endAt,
+      totalPrice,
+      status: BookingStatus[p.status],
+      cancelledAt: cancelled ? ctx.now : null,
+      cancelledBy: cancelled ? CancelActor.CUSTOMER : null,
+      checkedInAt: checkedIn ? checkedInAtFor(startAt) : null,
+      checkedInById: checkedIn ? ctx.staffId : null,
+    },
+  });
+  return null;
+}
+
+// Chuỗi 4 tuần: buổi 1 = hôm nay − 7 ngày (đã check-in), buổi 2 = hôm nay ("Định kỳ 2/4"). Tất cả
+// hoặc không như đặt định kỳ thật: một buổi trùng → bỏ cả chuỗi. Trả lý do bỏ hoặc null khi đã tạo.
+async function seedTodaySeries(
+  ctx: TodayContext,
+  s: typeof STAFF_TODAY_SERIES,
+): Promise<string | null> {
+  const courtId = courtIdOf(ctx, s.court);
+  const todayStart = planStart(ctx.t0, s.offset);
+  const todayEnd = planStart(ctx.t0, s.offset + s.minutes);
+  const firstStart = new Date(todayStart.getTime() - WEEK_MS);
+  const firstEnd = new Date(todayEnd.getTime() - WEEK_MS);
+  let problem = todaySlotProblem(ctx.today, todayStart, todayEnd, await venueHoursOf(s.court));
+  const sessions = problem ? [] : buildOccurrences(firstStart, firstEnd, s.weeks);
+  for (const o of sessions) {
+    assertSeedDuration(`chuỗi khach2 ${o.date}`, o.startAt, o.endAt);
+    if (!problem && (await hasOverlap(courtId, o.startAt, o.endAt))) {
+      problem = `buổi ${o.date} trùng giờ đơn khác`;
+    }
+  }
+  const price = problem ? null : await priceOf(courtId, firstStart, firstEnd);
+  if (problem || !price) return `chuỗi định kỳ (${s.court}): ${problem ?? "khung chưa có giá"}`;
+
+  const shape = seriesShape(firstStart, firstEnd);
+  const series = await prisma.recurringBooking.create({
+    data: {
+      userId: ctx.userId,
+      courtId,
+      dayOfWeek: shape.dayOfWeek,
+      startTime: shape.startTime,
+      endTime: shape.endTime,
+      startDate: toDbDate(shape.startDate),
+      weeks: s.weeks,
+    },
+  });
+  await prisma.booking.createMany({
+    data: sessions.map((o) => ({
+      userId: ctx.userId,
+      courtId,
+      startAt: o.startAt,
+      endAt: o.endAt,
+      totalPrice: price,
+      recurringId: series.id,
+      status: o.index === 1 ? BookingStatus.CHECKED_IN : BookingStatus.CONFIRMED,
+      checkedInAt: o.index === 1 ? checkedInAtFor(o.startAt) : null,
+      checkedInById: o.index === 1 ? ctx.staffId : null,
+    })),
+  });
+  return null;
+}
 
 // Đơn HÔM NAY của khach2 cho lịch nhân viên (design staff-schedule mục 3, Q-QA-05): đủ trạng thái
 // theo giờ chạy seed (đã check-in, đang diễn ra, trong cửa sổ, chưa tới giờ, đã huỷ, sân ngừng) và
@@ -154,90 +258,21 @@ async function seedStaffToday(
   courtIds: Record<string, number>,
   now: Date,
 ) {
-  const today = vietnamDateString(now);
-  const t0 = ceilToSlot(now);
+  const ctx: TodayContext = {
+    userId,
+    staffId,
+    courtIds,
+    now,
+    today: vietnamDateString(now),
+    t0: ceilToSlot(now),
+  };
   const skipped: string[] = [];
-
   for (const p of STAFF_TODAY_PLANS) {
-    const courtId = courtIds[p.court];
-    if (courtId === undefined) throw new Error(`Seed: thiếu sân ${p.court}`);
-    const startAt = planStart(t0, p.offset);
-    const endAt = planStart(t0, p.offset + p.minutes);
-    assertSeedDuration(`khach2 hôm nay ${p.label}`, startAt, endAt);
-    let problem = todaySlotProblem(today, startAt, endAt, await venueHoursOf(p.court));
-    if (!problem && p.status !== "CANCELLED" && (await hasOverlap(courtId, startAt, endAt))) {
-      problem = "trùng giờ đơn khác";
-    }
-    const totalPrice = problem ? null : await priceOf(courtId, startAt, endAt);
-    if (problem || !totalPrice) {
-      skipped.push(`${p.label} (${p.court}): ${problem ?? "khung chưa có giá"}`);
-      continue;
-    }
-    const cancelled = p.status === "CANCELLED";
-    const checkedIn = p.status === "CHECKED_IN";
-    await prisma.booking.create({
-      data: {
-        userId,
-        courtId,
-        startAt,
-        endAt,
-        totalPrice,
-        status: BookingStatus[p.status],
-        cancelledAt: cancelled ? now : null,
-        cancelledBy: cancelled ? CancelActor.CUSTOMER : null,
-        checkedInAt: checkedIn ? checkedInAtFor(startAt) : null,
-        checkedInById: checkedIn ? staffId : null,
-      },
-    });
+    const reason = await seedTodayPlan(ctx, p);
+    if (reason) skipped.push(reason);
   }
-
-  // Chuỗi 4 tuần: buổi 1 = hôm nay − 7 ngày (đã check-in), buổi 2 = hôm nay ("Định kỳ 2/4")
-  const s = STAFF_TODAY_SERIES;
-  const courtId = courtIds[s.court];
-  if (courtId === undefined) throw new Error(`Seed: thiếu sân ${s.court}`);
-  const todayStart = planStart(t0, s.offset);
-  const todayEnd = planStart(t0, s.offset + s.minutes);
-  const weekMs = 7 * 24 * 60 * 60_000;
-  const firstStart = new Date(todayStart.getTime() - weekMs);
-  const firstEnd = new Date(todayEnd.getTime() - weekMs);
-  let problem = todaySlotProblem(today, todayStart, todayEnd, await venueHoursOf(s.court));
-  const sessions = problem ? [] : buildOccurrences(firstStart, firstEnd, s.weeks);
-  for (const o of sessions) {
-    assertSeedDuration(`chuỗi khach2 ${o.date}`, o.startAt, o.endAt);
-    if (!problem && (await hasOverlap(courtId, o.startAt, o.endAt))) {
-      problem = `buổi ${o.date} trùng giờ đơn khác`;
-    }
-  }
-  const price = problem ? null : await priceOf(courtId, firstStart, firstEnd);
-  if (problem || !price) {
-    skipped.push(`chuỗi định kỳ (${s.court}): ${problem ?? "khung chưa có giá"}`);
-  } else {
-    const shape = seriesShape(firstStart, firstEnd);
-    const series = await prisma.recurringBooking.create({
-      data: {
-        userId,
-        courtId,
-        dayOfWeek: shape.dayOfWeek,
-        startTime: shape.startTime,
-        endTime: shape.endTime,
-        startDate: toDbDate(shape.startDate),
-        weeks: s.weeks,
-      },
-    });
-    await prisma.booking.createMany({
-      data: sessions.map((o) => ({
-        userId,
-        courtId,
-        startAt: o.startAt,
-        endAt: o.endAt,
-        totalPrice: price,
-        recurringId: series.id,
-        status: o.index === 1 ? BookingStatus.CHECKED_IN : BookingStatus.CONFIRMED,
-        checkedInAt: o.index === 1 ? checkedInAtFor(o.startAt) : null,
-        checkedInById: o.index === 1 ? staffId : null,
-      })),
-    });
-  }
+  const seriesReason = await seedTodaySeries(ctx, STAFF_TODAY_SERIES);
+  if (seriesReason) skipped.push(seriesReason);
 
   for (const reason of skipped) console.log(`Bỏ đơn mẫu hôm nay của khach2 – ${reason}`);
   if (skipped.length > 0) {
@@ -249,6 +284,9 @@ async function seedStaffToday(
 // (staff-schedule). Mỗi lần seed: xoá chuỗi định kỳ của khach2 (cùng mọi buổi), đơn TƯƠNG LAI và đơn
 // HÔM NAY (kể cả đã kết thúc) của riêng khach2, rồi tạo lại theo giờ chạy – chạy lại trong ngày không
 // tích đơn cũ. Không đụng đơn của tài khoản khác.
+// LƯU Ý: xoá MỌI chuỗi định kỳ của khach2 kể cả lịch sử (buổi đã qua, chuỗi đã huỷ) – khach2 mất lịch
+// sử định kỳ mỗi lần seed (ghi trong docs/api/README.md). Cố ý: giữ chuỗi cũ thì buổi tương lai của
+// nó trùng chuỗi mẫu tạo lại, và "Đơn của tôi" của khach2 tích chuỗi sau mỗi lần seed.
 async function seedKhach2Bookings(
   userId: number,
   staffId: number,
