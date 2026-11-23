@@ -152,6 +152,11 @@ model Booking {
   status      BookingStatus     @default(PENDING)
   cancelledAt DateTime?         @map("cancelled_at") // UTC, lúc huỷ (design my-account 3)
   cancelledBy CancelActor?      @map("cancelled_by") // ai huỷ; enum, không khoá ngoại [TL-3]
+  // staff-schedule BR-07: lúc check-in (UTC) và id nhân viên / quản lý check-in. checkedInById là
+  // cột Int thường, KHÔNG @relation → không khoá ngoại / index tới users (ADR-0009, ADR-0011, TL-3):
+  // ghi cột khoá ngoại sẽ xin khoá S trên users trong lúc giữ khoá X dòng bookings.
+  checkedInAt   DateTime?     @map("checked_in_at")
+  checkedInById Int?          @map("checked_in_by_id")
   recurring   RecurringBooking? @relation(fields: [recurringId], references: [id])
   recurringId Int?              @map("recurring_id")
   tasks       Task[]
