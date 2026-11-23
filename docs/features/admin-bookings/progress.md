@@ -17,8 +17,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong | 2026-11-23; BE-1..BE-13, commit aa4333d..af09fd7; migration admin_booking_cancel; api 1937/1937 pass; 13/13 mutation đỏ; chi tiết 6 câu SQL (Prisma 7), danh sách ≤ 8, lịch ≤ 7, không N+1; newman chưa chạy (để QA) |
 | 6 | Frontend | Xong | 2026-11-23; FE-1..FE-8, commit 1fc8670..50cda7e; web 1559 test + build pass; thử thật 375/1280px 75/75, axe 0 lỗi critical/serious |
 | 7 | QA – chạy test | Xong (vòng 1) | 2026-11-23; 92/94 Pass, BUG-01..03 mức Thấp (a564dab); newman 42 assert 0 lỗi; api 1937, web 1561 |
-| 8 | Review code + bảo mật | Đang sửa | Code: Đồng ý (4 Nên sửa); bảo mật: C-1 Cao, TB-1, T-1..T-4 – xem Quyết định sau review |
-| 9 | Nghiệm thu | | |
+| 8 | Review code + bảo mật | Xong | Code: Đồng ý, Nên sửa 1–4 + gợi ý đã sửa; bảo mật: C-1, TB-1, T-1, T-3 đã sửa, T-2/T-4 chấp nhận; BUG-01..03 đã sửa; api 1988, web 1589 test + build pass |
+| 9 | Nghiệm thu | Đang làm | |
 | 10 | Pull Request | | link PR |
 
 ## Đồng bộ công cụ
