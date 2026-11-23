@@ -48,7 +48,10 @@ model User {
   name              String             @db.VarChar(100)
   phone             String?            @db.VarChar(20)
   role              Role               @default(CUSTOMER)
-  tokenVersion      Int                @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu (ADR-0008)
+  tokenVersion      Int                @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu, ngừng hoạt động (ADR-0008, ADR-0012)
+  // people (ADR-0012): ngừng hoạt động thay vì xoá (ADR-0003). Ngừng = MỘT câu UPDATE có điều kiện đặt
+  // false VÀ tăng token_version; requireAuth, đăng nhập, câu khoá khách khi đặt sân đều kiểm cột này.
+  isActive          Boolean            @default(true) @map("is_active")
   bookings          Booking[]
   recurringBookings RecurringBooking[]
   assignedTasks     Task[]             @relation("TaskAssignee")
@@ -57,6 +60,10 @@ model User {
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
 
+  // Danh sách khách mặc định "Mới đăng ký nhất" và đếm nhân viên / khách (people 2.3, 2.9)
+  @@index([role, createdAt])
+  // Sắp "Tên A–Z" (khách) và danh sách nhân viên (name ASC, id ASC)
+  @@index([role, name])
   @@map("users")
 }
 
@@ -174,6 +181,9 @@ model Booking {
   @@index([courtId])
   // Tìm trùng (đặt một lần, đặt chuỗi, lưới giờ): status trong index để bỏ đơn huỷ ngay trên index (TB-2)
   @@index([courtId, startAt, endAt, status])
+  // Index của khoá ngoại user_id. BẤT BIẾN (ADR-0012): KHÔNG thêm status (hay cột đổi khi huỷ /
+  // check-in) vào index có cột đầu là khoá ngoại – đổi status sẽ phải kiểm khoá ngoại và xin khoá S
+  // dòng users / courts, đảo thứ tự khoá. Test: people.query.int.test.ts (TC-116).
   @@index([userId, startAt])
   // Danh sách đơn của Quản lý (admin-bookings 2.3, TL-5): lọc ngày mọi cụm + ORDER BY start_at, id.
   // Huỷ / check-in không đổi start_at nên không chạm index này.
