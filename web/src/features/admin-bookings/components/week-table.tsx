@@ -1,10 +1,33 @@
 "use client";
 
+import { useMemo } from "react";
 import { vnDateOf } from "@/features/browse/dates";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { cn } from "@/lib/utils";
 import { dayColumnLabel } from "../calendar";
 import type { AdminCalendar, BookingStatus } from "../types";
+
+type CalendarBooking = AdminCalendar["courts"][number]["bookings"][number];
+
+/** Đơn của mỗi sân theo ngày VN – nhóm một lần cho cả bảng (thay vì lọc lại ở từng ô 7 × số sân). */
+function groupByCourtAndDay(
+  courts: AdminCalendar["courts"],
+): Map<number, Map<string, CalendarBooking[]>> {
+  const result = new Map<number, Map<string, CalendarBooking[]>>();
+  for (const court of courts) {
+    const byDay = new Map<string, CalendarBooking[]>();
+    for (const b of court.bookings) {
+      const day = vnDateOf(b.startAt);
+      const list = byDay.get(day);
+      if (list) list.push(b);
+      else byDay.set(day, [b]);
+    }
+    result.set(court.id, byDay);
+  }
+  return result;
+}
+
+const NO_BOOKINGS: readonly CalendarBooking[] = [];
 
 // Bảng tuần của lịch tổng ≥ 1024px (design 4.2, AC-05.1): hàng = sân con (tên + môn, nhãn "Ngừng
 // hoạt động"), cột = 7 ngày ("T2 23/11"); cột hôm nay tô nền + aria-current="date". Mỗi ô liệt kê
@@ -26,6 +49,7 @@ const BLOCK_CLASS: Record<BookingStatus, string> = {
 
 export function WeekTable({ calendar, today, onOpen }: Props) {
   const { days, courts } = calendar;
+  const grouped = useMemo(() => groupByCourtAndDay(courts), [courts]);
   return (
     <div
       data-testid="week-table"
@@ -84,7 +108,7 @@ export function WeekTable({ calendar, today, onOpen }: Props) {
                 )}
               </th>
               {days.map((day) => {
-                const bookings = court.bookings.filter((b) => vnDateOf(b.startAt) === day);
+                const bookings = grouped.get(court.id)?.get(day) ?? NO_BOOKINGS;
                 return (
                   <td
                     key={day}

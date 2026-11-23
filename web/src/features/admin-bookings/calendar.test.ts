@@ -5,7 +5,6 @@ import {
   dayColumnLabel,
   pickDay,
   pickVenueId,
-  pickWeek,
   toDaySchedule,
   weekDays,
   weekStartOf,
@@ -54,13 +53,6 @@ describe("TC-102 tuần, ngày", () => {
       "2026-11-28",
       "2026-11-29",
     ]);
-  });
-
-  it("pickWeek: hợp lệ → Thứ Hai; sai / ngoài 2000–2099 → tuần này", () => {
-    expect(pickWeek("2026-11-26", "2026-12-02")).toBe("2026-11-23");
-    expect(pickWeek("abc", "2026-12-02")).toBe("2026-11-30");
-    expect(pickWeek("2100-01-04", "2026-12-02")).toBe("2026-11-30");
-    expect(pickWeek(null, "2026-12-02")).toBe("2026-11-30");
   });
 
   it("pickDay: ngày trong tuần → giữ; ngoài / sai / không có → hôm nay nếu thuộc tuần, không thì Thứ Hai", () => {

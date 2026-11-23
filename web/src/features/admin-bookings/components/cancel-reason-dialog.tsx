@@ -14,6 +14,7 @@ import {
   REASON_MAX,
   cancelReasonFormSchema,
   reasonLength,
+  type CancelReasonFormOutput,
   type CancelReasonFormValues,
 } from "@/lib/validation/admin-bookings";
 import { cancelErrorOutcome, type CancelTarget } from "../errors";
@@ -61,7 +62,7 @@ export function CancelReasonDialog({
   // sau không hiện lại (điều chỉnh state trong lúc render, không cần effect).
   if (!open && banner !== null) setBanner(null);
 
-  const form = useForm<CancelReasonFormValues>({
+  const form = useForm<CancelReasonFormValues, unknown, CancelReasonFormOutput>({
     resolver: zodResolver(cancelReasonFormSchema),
     defaultValues: { reason: "" },
     mode: "onSubmit",
@@ -81,13 +82,13 @@ export function CancelReasonDialog({
     onOpenChange(false);
   };
 
-  const onValid = (values: CancelReasonFormValues) => {
+  // zodResolver trả giá trị ĐÃ parse: `reason` đã chuẩn hoá (NFC, trim, gộp khoảng trắng) – gửi đúng
+  // giá trị API sẽ lưu, không parse lại.
+  const onValid = (values: CancelReasonFormOutput) => {
     if (lockRef.current) return;
     lockRef.current = true;
     setBanner(null);
-    // Schema đã chuẩn hoá (NFC, trim, gộp khoảng trắng): gửi đúng giá trị API sẽ lưu
-    const parsed = cancelReasonFormSchema.parse(values);
-    submit(parsed.reason, {
+    submit(values.reason, {
       onSuccess: () => close(true),
       onError: (err) => {
         lockRef.current = false;

@@ -1,7 +1,7 @@
 import { addDays, dayOfWeekOf, vnDateOf } from "@/features/browse/dates";
 import type { StaffSchedule } from "@/features/staff-schedule/types";
 import { formatDayMonthString } from "@/lib/format";
-import { isAdminDate, isPositiveIntString } from "@/lib/validation/admin-bookings";
+import { isPositiveIntString } from "@/lib/validation/admin-bookings";
 import type { AdminCalendar } from "./types";
 
 // Hàm thuần của /admin/calendar (design 4.2). Không đọc đồng hồ máy: "hôm nay" là ngày VN của giờ
@@ -16,10 +16,6 @@ export const weekStartOf = (date: string): string => addDays(date, -((dayOfWeekO
 /** 7 ngày Thứ Hai → Chủ Nhật. */
 export const weekDays = (weekStart: string): string[] =>
   Array.from({ length: 7 }, (_, k) => addDays(weekStart, k));
-
-/** `?week` hợp lệ → Thứ Hai của tuần đó; thiếu / sai / ngoài 2000–2099 → tuần chứa `today` [Q15]. */
-export const pickWeek = (param: string | null | undefined, today: string): string =>
-  weekStartOf(param && isAdminDate(param) ? param : today);
 
 /**
  * Ngày đang xem trên điện thoại [Q14]: `?day` thuộc tuần → giữ; ngược lại hôm nay nếu thuộc tuần,

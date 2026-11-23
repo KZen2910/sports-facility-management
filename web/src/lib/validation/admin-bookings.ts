@@ -153,3 +153,5 @@ export const reasonSchema = z
 export const cancelReasonFormSchema = z.object({ reason: reasonSchema });
 
 export type CancelReasonFormValues = z.input<typeof cancelReasonFormSchema>;
+/** Giá trị handleSubmit nhận (zodResolver trả kết quả đã parse): `reason` đã chuẩn hoá. */
+export type CancelReasonFormOutput = z.output<typeof cancelReasonFormSchema>;
