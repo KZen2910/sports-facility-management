@@ -25,7 +25,7 @@ Quy ước chung (như các module trước):
 | GET | `/api/staff/venues/:slug/schedule` | như trên | Lịch hôm nay của cụm: sân con, đơn chưa huỷ, tóm tắt. Cụm không được gán → 404 `VENUE_NOT_FOUND` `[Q4]` | US-01, US-03 |
 | POST | `/api/staff/bookings/:id/check-in` | như trên | Check-in một đơn (ADR-0009). Đơn ngoài cụm được gán → 404 `NOT_FOUND` | US-04, US-05 |
 
-Rate limit: chỉ giới hạn chung 300 / 15 phút / IP (TL-10).
+Rate limit: ~~chỉ giới hạn chung 300 / 15 phút / IP (TL-10)~~ → theo tài khoản, xem 2.8 "Sửa theo review" (T1).
 
 ### 2.1 Schema Zod (`api/src/modules/staff/staff.schema.ts`)
 
@@ -315,6 +315,11 @@ Phụ thuộc một chiều: `staff` → `bookings` / `browse` (byCourtOrder) �
 
 **Sửa theo review (2026-11-23):**
 - T3 (bảo mật): `checkedInBy` chỉ còn `{ name }`, bỏ `id` (không lộ `users.id` cho nhân viên). Test API kiểm chặt bằng `toEqual`, Postman "Check-in" kiểm `{ name }`, type web `StaffBooking.checkedInBy` đổi theo.
+- T1 (bảo mật, thay TL-10): nhân viên chung Wi-Fi + tự làm mới 60 giây cùng đếm vào 300 / 15 phút / IP. Thêm `staff.rateLimit.ts`:
+  - `staffLimiter` 300 / 15 phút / tài khoản (`staff:user:<id>`) cho mọi route `/api/staff`; `staffCheckInLimiter` thêm 60 / phút / tài khoản (`staff-checkin:user:<id>`) cho check-in, sau kiểm vai trò, trước `validate`. `429 TOO_MANY_REQUESTS`, `no-store`. `NODE_ENV=test` → 1000.
+  - `app.use("/api", exceptStaffSession(globalLimiter))`: request `/api/staff` (không phân biệt hoa thường như router Express) có JWT hợp lệ **không** đếm theo IP. Không cookie / token sai chữ ký / hết hạn / route khác → vẫn đếm theo IP.
+  - Lệch nhỏ so với yêu cầu "đặt sau `requireAuth`": `staffLimiter` đặt **trước** `requireAuth`, khoá lấy từ `sub` của JWT đã kiểm chữ ký (`claimsFromToken`, không đọc DB) – cùng giá trị `req.user.id`. Lý do: nếu đặt sau, token có chữ ký đúng nhưng phiên đã thu hồi (đổi mật khẩu, tài khoản bị xoá) thoát mức IP mà không bị đếm ở đâu (mỗi lượt vẫn tốn 1 câu `SELECT users`); khách hàng (403) cũng vậy. Đặt trước thì mọi request thoát mức IP đều bị đếm theo tài khoản.
+  - Test: `staff.rateLimit.int.test.ts` (429 theo tài khoản, nhân viên khác không ảnh hưởng, 403 / 401 vẫn bị đếm, check-in 429 kể cả `400`, mức IP bỏ qua phiên hợp lệ nhưng vẫn chặn không cookie / token sai / `/api/other` / `/api/staffx`).
 
 ### 4.6 Kết quả hiện thực FE (2026-11-23)
 
@@ -567,7 +572,7 @@ Mỗi câu kèm đề xuất; không có ý kiến khác thì làm theo đề xu
 - [ ] **TL-7 – Requirements lệch dữ liệu seed:** Sao Mai mở `06:00 – 23:00` (AC-01.1 ghi tới `21:30` – thực tế ô cuối `22:30`); staff được gán 6 cụm, không phải 4. Đề xuất BA sửa ví dụ AC-01.1 và mục "Liên quan".
 - [ ] **TL-8 – Thêm trạng thái "Cụm sân này chưa có sân con đang hoạt động"** (cụm như Gió Nam: mọi sân ngừng, không đơn) – requirements chưa có. Đề xuất đồng ý.
 - [ ] **TL-9 – Quản lý check-in được ghi `checked_in_by_id` = id Quản lý**, hiện "bởi Quản lý Demo" `[Q11]`. Đề xuất đồng ý.
-- [ ] **TL-10 – Không thêm rate limit riêng cho check-in** (chỉ giới hạn chung 300 / 15 phút / IP; route cần vai trò STAFF / ADMIN). Đề xuất đồng ý.
+- [ ] **TL-10 – Không thêm rate limit riêng cho check-in** (chỉ giới hạn chung 300 / 15 phút / IP; route cần vai trò STAFF / ADMIN). Đề xuất đồng ý. **Đã thay** sau review bảo mật T1: rate limit theo tài khoản (2.8).
 - [ ] **TL-11 – Bàn phím: Tab qua các khối đơn** (theo sân → giờ), không làm ARIA `grid` với phím mũi tên (ô trống không có thao tác). Đề xuất đồng ý cho bản 1.
 - [ ] **TL-12 – `GET /api/staff/venues` là route riêng** (không gộp vào lịch) để web chọn cụm mặc định trước khi gọi lịch và xử lý "chưa được gán" không cần lỗi. Đề xuất đồng ý.
 - [ ] **TL-13 – Bước 9 (Quản lý huỷ hộ) không huỷ được đơn `CHECKED_IN`** (giữ `status IN (PENDING, CONFIRMED)`) trừ khi bước 9 quyết khác – ghi chú để bước 9 không vô tình mở. Đề xuất ghi nhận.
