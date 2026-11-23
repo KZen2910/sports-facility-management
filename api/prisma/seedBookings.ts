@@ -53,3 +53,108 @@ export const assertSeedDuration = (label: string, startAt: Date, endAt: Date): v
     );
   }
 };
+
+// ----- Đơn hôm nay cho lịch nhân viên (design staff-schedule mục 3 "Seed", TL-4, Q-QA-05) -----
+// Mốc t0 = mốc 30 phút kế tiếp tính từ lúc chạy seed (đúng mốc thì lấy chính mốc). Mọi đơn tính
+// theo t0 nên lúc nào chạy seed cũng có đủ trạng thái, miễn là còn trong giờ mở cửa: chạy trong
+// 08:00 – 19:00 (giờ VN) để không đơn nào bị bỏ. Đơn ngoài giờ mở cửa / qua ngày / trùng giờ → bỏ
+// và in lý do (không lỗi).
+
+export const ceilToSlot = (now: Date): Date =>
+  new Date(Math.ceil(now.getTime() / STEP_MS) * STEP_MS);
+
+export type StaffTodayStatus = "CONFIRMED" | "CHECKED_IN" | "CANCELLED";
+
+export type StaffTodayPlan = {
+  label: string;
+  // Khoá "slug/tên sân" như courtIds trong seed.ts
+  court: string;
+  // Phút lệch so với t0 và độ dài
+  offset: number;
+  minutes: number;
+  status: StaffTodayStatus;
+};
+
+// Đơn một lần hôm nay của khach2@demo.local (design mục 3)
+export const STAFF_TODAY_PLANS: readonly StaffTodayPlan[] = [
+  {
+    label: "đã check-in",
+    court: "clb-pickleball-sao-mai/Sân 1",
+    offset: -150,
+    minutes: 90,
+    status: "CHECKED_IN",
+  },
+  {
+    label: "đang diễn ra, khách tới muộn",
+    court: "clb-pickleball-sao-mai/Sân 2",
+    offset: -60,
+    minutes: 90,
+    status: "CONFIRMED",
+  },
+  {
+    label: "trong cửa sổ check-in",
+    court: "clb-pickleball-sao-mai/Sân 3",
+    offset: 0,
+    minutes: 60,
+    status: "CONFIRMED",
+  },
+  {
+    label: "chưa tới giờ check-in",
+    court: "clb-pickleball-sao-mai/Sân 1",
+    offset: 120,
+    minutes: 90,
+    status: "CONFIRMED",
+  },
+  {
+    label: "đã huỷ (không hiện)",
+    court: "clb-pickleball-sao-mai/Sân 2",
+    offset: 180,
+    minutes: 60,
+    status: "CANCELLED",
+  },
+  {
+    label: "Ánh Dương",
+    court: "san-the-thao-anh-duong/Sân bóng 1",
+    offset: 60,
+    minutes: 90,
+    status: "CONFIRMED",
+  },
+  {
+    label: "sân ngừng hoạt động",
+    court: "san-the-thao-anh-duong/Sân cầu lông 2",
+    offset: 90,
+    minutes: 60,
+    status: "CONFIRMED",
+  },
+];
+
+// Chuỗi định kỳ 4 tuần của khach2: buổi 1 tuần trước (CHECKED_IN), buổi 2 hôm nay ("Định kỳ 2/4")
+export const STAFF_TODAY_SERIES = {
+  court: "clb-pickleball-sao-mai/Sân 3",
+  offset: 150,
+  minutes: 90,
+  weeks: 4,
+} as const;
+
+// Phút check-in trước giờ chơi của đơn mẫu đã check-in
+export const SEED_CHECKED_IN_BEFORE_MINUTES = 8;
+
+export const planStart = (t0: Date, offsetMinutes: number): Date =>
+  new Date(t0.getTime() + offsetMinutes * MINUTE_MS);
+
+// Lý do bỏ một đơn mẫu "hôm nay" (null = hợp lệ): bắt đầu khác ngày VN `date`, qua nửa đêm, ngoài
+// giờ mở cửa của cụm.
+export const todaySlotProblem = (
+  date: string,
+  startAt: Date,
+  endAt: Date,
+  venueHours: { openTime: string; closeTime: string },
+): string | null => {
+  if (vietnamDateString(startAt) !== date) return `không thuộc ngày ${date}`;
+  const start = toVietnamParts(startAt).minuteOfDay;
+  const end = start + Math.round((endAt.getTime() - startAt.getTime()) / MINUTE_MS);
+  if (end > 24 * 60) return "qua ngày hôm sau";
+  if (start < hhmmToMinutes(venueHours.openTime)) return "trước giờ mở cửa";
+  if (end > hhmmToMinutes(venueHours.closeTime)) return "vượt giờ đóng cửa";
+  return null;
+};

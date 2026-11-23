@@ -18,6 +18,8 @@ import { adminPricingRouter } from "./modules/pricing/pricing.routes";
 import { adminSportRouter } from "./modules/sports/sport.routes";
 import { meRouter } from "./modules/me/me.routes";
 import { recurringRouter } from "./modules/recurring/recurring.routes";
+import { withStaffIpLimit } from "./modules/staff/staff.rateLimit";
+import { staffRouter } from "./modules/staff/staff.routes";
 import { adminVenueRouter } from "./modules/venues/venue.routes";
 
 export const app = express();
@@ -37,7 +39,10 @@ app.use(cookieParser());
 
 // Giới hạn chung: 300 request / 15 phút / IP, trả JSON như các lỗi khác.
 // Route đăng nhập, đăng ký có giới hạn chặt hơn (modules/auth/auth.rateLimit.ts).
-app.use("/api", globalLimiter);
+// /api/staff có phiên hợp lệ: trần IP riêng 1500 / 15 phút thay mức chung, cộng 300 / 15 phút /
+// tài khoản trong router (staff.rateLimit.ts, T1): nhân viên chung Wi-Fi tự làm mới lịch mỗi 60
+// giây không làm cạn lượt của nhau, mà nhiều tài khoản từ một IP vẫn bị chặn tổng.
+app.use("/api", withStaffIpLimit(globalLimiter));
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
@@ -50,6 +55,9 @@ app.use("/api/recurring-bookings", recurringRouter);
 // Tài khoản của người đang đăng nhập (my-account): đơn của tôi, huỷ đơn, hồ sơ, đổi mật khẩu.
 // Router tự chặn bằng requireAuth và đặt Cache-Control: no-store.
 app.use("/api/me", meRouter);
+// Lịch sân hôm nay và check-in (staff-schedule): STAFF và ADMIN; router tự chặn và no-store,
+// cụm được gán kiểm ở service (ADR-0011)
+app.use("/api/staff", staffRouter);
 // Quản trị: mỗi router tự chặn bằng requireAuth + requireRole(ADMIN)
 app.use("/api/admin/venues", adminVenueRouter);
 // Bảng giá gắn TRƯỚC adminCourtRouter: adminCourtRouter chạy requireAuth cho mọi đường dẫn con

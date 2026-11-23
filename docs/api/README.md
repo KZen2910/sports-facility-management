@@ -12,9 +12,9 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 | Email | Vai trò |
 | --- | --- |
 | `admin@demo.local` | Quản lý |
-| `staff@demo.local` | Nhân viên |
+| `staff@demo.local` | Nhân viên (gán 3 cụm: Ánh Dương, Sao Mai, Đêm Xanh) |
 | `customer@demo.local` | Khách hàng (mọi đơn + 1 chuỗi định kỳ 4 tuần làm mới theo giờ chạy seed) |
-| `khach2@demo.local` | Khách hàng (đơn mẫu cho lưới giờ trống) |
+| `khach2@demo.local` | Khách hàng (đơn mẫu cho lưới giờ trống và lịch nhân viên hôm nay) |
 
 > **Chạy lại `cd api && npm run db:seed` trước khi nghiệm thu / chạy Postman.** Đơn mẫu của `customer@demo.local` tính theo giờ chạy seed (đơn "trong 24 giờ tới" sẽ thành đơn đã qua nếu để lâu), và Postman huỷ mất đơn "huỷ được".
 
@@ -30,7 +30,24 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 
 **Chuỗi định kỳ** của `customer@demo.local` (recurring-booking TL-10) cũng được xoá và tạo lại mỗi lần seed: 1 chuỗi **4 tuần đang hoạt động** ở **Sân 2 – CLB Pickleball Sao Mai**, buổi đầu = hôm nay + 4 ngày (giờ VN) `19:00–20:30` (trùng giờ thì thử Sân 3 `19:00`, rồi Sân 2 `07:00`), mỗi buổi là một đơn `CONFIRMED` có `recurringId`. Cả 4 buổi còn ≥ 3 ngày nên **huỷ được** (`cancellableCount 4`) – thử nhãn "Định kỳ", "Buổi k/4" ở **Đơn của tôi** và **Huỷ cả chuỗi**. Buổi định kỳ **không** tính vào giới hạn 10 đơn sắp tới; khách demo còn đặt được 2 chuỗi nữa (tối đa 3 chuỗi đang hoạt động, mỗi cụm 1 chuỗi – nên đặt ở cụm khác Sao Mai).
 
-Đơn **tương lai** của `khach2@demo.local` cũng được xoá và tạo lại theo ngày chạy mỗi lần seed (đơn của `admin`, `staff` và khách khác không đổi): hôm nay ở **Sân 1 – CLB Pickleball Sao Mai** (bắt đầu ở mốc 30 phút kế tiếp sau giờ chạy seed + 2 giờ, dài 60 phút; bỏ qua nếu vượt giờ đóng cửa), và ở **Sân cầu lông 1 – Nhà thi đấu Bình Minh**: ngày mai `18:00–19:30` (đã xác nhận), ngày mai `20:00–21:00` (đã huỷ), +5 ngày `19:00–20:00` (chờ xác nhận), +12 ngày `07:00–08:00` (đã xác nhận).
+Đơn **tương lai** và đơn **hôm nay** (kể cả đã kết thúc) cùng **chuỗi định kỳ** của `khach2@demo.local` được xoá và tạo lại theo giờ chạy mỗi lần seed (chạy lại trong ngày không nhân đôi; đơn của `admin`, `staff` và khách khác không đổi): hôm nay ở **Sân 1 – CLB Pickleball Sao Mai** (bắt đầu ở mốc 30 phút kế tiếp sau giờ chạy seed + 2 giờ, dài 60 phút; bỏ qua nếu vượt giờ đóng cửa hoặc trùng đơn lịch nhân viên bên dưới), và ở **Sân cầu lông 1 – Nhà thi đấu Bình Minh**: ngày mai `18:00–19:30` (đã xác nhận), ngày mai `20:00–21:00` (đã huỷ), +5 ngày `19:00–20:00` (chờ xác nhận), +12 ngày `07:00–08:00` (đã xác nhận).
+
+**Lưu ý:** mỗi lần seed `khach2` **mất toàn bộ lịch sử đặt định kỳ** (mọi chuỗi và mọi buổi, kể cả buổi đã qua / đã huỷ), chỉ còn chuỗi mẫu 4 tuần tạo lại bên dưới. Muốn giữ lịch sử định kỳ để thử, dùng tài khoản khách khác.
+
+**Lịch nhân viên hôm nay** (staff-schedule, `/staff`): `staff@demo.local` chỉ được gán **Sân thể thao Ánh Dương**, **CLB Pickleball Sao Mai**, **Sân cầu lông Đêm Xanh** (seed xoá mọi dòng gán khác) → **Nhà thi đấu Bình Minh** dùng để thử "không được phân công" (`404 VENUE_NOT_FOUND`). Đơn hôm nay của `khach2` tính theo mốc `t0` = mốc 30 phút kế tiếp sau giờ chạy seed:
+
+| Cụm / sân | Giờ | Trạng thái | Dùng để thử |
+| --- | --- | --- | --- |
+| Sao Mai – Sân 1 | `t0 − 150'` → `t0 − 60'` | `CHECKED_IN` (lúc `start − 8'`, bởi Nhân viên Demo) | "Đã nhận sân lúc … – bởi Nhân viên Demo" |
+| Sao Mai – Sân 2 | `t0 − 60'` → `t0 + 30'` | `CONFIRMED` | đang diễn ra, khách tới muộn → check-in được |
+| Sao Mai – Sân 3 | `t0` → `t0 + 60'` | `CONFIRMED` | trong cửa sổ 30 phút → check-in được |
+| Sao Mai – Sân 1 | `t0 + 120'` → `t0 + 210'` | `CONFIRMED` | chưa tới giờ → `422 CHECK_IN_TOO_EARLY` |
+| Sao Mai – Sân 2 | `t0 + 180'` → `t0 + 240'` | `CANCELLED` | không hiện trên lịch |
+| Sao Mai – Sân 3 | `t0 + 150'`, 90 phút | chuỗi 4 tuần bắt đầu hôm nay − 7 ngày: buổi 1 `CHECKED_IN`, buổi 2 (hôm nay) `CONFIRMED` | nhãn "Định kỳ 2/4" |
+| Ánh Dương – Sân bóng 1 | `t0 + 60'` → `t0 + 150'` | `CONFIRMED` | cụm thứ hai trong ô chọn |
+| Ánh Dương – Sân cầu lông 2 (ngừng) | `t0 + 90'` → `t0 + 150'` | `CONFIRMED` | cột sân ngừng có nhãn, vẫn check-in được |
+
+> **Trước khi demo / nghiệm thu `/staff`: chạy `cd api && npm run db:seed` trong khung `08:00 – 19:00` giờ VN.** Ngoài khung đó, đơn ngoài giờ mở cửa (`06:00 – 23:00`) hoặc sang ngày hôm sau bị **bỏ** và seed in lý do ra console (không lỗi). Mọi lần seed đều không tạo 2 đơn giữ chỗ chồng giờ trên cùng sân.
 
 ## Thư mục Công khai – Tìm sân
 - Không cần đăng nhập (xoá cookie `localhost` để thử như khách vãng lai); chỉ có `GET`.
@@ -60,6 +77,13 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 - `GET /api/me/recurring-bookings/:id` – một chuỗi của mình + mọi buổi, `cancellable` từng buổi, `cancellableCount`. `POST /api/me/recurring-bookings/:id/cancel` – không body; huỷ mọi buổi còn huỷ được (trước giờ chơi ≥ 24 giờ), giữ buổi trong 24 giờ / đã nhận sân / đã qua; `meta.cancelledCount`; không còn gì → `422 NOTHING_TO_CANCEL`. Chuỗi của người khác / không tồn tại → cùng `404`.
 - `GET /api/me/bookings`: mỗi đơn thêm `recurring` (`null` với đơn một lần) = `{ id, index, weeks, dayOfWeek, startTime, endTime, cancellableCount }` ("Buổi k/n"). Huỷ một buổi của chuỗi dùng `POST /api/me/bookings/:id/cancel` như cũ.
 - Thư mục huỷ hết chuỗi vừa tạo ở cuối, nên chạy lại không làm khách demo chạm giới hạn 3 chuỗi (chuỗi seed vẫn còn). Request "Chuỗi thứ 2 cùng cụm" đặt ở **Sân 3 – CLB Pickleball Sao Mai** (cụm có chuỗi seed) để thấy `422 RECURRING_VENUE_LIMIT_REACHED`. Chuỗi đã huỷ vẫn tính vào giới hạn 5 chuỗi / 24 giờ: chạy thư mục quá 4 lần trong 24 giờ thì chạy lại `npm run db:seed` (seed xoá chuỗi của khách demo).
+
+## Thư mục Nhân viên – Lịch sân
+- Lịch sân hôm nay và check-in (`/api/staff`), chỉ `STAFF` và `ADMIN` (khách → `403`). Mọi response (kể cả lỗi) `Cache-Control: no-store` vì có số điện thoại khách. Rate limit theo **tài khoản**: 300 request / 15 phút cho mọi route `/api/staff`, thêm 60 check-in / phút (`429`); request có phiên hợp lệ tính vào trần riêng 1500 / 15 phút / IP thay cho mức chung 300. **Chạy ngay sau `npm run db:seed`** (trong `08:00 – 19:00` giờ VN), từ trên xuống.
+- `GET /api/staff/venues` – cụm hiện trong ô chọn, sắp A→Z kiểu tiếng Việt: `STAFF` theo cụm được gán, `ADMIN` mọi cụm; cụm ngừng chỉ hiện khi hôm nay còn đơn chưa huỷ. Mảng rỗng = chưa được gán.
+- `GET /api/staff/venues/:slug/schedule` – lịch **hôm nay** (giờ VN): `gridStart` / `gridEnd` (mở rộng nếu có đơn ngoài giờ mở cửa), sân con (sân ngừng chỉ hiện khi có đơn), đơn chưa huỷ kèm họ tên + số điện thoại khách (**không** email), `recurring { index, weeks }`, `checkIn { opensAt, closesAt }`, `checkedInAt`, `checkedInBy { name }` (không id tài khoản), `summary { total, checkedIn }`, `meta.serverTime`. Cụm không được gán / không tồn tại → cùng `404 VENUE_NOT_FOUND`.
+- `POST /api/staff/bookings/:id/check-in` – không body, người check-in là tài khoản đang đăng nhập. Chỉ đơn `CONFIRMED` trong cửa sổ `startAt − 30'` ≤ bây giờ < `endAt`. Lỗi theo thứ tự: `400` (mã sai) → `404 NOT_FOUND` (không có / cụm không được gán) → `409 BOOKING_ALREADY_CHECKED_IN` → `409 BOOKING_ALREADY_CANCELLED` → `422 BOOKING_NOT_CHECKINABLE` (`PENDING`) → `422 CHECK_IN_TOO_EARLY` (`details.opensAt`) / `422 CHECK_IN_TOO_LATE`.
+- Request **Lịch hôm nay – Sao Mai** lưu động vào `staffBookingId` một đơn `CONFIRMED` đang trong cửa sổ check-in; không có (seed chạy ngoài khung giờ) thì 2 request check-in **bị bỏ qua** kèm ghi chú trong console, không báo lỗi giả. Check-in làm đơn đổi trạng thái: chạy lại thư mục cần seed lại.
 
 ## Thư mục Admin – Cụm sân / Sân con / Môn
 - Đăng nhập `admin@demo.local` trước (sửa email trong request **Xác thực → Đăng nhập**).

@@ -2,6 +2,7 @@ import type { Prisma } from "../../generated/prisma/client";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { courtNotFound, venueNotFound } from "../../lib/errors";
 import { escapeLike } from "../../lib/like";
+import { byCourtOrder, viCollator } from "../../lib/courtOrder";
 import { clampPage } from "../../lib/pagination";
 import { prisma } from "../../lib/prisma";
 import {
@@ -53,21 +54,11 @@ const sportSelect = { id: true, name: true } as const satisfies Prisma.SportSele
 
 type SportItem = { id: number; name: string };
 
-// Thứ tự tên kiểu tiếng Việt, số theo giá trị: "Sân 2" trước "Sân 10".
-const collator = new Intl.Collator("vi", { numeric: true });
-
 const uniqueSports = (courts: Array<{ sport: SportItem }>): SportItem[] => {
   const map = new Map<number, SportItem>();
   for (const c of courts) map.set(c.sport.id, { id: c.sport.id, name: c.sport.name });
-  return [...map.values()].sort((a, b) => collator.compare(a.name, b.name) || a.id - b.id);
+  return [...map.values()].sort((a, b) => viCollator.compare(a.name, b.name) || a.id - b.id);
 };
-
-// Sắp sân con theo tên môn rồi tên sân (design 2.5); lưới giờ dùng cùng thứ tự.
-const byCourtOrder = <T extends { id: number; name: string; sport: { name: string } }>(
-  a: T,
-  b: T,
-) =>
-  collator.compare(a.sport.name, b.sport.name) || collator.compare(a.name, b.name) || a.id - b.id;
 
 const decimalString = (value: Prisma.Decimal | null): string | null =>
   value === null ? null : value.toString();

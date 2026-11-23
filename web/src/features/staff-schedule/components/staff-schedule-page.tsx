@@ -1,0 +1,222 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { MapPinOff, UserX } from "lucide-react";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { SectionError } from "@/components/feedback/section-error";
+import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
+import { useServerNow } from "@/features/my-bookings/use-server-now";
+import { getErrorMessage } from "@/lib/error-messages";
+import { useStaffSchedule } from "../api";
+import { SCHEDULE_ERROR_MESSAGES, SCHEDULE_LOAD_ERROR_TITLE, isForbidden } from "../errors";
+import { pageHeading } from "../schedule";
+import type { StaffSchedule } from "../types";
+import { useBookingSheet } from "../use-booking-sheet";
+import { useVenueSelection } from "../use-venue-selection";
+import { BookingDetailSheet } from "./booking-detail-sheet";
+import { CheckInDialog } from "./check-in-dialog";
+import { ScheduleGrid } from "./schedule-grid";
+import { ScheduleSkeleton } from "./schedule-skeleton";
+import { ScheduleSummary } from "./schedule-summary";
+import { VenuePicker } from "./venue-picker";
+
+// /staff phía trình duyệt (design staff-schedule 4.1–4.4): chọn cụm theo ?venue (useVenueSelection),
+// lịch hôm nay của cụm (polling 60 giây), bảng chi tiết đơn + hộp check-in (useBookingSheet). Quyền
+// thật kiểm ở API mỗi request (BR-01); giao diện chỉ phản ứng theo mã lỗi.
+
+export function StaffSchedulePage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // --- Chọn cụm (4.1) ---
+  const { venuesQuery, venues, venue, slug, onVenueNotFound, isRejected, changeVenue } =
+    useVenueSelection(searchParams.getAll("venue"));
+
+  // --- Lịch (4.3) ---
+  const scheduleQuery = useStaffSchedule(slug, onVenueNotFound);
+  const { data, error, isError, isFetching, dataUpdatedAt, errorUpdatedAt, refetch } =
+    scheduleQuery;
+  const schedule = data?.data;
+  const serverNow = useServerNow(data?.meta.serverTime, dataUpdatedAt);
+
+  const scheduleError = isError ? error : null;
+  const venuesError = venuesQuery.isError ? venuesQuery.error : null;
+  const authRedirect = useAuthRedirect(scheduleError ?? venuesError);
+
+  // 403 (vai trò vừa đổi) → tải lại trang để AreaGate hiện "Không có quyền"
+  const forbidden = isForbidden(scheduleError) || isForbidden(venuesError);
+  useEffect(() => {
+    if (forbidden) router.refresh();
+  }, [forbidden, router]);
+
+  // --- Bảng chi tiết + hộp check-in ---
+  const { selected, sheetOpen, dialogOpen, openBooking, closeSheet, setDialogOpen } =
+    useBookingSheet(schedule, slug);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const checkInButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Lỗi khi tự làm mới mà vẫn có dữ liệu: giữ lưới cũ + "Không cập nhật được lúc HH:mm" (giờ máy chủ)
+  const refreshFailedAt =
+    data && isError && errorUpdatedAt > dataUpdatedAt
+      ? errorUpdatedAt + (Date.parse(data.meta.serverTime) - dataUpdatedAt)
+      : null;
+
+  const heading = (
+    <h1
+      ref={headingRef}
+      tabIndex={-1}
+      className="text-2xl font-semibold tracking-tight focus-visible:outline-none"
+    >
+      {pageHeading(schedule?.date)}
+    </h1>
+  );
+
+  const body = (() => {
+    if (venuesQuery.isPending || authRedirect || forbidden) {
+      return <ScheduleSkeleton withPicker />;
+    }
+    if (!venuesQuery.data) {
+      return (
+        <SectionError
+          title={SCHEDULE_LOAD_ERROR_TITLE}
+          message={getErrorMessage(venuesQuery.error)}
+          onRetry={() => void venuesQuery.refetch()}
+        />
+      );
+    }
+    if (!venue) {
+      return (
+        <EmptyState
+          icon={<UserX aria-hidden="true" />}
+          title="Bạn chưa được phân công cụm sân nào. Vui lòng liên hệ Quản lý."
+        />
+      );
+    }
+    return (
+      <>
+        <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+          <VenuePicker venues={venues} current={venue} onChange={changeVenue} />
+        </div>
+        <ScheduleBody
+          loading={!data && (scheduleQuery.isPending || isRejected(scheduleError))}
+          schedule={schedule}
+          errorMessage={getErrorMessage(error, SCHEDULE_ERROR_MESSAGES)}
+          updatedAt={data?.meta.serverTime}
+          refreshFailedAt={refreshFailedAt}
+          refreshing={isFetching}
+          onRefresh={() => void refetch()}
+          serverNow={serverNow}
+          onOpen={openBooking}
+        />
+      </>
+    );
+  })();
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-6 lg:py-8">
+      {heading}
+      {body}
+      {slug && schedule && (
+        <>
+          <BookingDetailSheet
+            booking={selected?.booking ?? null}
+            courtName={selected?.courtName ?? ""}
+            date={schedule.date}
+            open={sheetOpen}
+            onOpenChange={(next) => !next && closeSheet()}
+            serverNow={serverNow}
+            onCheckIn={() => setDialogOpen(true)}
+            checkInButtonRef={checkInButtonRef}
+            onCloseAutoFocus={(event) => {
+              // Esc / đóng → focus về đúng khối đơn đã mở (TL-11); khối biến mất → tiêu đề trang
+              const block =
+                selected === null
+                  ? null
+                  : document.querySelector<HTMLElement>(
+                      `[data-booking-id="${selected.booking.id}"]`,
+                    );
+              const target = block ?? headingRef.current;
+              if (target) {
+                event.preventDefault();
+                target.focus({ preventScroll: block === null });
+              }
+            }}
+          />
+          <CheckInDialog
+            booking={selected?.booking ?? null}
+            courtName={selected?.courtName ?? ""}
+            slug={slug}
+            open={dialogOpen}
+            onOpenChange={setDialogOpen}
+            onCloseSheet={closeSheet}
+            returnFocus={() => {
+              // Nút "Check-in" biến mất sau khi thành công → focus về khung bảng chi tiết
+              const button = checkInButtonRef.current;
+              if (button?.isConnected && !button.disabled) return button;
+              return document.querySelector<HTMLElement>('[data-slot="sheet-content"]');
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+type BodyProps = {
+  loading: boolean;
+  schedule: StaffSchedule | undefined;
+  errorMessage: string;
+  updatedAt: string | undefined;
+  refreshFailedAt: number | null;
+  refreshing: boolean;
+  onRefresh: () => void;
+  serverNow: number | null;
+  onOpen: (id: number) => void;
+};
+
+/** 4 trạng thái của lịch + "không có sân con" (4.4). */
+export function ScheduleBody({
+  loading,
+  schedule,
+  errorMessage,
+  updatedAt,
+  refreshFailedAt,
+  refreshing,
+  onRefresh,
+  serverNow,
+  onOpen,
+}: BodyProps) {
+  if (loading) return <ScheduleSkeleton />;
+  if (!schedule || updatedAt === undefined) {
+    return (
+      <SectionError title={SCHEDULE_LOAD_ERROR_TITLE} message={errorMessage} onRetry={onRefresh} />
+    );
+  }
+  const summary = (
+    <ScheduleSummary
+      summary={schedule.summary}
+      updatedAt={updatedAt}
+      refreshFailedAt={refreshFailedAt}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+    />
+  );
+  if (schedule.courts.length === 0) {
+    return (
+      <>
+        {summary}
+        <EmptyState
+          icon={<MapPinOff aria-hidden="true" />}
+          title="Cụm sân này chưa có sân con đang hoạt động"
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      {summary}
+      <ScheduleGrid schedule={schedule} serverNow={serverNow} onOpen={onOpen} />
+    </>
+  );
+}

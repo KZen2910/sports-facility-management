@@ -137,20 +137,20 @@ const WEEKDAY_FULL = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Th�
 
 /**
  * Ngày "yyyy-MM-dd" (ngày Việt Nam) → "Thứ Năm 12/11/2026"; Chủ nhật → "Chủ nhật 15/11/2026"
- * (booking Q-QA-01). Tính thứ bằng Date.UTC nên không phụ thuộc múi giờ máy. Sai định dạng → "—".
+ * (booking Q-QA-01); `separator` ", " → "Thứ Năm, 19/11/2026" (tiêu đề lịch nhân viên). Tính thứ bằng Date.UTC nên không phụ thuộc múi giờ máy. Sai định dạng → "—".
  */
-export function formatWeekdayDate(date: string): string {
+export function formatWeekdayDate(date: string, separator = " "): string {
   const match = DATE_STRING.exec(date);
   if (!match) return EMPTY_VALUE;
   const [, year, month, day] = match;
   const utc = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
   if (utc.getUTCDate() !== Number(day)) return EMPTY_VALUE;
-  return `${WEEKDAY_FULL[utc.getUTCDay()]} ${day}/${month}/${year}`;
+  return `${WEEKDAY_FULL[utc.getUTCDay()]}${separator}${day}/${month}/${year}`;
 }
 
 /** Các ngày "yyyy-MM-dd" → "Thứ Ba 01/12/2026, Thứ Ba 08/12/2026" (buổi trùng của chuỗi định kỳ). */
 export function formatSessionDates(dates: readonly string[]): string {
-  return dates.map(formatWeekdayDate).join(", ");
+  return dates.map((date) => formatWeekdayDate(date)).join(", ");
 }
 
 /** 0 = Chủ nhật … 6 = Thứ Bảy (như API): 2 → "Thứ Ba". Sai → "—". */
@@ -222,4 +222,23 @@ export function formatDeadline(input: DateInput): string {
   if (!date) return EMPTY_VALUE;
   const { day, month, year, hour, minute } = vnParts(date);
   return `${hour}:${minute} ${formatWeekdayDate(`${year}-${month}-${day}`)}`;
+}
+
+// --- Lịch nhân viên (design staff-schedule 4.2, BR-04, Q-QA-07) -------------------------------
+
+const VN_MOBILE = /^0\d{9}$/;
+
+/**
+ * Số điện thoại khách để hiển thị: đúng 10 chữ số bắt đầu bằng 0 → "0901 234 567"; còn lại (số cũ,
+ * "+84…", sai dạng) trả nguyên văn, không ném lỗi.
+ */
+export function formatPhone(phone: string): string {
+  const trimmed = phone.trim();
+  if (!VN_MOBILE.test(trimmed)) return trimmed;
+  return `${trimmed.slice(0, 4)} ${trimmed.slice(4, 7)} ${trimmed.slice(7)}`;
+}
+
+/** Link gọi điện: bỏ mọi khoảng trắng, "0901 234 567" → "tel:0901234567". */
+export function phoneHref(phone: string): string {
+  return `tel:${phone.replace(/\s+/g, "")}`;
 }

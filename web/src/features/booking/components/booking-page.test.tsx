@@ -129,11 +129,16 @@ const RECURRING = `${ONCE}&mode=recurring&weeks=8`;
 /** Nút xác nhận có 2 bản (cuối thẻ ở desktop, thanh đáy ở mobile); jsdom không áp CSS ẩn. */
 const confirmButtons = (name: RegExp) => screen.getAllByRole("button", { name });
 
+// Lần render đầu của trang (nạp component nặng) có thể quá 1 giây mặc định khi cả bộ test chạy song
+// song trên máy chậm: chờ tối đa 5 giây.
 async function readyButtons(name: RegExp) {
-  await waitFor(() => {
-    const buttons = confirmButtons(name);
-    expect(buttons.every((b) => !(b as HTMLButtonElement).disabled)).toBe(true);
-  });
+  await waitFor(
+    () => {
+      const buttons = confirmButtons(name);
+      expect(buttons.every((b) => !(b as HTMLButtonElement).disabled)).toBe(true);
+    },
+    { timeout: 5_000 },
+  );
   return confirmButtons(name);
 }
 
