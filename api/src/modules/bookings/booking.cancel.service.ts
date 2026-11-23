@@ -2,10 +2,10 @@ import { BookingStatus, CancelActor } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import {
   CANCELLABLE_STATUSES,
-  bookingNotFound,
   classifyCancelFailure,
   earliestCancellableStart,
 } from "./booking.cancel.rules";
+import { bookingNotFound } from "./booking.errors";
 import { type MyBookingView, myBookingSelect, toMyBookingViews } from "./booking.mine.service";
 
 // Huỷ đơn (design my-account 2.3, ADR-0009). Đặt ở module bookings để bước 8 (check-in) và bước 9

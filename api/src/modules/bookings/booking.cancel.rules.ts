@@ -1,5 +1,6 @@
 import { BookingStatus } from "../../generated/prisma/enums";
-import { type AppError, conflict, notFound, unprocessable } from "../../lib/errors";
+import { type AppError, conflict, unprocessable } from "../../lib/errors";
+import { BOOKING_NOT_FOUND_MESSAGE, bookingNotFound } from "./booking.errors";
 
 // Quy tắc huỷ đơn (design my-account 2.2, 2.3; BR-06, BR-07). Hàm thuần, không cần DB: danh sách
 // "Đơn của tôi" (cancellable, cancelDeadline) và lệnh huỷ dùng CHUNG một quy tắc, để giao diện và
@@ -44,13 +45,12 @@ export const cancelPolicy = (booking: CancelState, now: Date): CancelPolicy => {
 // --- Lỗi huỷ (bảng mã lỗi design 2.3) -----------------------------------------------------------
 
 export const CANCEL_MESSAGES = {
-  notFound: "Không tìm thấy đơn",
+  notFound: BOOKING_NOT_FOUND_MESSAGE,
   alreadyCancelled: "Đơn này đã được huỷ trước đó",
   notCancellable: "Đơn này không thể huỷ",
   deadlinePassed: "Chỉ huỷ được trước giờ chơi 24 giờ",
 } as const;
 
-export const bookingNotFound = () => notFound(CANCEL_MESSAGES.notFound);
 export const bookingAlreadyCancelled = () =>
   conflict("BOOKING_ALREADY_CANCELLED", CANCEL_MESSAGES.alreadyCancelled);
 export const bookingNotCancellable = () =>

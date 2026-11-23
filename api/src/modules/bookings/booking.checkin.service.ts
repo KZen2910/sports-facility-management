@@ -1,7 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
-import { bookingNotFound } from "./booking.cancel.rules";
+import { bookingNotFound } from "./booking.errors";
 import { classifyCheckInFailure, latestCheckInStart } from "./booking.checkin.rules";
 
 // Check-in (design staff-schedule 2.4, ADR-0009, ADR-0011). Đặt cạnh cancelBooking: cùng mẫu

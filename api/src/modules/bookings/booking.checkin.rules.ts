@@ -1,7 +1,7 @@
 import { BookingStatus } from "../../generated/prisma/enums";
 import { AppError, conflict, unprocessable } from "../../lib/errors";
 import { MINUTE_MS } from "../../utils/time";
-import { bookingNotFound } from "./booking.cancel.rules";
+import { bookingNotFound } from "./booking.errors";
 
 // Quy tắc check-in (design staff-schedule 2.2, 2.4; BR-05, BR-08). Hàm thuần, không cần DB: lịch
 // nhân viên (checkIn.opensAt / closesAt) và câu UPDATE của check-in dùng CHUNG một quy tắc.

@@ -2,7 +2,7 @@ import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { byCourtOrder, viCollator } from "../../lib/courtOrder";
 import { venueNotFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
-import { bookingNotFound } from "../bookings/booking.cancel.rules";
+import { bookingNotFound } from "../bookings/booking.errors";
 import { checkInBooking } from "../bookings/booking.checkin.service";
 import { SLOT_MINUTES } from "../browse/browse.calc";
 import { minutesToHhmm } from "../pricing/pricing.calc";
