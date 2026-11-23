@@ -1,7 +1,7 @@
 # Thiết kế: Admin quản lý đơn, lịch tổng
 
 - **Slug:** `admin-bookings`
-- **Trạng thái:** Đã duyệt (2026-11-23, cùng requirements; Q1–Q19 và TL-1..TL-17 chốt theo đề xuất)
+- **Trạng thái:** Đã duyệt (2026-11-23, cùng requirements; Q1–Q19 và TL-1..TL-17 chốt theo đề xuất). Cập nhật 2026-11-23 theo Q-QA-01..08 của test-cases.md (chốt theo đề xuất mặc định) – mục 2.1, 2.2, 2.3, 4.1, 4.3, 8
 - **Yêu cầu:** [requirements.md](requirements.md) (Q1–Q19 chốt theo **đề xuất mặc định** ngày 2026-11-23; chỗ phụ thuộc ghi `[Qn]`)
 - **Google Doc:** không dùng
 - **Giao diện:** không vẽ Figma (`/admin/bookings`, `/admin/calendar` không thuộc 5 màn hình chính); bố cục mô tả ở mục 4
@@ -30,7 +30,13 @@ Quy ước chung (như các module trước): tiền là **chuỗi Decimal** (`"
 
 ```ts
 // Dùng lại: positiveIntId (lib/commonSchemas), isRealDateString (utils/time), toNfc (lib/zodText)
-const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDateString)   // "Ngày không hợp lệ"
+// Q-QA-05: chỉ nhận 2000-01-01..2099-12-31 (so chuỗi yyyy-MM-dd); ngoài khoảng → 400 "Ngày không hợp lệ" (cả week, from, to)
+const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDateString)
+  .refine((d) => d >= "2000-01-01" && d <= "2099-12-31")                                // "Ngày không hợp lệ"
+// Q-QA-08: trim + gộp mọi khoảng trắng liên tiếp thành một dấu cách, RỒI mới kiểm 2..100 (API và web dùng chung hàm)
+export const normalizeSearch = (s: string) => toNfc(s).trim().replace(/\s+/g, " ");
+// Q-QA-04: độ dài lý do = normalizeReason(s).length (đơn vị UTF-16 sau NFC) – web dùng CÙNG hàm cho bộ đếm "n/300"
+export const normalizeReason = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ");
 const page = /* như myBookingsQuerySchema: chuỗi chữ số 1..1000, mặc định 1 */
 
 export const ADMIN_BOOKING_SORTS = ["start_asc", "start_desc"] as const;      // [Q6] (TL-11)
@@ -39,28 +45,35 @@ export const ADMIN_PAGE_SIZE = 20;
 
 export const adminBookingsQuerySchema = z.object({
   from: dateString.optional(),               // thiếu → hôm nay VN (service, theo `now`)
-  to: dateString.optional(),                 // thiếu → from + 6
+  to: dateString.optional(),                 // thiếu → from + 6; có to mà thiếu from → from = to − 6 (Q-QA-02)
   venueId: positiveIntId.optional(),
   courtId: positiveIntId.optional(),         // có courtId mà thiếu venueId → 400 "Chọn cụm sân trước khi chọn sân" (TL-12)
   status: z.enum(BookingStatus).optional(),  // thiếu = mọi trạng thái; "abc" → 400 "Trạng thái không hợp lệ"
-  q: z.string().transform(toNfc).pipe(z.string().min(2, "Nhập ít nhất 2 ký tự").max(100, "Tối đa 100 ký tự")).optional(),
+  q: z.string().transform(normalizeSearch).pipe(z.string().min(2, "Nhập ít nhất 2 ký tự").max(100, "Tối đa 100 ký tự")).optional(),
+  // "  An  " → "An" (hợp lệ); " a " → "a" → 400; chỉ khoảng trắng → "" → 400 "Nhập ít nhất 2 ký tự" (Q-QA-08)
   id: positiveIntId.optional(),              // "Mã đơn" [Q8] – tên `id`, không phải `bookingId` (TL-1)
+  // Q-QA-01: schema kiểm MỌI tham số kể cả khi có id / recurringId – `id=5&status=abc` hay `id=5&from=2026-02-30` → 400.
+  // Ưu tiên id > recurringId chỉ áp ở service SAU khi validate qua (2.3 bước 1).
   recurringId: positiveIntId.optional(),
   sort: z.enum(ADMIN_BOOKING_SORTS).default("start_asc"),
   page,
 }).superRefine(/* to < from → path "to": "Ngày kết thúc phải từ ngày bắt đầu trở đi";
-                  số ngày (to − from + 1) > 92 → path "to": "Chỉ xem tối đa 92 ngày một lần" (kiểm sau khi điền mặc định)
+                  số ngày (to − from + 1) > 92 → path "to": "Chỉ xem tối đa 92 ngày một lần" (kiểm sau khi điền mặc định;
+                    chỉ có to → from = to − 6, luôn 7 ngày; chỉ có from → to = from + 6)
+                  các kiểm này chạy cả khi có id / recurringId (Q-QA-01)
                   courtId && !venueId → path "courtId" */);
 
-// Lý do huỷ BR-06: NFC + trim, gộp mọi khoảng trắng liên tiếp (kể cả xuống dòng) thành một dấu cách,
-// chặn \p{Cc} / \p{Cf} (như họ tên), rồi 5..300 ký tự. Thiếu / sai kiểu / ngắn / dài → cùng một câu.
+// Lý do huỷ BR-06 (Q-QA-04): normalizeReason (NFC + trim, gộp mọi khoảng trắng liên tiếp – kể cả xuống dòng – thành một dấu cách),
+// chặn \p{Cc} / \p{Cf} (như họ tên), rồi 5 ≤ normalizeReason(s).length ≤ 300. Lưu giá trị đã chuẩn hoá (một dòng văn bản thuần).
+// Thiếu / sai kiểu / ngắn / dài → cùng một câu.
 export const REASON_MESSAGE = "Lý do huỷ cần từ 5 đến 300 ký tự";
 export const cancelBodySchema = z.object({ reason: /* như trên */ });          // trường lạ (status, cancelledBy…) bị bỏ
 export const idParamSchema = z.object({ id: positiveIntId });                // "abc", "0", "1.5", > INT → 400
 
 export const calendarQuerySchema = z.object({
   venueId: positiveIntId,                     // bắt buộc; web chọn cụm mặc định (4.2)
-  week: dateString.optional(),                // thiếu → tuần chứa hôm nay VN; không phải Thứ Hai → lùi về Thứ Hai (200, trả weekStart)
+  week: dateString.optional(),                // thiếu → tuần chứa hôm nay VN; không phải Thứ Hai → lùi về Thứ Hai (200, trả weekStart);
+                                              // ngoài 2000-01-01..2099-12-31 → 400 (Q-QA-05)
 });
 ```
 
@@ -80,8 +93,12 @@ rangeDays(from, to): number                          // số ngày tính cả ha
 weekStartOf(date): string                            // Thứ Hai VN: addDaysToDateString(date, −((dayOfWeekOfDateString(date) + 6) % 7))
 weekRange(weekStart): { days: string[7]; gte; lt }   // gte = 00:00 VN Thứ Hai, lt = gte + 7 × 24h (VN không có giờ mùa hè)
 customerSearch(q): { text: string; phoneDigits: string | null }
-//   text = escapeLike(q) cho họ tên / email. phoneDigits: bỏ dấu cách, ".", "-"; nếu còn lại khớp /^\+?84\d+$/ → "0" + phần sau 84;
-//   khớp /^\d{2,}$/ → giữ; còn lại null (không tìm theo số điện thoại)
+//   q đã qua normalizeSearch. text = escapeLike(q) cho họ tên / email.
+//   phoneDigits (Q-QA-03): bỏ dấu cách, ".", "-" → s;
+//     s bắt đầu "+84" và phần sau là chữ số → "0" + phần sau "+84";
+//     s khớp /^84\d{9}$/ (đúng 11 chữ số) → "0" + 9 số sau;
+//     còn lại s khớp /^\d{2,}$/ → giữ nguyên (vd "8412" tìm đúng "8412", không đổi thành "012");
+//     còn lại null (không tìm theo số điện thoại)
 toAdminBookingItem(row): AdminBookingItem            // 2.3
 toAdminBookingDetail(row, names, series, now)        // 2.4
 ```
@@ -89,7 +106,7 @@ toAdminBookingDetail(row, names, series, now)        // 2.4
 ### 2.3 `GET /api/admin/bookings` (US-01)
 
 - **Service** `listAdminBookings(query, now)` – không transaction, không khoá:
-  1. Xây `where` theo **thứ tự ưu tiên**: có `id` → `{ id }` và **bỏ mọi bộ lọc khác** `[Q8]`; ngược lại có `recurringId` → `{ recurringId }` + các lọc khác **trừ** khoảng ngày; ngược lại khoảng ngày `vnDateRange(from ?? hôm nay, to ?? from + 6)` + các lọc khác.
+  1. Xây `where` theo **thứ tự ưu tiên** (query đã qua `validate`, tham số sai đã bị 400 kể cả khi có `id` / `recurringId` – Q-QA-01): có `id` → `{ id }` và **bỏ mọi bộ lọc khác** `[Q8]`; ngược lại có `recurringId` → `{ recurringId }` + các lọc khác **trừ** khoảng ngày; ngược lại khoảng ngày `vnDateRange(from, to)` + các lọc khác, với mặc định: thiếu cả hai → `from = hôm nay VN`, `to = from + 6`; chỉ có `from` → `to = from + 6`; chỉ có `to` → `from = to − 6` (Q-QA-02).
   2. Có `venueId` → **một câu** `court.findMany({ where: { venueId }, select: { id } })` → `ids`; điều kiện `courtId: { in: courtId ? ids.filter((x) => x === courtId) : ids }` (không dùng lọc quan hệ `court: { venueId }`, để MySQL dùng `range` trên index `(court_id, start_at, …)`). Cụm không tồn tại / không có sân / sân không thuộc cụm → `in: []` → trả rỗng, không 404.
   3. `status` → `{ status }`. `q` → `user: { OR: [{ name: { contains: text } }, { email: { contains: text } }, …(phoneDigits ? [{ phone: { contains: phoneDigits } }] : [])] }` – Prisma sinh subquery trên `users`, collation `utf8mb4_unicode_ci` không phân biệt hoa thường và phần lớn dấu `[Q7]` (TL-6).
   4. `Promise.all([count({ where }), findMany({ where, select: adminBookingSelect, orderBy: [{ startAt: dir }, { id: dir }], skip: (page − 1) × 20, take: 20 })])`. **Không kẹp trang** (BR-04): `page` vượt số trang → `data: []`, `meta.total` vẫn đúng (TL-4).
@@ -347,10 +364,10 @@ Code: `web/src/features/admin-bookings/` – `types.ts`, `api.ts`, `errors.ts`, 
 
 ### 4.1 `/admin/bookings` (mobile 375 px trước)
 
-- **URL là nguồn trạng thái** (`search-params.ts`, như `my-bookings`): `parseAdminBookingsParams` lọc **mềm** – tham số sai (ngày sai, `status=abc`, `page=0`, lặp) → bỏ tham số đó, dùng mặc định (AC-01.3); khoảng ngược / > 92 ngày trên URL → bỏ cả `from`, `to`. `adminBookingsHref(params)` không ghi giá trị mặc định. Đổi bộ lọc / sắp xếp → `page` về 1 (`router.push`); mở / đóng chi tiết chỉ đổi `bookingId` (`router.replace`, `scroll: false`).
+- **URL là nguồn trạng thái** (`search-params.ts`, như `my-bookings`): `parseAdminBookingsParams` lọc **mềm** – tham số sai (ngày sai hoặc ngoài 2000–2099, `status=abc`, `page=0`, lặp) → bỏ tham số đó, dùng mặc định (AC-01.3); khoảng ngược / > 92 ngày trên URL → bỏ cả `from`, `to`; chỉ có `to` → giữ, API tự lấy `from = to − 6`. Vì API nghiêm cả khi có `id` / `recurringId` (Q-QA-01), web **luôn** lọc mềm trước khi gọi API nên không bao giờ gửi tham số sai kèm `id`. `adminBookingsHref(params)` không ghi giá trị mặc định. Đổi bộ lọc / sắp xếp → `page` về 1 (`router.push`); mở / đóng chi tiết chỉ đổi `bookingId` (`router.replace`, `scroll: false`).
 - **Bố cục:** `h1` "Đơn đặt sân" → hàng công cụ: nút "Bộ lọc" (điện thoại, kèm số bộ lọc đang bật, mở `Sheet` đáy) / form bộ lọc nằm ngang (≥ 1024 px) → dòng "57 đơn · 23/11/2026 – 29/11/2026" + chọn sắp xếp "Giờ bắt đầu ↑ / ↓" → danh sách → `Pagination` (dùng lại của my-bookings, `hrefFor`).
-- **Form bộ lọc** (React Hook Form + Zod, `lib/validation/admin-bookings.ts`, cùng câu lỗi 2.1): "Từ ngày", "Đến ngày" (`input type=date`), "Cụm sân" (`useVenueList({ status: "all", pageSize: 50 })`, cụm ngừng ghi "(Ngừng hoạt động)"), "Sân" (`useVenue(venueId)` → `courts`; `disabled` khi chưa chọn cụm; đổi cụm xoá sân), "Trạng thái" (Tất cả + 4 nhãn tiếng Việt), "Khách" (họ tên, email, số điện thoại), "Mã đơn" (số; có giá trị → các ô khác mờ kèm chú thích "Tìm theo mã đơn bỏ qua các bộ lọc khác"). Nút "Áp dụng", "Xoá bộ lọc". Lỗi dưới từng ô, không gửi (AC-01.4). Mọi input có `label`, cao 44 px.
-- **Danh sách:** < 1024 px thẻ (`booking-list-card`): "#123 · Thứ Bảy, 28/11/2026", "18:00 – 19:30", "Cụm ABC – Sân 1 – Pickleball", "Nguyễn Văn An · 0901 234 567", `450.000 ₫`, nhãn trạng thái (`BOOKING_STATUS` của my-bookings: chữ + icon), nhãn "Định kỳ 3/8"; cả thẻ là `<button>` mở chi tiết. ≥ 1024 px bảng (`<table>` có `<th scope>`), mỗi dòng có nút "Xem" (focus trả về nút đó khi đóng).
+- **Form bộ lọc** (React Hook Form + Zod, `lib/validation/admin-bookings.ts`, cùng câu lỗi 2.1; chép **cùng logic** `normalizeSearch`, `normalizeReason`, khoảng ngày 2000–2099 của API – test web dùng cùng bảng ca biên với BE-4): "Từ ngày", "Đến ngày" (`input type=date`), "Cụm sân" (`useVenueList({ status: "all", pageSize: 50 })`, cụm ngừng ghi "(Ngừng hoạt động)"), "Sân" (`useVenue(venueId)` → `courts`; `disabled` khi chưa chọn cụm; đổi cụm xoá sân), "Trạng thái" (Tất cả + 4 nhãn tiếng Việt), "Khách" (họ tên, email, số điện thoại; trim + gộp khoảng trắng trước khi kiểm 2–100 và trước khi ghi `q` lên URL – Q-QA-08), "Mã đơn" (số; có giá trị → các ô khác mờ kèm chú thích "Tìm theo mã đơn bỏ qua các bộ lọc khác"). Nút "Áp dụng", "Xoá bộ lọc". Lỗi dưới từng ô, không gửi (AC-01.4). Mọi input có `label`, cao 44 px.
+- **Danh sách:** < 1024 px thẻ (`booking-list-card`): "#123 · Thứ Bảy, 28/11/2026", "18:00 – 19:30", "Cụm ABC – Sân 1 – Pickleball", "Nguyễn Văn An · 0901 234 567", `450.000 ₫`, nhãn trạng thái (`BOOKING_STATUS` của my-bookings: chữ + icon), nhãn "Định kỳ 3/8"; cả thẻ là `<button>` mở chi tiết. ≥ 1024 px bảng (`<table>` có `<th scope>`), mỗi dòng có nút "Xem". Focus khi đóng chi tiết: xem 4.3 (Q-QA-06).
 - `?recurringId=12` → dải thông báo "Đang xem các buổi của chuỗi định kỳ #12" + "Bỏ lọc chuỗi".
 
 ### 4.2 `/admin/calendar`
@@ -365,8 +382,9 @@ Code: `web/src/features/admin-bookings/` – `types.ts`, `api.ts`, `errors.ts`, 
 ### 4.3 Bảng chi tiết và huỷ (dùng chung hai trang)
 
 - `booking-detail-sheet.tsx`: `Sheet` (`side="bottom"` < 768 px, `"right"` từ 768 px), đọc `?bookingId=`; id sai dạng → không gọi API, hiện "Không tìm thấy đơn" (AC-02.3). Nội dung: "Đơn #123", trạng thái, cụm – sân – môn, ngày giờ, `450.000 ₫`; Khách: họ tên, số điện thoại (`tel:`, `formatPhone`), email (`mailto:`); Định kỳ: "Định kỳ #12 · Buổi 3/8 · Thứ Ba hằng tuần, 18:00 – 19:30" + link "Xem các buổi của chuỗi" → `/admin/bookings?recurringId=12`; Lịch sử (`history.ts` thuần): "Đặt lúc 10:15 20/11/2026", "Nhận sân lúc 17:52 28/11/2026 bởi Trần Thị B" (không tên → bỏ "bởi …"), "Huỷ lúc … bởi Khách" / "bởi Quản lý Nguyễn Văn Quản – Lý do: …" / không tên → "bởi Quản lý".
-- Nút **"Huỷ đơn"** chỉ khi `cancellable`; nút **"Huỷ các buổi còn lại của chuỗi"** chỉ khi `recurring.cancellableCount > 0`.
-- `cancel-booking-dialog.tsx` (`AlertDialog`): "Huỷ đơn #123 của Nguyễn Văn An?", sân + giờ, `textarea` có `label` "Lý do huỷ" + bộ đếm "12/300" + gợi ý "Khách sẽ thấy lý do này trong Đơn của tôi" (TL-7); nút "Huỷ đơn" (destructive) / "Giữ lại" (focus mặc định, `Esc`). Đang gửi: "Đang huỷ…", nút khoá, `useRef` chống gửi 2 lần; lỗi mạng / 5xx → "Không huỷ được đơn, vui lòng thử lại", giữ nội dung ô (AC-03.5).
+- **Đóng sheet → focus** (Q-QA-06): về phần tử mở đơn đó trên trang (thẻ `<button>` / nút "Xem" / khối đơn trên lịch, tìm bằng `data-booking-id`) nếu còn trong DOM; không có (mở thẳng từ URL, đơn không nằm trong trang hiện tại, sau huỷ danh sách đổi) → focus `h1` của trang (`tabIndex={-1}`).
+- Nút **"Huỷ đơn"** chỉ khi `cancellable`; nút **"Huỷ các buổi còn lại của chuỗi"** hiện khi `recurring.cancellableCount > 0`, **kể cả** khi buổi đang xem đã huỷ hoặc đã qua (Q-QA-07) – điều kiện độc lập với `cancellable`.
+- `cancel-booking-dialog.tsx` (`AlertDialog`): "Huỷ đơn #123 của Nguyễn Văn An?", sân + giờ, `textarea` có `label` "Lý do huỷ" + bộ đếm "n/300" với `n = normalizeReason(value).length` (cùng cách đếm với API, Q-QA-04; xuống dòng gõ vào được nhưng gửi đi và lưu là một dòng) + gợi ý "Khách sẽ thấy lý do này trong Đơn của tôi" (TL-7); nút "Huỷ đơn" (destructive) / "Giữ lại" (focus mặc định, `Esc`). Đang gửi: "Đang huỷ…", nút khoá, `useRef` chống gửi 2 lần; lỗi mạng / 5xx → "Không huỷ được đơn, vui lòng thử lại", giữ nội dung ô (AC-03.5).
 - `cancel-series-dialog.tsx`: "Huỷ chuỗi định kỳ #12?", "Sẽ huỷ 6 buổi (24/11/2026 – 29/12/2026)" (từ `cancellableCount/From/To`), cùng ô lý do. Thành công → toast "Đã huỷ {cancelledCount} buổi của chuỗi #12" (số thực tế từ API).
 - **Sau khi huỷ** (thành công hoặc 404 / 409 / 422): `invalidateQueries(["admin-bookings"])` (danh sách, chi tiết, lịch) để chi tiết và lịch tải lại; toast "Đã huỷ đơn #123".
 
@@ -419,9 +437,9 @@ Thông báo theo `error.code` (`errors.ts`): `BOOKING_NOT_CANCELLABLE` "Đơn n�
 - [ ] BE-1 Migration `admin_booking_cancel` (2 cột + index `start_at`) + `schema.prisma` + `npx prisma generate`; test: không khoá ngoại trên `cancelled_by_id`, có index `bookings_start_at_idx`
 - [ ] BE-2 `booking.cancel.rules.ts`: `adminCancelPolicy`, `classifyCancelFailure(…, noticeMs)` + unit test (biên mili giây, nhánh ADMIN không có `CANCEL_DEADLINE_PASSED`)
 - [ ] BE-3 Tách lõi huỷ theo bảng chính sách actor: `booking.cancel.service.ts` (`cancelBookingAsAdmin`) và `recurring.cancel.service.ts` (`cancelRecurringAsAdmin`, câu `NOTHING_TO_CANCEL` cho Quản lý); toàn bộ test my-account / recurring cũ pass không sửa
-- [ ] BE-4 `adminBookings.schema.ts` + unit test (mặc định ngày, 92 ngày, `to < from`, `courtId` thiếu `venueId`, `q` 1 ký tự, `reason` khoảng trắng / ký tự ẩn / 4 / 301 ký tự, `week`)
+- [ ] BE-4 `adminBookings.schema.ts` + unit test (mặc định ngày, 92 ngày, `to < from`, `courtId` thiếu `venueId`, `q` 1 ký tự, `q` có khoảng trắng thừa / chỉ khoảng trắng, chỉ có `to`, `id` kèm tham số sai → 400, ngày 1999-12-31 / 2100-01-01 → 400, `reason` khoảng trắng / xuống dòng / ký tự ẩn / 4 / 301 ký tự sau NFC, `week`)
 - [ ] BE-5 `adminBookings.view.ts` (`vnDateRange`, `rangeDays`, `weekStartOf`, `weekRange`, `customerSearch`, `toAdminBookingItem`, `toAdminBookingDetail`) + unit test chạy `TZ=America/New_York`; export `loadCheckerNames` từ `staff.service`
-- [ ] BE-6 `GET /api/admin/bookings` + 3 router + mount `app.ts` + test tích hợp (từng bộ lọc, ưu tiên `id` > `recurringId` > ngày, `+84`, `%` / `_` được thoát, chữ không dấu khớp có dấu, trang vượt → rỗng, sắp tăng / giảm cùng giờ theo id, danh sách khoá, ≤ 8 câu SQL, EXPLAIN không `ALL`, 401 / 403 STAFF / CUSTOMER)
+- [ ] BE-6 `GET /api/admin/bookings` + 3 router + mount `app.ts` + test tích hợp (từng bộ lọc, ưu tiên `id` > `recurringId` > ngày, `+84…` / `84xxxxxxxxx` → `0…`, `8412` giữ nguyên, `%` / `_` được thoát, chữ không dấu khớp có dấu, trang vượt → rỗng, sắp tăng / giảm cùng giờ theo id, danh sách khoá, ≤ 8 câu SQL, EXPLAIN không `ALL`, 401 / 403 STAFF / CUSTOMER)
 - [ ] BE-7 `GET /api/admin/bookings/:id` + test (lịch sử, id mồ côi, khối chuỗi + số buổi huỷ được, email có mặt, không id người)
 - [ ] BE-8 `POST /bookings/:id/cancel` + `POST /recurring-bookings/:id/cancel` + test (mọi mã lỗi với `now` giả, huỷ < 24 giờ được, cụm ngừng vẫn huỷ, hạn mức 10 đơn / 3 chuỗi trả lại, log một `UPDATE` theo PK)
 - [ ] BE-9 `GET /api/admin/calendar` + test (tuần Thứ Hai, `week` giữa tuần → lùi, biên Chủ Nhật 23:59:59.999 / Thứ Hai 00:00 VN, sân ngừng có / không đơn, `24:00`, `totalAmount` Decimal, 404 cụm, ≤ 7 câu)
@@ -465,4 +483,5 @@ Thông báo theo `error.code` (`errors.ts`): `BOOKING_NOT_CANCELLABLE` "Đơn n�
 - [x] **TL-14 – Tài khoản Quản lý demo được huỷ hộ `[Q18]`.** Nếu muốn chặn: dùng lại `createDemoReadonlyGuard` cho 2 route `POST` với câu "Tài khoản demo không được huỷ đơn" (~10 dòng). Đề xuất: được huỷ.
 - [x] **TL-15 – Huỷ chuỗi bỏ qua buổi đang diễn ra**, nên chuỗi còn "đang hoạt động" (giữ hạn mức 3 chuỗi) tới khi buổi đó kết thúc – AC-04.4 hiểu theo nghĩa này. Đề xuất đồng ý.
 - [x] **TL-16 – Ví dụ AC-04.1 lệch số:** "2 buổi đã qua, buổi 24/11, 5 buổi sau, 1 buổi đã huỷ lẻ" là 9 buổi cho chuỗi 8 tuần, và "Sẽ huỷ 6 buổi (24/11 – 29/12)" chỉ đúng khi không buổi nào trong 6 buổi đó đã huỷ. Đề xuất BA sửa: "2 buổi đã qua (1 trong đó đã huỷ lẻ), buổi 24/11 bắt đầu sau 3 giờ, 5 buổi sau" → sẽ huỷ 6 buổi.
+- [x] **Q-QA-01..08 (QA, chốt 2026-11-23 theo đề xuất mặc định):** 01 có `id` / `recurringId` mà tham số khác sai → vẫn 400; 02 chỉ có `to` → `from = to − 6`; 03 chuẩn hoá số điện thoại chỉ khi `+84…` hoặc `^84\d{9}$`; 04 lý do đếm `.length` sau NFC + chuẩn hoá, cùng hàm API / web; 05 ngày 2000-01-01..2099-12-31; 06 đóng sheet → focus dòng của đơn, không có → `h1`; 07 nút huỷ chuỗi theo `cancellableCount > 0`; 08 `q` trim + gộp khoảng trắng trước khi kiểm 2–100.
 - [x] **TL-17 – API nghiêm, web mềm:** `GET` gọi thẳng với tham số sai → 400 (BR-04); riêng `week` không phải Thứ Hai → API tự lùi về Thứ Hai (200, trả `weekStart`) như AC-05.3. Đề xuất đồng ý.

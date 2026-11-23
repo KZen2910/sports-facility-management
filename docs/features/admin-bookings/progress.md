@@ -13,8 +13,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Đã duyệt (2026-11-23) | 5 US, BR-01..14, Q1–Q19 kèm đề xuất |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-11-23) | design.md: 5 endpoint admin + sửa /api/me/bookings; migration admin_booking_cancel; TL-1..TL-17; BE-1..13, FE-1..8 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không có màn hình chính |
-| 4 | QA – viết test case | Đang làm | |
-| 5 | Backend | | |
+| 4 | QA – viết test case | Xong | 94 TC, d62f63e; Q-QA-01..08 chốt theo đề xuất 2026-11-23; Q-QA-09 theo đề xuất (ngày tự tính được vượt 2000..2099) |
+| 5 | Backend | Đang làm | |
 | 6 | Frontend | | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
