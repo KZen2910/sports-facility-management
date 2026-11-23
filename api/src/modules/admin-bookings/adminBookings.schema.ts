@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { BookingStatus } from "../../generated/prisma/enums";
-import { positiveIntId } from "../../lib/commonSchemas";
+import {
+  LIST_MESSAGES,
+  MAX_LIST_PAGE,
+  pageSchema,
+  positiveIntId,
+  searchSchema,
+} from "../../lib/commonSchemas";
 import { collapseText } from "../../lib/zodText";
 import { isRealDateString } from "../../utils/time";
 import { rangeDays } from "./adminBookings.view";
@@ -17,10 +23,10 @@ export const ADMIN_BOOKINGS_MESSAGES = {
   courtWithoutVenue: "Chọn cụm sân trước khi chọn sân",
   statusInvalid: "Trạng thái không hợp lệ",
   sortInvalid: "Sắp xếp không hợp lệ",
-  pageInvalid: "Trang không hợp lệ",
-  searchInvalid: "Từ khoá tìm kiếm không hợp lệ",
-  searchTooShort: "Nhập ít nhất 2 ký tự",
-  searchTooLong: "Tối đa 100 ký tự",
+  pageInvalid: LIST_MESSAGES.pageInvalid,
+  searchInvalid: LIST_MESSAGES.searchInvalid,
+  searchTooShort: LIST_MESSAGES.searchTooShort,
+  searchTooLong: LIST_MESSAGES.searchTooLong,
   reasonInvalidChars: "Lý do huỷ chứa ký tự không hợp lệ",
 } as const;
 
@@ -48,30 +54,9 @@ export const ADMIN_BOOKING_SORTS = ["start_asc", "start_desc"] as const; // [Q6]
 export type AdminBookingSort = (typeof ADMIN_BOOKING_SORTS)[number];
 export const MAX_RANGE_DAYS = 92; // [Q9] tính cả hai đầu
 export const ADMIN_PAGE_SIZE = 20;
-export const MAX_PAGE = 1000;
-// Chuỗi chỉ gồm chữ số 1..MAX_PAGE, như myBookingsQuerySchema (không z.coerce: "1e1", " 1" → 400)
-const pageSchema = z
-  .string({ error: ADMIN_BOOKINGS_MESSAGES.pageInvalid })
-  .regex(/^\d+$/, ADMIN_BOOKINGS_MESSAGES.pageInvalid)
-  .transform(Number)
-  .pipe(
-    z
-      .number()
-      .int(ADMIN_BOOKINGS_MESSAGES.pageInvalid)
-      .min(1, ADMIN_BOOKINGS_MESSAGES.pageInvalid)
-      .max(MAX_PAGE, ADMIN_BOOKINGS_MESSAGES.pageInvalid),
-  )
-  .default(1);
-
-const searchSchema = z
-  .string({ error: ADMIN_BOOKINGS_MESSAGES.searchInvalid })
-  .transform(normalizeSearch)
-  .pipe(
-    z
-      .string()
-      .min(2, ADMIN_BOOKINGS_MESSAGES.searchTooShort)
-      .max(100, ADMIN_BOOKINGS_MESSAGES.searchTooLong),
-  );
+export const MAX_PAGE = MAX_LIST_PAGE;
+// pageSchema / searchSchema dùng chung với people (lib/commonSchemas, people BE-4): cùng quy tắc, cùng
+// câu thông báo như trước khi chuyển.
 
 // GET /api/admin/bookings – query
 export const adminBookingsQuerySchema = z
