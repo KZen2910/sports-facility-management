@@ -38,3 +38,11 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **Thời gian:**
 - **Đã xong:**
 - **Còn lại:**
+
+## Quyết định sau review (2026-11-23)
+- Bảo mật C-1 (Cao) và TB-1 (Trung bình), chủ dự án đồng ý phương án PM đề xuất, đảo lại một phần Q18/TL-14:
+  - Người xem là tài khoản demo (`DEMO_READONLY_EMAILS`): che email và số điện thoại của khách **không phải tài khoản seed** ở danh sách, chi tiết và lịch.
+  - Tài khoản demo chỉ huỷ hộ được đơn hoặc chuỗi của tài khoản seed. Các đơn khác trả 403 "Tài khoản demo không được huỷ đơn này".
+  - Rate limit riêng cho 2 route huỷ hộ: 30 lần / 15 phút / tài khoản.
+  - T-1: thêm `Referrer-Policy: same-origin` cho `/admin`.
+- Code review: Đồng ý. Sẽ sửa Nên sửa 1–4 và các gợi ý nhỏ.
