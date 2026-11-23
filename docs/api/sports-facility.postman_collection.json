@@ -3293,6 +3293,813 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Quản lý – Đơn đặt sân",
+      "description": "Quản lý xem / lọc / huỷ hộ đơn, huỷ chuỗi, lịch tuần (admin-bookings, bước 9). Chạy ngay sau `npm run db:seed` (trong 08:00 – 19:00 giờ VN), từ trên xuống; id lấy động từ response, không có dữ liệu phù hợp thì request bị bỏ qua kèm ghi chú. Huỷ hộ làm đổi dữ liệu: chạy lại thư mục cần seed lại.",
+      "item": [
+        {
+          "name": "Đăng nhập Quản lý",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "admin@demo.local (Quản lý).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách mặc định → lưu abBookingId, abVenueId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings",
+            "description": "Mặc định hôm nay → hôm nay + 6 (giờ VN), mọi cụm, mọi trạng thái, sắp giờ bắt đầu tăng dần, 20 đơn / trang. Danh sách chỉ có họ tên + số điện thoại khách (email chỉ ở chi tiết)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('meta đủ trường, 20 / trang', () => {",
+                  "  pm.expect(body.meta).to.include.keys('page', 'pageSize', 'total', 'totalPages', 'from', 'to', 'sort', 'serverTime');",
+                  "  pm.expect(body.meta.pageSize).to.eql(20);",
+                  "  pm.expect(body.data.length).to.be.at.most(20);",
+                  "});",
+                  "pm.test('Không lộ email khách trong danh sách', () => {",
+                  "  pm.expect(pm.response.text()).to.not.include('@demo.local');",
+                  "});",
+                  "const first = body.data[0];",
+                  "pm.collectionVariables.set('abBookingId', first ? String(first.id) : '');",
+                  "pm.collectionVariables.set('abVenueId', first ? String(first.venue.id) : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lọc: cụm + trạng thái + khách",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings?venueId={{abVenueId}}&status=CONFIRMED&q=0900",
+            "description": "Mọi bộ lọc kết hợp (AND). `q` khớp một phần họ tên, email, số điện thoại (2–100 ký tự sau khi cắt / gộp khoảng trắng; `+84…` / `84xxxxxxxxx` đổi sang `0…`)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abVenueId')) {",
+                  "  console.log('Bỏ qua: danh sách mặc định rỗng');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Mọi đơn khớp cụm và trạng thái', () => {",
+                  "  const venueId = Number(pm.collectionVariables.get('abVenueId'));",
+                  "  for (const b of pm.response.json().data) {",
+                  "    pm.expect(b.status).to.eql('CONFIRMED');",
+                  "    pm.expect(b.venue.id).to.eql(venueId);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Theo mã đơn (id bỏ qua lọc khác)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings?id={{abBookingId}}&status=CANCELLED",
+            "description": "`id` khớp chính xác và bỏ qua mọi bộ lọc khác (tham số khác vẫn phải hợp lệ). `meta.from`, `meta.to` = null."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abBookingId')) {",
+                  "  console.log('Bỏ qua: danh sách mặc định rỗng');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Đúng 1 đơn, from / to null', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.meta.total).to.eql(1);",
+                  "  pm.expect(String(body.data[0].id)).to.eql(pm.collectionVariables.get('abBookingId'));",
+                  "  pm.expect(body.meta.from).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khoảng ngày quá 92 ngày → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings?from=2026-01-01&to=2026-04-30",
+            "description": "Tối đa 92 ngày tính cả hai đầu."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('details trường to', () => {",
+                  "  pm.expect(pm.response.json().error.details).to.deep.include({ field: 'to', message: 'Chỉ xem tối đa 92 ngày một lần' });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn huỷ được của customer → lưu abCancellableId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings?q=customer@demo.local",
+            "description": "Tìm đơn một lần (không thuộc chuỗi) `PENDING` / `CONFIRMED` chưa bắt đầu của customer@demo.local trong 7 ngày tới."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "const now = Date.parse(body.meta.serverTime);",
+                  "const pick = body.data.find((b) => ['PENDING', 'CONFIRMED'].includes(b.status) && !b.recurring && Date.parse(b.startAt) > now);",
+                  "pm.collectionVariables.set('abCancellableId', pick ? String(pick.id) : '');",
+                  "if (!pick) console.log('Không có đơn huỷ được: chạy lại npm run db:seed');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi tiết đơn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings/{{abCancellableId}}",
+            "description": "Chi tiết: khách kèm email, lịch sử (đặt / nhận sân / huỷ), `cancellable`, khối chuỗi (số buổi còn huỷ được). Người check-in / huỷ chỉ có tên."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abCancellableId')) {",
+                  "  console.log('Bỏ qua: không có đơn huỷ được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Có email khách, cancellable, không id người', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.customer.email).to.be.a('string');",
+                  "  pm.expect(d.cancellable).to.eql(true);",
+                  "  pm.expect(pm.response.text()).to.not.include('cancelledById');",
+                  "  pm.expect(pm.response.text()).to.not.include('checkedInById');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ hộ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abCancellableId}}/cancel",
+            "description": "Huỷ thay khách tới trước giờ bắt đầu (không áp 24 giờ). Body chỉ nhận `reason` (5–300 ký tự, gộp xuống dòng thành dấu cách); người huỷ lấy từ phiên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Sân 1 hỏng lưới\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abCancellableId')) {",
+                  "  console.log('Bỏ qua: không có đơn huỷ được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Đơn đã huỷ bởi Quản lý, có lý do', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.status).to.eql('CANCELLED');",
+                  "  pm.expect(d.cancelledBy).to.eql('ADMIN');",
+                  "  pm.expect(d.cancelReason).to.eql('Sân 1 hỏng lưới');",
+                  "  pm.expect(d.cancelledByUser).to.eql({ name: 'Quản lý Demo' });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ lại → 409 BOOKING_ALREADY_CANCELLED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abCancellableId}}/cancel",
+            "description": "Đơn đã huỷ (kể cả vừa bị khách / Quản lý khác huỷ) → 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Sân 1 hỏng lưới\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abCancellableId')) {",
+                  "  console.log('Bỏ qua: không có đơn huỷ được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('BOOKING_ALREADY_CANCELLED', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BOOKING_ALREADY_CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ – lý do quá ngắn → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abBookingId}}/cancel",
+            "description": "Lý do dưới 5 ký tự (sau khi cắt khoảng trắng) → 400, kiểm trước khi đọc DB.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abBookingId')) {",
+                  "  console.log('Bỏ qua: danh sách mặc định rỗng');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('details trường reason', () => {",
+                  "  pm.expect(pm.response.json().error.details).to.deep.include({ field: 'reason', message: 'Lý do huỷ cần từ 5 đến 300 ký tự' });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chuỗi của khach2 → lưu abRecurringId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings?q=khach2@demo.local",
+            "description": "Tìm một buổi định kỳ của khach2@demo.local trong 7 ngày tới (seed tạo chuỗi 4 tuần, buổi 2 hôm nay)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const s = pm.response.json().data.find((b) => b.recurring);",
+                  "pm.collectionVariables.set('abRecurringId', s ? String(s.recurring.id) : '');",
+                  "if (!s) console.log('Không thấy chuỗi của khach2: chạy lại npm run db:seed trong 08:00 – 19:00 giờ VN');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Các buổi của chuỗi (recurringId)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings?recurringId={{abRecurringId}}",
+            "description": "Mọi buổi của chuỗi, mọi ngày, mọi trạng thái (bỏ qua khoảng ngày)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abRecurringId')) {",
+                  "  console.log('Bỏ qua: không có chuỗi của khach2 (chạy lại npm run db:seed trong 08:00 – 19:00 giờ VN)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Mọi đơn thuộc chuỗi, from null', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.meta.from).to.eql(null);",
+                  "  for (const b of body.data) pm.expect(String(b.recurring.id)).to.eql(pm.collectionVariables.get('abRecurringId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ phần còn lại của chuỗi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/recurring-bookings/{{abRecurringId}}/cancel",
+            "description": "Huỷ mọi buổi PENDING / CONFIRMED chưa bắt đầu của chuỗi, cùng lý do; buổi đã qua / đã nhận sân / đã huỷ giữ nguyên. Trả số buổi thực sự bị huỷ.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Khách bỏ giữ sân dài hạn\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abRecurringId')) {",
+                  "  console.log('Bỏ qua: không có chuỗi của khach2 (chạy lại npm run db:seed trong 08:00 – 19:00 giờ VN)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('cancelledCount ≥ 1', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(String(d.recurringId)).to.eql(pm.collectionVariables.get('abRecurringId'));",
+                  "  pm.expect(d.cancelledCount).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ chuỗi lại → 422 NOTHING_TO_CANCEL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/recurring-bookings/{{abRecurringId}}/cancel",
+            "description": "Không còn buổi nào huỷ được → 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Khách bỏ giữ sân dài hạn\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abRecurringId')) {",
+                  "  console.log('Bỏ qua: không có chuỗi của khach2 (chạy lại npm run db:seed trong 08:00 – 19:00 giờ VN)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('NOTHING_TO_CANCEL', () => {",
+                  "  pm.expect(pm.response.json().error).to.eql({ code: 'NOTHING_TO_CANCEL', message: 'Chuỗi không còn buổi nào huỷ được' });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lịch tuần của một cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/calendar?venueId={{abVenueId}}",
+            "description": "Thiếu `week` → tuần (Thứ Hai → Chủ Nhật giờ VN) chứa hôm nay; `week` giữa tuần tự lùi về Thứ Hai. Chỉ đơn chưa huỷ; tóm tắt tuần có tổng tiền tạm tính (chuỗi Decimal)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abVenueId')) {",
+                  "  console.log('Bỏ qua: danh sách mặc định rỗng');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('7 ngày, tóm tắt có totalAmount chuỗi', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.days).to.have.length(7);",
+                  "  pm.expect(d.summary.totalAmount).to.be.a('string');",
+                  "  for (const c of d.courts) for (const b of c.bookings) pm.expect(b.status).to.not.eql('CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lịch tuần – week sai → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/calendar?venueId={{abVenueId}}&week=2026-02-30",
+            "description": "`week` sai định dạng, không có thật hoặc ngoài 2000-01-01..2099-12-31 → 400."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abVenueId')) {",
+                  "  console.log('Bỏ qua: danh sách mặc định rỗng');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('details trường week', () => {",
+                  "  pm.expect(pm.response.json().error.details).to.deep.include({ field: 'week', message: 'Ngày không hợp lệ' });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập khách",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "customer@demo.local – kiểm khách thấy lý do huỷ hộ và không gọi được API Quản lý.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách: Đơn của tôi – đã huỷ (thấy lý do huỷ hộ)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings?tab=cancelled",
+            "description": "Đơn bị Quản lý huỷ hộ có `cancelledBy` = ADMIN và `cancelReason`; không có id / tên Quản lý."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Có đơn Quản lý huỷ hộ kèm lý do, không lộ người huỷ', () => {",
+                  "  const items = pm.response.json().data;",
+                  "  pm.expect(items.some((b) => b.cancelledBy === 'ADMIN' && typeof b.cancelReason === 'string')).to.eql(true);",
+                  "  pm.expect(pm.response.text()).to.not.include('cancelledById');",
+                  "  pm.expect(pm.response.text()).to.not.include('Quản lý Demo');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách gọi danh sách Quản lý → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings",
+            "description": "Chỉ ADMIN; vai trò kiểm trước validate."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách huỷ hộ → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abBookingId}}/cancel",
+            "description": "Chỉ ADMIN; không lộ dữ liệu đơn.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Sân 1 hỏng lưới\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abBookingId')) {",
+                  "  console.log('Bỏ qua: danh sách mặc định rỗng');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -3402,6 +4209,22 @@
     },
     {
       "key": "staffBookingId",
+      "value": ""
+    },
+    {
+      "key": "abBookingId",
+      "value": ""
+    },
+    {
+      "key": "abVenueId",
+      "value": ""
+    },
+    {
+      "key": "abCancellableId",
+      "value": ""
+    },
+    {
+      "key": "abRecurringId",
       "value": ""
     }
   ]

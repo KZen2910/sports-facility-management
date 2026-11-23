@@ -13,8 +13,8 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 | --- | --- |
 | `admin@demo.local` | Quản lý |
 | `staff@demo.local` | Nhân viên (gán 3 cụm: Ánh Dương, Sao Mai, Đêm Xanh) |
-| `customer@demo.local` | Khách hàng (mọi đơn + 1 chuỗi định kỳ 4 tuần làm mới theo giờ chạy seed) |
-| `khach2@demo.local` | Khách hàng (đơn mẫu cho lưới giờ trống và lịch nhân viên hôm nay) |
+| `customer@demo.local` | Khách hàng (mọi đơn, 2 đơn Quản lý huỷ hộ, 1 chuỗi định kỳ 4 tuần; làm mới theo giờ chạy seed) |
+| `khach2@demo.local` | Khách hàng (đơn mẫu cho lưới giờ trống, lịch nhân viên hôm nay; chuỗi 4 tuần còn buổi tương lai để thử Quản lý huỷ chuỗi) |
 
 > **Chạy lại `cd api && npm run db:seed` trước khi nghiệm thu / chạy Postman.** Đơn mẫu của `customer@demo.local` tính theo giờ chạy seed (đơn "trong 24 giờ tới" sẽ thành đơn đã qua nếu để lâu), và Postman huỷ mất đơn "huỷ được".
 
@@ -27,6 +27,8 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 | Sắp tới | Mốc 30 phút kế tiếp sau giờ chạy seed + 2 giờ, dài 60 phút, **Sân 2 – CLB Pickleball Sao Mai** (ngoài giờ mở cửa thì dùng **Sân cầu lông 1 – Đêm Xanh**, mở tới 24:00; vẫn không được thì bỏ và in cảnh báo) | trong 24 giờ tới → `422 CANCEL_DEADLINE_PASSED` |
 | Đã qua | 12 đơn `07:00–08:00` của 12 ngày trước, **Sân 1 – Sao Mai** (đơn hôm qua là `CHECKED_IN`, còn lại đã xác nhận) | phân trang (trang 2 có 2 đơn), `422 BOOKING_NOT_CANCELLABLE` |
 | Đã huỷ | +5 ngày `18:00–19:00`, **Sân 1 – Sao Mai**, `cancelled_at` = giờ chạy seed − 1 giờ, `cancelled_by = CUSTOMER` | dòng "Đã huỷ lúc …" |
+| Đã huỷ | +6 ngày `18:00–19:30`, **Sân 1 – Sao Mai**, `cancelled_by = ADMIN`, `cancelled_by_id` = `admin@demo.local`, lý do "Sân bảo trì lưới" | "Sân đã huỷ đơn này: Sân bảo trì lưới" (admin-bookings Q4); chi tiết đơn ở `/admin/bookings` ghi "bởi Quản lý Quản lý Demo" |
+| Đã huỷ | −3 ngày `19:00–20:00`, **Sân 1 – Sao Mai**, Quản lý huỷ hộ như trên (đơn đã qua) | lọc `status=CANCELLED` ở `/admin/bookings` |
 
 **Chuỗi định kỳ** của `customer@demo.local` (recurring-booking TL-10) cũng được xoá và tạo lại mỗi lần seed: 1 chuỗi **4 tuần đang hoạt động** ở **Sân 2 – CLB Pickleball Sao Mai**, buổi đầu = hôm nay + 4 ngày (giờ VN) `19:00–20:30` (trùng giờ thì thử Sân 3 `19:00`, rồi Sân 2 `07:00`), mỗi buổi là một đơn `CONFIRMED` có `recurringId`. Cả 4 buổi còn ≥ 3 ngày nên **huỷ được** (`cancellableCount 4`) – thử nhãn "Định kỳ", "Buổi k/4" ở **Đơn của tôi** và **Huỷ cả chuỗi**. Buổi định kỳ **không** tính vào giới hạn 10 đơn sắp tới; khách demo còn đặt được 2 chuỗi nữa (tối đa 3 chuỗi đang hoạt động, mỗi cụm 1 chuỗi – nên đặt ở cụm khác Sao Mai).
 
@@ -96,6 +98,15 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 - **Lưu cả ngày** thay toàn bộ khung của một ngày (`.../days/:dayOfWeek`, `0` = Chủ nhật … `6` = Thứ bảy); gửi `rules: []` để xoá hết khung của ngày. Giá gửi số nguyên (`300000`), response trả chuỗi (`"300000"`).
 - Chạy **Sân đích có thể sao chép** trước **Sao chép sang sân khác**: id sân đích đầu tiên được lưu vào biến `pricingTargetCourtId`.
 - Seed sinh bảng giá theo giờ mở cửa của từng cụm, phủ kín (ngày thường tách tại `17:00`, T7 / CN một khung), nên đặt sân demo không gặp `422 NO_PRICE_RULE`. Đặt sân tính giá theo phút qua từng khung: `16:00–18:00` khi `06:00–17:00 = 200.000 ₫`, `17:00–23:00 = 300.000 ₫` → `500.000 ₫`.
+
+## Thư mục Quản lý – Đơn đặt sân
+- Danh sách, chi tiết, huỷ hộ, huỷ chuỗi, lịch tuần (admin-bookings, bước 9), chỉ `ADMIN` (nhân viên, khách → `403`, vai trò kiểm trước `validate`). Mọi response (kể cả lỗi) `Cache-Control: no-store` vì có số điện thoại, email khách. Chỉ rate limit chung 300 / 15 phút / IP. Tài khoản Quản lý demo **được** huỷ hộ (Q18). **Chạy ngay sau `npm run db:seed`** (trong `08:00 – 19:00` giờ VN để `khach2` có chuỗi), từ trên xuống; id lấy động từ response (`abBookingId`, `abVenueId`, `abCancellableId`, `abRecurringId`), thiếu dữ liệu thì request bị bỏ qua kèm ghi chú.
+- `GET /api/admin/bookings` – lọc `from`, `to` (ngày VN `yyyy-MM-dd`, 2000-01-01..2099-12-31; thiếu cả hai → hôm nay … +6; chỉ có một đầu → khoảng 7 ngày; tối đa 92 ngày), `venueId`, `courtId` (bắt buộc kèm `venueId`), `status`, `q` (họ tên / email / số điện thoại, 2–100 ký tự sau khi cắt + gộp khoảng trắng), `id` (mã đơn – bỏ qua mọi lọc khác), `recurringId` (mọi buổi của chuỗi, bỏ qua khoảng ngày), `sort` (`start_asc` mặc định / `start_desc`), `page` (20 đơn / trang, trang vượt → `data: []`, không kẹp). Tham số sai → `400` kể cả khi có `id`. Item không có email.
+- `GET /api/admin/bookings/:id` – chi tiết: khách kèm email, `checkedInBy` / `cancelledByUser` chỉ `{ name }`, `cancelReason`, `cancellable`, khối `recurring` kèm `cancellableCount`, `cancellableFrom`, `cancellableTo`.
+- `POST /api/admin/bookings/:id/cancel` – body `{ "reason": "…" }` (5–300 ký tự theo `.length` sau NFC, xuống dòng gộp thành dấu cách). Huỷ được khi `PENDING` / `CONFIRMED` và chưa tới giờ bắt đầu (không áp 24 giờ). Lỗi: `400` → `404 NOT_FOUND` → `409 BOOKING_ALREADY_CANCELLED` → `422 BOOKING_NOT_CANCELLABLE`; chờ khoá > 5 s → `503 SERVER_BUSY`.
+- `POST /api/admin/recurring-bookings/:id/cancel` – cùng body; huỷ mọi buổi còn huỷ được, trả `{ recurringId, cancelledCount }`; không còn buổi nào → `422 NOTHING_TO_CANCEL`; chuỗi không tồn tại → `404`.
+- `GET /api/admin/calendar?venueId=&week=` – 7 ngày Thứ Hai → Chủ Nhật giờ VN (`week` giữa tuần tự lùi về Thứ Hai), đơn chưa huỷ theo sân, `summary { total, checkedIn, totalAmount }` (tạm tính). Cụm không có → `404 VENUE_NOT_FOUND`.
+- Huỷ hộ làm đổi dữ liệu: chạy lại thư mục cần seed lại. `GET /api/me/bookings` của khách nay có `cancelledBy`, `cancelReason` (chỉ khi Quản lý huỷ hộ).
 
 ## Quy ước
 - Đăng nhập dùng cookie httpOnly; Postman tự lưu và gửi cookie. Thử trạng thái chưa đăng nhập: xoá cookie `localhost` trong mục **Cookies**.
