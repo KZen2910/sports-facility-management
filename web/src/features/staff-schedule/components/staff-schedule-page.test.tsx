@@ -148,6 +148,38 @@ describe("TC-086 trạng thái của trang", () => {
     await screen.findByText(/Không cập nhật được lúc \d{2}:\d{2}/);
     expect(document.querySelector('[data-booking-id="101"]')).not.toBeNull();
   });
+
+  // staff-schedule TC-085 ca Q-QA-04 (QA bổ sung): trang mở qua nửa đêm, lần làm mới trả data.date mới
+  // → đóng bảng chi tiết và hộp xác nhận, kể cả khi ngày mới có đơn trùng id (không dựa vào đơn biến mất).
+  it("qua nửa đêm: data.date đổi → đóng bảng chi tiết và hộp xác nhận (Q-QA-04)", async () => {
+    let nextDay = false;
+    serve([SAO_MAI], () =>
+      json(
+        200,
+        nextDay
+          ? scheduleResponse({ date: "2026-11-20" }, "2026-11-19T17:00:30.000Z")
+          : scheduleResponse(),
+      ),
+    );
+    setup();
+    await screen.findByText("1 đơn · Đã nhận sân 0/1");
+    fireEvent.click(document.querySelector<HTMLElement>('[data-booking-id="101"]')!);
+    fireEvent.click(await screen.findByRole("button", { name: "Check-in" }));
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    expect(document.querySelector('[data-slot="sheet-content"]')).not.toBeNull();
+
+    nextDay = true;
+    // Hộp đang mở nên nút "Làm mới" bị ẩn khỏi cây a11y: bấm trực tiếp (thay cho polling 60 giây)
+    const refreshButton = [...document.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Làm mới"),
+    );
+    fireEvent.click(refreshButton!);
+    await screen.findByRole("heading", { level: 1, name: /20\/11\/2026/ });
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(document.querySelector('[data-slot="sheet-content"]')).toBeNull();
+    });
+  });
 });
 
 describe("TC-087 chọn cụm", () => {
