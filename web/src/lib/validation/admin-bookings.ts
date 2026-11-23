@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BOOKING_STATUSES } from "@/features/admin-bookings/types";
 import { addDays, isRealDate } from "@/features/browse/dates";
 
 // Kiểm tra dữ liệu của /admin/bookings, /admin/calendar (design admin-bookings 2.1, 4.1, 4.3). Chép
@@ -76,7 +77,10 @@ export const bookingFilterFormSchema = z
     to: optionalDate,
     venueId: z.string(),
     courtId: z.string(),
-    status: z.string(),
+    // "" = mọi trạng thái; ô chọn chỉ có 4 giá trị đúng, giá trị lạ (sửa DOM) → câu của API
+    status: z.union([z.literal(""), z.enum(BOOKING_STATUSES)], {
+      error: ADMIN_BOOKINGS_MESSAGES.statusInvalid,
+    }),
     // Ô trống → không lọc; có chữ (kể cả chỉ khoảng trắng) → chuẩn hoá rồi kiểm 2..100 như API
     q: z.string().superRefine((raw, ctx) => {
       if (raw === "") return;

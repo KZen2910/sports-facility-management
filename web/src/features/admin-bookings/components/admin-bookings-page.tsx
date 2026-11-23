@@ -25,6 +25,7 @@ import {
   activeFilterCount,
   adminBookingsHref,
   hasFilters,
+  isSort,
   parseAdminBookingsParams,
   readBookingId,
   withFilters,
@@ -165,9 +166,10 @@ export function AdminBookingsPage() {
           <select
             id={sortId}
             value={params.sort}
-            onChange={(event) =>
-              pushUrl(adminBookingsHref(withSort(params, event.target.value as AdminBookingSort)))
-            }
+            onChange={(event) => {
+              const sort = event.target.value;
+              if (isSort(sort)) pushUrl(adminBookingsHref(withSort(params, sort)));
+            }}
             className="h-11 rounded-lg border border-input bg-background px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:h-9"
           >
             {SORT_OPTIONS.map((o) => (

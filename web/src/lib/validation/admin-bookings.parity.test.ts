@@ -138,4 +138,25 @@ describe.skipIf(!apiAvailable)("TC-106 parity validate web ↔ API", () => {
       ["reason", "Lý do huỷ chứa ký tự không hợp lệ"],
     ]);
   });
+
+  it.each(["", "PENDING", "CANCELLED", "abc", "pending"])("bộ lọc trạng thái %j", (status) => {
+    const formInput = { from: "", to: "", venueId: "", courtId: "", status, q: "", id: "" };
+    // "" trên form = không lọc = không gửi tham số
+    const apiInput = status === "" ? {} : { status };
+    expect(issuesOf(bookingFilterFormSchema, formInput, ["status"])).toEqual(
+      issuesOf(api.adminBookingsQuerySchema, apiInput, ["status"]),
+    );
+  });
+});
+
+describe("bộ lọc trạng thái (form, không cần api/)", () => {
+  const base = { from: "", to: "", venueId: "", courtId: "", q: "", id: "" };
+  it('"" và 4 trạng thái hợp lệ; giá trị lạ → "Trạng thái không hợp lệ"', () => {
+    for (const status of ["", "PENDING", "CONFIRMED", "CHECKED_IN", "CANCELLED"]) {
+      expect(bookingFilterFormSchema.safeParse({ ...base, status }).success).toBe(true);
+    }
+    expect(
+      issuesOf(bookingFilterFormSchema, { ...base, status: "abc" }, ["status"]).issues,
+    ).toEqual([["status", "Trạng thái không hợp lệ"]]);
+  });
 });

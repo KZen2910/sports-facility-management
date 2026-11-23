@@ -59,7 +59,7 @@ const dateParam = (raw: RawParams, name: string): string | undefined => {
 
 const isStatus = (v: string): v is BookingStatus =>
   (BOOKING_STATUSES as readonly string[]).includes(v);
-const isSort = (v: string): v is AdminBookingSort =>
+export const isSort = (v: string): v is AdminBookingSort =>
   (ADMIN_BOOKING_SORTS as readonly string[]).includes(v);
 
 function parsePage(raw: RawParams): number {

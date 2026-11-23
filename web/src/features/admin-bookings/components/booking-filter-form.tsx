@@ -17,7 +17,7 @@ import {
   type BookingFilterFormValues,
 } from "@/lib/validation/admin-bookings";
 import type { AdminBookingsParams } from "../search-params";
-import { BOOKING_STATUSES, type BookingStatus } from "../types";
+import { BOOKING_STATUSES } from "../types";
 
 // Form bộ lọc của /admin/bookings (design 4.1, AC-01.2, AC-01.4): React Hook Form + Zod (cùng câu
 // lỗi với API, test parity TC-106). Lỗi dưới từng ô, không gửi. Ô "Sân" khoá khi chưa chọn cụm, đổi
@@ -56,7 +56,7 @@ export function toFilters(
     filters.venueId = Number(values.venueId);
     if (values.courtId) filters.courtId = Number(values.courtId);
   }
-  if (values.status) filters.status = values.status as BookingStatus;
+  if (values.status) filters.status = values.status;
   if (values.q) filters.q = normalizeSearch(values.q);
   if (values.id.trim()) filters.id = Number(values.id.trim());
   if (recurringId !== undefined) filters.recurringId = recurringId;
