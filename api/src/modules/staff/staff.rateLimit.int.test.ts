@@ -11,9 +11,10 @@ import { ensureTestDatabase } from "../../../test/db";
 import {
   createStaffCheckInLimiter,
   createStaffLimiter,
-  exceptStaffSession,
+  createStaffIpLimiter,
   staffCheckInRateKey,
   staffRateKey,
+  withStaffIpLimit,
 } from "./staff.rateLimit";
 import { createStaffRouter } from "./staff.routes";
 
@@ -28,15 +29,18 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-type Limits = { global?: number; staff?: number; checkIn?: number };
+type Limits = { global?: number; staffIp?: number; staff?: number; checkIn?: number };
 
-// App thu nhỏ giống app.ts: cookieParser → limiter chung bọc exceptStaffSession → staffRouter
-const appWith = ({ global = 1000, staff = 1000, checkIn = 1000 }: Limits) => {
+// App thu nhỏ giống app.ts: cookieParser → withStaffIpLimit(chung, trần IP staff) → staffRouter
+const appWith = ({ global = 1000, staffIp = 1000, staff = 1000, checkIn = 1000 }: Limits) => {
   const app = express();
   app.use(cookieParser());
   app.use(
     "/api",
-    exceptStaffSession(createRateLimiter({ windowMs: 60_000, limit: global, message: "chung" })),
+    withStaffIpLimit(
+      createRateLimiter({ windowMs: 60_000, limit: global, message: "chung" }),
+      createStaffIpLimiter(staffIp),
+    ),
   );
   app.get("/api/other", (_req, res) => {
     res.json({ ok: true });
@@ -124,12 +128,12 @@ describe("T1: staffCheckInLimiter (staff-checkin:user:<id>)", () => {
   });
 });
 
-describe("T1: mức chung theo IP bỏ qua /api/staff có phiên hợp lệ", () => {
+describe("T1: /api/staff có phiên hợp lệ dùng trần IP riêng thay mức chung", () => {
   it("nhân viên chung IP không cạn mức chung; không phiên / token sai / route khác vẫn đếm theo IP", async () => {
     const app = appWith({ global: 2 });
     const nv = await createCustomer({ role: Role.STAFF });
 
-    // Phiên hợp lệ: không đếm theo IP (5 lượt > limit 2), kể cả viết hoa như router Express
+    // Phiên hợp lệ: không đếm vào mức chung (5 lượt > limit 2; trần IP staff 1000), kể cả viết hoa
     for (let i = 0; i < 5; i++) {
       expect((await get(app, "/api/staff/venues", nv.cookie)).status).toBe(200);
     }
@@ -147,6 +151,25 @@ describe("T1: mức chung theo IP bỏ qua /api/staff có phiên hợp lệ", ()
 
     // Nhân viên vẫn xem lịch được
     expect((await get(app, "/api/staff/venues", nv.cookie)).status).toBe(200);
+  });
+
+  it("trần IP riêng (limit 3): nhiều tài khoản (kể cả CUSTOMER) từ một IP bị chặn tổng; mức chung không bị tiêu", async () => {
+    const app = appWith({ global: 2, staffIp: 3 });
+    const nv = await createCustomer({ role: Role.STAFF });
+    const ka = await createCustomer();
+    const kb = await createCustomer();
+
+    // Mỗi tài khoản còn nhiều lượt riêng (staffLimiter 1000), nhưng chung một IP: lượt 4 → 429
+    expect((await get(app, "/api/staff/venues", ka.cookie)).status).toBe(403);
+    expect((await get(app, "/api/staff/venues", kb.cookie)).status).toBe(403);
+    expect((await get(app, "/api/staff/venues", nv.cookie)).status).toBe(200);
+    expect429(await get(app, "/api/staff/venues", nv.cookie));
+    expect429(await get(app, "/api/staff/venues", ka.cookie)); // tài khoản khác cũng bị chặn
+
+    // Trần IP staff là bộ đếm riêng: mức chung (limit 2) chưa bị tiêu
+    expect((await get(app, "/api/other")).status).toBe(200);
+    expect((await get(app, "/api/other")).status).toBe(200);
+    expect429(await get(app, "/api/other"));
   });
 
   it("khoá đếm: có req.user → theo tài khoản, tiền tố riêng từng limiter", () => {

@@ -10,9 +10,14 @@ import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
 // Cách làm:
 // - staffLimiter: 300 / 15 phút / tài khoản cho MỌI route /api/staff (cả check-in).
 // - staffCheckInLimiter: thêm 60 / phút / tài khoản riêng cho POST check-in.
-// - exceptStaffSession(globalLimiter): request /api/staff có JWT hợp lệ (chữ ký + `sub`) KHÔNG đếm
-//   vào mức chung theo IP (đã có staffLimiter theo tài khoản). Không cookie / token sai → vẫn đếm
-//   theo IP như mọi route.
+// - withStaffIpLimit(globalLimiter, staffIpLimiter): request /api/staff có JWT hợp lệ (chữ ký +
+//   `sub`) không đếm vào mức chung 300 / 15 phút / IP mà vào trần IP RIÊNG cao hơn: 1500 / 15 phút /
+//   IP. Vẫn phải có trần theo IP (review bổ sung): tài khoản khách đăng ký miễn phí, một IP tạo nhiều
+//   tài khoản thì mỗi tài khoản có 300 lượt riêng – trần IP chặn tổng. Không cookie / token sai /
+//   route khác → mức chung như cũ.
+//   Phép tính 1500: một máy mở /staff ≈ 15 lượt tự làm mới (60 giây) + ~45 lượt thao tác (mở trang,
+//   đổi cụm, refetch khi quay lại tab, check-in) ≈ 60 lượt / 15 phút → 1500 / 60 = 25 máy, đủ
+//   ~20 máy chung Wi-Fi một cụm kèm dư.
 // Khoá đếm lấy từ `sub` của JWT đã kiểm chữ ký (claimsFromToken – không đọc DB), chính là
 // req.user.id sau requireAuth. staffLimiter đặt TRƯỚC requireAuth: token hợp lệ nhưng phiên đã
 // thu hồi (đổi mật khẩu, tài khoản bị xoá) vẫn bị đếm, nên không có đường nào vừa thoát mức IP vừa
@@ -22,6 +27,14 @@ import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
 const TEST_LIMIT = 1000;
 export const STAFF_USER_LIMIT = 300;
 export const STAFF_CHECKIN_USER_LIMIT = 60;
+
+export const STAFF_IP_LIMIT_VALUE = 1500;
+
+export const STAFF_IP_LIMIT = {
+  windowMs: 15 * 60_000,
+  limit: env.NODE_ENV === "test" ? 100_000 : STAFF_IP_LIMIT_VALUE,
+  message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
+} as const;
 
 export const STAFF_LIMIT = {
   windowMs: 15 * 60_000,
@@ -60,6 +73,12 @@ export const createStaffLimiter = (limit: number = STAFF_LIMIT.limit) =>
 export const createStaffCheckInLimiter = (limit: number = STAFF_CHECKIN_LIMIT.limit) =>
   createRateLimiter({ ...STAFF_CHECKIN_LIMIT, limit, keyGenerator: staffCheckInRateKey });
 
+// Trần theo IP (clientKey, như mức chung) cho request /api/staff có phiên. Bộ đếm riêng (instance
+// riêng), không chung với globalLimiter.
+export const createStaffIpLimiter = (limit: number = STAFF_IP_LIMIT.limit) =>
+  createRateLimiter({ ...STAFF_IP_LIMIT, limit });
+
+export const staffIpLimiter = createStaffIpLimiter();
 export const staffLimiter = createStaffLimiter();
 export const staffCheckInLimiter = createStaffCheckInLimiter();
 
@@ -70,8 +89,9 @@ const STAFF_PATH = /^\/staff(?:\/|$)/i;
 export const isStaffSessionRequest = (req: Request): boolean =>
   STAFF_PATH.test(req.path) && sessionUserId(req) !== null;
 
-// Bọc limiter chung (gắn ở "/api", sau cookieParser): bỏ qua request /api/staff có phiên hợp lệ.
-export const exceptStaffSession =
-  (limiter: RequestHandler): RequestHandler =>
+// Limiter theo IP gắn ở "/api" (sau cookieParser): request /api/staff có phiên hợp lệ → trần IP
+// riêng (cao); còn lại → mức chung.
+export const withStaffIpLimit =
+  (globalLimiter: RequestHandler, staffIp: RequestHandler = staffIpLimiter): RequestHandler =>
   (req, res, next) =>
-    isStaffSessionRequest(req) ? next() : limiter(req, res, next);
+    isStaffSessionRequest(req) ? staffIp(req, res, next) : globalLimiter(req, res, next);

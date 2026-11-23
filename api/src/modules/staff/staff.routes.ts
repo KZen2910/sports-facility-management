@@ -13,8 +13,8 @@ import { checkInParamSchema, staffScheduleParamSchema } from "./staff.schema";
 // /api/staff – lịch sân hôm nay và check-in (design staff-schedule 2). noStore ĐẦU TIÊN: mọi
 // response (kể cả 401 / 403 / 400 / 404 / 429) không được cache. Vai trò kiểm TRƯỚC validate (không
 // lộ schema cho khách hàng). Cụm được gán kiểm ở service, đọc DB mỗi request (ADR-0011).
-// Rate limit theo tài khoản (T1, staff.rateLimit.ts); request có phiên hợp lệ không đếm vào mức
-// chung theo IP (app.ts). Nhận limiter làm tham số để test dựng router với limiter nhỏ.
+// Rate limit theo tài khoản (T1, staff.rateLimit.ts); request có phiên hợp lệ đếm vào trần IP riêng
+// 1500 / 15 phút thay mức chung 300 (app.ts). Nhận limiter làm tham số để test dựng router với limiter nhỏ.
 // - limiter: 300 / 15 phút / tài khoản, TRƯỚC requireAuth (khoá từ JWT đã kiểm chữ ký) để cả
 //   phiên đã thu hồi và khách hàng (403) cũng bị đếm.
 // - checkInLimiter: 60 / phút / tài khoản, sau kiểm vai trò, TRƯỚC validate (id sai cũng bị đếm).

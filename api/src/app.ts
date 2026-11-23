@@ -18,7 +18,7 @@ import { adminPricingRouter } from "./modules/pricing/pricing.routes";
 import { adminSportRouter } from "./modules/sports/sport.routes";
 import { meRouter } from "./modules/me/me.routes";
 import { recurringRouter } from "./modules/recurring/recurring.routes";
-import { exceptStaffSession } from "./modules/staff/staff.rateLimit";
+import { withStaffIpLimit } from "./modules/staff/staff.rateLimit";
 import { staffRouter } from "./modules/staff/staff.routes";
 import { adminVenueRouter } from "./modules/venues/venue.routes";
 
@@ -39,9 +39,10 @@ app.use(cookieParser());
 
 // Giới hạn chung: 300 request / 15 phút / IP, trả JSON như các lỗi khác.
 // Route đăng nhập, đăng ký có giới hạn chặt hơn (modules/auth/auth.rateLimit.ts).
-// /api/staff có phiên hợp lệ không đếm theo IP mà theo tài khoản (staff.rateLimit.ts, T1): nhân
-// viên chung Wi-Fi tự làm mới lịch mỗi 60 giây không làm cạn lượt của nhau.
-app.use("/api", exceptStaffSession(globalLimiter));
+// /api/staff có phiên hợp lệ: trần IP riêng 1500 / 15 phút thay mức chung, cộng 300 / 15 phút /
+// tài khoản trong router (staff.rateLimit.ts, T1): nhân viên chung Wi-Fi tự làm mới lịch mỗi 60
+// giây không làm cạn lượt của nhau, mà nhiều tài khoản từ một IP vẫn bị chặn tổng.
+app.use("/api", withStaffIpLimit(globalLimiter));
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
