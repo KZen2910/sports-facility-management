@@ -2,14 +2,15 @@ import { Prisma } from "../../generated/prisma/client";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { venueNotFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
+import { loadUserNames } from "../../lib/userNames";
 import { vietnamDateString } from "../../utils/time";
 import { SLOT_MINUTES } from "../browse/browse.calc";
 import { minutesToHhmm } from "../pricing/pricing.calc";
-import { loadCheckerNames } from "../staff/staff.service";
 import {
   type StaffBookingRow,
   type StaffCourtSchedule,
   buildCourts,
+  checkerIdsOf,
   gridBounds,
   staffBookingSelect,
   summarize,
@@ -18,8 +19,9 @@ import type { CalendarQuery } from "./adminBookings.schema";
 import { weekRange, weekStartOf } from "./adminBookings.view";
 
 // GET /api/admin/calendar (design admin-bookings 2.7, US-05, BR-10). Một cụm × 7 ngày. Dùng lại
-// staffBookingSelect, buildCourts, gridBounds, summarize, loadCheckerNames của lịch nhân viên
-// (item là StaffBookingItem nguyên vẹn – TL-10). Chỉ đọc, không khoá; số câu cố định.
+// staffBookingSelect, buildCourts, gridBounds, summarize, checkerIdsOf (hàm thuần) của lịch nhân viên
+// (item là StaffBookingItem nguyên vẹn – TL-10); tên người check-in lấy qua lib/userNames, không
+// import service của module staff. Chỉ đọc, không khoá; số câu cố định.
 
 export type AdminCalendar = {
   weekStart: string;
@@ -87,7 +89,7 @@ export const getAdminCalendar = async (
         });
 
   // 4 – tên người check-in (chỉ khi có)
-  const checkerNames = await loadCheckerNames(rows);
+  const checkerNames = await loadUserNames(checkerIdsOf(rows));
 
   // 5 – sân đang hoạt động + sân ngừng có đơn trong tuần (BR-10); lưới gộp mọi đơn của tuần
   const grid = gridBounds(venue.openTime, venue.closeTime, rows);

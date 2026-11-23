@@ -2,6 +2,7 @@ import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { viCollator } from "../../lib/courtOrder";
 import { venueNotFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
+import { loadUserNames } from "../../lib/userNames";
 import { bookingNotFound } from "../bookings/booking.errors";
 import { checkInBooking } from "../bookings/booking.checkin.service";
 import { SLOT_MINUTES } from "../browse/browse.calc";
@@ -28,16 +29,7 @@ type Meta = { serverTime: string };
 const metaOf = (now: Date): Meta => ({ serverTime: now.toISOString() });
 
 // Tên người check-in: một câu IN, chỉ khi có id (design 2.3 bước 3). Id mồ côi không có trong Map.
-// Lịch tuần của Quản lý (admin-bookings 2.7) dùng lại.
-export const loadCheckerNames = async (rows: readonly StaffBookingRow[]) => {
-  const ids = checkerIdsOf(rows);
-  if (ids.length === 0) return new Map<number, string>();
-  const users = await prisma.user.findMany({
-    where: { id: { in: ids } },
-    select: { id: true, name: true },
-  });
-  return new Map(users.map((u) => [u.id, u.name]));
-};
+const loadCheckerNames = (rows: readonly StaffBookingRow[]) => loadUserNames(checkerIdsOf(rows));
 
 // ----- GET /api/staff/venues (design 2.5, US-02) -----
 

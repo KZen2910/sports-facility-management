@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
+import { loadUserNames } from "../../lib/userNames";
 import { vietnamDateString } from "../../utils/time";
 import { CANCELLABLE_STATUSES } from "../bookings/booking.cancel.rules";
 import { cancelBookingAsAdmin } from "../bookings/booking.cancel.service";
@@ -127,16 +128,6 @@ export const listAdminBookings = async (
 
 // ----- GET /api/admin/bookings/:id (2.4, US-02) -----
 
-// Tên người check-in / huỷ hộ: một câu IN, chỉ khi có id. Id mồ côi không có trong Map (BR-08).
-const loadPersonNames = async (ids: number[]): Promise<Map<number, string>> => {
-  if (ids.length === 0) return new Map();
-  const users = await prisma.user.findMany({
-    where: { id: { in: ids } },
-    select: { id: true, name: true },
-  });
-  return new Map(users.map((u) => [u.id, u.name]));
-};
-
 // Buổi của chuỗi còn huỷ được – CÙNG điều kiện với câu UPDATE của cancelRecurringAsAdmin
 const loadSeriesCancellable = async (
   recurringId: number,
@@ -158,7 +149,7 @@ export const getAdminBooking = async (
   const row = await prisma.booking.findUnique({ where: { id }, select: adminBookingDetailSelect });
   if (!row) throw bookingNotFound();
   const [names, series] = await Promise.all([
-    loadPersonNames(personIdsOf(row)),
+    loadUserNames(personIdsOf(row)),
     row.recurring ? loadSeriesCancellable(row.recurring.id, now) : Promise.resolve(null),
   ]);
   return { data: toAdminBookingDetail(row, names, series, now), meta: metaOf(now) };
