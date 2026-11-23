@@ -318,5 +318,10 @@ describe("TC-052: lịch – số câu cố định, không N+1, range trên ind
     expect(plan[0]?.["type"]).toBe("range");
     expect(plan[0]?.["key"]).toBe("bookings_court_id_start_at_end_at_status_idx");
     expect(bigQ.rest.map((q) => q.sql).join("\n")).not.toMatch(/FOR UPDATE|FOR SHARE/i);
+    // BR-04: không đọc email / mật khẩu khách từ DB (toStaffBookingItem chỉ map name, phone; câu
+    // đọc cũng không được lấy cột thừa – phòng thủ chiều sâu, mutation (9))
+    for (const q of [...bigQ.rest, ...smallQ.rest]) {
+      expect(q.sql).not.toMatch(/`email`|`password_hash`/i);
+    }
   });
 });
