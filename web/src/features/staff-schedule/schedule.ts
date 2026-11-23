@@ -1,6 +1,6 @@
 import { SLOT_MINUTES } from "@/features/booking/constants";
 import { vnMinuteOfDay as vnMinuteOfDate } from "@/features/browse/dates";
-import { minutesToHhmm } from "@/lib/format";
+import { formatWeekdayDate, minutesToHhmm } from "@/lib/format";
 import { hhmmToMinutes } from "@/lib/validation/pricing";
 import type { BookingStatus, StaffBooking, StaffVenue } from "./types";
 
@@ -154,3 +154,13 @@ export function pickVenue(
 
 /** URL của trang theo cụm: "/staff?venue=<slug>". */
 export const staffHref = (slug: string): string => `/staff?venue=${encodeURIComponent(slug)}`;
+
+// --- Tiêu đề trang ----------------------------------------------------------------------------
+// Đặt ở module thường (không "use client") để app/staff/page.tsx (Server Component) dùng làm
+// metadata.title: hằng số import từ module client chỉ là client reference, không phải chuỗi.
+
+export const PAGE_TITLE = "Lịch sân hôm nay";
+
+/** "Lịch sân hôm nay – Thứ Năm, 19/11/2026" (ngày VN của máy chủ, không theo đồng hồ máy). */
+export const pageHeading = (date: string | undefined): string =>
+  date ? `${PAGE_TITLE} – ${formatWeekdayDate(date, ", ")}` : PAGE_TITLE;
