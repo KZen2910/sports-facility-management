@@ -148,6 +148,24 @@ export const lockBookableCourt = async (
   return { venueId: Number(court.venueId), openTime: court.openTime, closeTime: court.closeTime };
 };
 
+// CÂU KHOÁ KHÁCH (ADR-0007, ADR-0012), đứng SAU lockBookableCourt và TRƯỚC câu đọc thường đầu tiên
+// của transaction đặt sân / đặt chuỗi (snapshot InnoDB tạo ở câu đọc thường đầu tiên). Theo khoá
+// chính → đúng 1 dòng, không gap lock. Thứ tự khoá toàn hệ thống: courts → venues / sports → users
+// → bookings. Không còn dòng (tài khoản bị xoá sau requireAuth, bảo mật T-4) HOẶC is_active = false
+// (Quản lý ngừng tài khoản sau khi request đã qua requireAuth – people 2.12, TL-6) → 401
+// SESSION_EXPIRED (errorHandler xoá cookie). Đọc có khoá thấy bản mới nhất đã commit: ngừng commit
+// trước câu này thì không đơn nào được tạo; commit sau thì câu ngừng chờ khoá này và huỷ luôn đơn mới.
+// Mọi đường tạo đơn về sau (đặt hộ, giữ chỗ VNPay) dùng chung hàm này.
+export const lockActiveCustomer = async (
+  tx: Prisma.TransactionClient,
+  userId: number,
+): Promise<void> => {
+  const me = await tx.$queryRaw<{ id: number; isActive: unknown }[]>`
+    SELECT id, is_active AS isActive FROM users WHERE id = ${userId} FOR UPDATE`;
+  const row = me[0];
+  if (!row || !isTrue(row.isActive)) throw sessionExpired();
+};
+
 // Đọc sân KHÔNG khoá (báo giá, xem trước chuỗi): cùng kiểm tra 5, 6 với lockBookableCourt.
 export const readBookableCourt = async (
   courtId: number,
@@ -203,11 +221,9 @@ export const createBooking = async (
         // (FOR UPDATE). Không đường nào giữ users rồi xin courts → không có vòng chờ.
         // PHẢI đứng TRƯỚC câu đọc thường đầu tiên: InnoDB (REPEATABLE READ) tạo snapshot ở câu
         // đọc thường đầu tiên; khoá sau đó thì phép đếm đọc snapshot cũ và giới hạn bị lọt.
-        const me = await tx.$queryRaw<{ id: number }[]>`
-          SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
-        // Tài khoản bị xoá sau requireAuth (bảo mật T-4): báo phiên hết hạn (errorHandler xoá
-        // cookie) thay vì để INSERT vướng khoá ngoại user_id thành lỗi 500.
-        if (me.length === 0) throw sessionExpired();
+        // Tài khoản bị xoá (bảo mật T-4) hoặc vừa bị ngừng hoạt động (ADR-0012) sau requireAuth:
+        // báo phiên hết hạn thay vì để INSERT vướng khoá ngoại thành 500 / tạo đơn cho khách đã ngừng.
+        await lockActiveCustomer(tx, userId);
 
         // 8 – câu đọc thường đầu tiên (snapshot tạo ở đây, sau cả hai khoá). Đơn chưa huỷ trùng giờ
         // trên sân này: [startAt, endAt) chồng [otherStart, otherEnd) khi start < otherEnd && end >

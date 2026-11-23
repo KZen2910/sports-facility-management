@@ -1,7 +1,7 @@
 import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
-import { AppError, sessionExpired, unprocessable } from "../../lib/errors";
+import { AppError, unprocessable } from "../../lib/errors";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
 import { MINUTE_MS, diffMinutes, fromDbDate, toDbDate } from "../../utils/time";
@@ -9,6 +9,7 @@ import { findHoldingInRange } from "../bookings/booking.overlap";
 import { assertBookingWindow, assertWithinOpeningHours } from "../bookings/booking.rules";
 import {
   type BreakdownView,
+  lockActiveCustomer,
   lockBookableCourt,
   readBookableCourt,
   toBreakdownView,
@@ -393,9 +394,8 @@ export const createRecurring = async (
         // tạo snapshot ở câu đọc thường đầu tiên; khoá sau đó thì các phép đếm 8b–8d đọc snapshot
         // cũ và khách đặt song song nhiều chuỗi (nhiều sân / cụm) lọt giới hạn. Thứ tự khoá toàn
         // hệ thống: courts → venues / sports → users → dòng bookings (theo khoá chính).
-        const me = await tx.$queryRaw<{ id: number }[]>`
-          SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
-        if (me.length === 0) throw sessionExpired();
+        // Không còn dòng / đã ngừng hoạt động → 401 SESSION_EXPIRED (ADR-0012, lockActiveCustomer)
+        await lockActiveCustomer(tx, userId);
 
         await assertNoConflict(tx, userId, series, now); // 8
         await assertSeriesLimits(tx, userId, court.venueId, now); // 8b–8d

@@ -40,6 +40,8 @@ import { putDay } from "../../../test/pricingFixtures";
 import { cleanupVenueData, createBookingRow } from "../../../test/venueFixtures";
 import { BOOKING_LIMIT, bookingRateKey } from "./booking.rateLimit";
 import { createBookingRouter } from "./booking.routes";
+import { createBookingSchema } from "./booking.schema";
+import { createBooking } from "./booking.service";
 
 // POST /api/bookings – từng yêu cầu đơn lẻ (test-cases booking mục 1–5, TC-110):
 // quyền, dữ liệu gửi lên, thành công, từng mã lỗi, thứ tự kiểm tra, rate limit. Cần MySQL test.
@@ -1136,5 +1138,27 @@ describe("Migration index (TC-110)", () => {
       SELECT CONSTRAINT_NAME AS name FROM information_schema.REFERENTIAL_CONSTRAINTS
       WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'bookings_user_id_fkey'`;
     expect(fk).toHaveLength(1);
+  });
+});
+
+// people TC-075 (AC-07.8, TL-6, ADR-0012): khách đã qua requireAuth rồi bị ngừng hoạt động → câu
+// khoá khách (lockActiveCustomer) trả 401 SESSION_EXPIRED, không tạo đơn
+describe("Khách ngừng hoạt động (people TC-075)", () => {
+  it("service: is_active = false → 401 SESSION_EXPIRED, 0 đơn; HTTP (tv giữ nguyên) → 401 ở requireAuth", async () => {
+    const { court } = await singleCourtVenue();
+    const kb = await createCustomer();
+    await prisma.user.update({ where: { id: kb.user.id }, data: { isActive: false } });
+    const input = createBookingSchema.parse(bookingBody(court.id, DAY_AFTER, "10:00"));
+    await expect(createBooking(kb.user.id, input)).rejects.toMatchObject({
+      status: 401,
+      code: "SESSION_EXPIRED",
+    });
+    const res = await postBookingBody(kb.cookie, bookingBody(court.id, DAY_AFTER, "10:00"));
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("SESSION_EXPIRED");
+    expect(await prisma.booking.count({ where: { userId: kb.user.id } })).toBe(0);
+    // Khoá sân đã nhả: khách khác đặt đúng khung đó được ngay
+    const other = await createCustomer();
+    await expect(createBooking(other.user.id, input)).resolves.toMatchObject({ courtId: court.id });
   });
 });
