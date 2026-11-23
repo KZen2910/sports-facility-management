@@ -242,3 +242,30 @@ export function formatPhone(phone: string): string {
 export function phoneHref(phone: string): string {
   return `tel:${phone.replace(/\s+/g, "")}`;
 }
+
+// --- Quản lý đơn, lịch tổng (design admin-bookings 4.2, 4.3, BR-12) ---------------------------
+
+/** Thời điểm (ISO UTC) → "10:15 20/11/2026" (giờ trước ngày, giờ Việt Nam) – lịch sử đơn. */
+export function formatDateTimeVn(input: DateInput): string {
+  const date = toDate(input);
+  if (!date) return EMPTY_VALUE;
+  const { day, month, year, hour, minute } = vnParts(date);
+  return `${hour}:${minute} ${day}/${month}/${year}`;
+}
+
+/**
+ * Tuần từ Thứ Hai "yyyy-MM-dd" (ngày VN) → "23/11 – 29/11/2026"; tuần qua năm ghi đủ năm hai đầu:
+ * "28/12/2026 – 03/01/2027". Tính bằng Date.UTC nên không phụ thuộc múi giờ máy. Sai → "—".
+ */
+export function formatWeekRange(weekStart: string): string {
+  const match = DATE_STRING.exec(weekStart);
+  if (!match) return EMPTY_VALUE;
+  const [, year, month, day] = match;
+  const start = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (start.getUTCDate() !== Number(day)) return EMPTY_VALUE;
+  const end = new Date(start.getTime() + 6 * 24 * 60 * 60 * 1000);
+  const endText = `${pad2(end.getUTCDate())}/${pad2(end.getUTCMonth() + 1)}/${end.getUTCFullYear()}`;
+  return end.getUTCFullYear() === start.getUTCFullYear()
+    ? `${day}/${month} – ${endText}`
+    : `${day}/${month}/${year} – ${endText}`;
+}

@@ -21,6 +21,8 @@ import {
   formatPricePerHour,
   formatTime,
   formatVnd,
+  formatDateTimeVn,
+  formatWeekRange,
 } from "./format";
 
 // Intl.NumberFormat("vi-VN") đặt khoảng trắng không ngắt dòng (U+00A0) trước ký hiệu ₫.
@@ -293,5 +295,28 @@ describe("formatWeekdayDate với dấu ngăn cách (tiêu đề lịch nhân vi
     expect(formatWeekdayDate("2026-11-19", ", ")).toBe("Thứ Năm, 19/11/2026");
     expect(formatWeekdayDate("2026-11-22", ", ")).toBe("Chủ nhật, 22/11/2026");
     expect(formatWeekdayDate("2026-11-19")).toBe("Thứ Năm 19/11/2026");
+  });
+});
+
+// admin-bookings TC-104 (BR-12, design 4.2)
+describe("formatWeekRange, formatDateTimeVn", () => {
+  it("tuần trong một năm: ghi năm một lần", () => {
+    expect(formatWeekRange("2026-11-23")).toBe("23/11 – 29/11/2026");
+  });
+  it("tuần qua năm: ghi năm hai đầu", () => {
+    expect(formatWeekRange("2026-12-28")).toBe("28/12/2026 – 03/01/2027");
+  });
+  it("sai định dạng / ngày không có thật → —", () => {
+    expect(formatWeekRange("abc")).toBe(EMPTY_VALUE);
+    expect(formatWeekRange("2026-02-30")).toBe(EMPTY_VALUE);
+  });
+  it("tiền tạm tính, số điện thoại của lịch tổng", () => {
+    expect(formatVnd("15300000")).toBe(`15.300.000${NBSP}₫`);
+    expect(formatPhone("0901234567")).toBe("0901 234 567");
+  });
+  it("giờ trước ngày theo giờ VN: 03:15Z → 10:15 20/11/2026; 17:00Z → 00:00 ngày sau", () => {
+    expect(formatDateTimeVn("2026-11-20T03:15:00.000Z")).toBe("10:15 20/11/2026");
+    expect(formatDateTimeVn("2026-11-20T17:00:00.000Z")).toBe("00:00 21/11/2026");
+    expect(formatDateTimeVn("x")).toBe(EMPTY_VALUE);
   });
 });
