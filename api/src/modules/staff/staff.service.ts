@@ -28,7 +28,8 @@ type Meta = { serverTime: string };
 const metaOf = (now: Date): Meta => ({ serverTime: now.toISOString() });
 
 // Tên người check-in: một câu IN, chỉ khi có id (design 2.3 bước 3). Id mồ côi không có trong Map.
-const loadCheckerNames = async (rows: readonly StaffBookingRow[]) => {
+// Lịch tuần của Quản lý (admin-bookings 2.7) dùng lại.
+export const loadCheckerNames = async (rows: readonly StaffBookingRow[]) => {
   const ids = checkerIdsOf(rows);
   if (ids.length === 0) return new Map<number, string>();
   const users = await prisma.user.findMany({

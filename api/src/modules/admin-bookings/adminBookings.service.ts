@@ -1,0 +1,190 @@
+import type { Prisma } from "../../generated/prisma/client";
+import { prisma } from "../../lib/prisma";
+import { vietnamDateString } from "../../utils/time";
+import { CANCELLABLE_STATUSES } from "../bookings/booking.cancel.rules";
+import { cancelBookingAsAdmin } from "../bookings/booking.cancel.service";
+import { bookingNotFound } from "../bookings/booking.errors";
+import { cancelRecurringAsAdmin } from "../recurring/recurring.cancel.service";
+import {
+  ADMIN_PAGE_SIZE,
+  type AdminBookingSort,
+  type AdminBookingsQuery,
+} from "./adminBookings.schema";
+import {
+  type AdminBookingDetail,
+  type AdminBookingItem,
+  type SeriesCancellable,
+  adminBookingDetailSelect,
+  adminBookingSelect,
+  customerSearch,
+  personIdsOf,
+  resolveRange,
+  toAdminBookingDetail,
+  toAdminBookingItem,
+  vnDateRange,
+} from "./adminBookings.view";
+
+// Danh sách, chi tiết, huỷ hộ của Quản lý (design admin-bookings 2.3–2.6). Chỉ đọc (trừ huỷ),
+// không transaction, không khoá. Số câu SQL cố định, không phụ thuộc số dòng (không N+1). Mỗi hàm
+// nhận `now` để test cố định "bây giờ". Lõi huỷ nằm ở bookings / recurring (ADR-0009).
+
+type Meta = { serverTime: string };
+const metaOf = (now: Date): Meta => ({ serverTime: now.toISOString() });
+
+// ----- GET /api/admin/bookings (2.3, US-01) -----
+
+export type AdminBookingsResult = {
+  data: AdminBookingItem[];
+  meta: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+    from: string | null; // khoảng ngày đã áp; null khi lọc theo id / recurringId
+    to: string | null;
+    sort: AdminBookingSort;
+    serverTime: string;
+  };
+};
+
+// Bước 1–3: điều kiện lọc theo thứ tự ưu tiên id > recurringId > khoảng ngày [Q8]. Query đã qua
+// validate (tham số sai đã bị 400 kể cả khi có id / recurringId – Q-QA-01).
+const buildWhere = async (
+  query: AdminBookingsQuery,
+  now: Date,
+): Promise<{ where: Prisma.BookingWhereInput; range: { from: string; to: string } | null }> => {
+  if (query.id !== undefined) return { where: { id: query.id }, range: null };
+
+  const where: Prisma.BookingWhereInput = {};
+  let range: { from: string; to: string } | null = null;
+  if (query.recurringId !== undefined) {
+    where.recurringId = query.recurringId; // mọi buổi của chuỗi, bỏ qua khoảng ngày
+  } else {
+    range = resolveRange(query.from, query.to, vietnamDateString(now));
+    where.startAt = vnDateRange(range.from, range.to);
+  }
+
+  // Cụm → MỘT câu lấy id sân, lọc court_id IN (…) thay vì lọc quan hệ court.venueId, để MySQL dùng
+  // range trên index (court_id, start_at, …). Cụm không tồn tại / không sân / sân không thuộc cụm
+  // → IN () rỗng → không có đơn (200, không 404).
+  if (query.venueId !== undefined) {
+    const courts = await prisma.court.findMany({
+      where: { venueId: query.venueId },
+      select: { id: true },
+    });
+    const ids = courts.map((c) => c.id);
+    const { courtId } = query;
+    where.courtId = { in: courtId === undefined ? ids : ids.filter((x) => x === courtId) };
+  }
+  if (query.status !== undefined) where.status = query.status;
+  if (query.q !== undefined) {
+    // Collation utf8mb4_unicode_ci: không phân biệt hoa thường và phần lớn dấu [Q7, TL-6]
+    const { text, phoneDigits } = customerSearch(query.q);
+    where.user = {
+      OR: [
+        { name: { contains: text } },
+        { email: { contains: text } },
+        ...(phoneDigits === null ? [] : [{ phone: { contains: phoneDigits } }]),
+      ],
+    };
+  }
+  return { where, range };
+};
+
+export const listAdminBookings = async (
+  query: AdminBookingsQuery,
+  now: Date = new Date(),
+): Promise<AdminBookingsResult> => {
+  const { where, range } = await buildWhere(query, now);
+  const dir = query.sort === "start_desc" ? "desc" : "asc";
+  const pageSize = ADMIN_PAGE_SIZE;
+  // Bước 4: đếm và lấy trang song song. KHÔNG kẹp trang (BR-04, TL-4): trang vượt → data rỗng.
+  const [total, rows] = await Promise.all([
+    prisma.booking.count({ where }),
+    prisma.booking.findMany({
+      where,
+      select: adminBookingSelect,
+      // `id` là khoá phụ để phân trang ổn định khi nhiều đơn cùng giờ bắt đầu
+      orderBy: [{ startAt: dir }, { id: dir }],
+      skip: (query.page - 1) * pageSize,
+      take: pageSize,
+    }),
+  ]);
+  return {
+    data: rows.map(toAdminBookingItem),
+    meta: {
+      page: query.page,
+      pageSize,
+      total,
+      totalPages: Math.ceil(total / pageSize),
+      from: range?.from ?? null,
+      to: range?.to ?? null,
+      sort: query.sort,
+      serverTime: now.toISOString(),
+    },
+  };
+};
+
+// ----- GET /api/admin/bookings/:id (2.4, US-02) -----
+
+// Tên người check-in / huỷ hộ: một câu IN, chỉ khi có id. Id mồ côi không có trong Map (BR-08).
+const loadPersonNames = async (ids: number[]): Promise<Map<number, string>> => {
+  if (ids.length === 0) return new Map();
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true },
+  });
+  return new Map(users.map((u) => [u.id, u.name]));
+};
+
+// Buổi của chuỗi còn huỷ được – CÙNG điều kiện với câu UPDATE của cancelRecurringAsAdmin
+const loadSeriesCancellable = async (
+  recurringId: number,
+  now: Date,
+): Promise<SeriesCancellable> => {
+  const agg = await prisma.booking.aggregate({
+    where: { recurringId, status: { in: CANCELLABLE_STATUSES }, startAt: { gt: now } },
+    _count: { _all: true },
+    _min: { startAt: true },
+    _max: { startAt: true },
+  });
+  return { count: agg._count._all, minStartAt: agg._min.startAt, maxStartAt: agg._max.startAt };
+};
+
+export const getAdminBooking = async (
+  id: number,
+  now: Date = new Date(),
+): Promise<{ data: AdminBookingDetail; meta: Meta }> => {
+  const row = await prisma.booking.findUnique({ where: { id }, select: adminBookingDetailSelect });
+  if (!row) throw bookingNotFound();
+  const [names, series] = await Promise.all([
+    loadPersonNames(personIdsOf(row)),
+    row.recurring ? loadSeriesCancellable(row.recurring.id, now) : Promise.resolve(null),
+  ]);
+  return { data: toAdminBookingDetail(row, names, series, now), meta: metaOf(now) };
+};
+
+// ----- POST /api/admin/bookings/:id/cancel (2.5, US-03) -----
+
+// Người huỷ LUÔN là adminId của phiên (BR-02); `reason` đã chuẩn hoá ở schema.
+export const cancelAsAdmin = async (
+  bookingId: number,
+  adminId: number,
+  reason: string,
+  now: Date = new Date(),
+): Promise<{ data: AdminBookingDetail; meta: Meta }> => {
+  await cancelBookingAsAdmin({ bookingId, adminId, reason, now });
+  return getAdminBooking(bookingId, now);
+};
+
+// ----- POST /api/admin/recurring-bookings/:id/cancel (2.6, US-04) -----
+
+export const cancelSeriesAsAdmin = async (
+  recurringId: number,
+  adminId: number,
+  reason: string,
+  now: Date = new Date(),
+): Promise<{ data: { recurringId: number; cancelledCount: number }; meta: Meta }> => ({
+  data: await cancelRecurringAsAdmin({ recurringId, adminId, reason, now }),
+  meta: metaOf(now),
+});

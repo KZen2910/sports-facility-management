@@ -5,6 +5,11 @@ import cookieParser from "cookie-parser";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
 import { globalLimiter } from "./middlewares/rateLimit";
+import {
+  adminBookingRouter,
+  adminCalendarRouter,
+  adminRecurringRouter,
+} from "./modules/admin-bookings/adminBookings.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { bookingRouter } from "./modules/bookings/booking.routes";
 import {
@@ -65,6 +70,10 @@ app.use("/api/admin/venues", adminVenueRouter);
 app.use("/api/admin/courts/:id/price-rules", adminPricingRouter);
 app.use("/api/admin/courts", adminCourtRouter);
 app.use("/api/admin/sports", adminSportRouter);
+// Quản lý đơn, huỷ hộ, lịch tổng (admin-bookings): 3 router, mỗi router tự chặn ADMIN và no-store
+app.use("/api/admin/bookings", adminBookingRouter);
+app.use("/api/admin/recurring-bookings", adminRecurringRouter);
+app.use("/api/admin/calendar", adminCalendarRouter);
 // Tra cứu công khai (venue-browse): chỉ GET, không cần đăng nhập. Tiền tố khác /api/admin/*.
 app.use("/api/sports", publicSportRouter);
 app.use("/api/venues", publicVenueRouter);
