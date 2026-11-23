@@ -32,6 +32,8 @@ Sau khi chạy `cd api && npm run db:seed` (mật khẩu chung `Demo@12345`, ch�
 
 Đơn **tương lai** và đơn **hôm nay** (kể cả đã kết thúc) cùng **chuỗi định kỳ** của `khach2@demo.local` được xoá và tạo lại theo giờ chạy mỗi lần seed (chạy lại trong ngày không nhân đôi; đơn của `admin`, `staff` và khách khác không đổi): hôm nay ở **Sân 1 – CLB Pickleball Sao Mai** (bắt đầu ở mốc 30 phút kế tiếp sau giờ chạy seed + 2 giờ, dài 60 phút; bỏ qua nếu vượt giờ đóng cửa hoặc trùng đơn lịch nhân viên bên dưới), và ở **Sân cầu lông 1 – Nhà thi đấu Bình Minh**: ngày mai `18:00–19:30` (đã xác nhận), ngày mai `20:00–21:00` (đã huỷ), +5 ngày `19:00–20:00` (chờ xác nhận), +12 ngày `07:00–08:00` (đã xác nhận).
 
+**Lưu ý:** mỗi lần seed `khach2` **mất toàn bộ lịch sử đặt định kỳ** (mọi chuỗi và mọi buổi, kể cả buổi đã qua / đã huỷ), chỉ còn chuỗi mẫu 4 tuần tạo lại bên dưới. Muốn giữ lịch sử định kỳ để thử, dùng tài khoản khách khác.
+
 **Lịch nhân viên hôm nay** (staff-schedule, `/staff`): `staff@demo.local` chỉ được gán **Sân thể thao Ánh Dương**, **CLB Pickleball Sao Mai**, **Sân cầu lông Đêm Xanh** (seed xoá mọi dòng gán khác) → **Nhà thi đấu Bình Minh** dùng để thử "không được phân công" (`404 VENUE_NOT_FOUND`). Đơn hôm nay của `khach2` tính theo mốc `t0` = mốc 30 phút kế tiếp sau giờ chạy seed:
 
 | Cụm / sân | Giờ | Trạng thái | Dùng để thử |
