@@ -89,7 +89,11 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
   const venue = useVenue(venueNumber, venueNumber > 0);
   const courts = venueNumber > 0 ? (venue.data?.courts ?? []) : [];
 
-  const dimmed = byId ? "opacity-50" : undefined;
+  // "Mờ" mà vẫn đạt tương phản AA (không dùng opacity: chữ nhạt dưới 4.5:1): nền ô xám, chữ nhãn
+  // màu phụ. Ô vẫn sửa được; API bỏ qua khi có mã đơn.
+  const dimmed = byId
+    ? "[&_input]:bg-muted [&_select]:bg-muted [&_[data-slot=field-label]]:text-muted-foreground"
+    : undefined;
 
   return (
     <form

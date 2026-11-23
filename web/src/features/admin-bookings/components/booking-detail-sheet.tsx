@@ -75,11 +75,10 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
 
   // Sau khi hộp đóng: về nút đã mở hộp; nút biến mất (đơn vừa huỷ) → khung bảng chi tiết
   const returnFocus = (event: Event, opener: HTMLButtonElement | null) => {
-    if (opener?.isConnected) return;
-    const content = document.getElementById(DETAIL_SHEET_ID);
-    if (content) {
+    const target = opener?.isConnected ? opener : document.getElementById(DETAIL_SHEET_ID);
+    if (target) {
       event.preventDefault();
-      content.focus();
+      target.focus();
     }
   };
 

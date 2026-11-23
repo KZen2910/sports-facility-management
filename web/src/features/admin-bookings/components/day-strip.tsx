@@ -5,8 +5,8 @@ import { formatWeekdayDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 // Dải 7 nút ngày của lịch tổng trên điện thoại (design 4.2, AC-05.2, Q14): nhóm nút có
-// aria-pressed (không dùng tablist), mỗi nút ≥ 44 × 44px; tên đọc được đủ thứ + ngày, hôm nay có
-// chấm + "hôm nay".
+// aria-pressed (không dùng tablist), mỗi nút ≥ 44 × 44px; tên đọc được = chữ đang hiện + thứ, ngày
+// đầy đủ; hôm nay có chấm + "hôm nay".
 
 const SHORT_DAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
@@ -33,7 +33,6 @@ export function DayStrip({ days, selected, today, onSelect }: Props) {
             key={day}
             type="button"
             aria-pressed={active}
-            aria-label={`${formatWeekdayDate(day, ", ")}${isToday ? ", hôm nay" : ""}`}
             onClick={() => onSelect(day)}
             className={cn(
               "relative flex min-h-12 min-w-11 flex-col items-center justify-center rounded-lg border px-1 text-xs leading-tight transition-colors",
@@ -44,9 +43,15 @@ export function DayStrip({ days, selected, today, onSelect }: Props) {
               isToday && !active && "border-primary/60",
             )}
           >
-            <span aria-hidden="true">{SHORT_DAY[dayOfWeekOf(day)]}</span>
-            <span aria-hidden="true" className="tabular-nums">
+            {/* Tên đọc được bắt đầu bằng đúng chữ đang hiện (WCAG 2.5.3): "T2 23, Thứ Hai, 23/11/2026, hôm nay" */}
+            <span>{SHORT_DAY[dayOfWeekOf(day)]}</span>
+            <span className="tabular-nums">
+              <span className="sr-only"> </span>
               {day.slice(8, 10)}
+            </span>
+            <span className="sr-only">
+              , {formatWeekdayDate(day, ", ")}
+              {isToday ? ", hôm nay" : ""}
             </span>
             {isToday && (
               <span

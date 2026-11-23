@@ -247,7 +247,7 @@ describe("TC-108 form bộ lọc", () => {
     expect(screen.getByText("Tìm theo mã đơn bỏ qua các bộ lọc khác")).toBeTruthy();
     expect(
       within(form()).getByLabelText("Khách").closest("[data-slot=field]")?.className,
-    ).toContain("opacity-50");
+    ).toContain("[&_input]:bg-muted");
     fireEvent.click(within(form()).getByRole("button", { name: "Áp dụng" }));
     await waitFor(() =>
       expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/bookings?id=123"),

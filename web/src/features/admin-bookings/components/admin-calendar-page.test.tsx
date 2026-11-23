@@ -138,7 +138,7 @@ describe("TC-110 có dữ liệu", () => {
     const headers = within(table)
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
-    expect(headers.slice(0, 2)).toEqual(["Sân", "T2 23/11(hôm nay)"]);
+    expect(headers.slice(0, 2)).toEqual(["Sân", "T2 23/11, hôm nay"]);
     expect(headers[7]).toBe("CN 29/11");
     expect(table.querySelector('[aria-current="date"]')?.textContent).toContain("T2 23/11");
     expect(within(table).getByText("Ngừng hoạt động")).toBeTruthy();
@@ -164,7 +164,7 @@ describe("TC-110 có dữ liệu", () => {
     const buttons = within(strip).getAllByRole("button");
     expect(buttons).toHaveLength(7);
     expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
-    expect(buttons[0].getAttribute("aria-label")).toBe("Thứ Hai, 23/11/2026, hôm nay");
+    expect(buttons[0].textContent).toBe("T2 23, Thứ Hai, 23/11/2026, hôm nay");
     expect(screen.getByTestId("schedule-scroller")).toBeTruthy();
     expect(document.querySelector('[data-booking-id="201"]')).not.toBeNull();
     expect(document.querySelector('[data-booking-id="202"]')).toBeNull(); // Thứ Tư

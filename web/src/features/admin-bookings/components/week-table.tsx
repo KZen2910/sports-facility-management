@@ -54,7 +54,15 @@ export function WeekTable({ calendar, today, onOpen }: Props) {
                   )}
                 >
                   {dayColumnLabel(day)}
-                  {isToday && <span className="ml-1 text-xs font-normal">(hôm nay)</span>}
+                  {isToday && (
+                    <>
+                      <span className="sr-only">, hôm nay</span>
+                      <span
+                        aria-hidden="true"
+                        className="ml-1.5 inline-block size-2 rounded-full bg-sky-700 align-middle"
+                      />
+                    </>
+                  )}
                 </th>
               );
             })}
