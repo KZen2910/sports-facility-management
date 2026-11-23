@@ -26,6 +26,10 @@ export type MyBooking = {
   totalPrice: string;
   status: BookingStatus;
   cancelledAt: string | null;
+  /** Ai huỷ đơn (admin-bookings 2.8, Q4); null khi chưa huỷ. */
+  cancelledBy: "CUSTOMER" | "ADMIN" | null;
+  /** Lý do sân huỷ hộ; chỉ có khi `cancelledBy = "ADMIN"`, còn lại null. */
+  cancelReason: string | null;
   /** Máy chủ tính lúc trả dữ liệu: còn huỷ được (≥ 24 giờ trước giờ chơi, chưa huỷ / nhận sân). */
   cancellable: boolean;
   /** startAt − 24 giờ; null khi đơn đã huỷ. */

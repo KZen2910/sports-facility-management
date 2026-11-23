@@ -16,6 +16,8 @@ const base: MyBooking = {
   totalPrice: "300000",
   status: "CONFIRMED",
   cancelledAt: null,
+  cancelledBy: null,
+  cancelReason: null,
   cancellable: true,
   cancelDeadline: "2026-11-13T11:00:00.000Z",
   court: { id: 5, name: "Sân 1", sport: { id: 2, name: "Pickleball" } },
@@ -121,6 +123,64 @@ describe("BookingCard", () => {
     );
     expect(screen.getByText("Đã huỷ lúc 17:05 Thứ Sáu 13/11/2026")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  // admin-bookings FE-7 (AC-03.6, Q4)
+  it("sân huỷ hộ có lý do: 'Sân đã huỷ đơn này: <lý do>' dưới dòng Đã huỷ lúc", () => {
+    renderCard(
+      {
+        status: "CANCELLED",
+        cancellable: false,
+        cancelDeadline: null,
+        cancelledAt: "2026-11-13T10:05:00.000Z",
+        cancelledBy: "ADMIN",
+        cancelReason: "Sân 1 hỏng lưới",
+      },
+      { tab: "cancelled" },
+    );
+    expect(screen.getByText("Đã huỷ lúc 17:05 Thứ Sáu 13/11/2026")).toBeTruthy();
+    const note = screen.getByText("Sân đã huỷ đơn này").closest("p");
+    expect(note?.textContent).toBe("Sân đã huỷ đơn này: Sân 1 hỏng lưới");
+    expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
+  });
+
+  it("sân huỷ hộ không lý do: chỉ 'Sân đã huỷ đơn này'; khách tự huỷ: không ghi chú", () => {
+    const cancelled = {
+      status: "CANCELLED" as const,
+      cancellable: false,
+      cancelDeadline: null,
+      cancelledAt: "2026-11-13T10:05:00.000Z",
+    };
+    renderCard({ ...cancelled, cancelledBy: "ADMIN", cancelReason: null }, { tab: "cancelled" });
+    expect(screen.getByText("Sân đã huỷ đơn này").closest("p")?.textContent).toBe(
+      "Sân đã huỷ đơn này",
+    );
+    cleanup();
+    renderCard({ ...cancelled, cancelledBy: "CUSTOMER", cancelReason: null }, { tab: "cancelled" });
+    expect(screen.queryByText(/Sân đã huỷ đơn này/)).toBeNull();
+  });
+
+  it("lý do dài: cắt 2 dòng + 'Xem thêm' / 'Thu gọn'; nội dung là văn bản thuần", () => {
+    const reason = `<b>x</b> ${"Sân bảo trì lưới ".repeat(8)}`.trim();
+    renderCard(
+      {
+        status: "CANCELLED",
+        cancellable: false,
+        cancelDeadline: null,
+        cancelledAt: "2026-11-13T10:05:00.000Z",
+        cancelledBy: "ADMIN",
+        cancelReason: reason,
+      },
+      { tab: "cancelled" },
+    );
+    const note = screen.getByText("Sân đã huỷ đơn này").closest("p");
+    expect(note?.className).toContain("line-clamp-2");
+    expect(note?.querySelector("b")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
+    expect(note?.className).not.toContain("line-clamp-2");
+    expect(screen.getByRole("button", { name: "Thu gọn" }).getAttribute("aria-expanded")).toBe(
+      "true",
+    );
   });
 
   it("CANCELLED không có cancelledAt (seed cũ): không có dòng Đã huỷ lúc", () => {

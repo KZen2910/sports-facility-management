@@ -7,13 +7,15 @@ import { TOUCH_MIN } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { sessionLine } from "../recurring";
 import type { MyBooking, MyBookingTab } from "../types";
+import { AdminCancelNote } from "./admin-cancel-note";
 import { BookingStatusBadge } from "./booking-status-badge";
 
 // Thẻ một đơn (design my-account 4.1, TC-115): mã, trạng thái, cụm (link khi còn hoạt động), sân,
 // ngày có thứ, giờ (nửa đêm "24:00"), tổng tiền, "Thanh toán tại sân" [Q7]; chân thẻ theo trạng thái.
 // Buổi của chuỗi định kỳ (design recurring-booking 4.5): nhãn "Định kỳ", dòng "Buổi k/n · …", và ở
 // tab Sắp tới nút "Huỷ cả chuỗi" khi chuỗi còn buổi huỷ được, kể cả thẻ tự nó không huỷ được
-// [Q-QA-06].
+// [Q-QA-06]. Đơn bị sân huỷ hộ: dưới "Đã huỷ lúc …" ghi "Sân đã huỷ đơn này: <lý do>" (admin-bookings
+// 4.5, Q4).
 
 /** Chân thẻ; mốc thời gian (ISO UTC) đi kèm nên khi hiển thị không phải đoán giá trị null. */
 export type CardFooter =
@@ -148,9 +150,14 @@ export function BookingCard({ booking, tab, serverNow, onCancel, onCancelSeries 
               </p>
             )}
             {footer?.kind === "cancelled-at" && (
-              <p className="text-sm text-foreground/75">
-                Đã huỷ lúc {formatDeadline(footer.cancelledAt)}
-              </p>
+              <div className="flex flex-col gap-1">
+                <p className="text-sm text-foreground/75">
+                  Đã huỷ lúc {formatDeadline(footer.cancelledAt)}
+                </p>
+                {booking.cancelledBy === "ADMIN" && (
+                  <AdminCancelNote reason={booking.cancelReason} />
+                )}
+              </div>
             )}
             {hasButtons && (
               <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">

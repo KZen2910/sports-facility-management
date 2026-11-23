@@ -14,6 +14,8 @@ const booking = (overrides: Partial<MyBooking> = {}): MyBooking => ({
   totalPrice: "300000",
   status: "CONFIRMED",
   cancelledAt: null,
+  cancelledBy: null,
+  cancelReason: null,
   cancellable: true,
   cancelDeadline: "2026-11-13T11:00:00.000Z",
   court: { id: 5, name: "Sân 1", sport: { id: 2, name: "Pickleball" } },
