@@ -13,9 +13,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Đã duyệt (2026-11-19) | [requirements.md](requirements.md): 5 user story, BR-01..14, Q1–Q16 kèm đề xuất mặc định |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-11-19) | [design.md](design.md): 3 endpoint `/api/staff/*`, migration `booking_checkin` (`checked_in_at`, `checked_in_by_id` không khoá ngoại), ADR-0011 (đề xuất), TL-1..TL-13 kèm đề xuất; theo đề xuất mặc định Q1–Q16 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | `/staff` không thuộc 5 màn hình chính |
-| 4 | QA – viết test case | Đang làm | |
-| 5 | Backend | Chưa làm | |
-| 6 | Frontend | Chưa làm | |
+| 4 | QA – viết test case | Xong | 2026-11-23; 73 TC, 95a5c89; Q-QA-01..07 chốt (83a989c) |
+| 5 | Backend | Xong | 2026-11-23; BE-1..BE-10, commit fa1e5cb..bce0b83; migration booking_checkin; api 1621/1621 pass; 10/10 mutation đỏ; lịch 6 câu SQL cố định (Prisma không relationJoins) – PM chấp nhận, không N+1 |
+| 6 | Frontend | Đang làm | |
 | 7 | QA – chạy test | Chưa làm | |
 | 8 | Review code + bảo mật | Chưa làm | |
 | 9 | Nghiệm thu | Chưa làm | |
