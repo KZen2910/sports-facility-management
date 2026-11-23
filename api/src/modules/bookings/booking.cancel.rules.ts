@@ -42,6 +42,12 @@ export const cancelPolicy = (booking: CancelState, now: Date): CancelPolicy => {
   return { cancellable, cancelDeadline };
 };
 
+// Quản lý huỷ hộ (admin-bookings BR-05, Q1, Q3): đơn PENDING / CONFIRMED và CHƯA bắt đầu
+// (now < startAt, so tới mili giây). KHÔNG áp 24 giờ của khách. Cùng điều kiện với câu UPDATE của
+// cancelBookingAsAdmin (start_at > now) để nút "Huỷ đơn" và máy chủ không lệch nhau.
+export const adminCancelPolicy = (booking: CancelState, now: Date): boolean =>
+  CANCELLABLE_STATUSES.includes(booking.status) && booking.startAt.getTime() > now.getTime();
+
 // --- Lỗi huỷ (bảng mã lỗi design 2.3) -----------------------------------------------------------
 
 export const CANCEL_MESSAGES = {
@@ -62,20 +68,26 @@ export const cancelDeadlinePassed = () =>
 //   không có dòng (id, userId) – gồm cả đơn của người khác [Q8]  → 404 NOT_FOUND
 //   CANCELLED                                                     → 409 BOOKING_ALREADY_CANCELLED
 //   CHECKED_IN hoặc đã bắt đầu (startAt ≤ now)                    → 422 BOOKING_NOT_CANCELLABLE
-//   startAt < now + 24 giờ                                         → 422 CANCEL_DEADLINE_PASSED
+//   startAt < now + noticeMs                                       → 422 CANCEL_DEADLINE_PASSED
+// `noticeMs`: khách 24 giờ (mặc định); Quản lý huỷ hộ truyền 0 (admin-bookings 2.2) → nhánh
+// CANCEL_DEADLINE_PASSED không bao giờ xảy ra (startAt > now đã qua nhánh trên).
 // Không rơi vào nhánh nào (không thể xảy ra: trạng thái chỉ đi một chiều, `now` cố định trong
 // request) → 409 BOOKING_ALREADY_CANCELLED kèm cờ `unclassified` để service ghi cảnh báo. Hàm thuần:
 // không log, không đọc DB.
 export type CancelFailure = { error: AppError; unclassified: boolean };
 
-export const classifyCancelFailure = (row: CancelState | null, now: Date): CancelFailure => {
+export const classifyCancelFailure = (
+  row: CancelState | null,
+  now: Date,
+  noticeMs: number = CANCEL_NOTICE_MS,
+): CancelFailure => {
   const known = (error: AppError): CancelFailure => ({ error, unclassified: false });
   if (!row) return known(bookingNotFound());
   if (row.status === BookingStatus.CANCELLED) return known(bookingAlreadyCancelled());
   if (row.status === BookingStatus.CHECKED_IN || row.startAt.getTime() <= now.getTime()) {
     return known(bookingNotCancellable());
   }
-  if (row.startAt.getTime() < earliestCancellableStart(now).getTime()) {
+  if (row.startAt.getTime() < now.getTime() + noticeMs) {
     return known(cancelDeadlinePassed());
   }
   return { error: bookingAlreadyCancelled(), unclassified: true };
