@@ -27,8 +27,9 @@ export const ADMIN_BOOKINGS_KEY = ["admin-bookings"] as const;
 export const adminBookingsListKey = (params: AdminBookingsParams) =>
   [...ADMIN_BOOKINGS_KEY, "list", params] as const;
 export const adminBookingKey = (id: number) => [...ADMIN_BOOKINGS_KEY, "detail", id] as const;
-export const adminCalendarKey = (venueId: number, week: string) =>
-  [...ADMIN_BOOKINGS_KEY, "calendar", venueId, week] as const;
+/** `week` null = "tuần này" theo giờ máy chủ (chưa biết ngày trước khi API trả weekStart). */
+export const adminCalendarKey = (venueId: number, week: string | null) =>
+  [...ADMIN_BOOKINGS_KEY, "calendar", venueId, week ?? "current"] as const;
 
 export function useAdminBookings(params: AdminBookingsParams) {
   return useQuery({
@@ -60,18 +61,21 @@ export function useAdminBooking(id: number | null) {
   });
 }
 
-export function useAdminCalendar(venueId: number | null, week: string) {
+export function useAdminCalendar(venueId: number | null, week: string | null) {
   return useQuery({
     queryKey: adminCalendarKey(venueId ?? 0, week),
     queryFn: ({ signal }) => {
-      const query = new URLSearchParams({ venueId: String(venueId), week });
+      const query = new URLSearchParams({ venueId: String(venueId) });
+      if (week) query.set("week", week);
       return apiFetch<AdminCalendarResponse>(`/api/admin/calendar?${query}`, {
         signal,
         cache: "no-store",
       });
     },
     enabled: venueId !== null,
-    staleTime: 0,
+    // 10 giây: lịch "tuần này" chép sang key tuần cụ thể khi URL ghi weekStart không phải tải lại.
+    // Sau khi huỷ vẫn tải lại ngay (invalidateQueries bỏ qua staleTime).
+    staleTime: 10_000,
     // Không giữ lịch cũ khi đổi cụm / tuần: hiện skeleton, tránh nhìn nhầm (4.4)
   });
 }

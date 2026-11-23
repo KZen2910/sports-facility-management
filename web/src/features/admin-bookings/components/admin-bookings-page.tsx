@@ -1,0 +1,292 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CalendarX, Filter, Repeat, X } from "lucide-react";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { SectionError } from "@/components/feedback/section-error";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Pagination } from "@/features/my-bookings/components/pagination";
+import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { formatDateString } from "@/lib/format";
+import { TOUCH_TARGET } from "@/lib/touch";
+import { cn } from "@/lib/utils";
+import { useAdminBookings } from "../api";
+import { LIST_LOAD_ERROR_TITLE, isForbidden, readErrorMessage } from "../errors";
+import {
+  activeFilterCount,
+  adminBookingsHref,
+  hasFilters,
+  parseAdminBookingsParams,
+  readBookingId,
+  withFilters,
+  withSort,
+  type AdminBookingsParams,
+} from "../search-params";
+import type { AdminBookingSort, AdminBookingsResponse } from "../types";
+import { BookingDetailSheet } from "./booking-detail-sheet";
+import { BookingFilterForm, type BookingFilters } from "./booking-filter-form";
+import { BookingList, BookingListSkeleton } from "./booking-list";
+
+// /admin/bookings phía trình duyệt (design 4.1, 4.4, US-01..US-04). URL là nguồn trạng thái
+// (lọc mềm); đổi bộ lọc / sắp xếp / trang ghi URL bằng history.pushState (Next đồng bộ
+// useSearchParams, Back quay lại bộ lọc trước, server không render lại trang force-dynamic – cùng
+// cách my-bookings); mở / đóng chi tiết chỉ đổi `bookingId` bằng replaceState. Quyền thật kiểm ở
+// API mỗi request (BR-01): 401 → /login?next=<URL hiện tại>, 403 → refresh để AreaGate hiện
+// "Không có quyền".
+
+export const PAGE_TITLE = "Đơn đặt sân";
+
+const pushUrl = (href: string) => window.history.pushState(null, "", href);
+const replaceUrl = (href: string) => window.history.replaceState(null, "", href);
+
+const SORT_OPTIONS: ReadonlyArray<{ value: AdminBookingSort; label: string }> = [
+  { value: "start_asc", label: "Giờ bắt đầu ↑ (sớm trước)" },
+  { value: "start_desc", label: "Giờ bắt đầu ↓ (muộn trước)" },
+];
+
+export function AdminBookingsPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const params = parseAdminBookingsParams(searchParams);
+  const bookingParam = readBookingId(searchParams);
+  const wide = useMediaQuery("(min-width: 1024px)");
+
+  const query = useAdminBookings(params);
+  const { data, error, isError, isPending, isPlaceholderData, refetch } = query;
+  const authRedirect = useAuthRedirect(isError ? error : null);
+  const forbidden = isForbidden(isError ? error : null);
+  useEffect(() => {
+    if (forbidden) router.refresh();
+  }, [forbidden, router]);
+
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const sortId = useId();
+
+  const applyFilters = (filters: BookingFilters) => {
+    setFiltersOpen(false);
+    pushUrl(adminBookingsHref(withFilters(params, filters)));
+  };
+  const clearFilters = () => {
+    setFiltersOpen(false);
+    pushUrl(adminBookingsHref({ sort: params.sort, page: 1 }));
+  };
+
+  const filterCount = activeFilterCount(params);
+  // Form dựng lại khi bộ lọc trên URL đổi (Back / Forward, "Bỏ lọc chuỗi") để ô hiện đúng giá trị
+  const formKey = adminBookingsHref({ ...params, sort: "start_asc", page: 1 });
+  const formProps = {
+    params,
+    onApply: applyFilters,
+    onClear: clearFilters,
+  };
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-6 lg:py-8">
+      <h1
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-2xl font-semibold tracking-tight focus-visible:outline-none"
+      >
+        {PAGE_TITLE}
+      </h1>
+
+      {wide ? (
+        <BookingFilterForm key={formKey} layout="inline" {...formProps} />
+      ) : (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(TOUCH_TARGET, "w-fit")}
+            aria-haspopup="dialog"
+            onClick={() => setFiltersOpen(true)}
+          >
+            <Filter aria-hidden="true" />
+            Bộ lọc
+            {filterCount > 0 && (
+              <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">
+                <span className="sr-only">, đang bật </span>
+                {filterCount}
+              </span>
+            )}
+          </Button>
+          <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto">
+              <SheetHeader className="pr-14">
+                <SheetTitle className="text-lg font-semibold">Bộ lọc</SheetTitle>
+                <SheetDescription>Lọc đơn theo ngày, cụm sân, trạng thái, khách</SheetDescription>
+              </SheetHeader>
+              <div className="px-4 pb-4">
+                <BookingFilterForm key={formKey} layout="sheet" {...formProps} />
+              </div>
+            </SheetContent>
+          </Sheet>
+        </>
+      )}
+
+      {params.recurringId !== undefined && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-950">
+          <span className="inline-flex items-center gap-2">
+            <Repeat className="size-4 shrink-0" aria-hidden="true" />
+            Đang xem các buổi của chuỗi định kỳ #{params.recurringId}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            className={TOUCH_TARGET}
+            onClick={() =>
+              pushUrl(adminBookingsHref(withFilters(params, { ...params, recurringId: undefined })))
+            }
+          >
+            <X aria-hidden="true" />
+            Bỏ lọc chuỗi
+          </Button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="min-h-5 text-sm text-foreground/75" aria-live="polite">
+          {data && !isPlaceholderData && summaryLine(data)}
+        </p>
+        <div className="flex items-center gap-2">
+          <label htmlFor={sortId} className="text-sm font-medium">
+            Sắp xếp
+          </label>
+          <select
+            id={sortId}
+            value={params.sort}
+            onChange={(event) =>
+              pushUrl(adminBookingsHref(withSort(params, event.target.value as AdminBookingSort)))
+            }
+            className="h-11 rounded-lg border border-input bg-background px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:h-9"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <ListBody
+        params={params}
+        wide={wide}
+        loading={isPending || authRedirect || forbidden}
+        data={data}
+        error={error}
+        isPlaceholderData={isPlaceholderData}
+        onRetry={() => void refetch()}
+        onClear={clearFilters}
+        onOpen={(id) => replaceUrl(adminBookingsHref(params, id))}
+      />
+
+      <BookingDetailSheet
+        bookingParam={bookingParam}
+        headingRef={headingRef}
+        onClose={() => replaceUrl(adminBookingsHref(params))}
+      />
+    </div>
+  );
+}
+
+/** "57 đơn · 23/11/2026 – 29/11/2026" (khoảng ngày đã áp); lọc theo mã / chuỗi → "57 đơn". */
+export function summaryLine({ meta }: AdminBookingsResponse): string {
+  const count = `${meta.total} đơn`;
+  if (!meta.from || !meta.to) return count;
+  return `${count} · ${formatDateString(meta.from)} – ${formatDateString(meta.to)}`;
+}
+
+type BodyProps = {
+  params: AdminBookingsParams;
+  wide: boolean;
+  loading: boolean;
+  data: AdminBookingsResponse | undefined;
+  error: unknown;
+  isPlaceholderData: boolean;
+  onRetry: () => void;
+  onClear: () => void;
+  onOpen: (id: number) => void;
+};
+
+/** 4 trạng thái (design 4.4): skeleton / lỗi + Thử lại / rỗng (+ trang vượt) / danh sách + phân trang. */
+function ListBody({
+  params,
+  wide,
+  loading,
+  data,
+  error,
+  isPlaceholderData,
+  onRetry,
+  onClear,
+  onOpen,
+}: BodyProps) {
+  if (loading) return <BookingListSkeleton wide={wide} />;
+  if (!data) {
+    return (
+      <SectionError
+        title={LIST_LOAD_ERROR_TITLE}
+        message={readErrorMessage(error)}
+        onRetry={onRetry}
+      />
+    );
+  }
+  if (data.data.length === 0) {
+    // Trang vượt số trang: API trả rỗng, tổng vẫn đúng (BR-04, TL-4)
+    if (data.meta.total > 0 && params.page > 1) {
+      return (
+        <EmptyState
+          icon={<CalendarX aria-hidden="true" />}
+          title="Trang này không có đơn"
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              className={TOUCH_TARGET}
+              onClick={() => pushUrl(adminBookingsHref({ ...params, page: 1 }))}
+            >
+              Về trang 1
+            </Button>
+          }
+        />
+      );
+    }
+    return (
+      <EmptyState
+        icon={<CalendarX aria-hidden="true" />}
+        title="Không có đơn nào phù hợp bộ lọc"
+        description={hasFilters(params) ? "Thử bỏ bớt điều kiện lọc." : undefined}
+        action={
+          hasFilters(params) ? (
+            <Button type="button" variant="outline" className={TOUCH_TARGET} onClick={onClear}>
+              Xoá bộ lọc
+            </Button>
+          ) : undefined
+        }
+      />
+    );
+  }
+  return (
+    <div
+      aria-busy={isPlaceholderData}
+      className={cn("flex flex-col gap-6 transition-opacity", isPlaceholderData && "opacity-60")}
+    >
+      <BookingList bookings={data.data} wide={wide} onOpen={onOpen} />
+      <Pagination
+        page={params.page}
+        totalPages={data.meta.totalPages}
+        hrefFor={(page) => adminBookingsHref({ ...params, page })}
+      />
+    </div>
+  );
+}
