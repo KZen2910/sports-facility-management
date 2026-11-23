@@ -1,7 +1,9 @@
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { viCollator } from "../../lib/courtOrder";
 import { venueNotFound } from "../../lib/errors";
+import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { prisma } from "../../lib/prisma";
+import { loadUserNames } from "../../lib/userNames";
 import { bookingNotFound } from "../bookings/booking.errors";
 import { checkInBooking } from "../bookings/booking.checkin.service";
 import { SLOT_MINUTES } from "../browse/browse.calc";
@@ -28,15 +30,7 @@ type Meta = { serverTime: string };
 const metaOf = (now: Date): Meta => ({ serverTime: now.toISOString() });
 
 // Tên người check-in: một câu IN, chỉ khi có id (design 2.3 bước 3). Id mồ côi không có trong Map.
-const loadCheckerNames = async (rows: readonly StaffBookingRow[]) => {
-  const ids = checkerIdsOf(rows);
-  if (ids.length === 0) return new Map<number, string>();
-  const users = await prisma.user.findMany({
-    where: { id: { in: ids } },
-    select: { id: true, name: true },
-  });
-  return new Map(users.map((u) => [u.id, u.name]));
-};
+const loadCheckerNames = (rows: readonly StaffBookingRow[]) => loadUserNames(checkerIdsOf(rows));
 
 // ----- GET /api/staff/venues (design 2.5, US-02) -----
 
@@ -137,11 +131,15 @@ export const getStaffSchedule = async (
           orderBy: [{ startAt: "asc" }, { id: "asc" }],
         });
 
-  // 3 – tên người check-in (chỉ khi có)
-  const checkerNames = await loadCheckerNames(rows);
+  // 3 – tên người check-in (chỉ khi có); nhân viên demo → che số điện thoại khách thật
+  // (admin-bookings C-1; không chạy câu nào khi DEMO_READONLY_EMAILS rỗng)
+  const [checkerNames, viewer] = await Promise.all([
+    loadCheckerNames(rows),
+    loadDemoViewer(actor.userId),
+  ]);
 
   // 4 – gom đơn theo sân, lọc, sắp (hàm thuần, không thêm câu SQL)
-  const courts = buildCourts(venue.courts, rows, checkerNames);
+  const courts = buildCourts(venue.courts, rows, checkerNames, viewer);
 
   const grid = gridBounds(venue.openTime, venue.closeTime, rows);
   return {
@@ -185,6 +183,10 @@ export const checkInForStaff = async (
   });
   // Không thể xảy ra (đơn không bị xoá); phòng hờ để không trả 200 rỗng
   if (!row) throw bookingNotFound();
-  const item = toStaffBookingItem(row, await loadCheckerNames([row]));
+  const [names, viewer] = await Promise.all([
+    loadCheckerNames([row]),
+    loadDemoViewer(actor.userId),
+  ]);
+  const item = toStaffBookingItem(row, names, viewer);
   return { data: item, meta: metaOf(now) };
 };

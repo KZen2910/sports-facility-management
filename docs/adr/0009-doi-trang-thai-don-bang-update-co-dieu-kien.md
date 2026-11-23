@@ -25,3 +25,15 @@ Chọn **phương án 2** cho mọi lệnh đổi trạng thái một đơn (hu�
 - Bước 8 (check-in) và 9 (huỷ hộ) phải theo cùng mẫu: điều kiện trạng thái nằm trong `WHERE`, không đọc-rồi-ghi ngoài khoá.
 - Nếu sau này cần biết *người cụ thể* đã huỷ (Quản lý nào), ghi nhật ký riêng thay vì thêm khoá ngoại vào `bookings`.
 - Prisma `updateMany` phải sinh đúng một câu `UPDATE` (kiểm bằng log query); nếu phiên bản Prisma đổi cách sinh, chuyển sang `$executeRaw`.
+
+## Bổ sung 2026-11-23: huỷ hộ của Quản lý (bước 9, `docs/features/admin-bookings/design.md`, TL-9)
+Huỷ hộ dùng chung lõi huỷ với khách, vẫn là **một câu `UPDATE` có điều kiện** theo khoá chính; chỉ khác điều kiện theo người huỷ (`actor`):
+
+| Người huỷ | Phạm vi trong `WHERE` | Điều kiện thời gian | Cột ghi thêm |
+| --- | --- | --- | --- |
+| Khách (`CUSTOMER`) | `user_id = ?` | `start_at >= now + 24h` (dưới 24 giờ → 422 `CANCEL_DEADLINE_PASSED`) | `cancelled_by = 'CUSTOMER'`; `cancelled_by_id`, `cancel_reason` để `NULL` |
+| Quản lý (`ADMIN`) | mọi đơn | `start_at > now` (không theo 24 giờ) | `cancelled_by = 'ADMIN'`, `cancelled_by_id = <id Quản lý>`, `cancel_reason` (5–300 ký tự, khách xem được) |
+
+- Cả hai chỉ đổi đơn `PENDING` / `CONFIRMED`: Quản lý **không huỷ được đơn `CHECKED_IN`** hay đơn đã bắt đầu (422 `BOOKING_NOT_CANCELLABLE`); đã huỷ → 409 `BOOKING_ALREADY_CANCELLED`. Phân loại lỗi vẫn bằng hàm thuần sau khi `UPDATE` đổi 0 dòng.
+- **`cancelled_by_id` không có khoá ngoại tới `users`** – thay cho "nhật ký riêng" gợi ý ở mục Hệ quả. Lý do là thứ tự khoá: ghi cột khoá ngoại khiến InnoDB lấy khoá S trên dòng `users`, tạo chiều "giữ `bookings` rồi xin `users`" ngược với đặt sân. Cùng cách với `checked_in_by_id` (ADR-0011). Hệ quả: tên người huỷ đọc bằng câu riêng theo id; tài khoản bị xoá thì hiển thị không tên.
+- Huỷ cả chuỗi định kỳ của Quản lý là một câu `UPDATE` theo **khoá chính** các buổi (≤ 12 dòng, không theo `recurring_id`), cùng điều kiện cho từng buổi (`start_at > now`, trạng thái `PENDING` / `CONFIRMED`); buổi đang diễn ra hoặc vừa check-in tự bị loại.

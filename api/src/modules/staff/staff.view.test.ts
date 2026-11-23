@@ -37,6 +37,7 @@ const ITEM_KEYS = [
 
 const row = (over: Partial<StaffBookingRow> = {}): StaffBookingRow => ({
   id: 101,
+  userId: 40,
   courtId: 5,
   ...span("2026-11-19", "18:00", 90),
   totalPrice: new Prisma.Decimal(270_000),
@@ -116,7 +117,7 @@ describe("staff-schedule TC-072: toStaffBookingItem", () => {
       endTime: "19:30",
       status: "CONFIRMED",
       totalPrice: "270000",
-      customer: { name: "Nguyễn Văn An", phone: "0901234567" },
+      customer: { name: "Nguyễn Văn An", phone: "0901234567", contactMasked: false },
       recurring: null,
       checkIn: { opensAt: "2026-11-19T10:30:00.000Z", closesAt: "2026-11-19T12:30:00.000Z" },
       checkedInAt: null,
@@ -134,7 +135,7 @@ describe("staff-schedule TC-072: toStaffBookingItem", () => {
       new Map(),
     );
     expect(item.recurring).toEqual({ index: 3, weeks: 8 });
-    expect(item.customer).toEqual({ name: "Khách P", phone: null });
+    expect(item.customer).toEqual({ name: "Khách P", phone: null, contactMasked: false });
     expect(item.endTime).toBe("24:00");
   });
 
@@ -209,5 +210,27 @@ describe("buildCourts (gom đơn theo sân – design 2.3, BR-10)", () => {
     });
     const [c] = buildCourts([court(2, "Sân 2")], [checked], new Map([[7, "Nhân viên QA"]]));
     expect(c?.bookings[0]?.checkedInBy).toEqual({ name: "Nhân viên QA" });
+  });
+});
+
+describe("admin-bookings C-1: che số điện thoại khi người xem là tài khoản demo", () => {
+  const demo = (seed: number[]) => ({ isDemo: true, seedUserIds: new Set(seed) });
+  it("khách thật → phone che, contactMasked true; khách seed → đủ", () => {
+    expect(toStaffBookingItem(row(), new Map(), demo([])).customer).toEqual({
+      name: "Nguyễn Văn An",
+      phone: "09******67",
+      contactMasked: true,
+    });
+    expect(toStaffBookingItem(row(), new Map(), demo([40])).customer).toEqual({
+      name: "Nguyễn Văn An",
+      phone: "0901234567",
+      contactMasked: false,
+    });
+  });
+  it("buildCourts truyền người xem xuống từng đơn", () => {
+    const sport = { id: 2, name: "Pickleball" };
+    const courts = [{ id: 5, name: "Sân 5", isActive: true, sport }];
+    const [c] = buildCourts(courts, [row()], new Map(), demo([]));
+    expect(c?.bookings[0]?.customer.contactMasked).toBe(true);
   });
 });

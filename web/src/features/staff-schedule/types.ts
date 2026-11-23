@@ -21,7 +21,8 @@ export type StaffBooking = {
   endTime: string;
   status: BookingStatus;
   totalPrice: string;
-  customer: { name: string; phone: string | null };
+  /** contactMasked: true → `phone` đã che trên bản demo (admin-bookings 2.11, C-1), chỉ để hiển thị. */
+  customer: { name: string; phone: string | null; contactMasked: boolean };
   /** null với đơn một lần; "Định kỳ k/n" (Q16). */
   recurring: { index: number; weeks: number } | null;
   /** Cửa sổ check-in: startAt − 30 phút ≤ now < endAt (BR-05). */

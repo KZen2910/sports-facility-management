@@ -1,0 +1,318 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { detailResponse, item, listResponse } from "../fixtures";
+import { AdminBookingsPage } from "./admin-bookings-page";
+
+// admin-bookings TC-108 (bắt buộc): 4 trạng thái, thẻ / bảng, dải lọc chuỗi, form bộ lọc (ô Sân
+// khoá khi chưa chọn cụm, đổi cụm xoá sân, Mã đơn làm mờ ô khác, lỗi dưới ô không gửi), một h1.
+
+const refresh = vi.fn();
+const push = vi.fn();
+let search = new URLSearchParams();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn(), refresh }),
+  useSearchParams: () => search,
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+const VENUES = {
+  data: [
+    { id: 2, name: "Cụm ABC", slug: "cum-abc", isActive: true },
+    { id: 3, name: "Cụm Đêm Xanh", slug: "dem-xanh", isActive: false },
+  ].map((v) => ({
+    ...v,
+    address: "x",
+    openTime: "06:00",
+    closeTime: "23:00",
+    courtCount: 1,
+    activeCourtCount: 1,
+  })),
+  meta: { page: 1, pageSize: 50, total: 2, totalPages: 1 },
+};
+const court = (id: number, name: string) => ({
+  id,
+  name,
+  isActive: true,
+  sport: { id: 2, name: "Pickleball", isActive: true },
+  venueActive: true,
+  bookable: true,
+  upcomingBookingCount: 0,
+  hasBookings: false,
+});
+const venueDetail = (id: number, courts: ReturnType<typeof court>[]) => ({
+  data: {
+    ...VENUES.data.find((v) => v.id === id),
+    description: null,
+    upcomingBookingCount: 0,
+    courts,
+  },
+});
+
+type Handler = (url: string) => Response | Promise<Response>;
+const fetchMock = vi.fn<typeof fetch>();
+const requests: string[] = [];
+const pushState = vi.spyOn(window.history, "pushState");
+
+function serve(list: Handler) {
+  fetchMock.mockImplementation(async (input) => {
+    const url = String(input);
+    requests.push(url);
+    if (url.startsWith("/api/admin/venues?")) return json(200, VENUES);
+    if (url === "/api/admin/venues/2") return json(200, venueDetail(2, [court(5, "Sân 1")]));
+    if (url === "/api/admin/venues/3") return json(200, venueDetail(3, [court(9, "Sân A")]));
+    if (/^\/api\/admin\/bookings\/\d+$/.test(url)) return json(200, detailResponse());
+    return list(url);
+  });
+}
+
+function setWide(wide: boolean) {
+  vi.stubGlobal(
+    "matchMedia",
+    (query: string) =>
+      ({
+        matches: wide && query.includes("min-width"),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  );
+}
+
+function setup(query = "", wide = false) {
+  search = new URLSearchParams(query);
+  setWide(wide);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <AdminBookingsPage />
+    </QueryClientProvider>,
+  );
+}
+
+const listCalls = () =>
+  requests.filter((u) => u.startsWith("/api/admin/bookings?") || u === "/api/admin/bookings");
+
+beforeEach(() => {
+  [refresh, push, fetchMock].forEach((f) => f.mockReset());
+  pushState.mockClear();
+  requests.length = 0;
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("TC-108 trạng thái danh sách", () => {
+  it("đang tải: 5 thẻ skeleton; có dữ liệu: thẻ đủ nội dung AC-01.1, không email, một h1", async () => {
+    serve(() => json(200, listResponse([item()], { total: 25, totalPages: 2 })));
+    setup();
+    expect(screen.getAllByTestId("skeleton-card")).toHaveLength(5);
+    const card = await screen.findByRole("button", { name: /#123/ });
+    const text = card.textContent ?? "";
+    for (const part of [
+      "#123 · Thứ Bảy, 28/11/2026",
+      "18:00 – 19:30",
+      "Cụm ABC – Sân 1 – Pickleball",
+      "Nguyễn Văn An · 0901 234 567",
+      "450.000",
+      "Đã xác nhận",
+      "Định kỳ 3/8",
+    ]) {
+      expect(text).toContain(part);
+    }
+    expect(text).not.toContain("@");
+    expect(card.querySelector("svg")).not.toBeNull();
+    expect(screen.getByText("25 đơn · 23/11/2026 – 29/11/2026")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      "Đơn đặt sân",
+    ]);
+    expect(screen.getByRole("navigation", { name: "Phân trang" })).toBeTruthy();
+  });
+
+  it("C-1 contactMasked: thẻ và bảng hiện SĐT đã che nguyên văn", async () => {
+    const masked = item({
+      customer: { name: "Khách thật", phone: "09******67", contactMasked: true },
+    });
+    serve(() => json(200, listResponse([masked])));
+    setup();
+    const card = await screen.findByRole("button", { name: /#123/ });
+    expect(card.textContent).toContain("Khách thật · 09******67");
+    cleanup();
+    setup("", true);
+    const table = await screen.findByRole("table");
+    expect(table.textContent).toContain("Khách thật · 09******67");
+  });
+
+  it("≥ 1024px: bảng có th scope, nút Xem; skeleton 8 dòng", async () => {
+    serve(() => json(200, listResponse()));
+    setup("", true);
+    expect(screen.getAllByTestId("skeleton-row")).toHaveLength(8);
+    const table = await screen.findByRole("table");
+    expect(table.querySelectorAll('th[scope="col"]').length).toBeGreaterThanOrEqual(7);
+    expect(table.querySelector('th[scope="row"]')?.textContent).toBe("#123");
+    expect(within(table).getByRole("button", { name: "Xem đơn #123" })).toBeTruthy();
+  });
+
+  it("lỗi 500 → 'Không tải được danh sách đơn' + Thử lại gọi lại", async () => {
+    serve(() => json(500, { error: { code: "INTERNAL_ERROR", message: "x" } }));
+    setup();
+    await screen.findByText("Không tải được danh sách đơn");
+    const before = listCalls().length;
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(listCalls().length).toBe(before + 1));
+  });
+
+  it("rỗng có bộ lọc → câu + 'Xoá bộ lọc' (về URL không lọc)", async () => {
+    serve(() => json(200, listResponse([], { total: 0 })));
+    setup("status=PENDING&sort=start_desc");
+    await screen.findByText("Không có đơn nào phù hợp bộ lọc");
+    const clears = screen.getAllByRole("button", { name: "Xoá bộ lọc" });
+    fireEvent.click(clears[clears.length - 1]);
+    expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/bookings?sort=start_desc");
+  });
+
+  it("trang vượt → 'Trang này không có đơn' + 'Về trang 1'", async () => {
+    serve(() => json(200, listResponse([], { total: 25, totalPages: 2, page: 9 })));
+    setup("page=9");
+    await screen.findByText("Trang này không có đơn");
+    fireEvent.click(screen.getByRole("button", { name: "Về trang 1" }));
+    expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/bookings");
+  });
+
+  it("?recurringId=12 → dải thông báo + 'Bỏ lọc chuỗi'; API nhận recurringId", async () => {
+    serve(() => json(200, listResponse([item()], { from: null, to: null })));
+    setup("recurringId=12");
+    await screen.findByText("Đang xem các buổi của chuỗi định kỳ #12");
+    expect(await screen.findByText("1 đơn")).toBeTruthy();
+    expect(listCalls()[0]).toBe("/api/admin/bookings?recurringId=12");
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc chuỗi" }));
+    expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/bookings");
+  });
+
+  it("tham số URL sai bị bỏ trước khi gọi API (kèm id)", async () => {
+    serve(() => json(200, listResponse()));
+    setup("id=123&status=abc&from=2026-02-30");
+    await screen.findByRole("button", { name: /#123/ });
+    expect(listCalls()[0]).toBe("/api/admin/bookings?id=123");
+  });
+
+  it("bấm thẻ → ?bookingId= (replaceState), giữ trang", async () => {
+    const replace = vi.spyOn(window.history, "replaceState");
+    serve(() => json(200, listResponse([item()], { total: 25, totalPages: 2, page: 2 })));
+    setup("page=2");
+    fireEvent.click(await screen.findByRole("button", { name: /#123/ }));
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/admin/bookings?page=2&bookingId=123");
+    replace.mockRestore();
+  });
+
+  it("403 → router.refresh()", async () => {
+    serve(() => json(403, { error: { code: "FORBIDDEN", message: "x" } }));
+    setup();
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("401 → /login?next=<URL hiện tại kèm bộ lọc>", async () => {
+    window.history.replaceState(null, "", "/admin/bookings?status=PENDING&bookingId=7");
+    serve(() => json(401, { error: { code: "UNAUTHORIZED", message: "x" } }));
+    setup("status=PENDING&bookingId=7");
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(
+        `/login?next=${encodeURIComponent("/admin/bookings?status=PENDING&bookingId=7")}`,
+      ),
+    );
+    window.history.replaceState(null, "", "/");
+  });
+});
+
+describe("TC-108 form bộ lọc", () => {
+  const form = () => screen.getByRole("form", { name: "Bộ lọc đơn" });
+
+  it("ô Sân khoá khi chưa chọn cụm; chọn cụm A → sân của A; đổi sang B xoá sân", async () => {
+    serve(() => json(200, listResponse()));
+    setup("", true);
+    await screen.findByRole("table");
+    const venue = within(form()).getByLabelText("Cụm sân") as HTMLSelectElement;
+    const courtSelect = within(form()).getByLabelText("Sân") as HTMLSelectElement;
+    expect(courtSelect.disabled).toBe(true);
+    await waitFor(() => expect(venue.options.length).toBe(3));
+    expect(venue.options[2].textContent).toBe("Cụm Đêm Xanh (Ngừng hoạt động)");
+
+    fireEvent.change(venue, { target: { value: "2" } });
+    await waitFor(() => expect(courtSelect.options.length).toBe(2));
+    expect(courtSelect.disabled).toBe(false);
+    fireEvent.change(courtSelect, { target: { value: "5" } });
+    expect(courtSelect.value).toBe("5");
+
+    fireEvent.change(venue, { target: { value: "3" } });
+    await waitFor(() => expect(courtSelect.options[1]?.textContent).toBe("Sân A – Pickleball"));
+    expect(courtSelect.value).toBe("");
+  });
+
+  it("nhập Mã đơn → ô khác mờ + chú thích; Áp dụng ghi ?id=", async () => {
+    serve(() => json(200, listResponse()));
+    setup("", true);
+    await screen.findByRole("table");
+    fireEvent.change(within(form()).getByLabelText("Mã đơn"), { target: { value: "123" } });
+    expect(screen.getByText("Tìm theo mã đơn bỏ qua các bộ lọc khác")).toBeTruthy();
+    expect(
+      within(form()).getByLabelText("Khách").closest("[data-slot=field]")?.className,
+    ).toContain("[&_input]:bg-muted");
+    fireEvent.click(within(form()).getByRole("button", { name: "Áp dụng" }));
+    await waitFor(() =>
+      expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/bookings?id=123"),
+    );
+  });
+
+  it("ngày ngược / q 1 ký tự → lỗi dưới ô, KHÔNG đổi URL, không gọi API thêm", async () => {
+    serve(() => json(200, listResponse()));
+    setup("", true);
+    await screen.findByRole("table");
+    const calls = listCalls().length;
+    fireEvent.change(within(form()).getByLabelText("Từ ngày"), { target: { value: "2026-11-29" } });
+    fireEvent.change(within(form()).getByLabelText("Đến ngày"), {
+      target: { value: "2026-11-23" },
+    });
+    fireEvent.change(within(form()).getByLabelText("Khách"), { target: { value: "  a  " } });
+    fireEvent.click(within(form()).getByRole("button", { name: "Áp dụng" }));
+    await screen.findByText("Ngày kết thúc phải từ ngày bắt đầu trở đi");
+    expect(screen.getByText("Nhập ít nhất 2 ký tự")).toBeTruthy();
+    expect(pushState).not.toHaveBeenCalled();
+    expect(listCalls().length).toBe(calls);
+  });
+
+  it("hợp lệ: q được chuẩn hoá, về trang 1, giữ sắp xếp", async () => {
+    serve(() => json(200, listResponse()));
+    setup("page=3&sort=start_desc", true);
+    await screen.findByRole("table");
+    fireEvent.change(within(form()).getByLabelText("Khách"), {
+      target: { value: "  Nguyễn   An " },
+    });
+    fireEvent.change(within(form()).getByLabelText("Trạng thái"), {
+      target: { value: "CONFIRMED" },
+    });
+    fireEvent.click(within(form()).getByRole("button", { name: "Áp dụng" }));
+    await waitFor(() =>
+      expect(pushState).toHaveBeenLastCalledWith(
+        null,
+        "",
+        `/admin/bookings?status=CONFIRMED&q=${encodeURIComponent("Nguyễn An").replace(/%20/g, "+")}&sort=start_desc`,
+      ),
+    );
+  });
+
+  it("điện thoại: nút 'Bộ lọc' kèm số bộ lọc đang bật, mở Sheet có form", async () => {
+    serve(() => json(200, listResponse()));
+    setup("status=PENDING&q=An");
+    const button = await screen.findByRole("button", { name: /Bộ lọc/ });
+    expect(button.textContent).toContain("2");
+    expect(screen.queryByRole("form", { name: "Bộ lọc đơn" })).toBeNull();
+    fireEvent.click(button);
+    expect(await screen.findByRole("form", { name: "Bộ lọc đơn" })).toBeTruthy();
+    expect((screen.getByLabelText("Khách") as HTMLInputElement).value).toBe("An");
+  });
+});

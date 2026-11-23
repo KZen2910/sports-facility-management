@@ -46,9 +46,23 @@ describe("TC-089 BookingDetailSheet", () => {
   });
 
   it("khách không có số: 'Chưa có số điện thoại', không link", () => {
-    renderSheet(booking({ customer: { name: "Khách KP", phone: null } }), vn("17:45"));
+    renderSheet(
+      booking({ customer: { name: "Khách KP", phone: null, contactMasked: false } }),
+      vn("17:45"),
+    );
     expect(screen.getByText("Chưa có số điện thoại")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("C-1 contactMasked: SĐT đã che hiện nguyên văn, không link tel:, có chú thích", () => {
+    renderSheet(
+      booking({ customer: { name: "Khách thật", phone: "09******67", contactMasked: true } }),
+      vn("17:45"),
+    );
+    expect(screen.getByText("09******67")).toBeTruthy();
+    expect(screen.getByText("Đã ẩn trên bản demo")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(document.body.innerHTML).not.toContain("tel:");
   });
 
   it("đơn định kỳ: 'Định kỳ – buổi 3/8'", () => {

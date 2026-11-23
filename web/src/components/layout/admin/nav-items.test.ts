@@ -16,11 +16,13 @@ describe("menu quản trị", () => {
     ]);
   });
 
-  it("Tổng quan, Cụm sân, Bảng giá có trang; các mục còn lại là 'Sắp có' (pricing AC-01.7)", () => {
+  it("Tổng quan, Cụm sân, Bảng giá, Đơn đặt sân, Lịch tổng có trang; còn lại 'Sắp có' (admin-bookings)", () => {
     expect(ADMIN_NAV.filter((item) => !item.comingSoon).map((item) => item.href)).toEqual([
       "/admin",
       "/admin/venues",
       "/admin/pricing",
+      "/admin/bookings",
+      "/admin/calendar",
     ]);
   });
 
@@ -30,6 +32,8 @@ describe("menu quản trị", () => {
     ["/admin/venues/new", "Cụm sân"],
     ["/admin/venues/12", "Cụm sân"],
     ["/admin/pricing", "Bảng giá"],
+    ["/admin/bookings", "Đơn đặt sân"],
+    ["/admin/calendar", "Lịch tổng"],
   ])("%s → mục đang mở %s", (pathname, label) => {
     expect(activeNavItem(pathname)?.label).toBe(label);
   });
@@ -38,6 +42,6 @@ describe("menu quản trị", () => {
     expect(isNavItemActive("/admin/venues", "/admin")).toBe(false);
     expect(isNavItemActive("/admin/venuesx", "/admin/venues")).toBe(false);
     expect(isNavItemActive("/admin/pricingx", "/admin/pricing")).toBe(false);
-    expect(activeNavItem("/admin/bookings")).toBeUndefined();
+    expect(activeNavItem("/admin/tasks")).toBeUndefined();
   });
 });

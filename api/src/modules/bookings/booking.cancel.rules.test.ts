@@ -4,6 +4,7 @@ import type { AppError } from "../../lib/errors";
 import {
   CANCELLABLE_STATUSES,
   CANCEL_NOTICE_HOURS,
+  adminCancelPolicy,
   cancelPolicy,
   classifyCancelFailure,
 } from "./booking.cancel.rules";
@@ -151,5 +152,61 @@ describe("my-account TC-091, TC-028: classifyCancelFailure theo thứ tự BR-07
     ]) {
       expect(classifyCancelFailure(row, NOW).unclassified).toBe(false);
     }
+  });
+});
+
+describe("admin-bookings TC-080: adminCancelPolicy (BR-05, so tới mili giây, không áp 24 giờ)", () => {
+  it.each([
+    ["PENDING, startAt − 1 ms", PENDING, 1, true],
+    ["CONFIRMED, startAt − 1 ms", CONFIRMED, 1, true],
+    ["CONFIRMED, còn 9 giờ (< 24 giờ)", CONFIRMED, 9 * H, true],
+    ["PENDING, now = startAt", PENDING, 0, false],
+    ["CONFIRMED, now = startAt", CONFIRMED, 0, false],
+    ["CONFIRMED, startAt + 1 ms", CONFIRMED, -1, false],
+    ["CHECKED_IN tương lai", CHECKED_IN, 48 * H, false],
+    ["CANCELLED tương lai", CANCELLED, 48 * H, false],
+  ])("%s → %s", (_name, status, offset, expected) => {
+    expect(adminCancelPolicy({ status, startAt: at(offset) }, NOW)).toBe(expected);
+  });
+});
+
+describe("admin-bookings TC-080, TC-033: classifyCancelFailure(row, now, 0) – nhánh Quản lý", () => {
+  const classify0 = (row: { status: BookingStatus; startAt: Date } | null) =>
+    errOf(classifyCancelFailure(row, NOW, 0).error);
+
+  it("null → 404; CANCELLED → 409 (kể cả đã qua); CHECKED_IN / startAt ≤ now → 422 NOT_CANCELLABLE", () => {
+    expect(classify0(null)).toEqual({
+      status: 404,
+      code: "NOT_FOUND",
+      message: "Không tìm thấy đơn",
+    });
+    expect(classify0({ status: CANCELLED, startAt: at(48 * H) }).code).toBe(
+      "BOOKING_ALREADY_CANCELLED",
+    );
+    expect(classify0({ status: CANCELLED, startAt: at(-48 * H) }).code).toBe(
+      "BOOKING_ALREADY_CANCELLED",
+    );
+    expect(classify0({ status: CHECKED_IN, startAt: at(48 * H) }).code).toBe(
+      "BOOKING_NOT_CANCELLABLE",
+    );
+    expect(classify0({ status: CHECKED_IN, startAt: at(-48 * H) }).code).toBe(
+      "BOOKING_NOT_CANCELLABLE",
+    );
+    expect(classify0({ status: CONFIRMED, startAt: NOW }).code).toBe("BOOKING_NOT_CANCELLABLE");
+    expect(classify0({ status: CONFIRMED, startAt: at(-H) }).code).toBe("BOOKING_NOT_CANCELLABLE");
+  });
+
+  it("CONFIRMED còn 1 ms / 1 giờ với noticeMs 0 → nhánh không phân loại được, không bao giờ CANCEL_DEADLINE_PASSED", () => {
+    for (const offset of [1, H, 23 * H]) {
+      const failure = classifyCancelFailure({ status: CONFIRMED, startAt: at(offset) }, NOW, 0);
+      expect(failure.unclassified).toBe(true);
+      expect(failure.error.code).not.toBe("CANCEL_DEADLINE_PASSED");
+    }
+  });
+
+  it("không truyền noticeMs → mặc định 24 giờ của khách như cũ", () => {
+    expect(classifyCancelFailure({ status: CONFIRMED, startAt: at(H) }, NOW).error.code).toBe(
+      "CANCEL_DEADLINE_PASSED",
+    );
   });
 });

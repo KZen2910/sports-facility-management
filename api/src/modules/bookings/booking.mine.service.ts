@@ -1,5 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { BookingStatus } from "../../generated/prisma/enums";
+import { BookingStatus, CancelActor } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { clampPage } from "../../lib/pagination";
 import { prisma } from "../../lib/prisma";
@@ -19,8 +19,10 @@ import { MAX_STORED_BOOKING_MINUTES } from "./booking.schema";
 // "Đơn của tôi" (design my-account 2.2, BR-03). userId LUÔN lấy từ phiên (BR-02) và nằm trong
 // `where` của mọi câu – không bao giờ đọc từ request. Nhận `now` để test cố định "bây giờ".
 
-// Chỉ cột cần cho thẻ đơn: KHÔNG có userId, recurringId, createdAt, updatedAt, cancelledBy (TC-015).
+// Chỉ cột cần cho thẻ đơn: KHÔNG có userId, recurringId, createdAt, updatedAt (TC-015), KHÔNG
+// cancelledById (id / tên Quản lý huỷ hộ không lộ cho khách – admin-bookings 2.8).
 // `recurring` (recurring-booking 2.8): thông tin chuỗi để hiện nhãn "Định kỳ", "Buổi k/n".
+// `cancelledBy`, `cancelReason` (admin-bookings 2.8, Q4): thẻ đơn huỷ hộ ghi "Sân đã huỷ đơn này: …".
 export const myBookingSelect = {
   id: true,
   startAt: true,
@@ -28,6 +30,8 @@ export const myBookingSelect = {
   totalPrice: true,
   status: true,
   cancelledAt: true,
+  cancelledBy: true,
+  cancelReason: true,
   court: {
     select: {
       id: true,
@@ -57,6 +61,9 @@ export type MyBookingView = {
   totalPrice: string; // chuỗi Decimal VND ("300000")
   status: BookingStatus;
   cancelledAt: Date | null;
+  cancelledBy: CancelActor | null;
+  // Lý do Quản lý huỷ hộ; CHỈ trả khi cancelledBy = ADMIN, còn lại null (admin-bookings 2.8)
+  cancelReason: string | null;
   cancellable: boolean;
   cancelDeadline: Date | null;
   court: { id: number; name: string; sport: { id: number; name: string } };
@@ -130,6 +137,8 @@ export const toMyBookingView = (
     totalPrice: row.totalPrice.toString(),
     status: row.status,
     cancelledAt: row.cancelledAt,
+    cancelledBy: row.cancelledBy,
+    cancelReason: row.cancelledBy === CancelActor.ADMIN ? row.cancelReason : null,
     cancellable,
     cancelDeadline,
     court: { id: row.court.id, name: row.court.name, sport: row.court.sport },

@@ -10,6 +10,8 @@ import {
   vietnamDayStartUtc,
 } from "../../utils/time";
 import { byCourtOrder } from "../../lib/courtOrder";
+import { type DemoViewer, NOT_DEMO, hidesContactOf } from "../../lib/demoViewer";
+import { maskPhone } from "../../lib/maskContact";
 import { checkInWindow } from "../bookings/booking.checkin.rules";
 import { minutesToHhmm } from "../pricing/pricing.calc";
 
@@ -50,9 +52,11 @@ export const gridBounds = (
   return { start, end };
 };
 
-// Cột đọc cho mỗi đơn của lịch và của response check-in. KHÔNG email, userId (BR-04, Q3).
+// Cột đọc cho mỗi đơn của lịch và của response check-in. KHÔNG email (BR-04, Q3). `userId` chỉ đọc
+// để che số điện thoại khách thật với người xem là tài khoản demo (admin-bookings C-1); KHÔNG trả về.
 export const staffBookingSelect = {
   id: true,
+  userId: true,
   courtId: true,
   startAt: true,
   endAt: true,
@@ -74,7 +78,8 @@ export type StaffBookingItem = {
   endTime: string;
   status: BookingStatus;
   totalPrice: string;
-  customer: { name: string; phone: string | null };
+  // contactMasked: true → phone đã che ("09******12"), web không tạo link tel: (C-1)
+  customer: { name: string; phone: string | null; contactMasked: boolean };
   recurring: { index: number; weeks: number } | null;
   checkIn: { opensAt: string; closesAt: string };
   checkedInAt: string | null;
@@ -92,8 +97,10 @@ export const checkerIdsOf = (rows: readonly StaffBookingRow[]): number[] => [
 export const toStaffBookingItem = (
   row: StaffBookingRow,
   checkerNames: ReadonlyMap<number, string>,
+  viewer: DemoViewer = NOT_DEMO,
 ): StaffBookingItem => {
   const { start, end } = vnMinutes(row);
+  const masked = hidesContactOf(viewer, row.userId);
   const window = checkInWindow(row.startAt, row.endAt);
   const checkerName = row.checkedInById === null ? undefined : checkerNames.get(row.checkedInById);
   return {
@@ -104,7 +111,11 @@ export const toStaffBookingItem = (
     endTime: minutesToHhmm(end),
     status: row.status,
     totalPrice: row.totalPrice.toString(),
-    customer: { name: row.user.name, phone: row.user.phone },
+    customer: {
+      name: row.user.name,
+      phone: masked ? maskPhone(row.user.phone) : row.user.phone,
+      contactMasked: masked,
+    },
     recurring: row.recurring
       ? {
           index: sessionIndex(fromDbDate(row.recurring.startDate), row.startAt),
@@ -140,11 +151,12 @@ export const buildCourts = (
   courts: readonly StaffCourtRow[],
   rows: readonly StaffBookingRow[],
   checkerNames: ReadonlyMap<number, string>,
+  viewer: DemoViewer = NOT_DEMO,
 ): StaffCourtSchedule[] => {
   const byCourt = new Map<number, StaffBookingItem[]>();
   for (const row of rows) {
     const list = byCourt.get(row.courtId) ?? [];
-    list.push(toStaffBookingItem(row, checkerNames));
+    list.push(toStaffBookingItem(row, checkerNames, viewer));
     byCourt.set(row.courtId, list);
   }
   return courts

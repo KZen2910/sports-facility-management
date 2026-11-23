@@ -6,6 +6,11 @@ import { z } from "zod";
 // sai và "Sân 1" NFC / NFD có thể lọt qua unique index.
 export const toNfc = (s: string): string => s.normalize("NFC").trim();
 
+// Một dòng văn bản thuần: NFC + trim + gộp MỌI khoảng trắng liên tiếp (kể cả xuống dòng, tab) thành
+// một dấu cách. Dùng cho ô tìm kiếm và lý do huỷ của admin-bookings (Q-QA-04, Q-QA-08); web có bản
+// chép giống hệt (web/src/lib/validation/admin-bookings.ts, test parity TC-106).
+export const collapseText = (s: string): string => toNfc(s).replace(/\s+/g, " ");
+
 type RequiredTextMessages = {
   // Thiếu, null, chuỗi rỗng hoặc chỉ có khoảng trắng
   required: string;
