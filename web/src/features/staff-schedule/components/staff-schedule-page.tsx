@@ -1,25 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import { MapPinOff, UserX } from "lucide-react";
-import { toast } from "sonner";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useServerNow } from "@/features/my-bookings/use-server-now";
 import { getErrorMessage } from "@/lib/error-messages";
-import { STAFF_VENUES_KEY, useStaffSchedule, useStaffVenues } from "../api";
-import {
-  SCHEDULE_ERROR_MESSAGES,
-  SCHEDULE_LOAD_ERROR_TITLE,
-  VENUE_NOT_ASSIGNED_MESSAGE,
-  isForbidden,
-  isVenueNotFound,
-} from "../errors";
-import { pageHeading, pickVenue, staffHref } from "../schedule";
-import type { StaffBooking, StaffSchedule } from "../types";
+import { useStaffSchedule } from "../api";
+import { SCHEDULE_ERROR_MESSAGES, SCHEDULE_LOAD_ERROR_TITLE, isForbidden } from "../errors";
+import { pageHeading } from "../schedule";
+import type { StaffSchedule } from "../types";
+import { useBookingSheet } from "../use-booking-sheet";
+import { useVenueSelection } from "../use-venue-selection";
 import { BookingDetailSheet } from "./booking-detail-sheet";
 import { CheckInDialog } from "./check-in-dialog";
 import { ScheduleGrid } from "./schedule-grid";
@@ -27,59 +21,19 @@ import { ScheduleSkeleton } from "./schedule-skeleton";
 import { ScheduleSummary } from "./schedule-summary";
 import { VenuePicker } from "./venue-picker";
 
-// /staff phía trình duyệt (design staff-schedule 4.1–4.4): chọn cụm theo ?venue, lịch hôm nay của
-// cụm (polling 60 giây), bảng chi tiết đơn + hộp check-in. Quyền thật kiểm ở API mỗi request (BR-01);
-// giao diện chỉ phản ứng theo mã lỗi.
-
-type Selected = { booking: StaffBooking; courtName: string };
-
-const findBooking = (schedule: StaffSchedule, id: number): Selected | null => {
-  for (const court of schedule.courts) {
-    const booking = court.bookings.find((b) => b.id === id);
-    if (booking) return { booking, courtName: court.name };
-  }
-  return null;
-};
+// /staff phía trình duyệt (design staff-schedule 4.1–4.4): chọn cụm theo ?venue (useVenueSelection),
+// lịch hôm nay của cụm (polling 60 giây), bảng chi tiết đơn + hộp check-in (useBookingSheet). Quyền
+// thật kiểm ở API mỗi request (BR-01); giao diện chỉ phản ứng theo mã lỗi.
 
 export function StaffSchedulePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const queryClient = useQueryClient();
-  const param = searchParams.getAll("venue");
-  const paramKey = param.join("&");
 
   // --- Chọn cụm (4.1) ---
-  const venuesQuery = useStaffVenues();
-  // Cụm vừa bị API từ chối (404 VENUE_NOT_FOUND – bị gỡ giữa chừng): bỏ khỏi danh sách đang hiện
-  const [rejectedSlug, setRejectedSlug] = useState<string | null>(null);
-  const venues = useMemo(
-    () => (venuesQuery.data?.data ?? []).filter((v) => v.slug !== rejectedSlug),
-    [venuesQuery.data, rejectedSlug],
-  );
-  const pick = venuesQuery.data ? pickVenue(venues, param) : null;
-  const venue = pick?.venue ?? null;
-  const slug = venue?.slug ?? null;
-
-  const notifiedParam = useRef<string | null>(null);
-  useEffect(() => {
-    if (!pick?.denied || !venue) return;
-    // ?venue không thuộc cụm được gán (hoặc cụm ngừng không đơn – Q-QA-01): về cụm mặc định + báo
-    if (notifiedParam.current !== paramKey) {
-      notifiedParam.current = paramKey;
-      toast.error(VENUE_NOT_ASSIGNED_MESSAGE);
-    }
-    router.replace(staffHref(venue.slug), { scroll: false });
-  }, [pick?.denied, venue, paramKey, router]);
+  const { venuesQuery, venues, venue, slug, onVenueNotFound, isRejected, changeVenue } =
+    useVenueSelection(searchParams.getAll("venue"));
 
   // --- Lịch (4.3) ---
-  // 404 VENUE_NOT_FOUND (bị gỡ khỏi cụm giữa chừng, AC-02.5): báo, bỏ cụm đó, tải lại danh sách cụm
-  const onVenueNotFound = (rejected: string) => {
-    // ?venue hiện tại sẽ thành "không thuộc danh sách": đã báo ở đây, effect bên trên không báo lại
-    notifiedParam.current = paramKey;
-    toast.error(VENUE_NOT_ASSIGNED_MESSAGE);
-    setRejectedSlug(rejected);
-    void queryClient.invalidateQueries({ queryKey: STAFF_VENUES_KEY });
-  };
   const scheduleQuery = useStaffSchedule(slug, onVenueNotFound);
   const { data, error, isError, isFetching, dataUpdatedAt, errorUpdatedAt, refetch } =
     scheduleQuery;
@@ -96,40 +50,11 @@ export function StaffSchedulePage() {
     if (forbidden) router.refresh();
   }, [forbidden, router]);
 
-  const venueRejected = slug !== null && isVenueNotFound(scheduleError);
-
   // --- Bảng chi tiết + hộp check-in ---
-  // Bảng gắn với (đơn, cụm, ngày): đổi cụm, sang ngày mới (Q-QA-04) hoặc đơn biến mất khỏi lịch (vừa
-  // bị huỷ) thì bảng và hộp tự đóng – suy ra từ dữ liệu, không cần effect.
-  const date = schedule?.date;
-  const [sheet, setSheet] = useState<{ id: number; slug: string; date: string } | null>(null);
-  const [dialogFor, setDialogFor] = useState<number | null>(null);
-  const [snapshot, setSnapshot] = useState<Selected | null>(null);
+  const { selected, sheetOpen, dialogOpen, openBooking, closeSheet, setDialogOpen } =
+    useBookingSheet(schedule, slug);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const checkInButtonRef = useRef<HTMLButtonElement>(null);
-
-  const live = schedule && sheet ? findBooking(schedule, sheet.id) : null;
-  // Giữ bản cuối khi đơn vừa biến mất để nội dung không trống trong lúc bảng đóng
-  if (live && (live.booking !== snapshot?.booking || live.courtName !== snapshot.courtName)) {
-    setSnapshot(live);
-  }
-  const selected = live ?? snapshot;
-  const sheetOpen = sheet !== null && sheet.slug === slug && sheet.date === date && live !== null;
-  const dialogOpen = sheetOpen && dialogFor === sheet.id;
-
-  const openBooking = (id: number) => {
-    if (!slug || !date) return;
-    setDialogFor(null);
-    setSheet({ id, slug, date });
-  };
-  const closeSheet = () => {
-    setDialogFor(null);
-    setSheet(null);
-  };
-
-  const changeVenue = (next: string) => {
-    router.replace(staffHref(next), { scroll: false });
-  };
 
   // Lỗi khi tự làm mới mà vẫn có dữ liệu: giữ lưới cũ + "Không cập nhật được lúc HH:mm" (giờ máy chủ)
   const refreshFailedAt =
@@ -143,7 +68,7 @@ export function StaffSchedulePage() {
       tabIndex={-1}
       className="text-2xl font-semibold tracking-tight focus-visible:outline-none"
     >
-      {pageHeading(date)}
+      {pageHeading(schedule?.date)}
     </h1>
   );
 
@@ -174,7 +99,7 @@ export function StaffSchedulePage() {
           <VenuePicker venues={venues} current={venue} onChange={changeVenue} />
         </div>
         <ScheduleBody
-          loading={!data && (scheduleQuery.isPending || venueRejected)}
+          loading={!data && (scheduleQuery.isPending || isRejected(scheduleError))}
           schedule={schedule}
           errorMessage={getErrorMessage(error, SCHEDULE_ERROR_MESSAGES)}
           updatedAt={data?.meta.serverTime}
@@ -201,7 +126,7 @@ export function StaffSchedulePage() {
             open={sheetOpen}
             onOpenChange={(next) => !next && closeSheet()}
             serverNow={serverNow}
-            onCheckIn={() => sheet && setDialogFor(sheet.id)}
+            onCheckIn={() => setDialogOpen(true)}
             checkInButtonRef={checkInButtonRef}
             onCloseAutoFocus={(event) => {
               // Esc / đóng → focus về đúng khối đơn đã mở (TL-11); khối biến mất → tiêu đề trang
@@ -223,7 +148,7 @@ export function StaffSchedulePage() {
             courtName={selected?.courtName ?? ""}
             slug={slug}
             open={dialogOpen}
-            onOpenChange={(next) => setDialogFor(next && sheet ? sheet.id : null)}
+            onOpenChange={setDialogOpen}
             onCloseSheet={closeSheet}
             returnFocus={() => {
               // Nút "Check-in" biến mất sau khi thành công → focus về khung bảng chi tiết
