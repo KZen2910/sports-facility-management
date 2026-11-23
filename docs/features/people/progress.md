@@ -13,8 +13,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Đã duyệt (2026-11-24) | 7 US, BR-01..16, Q1–Q11 kèm đề xuất |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-11-24) | design.md: 8 endpoint /api/admin/staff, /api/admin/customers + sửa admin bookings, login, requireAuth; migration people_account_status (users.is_active); ADR-0012 (đề xuất); TL-1..TL-11; BE-1..15, FE-1..9 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không có màn hình chính |
-| 4 | QA – viết test case | Đang làm | |
-| 5 | Backend | | |
+| 4 | QA – viết test case | Xong | 138 TC (b6b084a + cập nhật); Q-QA-01..07 chốt 2026-11-24 (Q-QA-06 phương án b) |
+| 5 | Backend | Đang làm | |
 | 6 | Frontend | | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |

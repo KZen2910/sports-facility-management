@@ -1,7 +1,7 @@
 # Thiết kế: Quản lý nhân viên và khách hàng
 
 - **Slug:** `people`
-- **Trạng thái:** Đã duyệt 2026-11-24 (cùng requirements.md; Q1–Q11 và TL-1..TL-11 chốt theo đề xuất mặc định)
+- **Trạng thái:** Đã duyệt 2026-11-24 (cùng requirements.md; Q1–Q11 và TL-1..TL-11 chốt theo đề xuất mặc định). Cập nhật 2026-11-24 theo Q-QA-01..07 của QA (đã chốt) + 2 điểm TC-008 / TC-056 – xem mục 9
 - **Yêu cầu:** [requirements.md](requirements.md) – thiết kế theo **đề xuất mặc định Q1–Q11** (đã chốt); chỗ phụ thuộc ghi `[Qn]`
 - **Google Doc:** KHÔNG DÙNG
 - **Giao diện:** không có màn hình chính (không Figma); dựng thẳng bằng shadcn/ui theo mục 4
@@ -62,7 +62,8 @@ POST/PUT/PATCH (ghi)         → demoReadonly → writeLimiter → validate(para
 | `customerStatusBody` | `isActive` | boolean |
 | | `cancelUpcoming?` | boolean, mặc định `false` |
 | | `reason?` | dùng lại `reasonSchema` admin-bookings (5–300, chuẩn hoá) |
-| | refine | `cancelUpcoming = true` → bắt buộc `reason` (path `reason`, "Lý do huỷ cần từ 5 đến 300 ký tự"); `isActive = true` mà có `cancelUpcoming = true` → 400 (path `cancelUpcoming`, "Chỉ huỷ đơn khi ngừng hoạt động") |
+| | refine | `cancelUpcoming = true` → bắt buộc `reason` (path `reason`, "Lý do huỷ cần từ 5 đến 300 ký tự") – kể cả khi khách đã về 0 đơn sắp tới [Q-QA-02]; `isActive = true` mà có `cancelUpcoming = true` → 400 (path `cancelUpcoming`, "Chỉ huỷ đơn khi ngừng hoạt động") |
+| | `reason` thừa [Q-QA-03] | Có `reason` mà `cancelUpcoming` không phải `true` (ngừng không huỷ, hoặc mở lại) → **không lỗi, bỏ qua**: service không đọc, không lưu, không đổi đơn. `reason` vẫn đi qua `reasonSchema` như mọi trường (sai định dạng, ví dụ 3 ký tự → 400 như thường). Web không gửi `reason` khi chưa chọn huỷ |
 
 Web dùng **cùng** quy tắc ở `web/src/lib/validation/people.ts` + test parity (như `admin-bookings.parity.test.ts`).
 
@@ -70,6 +71,7 @@ Web dùng **cùng** quy tắc ở `web/src/lib/validation/people.ts` + test pari
 
 - **Lọc:** `role = 'STAFF'`; `status` → `is_active`; `venueId` → `staffVenues: { some: { venueId } }`; `q` → `OR(name LIKE, email LIKE, phone LIKE digits)` dùng `customerSearch(q)` của admin-bookings (chuẩn hoá SĐT, `escapeLike`). Người xem demo: email / SĐT chỉ khớp tài khoản seed, họ tên khớp mọi người (như admin-bookings BR-15).
 - **Sắp:** `name ASC, id ASC` (BR-09). Trang vượt → `data: []` (không kẹp, như admin-bookings).
+- **`meta` phân trang (chung cho 2.3 và 2.9) [TC-008]:** `page` = trang đã gửi (không kẹp), `pageSize` 20, `totalPages = Math.ceil(total / pageSize)` → danh sách rỗng trả **`total 0`, `totalPages 0`, `page 1`** – giống `admin-bookings` (`Math.ceil`) và `lib/pagination.clampPage` của my-bookings / browse (đều 0 khi rỗng). Web: `totalPages 0` → không hiện phân trang.
 - **Câu SQL (cố định):** `loadDemoViewer` (0 câu khi biến rỗng) + `count` + `findMany` có `include staffVenues.venue` (Prisma sinh 1 câu phụ `IN (…)`) = 3–4 câu.
 - **200:**
 ```json
@@ -155,28 +157,30 @@ Một bộ lọc dùng chung cho cả 3 kiểu sắp: hàm `customerFilterSql(qu
 | 2a | `created_desc`: `SELECT u.id, u.name, u.email, u.phone, u.is_active, u.created_at FROM users u WHERE <filter> ORDER BY u.created_at DESC, u.id DESC LIMIT 20 OFFSET ?` | `ref` `users_role_created_at_idx`, **không filesort** (đọc ngược index) |
 | 2b | `name_asc`: như trên `ORDER BY u.name, u.id` | `ref` `users_role_name_idx`, không filesort |
 | 2c | `upcoming_desc`: `… FROM users u LEFT JOIN (SELECT user_id, COUNT(*) n FROM bookings WHERE status IN ('PENDING','CONFIRMED') AND start_at > ? GROUP BY user_id) x ON x.user_id = u.id WHERE <filter> ORDER BY COALESCE(x.n,0) DESC, u.id ASC LIMIT 20 OFFSET ?` | bảng dẫn xuất: `range` trên `bookings_start_at_idx` (chỉ đơn tương lai – tập có trần ≤ 46 / khách); `users` `ref` role; `Using temporary; Using filesort` – chấp nhận |
-| 3 | Số liệu của ≤ 20 khách trên trang: `SELECT user_id, SUM(status <> 'CANCELLED') booked, SUM(status IN ('PENDING','CONFIRMED') AND start_at > ?) upcoming, MAX(CASE WHEN status <> 'CANCELLED' AND start_at <= ? THEN start_at END) last_played FROM bookings WHERE user_id IN (…) GROUP BY user_id` | `range` trên `bookings_user_id_start_at_idx` |
+| 3 | Số liệu của ≤ 20 khách trên trang: `SELECT user_id, SUM(status <> 'CANCELLED') booked, SUM(status IN ('PENDING','CONFIRMED') AND start_at > ?) upcoming, MAX(CASE WHEN status = 'CHECKED_IN' AND start_at <= ? THEN start_at END) last_played FROM bookings WHERE user_id IN (…) GROUP BY user_id` [Q-QA-06] | `range` trên `bookings_user_id_start_at_idx` (không đổi so với bản trước: chỉ đổi biểu thức trong `CASE`, cùng tập dòng đọc, `status` lấy từ dòng dữ liệu, không thêm index) |
 
 Tổng **3 câu** (+1 demo), không phụ thuộc số dòng. Câu 1 và 2 chạy song song. `q` dạng `%…%` không dùng được index → quét các dòng `role = 'CUSTOMER'`; chấp nhận ở bản 1 (vài nghìn khách), ghi rủi ro.
 
-- **Số liệu (BR-10):** `bookedCount` = đơn không `CANCELLED`; `upcomingCount` = `PENDING` / `CONFIRMED` và `start_at > now` (**cùng tập** với huỷ khi ngừng khách → hộp xác nhận "Khách có 6 đơn sắp tới" khớp `cancelledCount`); `lastPlayedAt` = `start_at` lớn nhất ≤ now của đơn không huỷ (null nếu chưa). Không có tổng chi tiêu `[Q7]`.
+- **Số liệu (BR-10, sửa theo Q-QA-06):** `bookedCount` = đơn không `CANCELLED`; `upcomingCount` = `PENDING` / `CONFIRMED` và `start_at > now` (**cùng tập** với huỷ khi ngừng khách → hộp xác nhận "Khách có 6 đơn sắp tới" khớp `cancelledCount`); `lastPlayedAt` = `start_at` lớn nhất ≤ now của đơn **`CHECKED_IN`** (khách thực sự đến chơi; `PENDING` / `CONFIRMED` đã qua mà không check-in không tính; null nếu chưa). Đơn check-in sớm (`start_at > now`) chưa tính vào `lastPlayedAt` cho tới giờ bắt đầu. Nhãn cột giữ "Ngày chơi gần nhất". Không có tổng chi tiêu `[Q7]`.
 - **200:** `{ data: [ { id, name, email, phone, isActive, createdAt, contactMasked, stats: { bookedCount, upcomingCount, lastPlayedAt } } ], meta: { page, pageSize, total, totalPages, sort, serverTime } }`. Demo: che email / SĐT khách không phải seed bằng `maskEmail` / `maskPhone`.
 
 ### 2.10 `GET /api/admin/customers/:id` (US-06)
 
 1. `findFirst({ id, role: 'CUSTOMER' })` → không có → 404 `CUSTOMER_NOT_FOUND` "Không tìm thấy khách hàng" (nhân viên / quản lý / không tồn tại cùng body).
 2. Song song (4 câu cố định): số liệu như 2.9 câu 3 cho 1 khách + `cancelledCount`; số chuỗi đang hoạt động (cùng định nghĩa trần 3 chuỗi ADR-0010: `COUNT(DISTINCT recurring_id)` các buổi `HOLDING_STATUSES` có `end_at > now`); 5 đơn gần nhất `ORDER BY start_at DESC, id DESC LIMIT 5` (index `user_id, start_at`, mọi trạng thái); `loadDemoViewer`.
-3. **200** `{ data: { id, name, email, phone, isActive, createdAt, contactMasked, stats: { bookedCount, upcomingCount, pastCount, cancelledCount, activeSeriesCount, lastPlayedAt }, recentBookings: AdminBookingItem[] } , meta: { serverTime } }`. `recentBookings` dùng lại `adminBookingSelect` / `toAdminBookingItem` (ngày VN, giờ, cụm – sân, tiền chuỗi Decimal, trạng thái). `pastCount` = đơn không huỷ có `start_at ≤ now`.
+3. **200** `{ data: { id, name, email, phone, isActive, createdAt, contactMasked, stats: { bookedCount, upcomingCount, pastCount, cancelledCount, activeSeriesCount, lastPlayedAt }, recentBookings: AdminBookingItem[] } , meta: { serverTime } }`. `recentBookings` dùng lại `adminBookingSelect` / `toAdminBookingItem` (ngày VN, giờ, cụm – sân, tiền chuỗi Decimal, trạng thái). **`pastCount = bookedCount − upcomingCount`** [Q-QA-01] (mọi đơn không huỷ và không còn "sắp tới" – gồm cả `CHECKED_IN` sớm có `start_at > now`), tính ở service từ câu số liệu, không thêm câu SQL; nhờ vậy `upcomingCount + pastCount = bookedCount` luôn đúng. `cancelledCount` = đơn `CANCELLED`; `lastPlayedAt` như 2.9.
 
 ### 2.11 `PATCH /api/admin/customers/:id/status` (US-07, BR-14, `[Q6]`)
 
-- `isActive: true` → câu mở lại như 2.8 (role `CUSTOMER`). Đơn đã huỷ không khôi phục.
-- `isActive: false, cancelUpcoming: false` → câu ngừng như 2.8 (role `CUSTOMER`), autocommit.
+- **Response 200 luôn cùng hình dạng** `{ data: { customer: CustomerItem, cancelledCount: number } }` cho **mọi** nhánh [TC-056]: ngừng không huỷ và mở lại → `cancelledCount: 0`. Web dựa vào `cancelledCount > 0` để chọn câu toast.
+- `isActive: true` → câu mở lại như 2.8 (role `CUSTOMER`). Đơn đã huỷ không khôi phục. `reason` nếu có → bỏ qua [Q-QA-03].
+- `isActive: false, cancelUpcoming: false` (hoặc thiếu) → câu ngừng như 2.8 (role `CUSTOMER`), autocommit; `cancelledCount: 0`; `reason` nếu có → bỏ qua, không lưu [Q-QA-03].
 - `isActive: false, cancelUpcoming: true` → transaction (sơ đồ dưới), `withDeadlockRetry`, `LOCKING_TX_OPTIONS`:
   1. **Câu 1 – khoá + ghi `users`:** `UPDATE users SET is_active = false, token_version = token_version + 1 WHERE id = ? AND role = 'CUSTOMER' AND is_active = true`. 0 dòng → rollback, phân loại như 2.8 (404 / 409).
   2. **Câu 2 – đọc thường** id đơn: `SELECT id FROM bookings WHERE user_id = ? AND status IN ('PENDING','CONFIRMED') AND start_at > ?` (snapshot tạo ở đây, **sau** khoá `users` → thấy mọi đơn đã commit; đơn mới của khách không thể chen vì cần khoá `users` – xem 3.3).
   3. **Câu 3:** `UPDATE bookings SET status='CANCELLED', cancelled_at=?, cancelled_by='ADMIN', cancel_reason=?, cancelled_by_id=? WHERE id IN (…) AND user_id = ? AND status IN ('PENDING','CONFIRMED') AND start_at > ?` – theo **khoá chính** (≤ 10 + 3 × 12 = 46 dòng), điều kiện lấy từ `cancelRuleOf({ kind: 'ADMIN', … })` (một nguồn với huỷ hộ). Đơn vừa check-in / vừa bị khách huỷ giữa câu 2 và 3 tự bị loại. Bỏ qua khi danh sách rỗng.
-  4. Commit. **200** `{ data: { customer: CustomerItem, cancelledCount } }` → web báo "Đã ngừng hoạt động tài khoản và huỷ 6 đơn".
+  4. Commit. **200** `{ data: { customer: CustomerItem, cancelledCount } }` → web báo "Đã ngừng hoạt động tài khoản và huỷ 6 đơn". `cancelledCount` = số dòng câu 3 thực sự đổi (affected rows), không phải số id ở câu 2.
+  - **0 đơn sắp tới** (khách tự huỷ / đơn bắt đầu giữa lúc mở hộp và lúc bấm) [Q-QA-02]: không lỗi – vẫn ngừng tài khoản, bỏ câu 3, **200 `cancelledCount: 0`**; `reason` vẫn bắt buộc theo schema. Web báo "Đã ngừng hoạt động tài khoản" (không ghi "huỷ 0 đơn").
 - Thêm hàm `cancelUpcomingOfCustomerAsAdmin(tx, { customerId, adminId, reason, now })` trong `bookings/booking.cancel.service.ts` (lõi huỷ ở một chỗ). Không gửi email, không hoàn tiền.
 
 | HTTP | `error.code` | Khi nào | Thông báo |
@@ -221,6 +225,7 @@ sequenceDiagram
 
 - Schema: `customerId: positiveIntId.optional()`.
 - `buildWhere`: ưu tiên `id` > `recurringId` / `customerId` > khoảng ngày. Có `customerId` → `where.userId = customerId`, **bỏ khoảng ngày** (meta `from`/`to` = null) như `recurringId`; vẫn kết hợp `venueId`, `status`, `q`, `sort`.
+- **Có cả `customerId` và `recurringId`** [Q-QA-04]: kết hợp **AND** (`userId = customerId AND recurringId = …`), bỏ khoảng ngày; chuỗi của khách khác → `200`, `data: []` (không lỗi). `id` vẫn thắng cả hai (như hiện có).
 - Thêm `meta.customer: { id, name } | null` (1 câu `findFirst` theo khoá chính, chỉ khi có `customerId`) để web hiện chip "Khách: Nguyễn An". Khách không tồn tại / không phải CUSTOMER → `data: []`, `meta.customer: null` (200, như `venueId` sai – TL-8).
 - Không thêm index: lọc `user_id` dùng `bookings_user_id_start_at_idx`, `ORDER BY start_at` theo index.
 
@@ -341,7 +346,7 @@ Không màn hình nào thuộc 5 màn hình chính → không Figma. Trang riên
 
 - `h1` "Khách hàng", "45 khách hàng"; tìm, lọc trạng thái, sắp ("Mới đăng ký nhất" / "Tên A–Z" / "Nhiều đơn sắp tới nhất"). Dòng: họ tên, email, SĐT, số đơn đã đặt, đơn sắp tới, ngày chơi gần nhất (`dd/MM/yyyy` giờ VN hoặc "—"), ngày đăng ký, nhãn trạng thái. Không có nút "Thêm". 4 trạng thái như 4.1 (chữ "khách hàng").
 - Bấm dòng → `?customerId=12` mở `Sheet` chi tiết (như `booking-detail-sheet`): thông tin, số liệu (sắp tới / đã qua / đã huỷ / chuỗi đang hoạt động), 5 đơn gần nhất (ngày kèm thứ, giờ, cụm – sân, `formatCurrency`, nhãn trạng thái) hoặc "Khách này chưa đặt sân"; link "Xem tất cả đơn" → `/admin/bookings?customerId=12&sort=start_desc`. Sheet có 4 trạng thái riêng; 404 → "Không tìm thấy khách hàng".
-- **Ngừng hoạt động (trong sheet)**: hộp xác nhận "Khách có 6 đơn sắp tới" (từ `stats.upcomingCount`), checkbox "Huỷ luôn các đơn sắp tới" (mặc định không chọn, ẩn khi 0 đơn), chọn thì hiện textarea lý do bắt buộc (bộ đếm `n/300`, dùng lại `reasonSchema` web). Thành công → toast "Đã ngừng hoạt động tài khoản và huỷ 6 đơn" (hoặc "Đã ngừng hoạt động tài khoản"), invalidate `['admin','customers']`, `['admin','customer',id]`, `['admin','bookings']`.
+- **Ngừng hoạt động (trong sheet)**: hộp xác nhận "Khách có 6 đơn sắp tới" (từ `stats.upcomingCount`), checkbox "Huỷ luôn các đơn sắp tới" (mặc định không chọn, ẩn khi 0 đơn), chọn thì hiện textarea lý do bắt buộc (bộ đếm `n/300`, dùng lại `reasonSchema` web); bỏ chọn → không gửi `reason`. Thành công → toast "Đã ngừng hoạt động tài khoản và huỷ 6 đơn" khi `cancelledCount > 0`, ngược lại "Đã ngừng hoạt động tài khoản", invalidate `['admin','customers']`, `['admin','customer',id]`, `['admin','bookings']`.
 - Liên hệ dùng `components/contact/customer-contact.tsx` (`contactMasked` → không link `tel:` / `mailto:`, ghi "Đã ẩn trên bản demo"). Quản lý demo: nút ghi vẫn hiện; 403 `DEMO_ACCOUNT_READONLY` → toast câu của API (TL-9).
 
 ### 4.3 Dữ liệu, lỗi, cấu trúc
@@ -364,6 +369,8 @@ Không màn hình nào thuộc 5 màn hình chính → không Figma. Trang riên
 | Khách bị ngừng vẫn tạo được đơn (đã qua `requireAuth`) | Câu khoá `users` trong đặt sân / đặt chuỗi kiểm `is_active` (2.12); test (a) 3.3 |
 | Deadlock / đảo thứ tự khoá khi ngừng + huỷ | `users → bookings` theo khoá chính, không xin `courts`; không thêm `status` vào index khoá ngoại; `withDeadlockRetry`; test (b)(c)(d) |
 | Quản lý demo khoá tài khoản demo dùng chung | Chặn mọi thao tác ghi ở router, kể cả với tài khoản seed `[Q9]`; seed đưa `is_active` tài khoản demo về đúng giá trị mỗi lần chạy |
+| Người lạ đăng ký trước email seed mới (`staff2@`, `khach-ngung@demo.local`) rồi giữ quyền vào tài khoản "seed" | Nhánh `update` của seed ghi đè `role`, mật khẩu, `is_active` và tăng `token_version` cho **mọi** tài khoản seed (BE-14, Q-QA-05) → phiên cũ của người lạ chết, mật khẩu đổi |
+| Nghiệm thu chạm 30 lượt ghi / 15 phút | Giữ 30 (Q-QA-07); `docs/api/README.md` ghi giới hạn + cách reset (khởi động lại API – bộ đếm trong bộ nhớ); không thêm biến môi trường |
 | Lộ liên hệ khách thật trên bản demo | `maskEmail` / `maskPhone` + `contactMasked`; `q` theo email / SĐT chỉ khớp tài khoản seed (như admin-bookings C-1) |
 | Múi giờ ở "ngày chơi gần nhất", "sắp tới" | API so UTC với `now` của request; web hiển thị Asia/Ho_Chi_Minh qua `lib/format.ts` |
 | Tìm `%…%` quét toàn bộ khách | Chấp nhận ở bản 1; vượt ~100k tài khoản thì cân nhắc FULLTEXT ngram |
@@ -385,7 +392,7 @@ Không màn hình nào thuộc 5 màn hình chính → không Figma. Trang riên
 - [ ] BE-11 `GET /api/admin/customers` (3 câu, 3 kiểu sắp) + `GET …/:id` + test số liệu (huỷ không tính, biên `now`), EXPLAIN / log query.
 - [ ] BE-12 `PATCH /api/admin/customers/:id/status` + `cancelUpcomingOfCustomerAsAdmin` + test (b)(c)(d)(e) mục 3.3.
 - [ ] BE-13 `customerId` ở `GET /api/admin/bookings` + `meta.customer` + test.
-- [ ] BE-14 Seed: thêm `staff2@demo.local` (gán 1 cụm khác `staff@`), `khach-ngung@demo.local` (`is_active = false`, 1 đơn đã qua); thêm vào `SEED_ACCOUNT_EMAILS`; nhánh `update` đặt lại `isActive` đúng giá trị (TL-7). Cập nhật `docs/api/README.md`.
+- [ ] BE-14 Seed: thêm `staff2@demo.local` (gán 1 cụm khác `staff@`), `khach-ngung@demo.local` (`is_active = false`, 1 đơn đã qua); thêm vào `SEED_ACCOUNT_EMAILS` (TL-7). **Nhánh `update` của `prisma.user.upsert` cho mọi tài khoản seed [Q-QA-05]:** ghi đè `role`, `name`, `phone`, `passwordHash` (`Demo@12345`), `isActive` đúng giá trị seed (`false` chỉ với `khach-ngung`), `tokenVersion: { increment: 1 }` (đã có `name`/`role`/`passwordHash`/`tokenVersion` ở `seed.ts` – thêm `phone`, `isActive`). Đơn của `khach-ngung` xoá rồi tạo lại mỗi lần seed. Cập nhật `docs/api/README.md`: 2 tài khoản mới, **giới hạn ghi 30 / 15 phút / Quản lý của `/api/admin/staff` + `/api/admin/customers` và cách reset bộ đếm = khởi động lại API** (bộ đếm trong bộ nhớ) [Q-QA-07].
 - [ ] BE-15 Postman: thư mục "Admin – Nhân viên, khách hàng" (danh sách, tạo, gán cụm, đặt lại mật khẩu, ngừng / mở lại, danh sách / chi tiết khách, ngừng kèm huỷ, `bookings?customerId`), biến `peopleStaffId`, `peopleCustomerId`.
 
 ### Frontend
@@ -421,3 +428,19 @@ Chủ dự án duyệt ngày 2026-11-24: cả 11 câu chốt theo đề xuất m
 | TL-9 | Quản lý demo có thấy nút ghi không? | Có, bấm thì nhận 403 với câu rõ ràng (giữ trải nghiệm demo nhìn được đủ chức năng) |
 | TL-10 | Body strict vs query strip | Body `z.strictObject` (yêu cầu AC-02.5), query `z.object` như các module trước |
 | TL-11 | Requirements AC-03.3 ghi "400 / 404" cho cụm không tồn tại | Chọn 404 `VENUE_NOT_FOUND`; thêm 422 `VENUE_INACTIVE` cho cụm đang ngừng (requirements chưa có mã) |
+
+## 9. Câu hỏi của QA (đã chốt 2026-11-24)
+
+Chủ dự án đồng ý cả 7 đề xuất của QA (test-cases.md). Thiết kế đã sửa ở các mục ghi kèm.
+
+| Mã | Quyết định | Sửa ở |
+| --- | --- | --- |
+| Q-QA-01 | `pastCount = bookedCount − upcomingCount` (đơn `CHECKED_IN` sớm tính là "đã qua") | 2.10 |
+| Q-QA-02 | Ngừng khách `cancelUpcoming: true` khi còn 0 đơn sắp tới → 200 `cancelledCount 0`; `reason` vẫn bắt buộc | 2.2, 2.11 |
+| Q-QA-03 | Có `reason` mà `cancelUpcoming` không `true` → bỏ qua, không lưu, không lỗi (vẫn kiểm định dạng `reasonSchema`) | 2.2, 2.11 |
+| Q-QA-04 | `/admin/bookings` có `customerId` + `recurringId` → AND, bỏ khoảng ngày | 2.13 |
+| Q-QA-05 | Nhánh `update` của seed ghi đè `role`, mật khẩu, `is_active`, tăng `token_version` cho mọi tài khoản seed | BE-14, mục 5 |
+| Q-QA-06 | Phương án (b): "Ngày chơi gần nhất" chỉ tính đơn `CHECKED_IN` có `start_at ≤ now`; EXPLAIN dự kiến không đổi | 2.9 câu 3 |
+| Q-QA-07 | Giữ 30 / 15 phút; `docs/api/README.md` ghi cách reset (khởi động lại API) | BE-14, mục 5 |
+| TC-056 | Response ngừng / mở lại khách **luôn** có `cancelledCount` (0 khi không huỷ) – một hình dạng cho mọi nhánh | 2.11 |
+| TC-008 | Danh sách rỗng: `total 0`, **`totalPages 0`**, `page 1` – theo `Math.ceil(total / pageSize)` như admin-bookings và `lib/pagination.clampPage` (my-bookings, browse) | 2.3 |

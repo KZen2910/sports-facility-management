@@ -45,7 +45,8 @@
 ### US-05: Xem danh sách khách hàng
 **Là** Quản lý, **tôi muốn** xem và tìm khách hàng kèm số liệu đặt sân **để** nhận ra khách quen và khách giữ sân bất thường.
 
-- **AC-05.1** Given có 45 khách When mở `/admin/customers` Then thấy `h1` "Khách hàng", **20 dòng / trang**, tổng "45 khách hàng"; mỗi dòng: họ tên, email, SĐT, số đơn đã đặt (không tính đơn huỷ), số đơn sắp tới, ngày chơi gần nhất, ngày đăng ký, nhãn trạng thái (BR-10). Mặc định sắp "Mới đăng ký nhất".
+- **AC-05.1** Given có 45 khách When mở `/admin/customers` Then thấy `h1` "Khách hàng", **20 dòng / trang**, tổng "45 khách hàng"; mỗi dòng: họ tên, email, SĐT, số đơn đã đặt (không tính đơn huỷ), số đơn sắp tới, ngày chơi gần nhất (chỉ tính đơn đã check-in; chưa có → "—"), ngày đăng ký, nhãn trạng thái (BR-10). Mặc định sắp "Mới đăng ký nhất".
+- **AC-05.5** (khách giữ sân ảo – Q-QA-06) Given khách C có 4 đơn `CONFIRMED` đã qua giờ nhưng không check-in và 0 đơn `CHECKED_IN` When xem danh sách Then "Số đơn đã đặt" = 4, "Ngày chơi gần nhất" = "—". Given khách D có đơn `CHECKED_IN` lúc 18:00 ngày 20/11/2026 và đơn `CONFIRMED` không đến lúc 18:00 ngày 22/11/2026 Then "Ngày chơi gần nhất" = `20/11/2026`.
 - **AC-05.2** Given gõ `0912` When áp dụng Then khớp một phần họ tên / email / SĐT (chuẩn hoá như admin-bookings BR-03); lọc trạng thái; sắp "Mới đăng ký nhất" / "Tên A–Z" / "Nhiều đơn sắp tới nhất"; tất cả trên URL.
 - **AC-05.3** (dữ liệu sai / rỗng / tải / lỗi / quyền) như AC-01.3 → AC-01.5, câu chữ đổi "nhân viên" → "khách hàng"; rỗng không có nút "Thêm".
 - **AC-05.4** (demo – BR-12) Người xem là Quản lý demo → email / SĐT của khách **không phải tài khoản seed** bị che (`09******12`, `n***@gmail.com`) kèm "Đã ẩn trên bản demo"; tìm email / SĐT chỉ khớp tài khoản seed, tìm họ tên khớp mọi khách (như admin-bookings BR-15).
@@ -53,10 +54,12 @@
 ### US-06: Xem chi tiết và lịch sử đặt của một khách
 **Là** Quản lý, **tôi muốn** xem chi tiết một khách cùng lịch sử đặt sân **để** xử lý khiếu nại hoặc dọn đơn giữ chỗ ảo.
 
-- **AC-06.1** Given bấm vào khách "Nguyễn An" When mở chi tiết (`/admin/customers?customerId=12`, bảng trượt) Then thấy họ tên, email, SĐT, ngày đăng ký, trạng thái, số đơn sắp tới / đã qua / đã huỷ, số chuỗi định kỳ đang hoạt động, **5 đơn gần nhất** (ngày kèm thứ, giờ, cụm – sân, tổng tiền, trạng thái), nút "Xem tất cả đơn" mở `/admin/bookings` lọc theo khách này (Q8).
+- **AC-06.1** Given bấm vào khách "Nguyễn An" When mở chi tiết (`/admin/customers?customerId=12`, bảng trượt) Then thấy họ tên, email, SĐT, ngày đăng ký, trạng thái, số đơn sắp tới / đã qua / đã huỷ (đã qua = đã đặt − sắp tới, nên sắp tới + đã qua luôn bằng số đã đặt – Q-QA-01), số chuỗi định kỳ đang hoạt động, **5 đơn gần nhất** (ngày kèm thứ, giờ, cụm – sân, tổng tiền, trạng thái), nút "Xem tất cả đơn" mở `/admin/bookings` lọc theo khách này (Q8).
 - **AC-06.2** (rỗng) Khách chưa đặt đơn nào → "Khách này chưa đặt sân".
 - **AC-06.3** (đối tượng sai) `customerId` không tồn tại hoặc là Nhân viên / Quản lý → "Không tìm thấy khách hàng" (API chi tiết 404 `CUSTOMER_NOT_FOUND`).
 - **AC-06.4** (link lịch sử sai) Mở `/admin/bookings?customerId=999` với mã không tồn tại / không phải khách → API 200 danh sách rỗng (`meta.customer: null`, như `venueId` sai); trang hiện chip "Khách #999" và trạng thái rỗng, không báo lỗi (TL-8).
+- **AC-06.5** (check-in sớm – Q-QA-01) Given khách chỉ có 1 đơn `CHECKED_IN` bắt đầu sau 20 phút nữa When mở chi tiết Then đã đặt 1, sắp tới 0, **đã qua 1**; ngày chơi gần nhất "—" (giờ chơi chưa tới).
+- **AC-06.6** (kết hợp bộ lọc – Q-QA-04) Mở `/admin/bookings?customerId=12&recurringId=5` → chỉ các buổi của chuỗi 5 **và** thuộc khách 12, bỏ khoảng ngày; chuỗi 5 của khách khác → danh sách rỗng, không lỗi. Có `id` thì `id` vẫn thắng (design 2.13).
 
 ### US-07: Ngừng hoạt động và mở lại tài khoản
 **Là** Quản lý, **tôi muốn** ngừng hoạt động tài khoản Nhân viên đã nghỉ hoặc Khách hàng lạm dụng (giữ sân hàng loạt) **để** họ không đăng nhập và thao tác được nữa, mà lịch sử đơn vẫn còn.
@@ -67,9 +70,12 @@
 - **AC-07.4** (không được phép) Nút không có với tài khoản Quản lý (kể cả chính mình); gọi thẳng API nhắm tài khoản Quản lý → 404 (BR-07).
 - **AC-07.5** (trạng thái sai) Ngừng tài khoản đã ngừng / mở tài khoản đang hoạt động (vd. hai Quản lý bấm cùng lúc) → báo "Trạng thái tài khoản đã thay đổi, vui lòng tải lại", không đổi gì (409).
 - **AC-07.6** (lỗi dữ liệu) Chọn huỷ đơn mà lý do < 5 ký tự → "Lý do cần ít nhất 5 ký tự"; không gửi.
+- **AC-07.10** (hết đơn giữa chừng – Q-QA-02) Given hộp xác nhận ghi "Khách có 1 đơn sắp tới" nhưng đơn đó đã bắt đầu / bị khách huỷ trước khi bấm When Quản lý chọn huỷ + lý do hợp lệ, xác nhận Then 200, tài khoản ngừng, `cancelledCount 0`; báo "Đã ngừng hoạt động tài khoản" (không ghi "huỷ 0 đơn"). Thiếu lý do hoặc lý do < 5 ký tự vẫn 400 dù 0 đơn.
+- **AC-07.11** (lý do thừa – Q-QA-03) Gọi thẳng API ngừng / mở lại kèm `reason` mà không chọn huỷ đơn → 200, thao tác thực hiện bình thường, `reason` bị bỏ qua, không lưu, không đổi đơn nào. Web không gửi `reason` khi chưa chọn huỷ.
 - **AC-07.7** (demo) Quản lý demo → 403 như AC-02.6 (kể cả với tài khoản seed).
 - **AC-07.8** (đang đặt sân) Given khách B đang gửi yêu cầu đặt sân / đặt chuỗi When Quản lý ngừng B commit trước câu khoá khách Then yêu cầu đặt nhận 401 `SESSION_EXPIRED`, không tạo đơn nào; web đưa về `/login`, đăng nhập lại thấy câu "Tài khoản đã bị ngừng hoạt động…" (TL-6).
 - **AC-07.9** (dữ liệu mẫu) Seed có `khach-ngung@demo.local` đang ngừng hoạt động (1 đơn đã qua) để thử AC-07.1 và `staff2@demo.local` gán cụm khác `staff@demo.local` để thử AC-03.1 (TL-7).
+- **AC-07.12** (seed chiếm lại email – Q-QA-05) Given trên bản demo người lạ đã đăng ký `staff2@demo.local` (vai trò Khách hàng, mật khẩu riêng) và đang đăng nhập When chạy seed Then tài khoản đó thành `STAFF`, mật khẩu `Demo@12345`, trạng thái đúng như seed, phiên của người lạ hết hạn ở request kế tiếp (401); mật khẩu cũ không đăng nhập được. Áp cho **mọi** tài khoản seed.
 
 ## 2. Quy tắc nghiệp vụ
 
@@ -84,11 +90,13 @@
 | BR-07 | **Phạm vi khoá:** chỉ áp cho tài khoản `STAFF` và `CUSTOMER`. Tài khoản `ADMIN` (kể cả chính mình) không ngừng hoạt động được → API 404 như không tồn tại; vì vậy luôn còn ít nhất một Quản lý. |
 | BR-08 | **Đăng nhập khi ngừng hoạt động:** sai mật khẩu → câu chung "Email hoặc mật khẩu không đúng" (auth BR-09, không lộ trạng thái); **đúng** mật khẩu → 403 "Tài khoản đã bị ngừng hoạt động. Vui lòng liên hệ quản lý sân", không cấp phiên (Q4). Đăng ký bằng email đó → "Email này đã được sử dụng". Khách ngừng hoạt động không đặt được đơn mới (không có phiên); nếu bị ngừng giữa lúc đang đặt → 401 `SESSION_EXPIRED`, không tạo đơn (TL-6). |
 | BR-09 | **Danh sách nhân viên:** chỉ vai trò `STAFF`; tìm `q` 2–100 ký tự (cắt / gộp khoảng trắng, chuẩn hoá SĐT như admin-bookings BR-03), khớp một phần họ tên / email / SĐT; lọc trạng thái (tất cả / đang hoạt động / ngừng hoạt động – mặc định tất cả), lọc cụm; sắp theo họ tên A–Z rồi mã. Phân trang ở API và giao diện **20 dòng / trang**, trả tổng; `page` vượt số trang → rỗng kèm nút về trang 1 (như admin-bookings BR-04). Bước 11 dùng danh sách Nhân viên **đang hoạt động** kèm cụm được gán để giao việc. |
-| BR-10 | **Danh sách khách:** chỉ vai trò `CUSTOMER`; tìm, lọc trạng thái, phân trang như BR-09. Cột số liệu: *số đơn đã đặt* = đơn không `CANCELLED`; *đơn sắp tới* = `PENDING` / `CONFIRMED` và `startAt > bây giờ`; *ngày chơi gần nhất* = `startAt` lớn nhất đã qua của đơn không huỷ. **Không** hiện tổng chi tiêu ở bản 1 (Q7). Sắp: "Mới đăng ký nhất" (mặc định), "Tên A–Z", "Nhiều đơn sắp tới nhất"; cùng giá trị thì theo mã. |
+| BR-10 | **Danh sách khách:** chỉ vai trò `CUSTOMER`; tìm, lọc trạng thái, phân trang như BR-09. Cột số liệu: *số đơn đã đặt* = đơn không `CANCELLED`; *đơn sắp tới* = `PENDING` / `CONFIRMED` và `startAt > bây giờ`; *đơn đã qua* (chi tiết) = *số đơn đã đặt* − *đơn sắp tới*, nên đơn `CHECKED_IN` sớm (trước giờ chơi) tính vào "đã qua" (Q-QA-01); *ngày chơi gần nhất* = `startAt` lớn nhất **chỉ của đơn `CHECKED_IN`** có `startAt ≤ bây giờ` – đơn `PENDING` / `CONFIRMED` đã qua giờ mà không check-in **không** tính, để Quản lý nhận ra khách giữ sân ảo; chưa có → "—" (Q-QA-06). **Không** hiện tổng chi tiêu ở bản 1 (Q7). Sắp: "Mới đăng ký nhất" (mặc định), "Tên A–Z", "Nhiều đơn sắp tới nhất"; cùng giá trị thì theo mã. |
 | BR-11 | **Chi tiết khách:** thông tin + số liệu BR-10 + số đơn đã huỷ + số chuỗi đang hoạt động + 5 đơn gần nhất theo `startAt` giảm dần (mọi trạng thái). Lịch sử đầy đủ xem ở `/admin/bookings` lọc theo khách (Q8). Không trả `passwordHash`, `tokenVersion`. |
 | BR-12 | **Tài khoản demo** (`DEMO_READONLY_EMAILS`): (a) che email / SĐT của tài khoản **không phải seed** (`api/src/lib/seedAccounts.ts`) ở cả 2 danh sách và chi tiết, cùng cách che và cách tìm như admin-bookings BR-15; (b) Quản lý demo **không** thực hiện được thao tác ghi nào của chức năng này (tạo, gán cụm, đặt lại mật khẩu, ngừng / mở lại) với **bất kỳ** tài khoản nào, kể cả tài khoản seed, để người xem demo không khoá được tài khoản demo dùng chung → 403 `DEMO_ACCOUNT_READONLY` "Tài khoản demo không được thực hiện thao tác này" (Q9). Nút ghi vẫn hiện cho Quản lý demo, bấm thì nhận câu 403 (TL-9). Biến rỗng → không che, không chặn. |
-| BR-13 | **Giới hạn yêu cầu:** API xem dùng giới hạn chung (300 / 15 phút / IP). Các thao tác ghi (tạo, gán cụm, đặt lại mật khẩu, ngừng / mở lại) dùng **một bộ đếm chung 30 lần / 15 phút / tài khoản Quản lý**, đếm mọi kết quả, áp sau khi qua kiểm tra vai trò; vượt → 429 (Q10). |
-| BR-14 | **Huỷ đơn khi ngừng khách** (tuỳ chọn, mặc định không huỷ – Q6): huỷ mọi đơn của khách đang `PENDING` / `CONFIRMED` và `startAt > bây giờ` (kể cả buổi thuộc chuỗi), không áp quy tắc 24 giờ; lý do bắt buộc theo admin-bookings BR-06; ghi như admin-bookings BR-07 / BR-09 (`cancelledBy = ADMIN`, id Quản lý, lý do). Ngừng tài khoản và huỷ đơn thành công hoặc thất bại **cùng nhau**. Đơn đã check-in / đã bắt đầu giữ nguyên. Không gửi email (bước 12), không hoàn tiền. Không chọn huỷ → đơn giữ nguyên, Quản lý vẫn huỷ hộ từng đơn ở `/admin/bookings`. |
+| BR-13 | **Giới hạn yêu cầu:** API xem dùng giới hạn chung (300 / 15 phút / IP). Các thao tác ghi (tạo, gán cụm, đặt lại mật khẩu, ngừng / mở lại) dùng **một bộ đếm chung 30 lần / 15 phút / tài khoản Quản lý**, đếm mọi kết quả, áp sau khi qua kiểm tra vai trò; vượt → 429 (Q10). Giữ 30 cả khi nghiệm thu, không thêm biến môi trường; giới hạn và cách reset (khởi động lại API – bộ đếm nằm trong bộ nhớ) ghi ở `docs/api/README.md`, backend cập nhật (Q-QA-07). |
+| BR-14 | **Huỷ đơn khi ngừng khách** (tuỳ chọn, mặc định không huỷ – Q6): huỷ mọi đơn của khách đang `PENDING` / `CONFIRMED` và `startAt > bây giờ` (kể cả buổi thuộc chuỗi), không áp quy tắc 24 giờ; lý do bắt buộc theo admin-bookings BR-06; ghi như admin-bookings BR-07 / BR-09 (`cancelledBy = ADMIN`, id Quản lý, lý do). Ngừng tài khoản và huỷ đơn thành công hoặc thất bại **cùng nhau**. Đơn đã check-in / đã bắt đầu giữ nguyên. Không gửi email (bước 12), không hoàn tiền. Không chọn huỷ → đơn giữ nguyên, Quản lý vẫn huỷ hộ từng đơn ở `/admin/bookings`. Chọn huỷ mà lúc ghi còn 0 đơn → vẫn 200, `cancelledCount 0`, lý do vẫn bắt buộc (Q-QA-02). Có `reason` mà không chọn huỷ (cả ngừng lẫn mở lại) → bỏ qua, 200, không lưu (Q-QA-03). |
+| BR-17 | **Lọc theo khách ở `/admin/bookings`** (Q8): `customerId` bỏ qua khoảng ngày; đi cùng `recurringId` → kết hợp **AND**, cả hai bỏ khoảng ngày; không khớp → danh sách rỗng, không lỗi; `id` vẫn ưu tiên cao nhất (Q-QA-04). |
+| BR-18 | **Seed tài khoản demo:** khi email seed đã tồn tại (vd. người lạ đăng ký trước trên bản demo), seed **ghi đè** vai trò, họ tên, SĐT, mật khẩu `Demo@12345`, trạng thái hoạt động đúng giá trị seed và **tăng `token_version`** (ADR-0008) cho **mọi** tài khoản trong `seedAccounts.ts`; `khach-ngung@demo.local` được xoá và tạo lại đơn mẫu (Q-QA-05). |
 | BR-15 | **Mật khẩu:** đặt lại mật khẩu nhân viên sinh mật khẩu tạm như BR-03 (chỉ cho `STAFF`, kể cả đang ngừng – TL-1; không đặt lại cho Khách hàng – Q2) và tăng `token_version` trong cùng câu ghi (ADR-0008 bổ sung 2026-11-15). Mật khẩu tạm chỉ ở response đó; giao diện không lưu vào URL, bộ nhớ trình duyệt hay cache truy vấn sau khi đóng hộp. |
 | BR-16 | **Hiển thị và giao diện:** 375px trước – danh sách dạng thẻ trên điện thoại, bảng trên máy tính; đủ 4 trạng thái; ngày `dd/MM/yyyy`, giờ 24h giờ VN, SĐT `0901 234 567`, tiền `450.000 ₫` qua `web/src/lib/format.ts`; lỗi tiếng Việt theo `error.code`; hộp xác nhận dùng được bằng bàn phím (`Esc` đóng), input có `label`, nút chỉ có icon có `aria-label`. |
 
@@ -129,7 +137,7 @@ flowchart TD
 
 ## 4. Câu hỏi mở
 
-Đã chốt toàn bộ Q1–Q11 theo đề xuất (chủ dự án duyệt 2026-11-24).
+Đã chốt toàn bộ Q1–Q11 theo đề xuất (chủ dự án duyệt 2026-11-24) và Q-QA-01..07 của QA (2026-11-24, xem cuối mục).
 
 
 - [x] **Q1 – Mật khẩu nhân viên mới.** Admin tự gõ mật khẩu tạm hay hệ thống sinh? Có bắt đổi lần đầu? *Đã chốt (theo đề xuất):* máy chủ sinh 12 ký tự, hiện một lần kèm nút sao chép (Quản lý không phải nghĩ mật khẩu, tránh mật khẩu yếu dùng lại); **không** bắt đổi lần đầu ở bản 1 (cần thêm cờ + chặn mọi route khác → để bản sau), chỉ nhắc đổi ở `/account`.
@@ -143,3 +151,15 @@ flowchart TD
 - [x] **Q9 – Quản lý demo.** *Đã chốt (theo đề xuất):* chặn **mọi** thao tác ghi của chức năng này, kể cả với tài khoản seed (khác admin-bookings TB-1 vốn cho huỷ đơn của seed), vì khoá `customer@demo.local` / `staff@demo.local` hay đổi mật khẩu của họ làm hỏng bản demo cho mọi người xem; chỉ cho xem, có che liên hệ.
 - [x] **Q10 – Giới hạn thao tác ghi.** *Đã chốt (theo đề xuất):* một bộ đếm chung 30 lần / 15 phút / tài khoản Quản lý (giống huỷ hộ ở bước 9). Có cần giới hạn riêng chặt hơn cho "tạo nhân viên" (ví dụ 10 tài khoản / giờ) không? Đề xuất: không, vì chỉ Quản lý gọi được và demo đã bị chặn.
 - [x] **Q11 – Danh sách nhân viên có hiện tài khoản Quản lý không?** *Đã chốt (theo đề xuất):* không – `/admin/staff` chỉ liệt kê `STAFF`; Quản lý vẫn check-in được (bước 8) nhưng không cần gán cụm vì thấy mọi cụm.
+
+### Câu hỏi QA đã chốt (2026-11-24)
+
+Câu hỏi từ `test-cases.md`; chủ dự án đồng ý đề xuất của QA, riêng Q-QA-06 chọn phương án (b).
+
+- [x] **Q-QA-01 – Đơn check-in sớm trong số liệu khách.** *Đã chốt:* "đã qua" = số đơn đã đặt − số đơn sắp tới; đơn `CHECKED_IN` trước giờ chơi tính vào "đã qua". Định nghĩa "sắp tới" giữ nguyên (cùng tập với BR-14). → BR-10, AC-06.1, AC-06.5.
+- [x] **Q-QA-02 – Chọn huỷ đơn khi khách đã hết đơn sắp tới.** *Đã chốt:* 200, `cancelledCount 0`, lý do vẫn bắt buộc; web báo "Đã ngừng hoạt động tài khoản". → BR-14, AC-07.10.
+- [x] **Q-QA-03 – Có `reason` mà không chọn huỷ.** *Đã chốt:* bỏ qua, 200, không lưu; web không gửi. → BR-14, AC-07.11.
+- [x] **Q-QA-04 – `customerId` và `recurringId` cùng có ở `/admin/bookings`.** *Đã chốt:* lọc AND, bỏ khoảng ngày; `id` vẫn ưu tiên. → BR-17, AC-06.6.
+- [x] **Q-QA-05 – Seed gặp email seed đã bị người lạ đăng ký trên demo.** *Đã chốt:* seed ghi đè vai trò, mật khẩu, `is_active` (và họ tên, SĐT) và tăng `token_version` cho mọi tài khoản seed. → BR-18, AC-07.12.
+- [x] **Q-QA-06 – "Ngày chơi gần nhất".** *Đã chốt phương án (b):* chỉ tính đơn `CHECKED_IN` đã tới giờ chơi, để phát hiện khách giữ sân ảo; nhãn cột giữ "Ngày chơi gần nhất". → BR-10, AC-05.1, AC-05.5. QA cập nhật TC-041, TC-045.
+- [x] **Q-QA-07 – Giới hạn ghi khi nghiệm thu.** *Đã chốt:* giữ 30 thao tác ghi / 15 phút / tài khoản Quản lý; cách reset ghi ở `docs/api/README.md` (backend làm). → BR-13.
