@@ -20,8 +20,8 @@ import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
 //   ~20 máy chung Wi-Fi một cụm kèm dư.
 // Khoá đếm lấy từ `sub` của JWT đã kiểm chữ ký (claimsFromToken – không đọc DB), chính là
 // req.user.id sau requireAuth. staffLimiter đặt TRƯỚC requireAuth: token hợp lệ nhưng phiên đã
-// thu hồi (đổi mật khẩu, tài khoản bị xoá) vẫn bị đếm, nên không có đường nào vừa thoát mức IP vừa
-// không bị đếm. Lưu trong bộ nhớ (khởi động lại API là reset), như các limiter khác ở bản 1.
+// thu hồi (đổi mật khẩu, tài khoản bị xoá) vẫn bị đếm theo tài khoản, không chỉ dựa vào trần IP
+// riêng. Lưu trong bộ nhớ (khởi động lại API là reset), như các limiter khác ở bản 1.
 // NODE_ENV=test → 1000; test 429 dựng router với limiter nhỏ (createStaffRouter({ ... })).
 
 const TEST_LIMIT = 1000;
