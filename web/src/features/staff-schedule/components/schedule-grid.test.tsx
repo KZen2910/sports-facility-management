@@ -79,6 +79,8 @@ describe("TC-088 ScheduleGrid", () => {
     );
     const sections = container.querySelectorAll("section");
     expect(sections).toHaveLength(3);
+    // section không đặt tên → không thành landmark region (review Gợi ý 2)
+    sections.forEach((section) => expect(section.hasAttribute("aria-labelledby")).toBe(false));
     expect(within(sections[0]).getByRole("heading", { level: 2 }).textContent).toBe("Sân 1");
     expect(within(sections[2]).getByText("Ngừng hoạt động")).toBeTruthy();
     expect(within(sections[0]).queryByText("Ngừng hoạt động")).toBeNull();
@@ -91,6 +93,8 @@ describe("TC-088 ScheduleGrid", () => {
     );
     // mỗi cột: 05:00, 05:30 + 22:00, 22:30, 23:00 = 5 ô
     expect(container.querySelectorAll("section [data-outside]")).toHaveLength(15);
+    // ô aria-hidden không mang title (review Gợi ý 3): chú thích chỉ ở dưới lưới
+    expect(container.querySelectorAll("section [data-outside][title]")).toHaveLength(0);
     expect(screen.getByText("Ngoài giờ mở cửa")).toBeTruthy();
     const normal = render(
       <ScheduleGrid schedule={schedule()} serverNow={vn("17:45")} onOpen={() => {}} />,

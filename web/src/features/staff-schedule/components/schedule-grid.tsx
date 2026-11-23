@@ -90,20 +90,15 @@ export function ScheduleGrid({ schedule, serverNow, onOpen }: Props) {
           </div>
 
           {courts.map((court) => {
-            const headingId = `court-${court.id}-heading`;
+            // section không đặt tên (aria-labelledby) để không thành landmark region mỗi cột; h2 đủ
+            // cho điều hướng theo tiêu đề
             return (
-              <section
-                key={court.id}
-                aria-labelledby={headingId}
-                className="min-w-[136px] flex-1 border-r last:border-r-0"
-              >
+              <section key={court.id} className="min-w-[136px] flex-1 border-r last:border-r-0">
                 <div
                   className="sticky top-0 z-20 flex flex-col justify-center gap-0.5 border-b bg-background px-2"
                   style={{ height: HEADER_HEIGHT_PX }}
                 >
-                  <h2 id={headingId} className="truncate text-sm font-semibold">
-                    {court.name}
-                  </h2>
+                  <h2 className="truncate text-sm font-semibold">{court.name}</h2>
                   <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
                     <span className="truncate">{court.sport.name}</span>
                     {!court.isActive && (
@@ -122,7 +117,6 @@ export function ScheduleGrid({ schedule, serverNow, onOpen }: Props) {
                       key={slot}
                       aria-hidden="true"
                       data-outside={outside[index] || undefined}
-                      title={outside[index] ? "Ngoài giờ mở cửa" : undefined}
                       className={cn(
                         "border-b",
                         slot.endsWith(":30") && "border-dashed",
