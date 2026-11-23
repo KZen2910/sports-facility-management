@@ -115,13 +115,25 @@ export const adminBookingsQuerySchema = z
     }
   });
 
-// Lý do huỷ BR-06 (Q-QA-04): normalizeReason, chặn \p{Cc} / \p{Cf} còn lại sau khi gộp khoảng
-// trắng (NUL, khoảng trắng độ rộng 0, điều khiển hướng chữ – như họ tên), rồi 5..300 theo .length.
-// Thiếu / sai kiểu / ngắn / dài → cùng một câu. Lưu giá trị đã chuẩn hoá.
+// Lý do huỷ BR-06 (Q-QA-04, BUG-02, review T-3). Thứ tự kiểm (mỗi bước dừng ở lỗi đầu tiên):
+//   1. normalizeReason, rồi 5..300 theo `.length` (đơn vị UTF-16) → REASON_MESSAGE.
+//   2. Ký tự không hợp lệ → "Lý do huỷ chứa ký tự không hợp lệ":
+//      - \p{C} = Cc (điều khiển, NUL), Cf (ZWSP, RLO, U+00AD), Cs (nửa cặp surrogate lẻ – MySQL lưu
+//        thành U+FFFD, khác chuỗi đã kiểm), Co (vùng dùng riêng), Cn (chưa gán / noncharacter U+FFFF);
+//      - từ 4 dấu kết hợp (\p{M}) liên tiếp trở lên: chữ "Zalgo" tràn dòng. Sau NFC tiếng Việt không
+//        còn dấu kết hợp; emoji có tối đa 2 (biến thể U+FE0F + keycap U+20E3) nên 4 là an toàn.
+//   3. Ít nhất 5 đơn vị UTF-16 KHÔNG phải dấu kết hợp → REASON_MESSAGE: "abcd" + 1 dấu (.length 5)
+//      chỉ hiện 4 chữ nên không đủ. Mức tối đa 300 vẫn đếm cả dấu (khớp VARCHAR(300) và bộ đếm "n/300").
+// Thiếu / sai kiểu / ngắn / dài → cùng một câu. Lưu giá trị đã chuẩn hoá. Web chép cùng logic (TC-106).
+// Lưu ý \p{Cn} theo bảng Unicode của engine JS: ký tự mới hơn bản Unicode của Node bị coi là "chưa gán".
 export const REASON_MESSAGE = "Lý do huỷ cần từ 5 đến 300 ký tự";
 export const REASON_MIN = 5;
 export const REASON_MAX = 300;
-const INVISIBLE_OR_CONTROL = /[\p{Cc}\p{Cf}]/u;
+const INVALID_REASON_CHARS = /\p{C}|\p{M}{4,}/u;
+const COMBINING_MARK = /\p{M}/gu;
+
+// Độ dài không tính dấu kết hợp (bước 3)
+export const visibleLength = (s: string): number => s.replace(COMBINING_MARK, "").length;
 
 export const reasonSchema = z
   .string({ error: REASON_MESSAGE })
@@ -135,13 +147,21 @@ export const reasonSchema = z
         message: REASON_MESSAGE,
         abort: true,
       })
-      .refine((s) => !INVISIBLE_OR_CONTROL.test(s), ADMIN_BOOKINGS_MESSAGES.reasonInvalidChars),
+      .refine((s) => !INVALID_REASON_CHARS.test(s), {
+        message: ADMIN_BOOKINGS_MESSAGES.reasonInvalidChars,
+        abort: true,
+      })
+      .refine((s) => visibleLength(s) >= REASON_MIN, REASON_MESSAGE),
   );
 
-// Body huỷ hộ (một đơn và chuỗi). Không có body (undefined) → coi như {} để lỗi nằm ở trường
-// `reason` (details.field = "reason"), không ở gốc.
+// Body huỷ hộ (một đơn và chuỗi). Không phải object JSON (không có body, null, mảng `[]` – BUG-03)
+// → coi như {} để lỗi nằm ở trường `reason` (details.field = "reason"), không ở gốc. express.json
+// (strict) đã từ chối chuỗi / số ở gốc trước khi tới đây.
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
 export const cancelBodySchema = z.preprocess(
-  (v) => (v === undefined || v === null ? {} : v),
+  (v) => (isPlainObject(v) ? v : {}),
   z.object({ reason: reasonSchema }, { error: REASON_MESSAGE }),
 );
 

@@ -121,11 +121,18 @@ export type BookingFilterFormValues = z.input<typeof bookingFilterFormSchema>;
 export const REASON_MESSAGE = "Lý do huỷ cần từ 5 đến 300 ký tự";
 export const REASON_MIN = 5;
 export const REASON_MAX = 300;
-const INVISIBLE_OR_CONTROL = /[\p{Cc}\p{Cf}]/u;
+// Như API (BUG-02, review T-3): \p{C} = Cc, Cf, Cs (surrogate lẻ), Co (dùng riêng), Cn (chưa gán,
+// noncharacter); hoặc từ 4 dấu kết hợp liên tiếp ("Zalgo").
+const INVALID_REASON_CHARS = /\p{C}|\p{M}{4,}/u;
+const COMBINING_MARK = /\p{M}/gu;
 
 /** Độ dài hiển thị ở bộ đếm "n/300": cùng cách đếm với API. */
 export const reasonLength = (raw: string): number => normalizeReason(raw).length;
 
+/** Độ dài không tính dấu kết hợp – mức tối thiểu 5 đếm theo số này (như API). */
+export const visibleLength = (s: string): number => s.replace(COMBINING_MARK, "").length;
+
+// Thứ tự kiểm giống API: 5..300 theo .length → ký tự không hợp lệ → ≥ 5 không tính dấu kết hợp.
 export const reasonSchema = z
   .string({ error: REASON_MESSAGE })
   .transform(normalizeReason)
@@ -136,7 +143,11 @@ export const reasonSchema = z
         message: REASON_MESSAGE,
         abort: true,
       })
-      .refine((s) => !INVISIBLE_OR_CONTROL.test(s), ADMIN_BOOKINGS_MESSAGES.reasonInvalidChars),
+      .refine((s) => !INVALID_REASON_CHARS.test(s), {
+        message: ADMIN_BOOKINGS_MESSAGES.reasonInvalidChars,
+        abort: true,
+      })
+      .refine((s) => visibleLength(s) >= REASON_MIN, REASON_MESSAGE),
   );
 
 export const cancelReasonFormSchema = z.object({ reason: reasonSchema });

@@ -90,6 +90,15 @@ const REASON_CASES: Array<[string, string]> = [
   ["NUL", "abc\u0000de"],
   ["khoảng trắng độ rộng 0", "abc​de"],
   ["điều khiển hướng chữ", "abc‮de"],
+  // BUG-02, review T-3
+  ["noncharacter U+FFFF", "Sân 1 \uffffhỏng"],
+  ["surrogate lẻ", "abcde\ud800"],
+  ["vùng dùng riêng U+E000", "abcde\ue000"],
+  ["chưa gán U+0378", "abcde\u0378"],
+  ["4 dấu kết hợp liên tiếp", "abcd\u0301\u0301\u0301\u0301"],
+  ["3 dấu kết hợp liên tiếp", "abcdx\u0301\u0302\u0303"],
+  ["abcd + 1 dấu kết hợp (hiện 4 chữ)", "abcd\u0301"],
+  ["emoji biến thể U+FE0F", "Tim \u2764\ufe0f sân"],
 ];
 
 describe.skipIf(!apiAvailable)("TC-106 parity validate web ↔ API", () => {

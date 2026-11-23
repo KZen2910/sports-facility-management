@@ -217,6 +217,8 @@ describe("TC-034: lý do huỷ", () => {
     ["301 ký tự", { reason: "x".repeat(301) }],
     ["151 emoji ngoài BMP", { reason: "🏸".repeat(151) }],
     ["301 chữ NFD", { reason: nfd(301) }],
+    ["body là mảng rỗng (BUG-03)", []],
+    ["abcd + 1 dấu kết hợp (T-3: chỉ hiện 4 chữ)", { reason: "abcd\u0301" }],
   ])("%s → 400 trường reason, đơn không đổi", async (_name, body) => {
     const d = await mkD123(w);
     const before = await rowOf(d.id);
@@ -235,6 +237,22 @@ describe("TC-034: lý do huỷ", () => {
     const res = await postCancel(w.QL.cookie, d.id, { reason });
     expect(res.status).toBe(400);
     expect(res.body.error.details.map((x: { field: string }) => x.field)).toEqual(["reason"]);
+  });
+
+  // BUG-02: trước đây 200 (U+FFFF lưu nguyên, surrogate lẻ lưu thành U+FFFD, chữ "Zalgo")
+  it.each([
+    ["noncharacter U+FFFF", "Sân 1 \uffffhỏng"],
+    ["surrogate lẻ", "abcde\ud800"],
+    ["4 dấu kết hợp liên tiếp", "abcd\u0301\u0301\u0301\u0301"],
+  ])("%s → 400 'Lý do huỷ chứa ký tự không hợp lệ', đơn không đổi", async (_name, reason) => {
+    const d = await mkD123(w);
+    const before = await rowOf(d.id);
+    const res = await postCancel(w.QL.cookie, d.id, { reason });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual([
+      { field: "reason", message: "Lý do huỷ chứa ký tự không hợp lệ" },
+    ]);
+    expect(await rowOf(d.id)).toEqual(before);
   });
 
   it.each([

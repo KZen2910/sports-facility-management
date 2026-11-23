@@ -200,6 +200,13 @@ describe("TC-034, Q-QA-04: cancelBodySchema – lý do huỷ", () => {
     ["301 ký tự", { reason: "x".repeat(301) }],
     ["151 emoji 🏸 (302 đơn vị UTF-16)", { reason: "🏸".repeat(151) }],
     ["301 chữ có dấu NFD (NFC = 301)", { reason: nfd301 }],
+    // BUG-03: mảng / chuỗi ở gốc → lỗi ở trường reason, không ở gốc
+    ["body là mảng rỗng", []],
+    ["body là mảng có lý do", ["Sân 1 hỏng lưới"]],
+    ["body là chuỗi", "Sân 1 hỏng lưới"],
+    // T-3: mức tối thiểu 5 không tính dấu kết hợp (.length 5 nhưng chỉ hiện 4 chữ)
+    ["abcd + 1 dấu kết hợp", { reason: "abcd́" }],
+    ["abc + 3 dấu kết hợp rời", { reason: "áb́ć" }],
   ])("%s → 400 'Lý do huỷ cần từ 5 đến 300 ký tự'", (_name, body) => {
     expect(reasonOf(body)).toEqual(BAD);
   });
@@ -229,6 +236,32 @@ describe("TC-034, Q-QA-04: cancelBodySchema – lý do huỷ", () => {
     const r = reasonOf({ reason });
     expect(r.ok).toBe(false);
     expect(r.ok ? [] : r.issues.map((i) => i.field)).toEqual(["reason"]);
+  });
+
+  // BUG-02, review T-3: đúng MỘT lỗi, câu "chứa ký tự không hợp lệ"
+  it.each([
+    ["noncharacter U+FFFF (Cn)", "Sân 1 ￿hỏng"],
+    ["surrogate lẻ cao (Cs)", "abcde\ud800"],
+    ["surrogate lẻ thấp (Cs)", "\udc00abcde"],
+    ["vùng dùng riêng U+E000 (Co)", "abcde"],
+    ["chưa gán U+0378 (Cn)", "abcde͸"],
+    ["4 dấu kết hợp liên tiếp", "abcd́́́́"],
+    ["295 dấu chồng một chữ (Zalgo)", "abcde" + "́".repeat(295)],
+  ])("%s → 400 'Lý do huỷ chứa ký tự không hợp lệ'", (_name, reason) => {
+    expect(reasonOf({ reason })).toEqual({
+      ok: false,
+      issues: [{ field: "reason", message: "Lý do huỷ chứa ký tự không hợp lệ" }],
+    });
+  });
+
+  it.each([
+    ["3 dấu kết hợp liên tiếp", "abcdx\u0301\u0302\u0303"],
+    ["emoji có biến thể U+FE0F", "Tim \u2764\ufe0f sân"],
+    ["keycap 1 + U+FE0F + U+20E3 (2 dấu kết hợp)", "Sân 1\ufe0f\u20e3 hỏng"],
+    ["cặp surrogate đúng 🏸", "Lưới 🏸"],
+    ["abcde + 1 dấu kết hợp (5 chữ hiện)", "abcde\u0301"],
+  ])("%s → hợp lệ", (_name, reason) => {
+    expect(reasonOf({ reason }).ok).toBe(true);
   });
 
   it("trường lạ (status, cancelledBy, cancelledById, userId, totalPrice) bị bỏ", () => {
