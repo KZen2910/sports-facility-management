@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | `/staff` không thuộc 5 màn hình chính |
 | 4 | QA – viết test case | Xong | 2026-11-23; 73 TC, 95a5c89; Q-QA-01..07 chốt (83a989c) |
 | 5 | Backend | Xong | 2026-11-23; BE-1..BE-10, commit fa1e5cb..bce0b83; migration booking_checkin; api 1621/1621 pass; 10/10 mutation đỏ; lịch 6 câu SQL cố định (Prisma không relationJoins) – PM chấp nhận, không N+1 |
-| 6 | Frontend | Đang làm | |
-| 7 | QA – chạy test | Chưa làm | |
+| 6 | Frontend | Xong | 2026-11-23; FE-1..FE-7, commit 7d28579..8732ec5; web lint + typecheck + 1373 test + build pass; check-in thật 375/1280px, axe 0 lỗi |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | Chưa làm | |
 | 9 | Nghiệm thu | Chưa làm | |
 | 10 | Pull Request | Chưa làm | link PR |
