@@ -235,6 +235,21 @@ describe("TC-110 chọn cụm, tuần", () => {
     );
   });
 
+  it("API 404 và không còn cụm nào khác để về → báo lỗi + Thử lại, không skeleton mãi", async () => {
+    serve(venuesOf([venueItem(2, "Cụm ABC")]), () =>
+      json(404, { error: { code: "VENUE_NOT_FOUND", message: "x" } }),
+    );
+    setup("venueId=2&week=2026-11-23");
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Không tìm thấy cụm sân"));
+    expect(await screen.findByText("Không tải được lịch")).toBeTruthy();
+    expect(screen.getByText("Không tìm thấy cụm sân")).toBeTruthy();
+    expect(screen.queryByTestId("calendar-skeleton")).toBeNull();
+    expect(replaceState).not.toHaveBeenCalledWith(null, "", expect.stringContaining("venueId=2"));
+    const before = calendarCalls().length;
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(calendarCalls().length).toBe(before + 1));
+  });
+
   it("Tuần trước / sau; 'Tuần này' theo serverTime (không theo đồng hồ máy)", async () => {
     // Máy chủ: 10/12/2026 (tuần 07/12); lịch đang xem tuần 23/11
     serve(TWO_VENUES, () => json(200, calendarResponse({}, "2026-12-10T05:00:00.000Z")));
