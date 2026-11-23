@@ -1,4 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
+import { type DemoViewer, hidesContactOf, loadDemoViewer } from "../../lib/demoViewer";
+import { demoAccountReadonly } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
 import { vietnamDateString } from "../../utils/time";
@@ -53,6 +55,7 @@ export type AdminBookingsResult = {
 const buildWhere = async (
   query: AdminBookingsQuery,
   now: Date,
+  viewer: DemoViewer,
 ): Promise<{ where: Prisma.BookingWhereInput; range: { from: string; to: string } | null }> => {
   if (query.id !== undefined) return { where: { id: query.id }, range: null };
 
@@ -81,22 +84,31 @@ const buildWhere = async (
   if (query.q !== undefined) {
     // Collation utf8mb4_unicode_ci: không phân biệt hoa thường và phần lớn dấu [Q7, TL-6]
     const { text, phoneDigits } = customerSearch(query.q);
+    const contact: Prisma.UserWhereInput[] = [
+      { email: { contains: text } },
+      ...(phoneDigits === null ? [] : [{ phone: { contains: phoneDigits } }]),
+    ];
+    // Người xem demo (C-1): email / số điện thoại chỉ khớp với tài khoản seed – nếu không, gõ dần
+    // từng ký tự rồi xem đơn nào còn lại là dò ra được liên hệ đã che. Họ tên vẫn khớp mọi khách
+    // (họ tên vốn hiện đủ trong danh sách nên tìm theo tên không lộ thêm gì).
     where.user = {
       OR: [
         { name: { contains: text } },
-        { email: { contains: text } },
-        ...(phoneDigits === null ? [] : [{ phone: { contains: phoneDigits } }]),
+        ...(viewer.isDemo ? [{ id: { in: [...viewer.seedUserIds] }, OR: contact }] : contact),
       ],
     };
   }
   return { where, range };
 };
 
+// `viewerId`: Quản lý đang xem – tài khoản demo thấy liên hệ khách thật đã che (C-1)
 export const listAdminBookings = async (
   query: AdminBookingsQuery,
+  viewerId: number,
   now: Date = new Date(),
 ): Promise<AdminBookingsResult> => {
-  const { where, range } = await buildWhere(query, now);
+  const viewer = await loadDemoViewer(viewerId);
+  const { where, range } = await buildWhere(query, now, viewer);
   const dir = query.sort === "start_desc" ? "desc" : "asc";
   const pageSize = ADMIN_PAGE_SIZE;
   // Bước 4: đếm và lấy trang song song. KHÔNG kẹp trang (BR-04, TL-4): trang vượt → data rỗng.
@@ -112,7 +124,7 @@ export const listAdminBookings = async (
     }),
   ]);
   return {
-    data: rows.map(toAdminBookingItem),
+    data: rows.map((row) => toAdminBookingItem(row, viewer)),
     meta: {
       page: query.page,
       pageSize,
@@ -144,18 +156,31 @@ const loadSeriesCancellable = async (
 
 export const getAdminBooking = async (
   id: number,
+  viewerId: number,
   now: Date = new Date(),
 ): Promise<{ data: AdminBookingDetail; meta: Meta }> => {
   const row = await prisma.booking.findUnique({ where: { id }, select: adminBookingDetailSelect });
   if (!row) throw bookingNotFound();
-  const [names, series] = await Promise.all([
+  const [names, series, viewer] = await Promise.all([
     loadUserNames(personIdsOf(row)),
     row.recurring ? loadSeriesCancellable(row.recurring.id, now) : Promise.resolve(null),
+    loadDemoViewer(viewerId),
   ]);
-  return { data: toAdminBookingDetail(row, names, series, now), meta: metaOf(now) };
+  return { data: toAdminBookingDetail(row, names, series, now, viewer), meta: metaOf(now) };
 };
 
 // ----- POST /api/admin/bookings/:id/cancel (2.5, US-03) -----
+
+// TB-1 (review bảo mật, chủ dự án duyệt 2026-11-23): Quản lý demo chỉ huỷ hộ được đơn / chuỗi của
+// tài khoản seed; người lạ đăng nhập bằng mật khẩu demo công khai không huỷ được đơn của khách thật.
+// Kiểm TRƯỚC câu UPDATE, chỉ khi người huỷ là demo (DEMO_READONLY_EMAILS rỗng → không thêm câu SQL).
+// Chủ của đơn / chuỗi không đổi được nên đọc thường là đủ (không cần khoá). Không tồn tại → bỏ qua,
+// lõi huỷ trả 404 như cũ.
+export const DEMO_CANCEL_MESSAGE = "Tài khoản demo không được huỷ đơn này";
+
+const assertDemoMayCancel = (viewer: DemoViewer, ownerId: number) => {
+  if (hidesContactOf(viewer, ownerId)) throw demoAccountReadonly(DEMO_CANCEL_MESSAGE);
+};
 
 // Người huỷ LUÔN là adminId của phiên (BR-02); `reason` đã chuẩn hoá ở schema.
 export const cancelAsAdmin = async (
@@ -164,8 +189,16 @@ export const cancelAsAdmin = async (
   reason: string,
   now: Date = new Date(),
 ): Promise<{ data: AdminBookingDetail; meta: Meta }> => {
+  const viewer = await loadDemoViewer(adminId);
+  if (viewer.isDemo) {
+    const owner = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { userId: true },
+    });
+    if (owner) assertDemoMayCancel(viewer, owner.userId);
+  }
   await cancelBookingAsAdmin({ bookingId, adminId, reason, now });
-  return getAdminBooking(bookingId, now);
+  return getAdminBooking(bookingId, adminId, now);
 };
 
 // ----- POST /api/admin/recurring-bookings/:id/cancel (2.6, US-04) -----
@@ -175,7 +208,17 @@ export const cancelSeriesAsAdmin = async (
   adminId: number,
   reason: string,
   now: Date = new Date(),
-): Promise<{ data: { recurringId: number; cancelledCount: number }; meta: Meta }> => ({
-  data: await cancelRecurringAsAdmin({ recurringId, adminId, reason, now }),
-  meta: metaOf(now),
-});
+): Promise<{ data: { recurringId: number; cancelledCount: number }; meta: Meta }> => {
+  const viewer = await loadDemoViewer(adminId);
+  if (viewer.isDemo) {
+    const owner = await prisma.recurringBooking.findUnique({
+      where: { id: recurringId },
+      select: { userId: true },
+    });
+    if (owner) assertDemoMayCancel(viewer, owner.userId);
+  }
+  return {
+    data: await cancelRecurringAsAdmin({ recurringId, adminId, reason, now }),
+    meta: metaOf(now),
+  };
+};

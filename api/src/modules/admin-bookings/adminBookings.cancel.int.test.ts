@@ -31,7 +31,8 @@ import { cleanupVenueData, cookieFor } from "../../../test/venueFixtures";
 // admin-bookings POST /api/admin/bookings/:id/cancel (test-cases mục 3) TC-030..TC-039, và bảng
 // quyền chung cho 5 route (mục 6) TC-060, TC-061, TC-063.
 
-// TC-039 (Q18, TL-14): một tài khoản Quản lý nằm trong DEMO_READONLY_EMAILS vẫn huỷ hộ được.
+// TC-039 (Q18, TL-14 – thay một phần bởi TB-1): Quản lý trong DEMO_READONLY_EMAILS không huỷ hộ
+// được đơn / chuỗi của khách thật (không phải tài khoản seed).
 const { DEMO_EMAIL } = vi.hoisted(() => ({
   DEMO_EMAIL: `test-demo-admin-${Math.random().toString(36).slice(2, 10)}@test.local`,
 }));
@@ -343,8 +344,8 @@ describe("TC-038: hạn mức 10 đơn trả lại ngay", () => {
   });
 });
 
-describe("TC-039: Quản lý demo (DEMO_READONLY_EMAILS) vẫn huỷ hộ được", () => {
-  it("guard demo đang bật (PATCH /api/me → 403) nhưng AC, AR → 200", async () => {
+describe("TC-039 (sửa theo TB-1): Quản lý demo (DEMO_READONLY_EMAILS) không huỷ hộ được đơn khách thật", () => {
+  it("guard demo đang bật (PATCH /api/me → 403); AC, AR đơn / chuỗi khách thật → 403, không đổi", async () => {
     const c = await createCustomer({ role: Role.ADMIN, name: "Quản lý Demo" });
     const demo = await prisma.user.update({
       where: { id: c.user.id },
@@ -357,10 +358,20 @@ describe("TC-039: Quản lý demo (DEMO_READONLY_EMAILS) vẫn huỷ hộ đư�
       .send({ name: "Đổi tên", phone: null });
     expect(patch.status).toBe(403);
     expect(patch.body.error.code).toBe("DEMO_ACCOUNT_READONLY");
+    const DEMO_403 = {
+      error: { code: "DEMO_ACCOUNT_READONLY", message: "Tài khoản demo không được huỷ đơn này" },
+    };
     const d = await mkD123(w);
-    expect((await postCancel(cookie, d.id, { reason: REASON })).status).toBe(200);
+    const before = await rowOf(d.id);
+    const ac = await postCancel(cookie, d.id, { reason: REASON });
+    expect(ac.status).toBe(403);
+    expect(ac.body).toEqual(DEMO_403);
+    expect(await rowOf(d.id)).toEqual(before);
     const r12 = await mkR12(w);
-    expect((await postCancelSeries(cookie, r12.series.id, { reason: REASON })).status).toBe(200);
+    const ar = await postCancelSeries(cookie, r12.series.id, { reason: REASON });
+    expect(ar.status).toBe(403);
+    expect(ar.body).toEqual(DEMO_403);
+    // Huỷ đơn / chuỗi của tài khoản seed → 200: adminBookings.demo.int.test.ts (TC-153)
   });
 });
 

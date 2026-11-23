@@ -5,6 +5,7 @@ import { Prisma } from "../src/generated/prisma/client";
 import { BookingStatus, CancelActor, Role, TaskStatus } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
+import { SEED_ACCOUNT_EMAILS } from "../src/lib/seedAccounts";
 import { calcPriceFromRules, toSlot } from "../src/modules/pricing/pricing.calc";
 import { buildOccurrences, seriesShape } from "../src/modules/recurring/recurring.rules";
 import {
@@ -617,6 +618,13 @@ async function main() {
       }),
     ),
   );
+
+  // Bản demo (DEMO_READONLY_EMAILS) chỉ hiện đủ liên hệ và cho huỷ hộ đơn của tài khoản trong
+  // SEED_ACCOUNT_EMAILS (admin-bookings C-1, TB-1): thêm tài khoản seed mới thì thêm vào danh sách đó.
+  const missing = accounts.filter((a) => !SEED_ACCOUNT_EMAILS.includes(a.email));
+  if (missing.length > 0) {
+    throw new Error(`Thiếu trong SEED_ACCOUNT_EMAILS: ${missing.map((a) => a.email).join(", ")}`);
+  }
 
   const [admin, staff, customer, khach2] = accounts;
   if (!admin || !staff || !customer || !khach2) {

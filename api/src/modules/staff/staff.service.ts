@@ -1,6 +1,7 @@
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { viCollator } from "../../lib/courtOrder";
 import { venueNotFound } from "../../lib/errors";
+import { loadDemoViewer } from "../../lib/demoViewer";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
 import { bookingNotFound } from "../bookings/booking.errors";
@@ -130,11 +131,15 @@ export const getStaffSchedule = async (
           orderBy: [{ startAt: "asc" }, { id: "asc" }],
         });
 
-  // 3 – tên người check-in (chỉ khi có)
-  const checkerNames = await loadCheckerNames(rows);
+  // 3 – tên người check-in (chỉ khi có); nhân viên demo → che số điện thoại khách thật
+  // (admin-bookings C-1; không chạy câu nào khi DEMO_READONLY_EMAILS rỗng)
+  const [checkerNames, viewer] = await Promise.all([
+    loadCheckerNames(rows),
+    loadDemoViewer(actor.userId),
+  ]);
 
   // 4 – gom đơn theo sân, lọc, sắp (hàm thuần, không thêm câu SQL)
-  const courts = buildCourts(venue.courts, rows, checkerNames);
+  const courts = buildCourts(venue.courts, rows, checkerNames, viewer);
 
   const grid = gridBounds(venue.openTime, venue.closeTime, rows);
   return {
@@ -178,6 +183,10 @@ export const checkInForStaff = async (
   });
   // Không thể xảy ra (đơn không bị xoá); phòng hờ để không trả 200 rỗng
   if (!row) throw bookingNotFound();
-  const item = toStaffBookingItem(row, await loadCheckerNames([row]));
+  const [names, viewer] = await Promise.all([
+    loadCheckerNames([row]),
+    loadDemoViewer(actor.userId),
+  ]);
+  const item = toStaffBookingItem(row, names, viewer);
   return { data: item, meta: metaOf(now) };
 };

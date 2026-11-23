@@ -1,6 +1,7 @@
 import { Prisma } from "../../generated/prisma/client";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { venueNotFound } from "../../lib/errors";
+import { loadDemoViewer } from "../../lib/demoViewer";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
 import { vietnamDateString } from "../../utils/time";
@@ -44,6 +45,7 @@ export type AdminCalendar = {
 
 export const getAdminCalendar = async (
   { venueId, week }: CalendarQuery,
+  viewerId: number,
   now: Date = new Date(),
 ): Promise<{ data: AdminCalendar; meta: { serverTime: string } }> => {
   // 1 – tuần [00:00 VN Thứ Hai, 00:00 VN Thứ Hai tuần sau) [Q13]; không giới hạn quá khứ / tương lai
@@ -88,8 +90,11 @@ export const getAdminCalendar = async (
           orderBy: [{ startAt: "asc" }, { id: "asc" }],
         });
 
-  // 4 – tên người check-in (chỉ khi có)
-  const checkerNames = await loadUserNames(checkerIdsOf(rows));
+  // 4 – tên người check-in (chỉ khi có); người xem demo → che liên hệ khách thật (C-1)
+  const [checkerNames, viewer] = await Promise.all([
+    loadUserNames(checkerIdsOf(rows)),
+    loadDemoViewer(viewerId),
+  ]);
 
   // 5 – sân đang hoạt động + sân ngừng có đơn trong tuần (BR-10); lưới gộp mọi đơn của tuần
   const grid = gridBounds(venue.openTime, venue.closeTime, rows);
@@ -110,7 +115,7 @@ export const getAdminCalendar = async (
       gridStart: minutesToHhmm(grid.start),
       gridEnd: minutesToHhmm(grid.end),
       summary: { ...summarize(rows), totalAmount: totalAmount.toString() },
-      courts: buildCourts(venue.courts, rows, checkerNames),
+      courts: buildCourts(venue.courts, rows, checkerNames, viewer),
     },
     meta: { serverTime: now.toISOString() },
   };

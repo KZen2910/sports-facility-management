@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { AppError, sessionExpired, unauthorized } from "../../lib/errors";
+import { demoAccountReadonly, sessionExpired, unauthorized } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 
 // Tài khoản demo chỉ đọc (design my-account 2.9, review bảo mật M1). Trên bản demo công khai mọi
@@ -11,8 +11,8 @@ import { prisma } from "../../lib/prisma";
 // hạn đổi mật khẩu, không lộ quy tắc dữ liệu. Danh sách rỗng (không đặt biến) → bỏ qua, không thêm
 // câu SQL nào: hành vi như trước khi có M1.
 
-export const demoAccountReadonly = () =>
-  new AppError(403, "DEMO_ACCOUNT_READONLY", "Tài khoản demo không cho đổi mật khẩu hoặc hồ sơ");
+// demoAccountReadonly nằm ở lib/errors (admin-bookings TB-1 dùng chung); export lại cho nơi gọi cũ.
+export { demoAccountReadonly };
 
 // `emails` đã chuẩn hoá chữ thường (envSchema); email trong DB cũng lưu chữ thường (auth BR-02)
 export const createDemoReadonlyGuard = (emails: readonly string[]): RequestHandler => {

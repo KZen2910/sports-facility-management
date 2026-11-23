@@ -22,13 +22,13 @@ const adminIdOf = (req: Request): number => {
 // GET /api/admin/bookings
 export const list = async (req: Request, res: Response) => {
   const query = req.validated?.query as AdminBookingsQuery;
-  sendJson(res, await service.listAdminBookings(query, new Date()), NO_STORE);
+  sendJson(res, await service.listAdminBookings(query, adminIdOf(req), new Date()), NO_STORE);
 };
 
 // GET /api/admin/bookings/:id
 export const detail = async (req: Request, res: Response) => {
   const { id } = req.validated?.params as IdParam;
-  sendJson(res, await service.getAdminBooking(id, new Date()), NO_STORE);
+  sendJson(res, await service.getAdminBooking(id, adminIdOf(req), new Date()), NO_STORE);
 };
 
 // POST /api/admin/bookings/:id/cancel – body chỉ nhận `reason` (đã chuẩn hoá)
@@ -50,5 +50,5 @@ export const cancelSeries = async (req: Request, res: Response) => {
 // GET /api/admin/calendar
 export const calendar = async (req: Request, res: Response) => {
   const query = req.validated?.query as CalendarQuery;
-  sendJson(res, await getAdminCalendar(query, new Date()), NO_STORE);
+  sendJson(res, await getAdminCalendar(query, adminIdOf(req), new Date()), NO_STORE);
 };

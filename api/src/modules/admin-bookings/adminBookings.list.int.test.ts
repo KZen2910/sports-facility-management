@@ -139,7 +139,7 @@ describe("TC-001, TC-002: mặc định hôm nay → +6, hình dạng item", () 
       venue: { id: w.A.id, slug: w.A.slug, name: w.A.name, isActive: true },
       court: { id: w.A1.id, name: "Sân 1", isActive: true },
       sport: { id: w.pickleball.id, name: w.pickleball.name },
-      customer: { name: "Nguyễn Văn An", phone: "0901234567" },
+      customer: { name: "Nguyễn Văn An", phone: "0901234567", contactMasked: false },
       recurring: null,
     });
     for (const x of all) expect(Object.keys(x).sort()).toEqual(ITEM_KEYS);
@@ -601,6 +601,7 @@ describe("TC-014, TC-015: cụm / sân ngừng, cụm không hợp lệ, SĐT r�
     expect((res.body.data as Item[]).find((i) => i.id === d.id)?.["customer"]).toEqual({
       name: "Khách không số",
       phone: null,
+      contactMasked: false,
     });
   });
 });

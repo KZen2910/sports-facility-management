@@ -37,6 +37,11 @@ export const sessionExpired = () =>
 export const serverBusy = () =>
   new AppError(503, "SERVER_BUSY", "Hệ thống đang bận, vui lòng thử lại");
 
+// Tài khoản demo chỉ đọc (DEMO_READONLY_EMAILS): my-account M1 (đổi hồ sơ / mật khẩu) và
+// admin-bookings TB-1 (Quản lý demo huỷ hộ đơn không phải của tài khoản seed). Cùng mã, câu theo ngữ cảnh.
+export const demoAccountReadonly = (message = "Tài khoản demo không cho đổi mật khẩu hoặc hồ sơ") =>
+  new AppError(403, "DEMO_ACCOUNT_READONLY", message);
+
 // Lỗi 404 dùng chung giữa các module (venues, courts, pricing, browse).
 export const venueNotFound = () => new AppError(404, "VENUE_NOT_FOUND", "Không tìm thấy cụm sân");
 export const courtNotFound = () => new AppError(404, "COURT_NOT_FOUND", "Không tìm thấy sân con");

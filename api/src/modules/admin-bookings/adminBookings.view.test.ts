@@ -160,6 +160,7 @@ const row = (over: Partial<AdminBookingDetailRow> = {}): AdminBookingDetailRow =
     sport: { id: 2, name: "Pickleball" },
     venue: { id: 2, slug: "cum-abc", name: "Cụm ABC", isActive: true },
   },
+  userId: 40,
   user: { name: "Nguyễn Văn An", phone: "0901234567", email: "an@example.com" },
   recurring: null,
   checkedInAt: null,
@@ -187,7 +188,7 @@ describe("TC-084: toAdminBookingItem", () => {
       venue: { id: 2, slug: "cum-abc", name: "Cụm ABC", isActive: true },
       court: { id: 5, name: "Sân 1", isActive: true },
       sport: { id: 2, name: "Pickleball" },
-      customer: { name: "Nguyễn Văn An", phone: "0901234567" },
+      customer: { name: "Nguyễn Văn An", phone: "0901234567", contactMasked: false },
       recurring: null,
     });
     expect(Object.keys(item).sort()).toEqual(ITEM_KEYS);
@@ -231,7 +232,12 @@ describe("TC-084: toAdminBookingDetail", () => {
     const d = toAdminBookingDetail(row(), new Map(), null, NOW);
     expect(Object.keys(d).sort()).toEqual(DETAIL_KEYS);
     expect(d).toMatchObject({
-      customer: { name: "Nguyễn Văn An", phone: "0901234567", email: "an@example.com" },
+      customer: {
+        name: "Nguyễn Văn An",
+        phone: "0901234567",
+        email: "an@example.com",
+        contactMasked: false,
+      },
       checkedInAt: null,
       checkedInBy: null,
       cancelledAt: null,
@@ -311,5 +317,31 @@ describe("TC-084: toAdminBookingDetail", () => {
       cancellableFrom: null,
       cancellableTo: null,
     });
+  });
+});
+
+describe("C-1: che liên hệ khi người xem là tài khoản demo", () => {
+  const demo = (seed: number[]) => ({ isDemo: true, seedUserIds: new Set(seed) });
+  it("khách thật: phone, email che; contactMasked true; họ tên giữ nguyên", () => {
+    expect(toAdminBookingItem(row(), demo([])).customer).toEqual({
+      name: "Nguyễn Văn An",
+      phone: "09******67",
+      contactMasked: true,
+    });
+    expect(toAdminBookingDetail(row(), new Map(), null, NOW, demo([])).customer).toEqual({
+      name: "Nguyễn Văn An",
+      phone: "09******67",
+      email: "a***@example.com",
+      contactMasked: true,
+    });
+  });
+  it("khách là tài khoản seed hoặc người xem không phải demo → đủ, contactMasked false", () => {
+    expect(toAdminBookingDetail(row(), new Map(), null, NOW, demo([40])).customer).toEqual({
+      name: "Nguyễn Văn An",
+      phone: "0901234567",
+      email: "an@example.com",
+      contactMasked: false,
+    });
+    expect(toAdminBookingItem(row()).customer.contactMasked).toBe(false);
   });
 });

@@ -64,7 +64,12 @@ describe("TC-020: đơn đang xác nhận", () => {
       venue: { id: w.A.id, slug: w.A.slug, name: w.A.name, isActive: true },
       court: { id: w.A1.id, name: "Sân 1", isActive: true },
       sport: { id: w.pickleball.id, name: w.pickleball.name },
-      customer: { name: "Nguyễn Văn An", phone: "0901234567", email: w.KA.user.email },
+      customer: {
+        name: "Nguyễn Văn An",
+        phone: "0901234567",
+        email: w.KA.user.email,
+        contactMasked: false,
+      },
       recurring: null,
       checkedInAt: null,
       checkedInBy: null,

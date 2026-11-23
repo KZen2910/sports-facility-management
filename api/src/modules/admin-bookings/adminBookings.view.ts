@@ -1,6 +1,8 @@
 import type { Prisma } from "../../generated/prisma/client";
 import type { BookingStatus, CancelActor } from "../../generated/prisma/enums";
+import { type DemoViewer, NOT_DEMO, hidesContactOf } from "../../lib/demoViewer";
 import { escapeLike } from "../../lib/like";
+import { maskEmail, maskPhone } from "../../lib/maskContact";
 import {
   addDaysToDateString,
   dayOfWeekOfDateString,
@@ -76,9 +78,12 @@ export const customerSearch = (q: string): { text: string; phoneDigits: string |
 
 // ----- Item danh sách (design 2.3) -----
 
-// KHÔNG email (chỉ ở chi tiết, TL-13), userId, passwordHash, tokenVersion, cancelReason, id người.
+// KHÔNG email (chỉ ở chi tiết, TL-13), passwordHash, tokenVersion, cancelReason, id người.
+// `userId` chỉ đọc để biết khách có phải tài khoản seed (che liên hệ với người xem demo – C-1); KHÔNG
+// trả về client.
 export const adminBookingSelect = {
   id: true,
+  userId: true,
   startAt: true,
   endAt: true,
   totalPrice: true,
@@ -112,7 +117,9 @@ export type AdminBookingItem = {
   venue: { id: number; slug: string; name: string; isActive: boolean };
   court: { id: number; name: string; isActive: boolean };
   sport: { id: number; name: string };
-  customer: { name: string; phone: string | null };
+  // contactMasked: true khi người xem là tài khoản demo và khách không phải tài khoản seed (C-1):
+  // phone đã che ("09******12"), web KHÔNG tạo link tel: / mailto:
+  customer: { name: string; phone: string | null; contactMasked: boolean };
   recurring: { id: number; index: number; weeks: number } | null;
 };
 
@@ -125,7 +132,23 @@ const vnTimes = (startAt: Date, endAt: Date) => {
   };
 };
 
-export const toAdminBookingItem = (row: AdminBookingRow): AdminBookingItem => ({
+// Họ tên luôn hiện; số điện thoại che khi hidesContactOf (C-1)
+const customerOf = (
+  row: { userId: number; user: { name: string; phone: string | null } },
+  viewer: DemoViewer,
+): AdminBookingItem["customer"] => {
+  const masked = hidesContactOf(viewer, row.userId);
+  return {
+    name: row.user.name,
+    phone: masked ? maskPhone(row.user.phone) : row.user.phone,
+    contactMasked: masked,
+  };
+};
+
+export const toAdminBookingItem = (
+  row: AdminBookingRow,
+  viewer: DemoViewer = NOT_DEMO,
+): AdminBookingItem => ({
   id: row.id,
   date: vietnamDateString(row.startAt),
   startAt: row.startAt.toISOString(),
@@ -142,7 +165,7 @@ export const toAdminBookingItem = (row: AdminBookingRow): AdminBookingItem => ({
   },
   court: { id: row.court.id, name: row.court.name, isActive: row.court.isActive },
   sport: { id: row.court.sport.id, name: row.court.sport.name },
-  customer: { name: row.user.name, phone: row.user.phone },
+  customer: customerOf(row, viewer),
   recurring: row.recurring
     ? {
         id: row.recurring.id,
@@ -184,7 +207,7 @@ export type AdminBookingDetailRow = Prisma.BookingGetPayload<{
 export type SeriesCancellable = { count: number; minStartAt: Date | null; maxStartAt: Date | null };
 
 export type AdminBookingDetail = Omit<AdminBookingItem, "customer" | "recurring"> & {
-  customer: { name: string; phone: string | null; email: string };
+  customer: { name: string; phone: string | null; email: string; contactMasked: boolean };
   checkedInAt: string | null;
   // Chỉ tên, KHÔNG id tài khoản (như staff T3). Id mồ côi (tài khoản đã xoá) → null (BR-08)
   checkedInBy: { name: string } | null;
@@ -222,12 +245,16 @@ export const toAdminBookingDetail = (
   names: ReadonlyMap<number, string>,
   series: SeriesCancellable | null,
   now: Date,
+  viewer: DemoViewer = NOT_DEMO,
 ): AdminBookingDetail => {
-  const item = toAdminBookingItem(row);
+  const item = toAdminBookingItem(row, viewer);
   const r = row.recurring;
   return {
     ...item,
-    customer: { name: row.user.name, phone: row.user.phone, email: row.user.email },
+    customer: {
+      ...item.customer,
+      email: item.customer.contactMasked ? maskEmail(row.user.email) : row.user.email,
+    },
     checkedInAt: row.checkedInAt ? row.checkedInAt.toISOString() : null,
     checkedInBy: named(row.checkedInById, names),
     cancelledAt: row.cancelledAt ? row.cancelledAt.toISOString() : null,

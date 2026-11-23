@@ -101,7 +101,7 @@ describe("TC-010: thành công (AC-01.1, AC-03.1, BR-04)", () => {
         endTime: "19:30",
         status: "CONFIRMED",
         totalPrice: "270000",
-        customer: { name: "Nguyễn Văn An", phone: "0901234567" },
+        customer: { name: "Nguyễn Văn An", phone: "0901234567", contactMasked: false },
         recurring: null,
         checkIn: { opensAt: "2026-11-19T10:30:00.000Z", closesAt: "2026-11-19T12:30:00.000Z" },
         checkedInAt: null,
@@ -143,7 +143,11 @@ describe("TC-011: không lộ dữ liệu khách (so tập khoá)", () => {
     expect(items).toHaveLength(3);
     for (const item of items) {
       expect(Object.keys(item).sort()).toEqual(ITEM_KEYS);
-      expect(Object.keys(item["customer"] as object).sort()).toEqual(["name", "phone"]);
+      expect(Object.keys(item["customer"] as object).sort()).toEqual([
+        "contactMasked",
+        "name",
+        "phone",
+      ]);
       if (item["recurring"]) {
         expect(Object.keys(item["recurring"] as object).sort()).toEqual(["index", "weeks"]);
       }
@@ -387,7 +391,11 @@ describe("TC-019: SĐT rỗng, người check-in (TL-3, TL-9)", () => {
     const res = await getSchedule(w.NV.cookie, w.A.slug);
     expect(res.status).toBe(200);
     const byId = new Map(allItems(res.body).map((i) => [i.id, i]));
-    expect(byId.get(kp.id)?.["customer"]).toEqual({ name: "Khách không số", phone: null });
+    expect(byId.get(kp.id)?.["customer"]).toEqual({
+      name: "Khách không số",
+      phone: null,
+      contactMasked: false,
+    });
     expect(byId.get(byNv2.id)?.["checkedInAt"]).toBe("2026-11-19T10:52:00.000Z");
     // T3: chỉ tên, không id tài khoản
     expect(byId.get(byNv2.id)?.["checkedInBy"]).toEqual({ name: "Nhân viên QA 2" });
