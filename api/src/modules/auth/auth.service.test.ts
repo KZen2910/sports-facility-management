@@ -94,10 +94,32 @@ describe("register", () => {
 });
 
 describe("login", () => {
-  const stored = async (password = "abcd1234") => ({
+  const stored = async (password = "abcd1234", isActive = true) => ({
     ...publicUser,
     tokenVersion: 2,
+    isActive,
     passwordHash: await bcrypt.hash(password, 4),
+  });
+
+  // people TC-070 (BR-08, Q4, ADR-0012): trạng thái chỉ lộ khi đúng mật khẩu, bcrypt đúng 1 lần
+  it("people TC-070: tài khoản ngừng + đúng mật khẩu → 403 ACCOUNT_DISABLED", async () => {
+    db.user.findUnique.mockResolvedValue(await stored("abcd1234", false));
+    const compare = vi.spyOn(bcrypt, "compare");
+    await expect(login({ email: input.email, password: "abcd1234" })).rejects.toMatchObject({
+      status: 403,
+      code: "ACCOUNT_DISABLED",
+      message: "Tài khoản đã bị ngừng hoạt động. Vui lòng liên hệ quản lý sân",
+    });
+    expect(compare).toHaveBeenCalledTimes(1);
+    compare.mockRestore();
+  });
+
+  it("people TC-070: tài khoản ngừng + sai mật khẩu → 401 câu chung", async () => {
+    db.user.findUnique.mockResolvedValue(await stored("abcd1234", false));
+    await expect(login({ email: input.email, password: "sai12345" })).rejects.toMatchObject({
+      status: 401,
+      code: "INVALID_CREDENTIALS",
+    });
   });
 
   it("đúng mật khẩu → trả user không có passwordHash, tokenVersion tách riêng", async () => {

@@ -38,6 +38,7 @@ type StoredUser = {
   role: Role;
   passwordHash: string;
   tokenVersion: number;
+  isActive: boolean;
 };
 
 let passwordHash = "";
@@ -117,6 +118,7 @@ beforeEach(() => {
     role: Role.CUSTOMER,
     passwordHash,
     tokenVersion: 0,
+    isActive: true,
   });
   users.set(2, {
     ...users.get(1)!,
@@ -159,7 +161,7 @@ beforeEach(() => {
       data,
       select,
     }: {
-      data: Omit<StoredUser, "id" | "tokenVersion">;
+      data: Omit<StoredUser, "id" | "tokenVersion" | "isActive">;
       select: Record<string, boolean>;
     }) => {
       if ([...users.values()].some((u) => u.email === data.email)) {
@@ -169,7 +171,7 @@ beforeEach(() => {
         );
       }
       // token_version có DEFAULT 0 trong DB (ADR-0008)
-      const created: StoredUser = { id: users.size + 1, tokenVersion: 0, ...data };
+      const created: StoredUser = { id: users.size + 1, tokenVersion: 0, isActive: true, ...data };
       users.set(created.id, created);
       return Object.fromEntries(Object.entries(created).filter(([k]) => select[k]));
     },

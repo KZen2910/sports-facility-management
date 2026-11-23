@@ -37,6 +37,15 @@ const sessionSelect = {
 export const invalidCredentials = () =>
   new AppError(401, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng");
 
+// people BR-08, Q4: chỉ báo khi ĐÚNG mật khẩu (sai mật khẩu vẫn câu chung, không lộ trạng thái).
+// loginLimiter (skipSuccessfulRequests) tự đếm 403 là một lần thất bại.
+export const accountDisabled = () =>
+  new AppError(
+    403,
+    "ACCOUNT_DISABLED",
+    "Tài khoản đã bị ngừng hoạt động. Vui lòng liên hệ quản lý sân",
+  );
+
 // Không "kiểm tra email rồi mới tạo" (hai request song song đều thấy chưa có);
 // để unique index users.email chặn và đổi lỗi P2002 thành 409.
 export const register = async (input: RegisterInput): Promise<SessionUser> => {
@@ -62,14 +71,16 @@ export const register = async (input: RegisterInput): Promise<SessionUser> => {
 export const login = async (input: LoginInput): Promise<SessionUser> => {
   const user = await prisma.user.findUnique({
     where: { email: input.email },
-    select: { ...sessionSelect, passwordHash: true },
+    select: { ...sessionSelect, passwordHash: true, isActive: true },
   });
 
   // Luôn chạy bcrypt.compare đúng 1 lần, kể cả khi không có user.
   const matches = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !matches) throw invalidCredentials();
+  // SAU bcrypt: tài khoản ngừng hoạt động chỉ lộ trạng thái cho người biết mật khẩu (ADR-0012)
+  if (!user.isActive) throw accountDisabled();
 
-  const { passwordHash: _passwordHash, tokenVersion, ...publicUser } = user;
+  const { passwordHash: _passwordHash, isActive: _isActive, tokenVersion, ...publicUser } = user;
   return { user: publicUser, tokenVersion };
 };
 
