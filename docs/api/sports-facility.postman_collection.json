@@ -3340,7 +3340,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/admin/bookings",
-            "description": "Mặc định hôm nay → hôm nay + 6 (giờ VN), mọi cụm, mọi trạng thái, sắp giờ bắt đầu tăng dần, 20 đơn / trang. Danh sách chỉ có họ tên + số điện thoại khách (email chỉ ở chi tiết)."
+            "description": "Mặc định hôm nay → hôm nay + 6 (giờ VN), mọi cụm, mọi trạng thái, sắp giờ bắt đầu tăng dần, 20 đơn / trang. Danh sách chỉ có họ tên + số điện thoại khách (email chỉ ở chi tiết). Mỗi item có `customer.contactMasked`: `true` khi người xem là tài khoản demo (DEMO_READONLY_EMAILS) và khách không phải tài khoản seed – SĐT đã che dạng `09******12` (review C-1)."
           },
           "event": [
             {
@@ -3365,7 +3365,17 @@
                   "});",
                   "const first = body.data[0];",
                   "pm.collectionVariables.set('abBookingId', first ? String(first.id) : '');",
-                  "pm.collectionVariables.set('abVenueId', first ? String(first.venue.id) : '');"
+                  "pm.collectionVariables.set('abVenueId', first ? String(first.venue.id) : '');",
+                  "pm.test(\"customer.contactMasked là boolean; liên hệ đã che đúng dạng\", () => {",
+                  "  for (const it of body.data) {",
+                  "    pm.expect(it.customer.contactMasked).to.be.a(\"boolean\");",
+                  "    if (it.customer.contactMasked && it.customer.phone !== null) {",
+                  "      pm.expect(it.customer.phone).to.match(/^.{2}*+.{2}$/);",
+                  "    }",
+                  "  }",
+                  "});",
+                  "const masked = body.data.find((it) => it.customer.contactMasked && it.status !== \"CANCELLED\");",
+                  "pm.collectionVariables.set(\"abMaskedId\", masked ? String(masked.id) : \"\");"
                 ]
               }
             }
@@ -3542,9 +3552,62 @@
                   "pm.test('Có email khách, cancellable, không id người', () => {",
                   "  const d = pm.response.json().data;",
                   "  pm.expect(d.customer.email).to.be.a('string');",
+                  "  pm.expect(d.customer.contactMasked).to.be.a('boolean');",
                   "  pm.expect(d.cancellable).to.eql(true);",
                   "  pm.expect(pm.response.text()).to.not.include('cancelledById');",
                   "  pm.expect(pm.response.text()).to.not.include('checkedInById');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tài khoản demo huỷ đơn khách thật → 403 DEMO_ACCOUNT_READONLY",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abMaskedId}}/cancel",
+            "description": "Chỉ có ý nghĩa khi API bật `DEMO_READONLY_EMAILS` (bản demo công khai) và trong 7 ngày tới có đơn của khách KHÔNG phải tài khoản seed (`contactMasked: true` ở danh sách). Quản lý demo chỉ huỷ hộ được đơn / chuỗi của tài khoản seed (review TB-1) → `403 DEMO_ACCOUNT_READONLY` \"Tài khoản demo không được huỷ đơn này\". Máy dev không đặt biến → không có đơn bị che → request bị bỏ qua. Hai route huỷ hộ có thêm rate limit 30 lần / 15 phút / tài khoản (`429`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Sân 1 hỏng lưới\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abMaskedId')) {",
+                  "  console.log('Bỏ qua: không có đơn bị che liên hệ (API chưa bật DEMO_READONLY_EMAILS hoặc không có khách thật)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('DEMO_ACCOUNT_READONLY, no-store', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('DEMO_ACCOUNT_READONLY');",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
                   "});"
                 ]
               }
@@ -4225,6 +4288,10 @@
     },
     {
       "key": "abRecurringId",
+      "value": ""
+    },
+    {
+      "key": "abMaskedId",
       "value": ""
     }
   ]
