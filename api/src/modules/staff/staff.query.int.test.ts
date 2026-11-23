@@ -64,6 +64,11 @@ afterAll(async () => {
   }
 });
 
+// Kết quả EXPLAIN / danh sách câu SQL chỉ in khi cần soi: DEBUG_SQL=1 npm test
+const debugSql = (...args: unknown[]) => {
+  // eslint-disable-next-line no-console
+  if (process.env["DEBUG_SQL"]) console.log(...args);
+};
 const noBigInt = (_k: string, v: unknown) => (typeof v === "bigint" ? Number(v) : v);
 const norm = (q: string) => q.replace(/\s+/g, " ").trim();
 const table = (name: string) => "(?:`[^`]+`\\.)?`" + name + "`";
@@ -172,8 +177,7 @@ describe("TC-051: check-in là MỘT câu UPDATE theo khoá chính, không JOIN 
     expect(plan).toHaveLength(1);
     expect(plan[0]?.["key"]).toBe("PRIMARY");
     expect(Number(plan[0]?.["rows"])).toBe(1);
-    // eslint-disable-next-line no-console
-    console.log("[TC-051] EXPLAIN UPDATE:", JSON.stringify(plan[0], noBigInt));
+    debugSql("[TC-051] EXPLAIN UPDATE:", JSON.stringify(plan[0], noBigInt));
   });
 
   it("lỗi: SELECT → UPDATE (0 dòng) → SELECT status, start_at, end_at", async () => {
@@ -259,8 +263,7 @@ describe("TC-052: lịch – số câu cố định, không N+1, range trên ind
     expect(bigQ.res.status).toBe(200);
     expect(smallQ.res.status).toBe(200);
     expect(emptyQ.res.status).toBe(200);
-    // eslint-disable-next-line no-console
-    console.log(
+    debugSql(
       "[TC-052] số câu (không tính requireAuth): 3×10 =",
       bigQ.rest.length,
       "; 1×1 =",
@@ -313,8 +316,7 @@ describe("TC-052: lịch – số câu cố định, không N+1, range trên ind
     await prisma.booking.createMany({ data: noise });
     await prisma.$executeRawUnsafe("ANALYZE TABLE bookings");
     const plan = await explain(bookingQ.sql, bookingQ.params);
-    // eslint-disable-next-line no-console
-    console.log("[TC-052] EXPLAIN đơn hôm nay:", JSON.stringify(plan, noBigInt));
+    debugSql("[TC-052] EXPLAIN đơn hôm nay:", JSON.stringify(plan, noBigInt));
     expect(plan[0]?.["type"]).toBe("range");
     expect(plan[0]?.["key"]).toBe("bookings_court_id_start_at_end_at_status_idx");
     expect(bigQ.rest.map((q) => q.sql).join("\n")).not.toMatch(/FOR UPDATE|FOR SHARE/i);
