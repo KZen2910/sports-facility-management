@@ -225,3 +225,52 @@ describe("TC-109 focus khi đóng (Q-QA-06)", () => {
     );
   });
 });
+
+describe("BUG-01 Esc trong hộp huỷ chỉ đóng hộp (TC-127)", () => {
+  const sheetOpen = () => screen.queryByRole("dialog") !== null;
+  const cancelButton = () => screen.getByRole("button", { name: "Huỷ đơn" });
+
+  it("gõ nhanh: bấm 'Huỷ đơn', Tab, Tab, Esc liên tiếp → hộp đóng, bảng còn, focus 'Huỷ đơn'", async () => {
+    serveDetail();
+    setup("123");
+    await screen.findByText("an@example.com");
+    fireEvent.click(cancelButton());
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab" });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab" });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(sheetOpen()).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(cancelButton()));
+
+    // Hộp đã đóng hẳn: Esc tiếp theo đóng bảng như thường
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(sheetOpen()).toBe(false));
+  });
+
+  it("Esc tới trước khi hộp kịp vẽ (bấm và Esc trong cùng một nhịp) → bảng không đóng", async () => {
+    serveDetail();
+    setup("123");
+    await screen.findByText("an@example.com");
+    const button = cancelButton();
+    button.focus();
+    // Không qua act: React chưa vẽ hộp khi Esc tới, lớp trên cùng vẫn là bảng chi tiết
+    button.click();
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(sheetOpen()).toBe(true);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(document.activeElement).toBe(cancelButton());
+  });
+
+  it("hộp huỷ chuỗi: Esc ngay sau khi mở chỉ đóng hộp", async () => {
+    serveDetail();
+    setup("123");
+    await screen.findByText("an@example.com");
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ các buổi còn lại của chuỗi" }));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(sheetOpen()).toBe(true);
+  });
+});

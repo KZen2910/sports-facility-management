@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useIsMutating } from "@tanstack/react-query";
 import { FileQuestion, Repeat } from "lucide-react";
 import { EmailContact, PhoneContact } from "@/components/contact/customer-contact";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -22,7 +23,7 @@ import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
-import { useAdminBooking } from "../api";
+import { ADMIN_CANCEL_MUTATION_KEY, useAdminBooking } from "../api";
 import { DETAIL_LOAD_ERROR_TITLE, isForbidden, isNotFound, readErrorMessage } from "../errors";
 import { historyLines } from "../history";
 import { adminBookingsHref, bookingIdOf } from "../search-params";
@@ -65,8 +66,26 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
   const [seriesOpen, setSeriesOpen] = useState(false);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const seriesButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelling = useIsMutating({ mutationKey: ADMIN_CANCEL_MUTATION_KEY }) > 0;
 
   const booking = query.data?.data ?? null;
+  const series = booking?.recurring ?? null;
+  const cancelShown = cancelOpen && booking !== null;
+  const seriesShown = seriesOpen && series !== null;
+
+  // BUG-01: hộp huỷ nằm cạnh <Sheet> (hai lớp Radix riêng). Gõ phím nhanh, Esc có thể tới lớp của
+  // bảng trước khi bảng nhận ra hộp đã ở trên (bấm "Huỷ đơn" rồi Esc ngay, hoặc trình nghe Esc của
+  // bảng chưa kịp gỡ) → cả hai cùng đóng. Cờ này bật ĐỒNG BỘ khi bấm mở hộp, đồng bộ lại theo state
+  // sau mỗi lần commit (không tắt ngay khi hộp báo đóng, để Esc đang xử lý vẫn thấy hộp còn mở).
+  const dialogOpenRef = useRef(false);
+  useEffect(() => {
+    dialogOpenRef.current = cancelShown || seriesShown;
+  });
+  const openDialog = (which: "cancel" | "series") => {
+    dialogOpenRef.current = true;
+    if (which === "cancel") setCancelOpen(true);
+    else setSeriesOpen(true);
+  };
 
   // Sau khi hộp đóng: về nút đã mở hộp; nút biến mất (đơn vừa huỷ) → khung bảng chi tiết
   const returnFocus = (event: Event, opener: HTMLButtonElement | null) => {
@@ -95,17 +114,29 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
   })();
 
   const showCancel = booking?.cancellable === true;
-  const series = booking?.recurring ?? null;
   const showSeries = series !== null && series.cancellableCount > 0;
 
   return (
     <>
-      <Sheet open={bookingParam !== null} onOpenChange={(next) => !next && onClose()}>
+      <Sheet
+        open={bookingParam !== null}
+        // Hộp huỷ đang mở / đang mở ra: bảng không đóng theo bất kỳ đường nào (Esc, bấm ngoài)
+        onOpenChange={(next) => !next && !dialogOpenRef.current && onClose()}
+      >
         <SheetContent
           id={DETAIL_SHEET_ID}
           tabIndex={-1}
           side={wide ? "right" : "bottom"}
           className="max-h-[85dvh] overflow-y-auto focus-visible:outline-none data-[side=right]:max-h-none data-[side=right]:sm:max-w-md"
+          onEscapeKeyDown={(event) => {
+            // Esc tới lớp của bảng trong lúc hộp mở: Radix đánh dấu sự kiện nên lớp của hộp sẽ bỏ
+            // qua – tự đóng hộp ở đây (trừ khi đang gửi, như ConfirmDialog), bảng giữ nguyên.
+            if (!dialogOpenRef.current) return;
+            event.preventDefault();
+            if (cancelling) return;
+            setCancelOpen(false);
+            setSeriesOpen(false);
+          }}
           onCloseAutoFocus={(event) => {
             const opener =
               id === null ? null : document.querySelector<HTMLElement>(`[data-booking-id="${id}"]`);
@@ -135,7 +166,7 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
                   type="button"
                   variant="destructiveSolid"
                   className={TOUCH_TARGET}
-                  onClick={() => setCancelOpen(true)}
+                  onClick={() => openDialog("cancel")}
                 >
                   Huỷ đơn
                 </Button>
@@ -146,7 +177,7 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
                   type="button"
                   variant="outline"
                   className={`${TOUCH_TARGET} border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive`}
-                  onClick={() => setSeriesOpen(true)}
+                  onClick={() => openDialog("series")}
                 >
                   Huỷ các buổi còn lại của chuỗi
                 </Button>
@@ -157,13 +188,13 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
       </Sheet>
       <CancelBookingDialog
         booking={booking}
-        open={cancelOpen && booking !== null}
+        open={cancelShown}
         onOpenChange={setCancelOpen}
         onCloseAutoFocus={(event) => returnFocus(event, cancelButtonRef.current)}
       />
       <CancelSeriesDialog
         series={series}
-        open={seriesOpen && series !== null}
+        open={seriesShown}
         onOpenChange={setSeriesOpen}
         onCloseAutoFocus={(event) => returnFocus(event, seriesButtonRef.current)}
       />

@@ -57,6 +57,9 @@ export function CancelReasonDialog({
   const reasonId = `${id}-reason`;
   const [banner, setBanner] = useState<string | null>(null);
   const lockRef = useRef(false);
+  // Hộp có thể bị đóng từ ngoài (bảng chi tiết chặn Esc lọt xuống, BUG-01): bỏ câu báo cũ để lần mở
+  // sau không hiện lại (điều chỉnh state trong lúc render, không cần effect).
+  if (!open && banner !== null) setBanner(null);
 
   const form = useForm<CancelReasonFormValues>({
     resolver: zodResolver(cancelReasonFormSchema),

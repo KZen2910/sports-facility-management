@@ -105,9 +105,13 @@ export const cancelAdminSeries = ({ id, reason }: CancelVariables) =>
     json: { reason },
   });
 
+/** Khoá chung của 2 mutation huỷ: bảng chi tiết biết đang gửi (useIsMutating) để Esc không đóng hộp. */
+export const ADMIN_CANCEL_MUTATION_KEY = [...ADMIN_BOOKINGS_KEY, "cancel"] as const;
+
 function useCancelMutation<T>(mutationFn: (v: CancelVariables) => Promise<T>) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ADMIN_CANCEL_MUTATION_KEY,
     mutationFn,
     onSuccess: () => {
       void refreshAfterCancel(queryClient);
