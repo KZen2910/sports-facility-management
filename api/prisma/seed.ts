@@ -396,7 +396,15 @@ async function planSoonBooking(
 //   Sắp tới: ngày mai 18:00 (CONFIRMED), +3 ngày 19:00 (PENDING, huỷ được), đơn trong 24 giờ tới
 //   Đã qua: 12 đơn (2 trang), 1 đơn CHECKED_IN
 //   Đã huỷ: +5 ngày 18:00, cancelled_at = lúc seed − 1 giờ, cancelled_by = CUSTOMER
-async function seedCustomerBookings(userId: number, courtIds: Record<string, number>) {
+//   Quản lý huỷ hộ (admin-bookings mục 3, Q4): +6 ngày 18:00 (tương lai – "Đơn của tôi" hiện "Sân đã
+//   huỷ đơn này: Sân bảo trì lưới") và −3 ngày 19:00 (đã qua); cancelled_by = ADMIN, cancelled_by_id =
+//   admin@demo.local, cancel_reason = SEED_ADMIN_CANCEL_REASON
+const SEED_ADMIN_CANCEL_REASON = "Sân bảo trì lưới";
+async function seedCustomerBookings(
+  userId: number,
+  adminId: number,
+  courtIds: Record<string, number>,
+) {
   const now = new Date();
   await prisma.booking.deleteMany({ where: { userId, tasks: { none: {} } } });
 
@@ -419,6 +427,7 @@ async function seedCustomerBookings(userId: number, courtIds: Record<string, num
     endAt: Date;
     status: BookingStatus;
     cancelledAt?: Date;
+    cancelledBy?: CancelActor; // mặc định CUSTOMER khi có cancelledAt
   };
   const plans: Plan[] = [
     {
@@ -442,6 +451,24 @@ async function seedCustomerBookings(userId: number, courtIds: Record<string, num
       endAt: vnTime(5, 19),
       status: BookingStatus.CANCELLED,
       cancelledAt: new Date(now.getTime() - 60 * 60_000),
+    },
+    {
+      label: "+6 ngày 18:00 (Quản lý huỷ hộ)",
+      courtId: pickleball1,
+      startAt: vnTime(6, 18),
+      endAt: vnTime(6, 19, 30),
+      status: BookingStatus.CANCELLED,
+      cancelledAt: new Date(now.getTime() - 2 * 60 * 60_000),
+      cancelledBy: CancelActor.ADMIN,
+    },
+    {
+      label: "-3 ngày 19:00 (Quản lý huỷ hộ, đã qua)",
+      courtId: pickleball1,
+      startAt: vnTime(-3, 19),
+      endAt: vnTime(-3, 20),
+      status: BookingStatus.CANCELLED,
+      cancelledAt: vnTime(-3, 10),
+      cancelledBy: CancelActor.ADMIN,
     },
   ];
   // 12 đơn đã qua (07:00–08:00 của 12 ngày trước), đơn mới nhất là CHECKED_IN
@@ -473,7 +500,10 @@ async function seedCustomerBookings(userId: number, courtIds: Record<string, num
       status: p.status,
       totalPrice,
       cancelledAt: p.cancelledAt ?? null,
-      cancelledBy: p.cancelledAt ? CancelActor.CUSTOMER : null,
+      cancelledBy: p.cancelledAt ? (p.cancelledBy ?? CancelActor.CUSTOMER) : null,
+      // Khách tự huỷ: không lý do, không người huỷ (admin-bookings TL-8)
+      cancelReason: p.cancelledBy === CancelActor.ADMIN ? SEED_ADMIN_CANCEL_REASON : null,
+      cancelledById: p.cancelledBy === CancelActor.ADMIN ? adminId : null,
     });
   }
   const soon = await planSoonBooking(userId, now, [
@@ -806,7 +836,7 @@ async function main() {
   });
 
   // 4. Đơn mẫu của customer@demo.local (làm mới mỗi lần seed), kèm 1 chuỗi định kỳ 4 tuần
-  await seedCustomerBookings(customer.id, courtIds);
+  await seedCustomerBookings(customer.id, admin.id, courtIds);
   await seedCustomerRecurring(customer.id, courtIds);
 
   // 4b. Đơn của khach2 cho lưới giờ trống và lịch nhân viên hôm nay (làm mới mỗi lần seed)
@@ -853,10 +883,10 @@ async function main() {
     "  staff@demo.local    – Nhân viên (Ánh Dương, Sao Mai, Đêm Xanh; lịch hôm nay theo giờ chạy seed)",
   );
   console.log(
-    "  customer@demo.local – Khách hàng (mọi đơn + 1 chuỗi định kỳ 4 tuần làm mới theo giờ chạy seed)",
+    "  customer@demo.local – Khách hàng (mọi đơn, 2 đơn Quản lý huỷ hộ, 1 chuỗi định kỳ 4 tuần; làm mới theo giờ chạy seed)",
   );
   console.log(
-    "  khach2@demo.local   – Khách hàng (đơn mẫu cho lưới giờ trống và lịch nhân viên hôm nay)",
+    "  khach2@demo.local   – Khách hàng (đơn mẫu cho lưới giờ trống, lịch nhân viên hôm nay; chuỗi 4 tuần còn buổi tương lai để thử huỷ chuỗi)",
   );
 }
 
