@@ -44,6 +44,7 @@ export const listResponse = (
     from: "2026-11-23",
     to: "2026-11-29",
     sort: "start_asc",
+    customer: null,
     serverTime: SERVER_TIME,
     ...meta,
   },
