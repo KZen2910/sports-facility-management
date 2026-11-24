@@ -128,3 +128,13 @@
     @apply font-sans;
   }
 }
+
+/*
+ * Toast richColors (sonner) ở giao diện sáng: chữ xanh / đỏ mặc định trên nền nhạt chỉ đạt ~4.25:1
+ * (axe color-contrast, people FE-9). Chữ đậm hơn để đạt AA 4.5:1. `html` tăng độ ưu tiên vì CSS của
+ * sonner được chèn sau globals.css.
+ */
+html [data-sonner-toaster][data-sonner-theme="light"] {
+  --success-text: #006b24;
+  --error-text: #b00000;
+}
