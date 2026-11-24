@@ -132,3 +132,18 @@ describe("TC-101 adminBookingsHref", () => {
     expect(activeFilterCount(parse("from=2026-11-23&to=2026-11-29&venueId=2&q=An"))).toBe(3);
   });
 });
+
+describe("people TC-141 customerId", () => {
+  it("12 giữ (bỏ khoảng ngày); abc / 0 bị bỏ; kết hợp recurringId", () => {
+    expect(parse("customerId=12&from=2026-11-23&to=2026-11-29")).toEqual({
+      sort: "start_asc",
+      page: 1,
+      customerId: 12,
+    });
+    expect(parse("customerId=abc")).toEqual({ sort: "start_asc", page: 1 });
+    expect(parse("customerId=0")).toEqual({ sort: "start_asc", page: 1 });
+    expect(adminBookingsHref(parse("customerId=12&recurringId=5&sort=start_desc"))).toBe(
+      "/admin/bookings?recurringId=5&customerId=12&sort=start_desc",
+    );
+  });
+});
