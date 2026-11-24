@@ -357,6 +357,25 @@ Không màn hình nào thuộc 5 màn hình chính → không Figma. Trang riên
 - `/admin/bookings`: `search-params.ts` đọc / ghi `customerId`; có `customerId` → ẩn ô ngày như `recurringId`; chip lấy tên từ `meta.customer`.
 - `/login`: `features/auth` thêm câu `ACCOUNT_DISABLED`.
 
+### 4.4 Khác thiết kế – frontend (2026-11-24)
+
+Không có Figma; dựng bằng shadcn/ui theo 4.1–4.3. Chỗ làm khác / bổ sung:
+
+| # | Thiết kế | Đã làm | Lý do |
+| --- | --- | --- | --- |
+| FE-D1 | 4.2: invalidate `['admin','bookings']` sau khi ngừng khách | Invalidate `['admin','customers']`, `['admin','customer',id]` và gọi `refreshAfterCancel` (key thật `['admin-bookings']` + lịch nhân viên + lưới giờ trống công khai) | Key của admin-bookings là `['admin-bookings']`; đơn vừa huỷ cũng đổi lịch nhân viên và giờ trống |
+| FE-D2 | AC-07.6: lý do < 5 ký tự → "Lý do cần ít nhất 5 ký tự" | Câu "Lý do huỷ cần từ 5 đến 300 ký tự" | Cùng câu API (`reasonSchema`), test parity TC-132 |
+| FE-D3 | 4.2 / TL-9: 403 `DEMO_ACCOUNT_READONLY` → toast | Lỗi trong hộp (FormAlert), hộp mở, dữ liệu đã nhập giữ nguyên – áp cho 400 / 403 demo / 404, 422 cụm / 429 / 5xx / mạng. 404 nhân viên / khách và 409 → đóng hộp + toast + tải lại | Như hộp huỷ hộ admin-bookings; người dùng không mất dữ liệu form |
+| FE-D4 | 4.2 không ghi | `/admin/bookings`: có `customerId` thì web bỏ `from` / `to` ngay khi đọc URL, ẩn hai ô ngày, chip có nút "Bỏ lọc khách" (về trang 1, hiện lại ô ngày) | Một nguồn trạng thái với API (meta.from / to = null) |
+| FE-D5 | TC-157: Esc sheet mở từ link → focus `h1` | Focus về thẻ / nút "Xem" của khách đó nếu có trên trang hiện tại, không thì `h1` | Cùng cách bảng chi tiết đơn của admin-bookings |
+| FE-D6 | 4.1 hộp "Mật khẩu tạm" | Bấm ra ngoài **không** đóng hộp (chỉ "Tôi đã lưu mật khẩu" / Esc); sau khi đóng focus về nút "Thêm nhân viên" hoặc nút thao tác của dòng | Tránh mất mật khẩu vì lỡ tay |
+| FE-D7 | 4.1 bộ lọc | Ô tìm, trạng thái, cụm áp dụng bằng nút "Áp dụng" (form, React Hook Form + Zod); "Sắp xếp" của trang khách áp ngay khi đổi | Ô tìm cần kiểm ≥ 2 ký tự trước khi ghi URL |
+| FE-D8 | Ngoài phạm vi | Sửa dùng chung: `FormAlert` chữ `red-800` (trước 4:1); toast `richColors` giao diện sáng chữ xanh / đỏ đậm hơn (`globals.css`, trước 4.25:1) | axe `color-contrast` serious khi thử 375 / 1280 |
+| FE-D9 | test-cases: MSW, 10 file component | Mock `fetch` (`vi.stubGlobal`) như các module trước (dự án chưa cài MSW); test gộp vào `staff-page.test.tsx`, `customers-page.test.tsx` + `errors`, `search-params`, `people.parity` | Cùng mẫu test hiện có |
+| FE-D10 | 4.1 menu thao tác | `DropdownMenu modal={false}`; mục menu cao 44px trên điện thoại; trả focus về nút thao tác bằng `data-staff-id` | Mở hộp thoại từ menu không kẹt `pointer-events` |
+
+Kết quả: `npm run lint` sạch, `npm run typecheck` sạch, `npm test` 99 file / 1735 test pass, `npm run build` OK. Thử thật Chrome 375 × 812 và 1280 × 800 (`next start` :5500 + API :6900, playwright-core + axe-core): 153 / 153 kiểm tra pass – quyền khu vực, 4 trạng thái, tạo → đăng nhập bằng mật khẩu tạm → gán cụm → đặt lại → ngừng (đăng nhập báo `ACCOUNT_DISABLED`) → mở lại, ngừng khách kèm huỷ 2 đơn, "Xem tất cả đơn" + chip, múi giờ New York, không cuộn ngang, vùng chạm ≥ 44px, axe 0 critical / serious (kể cả khi hộp / sheet mở).
+
 ## 5. Rủi ro và cách xử lý
 
 | Rủi ro | Cách xử lý |
@@ -396,15 +415,15 @@ Không màn hình nào thuộc 5 màn hình chính → không Figma. Trang riên
 - [x] BE-15 Postman: thư mục "Admin – Nhân viên, khách hàng" (danh sách, tạo, gán cụm, đặt lại mật khẩu, ngừng / mở lại, danh sách / chi tiết khách, ngừng kèm huỷ, `bookings?customerId`), biến `peopleStaffId`, `peopleCustomerId`.
 
 ### Frontend
-- [ ] FE-1 `lib/validation/people.ts` + parity test; `features/people/types.ts`, `api.ts`, `errors.ts` (+ test).
-- [ ] FE-2 `search-params.ts` cho hai trang (+ test đọc mềm, đổi lọc về trang 1).
-- [ ] FE-3 `/admin/staff`: page Server + danh sách (thẻ / bảng), bộ lọc, phân trang, 4 trạng thái; menu nav bỏ "Sắp có".
-- [ ] FE-4 Hộp "Thêm nhân viên" + hộp "Mật khẩu tạm" (sao chép, một lần, `reset()` khi đóng) + test không còn mật khẩu sau khi đóng.
-- [ ] FE-5 Hộp "Gán cụm sân", đặt lại mật khẩu, ngừng / mở lại nhân viên + test lỗi 409 / 403 demo / 422.
-- [ ] FE-6 `/admin/customers`: danh sách, sắp, 4 trạng thái, sheet chi tiết theo `?customerId`.
-- [ ] FE-7 Ngừng khách (checkbox huỷ + lý do), mở lại + test.
-- [ ] FE-8 `/admin/bookings` đọc `customerId` (chip, ẩn ngày) + `/login` câu `ACCOUNT_DISABLED`.
-- [ ] FE-9 Kiểm 375 px, bàn phím (`Esc`, focus về nút mở), `aria-label`; `npm run lint`, `npm run build`.
+- [x] FE-1 `lib/validation/people.ts` + parity test; `features/people/types.ts`, `api.ts`, `errors.ts` (+ test).
+- [x] FE-2 `search-params.ts` cho hai trang (+ test đọc mềm, đổi lọc về trang 1).
+- [x] FE-3 `/admin/staff`: page Server + danh sách (thẻ / bảng), bộ lọc, phân trang, 4 trạng thái; menu nav bỏ "Sắp có".
+- [x] FE-4 Hộp "Thêm nhân viên" + hộp "Mật khẩu tạm" (sao chép, một lần, `reset()` khi đóng) + test không còn mật khẩu sau khi đóng.
+- [x] FE-5 Hộp "Gán cụm sân", đặt lại mật khẩu, ngừng / mở lại nhân viên + test lỗi 409 / 403 demo / 422.
+- [x] FE-6 `/admin/customers`: danh sách, sắp, 4 trạng thái, sheet chi tiết theo `?customerId`.
+- [x] FE-7 Ngừng khách (checkbox huỷ + lý do), mở lại + test.
+- [x] FE-8 `/admin/bookings` đọc `customerId` (chip, ẩn ngày) + `/login` câu `ACCOUNT_DISABLED`.
+- [x] FE-9 Kiểm 375 px, bàn phím (`Esc`, focus về nút mở), `aria-label`; `npm run lint`, `npm run build`.
 
 ## 7. Quyết định kiến trúc
 
