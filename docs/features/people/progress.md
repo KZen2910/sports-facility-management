@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không có màn hình chính |
 | 4 | QA – viết test case | Xong | 138 TC (b6b084a + cập nhật); Q-QA-01..07 chốt 2026-11-24 (Q-QA-06 phương án b) |
 | 5 | Backend | Xong (2026-11-24) | BE-1..BE-15; lint + typecheck sạch, `npm test` 109 file / 2158 test pass; mutation 27/27 bị bắt; seed chạy 2 lần OK; chỗ khác design: design.md mục 10 |
-| 6 | Frontend | | |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong | 2026-11-24; FE-1..FE-9, commit a44c1b4..229c158; web 1735 test + build pass; thử thật 375/1280px 153/153, axe 0 lỗi critical/serious |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
