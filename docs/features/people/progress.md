@@ -17,7 +17,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong (2026-11-24) | BE-1..BE-15; lint + typecheck sạch, `npm test` 109 file / 2158 test pass; mutation 27/27 bị bắt; seed chạy 2 lần OK; chỗ khác design: design.md mục 10 |
 | 6 | Frontend | Xong | 2026-11-24; FE-1..FE-9, commit a44c1b4..229c158; web 1735 test + build pass; thử thật 375/1280px 153/153, axe 0 lỗi critical/serious |
 | 7 | QA – chạy test | Xong (vòng 1) | 2026-11-24; 134/138 Pass, BUG-01 (Postman, Thấp) (4a63092); api 2162, web 1735 + build; TC-123, TC-162 thủ công |
-| 8 | Review code + bảo mật | Chờ chủ dự án quyết H-1 | Code: Đồng ý (4 Nên sửa); bảo mật: H-1 Cao (staff2 chưa là tài khoản demo), L-1..L-4 |
+| 8 | Review code + bảo mật | Đang sửa | Code: Đồng ý (4 Nên sửa); bảo mật: H-1 Cao (staff2 chưa là tài khoản demo), L-1..L-4 |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
@@ -38,3 +38,11 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **Thời gian:**
 - **Đã xong:**
 - **Còn lại:**
+
+## Quyết định sau review (2026-11-24)
+- Chủ dự án đồng ý sửa theo đề xuất PM:
+  - H-1 (Cao): khi bật chế độ demo (`DEMO_READONLY_EMAILS` khác rỗng), mọi tài khoản seed vai trò STAFF/ADMIN tự được coi là tài khoản demo. Thêm `staff2@` vào checklist deploy và README. Thêm test chặn seed tạo STAFF/ADMIN nằm ngoài danh sách.
+  - L-1: thêm giới hạn đăng nhập sai 5 lần / 15 phút / email, bên cạnh giới hạn theo IP.
+  - L-4: seed xoá đơn / chuỗi lạ của `staff2@`, làm giống `khach-ngung@`.
+  - L-2 (mật khẩu tạm bắt đổi / hết hạn) để bản 2. L-3 chấp nhận.
+- Code review: Đồng ý. Sẽ sửa Nên sửa 1–4 và các gợi ý nhỏ. QA BUG-01 (Postman `no-store`) sửa luôn.
