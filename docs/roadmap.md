@@ -18,7 +18,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 7 | Đặt sân định kỳ hằng tuần | Chức năng | `recurring-booking` | 5 | Không | Xong (PR #35) |
 | 8 | Lịch sân hôm nay, check-in (nhân viên) | Chức năng | `staff-schedule` | 5 | Không | Xong (PR #39) |
 | 9 | Admin quản lý đơn, lịch tổng | Chức năng | `admin-bookings` | 5 | Không | Xong (PR #40) |
-| 10 | Admin quản lý nhân viên, khách hàng | Chức năng | `people` | 1 | Không | Chưa làm |
+| 10 | Admin quản lý nhân viên, khách hàng | Chức năng | `people` | 1 | Không | Xong (PR #41) |
 | 11 | Bảng Kanban công việc | Chức năng | `tasks` | 10 | Kanban | Chưa làm |
 | 12 | Email xác nhận đặt sân | Chức năng | `email` | 5 | Không | Chưa làm |
 | 13 | Trang tổng quan admin | Chức năng | `admin-dashboard` | 5 | Tổng quan admin | Chưa làm |

@@ -12,4 +12,5 @@ Mỗi chức năng một thư mục `<slug>/` gồm `requirements.md`, `design.m
 | `my-account` | Đơn của tôi, huỷ đơn trước 24 giờ, hồ sơ, đổi mật khẩu (token_version) | Đã merge | [#31](https://github.com/KZen2910/sports-facility-management/pull/31) |
 | `recurring-booking` | Đặt sân định kỳ hằng tuần: tất cả hoặc không, giới hạn chuỗi, huỷ cả chuỗi | Đã merge | [#35](https://github.com/KZen2910/sports-facility-management/pull/35) |
 | `staff-schedule` | Nhân viên: lịch sân hôm nay theo cụm, check-in khách (UPDATE có điều kiện) | Đã merge | [#39](https://github.com/KZen2910/sports-facility-management/pull/39) |
-| `admin-bookings` | Admin: danh sách đơn có lọc, huỷ hộ đơn / chuỗi kèm lý do, lịch tuần; che liên hệ với tài khoản demo | Chờ merge | [#40](https://github.com/KZen2910/sports-facility-management/pull/40) |
+| `admin-bookings` | Admin: danh sách đơn có lọc, huỷ hộ đơn / chuỗi kèm lý do, lịch tuần; che liên hệ với tài khoản demo | Đã merge | [#40](https://github.com/KZen2910/sports-facility-management/pull/40) |
+| `people` | Admin: nhân viên (tạo, mật khẩu tạm, gán cụm, ngừng), khách hàng (số liệu, ngừng kèm huỷ đơn); chặn tài khoản ngừng (ADR-0012) | Chờ merge | [#41](https://github.com/KZen2910/sports-facility-management/pull/41) |
