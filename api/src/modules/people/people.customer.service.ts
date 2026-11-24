@@ -3,6 +3,7 @@ import { Role } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import type { DemoViewer } from "../../lib/demoViewer";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
+import { isTrue, rawUtcDate } from "../../lib/rawSql";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
 import {
@@ -39,6 +40,8 @@ import {
 // `q` cùng quy tắc với danh sách nhân viên / admin-bookings: họ tên LIKE, email LIKE, SĐT đã chuẩn
 // hoá LIKE; % _ \ đã thoát (escapeLike, ký tự thoát mặc định \). Người xem demo: email / SĐT chỉ khớp
 // tài khoản seed (C-1).
+// CÙNG quy tắc ở 3 chỗ: đây (SQL thô), people.view.ts userSearchWhere và adminBookings.service.ts
+// buildWhere (Prisma where). Sửa một chỗ thì sửa cả ba; test chung: people.demoSearch.int.test.ts.
 export const customerFilterSql = (query: CustomerListQuery, viewer: DemoViewer): Prisma.Sql => {
   const parts: Prisma.Sql[] = [Prisma.sql`u.role = 'CUSTOMER'`];
   if (query.status !== undefined) {
@@ -75,7 +78,7 @@ const toRow = (r: RawCustomer): CustomerRow => ({
   name: r.name,
   email: r.email,
   phone: r.phone,
-  isActive: Number(r.isActive) === 1,
+  isActive: isTrue(r.isActive),
   createdAt: r.createdAt,
 });
 
@@ -109,12 +112,6 @@ type RawStats = {
   lastPlayed: Date | string | null;
 };
 
-const toDate = (v: Date | string | null): Date | null => {
-  if (v === null) return null;
-  if (v instanceof Date) return v;
-  return new Date(`${v.replace(" ", "T")}Z`);
-};
-
 // Câu số liệu (2.9 câu 3, Q-QA-06): MỘT câu cho mọi khách trên trang, range trên
 // bookings_user_id_start_at_idx. lastPlayed chỉ tính đơn CHECKED_IN có start_at ≤ now.
 export const loadStats = async (
@@ -136,7 +133,7 @@ export const loadStats = async (
         booked: Number(r.booked ?? 0),
         upcoming: Number(r.upcoming ?? 0),
         cancelled: Number(r.cancelled ?? 0),
-        lastPlayed: toDate(r.lastPlayed),
+        lastPlayed: rawUtcDate(r.lastPlayed),
       },
     ]),
   );

@@ -55,7 +55,8 @@ export type AdminBookingsResult = {
   };
 };
 
-// Một câu theo khoá chính, chỉ khi có customerId (và không bị `id` lấn – id thắng mọi bộ lọc)
+// Một câu theo khoá chính, chỉ khi có customerId. Vẫn chạy khi có cả `id` (id thắng mọi bộ lọc đơn
+// nhưng chip "Khách: …" của web vẫn cần tên khách đang lọc); không phải khách hàng → null (TL-8).
 const loadFilterCustomer = async (
   query: AdminBookingsQuery,
 ): Promise<{ id: number; name: string } | null> => {
@@ -114,6 +115,9 @@ const buildWhere = async (
     // Người xem demo (C-1): email / số điện thoại chỉ khớp với tài khoản seed – nếu không, gõ dần
     // từng ký tự rồi xem đơn nào còn lại là dò ra được liên hệ đã che. Họ tên vẫn khớp mọi khách
     // (họ tên vốn hiện đủ trong danh sách nên tìm theo tên không lộ thêm gì).
+    // CÙNG quy tắc ở 3 chỗ: đây, people.view.ts userSearchWhere (nhân viên), people.customer.service.ts
+    // customerFilterSql (khách, SQL thô). Sửa một chỗ thì sửa cả ba; test chung:
+    // people/people.demoSearch.int.test.ts.
     where.user = {
       OR: [
         { name: { contains: text } },

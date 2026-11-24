@@ -4,6 +4,7 @@ import { Role } from "../../generated/prisma/enums";
 import { venueNotFound } from "../../lib/errors";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { isUniqueViolation } from "../../lib/prismaErrors";
+import { isTrue } from "../../lib/rawSql";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
 import { BCRYPT_ROUNDS } from "../auth/auth.service";
@@ -77,7 +78,7 @@ const lockVenues = async (tx: Tx, ids: number[]) => {
     SELECT id, is_active AS isActive FROM venues WHERE id IN (${Prisma.join(ids)})
     ORDER BY id FOR SHARE`;
   if (rows.length !== ids.length) throw venueNotFound();
-  return new Map(rows.map((r) => [Number(r.id), Number(r.isActive) === 1]));
+  return new Map(rows.map((r) => [Number(r.id), isTrue(r.isActive)]));
 };
 
 // ----- POST /api/admin/staff (2.4) -----

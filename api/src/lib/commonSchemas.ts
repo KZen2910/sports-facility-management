@@ -89,3 +89,48 @@ export const courtIdParamSchema = z.object({ id: positiveIntId });
 export type IdParam = z.infer<typeof idParamSchema>;
 export type StatusInput = z.infer<typeof statusSchema>;
 export type CourtIdParam = z.infer<typeof courtIdParamSchema>;
+
+// Lý do huỷ (admin-bookings BR-06, people ngừng kèm huỷ – Q-QA-04, BUG-02, review T-3). Thứ tự kiểm (mỗi bước dừng ở lỗi đầu tiên):
+//   1. normalizeReason, rồi 5..300 theo `.length` (đơn vị UTF-16) → REASON_MESSAGE.
+//   2. Ký tự không hợp lệ → "Lý do huỷ chứa ký tự không hợp lệ":
+//      - \p{C} = Cc (điều khiển, NUL), Cf (ZWSP, RLO, U+00AD), Cs (nửa cặp surrogate lẻ – MySQL lưu
+//        thành U+FFFD, khác chuỗi đã kiểm), Co (vùng dùng riêng), Cn (chưa gán / noncharacter U+FFFF);
+//      - từ 4 dấu kết hợp (\p{M}) liên tiếp trở lên: chữ "Zalgo" tràn dòng. Sau NFC tiếng Việt không
+//        còn dấu kết hợp; emoji có tối đa 2 (biến thể U+FE0F + keycap U+20E3) nên 4 là an toàn.
+//   3. Ít nhất 5 đơn vị UTF-16 KHÔNG phải dấu kết hợp → REASON_MESSAGE: "abcd" + 1 dấu (.length 5)
+//      chỉ hiện 4 chữ nên không đủ. Mức tối đa 300 vẫn đếm cả dấu (khớp VARCHAR(300) và bộ đếm "n/300").
+// Thiếu / sai kiểu / ngắn / dài → cùng một câu. Lưu giá trị đã chuẩn hoá. Web chép cùng logic (TC-106).
+// Lưu ý \p{Cn} theo bảng Unicode của engine JS: ký tự mới hơn bản Unicode của Node bị coi là "chưa gán".
+export const REASON_MESSAGE = "Lý do huỷ cần từ 5 đến 300 ký tự";
+export const REASON_MESSAGES = {
+  length: REASON_MESSAGE,
+  invalidChars: "Lý do huỷ chứa ký tự không hợp lệ",
+} as const;
+export const REASON_MIN = 5;
+export const REASON_MAX = 300;
+const INVALID_REASON_CHARS = /\p{C}|\p{M}{4,}/u;
+const COMBINING_MARK = /\p{M}/gu;
+
+// Độ dài không tính dấu kết hợp (bước 3)
+export const visibleLength = (s: string): number => s.replace(COMBINING_MARK, "").length;
+
+export const normalizeReason = collapseText;
+
+export const reasonSchema = z
+  .string({ error: REASON_MESSAGE })
+  .transform(normalizeReason)
+  .pipe(
+    z
+      .string()
+      // KHÔNG dùng .min / .max của Zod: Zod 4 đếm theo ký tự Unicode, Q-QA-04 chốt đếm `.length`
+      // (đơn vị UTF-16, emoji ngoài BMP tính 2) – giống textarea.maxLength và bộ đếm "n/300" của web.
+      .refine((s) => s.length >= REASON_MIN && s.length <= REASON_MAX, {
+        message: REASON_MESSAGE,
+        abort: true,
+      })
+      .refine((s) => !INVALID_REASON_CHARS.test(s), {
+        message: REASON_MESSAGES.invalidChars,
+        abort: true,
+      })
+      .refine((s) => visibleLength(s) >= REASON_MIN, REASON_MESSAGE),
+  );

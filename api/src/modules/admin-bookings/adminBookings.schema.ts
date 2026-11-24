@@ -4,7 +4,10 @@ import {
   LIST_MESSAGES,
   MAX_LIST_PAGE,
   pageSchema,
+  REASON_MESSAGE,
+  REASON_MESSAGES,
   positiveIntId,
+  reasonSchema,
   searchSchema,
 } from "../../lib/commonSchemas";
 import { collapseText } from "../../lib/zodText";
@@ -27,7 +30,7 @@ export const ADMIN_BOOKINGS_MESSAGES = {
   searchInvalid: LIST_MESSAGES.searchInvalid,
   searchTooShort: LIST_MESSAGES.searchTooShort,
   searchTooLong: LIST_MESSAGES.searchTooLong,
-  reasonInvalidChars: "Lý do huỷ chứa ký tự không hợp lệ",
+  reasonInvalidChars: REASON_MESSAGES.invalidChars,
 } as const;
 
 // Q-QA-05: chỉ nhận ngày người dùng GỬI LÊN trong 2000-01-01..2099-12-31 (so chuỗi yyyy-MM-dd).
@@ -46,9 +49,9 @@ const dateString = z
 // Q-QA-08 (ô "Khách") và Q-QA-04 (lý do huỷ) dùng CÙNG một phép chuẩn hoá: collapseText (NFC + trim
 // + gộp mọi khoảng trắng liên tiếp, kể cả xuống dòng, thành một dấu cách), RỒI mới kiểm độ dài. Hai
 // tên giữ làm bí danh cho dễ đọc ở chỗ dùng. Web dùng CÙNG logic (lib/validation/admin-bookings.ts).
-// Độ dài lý do = normalizeReason(s).length (đơn vị UTF-16 sau NFC) – bộ đếm "n/300" của web.
+// Độ dài lý do = normalizeReason(s).length (đơn vị UTF-16 sau NFC) – bộ đếm "n/300" của web
+// (normalizeReason ở lib/commonSchemas.ts).
 export const normalizeSearch = collapseText;
-export const normalizeReason = collapseText;
 
 export const ADMIN_BOOKING_SORTS = ["start_asc", "start_desc"] as const; // [Q6] (TL-11)
 export type AdminBookingSort = (typeof ADMIN_BOOKING_SORTS)[number];
@@ -102,44 +105,16 @@ export const adminBookingsQuerySchema = z
     }
   });
 
-// Lý do huỷ BR-06 (Q-QA-04, BUG-02, review T-3). Thứ tự kiểm (mỗi bước dừng ở lỗi đầu tiên):
-//   1. normalizeReason, rồi 5..300 theo `.length` (đơn vị UTF-16) → REASON_MESSAGE.
-//   2. Ký tự không hợp lệ → "Lý do huỷ chứa ký tự không hợp lệ":
-//      - \p{C} = Cc (điều khiển, NUL), Cf (ZWSP, RLO, U+00AD), Cs (nửa cặp surrogate lẻ – MySQL lưu
-//        thành U+FFFD, khác chuỗi đã kiểm), Co (vùng dùng riêng), Cn (chưa gán / noncharacter U+FFFF);
-//      - từ 4 dấu kết hợp (\p{M}) liên tiếp trở lên: chữ "Zalgo" tràn dòng. Sau NFC tiếng Việt không
-//        còn dấu kết hợp; emoji có tối đa 2 (biến thể U+FE0F + keycap U+20E3) nên 4 là an toàn.
-//   3. Ít nhất 5 đơn vị UTF-16 KHÔNG phải dấu kết hợp → REASON_MESSAGE: "abcd" + 1 dấu (.length 5)
-//      chỉ hiện 4 chữ nên không đủ. Mức tối đa 300 vẫn đếm cả dấu (khớp VARCHAR(300) và bộ đếm "n/300").
-// Thiếu / sai kiểu / ngắn / dài → cùng một câu. Lưu giá trị đã chuẩn hoá. Web chép cùng logic (TC-106).
-// Lưu ý \p{Cn} theo bảng Unicode của engine JS: ký tự mới hơn bản Unicode của Node bị coi là "chưa gán".
-export const REASON_MESSAGE = "Lý do huỷ cần từ 5 đến 300 ký tự";
-export const REASON_MIN = 5;
-export const REASON_MAX = 300;
-const INVALID_REASON_CHARS = /\p{C}|\p{M}{4,}/u;
-const COMBINING_MARK = /\p{M}/gu;
-
-// Độ dài không tính dấu kết hợp (bước 3)
-export const visibleLength = (s: string): number => s.replace(COMBINING_MARK, "").length;
-
-export const reasonSchema = z
-  .string({ error: REASON_MESSAGE })
-  .transform(normalizeReason)
-  .pipe(
-    z
-      .string()
-      // KHÔNG dùng .min / .max của Zod: Zod 4 đếm theo ký tự Unicode, Q-QA-04 chốt đếm `.length`
-      // (đơn vị UTF-16, emoji ngoài BMP tính 2) – giống textarea.maxLength và bộ đếm "n/300" của web.
-      .refine((s) => s.length >= REASON_MIN && s.length <= REASON_MAX, {
-        message: REASON_MESSAGE,
-        abort: true,
-      })
-      .refine((s) => !INVALID_REASON_CHARS.test(s), {
-        message: ADMIN_BOOKINGS_MESSAGES.reasonInvalidChars,
-        abort: true,
-      })
-      .refine((s) => visibleLength(s) >= REASON_MIN, REASON_MESSAGE),
-  );
+// Lý do huỷ BR-06: reasonSchema và các hằng nằm ở lib/commonSchemas.ts (dùng chung với people –
+// review code 2026-11-24); export lại cho nơi gọi cũ và web parity.
+export {
+  REASON_MAX,
+  REASON_MESSAGE,
+  REASON_MIN,
+  normalizeReason,
+  reasonSchema,
+  visibleLength,
+} from "../../lib/commonSchemas";
 
 // Body huỷ hộ (một đơn và chuỗi). Không phải object JSON (không có body, null, mảng `[]` – BUG-03)
 // → coi như {} để lỗi nằm ở trường `reason` (details.field = "reason"), không ở gốc. express.json

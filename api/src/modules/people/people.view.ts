@@ -26,6 +26,9 @@ export const contactOf = (
 
 // Người xem demo: email / SĐT chỉ khớp tài khoản seed (không dò được liên hệ đã che); họ tên khớp mọi
 // người. `q` đã qua searchSchema.
+// CÙNG quy tắc ở 3 chỗ: đây (nhân viên), people.customer.service.ts customerFilterSql (khách, SQL
+// thô vì 3 kiểu sắp) và adminBookings.service.ts buildWhere (đơn theo khách). Sửa một chỗ thì sửa cả
+// ba; test chung: people.demoSearch.int.test.ts.
 export const userSearchWhere = (q: string, viewer: DemoViewer): Prisma.UserWhereInput => {
   const { text, phoneDigits } = customerSearch(q);
   const contact: Prisma.UserWhereInput[] = [

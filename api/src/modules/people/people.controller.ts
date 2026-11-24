@@ -43,8 +43,9 @@ export const assignVenues = async (req: Request, res: Response) => {
 };
 
 // POST /api/admin/staff/:id/reset-password → { data: { id, temporaryPassword } }
+// Không cần mã Quản lý: requireAuth + requireRole(ADMIN) đã kiểm người thao tác, service không ghi
+// người đặt lại (design 2.7).
 export const resetPassword = async (req: Request, res: Response) => {
-  adminIdOf(req);
   sendJson(res, { data: await staff.resetStaffPassword(idOf(req)) }, NO_STORE);
 };
 

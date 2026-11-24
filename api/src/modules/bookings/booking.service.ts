@@ -3,6 +3,7 @@ import { BookingStatus } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { AppError, conflict, notFound, sessionExpired, unprocessable } from "../../lib/errors";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
+import { isTrue } from "../../lib/rawSql";
 import { withDeadlockRetry } from "../../lib/transaction";
 import { diffMinutes } from "../../utils/time";
 import { isBookable } from "../courts/court.policy";
@@ -104,9 +105,6 @@ export const toBreakdownView = (items: PriceBreakdownItem[]): BreakdownView[] =>
     pricePerHour: x.pricePerHour.toString(),
     amount: x.amount.toString(),
   }));
-
-// BOOLEAN của MySQL là TINYINT(1): driver có thể trả 1 / 0 hoặc true / false
-const isTrue = (value: unknown): boolean => Number(value) === 1;
 
 type LockedCourt = {
   venueId: number;
