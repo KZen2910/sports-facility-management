@@ -25,6 +25,14 @@ describe("toFormError – đăng nhập", () => {
     expect(login(error)).toEqual({ fieldErrors: [], banner: "Email hoặc mật khẩu không đúng" });
   });
 
+  it("people TC-142: 403 ACCOUNT_DISABLED → câu ngừng hoạt động, không phải câu sai mật khẩu", () => {
+    const error = new ApiError(403, "ACCOUNT_DISABLED", "...");
+    expect(login(error)).toEqual({
+      fieldErrors: [],
+      banner: "Tài khoản đã bị ngừng hoạt động. Vui lòng liên hệ quản lý sân",
+    });
+  });
+
   it("TC-212: 429 → câu giới hạn đăng nhập", () => {
     const error = new ApiError(429, "TOO_MANY_REQUESTS", "...");
     expect(login(error).banner).toBe(

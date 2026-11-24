@@ -4,6 +4,9 @@ import type { ErrorMessages } from "@/lib/error-messages";
 
 export const LOGIN_ERROR_MESSAGES: ErrorMessages = {
   INVALID_CREDENTIALS: "Email hoặc mật khẩu không đúng",
+  // Đúng mật khẩu nhưng tài khoản bị Quản lý ngừng hoạt động (people BR-08, Q4). Sai mật khẩu vẫn
+  // là INVALID_CREDENTIALS – không lộ trạng thái tài khoản.
+  ACCOUNT_DISABLED: "Tài khoản đã bị ngừng hoạt động. Vui lòng liên hệ quản lý sân",
   TOO_MANY_REQUESTS: "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút",
 };
 
