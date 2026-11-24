@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -22,8 +21,8 @@ import {
   type DeactivateCustomerFormValues,
 } from "@/lib/validation/people";
 import { useSetCustomerStatus } from "../api";
-import { actionErrorOutcome, loginHref } from "../errors";
 import type { CustomerDetail } from "../types";
+import { useActionError } from "../use-action-error";
 
 // Hộp "Ngừng hoạt động" / "Mở lại" của khách trong bảng chi tiết (people design 4.2, US-07, BR-14).
 // Ngừng: câu "Khách có n đơn sắp tới", ô chọn "Huỷ luôn các đơn sắp tới" (mặc định không chọn, ẩn
@@ -45,8 +44,8 @@ export const deactivatedMessage = (cancelledCount: number): string =>
     : "Đã ngừng hoạt động tài khoản";
 
 export function CustomerStatusDialog({ open, onOpenChange, customer, onCloseAutoFocus }: Props) {
-  const router = useRouter();
   const uid = useId();
+  const handleError = useActionError(() => onOpenChange(false));
   const status = useSetCustomerStatus();
   const [banner, setBanner] = useState<string | null>(null);
   const lockRef = useRef(false);
@@ -95,22 +94,7 @@ export function CustomerStatusDialog({ open, onOpenChange, customer, onCloseAuto
               return;
             }
           }
-          const outcome = actionErrorOutcome(error);
-          switch (outcome.kind) {
-            case "login":
-              router.push(loginHref());
-              return;
-            case "forbidden":
-              onOpenChange(false);
-              router.refresh();
-              return;
-            case "stale":
-              onOpenChange(false);
-              toast.error(outcome.message);
-              return;
-            case "inline":
-              setBanner(outcome.message);
-          }
+          setBanner(handleError(error));
         },
       },
     );

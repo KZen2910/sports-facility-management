@@ -1,13 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormAlert } from "@/components/form/form-alert";
 import { useSetStaffStatus, type useResetStaffPassword } from "../api";
-import { actionErrorOutcome, loginHref } from "../errors";
 import type { StaffItem } from "../types";
+import { useActionError } from "../use-action-error";
 
 // Hộp xác nhận "Đặt lại mật khẩu" và "Ngừng hoạt động / Mở lại" của một nhân viên (people design
 // 4.1, US-04, US-07). Nút xác nhận không tự đóng hộp: thành công mới đóng; lỗi tạm thời / demo /
@@ -20,29 +19,6 @@ function useShown(staff: StaffItem | null): StaffItem | null {
   const [shown, setShown] = useState(staff);
   if (staff !== null && staff !== shown) setShown(staff);
   return shown;
-}
-
-/** Xử lý lỗi chung: trả câu cần hiện trong hộp, hoặc null khi đã xử lý (chuyển trang / đóng). */
-function useActionError(onClose: () => void) {
-  const router = useRouter();
-  return (error: unknown): string | null => {
-    const outcome = actionErrorOutcome(error);
-    switch (outcome.kind) {
-      case "login":
-        router.push(loginHref());
-        return null;
-      case "forbidden":
-        onClose();
-        router.refresh();
-        return null;
-      case "stale":
-        onClose();
-        toast.error(outcome.message);
-        return null;
-      case "inline":
-        return outcome.message;
-    }
-  };
 }
 
 export function ResetPasswordDialog({

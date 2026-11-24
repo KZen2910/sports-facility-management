@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Controller, useForm, type FieldError as FormFieldError } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -25,7 +24,8 @@ import {
   type CreateStaffInput,
 } from "@/lib/validation/people";
 import type { useCreateStaff } from "../api";
-import { PEOPLE_ERROR_MESSAGES, actionErrorOutcome, loginHref } from "../errors";
+import { PEOPLE_ERROR_MESSAGES } from "../errors";
+import { useActionError } from "../use-action-error";
 import {
   VenueCheckboxList,
   VenueOptionsState,
@@ -58,7 +58,7 @@ export function CreateStaffDialog({ open, onOpenChange, create }: Props) {
 }
 
 function CreateStaffForm({ create, onDone }: { create: Props["create"]; onDone: () => void }) {
-  const router = useRouter();
+  const handleError = useActionError(onDone);
   const venues = useVenueOptions();
   const [banner, setBanner] = useState<string | null>(null);
   const lockRef = useRef(false);
@@ -71,16 +71,8 @@ function CreateStaffForm({ create, onDone }: { create: Props["create"]; onDone: 
 
   const onError = (error: unknown) => {
     lockRef.current = false;
-    const outcome = actionErrorOutcome(error);
-    if (outcome.kind === "login") {
-      router.push(loginHref());
-      return;
-    }
-    if (outcome.kind === "forbidden") {
-      onDone();
-      router.refresh();
-      return;
-    }
+    // Chuyển trang / đóng hộp do hook quyết định; còn lại: gắn lỗi vào ô (EMAIL_TAKEN, 400) hoặc khối báo
+    if (handleError(error) === null) return;
     const result = toFormError(error, {
       fields: FIELDS,
       messages: PEOPLE_ERROR_MESSAGES,

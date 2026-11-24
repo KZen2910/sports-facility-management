@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { FormAlert } from "@/components/form/form-alert";
@@ -17,8 +16,8 @@ import {
 import { isApiError } from "@/lib/api";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { useAssignVenues } from "../api";
-import { actionErrorOutcome, loginHref } from "../errors";
 import type { StaffItem } from "../types";
+import { useActionError } from "../use-action-error";
 import {
   VenueCheckboxList,
   VenueOptionsState,
@@ -63,7 +62,7 @@ function AssignForm({
   assign: ReturnType<typeof useAssignVenues>;
   onDone: () => void;
 }) {
-  const router = useRouter();
+  const handleError = useActionError(onDone);
   const venues = useVenueOptions();
   const [selected, setSelected] = useState<number[]>(() => staff.venues.map((v) => v.id));
   const [banner, setBanner] = useState<string | null>(null);
@@ -88,23 +87,10 @@ function AssignForm({
         },
         onError: (error) => {
           lockRef.current = false;
-          const outcome = actionErrorOutcome(error);
-          switch (outcome.kind) {
-            case "login":
-              router.push(loginHref());
-              return;
-            case "forbidden":
-              onDone();
-              router.refresh();
-              return;
-            case "stale":
-              onDone();
-              toast.error(outcome.message);
-              return;
-            case "inline":
-              setBanner(outcome.message);
-              if (isApiError(error) && VENUE_CODES.includes(error.code)) void venues.refetch();
-          }
+          const message = handleError(error);
+          if (message === null) return;
+          setBanner(message);
+          if (isApiError(error) && VENUE_CODES.includes(error.code)) void venues.refetch();
         },
       },
     );
