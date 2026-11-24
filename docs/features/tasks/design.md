@@ -2,7 +2,7 @@
 
 - **Slug:** `tasks`
 - **Trạng thái:** Đã duyệt 2026-11-24 (cùng requirements.md)
-- **Yêu cầu:** [requirements.md](requirements.md) – thiết kế theo **đề xuất mặc định Q1–Q16 (đã chốt 2026-11-24)**; chỗ phụ thuộc ghi `[Qn]`. Câu hỏi của Tech Lead: mục 8 (`TL-1`..`TL-14` đã chốt)
+- **Yêu cầu:** [requirements.md](requirements.md) – thiết kế theo **đề xuất mặc định Q1–Q16 (đã chốt 2026-11-24)**; chỗ phụ thuộc ghi `[Qn]`. Câu hỏi của Tech Lead: mục 8 (`TL-1`..`TL-14` đã chốt). Câu hỏi QA: mục 9 (`Q-QA-01`..`Q-QA-13` đã chốt 2026-11-24 theo đề xuất – chỗ sửa ghi `[Q-QA-xx]`)
 - **Google Doc:** KHÔNG DÙNG
 - **Giao diện:** [ui-design.md](ui-design.md) (sau bước Figma – `/admin/tasks` là màn hình chính)
 - **ADR mới:** [ADR-0013](../../adr/0013-bang-cong-viec-khoa-bang-vi-tri-so-nguyen-va-phien-ban.md)
@@ -60,16 +60,16 @@ Body: `z.strictObject` (trường lạ như `status` ở PATCH, `createdById`, `
 | | `assigneeId?` | `positiveIntId` \| `"unassigned"` \| `"inactive"`; sai → bỏ qua |
 | | `due?` | `"overdue"` \| `"today"` \| `"next7"` \| `"none"`; sai → bỏ qua |
 | | `doneLimit` | chuỗi chữ số, bội của 20, 20..500, mặc định / sai → 20 `[Q13]` (TL-9) |
-| `assigneeQuery` | `venueId?` | `positiveIntId`; thiếu = mọi Nhân viên đang hoạt động |
-| `titleSchema` | | `collapseText` (NFC, trim, gộp khoảng trắng – một dòng), rồi 3..120 theo `.length`, chặn `\p{C}`; câu "Tiêu đề từ 3 đến 120 ký tự" / "Tiêu đề chứa ký tự không hợp lệ" (BR-04) |
+| `assigneeQuery` | `venueId?` | `positiveIntId`; thiếu = mọi Nhân viên đang hoạt động; sai (`abc`, `0`) → **400** (không `.catch` – web luôn gửi id đúng, không phải bộ lọc trên URL) `[Q-QA-12]` |
+| `titleSchema` | | `collapseText` (NFC, trim, gộp khoảng trắng – một dòng), rồi 3..120 theo `.length` (emoji = 2, nhất quán các module trước; bộ đếm web cũng dùng `.length` `[Q-QA-11]`), chặn `\p{C}`; câu "Tiêu đề từ 3 đến 120 ký tự" / "Tiêu đề chứa ký tự không hợp lệ" (BR-04) |
 | `descriptionSchema` | | tuỳ chọn, `null` / rỗng / toàn khoảng trắng → `null`; NFC, `\r\n` → `\n`, trim hai đầu, **giữ xuống dòng**; ≤ 2.000 theo `.length` "Mô tả tối đa 2.000 ký tự"; chặn `\p{C}` trừ `\n`, `\t` (và `\p{M}{4,}` như `reasonSchema`) "Mô tả chứa ký tự không hợp lệ" |
 | `dueAtSchema` | | `z.iso.datetime({ offset: true })` \| `null`; phút chia hết 15, giây = 0 "Hạn theo bước 15 phút". "Sau hiện tại" và "≤ 90 ngày" kiểm ở service (cần đồng hồ, mục 2.9) |
 | `versionSchema` | | `z.number().int().min(0).max(MAX_INT_ID)` (số thật, không nhận chuỗi) |
 | `createBody` | `title`, `description?`, `courtId?`, `bookingId?`, `dueAt?`, `assigneeId?` | `courtId` / `bookingId` / `assigneeId`: `positiveIntId` \| `null`. Refine: cả `courtId` và `bookingId` khác `null` → path `bookingId` "Chỉ gắn một sân hoặc một đơn" (BR-05) |
 | `updateBody` | `version` + ít nhất một trường của `createBody` | Có **một trong** `courtId` / `bookingId` → thay **cả** gắn kèm (trường còn lại coi là `null`); cả hai vắng → giữ gắn kèm cũ. `dueAt` vắng → giữ; `null` → bỏ hạn. `assigneeId` vắng → giữ; `null` → bỏ giao. Không có trường nào ngoài `version` → 400 "Không có thay đổi" |
-| `moveBody` | `version`, `status` (4 giá trị), `afterId` (`positiveIntId` \| `null`, mặc định `null` = đầu cột), `assigneeId?` | `afterId === :id` → 400 (refine ở service, vì `:id` ở params) |
+| `moveBody` | `version`, `status` (4 giá trị), `afterId` (`positiveIntId` \| `null`, mặc định `null` = đầu cột), `assigneeId?` | Refine: `status = NEW` mà **có gửi** trường `assigneeId` (bất kỳ giá trị, kể cả `null`) → 400 path `assigneeId` "Việc ở Mới không có người làm" (không ngầm bỏ qua) `[Q-QA-06]`. `afterId === :id` → 400 ở đầu service, **trước** mọi câu SQL (vì `:id` ở params) `[Q-QA-02]` |
 | `deleteQuery` | `version` | chuỗi chữ số → số 0..MAX_INT_ID |
-| `transitionBody` | `version`, `status` | `status` ∈ `ASSIGNED` \| `IN_PROGRESS` \| `DONE` (không có `NEW` → 400, AC-05.3) |
+| `transitionBody` | `version`, `status` | `status` ∈ `ASSIGNED` \| `IN_PROGRESS` \| `DONE` (không có `NEW` → 400, AC-05.3). Gửi đúng trạng thái hiện tại → 422 `TASK_TRANSITION_INVALID` ở service (mục 2.13) `[Q-QA-13]` |
 
 Web chép cùng quy tắc ở `web/src/lib/validation/tasks.ts` + test parity (như `people.parity.test.ts`).
 
@@ -95,7 +95,7 @@ Web chép cùng quy tắc ở `web/src/lib/validation/tasks.ts` + test parity (n
 - **Lọc (AND):**
   - `venueId=N` → `OR [{ court: { venueId: N } }, { booking: { court: { venueId: N } } }]`; `none` → `courtId = null AND bookingId = null`.
   - `assigneeId=N` → `assigneeId = N`; `unassigned` → `assigneeId = null`; `inactive` → `assignee.isActive = false`.
-  - `due`: `overdue` → `dueAt < now AND status ≠ DONE`; `today` → `dueAt ∈ [đầu ngày VN, đầu ngày VN kế)` (`vietnamDateString`, `vietnamDayStartUtc`); `next7` → `dueAt ∈ [now, now + 7 ngày]`; `none` → `dueAt = null`.
+  - `due`: `overdue` → `dueAt < now AND status ≠ DONE`; `today` → `dueAt ∈ [đầu ngày VN, đầu ngày VN kế)` (`vietnamDateString`, `vietnamDayStartUtc`); `next7` → `dueAt ∈ [now, now + 7 ngày]` (gồm hai biên); `none` → `dueAt = null`. `today` / `next7` / `none` áp cho **cả cột Xong**; chỉ `overdue` loại việc Xong `[Q-QA-08]`.
 - **Câu SQL cố định (không N+1):** (1) `findMany` cột Mới / Đã giao / Đang làm `ORDER BY status, position, id` (≤ 500 dòng – BR-11); (2) `findMany` cột Xong `ORDER BY completed_at DESC, id DESC LIMIT doneLimit`; (3) `groupBy status` có lọc → `counts`; (4) `count` việc chưa Xong **không lọc** → `openTotal`. `include` người làm / sân / cụm / đơn (Prisma thêm vài câu `IN (…)`). Đọc thường, không khoá.
 - **200:**
 ```json
@@ -110,18 +110,18 @@ Web hiện "Xem thêm" khi `counts.DONE > columns.DONE.length`.
 
 ### 2.5 `GET /api/admin/tasks/assignees` (US-03)
 
-`role = STAFF AND is_active = true` (+ `staffVenues some { venueId }` khi có `venueId`), `ORDER BY name, id`, tối đa 200, không phân trang. **200** `{ data: [ { "id": 5, "name": "Trần Văn Bình", "venues": [ { "id": 2, "name": "…" } ] } ] }` – không email / SĐT. Web gọi với `venueId` = cụm của sân / đơn đang chọn trong form (AC-03.1).
+`role = STAFF AND is_active = true` (+ `staffVenues some { venueId }` khi có `venueId`), `ORDER BY name, id`, tối đa 200, không phân trang. **200** `{ data: [ { "id": 5, "name": "Trần Văn Bình", "venues": [ { "id": 2, "name": "…" } ] } ] }` – không email / SĐT. Web gọi với `venueId` = cụm của sân / đơn đang chọn trong form (AC-03.1). `venueId` sai → 400 `[Q-QA-12]`. **Không** lọc theo chế độ demo: Quản lý demo vẫn thấy mọi nhân viên đang hoạt động; chọn nhân viên không phải seed → lưu nhận 403 `DEMO_ACCOUNT_READONLY`, web hiện câu demo `[Q-QA-10]`.
 
 ### 2.6 `POST /api/admin/tasks` (US-02, US-03)
 
 Transaction `withDeadlockRetry` + `LOCKING_TX_OPTIONS`:
 
 1. `SELECT id FROM task_boards WHERE id = 1 FOR UPDATE` (**câu đầu tiên**, ADR-0013).
-2. `loadDemoViewer` đã gọi ngoài transaction (đọc thường).
-3. Đọc thường `count(status ≠ DONE)` ≥ 500 → 422 `TASK_LIMIT_REACHED`.
-4. Gắn kèm (`resolveAttachment`, đọc thường): sân → `court + venue`; thiếu → 422 `TASK_COURT_NOT_FOUND`; sân hoặc cụm ngừng → 422 `TASK_COURT_INACTIVE`. Đơn → `booking + court + venue`; thiếu → 422 `TASK_BOOKING_NOT_FOUND`; `CANCELLED` → 422 `TASK_BOOKING_CANCELLED` (sân / cụm của đơn ngừng vẫn gắn được – đơn là sự kiện đã có). Kết quả: `venueId | null`.
-5. Hạn: `validateDue(dueAt, now, previous = undefined)` → 400 `details[{ path: ["dueAt"] }]`.
-6. Người làm (nếu có, `validateAssignee`, đọc thường): `role = STAFF AND is_active = true` **và** (`venueId = null` hoặc có dòng `staff_venues (assigneeId, venueId)`) → sai → 422 `TASK_ASSIGNEE_INVALID` (BR-03, AC-03.5). Demo: người làm ∉ `seedUserIds` → 403.
+2. `loadDemoViewer` đã gọi ngoài transaction (đọc thường). Demo: `assigneeId` ∉ `seedUserIds` → 403 (trước mọi 400 / 422 phụ thuộc dữ liệu – thứ tự lỗi mục 2.11 `[Q-QA-02]`).
+3. Hạn: `validateDue(dueAt, now, previous = undefined)` → 400 `details[{ path: ["dueAt"] }]`.
+4. Đọc thường `count(status ≠ DONE)` ≥ 500 → 422 `TASK_LIMIT_REACHED`.
+5. Gắn kèm (`resolveAttachment`, đọc thường): sân → `court + venue`; thiếu → 422 `TASK_COURT_NOT_FOUND`; sân hoặc cụm ngừng → 422 `TASK_COURT_INACTIVE`. Đơn → `booking + court + venue`; thiếu → 422 `TASK_BOOKING_NOT_FOUND`; `CANCELLED` → 422 `TASK_BOOKING_CANCELLED` (sân / cụm của đơn ngừng vẫn gắn được – đơn là sự kiện đã có). Kết quả: `venueId | null`.
+6. Người làm (nếu có, `validateAssignee`, đọc thường): `role = STAFF AND is_active = true` **và** (`venueId = null` hoặc có dòng `staff_venues (assigneeId, venueId)`) → sai → 422 `TASK_ASSIGNEE_INVALID` (BR-03, AC-03.5).
 7. Vị trí: `topPosition(min(position) của cột đích)`; cột đích = `ASSIGNED` nếu có người làm, ngược lại `NEW` (AC-02.1, AC-02.2).
 8. `INSERT tasks (…, created_by_id = req.user.id, version = 0)`.
 
@@ -129,16 +129,19 @@ Transaction `withDeadlockRetry` + `LOCKING_TX_OPTIONS`:
 
 ### 2.7 `PATCH /api/admin/tasks/:id` (US-02, US-03)
 
-Transaction như 2.6: khoá bảng → đọc việc (thiếu → 404 `TASK_NOT_FOUND`) → demo (`createdById ∉ seedUserIds` hoặc người làm mới ∉ seed → 403) → `version` khác → 409 `TASK_CHANGED` → `planUpdate(current, input)` (hàm thuần):
+Transaction như 2.6: khoá bảng → đọc việc (thiếu → 404 `TASK_NOT_FOUND`) → demo (`demoTaskViolation`: người tạo, người làm **hiện tại** hoặc người làm mới ∉ seed → 403, mục 2.10) → `version` khác → 409 `TASK_CHANGED` → `planUpdate(current, input)` (hàm thuần; trong đó 400 hạn trước, rồi các 422 – thứ tự mục 2.11):
 
 | Thay đổi | Kết quả (BR-02) |
 | --- | --- |
 | `assigneeId` từ `null` → A | `status = ASSIGNED`, đầu cột Đã giao |
 | A → B (khác) | `status = ASSIGNED`, đầu cột Đã giao (kể cả đang Đang làm / Xong; `completed_at = null`) – AC-03.3 |
 | A → `null` | `status = NEW`, đầu cột Mới, `completed_at = null` (web đã hỏi xác nhận) – AC-03.4 |
-| A → A / không gửi | giữ cột, giữ vị trí |
-| Gắn kèm đổi | kiểm như 2.6 bước 4; nếu **giữ** người làm hiện có → kiểm lại người làm với cụm mới (TL-6) |
+| Việc đang **Xong** và A → B / A → `null` (rời Xong) | Kiểm giới hạn 500 việc chưa Xong như mọi đường rời Xong → đủ 500 → 422 `TASK_LIMIT_REACHED`, việc vẫn ở Xong, giữ `completed_at` (BR-11) `[Q-QA-04]` |
+| A → A (gửi lại đúng người làm hiện tại) / không gửi | giữ cột, giữ vị trí; **không** kiểm lại người làm (kể cả A đã ngừng hoạt động / bị gỡ cụm) – chỉ kiểm khi đổi người hoặc đổi gắn kèm (TL-6) `[Q-QA-03]` |
+| Gắn kèm đổi | kiểm như 2.6 bước 5; nếu **giữ** người làm hiện có → kiểm lại người làm với cụm mới (TL-6) |
 | `dueAt` gửi và **khác** giá trị đang lưu | `validateDue` (BR-08); gửi đúng giá trị cũ → không kiểm lại |
+
+Web (`TaskSheet`) chỉ gửi `version` + **các trường đã đổi** so với lúc mở sheet (RHF `dirtyFields`), không gửi cả form `[Q-QA-03]`.
 
 `UPDATE tasks SET …, version = version + 1 WHERE id = ? AND version = ?` (0 dòng không thể xảy ra trong khoá bảng – vẫn giữ điều kiện để phòng thủ, 0 dòng → phân loại như 2.11). Việc Xong vẫn sửa được (AC-02.6). **200** `{ data: TaskView }`.
 
@@ -146,14 +149,15 @@ Transaction như 2.6: khoá bảng → đọc việc (thiếu → 404 `TASK_NOT_
 
 Body `{ version, status, afterId, assigneeId? }` – `afterId` = id thẻ **ngay trên** chỗ thả trong cột đích (`null` = đầu cột). Menu "Chuyển sang…" gửi `afterId: null` (BR-06); "Lên trên / Xuống dưới" gửi `afterId` của thẻ trên-trên / thẻ dưới.
 
-`planMove(current, input)` (hàm thuần, theo thứ tự):
+Trước transaction: `afterId === :id` → 400 (không cần DB) `[Q-QA-02]`. Trong transaction: khoá bảng → đọc việc (thiếu → 404) → demo (mục 2.10) → `planMove(current, input)` (hàm thuần, theo thứ tự):
+0. **Xong → Xong** (`current.status = DONE` và `status = DONE`): `200` trả `TaskView` hiện tại, **không đổi gì** (không cập nhật `completed_at`, không tăng / không kiểm `version`, bỏ qua `afterId`, không `UPDATE`); web không gửi `[Q-QA-05]`.
 1. **Cùng cột** (`status === current.status`, khác Xong): chỉ đổi thứ tự – **bỏ qua `version`**, không tăng `version` (người sau thắng, BR-07, `[Q6]`). `assigneeId` gửi kèm → 400.
 2. **Khác cột:** `version` khác → 409 `TASK_CHANGED` (AC-04.8).
-3. Đích `NEW` → bỏ người làm (AC-04.3). Đích khác `NEW` và việc chưa có người làm → cần `assigneeId` (thiếu → 422 `TASK_ASSIGNEE_REQUIRED`), kiểm như 2.6 bước 6 (AC-04.2). Việc đã có người làm mà gửi `assigneeId` khác → 400 "Dùng ô Người làm để đổi người".
-4. Đích `DONE` → `completed_at = now`, bỏ qua `afterId` (cột Xong sắp theo giờ xong, TL-1). Rời `DONE` → `completed_at = null` và kiểm giới hạn 500 (`TASK_LIMIT_REACHED`).
+3. Đích `NEW` → bỏ người làm (AC-04.3); gửi kèm `assigneeId` đã bị chặn 400 ở schema `[Q-QA-06]`. Đích khác `NEW` và việc chưa có người làm → cần `assigneeId` (thiếu → 422 `TASK_ASSIGNEE_REQUIRED`), kiểm như 2.6 bước 6 (AC-04.2). Việc đã có người làm mà gửi `assigneeId` khác → 400 "Dùng ô Người làm để đổi người" (400 phụ thuộc dữ liệu – sau 409, trước 422).
+4. Đích `DONE` → `completed_at = now`, bỏ qua `afterId` (cột Xong sắp theo giờ xong, TL-1). Rời `DONE` → `completed_at = null` và kiểm giới hạn 500 (`TASK_LIMIT_REACHED`, BR-11 – cùng hàm kiểm với PATCH 2.7 và transition 2.13 `[Q-QA-04]`).
 5. Tăng `version` khi đổi cột hoặc đổi người làm.
 
-Vị trí (mục 3.2): `afterId = null` → đầu cột; `afterId` không còn ở cột đích (đã bị kéo đi) → đầu cột (TL-13); có → giữa `afterId` và thẻ kế tiếp; hết khe → đánh lại số cột đích rồi tính lại. **200** `{ data: TaskView }`.
+Vị trí (mục 3.2): `afterId = null` → đầu cột; `afterId` **không nằm trong cột đích** – không tồn tại, ở cột khác (kể cả đã bị kéo đi, TL-13) – → đầu cột, `200`, không lỗi `[Q-QA-07]`; đích là Xong → luôn đầu (bước 4); có → giữa `afterId` và thẻ kế tiếp; hết khe → đánh lại số cột đích rồi tính lại. **200** `{ data: TaskView }`.
 
 ### 2.9 Hạn – `validateDue(due, now, previous)` (hàm thuần)
 
@@ -161,13 +165,26 @@ Vị trí (mục 3.2): `afterId = null` → đầu cột; `afterId` không còn 
 
 ### 2.10 Demo – `demoTaskViolation(viewer, { task?, newAssigneeId? })` (hàm thuần) `[Q11]`
 
-`viewer.isDemo` và (`task.createdById ∉ seedUserIds` **hoặc** `newAssigneeId ∉ seedUserIds`) → 403 `DEMO_ACCOUNT_READONLY` "Tài khoản demo không được thực hiện thao tác này". Việc do Quản lý demo tạo có `createdById` = tài khoản seed → sửa / kéo / xoá được. Nhân viên demo cập nhật việc của mình như thường. Chế độ demo tắt → luôn hợp lệ.
+`viewer.isDemo` và (`task.createdById ∉ seedUserIds` **hoặc** `task.assigneeId` (người làm **hiện tại**, khác `null`) `∉ seedUserIds` **hoặc** `newAssigneeId ∉ seedUserIds`) → 403 `DEMO_ACCOUNT_READONLY` "Tài khoản demo không được thực hiện thao tác này" – áp cho **mọi** thao tác ghi trên việc (PATCH, move, DELETE). Ví dụ: Quản lý thật giao một việc mẫu cho nhân viên thật → Quản lý demo không sửa / kéo / xoá được việc đó nữa `[Q-QA-01]`. Việc do Quản lý demo tạo có `createdById` = tài khoản seed và người làm seed → sửa / kéo / xoá được. Nhân viên demo cập nhật việc của mình như thường. Chế độ demo tắt → luôn hợp lệ.
 
 ### 2.11 `DELETE /api/admin/tasks/:id?version=` (US-02, `[Q9]`)
 
 Khoá bảng → đọc → 404 / 403 demo / 409 → `DELETE FROM tasks WHERE id = ? AND version = ?`. Không bảng nào trỏ tới `tasks` → xoá hẳn. **204**.
 
-**Phân loại lỗi chung (`classifyTaskWrite`, hàm thuần)**, thứ tự: 400 (schema) → 401 → 403 vai trò → 429 → 404 `TASK_NOT_FOUND` → 403 demo → 409 `TASK_CHANGED` → 422.
+**Thứ tự lỗi chung** (khớp router 2.1 và BR-15; `classifyTaskWrite` là hàm thuần cho phần service) `[Q-QA-02]`:
+
+1. 401 `UNAUTHORIZED` / `SESSION_EXPIRED` (`requireAuth`)
+2. 403 `FORBIDDEN` – sai vai trò (`requireRole`)
+3. 429 `TOO_MANY_REQUESTS` (`writeLimiter`)
+4. 400 schema (`validate` – body / params / query, gồm trường lạ, refine sân + đơn, `NEW` kèm `assigneeId`)
+5. 400 `afterId = :id` (đầu service, không cần DB)
+6. 404 `TASK_NOT_FOUND`
+7. 403 `DEMO_ACCOUNT_READONLY`
+8. 409 `TASK_CHANGED`
+9. 400 phụ thuộc dữ liệu (hạn quá khứ / > 90 ngày khi đổi hạn, `assigneeId` thừa ở move)
+10. 422 (`TASK_ASSIGNEE_*`, `TASK_COURT_*`, `TASK_BOOKING_*`, `TASK_LIMIT_REACHED`, `TASK_TRANSITION_INVALID`)
+
+POST (tạo) không có bước 5, 6, 8; transition của nhân viên không có bước 5, 7, 9.
 
 ### 2.12 `GET /api/staff/tasks` (US-05)
 
@@ -175,7 +192,7 @@ Khoá bảng → đọc → 404 / 403 demo / 409 → `DELETE FROM tasks WHERE id
 
 ### 2.13 `POST /api/staff/tasks/:id/transition` (US-05)
 
-Khoá bảng → đọc `WHERE id = ? AND assignee_id = <phiên>` → không có → **404 `TASK_NOT_FOUND`** (việc của người khác hay không tồn tại cùng body, BR-09) → `version` khác → 409 `TASK_CHANGED` → `staffTransition(from, to)` (hàm thuần): chỉ `ASSIGNED → IN_PROGRESS`, `IN_PROGRESS → DONE`, `IN_PROGRESS → ASSIGNED`, `DONE → IN_PROGRESS` `[Q1]`; khác → 422 `TASK_TRANSITION_INVALID` → `UPDATE … SET status, position = đầu cột đích, completed_at, version + 1 WHERE id = ? AND assignee_id = ? AND version = ?`. **200** `{ data: TaskView }`.
+Khoá bảng → đọc `WHERE id = ? AND assignee_id = <phiên>` → không có → **404 `TASK_NOT_FOUND`** (việc của người khác hay không tồn tại cùng body, BR-09) → `version` khác → 409 `TASK_CHANGED` → `staffTransition(from, to)` (hàm thuần): chỉ `ASSIGNED → IN_PROGRESS`, `IN_PROGRESS → DONE`, `IN_PROGRESS → ASSIGNED`, `DONE → IN_PROGRESS` `[Q1]`; khác – **gồm cả chuyển sang chính trạng thái hiện tại** (Đã giao → Đã giao) – → 422 `TASK_TRANSITION_INVALID`, không đổi gì `[Q-QA-13]` → `DONE → IN_PROGRESS` (Hoàn tác rời Xong) kiểm giới hạn 500 việc chưa Xong → 422 `TASK_LIMIT_REACHED` `[Q-QA-04]` → `UPDATE … SET status, position = đầu cột đích, completed_at, version + 1 WHERE id = ? AND assignee_id = ? AND version = ?`. **200** `{ data: TaskView }`.
 
 AC-05.5 (Quản lý vừa giao lại): API trả **404** (không lộ việc giờ thuộc người khác); web hiện chung một câu "Công việc đã thay đổi hoặc không còn giao cho bạn" cho 404 và 409 rồi tải lại (TL-5).
 
@@ -183,18 +200,18 @@ AC-05.5 (Quản lý vừa giao lại): API trả **404** (không lộ việc gi�
 
 | HTTP | `error.code` | Khi nào | Thông báo hiển thị (web, theo code) |
 | --- | --- | --- | --- |
-| 400 | `BAD_REQUEST` | Schema sai, trường lạ, hạn quá khứ / > 90 ngày, `afterId` = chính nó | theo trường (`details`) |
+| 400 | `BAD_REQUEST` | Schema sai, trường lạ, hạn quá khứ / > 90 ngày, `afterId` = chính nó, về Mới kèm `assigneeId` `[Q-QA-06]`, `/assignees?venueId` sai `[Q-QA-12]` | theo trường (`details`) |
 | 401 | `UNAUTHORIZED` / `SESSION_EXPIRED` | Chưa đăng nhập / phiên hỏng | → `/login?next=` |
 | 403 | `FORBIDDEN` | Sai vai trò | "Bạn không có quyền…" (router.refresh) |
-| 403 | `DEMO_ACCOUNT_READONLY` | Demo sửa việc không phải seed / giao người không phải seed | "Tài khoản demo không được thực hiện thao tác này" |
+| 403 | `DEMO_ACCOUNT_READONLY` | Demo ghi việc có người tạo hoặc người làm hiện tại không phải seed `[Q-QA-01]` / giao người không phải seed | "Tài khoản demo không được thực hiện thao tác này" |
 | 404 | `TASK_NOT_FOUND` | Không có / bị xoá / (nhân viên) không phải của mình | Admin: "Công việc không còn tồn tại. Bảng đã được tải lại." · Nhân viên: "Công việc đã thay đổi hoặc không còn giao cho bạn" |
 | 409 | `TASK_CHANGED` | `version` cũ | "Công việc vừa được người khác cập nhật. Bảng đã được tải lại." (nhân viên: câu như trên) |
 | 422 | `TASK_ASSIGNEE_INVALID` | Không phải STAFF / ngừng / không thuộc cụm | "Nhân viên không hợp lệ hoặc không làm ở cụm sân này" |
 | 422 | `TASK_ASSIGNEE_REQUIRED` | Rời cột Mới mà không có người làm | "Chọn người làm trước khi chuyển việc" |
 | 422 | `TASK_COURT_NOT_FOUND` / `TASK_COURT_INACTIVE` | Sân không có / sân hoặc cụm ngừng | "Không tìm thấy sân" / "Sân đang ngừng hoạt động" |
 | 422 | `TASK_BOOKING_NOT_FOUND` / `TASK_BOOKING_CANCELLED` | Mã đơn sai / đơn huỷ | "Không tìm thấy đơn đặt sân" / "Đơn đã bị huỷ, không gắn được" |
-| 422 | `TASK_LIMIT_REACHED` | ≥ 500 việc chưa Xong | "Đã đạt giới hạn 500 công việc chưa xong" |
-| 422 | `TASK_TRANSITION_INVALID` | Nhân viên nhảy bước | "Không thể chuyển công việc sang trạng thái này" |
+| 422 | `TASK_LIMIT_REACHED` | ≥ 500 việc chưa Xong khi tạo hoặc **mọi** đường rời Xong: PATCH đổi / bỏ người, move, nhân viên Hoàn tác `[Q-QA-04]` | "Đã đạt giới hạn 500 công việc chưa xong" (web nhân viên: câu chung "Không lưu được thay đổi, vui lòng thử lại") |
+| 422 | `TASK_TRANSITION_INVALID` | Nhân viên nhảy bước hoặc chuyển sang chính trạng thái hiện tại `[Q-QA-13]` | "Không thể chuyển công việc sang trạng thái này" |
 | 429 | `TOO_MANY_REQUESTS` | > 120 ghi / 15 phút / tài khoản | "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút" |
 | 503 | `SERVER_BUSY` | Chờ khoá quá lâu / hết lượt thử deadlock | câu chung |
 
@@ -207,19 +224,22 @@ sequenceDiagram
     participant D as MySQL
     C->>C: Thả thẻ #7 vào Đang làm sau #12, cập nhật lạc quan, tạm dừng polling
     C->>A: POST /api/admin/tasks/7/move { version: 3, status: IN_PROGRESS, afterId: 12 }
-    A->>A: requireAuth, requireRole(ADMIN), writeLimiter, validate
+    A->>A: requireAuth, requireRole(ADMIN), writeLimiter, validate, afterId ≠ 7 (400)
     A->>D: loadDemoViewer (0 câu nếu tắt demo)
     A->>D: BEGIN; SELECT id FROM task_boards WHERE id = 1 FOR UPDATE
     A->>D: SELECT task #7 (đọc thường, snapshot sau khoá)
     alt Không có
         A->>D: ROLLBACK
         A-->>C: 404 TASK_NOT_FOUND
-    else Demo + việc không phải seed
+    else Demo + người tạo / người làm hiện tại không phải seed
         A-->>C: 403 DEMO_ACCOUNT_READONLY
+    else Xong → Xong
+        A->>D: COMMIT (không UPDATE)
+        A-->>C: 200 TaskView không đổi
     else Khác cột và version ≠ 3
         A-->>C: 409 TASK_CHANGED
     else Hợp lệ
-        A->>D: SELECT position #12 và thẻ kế tiếp trong cột Đang làm
+        A->>D: SELECT position #12 và thẻ kế tiếp trong cột Đang làm (#12 không ở cột này → đầu cột)
         opt Hết khe (b − a < 2) hoặc vượt biên INT
             A->>D: UPDATE tasks SET position = CASE id … END WHERE id IN (… cột Đang làm)
         end
@@ -364,9 +384,9 @@ So với bỏ khoá ngoại (như `checked_in_by_id`): bên đó ghi cột khoá
 - **Thanh công cụ:** `h1` "Công việc", nút "Thêm việc", nút "Làm mới" (`aria-label`), bộ lọc (điện thoại: nút "Lọc" mở Sheet; ≥ 1024: 3 `Select` – Cụm (Tất cả / Không gắn sân / từng cụm), Người làm (Tất cả / Chưa giao / Người làm đã ngừng hoạt động / từng nhân viên), Hạn (Tất cả / Quá hạn / Hôm nay / 7 ngày tới / Không có hạn)). Dòng chip bộ lọc đang bật + "Xoá lọc". `openTotal ≥ 480` → cảnh báo "Còn N chỗ trước giới hạn 500".
 - **Điện thoại (< 1024):** thanh **tab** dính trên (`Mới 3 · Đã giao 5 · Đang làm 2 · Xong 80`, `role="tablist"`), bên dưới 4 cột trong vùng cuộn ngang `snap-x snap-mandatory`, mỗi cột `w-[85vw]` `snap-start`; bấm tab → `scrollIntoView`; IntersectionObserver đổi tab đang chọn. Khi kéo tới mép, dnd-kit tự cuộn ngang (autoScroll của `DndContext`, vùng cuộn là phần tử `overflow-x-auto`).
 - **Máy tính (≥ 1024):** 4 cột lưới ngang, mỗi cột cuộn dọc riêng (`max-h` theo màn hình).
-- **Thẻ (`TaskCard`, `article`):** tiêu đề (2 dòng, `line-clamp`), người làm (avatar chữ viết tắt + họ tên, nhãn xám "Ngừng hoạt động"), gắn kèm ("Sân 2 – Sao Mai" hoặc "Đơn #1024 · Sân 1 – Sao Mai · 18:00–19:30 25/11", nhãn xám "Đơn đã huỷ" / "Sân ngừng hoạt động"), hạn `dd/MM/yyyy HH:mm` + nhãn đỏ "Quá hạn" / cam "Sắp đến hạn" (`dueState(dueAt, status, now)` thuần; cập nhật mỗi phút), nút "⋯" (`aria-label="Tác vụ cho việc <tiêu đề>"`) → DropdownMenu "Chuyển sang…" (3 cột còn lại), "Lên trên", "Xuống dưới" (ẩn khi đang lọc hoặc ở đầu / cuối cột), "Sửa", "Xoá". Chạm / Enter → mở sheet chi tiết (`?taskId=`).
+- **Thẻ (`TaskCard`, `article`):** tiêu đề (2 dòng, `line-clamp`), người làm (avatar chữ viết tắt + họ tên, nhãn xám "Ngừng hoạt động"), gắn kèm ("Sân 2 – Sao Mai" hoặc "Đơn #1024 · Sân 1 – Sao Mai · 18:00–19:30 25/11", nhãn xám "Đơn đã huỷ" / "Sân ngừng hoạt động"), hạn `dd/MM/yyyy HH:mm` + nhãn đỏ "Quá hạn" (`dueAt < now`) / cam "Sắp đến hạn" (`now ≤ dueAt ≤ now + 2 giờ`, gồm hai biên); việc **Xong không có nhãn hạn nào** (`dueState(dueAt, status, now)` thuần; cập nhật mỗi phút) `[Q-QA-08]`, nút "⋯" (`aria-label="Tác vụ cho việc <tiêu đề>"`) → DropdownMenu "Chuyển sang…" (3 cột còn lại), "Lên trên", "Xuống dưới" (ẩn khi đang lọc hoặc ở đầu / cuối cột), "Sửa", "Xoá". Chạm / Enter → mở sheet chi tiết (`?taskId=`).
 - **Cột:** tiêu đề + số thẻ, nút "+" ở cột Mới; rỗng → "Chưa có việc" (lọc: "Không có việc khớp bộ lọc"); Xong: "Xem thêm" (+20, `doneLimit` giữ trong state, không lên URL).
-- **Sheet tạo / sửa (`TaskSheet`, RHF + Zod `lib/validation/tasks.ts`):** điện thoại Sheet `side="bottom"` toàn màn hình, máy tính `side="right"`. Ô: Tiêu đề, Mô tả (textarea + bộ đếm "n/2000"), Gắn kèm (Radio: Không / Sân / Đơn; Sân = chọn Cụm → Sân, chỉ cụm / sân đang hoạt động; Đơn = ô mã đơn, blur → `GET /api/admin/bookings/:id` hiện dòng xem trước hoặc lỗi), Hạn (ngày `dd/MM/yyyy` + giờ chọn bước 15 phút, nút "Bỏ hạn"), Người làm (Select từ `/assignees?venueId=` theo gắn kèm; có "Chưa giao"). Sửa: thêm "Xoá việc" → ConfirmDialog "Xoá công việc này? Không khôi phục được.". Rời khi chưa lưu → `use-unsaved-changes-guard`. Lỗi theo trường từ `details`; lỗi khác hiện trong sheet (FormAlert) như people FE-D3; 404 / 409 → đóng sheet, toast, tải lại.
+- **Sheet tạo / sửa (`TaskSheet`, RHF + Zod `lib/validation/tasks.ts`):** điện thoại Sheet `side="bottom"` toàn màn hình, máy tính `side="right"`. Ô: Tiêu đề, Mô tả (textarea + bộ đếm "n/2000" theo `.length` `[Q-QA-11]`), Gắn kèm (Radio: Không / Sân / Đơn; Sân = chọn Cụm → Sân, chỉ cụm / sân đang hoạt động; Đơn = ô mã đơn, blur → `GET /api/admin/bookings/:id` hiện dòng xem trước hoặc lỗi), Hạn (ngày `dd/MM/yyyy` + giờ chọn bước 15 phút, nút "Bỏ hạn"), Người làm (Select từ `/assignees?venueId=` theo gắn kèm; có "Chưa giao"; Quản lý demo thấy đủ danh sách, lưu với nhân viên không seed → 403 → FormAlert câu demo `[Q-QA-10]`). Khi sửa chỉ gửi `version` + trường đã đổi (`dirtyFields`) `[Q-QA-03]`. Sửa: thêm "Xoá việc" → ConfirmDialog "Xoá công việc này? Không khôi phục được.". Rời khi chưa lưu → `use-unsaved-changes-guard`. Lỗi theo trường từ `details`; lỗi khác hiện trong sheet (FormAlert) như people FE-D3; 404 / 409 → đóng sheet, toast, tải lại.
 - **Hộp chọn người làm** (kéo / "Chuyển sang…" thẻ chưa giao ra khỏi Mới, AC-04.2) và **hộp xác nhận** "Chuyển về Mới sẽ bỏ người làm. Tiếp tục?" (AC-04.3): Huỷ → thẻ về chỗ cũ.
 
 ### 4.2 Kéo thả (dnd-kit)
@@ -382,7 +402,7 @@ So với bỏ khoá ngoại (như `checked_in_by_id`): bên đó ghi cột khoá
 
 ### 4.3 `/staff/tasks`
 
-3 nhóm (`section` + `h2`): Đã giao, Đang làm, Xong (7 ngày). Mỗi việc: tiêu đề, mô tả (`whitespace-pre-line`, văn bản thuần), sân / đơn, hạn + nhãn, nút chính ("Bắt đầu" / "Hoàn thành") và nút phụ "Hoàn tác" (Đang làm → Đã giao, Xong → Đang làm), mỗi nút cao 44 px, bấm xong khoá nút tới khi có kết quả. Rỗng: "Bạn chưa có việc nào được giao". Skeleton, lỗi + "Thử lại", nút "Làm mới", polling 60 s (dừng khi có mutation). 404 / 409 → toast "Công việc đã thay đổi hoặc không còn giao cho bạn" + tải lại (AC-05.5).
+3 nhóm (`section` + `h2`): Đã giao, Đang làm, Xong (7 ngày). Mỗi việc: tiêu đề, mô tả (`whitespace-pre-line`, văn bản thuần), sân / đơn, hạn + nhãn, nút chính ("Bắt đầu" / "Hoàn thành") và nút phụ "Hoàn tác" (Đang làm → Đã giao, Xong → Đang làm), mỗi nút cao 44 px, bấm xong khoá nút tới khi có kết quả. Rỗng: "Bạn chưa có việc nào được giao". Skeleton, lỗi + "Thử lại", nút "Làm mới", polling 60 s (dừng khi có mutation). 404 / 409 → toast "Công việc đã thay đổi hoặc không còn giao cho bạn" + tải lại (AC-05.5). "Hoàn tác" Xong → Đang làm khi đã đủ 500 việc chưa Xong → 422 `TASK_LIMIT_REACHED` → toast câu chung "Không lưu được thay đổi, vui lòng thử lại" `[Q-QA-04]`. Nhãn hạn như 4.1 (Xong không có nhãn) `[Q-QA-08]`.
 
 ### 4.4 Cấu trúc code web
 
@@ -417,14 +437,15 @@ Frame cần vẽ (page `tasks`):
 | Múi giờ | Lưu UTC; nhập / hiển thị giờ VN qua `lib/format.ts`; lọc "Hôm nay" theo ngày VN ở máy chủ; "Quá hạn" ở web dùng `Date.now()` (lệch đồng hồ máy khách vài phút chấp nhận; lọc `overdue` dùng giờ máy chủ) |
 | Polling ghi đè trạng thái lạc quan / đang kéo | Tạm dừng polling khi kéo / mở sheet / còn mutation; `cancelQueries` khi bắt đầu kéo |
 | Kéo trên điện thoại xung đột cuộn | TouchSensor delay 250 ms + tolerance 5 px; `touch-action: manipulation`; menu "⋯" luôn có |
-| Seed xoá đơn đang được gắn việc | Seed xoá việc mẫu **trước** khi làm mới đơn mẫu (đơn có việc gắn bị bỏ qua như hiện nay) |
+| Seed xoá đơn đang được gắn việc | Seed xoá việc mẫu **trước** khi làm mới đơn mẫu; đơn mẫu còn được việc của Quản lý thật gắn → **giữ** đơn (không xoá – như `deleteMany({ tasks: { none: {} } })` hiện có), việc vẫn gắn đúng đơn, seed in cảnh báo số đơn được giữ `[Q-QA-09]` |
+| Giới hạn 500 bị vượt qua đường khác "kéo" | Một hàm `assertOpenLimit` dùng chung cho POST, PATCH rời Xong, move rời Xong, transition Hoàn tác; test cho từng đường `[Q-QA-04]` |
 
 ## 6. Danh sách task
 
 ### Backend
 - [ ] BE-1 Schema + migration `tasks_kanban`: `version`, `completed_at`, index `(status, completed_at)`, model `TaskBoard` (`task_boards`) + `INSERT (1)` viết tay; chú thích bất biến 3.3 trong `schema.prisma`; `prisma generate`.
-- [ ] BE-2 Hàm thuần `tasks.rules.ts` (`planCreate`, `planUpdate`, `planMove`, `staffTransition`, `validateDue`, `demoTaskViolation`, `classifyTaskWrite`) + `tasks.position.ts` (`topPosition`, `between`, `renumber`) + unit test đủ bảng 2.7 / 2.8 / 2.13 và bất biến NEW ⇔ không người làm, DONE ⇔ có `completed_at`.
-- [ ] BE-3 `tasks.schema.ts` + test (strict body, `.catch` của bộ lọc, mô tả giữ xuống dòng, bước 15 phút, refine sân / đơn).
+- [ ] BE-2 Hàm thuần `tasks.rules.ts` (`planCreate`, `planUpdate`, `planMove`, `staffTransition`, `validateDue`, `demoTaskViolation`, `classifyTaskWrite`) + `tasks.position.ts` (`topPosition`, `between`, `renumber`) + unit test đủ bảng 2.7 / 2.8 / 2.13 và bất biến NEW ⇔ không người làm, DONE ⇔ có `completed_at`; thứ tự lỗi 2.11, demo theo người làm hiện tại, A → A không kiểm lại, Xong → Xong không đổi, cùng trạng thái → 422, giới hạn 500 trên mọi đường rời Xong `[Q-QA-01..05, 13]`.
+- [ ] BE-3 `tasks.schema.ts` + test (strict body, `.catch` của bộ lọc, mô tả giữ xuống dòng, bước 15 phút, refine sân / đơn, `NEW` kèm `assigneeId` → 400, `assigneeQuery` sai → 400, đếm `.length`) `[Q-QA-06, 11, 12]`.
 - [ ] BE-4 `tasks.view.ts` + test (không lộ liên hệ khách, `cancelled`, `isActive` cụm / sân / người làm).
 - [ ] BE-5 `GET /api/admin/tasks` (lọc, `doneLimit`, `counts`, `openTotal`) + `GET /:id` + test số câu SQL cố định.
 - [ ] BE-6 `GET /api/admin/tasks/assignees` + test (chỉ STAFF đang hoạt động, theo cụm).
@@ -441,17 +462,17 @@ Frame cần vẽ (page `tasks`):
 ### Frontend
 - [ ] FE-1 `@dnd-kit/utilities@3.2.2` vào `package.json`; `types.ts`, `api.ts`, `errors.ts` (+ test), `search-params.ts` (+ test).
 - [ ] FE-2 `lib/validation/tasks.ts` + test parity với `tasks.schema.ts`.
-- [ ] FE-3 Hàm thuần `board-order.ts`, `due.ts`, `announcements.ts` + test.
+- [ ] FE-3 Hàm thuần `board-order.ts`, `due.ts` (biên `now ≤ dueAt ≤ now + 2 giờ`, Xong không nhãn `[Q-QA-08]`), `announcements.ts` + test.
 - [ ] FE-4 Trang `/admin/tasks`: khung, thanh công cụ, bộ lọc trên URL, cột + tab điện thoại, skeleton / rỗng / lỗi / có dữ liệu.
 - [ ] FE-5 `TaskCard` + nhãn + menu "⋯" (Chuyển sang… / Lên trên / Xuống dưới / Sửa / Xoá).
 - [ ] FE-6 Kéo thả dnd-kit: sensors, overlay, luật thả (chọn người / xác nhận về Mới / Xong / đang lọc), lạc quan + hoàn tác, tạm dừng polling; test bàn phím (Space, mũi tên, Space) bằng Testing Library.
-- [ ] FE-7 `TaskSheet` tạo / sửa / xoá (gắn sân / đơn, hạn bước 15 phút, người làm theo cụm), lỗi theo trường, chặn rời khi chưa lưu.
+- [ ] FE-7 `TaskSheet` tạo / sửa / xoá (gắn sân / đơn, hạn bước 15 phút, người làm theo cụm), chỉ gửi trường đã đổi `[Q-QA-03]`, lỗi theo trường, câu demo khi 403 `[Q-QA-10]`, chặn rời khi chưa lưu.
 - [ ] FE-8 `/staff/tasks` (nhóm, nút, hoàn tác, 4 trạng thái, polling, khung AC-05.7 cho Quản lý) + test.
 - [ ] FE-9 Kiểm 375 px, Lighthouse Accessibility trang `/admin/tasks` (không tính SEO), `npm run lint`, `typecheck`, `test`, `build`.
 
 ### 6.1 Seed (BR-16)
 
-Xoá mọi việc có `createdById` ∈ tài khoản seed (gồm việc người xem demo tạo) **trước** bước làm mới đơn mẫu; `upsert task_boards (1)`; tạo 10 việc do `admin@demo.local` tạo, vị trí bội 1024, giờ tính theo lúc chạy seed:
+Xoá mọi việc có `createdById` ∈ tài khoản seed (gồm việc người xem demo tạo) **trước** bước làm mới đơn mẫu; đơn mẫu vẫn còn việc (của Quản lý thật) gắn → giữ đơn, in cảnh báo `[Q-QA-09]`; `upsert task_boards (1)`; tạo 10 việc do `admin@demo.local` tạo, vị trí bội 1024, giờ tính theo lúc chạy seed:
 
 | Cột | Việc |
 | --- | --- |
@@ -487,3 +508,23 @@ Chạy lại seed → về đúng trạng thái này (BR-16).
 | TL-12 | Cột `title VARCHAR(200)` khác giới hạn 120 | Giữ cột, giới hạn bằng Zod (không migration đổi cột) |
 | TL-13 | `afterId` không còn ở cột đích (bị kéo đi song song) | Đặt việc ở đầu cột, 200 (không 409, theo tinh thần người sau thắng) |
 | TL-14 | Đổi người làm khi việc đang Xong | Về đầu Đã giao, xoá `completed_at` (BR-02 "đổi người → về Đã giao") |
+
+## 9. Câu hỏi QA đã chốt
+
+**Chốt 2026-11-24:** chủ dự án đồng ý mọi đề xuất Q-QA-01..13 của QA (nguồn: mục "Câu hỏi cho BA" trong [test-cases.md](test-cases.md)); thiết kế ở trên đã sửa theo, chỗ sửa ghi `[Q-QA-xx]`.
+
+| Mã | Câu hỏi | Quyết định | Sửa ở |
+| --- | --- | --- | --- |
+| Q-QA-01 | Quản lý demo với việc seed đang giao cho nhân viên thật | Chặn thêm khi **người làm hiện tại** không phải seed → 403 `DEMO_ACCOUNT_READONLY` cho mọi thao tác ghi trên việc đó | 2.7, 2.10, 2.14, 2.15 |
+| Q-QA-02 | Thứ tự phân loại lỗi | `401 → 403 vai trò → 429 → 400 schema → 400 afterId = :id → 404 → 403 demo → 409 → 400 phụ thuộc dữ liệu → 422` (khớp router 2.1 / BR-15) | 2.2, 2.6, 2.7, 2.8, 2.11 |
+| Q-QA-03 | Gửi lại đúng người làm hiện tại (A → A) khi A đã ngừng / bị gỡ cụm | Không kiểm lại; chỉ kiểm khi đổi người hoặc đổi gắn kèm (TL-6); web chỉ gửi trường đã đổi | 2.7, 4.1, FE-7 |
+| Q-QA-04 | Giới hạn 500 với đường rời Xong khác "kéo" | Áp ở **mọi** đường: PATCH đổi / bỏ người việc Xong, move, nhân viên Hoàn tác → 422 `TASK_LIMIT_REACHED` (web nhân viên câu chung) | 2.7, 2.8, 2.13, 2.14, 4.3, 5 |
+| Q-QA-05 | `move` Xong → Xong | `200`, không đổi gì (không `completed_at`, không tăng / kiểm `version`); web không gửi | 2.8, 2.15 |
+| Q-QA-06 | Về Mới kèm `assigneeId` | `400`, không ngầm bỏ qua | 2.2, 2.8, 2.14 |
+| Q-QA-07 | `afterId` không tồn tại / ở cột khác / ở cột Xong | Đặt ở đầu cột, `200` (trừ `afterId = :id` → 400) | 2.8, 2.15 |
+| Q-QA-08 | Biên nhãn và bộ lọc hạn | "Sắp đến hạn" khi `now ≤ dueAt ≤ now + 2 giờ`; việc Xong không có nhãn hạn; lọc Hôm nay / 7 ngày tới / Không có hạn áp cả cột Xong, chỉ "Quá hạn" loại Xong | 2.4, 4.1, 4.3, FE-3 |
+| Q-QA-09 | Seed làm mới đơn mẫu đang được gắn vào việc của Quản lý thật | Giữ đơn (không xoá), in cảnh báo; việc vẫn gắn đúng đơn | 5, 6.1 |
+| Q-QA-10 | Ô "Người làm" của Quản lý demo | Giữ như thiết kế (không lọc theo demo); web hiện câu demo khi 403 | 2.5, 4.1, FE-7 |
+| Q-QA-11 | Đếm độ dài tiêu đề / mô tả | Giữ `.length` (emoji = 2), bộ đếm web cũng `.length` | 2.2, 4.1 |
+| Q-QA-12 | `GET /assignees?venueId=abc` | `400` | 2.2, 2.5, 2.14 |
+| Q-QA-13 | Nhân viên chuyển sang chính trạng thái hiện tại | `422 TASK_TRANSITION_INVALID`, không đổi gì | 2.2, 2.13, 2.14 |
