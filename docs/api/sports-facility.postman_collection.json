@@ -5153,6 +5153,1181 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Quản lý – Công việc",
+      "description": "Bảng Kanban (tasks, bước 11), chỉ ADMIN. Chạy ngay sau `npm run db:seed`, từ trên xuống. Thao tác ghi tính vào giới hạn 120 / 15 phút / tài khoản (chung với Nhân viên – Công việc).",
+      "item": [
+        {
+          "name": "Đăng nhập admin@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đăng nhập Quản lý demo. Chạy thư mục NGAY SAU `cd api && npm run db:seed` (10 việc mẫu).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bảng công việc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks",
+            "description": "4 cột NEW / ASSIGNED / IN_PROGRESS / DONE (Xong theo giờ xong mới nhất, doneLimit mặc định 20), counts, openTotal, openLimit 500. Lưu id việc mẫu theo tiêu đề vào biến collection."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Đủ 4 cột theo thứ tự', () => {",
+                  "  pm.expect(Object.keys(d.columns)).to.eql(['NEW', 'ASSIGNED', 'IN_PROGRESS', 'DONE']);",
+                  "  pm.expect(d.openLimit).to.eql(500);",
+                  "});",
+                  "const all = [].concat(d.columns.NEW, d.columns.ASSIGNED, d.columns.IN_PROGRESS, d.columns.DONE);",
+                  "const byTitle = (t) => all.find((x) => x.title === t);",
+                  "const net = byTitle('Thay lưới sân 2');",
+                  "const bulb = byTitle('Thay bóng đèn khu gửi xe');",
+                  "const other = byTitle('Kiểm tra đèn nhà thi đấu');",
+                  "pm.test('Có việc mẫu của seed, không trả position', () => {",
+                  "  pm.expect(net && bulb && other).to.be.ok;",
+                  "  pm.expect(JSON.stringify(d)).not.to.include('position');",
+                  "});",
+                  "if (net) {",
+                  "  pm.collectionVariables.set('tkNetTaskId', net.id);",
+                  "  pm.collectionVariables.set('tkSaoMaiVenueId', net.attachment.venue.id);",
+                  "  pm.collectionVariables.set('tkSaoMaiCourtId', net.attachment.court.id);",
+                  "}",
+                  "if (bulb) {",
+                  "  pm.collectionVariables.set('tkUnassignedTaskId', bulb.id);",
+                  "  pm.collectionVariables.set('tkUnassignedVersion', bulb.version);",
+                  "}",
+                  "if (other) pm.collectionVariables.set('tkOtherStaffTaskId', other.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lọc: quá hạn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks?due=overdue",
+            "description": "Lọc AND theo venueId (số | none), assigneeId (số | unassigned | inactive), due (overdue | today | next7 | none). overdue loại việc Xong; today / next7 / none áp cả cột Xong."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Có Thay lưới sân 2, cột Xong rỗng', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.columns.ASSIGNED.map((x) => x.title)).to.include('Thay lưới sân 2');",
+                  "  pm.expect(d.columns.DONE).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lọc: cụm Sao Mai, chưa giao",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks?venueId={{tkSaoMaiVenueId}}&assigneeId=unassigned",
+            "description": "Cụm theo sân hoặc đơn gắn kèm; việc không gắn chỉ hiện khi không lọc cụm hoặc venueId=none."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lọc sai bị bỏ qua",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks?due=abc&venueId=abc&doneLimit=21",
+            "description": "Giá trị lọc sai → bỏ qua, coi như Tất cả; KHÔNG 400 (TL-8). doneLimit (bội 20, 20..500) sai → 20."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('doneLimit về 20', () => pm.expect(pm.response.json().data.doneLimit).to.eql(20));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Người làm theo cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks/assignees?venueId={{tkSaoMaiVenueId}}",
+            "description": "Nhân viên ĐANG HOẠT ĐỘNG được gán cụm, sắp họ tên rồi mã, tối đa 200; không email / SĐT. Thiếu venueId = mọi nhân viên đang hoạt động."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const list = pm.response.json().data;",
+                  "pm.test('Có staff@ (Nhân viên Demo), không có staff2@', () => {",
+                  "  const names = list.map((x) => x.name);",
+                  "  pm.expect(names).to.include('Nhân viên Demo');",
+                  "  pm.expect(names).not.to.include('Nhân viên Demo 2');",
+                  "  pm.expect(Object.keys(list[0]).sort()).to.eql(['id', 'name', 'venues']);",
+                  "});",
+                  "const s = list.find((x) => x.name === 'Nhân viên Demo');",
+                  "if (s) pm.collectionVariables.set('tkStaffId', s.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Người làm – mã cụm sai",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks/assignees?venueId=abc",
+            "description": "Danh sách cho form, không phải bộ lọc trên URL → mã cụm sai trả 400 (Q-QA-12)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi tiết việc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks/{{tkNetTaskId}}",
+            "description": "Một TaskView (mở sheet theo ?taskId=). Không có / đã xoá → 404 TASK_NOT_FOUND."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Đúng khoá TaskView', () => {",
+                  "  pm.expect(pm.response.json().data).to.have.all.keys('id', 'title', 'description', 'status', 'version', 'dueAt', 'completedAt', 'createdAt', 'updatedAt', 'createdBy', 'assignee', 'attachment');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo việc",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks",
+            "description": "Body strict { title, description?, courtId? | bookingId?, dueAt?, assigneeId? }. Không người làm → đầu cột Mới; có → đầu Đã giao. dueAt ISO có múi giờ, bước 15 phút, sau hiện tại, ≤ 90 ngày. Pre-request đặt hạn = ngày mai (bội 15 phút).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Kiểm tra lưới Sân 2 (Postman)\",\n  \"description\": \"Thử từ Postman.\\nDòng thứ hai giữ nguyên.\",\n  \"courtId\": {{tkSaoMaiCourtId}},\n  \"dueAt\": \"{{tkDueAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date(Date.now() + 24 * 60 * 60 * 1000);",
+                  "d.setUTCSeconds(0, 0);",
+                  "d.setUTCMinutes(Math.floor(d.getUTCMinutes() / 15) * 15);",
+                  "pm.collectionVariables.set('tkDueAt', d.toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const t = pm.response.json().data;",
+                  "pm.test('Ở cột Mới, version 0', () => {",
+                  "  pm.expect(t.status).to.eql('NEW');",
+                  "  pm.expect(t.version).to.eql(0);",
+                  "});",
+                  "pm.collectionVariables.set('tkTaskId', t.id);",
+                  "pm.collectionVariables.set('tkTaskVersion', t.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo – tiêu đề quá ngắn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks",
+            "description": "Tiêu đề 3–120 ký tự (đếm .length) → 400 details[field = title].",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"ab\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo – gắn cả sân lẫn đơn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks",
+            "description": "Chỉ gắn một sân HOẶC một đơn → 400 field bookingId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Gắn hai thứ\",\n  \"courtId\": 1,\n  \"bookingId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo – hạn ở quá khứ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks",
+            "description": "Hạn ≤ hiện tại → 400 \"Hạn phải sau thời điểm hiện tại\" (field dueAt).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Hạn quá khứ\",\n  \"dueAt\": \"2020-01-01T10:00:00+07:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo – trường không được phép",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks",
+            "description": "Body strict: status, position, createdById, version… → 400 \"Dữ liệu có trường không được phép\".",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Có status\",\n  \"status\": \"DONE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo – sân không tồn tại",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks",
+            "description": "Gắn sai → 422 TASK_COURT_NOT_FOUND / TASK_COURT_INACTIVE / TASK_BOOKING_NOT_FOUND / TASK_BOOKING_CANCELLED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Sân không có\",\n  \"courtId\": 2147483647\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = TASK_COURT_NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('TASK_COURT_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Giao việc (sửa)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks/{{tkTaskId}}",
+            "description": "Body strict { version, + ít nhất một trường }. Giao người cho việc ở Mới → đầu Đã giao, version + 1. Bỏ giao (assigneeId: null) → đầu Mới. Web chỉ gửi trường đã đổi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{tkTaskVersion}},\n  \"assigneeId\": {{tkStaffId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const t = pm.response.json().data;",
+                  "pm.test('Sang Đã giao', () => pm.expect(t.status).to.eql('ASSIGNED'));",
+                  "pm.collectionVariables.set('tkStaleVersion', pm.collectionVariables.get('tkTaskVersion'));",
+                  "pm.collectionVariables.set('tkTaskVersion', t.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sửa – phiên bản cũ",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks/{{tkTaskId}}",
+            "description": "version khác bản đang lưu → 409 TASK_CHANGED, không ghi gì (web tải lại bảng).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{tkStaleVersion}},\n  \"title\": \"Ghi đè\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = TASK_CHANGED', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('TASK_CHANGED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kéo sang Đang làm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks/{{tkTaskId}}/move",
+            "description": "{ version, status, afterId (null = đầu cột), assigneeId? }. Khác cột kiểm version (409); cùng cột chỉ đổi thứ tự, bỏ qua version. Vào Xong luôn lên đầu, đặt completedAt; Xong → Xong không đổi gì.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{tkTaskVersion}},\n  \"status\": \"IN_PROGRESS\",\n  \"afterId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const t = pm.response.json().data;",
+                  "pm.test('Ở Đang làm', () => pm.expect(t.status).to.eql('IN_PROGRESS'));",
+                  "pm.collectionVariables.set('tkTaskVersion', t.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kéo khỏi Mới khi chưa có người làm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks/{{tkUnassignedTaskId}}/move",
+            "description": "Rời cột Mới mà không gửi assigneeId → 422 TASK_ASSIGNEE_REQUIRED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{tkUnassignedVersion}},\n  \"status\": \"ASSIGNED\",\n  \"afterId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = TASK_ASSIGNEE_REQUIRED', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('TASK_ASSIGNEE_REQUIRED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Về Mới kèm người làm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks/{{tkTaskId}}/move",
+            "description": "Chuyển về Mới mà gửi kèm assigneeId (kể cả null) → 400, không ngầm bỏ qua (Q-QA-06).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{tkTaskVersion}},\n  \"status\": \"NEW\",\n  \"assigneeId\": {{tkStaffId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xoá – phiên bản cũ",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks/{{tkTaskId}}?version={{tkStaleVersion}}",
+            "description": "Xoá hẳn có kiểm phiên bản (TL-7): version cũ → 409 TASK_CHANGED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = TASK_CHANGED', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('TASK_CHANGED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xoá việc",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks/{{tkTaskId}}?version={{tkTaskVersion}}",
+            "description": "204 không body; việc biến mất khỏi bảng và /staff/tasks."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xoá lại việc đã xoá",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks/{{tkTaskId}}?version={{tkTaskVersion}}",
+            "description": "Không có / đã xoá → 404 TASK_NOT_FOUND \"Công việc không còn tồn tại. Bảng đã được tải lại.\""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = TASK_NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('TASK_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Nhân viên – Công việc",
+      "description": "Việc của tôi (tasks, bước 11), chỉ STAFF. Chạy sau thư mục Quản lý – Công việc.",
+      "item": [
+        {
+          "name": "Đăng nhập staff@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Nhân viên demo. Chạy SAU thư mục \"Quản lý – Công việc\" (lấy mã việc của staff2@ để thử 404).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Việc của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/tasks",
+            "description": "{ data: { ASSIGNED, IN_PROGRESS, DONE }, meta.serverTime } – chỉ việc giao cho mình; Xong trong 7 ngày (\"Thay khăn lưới\" xong 10 ngày trước không hiện). Lưu id \"Thay lưới sân 2\"."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('3 nhóm, không có cột Mới', () => pm.expect(Object.keys(d)).to.eql(['ASSIGNED', 'IN_PROGRESS', 'DONE']));",
+                  "pm.test('Không hiện việc xong quá 7 ngày', () => pm.expect(d.DONE.map((x) => x.title)).not.to.include('Thay khăn lưới'));",
+                  "const t = d.ASSIGNED.find((x) => x.title === 'Thay lưới sân 2');",
+                  "if (t) {",
+                  "  pm.collectionVariables.set('tkMyTaskId', t.id);",
+                  "  pm.collectionVariables.set('tkMyVersion', t.version);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bắt đầu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/tasks/{{tkMyTaskId}}/transition",
+            "description": "{ version, status }. Một bước: Đã giao → Đang làm (Bắt đầu), Đang làm → Xong (Hoàn thành), Đang làm → Đã giao / Xong → Đang làm (Hoàn tác). Lên đầu cột đích.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{tkMyVersion}},\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const t = pm.response.json().data;",
+                  "pm.test('Đang làm', () => pm.expect(t.status).to.eql('IN_PROGRESS'));",
+                  "pm.collectionVariables.set('tkMyVersion', t.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/tasks/{{tkMyTaskId}}/transition",
+            "description": "Đang làm → Đã giao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{tkMyVersion}},\n  \"status\": \"ASSIGNED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.collectionVariables.set('tkMyVersion', pm.response.json().data.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nhảy bước",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/tasks/{{tkMyTaskId}}/transition",
+            "description": "Đã giao → Xong (hoặc sang chính trạng thái hiện tại) → 422 TASK_TRANSITION_INVALID.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{tkMyVersion}},\n  \"status\": \"DONE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = TASK_TRANSITION_INVALID', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('TASK_TRANSITION_INVALID');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chuyển về Mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/tasks/{{tkMyTaskId}}/transition",
+            "description": "status chỉ nhận ASSIGNED / IN_PROGRESS / DONE → NEW là 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{tkMyVersion}},\n  \"status\": \"NEW\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Phiên bản cũ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/tasks/{{tkMyTaskId}}/transition",
+            "description": "version cũ → 409 TASK_CHANGED (web nhân viên hiện cùng một câu cho 404 và 409).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 0,\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = TASK_CHANGED', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('TASK_CHANGED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Việc của người khác",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/tasks/{{tkOtherStaffTaskId}}/transition",
+            "description": "Việc giao cho staff2@ → 404 TASK_NOT_FOUND, cùng nội dung như việc không tồn tại (không lộ việc tồn tại).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 0,\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = TASK_NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('TASK_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gọi API Quản lý",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/tasks",
+            "description": "Nhân viên gọi API quản lý việc → 403 FORBIDDEN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -5314,6 +6489,58 @@
     },
     {
       "key": "peopleEndAt",
+      "value": ""
+    },
+    {
+      "key": "tkNetTaskId",
+      "value": ""
+    },
+    {
+      "key": "tkSaoMaiVenueId",
+      "value": ""
+    },
+    {
+      "key": "tkSaoMaiCourtId",
+      "value": ""
+    },
+    {
+      "key": "tkUnassignedTaskId",
+      "value": ""
+    },
+    {
+      "key": "tkUnassignedVersion",
+      "value": ""
+    },
+    {
+      "key": "tkOtherStaffTaskId",
+      "value": ""
+    },
+    {
+      "key": "tkStaffId",
+      "value": ""
+    },
+    {
+      "key": "tkDueAt",
+      "value": ""
+    },
+    {
+      "key": "tkTaskId",
+      "value": ""
+    },
+    {
+      "key": "tkTaskVersion",
+      "value": ""
+    },
+    {
+      "key": "tkStaleVersion",
+      "value": ""
+    },
+    {
+      "key": "tkMyTaskId",
+      "value": ""
+    },
+    {
+      "key": "tkMyVersion",
       "value": ""
     }
   ]

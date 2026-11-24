@@ -79,7 +79,6 @@ const noBigInt = (_k: string, v: unknown) => (typeof v === "bigint" ? Number(v) 
 const norm = (q: string) => q.replace(/\s+/g, " ").trim();
 const LOCKING = /FOR UPDATE|FOR SHARE|LOCK IN SHARE MODE/i;
 const BOARD_LOCK = /^SELECT id FROM task_boards WHERE id = 1 FOR UPDATE$/i;
-const AUTH = /^SELECT .*FROM `[^`]+`\.?`?users`? WHERE|^SELECT `users`/i;
 
 // Câu SQL của một request (câu đầu = requireAuth đọc users)
 const capture = async <T>(run: () => PromiseLike<T>) => {
