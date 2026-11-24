@@ -2,7 +2,7 @@
 // Chạy lại nhiều lần vẫn an toàn (upsert theo khoá duy nhất, không tạo trùng).
 import bcrypt from "bcryptjs";
 import { Prisma } from "../src/generated/prisma/client";
-import { BookingStatus, CancelActor, Role, TaskStatus } from "../src/generated/prisma/enums";
+import { BookingStatus, CancelActor, TaskStatus } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { SEED_ACCOUNT_EMAILS } from "../src/lib/seedAccounts";
@@ -30,6 +30,7 @@ import {
   todaySlotProblem,
 } from "./seedBookings";
 import { seedPolicy } from "./seedPolicy";
+import { SEED_USERS, unlistedSeedEmails } from "./seedUsers";
 import { assertFullCoverage, type PriceTable, priceRulesFor, withPriceGap } from "./seedPrices";
 
 // Mật khẩu chung của tài khoản demo. CHỈ dùng cho dev / demo, không dùng ở môi trường thật.
@@ -609,68 +610,13 @@ async function main() {
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
-  // 1. Tài khoản cho 3 vai trò (+ staff2, khach-ngung của people TL-7)
-  type SeedAccount = {
-    email: string;
-    name: string;
-    role: Role;
-    phone: string | null;
-    isActive: boolean;
-  };
-  const seedAccounts: SeedAccount[] = [
-    {
-      email: "admin@demo.local",
-      name: "Quản lý Demo",
-      role: Role.ADMIN,
-      phone: null,
-      isActive: true,
-    },
-    {
-      email: "staff@demo.local",
-      name: "Nhân viên Demo",
-      role: Role.STAFF,
-      phone: null,
-      isActive: true,
-    },
-    {
-      email: "customer@demo.local",
-      name: "Khách hàng Demo",
-      role: Role.CUSTOMER,
-      phone: "0900000000",
-      isActive: true,
-    },
-    // Khách thứ hai: đơn mẫu cho lưới giờ trống (venue-browse TL-11); bước 6 dùng để kiểm
-    // "chỉ xem đơn của mình"
-    {
-      email: "khach2@demo.local",
-      name: "Khách hàng Demo 2",
-      role: Role.CUSTOMER,
-      phone: "0900000002",
-      isActive: true,
-    },
-    // people TL-7: nhân viên gán 1 cụm KHÁC staff@ (Bình Minh) để thử gán / gỡ cụm (AC-03.1)
-    {
-      email: "staff2@demo.local",
-      name: "Nhân viên Demo 2",
-      role: Role.STAFF,
-      phone: "0900000012",
-      isActive: true,
-    },
-    // people TL-7: khách ĐANG NGỪNG hoạt động (1 đơn đã qua) để thử câu đăng nhập BR-08
-    {
-      email: "khach-ngung@demo.local",
-      name: "Khách Ngừng Demo",
-      role: Role.CUSTOMER,
-      phone: "0900000003",
-      isActive: false,
-    },
-  ];
+  // 1. Tài khoản cho 3 vai trò (+ staff2, khach-ngung của people TL-7) – danh sách ở seedUsers.ts
   // Upsert TUẦN TỰ (thứ tự id ổn định). Nhánh update GHI ĐÈ vai trò, họ tên, SĐT, mật khẩu demo và
   // trạng thái đúng giá trị seed cho MỌI tài khoản seed, và tăng token_version: người lạ đăng ký
   // trước một email seed trên bản demo mất quyền (phiên cũ 401, mật khẩu cũ hỏng) – people BR-18,
   // Q-QA-05; mật khẩu vừa ghi đè nên mọi phiên cũ hết hiệu lực (ADR-0008, review L1).
   const accounts = [];
-  for (const u of seedAccounts) {
+  for (const u of SEED_USERS) {
     const data = { name: u.name, role: u.role, phone: u.phone, isActive: u.isActive, passwordHash };
     accounts.push(
       await prisma.user.upsert({
@@ -682,10 +628,11 @@ async function main() {
   }
 
   // Bản demo (DEMO_READONLY_EMAILS) chỉ hiện đủ liên hệ và cho huỷ hộ đơn của tài khoản trong
-  // SEED_ACCOUNT_EMAILS (admin-bookings C-1, TB-1): thêm tài khoản seed mới thì thêm vào danh sách đó.
-  const missing = accounts.filter((a) => !SEED_ACCOUNT_EMAILS.includes(a.email));
+  // SEED_ACCOUNT_EMAILS (admin-bookings C-1, TB-1), và coi mọi tài khoản seed STAFF / ADMIN là demo
+  // (people H-1): thêm tài khoản seed mới thì thêm vào danh sách đó (seedUsers.test.ts kiểm).
+  const missing = unlistedSeedEmails(accounts, SEED_ACCOUNT_EMAILS);
   if (missing.length > 0) {
-    throw new Error(`Thiếu trong SEED_ACCOUNT_EMAILS: ${missing.map((a) => a.email).join(", ")}`);
+    throw new Error(`Thiếu trong SEED_ACCOUNT_EMAILS: ${missing.join(", ")}`);
   }
 
   const [admin, staff, customer, khach2, staff2, khachNgung] = accounts;

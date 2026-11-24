@@ -31,7 +31,17 @@ const appWith = (guard: RequestHandler, userId: number | null) => {
 beforeEach(() => {
   db.user.findUnique.mockReset();
   db.user.findUnique.mockImplementation(async ({ where }: { where: { id: number } }) =>
-    where.id === 1 ? { email: "demo@demo.local" } : where.id === 2 ? { email: "x@y.z" } : null,
+    where.id === 1
+      ? { email: "demo@demo.local", role: "ADMIN" }
+      : where.id === 2
+        ? { email: "x@y.z", role: "ADMIN" }
+        : where.id === 4
+          ? { email: "staff2@demo.local", role: "STAFF" }
+          : where.id === 5
+            ? { email: "khach2@demo.local", role: "CUSTOMER" }
+            : where.id === 6
+              ? { email: "admin2@demo.local", role: "ADMIN" }
+              : null,
   );
 });
 
@@ -68,5 +78,23 @@ describe("createDemoReadonlyGuard", () => {
     expect((await request(appWith(guard, 2)).post("/x")).status).toBe(200);
     expect((await request(appWith(guard, null)).post("/x")).body.error.code).toBe("UNAUTHORIZED");
     expect((await request(appWith(guard, 3)).post("/x")).body.error.code).toBe("SESSION_EXPIRED");
+  });
+
+  it("people H-1: chế độ demo bật → tài khoản seed STAFF / ADMIN ngoài danh sách bị chặn; khách seed qua", async () => {
+    const seed = ["staff2@demo.local", "khach2@demo.local", "ADMIN2@demo.local"];
+    const guard = createDemoReadonlyGuard(["demo@demo.local"], undefined, seed);
+    for (const id of [4, 6]) {
+      const res = await request(appWith(guard, id)).post("/x");
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe("DEMO_ACCOUNT_READONLY");
+    }
+    expect((await request(appWith(guard, 5)).post("/x")).status).toBe(200);
+    expect((await request(appWith(guard, 2)).post("/x")).status).toBe(200);
+  });
+
+  it("people H-1: chế độ demo tắt (danh sách rỗng) → seed STAFF vẫn qua, không đọc DB", async () => {
+    const guard = createDemoReadonlyGuard([], undefined, ["staff2@demo.local"]);
+    expect((await request(appWith(guard, 4)).post("/x")).status).toBe(200);
+    expect(db.user.findUnique).not.toHaveBeenCalled();
   });
 });

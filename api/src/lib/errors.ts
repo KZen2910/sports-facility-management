@@ -37,8 +37,9 @@ export const sessionExpired = () =>
 export const serverBusy = () =>
   new AppError(503, "SERVER_BUSY", "Hệ thống đang bận, vui lòng thử lại");
 
-// Tài khoản demo chỉ đọc (DEMO_READONLY_EMAILS): my-account M1 (đổi hồ sơ / mật khẩu) và
-// admin-bookings TB-1 (Quản lý demo huỷ hộ đơn không phải của tài khoản seed). Cùng mã, câu theo ngữ cảnh.
+// Tài khoản demo (isDemoAccount trong lib/demoViewer.ts): my-account M1 (đổi hồ sơ / mật khẩu),
+// people Q9 (mọi thao tác ghi), admin-bookings TB-1 (Quản lý demo huỷ hộ đơn không phải của tài khoản
+// seed), people H-1 (nhân viên demo check-in đơn khách thật). Cùng mã, câu theo ngữ cảnh.
 export const demoAccountReadonly = (message = "Tài khoản demo không cho đổi mật khẩu hoặc hồ sơ") =>
   new AppError(403, "DEMO_ACCOUNT_READONLY", message);
 
