@@ -82,6 +82,27 @@ export function CustomerDetailSheet({ customerParam, onClose, headingRef }: Prop
     setStatusOpen(true);
   };
 
+  /** Đóng bảng: focus về phần tử đã mở (data-customer-id) nếu còn, không thì h1 của trang. */
+  const focusOpenerOrHeading = (event: Event) => {
+    const opener =
+      id === null ? null : document.querySelector<HTMLElement>(`[data-customer-id="${id}"]`);
+    const target = opener ?? headingRef.current;
+    if (target) {
+      event.preventDefault();
+      target.focus({ preventScroll: opener === null });
+    }
+  };
+  /** Đóng hộp trạng thái: về nút "Ngừng hoạt động / Mở lại" nếu còn, không thì về bảng. */
+  const focusStatusButtonOrSheet = (event: Event) => {
+    const target = statusButtonRef.current?.isConnected
+      ? statusButtonRef.current
+      : document.getElementById(CUSTOMER_SHEET_ID);
+    if (target) {
+      event.preventDefault();
+      target.focus();
+    }
+  };
+
   const body = (() => {
     if (id === null || (query.isError && isCustomerNotFound(query.error))) {
       return <EmptyState icon={<UserX aria-hidden="true" />} title={CUSTOMER_NOT_FOUND_MESSAGE} />;
@@ -116,17 +137,7 @@ export function CustomerDetailSheet({ customerParam, onClose, headingRef }: Prop
             if (sending) return;
             setStatusOpen(false);
           }}
-          onCloseAutoFocus={(event) => {
-            const opener =
-              id === null
-                ? null
-                : document.querySelector<HTMLElement>(`[data-customer-id="${id}"]`);
-            const target = opener ?? headingRef.current;
-            if (target) {
-              event.preventDefault();
-              target.focus({ preventScroll: opener === null });
-            }
-          }}
+          onCloseAutoFocus={focusOpenerOrHeading}
         >
           <SheetHeader className="pr-14">
             <SheetTitle className="text-lg font-semibold break-words">
@@ -160,15 +171,7 @@ export function CustomerDetailSheet({ customerParam, onClose, headingRef }: Prop
         open={statusShown}
         onOpenChange={setStatusOpen}
         customer={customer}
-        onCloseAutoFocus={(event) => {
-          const target = statusButtonRef.current?.isConnected
-            ? statusButtonRef.current
-            : document.getElementById(CUSTOMER_SHEET_ID);
-          if (target) {
-            event.preventDefault();
-            target.focus();
-          }
-        }}
+        onCloseAutoFocus={focusStatusButtonOrSheet}
       />
     </>
   );
@@ -209,7 +212,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 function DetailBody({ customer }: { customer: CustomerDetail }) {
-  const { stats, recentBookings } = customer;
+  const { stats } = customer;
   return (
     <div className="flex flex-col gap-5 pb-2">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm">
@@ -239,51 +242,67 @@ function DetailBody({ customer }: { customer: CustomerDetail }) {
           {stats.lastPlayedAt ? formatDate(stats.lastPlayedAt) : EMPTY_VALUE}
         </Row>
       </dl>
-
-      <section aria-labelledby="customer-stats-title" className="flex flex-col gap-2">
-        <h3 id="customer-stats-title" className="text-sm font-semibold">
-          Số liệu đặt sân
-        </h3>
-        <dl className="grid grid-cols-2 gap-2">
-          <Stat label="Sắp tới" value={stats.upcomingCount} />
-          <Stat label="Đã qua" value={stats.pastCount} />
-          <Stat label="Đã huỷ" value={stats.cancelledCount} />
-          <Stat label="Chuỗi định kỳ đang hoạt động" value={stats.activeSeriesCount} />
-        </dl>
-      </section>
-
-      <section aria-labelledby="customer-recent-title" className="flex flex-col gap-2">
-        <h3 id="customer-recent-title" className="text-sm font-semibold">
-          5 đơn gần nhất
-        </h3>
-        {recentBookings.length === 0 ? (
-          <EmptyState icon={<CalendarX aria-hidden="true" />} title="Khách này chưa đặt sân" />
-        ) : (
-          <ul className="flex flex-col divide-y rounded-lg border text-sm">
-            {recentBookings.map((b) => (
-              <li key={b.id} className="flex flex-col gap-1 px-3 py-2">
-                <span className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{formatWeekdayDate(b.date, ", ")}</span>
-                  <BookingStatusBadge status={b.status} />
-                </span>
-                <span className="tabular-nums">
-                  {b.startTime} – {b.endTime}
-                </span>
-                <span className="text-foreground/80">
-                  {b.venue.name} – {b.court.name}
-                </span>
-                <span className="font-medium">{formatVnd(b.totalPrice)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Link
-          href={adminBookingsHref({ customerId: customer.id, sort: "start_desc", page: 1 })}
-          className={`${LINK_CLASS} w-fit`}
-        >
-          Xem tất cả đơn
-        </Link>
-      </section>
+      <StatsSection stats={stats} />
+      <RecentBookingsSection customerId={customer.id} bookings={customer.recentBookings} />
     </div>
+  );
+}
+
+function StatsSection({ stats }: { stats: CustomerDetail["stats"] }) {
+  return (
+    <section aria-labelledby="customer-stats-title" className="flex flex-col gap-2">
+      <h3 id="customer-stats-title" className="text-sm font-semibold">
+        Số liệu đặt sân
+      </h3>
+      <dl className="grid grid-cols-2 gap-2">
+        <Stat label="Sắp tới" value={stats.upcomingCount} />
+        <Stat label="Đã qua" value={stats.pastCount} />
+        <Stat label="Đã huỷ" value={stats.cancelledCount} />
+        <Stat label="Chuỗi định kỳ đang hoạt động" value={stats.activeSeriesCount} />
+      </dl>
+    </section>
+  );
+}
+
+function RecentBookingsSection({
+  customerId,
+  bookings,
+}: {
+  customerId: number;
+  bookings: CustomerDetail["recentBookings"];
+}) {
+  return (
+    <section aria-labelledby="customer-recent-title" className="flex flex-col gap-2">
+      <h3 id="customer-recent-title" className="text-sm font-semibold">
+        5 đơn gần nhất
+      </h3>
+      {bookings.length === 0 ? (
+        <EmptyState icon={<CalendarX aria-hidden="true" />} title="Khách này chưa đặt sân" />
+      ) : (
+        <ul className="flex flex-col divide-y rounded-lg border text-sm">
+          {bookings.map((b) => (
+            <li key={b.id} className="flex flex-col gap-1 px-3 py-2">
+              <span className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium">{formatWeekdayDate(b.date, ", ")}</span>
+                <BookingStatusBadge status={b.status} />
+              </span>
+              <span className="tabular-nums">
+                {b.startTime} – {b.endTime}
+              </span>
+              <span className="text-foreground/80">
+                {b.venue.name} – {b.court.name}
+              </span>
+              <span className="font-medium">{formatVnd(b.totalPrice)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link
+        href={adminBookingsHref({ customerId, sort: "start_desc", page: 1 })}
+        className={`${LINK_CLASS} w-fit`}
+      >
+        Xem tất cả đơn
+      </Link>
+    </section>
   );
 }

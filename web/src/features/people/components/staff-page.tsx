@@ -85,6 +85,24 @@ export function StaffPage() {
   };
   const staffFor = (kind: StaffAction) => (action?.kind === kind ? action.staff : null);
 
+  // Trả focus khi hộp đóng (Radix gọi onCloseAutoFocus)
+  const focusRow = focusTrigger(focusId);
+  /** Đóng hộp đặt lại: có mật khẩu tạm thì hộp mật khẩu mở ngay và giữ focus; không thì về dòng. */
+  const focusAfterReset = (event: Event) => {
+    if (reset.data) event.preventDefault();
+    else focusRow(event);
+  };
+  /** Đóng hộp mật khẩu tạm: sau khi đặt lại → nút thao tác của dòng; sau khi tạo → "Thêm nhân viên". */
+  const focusAfterTempPassword = (event: Event) => {
+    const target =
+      (focusId !== null && document.querySelector<HTMLElement>(staffTriggerSelector(focusId))) ||
+      document.getElementById("add-staff");
+    if (target) {
+      event.preventDefault();
+      target.focus();
+    }
+  };
+
   const filterKey = staffHref({ ...params, page: 1 });
   const venueOptions = venues.data?.data ?? [];
 
@@ -139,38 +157,24 @@ export function StaffPage() {
       <AssignVenuesDialog
         staff={staffFor("assign")}
         onClose={closeAction}
-        onCloseAutoFocus={focusTrigger(focusId)}
+        onCloseAutoFocus={focusRow}
       />
       <ResetPasswordDialog
         staff={staffFor("reset")}
         reset={reset}
         onClose={closeAction}
-        onCloseAutoFocus={(event) => {
-          // Có mật khẩu tạm: hộp mật khẩu sẽ mở ngay, focus do hộp đó giữ
-          if (reset.data) event.preventDefault();
-          else focusTrigger(focusId)(event);
-        }}
+        onCloseAutoFocus={focusAfterReset}
       />
       <StaffStatusDialog
         staff={staffFor("status")}
         onClose={closeAction}
-        onCloseAutoFocus={focusTrigger(focusId)}
+        onCloseAutoFocus={focusRow}
       />
       <TempPasswordDialog
         password={tempPassword}
         staffName={tempName}
         onClose={closeTempPassword}
-        onCloseAutoFocus={(event) => {
-          // Sau khi tạo: về nút "Thêm nhân viên"; sau khi đặt lại: về nút thao tác của dòng
-          const target =
-            (focusId !== null &&
-              document.querySelector<HTMLElement>(staffTriggerSelector(focusId))) ||
-            document.getElementById("add-staff");
-          if (target) {
-            event.preventDefault();
-            target.focus();
-          }
-        }}
+        onCloseAutoFocus={focusAfterTempPassword}
       />
     </div>
   );
