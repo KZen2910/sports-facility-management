@@ -376,6 +376,16 @@ Không có Figma; dựng bằng shadcn/ui theo 4.1–4.3. Chỗ làm khác / b�
 
 Kết quả: `npm run lint` sạch, `npm run typecheck` sạch, `npm test` 99 file / 1735 test pass, `npm run build` OK. Thử thật Chrome 375 × 812 và 1280 × 800 (`next start` :5500 + API :6900, playwright-core + axe-core): 153 / 153 kiểm tra pass – quyền khu vực, 4 trạng thái, tạo → đăng nhập bằng mật khẩu tạm → gán cụm → đặt lại → ngừng (đăng nhập báo `ACCOUNT_DISABLED`) → mở lại, ngừng khách kèm huỷ 2 đơn, "Xem tất cả đơn" + chip, múi giờ New York, không cuộn ngang, vùng chạm ≥ 44px, axe 0 critical / serious (kể cả khi hộp / sheet mở).
 
+**Sửa theo review (2026-11-24)** – không đổi hành vi, giao diện hay đường dẫn:
+
+- **H-1:** `staff-schedule/errors.ts` thêm nhánh `403 DEMO_ACCOUNT_READONLY` khi check-in → giữ hộp xác nhận mở, câu "Tài khoản demo không được check-in đơn này" trong hộp, không `router.refresh()` (khác `FORBIDDEN`). Test ở `errors.test.ts` và `check-in-dialog.test.tsx`.
+- **Nên sửa 1:** `features/people/use-action-error.ts` (+ test) là một chỗ quyết định lỗi ghi nào đóng hộp (401 → `/login`, 403 → đóng + refresh, đối tượng đã đổi → đóng + toast), lỗi nào giữ hộp (trả câu); dùng ở cả 4 hộp. Hộp "Thêm nhân viên" gọi thêm `toFormError` cho nhánh giữ hộp (lỗi gắn vào ô).
+- **Nên sửa 2:** `components/people-list-body.tsx` (`PeopleListBody`: 4 trạng thái + phân trang, nhận `noun`, `hrefFor`, `clearHref`, `renderList`) thay hai `ListBody` trùng; `pushUrl` / `replaceUrl` gom vào `web/src/lib/url-history.ts`.
+- **Nên sửa 3:** `CustomerStatusDialog` tách `CancelUpcomingFields`; `StaffPage` các hàm trả focus có tên (`focusRow`, `focusAfterReset`, `focusAfterTempPassword`); `CustomerDetailSheet` có `focusOpenerOrHeading`, `focusStatusButtonOrSheet` và tách `StatsSection`, `RecentBookingsSection`.
+- **Gợi ý 5:** `AdminBookingsMeta.customer` bắt buộc (`{ id, name } | null`, API luôn trả); fixture thêm `customer: null`.
+
+Kết quả: lint, typecheck sạch; `npm test` 100 file / 1741 test pass; `npm run build` OK.
+
 ## 5. Rủi ro và cách xử lý
 
 | Rủi ro | Cách xử lý |
