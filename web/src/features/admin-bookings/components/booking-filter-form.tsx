@@ -44,11 +44,12 @@ const toFormValues = (p: AdminBookingsParams): BookingFilterFormValues => ({
   id: p.id !== undefined ? String(p.id) : "",
 });
 
-/** Giá trị form đã kiểm → bộ lọc trên URL (giữ lọc chuỗi đang xem). */
+/** Giá trị form đã kiểm → bộ lọc trên URL (giữ lọc chuỗi / khách đang xem – không có ô trên form). */
 export function toFilters(
   values: BookingFilterFormValues,
-  recurringId: number | undefined,
+  keep: Pick<AdminBookingsParams, "recurringId" | "customerId"> = {},
 ): BookingFilters {
+  const { recurringId, customerId } = keep;
   const filters: BookingFilters = {};
   if (values.from) filters.from = values.from;
   if (values.to) filters.to = values.to;
@@ -60,6 +61,12 @@ export function toFilters(
   if (values.q) filters.q = normalizeSearch(values.q);
   if (values.id.trim()) filters.id = Number(values.id.trim());
   if (recurringId !== undefined) filters.recurringId = recurringId;
+  if (customerId !== undefined) {
+    // Lọc theo khách bỏ khoảng ngày (ô ngày đang ẩn)
+    filters.customerId = customerId;
+    delete filters.from;
+    delete filters.to;
+  }
   return filters;
 }
 
@@ -83,6 +90,8 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
   const venueId = useWatch({ control, name: "venueId" });
   const courtId = useWatch({ control, name: "courtId" });
   const byId = useWatch({ control, name: "id" }).trim() !== "";
+  // Lọc theo khách (people Q8): API bỏ khoảng ngày → ẩn hai ô ngày
+  const byCustomer = params.customerId !== undefined;
 
   const venues = useVenueList({ q: "", status: "all", page: 1, pageSize: 50 });
   const venueNumber = venueId ? Number(venueId) : 0;
@@ -99,7 +108,7 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
     <form
       noValidate
       aria-label="Bộ lọc đơn"
-      onSubmit={handleSubmit((values) => onApply(toFilters(values, params.recurringId)))}
+      onSubmit={handleSubmit((values) => onApply(toFilters(values, params)))}
       className={cn("flex flex-col gap-4", layout === "inline" && "rounded-xl border bg-card p-4")}
     >
       <div
@@ -108,20 +117,24 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
           layout === "inline" ? "grid-cols-4 xl:grid-cols-7" : "grid-cols-2",
         )}
       >
-        <DateField
-          id={fid("from")}
-          label="Từ ngày"
-          error={errors.from?.message}
-          className={dimmed}
-          {...register("from")}
-        />
-        <DateField
-          id={fid("to")}
-          label="Đến ngày"
-          error={errors.to?.message}
-          className={dimmed}
-          {...register("to")}
-        />
+        {!byCustomer && (
+          <>
+            <DateField
+              id={fid("from")}
+              label="Từ ngày"
+              error={errors.from?.message}
+              className={dimmed}
+              {...register("from")}
+            />
+            <DateField
+              id={fid("to")}
+              label="Đến ngày"
+              error={errors.to?.message}
+              className={dimmed}
+              {...register("to")}
+            />
+          </>
+        )}
         <Field className={cn(layout === "sheet" && "col-span-2", dimmed)}>
           <FieldLabel htmlFor={fid("venue")}>Cụm sân</FieldLabel>
           <Controller

@@ -33,6 +33,8 @@ export type AdminBookingsParams = {
   /** "Mã đơn" (TL-1). */
   id?: number;
   recurringId?: number;
+  /** Lọc theo khách (people Q8): bỏ khoảng ngày như recurringId; kết hợp AND với recurringId. */
+  customerId?: number;
   sort: AdminBookingSort;
   page: number;
 };
@@ -77,8 +79,13 @@ export function parseAdminBookingsParams(raw: RawParams): AdminBookingsParams {
   // Chỉ có "Đến ngày" → from = to − 6 như API (Q-QA-02); không ghi from trước 2000-01-01 để API
   // không trả 400 (API tự lùi được, web không được gửi ngày ngoài khoảng).
   if (from === undefined && to !== undefined && fromOfTo(to) >= MIN_DATE) from = fromOfTo(to);
+  const customerId = intParam(raw, "customerId");
+  // Có customerId → API bỏ khoảng ngày (meta.from / to = null): web cũng không giữ, ô ngày ẩn
   const rangeOk =
-    from === undefined || to === undefined || (to >= from && rangeDays(from, to) <= MAX_RANGE_DAYS);
+    customerId === undefined &&
+    (from === undefined ||
+      to === undefined ||
+      (to >= from && rangeDays(from, to) <= MAX_RANGE_DAYS));
   if (rangeOk) {
     if (from !== undefined) params.from = from;
     if (to !== undefined) params.to = to;
@@ -104,6 +111,7 @@ export function parseAdminBookingsParams(raw: RawParams): AdminBookingsParams {
   if (id !== undefined) params.id = id;
   const recurringId = intParam(raw, "recurringId");
   if (recurringId !== undefined) params.recurringId = recurringId;
+  if (customerId !== undefined) params.customerId = customerId;
 
   const sort = single(raw, "sort");
   if (sort !== undefined && isSort(sort)) params.sort = sort;
@@ -131,6 +139,7 @@ export function adminBookingsQuery(params: AdminBookingsParams): string {
   if (params.q !== undefined) search.set("q", params.q);
   if (params.id !== undefined) search.set("id", String(params.id));
   if (params.recurringId !== undefined) search.set("recurringId", String(params.recurringId));
+  if (params.customerId !== undefined) search.set("customerId", String(params.customerId));
   if (params.sort !== DEFAULT_SORT) search.set("sort", params.sort);
   if (params.page > 1) search.set("page", String(params.page));
   return search.toString();
@@ -177,4 +186,6 @@ export function activeFilterCount(params: AdminBookingsParams): number {
 
 /** Có bộ lọc nào không (nút "Xoá bộ lọc" ở trạng thái rỗng). */
 export const hasFilters = (params: AdminBookingsParams): boolean =>
-  activeFilterCount(params) > 0 || params.recurringId !== undefined;
+  activeFilterCount(params) > 0 ||
+  params.recurringId !== undefined ||
+  params.customerId !== undefined;
