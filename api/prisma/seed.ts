@@ -582,12 +582,17 @@ async function seedCustomerRecurring(userId: number, courtIds: Record<string, nu
 // Cụm của staff2@demo.local (people TL-7): khác 3 cụm của staff@ (STAFF_VENUE_SLUGS)
 const STAFF2_VENUE_SLUG = "nha-thi-dau-binh-minh";
 
-// Đơn mẫu của khach-ngung@demo.local (people TL-7): đúng 1 đơn đã qua (−7 ngày 18:00, CONFIRMED)
-// để chi tiết khách có lịch sử. Xoá mọi đơn / chuỗi cũ trước (không đụng đơn đã gắn
-// công việc).
-async function seedInactiveCustomerBookings(userId: number, courtIds: Record<string, number>) {
+// Xoá mọi đơn / chuỗi của một tài khoản seed (kể cả do người lạ tạo khi đăng ký trước email seed
+// trên bản demo – people Q-QA-05). Không đụng đơn đã gắn công việc; chuỗi chỉ xoá khi không còn buổi.
+async function deleteStrayBookings(userId: number) {
   await prisma.booking.deleteMany({ where: { userId, tasks: { none: {} } } });
   await prisma.recurringBooking.deleteMany({ where: { userId, bookings: { none: {} } } });
+}
+
+// Đơn mẫu của khach-ngung@demo.local (people TL-7): đúng 1 đơn đã qua (−7 ngày 18:00, CONFIRMED)
+// để chi tiết khách có lịch sử. Xoá mọi đơn / chuỗi cũ trước.
+async function seedInactiveCustomerBookings(userId: number, courtIds: Record<string, number>) {
+  await deleteStrayBookings(userId);
   const courtId = courtIds["nha-thi-dau-binh-minh/Sân cầu lông 1"];
   if (courtId === undefined) throw new Error("Seed: thiếu Bình Minh / Sân cầu lông 1");
   const startAt = vnTime(-7, 18);
@@ -875,6 +880,10 @@ async function main() {
   // 4c. khach-ngung@: xoá mọi đơn / chuỗi (kể cả do người lạ tạo khi tài khoản đang mở) rồi tạo lại
   // đúng 1 đơn đã qua (people TL-7, Q-QA-05)
   await seedInactiveCustomerBookings(khachNgung.id, courtIds);
+
+  // 4d. staff2@ (nhân viên seed, không có đơn mẫu): xoá đơn / chuỗi lạ – người lạ đăng ký trước
+  // email này khi còn là khách rồi đặt sân, seed đổi về STAFF nhưng đơn vẫn chiếm giờ (review L-4)
+  await deleteStrayBookings(staff2.id);
 
   // 5. Công việc mẫu trên bảng Kanban
   const existingTasks = await prisma.task.count({ where: { createdById: admin.id } });
