@@ -17,8 +17,9 @@ import {
 //   → requireAuth → requireRole(ADMIN) TRƯỚC validate (không lộ schema cho người không có quyền).
 // Nhân viên KHÔNG dùng các API này (BR-01). Rate limit chung 300 / 15 phút / IP (BR-14) cộng
 // cancelLimiter 30 / 15 phút / tài khoản cho 2 route huỷ hộ (TB-1, adminBookings.rateLimit.ts).
-// Tài khoản Quản lý demo (DEMO_READONLY_EMAILS): không chặn ở router; service che liên hệ khách thật
-// (C-1) và chỉ cho huỷ hộ đơn / chuỗi của tài khoản seed (TB-1) – thay một phần Q18 / TL-14.
+// Tài khoản Quản lý demo (isDemoAccount: DEMO_READONLY_EMAILS + Quản lý seed – people H-1): không
+// chặn ở router; service che liên hệ khách thật (C-1) và chỉ cho huỷ hộ đơn / chuỗi của tài khoản
+// seed (TB-1) – thay một phần Q18 / TL-14.
 const adminOnly = () => {
   const router = Router();
   router.use(noStore, requireAuth, requireRole(Role.ADMIN));

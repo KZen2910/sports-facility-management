@@ -115,6 +115,13 @@ describe("TC-084 check-in", () => {
     expect(checkInErrorOutcome(err(403, "FORBIDDEN"))).toEqual({ kind: "forbidden" });
   });
 
+  it("403 DEMO_ACCOUNT_READONLY (people H-1) → giữ hộp mở, câu demo, không tải lại trang", () => {
+    expect(checkInErrorOutcome(err(403, "DEMO_ACCOUNT_READONLY"))).toEqual({
+      kind: "inline",
+      message: "Tài khoản demo không được check-in đơn này",
+    });
+  });
+
   it("không câu nào chứa mã HTTP hay tên mã", () => {
     const codes = [
       "NOT_FOUND",
@@ -124,6 +131,7 @@ describe("TC-084 check-in", () => {
       "CHECK_IN_TOO_EARLY",
       "CHECK_IN_TOO_LATE",
       "SERVER_BUSY",
+      "DEMO_ACCOUNT_READONLY",
     ];
     for (const code of codes) {
       const outcome = checkInErrorOutcome(err(422, code));

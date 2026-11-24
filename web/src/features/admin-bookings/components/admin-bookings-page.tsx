@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarX, Filter, Repeat, X } from "lucide-react";
+import { CalendarX, Filter, Repeat, UserRound, X } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
@@ -155,6 +155,26 @@ export function AdminBookingsPage() {
         </div>
       )}
 
+      {params.customerId !== undefined && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-950">
+          <span className="inline-flex items-center gap-2">
+            <UserRound className="size-4 shrink-0" aria-hidden="true" />
+            {customerChipLabel(params.customerId, data)}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            className={TOUCH_TARGET}
+            onClick={() =>
+              pushUrl(adminBookingsHref(withFilters(params, { ...params, customerId: undefined })))
+            }
+          >
+            <X aria-hidden="true" />
+            Bỏ lọc khách
+          </Button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="min-h-5 text-sm text-foreground/75" aria-live="polite">
           {data && !isPlaceholderData && summaryLine(data)}
@@ -200,6 +220,20 @@ export function AdminBookingsPage() {
       />
     </div>
   );
+}
+
+/**
+ * Chip lọc theo khách (people Q8, TL-8): tên từ `meta.customer` của đúng khách đang lọc; chưa có dữ
+ * liệu, mã không tồn tại / không phải khách (`null`) → "Khách #12".
+ */
+export function customerChipLabel(
+  customerId: number,
+  data: AdminBookingsResponse | undefined,
+): string {
+  const customer = data?.meta.customer;
+  return customer && customer.id === customerId
+    ? `Khách: ${customer.name}`
+    : `Khách #${customerId}`;
 }
 
 /** "57 đơn · 23/11/2026 – 29/11/2026" (khoảng ngày đã áp); lọc theo mã / chuỗi → "57 đơn". */

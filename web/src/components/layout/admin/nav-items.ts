@@ -15,8 +15,8 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/bookings", label: "Đơn đặt sân" },
   { href: "/admin/calendar", label: "Lịch tổng" },
   { href: "/admin/tasks", label: "Công việc", comingSoon: true },
-  { href: "/admin/staff", label: "Nhân viên", comingSoon: true },
-  { href: "/admin/customers", label: "Khách hàng", comingSoon: true },
+  { href: "/admin/staff", label: "Nhân viên" },
+  { href: "/admin/customers", label: "Khách hàng" },
 ];
 
 /**

@@ -43,6 +43,8 @@ export type AdminBookingsMeta = ServerMeta & {
   from: string | null;
   to: string | null;
   sort: AdminBookingSort;
+  /** Khách đang lọc (`customerId`, people Q8): null khi không lọc hoặc mã không phải khách. */
+  customer: { id: number; name: string } | null;
 };
 
 export type AdminBookingsResponse = { data: AdminBookingItem[]; meta: AdminBookingsMeta };

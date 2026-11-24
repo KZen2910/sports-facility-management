@@ -194,6 +194,30 @@ describe("TC-108 trạng thái danh sách", () => {
     expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/bookings");
   });
 
+  it("people TC-141: ?customerId=12 → chip tên khách, ẩn ô ngày; xoá chip → hiện lại, về trang 1", async () => {
+    serve(() =>
+      json(
+        200,
+        listResponse([item()], { from: null, to: null, customer: { id: 12, name: "Nguyễn An" } }),
+      ),
+    );
+    setup("customerId=12&from=2026-11-23&page=2&sort=start_desc", true);
+    await screen.findByText("Khách: Nguyễn An");
+    expect(listCalls()[0]).toBe("/api/admin/bookings?customerId=12&sort=start_desc&page=2");
+    expect(screen.queryByLabelText("Từ ngày")).toBeNull();
+    expect(screen.queryByLabelText("Đến ngày")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc khách" }));
+    expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/bookings?sort=start_desc");
+  });
+
+  it("people TC-141: meta.customer null → chip 'Khách #999', rỗng không báo lỗi", async () => {
+    serve(() => json(200, listResponse([], { from: null, to: null, customer: null })));
+    setup("customerId=999");
+    await screen.findByText("Không có đơn nào phù hợp bộ lọc");
+    expect(screen.getByText("Khách #999")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("tham số URL sai bị bỏ trước khi gọi API (kèm id)", async () => {
     serve(() => json(200, listResponse()));
     setup("id=123&status=abc&from=2026-02-30");

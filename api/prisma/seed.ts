@@ -2,7 +2,7 @@
 // Chạy lại nhiều lần vẫn an toàn (upsert theo khoá duy nhất, không tạo trùng).
 import bcrypt from "bcryptjs";
 import { Prisma } from "../src/generated/prisma/client";
-import { BookingStatus, CancelActor, Role, TaskStatus } from "../src/generated/prisma/enums";
+import { BookingStatus, CancelActor, TaskStatus } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { SEED_ACCOUNT_EMAILS } from "../src/lib/seedAccounts";
@@ -30,6 +30,7 @@ import {
   todaySlotProblem,
 } from "./seedBookings";
 import { seedPolicy } from "./seedPolicy";
+import { SEED_USERS, unlistedSeedEmails } from "./seedUsers";
 import { assertFullCoverage, type PriceTable, priceRulesFor, withPriceGap } from "./seedPrices";
 
 // Mật khẩu chung của tài khoản demo. CHỈ dùng cho dev / demo, không dùng ở môi trường thật.
@@ -578,6 +579,31 @@ async function seedCustomerRecurring(userId: number, courtIds: Record<string, nu
   console.log("Bỏ chuỗi định kỳ mẫu của customer: mọi phương án đều trùng giờ hoặc thiếu giá");
 }
 
+// Cụm của staff2@demo.local (people TL-7): khác 3 cụm của staff@ (STAFF_VENUE_SLUGS)
+const STAFF2_VENUE_SLUG = "nha-thi-dau-binh-minh";
+
+// Xoá mọi đơn / chuỗi của một tài khoản seed (kể cả do người lạ tạo khi đăng ký trước email seed
+// trên bản demo – people Q-QA-05). Không đụng đơn đã gắn công việc; chuỗi chỉ xoá khi không còn buổi.
+async function deleteStrayBookings(userId: number) {
+  await prisma.booking.deleteMany({ where: { userId, tasks: { none: {} } } });
+  await prisma.recurringBooking.deleteMany({ where: { userId, bookings: { none: {} } } });
+}
+
+// Đơn mẫu của khach-ngung@demo.local (people TL-7): đúng 1 đơn đã qua (−7 ngày 18:00, CONFIRMED)
+// để chi tiết khách có lịch sử. Xoá mọi đơn / chuỗi cũ trước.
+async function seedInactiveCustomerBookings(userId: number, courtIds: Record<string, number>) {
+  await deleteStrayBookings(userId);
+  const courtId = courtIds["nha-thi-dau-binh-minh/Sân cầu lông 1"];
+  if (courtId === undefined) throw new Error("Seed: thiếu Bình Minh / Sân cầu lông 1");
+  const startAt = vnTime(-7, 18);
+  const endAt = new Date(startAt.getTime() + 60 * 60_000);
+  const totalPrice = await priceOf(courtId, startAt, endAt);
+  if (!totalPrice) throw new Error("Seed: đơn khach-ngung chưa có giá");
+  await prisma.booking.create({
+    data: { userId, courtId, startAt, endAt, totalPrice, status: BookingStatus.CONFIRMED },
+  });
+}
+
 async function main() {
   // Kiểm tra sau khi import (lib/prisma đã nạp .env) để đọc đúng NODE_ENV
   const policy = seedPolicy(process.env);
@@ -589,46 +615,34 @@ async function main() {
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
-  // 1. Tài khoản cho 3 vai trò
-  const accounts = await Promise.all(
-    [
-      { email: "admin@demo.local", name: "Quản lý Demo", role: Role.ADMIN },
-      { email: "staff@demo.local", name: "Nhân viên Demo", role: Role.STAFF },
-      {
-        email: "customer@demo.local",
-        name: "Khách hàng Demo",
-        role: Role.CUSTOMER,
-        phone: "0900000000",
-      },
-      // Khách thứ hai: đơn mẫu cho lưới giờ trống (venue-browse TL-11); bước 6 dùng để kiểm
-      // "chỉ xem đơn của mình"
-      {
-        email: "khach2@demo.local",
-        name: "Khách hàng Demo 2",
-        role: Role.CUSTOMER,
-        phone: "0900000002",
-      },
-    ].map((u) =>
-      prisma.user.upsert({
+  // 1. Tài khoản cho 3 vai trò (+ staff2, khach-ngung của people TL-7) – danh sách ở seedUsers.ts
+  // Upsert TUẦN TỰ (thứ tự id ổn định). Nhánh update GHI ĐÈ vai trò, họ tên, SĐT, mật khẩu demo và
+  // trạng thái đúng giá trị seed cho MỌI tài khoản seed, và tăng token_version: người lạ đăng ký
+  // trước một email seed trên bản demo mất quyền (phiên cũ 401, mật khẩu cũ hỏng) – people BR-18,
+  // Q-QA-05; mật khẩu vừa ghi đè nên mọi phiên cũ hết hiệu lực (ADR-0008, review L1).
+  const accounts = [];
+  for (const u of SEED_USERS) {
+    const data = { name: u.name, role: u.role, phone: u.phone, isActive: u.isActive, passwordHash };
+    accounts.push(
+      await prisma.user.upsert({
         where: { email: u.email },
-        // Chạy lại seed luôn đưa mật khẩu demo về đúng giá trị trong README. Mật khẩu vừa ghi đè
-        // nên tăng token_version: mọi phiên cũ của tài khoản demo hết hiệu lực (ADR-0008, review L1)
-        update: { name: u.name, role: u.role, passwordHash, tokenVersion: { increment: 1 } },
-        create: { ...u, passwordHash },
+        update: { ...data, tokenVersion: { increment: 1 } },
+        create: { ...data, email: u.email },
       }),
-    ),
-  );
-
-  // Bản demo (DEMO_READONLY_EMAILS) chỉ hiện đủ liên hệ và cho huỷ hộ đơn của tài khoản trong
-  // SEED_ACCOUNT_EMAILS (admin-bookings C-1, TB-1): thêm tài khoản seed mới thì thêm vào danh sách đó.
-  const missing = accounts.filter((a) => !SEED_ACCOUNT_EMAILS.includes(a.email));
-  if (missing.length > 0) {
-    throw new Error(`Thiếu trong SEED_ACCOUNT_EMAILS: ${missing.map((a) => a.email).join(", ")}`);
+    );
   }
 
-  const [admin, staff, customer, khach2] = accounts;
-  if (!admin || !staff || !customer || !khach2) {
-    throw new Error("Không tạo được đủ 4 tài khoản demo");
+  // Bản demo (DEMO_READONLY_EMAILS) chỉ hiện đủ liên hệ và cho huỷ hộ đơn của tài khoản trong
+  // SEED_ACCOUNT_EMAILS (admin-bookings C-1, TB-1), và coi mọi tài khoản seed STAFF / ADMIN là demo
+  // (people H-1): thêm tài khoản seed mới thì thêm vào danh sách đó (seedUsers.test.ts kiểm).
+  const missing = unlistedSeedEmails(accounts, SEED_ACCOUNT_EMAILS);
+  if (missing.length > 0) {
+    throw new Error(`Thiếu trong SEED_ACCOUNT_EMAILS: ${missing.join(", ")}`);
+  }
+
+  const [admin, staff, customer, khach2, staff2, khachNgung] = accounts;
+  if (!admin || !staff || !customer || !khach2 || !staff2 || !khachNgung) {
+    throw new Error("Không tạo được đủ 6 tài khoản demo");
   }
 
   // 2. Môn thể thao
@@ -842,6 +856,19 @@ async function main() {
   await prisma.staffVenue.deleteMany({
     where: { userId: staff.id, venueId: { notIn: staffVenueIds } },
   });
+  // staff2@: đúng 1 cụm KHÔNG thuộc 3 cụm của staff@ (people TL-7)
+  const staff2Venue = await prisma.venue.findUniqueOrThrow({
+    where: { slug: STAFF2_VENUE_SLUG },
+    select: { id: true },
+  });
+  await prisma.staffVenue.deleteMany({
+    where: { userId: staff2.id, venueId: { not: staff2Venue.id } },
+  });
+  await prisma.staffVenue.upsert({
+    where: { userId_venueId: { userId: staff2.id, venueId: staff2Venue.id } },
+    update: {},
+    create: { userId: staff2.id, venueId: staff2Venue.id },
+  });
 
   // 4. Đơn mẫu của customer@demo.local (làm mới mỗi lần seed), kèm 1 chuỗi định kỳ 4 tuần
   await seedCustomerBookings(customer.id, admin.id, courtIds);
@@ -849,6 +876,14 @@ async function main() {
 
   // 4b. Đơn của khach2 cho lưới giờ trống và lịch nhân viên hôm nay (làm mới mỗi lần seed)
   await seedKhach2Bookings(khach2.id, staff.id, courtIds);
+
+  // 4c. khach-ngung@: xoá mọi đơn / chuỗi (kể cả do người lạ tạo khi tài khoản đang mở) rồi tạo lại
+  // đúng 1 đơn đã qua (people TL-7, Q-QA-05)
+  await seedInactiveCustomerBookings(khachNgung.id, courtIds);
+
+  // 4d. staff2@ (nhân viên seed, không có đơn mẫu): xoá đơn / chuỗi lạ – người lạ đăng ký trước
+  // email này khi còn là khách rồi đặt sân, seed đổi về STAFF nhưng đơn vẫn chiếm giờ (review L-4)
+  await deleteStrayBookings(staff2.id);
 
   // 5. Công việc mẫu trên bảng Kanban
   const existingTasks = await prisma.task.count({ where: { createdById: admin.id } });
@@ -895,6 +930,10 @@ async function main() {
   );
   console.log(
     "  khach2@demo.local   – Khách hàng (đơn mẫu cho lưới giờ trống, lịch nhân viên hôm nay; chuỗi 4 tuần còn buổi tương lai để thử huỷ chuỗi)",
+  );
+  console.log("  staff2@demo.local   – Nhân viên (chỉ Nhà thi đấu Bình Minh; thử gán / gỡ cụm)");
+  console.log(
+    "  khach-ngung@demo.local – Khách hàng ĐANG NGỪNG hoạt động (đăng nhập báo tài khoản bị ngừng)",
   );
 }
 

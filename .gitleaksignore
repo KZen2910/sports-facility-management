@@ -4,3 +4,7 @@ da1dee6d2bddf0d69f165155cb7370e98e94bed7:api/src/lib/authCookie.test.ts:generic-
 da1dee6d2bddf0d69f165155cb7370e98e94bed7:api/src/config/envSchema.test.ts:generic-api-key:6
 da1dee6d2bddf0d69f165155cb7370e98e94bed7:api/src/config/envSchema.test.ts:generic-api-key:51
 da1dee6d2bddf0d69f165155cb7370e98e94bed7:api/src/config/envSchema.test.ts:generic-api-key:88
+# Bước 10 (people): mật khẩu tạm giả trong test web và ví dụ response trong design.md, không phải secret thật.
+340775723df9910d3d4626d674b36955f7781e6f:web/src/features/people/components/staff-page.test.tsx:generic-api-key:207
+340775723df9910d3d4626d674b36955f7781e6f:web/src/features/people/components/staff-page.test.tsx:generic-api-key:403
+1947ef8e60c704ee237a0c4df75340e0a23ec01f:docs/features/people/design.md:generic-api-key:91

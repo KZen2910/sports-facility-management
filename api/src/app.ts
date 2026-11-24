@@ -22,6 +22,7 @@ import { adminCourtRouter } from "./modules/courts/court.routes";
 import { adminPricingRouter } from "./modules/pricing/pricing.routes";
 import { adminSportRouter } from "./modules/sports/sport.routes";
 import { meRouter } from "./modules/me/me.routes";
+import { adminCustomerRouter, adminStaffRouter } from "./modules/people/people.routes";
 import { recurringRouter } from "./modules/recurring/recurring.routes";
 import { withStaffIpLimit } from "./modules/staff/staff.rateLimit";
 import { staffRouter } from "./modules/staff/staff.routes";
@@ -74,6 +75,10 @@ app.use("/api/admin/sports", adminSportRouter);
 app.use("/api/admin/bookings", adminBookingRouter);
 app.use("/api/admin/recurring-bookings", adminRecurringRouter);
 app.use("/api/admin/calendar", adminCalendarRouter);
+// Nhân viên, khách hàng (people): 2 router, mỗi router tự chặn ADMIN và no-store; route ghi chặn
+// Quản lý demo và có bộ đếm ghi chung 30 / 15 phút / tài khoản. Không phải /api/staff (lịch nhân viên).
+app.use("/api/admin/staff", adminStaffRouter);
+app.use("/api/admin/customers", adminCustomerRouter);
 // Tra cứu công khai (venue-browse): chỉ GET, không cần đăng nhập. Tiền tố khác /api/admin/*.
 app.use("/api/sports", publicSportRouter);
 app.use("/api/venues", publicVenueRouter);

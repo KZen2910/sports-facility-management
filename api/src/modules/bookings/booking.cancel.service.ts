@@ -155,3 +155,34 @@ export const cancelBookingAsAdmin = async ({
 }): Promise<void> => {
   await cancelOne(bookingId, { kind: "ADMIN", userId: adminId, reason }, now);
 };
+
+// people BR-14 (design 2.11, ADR-0012): Quản lý ngừng tài khoản khách KÈM huỷ mọi đơn sắp tới. Chạy
+// TRONG transaction của people, SAU câu UPDATE users (đã giữ khoá X dòng khách → đơn mới của khách
+// không chen được). Điều kiện "còn huỷ được" lấy từ cancelRuleOf(ADMIN) – một nguồn với huỷ hộ:
+//   câu 1 (đọc thường, snapshot tạo SAU khoá users): id đơn PENDING / CONFIRMED có start_at > now
+//   câu 2: UPDATE … WHERE id IN (…) AND user_id = ? AND <cancellable> – theo KHOÁ CHÍNH (không quét
+//          index phụ → không next-key / gap lock chặn đơn của khách khác). Đơn vừa check-in / vừa bị
+//          khách huỷ giữa hai câu tự bị loại. Bỏ câu 2 khi danh sách rỗng.
+// UPDATE status không chạm index khoá ngoại nào → không xin khoá S courts / users (ADR-0012 bất biến).
+// Trả số dòng câu 2 thực sự đổi. Không gửi email, không hoàn tiền.
+export const cancelUpcomingOfCustomerAsAdmin = async (
+  tx: Prisma.TransactionClient,
+  {
+    customerId,
+    adminId,
+    reason,
+    now,
+  }: { customerId: number; adminId: number; reason: string; now: Date },
+): Promise<number> => {
+  const rule = cancelRuleOf({ kind: "ADMIN", userId: adminId, reason }, now);
+  const rows = await tx.booking.findMany({
+    where: { userId: customerId, ...rule.cancellable },
+    select: { id: true },
+  });
+  if (rows.length === 0) return 0;
+  const { count } = await tx.booking.updateMany({
+    where: { id: { in: rows.map((r) => r.id) }, userId: customerId, ...rule.cancellable },
+    data: { status: BookingStatus.CANCELLED, cancelledAt: now, ...rule.data },
+  });
+  return count;
+};

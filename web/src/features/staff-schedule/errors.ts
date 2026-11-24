@@ -12,6 +12,11 @@ export const VENUE_NOT_ASSIGNED_MESSAGE = "Bạn không được phân công ở
 export const SCHEDULE_LOAD_ERROR_TITLE = "Không tải được lịch sân";
 export const CHECK_IN_FALLBACK_MESSAGE = "Không check-in được, vui lòng thử lại";
 export const TOO_EARLY_FALLBACK_MESSAGE = "Chưa tới giờ check-in";
+/**
+ * people H-1 (design people 10.5 R-2): nhân viên demo check-in đơn của khách thật → 403
+ * DEMO_ACCOUNT_READONLY. Khác FORBIDDEN (vai trò đổi): giữ hộp mở, báo câu trong hộp, không tải lại trang.
+ */
+export const DEMO_CHECK_IN_MESSAGE = "Tài khoản demo không được check-in đơn này";
 
 /** Câu dưới "Không tải được lịch sân" (nút "Thử lại" đi kèm). */
 export const SCHEDULE_ERROR_MESSAGES: ErrorMessages = {
@@ -38,7 +43,10 @@ export type CheckInOutcome =
   | { kind: "login" }
   /** Vai trò vừa đổi: router.refresh() để AreaGate hiện "Không có quyền". */
   | { kind: "forbidden" }
-  /** Lỗi tạm thời (mạng, 5xx, 503, 429, mã lạ): giữ hộp xác nhận mở, câu lỗi trong hộp. */
+  /**
+   * Giữ hộp xác nhận mở, câu lỗi trong hộp: lỗi tạm thời (mạng, 5xx, 503, 429, mã lạ) hoặc tài khoản
+   * demo bị chặn (DEMO_ACCOUNT_READONLY).
+   */
   | { kind: "inline"; message: string }
   /**
    * Đóng hộp xác nhận, toast lỗi. `closeSheet`: đóng luôn bảng chi tiết; `refetch`: tải lại lịch;
@@ -73,6 +81,8 @@ export function checkInErrorOutcome(error: unknown): CheckInOutcome {
   switch (error.code) {
     case "FORBIDDEN":
       return { kind: "forbidden" };
+    case "DEMO_ACCOUNT_READONLY":
+      return { kind: "inline", message: DEMO_CHECK_IN_MESSAGE };
     case "NOT_FOUND":
       return toastOf("Không tìm thấy đơn hoặc bạn không còn được phân công ở cụm sân này", {
         closeSheet: true,

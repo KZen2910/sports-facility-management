@@ -44,6 +44,8 @@ import { cleanupVenueData } from "../../../test/venueFixtures";
 import { BOOKING_LIMIT, bookingRateKey } from "../bookings/booking.rateLimit";
 import { createBookingRouter } from "../bookings/booking.routes";
 import { createRecurringRouter } from "./recurring.routes";
+import { createRecurringSchema } from "./recurring.schema";
+import { createRecurring } from "./recurring.service";
 
 // recurring TC-010..TC-042, TC-046: POST /api/recurring-bookings (design 2.4). Cần MySQL test.
 // "Bây giờ" = 18:00 Chủ Nhật 15/11/2026 giờ VN (chỉ giả Date). Mỗi ca dùng sân / khách mới khi có
@@ -1122,5 +1124,24 @@ describe("7. Giới hạn 5 chuỗi tạo trong 24 giờ (8d)", () => {
     const again = await postRecurring(ka.cookie, s8(made[2]!.courtId));
     expect(codeOf(again)).toBe("ALREADY_BOOKED");
     expect(again.body.error.details.recurring.id).toBe(made[2]!.id);
+  });
+});
+
+// people TC-075 (AC-07.8, TL-6, ADR-0012): đặt chuỗi của khách vừa bị ngừng → 401, không tạo gì
+describe("Khách ngừng hoạt động (people TC-075)", () => {
+  it("service: is_active = false → 401 SESSION_EXPIRED, 0 chuỗi / 0 buổi; HTTP → 401", async () => {
+    const a = await clusterA();
+    const kb = await createCustomer();
+    await prisma.user.update({ where: { id: kb.user.id }, data: { isActive: false } });
+    const input = createRecurringSchema.parse(s8(a.s1.id));
+    await expect(createRecurring(kb.user.id, input)).rejects.toMatchObject({
+      status: 401,
+      code: "SESSION_EXPIRED",
+    });
+    const res = await postRecurring(kb.cookie, s8(a.s1.id));
+    expect(res.status).toBe(401);
+    expect(codeOf(res)).toBe("SESSION_EXPIRED");
+    expect(await prisma.recurringBooking.count({ where: { userId: kb.user.id } })).toBe(0);
+    expect(await prisma.booking.count({ where: { userId: kb.user.id } })).toBe(0);
   });
 });

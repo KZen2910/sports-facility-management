@@ -141,7 +141,10 @@ describe("TC-095: một câu tìm trùng, thứ tự khoá, INSERT nhiều dòng
       /FROM courts c .* FOR UPDATE OF c FOR SHARE OF v, s$/i.test(q),
     );
     expect(lockIdx).toBeGreaterThan(0);
-    expect(qs[lockIdx + 1]).toMatch(/^SELECT id FROM users WHERE id = \? FOR UPDATE$/i);
+    // Câu khoá khách đọc thêm is_active (people ADR-0012, lockActiveCustomer)
+    expect(qs[lockIdx + 1]).toMatch(
+      /^SELECT id, is_active AS isActive FROM users WHERE id = \? FOR UPDATE$/i,
+    );
     const overlap = queries.filter((x) => isOverlapQuery(x.query));
     expect(overlap).toHaveLength(1);
     expect(qs.indexOf(norm(overlap[0]!.query))).toBe(lockIdx + 2);

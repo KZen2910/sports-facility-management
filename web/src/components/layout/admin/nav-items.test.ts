@@ -16,13 +16,15 @@ describe("menu quản trị", () => {
     ]);
   });
 
-  it("Tổng quan, Cụm sân, Bảng giá, Đơn đặt sân, Lịch tổng có trang; còn lại 'Sắp có' (admin-bookings)", () => {
+  it("people TC-142: chỉ 'Công việc' còn 'Sắp có'; Nhân viên, Khách hàng có trang", () => {
     expect(ADMIN_NAV.filter((item) => !item.comingSoon).map((item) => item.href)).toEqual([
       "/admin",
       "/admin/venues",
       "/admin/pricing",
       "/admin/bookings",
       "/admin/calendar",
+      "/admin/staff",
+      "/admin/customers",
     ]);
   });
 
@@ -34,6 +36,8 @@ describe("menu quản trị", () => {
     ["/admin/pricing", "Bảng giá"],
     ["/admin/bookings", "Đơn đặt sân"],
     ["/admin/calendar", "Lịch tổng"],
+    ["/admin/staff", "Nhân viên"],
+    ["/admin/customers", "Khách hàng"],
   ])("%s → mục đang mở %s", (pathname, label) => {
     expect(activeNavItem(pathname)?.label).toBe(label);
   });

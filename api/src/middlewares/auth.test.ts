@@ -54,7 +54,7 @@ const sign = (payload: object, opts: jwt.SignOptions = {}, secret = SECRET) =>
 beforeEach(() => {
   db.user.findUnique.mockReset();
   db.user.findUnique.mockImplementation(async ({ where }: { where: { id: number } }) =>
-    where.id === 1 ? { id: 1, role: Role.CUSTOMER, tokenVersion: 0 } : null,
+    where.id === 1 ? { id: 1, role: Role.CUSTOMER, tokenVersion: 0, isActive: true } : null,
   );
 });
 
@@ -159,8 +159,26 @@ describe("requireAuth – token hỏng → 401 SESSION_EXPIRED và xoá cookie",
     expectCookieCleared(res);
     expect(db.user.findUnique).toHaveBeenCalledWith({
       where: { id: 2 },
-      select: { id: true, role: true, tokenVersion: true },
+      select: { id: true, role: true, tokenVersion: true, isActive: true },
     });
+  });
+
+  // people TC-073 (TL-5, ADR-0012): tài khoản ngừng hoạt động → 401 dù `tv` khớp, cookie bị xoá
+  it("people TC-073: is_active = false (tv khớp) → SESSION_EXPIRED, xoá cookie", async () => {
+    db.user.findUnique.mockResolvedValueOnce({
+      id: 1,
+      role: Role.CUSTOMER,
+      tokenVersion: 0,
+      isActive: false,
+    });
+    const res = await withCookie(
+      "/private",
+      signAccessToken({ id: 1, role: Role.CUSTOMER, tokenVersion: 0 }),
+    );
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual(EXPIRED);
+    expectCookieCleared(res);
+    expect(db.user.findUnique).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -212,7 +230,7 @@ describe("requireRole (AC-05.3, AC-05.5)", () => {
   beforeEach(() => {
     db.user.findUnique.mockImplementation(async ({ where }: { where: { id: number } }) => {
       const role = roleOf[where.id];
-      return role ? { id: where.id, role, tokenVersion: 0 } : null;
+      return role ? { id: where.id, role, tokenVersion: 0, isActive: true } : null;
     });
   });
   const as = (path: string, id: number) =>
@@ -247,7 +265,7 @@ describe("requireRole (AC-05.3, AC-05.5)", () => {
 describe("requireAuth – token_version (my-account ADR-0008)", () => {
   const withVersion = (tokenVersion: number) => {
     db.user.findUnique.mockImplementation(async ({ where }: { where: { id: number } }) =>
-      where.id === 1 ? { id: 1, role: Role.CUSTOMER, tokenVersion } : null,
+      where.id === 1 ? { id: 1, role: Role.CUSTOMER, tokenVersion, isActive: true } : null,
     );
   };
 

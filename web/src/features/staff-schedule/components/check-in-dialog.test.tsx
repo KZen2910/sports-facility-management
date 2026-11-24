@@ -163,6 +163,20 @@ describe("TC-089 CheckInDialog", () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: staffScheduleKey(SLUG) });
   });
 
+  it("403 DEMO_ACCOUNT_READONLY (people H-1): hộp vẫn mở, câu demo, không refresh / không toast", async () => {
+    fetchMock.mockResolvedValue(apiError(403, "DEMO_ACCOUNT_READONLY"));
+    setup();
+    fireEvent.click(confirmButton());
+    await waitFor(() =>
+      expect(screen.getByText("Tài khoản demo không được check-in đơn này")).toBeTruthy(),
+    );
+    expect(screen.getByTestId("state").textContent).toBe("open");
+    expect(refresh).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+    expect(onCloseSheet).not.toHaveBeenCalled();
+  });
+
   it("401 → /login?next=…; 403 → router.refresh()", async () => {
     fetchMock.mockResolvedValue(apiError(401, "UNAUTHORIZED"));
     setup();

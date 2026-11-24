@@ -1,6 +1,7 @@
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { viCollator } from "../../lib/courtOrder";
-import { venueNotFound } from "../../lib/errors";
+import { type DemoViewer, hidesContactOf } from "../../lib/demoViewer";
+import { demoAccountReadonly, venueNotFound } from "../../lib/errors";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
@@ -165,11 +166,32 @@ export const getStaffSchedule = async (
 
 // ----- POST /api/staff/bookings/:id/check-in (design 2.4, US-04, US-05) -----
 
+// people H-1 (2026-11-24, giống TB-1 của admin-bookings): trên bản demo công khai ai cũng đăng nhập
+// được nhân viên demo (staff@, staff2@) nên chỉ cho check-in đơn của tài khoản seed; đơn khách thật →
+// 403 DEMO_ACCOUNT_READONLY. Kiểm TRƯỚC câu UPDATE, chỉ khi người check-in là demo (chế độ demo tắt →
+// loadDemoViewer không chạy câu nào, luồng như cũ). Đọc theo phạm vi cụm: đơn ngoài phạm vi / không
+// tồn tại → bỏ qua, lõi check-in trả 404 như cũ (không lộ đơn tồn tại). Chủ đơn không đổi được nên
+// đọc thường là đủ.
+export const DEMO_CHECKIN_MESSAGE = "Tài khoản demo không được check-in đơn này";
+
+const assertDemoMayCheckIn = async (actor: StaffActor, bookingId: number, viewer: DemoViewer) => {
+  if (!viewer.isDemo) return;
+  const owner = await prisma.booking.findFirst({
+    where: { ...bookingScopeWhere(actor), id: bookingId },
+    select: { userId: true },
+  });
+  if (owner && hidesContactOf(viewer, owner.userId)) {
+    throw demoAccountReadonly(DEMO_CHECKIN_MESSAGE);
+  }
+};
+
 export const checkInForStaff = async (
   actor: StaffActor,
   bookingId: number,
   now: Date = new Date(),
 ): Promise<{ data: StaffBookingItem; meta: Meta }> => {
+  const viewer = await loadDemoViewer(actor.userId);
+  await assertDemoMayCheckIn(actor, bookingId, viewer);
   await checkInBooking({
     bookingId,
     actor: { userId: actor.userId },
@@ -183,10 +205,7 @@ export const checkInForStaff = async (
   });
   // Không thể xảy ra (đơn không bị xoá); phòng hờ để không trả 200 rỗng
   if (!row) throw bookingNotFound();
-  const [names, viewer] = await Promise.all([
-    loadCheckerNames([row]),
-    loadDemoViewer(actor.userId),
-  ]);
+  const names = await loadCheckerNames([row]);
   const item = toStaffBookingItem(row, names, viewer);
   return { data: item, meta: metaOf(now) };
 };

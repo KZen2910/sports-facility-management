@@ -1,9 +1,17 @@
 import bcrypt from "bcryptjs";
+import express from "express";
+import cookieParser from "cookie-parser";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from "vitest";
 import { app } from "../../app";
 import { Role } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
+import { errorHandler } from "../../middlewares/errorHandler";
+import { createRateLimiter } from "../../middlewares/rateLimit";
+import { validate } from "../../middlewares/validate";
+import * as authController from "./auth.controller";
+import { LOGIN_LIMIT } from "./auth.rateLimit";
+import { loginSchema } from "./auth.schema";
 import { expectNoSecrets } from "../../../test/assertions";
 import {
   TEST_PASSWORD,
@@ -458,6 +466,94 @@ describe("Phân quyền POST /api/bookings (US-05, BR-15)", () => {
     const user = await createUser({ role: Role.STAFF });
     const res = await postBooking(await loginToken(user.email), {});
     expect(res.status).toBe(403);
+  });
+});
+
+// people TC-070, TC-071, TC-072 (BR-08, Q4, ADR-0012): tài khoản ngừng hoạt động
+describe("Đăng nhập / đăng ký với tài khoản ngừng hoạt động (people BR-08)", () => {
+  const DISABLED = {
+    error: {
+      code: "ACCOUNT_DISABLED",
+      message: "Tài khoản đã bị ngừng hoạt động. Vui lòng liên hệ quản lý sân",
+    },
+  };
+  const disabledUser = async (role: Role = Role.CUSTOMER) => {
+    const u = await createUser({ role });
+    return prisma.user.update({ where: { id: u.id }, data: { isActive: false } });
+  };
+
+  it("people TC-070: đúng mật khẩu → 403 không cookie; sai / không tồn tại → 401 câu chung; bcrypt 1 lần", async () => {
+    const kn = await disabledUser();
+    const nv3 = await disabledUser(Role.STAFF);
+    const compare = vi.spyOn(bcrypt, "compare");
+    try {
+      for (const email of [kn.email, kn.email.toUpperCase(), nv3.email]) {
+        compare.mockClear();
+        const res = await login(email);
+        expect(res.status).toBe(403);
+        expect(res.body).toEqual(DISABLED);
+        expect(res.body).not.toHaveProperty("data");
+        expect(accessCookie(res)).toBeUndefined();
+        expect(compare).toHaveBeenCalledTimes(1);
+      }
+      for (const [email, password] of [
+        [kn.email, "sai12345"],
+        [uniqueEmail("none"), TEST_PASSWORD],
+      ] as const) {
+        compare.mockClear();
+        const res = await login(email, password);
+        expect(res.status).toBe(401);
+        expect(res.body).toEqual(INVALID_CREDENTIALS);
+        expect(compare).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      compare.mockRestore();
+    }
+  });
+
+  it("people TC-071: 403 ACCOUNT_DISABLED bị đếm vào giới hạn đăng nhập sai (10 / 15 phút / IP)", async () => {
+    const kn = await disabledUser();
+    const ka = await createUser();
+    // Limiter đăng nhập THẬT (cấu hình LOGIN_LIMIT, skipSuccessfulRequests) với hạn mức production 10
+    const loginApp = () => {
+      const a = express();
+      a.use(express.json());
+      a.use(cookieParser());
+      a.post(
+        "/login",
+        createRateLimiter({ ...LOGIN_LIMIT, limit: 10, skipSuccessfulRequests: true }),
+        validate(loginSchema),
+        authController.login,
+      );
+      a.use(errorHandler);
+      return a;
+    };
+    const send = (a: express.Express, email: string) =>
+      request(a).post("/login").send({ email, password: TEST_PASSWORD });
+
+    const a1 = loginApp();
+    for (let i = 0; i < 10; i++) expect((await send(a1, kn.email)).status).toBe(403);
+    expect((await send(a1, ka.email)).status).toBe(429);
+
+    // Đối chứng: lần thành công không bị đếm
+    const a2 = loginApp();
+    for (let i = 0; i < 9; i++) expect((await send(a2, kn.email)).status).toBe(403);
+    const ok = await send(a2, ka.email);
+    expect(ok.status).toBe(200);
+    tokenOf(ok);
+    expect((await send(a2, kn.email)).status).toBe(403);
+    expect((await send(a2, kn.email)).status).toBe(429);
+  });
+
+  it("people TC-072: đăng ký bằng email tài khoản ngừng (cả viết hoa) → 409, tài khoản không đổi", async () => {
+    const kn = await disabledUser();
+    for (const email of [kn.email, kn.email.toUpperCase()]) {
+      const res = await register(registerBody({ email }));
+      expect(res.status).toBe(409);
+      expect(res.body.error).toEqual({ code: "EMAIL_TAKEN", message: "Email này đã được sử dụng" });
+    }
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: kn.id } });
+    expect(after).toEqual(kn);
   });
 });
 
