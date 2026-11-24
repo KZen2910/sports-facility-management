@@ -1,7 +1,7 @@
 # Thiết kế giao diện: Bảng Kanban công việc
 
 - **Slug:** `tasks`
-- **Trạng thái:** Chờ duyệt – 16/16 frame ĐÃ VẼ và đã chụp kiểm tra (2026-11-24)
+- **Trạng thái:** Đã duyệt (2026-11-24) – 16/16 frame ĐÃ VẼ và đã chụp kiểm tra (2026-11-24). Chủ dự án duyệt cả 3 điểm designer tự quyết: khổ 1280px, chữ nút ("Giao và chuyển", "Chuyển về Mới", "Lưu thay đổi", "Lọc · N"), màu nhãn Quá hạn / Sắp đến hạn ghi thẳng trong component
 - **Figma Page:** [`tasks`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=0-1) (dùng `Page 1` cũ đổi tên, theo phương án (a) chủ dự án đã chọn)
 - **Thiết kế kỹ thuật:** [design.md](design.md) (mục 4.1, 4.2, 4.5)
 
