@@ -569,6 +569,190 @@ describe("people TC-113: chờ khoá > 5 s → 503 SERVER_BUSY", () => {
   );
 });
 
+// QA bổ sung (D-13): ca TẤT ĐỊNH cả hai thứ tự cho TC-104, TC-105 và TC-111 (a).
+//   "Bên kia trước": giữ users(KB) FOR UPDATE → CS chờ ở câu UPDATE users; bên kia (một câu UPDATE
+//   bookings autocommit, không khoá users) chạy xong; nhả → CS thấy D đã đổi, không đụng D.
+//   "CS trước": giữ bookings(D) FOR UPDATE; CS tới trước (đã giữ users, chờ D), bên kia tới sau; nhả →
+//   InnoDB cấp khoá theo thứ tự chờ (FIFO, cùng trọng số) → CS huỷ D, bên kia thấy CANCELLED.
+const lockBooking = (id: number) => (tx: Prisma.TransactionClient) =>
+  tx.$queryRaw`SELECT id FROM bookings WHERE id = ${id} FOR UPDATE`;
+
+describe("people TC-104, TC-105, TC-111 (a): tất định cả hai thứ tự (QA bổ sung)", () => {
+  it("people TC-104 tất định: khách tự huỷ / Quản lý khác huỷ hộ trước CS, và CS trước", async () => {
+    for (const other of ["customer", "admin"] as const) {
+      for (const order of ["other-first", "cs-first"] as const) {
+        const kb = await customer(`KB104d ${other} ${order}`);
+        const d = await mkB({
+          userId: kb.user.id,
+          courtId: w.B1.id,
+          startAt: vn("2026-11-29", "15:00"),
+        });
+        const kbCookie = await loginAs(kb.user.email);
+        const sendOther = () =>
+          fire(
+            other === "customer"
+              ? cancelMine(kbCookie, d.id)
+              : postCancel(w.QL2.cookie, d.id, { reason: "Sân hỏng lưới" }),
+          );
+        await waitForNoLockWaits();
+        let cs: Promise<request.Response>;
+        let c: request.Response;
+        if (order === "other-first") {
+          const h = await hold(lockUser(kb.user.id));
+          cs = fire(CS(w.QL.cookie, kb.user.id, deactivateBody()));
+          expect(await waitForLockWaits(1)).toBeGreaterThanOrEqual(1);
+          c = await sendOther(); // D không bị khoá → xong ngay
+          await h.release();
+        } else {
+          const h = await hold(lockBooking(d.id));
+          cs = fire(CS(w.QL.cookie, kb.user.id, deactivateBody()));
+          expect(await waitForLockWaits(1)).toBeGreaterThanOrEqual(1);
+          const cp = sendOther();
+          expect(await waitForLockWaits(2)).toBeGreaterThanOrEqual(2);
+          await h.release();
+          c = await cp;
+        }
+        const csRes = await cs;
+        expect(csRes.status).toBe(200);
+        const row = await rowOf(d.id);
+        expect(row.status).toBe("CANCELLED");
+        if (order === "other-first") {
+          expect(c.status).toBe(200);
+          expect(csRes.body.data.cancelledCount).toBe(0);
+          if (other === "customer") {
+            expect(row).toMatchObject({ cancelledBy: CancelActor.CUSTOMER, cancelReason: null });
+          } else {
+            expect(row).toMatchObject({
+              cancelledBy: CancelActor.ADMIN,
+              cancelledById: w.QL2.user.id,
+              cancelReason: "Sân hỏng lưới",
+            });
+          }
+        } else {
+          expect(csRes.body.data.cancelledCount).toBe(1);
+          expect(row).toMatchObject({
+            cancelledBy: CancelActor.ADMIN,
+            cancelledById: w.QL.user.id,
+            cancelReason: "Khách giữ sân hàng loạt",
+          });
+          // Khách: requireAuth đọc không khoá trước khi CS commit → qua, rồi UPDATE thấy CANCELLED
+          expect(c.status).toBe(409);
+          expect(c.body.error.code).toBe("BOOKING_ALREADY_CANCELLED");
+        }
+      }
+    }
+  });
+
+  it("people TC-105 tất định: check-in trước CS, và CS trước check-in", async () => {
+    const nv = await person(Role.STAFF, "NV105d");
+    await assign(nv.user.id, [w.A.id]);
+    let i = 0;
+    for (const order of ["checkin-first", "cs-first"] as const) {
+      const kb = await customer(`KB105d ${order}`);
+      const d = await mkB({
+        userId: kb.user.id,
+        courtId: w.A1.id,
+        startAt: plus(N0, (20 + i++) * MINUTE),
+        minutes: 1,
+      });
+      await waitForNoLockWaits();
+      let cs: Promise<request.Response>;
+      let k: request.Response;
+      if (order === "checkin-first") {
+        const h = await hold(lockUser(kb.user.id));
+        cs = fire(CS(w.QL.cookie, kb.user.id, deactivateBody()));
+        expect(await waitForLockWaits(1)).toBeGreaterThanOrEqual(1);
+        k = await postCheckIn(nv.cookie, d.id);
+        await h.release();
+      } else {
+        const h = await hold(lockBooking(d.id));
+        cs = fire(CS(w.QL.cookie, kb.user.id, deactivateBody()));
+        expect(await waitForLockWaits(1)).toBeGreaterThanOrEqual(1);
+        const kp = fire(postCheckIn(nv.cookie, d.id));
+        expect(await waitForLockWaits(2)).toBeGreaterThanOrEqual(2);
+        await h.release();
+        k = await kp;
+      }
+      const csRes = await cs;
+      expect(csRes.status).toBe(200);
+      const row = await rowOf(d.id);
+      if (order === "checkin-first") {
+        expect(k.status).toBe(200);
+        expect(csRes.body.data.cancelledCount).toBe(0);
+        expect(row.status).toBe("CHECKED_IN");
+        expect(row.cancelledAt).toBeNull();
+      } else {
+        expect(csRes.body.data.cancelledCount).toBe(1);
+        expect(row.status).toBe("CANCELLED");
+        expect(row.checkedInAt).toBeNull();
+        expect(k.status).toBe(409);
+        expect(k.body.error.code).toBe("BOOKING_ALREADY_CANCELLED");
+      }
+    }
+  });
+
+  // Nhân viên tự đổi mật khẩu (my-account): đọc tv không khoá, bcrypt, rồi UPDATE … WHERE tv = tv cũ.
+  // Đặt lại mật khẩu: một câu UPDATE không điều kiện tv. Mọi thứ tự → chỉ mật khẩu tạm dùng được,
+  // mật khẩu nhân viên tự chọn không bao giờ còn dùng được cùng lúc, mọi phiên trước vòng chết.
+  const NEW_PW = "Moi12345x";
+  const changePw = (cookie: string) =>
+    request(app)
+      .post("/api/me/password")
+      .set("Cookie", cookie)
+      .send({ currentPassword: "abcd1234", newPassword: NEW_PW, confirmPassword: NEW_PW });
+  const sessionOf = (res: request.Response) =>
+    ([] as string[]).concat(res.get("Set-Cookie") ?? [])[0]?.split(";")[0];
+
+  const checkAfter = async (
+    nvEmail: string,
+    oldCookie: string,
+    sp: request.Response,
+    pw: request.Response,
+  ) => {
+    expect(sp.status).toBe(200);
+    expect([204, 401, 409]).toContain(pw.status);
+    if (pw.status === 409) expect(pw.body.error.code).toBe("PASSWORD_CHANGE_CONFLICT");
+    const temp = sp.body.data.temporaryPassword as string;
+    expect((await LOGIN(nvEmail, temp)).status).toBe(200);
+    expect((await LOGIN(nvEmail, NEW_PW)).status).toBe(401);
+    expect((await LOGIN(nvEmail, "abcd1234")).status).toBe(401);
+    expect((await ME(oldCookie)).status).toBe(401);
+    const fresh = pw.status === 204 ? sessionOf(pw) : undefined;
+    if (fresh) expect((await ME(fresh)).status).toBe(401);
+  };
+
+  it("people TC-111 (a) tất định: tự đổi trước rồi đặt lại; đặt lại trước rồi tự đổi", async () => {
+    for (const order of ["self-first", "reset-first"] as const) {
+      const nv = await person(Role.STAFF, `NV111a ${order}`);
+      const cookie = await loginAs(nv.user.email);
+      await waitForNoLockWaits();
+      const h = await hold(lockUser(nv.user.id));
+      const first = fire(order === "self-first" ? changePw(cookie) : SP(w.QL.cookie, nv.user.id));
+      expect(await waitForLockWaits(1, 5_000)).toBeGreaterThanOrEqual(1);
+      const second = fire(order === "self-first" ? SP(w.QL.cookie, nv.user.id) : changePw(cookie));
+      expect(await waitForLockWaits(2, 5_000)).toBeGreaterThanOrEqual(2);
+      await h.release();
+      const [a, b] = await Promise.all([first, second]);
+      const [sp, pw] = order === "self-first" ? [b, a] : [a, b];
+      if (order === "self-first") expect(pw.status).toBe(204);
+      else expect(pw.status).toBe(409);
+      await checkAfter(nv.user.email, cookie, sp, pw);
+    }
+  });
+
+  it(`people TC-111 (a) ngẫu nhiên: Promise.all đặt lại ‖ tự đổi (${ROUNDS} vòng)`, async () => {
+    for (let r = 0; r < ROUNDS; r++) {
+      const nv = await person(Role.STAFF, `NV111ar ${r}`);
+      const cookie = await loginAs(nv.user.email);
+      const [sp, pw] = await Promise.all([
+        fire(SP(w.QL.cookie, nv.user.id)),
+        fire(changePw(cookie)),
+      ]);
+      await checkAfter(nv.user.email, cookie, sp, pw);
+    }
+  });
+});
+
 describe("Không deadlock", () => {
   it("0 lần thử lại deadlock trong cả file", () => {
     expect(getDeadlockRetryCount()).toBe(0);
