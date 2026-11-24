@@ -2,36 +2,23 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { UserPlus, UsersRound } from "lucide-react";
-import { EmptyState } from "@/components/feedback/empty-state";
-import { SectionError } from "@/components/feedback/section-error";
+import { UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Pagination } from "@/features/my-bookings/components/pagination";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatInteger } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
-import { cn } from "@/lib/utils";
+import { pushUrl } from "@/lib/url-history";
 import { useCreateStaff, useResetStaffPassword, useStaffList } from "../api";
-import { STAFF_LOAD_ERROR_TITLE, isForbidden, readErrorMessage } from "../errors";
-import {
-  hasStaffFilters,
-  parseStaffParams,
-  staffHref,
-  withStaffFilters,
-  type StaffParams,
-} from "../search-params";
-import type { StaffItem, StaffListResponse } from "../types";
+import { STAFF_LOAD_ERROR_TITLE, isForbidden } from "../errors";
+import { hasStaffFilters, parseStaffParams, staffHref, withStaffFilters } from "../search-params";
+import type { StaffItem } from "../types";
 import { AssignVenuesDialog } from "./assign-venues-dialog";
 import { CreateStaffDialog } from "./create-staff-dialog";
 import { PeopleFilterForm } from "./people-filter-form";
+import { PeopleListBody } from "./people-list-body";
 import { ResetPasswordDialog, StaffStatusDialog } from "./staff-actions";
-import {
-  PeopleListSkeleton,
-  StaffList,
-  staffTriggerSelector,
-  type StaffAction,
-} from "./staff-list";
+import { StaffList, staffTriggerSelector, type StaffAction } from "./staff-list";
 import { TempPasswordDialog } from "./temp-password-dialog";
 import { useVenueOptions } from "./venue-checkbox-list";
 
@@ -42,8 +29,6 @@ import { useVenueOptions } from "./venue-checkbox-list";
 // tạm" → reset() cả hai (BR-15).
 
 export const PAGE_TITLE = "Nhân viên";
-
-const pushUrl = (href: string) => window.history.pushState(null, "", href);
 
 type OpenAction = { kind: StaffAction; staff: StaffItem };
 
@@ -127,16 +112,27 @@ export function StaffPage() {
         onClear={() => pushUrl(staffHref({ page: 1 }))}
       />
 
-      <ListBody
-        params={params}
+      <PeopleListBody
+        noun="nhân viên"
+        errorTitle={STAFF_LOAD_ERROR_TITLE}
+        emptyDescription="Thêm tài khoản nhân viên rồi gán cụm sân họ làm việc."
+        emptyAction={
+          <Button type="button" className={TOUCH_TARGET} onClick={openCreate}>
+            <UserPlus aria-hidden="true" />
+            Thêm nhân viên
+          </Button>
+        }
         wide={wide}
         loading={isPending || authRedirect || forbidden}
         data={data}
         error={error}
         isPlaceholderData={isPlaceholderData}
         onRetry={() => void refetch()}
-        onCreate={openCreate}
-        onAction={openAction}
+        page={params.page}
+        filtered={hasStaffFilters(params)}
+        hrefFor={(page) => staffHref({ ...params, page })}
+        clearHref={staffHref({ page: 1 })}
+        renderList={(staff) => <StaffList staff={staff} wide={wide} onAction={openAction} />}
       />
 
       <CreateStaffDialog open={createOpen} onOpenChange={setCreateOpen} create={create} />
@@ -175,108 +171,6 @@ export function StaffPage() {
             target.focus();
           }
         }}
-      />
-    </div>
-  );
-}
-
-type BodyProps = {
-  params: StaffParams;
-  wide: boolean;
-  loading: boolean;
-  data: StaffListResponse | undefined;
-  error: unknown;
-  isPlaceholderData: boolean;
-  onRetry: () => void;
-  onCreate: () => void;
-  onAction: (kind: StaffAction, staff: StaffItem) => void;
-};
-
-/** 4 trạng thái: skeleton / lỗi + Thử lại / rỗng (chưa có, không khớp, trang vượt) / danh sách. */
-function ListBody({
-  params,
-  wide,
-  loading,
-  data,
-  error,
-  isPlaceholderData,
-  onRetry,
-  onCreate,
-  onAction,
-}: BodyProps) {
-  if (loading) return <PeopleListSkeleton wide={wide} label="Đang tải danh sách nhân viên" />;
-  if (!data) {
-    return (
-      <SectionError
-        title={STAFF_LOAD_ERROR_TITLE}
-        message={readErrorMessage(error)}
-        onRetry={onRetry}
-      />
-    );
-  }
-  if (data.data.length === 0) {
-    const icon = <UsersRound aria-hidden="true" />;
-    if (data.meta.total > 0 && params.page > 1) {
-      return (
-        <EmptyState
-          icon={icon}
-          title="Trang này không có nhân viên"
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              className={TOUCH_TARGET}
-              onClick={() => pushUrl(staffHref({ ...params, page: 1 }))}
-            >
-              Về trang 1
-            </Button>
-          }
-        />
-      );
-    }
-    if (hasStaffFilters(params)) {
-      return (
-        <EmptyState
-          icon={icon}
-          title="Không có nhân viên nào phù hợp"
-          description="Thử bỏ bớt điều kiện lọc."
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              className={TOUCH_TARGET}
-              onClick={() => pushUrl(staffHref({ page: 1 }))}
-            >
-              Xoá bộ lọc
-            </Button>
-          }
-        />
-      );
-    }
-    return (
-      <EmptyState
-        icon={icon}
-        title="Chưa có nhân viên nào"
-        description="Thêm tài khoản nhân viên rồi gán cụm sân họ làm việc."
-        action={
-          <Button type="button" className={TOUCH_TARGET} onClick={onCreate}>
-            <UserPlus aria-hidden="true" />
-            Thêm nhân viên
-          </Button>
-        }
-      />
-    );
-  }
-  return (
-    <div
-      aria-busy={isPlaceholderData}
-      className={cn("flex flex-col gap-6 transition-opacity", isPlaceholderData && "opacity-60")}
-    >
-      <StaffList staff={data.data} wide={wide} onAction={onAction} />
-      <Pagination
-        page={params.page}
-        totalPages={data.meta.totalPages}
-        hrefFor={(page) => staffHref({ ...params, page })}
       />
     </div>
   );
