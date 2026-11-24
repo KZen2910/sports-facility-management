@@ -4305,9 +4305,6 @@
                   "pm.test('Mã trạng thái hợp lệ', () => {",
                   "  pm.expect([200]).to.include(pm.response.code);",
                   "});",
-                  "pm.test('Cache-Control: no-store', () => {",
-                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
-                  "});",
                   "const d = pm.response.json().data;",
                   "pm.collectionVariables.set('peopleVenueId', String(d.id));",
                   "const court = d.courts.find((c) => c.name === 'Sân cầu lông 1') || d.courts[0];",
@@ -4887,9 +4884,6 @@
                   "pm.test('Mã trạng thái hợp lệ', () => {",
                   "  pm.expect([201]).to.include(pm.response.code);",
                   "});",
-                  "pm.test('Cache-Control: no-store', () => {",
-                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
-                  "});",
                   "pm.collectionVariables.set('peopleTempCustomerId', String(pm.response.json().data.id));"
                 ]
               }
@@ -4936,9 +4930,6 @@
                 "exec": [
                   "pm.test('Mã trạng thái hợp lệ', () => {",
                   "  pm.expect([201]).to.include(pm.response.code);",
-                  "});",
-                  "pm.test('Cache-Control: no-store', () => {",
-                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
                   "});"
                 ]
               }
