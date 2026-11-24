@@ -1,4 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client";
+import { Role } from "../../generated/prisma/enums";
 import { type DemoViewer, hidesContactOf } from "../../lib/demoViewer";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { demoAccountReadonly } from "../../lib/errors";
@@ -44,14 +45,28 @@ export type AdminBookingsResult = {
     pageSize: number;
     total: number;
     totalPages: number;
-    from: string | null; // khoảng ngày đã áp; null khi lọc theo id / recurringId
+    from: string | null; // khoảng ngày đã áp; null khi lọc theo id / recurringId / customerId
     to: string | null;
     sort: AdminBookingSort;
     serverTime: string;
+    // people Q8: tên khách cho chip "Khách: …"; null khi không lọc theo khách hoặc mã không phải
+    // khách hàng (TL-8)
+    customer: { id: number; name: string } | null;
   };
 };
 
-// Bước 1–3: điều kiện lọc theo thứ tự ưu tiên id > recurringId > khoảng ngày [Q8]. Query đã qua
+// Một câu theo khoá chính, chỉ khi có customerId (và không bị `id` lấn – id thắng mọi bộ lọc)
+const loadFilterCustomer = async (
+  query: AdminBookingsQuery,
+): Promise<{ id: number; name: string } | null> => {
+  if (query.customerId === undefined) return null;
+  return prisma.user.findFirst({
+    where: { id: query.customerId, role: Role.CUSTOMER },
+    select: { id: true, name: true },
+  });
+};
+
+// Bước 1–3: điều kiện lọc theo thứ tự ưu tiên id > recurringId / customerId > khoảng ngày [Q8]. Query đã qua
 // validate (tham số sai đã bị 400 kể cả khi có id / recurringId – Q-QA-01).
 const buildWhere = async (
   query: AdminBookingsQuery,
@@ -62,8 +77,15 @@ const buildWhere = async (
 
   const where: Prisma.BookingWhereInput = {};
   let range: { from: string; to: string } | null = null;
-  if (query.recurringId !== undefined) {
-    where.recurringId = query.recurringId; // mọi buổi của chuỗi, bỏ qua khoảng ngày
+  // recurringId / customerId: bỏ khoảng ngày; có cả hai → AND (people Q8, Q-QA-04). Chuỗi của khách
+  // khác / khách không tồn tại → không có đơn (200 rỗng, không lỗi – TL-8).
+  if (query.recurringId !== undefined || query.customerId !== undefined) {
+    if (query.recurringId !== undefined) where.recurringId = query.recurringId;
+    if (query.customerId !== undefined) {
+      // Chỉ tài khoản KHÁCH HÀNG: mã nhân viên / Quản lý (kể cả có đơn) → rỗng (TL-8, TC-066)
+      where.userId = query.customerId;
+      where.AND = [{ user: { role: Role.CUSTOMER } }];
+    }
   } else {
     range = resolveRange(query.from, query.to, vietnamDateString(now));
     where.startAt = vnDateRange(range.from, range.to);
@@ -113,7 +135,7 @@ export const listAdminBookings = async (
   const dir = query.sort === "start_desc" ? "desc" : "asc";
   const pageSize = ADMIN_PAGE_SIZE;
   // Bước 4: đếm và lấy trang song song. KHÔNG kẹp trang (BR-04, TL-4): trang vượt → data rỗng.
-  const [total, rows] = await Promise.all([
+  const [total, rows, customer] = await Promise.all([
     prisma.booking.count({ where }),
     prisma.booking.findMany({
       where,
@@ -123,6 +145,7 @@ export const listAdminBookings = async (
       skip: (query.page - 1) * pageSize,
       take: pageSize,
     }),
+    loadFilterCustomer(query),
   ]);
   return {
     data: rows.map((row) => toAdminBookingItem(row, viewer)),
@@ -135,6 +158,7 @@ export const listAdminBookings = async (
       to: range?.to ?? null,
       sort: query.sort,
       serverTime: now.toISOString(),
+      customer,
     },
   };
 };

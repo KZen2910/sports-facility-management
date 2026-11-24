@@ -231,3 +231,17 @@ describe("TC-153 (TB-1): Quản lý demo chỉ huỷ hộ đơn / chuỗi của 
     expect((await postCancel(w.QL.cookie, d.id, { reason: REASON })).status).toBe(200);
   });
 });
+
+// people TC-068 (Q8, C-1): người xem demo lọc theo khách thật – SĐT vẫn che, tên khách ở meta hiện
+describe("people TC-068: demo + customerId", () => {
+  it("đơn của KA, SĐT che, contactMasked true; meta.customer.name hiện đủ", async () => {
+    const d = await mkD123(w);
+    const res = await getList(demoAdmin, { customerId: w.KA.user.id });
+    expect(res.status).toBe(200);
+    const items = res.body.data as Item[];
+    expect(items.map((i) => i.id)).toContain(d.id);
+    for (const i of items) expect(i.customer).toEqual(MASKED_KA);
+    expect(res.body.meta.customer).toEqual({ id: w.KA.user.id, name: "Nguyễn Văn An" });
+    expect(JSON.stringify(res.body)).not.toContain("0901234567");
+  });
+});

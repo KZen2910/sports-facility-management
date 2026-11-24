@@ -101,6 +101,7 @@ describe("TC-001, TC-002: mặc định hôm nay → +6, hình dạng item", () 
       to: "2026-11-29",
       sort: "start_asc",
       serverTime: "2026-11-23T02:00:00.000Z",
+      customer: null, // people Q8: chỉ có giá trị khi lọc customerId
     });
     const data = res.body.data as Item[];
     expect(data).toHaveLength(20);
@@ -618,5 +619,114 @@ describe("TC-062: vai trò đọc lại mỗi request", () => {
     expect(denied.body.error.code).toBe("FORBIDDEN");
     await prisma.user.update({ where: { id: ql.user.id }, data: { role: Role.ADMIN } });
     expect((await getList(cookie)).status).toBe(200);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// people TC-065..TC-067 (Q8, TL-8, Q-QA-04, design people 2.13): lọc theo mã khách
+describe("people: customerId", () => {
+  let kb: Awaited<ReturnType<typeof createCustomer>>;
+  let ka: Awaited<ReturnType<typeof createCustomer>>;
+  let kbIds: number[];
+  let kaId: number;
+  let series: { series: { id: number }; ids: number[] };
+
+  beforeAll(async () => {
+    kb = await createCustomer({ name: "Đặng Minh Đức people" });
+    ka = await createCustomer({ name: "Nguyễn People KA" });
+    const rows = await Promise.all([
+      mkB({ userId: kb.user.id, courtId: w.A1.id, startAt: vn("2026-11-10", "08:00") }),
+      mkB({ userId: kb.user.id, courtId: w.A1.id, startAt: vn("2026-11-28", "08:00") }),
+      mkB({ userId: kb.user.id, courtId: w.B1.id, startAt: vn("2026-12-20", "08:00") }),
+      mkB({
+        userId: kb.user.id,
+        courtId: w.A1.id,
+        startAt: vn("2026-11-29", "08:00"),
+        status: CANCELLED,
+      }),
+    ]);
+    kbIds = rows.map((r) => r.id);
+    kaId = (await mkB({ userId: ka.user.id, courtId: w.A1.id, startAt: vn("2026-11-28", "10:00") }))
+      .id;
+    series = await mkR12(w, w.A2.id);
+    await prisma.recurringBooking.update({
+      where: { id: series.series.id },
+      data: { userId: kb.user.id },
+    });
+    await prisma.booking.updateMany({
+      where: { id: { in: series.ids } },
+      data: { userId: kb.user.id },
+    });
+  });
+
+  it("people TC-065: mọi đơn của khách, bỏ khoảng ngày, kết hợp status / venueId / q / sort, meta.customer", async () => {
+    const all = [...kbIds, ...series.ids].sort((a, b) => a - b);
+    const res = await getList(w.QL.cookie, { customerId: kb.user.id });
+    expect(res.status).toBe(200);
+    expect(idsOf(res).sort((a, b) => a - b)).toEqual(all);
+    expect(res.body.meta.from).toBeNull();
+    expect(res.body.meta.to).toBeNull();
+    expect(res.body.meta.customer).toEqual({ id: kb.user.id, name: "Đặng Minh Đức people" });
+
+    const ranged = await getList(w.QL.cookie, {
+      customerId: kb.user.id,
+      from: "2026-12-01",
+      to: "2026-12-07",
+    });
+    expect(ranged.body.meta.total).toBe(all.length);
+    const cancelled = await getList(w.QL.cookie, { customerId: kb.user.id, status: CANCELLED });
+    expect((cancelled.body.data as Item[]).every((x) => x.status === CANCELLED)).toBe(true);
+    expect(idsOf(cancelled)).toContain(kbIds[3]);
+    const inB = await getList(w.QL.cookie, { customerId: kb.user.id, venueId: w.B.id });
+    expect(idsOf(inB)).toEqual([kbIds[2]]);
+    const q = await getList(w.QL.cookie, { customerId: kb.user.id, q: "Nguyễn People" });
+    expect(idsOf(q)).toEqual([]);
+    const desc = await getList(w.QL.cookie, { customerId: kb.user.id, sort: "start_desc" });
+    const starts = (desc.body.data as Item[]).map((x) => x.startAt);
+    expect([...starts].sort().reverse()).toEqual(starts);
+    expect(idsOf(res)).not.toContain(kaId);
+  });
+
+  it("people TC-066: mã không phải khách → 200 rỗng, meta.customer null; sai dạng → 400", async () => {
+    await mkB({ userId: w.QL.user.id, courtId: w.A1.id, startAt: vn("2026-11-27", "06:00") });
+    for (const id of [999_999_999, w.NV.user.id, w.QL.user.id]) {
+      const res = await getList(w.QL.cookie, { customerId: id });
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual([]);
+      expect(res.body.meta.total).toBe(0);
+      expect(res.body.meta.customer).toBeNull();
+    }
+    for (const bad of ["abc", "0", "-1", "1.5"]) {
+      const res = await getList(w.QL.cookie, { customerId: bad });
+      expect(res.status).toBe(400);
+      expect(detailsOf(res).map((d) => d.field)).toContain("customerId");
+    }
+  });
+
+  it("people TC-067: id thắng; recurringId + customerId → AND, bỏ khoảng ngày; chuỗi khách khác → rỗng", async () => {
+    const byId = await getList(w.QL.cookie, { id: kaId, customerId: kb.user.id });
+    expect(idsOf(byId)).toEqual([kaId]);
+    const same = await getList(w.QL.cookie, {
+      recurringId: series.series.id,
+      customerId: kb.user.id,
+      from: "2026-12-01",
+      to: "2026-12-07",
+    });
+    expect(idsOf(same).sort((a, b) => a - b)).toEqual([...series.ids].sort((a, b) => a - b));
+    expect(same.body.meta.from).toBeNull();
+    expect(same.body.meta.customer).toEqual({ id: kb.user.id, name: "Đặng Minh Đức people" });
+    const other = await getList(w.QL.cookie, {
+      recurringId: series.series.id,
+      customerId: ka.user.id,
+    });
+    expect(other.status).toBe(200);
+    expect(other.body.data).toEqual([]);
+    expect(other.body.meta.total).toBe(0);
+    const none = await getList(w.QL.cookie, {
+      recurringId: series.series.id,
+      customerId: 999_999_999,
+    });
+    expect(none.body.data).toEqual([]);
+    expect(none.body.meta.customer).toBeNull();
   });
 });

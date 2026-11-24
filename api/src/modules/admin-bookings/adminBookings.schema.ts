@@ -69,6 +69,8 @@ export const adminBookingsQuerySchema = z
     q: searchSchema.optional(),
     id: positiveIntId.optional(), // "Mã đơn" [Q8] – tên `id`, không phải `bookingId` (TL-1)
     recurringId: positiveIntId.optional(),
+    // people Q8: mọi đơn của một khách, bỏ khoảng ngày; đi cùng recurringId → AND (Q-QA-04)
+    customerId: positiveIntId.optional(),
     sort: z
       .enum(ADMIN_BOOKING_SORTS, { error: ADMIN_BOOKINGS_MESSAGES.sortInvalid })
       .default("start_asc"),
