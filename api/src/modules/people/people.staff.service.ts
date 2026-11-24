@@ -189,6 +189,6 @@ export const setStaffStatus = async (
   adminId: number,
 ): Promise<StaffItem> => {
   const changed = await setAccountStatus(prisma, staffId, Role.STAFF, isActive);
-  if (!changed) await assertStatusChanged(staffId, Role.STAFF, isActive, staffNotFound);
+  if (!changed) await assertStatusChanged(staffId, Role.STAFF, staffNotFound);
   return loadStaffItem(staffId, adminId);
 };

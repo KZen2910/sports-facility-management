@@ -379,21 +379,21 @@ Không màn hình nào thuộc 5 màn hình chính → không Figma. Trang riên
 ## 6. Danh sách task
 
 ### Backend
-- [ ] BE-1 Migration `people_account_status`: `users.is_active` + 2 index; `npx prisma generate`; cập nhật comment schema.
-- [ ] BE-2 `requireAuth` đọc `isActive` (vẫn 1 câu) → 401 `SESSION_EXPIRED`; `login` → 403 `ACCOUNT_DISABLED` sau bcrypt; test (gồm limiter đăng nhập đếm 403).
-- [ ] BE-3 `lockActiveCustomer(tx, userId)` dùng ở `booking.service.ts` + `recurring.service.ts`; test đồng thời (a).
-- [ ] BE-4 Dọn dùng chung: `lib/demoGuard.ts` (guard có tham số câu, `me.demo.ts` dùng lại), chuyển `searchSchema` / `pageSchema` sang `lib/commonSchemas.ts`, export `emailSchema` từ `auth.schema.ts`. Test cũ phải xanh.
-- [ ] BE-5 `people.schema.ts` + `tempPassword.ts` + test đơn vị (strict body, refine lý do, mật khẩu thoả `newPasswordSchema`, đủ 3 loại ký tự, không ký tự cấm).
-- [ ] BE-6 Router + `people.rateLimit.ts` + gắn `app.ts`; test quyền (401 / 403 trước validate), `no-store` mọi response, demo 403 trước limiter, 429 bộ đếm chung.
-- [ ] BE-7 `GET /api/admin/staff` + test lọc / tìm / phân trang / che liên hệ / số câu SQL cố định.
-- [ ] BE-8 `POST /api/admin/staff` (transaction venues → users → staff_venues) + test 201 / 409 / 404 / 422 / trường cấm; đăng nhập được bằng mật khẩu tạm và thấy đúng cụm ở `/api/staff/venues`.
-- [ ] BE-9 `PUT …/venues` + test thêm / gỡ / cụm ngừng / không phải STAFF; nhân viên mất quyền ở request kế tiếp (check-in 404).
-- [ ] BE-10 `POST …/reset-password` + `PATCH /api/admin/staff/:id/status` + test (phiên cũ 401, 409 song song, Quản lý → 404).
-- [ ] BE-11 `GET /api/admin/customers` (3 câu, 3 kiểu sắp) + `GET …/:id` + test số liệu (huỷ không tính, biên `now`), EXPLAIN / log query.
-- [ ] BE-12 `PATCH /api/admin/customers/:id/status` + `cancelUpcomingOfCustomerAsAdmin` + test (b)(c)(d)(e) mục 3.3.
-- [ ] BE-13 `customerId` ở `GET /api/admin/bookings` + `meta.customer` + test.
-- [ ] BE-14 Seed: thêm `staff2@demo.local` (gán 1 cụm khác `staff@`), `khach-ngung@demo.local` (`is_active = false`, 1 đơn đã qua); thêm vào `SEED_ACCOUNT_EMAILS` (TL-7). **Nhánh `update` của `prisma.user.upsert` cho mọi tài khoản seed [Q-QA-05]:** ghi đè `role`, `name`, `phone`, `passwordHash` (`Demo@12345`), `isActive` đúng giá trị seed (`false` chỉ với `khach-ngung`), `tokenVersion: { increment: 1 }` (đã có `name`/`role`/`passwordHash`/`tokenVersion` ở `seed.ts` – thêm `phone`, `isActive`). Đơn của `khach-ngung` xoá rồi tạo lại mỗi lần seed. Cập nhật `docs/api/README.md`: 2 tài khoản mới, **giới hạn ghi 30 / 15 phút / Quản lý của `/api/admin/staff` + `/api/admin/customers` và cách reset bộ đếm = khởi động lại API** (bộ đếm trong bộ nhớ) [Q-QA-07].
-- [ ] BE-15 Postman: thư mục "Admin – Nhân viên, khách hàng" (danh sách, tạo, gán cụm, đặt lại mật khẩu, ngừng / mở lại, danh sách / chi tiết khách, ngừng kèm huỷ, `bookings?customerId`), biến `peopleStaffId`, `peopleCustomerId`.
+- [x] BE-1 Migration `people_account_status`: `users.is_active` + 2 index; `npx prisma generate`; cập nhật comment schema.
+- [x] BE-2 `requireAuth` đọc `isActive` (vẫn 1 câu) → 401 `SESSION_EXPIRED`; `login` → 403 `ACCOUNT_DISABLED` sau bcrypt; test (gồm limiter đăng nhập đếm 403).
+- [x] BE-3 `lockActiveCustomer(tx, userId)` dùng ở `booking.service.ts` + `recurring.service.ts`; test đồng thời (a).
+- [x] BE-4 Dọn dùng chung: `lib/demoGuard.ts` (guard có tham số câu, `me.demo.ts` dùng lại), chuyển `searchSchema` / `pageSchema` sang `lib/commonSchemas.ts`, export `emailSchema` từ `auth.schema.ts`. Test cũ phải xanh.
+- [x] BE-5 `people.schema.ts` + `tempPassword.ts` + test đơn vị (strict body, refine lý do, mật khẩu thoả `newPasswordSchema`, đủ 3 loại ký tự, không ký tự cấm).
+- [x] BE-6 Router + `people.rateLimit.ts` + gắn `app.ts`; test quyền (401 / 403 trước validate), `no-store` mọi response, demo 403 trước limiter, 429 bộ đếm chung.
+- [x] BE-7 `GET /api/admin/staff` + test lọc / tìm / phân trang / che liên hệ / số câu SQL cố định.
+- [x] BE-8 `POST /api/admin/staff` (transaction venues → users → staff_venues) + test 201 / 409 / 404 / 422 / trường cấm; đăng nhập được bằng mật khẩu tạm và thấy đúng cụm ở `/api/staff/venues`.
+- [x] BE-9 `PUT …/venues` + test thêm / gỡ / cụm ngừng / không phải STAFF; nhân viên mất quyền ở request kế tiếp (check-in 404).
+- [x] BE-10 `POST …/reset-password` + `PATCH /api/admin/staff/:id/status` + test (phiên cũ 401, 409 song song, Quản lý → 404).
+- [x] BE-11 `GET /api/admin/customers` (3 câu, 3 kiểu sắp) + `GET …/:id` + test số liệu (huỷ không tính, biên `now`), EXPLAIN / log query.
+- [x] BE-12 `PATCH /api/admin/customers/:id/status` + `cancelUpcomingOfCustomerAsAdmin` + test (b)(c)(d)(e) mục 3.3.
+- [x] BE-13 `customerId` ở `GET /api/admin/bookings` + `meta.customer` + test.
+- [x] BE-14 Seed: thêm `staff2@demo.local` (gán 1 cụm khác `staff@`), `khach-ngung@demo.local` (`is_active = false`, 1 đơn đã qua); thêm vào `SEED_ACCOUNT_EMAILS` (TL-7). **Nhánh `update` của `prisma.user.upsert` cho mọi tài khoản seed [Q-QA-05]:** ghi đè `role`, `name`, `phone`, `passwordHash` (`Demo@12345`), `isActive` đúng giá trị seed (`false` chỉ với `khach-ngung`), `tokenVersion: { increment: 1 }` (đã có `name`/`role`/`passwordHash`/`tokenVersion` ở `seed.ts` – thêm `phone`, `isActive`). Đơn của `khach-ngung` xoá rồi tạo lại mỗi lần seed. Cập nhật `docs/api/README.md`: 2 tài khoản mới, **giới hạn ghi 30 / 15 phút / Quản lý của `/api/admin/staff` + `/api/admin/customers` và cách reset bộ đếm = khởi động lại API** (bộ đếm trong bộ nhớ) [Q-QA-07].
+- [x] BE-15 Postman: thư mục "Admin – Nhân viên, khách hàng" (danh sách, tạo, gán cụm, đặt lại mật khẩu, ngừng / mở lại, danh sách / chi tiết khách, ngừng kèm huỷ, `bookings?customerId`), biến `peopleStaffId`, `peopleCustomerId`.
 
 ### Frontend
 - [ ] FE-1 `lib/validation/people.ts` + parity test; `features/people/types.ts`, `api.ts`, `errors.ts` (+ test).
@@ -444,3 +444,76 @@ Chủ dự án đồng ý cả 7 đề xuất của QA (test-cases.md). Thiết 
 | Q-QA-07 | Giữ 30 / 15 phút; `docs/api/README.md` ghi cách reset (khởi động lại API) | BE-14, mục 5 |
 | TC-056 | Response ngừng / mở lại khách **luôn** có `cancelledCount` (0 khi không huỷ) – một hình dạng cho mọi nhánh | 2.11 |
 | TC-008 | Danh sách rỗng: `total 0`, **`totalPages 0`**, `page 1` – theo `Math.ceil(total / pageSize)` như admin-bookings và `lib/pagination.clampPage` (my-bookings, browse) | 2.3 |
+
+## 10. Khác design và kết quả backend (2026-11-24)
+
+### 10.1 Chỗ khác design (đã làm, không đổi API đã chốt)
+
+| # | Design | Đã làm | Lý do |
+| --- | --- | --- | --- |
+| D-1 | 2.13: có `customerId` → `where.userId = customerId` | Thêm điều kiện `user.role = CUSTOMER` (`where.AND`) | TC-066: mã Quản lý / nhân viên có đơn vẫn phải ra rỗng (TL-8) |
+| D-2 | 2.13: `meta.customer` khi có `customerId` | `meta.customer` **luôn có** trong `GET /api/admin/bookings` (`null` khi không lọc theo khách); sửa 1 kỳ vọng `meta` ở `adminBookings.list.int.test.ts` TC-001 | Một hình dạng `meta` cho web |
+| D-3 | 2.2: trường lạ → `details[].message` "Dữ liệu có trường không được phép" | `details[].field` là `""` (lỗi ở gốc object – Zod `unrecognized_keys`); body không phải object → `field ""`, "Dữ liệu gửi lên phải là JSON" | Zod báo trường lạ ở gốc |
+| D-4 | 2.2 chưa ghi câu | Câu mới: `venueIds` sai kiểu "Danh sách cụm sân không hợp lệ", > 50 "Tối đa 50 cụm sân", `isActive` "Trạng thái không hợp lệ", `cancelUpcoming` "Lựa chọn huỷ đơn không hợp lệ", `status` (query) "Trạng thái không hợp lệ", `sort` "Sắp xếp không hợp lệ" | Web chép cùng câu ở `lib/validation/people.ts` |
+| D-5 | 2.12: `lockActiveCustomer` (không ghi file) | Đặt trong `bookings/booking.service.ts` (export), câu `SELECT id, is_active AS isActive FROM users WHERE id = ? FOR UPDATE`; sửa regex câu khoá ở `recurring.query.int.test.ts` | Cạnh `lockBookableCourt`, recurring đã import từ đây |
+| D-6 | 2.3: 3–4 câu | Đo được: `count` + `findMany users` + `staff_venues` (LEFT JOIN `venues` để sắp theo tên cụm) + `venues` = **4 câu** (+1 khi người xem demo); không phụ thuộc số dòng (TC-119) | Prisma tách quan hệ lồng thành câu `IN` riêng |
+| D-7 | 2.10: "4 câu song song" | `findFirst` + song song: câu số liệu (raw), `recurringBooking.count` (EXISTS), `findMany` 5 đơn (Prisma tách `court` / `venue` / `sport` / `user` / `recurring` thành câu `IN` riêng), `loadDemoViewer`; số câu bằng nhau giữa khách 0 đơn và 50 đơn | Như D-6, không N+1 |
+| D-8 | BE-15: thư mục "Admin – Nhân viên, khách hàng" | Tên thư mục **"Quản lý – Nhân viên, khách hàng"** (cùng kiểu "Quản lý – Đơn đặt sân", theo yêu cầu điều phối); biến thêm `peopleVenueId`, `peopleCourtId`, `peopleStaffEmail`, `peopleTempCustomerId`, `peopleStartAt`, `peopleEndAt` | Ngừng kèm huỷ dùng khách tạm đăng ký trong thư mục, không đụng tài khoản seed |
+| D-9 | 2.8 SQL không có `updated_at` | Câu ghi qua Prisma `updateMany` nên ghi thêm `updated_at` | `@updatedAt` |
+| D-10 | Test-case TC-077 "quote cần đăng nhập → 401" | `GET /api/bookings/quote` là route **công khai** (booking TL-5) → cookie khách ngừng vẫn `200`; test kiểm như vậy | Test case lệch với API có sẵn – QA cập nhật TC-077 |
+| D-11 | TC-008 "DB chỉ có QL + khách" | DB test có sẵn vài tài khoản ngoài test (không xoá) → TC-008 kiểm bằng bộ lọc không khớp ai (`total 0, totalPages 0, page 1`); TC-001 đếm theo mức nền | Không xoá dữ liệu không phải của test |
+| D-12 | TC-071 ở `auth.rateLimit.test.ts` | Ở `auth.int.test.ts` (controller đăng nhập thật + `LOGIN_LIMIT` hạn mức 10) | Cần DB để có 403 thật |
+| D-13 | TC-104, TC-105 "tất định cả 2 thứ tự"; TC-111 (a) | Chạy `Promise.all` 10 vòng / loại (kiểm bên thắng nhất quán); TC-111 (a) (đặt lại ‖ tự đổi mật khẩu) **chưa tự động** | Ca ngẫu nhiên đã phủ cả hai thứ tự qua nhiều vòng |
+| D-14 | Mục 3.3 (d) log query có `BEGIN` / `COMMIT` | Adapter MariaDB không ghi `BEGIN` / `COMMIT` vào log; `ROLLBACK` ghi là `-- Implicit "ROLLBACK" query via underlying driver`. TC-117 kiểm 3 câu đầu sau `requireAuth` | Giới hạn của log Prisma |
+| D-15 | Seed | Upsert 6 tài khoản **tuần tự**; `admin@`, `staff@` bị ghi đè `phone = null` mỗi lần; `staff2@` SĐT `0900000012`, gán **Nhà thi đấu Bình Minh**; `khach-ngung@` SĐT `0900000003`, 1 đơn `CONFIRMED` −7 ngày 18:00 ở Bình Minh – Sân cầu lông 1 | – |
+
+### 10.2 EXPLAIN (MySQL 8.4, DB test có dữ liệu nền)
+
+| Câu | Kết quả |
+| --- | --- |
+| Đếm khách | `u` `ref` `users_role_created_at_idx` (`const`), `Using index` |
+| `created_desc` | `ref` `users_role_created_at_idx`, `Backward index scan`, **không filesort** |
+| `name_asc` | `ref` `users_role_name_idx`, **không filesort** |
+| `upcoming_desc` | `users` `ref` role + `Using temporary; Using filesort` (chấp nhận); bảng dẫn xuất `bookings` `range` `bookings_start_at_idx` |
+| Số liệu trang | `bookings_user_id_start_at_idx`: trang ít khách → `range` / `ref`; trang 20 khách chiếm ~½ bảng test → MySQL chọn quét cả index (`type index`, vẫn đúng index, không quét bảng) |
+| `UPDATE bookings` khi ngừng kèm huỷ | `key PRIMARY`, `type range` |
+| TC-116 | Không index nào bắt đầu bằng `user_id` / `recurring_id` chứa `status` hay cột huỷ / check-in; mỗi khoá ngoại có ít nhất một index không chứa các cột đó (`court_id` có index riêng `bookings_court_id_idx`) |
+
+### 10.3 Mutation test (TC-120)
+
+Áp từng đột biến lên file nguồn, chạy test liên quan, khôi phục (script ở scratchpad, không commit). **27 / 27 đột biến bị bắt** (đỏ):
+
+| # | Đột biến | Test đỏ |
+| --- | --- | --- |
+| 1 | Bỏ `token_version + 1` khỏi câu ngừng | TC-035 |
+| 2 | Bỏ kiểm `isActive` ở `requireAuth` | TC-073, TC-080 |
+| 3 | Bỏ kiểm `is_active` ở `lockActiveCustomer` | TC-075, TC-100 |
+| 4 | Login trả 403 trước bcrypt / cả khi sai mật khẩu | TC-070 |
+| 5 | Bỏ `role` khỏi câu ngừng / mở | TC-038, TC-060 |
+| 5.1 | Bỏ `role` khỏi câu đặt lại mật khẩu | TC-031 |
+| 6 | `z.object` thay `z.strictObject` | TC-016, TC-093 |
+| 7 | Service lấy `role` từ body | Lúc đầu **sống sót** (strict schema chặn trước – tương đương); thêm test gọi thẳng `createStaff` với body giả có `role` → đỏ |
+| 8 | Mật khẩu tạm dùng `Math.random` | TC-097 |
+| 9 | Bảng ký tự có `0`, `O` | TC-096, TC-097 |
+| 10 | `UPDATE bookings WHERE user_id` (không `id IN`) | TC-117 |
+| 11 | `start_at > now` → `>=` (huỷ khi ngừng) | TC-055, TC-063 |
+| 11.1 | `start_at > now` → `>=` (đếm sắp tới) | TC-041, TC-045 |
+| 12 | Demo guard sau `validate` | TC-086 |
+| 13 | Limiter riêng mỗi route | TC-090 |
+| 14 | Mở lại cũng tăng `token_version` | TC-036 |
+| 15 | Đặt lại mật khẩu không tăng `token_version` | TC-030, TC-034 |
+| 16 | Gán cụm bỏ `users FOR UPDATE` | TC-108 |
+| 17 | Gán cụm chặn cả cụm ngừng đã gán | TC-022 |
+| 18 | `customerId` không bỏ khoảng ngày | TC-065, TC-066 |
+| 19 | Bỏ che liên hệ ở `recentBookings` | TC-087 |
+| 20 | Ngừng + huỷ tách 2 transaction (huỷ commit trước) | TC-060 |
+| 21 | `lastPlayedAt` lấy mọi đơn không huỷ | TC-041, TC-045, TC-047 |
+| 22 | `pastCount` bỏ `CHECKED_IN` sớm | TC-045, TC-046 |
+| 23 | Nhánh không huỷ vẫn ghi `reason` | TC-064 |
+| 24 | Bỏ `customerId` khi có `recurringId` | TC-067 |
+| 25 | `lastPlayedAt` bỏ `start_at ≤ now` | TC-041, TC-045 |
+| 26 | Bỏ kiểm định dạng `reason` khi không huỷ | TC-057, TC-058 |
+
+### 10.4 Kết quả chạy
+
+`npm run lint` sạch, `npm run typecheck` sạch, `npm test` **109 file / 2158 test pass**, 0 fail. `npm run db:seed` chạy 2 lần liên tiếp không lỗi, không nhân đôi: `staff2@` gán đúng Bình Minh, `khach-ngung@` `is_active 0` + 1 đơn đã qua, `token_version` mọi tài khoản seed tăng mỗi lần.

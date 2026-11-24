@@ -14,7 +14,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-11-24) | design.md: 8 endpoint /api/admin/staff, /api/admin/customers + sửa admin bookings, login, requireAuth; migration people_account_status (users.is_active); ADR-0012 (đề xuất); TL-1..TL-11; BE-1..15, FE-1..9 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không có màn hình chính |
 | 4 | QA – viết test case | Xong | 138 TC (b6b084a + cập nhật); Q-QA-01..07 chốt 2026-11-24 (Q-QA-06 phương án b) |
-| 5 | Backend | Đang làm | |
+| 5 | Backend | Xong (2026-11-24) | BE-1..BE-15; lint + typecheck sạch, `npm test` 109 file / 2158 test pass; mutation 27/27 bị bắt; seed chạy 2 lần OK; chỗ khác design: design.md mục 10 |
 | 6 | Frontend | | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |

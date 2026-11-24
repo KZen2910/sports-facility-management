@@ -260,7 +260,7 @@ export const setCustomerStatus = async (
   if (body.isActive || !body.cancelUpcoming) {
     const changed = await setAccountStatus(prisma, customerId, Role.CUSTOMER, body.isActive);
     if (!changed) {
-      await assertStatusChanged(customerId, Role.CUSTOMER, body.isActive, customerNotFound);
+      await assertStatusChanged(customerId, Role.CUSTOMER, customerNotFound);
     }
   } else {
     const reason = body.reason ?? "";
@@ -278,7 +278,7 @@ export const setCustomerStatus = async (
       );
     } catch (err) {
       if (err instanceof StatusNotChanged) {
-        await assertStatusChanged(customerId, Role.CUSTOMER, false, customerNotFound);
+        await assertStatusChanged(customerId, Role.CUSTOMER, customerNotFound);
       }
       throw err;
     }

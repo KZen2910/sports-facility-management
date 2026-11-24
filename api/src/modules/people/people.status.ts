@@ -29,7 +29,6 @@ export const setAccountStatus = async (
 export const assertStatusChanged = async (
   id: number,
   role: Role,
-  _isActive: boolean,
   notFound: () => AppError,
 ): Promise<never> => {
   const row = await prisma.user.findUnique({

@@ -32,6 +32,8 @@ import {
 import { sessionCookieOf } from "../../../test/meFixtures";
 import { getStaffVenues, postCheckIn } from "../../../test/staffFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
+import type { CreateStaffBody } from "./people.schema";
+import { createStaff } from "./people.staff.service";
 
 // people POST /api/admin/staff (test-cases mục 2): TC-010..TC-017, TC-095, TC-098 (phần tạo).
 
@@ -210,6 +212,14 @@ describe("people TC-013..TC-017: lỗi", () => {
       message: "Dữ liệu có trường không được phép",
     });
     expect(await userCount()).toBe(before);
+  });
+
+  it("people TC-016 (phòng thủ chiều sâu): service luôn ghi STAFF dù body lọt trường role", async () => {
+    const forged = { ...body({ venueIds: [] }), role: Role.ADMIN } as unknown as CreateStaffBody;
+    const { staff, temporaryPassword } = await createStaff(forged, w.QL.user.id);
+    passwords.push(temporaryPassword);
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: staff.id } });
+    expect(row.role).toBe(Role.STAFF);
   });
 
   it("people TC-095: __proto__ (JSON thô) → 400; tạo sau đó vẫn STAFF; Object.prototype sạch", async () => {
