@@ -4163,6 +4163,1005 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Quản lý – Nhân viên, khách hàng",
+      "description": "Quản lý nhân viên, khách hàng (people, bước 10). Chạy ngay sau `npm run db:seed`, từ trên xuống. Id lấy động (peopleStaffId, peopleCustomerId, peopleTempCustomerId); thao tác ghi chỉ nhắm tài khoản vừa tạo, không đụng tài khoản seed. Giới hạn ghi 30 / 15 phút / tài khoản Quản lý (thư mục dùng 14 lượt, đếm cả lỗi) – chạm 429 thì khởi động lại API.",
+      "item": [
+        {
+          "name": "Đăng nhập Quản lý",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "admin@demo.local – mật khẩu demo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách nhân viên",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/staff",
+            "description": "Chỉ STAFF, sắp họ tên A–Z, 20 / trang. Không có passwordHash, tokenVersion, role."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('meta phân trang', () => pm.expect(body.meta).to.have.keys('page', 'pageSize', 'total', 'totalPages'));",
+                  "pm.test('Không lộ dữ liệu nhạy cảm', () => {",
+                  "  pm.expect(pm.response.text()).to.not.include('passwordHash');",
+                  "  pm.expect(pm.response.text()).to.not.include('tokenVersion');",
+                  "});",
+                  "pm.test('Item có venues', () => body.data.forEach((s) => pm.expect(s.venues).to.be.an('array')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lọc nhân viên (status, q)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/staff?status=ACTIVE&q=demo&page=1",
+            "description": "Kết hợp q + status (+ venueId). q 2–100 ký tự; sai → 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Chỉ đang hoạt động', () => pm.response.json().data.forEach((s) => pm.expect(s.isActive).to.eql(true)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lọc sai (status=abc) → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/staff?status=abc",
+            "description": "Tham số sai → 400 BAD_REQUEST."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấy mã cụm Bình Minh",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/venues/nha-thi-dau-binh-minh",
+            "description": "Lưu id cụm (peopleVenueId) và Sân cầu lông 1 (peopleCourtId) – dùng cho tạo nhân viên và đơn của khách tạm."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.collectionVariables.set('peopleVenueId', String(d.id));",
+                  "const court = d.courts.find((c) => c.name === 'Sân cầu lông 1') || d.courts[0];",
+                  "if (court) pm.collectionVariables.set('peopleCourtId', String(court.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo nhân viên → lưu peopleStaffId",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/staff",
+            "description": "Email ngẫu nhiên; vai trò luôn STAFF; 201 kèm temporaryPassword (12 ký tự, chỉ hiện một lần).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Trần Bình Postman\",\n  \"email\": \"nv-{{$guid}}@example.com\",\n  \"phone\": \"0912 345 678\",\n  \"venueIds\": [\n    \"{{peopleVenueId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// venueIds cần số: thay chuỗi biến bằng số trước khi gửi",
+                  "const raw = pm.request.body.raw.replace('\"{{peopleVenueId}}\"', pm.collectionVariables.get('peopleVenueId') || '0');",
+                  "pm.request.body.update(raw);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có temporaryPassword 12 ký tự', () => pm.expect(d.temporaryPassword).to.match(/^[A-HJ-NP-Za-km-z2-9]{12}$/));",
+                  "pm.test('Đang hoạt động, đã gán cụm', () => { pm.expect(d.staff.isActive).to.eql(true); pm.expect(d.staff.venues.length).to.eql(1); });",
+                  "pm.collectionVariables.set('peopleStaffId', String(d.staff.id));",
+                  "pm.collectionVariables.set('peopleStaffEmail', d.staff.email);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo trùng email → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/staff",
+            "description": "Email đã thuộc tài khoản bất kỳ → 409 EMAIL_TAKEN, không đổi vai trò tài khoản đó.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Trùng email\",\n  \"email\": \"customer@demo.local\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = EMAIL_TAKEN', () => pm.expect(pm.response.json().error.code).to.eql('EMAIL_TAKEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo kèm role → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/staff",
+            "description": "Body strict: trường lạ (role, isActive, password…) → 400 'Dữ liệu có trường không được phép'.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Leo quyền\",\n  \"email\": \"x-{{$guid}}@example.com\",\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST'));",
+                  "pm.test('Câu trường không được phép', () => pm.expect(pm.response.text()).to.include('Dữ liệu có trường không được phép'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gán cụm (gỡ hết) → 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/staff/{{peopleStaffId}}/venues",
+            "description": "Danh sách cuối cùng; [] = gỡ hết.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venueIds\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('venues rỗng', () => pm.expect(pm.response.json().data.venues).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gán cụm không tồn tại → 404",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/staff/{{peopleStaffId}}/venues",
+            "description": "Mã cụm không tồn tại → 404 VENUE_NOT_FOUND, không đổi gì.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venueIds\": [\n    2147483647\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = VENUE_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('VENUE_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đặt lại mật khẩu → 200",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/admin/staff/{{peopleStaffId}}/reset-password",
+            "description": "Không body; mật khẩu tạm mới, mọi phiên của nhân viên hết hạn."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Có temporaryPassword', () => pm.expect(pm.response.json().data).to.have.keys('id', 'temporaryPassword'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ngừng nhân viên → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/staff/{{peopleStaffId}}/status",
+            "description": "Ngừng: tăng token_version (mọi phiên 401), đăng nhập → 403 ACCOUNT_DISABLED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('isActive false', () => pm.expect(pm.response.json().data.isActive).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ngừng lại → 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/staff/{{peopleStaffId}}/status",
+            "description": "Đã ngừng → 409 ACCOUNT_STATUS_CHANGED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = ACCOUNT_STATUS_CHANGED', () => pm.expect(pm.response.json().error.code).to.eql('ACCOUNT_STATUS_CHANGED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mở lại nhân viên → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/staff/{{peopleStaffId}}/status",
+            "description": "Mở lại: không tăng token_version, không đổi mật khẩu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('isActive true', () => pm.expect(pm.response.json().data.isActive).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách khách (created_desc)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/customers",
+            "description": "Mặc định 'Mới đăng ký nhất'; mỗi item có stats { bookedCount, upcomingCount, lastPlayedAt }."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('meta.sort', () => pm.expect(body.meta.sort).to.eql('created_desc'));",
+                  "pm.test('Có stats', () => body.data.forEach((k) => pm.expect(k.stats).to.have.keys('bookedCount', 'upcomingCount', 'lastPlayedAt')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách khách (name_asc)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/customers?sort=name_asc",
+            "description": "Tên A–Z rồi mã."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách khách (upcoming_desc) → lưu peopleCustomerId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/customers?sort=upcoming_desc&q=customer@demo.local",
+            "description": "Nhiều đơn sắp tới nhất; lưu id customer@demo.local."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const k = pm.response.json().data.find((x) => x.email === 'customer@demo.local');",
+                  "pm.test('Tìm thấy customer@demo.local', () => pm.expect(k).to.be.an('object'));",
+                  "if (k) pm.collectionVariables.set('peopleCustomerId', String(k.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi tiết khách",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/customers/{{peopleCustomerId}}",
+            "description": "stats đủ (pastCount = bookedCount − upcomingCount), 5 đơn gần nhất."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('stats đủ trường', () => pm.expect(d.stats).to.have.keys('bookedCount', 'upcomingCount', 'pastCount', 'cancelledCount', 'activeSeriesCount', 'lastPlayedAt'));",
+                  "pm.test('upcoming + past = booked', () => pm.expect(d.stats.upcomingCount + d.stats.pastCount).to.eql(d.stats.bookedCount));",
+                  "pm.test('≤ 5 đơn gần nhất', () => pm.expect(d.recentBookings.length).to.be.at.most(5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi tiết nhân viên qua route khách → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/customers/{{peopleStaffId}}",
+            "description": "Không phải khách → 404 CUSTOMER_NOT_FOUND (không lộ vai trò)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = CUSTOMER_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('CUSTOMER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn theo khách (customerId)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings?customerId={{peopleCustomerId}}&sort=start_desc",
+            "description": "Mọi đơn của khách, bỏ khoảng ngày; meta.customer { id, name }."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('meta.customer', () => pm.expect(body.meta.customer.id).to.eql(Number(pm.collectionVariables.get('peopleCustomerId'))));",
+                  "pm.test('Bỏ khoảng ngày', () => { pm.expect(body.meta.from).to.eql(null); pm.expect(body.meta.to).to.eql(null); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng ký khách tạm (đổi phiên sang khách tạm)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "description": "Khách tạm để thử ngừng kèm huỷ mà không đụng tài khoản seed. Cookie phiên chuyển sang khách tạm.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Khách tạm Postman\",\n  \"email\": \"khach-tam-{{$guid}}@example.com\",\n  \"password\": \"Demo@12345\",\n  \"confirmPassword\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Khung đặt sân: hôm nay + 3 ngày 10:00–11:00 giờ VN",
+                  "const vnToday = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);",
+                  "const start = new Date(new Date(vnToday + 'T10:00:00+07:00').getTime() + 3 * 86400e3);",
+                  "pm.collectionVariables.set('peopleStartAt', start.toISOString());",
+                  "pm.collectionVariables.set('peopleEndAt', new Date(start.getTime() + 3600e3).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.collectionVariables.set('peopleTempCustomerId', String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách tạm đặt 1 đơn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "description": "Đơn sắp tới của khách tạm (Bình Minh – Sân cầu lông 1).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": \"{{peopleCourtId}}\",\n  \"startAt\": \"{{peopleStartAt}}\",\n  \"endAt\": \"{{peopleEndAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const raw = pm.request.body.raw.replace('\"{{peopleCourtId}}\"', pm.collectionVariables.get('peopleCourtId') || '0');",
+                  "pm.request.body.update(raw);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập lại Quản lý",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "admin@demo.local – mật khẩu demo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ngừng khách kèm huỷ đơn → 200 cancelledCount 1",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/customers/{{peopleTempCustomerId}}/status",
+            "description": "Ngừng + huỷ mọi đơn PENDING / CONFIRMED chưa bắt đầu trong một transaction; reason bắt buộc 5–300 ký tự.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false,\n  \"cancelUpcoming\": true,\n  \"reason\": \"Khách giữ sân hàng loạt\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('cancelledCount 1, đã ngừng', () => { pm.expect(d.cancelledCount).to.eql(1); pm.expect(d.customer.isActive).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mở lại khách → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/customers/{{peopleTempCustomerId}}/status",
+            "description": "Mở lại: đơn đã huỷ không khôi phục; response vẫn có cancelledCount 0.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('cancelledCount 0', () => pm.expect(pm.response.json().data.cancelledCount).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập khach-ngung → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "khach-ngung@demo.local – mật khẩu demo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"khach-ngung@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('ACCOUNT_DISABLED', () => pm.expect(pm.response.json().error.code).to.eql('ACCOUNT_DISABLED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập staff@ (kiểm quyền)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "staff@demo.local – mật khẩu demo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nhân viên gọi danh sách → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/staff",
+            "description": "Vai trò khác ADMIN → 403 FORBIDDEN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -4292,6 +5291,38 @@
     },
     {
       "key": "abMaskedId",
+      "value": ""
+    },
+    {
+      "key": "peopleVenueId",
+      "value": ""
+    },
+    {
+      "key": "peopleCourtId",
+      "value": ""
+    },
+    {
+      "key": "peopleStaffId",
+      "value": ""
+    },
+    {
+      "key": "peopleStaffEmail",
+      "value": ""
+    },
+    {
+      "key": "peopleCustomerId",
+      "value": ""
+    },
+    {
+      "key": "peopleTempCustomerId",
+      "value": ""
+    },
+    {
+      "key": "peopleStartAt",
+      "value": ""
+    },
+    {
+      "key": "peopleEndAt",
       "value": ""
     }
   ]
