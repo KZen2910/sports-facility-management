@@ -6,9 +6,15 @@
 // Chọn DANH SÁCH CỐ ĐỊNH thay vì "email đuôi @demo.local": đăng ký không chặn đuôi đó, ai cũng tạo
 // được `x@demo.local` rồi được coi là dữ liệu mẫu. Bốn email này đã tồn tại sau khi seed (email
 // unique) nên không ai đăng ký lại được. seed.ts kiểm mọi tài khoản nó tạo đều nằm trong danh sách.
+// Người lạ đăng ký trước một email seed mới trên bản demo: seed ghi đè vai trò, mật khẩu, trạng thái
+// và tăng token_version (people BR-18, Q-QA-05) nên không giữ được quyền vào tài khoản đó.
 export const SEED_ACCOUNT_EMAILS: readonly string[] = [
   "admin@demo.local",
   "staff@demo.local",
   "customer@demo.local",
   "khach2@demo.local",
+  // people (TL-7): nhân viên thứ hai gán cụm khác staff@ (thử gán / gỡ cụm), khách đang ngừng hoạt
+  // động (thử câu đăng nhập ACCOUNT_DISABLED)
+  "staff2@demo.local",
+  "khach-ngung@demo.local",
 ];
