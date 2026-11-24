@@ -72,15 +72,15 @@ export const tasksWorld = async (
   const venue = (name: string, isActive = true) =>
     createVenue({ name: `${run} ${name}`, isActive, openTime: "00:00", closeTime: "24:00" });
   const A = await venue("Sao Mai");
-  const A1 = await createCourt(A.id, sport.id, { name: "Sân 1", withPrices: false });
-  const A2 = await createCourt(A.id, sport.id, { name: "Sân 2", withPrices: false });
+  const A1 = await createCourt(A.id, sport.id, { name: "Sân 1" });
+  const A2 = await createCourt(A.id, sport.id, { name: "Sân 2" });
   const A3 = await createCourt(A.id, sport.id, {
     name: "Sân 3",
     isActive: false,
     withPrices: false,
   });
   const B = await venue("Bình Minh");
-  const B1 = await createCourt(B.id, sport.id, { name: "Sân 1", withPrices: false });
+  const B1 = await createCourt(B.id, sport.id, { name: "Sân 1" });
   const X = await venue("Hoàng Hôn", false);
   const X1 = await createCourt(X.id, sport.id, { name: "Sân 1", withPrices: false });
 
