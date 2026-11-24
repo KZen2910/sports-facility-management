@@ -17,8 +17,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong (2026-11-24) | BE-1..BE-15; lint + typecheck sạch, `npm test` 109 file / 2158 test pass; mutation 27/27 bị bắt; seed chạy 2 lần OK; chỗ khác design: design.md mục 10 |
 | 6 | Frontend | Xong | 2026-11-24; FE-1..FE-9, commit a44c1b4..229c158; web 1735 test + build pass; thử thật 375/1280px 153/153, axe 0 lỗi critical/serious |
 | 7 | QA – chạy test | Xong (vòng 1) | 2026-11-24; 134/138 Pass, BUG-01 (Postman, Thấp) (4a63092); api 2162, web 1735 + build; TC-123, TC-162 thủ công |
-| 8 | Review code + bảo mật | Đang sửa | Code: Đồng ý (4 Nên sửa); bảo mật: H-1 Cao (staff2 chưa là tài khoản demo), L-1..L-4 |
-| 9 | Nghiệm thu | | |
+| 8 | Review code + bảo mật | Xong | Code: Đồng ý, Nên sửa 1–4 + gợi ý đã sửa; bảo mật: H-1, L-1, L-4 đã sửa, L-2 để bản 2, L-3 chấp nhận; BUG-01 đã sửa; api 2195, web 1741 test + build pass |
+| 9 | Nghiệm thu | Đang làm | |
 | 10 | Pull Request | | link PR |
 
 ## Đồng bộ công cụ
