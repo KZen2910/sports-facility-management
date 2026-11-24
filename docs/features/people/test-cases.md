@@ -282,10 +282,30 @@ Thư mục **Admin – Nhân viên, khách hàng** trong `docs/api/sports-facili
 
 | Mã | Tiêu chí | Bước thực hiện | Kết quả mong đợi | Tự động? (file test) | Kết quả |
 | --- | --- | --- | --- | --- | --- |
-| TC-160 | US-01..US-04 (Postman nhân viên) | Đăng nhập `admin@demo.local`: **Danh sách nhân viên** (`200`) → **Lọc** (`status`, `venueId`, `q`) → **Tạo nhân viên** (email ngẫu nhiên `{{$guid}}`, `201`, lưu `peopleStaffId`, kiểm có `temporaryPassword`) → **Tạo trùng email** (`409`) → **Tạo có trường `role`** (`400`) → **Gán cụm** (`200`) → **Gán cụm không tồn tại** (`404`) → **Đặt lại mật khẩu** (`200`) → **Ngừng** (`200`) → **Ngừng lại** (`409`) → **Mở lại** (`200`). Đăng nhập `staff@demo.local`: Danh sách (`403`) | Mỗi request đúng mã / câu, `no-store`; id lấy động; newman 0 lỗi; không request nào nhắm tài khoản seed bằng thao tác ghi | Thủ công | Fail (BUG-01 – lỗi collection, API đúng) |
-| TC-161 | US-05..US-07, Q8 (Postman khách) | **Danh sách khách** (3 `sort`) → **Chi tiết** (`customer@demo.local` lấy id động, lưu `peopleCustomerId`) → **Chi tiết nhân viên qua route khách** (`404`) → **Ngừng kèm huỷ** (khách tạo tạm qua `POST /api/auth/register` + đặt 1 đơn trong pre-request; `200 cancelledCount 1`) → **Mở lại** (`200`) → **Đơn theo khách** (`/api/admin/bookings?customerId={{peopleCustomerId}}`, `meta.customer`) → **Đăng nhập khach-ngung** (`403 ACCOUNT_DISABLED`) | Như TC-160; khách tạm không phải tài khoản seed (không làm hỏng demo) | Thủ công | Fail (BUG-01 – lỗi collection, API đúng) |
+| TC-160 | US-01..US-04 (Postman nhân viên) | Đăng nhập `admin@demo.local`: **Danh sách nhân viên** (`200`) → **Lọc** (`status`, `venueId`, `q`) → **Tạo nhân viên** (email ngẫu nhiên `{{$guid}}`, `201`, lưu `peopleStaffId`, kiểm có `temporaryPassword`) → **Tạo trùng email** (`409`) → **Tạo có trường `role`** (`400`) → **Gán cụm** (`200`) → **Gán cụm không tồn tại** (`404`) → **Đặt lại mật khẩu** (`200`) → **Ngừng** (`200`) → **Ngừng lại** (`409`) → **Mở lại** (`200`). Đăng nhập `staff@demo.local`: Danh sách (`403`) | Mỗi request đúng mã / câu, `no-store`; id lấy động; newman 0 lỗi; không request nào nhắm tài khoản seed bằng thao tác ghi | Thủ công | Pass (2026-11-24 sau sửa BUG-01: newman 28 request, 78/78 assertion) |
+| TC-161 | US-05..US-07, Q8 (Postman khách) | **Danh sách khách** (3 `sort`) → **Chi tiết** (`customer@demo.local` lấy id động, lưu `peopleCustomerId`) → **Chi tiết nhân viên qua route khách** (`404`) → **Ngừng kèm huỷ** (khách tạo tạm qua `POST /api/auth/register` + đặt 1 đơn trong pre-request; `200 cancelledCount 1`) → **Mở lại** (`200`) → **Đơn theo khách** (`/api/admin/bookings?customerId={{peopleCustomerId}}`, `meta.customer`) → **Đăng nhập khach-ngung** (`403 ACCOUNT_DISABLED`) | Như TC-160; khách tạm không phải tài khoản seed (không làm hỏng demo) | Thủ công | Pass (2026-11-24 sau sửa BUG-01) |
 | TC-162 | Demo nghiệm thu | Chạy seed ngay trước demo. Trên điện thoại thật (hoặc 375 px): `admin@demo.local` → `/admin/staff` → thêm nhân viên → sao chép mật khẩu → gán cụm → `/admin/customers` → mở `khach2@demo.local` → "Xem tất cả đơn" → quay lại → ngừng `khach-ngung` đã ngừng sẵn → "Mở lại" → đăng nhập `khach-ngung@demo.local` | Làm được từ đầu đến cuối không lỗi; chữ tiếng Việt, giờ VN; mật khẩu tạm chỉ thấy một lần. Sau nghiệm thu chạy lại seed (đưa `khach-ngung` về ngừng) | Thủ công | Thủ công – chờ nghiệm thu |
 | TC-163 | Q-QA-07 (đã chốt: giới hạn ghi và cách reset có tài liệu) | Đọc `docs/api/README.md`; đọc schema biến môi trường của API (`api/src/config/` hoặc tương đương) và `api/.env.example`; thử: chạy newman thư mục people rồi làm tiếp TC-151..TC-157 bằng `admin@demo.local` tới khi nhận `429`; khởi động lại API; thử lại thao tác ghi | README ghi rõ: giới hạn **30 thao tác ghi / 15 phút / tài khoản Quản lý** ở `/admin/staff`, `/admin/customers`, đếm cả lần lỗi `400` / `404`; cách reset = khởi động lại API (bộ đếm trong bộ nhớ); gợi ý chia lượt nghiệm thu. Không có biến môi trường mới cho giới hạn này. Sau khi khởi động lại API, thao tác ghi đầu tiên không còn `429` | Thủ công | Pass |
+
+### 23. Sửa theo review (2026-11-24 – H-1, L-1, L-4, Nên sửa 4; design 10.5)
+
+Test H-1 thay `DEMO_READONLY_EMAILS` bằng một email khác (chế độ demo bật) và `SEED_ACCOUNT_EMAILS` bằng nhân viên seed (vai `staff2@`), Quản lý seed, khách seed – email ngẫu nhiên của lần chạy (`vi.mock`).
+
+| Mã | Tiêu chí | Bước thực hiện | Kết quả mong đợi | Tự động? (file test) | Kết quả |
+| --- | --- | --- | --- | --- | --- |
+| TC-164 | H-1 (một nguồn sự thật) | `isDemoAccount` với danh sách demo rỗng / có phần tử; email seed vai trò STAFF, ADMIN, CUSTOMER; email trong danh sách; tài khoản thật | Demo tắt → luôn `false`; demo bật → `staff2@demo.local` (STAFF) `true` dù không có trong biến; email trong biến `true` mọi vai trò; khách seed ngoài biến `false`; email seed nhưng DB đang là CUSTOMER → `false`; không phân biệt hoa thường | Tự động API (unit) – `lib/demoViewer.test.ts` | Pass |
+| TC-165 | H-1 (guard ghi) | `createDemoReadonlyGuard` với danh sách seed: nhân viên seed, Quản lý seed, khách seed ngoài danh sách demo; danh sách demo rỗng | Nhân viên / Quản lý seed → `403 DEMO_ACCOUNT_READONLY`; khách seed và tài khoản khác qua; danh sách rỗng → qua, không đọc DB | Tự động API (unit) – `lib/demoGuard.test.ts` | Pass |
+| TC-166 | H-1 (**bắt buộc**, `staff2@` là demo khi bật chế độ demo) | Nhân viên seed (không có trong biến) gọi lịch `/api/staff`; check-in đơn khách thật, đơn khách seed, đơn không tồn tại; `PATCH /api/me`, `POST /api/me/password`; khách seed `PATCH /api/me` | Lịch: SĐT khách thật che (`09******67`, `contactMasked true`), khách seed đủ; check-in khách thật → `403 DEMO_ACCOUNT_READONLY` "Tài khoản demo không được check-in đơn này", `no-store`, đơn không đổi (nhân viên thường check-in cùng đơn → `200`); khách seed → `200 CHECKED_IN`; không tồn tại → `404`; `/api/me` → `403`; khách seed sửa hồ sơ → `200` | Tự động API – `lib/demoAccount.int.test.ts` | Pass |
+| TC-167 | H-1 (Quản lý seed ngoài biến) | Quản lý seed: `POST /api/admin/staff`; danh sách khách `q` họ tên; huỷ hộ đơn khách thật; danh sách đơn | People ghi → `403` "Tài khoản demo không được thực hiện thao tác này"; liên hệ khách thật che; huỷ hộ → `403` "Tài khoản demo không được huỷ đơn này"; danh sách đơn che SĐT; Quản lý thường thấy đủ | Tự động API – `lib/demoAccount.int.test.ts` | Pass |
+| TC-168 | H-1 (seed không tạo STAFF / ADMIN ngoài danh sách) | Đọc `SEED_USERS` (`prisma/seedUsers.ts`) và mã nguồn `seed.ts` | Mọi STAFF / ADMIN seed có trong `SEED_ACCOUNT_EMAILS`; hai danh sách khớp nhau (không thừa / thiếu); `staff2@` là STAFF; `seed.ts` chỉ ghi bảng `users` bằng **một** `upsert` duyệt `SEED_USERS` | Tự động API (unit) – `prisma/seedUsers.test.ts` | Pass |
+| TC-169 | L-1 (**bắt buộc**, 5 lần / 15 phút / email) | Router dựng với limiter email hạn mức 5 (limiter IP cho qua): 5 lần sai email U, lần 6 **đúng** mật khẩu; email khác cùng IP đăng nhập đúng | 5 × `401`; lần 6 `429 TOO_MANY_REQUESTS` "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút", `no-store`, không cookie; email khác `200`. Cấu hình thật: `5`, `900000` ms; router thật có 4 lớp ở `/login` | Tự động API – `auth/auth.loginEmailLimit.int.test.ts` | Pass |
+| TC-170 | L-1 (không lộ email tồn tại) | 6 lần sai với email chưa đăng ký | 5 × `401`, lần 6 `429` cùng body như email có thật | Tự động API – `auth/auth.loginEmailLimit.int.test.ts` | Pass |
+| TC-171 | L-1 (chuẩn hoá email) | 5 lần sai xen kẽ email gốc, VIẾT HOA, có khoảng trắng hai đầu; rồi đăng nhập đúng | Chung một bộ đếm → lần đúng `429`; `loginEmailRateKey` ra `login-email:<chữ thường>`, body không có email chuỗi → khoá theo IP | Tự động API – `auth/auth.loginEmailLimit.int.test.ts` | Pass |
+| TC-172 | L-1 (`403 ACCOUNT_DISABLED` bị đếm) | Tài khoản ngừng, 5 lần đúng mật khẩu rồi lần 6 | 5 × `403 ACCOUNT_DISABLED`, lần 6 `429` | Tự động API – `auth/auth.loginEmailLimit.int.test.ts` | Pass |
+| TC-173 | L-1 (đúng không đếm, không reset) | 4 sai → 1 đúng → 1 sai → 1 đúng | `401` × 4, `200`, `401`, rồi `429` (lần đúng không trừ cũng không xoá bộ đếm) | Tự động API – `auth/auth.loginEmailLimit.int.test.ts` | Pass |
+| TC-174 | L-1 (`400` không đếm; song song) | 6 lần thiếu mật khẩu rồi đăng nhập đúng; 10 lần sai gửi song song | `400` × 6 rồi `200`; song song: đúng 5 × `401`, 5 × `429` | Tự động API – `auth/auth.loginEmailLimit.int.test.ts` | Pass |
+| TC-175 | L-4 (seed xoá đơn lạ của `staff2@`) | Tạo 1 đơn tương lai cho `staff2@demo.local` (mô phỏng người lạ đăng ký trước rồi đặt sân); `npm run db:seed`; đếm đơn / chuỗi của `staff2@` | 0 đơn, 0 chuỗi sau seed (đơn gắn công việc giữ lại) | Thủ công (script scratchpad, DB dev) | Pass (2026-11-24: 1 → 0 đơn) |
+| TC-176 | Review code Nên sửa 4 (3 chỗ cùng quy tắc tìm demo) | Cùng 6 ca `q` (họ tên, phần trước `@`, email đủ, SĐT đủ / 6 số đầu / có dấu cách) dựng từ người thật và tài khoản seed, chạy qua `GET /api/admin/staff`, `/api/admin/customers`, `/api/admin/bookings` với Quản lý thường và Quản lý demo | Quản lý thường: mọi ca khớp cả người thật và seed; Quản lý demo: người thật chỉ khớp theo họ tên, seed khớp mọi ca – **giống nhau ở cả 3 danh sách** | Tự động API – `people/people.demoSearch.int.test.ts` | Pass |
 
 ## Tổng hợp
 
@@ -313,7 +333,8 @@ Thư mục **Admin – Nhân viên, khách hàng** trong `docs/api/sports-facili
 | 20. Web unit / component | 13 | 0 | 13 | 0 |
 | 21. Giao diện 375 / 1280 + axe | 9 | 0 | 0 | 9 |
 | 22. Postman, nghiệm thu | 4 | 0 | 0 | 4 |
-| **Tổng** | **138** | **108** | **14** | **16** |
+| 23. Sửa theo review | 13 | 12 | 0 | 1 |
+| **Tổng** | **151** | **120** | **14** | **17** |
 
 Theo loại (mỗi TC tính một lần theo mục đích chính):
 
@@ -322,10 +343,10 @@ Theo loại (mỗi TC tính một lần theo mục đích chính):
 | Thành công | 21 | 001, 003, 010, 011, 012, 020, 021, 030, 035, 036, 040, 041, 042, 043, 050, 055, 056, 059, 065, 151, 153 |
 | Lỗi / dữ liệu sai | 18 | 005, 013, 014, 015, 017, 022, 024, 033, 037, 039, 044, 052, 057, 058, 060, 066, 131, 155 |
 | Biên | 20 | 002, 004, 006, 007, 008, 045, 046, 047, 051, 053, 054, 061, 063, 064, 067, 094, 130, 132, 134, 158 |
-| Bảo mật / quyền | 33 | 016, 023, 031, 032, 038, 068, 070..077, 080..083, 085..091, 093, 095..099, 150, 154 |
+| Bảo mật / quyền | 45 | 016, 023, 031, 032, 038, 068, 070..077, 080..083, 085..091, 093, 095..099, 150, 154, 164..174, 176 |
 | Nghiệp vụ liên chức năng | 3 | 025, 062, 152 |
 | Đồng thời + khoá + truy vấn + mutation | 21 | 034, 100..113, 115..120 |
-| Hồi quy, seed, web component, giao diện, Postman, nghiệm thu | 22 | 122, 123, 125..129, 133, 135..142, 156, 157, 160..163 |
+| Hồi quy, seed, web component, giao diện, Postman, nghiệm thu | 23 | 122, 123, 125..129, 133, 135..142, 156, 157, 160..163, 175 |
 
 ## Câu hỏi cho BA
 
@@ -348,7 +369,7 @@ Không còn câu hỏi mở. Q-QA-01..07 **đã chốt 2026-11-24** bởi chủ 
 - **Thực tế:** 3 assertion "Cache-Control: no-store" fail: **Lấy mã cụm Bình Minh** (`GET /venues/nha-thi-dau-binh-minh` là route công khai, trả `public, max-age=60` – đúng thiết kế browse), **Đăng ký khách tạm** (`POST /auth/register`, không có header), **Khách tạm đặt 1 đơn** (`POST /bookings`, không có header). 25 request còn lại đúng mã, đúng câu, `no-store`; API chạy đúng.
 - **Mức độ:** Thấp (chỉ tài liệu / bộ kiểm Postman; nghiệm thu bằng newman sẽ báo đỏ dù API đúng).
 - **File liên quan:** `docs/api/sports-facility.postman_collection.json` (thư mục "Quản lý – Nhân viên, khách hàng", 3 request trên; script sinh ở scratchpad `postman-people.js` gắn test `no-store` cho mọi request). Gợi ý: bỏ test `no-store` ở 3 request phụ (hoặc chỉ gắn khi URL bắt đầu bằng `/admin`), chạy lại newman.
-- **Trạng thái:** Mở
+- **Trạng thái:** Đã sửa (2026-11-24, backend sửa theo review): bỏ test `no-store` ở 3 request phụ; newman thư mục "Quản lý – Nhân viên, khách hàng" chạy lại sau `npm run db:seed` trên API `PORT=6800`: 28 request, **78/78** assertion, 0 lỗi. TC-160, TC-161 → Pass.
 
 ## Ghi chú lần chạy 2026-11-24
 
