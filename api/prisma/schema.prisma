@@ -191,12 +191,25 @@ model Booking {
   @@map("bookings")
 }
 
+// Công việc Kanban (design tasks 3, ADR-0013). BẤT BIẾN (test: tasks.query.int.test.ts):
+//   (a) mọi transaction ghi việc bắt đầu bằng `SELECT id FROM task_boards WHERE id = 1 FOR UPDATE`;
+//   (b) không module nào ngoài modules/tasks ghi / khoá `tasks` hay `task_boards`;
+//   (c) KHÔNG thêm index có cột đầu là cột khoá ngoại (assignee_id, created_by_id, court_id,
+//       booking_id) mà chứa status / position / completed_at / version – MySQL sẽ dùng nó cho khoá
+//       ngoại, đổi status sẽ kiểm khoá ngoại và xin khoá S dòng cha (TL-4);
+//   (d) không thêm đường xoá users / courts / bookings mà không xem lại ADR-0013.
+// status = NEW ⇔ assignee_id IS NULL; status = DONE ⇔ completed_at IS NOT NULL (giữ bằng
+// tasks.rules.ts – MySQL cấm CHECK trên cột có hành động khoá ngoại).
 model Task {
   id          Int        @id @default(autoincrement())
-  title       String     @db.VarChar(200)
+  title       String     @db.VarChar(200) // Zod giới hạn 3..120 (TL-12)
   description String?    @db.Text
   status      TaskStatus @default(NEW)
-  position    Int        @default(0) // thứ tự trong cột Kanban
+  position    Int        @default(0) // thứ tự trong cột Mới / Đã giao / Đang làm, khoảng cách 1024
+  // Khoá lạc quan: tăng khi đổi trạng thái, người làm, nội dung, gắn kèm, hạn; KHÔNG tăng khi chỉ
+  // đổi thứ tự / đánh lại số (BR-07, Q6)
+  version     Int        @default(0)
+  completedAt DateTime?  @map("completed_at") // UTC, đặt khi vào Xong, xoá khi rời Xong
   assignee    User?      @relation("TaskAssignee", fields: [assigneeId], references: [id])
   assigneeId  Int?       @map("assignee_id")
   createdBy   User       @relation("TaskCreator", fields: [createdById], references: [id])
@@ -210,7 +223,16 @@ model Task {
   updatedAt   DateTime   @updatedAt @map("updated_at")
 
   @@index([status, position])
+  // Cột Xong ORDER BY completed_at DESC, Xong 7 ngày của nhân viên
+  @@index([status, completedAt])
   @@map("tasks")
+}
+
+// Một dòng duy nhất id = 1 (migration tasks_kanban chèn): khoá xếp hàng mọi lệnh ghi việc (ADR-0013)
+model TaskBoard {
+  id Int @id
+
+  @@map("task_boards")
 }
 
 model StaffVenue {
