@@ -35,7 +35,7 @@ const requiredString = <T extends z.ZodType<unknown, string>>(
     .pipe(rules);
 
 // Email: bỏ khoảng trắng hai đầu, đổi về chữ thường rồi mới kiểm tra (BR-02).
-const emailSchema = requiredString(
+export const emailSchema = requiredString(
   AUTH_MESSAGES.emailRequired,
   AUTH_MESSAGES.emailInvalid,
   z
