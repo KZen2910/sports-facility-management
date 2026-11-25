@@ -17,7 +17,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong | 2026-11-25; BE-1..BE-15, commit 3bf79ff..cb52f71; migration tasks_kanban; api 2523/2523 pass; mutation 20/20; chỗ khác design D-1..D-16 (design 10.1); newman chưa chạy (để QA) |
 | 6 | Frontend | Xong | 2026-11-25; FE-1..FE-9, commit 67c54ad..d73c853; web 1904 test + build pass; thử thật 375/1280 (chuột, bàn phím, cảm ứng), axe 0 lỗi critical/serious; F-1..F-15 (design 4.6) |
 | 7 | QA – chạy test | Xong (vòng 1) | 2026-11-25; 145/153 Pass, BUG-01 (TB, toast + request lặp khi việc đã xoá), BUG-02..04 (Thấp) (31952e1); api 2523, web 1912 + build; newman 88/88 |
-| 8 | Review code + bảo mật | Chờ chủ dự án quyết | Code: Đồng ý (5 Nên sửa + gợi ý); bảo mật: 0 Nghiêm trọng/Cao, M-1..M-3, L-1..L-5 |
+| 8 | Review code + bảo mật | Đang sửa | Code: Đồng ý (5 Nên sửa + gợi ý); bảo mật: 0 Nghiêm trọng/Cao, M-1..M-3, L-1..L-5 |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
@@ -49,3 +49,24 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **Thời gian:** 2026-11-24
 - **Đã xong:** Đọc file Figma (3 Page: `Page 1` rỗng, `venue-browse`, `booking`; biến `sfm-tokens`, 8 text style, component dùng chung). Không tạo / sửa gì trong Figma (lệnh tạo Page lỗi ngay ở thao tác đầu). Viết `ui-design.md` khung, mọi frame đánh dấu CHƯA VẼ.
 - **Chủ dự án đã chọn:** (a) dùng `Page 1` đổi tên thành `tasks` (thực hiện 2026-11-24).
+
+## Quyết định sau review (2026-11-25)
+- Chủ dự án đồng ý sửa theo đề xuất của PM:
+  - **QA:**
+    - BUG-01: việc đã xoá chỉ báo 404 một lần, không refetch lặp.
+    - BUG-02: thư mục Postman "Nhân viên – Công việc" tự lấy id.
+    - BUG-03: ghim đúng phiên bản dnd-kit.
+    - BUG-04: xoá cờ dirty trước khi đóng sheet.
+  - **Bảo mật:**
+    - M-1: cột Xong của nhân viên tối đa 50 việc.
+    - M-2: khi bật demo, việc do tài khoản seed tạo tối đa 50 việc chưa Xong.
+    - M-3: người xem demo không thấy mô tả của việc không do tài khoản seed tạo.
+    - L-3: route không khớp trả 404 ngay.
+    - L-5: API bảng không trả mô tả.
+    - L-1, L-2, L-4 ghi vào mô tả PR.
+  - **Review code:**
+    - Nên sửa 1–5.
+    - Gợi ý 1: thả ra ngoài = huỷ.
+    - Gợi ý 2: bỏ gắn kèm không kiểm người làm.
+    - Gợi ý 3: PATCH không có thay đổi thật thì không tăng version.
+    - Gợi ý 5: sửa script mutation.
