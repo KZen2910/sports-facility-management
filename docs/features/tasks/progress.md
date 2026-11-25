@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | Đã duyệt (2026-11-24) | 16/16 frame ĐÃ VẼ trên Page `tasks`, đã chụp kiểm tra. Lần dừng 1 (giới hạn 3 Page) xử lý bằng phương án (a); lần dừng 2 (hết lượt MCP) xử lý bằng đổi tài khoản Figma |
 | 4 | QA – viết test case | Xong (chờ chốt Q-QA-01..13) | 153 TC, 5a5715d |
 | 5 | Backend | Xong | 2026-11-25; BE-1..BE-15, commit 3bf79ff..cb52f71; migration tasks_kanban; api 2523/2523 pass; mutation 20/20; chỗ khác design D-1..D-16 (design 10.1); newman chưa chạy (để QA) |
-| 6 | Frontend | Đang làm | |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong | 2026-11-25; FE-1..FE-9, commit 67c54ad..d73c853; web 1904 test + build pass; thử thật 375/1280 (chuột, bàn phím, cảm ứng), axe 0 lỗi critical/serious; F-1..F-15 (design 4.6) |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
