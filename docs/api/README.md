@@ -155,6 +155,40 @@ Mỗi lần seed **ghi đè** cả 6 tài khoản trên về đúng vai trò, h�
 - `GET /api/staff/tasks` – `{ data: { ASSIGNED, IN_PROGRESS, DONE, doneTotal, doneLimit: 50 }, meta: { serverTime } }`: chỉ việc giao cho mình (bị gỡ cụm vẫn thấy); Đã giao / Đang làm theo thứ tự Quản lý xếp, Xong chỉ việc xong trong 7 ngày, mới nhất trước, **tối đa 50 việc** (M-1); `doneTotal` = tổng việc Xong trong 7 ngày (web hiện "còn n việc" khi lớn hơn `DONE.length`).
 - `POST /api/staff/tasks/:id/transition` – `{ version, status }` (`ASSIGNED` | `IN_PROGRESS` | `DONE`; `NEW` → `400`). Chỉ một bước: Đã giao → Đang làm, Đang làm → Xong, Đang làm → Đã giao, Xong → Đang làm; khác (kể cả cùng trạng thái) → `422 TASK_TRANSITION_INVALID`. Việc của người khác / không tồn tại → cùng `404 TASK_NOT_FOUND`; `version` cũ → `409 TASK_CHANGED`; Hoàn tác Xong khi đã đủ 500 việc chưa Xong → `422 TASK_LIMIT_REACHED`.
 
+## Email khi chạy dev (Mailpit)
+Bước 12 (`docs/features/email/`): API gửi email sau khi **đặt sân, đặt chuỗi, khách huỷ đơn / chuỗi, Quản lý huỷ hộ đơn / chuỗi, ngừng khách kèm huỷ** – 7 sự kiện, mỗi thao tác tối đa 1 thư, gửi **sau commit** và **không chờ** (response đặt / huỷ không đổi). Không có endpoint mới: dùng các request đặt / huỷ có sẵn trong collection rồi xem thư ở Mailpit.
+
+**Biến môi trường** (`api/.env`, mẫu ở khối "Email (bước 12)" trong `api/.env.example`):
+
+| Biến | Mặc định | Ghi chú |
+| --- | --- | --- |
+| `SMTP_HOST` | (trống) | **Trống = tắt email**: API vẫn chạy, log 1 dòng `Email đang tắt (thiếu SMTP_HOST)` lúc khởi động. Mailpit: `127.0.0.1` |
+| `SMTP_PORT` | `1025` | Số nguyên 1–65535 |
+| `SMTP_SECURE` | `false` | `"true"` / `"false"`. `true` = TLS ngay từ đầu (465); `false` = STARTTLS nếu máy chủ hỗ trợ (587). Mailpit: `false` |
+| `SMTP_USER`, `SMTP_PASS` | (trống) | Có cả hai hoặc để trống cả hai (Mailpit không cần). Không bao giờ in ra log |
+| `SMTP_FROM` | `Sân thể thao <no-reply@sfm.local>` | `email` hoặc `Tên <email>`, không xuống dòng |
+| `WEB_URL` | `http://localhost:3000` | Chỉ origin, để dựng link "Xem đơn của tôi" / "Đặt sân khác". Có đường dẫn / query → API không khởi động; `/` cuối được tự bỏ |
+
+Production **có** `SMTP_HOST` thì bắt buộc tự khai báo `SMTP_PORT`, `SMTP_FROM` (tên miền không phải `sfm.local`), `WEB_URL` dạng `https://` – sai thì API dừng với lỗi cấu hình (không in giá trị bí mật). Production **không** `SMTP_HOST` → email tắt, không bắt gì thêm (CI "chạy thử server production" không cần secret SMTP). Checklist deploy: `docs/features/auth/design.md` mục 2.12.
+
+**Cài Mailpit trên Windows (không Docker).** Các chỗ ghi *(cần kiểm khi chạy)* chưa được chạy thử – xác nhận bằng trang release hoặc `mailpit.exe --help`.
+1. Tải bản mới nhất ở `https://github.com/axllent/mailpit/releases`: `mailpit-windows-amd64.zip` (máy ARM: `mailpit-windows-arm64.zip`) *(cần kiểm khi chạy: tên tệp trên trang release)*. Hoặc Scoop: `scoop install mailpit` *(cần kiểm khi chạy: `scoop search mailpit` để biết bucket)*.
+2. Giải nén vào `C:\tools\mailpit\` (có `mailpit.exe`); có thể thêm thư mục này vào `PATH`.
+3. Chạy trong một terminal riêng, **chỉ nghe trên máy mình** (mặc định Mailpit nghe mọi giao diện mạng):
+   ```
+   C:\tools\mailpit\mailpit.exe --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025
+   ```
+   `--smtp` là địa chỉ SMTP, `--listen` là giao diện web. Windows Firewall hỏi quyền thì chọn Cancel. `Ctrl+C` để tắt.
+4. Mở `http://localhost:8025` để xem thư (xem trước HTML, bản text, "HTML Check", "Raw").
+5. Mặc định Mailpit **xoá thư khi tắt**; muốn giữ thì thêm `--database C:\tools\mailpit\mailpit.db` (mặc định giữ 500 thư gần nhất, cờ `--max`) *(cần kiểm khi chạy: tên cờ bằng `mailpit.exe --help`)*.
+6. Tự sửa `api/.env` theo `.env.example`: `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, `SMTP_SECURE=false`, `SMTP_USER=` và `SMTP_PASS=` để trống, `SMTP_FROM="Sân thể thao <no-reply@sfm.local>"`, `WEB_URL=http://localhost:3000`. Khởi động lại `npm run dev`.
+7. Postman **Khách – Đặt sân → Đặt sân một lần** bằng `customer@demo.local` → thư "Xác nhận đặt sân – Đơn #… – dd/MM/yyyy" hiện trong Mailpit (máy dev **vẫn gửi** tới `@demo.local`; chỉ production mới bỏ qua tên miền này).
+8. Thử SMTP lỗi: tắt Mailpit rồi đặt đơn → API vẫn trả `201` ngay; terminal API có dòng `[email] … attempt=1 error=ECONNECTION retry_in=30s …`, khoảng 2,5 phút sau có `result=failed attempts=3`. Bật lại Mailpit trong vòng 2 phút sau lần lỗi đầu → thư đến ở lần thử sau.
+
+**Log:** mỗi thư một dòng `[email] kind=… ref=booking:<id>|recurring:<id>|customer:<id> result=sent|failed|skipped …`, địa chỉ đã che (`c***@demo.local`), chỉ mã lỗi SMTP – không mật khẩu, tiêu đề hay nội dung thư.
+
+**Giới hạn đã chấp nhận (ADR-0014):** thư gửi ngay trong tiến trình API (không có bảng outbox) – API khởi động lại / deploy lúc còn thư chờ thử lại thì **mất thư đó**; hiếm khi trùng 1 thư khi SMTP đã nhận nhưng trả lời chậm quá 10 giây. Hạn mức **20 thư / người nhận / 24 giờ** và hàng đợi **tối đa 500 việc** đếm trong bộ nhớ (đặt lại khi khởi động lại). Trên bản demo production, **tài khoản `@demo.local` không nhận email** (log `skipped reason=demo_domain`); muốn giới thiệu email thì dùng ảnh chụp Mailpit hoặc tự đăng ký bằng email thật.
+
 ## Quy ước
 - Đăng nhập dùng cookie httpOnly; Postman tự lưu và gửi cookie. Thử trạng thái chưa đăng nhập: xoá cookie `localhost` trong mục **Cookies**.
 - Giờ gửi lên API là ISO 8601 có múi giờ: 18:00 giờ Việt Nam = `11:00:00.000Z` (hoặc `18:00:00+07:00`).
