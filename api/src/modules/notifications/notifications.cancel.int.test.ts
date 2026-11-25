@@ -14,7 +14,6 @@ import {
   N0,
   NBSP,
   VENUES,
-  clearLogs,
   emailLogLines,
   emailWorld,
   hrefsOf,

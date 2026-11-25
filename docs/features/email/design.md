@@ -114,7 +114,7 @@ Tiêu đề chỉ gồm chữ cố định + số, không có dữ liệu ngư�
 | 2 | `Xác nhận đặt sân định kỳ – {n} buổi từ {dd/MM/yyyy}` | Xem đơn của tôi |
 | 3 | `Đã huỷ đơn #{id}` | Đặt sân khác |
 | 4 | `Đã huỷ {n} buổi của lịch định kỳ` | Xem đơn của tôi, Đặt sân khác |
-| 5 | `Sân đã huỷ đơn #{id} của bạn` | Xem đơn của tôi, Đặt sân khác. Khách đã ngừng (`users.is_active = false` lúc dựng thư): **bỏ** "Xem đơn của tôi", ghi "Vui lòng liên hệ sân" [Q-QA-04] |
+| 5 | `Sân đã huỷ đơn #{id} của bạn` | Xem đơn của tôi, Đặt sân khác. Khách đã ngừng (`users.is_active = false` lúc dựng thư): **không có link nào** (bỏ cả "Xem đơn của tôi" và "Đặt sân khác" – tài khoản ngừng không đăng nhập / đặt sân được), chỉ ghi "Vui lòng liên hệ sân", giống sự kiện 7 [Q-QA-04, điều chỉnh PM 2026-11-25] |
 | 6 | `Sân đã huỷ {n} buổi định kỳ của bạn` | Như sự kiện 5 (kể cả quy tắc khách đã ngừng [Q-QA-04]) |
 | 7 | `Sân đã huỷ {n} đơn của bạn` | **Không có link nào**, kể cả "Đặt sân khác" (tài khoản không đăng nhập được, mời đặt sân khác là lạ) [Q5, Q-QA-01]; ghi "Vui lòng liên hệ sân" |
 
@@ -251,15 +251,15 @@ erDiagram
 ## 7. Danh sách task
 
 ### Backend
-- [ ] **BE-1** Cài `nodemailer` + `@types/nodemailer` (ghi đúng bản, không dùng `latest`). Thêm biến ở 3.3 vào `envSchema.ts` + `envSchema.test.ts` (mặc định, cặp USER/PASS, CR/LF trong `SMTP_FROM`, `WEB_URL` có path / query → lỗi và chỉ bỏ `/` cuối, quy tắc production khi có / không có `SMTP_HOST`, tên miền `sfm.local` không phân biệt hoa thường [Q-QA-11]), `.env.example`. Kiểm: `npm run typecheck`, test env pass; CI production-smoke vẫn chạy.
-- [ ] **BE-2** `lib/vnFormat.ts` + `vnFormat.test.ts` (hạn huỷ, `24:00`, thứ đầy đủ, `270.000 ₫` có U+00A0). Kiểm: test unit.
-- [ ] **BE-3** `templates/html.ts` (escape tự động, `trusted`), `layout.ts`, 7 hàm render + test unit: tiêu đề đúng bảng 3.1, escape `<script>` / `<b>` / dấu nháy, bản text đủ thông tin và link, tối đa 50 dòng + dòng "và m đơn khác", sự kiện 7 không có `href` nào và liệt kê mỗi cụm một dòng [Q-QA-01, Q-QA-03], sự kiện 5, 6 với khách đã ngừng không có "Xem đơn của tôi" [Q-QA-04], "Buổi k/n" ở sự kiện 3 và 5 [Q-QA-05], câu "không huỷ online được" khi đặt dưới 24 giờ [Q-QA-02], không có tên Quản lý.
-- [ ] **BE-4** `mailer.ts` (Memory / null / SMTP), `retry.ts` (timeout 10 giây, 30 giây → 2 phút, phân loại lỗi tạm thời / vĩnh viễn, `EAUTH` vĩnh viễn, lỗi không mã tạm thời [Q-QA-07]), `recipientGuard.ts` (so khớp `demo.local` [Q-QA-09], cách đếm [Q-QA-10]), `log.ts` + test unit bằng fake timers và transport giả.
-- [ ] **BE-5** `email.load.ts` + `dispatcher.ts` + `notify.ts` (hàng đợi, `drain`, `MAX_PENDING` tính cả việc chờ thử lại [Q-QA-08], `.catch` mọi nơi); log 1 dòng "Email đang tắt (thiếu SMTP_HOST)" lúc khởi động.
-- [ ] **BE-6** Gắn sự kiện 1, 2 (`createBooking`, `createRecurring`) + test tích hợp ở 8.
-- [ ] **BE-7** Gắn sự kiện 3, 5 (`cancelBooking`, `cancelBookingAsAdmin`); sửa `cancelSeries` trả `{ count, candidateIds }`, gắn sự kiện 4, 6 (kèm buổi "vẫn giữ" của AC-03.2) + test tích hợp.
-- [ ] **BE-8** Sửa `cancelUpcomingOfCustomerAsAdmin` trả `{ count, candidateIds }`, gắn sự kiện 7 trong `setCustomerStatus` (chỉ khi `count > 0`) + test. Kiểm test people / admin-bookings cũ vẫn pass.
-- [ ] **BE-9** Test bảo mật và chịu lỗi (8: SMTP lỗi, chèn header, log không lộ). Cập nhật `docs/api/README.md`: mục "Email khi chạy dev (Mailpit)" theo Phụ lục; ghi các biến email trong checklist deploy bước 14.
+- [x] **BE-1** Cài `nodemailer` + `@types/nodemailer` (ghi đúng bản, không dùng `latest`). Thêm biến ở 3.3 vào `envSchema.ts` + `envSchema.test.ts` (mặc định, cặp USER/PASS, CR/LF trong `SMTP_FROM`, `WEB_URL` có path / query → lỗi và chỉ bỏ `/` cuối, quy tắc production khi có / không có `SMTP_HOST`, tên miền `sfm.local` không phân biệt hoa thường [Q-QA-11]), `.env.example`. Kiểm: `npm run typecheck`, test env pass; CI production-smoke vẫn chạy.
+- [x] **BE-2** `lib/vnFormat.ts` + `vnFormat.test.ts` (hạn huỷ, `24:00`, thứ đầy đủ, `270.000 ₫` có U+00A0). Kiểm: test unit.
+- [x] **BE-3** `templates/html.ts` (escape tự động, `trusted`), `layout.ts`, 7 hàm render + test unit: tiêu đề đúng bảng 3.1, escape `<script>` / `<b>` / dấu nháy, bản text đủ thông tin và link, tối đa 50 dòng + dòng "và m đơn khác", sự kiện 7 không có `href` nào và liệt kê mỗi cụm một dòng [Q-QA-01, Q-QA-03], sự kiện 5, 6 với khách đã ngừng không có link nào [Q-QA-04, điều chỉnh PM], "Buổi k/n" ở sự kiện 3 và 5 [Q-QA-05], câu "không huỷ online được" khi đặt dưới 24 giờ [Q-QA-02], không có tên Quản lý.
+- [x] **BE-4** `mailer.ts` (Memory / null / SMTP), `retry.ts` (timeout 10 giây, 30 giây → 2 phút, phân loại lỗi tạm thời / vĩnh viễn, `EAUTH` vĩnh viễn, lỗi không mã tạm thời [Q-QA-07]), `recipientGuard.ts` (so khớp `demo.local` [Q-QA-09], cách đếm [Q-QA-10]), `log.ts` + test unit bằng fake timers và transport giả.
+- [x] **BE-5** `email.load.ts` + `dispatcher.ts` + `notify.ts` (hàng đợi, `drain`, `MAX_PENDING` tính cả việc chờ thử lại [Q-QA-08], `.catch` mọi nơi); log 1 dòng "Email đang tắt (thiếu SMTP_HOST)" lúc khởi động.
+- [x] **BE-6** Gắn sự kiện 1, 2 (`createBooking`, `createRecurring`) + test tích hợp ở 8.
+- [x] **BE-7** Gắn sự kiện 3, 5 (`cancelBooking`, `cancelBookingAsAdmin`); sửa `cancelSeries` trả `{ count, candidateIds }`, gắn sự kiện 4, 6 (kèm buổi "vẫn giữ" của AC-03.2) + test tích hợp.
+- [x] **BE-8** Sửa `cancelUpcomingOfCustomerAsAdmin` trả `{ count, candidateIds }`, gắn sự kiện 7 trong `setCustomerStatus` (chỉ khi `count > 0`) + test. Kiểm test people / admin-bookings cũ vẫn pass.
+- [x] **BE-9** Test bảo mật và chịu lỗi (8: SMTP lỗi, chèn header, log không lộ). Cập nhật `docs/api/README.md`: mục "Email khi chạy dev (Mailpit)" theo Phụ lục; ghi các biến email trong checklist deploy bước 14.
 
 ### Frontend
 - [ ] **FE-1** `web/src/lib/format.parity.test.ts`: so `api/src/lib/vnFormat.ts` với `web/src/lib/format.ts` trên cùng bộ dữ liệu. Kiểm: `npm test` ở `web/`.
@@ -304,7 +304,7 @@ Câu hỏi QA phát hiện khi viết [test-cases.md](test-cases.md); chủ dự
 | Q-QA-01 | Sự kiện 7 không có link nào (kể cả "Đặt sân khác") | 3.1, BE-3 |
 | Q-QA-02 | Sự kiện 1, đơn đặt khi còn < 24 giờ (`startAt − 24h ≤ createdAt`): thay hạn huỷ bằng "Đơn này không huỷ online được vì còn dưới 24 giờ" | 3, 3.1, BE-3 |
 | Q-QA-03 | Sự kiện 7 có đơn ở nhiều cụm: mỗi cụm một dòng "tên – địa chỉ", mỗi cụm một lần, theo thứ tự xuất hiện trong bảng | 3.1, BE-3 |
-| Q-QA-04 | Sự kiện 5, 6 khi khách đã ngừng (`is_active = false` lúc dựng thư): bỏ link "Xem đơn của tôi", ghi "Vui lòng liên hệ sân" | 3, 3.1, BE-3 |
+| Q-QA-04 | Sự kiện 5, 6 khi khách đã ngừng (`is_active = false` lúc dựng thư): **không link nào** (PM điều chỉnh 2026-11-25: bỏ cả "Đặt sân khác"), ghi "Vui lòng liên hệ sân" | 3, 3.1, BE-3 |
 | Q-QA-05 | "Buổi k/n của lịch định kỳ" áp cho cả sự kiện 3 và 5 khi đơn là buổi của chuỗi | 3, 3.1, BE-3 |
 | Q-QA-06 | "Thời gian bình thường" = request đặt / huỷ trả < 1 giây khi transport treo | 6, 8.10 |
 | Q-QA-07 | `EAUTH` là lỗi vĩnh viễn, không thử lại; lỗi không có `code` / `responseCode` là tạm thời | 2.4, 3 `retry.ts`, BE-4, 8.11 |
@@ -316,6 +316,61 @@ Câu hỏi QA phát hiện khi viết [test-cases.md](test-cases.md); chủ dự
 ## 10. Quyết định kiến trúc
 
 - [ADR-0014 – Email gửi sau commit trong tiến trình, không dùng outbox (bản 1)](../../adr/0014-email-gui-sau-commit-trong-tien-trinh.md)
+
+## 11. Kết quả Backend (2026-11-26)
+
+### 11.1 Đã làm
+
+- Module `api/src/modules/notifications/`: `events.ts` (7 sự kiện, `refOf`), `notify.ts`, `dispatcher.ts` (hàng đợi, `drain`, `resetNotificationsForTest`, `getMemoryTransport`, `setRecipientGuardForTest`, `setTransportForTest`), `mailer.ts`, `retry.ts`, `wait.ts` (timer `unref` dùng chung cho timeout / chờ thử lại), `recipientGuard.ts`, `email.load.ts`, `log.ts`, `templates/` (`html.ts`, `layout.ts` – khung + dựng HTML và text từ cùng một nội dung, `render.ts` – 7 hàm, `types.ts`). `api/src/lib/vnFormat.ts`.
+- Gắn `notify` ở đúng 7 chỗ của 2.3 (sau `withDeadlockRetry` / câu `UPDATE`, chỉ nhánh thành công). `cancelSeries` và `cancelUpcomingOfCustomerAsAdmin` trả `{ count, candidateIds }`; response và chữ ký hàm public không đổi.
+- Env (3.3) trong `envSchema.ts`, `.env.example`, `test/load-test-env.ts` (cố định `WEB_URL`, `SMTP_FROM`). Không migration. Không request Postman mới.
+- Test dọn dữ liệu cũ (`cleanupTestUsers`, `cleanupVenueData`, `wipeQaBookings`) gọi `drain()` trước khi xoá (TC-105).
+- `docs/api/README.md` mục "Email khi chạy dev (Mailpit)"; checklist deploy (`docs/features/auth/design.md` 2.12) thêm mục Email.
+
+### 11.2 Chỗ khác design / bổ sung
+
+| # | Design | Đã làm | Lý do |
+| --- | --- | --- | --- |
+| D-1 | BE-1 cài `nodemailer` + `@types/nodemailer` | Chỉ `nodemailer@10.6.1` (ghim đúng bản) | Nodemailer 10 tự có kiểu (`dist/cjs/nodemailer.d.ts`); `@types/nodemailer` (8.x) là kiểu cho bản cũ, cài thêm dễ lệch kiểu |
+| D-2 | 3.1, PM 2026-11-25 | Sự kiện 5, 6 với khách đã ngừng: **không link nào**, chỉ "Vui lòng liên hệ sân để được hỗ trợ." (đã sửa 3.1, AC-04.1b, BR-05, TC-031) | Quyết định PM |
+| D-3 | TC-021 ghi "Chủ Nhật 29/11/2026" | "Chủ nhật 29/11/2026" | Giống `formatWeekdayDate` của web (booking Q-QA-01); đổi thì test parity FE-1 lệch. QA sửa kỳ vọng TC-021 |
+| D-4 | 3 `drain()` "chờ cả lần thử lại khi dùng fake timers" | `drain()` chờ tới khi hết việc; khi **300 ms (giờ thật) không việc nào đổi trạng thái** mà còn timer chờ (thử lại 30 giây / 2 phút, timeout 10 giây) thì cho các timer đó hết giờ ngay | Test không chờ thật 2,5 phút, transport treo không làm `drain` treo; 300 ms đủ để hook test đọc DB không bị coi là treo. Chỉ test gọi |
+| D-5 | TC-056 tích hợp dùng fake timers | Mốc 30 giây / 2 phút / 10 giây kiểm ở unit `retry.test.ts` (fake `setTimeout`); tích hợp dùng `drain()` (lỗi 2 lần → `sent attempts=3`, đúng 1 thư) | Giả `setTimeout` trong test tích hợp làm treo driver MySQL / Supertest |
+| D-6 | 3.4 `error=` "err.code / responseCode" | Ưu tiên `responseCode` (số) rồi mới `code` (chỉ nhận dạng `[A-Z0-9_]`); không có → `UNKNOWN`; timeout của mình `ETIMEOUT_LOCAL` | `EAUTH` kèm `535` log `error=535`; chặn chuỗi lạ (có thể chứa dữ liệu) lọt vào log |
+| D-7 | 2.3 lọc dòng đã huỷ bằng SQL | Như design (`id IN candidateIds AND status = CANCELLED AND cancelled_at = now AND cancelled_by [AND cancelled_by_id]`); sự kiện 4, 6 đọc thêm mọi buổi của chuỗi (≤ 12) để đánh số k/n và tìm buổi "vẫn giữ" | – |
+| D-8 | 3.1 | Thêm dòng "Địa chỉ" cụm trong khối thông tin đơn ở mọi thư; hạn huỷ ghi "Hạn huỷ online: trước 18:00 27/11/2026"; ký tự điều khiển (CR / LF…) trong tên / lý do đổi thành khoảng trắng ở cả HTML và text | BR-08 cho phép địa chỉ cụm; ký tự điều khiển: phòng thủ thêm cho bản text (TC-043) |
+| D-9 | 3 `log.ts` dùng `console.info` | ESLint cho phép `console.info` **chỉ** ở `notifications/log.ts` | Quy tắc `no-console` của dự án chỉ cho `warn` / `error` |
+| D-10 | – | Test tĩnh `notifications.nonEvents.int.test.ts`: `notify({ kind })` chỉ có đúng 7 chỗ gọi ở các service của 2.3 | Thêm chỗ gọi mới phải sửa design + test (BR-01, BR-02) |
+| D-11 | TC-110 `scripts/mutate-email.ts` "giống `mutate-tasks.ts`" | Tách bộ chạy chung `scripts/mutationRunner.ts`; `vitest.mutate.config.mts` chọn bộ đột biến theo `MUTATION_SET` (`email` / mặc định `tasks`) | Không chép trùng script; `mutate-tasks.ts` chạy lại vẫn đúng |
+| D-12 | TC-014 `429` (cancelLimiter thu nhỏ), TC-089 | Không viết test riêng | Rate limit chặn trước service nên không tới `notify`; TC-089 là review thủ công + CI |
+
+### 11.3 Mutation test (TC-110)
+
+`cd api && npx tsx scripts/mutate-email.ts` – **17 / 17 đột biến bị bắt** (2026-11-26):
+
+| Đột biến | Kết quả | Số test đỏ | File test |
+| --- | --- | --- | --- |
+| (1) `notify` vào trong callback `$transaction` (trong `run` của `withDeadlockRetry`) | Bị bắt | 5 | `notifications.resilience.int.test.ts` |
+| (2) chờ gửi xong rồi mới trả response | Bị bắt | 6 | `notifications.resilience.int.test.ts` |
+| (3) gọi `notify` trước khi biết câu UPDATE đổi được dòng | Bị bắt | 2 | `notifications.cancel.int.test.ts`, `notifications.concurrency.int.test.ts` |
+| (4) bỏ escape trong tag `html` | Bị bắt | 7 | `html.test.ts`, `notifications.security.int.test.ts` |
+| (5) đưa tên khách vào tiêu đề | Bị bắt | 5 | `templates.test.ts`, `notifications.booking.int.test.ts` |
+| (6) `to` kèm tên hiển thị | Bị bắt | 2 | `notifications.booking.int.test.ts` |
+| (7) đảo thứ tự chờ thử lại (2 phút rồi 30 giây) | Bị bắt | 5 | `retry.test.ts` |
+| (8) coi SMTP 5xx là lỗi tạm thời | Bị bắt | 3 | `retry.test.ts` |
+| (9) bỏ kiểm `@demo.local` khi production | Bị bắt | 5 | `recipientGuard.test.ts`, `notifications.guard.int.test.ts` |
+| (10) hạn mức 20 → 21 | Bị bắt | 2 | `recipientGuard.test.ts`, `notifications.guard.int.test.ts` |
+| (11) bỏ `maskEmail` trong log | Bị bắt | 7 | `log.test.ts`, `notifications.resilience.int.test.ts` |
+| (12) log `err.message` | Bị bắt | 3 | `log.test.ts`, `notifications.resilience.int.test.ts` |
+| (13) bỏ điều kiện `cancelled_at = now` | Bị bắt | 1 | `notifications.cancel.int.test.ts` |
+| (14) sự kiện 7 có link `/account/bookings` | Bị bắt | 4 | `templates.test.ts`, `notifications.people.int.test.ts` |
+| (15) không chuẩn hoá `WEB_URL` (giữ `/` cuối) | Bị bắt | 1 | `envSchema.test.ts` |
+| (16) bỏ `.catch` ở promise nền | Bị bắt | 3 | `notify.test.ts`, `notifications.resilience.int.test.ts` |
+| (17) bảng không giới hạn 50 dòng | Bị bắt | 2 | `templates.test.ts` |
+
+### 11.4 Việc cho Frontend
+
+- **FE-1** `web/src/lib/format.parity.test.ts`: so `api/src/lib/vnFormat.ts` với `web/src/lib/format.ts` (`formatVnd`, `formatDate`, `formatTimeRange`, `formatDateTimeVn`, `formatRecurrence`, `formatWeekdayDate`). Bản API của `formatWeekdayDate` nhận **cả** chuỗi `yyyy-MM-dd` (như web) **lẫn** `Date` / ISO (đổi sang ngày VN trước) – parity so trên chuỗi ngày, và so `api.formatWeekdayDate(date)` với `web.formatWeekdayDate(ngày VN của date)`. `formatVnd` bản API nhận thêm `Prisma.Decimal` (đối tượng có `toString()`). Các hàm chỉ có ở API (`vnDateString`, `formatSlot`) không cần parity. Không sửa giao diện (TL-3).
 
 ## Phụ lục: cài Mailpit trên Windows (không Docker)
 
