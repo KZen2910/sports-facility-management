@@ -154,3 +154,156 @@ describe("parseEnv – DEMO_READONLY_EMAILS (my-account M1)", () => {
     expect(r.ok && r.env.DEMO_READONLY_EMAILS).toEqual(["customer@demo.vn", "staff@demo.vn"]);
   });
 });
+
+// ----- Email (bước 12, design email 3.3, BE-1) -----
+
+describe("email TC-080 – biến email: mặc định, chuỗi rỗng", () => {
+  const dev = { ...base, NODE_ENV: "development" };
+
+  it("không có biến email → mặc định", () => {
+    const r = parseEnv(dev);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.env.SMTP_HOST).toBeUndefined();
+    expect(r.env.SMTP_PORT).toBe(1025);
+    expect(r.env.SMTP_SECURE).toBe(false);
+    expect(r.env.SMTP_FROM).toBe("Sân thể thao <no-reply@sfm.local>");
+    expect(r.env.WEB_URL).toBe("http://localhost:3000");
+  });
+
+  it("mọi biến email = '' coi như không đặt", () => {
+    const r = parseEnv({
+      ...dev,
+      SMTP_HOST: "",
+      SMTP_PORT: "",
+      SMTP_SECURE: "",
+      SMTP_USER: "",
+      SMTP_PASS: "",
+      SMTP_FROM: "",
+      WEB_URL: "",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.env.SMTP_HOST).toBeUndefined();
+    expect(r.env.SMTP_USER).toBeUndefined();
+    expect(r.env.SMTP_PORT).toBe(1025);
+    expect(r.env.WEB_URL).toBe("http://localhost:3000");
+  });
+});
+
+describe("email TC-081 – SMTP_USER / SMTP_PASS có cả hai hoặc không", () => {
+  it.each(["development", "production"])(
+    "%s: chỉ một trong hai → lỗi, không in mật khẩu",
+    (env) => {
+      const source = env === "production" ? production : { ...base, NODE_ENV: env };
+      const onlyUser = errorsOf({ ...source, SMTP_USER: "u" });
+      const onlyPass = errorsOf({ ...source, SMTP_PASS: "QA-SECRET" });
+      expect(onlyUser.some((e) => e.startsWith("SMTP_PASS"))).toBe(true);
+      expect(onlyPass.some((e) => e.startsWith("SMTP_USER"))).toBe(true);
+      expect(onlyPass.join("\n")).not.toContain("QA-SECRET");
+      expect(errorsOf({ ...source, SMTP_USER: "u", SMTP_PASS: "QA-SECRET" })).toEqual([]);
+      expect(errorsOf(source)).toEqual([]);
+    },
+  );
+});
+
+describe("email TC-082 – SMTP_FROM không CR / LF, đúng dạng", () => {
+  const dev = { ...base, NODE_ENV: "development" };
+  it.each(["A <a@b.vn>\r\nBcc: x@y.com", "A <a@b.vn>\nBcc: x@y.com", "a@b.vn\r", "Sân thể thao"])(
+    "%j → lỗi",
+    (from) => {
+      expect(errorsOf({ ...dev, SMTP_FROM: from }).some((e) => e.startsWith("SMTP_FROM"))).toBe(
+        true,
+      );
+    },
+  );
+  it.each(["a@b.vn", "Sân thể thao <no-reply@b.vn>"])("%j → ok", (from) => {
+    expect(errorsOf({ ...dev, SMTP_FROM: from })).toEqual([]);
+  });
+});
+
+describe("email TC-083 – WEB_URL chỉ là origin [Q-QA-11]", () => {
+  const dev = { ...base, NODE_ENV: "development" };
+  it("bỏ MỘT '/' cuối", () => {
+    const r = parseEnv({ ...dev, WEB_URL: "https://sfm.example/" });
+    expect(r.ok && r.env.WEB_URL).toBe("https://sfm.example");
+  });
+  it.each([
+    "ftp://x",
+    "localhost:3000",
+    "javascript:alert(1)",
+    "https://sfm.example/app",
+    "https://sfm.example?x=1",
+    "https://sfm.example/#x",
+  ])("%j → lỗi (không tự cắt)", (url) => {
+    expect(errorsOf({ ...dev, WEB_URL: url }).some((e) => e.startsWith("WEB_URL"))).toBe(true);
+  });
+});
+
+describe("email TC-084 – SMTP_PORT, SMTP_SECURE", () => {
+  const dev = { ...base, NODE_ENV: "development" };
+  it.each(["0", "65536", "abc", "1.5"])("SMTP_PORT=%s → lỗi", (port) => {
+    expect(errorsOf({ ...dev, SMTP_PORT: port }).some((e) => e.startsWith("SMTP_PORT"))).toBe(true);
+  });
+  it("SMTP_PORT=587 → 587", () => {
+    const r = parseEnv({ ...dev, SMTP_PORT: "587" });
+    expect(r.ok && r.env.SMTP_PORT).toBe(587);
+  });
+  it.each(["yes", "TRUE", "1"])("SMTP_SECURE=%s → lỗi", (v) => {
+    expect(errorsOf({ ...dev, SMTP_SECURE: v }).some((e) => e.startsWith("SMTP_SECURE"))).toBe(
+      true,
+    );
+  });
+  it.each([
+    ["true", true],
+    ["false", false],
+  ])("SMTP_SECURE=%s → %s", (v, expected) => {
+    const r = parseEnv({ ...dev, SMTP_SECURE: v });
+    expect(r.ok && r.env.SMTP_SECURE).toBe(expected);
+  });
+});
+
+describe("email TC-085 – production bật email (có SMTP_HOST) [TL-6, Q-QA-11]", () => {
+  const ok = {
+    ...production,
+    SMTP_HOST: "smtp.example.vn",
+    SMTP_PORT: "587",
+    SMTP_FROM: "Sân thể thao <no-reply@sfm.example>",
+    WEB_URL: "https://sfm.example",
+    SMTP_USER: "u",
+    SMTP_PASS: "QA-SECRET-PASS",
+  };
+  const without = (key: keyof typeof ok) => {
+    const copy: Record<string, string> = { ...ok };
+    delete copy[key];
+    return copy;
+  };
+
+  it.each([
+    ["thiếu SMTP_PORT", without("SMTP_PORT"), "SMTP_PORT"],
+    ["thiếu SMTP_FROM", without("SMTP_FROM"), "SMTP_FROM"],
+    ["thiếu WEB_URL", without("WEB_URL"), "WEB_URL"],
+    ["WEB_URL http://", { ...ok, WEB_URL: "http://sfm.example" }, "WEB_URL"],
+    ["SMTP_FROM mẫu", { ...ok, SMTP_FROM: "Sân <no-reply@sfm.local>" }, "SMTP_FROM"],
+    ["SMTP_FROM mẫu chữ hoa", { ...ok, SMTP_FROM: "no-reply@SFM.LOCAL" }, "SMTP_FROM"],
+  ])("%s → lỗi rõ tên biến, không in SMTP_PASS", (_name, source, key) => {
+    const errors = errorsOf(source);
+    expect(errors.some((e) => e.startsWith(key))).toBe(true);
+    expect(errors.join("\n")).not.toContain("QA-SECRET-PASS");
+  });
+
+  it("đủ và đúng → ok", () => {
+    expect(errorsOf(ok)).toEqual([]);
+  });
+});
+
+describe("email TC-086 – production KHÔNG có SMTP_HOST: email tắt, không bắt gì thêm", () => {
+  it("parseEnv ok (CI production-smoke không cần secret SMTP)", () => {
+    const r = parseEnv(production);
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.env.SMTP_HOST).toBeUndefined();
+  });
+  it("production không SMTP_HOST, WEB_URL http vẫn ok (chỉ bắt khi bật email)", () => {
+    expect(errorsOf({ ...production, WEB_URL: "http://localhost:3000" })).toEqual([]);
+  });
+});

@@ -13,6 +13,42 @@ const PLACEHOLDER_MARKERS = ["thay_bang", "test_only", "ci_only"];
 const isPublicSecret = (secret: string) =>
   KNOWN_SECRETS.has(secret) || PLACEHOLDER_MARKERS.some((m) => secret.includes(m));
 
+// ----- Email (design email 3.3, BR-10) -----
+// Chuỗi rỗng coi như không đặt (giống INTERNAL_API_KEY): .env.example để trống SMTP_USER= …
+const emptyToUndefined = (v: unknown) => (v === "" ? undefined : v);
+const optionalText = () => z.preprocess(emptyToUndefined, z.string().optional());
+
+export const DEFAULT_SMTP_PORT = 1025;
+export const DEFAULT_SMTP_FROM = "Sân thể thao <no-reply@sfm.local>";
+export const DEFAULT_WEB_URL = "http://localhost:3000";
+// Tên miền của SMTP_FROM mẫu: production bật email mà còn tên miền này là quên cấu hình [Q-QA-11]
+const SAMPLE_FROM_DOMAIN = "sfm.local";
+
+// "email" hoặc "Tên <email>"; không CR / LF (chống chèn header, BR-09). Trả địa chỉ email hoặc null.
+const FROM_PATTERN = /^(?:[^<>\r\n]*<\s*([^<>\s@]+@[^<>\s@]+)\s*>|([^<>\s@]+@[^<>\s@]+))$/;
+export const fromAddressOf = (from: string): string | null => {
+  if (/[\r\n]/.test(from)) return null;
+  const m = FROM_PATTERN.exec(from.trim());
+  return m ? (m[1] ?? m[2] ?? null) : null;
+};
+
+// WEB_URL chỉ là origin http(s). Tự bỏ MỘT "/" cuối; có path / query / fragment → lỗi ở mọi môi
+// trường, không tự cắt (link sai thì khó phát hiện) [Q-QA-11]. Trả origin hoặc null.
+export const webOriginOf = (raw: string): string | null => {
+  const trimmed = raw.endsWith("/") ? raw.slice(0, -1) : raw;
+  if (trimmed.includes("?") || trimmed.includes("#")) return null;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  if (url.pathname !== "/" || url.search !== "" || url.hash !== "") return null;
+  if (url.username !== "" || url.password !== "") return null;
+  return url.origin;
+};
+
 const envSchema = z
   .object({
     // Bắt buộc khai báo: thiếu thì không âm thầm chạy chế độ development (cookie mất Secure)
@@ -50,9 +86,96 @@ const envSchema = z
           .map((e) => e.trim().toLowerCase())
           .filter(Boolean),
       ),
+    // Email (bước 12, design email 3.3). Không có SMTP_HOST → tắt gửi email (kể cả production).
+    // NODE_ENV=test luôn dùng transport giả trong bộ nhớ, không đọc SMTP_HOST.
+    SMTP_HOST: optionalText(),
+    // Không đặt default ở đây: production bật email phải tự khai báo (kiểm ở superRefine), mặc
+    // định gán ở transform cuối.
+    SMTP_PORT: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(/^\d+$/, "SMTP_PORT phải là số nguyên 1–65535")
+        .transform(Number)
+        .pipe(
+          z
+            .number()
+            .int()
+            .min(1, "SMTP_PORT phải là số nguyên 1–65535")
+            .max(65535, "SMTP_PORT phải là số nguyên 1–65535"),
+        )
+        .optional(),
+    ),
+    SMTP_SECURE: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["true", "false"], { error: 'SMTP_SECURE chỉ nhận "true" hoặc "false"' })
+        .transform((v) => v === "true")
+        .optional(),
+    ),
+    // Có cả hai hoặc không có cái nào (kiểm ở superRefine). Không bao giờ in giá trị.
+    SMTP_USER: optionalText(),
+    SMTP_PASS: optionalText(),
+    SMTP_FROM: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .refine((v) => fromAddressOf(v) !== null, {
+          message: 'SMTP_FROM phải có dạng "email" hoặc "Tên <email>", không xuống dòng',
+        })
+        .optional(),
+    ),
+    WEB_URL: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .refine((v) => webOriginOf(v) !== null, {
+          message:
+            "WEB_URL phải là origin http(s), không có đường dẫn / query (vd. https://sfm.example)",
+        })
+        .transform((v) => webOriginOf(v) ?? v)
+        .optional(),
+    ),
   })
   .superRefine((v, ctx) => {
+    // Mọi môi trường: cặp tài khoản SMTP đủ cả hai hoặc không có (không in giá trị)
+    if ((v.SMTP_USER === undefined) !== (v.SMTP_PASS === undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: [v.SMTP_USER === undefined ? "SMTP_USER" : "SMTP_PASS"],
+        message: "SMTP_USER và SMTP_PASS phải có cả hai hoặc để trống cả hai",
+      });
+    }
     if (v.NODE_ENV !== "production") return;
+    // Production BẬT email (có SMTP_HOST): bắt buộc tự khai báo, không dùng mặc định (TL-6).
+    // Không có SMTP_HOST → email tắt, không bắt gì thêm (CI production-smoke vẫn chạy).
+    if (v.SMTP_HOST !== undefined) {
+      const need = "bắt buộc khi production bật email (có SMTP_HOST)";
+      if (v.SMTP_PORT === undefined) {
+        ctx.addIssue({ code: "custom", path: ["SMTP_PORT"], message: `SMTP_PORT ${need}` });
+      }
+      if (v.SMTP_FROM === undefined) {
+        ctx.addIssue({ code: "custom", path: ["SMTP_FROM"], message: `SMTP_FROM ${need}` });
+      } else {
+        const domain = fromAddressOf(v.SMTP_FROM)?.split("@").pop()?.toLowerCase();
+        if (domain === SAMPLE_FROM_DOMAIN) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["SMTP_FROM"],
+            message: `SMTP_FROM còn tên miền mẫu ${SAMPLE_FROM_DOMAIN}, đổi sang tên miền gửi thật`,
+          });
+        }
+      }
+      if (v.WEB_URL === undefined) {
+        ctx.addIssue({ code: "custom", path: ["WEB_URL"], message: `WEB_URL ${need}` });
+      } else if (!v.WEB_URL.startsWith("https://")) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["WEB_URL"],
+          message: "WEB_URL phải là https:// khi production bật email",
+        });
+      }
+    }
     if (isPublicSecret(v.JWT_SECRET)) {
       ctx.addIssue({
         code: "custom",
@@ -86,7 +209,14 @@ const envSchema = z
       });
     }
   })
-  .transform((v) => ({ ...v, TRUST_PROXY: v.TRUST_PROXY ?? 0 }));
+  .transform((v) => ({
+    ...v,
+    TRUST_PROXY: v.TRUST_PROXY ?? 0,
+    SMTP_PORT: v.SMTP_PORT ?? DEFAULT_SMTP_PORT,
+    SMTP_SECURE: v.SMTP_SECURE ?? false,
+    SMTP_FROM: v.SMTP_FROM ?? DEFAULT_SMTP_FROM,
+    WEB_URL: v.WEB_URL ?? DEFAULT_WEB_URL,
+  }));
 
 export type Env = z.infer<typeof envSchema> & { allowedOrigins: string[] };
 
