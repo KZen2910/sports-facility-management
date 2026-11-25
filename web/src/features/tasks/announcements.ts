@@ -30,7 +30,9 @@ export function makeAnnouncements(
       return at ? pickUpText(at.title) : undefined;
     },
     onDragOver: ({ active, over }) => {
-      const at = over ? place(active.id, over.id) : null;
+      // Ngay khi nhấc, dnd-kit báo "đang ở trên chính nó": bỏ qua để câu "Đã nhấc…" không bị đè
+      if (!over || over.id === active.id) return undefined;
+      const at = place(active.id, over.id);
       return at ? overText(at.title, at.status, at.position) : undefined;
     },
     onDragEnd: ({ active, over }) => {

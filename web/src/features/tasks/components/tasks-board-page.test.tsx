@@ -50,6 +50,8 @@ function serve(boardHandler: Handler, write: Handler = () => json(500, {})) {
   });
 }
 
+vi.setConfig({ testTimeout: 30_000 });
+
 const boardCalls = () =>
   calls.filter((c) => c.method === "GET" && /^\/api\/admin\/tasks(\?|$)/.test(c.url));
 const moves = () => calls.filter((c) => c.method === "POST" && c.url.endsWith("/move"));

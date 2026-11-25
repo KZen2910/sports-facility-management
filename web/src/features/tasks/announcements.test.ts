@@ -32,5 +32,7 @@ describe("TC-150 announcements", () => {
     const silent = makeAnnouncements(() => null);
     expect(silent.onDragStart({ active })).toBeUndefined();
     expect(silent.onDragOver({ active, over: null })).toBeUndefined();
+    // Ở trên chính nó (ngay khi nhấc) → không đè câu "Đã nhấc"
+    expect(announcements.onDragOver({ active, over: { id: 7 } as Over })).toBeUndefined();
   });
 });
