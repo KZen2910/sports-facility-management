@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { performance } from "node:perf_hooks";
 import { env } from "../../config/env";
 import { fromAddressOf } from "../../config/envSchema";
 import { loadEmailData } from "./email.load";
@@ -125,18 +126,27 @@ export const enqueue = (event: NotificationEvent): void => {
 
 export const pendingCount = (): number => active;
 
-// Chờ mọi việc đang chạy xong, KỂ CẢ lần thử lại: khi mọi việc còn lại chỉ đang chờ giờ (thử lại
-// 30 giây / 2 phút, timeout 10 giây của transport treo) thì cho hết giờ ngay – test không chờ thật,
-// dùng được cả khi đang dùng fake timers. Không gắn handler vào promise của việc (lỗi chưa bắt phải
-// lộ ra thành unhandled rejection trong test).
+// Khoảng "yên lặng" (thời gian thật, không có việc nào đổi trạng thái) trước khi drain cho mọi timer
+// đang chờ hết giờ ngay. Đủ dài để transport giả làm I/O thật (đọc DB trong hook test) không bị coi
+// là treo.
+const DRAIN_QUIET_MS = 300;
+
+// Chờ mọi việc đang chạy xong, KỂ CẢ lần thử lại: khi không việc nào tiến triển trong
+// DRAIN_QUIET_MS mà vẫn còn timer chờ (thử lại 30 giây / 2 phút, timeout 10 giây của transport
+// treo) thì cho các timer đó hết giờ ngay – test không chờ thật, dùng được cả khi đang dùng fake
+// timers (đo bằng performance.now, chờ bằng setImmediate). Không gắn handler vào promise của việc
+// (lỗi chưa bắt phải lộ ra thành unhandled rejection trong test).
 export const drain = async (): Promise<void> => {
+  let change = nextChange().then(() => true);
+  let quietSince = performance.now();
   while (active > 0) {
-    const change = nextChange().then(() => "change" as const);
-    const idle = nextImmediate()
-      .then(nextImmediate)
-      .then(() => "idle" as const);
-    const what = await Promise.race([change, idle]);
-    if (what === "idle" && armedCount() > 0) wakeAll();
+    const changed = await Promise.race([change, nextImmediate().then(() => false)]);
+    if (changed) {
+      change = nextChange().then(() => true);
+      quietSince = performance.now();
+    } else if (armedCount() > 0 && performance.now() - quietSince >= DRAIN_QUIET_MS) {
+      wakeAll();
+    }
   }
 };
 
