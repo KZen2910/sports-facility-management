@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { COLUMN_LABELS, TASK_STATUSES, type TaskStatus, type TaskView } from "../types";
+import { COLUMN_LABELS, TASK_STATUSES, type TaskStatus, type BoardTaskView } from "../types";
 
 // Menu "⋯" của thẻ (design 4.1, AC-04.6, Q7): phương án thay thế kéo thả, dùng được bằng bàn phím.
 // "Chuyển sang…" = 3 cột còn lại (vào đầu cột đích); "Lên trên" / "Xuống dưới" chỉ hiện khi nơi gọi
@@ -25,7 +25,7 @@ export type TaskMenuAction =
   | { kind: "delete" };
 
 type Props = {
-  task: TaskView;
+  task: BoardTaskView;
   canMoveUp: boolean;
   canMoveDown: boolean;
   /** Thẻ đang chờ lưu: khoá các mục chuyển. */

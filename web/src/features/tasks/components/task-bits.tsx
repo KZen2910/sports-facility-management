@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Ban, CircleAlert, Clock, MapPin, ReceiptText, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatDate, formatTimeRange } from "@/lib/format";
+import { formatDayMonth, formatTimeRangeCompact } from "@/lib/format";
 import type { DueState } from "../due";
-import type { TaskAttachment, TaskView } from "../types";
+import type { BoardTaskView, TaskAttachment } from "../types";
 
 // Mảnh giao diện dùng chung của thẻ việc (ui-design: TaskLabel, Avatar) cho bảng Quản lý, DragOverlay
 // và /staff/tasks. Chỉ render văn bản React (không HTML – design 5, XSS).
@@ -53,7 +53,7 @@ export function initials(name: string): string {
 }
 
 /** Người làm: avatar chữ viết tắt + họ tên (+ "Ngừng hoạt động"); chưa giao: avatar nét đứt. */
-export function AssigneeLine({ assignee }: { assignee: TaskView["assignee"] }) {
+export function AssigneeLine({ assignee }: { assignee: BoardTaskView["assignee"] }) {
   if (!assignee) {
     return (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -81,14 +81,16 @@ export function AssigneeLine({ assignee }: { assignee: TaskView["assignee"] }) {
   );
 }
 
+/** Giờ + ngày của đơn gắn kèm: "18:00–19:30 25/11" (giờ VN). */
+export const bookingSlotText = (startAt: string, endAt: string): string =>
+  `${formatTimeRangeCompact(startAt, endAt)} ${formatDayMonth(startAt)}`;
+
 /** "Sân 2 – Sao Mai" hoặc "Đơn #1024 · Sân 1 – Sao Mai · 18:00–19:30 25/11". */
 export function attachmentText(attachment: TaskAttachment): string {
   const place = `${attachment.court.name} – ${attachment.venue.name}`;
   if (attachment.type === "COURT") return place;
   const { booking } = attachment;
-  const time = formatTimeRange(booking.startAt, booking.endAt).replace(" – ", "–");
-  const day = formatDate(booking.startAt).slice(0, 5);
-  return `Đơn #${booking.id} · ${place} · ${time} ${day}`;
+  return `Đơn #${booking.id} · ${place} · ${bookingSlotText(booking.startAt, booking.endAt)}`;
 }
 
 export function AttachmentLine({ attachment }: { attachment: TaskAttachment | null }) {

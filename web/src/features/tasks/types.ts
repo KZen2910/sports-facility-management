@@ -29,10 +29,10 @@ export type TaskAttachment =
       venue: Ref;
     };
 
-export type TaskView = {
+/** Thẻ trên bảng (`GET /api/admin/tasks` `columns.*[]`): không có mô tả (L-5). */
+export type BoardTaskView = {
   id: number;
   title: string;
-  description: string | null;
   status: TaskStatus;
   version: number;
   dueAt: string | null;
@@ -44,7 +44,17 @@ export type TaskView = {
   attachment: TaskAttachment | null;
 };
 
-export type TaskColumns = Record<TaskStatus, TaskView[]>;
+/**
+ * Một việc đầy đủ (GET /:id, response tạo / sửa / kéo / chuyển bước, Việc của tôi). `descriptionHidden`
+ * = người xem demo không được thấy mô tả (M-3) → `description: null`; khi đó KHÔNG gửi `description`
+ * lúc lưu (gửi sẽ ghi đè mô tả thật).
+ */
+export type TaskView = BoardTaskView & {
+  description: string | null;
+  descriptionHidden: boolean;
+};
+
+export type TaskColumns = Record<TaskStatus, BoardTaskView[]>;
 
 export type BoardData = {
   columns: TaskColumns;
@@ -68,7 +78,10 @@ export type AssigneesResponse = { data: Assignee[] };
 export const STAFF_STATUSES = ["ASSIGNED", "IN_PROGRESS", "DONE"] as const;
 export type StaffTaskStatus = (typeof STAFF_STATUSES)[number];
 
-export type MyTasksResponse = {
-  data: Record<StaffTaskStatus, TaskView[]>;
-  meta: ServerMeta;
+export type MyTasksData = Record<StaffTaskStatus, TaskView[]> & {
+  /** Tổng việc Xong trong 7 ngày (nhóm DONE chỉ trả tối đa `doneLimit` việc mới nhất – M-1). */
+  doneTotal: number;
+  doneLimit: number;
 };
+
+export type MyTasksResponse = { data: MyTasksData; meta: ServerMeta };

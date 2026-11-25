@@ -1,6 +1,8 @@
 import {
   TASK_STATUSES,
+  isTaskStatus,
   type BoardData,
+  type BoardTaskView,
   type TaskColumns,
   type TaskStatus,
   type TaskView,
@@ -21,7 +23,7 @@ export const columnDragId = (status: TaskStatus): string => `column-${status}`;
 export const statusOfColumnId = (id: DragId): TaskStatus | null => {
   if (typeof id !== "string" || !id.startsWith("column-")) return null;
   const status = id.slice("column-".length);
-  return (TASK_STATUSES as readonly string[]).includes(status) ? (status as TaskStatus) : null;
+  return isTaskStatus(status) ? status : null;
 };
 
 export type Location = { status: TaskStatus; index: number };
@@ -34,7 +36,7 @@ export function locate(columns: TaskColumns, id: number): Location | null {
   return null;
 }
 
-export const findTask = (columns: TaskColumns, id: number): TaskView | null => {
+export const findTask = (columns: TaskColumns, id: number): BoardTaskView | null => {
   const at = locate(columns, id);
   return at ? columns[at.status][at.index] : null;
 };
@@ -108,7 +110,7 @@ export function moveDownAfterId(columns: TaskColumns, id: number): number | unde
 export type MovePatch = {
   status: TaskStatus;
   afterId: number | null;
-  assignee?: TaskView["assignee"];
+  assignee?: BoardTaskView["assignee"];
 };
 
 /**
@@ -119,7 +121,7 @@ export function applyMove(board: BoardData, id: number, patch: MovePatch): Board
   const from = locate(board.columns, id);
   if (!from) return board;
   const task = board.columns[from.status][from.index];
-  const moved: TaskView = {
+  const moved: BoardTaskView = {
     ...task,
     status: patch.status,
     assignee:
@@ -143,11 +145,18 @@ export function applyMove(board: BoardData, id: number, patch: MovePatch): Board
   return { ...board, columns, counts };
 }
 
+/** Thẻ bảng từ TaskView đầy đủ: bỏ mô tả (bảng không giữ mô tả – L-5). */
+export function toBoardTask(task: BoardTaskView | TaskView): BoardTaskView {
+  if (!("description" in task)) return task;
+  const { description: _description, descriptionHidden: _hidden, ...card } = task;
+  return card;
+}
+
 /** Thay dữ liệu thẻ (TaskView máy chủ trả về) mà giữ chỗ của nó; không có → giữ nguyên. */
-export function replaceTask(board: BoardData, task: TaskView): BoardData {
+export function replaceTask(board: BoardData, task: BoardTaskView | TaskView): BoardData {
   const at = locate(board.columns, task.id);
   if (!at) return board;
   const column = [...board.columns[at.status]];
-  column[at.index] = task;
+  column[at.index] = toBoardTask(task);
   return { ...board, columns: { ...board.columns, [at.status]: column } };
 }

@@ -376,6 +376,51 @@ describe("mở sheet theo URL", () => {
     await waitFor(() => expect(window.location.search).toBe(""));
   });
 
+  const detailCalls = (id: number) =>
+    calls.filter((c) => c.method === "GET" && c.url === `/api/admin/tasks/${id}`);
+  const settle = () => act(() => new Promise((r) => setTimeout(r, 300)));
+
+  it("BUG-01: ?taskId của việc đã xoá → báo đúng 1 lần, gọi chi tiết 1 lần", async () => {
+    serve(() => json(200, sample()));
+    setup("?taskId=999");
+    await waitFor(() => expect(window.location.search).toBe(""));
+    await settle();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(detailCalls(999)).toHaveLength(1);
+  });
+
+  it("BUG-01: lưu việc vừa bị xoá ở cửa sổ khác → 1 toast, không gọi lại chi tiết", async () => {
+    let deleted = false;
+    serve(
+      () => json(200, sample()),
+      () => {
+        deleted = true;
+        return apiError(404, "TASK_NOT_FOUND");
+      },
+    );
+    // Sau khi bị xoá, chi tiết cũng 404
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (deleted && (init?.method ?? "GET") === "GET" && url === "/api/admin/tasks/7") {
+        calls.push({ url, method: "GET", body: undefined });
+        return apiError(404, "TASK_NOT_FOUND");
+      }
+      return base!(input, init);
+    });
+    setup("?taskId=7");
+    const title = await screen.findByLabelText("Tiêu đề");
+    await waitFor(() => expect((title as HTMLInputElement).value).toBe("Thay lưới sân 2"));
+    fireEvent.change(title, { target: { value: "Thay lưới gấp" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    await settle();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith("Công việc không còn tồn tại. Bảng đã được tải lại.");
+    expect(detailCalls(7)).toHaveLength(1);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
   it("phiên hết khi tải bảng → /login?next=", async () => {
     serve(() => apiError(401, "UNAUTHORIZED"));
     setup("?due=overdue");

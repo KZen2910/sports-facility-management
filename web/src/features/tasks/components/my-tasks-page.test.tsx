@@ -24,6 +24,8 @@ const mine = (): MyTasksResponse => ({
     ASSIGNED: [task({ id: 7, description: "Dòng 1\n<b>Dòng 2</b>" })],
     IN_PROGRESS: [task({ id: 12, title: "Bơm bóng", status: "IN_PROGRESS", attachment: null })],
     DONE: [task({ id: 20, title: "Dọn kho", status: "DONE", dueAt: "2026-11-20T03:00:00.000Z" })],
+    doneTotal: 1,
+    doneLimit: 50,
   },
   meta: { serverTime: SERVER_TIME },
 });
@@ -102,7 +104,7 @@ describe("TC-163 /staff/tasks", () => {
     expect(await screen.findByText("Không tải được danh sách việc")).toBeTruthy();
     serve(() =>
       json(200, {
-        data: { ASSIGNED: [], IN_PROGRESS: [], DONE: [] },
+        data: { ASSIGNED: [], IN_PROGRESS: [], DONE: [], doneTotal: 0, doneLimit: 50 },
         meta: { serverTime: SERVER_TIME },
       }),
     );
@@ -179,6 +181,23 @@ describe("TC-163 /staff/tasks", () => {
     await waitFor(() => expect(gets()).toHaveLength(2));
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     await waitFor(() => expect(gets()).toHaveLength(3));
+  });
+
+  it("Xong quá 50 việc → 'còn n việc'; mô tả bị ẩn với demo (M-1, M-3)", async () => {
+    const data = mine();
+    data.data.DONE = Array.from({ length: 50 }, (_, i) =>
+      task({ id: 100 + i, title: `Xong ${i}`, status: "DONE" }),
+    );
+    data.data.doneTotal = 62;
+    data.data.ASSIGNED = [task({ id: 7, description: null, descriptionHidden: true })];
+    serve(() => json(200, data));
+    setup();
+    expect(await screen.findByText("Đang hiện 50 việc xong gần nhất, còn 12 việc.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: /Xong \(7 ngày\)/ }).textContent).toBe(
+      "Xong (7 ngày)Số việc: 62",
+    );
+    const first = screen.getByRole("article", { name: "Thay lưới sân 2" });
+    expect(within(first).getByText("Mô tả bị ẩn trên bản demo")).toBeTruthy();
   });
 
   it("Quản lý: khung riêng + link bảng công việc, không gọi API", () => {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { contentOf, dueDateOptions, formValuesOf, TIME_OPTIONS, vnDateTimeOf } from "./form-values";
+import {
+  contentOf,
+  dueDateOptions,
+  formValuesOf,
+  TIME_OPTIONS,
+  updateBodyOf,
+  vnDateTimeOf,
+} from "./form-values";
 import { task } from "./fixtures";
 
 // tasks FE-7: giá trị form, ô hạn theo giờ VN bước 15 phút (TC-160, TC-175).
@@ -62,5 +69,30 @@ describe("form-values", () => {
       venueId: "",
     });
     expect(contentOf(booked)).toMatchObject({ bookingId: 1024, courtId: null, assigneeId: null });
+  });
+});
+
+describe("updateBodyOf (M-3 mô tả bị ẩn)", () => {
+  const content = (t: ReturnType<typeof task>, patch: Partial<ReturnType<typeof contentOf>>) => ({
+    ...contentOf(t),
+    ...patch,
+  });
+
+  it("mô tả thấy được: đổi mô tả → gửi; không đổi gì → null", () => {
+    const t = task({ description: "Cũ" });
+    expect(updateBodyOf(t, content(t, { description: "Mới" }))).toEqual({
+      version: 3,
+      description: "Mới",
+    });
+    expect(updateBodyOf(t, contentOf(t))).toBeNull();
+  });
+
+  it("mô tả bị ẩn: không bao giờ gửi description, kể cả khi form có chữ", () => {
+    const t = task({ description: null, descriptionHidden: true });
+    expect(updateBodyOf(t, content(t, { description: "ghi đè" }))).toBeNull();
+    expect(updateBodyOf(t, content(t, { title: "Tiêu đề mới", description: null }))).toEqual({
+      version: 3,
+      title: "Tiêu đề mới",
+    });
   });
 });

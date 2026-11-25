@@ -34,7 +34,7 @@ describe("TC-155 Quản lý", () => {
     [422, "TASK_COURT_INACTIVE", "Sân đang ngừng hoạt động"],
     [422, "TASK_BOOKING_NOT_FOUND", "Không tìm thấy đơn đặt sân"],
     [422, "TASK_BOOKING_CANCELLED", "Đơn đã bị huỷ, không gắn được"],
-    [422, "TASK_LIMIT_REACHED", "Đã đạt giới hạn 500 công việc chưa xong"],
+    [422, "TASK_LIMIT_REACHED", "Đã đạt giới hạn số công việc chưa xong"],
     [422, "TASK_TRANSITION_INVALID", "Không thể chuyển công việc sang trạng thái này"],
     [429, "TOO_MANY_REQUESTS", "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút"],
     [503, "SERVER_BUSY", SAVE],

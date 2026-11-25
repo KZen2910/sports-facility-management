@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ASSIGNEES, apiError, json, task } from "../fixtures";
 import { TaskSheet, type SheetState } from "./task-sheet";
@@ -230,6 +231,72 @@ describe("TC-160 tạo việc", () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Bỏ thay đổi" }));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("BUG-04 lưu xong không hỏi 'Bỏ thay đổi chưa lưu?'", () => {
+  function Host() {
+    const [state, setState] = useState<SheetState>({ mode: "create" });
+    return (
+      <TaskSheet
+        state={state}
+        now={NOW}
+        venues={VENUES}
+        onClose={() => {
+          onClose();
+          setState(null);
+        }}
+      />
+    );
+  }
+
+  it("hộp hỏi đang mở trong lúc chờ lưu → lưu xong: hộp đóng cùng sheet", async () => {
+    let release: (r: Response) => void = () => {};
+    serve(() => new Promise<Response>((resolve) => (release = resolve)));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <Host />
+      </QueryClientProvider>,
+    );
+    typeTitle("Thay lưới");
+    save();
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    // Máy chậm: Esc / bấm ra ngoài trong lúc chờ → hỏi bỏ thay đổi
+    fireEvent.keyDown(screen.getByLabelText("Tiêu đề"), { key: "Escape" });
+    await screen.findByRole("alertdialog", { name: "Bỏ thay đổi chưa lưu?" });
+    await act(async () => release(json(201, { data: task() })));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith("Đã thêm việc");
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog", { name: "Bỏ thay đổi chưa lưu?" })).toBeNull(),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("M-3 mô tả bị ẩn với tài khoản demo", () => {
+  it("hiện câu thay thế, không có ô Mô tả; lưu không gửi description", async () => {
+    serve();
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (url === "/api/admin/tasks/7" && method === "GET") {
+        return json(200, { data: task({ description: null, descriptionHidden: true }) });
+      }
+      if (method !== "GET") return json(200, { data: task() });
+      if (url.startsWith("/api/admin/tasks/assignees")) return json(200, { data: ASSIGNEES });
+      if (url === "/api/admin/venues/2") return json(200, VENUE_DETAIL);
+      return apiError(404, "NOT_FOUND");
+    });
+    setup({ mode: "edit", taskId: 7 });
+    expect(await screen.findByText("Mô tả bị ẩn trên bản demo")).toBeTruthy();
+    expect(screen.queryByLabelText("Mô tả")).toBeNull();
+    typeTitle("Thay lưới sân 2 gấp");
+    save();
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0].body).toEqual({ version: 3, title: "Thay lưới sân 2 gấp" });
   });
 });
 

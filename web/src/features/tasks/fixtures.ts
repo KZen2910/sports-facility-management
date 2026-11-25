@@ -1,7 +1,9 @@
+import { toBoardTask } from "./board-order";
 import type {
   Assignee,
   BoardData,
   BoardResponse,
+  BoardTaskView,
   TaskColumns,
   TaskStatus,
   TaskView,
@@ -15,6 +17,7 @@ export const task = (overrides: Partial<TaskView> = {}): TaskView => ({
   id: 7,
   title: "Thay lưới sân 2",
   description: null,
+  descriptionHidden: false,
   status: "ASSIGNED",
   version: 3,
   dueAt: null,
@@ -38,10 +41,17 @@ export const emptyColumns = (): TaskColumns => ({
   DONE: [],
 });
 
-/** Bảng từ danh sách thẻ (cột theo `status`, thứ tự theo mảng). */
-export function board(tasks: TaskView[], overrides: Partial<BoardData> = {}): BoardData {
+/** Thẻ bảng (không mô tả – như `GET /api/admin/tasks`, L-5). */
+export const card = (overrides: Partial<TaskView> = {}): BoardTaskView =>
+  toBoardTask(task(overrides));
+
+/** Bảng từ danh sách việc (cột theo `status`, thứ tự theo mảng; bỏ mô tả như API). */
+export function board(
+  tasks: Array<TaskView | BoardTaskView>,
+  overrides: Partial<BoardData> = {},
+): BoardData {
   const columns = emptyColumns();
-  for (const t of tasks) columns[t.status].push(t);
+  for (const t of tasks) columns[t.status].push(toBoardTask(t));
   const counts = Object.fromEntries(
     Object.entries(columns).map(([k, v]) => [k, v.length]),
   ) as Record<TaskStatus, number>;

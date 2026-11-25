@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, Loader2, RefreshCw, Undo2 } from "lucide-react";
+import { ClipboardList, EyeOff, Loader2, RefreshCw, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
@@ -16,7 +16,6 @@ import { MY_TASKS_TITLE } from "../constants";
 import {
   MY_TASKS_LOAD_ERROR_TITLE,
   isForbidden,
-  loginHref,
   readErrorMessage,
   staffWriteOutcome,
 } from "../errors";
@@ -24,11 +23,14 @@ import { COLUMN_LABELS, STAFF_STATUSES, type StaffTaskStatus, type TaskView } fr
 import { CardSkeleton } from "./board-skeleton";
 import { AttachmentLine } from "./task-bits";
 import { DueLine } from "./task-card";
+import { DESCRIPTION_HIDDEN_MESSAGE } from "./task-form";
+import { useTaskWriteOutcome } from "./use-task-write-outcome";
 
 // /staff/tasks (design 4.3, US-05, AC-05.*): 3 nhóm Đã giao / Đang làm / Xong (7 ngày), mỗi việc có
 // nút chính (Bắt đầu / Hoàn thành) và "Hoàn tác" (một bước, BR-02). Bấm → khoá nút tới khi có kết
 // quả (một request). 404 / 409 → một câu "Công việc đã thay đổi hoặc không còn giao cho bạn" + tải
-// lại (TL-5). Polling 60 giây, dừng khi đang gửi (BR-13). Mô tả là văn bản thuần, giữ xuống dòng.
+// lại (TL-5). Polling 60 giây, dừng khi đang gửi (BR-13). Mô tả là văn bản thuần, giữ xuống dòng;
+// mô tả bị ẩn với tài khoản demo (M-3) → câu thay thế. Nhóm Xong tối đa 50 việc mới nhất (M-1).
 
 const GROUP_TITLES: Record<StaffTaskStatus, string> = {
   ASSIGNED: COLUMN_LABELS.ASSIGNED,
@@ -74,6 +76,7 @@ export function MyTasksPage() {
   }, [forbidden, router]);
   const now = useServerNow(data?.meta.serverTime, query.dataUpdatedAt);
 
+  const handleOutcome = useTaskWriteOutcome();
   const transition = useTransitionTask();
   const [busyId, setBusyId] = useState<number | null>(null);
   const lockRef = useRef(false);
@@ -88,15 +91,10 @@ export function MyTasksPage() {
       {
         onSuccess: () => toast.success(SUCCESS[to]),
         onError: (err) => {
-          const outcome = staffWriteOutcome(err);
-          if (outcome.kind === "login") router.push(loginHref());
-          else if (outcome.kind === "forbidden") router.refresh();
-          else {
-            toast.error(outcome.message);
-            if (outcome.kind === "stale") {
-              void queryClient.invalidateQueries({ queryKey: STAFF_TASKS_KEY });
-            }
-          }
+          const message = handleOutcome(staffWriteOutcome(err), {
+            onStale: () => void queryClient.invalidateQueries({ queryKey: STAFF_TASKS_KEY }),
+          });
+          if (message) toast.error(message);
         },
         onSettled: () => {
           lockRef.current = false;
@@ -123,7 +121,7 @@ export function MyTasksPage() {
         onRetry={() => void refetch()}
       />
     );
-  } else if (STAFF_STATUSES.every((s) => data.data[s].length === 0)) {
+  } else if (STAFF_STATUSES.every((s) => data.data[s].length === 0) && data.data.doneTotal === 0) {
     body = (
       <EmptyState
         icon={<ClipboardList aria-hidden="true" />}
@@ -137,13 +135,16 @@ export function MyTasksPage() {
         {STAFF_STATUSES.map((status) => {
           const list = data.data[status];
           const headingId = `my-tasks-${status}`;
+          const total =
+            status === "DONE" ? Math.max(data.data.doneTotal, list.length) : list.length;
+          const hidden = total - list.length;
           return (
             <section key={status} aria-labelledby={headingId} className="flex flex-col gap-3">
               <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold">
                 {GROUP_TITLES[status]}
                 <span className="rounded-full border px-2 text-xs leading-5 font-medium text-neutral-600">
                   <span className="sr-only">Số việc: </span>
-                  {list.length}
+                  {total}
                 </span>
               </h2>
               {list.length === 0 ? (
@@ -162,6 +163,11 @@ export function MyTasksPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+              {hidden > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Đang hiện {list.length} việc xong gần nhất, còn {hidden} việc.
+                </p>
               )}
             </section>
           );
@@ -216,10 +222,17 @@ function MyTaskItem({
       <h3 id={headingId} className="font-medium break-words">
         {task.title}
       </h3>
-      {task.description && (
-        <p className="text-sm break-words whitespace-pre-line text-neutral-700">
-          {task.description}
+      {task.descriptionHidden ? (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <EyeOff className="size-4 shrink-0" aria-hidden="true" />
+          {DESCRIPTION_HIDDEN_MESSAGE}
         </p>
+      ) : (
+        task.description && (
+          <p className="text-sm break-words whitespace-pre-line text-neutral-700">
+            {task.description}
+          </p>
+        )
       )}
       <AttachmentLine attachment={task.attachment} />
       <DueLine task={task} now={now} />

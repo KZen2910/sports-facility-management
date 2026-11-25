@@ -6,14 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAssignees } from "../api";
 import { readErrorMessage } from "../errors";
-import { COLUMN_LABELS, type Ref, type TaskStatus, type TaskView } from "../types";
+import { COLUMN_LABELS, type Ref, type TaskStatus, type BoardTaskView } from "../types";
 import { initials } from "./task-bits";
 
 // Hộp chọn người làm khi kéo / "Chuyển sang…" một việc CHƯA GIAO ra khỏi cột Mới (AC-04.2).
 // Danh sách = nhân viên đang hoạt động của cụm sân gắn với việc (không gắn → mọi nhân viên).
 // Huỷ → thẻ về chỗ cũ; "Giao và chuyển" → move kèm assigneeId.
 
-export type PickRequest = { task: TaskView; status: TaskStatus; afterId: number | null };
+export type PickRequest = { task: BoardTaskView; status: TaskStatus; afterId: number | null };
 
 type Props = {
   request: PickRequest | null;

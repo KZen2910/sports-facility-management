@@ -7,7 +7,7 @@ import { CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/format";
 import { dueState } from "../due";
-import type { TaskView } from "../types";
+import type { BoardTaskView } from "../types";
 import { AssigneeLine, AttachmentLine, DUE_LABEL, TaskLabel } from "./task-bits";
 
 // Thẻ công việc (ui-design TaskCard, design 4.1, TC-158): `article`, tiêu đề tối đa 2 dòng, người làm,
@@ -19,14 +19,14 @@ export const taskCardId = (taskId: number) => `task-card-${taskId}`;
 const titleId = (taskId: number) => `task-title-${taskId}`;
 
 type ViewProps = {
-  task: TaskView;
+  task: BoardTaskView;
   now: number | null;
   menu?: ReactNode;
   onOpen?: () => void;
   className?: string;
 };
 
-export function DueLine({ task, now }: { task: TaskView; now: number | null }) {
+export function DueLine({ task, now }: { task: BoardTaskView; now: number | null }) {
   if (task.dueAt === null) return null;
   const state = now === null ? null : dueState(task.dueAt, task.status, now);
   return (
@@ -77,7 +77,7 @@ const CARD =
   "flex flex-col gap-2 rounded-xl border bg-background pt-1 pr-1 pb-3 pl-3 text-foreground shadow-xs";
 
 /** Thẻ đang được kéo (DragOverlay): bóng, nghiêng nhẹ. */
-export function TaskCardOverlay({ task, now }: { task: TaskView; now: number | null }) {
+export function TaskCardOverlay({ task, now }: { task: BoardTaskView; now: number | null }) {
   // dnd-kit đo phần tử con đầu tiên của DragOverlay làm khung va chạm: khung ngoài KHÔNG xoay (xoay
   // làm khung lệch trái 2px → phím mũi tên phải nhận nhầm chính cột hiện tại là "bên phải")
   return (

@@ -3,8 +3,10 @@ import { formatDateString, minutesToHhmm } from "@/lib/format";
 import {
   DUE_MAX_DAYS,
   DUE_STEP_MINUTES,
+  toUpdateBody,
   type TaskContent,
   type TaskFormValues,
+  type UpdateTaskBody,
 } from "@/lib/validation/tasks";
 import type { TaskView } from "./types";
 
@@ -79,4 +81,15 @@ export function contentOf(task: TaskView): TaskContent {
     dueAt: task.dueAt,
     assigneeId: task.assignee?.id ?? null,
   };
+}
+
+/**
+ * Body PATCH khi lưu sheet sửa: `version` + trường đã đổi (Q-QA-03); null = không đổi gì. Mô tả bị ẩn
+ * với tài khoản demo (`descriptionHidden`, M-3) → KHÔNG BAO GIỜ gửi `description` (gửi sẽ ghi đè mô
+ * tả thật bằng chuỗi rỗng).
+ */
+export function updateBodyOf(task: TaskView, next: TaskContent): UpdateTaskBody | null {
+  const initial = contentOf(task);
+  const content = task.descriptionHidden ? { ...next, description: initial.description } : next;
+  return toUpdateBody(initial, content, task.version);
 }

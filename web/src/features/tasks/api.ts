@@ -16,6 +16,7 @@ import { boardApiQuery, type BoardFilters } from "./search-params";
 import type {
   AssigneesResponse,
   BoardData,
+  BoardTaskView,
   BoardResponse,
   MyTasksResponse,
   Ref,
@@ -67,7 +68,11 @@ export function useBoard(filters: BoardFilters, doneLimit: number, paused: boole
   });
 }
 
-export function useTask(id: number | null, placeholder?: TaskView) {
+/**
+ * Chi tiết một việc cho sheet sửa (có mô tả – thẻ bảng không có, L-5). Lỗi 4xx (404 việc đã xoá)
+ * không thử lại (QueryProvider) và không bị `refreshTasks` gọi lại (BUG-01).
+ */
+export function useTask(id: number | null) {
   return useQuery({
     queryKey: taskKey(id ?? 0),
     queryFn: async ({ signal }) =>
@@ -75,7 +80,6 @@ export function useTask(id: number | null, placeholder?: TaskView) {
     enabled: id !== null,
     staleTime: 0,
     refetchOnWindowFocus: false,
-    placeholderData: placeholder,
   });
 }
 
@@ -102,8 +106,20 @@ export function useAssignees(venueId: number | null, enabled = true) {
 export const useBoardMutating = (): boolean =>
   useIsMutating({ mutationKey: TASK_MUTATION_KEY }) > 0;
 
-const refreshBoard = (queryClient: QueryClient) =>
-  queryClient.invalidateQueries({ queryKey: ADMIN_TASKS_KEY });
+const TASK_DETAIL_KEY = [...ADMIN_TASKS_KEY, "task"] as const;
+
+/**
+ * Tải lại bảng (và danh sách người làm) sau một thao tác ghi / lỗi 404 · 409. KHÔNG gọi lại chi tiết
+ * việc đang mở trong sheet (BUG-01: việc vừa bị xoá → 404 lặp, nhiều toast); chỉ đánh dấu cũ để lần mở
+ * sau tải mới.
+ */
+export function refreshTasks(queryClient: QueryClient): Promise<void> {
+  void queryClient.invalidateQueries({ queryKey: TASK_DETAIL_KEY, refetchType: "none" });
+  return queryClient.invalidateQueries({
+    queryKey: ADMIN_TASKS_KEY,
+    predicate: (query) => query.queryKey[1] !== TASK_DETAIL_KEY[1],
+  });
+}
 
 export const createTask = async (body: CreateTaskBody) =>
   (await apiFetch<TaskResponse>("/api/admin/tasks", { method: "POST", json: body })).data;
@@ -119,7 +135,7 @@ function useBoardWrite<V, T>(mutationFn: (v: V) => Promise<T>) {
   return useMutation({
     mutationKey: TASK_MUTATION_KEY,
     mutationFn,
-    onSettled: () => refreshBoard(queryClient),
+    onSettled: () => refreshTasks(queryClient),
   });
 }
 
@@ -130,7 +146,7 @@ export const useDeleteTask = () => useBoardWrite(deleteTask);
 // ----- Kéo thả / menu "⋯" (lạc quan + hoàn tác) -----
 
 export type MoveVariables = {
-  task: TaskView;
+  task: BoardTaskView;
   status: TaskStatus;
   afterId: number | null;
   /** Người làm chọn trong hộp "Chọn người làm" (rời Mới khi chưa giao). */
@@ -152,7 +168,7 @@ export const moveTask = async (variables: MoveVariables) =>
     })
   ).data;
 
-type MoveContext = { from: TaskStatus; afterId: number | null; task: TaskView } | null;
+type MoveContext = { from: TaskStatus; afterId: number | null; task: BoardTaskView } | null;
 
 type BoardSnapshot = BoardResponse | undefined;
 
@@ -203,7 +219,7 @@ export function useMoveTask(key: readonly unknown[]) {
         ),
       );
     },
-    onSettled: () => refreshBoard(queryClient),
+    onSettled: () => refreshTasks(queryClient),
   });
 }
 

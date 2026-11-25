@@ -39,7 +39,7 @@ import {
   TASK_STATUSES,
   type TaskColumns,
   type TaskStatus,
-  type TaskView,
+  type BoardTaskView,
 } from "../types";
 import { DragTracker, type DragState } from "../drag-tracker";
 import { TaskActionsMenu, type TaskMenuAction } from "./task-actions-menu";
@@ -68,13 +68,13 @@ type Props = {
   doneHasMore: boolean;
   loadingMore: boolean;
   onShowMore: () => void;
-  onOpen: (task: TaskView) => void;
-  onMenu: (task: TaskView, action: TaskMenuAction) => void;
+  onOpen: (task: BoardTaskView) => void;
+  onMenu: (task: BoardTaskView, action: TaskMenuAction) => void;
   onAdd: () => void;
   onClearFilters: () => void;
   onDraggingChange: (dragging: boolean) => void;
   /** Thả xong ở chỗ khác chỗ cũ: cột đích + thẻ ngay trên (null = đầu cột). */
-  onDrop: (task: TaskView, status: TaskStatus, afterId: number | null) => void;
+  onDrop: (task: BoardTaskView, status: TaskStatus, afterId: number | null) => void;
 };
 
 export function BoardColumns(props: Props) {
@@ -285,7 +285,7 @@ function ColumnsLayout({
 
 type ColumnProps = Omit<Props, "columns" | "counts" | "onDraggingChange" | "onDrop"> & {
   status: TaskStatus;
-  tasks: TaskView[];
+  tasks: BoardTaskView[];
   count: number;
   highlight: boolean;
 };

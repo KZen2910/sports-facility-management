@@ -31,7 +31,8 @@ export const TASK_ERROR_MESSAGES: ErrorMessages = {
   TASK_COURT_INACTIVE: "Sân đang ngừng hoạt động",
   TASK_BOOKING_NOT_FOUND: "Không tìm thấy đơn đặt sân",
   TASK_BOOKING_CANCELLED: "Đơn đã bị huỷ, không gắn được",
-  TASK_LIMIT_REACHED: "Đã đạt giới hạn 500 công việc chưa xong",
+  // Giới hạn 500 việc hoặc giới hạn demo 50 việc (M-2): cùng mã, một câu không gắn số
+  TASK_LIMIT_REACHED: "Đã đạt giới hạn số công việc chưa xong",
   TASK_TRANSITION_INVALID: "Không thể chuyển công việc sang trạng thái này",
   [TOO_MANY_REQUESTS]: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này",
