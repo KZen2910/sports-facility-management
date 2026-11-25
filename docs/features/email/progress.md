@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không có màn hình chính |
 | 4 | QA – viết test case | Xong | 87 TC, 3c4f7b2; Q-QA-01..11 chốt theo đề xuất 2026-11-25 |
 | 5 | Backend | Xong | 2026-11-26; BE-1..BE-9, commit 9296ce5..5e7d70e; nodemailer 10.6.1; api 2774/2774 pass; mutation 17/17; chỗ khác design D-1..D-12 (design 11.2) |
-| 6 | Frontend | Đang làm | FE-1 test parity |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong | 2026-11-26; FE-1 parity định dạng (84 test), sửa formatWeekdayDate phía API (D-13); commit ce4a01a, 373c9bf; web 2009 test + build pass |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
