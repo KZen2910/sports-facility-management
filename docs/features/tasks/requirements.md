@@ -173,3 +173,14 @@ Chủ dự án đồng ý 2026-11-24 **mọi đề xuất Q-QA-01..13** của QA
 - [x] **Q-QA-11** – Đếm độ dài theo `.length` (BR-04).
 - [x] **Q-QA-12** – Danh sách người làm với mã cụm sai → 400 (BR-10).
 - [x] **Q-QA-13** – Nhân viên chuyển sang chính trạng thái hiện tại → 422 `TASK_TRANSITION_INVALID` (AC-05.3, BR-02).
+
+## 6. Sửa theo review (2026-11-25)
+
+Chủ dự án đồng ý các đề xuất sau review bảo mật / review code (`progress.md` mục "Quyết định sau review"). BR / AC ở trên giữ nguyên chữ; quy tắc dưới đây **bổ sung** và được ưu tiên khi khác.
+
+- [x] **M-1 (BR-11, AC-05.1)** – `/staff/tasks` nhóm Xong: việc xong trong 7 ngày gần nhất, **tối đa 50 việc** mới xong nhất. API trả thêm tổng số việc Xong trong 7 ngày để giao diện hiện "còn n việc" khi nhiều hơn 50.
+- [x] **M-2 (BR-11, BR-15)** – Bản demo (`DEMO_READONLY_EMAILS` khác rỗng): số việc **chưa Xong do tài khoản seed tạo** tối đa **50**. Tạo việc bằng tài khoản seed, hoặc đưa một việc do tài khoản seed tạo ra khỏi Xong (mọi đường: kéo / menu, đổi hoặc bỏ người làm, Nhân viên Hoàn tác – kể cả khi người thao tác là Quản lý thật) khi đã đủ 50 → 422 `TASK_LIMIT_REACHED` "Bản demo đã đạt giới hạn 50 công việc chưa xong"; việc không đổi. Giới hạn 500 toàn bảng vẫn kiểm trước. Máy dev / bản không phải demo: không có giới hạn này.
+- [x] **M-3 (BR-15)** – Người xem là tài khoản demo (Quản lý hoặc Nhân viên) **không thấy mô tả** của việc không do tài khoản seed tạo: API trả `description: null` kèm `descriptionHidden: true` (chi tiết việc, response ghi, Việc của tôi). Tiêu đề, gắn kèm, hạn, người làm vẫn hiện.
+- [x] **L-5 (BR-11)** – Bảng Quản lý không trả mô tả trên thẻ; mô tả chỉ có khi mở chi tiết việc.
+- [x] **Gợi ý 2 (BR-03)** – Bỏ gắn kèm (sân / đơn → không gắn) không kiểm lại người làm: người làm đã ngừng hoạt động vẫn bỏ gắn được.
+- [x] **Gợi ý 3 (BR-07)** – Lưu sửa mà mọi trường gửi lên bằng giá trị đang lưu → coi như không đổi: không ghi, không tăng phiên bản (không gây 409 cho người khác).
