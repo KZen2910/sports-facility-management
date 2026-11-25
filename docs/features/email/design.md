@@ -1,12 +1,12 @@
 # Thiết kế: Email xác nhận đặt sân và báo huỷ đơn
 
 - **Slug:** `email`
-- **Trạng thái:** Đã duyệt (2026-11-25, cùng requirements.md; Q1–Q11 và TL-1..TL-7 theo đề xuất)
+- **Trạng thái:** Đã duyệt (2026-11-25, cùng requirements.md; Q1–Q11 và TL-1..TL-7 theo đề xuất; Q-QA-01..11 của QA chốt theo đề xuất cùng ngày)
 - **Yêu cầu:** [requirements.md](requirements.md)
 - **Google Doc:** không dùng
 - **Giao diện:** không có màn hình mới, không cần Figma
 
-Thiết kế theo **đề xuất mặc định** của Q1–Q11 trong requirements, đã được chủ dự án chốt ngày 2026-11-25. Các chỗ ghi `[Qn]` là phần phụ thuộc vào câu hỏi đó (để biết cần sửa đâu nếu sau này đổi quyết định).
+Thiết kế theo **đề xuất mặc định** của Q1–Q11 trong requirements, đã được chủ dự án chốt ngày 2026-11-25. Các chỗ ghi `[Qn]` là phần phụ thuộc vào câu hỏi đó (để biết cần sửa đâu nếu sau này đổi quyết định). Câu hỏi của QA khi viết test case (Q-QA-01..11) đã chốt cùng ngày theo đề xuất; các chỗ sửa ghi `[Q-QA-xx]`, tổng hợp ở mục "Câu hỏi QA đã chốt".
 
 ## 1. Tóm tắt giải pháp
 
@@ -32,7 +32,7 @@ Thêm module `api/src/modules/notifications` (không có route). Bảy service g
 - **Chỉ sau commit:** bị rollback (409, 422, deadlock rồi thử lại) thì không có email. `withDeadlockRetry` thử lại *cả* transaction; hàm báo sự kiện nằm **ngoài** callback `prisma.$transaction` và chỉ chạy khi `withDeadlockRetry` đã trả kết quả, nên mỗi thao tác gửi đúng 1 lần.
 - **Không giữ khoá khi gửi:** lúc gửi, transaction đã đóng và khoá `courts` / `users` đã nhả (BR-03).
 - **Không chặn response:** hàm báo sự kiện là hàm đồng bộ, chỉ thêm việc vào hàng đợi (`setImmediate`) rồi trả `void`. Việc đọc DB và gọi SMTP chạy sau khi controller đã gửi response.
-- **Có thể mất:** API khởi động lại hoặc sập khi còn việc chờ trong hàng đợi / chờ thử lại thì mất email đó (BR-04 chấp nhận). Hàng đợi quá `MAX_PENDING = 500` việc (SMTP chết lâu) thì việc mới bị bỏ, log `skipped reason=queue_full`, để bộ nhớ không phình mãi.
+- **Có thể mất:** API khởi động lại hoặc sập khi còn việc chờ trong hàng đợi / chờ thử lại thì mất email đó (BR-04 chấp nhận). Hàng đợi quá `MAX_PENDING = 500` việc (SMTP chết lâu) thì việc mới bị bỏ, log `skipped reason=queue_full`, để bộ nhớ không phình mãi. Con số 500 tính **mọi việc chưa có kết quả cuối**: đang chờ chạy, đang gửi **và đang chờ thử lại** [Q-QA-08]; việc rời khỏi bộ đếm khi đã log `sent` / `failed` / `skipped`.
 - **Hiếm khi trùng:** hết 10 giây ở phía client nhưng thực ra máy chủ SMTP đã nhận thư, thì lần thử lại gửi thêm một bản nữa. Chấp nhận được; mỗi việc có `Message-ID` cố định (`<email-{loại}-{mã}-{uuid}@{tên miền SMTP_FROM}>`) dùng lại ở mọi lần thử.
 - **Lỗi không bao giờ lan ra ngoài:** mọi promise chạy nền đều có `.catch` ghi log. Một unhandled rejection làm Node dừng tiến trình, tức là API sập, nên đây là rủi ro số 1 (mục 6).
 
@@ -81,7 +81,7 @@ sequenceDiagram
         else Lỗi tạm thời (mạng, timeout, SMTP 4xx)
             Q->>Q: chờ 30 giây → thử lần 2; lỗi tiếp → chờ 2 phút → thử lần 3
             Q->>Q: vẫn lỗi → log failed (đơn giữ nguyên)
-        else Lỗi vĩnh viễn (SMTP 5xx, địa chỉ bị từ chối)
+        else Lỗi vĩnh viễn (SMTP 5xx, EENVELOPE, EAUTH)
             Q->>Q: log failed, không thử lại
         end
     end
@@ -94,9 +94,9 @@ sequenceDiagram
 | `notify.ts` | API công khai cho các service: `notify(event: NotificationEvent): void`, kiểu union 7 sự kiện ở 2.3. Đồng bộ, không ném lỗi. Dùng `setImmediate` để chạy `dispatch(event)` và lưu promise vào tập `pending` |
 | `dispatcher.ts` | `dispatch`: nạp dữ liệu → dựng email → `recipientGuard` → `sendWithRetry` → ghi log. Chỉ dùng cho test: `drain(): Promise<void>` (chờ mọi việc đang chạy, kể cả lần thử lại khi đang dùng fake timers), `resetNotificationsForTest()` |
 | `mailer.ts` | Tạo transport một lần khi khởi động. `NODE_ENV=test` → `MemoryTransport` (mảng `outbox`, không mở mạng; có chế độ ép lỗi để test, mục 8). Thiếu `SMTP_HOST` → `null` (email tắt, log 1 dòng "Email đang tắt (thiếu SMTP_HOST)" lúc khởi động). Còn lại → `nodemailer.createTransport({ host, port, secure, auth?, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 10_000, pool: false })`. Interface `MailTransport { send(msg: OutgoingMail): Promise<void> }` |
-| `retry.ts` | `sendWithRetry(transport, mail, { delays: [30_000, 120_000], timeoutMs: 10_000 })`: mỗi lần gửi bọc `Promise.race` với timeout 10 giây (lưới an toàn ngoài các timeout của Nodemailer). Phân loại lỗi: `responseCode` 5xx hoặc `EENVELOPE` là vĩnh viễn, không thử lại; còn lại (`ECONNECTION`, `ETIMEDOUT`, `ESOCKET`, `EDNS`, 4xx, timeout của mình) là tạm thời. Timer gọi `.unref()` để không giữ tiến trình / test |
-| `recipientGuard.ts` | (a) `NODE_ENV=production` và địa chỉ có đuôi `@demo.local` → `skipped reason=demo_domain` [Q6]. (b) Hạn mức 20 email / người nhận / 24 giờ cửa sổ trượt: `Map<email, number[]>` lưu mốc thời gian, dọn mốc cũ hơn 24 giờ mỗi lần kiểm [Q9]. Mỗi việc vượt qua guard tính 1 lần (lần thử lại không tính thêm). (c) Kiểm định dạng địa chỉ lần cuối: khớp regex email đơn giản và **không có CR/LF**; sai thì `skipped reason=invalid_recipient` |
-| `email.load.ts` | Đọc dữ liệu cho từng sự kiện bằng `prisma` (đọc thường, sau commit): email + tên khách, đơn / buổi (id, startAt, endAt, totalPrice, recurringId), sân, môn, cụm (tên, địa chỉ). Sự kiện 4: thêm các buổi **vẫn giữ** = buổi của chuỗi có trạng thái `PENDING`/`CONFIRMED` và `now < startAt < now + 24h` (AC-03.2). Không đọc lý do ngừng tài khoản, tên Quản lý, `cancelledById` để hiển thị (BR-08, Q8). Đơn / chuỗi không còn (không thể xảy ra) → `skipped reason=not_found` |
+| `retry.ts` | `sendWithRetry(transport, mail, { delays: [30_000, 120_000], timeoutMs: 10_000 })`: mỗi lần gửi bọc `Promise.race` với timeout 10 giây (lưới an toàn ngoài các timeout của Nodemailer). Phân loại lỗi: `responseCode` 5xx, `code` `EENVELOPE` hoặc `EAUTH` (sai tài khoản SMTP, thường kèm `535`; không tự hết sau 2,5 phút, thử nhiều dễ bị nhà cung cấp khoá) là vĩnh viễn, không thử lại [Q-QA-07]; còn lại (`ECONNECTION`, `ETIMEDOUT`, `ESOCKET`, `EDNS`, 4xx, timeout của mình, **lỗi không có `code` lẫn `responseCode`**) là tạm thời. Timer gọi `.unref()` để không giữ tiến trình / test |
+| `recipientGuard.ts` | (a) `NODE_ENV=production` và phần tên miền (sau `@` cuối cùng, chuyển chữ thường) **bằng `demo.local` hoặc kết thúc bằng `.demo.local`** → `skipped reason=demo_domain` [Q6, Q-QA-09]. Vẫn gửi bình thường cho `demo.local@gmail.com`, `a@demo.local.evil.com`. (b) Hạn mức 20 email / người nhận / 24 giờ cửa sổ trượt: `Map<email chữ thường, number[]>` lưu mốc thời gian, dọn mốc cũ hơn 24 giờ mỗi lần kiểm [Q9]. Mỗi việc đã vượt qua guard tính **1 lần** lúc vượt guard, dù kết quả cuối là `sent` hay `failed` (lần thử lại không tính thêm); việc bị `skipped` (demo, `invalid_recipient`, `queue_full`, `not_found`, `recipient_limit`) không tính [Q-QA-10]. (c) Kiểm định dạng địa chỉ lần cuối: khớp regex email đơn giản và **không có CR/LF**; sai thì `skipped reason=invalid_recipient` |
+| `email.load.ts` | Đọc dữ liệu cho từng sự kiện bằng `prisma` (đọc thường, sau commit): email + tên khách + `isActive` (sự kiện 5, 6 – [Q-QA-04]), đơn / buổi (id, startAt, endAt, totalPrice, recurringId; `createdAt` cho sự kiện 1 – [Q-QA-02]; số thứ tự buổi k/n khi đơn thuộc chuỗi, sự kiện 3, 5 – [Q-QA-05]), sân, môn, cụm (tên, địa chỉ). Sự kiện 4: thêm các buổi **vẫn giữ** = buổi của chuỗi có trạng thái `PENDING`/`CONFIRMED` và `now < startAt < now + 24h` (AC-03.2). Không đọc lý do ngừng tài khoản, tên Quản lý, `cancelledById` để hiển thị (BR-08, Q8). Đơn / chuỗi không còn (không thể xảy ra) → `skipped reason=not_found` |
 | `templates/html.ts` | Tagged template `html\`…\``: **tự escape mọi giá trị chèn vào** (`& < > " '`), chỉ đoạn đã bọc `trusted(...)` (đoạn HTML do chính template dựng) mới chèn thẳng. Cách này khiến việc quên escape gần như không xảy ra được (BR-09). `escapeHtml` export riêng để test |
 | `templates/layout.ts` | Khung HTML chung: bảng 1 cột rộng tối đa 600px, `width:100%`, CSS inline, không ảnh / font / CSS ngoài, chữ hệ thống, nút link dạng `<a>` có nền. Chân thư: "Email tự động, vui lòng không trả lời." |
 | `templates/*.ts` | 7 hàm `render<Loại>(data) → { subject, html, text }`, dùng chung các khối "thông tin đơn" và "bảng buổi" |
@@ -114,13 +114,13 @@ Tiêu đề chỉ gồm chữ cố định + số, không có dữ liệu ngư�
 | 2 | `Xác nhận đặt sân định kỳ – {n} buổi từ {dd/MM/yyyy}` | Xem đơn của tôi |
 | 3 | `Đã huỷ đơn #{id}` | Đặt sân khác |
 | 4 | `Đã huỷ {n} buổi của lịch định kỳ` | Xem đơn của tôi, Đặt sân khác |
-| 5 | `Sân đã huỷ đơn #{id} của bạn` | Xem đơn của tôi, Đặt sân khác |
-| 6 | `Sân đã huỷ {n} buổi định kỳ của bạn` | Xem đơn của tôi, Đặt sân khác |
-| 7 | `Sân đã huỷ {n} đơn của bạn` | **Không có link** (tài khoản không đăng nhập được); ghi "Vui lòng liên hệ sân" [Q5] |
+| 5 | `Sân đã huỷ đơn #{id} của bạn` | Xem đơn của tôi, Đặt sân khác. Khách đã ngừng (`users.is_active = false` lúc dựng thư): **bỏ** "Xem đơn của tôi", ghi "Vui lòng liên hệ sân" [Q-QA-04] |
+| 6 | `Sân đã huỷ {n} buổi định kỳ của bạn` | Như sự kiện 5 (kể cả quy tắc khách đã ngừng [Q-QA-04]) |
+| 7 | `Sân đã huỷ {n} đơn của bạn` | **Không có link nào**, kể cả "Đặt sân khác" (tài khoản không đăng nhập được, mời đặt sân khác là lạ) [Q5, Q-QA-01]; ghi "Vui lòng liên hệ sân" |
 
-- Khối thông tin đơn: mã `#id`, cụm, sân, môn, "Thứ Bảy 28/11/2026, 18:00 – 19:30", giá `270.000 ₫` lấy từ `totalPrice` đã lưu. Sự kiện 1 thêm "Thanh toán tại sân" và hạn huỷ = `startAt − 24h`. Sự kiện 3 thêm "Huỷ lúc …" (`cancelledAt`) và "Không phát sinh phí". Nếu đơn là một buổi của chuỗi thì thêm "Buổi k/n của lịch định kỳ".
+- Khối thông tin đơn: mã `#id`, cụm, sân, môn, "Thứ Bảy 28/11/2026, 18:00 – 19:30", giá `270.000 ₫` lấy từ `totalPrice` đã lưu. Sự kiện 1 thêm "Thanh toán tại sân" và hạn huỷ = `startAt − 24h`; nếu hạn này **≤ `createdAt` của đơn** (đặt khi còn dưới 24 giờ) thì không ghi hạn mà ghi "Đơn này không huỷ online được vì còn dưới 24 giờ" [Q-QA-02] (so với `createdAt` để kết quả không phụ thuộc lúc thư được dựng / thử lại). Sự kiện 3 thêm "Huỷ lúc …" (`cancelledAt`) và "Không phát sinh phí". Sự kiện **3 và 5**: nếu đơn là một buổi của chuỗi thì thêm "Buổi k/n của lịch định kỳ" (k = thứ tự theo `startAt` trong mọi buổi của chuỗi, n = `weeks`) [TL-5, Q-QA-05].
 - Bảng buổi (sự kiện 2, 4, 6, 7): mỗi dòng gồm "Buổi k/n" (hoặc cụm + sân ở sự kiện 7 vì đơn có thể ở nhiều cụm) · ngày giờ · `#id` · giá; sắp theo `startAt`. Tối đa **50 dòng**; dư thì thêm dòng "và {m} đơn khác – vui lòng liên hệ sân". Hạn mức hiện tại (10 đơn lẻ + 3 chuỗi × 12 buổi = 46 dòng) chưa vượt 50. Sự kiện 2 thêm tổng tiền chuỗi (cộng `Decimal`) và "Thanh toán tại sân, theo từng buổi".
-- Sự kiện 5–7: dòng "Lý do: {lý do nguyên văn}" (đã escape), "Mọi thắc mắc vui lòng liên hệ sân {tên cụm} – {địa chỉ}". Không có tên Quản lý [Q8]. Bảng `venues` **không có cột số điện thoại**, nên chỉ ghi địa chỉ (TL-1).
+- Sự kiện 5–7: dòng "Lý do: {lý do nguyên văn}" (đã escape), "Mọi thắc mắc vui lòng liên hệ sân {tên cụm} – {địa chỉ}". Sự kiện 7 có đơn ở nhiều cụm: dòng "Mọi thắc mắc vui lòng liên hệ sân:" rồi **mỗi cụm một dòng** "{tên cụm} – {địa chỉ}", mỗi cụm xuất hiện một lần, theo thứ tự xuất hiện đầu tiên trong bảng buổi [Q-QA-03]. Không có tên Quản lý [Q8]. Bảng `venues` **không có cột số điện thoại**, nên chỉ ghi địa chỉ (TL-1).
 - Bản text: cùng nội dung, mỗi ý một dòng, link viết đầy đủ URL. Không escape HTML trong bản text (mail client không chạy HTML ở phần text).
 - Lời chào "Chào {tên khách}," (escape trong HTML).
 
@@ -142,9 +142,9 @@ Thêm vào `envSchema.ts` (chuỗi rỗng coi như không đặt, giống `INTER
 | `SMTP_SECURE` | `"true"` / `"false"`, mặc định `false` | `true` = TLS ngay từ đầu (cổng 465); `false` = STARTTLS nếu máy chủ hỗ trợ (587), Mailpit thì không dùng TLS |
 | `SMTP_USER`, `SMTP_PASS` | chuỗi, tuỳ chọn | Phải có **cả hai hoặc không có cái nào** (đặt một cái là lỗi khởi động). Không bao giờ in giá trị |
 | `SMTP_FROM` | chuỗi, mặc định `Sân thể thao <no-reply@sfm.local>` | Không được chứa `\r`, `\n`; phải có dạng `email` hoặc `Tên <email>` |
-| `WEB_URL` | URL `http(s)`, mặc định `http://localhost:3000` | Chỉ là origin (không có path, query); lưu dạng không có `/` cuối |
+| `WEB_URL` | URL `http(s)`, mặc định `http://localhost:3000` | Chỉ là origin. Có path (khác `/`), query hoặc fragment → **lỗi khởi động ở mọi môi trường**, không tự cắt [Q-QA-11]. Chỉ tự bỏ **một** `/` cuối (`https://sfm.example/` → `https://sfm.example`) |
 
-Quy tắc khi `NODE_ENV=production` **và có `SMTP_HOST`** (email bật): bắt buộc khai báo `SMTP_PORT`, `SMTP_FROM`, `WEB_URL` (không dùng mặc định). `WEB_URL` phải là `https://`, `SMTP_FROM` không được là giá trị mẫu `sfm.local`. Khi production mà không có `SMTP_HOST` thì email tắt và không bắt buộc gì thêm, để bản deploy hiện tại / CI vẫn chạy (TL-6).
+Quy tắc khi `NODE_ENV=production` **và có `SMTP_HOST`** (email bật): bắt buộc khai báo `SMTP_PORT`, `SMTP_FROM`, `WEB_URL` (không dùng mặc định). `WEB_URL` phải là `https://`. `SMTP_FROM` không được là giá trị mẫu: tức tên miền của địa chỉ email trong `SMTP_FROM` (phần sau `@`, so không phân biệt hoa thường) **bằng `sfm.local`** là lỗi (`no-reply@SFM.LOCAL` cũng lỗi) [Q-QA-11]. Khi production mà không có `SMTP_HOST` thì email tắt và không bắt buộc gì thêm, để bản deploy hiện tại / CI vẫn chạy (TL-6).
 
 - `.env.example`: thêm khối "Email (bước 12)" với giá trị Mailpit: `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, `SMTP_SECURE=false`, `SMTP_USER=`, `SMTP_PASS=`, `SMTP_FROM="Sân thể thao <no-reply@sfm.local>"`, `WEB_URL=http://localhost:3000`, kèm chú thích "để trống SMTP_HOST = tắt email".
 - `test/load-test-env.ts`: không cần đổi (test luôn dùng `MemoryTransport`); có thể đặt `WEB_URL=http://localhost:3000` cho chắc.
@@ -235,7 +235,7 @@ erDiagram
 | Rủi ro | Cách xử lý |
 | --- | --- |
 | Lỗi chạy nền không bắt được → unhandled rejection → API sập | `notify` bọc `try/catch`; mọi promise nền có `.catch(logEmail failed)`; test: transport ném lỗi đồng bộ và bất đồng bộ, `email.load` ném lỗi → API vẫn trả 201 và tiến trình còn sống |
-| Gửi trong transaction đang giữ `courts FOR UPDATE` → kéo dài khoá, đặt sân khác phải chờ | Gọi `notify` ngoài callback `$transaction`; review kiểm từng chỗ gọi; test đo thời gian khi transport treo 10 giây (đặt sân vẫn trả trong < 1 giây) |
+| Gửi trong transaction đang giữ `courts FOR UPDATE` → kéo dài khoá, đặt sân khác phải chờ | Gọi `notify` ngoài callback `$transaction`; review kiểm từng chỗ gọi; test đo thời gian khi transport treo (promise không bao giờ xong): request đặt / huỷ vẫn trả trong **< 1 giây** trên máy test, request đặt cùng sân ngay sau đó không phải chờ khoá [Q-QA-06] |
 | Deadlock bị thử lại → gửi 2 email | `notify` đặt sau `withDeadlockRetry`, không đặt trong `run` |
 | Gửi cho đơn bị rollback (409) hoặc yêu cầu huỷ thua | Chỉ gọi trên nhánh thành công; test 2 đặt song song và huỷ đồng thời (mục 8) |
 | Chèn HTML / script qua tên khách, tên cụm, lý do | Tagged template tự escape; test `<script>`, `<b>`, `"` `'` `&` trong lý do và tên |
@@ -251,11 +251,11 @@ erDiagram
 ## 7. Danh sách task
 
 ### Backend
-- [ ] **BE-1** Cài `nodemailer` + `@types/nodemailer` (ghi đúng bản, không dùng `latest`). Thêm biến ở 3.3 vào `envSchema.ts` + `envSchema.test.ts` (mặc định, cặp USER/PASS, CR/LF trong `SMTP_FROM`, quy tắc production khi có / không có `SMTP_HOST`), `.env.example`. Kiểm: `npm run typecheck`, test env pass; CI production-smoke vẫn chạy.
+- [ ] **BE-1** Cài `nodemailer` + `@types/nodemailer` (ghi đúng bản, không dùng `latest`). Thêm biến ở 3.3 vào `envSchema.ts` + `envSchema.test.ts` (mặc định, cặp USER/PASS, CR/LF trong `SMTP_FROM`, `WEB_URL` có path / query → lỗi và chỉ bỏ `/` cuối, quy tắc production khi có / không có `SMTP_HOST`, tên miền `sfm.local` không phân biệt hoa thường [Q-QA-11]), `.env.example`. Kiểm: `npm run typecheck`, test env pass; CI production-smoke vẫn chạy.
 - [ ] **BE-2** `lib/vnFormat.ts` + `vnFormat.test.ts` (hạn huỷ, `24:00`, thứ đầy đủ, `270.000 ₫` có U+00A0). Kiểm: test unit.
-- [ ] **BE-3** `templates/html.ts` (escape tự động, `trusted`), `layout.ts`, 7 hàm render + test unit: tiêu đề đúng bảng 3.1, escape `<script>` / `<b>` / dấu nháy, bản text đủ thông tin và link, tối đa 50 dòng + dòng "và m đơn khác", sự kiện 7 không có link `/account/bookings`, không có tên Quản lý.
-- [ ] **BE-4** `mailer.ts` (Memory / null / SMTP), `retry.ts` (timeout 10 giây, 30 giây → 2 phút, phân loại lỗi tạm thời / vĩnh viễn), `recipientGuard.ts`, `log.ts` + test unit bằng fake timers và transport giả.
-- [ ] **BE-5** `email.load.ts` + `dispatcher.ts` + `notify.ts` (hàng đợi, `drain`, `MAX_PENDING`, `.catch` mọi nơi); log 1 dòng "Email đang tắt (thiếu SMTP_HOST)" lúc khởi động.
+- [ ] **BE-3** `templates/html.ts` (escape tự động, `trusted`), `layout.ts`, 7 hàm render + test unit: tiêu đề đúng bảng 3.1, escape `<script>` / `<b>` / dấu nháy, bản text đủ thông tin và link, tối đa 50 dòng + dòng "và m đơn khác", sự kiện 7 không có `href` nào và liệt kê mỗi cụm một dòng [Q-QA-01, Q-QA-03], sự kiện 5, 6 với khách đã ngừng không có "Xem đơn của tôi" [Q-QA-04], "Buổi k/n" ở sự kiện 3 và 5 [Q-QA-05], câu "không huỷ online được" khi đặt dưới 24 giờ [Q-QA-02], không có tên Quản lý.
+- [ ] **BE-4** `mailer.ts` (Memory / null / SMTP), `retry.ts` (timeout 10 giây, 30 giây → 2 phút, phân loại lỗi tạm thời / vĩnh viễn, `EAUTH` vĩnh viễn, lỗi không mã tạm thời [Q-QA-07]), `recipientGuard.ts` (so khớp `demo.local` [Q-QA-09], cách đếm [Q-QA-10]), `log.ts` + test unit bằng fake timers và transport giả.
+- [ ] **BE-5** `email.load.ts` + `dispatcher.ts` + `notify.ts` (hàng đợi, `drain`, `MAX_PENDING` tính cả việc chờ thử lại [Q-QA-08], `.catch` mọi nơi); log 1 dòng "Email đang tắt (thiếu SMTP_HOST)" lúc khởi động.
 - [ ] **BE-6** Gắn sự kiện 1, 2 (`createBooking`, `createRecurring`) + test tích hợp ở 8.
 - [ ] **BE-7** Gắn sự kiện 3, 5 (`cancelBooking`, `cancelBookingAsAdmin`); sửa `cancelSeries` trả `{ count, candidateIds }`, gắn sự kiện 4, 6 (kèm buổi "vẫn giữ" của AC-03.2) + test tích hợp.
 - [ ] **BE-8** Sửa `cancelUpcomingOfCustomerAsAdmin` trả `{ count, candidateIds }`, gắn sự kiện 7 trong `setCustomerStatus` (chỉ khi `count > 0`) + test. Kiểm test people / admin-bookings cũ vẫn pass.
@@ -278,8 +278,8 @@ Test tích hợp dùng `MemoryTransport` + `await drain()` (không chờ thật)
 7. Khách huỷ chuỗi khi buổi gần nhất còn < 24 giờ → thư liệt kê đúng các buổi đã huỷ + câu "vẫn giữ". `NOTHING_TO_CANCEL` → 0 thư. Buổi bị huỷ lẻ ngay trước đó không có trong danh sách.
 8. Quản lý huỷ hộ với lý do `<b>Sân</b> <script>alert(1)</script>` → HTML chứa `&lt;script&gt;`, không chứa `<script>`; tiêu đề không chứa lý do; không có tên Quản lý.
 9. Ngừng khách kèm huỷ (3 đơn lẻ + 4 buổi) → 1 thư 7 dòng, không có link `/account/bookings`; `cancelledCount 0` hoặc không chọn huỷ → 0 thư.
-10. **SMTP lỗi không làm hỏng đặt sân:** transport luôn ném `ECONNECTION` → 201, đơn có trong DB, log `failed attempts=3`; transport treo → đặt sân vẫn trả nhanh (không chờ 10 giây); transport ném lỗi đồng bộ → tiến trình không có unhandled rejection.
-11. Thử lại (fake timers): lỗi → 30 giây → lỗi → 2 phút → thành công → đúng 1 thư, `attempts=3`. Lỗi 550 → không thử lại.
+10. **SMTP lỗi không làm hỏng đặt sân:** transport luôn ném `ECONNECTION` → 201, đơn có trong DB, log `failed attempts=3`; transport treo → đặt sân vẫn trả trong < 1 giây (không chờ 10 giây) [Q-QA-06]; transport ném lỗi đồng bộ → tiến trình không có unhandled rejection.
+11. Thử lại (fake timers): lỗi → 30 giây → lỗi → 2 phút → thành công → đúng 1 thư, `attempts=3`. Lỗi 550 hoặc `EAUTH` → không thử lại [Q-QA-07].
 12. **Chèn header:** tên khách `An\r\nBcc: evil@x.com` → thư có 1 người nhận, không có `bcc`, tiêu đề cố định.
 13. Guard: `NODE_ENV=production` (giả lập trong unit test guard) + `@demo.local` → `skipped`; thư thứ 21 tới cùng địa chỉ trong 24 giờ → `skipped recipient_limit`, thao tác vẫn 201.
 14. Log: chụp `console` → có `c***@…`, không có địa chỉ đầy đủ, không có `SMTP_PASS` (đặt giá trị giả trong test env schema), không có tiêu đề / nội dung thư.
@@ -294,6 +294,24 @@ Test tích hợp dùng `MemoryTransport` + `await drain()` (không chờ thật)
 - [x] **TL-5 – Khách huỷ lẻ một buổi của chuỗi:** gửi email loại 3 với tiêu đề "Đã huỷ đơn #id" và thêm dòng "Buổi k/n của lịch định kỳ". Đề xuất: **đồng ý** (khớp BR-07).
 - [x] **TL-6 – Production chưa có SMTP (Q11):** để trống `SMTP_HOST` thì email tắt và API vẫn chạy; khi có `SMTP_HOST` thì bắt buộc `SMTP_PORT`, `SMTP_FROM`, `WEB_URL` (https). Đề xuất: **đồng ý**; nhà cung cấp chọn ở bước 14.
 - [x] **TL-7 – Tài khoản `@demo.local` không nhận email trên bản demo [Q6]:** nhà tuyển dụng dùng tài khoản seed sẽ không thấy email nào. Đề xuất: **giữ** (an toàn uy tín người gửi). Muốn khoe email thì đưa ảnh chụp Mailpit vào README, hoặc nhà tuyển dụng tự đăng ký bằng email thật (bị chặn bởi hạn mức 20 / 24 giờ).
+
+## Câu hỏi QA đã chốt (2026-11-25)
+
+Câu hỏi QA phát hiện khi viết [test-cases.md](test-cases.md); chủ dự án đồng ý mọi đề xuất ngày 2026-11-25. Đã sửa các mục ghi `[Q-QA-xx]` ở trên và requirements.md.
+
+| Mã | Chốt | Sửa ở design |
+| --- | --- | --- |
+| Q-QA-01 | Sự kiện 7 không có link nào (kể cả "Đặt sân khác") | 3.1, BE-3 |
+| Q-QA-02 | Sự kiện 1, đơn đặt khi còn < 24 giờ (`startAt − 24h ≤ createdAt`): thay hạn huỷ bằng "Đơn này không huỷ online được vì còn dưới 24 giờ" | 3, 3.1, BE-3 |
+| Q-QA-03 | Sự kiện 7 có đơn ở nhiều cụm: mỗi cụm một dòng "tên – địa chỉ", mỗi cụm một lần, theo thứ tự xuất hiện trong bảng | 3.1, BE-3 |
+| Q-QA-04 | Sự kiện 5, 6 khi khách đã ngừng (`is_active = false` lúc dựng thư): bỏ link "Xem đơn của tôi", ghi "Vui lòng liên hệ sân" | 3, 3.1, BE-3 |
+| Q-QA-05 | "Buổi k/n của lịch định kỳ" áp cho cả sự kiện 3 và 5 khi đơn là buổi của chuỗi | 3, 3.1, BE-3 |
+| Q-QA-06 | "Thời gian bình thường" = request đặt / huỷ trả < 1 giây khi transport treo | 6, 8.10 |
+| Q-QA-07 | `EAUTH` là lỗi vĩnh viễn, không thử lại; lỗi không có `code` / `responseCode` là tạm thời | 2.4, 3 `retry.ts`, BE-4, 8.11 |
+| Q-QA-08 | `MAX_PENDING = 500` tính mọi việc chưa có kết quả cuối, kể cả việc đang chờ thử lại | 2.2, BE-5 |
+| Q-QA-09 | So khớp `demo.local` không phân biệt hoa thường, gồm cả `*.demo.local`; vẫn gửi `demo.local@gmail.com`, `@demo.local.evil.com` | 3 `recipientGuard.ts`, BE-4 |
+| Q-QA-10 | Hạn mức 20 / 24 giờ: khoá = email chữ thường; mỗi việc đã qua guard tính 1 lần dù `sent` hay `failed`; `skipped` không tính | 3 `recipientGuard.ts`, BE-4 |
+| Q-QA-11 | `WEB_URL` có path / query → lỗi khởi động ở mọi môi trường, chỉ tự bỏ `/` cuối; "giá trị mẫu `sfm.local`" = tên miền địa chỉ `SMTP_FROM` bằng `sfm.local` (không phân biệt hoa thường) | 3.3, BE-1 |
 
 ## 10. Quyết định kiến trúc
 
