@@ -1,0 +1,316 @@
+# Thiết kế: Email xác nhận đặt sân và báo huỷ đơn
+
+- **Slug:** `email`
+- **Trạng thái:** Đã duyệt (2026-11-25, cùng requirements.md; Q1–Q11 và TL-1..TL-7 theo đề xuất)
+- **Yêu cầu:** [requirements.md](requirements.md)
+- **Google Doc:** không dùng
+- **Giao diện:** không có màn hình mới, không cần Figma
+
+Thiết kế theo **đề xuất mặc định** của Q1–Q11 trong requirements, đã được chủ dự án chốt ngày 2026-11-25. Các chỗ ghi `[Qn]` là phần phụ thuộc vào câu hỏi đó (để biết cần sửa đâu nếu sau này đổi quyết định).
+
+## 1. Tóm tắt giải pháp
+
+Thêm module `api/src/modules/notifications` (không có route). Bảy service ghi đơn (BR-01) gọi **một hàm báo sự kiện, không `await`**, đặt **sau khi transaction / câu `UPDATE` đã commit** và chỉ trên nhánh thành công. Hàm này đưa việc gửi vào hàng đợi trong bộ nhớ của tiến trình API. Phần chạy nền đọc lại dữ liệu đơn từ DB, kiểm người nhận (demo, hạn mức), dựng email HTML + text, rồi gửi qua Nodemailer với timeout 10 giây và thử lại sau 30 giây, rồi sau 2 phút. Không có bảng mới, không có endpoint mới. Response đặt / huỷ giữ nguyên mã trả về và thời gian xử lý [Q3]. Quyết định "gửi sau commit trong tiến trình, không dùng outbox" ghi ở [ADR-0014](../../adr/0014-email-gui-sau-commit-trong-tien-trinh.md).
+
+## 2. Kiến trúc gửi
+
+### 2.1 So sánh phương án [Q3]
+
+| Tiêu chí | A. Gửi sau commit trong tiến trình + thử lại trong bộ nhớ (**chọn**) | B. Outbox trong DB + vòng gửi nền |
+| --- | --- | --- |
+| Đảm bảo | Gửi tối đa 1 lần cho mỗi thao tác, có thể mất (xem 2.2) | Ít nhất 1 lần, không mất khi khởi động lại |
+| Đụng tới transaction đặt sân | Không (gọi sau commit) | Thêm `INSERT outbox` vào transaction đang giữ `courts FOR UPDATE` và vào câu huỷ autocommit (ADR-0009: huỷ phải đổi từ một câu `UPDATE` thành transaction). Phải xét lại thứ tự khoá ADR-0012 |
+| Database | Không đổi | Bảng `email_outbox`, index trạng thái + thời điểm, migration |
+| Vòng nền | `setTimeout` cho lần thử lại | Vòng quét định kỳ, khoá dòng `FOR UPDATE SKIP LOCKED` nếu chạy nhiều tiến trình, dọn dòng cũ |
+| Test | Transport giả + `drain()` + fake timers | Như A, thêm test vòng quét, test 2 vòng chạy song song |
+| Công sức | ≈ 1–1,5 ngày | ≈ 2,5–3 ngày |
+
+**Chọn A.** Bản 1 chạy **một** tiến trình API, email chỉ là thông báo (không phải chứng từ: đơn và trạng thái huỷ luôn xem được ở `/account/bookings`). Phương án B buộc sửa bốn đường ghi đã có test đồng thời kỹ (ADR-0001, 0007, 0009, 0012) chỉ để giữ một email. Cách nâng lên B về sau được ghi trong ADR-0014: hàm báo sự kiện (2.3) giữ nguyên chữ ký, chỉ đổi phần ruột từ "đưa vào hàng đợi bộ nhớ" sang "ghi outbox". Phần này nên làm cùng VNPay ở bản 2, lúc đằng nào cũng phải sửa transaction.
+
+### 2.2 Đảm bảo và giới hạn (ghi rõ để giải thích khi phỏng vấn)
+
+- **Chỉ sau commit:** bị rollback (409, 422, deadlock rồi thử lại) thì không có email. `withDeadlockRetry` thử lại *cả* transaction; hàm báo sự kiện nằm **ngoài** callback `prisma.$transaction` và chỉ chạy khi `withDeadlockRetry` đã trả kết quả, nên mỗi thao tác gửi đúng 1 lần.
+- **Không giữ khoá khi gửi:** lúc gửi, transaction đã đóng và khoá `courts` / `users` đã nhả (BR-03).
+- **Không chặn response:** hàm báo sự kiện là hàm đồng bộ, chỉ thêm việc vào hàng đợi (`setImmediate`) rồi trả `void`. Việc đọc DB và gọi SMTP chạy sau khi controller đã gửi response.
+- **Có thể mất:** API khởi động lại hoặc sập khi còn việc chờ trong hàng đợi / chờ thử lại thì mất email đó (BR-04 chấp nhận). Hàng đợi quá `MAX_PENDING = 500` việc (SMTP chết lâu) thì việc mới bị bỏ, log `skipped reason=queue_full`, để bộ nhớ không phình mãi.
+- **Hiếm khi trùng:** hết 10 giây ở phía client nhưng thực ra máy chủ SMTP đã nhận thư, thì lần thử lại gửi thêm một bản nữa. Chấp nhận được; mỗi việc có `Message-ID` cố định (`<email-{loại}-{mã}-{uuid}@{tên miền SMTP_FROM}>`) dùng lại ở mọi lần thử.
+- **Lỗi không bao giờ lan ra ngoài:** mọi promise chạy nền đều có `.catch` ghi log. Một unhandled rejection làm Node dừng tiến trình, tức là API sập, nên đây là rủi ro số 1 (mục 6).
+
+### 2.3 Điểm gắn sự kiện (sau commit, chỉ nhánh thành công)
+
+| # BR-01 | Service | Chỗ gọi | Dữ liệu truyền cho notifier |
+| --- | --- | --- | --- |
+| 1 | `bookings/booking.service.ts` `createBooking` | sau `await withDeadlockRetry(...)`, trước `return view` | `{ kind: "BOOKING_CONFIRMED", bookingId }` |
+| 2 | `recurring/recurring.service.ts` `createRecurring` | sau `withDeadlockRetry` | `{ kind: "SERIES_CONFIRMED", recurringId }` |
+| 3 | `bookings/booking.cancel.service.ts` `cancelBooking` | sau `cancelOne` (chỉ tới đây khi `count === 1`) | `{ kind: "BOOKING_CANCELLED_BY_CUSTOMER", bookingId }` |
+| 4 | `recurring/recurring.cancel.service.ts` `cancelRecurring` | sau `cancelSeries` (khi `count > 0`) | `{ kind: "SERIES_CANCELLED_BY_CUSTOMER", recurringId, candidateIds, cancelledAt: now }` |
+| 5 | `booking.cancel.service.ts` `cancelBookingAsAdmin` | sau `cancelOne` | `{ kind: "BOOKING_CANCELLED_BY_ADMIN", bookingId }` |
+| 6 | `recurring.cancel.service.ts` `cancelRecurringAsAdmin` | sau `cancelSeries` | `{ kind: "SERIES_CANCELLED_BY_ADMIN", recurringId, candidateIds, cancelledAt: now, adminId }` |
+| 7 | `people/people.customer.service.ts` `setCustomerStatus` (nhánh ngừng kèm huỷ) | sau `withDeadlockRetry(prisma.$transaction(...))`, chỉ khi `count > 0` | `{ kind: "CUSTOMER_BOOKINGS_CANCELLED", customerId, candidateIds, cancelledAt: now, adminId }` |
+
+Lưu ý khi sửa code:
+- **Gọi ở service, không ở controller.** Service là nơi biết chắc đã commit và có `now` dùng cho câu ghi; route khác gọi lại service (vd. `admin-bookings` gọi `cancelBookingAsAdmin`) cũng tự có email.
+- **Biết chính xác buổi nào đã huỷ (sự kiện 4, 6, 7):** `updateMany` chỉ trả `count`. `cancelSeries` sửa để trả `{ count, candidateIds }`, `cancelUpcomingOfCustomerAsAdmin` trả `{ count, candidateIds }` (people dùng `count` như cũ cho `cancelledCount`). Sau đó notifier đọc `WHERE id IN (candidateIds) AND status = 'CANCELLED' AND cancelled_at = :now AND cancelled_by = :actor [AND cancelled_by_id = :adminId]`. Cột `DATETIME(3)` (mặc định Prisma cho MySQL) giữ tới mili giây, nên `cancelled_at = now` chỉ khớp những dòng mà chính câu `UPDATE` này đã đổi. Buổi bị huỷ lẻ ở tab khác hay bị check-in giữa hai câu thì không nằm trong danh sách.
+- **Huỷ đồng thời (AC-03.4):** yêu cầu thua có `count = 0` nên ném lỗi trước điểm gọi, không phát sự kiện. Không cần thêm cơ chế gì.
+- **Đặt song song (AC-01.4):** request thua ném 409 trong transaction, không tới điểm gọi.
+- Chữ ký hàm public và response của các service **không đổi**; chỉ hai hàm nội bộ ở trên đổi kiểu trả về.
+
+### 2.4 Luồng xử lý
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as API (service)
+    participant D as MySQL
+    participant Q as Hàng đợi bộ nhớ (notifier)
+    participant S as SMTP
+    C->>A: POST /api/bookings
+    A->>D: BEGIN; SELECT ... FROM courts ... FOR UPDATE; khoá users; kiểm trùng
+    alt Trùng / lỗi 4xx
+        A->>D: ROLLBACK
+        A-->>C: 409 / 422 (không có email)
+    else Hợp lệ
+        A->>D: INSERT booking; COMMIT (nhả khoá)
+        A->>Q: notify({ BOOKING_CONFIRMED, bookingId }) – không await
+        A-->>C: 201 { data }
+        Q->>D: đọc đơn + email, tên khách, sân, cụm (đọc thường)
+        Q->>Q: chặn? (email tắt / demo.local khi production / quá 20 email trong 24h / hàng đợi đầy) → log skipped
+        Q->>S: sendMail (tối đa 10 giây)
+        alt Gửi được
+            Q->>Q: log sent
+        else Lỗi tạm thời (mạng, timeout, SMTP 4xx)
+            Q->>Q: chờ 30 giây → thử lần 2; lỗi tiếp → chờ 2 phút → thử lần 3
+            Q->>Q: vẫn lỗi → log failed (đơn giữ nguyên)
+        else Lỗi vĩnh viễn (SMTP 5xx, địa chỉ bị từ chối)
+            Q->>Q: log failed, không thử lại
+        end
+    end
+```
+
+## 3. Module `api/src/modules/notifications`
+
+| File | Nội dung |
+| --- | --- |
+| `notify.ts` | API công khai cho các service: `notify(event: NotificationEvent): void`, kiểu union 7 sự kiện ở 2.3. Đồng bộ, không ném lỗi. Dùng `setImmediate` để chạy `dispatch(event)` và lưu promise vào tập `pending` |
+| `dispatcher.ts` | `dispatch`: nạp dữ liệu → dựng email → `recipientGuard` → `sendWithRetry` → ghi log. Chỉ dùng cho test: `drain(): Promise<void>` (chờ mọi việc đang chạy, kể cả lần thử lại khi đang dùng fake timers), `resetNotificationsForTest()` |
+| `mailer.ts` | Tạo transport một lần khi khởi động. `NODE_ENV=test` → `MemoryTransport` (mảng `outbox`, không mở mạng; có chế độ ép lỗi để test, mục 8). Thiếu `SMTP_HOST` → `null` (email tắt, log 1 dòng "Email đang tắt (thiếu SMTP_HOST)" lúc khởi động). Còn lại → `nodemailer.createTransport({ host, port, secure, auth?, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 10_000, pool: false })`. Interface `MailTransport { send(msg: OutgoingMail): Promise<void> }` |
+| `retry.ts` | `sendWithRetry(transport, mail, { delays: [30_000, 120_000], timeoutMs: 10_000 })`: mỗi lần gửi bọc `Promise.race` với timeout 10 giây (lưới an toàn ngoài các timeout của Nodemailer). Phân loại lỗi: `responseCode` 5xx hoặc `EENVELOPE` là vĩnh viễn, không thử lại; còn lại (`ECONNECTION`, `ETIMEDOUT`, `ESOCKET`, `EDNS`, 4xx, timeout của mình) là tạm thời. Timer gọi `.unref()` để không giữ tiến trình / test |
+| `recipientGuard.ts` | (a) `NODE_ENV=production` và địa chỉ có đuôi `@demo.local` → `skipped reason=demo_domain` [Q6]. (b) Hạn mức 20 email / người nhận / 24 giờ cửa sổ trượt: `Map<email, number[]>` lưu mốc thời gian, dọn mốc cũ hơn 24 giờ mỗi lần kiểm [Q9]. Mỗi việc vượt qua guard tính 1 lần (lần thử lại không tính thêm). (c) Kiểm định dạng địa chỉ lần cuối: khớp regex email đơn giản và **không có CR/LF**; sai thì `skipped reason=invalid_recipient` |
+| `email.load.ts` | Đọc dữ liệu cho từng sự kiện bằng `prisma` (đọc thường, sau commit): email + tên khách, đơn / buổi (id, startAt, endAt, totalPrice, recurringId), sân, môn, cụm (tên, địa chỉ). Sự kiện 4: thêm các buổi **vẫn giữ** = buổi của chuỗi có trạng thái `PENDING`/`CONFIRMED` và `now < startAt < now + 24h` (AC-03.2). Không đọc lý do ngừng tài khoản, tên Quản lý, `cancelledById` để hiển thị (BR-08, Q8). Đơn / chuỗi không còn (không thể xảy ra) → `skipped reason=not_found` |
+| `templates/html.ts` | Tagged template `html\`…\``: **tự escape mọi giá trị chèn vào** (`& < > " '`), chỉ đoạn đã bọc `trusted(...)` (đoạn HTML do chính template dựng) mới chèn thẳng. Cách này khiến việc quên escape gần như không xảy ra được (BR-09). `escapeHtml` export riêng để test |
+| `templates/layout.ts` | Khung HTML chung: bảng 1 cột rộng tối đa 600px, `width:100%`, CSS inline, không ảnh / font / CSS ngoài, chữ hệ thống, nút link dạng `<a>` có nền. Chân thư: "Email tự động, vui lòng không trả lời." |
+| `templates/*.ts` | 7 hàm `render<Loại>(data) → { subject, html, text }`, dùng chung các khối "thông tin đơn" và "bảng buổi" |
+| `log.ts` | `logEmail({ kind, ref, result, attempts, reason?, errorCode?, to })` → một dòng `console.info` / `console.warn`, định dạng ở mục 3.4 |
+
+Định dạng VN phía API: tạo `api/src/lib/vnFormat.ts`, chép **có kiểm** các hàm cần từ `web/src/lib/format.ts`: `formatVnd`, `formatWeekdayDate` (nhận Date, tính ngày theo giờ VN), `formatTimeRange` (có `24:00`), `formatDateTimeVn` ("18:00 27/11/2026", dùng cho hạn huỷ và "Huỷ lúc"), `formatDate`, `formatRecurrence`. Không dùng chung một file vì `api` và `web` là hai gói riêng (tsconfig, build khác nhau). Để hai bản không lệch: thêm test parity `web/src/lib/format.parity.test.ts` (FE-1) gọi cả hai bản trên cùng bộ dữ liệu (gồm qua nửa đêm, `24:00`, Chủ nhật, 0 ₫, 1.234.567 ₫), giống các `*.parity.test.ts` đang có. Node chạy API có ICU đầy đủ (mặc định từ Node 13), nên `Intl` `vi-VN` / `Asia/Ho_Chi_Minh` cho cùng kết quả với web.
+
+### 3.1 Tiêu đề và nội dung (BR-06, BR-07)
+
+Tiêu đề chỉ gồm chữ cố định + số, không có dữ liệu người dùng nhập:
+
+| Sự kiện | Tiêu đề | Link |
+| --- | --- | --- |
+| 1 | `Xác nhận đặt sân – Đơn #{id} – {dd/MM/yyyy}` | Xem đơn của tôi |
+| 2 | `Xác nhận đặt sân định kỳ – {n} buổi từ {dd/MM/yyyy}` | Xem đơn của tôi |
+| 3 | `Đã huỷ đơn #{id}` | Đặt sân khác |
+| 4 | `Đã huỷ {n} buổi của lịch định kỳ` | Xem đơn của tôi, Đặt sân khác |
+| 5 | `Sân đã huỷ đơn #{id} của bạn` | Xem đơn của tôi, Đặt sân khác |
+| 6 | `Sân đã huỷ {n} buổi định kỳ của bạn` | Xem đơn của tôi, Đặt sân khác |
+| 7 | `Sân đã huỷ {n} đơn của bạn` | **Không có link** (tài khoản không đăng nhập được); ghi "Vui lòng liên hệ sân" [Q5] |
+
+- Khối thông tin đơn: mã `#id`, cụm, sân, môn, "Thứ Bảy 28/11/2026, 18:00 – 19:30", giá `270.000 ₫` lấy từ `totalPrice` đã lưu. Sự kiện 1 thêm "Thanh toán tại sân" và hạn huỷ = `startAt − 24h`. Sự kiện 3 thêm "Huỷ lúc …" (`cancelledAt`) và "Không phát sinh phí". Nếu đơn là một buổi của chuỗi thì thêm "Buổi k/n của lịch định kỳ".
+- Bảng buổi (sự kiện 2, 4, 6, 7): mỗi dòng gồm "Buổi k/n" (hoặc cụm + sân ở sự kiện 7 vì đơn có thể ở nhiều cụm) · ngày giờ · `#id` · giá; sắp theo `startAt`. Tối đa **50 dòng**; dư thì thêm dòng "và {m} đơn khác – vui lòng liên hệ sân". Hạn mức hiện tại (10 đơn lẻ + 3 chuỗi × 12 buổi = 46 dòng) chưa vượt 50. Sự kiện 2 thêm tổng tiền chuỗi (cộng `Decimal`) và "Thanh toán tại sân, theo từng buổi".
+- Sự kiện 5–7: dòng "Lý do: {lý do nguyên văn}" (đã escape), "Mọi thắc mắc vui lòng liên hệ sân {tên cụm} – {địa chỉ}". Không có tên Quản lý [Q8]. Bảng `venues` **không có cột số điện thoại**, nên chỉ ghi địa chỉ (TL-1).
+- Bản text: cùng nội dung, mỗi ý một dòng, link viết đầy đủ URL. Không escape HTML trong bản text (mail client không chạy HTML ở phần text).
+- Lời chào "Chào {tên khách}," (escape trong HTML).
+
+### 3.2 Header và link (BR-09)
+
+- `from`: `env.SMTP_FROM` (cấu hình, đã kiểm không có CR/LF ở `envSchema`).
+- `to`: **chỉ chuỗi địa chỉ** đọc từ `users.email` (không kèm tên hiển thị); không có `cc` / `bcc` / `replyTo`.
+- `subject`: chỉ từ bảng 3.1. Tên khách / cụm / lý do không bao giờ vào header, nên không chèn header được. Nodemailer cũng tự mã hoá header, nhưng thiết kế không dựa vào điều đó.
+- Link = `env.WEB_URL` (đã bỏ `/` cuối) + đường dẫn cố định `/account/bookings` hoặc `/venues`. Không có tham số từ dữ liệu, không token, không link đăng nhập tự động (BR-08).
+
+### 3.3 Cấu hình (BR-10, Q7)
+
+Thêm vào `envSchema.ts` (chuỗi rỗng coi như không đặt, giống `INTERNAL_API_KEY`):
+
+| Biến | Kiểu / mặc định | Ghi chú |
+| --- | --- | --- |
+| `SMTP_HOST` | chuỗi, tuỳ chọn | Không có → email tắt (`NODE_ENV=test` luôn dùng `MemoryTransport`, không đọc biến này) |
+| `SMTP_PORT` | số nguyên 1–65535, mặc định `1025` | |
+| `SMTP_SECURE` | `"true"` / `"false"`, mặc định `false` | `true` = TLS ngay từ đầu (cổng 465); `false` = STARTTLS nếu máy chủ hỗ trợ (587), Mailpit thì không dùng TLS |
+| `SMTP_USER`, `SMTP_PASS` | chuỗi, tuỳ chọn | Phải có **cả hai hoặc không có cái nào** (đặt một cái là lỗi khởi động). Không bao giờ in giá trị |
+| `SMTP_FROM` | chuỗi, mặc định `Sân thể thao <no-reply@sfm.local>` | Không được chứa `\r`, `\n`; phải có dạng `email` hoặc `Tên <email>` |
+| `WEB_URL` | URL `http(s)`, mặc định `http://localhost:3000` | Chỉ là origin (không có path, query); lưu dạng không có `/` cuối |
+
+Quy tắc khi `NODE_ENV=production` **và có `SMTP_HOST`** (email bật): bắt buộc khai báo `SMTP_PORT`, `SMTP_FROM`, `WEB_URL` (không dùng mặc định). `WEB_URL` phải là `https://`, `SMTP_FROM` không được là giá trị mẫu `sfm.local`. Khi production mà không có `SMTP_HOST` thì email tắt và không bắt buộc gì thêm, để bản deploy hiện tại / CI vẫn chạy (TL-6).
+
+- `.env.example`: thêm khối "Email (bước 12)" với giá trị Mailpit: `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, `SMTP_SECURE=false`, `SMTP_USER=`, `SMTP_PASS=`, `SMTP_FROM="Sân thể thao <no-reply@sfm.local>"`, `WEB_URL=http://localhost:3000`, kèm chú thích "để trống SMTP_HOST = tắt email".
+- `test/load-test-env.ts`: không cần đổi (test luôn dùng `MemoryTransport`); có thể đặt `WEB_URL=http://localhost:3000` cho chắc.
+- CI: bước "Chạy thử server production" không đặt `SMTP_HOST` nên email tắt và server vẫn khởi động. Không cần secret SMTP trên CI.
+- `envSchema.test.ts`: thêm trường hợp cho các quy tắc trên.
+
+### 3.4 Log (BR-11)
+
+Một dòng cho mỗi email, ghi khi có kết quả cuối (và `warn` cho mỗi lần thử lỗi):
+
+```
+[email] kind=BOOKING_CONFIRMED ref=booking:123 result=sent attempts=1 to=c***@demo.local
+[email] kind=SERIES_CANCELLED_BY_ADMIN ref=recurring:45 result=failed attempts=3 error=ECONNECTION to=c***@demo.local
+[email] kind=BOOKING_CONFIRMED ref=booking:124 result=skipped reason=demo_domain to=c***@demo.local
+```
+
+- `to` che bằng `maskEmail` (`lib/maskContact.ts`). `error` chỉ là `err.code` / `responseCode` của Nodemailer (vd. `ECONNECTION`, `EAUTH`, `550`), **không** log `err.message` (có thể chứa phản hồi SMTP kèm địa chỉ hoặc dữ liệu xác thực), không log nội dung thư, tiêu đề, `SMTP_PASS`.
+- `reason` của `skipped`: `disabled` (không log từng việc khi email tắt, chỉ 1 dòng lúc khởi động), `demo_domain`, `recipient_limit`, `invalid_recipient`, `queue_full`, `not_found`.
+- Dùng `console` như hiện tại; bước 14 chuyển sang pino và giữ nguyên các trường.
+
+## 4. Database
+
+**Không thay đổi** schema, không có migration. Hạn mức 20 email / 24 giờ giữ **trong bộ nhớ** [Q9]. Lưu ở DB thì cần bảng mới và một câu ghi cho mỗi email, chỉ để đổi lấy việc hạn mức không bị đặt lại khi API khởi động lại; với một tiến trình trên bản demo, giới hạn này chỉ để chặn lạm dụng nên đặt lại khi khởi động lại là chấp nhận được (TL-2).
+
+Các bảng notifier **chỉ đọc** (để tham khảo):
+
+```mermaid
+erDiagram
+    users ||--o{ bookings : "đặt"
+    users ||--o{ recurring_bookings : "đặt chuỗi"
+    recurring_bookings ||--o{ bookings : "sinh buổi"
+    courts ||--o{ bookings : "được đặt"
+    venues ||--o{ courts : "có"
+    sports ||--o{ courts : "môn"
+    users {
+        int id PK
+        varchar email
+        varchar name
+        boolean is_active
+    }
+    bookings {
+        int id PK
+        int user_id FK
+        int court_id FK
+        int recurring_id FK
+        datetime start_at
+        datetime end_at
+        decimal total_price
+        enum status
+        datetime cancelled_at
+        enum cancelled_by
+        varchar cancel_reason
+        int cancelled_by_id
+    }
+    recurring_bookings {
+        int id PK
+        int user_id FK
+        int court_id FK
+        int day_of_week
+        char start_time
+        char end_time
+        int weeks
+    }
+    courts {
+        int id PK
+        int venue_id FK
+        int sport_id FK
+        varchar name
+    }
+    venues {
+        int id PK
+        varchar name
+        varchar address
+    }
+    sports {
+        int id PK
+        varchar name
+    }
+```
+
+## 5. API và Frontend
+
+- **API công khai:** không có endpoint mới. Request / response / mã lỗi / thời gian của mọi endpoint đặt và huỷ giữ nguyên. Không cần cập nhật collection Postman.
+- **Frontend [Q10]:** đề xuất **không đổi giao diện**. Có thêm câu "Chúng tôi sẽ gửi email xác nhận…" thì câu đó sai khi production chưa bật SMTP (Q11, bước 14) hoặc với tài khoản `@demo.local` (Q6). Nếu chủ dự án muốn có câu này thì thêm task FE-2 (mục 7). Việc FE duy nhất là test parity định dạng (FE-1). Không có màn hình nào thuộc 5 màn hình chính cần Figma.
+
+## 6. Rủi ro và cách xử lý
+
+| Rủi ro | Cách xử lý |
+| --- | --- |
+| Lỗi chạy nền không bắt được → unhandled rejection → API sập | `notify` bọc `try/catch`; mọi promise nền có `.catch(logEmail failed)`; test: transport ném lỗi đồng bộ và bất đồng bộ, `email.load` ném lỗi → API vẫn trả 201 và tiến trình còn sống |
+| Gửi trong transaction đang giữ `courts FOR UPDATE` → kéo dài khoá, đặt sân khác phải chờ | Gọi `notify` ngoài callback `$transaction`; review kiểm từng chỗ gọi; test đo thời gian khi transport treo 10 giây (đặt sân vẫn trả trong < 1 giây) |
+| Deadlock bị thử lại → gửi 2 email | `notify` đặt sau `withDeadlockRetry`, không đặt trong `run` |
+| Gửi cho đơn bị rollback (409) hoặc yêu cầu huỷ thua | Chỉ gọi trên nhánh thành công; test 2 đặt song song và huỷ đồng thời (mục 8) |
+| Chèn HTML / script qua tên khách, tên cụm, lý do | Tagged template tự escape; test `<script>`, `<b>`, `"` `'` `&` trong lý do và tên |
+| Chèn header bằng xuống dòng (`\r\nBcc:`) | Dữ liệu người dùng không vào header; `to` chỉ là địa chỉ đã kiểm không có CR/LF; `SMTP_FROM` kiểm ở `envSchema`; test tên khách chứa `\r\nBcc: x@y` → thư chỉ có 1 người nhận, tiêu đề cố định |
+| Dùng hệ thống gửi thư rác tới email người khác (đăng ký không xác minh) | 20 email / người nhận / 24 giờ + rate limit đặt / huỷ sẵn có + bỏ `@demo.local` khi production; hàng đợi tối đa 500 việc |
+| Lộ bí mật / dữ liệu cá nhân trong log | Che người nhận, chỉ log mã lỗi, không log `err.message` / nội dung; test chụp `console` kiểm không có `SMTP_PASS` và địa chỉ đầy đủ |
+| Sai múi giờ / ngày qua nửa đêm, `24:00` | `vnFormat` chép từ web + test parity; test đơn `23:00 – 24:00` và đơn bắt đầu 00:30 giờ VN (17:30Z hôm trước) |
+| Tiền sai (Float, tính lại giá) | Dùng `totalPrice` đã lưu; tổng chuỗi cộng bằng `Prisma.Decimal`; chỉ đổi sang `number` ở bước format |
+| Email tới tài khoản demo trên production làm xấu uy tín tên miền gửi | Bỏ qua `@demo.local` khi `NODE_ENV=production` |
+| Test chậm / phụ thuộc mạng | `MemoryTransport` khi `NODE_ENV=test`, `drain()` thay cho chờ thật, fake timers cho 30 giây / 2 phút / 10 giây |
+| Mất email khi deploy / khởi động lại | Chấp nhận (ADR-0014); ghi trong README phần giới hạn; đường nâng lên outbox đã ghi trong ADR |
+
+## 7. Danh sách task
+
+### Backend
+- [ ] **BE-1** Cài `nodemailer` + `@types/nodemailer` (ghi đúng bản, không dùng `latest`). Thêm biến ở 3.3 vào `envSchema.ts` + `envSchema.test.ts` (mặc định, cặp USER/PASS, CR/LF trong `SMTP_FROM`, quy tắc production khi có / không có `SMTP_HOST`), `.env.example`. Kiểm: `npm run typecheck`, test env pass; CI production-smoke vẫn chạy.
+- [ ] **BE-2** `lib/vnFormat.ts` + `vnFormat.test.ts` (hạn huỷ, `24:00`, thứ đầy đủ, `270.000 ₫` có U+00A0). Kiểm: test unit.
+- [ ] **BE-3** `templates/html.ts` (escape tự động, `trusted`), `layout.ts`, 7 hàm render + test unit: tiêu đề đúng bảng 3.1, escape `<script>` / `<b>` / dấu nháy, bản text đủ thông tin và link, tối đa 50 dòng + dòng "và m đơn khác", sự kiện 7 không có link `/account/bookings`, không có tên Quản lý.
+- [ ] **BE-4** `mailer.ts` (Memory / null / SMTP), `retry.ts` (timeout 10 giây, 30 giây → 2 phút, phân loại lỗi tạm thời / vĩnh viễn), `recipientGuard.ts`, `log.ts` + test unit bằng fake timers và transport giả.
+- [ ] **BE-5** `email.load.ts` + `dispatcher.ts` + `notify.ts` (hàng đợi, `drain`, `MAX_PENDING`, `.catch` mọi nơi); log 1 dòng "Email đang tắt (thiếu SMTP_HOST)" lúc khởi động.
+- [ ] **BE-6** Gắn sự kiện 1, 2 (`createBooking`, `createRecurring`) + test tích hợp ở 8.
+- [ ] **BE-7** Gắn sự kiện 3, 5 (`cancelBooking`, `cancelBookingAsAdmin`); sửa `cancelSeries` trả `{ count, candidateIds }`, gắn sự kiện 4, 6 (kèm buổi "vẫn giữ" của AC-03.2) + test tích hợp.
+- [ ] **BE-8** Sửa `cancelUpcomingOfCustomerAsAdmin` trả `{ count, candidateIds }`, gắn sự kiện 7 trong `setCustomerStatus` (chỉ khi `count > 0`) + test. Kiểm test people / admin-bookings cũ vẫn pass.
+- [ ] **BE-9** Test bảo mật và chịu lỗi (8: SMTP lỗi, chèn header, log không lộ). Cập nhật `docs/api/README.md`: mục "Email khi chạy dev (Mailpit)" theo Phụ lục; ghi các biến email trong checklist deploy bước 14.
+
+### Frontend
+- [ ] **FE-1** `web/src/lib/format.parity.test.ts`: so `api/src/lib/vnFormat.ts` với `web/src/lib/format.ts` trên cùng bộ dữ liệu. Kiểm: `npm test` ở `web/`.
+- ~~**FE-2**~~ *(bỏ: TL-3 chốt không thêm câu trên web)* Thêm một câu chung dưới "Đặt sân thành công" trong `booking-success.tsx` và màn thành công của đặt chuỗi.
+
+## 8. Test bắt buộc (cho QA viết test case)
+
+Test tích hợp dùng `MemoryTransport` + `await drain()` (không chờ thật):
+
+1. Đặt một lần 201 → `outbox` có đúng 1 thư: `to` = email khách (chỉ địa chỉ), tiêu đề AC-01.1, HTML + text có đủ trường, link `WEB_URL/account/bookings`.
+2. 409 `BOOKING_CONFLICT`, 409 `ALREADY_BOOKED`, 422 → `outbox` rỗng.
+3. **2 request đặt song song** cùng sân cùng giờ (`Promise.all`) → 1 thành công, 1 nhận 409, `outbox` đúng 1 thư gửi cho khách thành công.
+4. Đặt chuỗi 8 buổi → 1 thư, bảng 8 dòng, tổng đúng. Chuỗi 409 → 0 thư.
+5. Khách huỷ đơn → 1 thư; huỷ quá hạn 422 / đơn người khác 404 → 0 thư.
+6. **Huỷ đồng thời** khách + Quản lý cùng một đơn → 1 yêu cầu thành công, đúng 1 thư và là loại của người thắng (`BOOKING_CANCELLED_BY_CUSTOMER` hoặc `_BY_ADMIN`).
+7. Khách huỷ chuỗi khi buổi gần nhất còn < 24 giờ → thư liệt kê đúng các buổi đã huỷ + câu "vẫn giữ". `NOTHING_TO_CANCEL` → 0 thư. Buổi bị huỷ lẻ ngay trước đó không có trong danh sách.
+8. Quản lý huỷ hộ với lý do `<b>Sân</b> <script>alert(1)</script>` → HTML chứa `&lt;script&gt;`, không chứa `<script>`; tiêu đề không chứa lý do; không có tên Quản lý.
+9. Ngừng khách kèm huỷ (3 đơn lẻ + 4 buổi) → 1 thư 7 dòng, không có link `/account/bookings`; `cancelledCount 0` hoặc không chọn huỷ → 0 thư.
+10. **SMTP lỗi không làm hỏng đặt sân:** transport luôn ném `ECONNECTION` → 201, đơn có trong DB, log `failed attempts=3`; transport treo → đặt sân vẫn trả nhanh (không chờ 10 giây); transport ném lỗi đồng bộ → tiến trình không có unhandled rejection.
+11. Thử lại (fake timers): lỗi → 30 giây → lỗi → 2 phút → thành công → đúng 1 thư, `attempts=3`. Lỗi 550 → không thử lại.
+12. **Chèn header:** tên khách `An\r\nBcc: evil@x.com` → thư có 1 người nhận, không có `bcc`, tiêu đề cố định.
+13. Guard: `NODE_ENV=production` (giả lập trong unit test guard) + `@demo.local` → `skipped`; thư thứ 21 tới cùng địa chỉ trong 24 giờ → `skipped recipient_limit`, thao tác vẫn 201.
+14. Log: chụp `console` → có `c***@…`, không có địa chỉ đầy đủ, không có `SMTP_PASS` (đặt giá trị giả trong test env schema), không có tiêu đề / nội dung thư.
+15. Thiếu `SMTP_HOST` (không phải test) → `createMailer` trả `null`, log 1 dòng khi khởi động, không lỗi.
+
+## 9. Câu hỏi cho chủ dự án (TL-x) – đã chốt 2026-11-25 theo đề xuất
+
+- [x] **TL-1 – Số điện thoại cụm sân trong email "Sân đã huỷ" (AC-04.1).** Bảng `venues` không có cột SĐT. Đề xuất: **chỉ ghi tên + địa chỉ cụm**, không thêm cột ở bước này (thêm SĐT cụm là thay đổi của màn hình quản lý cụm sân, làm riêng nếu cần). Requirements AC-04.1, BR-08 đã sửa theo.
+- [x] **TL-2 – Hạn mức 20 email / 24 giờ lưu trong bộ nhớ** (đặt lại khi API khởi động lại, mỗi tiến trình đếm riêng). Đề xuất: **chấp nhận** ở bản 1 (một tiến trình). Chuyển sang DB khi chạy nhiều tiến trình hoặc khi làm outbox.
+- [x] **TL-3 – Q10 câu trên web sau khi đặt.** Đề xuất: **không thêm** (lý do ở mục 5). Nếu muốn có thì làm FE-2.
+- [x] **TL-4 – Đảm bảo gửi [Q3].** Đề xuất: **gửi sau commit trong tiến trình** (ADR-0014), chấp nhận mất email khi khởi động lại và hiếm khi trùng khi timeout. Chọn outbox thì design phải sửa mục 2, 4, 7 (thêm migration `email_outbox`, sửa 4 đường ghi) và tốn thêm khoảng 1,5 ngày.
+- [x] **TL-5 – Khách huỷ lẻ một buổi của chuỗi:** gửi email loại 3 với tiêu đề "Đã huỷ đơn #id" và thêm dòng "Buổi k/n của lịch định kỳ". Đề xuất: **đồng ý** (khớp BR-07).
+- [x] **TL-6 – Production chưa có SMTP (Q11):** để trống `SMTP_HOST` thì email tắt và API vẫn chạy; khi có `SMTP_HOST` thì bắt buộc `SMTP_PORT`, `SMTP_FROM`, `WEB_URL` (https). Đề xuất: **đồng ý**; nhà cung cấp chọn ở bước 14.
+- [x] **TL-7 – Tài khoản `@demo.local` không nhận email trên bản demo [Q6]:** nhà tuyển dụng dùng tài khoản seed sẽ không thấy email nào. Đề xuất: **giữ** (an toàn uy tín người gửi). Muốn khoe email thì đưa ảnh chụp Mailpit vào README, hoặc nhà tuyển dụng tự đăng ký bằng email thật (bị chặn bởi hạn mức 20 / 24 giờ).
+
+## 10. Quyết định kiến trúc
+
+- [ADR-0014 – Email gửi sau commit trong tiến trình, không dùng outbox (bản 1)](../../adr/0014-email-gui-sau-commit-trong-tien-trinh.md)
+
+## Phụ lục: cài Mailpit trên Windows (không Docker)
+
+Đã đối chiếu với tài liệu Mailpit theo hiểu biết hiện có. Những chỗ ghi **(cần kiểm khi chạy)** thì chạy `mailpit.exe --help` để xác nhận.
+
+1. Tải từ `https://github.com/axllent/mailpit/releases` (bản mới nhất). Tệp cho Windows 64-bit: `mailpit-windows-amd64.zip`; máy ARM: `mailpit-windows-arm64.zip`. Mở trang release để chắc tên tệp đúng (cần kiểm khi chạy).
+2. Giải nén vào `C:\tools\mailpit\` (có `mailpit.exe`). Có thể thêm thư mục vào `PATH`. Scoop: `scoop install mailpit` (gói có trong bucket `main` hay phải thêm bucket khác thì cần kiểm khi chạy bằng `scoop search mailpit`).
+3. Chạy trong một terminal riêng, chỉ nghe trên máy mình:
+   ```
+   C:\tools\mailpit\mailpit.exe --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025
+   ```
+   `--smtp` là địa chỉ SMTP (mặc định `[::]:1025`, nghe mọi giao diện mạng). `--listen` là giao diện web + API (mặc định `[::]:8025`). Ghi rõ `127.0.0.1` để không mở ra mạng LAN. Windows Firewall hỏi quyền thì chọn Cancel. `Ctrl+C` để tắt.
+4. Mở `http://localhost:8025` để xem email (có xem trước HTML, xem bản text, kiểm HTML).
+5. **Giữ email sau khi tắt:** mặc định Mailpit dùng database tạm và **xoá khi tắt**. Muốn giữ thì thêm `--database C:\tools\mailpit\mailpit.db` (tệp SQLite; biến môi trường tương ứng `MP_DATABASE`). Mặc định chỉ giữ 500 thư gần nhất (`--max`). Tên cờ cần kiểm khi chạy (`mailpit.exe --help`).
+6. `api/.env` (chủ dự án tự sửa theo `.env.example`): `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, `SMTP_SECURE=false`, `SMTP_USER=`, `SMTP_PASS=` để trống, `SMTP_FROM="Sân thể thao <no-reply@sfm.local>"`, `WEB_URL=http://localhost:3000`. Mailpit không cần đăng nhập SMTP và không bật TLS, Nodemailer với `secure: false` gửi thường. Khởi động lại `npm run dev`, đặt thử một đơn bằng `customer@demo.local` rồi xem email ở `http://localhost:8025`.
+7. Thử AC-05.1 / AC-05.2: tắt Mailpit rồi đặt đơn → 201, log `failed` sau khoảng 2,5 phút (3 lần thử). Bật lại Mailpit trong vòng 2 phút sau lần lỗi đầu → thư đến ở lần thử sau.
