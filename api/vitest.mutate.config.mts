@@ -1,9 +1,10 @@
 import { defineConfig, mergeConfig } from "vitest/config";
 import base from "./vitest.config.mts";
-import { MUTATIONS } from "./scripts/mutations-tasks";
+import { MUTATIONS, toLf } from "./scripts/mutations-tasks";
 
 // Cấu hình chỉ dùng cho mutation test tasks (scripts/mutate-tasks.ts, TC-133): áp đột biến số
-// MUTATION vào mã nguồn TRONG BỘ NHỚ khi Vite transform – không sửa file trên đĩa.
+// MUTATION vào mã nguồn TRONG BỘ NHỚ khi Vite transform – không sửa file trên đĩa. Mã nguồn có thể
+// là CRLF (Windows) còn đột biến viết bằng LF → chuẩn hoá cả hai (toLf) trước khi thay.
 const mutation = MUTATIONS[Number(process.env["MUTATION"]) - 1];
 
 const normalize = (p: string) => p.replaceAll("\\", "/").split("?")[0] ?? "";
@@ -20,11 +21,13 @@ export default mergeConfig(
         enforce: "pre",
         transform(code: string, id: string) {
           if (!mutation) return null;
-          let out = code;
+          if (!mutation.replace.some((r) => normalize(id).endsWith(r.file))) return null;
+          const source = toLf(code);
+          let out = source;
           for (const r of mutation.replace) {
-            if (normalize(id).endsWith(r.file)) out = out.replace(r.from, r.to);
+            if (normalize(id).endsWith(r.file)) out = out.replace(toLf(r.from), toLf(r.to));
           }
-          return out === code ? null : { code: out, map: null };
+          return out === source ? null : { code: out, map: null };
         },
       },
     ],

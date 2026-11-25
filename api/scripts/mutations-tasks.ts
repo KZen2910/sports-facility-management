@@ -11,6 +11,9 @@ export type Mutation = {
   tests: string[];
 };
 
+// Chuẩn hoá xuống dòng CRLF → LF trước khi so / thay (file trên đĩa Windows có thể là CRLF)
+export const toLf = (text: string) => text.replace(/\r\n/g, "\n");
+
 const T = "src/modules/tasks/";
 const t = (name: string) => `${T}tasks.${name}`;
 
@@ -235,5 +238,76 @@ export const MUTATIONS: Mutation[] = [
       },
     ],
     tests: [t("board.int.test.ts")],
+  },
+  // ----- Sửa theo review (2026-11-25) -----
+  {
+    name: "(21) M-1 bỏ trần 50 cột Xong của Việc của tôi",
+    replace: [{ file: t("service.ts"), from: "take: STAFF_DONE_LIMIT,", to: "" }],
+    tests: [t("staff.int.test.ts")],
+  },
+  {
+    name: "(22) M-2 bỏ giới hạn 50 việc seed khi bật demo",
+    replace: [
+      {
+        file: t("lock.ts"),
+        from: "if (seedOpen >= DEMO_OPEN_LIMIT) throw demoLimitReached();",
+        to: "",
+      },
+    ],
+    tests: [t("demo.int.test.ts")],
+  },
+  {
+    name: "(23) M-3 không ẩn mô tả với người xem demo",
+    replace: [
+      {
+        file: t("view.ts"),
+        from: "description: hidden ? null : row.description,",
+        to: "description: row.description,",
+      },
+    ],
+    tests: [t("view.test.ts"), t("demo.int.test.ts")],
+  },
+  {
+    name: "(24) L-3 bỏ 404 cuối router (rơi xuống /api/staff)",
+    replace: [
+      { file: t("routes.ts"), from: "admin.use(unmatched);", to: "" },
+      { file: t("routes.ts"), from: "staff.use(unmatched);", to: "" },
+    ],
+    tests: [t("query.int.test.ts")],
+  },
+  {
+    name: "(25) L-5 bảng trả lại mô tả",
+    replace: [
+      { file: t("service.ts"), from: "select: boardTaskSelect,", to: "select: taskSelect," },
+      { file: t("service.ts"), from: "select: boardTaskSelect,", to: "select: taskSelect," },
+      {
+        file: t("service.ts"),
+        from: "columns[row.status].push(toBoardTaskView(row));",
+        to: "columns[row.status].push(toTaskView(row));",
+      },
+    ],
+    tests: [t("board.int.test.ts"), t("demo.int.test.ts")],
+  },
+  {
+    name: "(26) gợi ý 2: bỏ gắn kèm vẫn kiểm người làm",
+    replace: [
+      {
+        file: t("rules.ts"),
+        from: "} else if (attachment !== null && current.assigneeId !== null) {",
+        to: "} else if (attachmentChanged && current.assigneeId !== null) {",
+      },
+    ],
+    tests: [t("rules.test.ts"), t("update.int.test.ts")],
+  },
+  {
+    name: "(27) gợi ý 3: PATCH không đổi gì vẫn ghi, tăng version",
+    replace: [
+      {
+        file: t("write.service.ts"),
+        from: "if (isNoopUpdate(current, plan.data)) return readView(tx, id, viewer);",
+        to: "",
+      },
+    ],
+    tests: [t("update.int.test.ts")],
   },
 ];
