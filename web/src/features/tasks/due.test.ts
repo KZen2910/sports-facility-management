@@ -17,6 +17,18 @@ describe("dueState", () => {
     expect(dueState(at(minutes), "ASSIGNED", NOW)).toBe(expected);
   });
 
+  // tasks TC-149 (QA bổ sung): biên theo mili giây – now − 1 ms, = now, now + 1 ms, now + 2 h, now + 2 h + 1 ms
+  it.each([
+    [-1, "overdue"],
+    [0, "due-soon"],
+    [1, "due-soon"],
+    [2 * 3_600_000, "due-soon"],
+    [2 * 3_600_000 + 1, null],
+  ] as const)("tasks TC-149: hạn now %+d ms → %s", (ms, expected) => {
+    expect(dueState(new Date(NOW + ms).toISOString(), "IN_PROGRESS", NOW)).toBe(expected);
+    expect(dueState(new Date(NOW + ms).toISOString(), "DONE", NOW)).toBe(null);
+  });
+
   it("không hạn / Xong / giá trị sai → không nhãn", () => {
     expect(dueState(null, "NEW", NOW)).toBe(null);
     expect(dueState(at(-60), "DONE", NOW)).toBe(null);
