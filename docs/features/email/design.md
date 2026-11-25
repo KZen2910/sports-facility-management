@@ -262,7 +262,7 @@ erDiagram
 - [x] **BE-9** Test bảo mật và chịu lỗi (8: SMTP lỗi, chèn header, log không lộ). Cập nhật `docs/api/README.md`: mục "Email khi chạy dev (Mailpit)" theo Phụ lục; ghi các biến email trong checklist deploy bước 14.
 
 ### Frontend
-- [ ] **FE-1** `web/src/lib/format.parity.test.ts`: so `api/src/lib/vnFormat.ts` với `web/src/lib/format.ts` trên cùng bộ dữ liệu. Kiểm: `npm test` ở `web/`.
+- [x] **FE-1** `web/src/lib/format.parity.test.ts`: so `api/src/lib/vnFormat.ts` với `web/src/lib/format.ts` trên cùng bộ dữ liệu. Kiểm: `npm test` ở `web/`. *(Xong 2026-11-26: 84 test, chạy được dưới `TZ=America/New_York`; tìm ra lệch D-13.)*
 - ~~**FE-2**~~ *(bỏ: TL-3 chốt không thêm câu trên web)* Thêm một câu chung dưới "Đặt sân thành công" trong `booking-success.tsx` và màn thành công của đặt chuỗi.
 
 ## 8. Test bắt buộc (cho QA viết test case)
@@ -343,6 +343,7 @@ Câu hỏi QA phát hiện khi viết [test-cases.md](test-cases.md); chủ dự
 | D-10 | – | Test tĩnh `notifications.nonEvents.int.test.ts`: `notify({ kind })` chỉ có đúng 7 chỗ gọi ở các service của 2.3 | Thêm chỗ gọi mới phải sửa design + test (BR-01, BR-02) |
 | D-11 | TC-110 `scripts/mutate-email.ts` "giống `mutate-tasks.ts`" | Tách bộ chạy chung `scripts/mutationRunner.ts`; `vitest.mutate.config.mts` chọn bộ đột biến theo `MUTATION_SET` (`email` / mặc định `tasks`) | Không chép trùng script; `mutate-tasks.ts` chạy lại vẫn đúng |
 | D-12 | TC-014 `429` (cancelLimiter thu nhỏ), TC-089 | Không viết test riêng | Rate limit chặn trước service nên không tới `notify`; TC-089 là review thủ công + CI |
+| D-13 | FE-1 | Sửa `formatWeekdayDate` của **API**: chuỗi không có phần giờ ("T") phải đúng `yyyy-MM-dd`, sai → "—" | Test parity bắt lệch: `"2026-1-5"` web → "—", API → "Thứ Hai 05/01/2026" vì rơi vào `new Date(...)` (V8 đọc theo múi giờ máy, kết quả đổi theo TZ). Sửa phía API để giữ nguyên hiển thị web; API thật chỉ truyền Date nên không đổi nội dung email |
 
 ### 11.3 Mutation test (TC-110)
 
