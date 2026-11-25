@@ -89,9 +89,12 @@ const DATE_STRING = /^(\d{4})-(\d{2})-(\d{2})$/;
  * "Thứ Bảy 28/11/2026". Nhận ngày VN "yyyy-MM-dd" (giống web) HOẶC một thời điểm (Date / ISO):
  * thời điểm được đổi sang ngày theo giờ VN trước rồi mới tính thứ, nên 17:30Z 28/11 → "Chủ nhật
  * 29/11/2026". Chủ nhật viết "Chủ nhật" như web (booking Q-QA-01). Sai → "—".
+ * Chuỗi không có phần giờ ("T") phải đúng "yyyy-MM-dd": "2026-1-5" → "—" như web, không qua
+ * new Date (V8 đọc dạng đó theo múi giờ máy, kết quả đổi theo TZ – lệch tìm ra ở FE-1).
  */
 export function formatWeekdayDate(input: DateInput, separator = " "): string {
-  const date = typeof input === "string" && DATE_STRING.test(input) ? input : vnDateString(input);
+  const dateOnly = typeof input === "string" && !input.includes("T");
+  const date = dateOnly ? input : vnDateString(input);
   const match = DATE_STRING.exec(date);
   if (!match) return EMPTY_VALUE;
   const [, year, month, day] = match;

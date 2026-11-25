@@ -86,6 +86,8 @@ describe("email TC-095 – vnFormat", () => {
   it("giá trị sai → —", () => {
     expect(formatDate("x")).toBe("—");
     expect(formatWeekdayDate("2026-02-30")).toBe("—");
+    // Ngày không đủ 2 chữ số: "—" như web, không để new Date đọc theo múi giờ máy (FE-1)
+    expect(formatWeekdayDate("2026-1-5")).toBe("—");
     expect(formatTimeRange("x", "y")).toBe("—");
   });
 });
