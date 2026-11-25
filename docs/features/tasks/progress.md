@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong | 2026-11-25; FE-1..FE-9, commit 67c54ad..d73c853; web 1904 test + build pass; thử thật 375/1280 (chuột, bàn phím, cảm ứng), axe 0 lỗi critical/serious; F-1..F-15 (design 4.6) |
 | 7 | QA – chạy test | Xong (vòng 1) | 2026-11-25; 145/153 Pass, BUG-01 (TB, toast + request lặp khi việc đã xoá), BUG-02..04 (Thấp) (31952e1); api 2523, web 1912 + build; newman 88/88 |
 | 8 | Review code + bảo mật | Xong | Code: Đồng ý, Nên sửa 1–5 + gợi ý 1,2,3,5 đã sửa; bảo mật: M-1..M-3, L-3, L-5 đã sửa, L-1/L-2/L-4 ghi PR; BUG-01..04 đã sửa; api 2536, web 1925 test + build pass; mutation 27/27 |
-| 9 | Nghiệm thu | Đang làm | |
-| 10 | Pull Request | | link PR |
+| 9 | Nghiệm thu | Xong | Chủ dự án nghiệm thu 2026-11-25 |
+| 10 | Pull Request | Đã mở, chờ chủ dự án merge | https://github.com/KZen2910/sports-facility-management/pull/42 |
 
 ## Đồng bộ công cụ
 

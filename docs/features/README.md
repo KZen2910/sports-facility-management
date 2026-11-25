@@ -13,4 +13,5 @@ Mỗi chức năng một thư mục `<slug>/` gồm `requirements.md`, `design.m
 | `recurring-booking` | Đặt sân định kỳ hằng tuần: tất cả hoặc không, giới hạn chuỗi, huỷ cả chuỗi | Đã merge | [#35](https://github.com/KZen2910/sports-facility-management/pull/35) |
 | `staff-schedule` | Nhân viên: lịch sân hôm nay theo cụm, check-in khách (UPDATE có điều kiện) | Đã merge | [#39](https://github.com/KZen2910/sports-facility-management/pull/39) |
 | `admin-bookings` | Admin: danh sách đơn có lọc, huỷ hộ đơn / chuỗi kèm lý do, lịch tuần; che liên hệ với tài khoản demo | Đã merge | [#40](https://github.com/KZen2910/sports-facility-management/pull/40) |
-| `people` | Admin: nhân viên (tạo, mật khẩu tạm, gán cụm, ngừng), khách hàng (số liệu, ngừng kèm huỷ đơn); chặn tài khoản ngừng (ADR-0012) | Chờ merge | [#41](https://github.com/KZen2910/sports-facility-management/pull/41) |
+| `people` | Admin: nhân viên (tạo, mật khẩu tạm, gán cụm, ngừng), khách hàng (số liệu, ngừng kèm huỷ đơn); chặn tài khoản ngừng (ADR-0012) | Đã merge | [#41](https://github.com/KZen2910/sports-facility-management/pull/41) |
+| `tasks` | Kanban công việc: kéo thả (chuột, bàn phím, cảm ứng), giao việc theo cụm, version 409, khoá task_boards (ADR-0013); nhân viên cập nhật việc của mình | Chờ merge | [#42](https://github.com/KZen2910/sports-facility-management/pull/42) |
