@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-11-25) | design.md: module notifications (không route), gửi sau commit trong tiến trình (ADR-0014 đề xuất), env SMTP_* + WEB_URL; TL-1..TL-7; BE-1..9, FE-1 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không có màn hình chính |
 | 4 | QA – viết test case | Xong | 87 TC, 3c4f7b2; Q-QA-01..11 chốt theo đề xuất 2026-11-25 |
-| 5 | Backend | Đang làm | |
-| 6 | Frontend | | |
+| 5 | Backend | Xong | 2026-11-26; BE-1..BE-9, commit 9296ce5..5e7d70e; nodemailer 10.6.1; api 2774/2774 pass; mutation 17/17; chỗ khác design D-1..D-12 (design 11.2) |
+| 6 | Frontend | Đang làm | FE-1 test parity |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
