@@ -118,7 +118,7 @@ export function TaskSheet({ state, boardTask, now, venues, onClose }: Props) {
       <Sheet open={state !== null} onOpenChange={(open) => !open && requestClose()}>
         <SheetContent
           side={wide ? "right" : "bottom"}
-          className="h-[100dvh] gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[480px]"
+          className="h-[100dvh] gap-0 p-0 data-[side=bottom]:h-[100dvh] data-[side=right]:w-full data-[side=right]:sm:max-w-[480px]"
           onInteractOutside={(event) => {
             // Bấm ra ngoài khi đang có thay đổi: hỏi, không đóng ngay
             if (dirtyRef.current) {

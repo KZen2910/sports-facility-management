@@ -58,7 +58,22 @@ export function TaskActionsMenu({ task, canMoveUp, canMoveDown, locked = false, 
           <Ellipsis aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent
+        align="end"
+        className="w-60"
+        onCloseAutoFocus={(event) => {
+          // Thẻ có thể vừa sang cột khác (nút "⋯" cũ đã bị gỡ): tìm lại nút theo id sau khi bảng vẽ lại
+          event.preventDefault();
+          const refocus = () => {
+            const lost =
+              document.activeElement === null || document.activeElement === document.body;
+            if (lost)
+              document.getElementById(menuTriggerId(task.id))?.focus({ preventScroll: true });
+          };
+          refocus();
+          window.setTimeout(refocus, 300);
+        }}
+      >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
             Chuyển sang…

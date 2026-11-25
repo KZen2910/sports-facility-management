@@ -41,10 +41,16 @@ export const findTask = (columns: TaskColumns, id: number): TaskView | null => {
 
 /**
  * Di chuyển thẻ trong state cục bộ khi đang kéo (onDragOver). `overId` là thẻ (số) hoặc cột.
- * Cùng cột → đổi chỗ với thẻ dưới con trỏ; sang cột khác → chèn vào chỗ thẻ dưới con trỏ, hoặc cuối
- * cột khi thả vào vùng trống của cột. Không đổi → trả lại đúng object cũ.
+ * Cùng cột → đổi chỗ với thẻ dưới con trỏ; sang cột khác → chèn vào chỗ thẻ dưới con trỏ (`below`:
+ * thẻ đang kéo đã ở nửa dưới thẻ đó → chèn SAU nó), hoặc cuối cột khi thả vào vùng trống của cột.
+ * Không đổi → trả lại đúng object cũ.
  */
-export function moveTaskLocal(columns: TaskColumns, activeId: number, overId: DragId): TaskColumns {
+export function moveTaskLocal(
+  columns: TaskColumns,
+  activeId: number,
+  overId: DragId,
+  below = false,
+): TaskColumns {
   const from = locate(columns, activeId);
   if (!from || overId === activeId) return columns;
   const overColumn = statusOfColumnId(overId);
@@ -55,6 +61,7 @@ export function moveTaskLocal(columns: TaskColumns, activeId: number, overId: Dr
   } else {
     to = typeof overId === "number" ? locate(columns, overId) : null;
     if (!to) return columns;
+    if (below && to.status !== from.status) to = { ...to, index: to.index + 1 };
   }
   if (to.status === from.status && to.index === from.index) return columns;
   const task = columns[from.status][from.index];

@@ -78,13 +78,16 @@ const CARD =
 
 /** Thẻ đang được kéo (DragOverlay): bóng, nghiêng nhẹ. */
 export function TaskCardOverlay({ task, now }: { task: TaskView; now: number | null }) {
+  // dnd-kit đo phần tử con đầu tiên của DragOverlay làm khung va chạm: khung ngoài KHÔNG xoay (xoay
+  // làm khung lệch trái 2px → phím mũi tên phải nhận nhầm chính cột hiện tại là "bên phải")
   return (
-    <article
-      className={cn(CARD, "-rotate-2 cursor-grabbing shadow-lg ring-2 ring-foreground/10")}
-      aria-hidden="true"
-    >
-      <TaskCardBody task={task} now={now} />
-    </article>
+    <div aria-hidden="true">
+      <article
+        className={cn(CARD, "-rotate-2 cursor-grabbing shadow-lg ring-2 ring-foreground/10")}
+      >
+        <TaskCardBody task={task} now={now} />
+      </article>
+    </div>
   );
 }
 

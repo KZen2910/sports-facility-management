@@ -34,7 +34,8 @@ function layout(this: Element): DOMRect {
   const section = this.closest("section[data-status]");
   if (!section) {
     // DragOverlay: nằm đúng chỗ thẻ gốc lúc nhấc (dnd-kit cộng thêm độ dời khi di chuyển)
-    const source = this.closest("article") && document.querySelector("section article.opacity-40");
+    const inOverlay = this.closest("article") || this.querySelector("article");
+    const source = inOverlay && document.querySelector("section article.opacity-40");
     if (source) return layout.call(source);
     return box({ left: 0, top: 0, width: 1280, height: 1200 });
   }

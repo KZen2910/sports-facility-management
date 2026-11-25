@@ -43,7 +43,7 @@ import {
 } from "../types";
 import { DragTracker, type DragState } from "../drag-tracker";
 import { TaskActionsMenu, type TaskMenuAction } from "./task-actions-menu";
-import { SortableTaskCard, TaskCardOverlay } from "./task-card";
+import { SortableTaskCard, TaskCardOverlay, taskCardId } from "./task-card";
 
 // 4 cột + kéo thả (design 4.1, 4.2, BR-14, TC-151, TC-162). Một DndContext → 4 SortableContext (mỗi
 // cột cũng là droppable để thả vào cột rỗng) → useSortable mỗi thẻ; DragOverlay vẽ thẻ đang kéo.
@@ -95,6 +95,15 @@ export function BoardColumns(props: Props) {
     tracker.setColumns(columns);
   }, [tracker, columns]);
 
+  // Thả xong (đặc biệt bằng bàn phím): thẻ có thể đã sang cột khác (dựng lại) → trả focus về thẻ
+  const [refocusId, setRefocusId] = useState<number | null>(null);
+  useEffect(() => {
+    if (refocusId === null) return;
+    const el = document.getElementById(taskCardId(refocusId));
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (el && lost) el.focus({ preventScroll: true });
+  }, [refocusId, columns, drag]);
+
   const shown = drag?.columns ?? columns;
   const activeTask = drag ? findTask(drag.columns, drag.id) : null;
   const activeStatus = drag ? (locate(drag.columns, drag.id)?.status ?? null) : null;
@@ -112,6 +121,7 @@ export function BoardColumns(props: Props) {
   const handleStart = ({ active }: DragStartEvent) => {
     if (typeof active.id !== "number") return;
     tracker.setDropped(null);
+    tracker.setOverView(null);
     track({ id: active.id, columns });
     onDraggingChange(true);
   };
@@ -119,13 +129,24 @@ export function BoardColumns(props: Props) {
   const handleOver = ({ active, over }: DragOverEvent) => {
     const current = tracker.drag;
     if (!current || !over || typeof active.id !== "number") return;
-    // Chỉ chuyển cột ở đây; đổi chỗ trong cùng cột do SortableContext vẽ, chốt ở onDragEnd
     const from = locate(current.columns, active.id);
     const overStatus =
       statusOfColumnId(over.id) ??
       (typeof over.id === "number" ? (locate(current.columns, over.id)?.status ?? null) : null);
-    if (!from || overStatus === null || overStatus === from.status) return;
-    const moved = moveTaskLocal(current.columns, active.id, over.id);
+    if (!from || overStatus === null) return;
+    if (overStatus === from.status) {
+      // Cùng cột: SortableContext tự vẽ chỗ mới, chốt ở onDragEnd; chỉ ghi dự kiến cho câu đọc
+      tracker.setOverView({
+        overId: over.id,
+        columns: moveTaskLocal(current.columns, active.id, over.id),
+      });
+      return;
+    }
+    // Sang cột khác: chèn trước / sau thẻ dưới con trỏ tuỳ thẻ đang kéo ở nửa trên hay nửa dưới
+    const translated = active.rect.current.translated;
+    const below = translated !== null && translated.top > over.rect.top + over.rect.height / 2;
+    const moved = moveTaskLocal(current.columns, active.id, over.id, below);
+    tracker.setOverView({ overId: over.id, columns: moved });
     if (moved !== current.columns) track({ ...current, columns: moved });
   };
 
@@ -139,6 +160,7 @@ export function BoardColumns(props: Props) {
       ? moveTaskLocal(current.columns, active.id, over.id)
       : current.columns;
     tracker.setDropped(finalColumns);
+    setRefocusId(active.id);
     end();
     const drop = computeDrop(finalColumns, active.id);
     const task = findTask(columns, active.id);
@@ -244,7 +266,7 @@ function ColumnsLayout({
       </div>
       <div
         ref={scrollRef}
-        className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:snap-none lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:px-0"
+        className="relative -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:snap-none lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:px-0"
       >
         {TASK_STATUSES.map((status) => (
           <BoardColumn
@@ -314,7 +336,8 @@ function BoardColumn({
       data-status={status}
       aria-labelledby={columnHeadingId(status)}
       className={cn(
-        "flex w-[85vw] max-w-sm shrink-0 snap-start flex-col gap-2 rounded-xl bg-muted px-2 pt-1 pb-2 lg:w-auto lg:max-w-none",
+        // relative: chữ sr-only (absolute) nằm trong cột, không kéo rộng trang trên điện thoại
+        "relative flex w-[85vw] max-w-sm shrink-0 snap-start flex-col gap-2 rounded-xl bg-muted px-2 pt-1 pb-2 lg:w-auto lg:max-w-none",
         highlight && "bg-[#EDEDED] ring-2 ring-foreground",
       )}
     >
