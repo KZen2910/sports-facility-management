@@ -202,6 +202,20 @@ export function formatTimeRange(startAt: DateInput, endAt: DateInput): string {
   return `${s.hour}:${s.minute} – ${endText}`;
 }
 
+/** Dải giờ gọn, không khoảng trắng quanh gạch (dòng gắn kèm của thẻ việc): "18:00–19:30". */
+export function formatTimeRangeCompact(startAt: DateInput, endAt: DateInput): string {
+  const text = formatTimeRange(startAt, endAt);
+  return text === EMPTY_VALUE ? EMPTY_VALUE : text.replace(" – ", "–");
+}
+
+/** Thời điểm (ISO UTC) → "25/11" (dd/MM theo giờ Việt Nam). */
+export function formatDayMonth(input: DateInput): string {
+  const date = toDate(input);
+  if (!date) return EMPTY_VALUE;
+  const { day, month } = vnParts(date);
+  return `${day}/${month}`;
+}
+
 /** Thời lượng: 60 → "1 giờ", 90 → "1 giờ 30", 240 → "4 giờ", 30 → "30 phút". */
 export function formatDuration(minutes: number): string {
   if (!Number.isFinite(minutes) || minutes <= 0) return EMPTY_VALUE;

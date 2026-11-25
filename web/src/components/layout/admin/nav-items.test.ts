@@ -16,13 +16,14 @@ describe("menu quản trị", () => {
     ]);
   });
 
-  it("people TC-142: chỉ 'Công việc' còn 'Sắp có'; Nhân viên, Khách hàng có trang", () => {
+  it("tasks FE-4: mọi mục đã có trang (không còn 'Sắp có')", () => {
     expect(ADMIN_NAV.filter((item) => !item.comingSoon).map((item) => item.href)).toEqual([
       "/admin",
       "/admin/venues",
       "/admin/pricing",
       "/admin/bookings",
       "/admin/calendar",
+      "/admin/tasks",
       "/admin/staff",
       "/admin/customers",
     ]);
@@ -36,6 +37,7 @@ describe("menu quản trị", () => {
     ["/admin/pricing", "Bảng giá"],
     ["/admin/bookings", "Đơn đặt sân"],
     ["/admin/calendar", "Lịch tổng"],
+    ["/admin/tasks", "Công việc"],
     ["/admin/staff", "Nhân viên"],
     ["/admin/customers", "Khách hàng"],
   ])("%s → mục đang mở %s", (pathname, label) => {
@@ -46,6 +48,6 @@ describe("menu quản trị", () => {
     expect(isNavItemActive("/admin/venues", "/admin")).toBe(false);
     expect(isNavItemActive("/admin/venuesx", "/admin/venues")).toBe(false);
     expect(isNavItemActive("/admin/pricingx", "/admin/pricing")).toBe(false);
-    expect(activeNavItem("/admin/tasks")).toBeUndefined();
+    expect(isNavItemActive("/admin/tasksx", "/admin/tasks")).toBe(false);
   });
 });

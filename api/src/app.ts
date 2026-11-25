@@ -25,6 +25,7 @@ import { meRouter } from "./modules/me/me.routes";
 import { adminCustomerRouter, adminStaffRouter } from "./modules/people/people.routes";
 import { recurringRouter } from "./modules/recurring/recurring.routes";
 import { withStaffIpLimit } from "./modules/staff/staff.rateLimit";
+import { adminTaskRouter, staffTaskRouter } from "./modules/tasks/tasks.routes";
 import { staffRouter } from "./modules/staff/staff.routes";
 import { adminVenueRouter } from "./modules/venues/venue.routes";
 
@@ -61,6 +62,10 @@ app.use("/api/recurring-bookings", recurringRouter);
 // Tài khoản của người đang đăng nhập (my-account): đơn của tôi, huỷ đơn, hồ sơ, đổi mật khẩu.
 // Router tự chặn bằng requireAuth và đặt Cache-Control: no-store.
 app.use("/api/me", meRouter);
+// Việc của tôi (tasks, chỉ STAFF) gắn TRƯỚC staffRouter: staffRouter chạy requireAuth +
+// requireRole(STAFF, ADMIN) cho mọi đường dẫn con của /api/staff – gắn sau thì requireAuth chạy hai
+// lần và Quản lý lọt qua tầng đầu (design tasks 2.1). Tự hưởng trần IP riêng withStaffIpLimit.
+app.use("/api/staff/tasks", staffTaskRouter);
 // Lịch sân hôm nay và check-in (staff-schedule): STAFF và ADMIN; router tự chặn và no-store,
 // cụm được gán kiểm ở service (ADR-0011)
 app.use("/api/staff", staffRouter);
@@ -79,13 +84,15 @@ app.use("/api/admin/calendar", adminCalendarRouter);
 // Quản lý demo và có bộ đếm ghi chung 30 / 15 phút / tài khoản. Không phải /api/staff (lịch nhân viên).
 app.use("/api/admin/staff", adminStaffRouter);
 app.use("/api/admin/customers", adminCustomerRouter);
+// Bảng công việc Kanban (tasks): chỉ ADMIN, no-store; mọi lệnh ghi xếp hàng ở khoá task_boards
+// (ADR-0013), bộ đếm ghi 120 / 15 phút / tài khoản chung với /api/staff/tasks
+app.use("/api/admin/tasks", adminTaskRouter);
 // Tra cứu công khai (venue-browse): chỉ GET, không cần đăng nhập. Tiền tố khác /api/admin/*.
 app.use("/api/sports", publicSportRouter);
 app.use("/api/venues", publicVenueRouter);
 // Ngữ cảnh trang đặt sân (booking 2.5): công khai, chỉ GET
 app.use("/api/courts", publicCourtRouter);
 app.use("/api/sitemap", sitemapRouter);
-// Tuần 5: app.use("/api/tasks", taskRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

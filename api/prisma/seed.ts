@@ -2,7 +2,7 @@
 // Chạy lại nhiều lần vẫn an toàn (upsert theo khoá duy nhất, không tạo trùng).
 import bcrypt from "bcryptjs";
 import { Prisma } from "../src/generated/prisma/client";
-import { BookingStatus, CancelActor, TaskStatus } from "../src/generated/prisma/enums";
+import { BookingStatus, CancelActor } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { SEED_ACCOUNT_EMAILS } from "../src/lib/seedAccounts";
@@ -30,6 +30,7 @@ import {
   todaySlotProblem,
 } from "./seedBookings";
 import { seedPolicy } from "./seedPolicy";
+import { taskSeedRows } from "./seedTasks";
 import { SEED_USERS, unlistedSeedEmails } from "./seedUsers";
 import { assertFullCoverage, type PriceTable, priceRulesFor, withPriceGap } from "./seedPrices";
 
@@ -296,10 +297,25 @@ async function seedKhach2Bookings(
 ) {
   const now = new Date();
   const todayStartUtc = vietnamDayStartUtc(vietnamDateString(now));
-  await prisma.booking.deleteMany({ where: { userId, recurringId: { not: null } } });
+  // Việc mẫu (do tài khoản seed tạo) đã bị xoá ở bước 1b. Đơn còn được việc của Quản lý THẬT gắn →
+  // GIỮ đơn (không xoá, không để khoá ngoại SET NULL làm việc mất gắn kèm âm thầm) và in cảnh báo
+  // (tasks Q-QA-09). Chuỗi vẫn xoá: recurring_id của đơn được giữ về NULL (ON DELETE SET NULL).
+  const kept = await prisma.booking.count({ where: { userId, tasks: { some: {} } } });
+  if (kept > 0) {
+    console.log(
+      `Cảnh báo: giữ ${kept} đơn mẫu của khach2 đang được công việc của Quản lý khác gắn (không làm mới)`,
+    );
+  }
+  await prisma.booking.deleteMany({
+    where: { userId, recurringId: { not: null }, tasks: { none: {} } },
+  });
   await prisma.recurringBooking.deleteMany({ where: { userId } });
   await prisma.booking.deleteMany({
-    where: { userId, OR: [{ endAt: { gt: now } }, { startAt: { gte: todayStartUtc } }] },
+    where: {
+      userId,
+      tasks: { none: {} },
+      OR: [{ endAt: { gt: now } }, { startAt: { gte: todayStartUtc } }],
+    },
   });
 
   // Trước đơn "hôm nay" của venue-browse (planTodayBooking): đơn đó kiểm trùng với các đơn này
@@ -645,6 +661,12 @@ async function main() {
     throw new Error("Không tạo được đủ 6 tài khoản demo");
   }
 
+  // 1b. Công việc (tasks 6.1, Q-QA-09): xoá MỌI việc do tài khoản seed tạo (gồm việc người xem demo
+  // tạo bằng admin@) TRƯỚC khi làm mới đơn mẫu – đơn mẫu không còn việc mẫu gắn nên làm mới được.
+  // Việc của Quản lý thật giữ nguyên. Dòng khoá task_boards (migration đã chèn) upsert cho chắc.
+  await prisma.task.deleteMany({ where: { createdById: { in: accounts.map((a) => a.id) } } });
+  await prisma.taskBoard.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+
   // 2. Môn thể thao
   const sportNames = ["Bóng đá mini", "Pickleball", "Cầu lông"] as const;
   const sports = Object.fromEntries(
@@ -885,35 +907,34 @@ async function main() {
   // email này khi còn là khách rồi đặt sân, seed đổi về STAFF nhưng đơn vẫn chiếm giờ (review L-4)
   await deleteStrayBookings(staff2.id);
 
-  // 5. Công việc mẫu trên bảng Kanban
-  const existingTasks = await prisma.task.count({ where: { createdById: admin.id } });
-  if (existingTasks === 0) {
-    await prisma.task.createMany({
-      data: [
-        {
-          title: "Thay lưới Sân bóng 2",
-          status: TaskStatus.NEW,
-          position: 0,
-          createdById: admin.id,
-        },
-        {
-          title: "Dọn Sân 1 sau ca tối",
-          status: TaskStatus.ASSIGNED,
-          position: 0,
-          createdById: admin.id,
-          assigneeId: staff.id,
-          courtId: courtIds["clb-pickleball-sao-mai/Sân 1"],
-        },
-        {
-          title: "Kiểm tra đèn sân cầu lông",
-          status: TaskStatus.DONE,
-          position: 0,
-          createdById: admin.id,
-          assigneeId: staff.id,
-        },
-      ],
-    });
-  }
+  // 5. Công việc mẫu trên bảng Kanban (tasks 6.1): 11 việc theo bảng design do admin@ tạo, giờ
+  // theo lúc chạy seed.
+  // Seed chạy một mình (không có lệnh ghi việc nào song song) nên ghi thẳng, không khoá task_boards.
+  const now = new Date();
+  const khach2Upcoming = await prisma.booking.findFirst({
+    where: { userId: khach2.id, status: { not: BookingStatus.CANCELLED }, startAt: { gt: now } },
+    orderBy: [{ startAt: "asc" }, { id: "asc" }],
+    select: { id: true },
+  });
+  if (!khach2Upcoming) console.log("Bỏ gắn đơn cho việc mẫu: khach2 không có đơn sắp tới");
+  const courtOf = (key: string) => {
+    const id = courtIds[key];
+    if (id === undefined) throw new Error(`Seed: thiếu sân ${key}`);
+    return id;
+  };
+  await prisma.task.createMany({
+    data: taskSeedRows(now, {
+      adminId: admin.id,
+      staffId: staff.id,
+      staff2Id: staff2.id,
+      anhDuongFootball2: courtOf("san-the-thao-anh-duong/Sân bóng 2"),
+      saoMai1: courtOf("clb-pickleball-sao-mai/Sân 1"),
+      saoMai2: courtOf("clb-pickleball-sao-mai/Sân 2"),
+      binhMinh1: courtOf("nha-thi-dau-binh-minh/Sân cầu lông 1"),
+      binhMinh2: courtOf("nha-thi-dau-binh-minh/Sân cầu lông 2"),
+      khach2BookingId: khach2Upcoming?.id ?? null,
+    }),
+  });
 
   console.log("Đã seed dữ liệu mẫu.");
   console.log(
@@ -921,7 +942,7 @@ async function main() {
       ? `Tài khoản demo (mật khẩu chung: ${DEMO_PASSWORD}):`
       : "Tài khoản demo (mật khẩu: xem README, mục Tài khoản thử):",
   );
-  console.log("  admin@demo.local    – Quản lý");
+  console.log("  admin@demo.local    – Quản lý (11 công việc mẫu trên /admin/tasks)");
   console.log(
     "  staff@demo.local    – Nhân viên (Ánh Dương, Sao Mai, Đêm Xanh; lịch hôm nay theo giờ chạy seed)",
   );
