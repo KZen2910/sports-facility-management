@@ -421,6 +421,34 @@ Frame cần vẽ (page `tasks`):
 8. **375 – sheet tạo / sửa toàn màn hình**, **menu "⋯" / Chuyển sang…**, **Sheet bộ lọc**.
 9. **375 – rỗng / lỗi / skeleton.**
 
+### 4.6 Kết quả frontend và chỗ khác thiết kế (2026-11-25)
+
+Code: `web/src/features/tasks/` (+ `lib/validation/tasks.ts`), trang `web/src/app/admin/tasks/page.tsx`, `web/src/app/staff/tasks/page.tsx`; menu quản trị bỏ "Sắp có" ở "Công việc".
+
+| # | Design / Figma | Đã làm | Lý do |
+| --- | --- | --- | --- |
+| F-1 | 4.2: Space / Enter trên thẻ nhấc thẻ; ui-design: "Chạm / Enter → sheet sửa" (mâu thuẫn) | Thẻ (`article`, tabIndex 0) là điểm kích hoạt kéo: Space / Enter nhấc. **Tiêu đề là nút riêng** để mở sheet (Enter trên tiêu đề, bấm / chạm thẻ). Thẻ không nhận `role="button"` / `aria-pressed` của dnd-kit | Giữ đúng AC-04.5 và câu hướng dẫn; tránh lỗi axe `nested-interactive` (nút trong nút) |
+| F-2 | 4.1: Hạn = ô ngày `dd/MM/yyyy` (Figma: ô ngày có icon lịch) + giờ | Ô **chọn ngày** (Select) liệt kê hôm nay … hôm nay + 90 theo giờ máy chủ, nhãn `dd/MM/yyyy`, mục đầu "Không có hạn"; ô Giờ 96 mốc bước 15 phút; "Bỏ hạn" trên hàng nhãn | `<input type="date">` hiện theo ngôn ngữ máy (không bảo đảm `dd/MM/yyyy`, giờ VN); khoảng chọn đúng luật 90 ngày |
+| F-3 | 4.1: chỉ chặn rời bằng `use-unsaved-changes-guard` | Thêm hộp "Bỏ thay đổi chưa lưu?" khi đóng sheet (Huỷ, ×, Esc, bấm ngoài) lúc có thay đổi; tải lại / đóng tab vẫn dùng hộp của trình duyệt | TC-178 "đóng sheet → hỏi xác nhận" |
+| F-4 | 4.1: gửi `dirtyFields` của RHF | So nội dung đã chuẩn hoá của form với nội dung đang lưu (`contentOf` → `toUpdateBody`); gắn kèm đổi → gửi một trong `courtId` / `bookingId` (trường kia coi là null); không đổi gì → đóng sheet, không gửi | Gõ rồi xoá lại về giá trị cũ không bị coi là đổi; cùng kết quả Q-QA-03 |
+| F-5 | 2.14: lỗi khác hiện trong sheet | 422 `TASK_COURT_*` → dưới ô Sân, `TASK_BOOKING_*` → dưới ô Mã đơn, `TASK_ASSIGNEE_INVALID` → dưới ô Người làm; 400 `details` → đúng ô (`dueAt` → ô Ngày); còn lại khối báo trong sheet | Người dùng thấy ngay ô cần sửa |
+| F-6 | 2.14 503 "câu chung"; AC-04.7 | Mọi lỗi tạm thời khi ghi (mạng, 500, 502, 503, mã lạ) → "Không lưu được thay đổi, vui lòng thử lại" | Một câu cho người dùng |
+| F-7 | Câu đọc màn hình `onDragOver` | Khi vừa nhấc, dnd-kit báo "đang ở trên chính nó" → bỏ qua (không đè câu "Đã nhấc…"). Vị trí trong câu lấy đúng kết quả `onDragOver` vừa tính (`drag-tracker.ts`) | Trình đọc màn hình đọc đủ "Đã nhấc …" |
+| F-8 | Figma `cong-viec/dang-keo`: DragOverlay nghiêng −2° | Nghiêng phần tử con; khung ngoài DragOverlay không xoay | dnd-kit đo khung ngoài làm khung va chạm: xoay làm khung lệch 2px → mũi tên phải nhận nhầm chính cột hiện tại (lỗi tìm thấy khi thử trên Chrome) |
+| F-9 | Thả sang cột khác | Chèn trước / sau thẻ dưới con trỏ tuỳ thẻ kéo ở nửa trên / dưới (như ví dụ multiple containers của dnd-kit); cùng cột do SortableContext vẽ, chốt khi thả | Thả đúng chỗ nhìn thấy |
+| F-10 | 4.2 Polling 60 s | Tạm dừng thêm khi sheet bộ lọc (điện thoại), hộp chọn người / về Mới / xoá mở | "hộp thoại mở" theo BR-13 |
+| F-11 | Figma 1280 không có cột menu quản trị | Trang nằm trong khung quản trị có sẵn (menu trái 240px) → 4 cột hẹp hơn Figma (~232px) | Khung chung của mọi trang /admin |
+| F-12 | Figma h1 36px Bold | `text-3xl` (30px) điện thoại, `lg:text-4xl` (36px) máy tính | 36px tràn hàng nút trên 375 |
+| F-13 | Thẻ: tiêu đề cột `h3` (ui-design) | Tiêu đề cột `h2`, tiêu đề thẻ `h3` | Đúng thứ tự heading sau `h1` (axe heading-order) |
+| F-14 | Menu "⋯" sau "Chuyển sang…" | Khi đóng menu, focus trả về nút "⋯" của thẻ (tìm lại theo id vì thẻ có thể đã sang cột khác); sau khi thả bằng bàn phím focus ở lại thẻ | TC-169 |
+| F-15 | 4.3 nhân viên | Nhóm Xong đặt tiêu đề "Xong (7 ngày)"; thành công có toast ngắn ("Đã chuyển sang Đang làm"…) | Rõ phạm vi 7 ngày |
+
+**Kiểm thử:** `npm run lint` sạch, `npm run typecheck` sạch, `npm test` 112 file / 1.904 test pass (riêng tasks: 13 file, gồm parity TC-156 chạy với api/ đã cài), `npm run build` pass. Thử thật bằng Chrome (playwright-core + axe-core 4.10, WCAG 2.1 AA + best-practice) trên `next start` + API riêng: 1280 và 375 (touch) – axe **0 lỗi critical / serious** ở mọi màn: bảng có dữ liệu, rỗng, lỗi, skeleton, menu "⋯", hộp chọn người làm, sheet sửa có lỗi, hộp xoá, sheet bộ lọc, sheet tạo có lỗi, `/staff/tasks` có dữ liệu / rỗng / lỗi / skeleton (chỉ còn `region` mức moderate khi menu mở – nội dung portal của Radix). Kéo chuột sang Đang làm vị trí 2 (tải lại vẫn đúng), thả vào giữa Xong → lên đầu, thả lại chỗ cũ → 0 request, bàn phím Space → → → Space (câu đọc tiếng Việt, focus giữ trên thẻ), Esc huỷ, nhấn giữ 0,4 s rồi kéo tới mép phải trên 375 (tự cuộn sang cột kế, lưu được), vuốt ngang bắt đầu trên thẻ → cuộn, không nhấc; chạm nhanh → mở sheet; 375 không tràn ngang; sheet 375 toàn màn hình `side="bottom"`, 1280 `side="right"`; nút "⋯" / tab / nút nhân viên 44px; lỗi 500 khi kéo → thẻ về chỗ + toast; lọc trên URL, `?due=abc` → bỏ qua; Quản lý mở `/staff/tasks` → khung "Quản lý không được giao việc", nhân viên mở `/admin/tasks` → "Không có quyền"; `robots noindex`. Hai lỗi tìm thấy khi thử và đã sửa: chữ `sr-only` (absolute) trong vùng cuộn ngang kéo rộng trang 375 lên 1.083px; mũi tên phải không sang cột (F-8).
+
+**Figma:** đọc `cong-viec/desktop` (get_design_context), chụp `cong-viec/mobile`, `cong-viec/sheet-sua/desktop`, `cong-viec/menu/mobile`. Frame còn lại (đang kéo, hộp chọn người, về Mới, xoá, bộ lọc mobile, rỗng / lỗi / tải, sheet mobile, menu Xong) dựng theo ui-design.md, **chưa đối chiếu trực tiếp** – để TC-187 / TC-188.
+
+**Chưa thử được tự động:** TC-172 (hai cửa sổ đồng thời), TC-173 đủ các mã (đã thử 500; còn lại có test jsdom TC-152), TC-175 (múi giờ trình duyệt New York – có test hàm thuần), TC-176 (demo bật `DEMO_READONLY_EMAILS`), TC-177 trên trình duyệt (có test jsdom), Lighthouse Accessibility, trình đọc màn hình thật (NVDA / VoiceOver), điện thoại thật.
+
 ## 5. Rủi ro và cách xử lý
 
 | Rủi ro | Cách xử lý |
@@ -460,15 +488,15 @@ Frame cần vẽ (page `tasks`):
 - [x] BE-15 Seed (mục 6.1) + Postman (thư mục "Công việc – Quản lý", "Công việc – Nhân viên", 9 request + ví dụ 409 / 422) + `docs/api/README.md` (limiter 120, việc mẫu).
 
 ### Frontend
-- [ ] FE-1 `@dnd-kit/utilities@3.2.2` vào `package.json`; `types.ts`, `api.ts`, `errors.ts` (+ test), `search-params.ts` (+ test).
-- [ ] FE-2 `lib/validation/tasks.ts` + test parity với `tasks.schema.ts`.
-- [ ] FE-3 Hàm thuần `board-order.ts`, `due.ts` (biên `now ≤ dueAt ≤ now + 2 giờ`, Xong không nhãn `[Q-QA-08]`), `announcements.ts` + test.
-- [ ] FE-4 Trang `/admin/tasks`: khung, thanh công cụ, bộ lọc trên URL, cột + tab điện thoại, skeleton / rỗng / lỗi / có dữ liệu.
-- [ ] FE-5 `TaskCard` + nhãn + menu "⋯" (Chuyển sang… / Lên trên / Xuống dưới / Sửa / Xoá).
-- [ ] FE-6 Kéo thả dnd-kit: sensors, overlay, luật thả (chọn người / xác nhận về Mới / Xong / đang lọc), lạc quan + hoàn tác, tạm dừng polling; test bàn phím (Space, mũi tên, Space) bằng Testing Library.
-- [ ] FE-7 `TaskSheet` tạo / sửa / xoá (gắn sân / đơn, hạn bước 15 phút, người làm theo cụm), chỉ gửi trường đã đổi `[Q-QA-03]`, lỗi theo trường, câu demo khi 403 `[Q-QA-10]`, chặn rời khi chưa lưu.
-- [ ] FE-8 `/staff/tasks` (nhóm, nút, hoàn tác, 4 trạng thái, polling, khung AC-05.7 cho Quản lý) + test.
-- [ ] FE-9 Kiểm 375 px, Lighthouse Accessibility trang `/admin/tasks` (không tính SEO), `npm run lint`, `typecheck`, `test`, `build`.
+- [x] FE-1 `@dnd-kit/utilities@3.2.2` vào `package.json`; `types.ts`, `api.ts`, `errors.ts` (+ test), `search-params.ts` (+ test).
+- [x] FE-2 `lib/validation/tasks.ts` + test parity với `tasks.schema.ts`.
+- [x] FE-3 Hàm thuần `board-order.ts`, `due.ts` (biên `now ≤ dueAt ≤ now + 2 giờ`, Xong không nhãn `[Q-QA-08]`), `announcements.ts` + test.
+- [x] FE-4 Trang `/admin/tasks`: khung, thanh công cụ, bộ lọc trên URL, cột + tab điện thoại, skeleton / rỗng / lỗi / có dữ liệu.
+- [x] FE-5 `TaskCard` + nhãn + menu "⋯" (Chuyển sang… / Lên trên / Xuống dưới / Sửa / Xoá).
+- [x] FE-6 Kéo thả dnd-kit: sensors, overlay, luật thả (chọn người / xác nhận về Mới / Xong / đang lọc), lạc quan + hoàn tác, tạm dừng polling; test bàn phím (Space, mũi tên, Space) bằng Testing Library.
+- [x] FE-7 `TaskSheet` tạo / sửa / xoá (gắn sân / đơn, hạn bước 15 phút, người làm theo cụm), chỉ gửi trường đã đổi `[Q-QA-03]`, lỗi theo trường, câu demo khi 403 `[Q-QA-10]`, chặn rời khi chưa lưu.
+- [x] FE-8 `/staff/tasks` (nhóm, nút, hoàn tác, 4 trạng thái, polling, khung AC-05.7 cho Quản lý) + test.
+- [x] FE-9 Kiểm 375 px, Lighthouse Accessibility trang `/admin/tasks` (không tính SEO), `npm run lint`, `typecheck`, `test`, `build`. (Lighthouse chưa chạy – thay bằng axe trên Chrome, xem 4.6)
 
 ### 6.1 Seed (BR-16)
 
