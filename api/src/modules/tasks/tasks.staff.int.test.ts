@@ -102,12 +102,24 @@ describe("tasks TC-074..TC-076, TC-082: GET /api/staff/tasks", () => {
     const res = await MY(w.NV1.cookie);
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe("no-store");
-    expect(Object.keys(res.body.data)).toEqual([ASSIGNED, IN_PROGRESS, DONE]);
+    expect(Object.keys(res.body.data)).toEqual([
+      ASSIGNED,
+      IN_PROGRESS,
+      DONE,
+      "doneTotal",
+      "doneLimit",
+    ]);
+    expect(res.body.data.doneTotal).toBe(3);
+    expect(res.body.data.doneLimit).toBe(50);
     expect(res.body.meta).toEqual({ serverTime: N0.toISOString() });
     expect(ids(res.body.data.ASSIGNED)).toEqual([g1.id, g2.id]);
     expect(ids(res.body.data.IN_PROGRESS)).toEqual([l1.id]);
     expect(ids(res.body.data.DONE)).toEqual([x1.id, x2.id, x3.id]);
-    for (const item of [...res.body.data.ASSIGNED, ...res.body.data.IN_PROGRESS]) {
+    for (const item of [
+      ...res.body.data.ASSIGNED,
+      ...res.body.data.IN_PROGRESS,
+      ...res.body.data.DONE,
+    ]) {
       expect(Object.keys(item).sort()).toEqual(TASK_VIEW_KEYS);
     }
     const json = JSON.stringify(res.body);
@@ -155,7 +167,48 @@ describe("tasks TC-074..TC-076, TC-082: GET /api/staff/tasks", () => {
     const fresh = await mkUser(Role.STAFF, "Nhân viên mới");
     const res = await MY(fresh.cookie);
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ ASSIGNED: [], IN_PROGRESS: [], DONE: [] });
+    expect(res.body.data).toEqual({
+      ASSIGNED: [],
+      IN_PROGRESS: [],
+      DONE: [],
+      doneTotal: 0,
+      doneLimit: 50,
+    });
+  });
+
+  it("tasks TC-190: cột Xong tối đa 50 việc mới xong nhất trong 7 ngày, doneTotal đếm đủ (M-1)", async () => {
+    // 60 việc Xong trong 7 ngày (mỗi việc cách nhau 1 phút) + 5 việc Xong quá 7 ngày + 2 việc mở
+    const rows = Array.from({ length: 60 }, (_, i) => ({
+      title: `Xong ${i}`,
+      status: DONE,
+      assigneeId: nv1(),
+      createdById: by(),
+      position: 0,
+      version: 0,
+      completedAt: plus(N0, -(i + 1) * 60_000),
+    }));
+    const old = Array.from({ length: 5 }, (_, i) => ({
+      title: `Xong cũ ${i}`,
+      status: DONE,
+      assigneeId: nv1(),
+      createdById: by(),
+      position: 0,
+      version: 0,
+      completedAt: plus(N0, -8 * DAY - i * 60_000),
+    }));
+    await mkTasks([...rows, ...old]);
+    const g = await mkTask({ createdById: by(), assigneeId: nv1() });
+    const l = await mkTask({ createdById: by(), assigneeId: nv1(), status: IN_PROGRESS });
+    const res = await MY(w.NV1.cookie);
+    expect(res.status).toBe(200);
+    expect(ids(res.body.data.ASSIGNED)).toEqual([g.id]);
+    expect(ids(res.body.data.IN_PROGRESS)).toEqual([l.id]);
+    const done = res.body.data.DONE as Array<{ title: string; completedAt: string }>;
+    expect(done).toHaveLength(50);
+    // Mới xong trước: Xong 0 … Xong 49; Xong 50..59 và việc quá 7 ngày không có
+    expect(done.map((t) => t.title)).toEqual(Array.from({ length: 50 }, (_, i) => `Xong ${i}`));
+    expect(res.body.data.doneTotal).toBe(60);
+    expect(res.body.data.doneLimit).toBe(50);
   });
 });
 

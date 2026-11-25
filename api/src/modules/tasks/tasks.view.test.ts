@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BookingStatus, TaskStatus } from "../../generated/prisma/enums";
-import { type TaskRow, toAssigneeItem, toTaskView } from "./tasks.view";
+import {
+  type TaskRow,
+  hidesDescriptionOf,
+  toAssigneeItem,
+  toBoardTaskView,
+  toTaskView,
+} from "./tasks.view";
 
 const at = new Date("2026-11-24T10:00:00.000Z");
 const venue = { id: 2, name: "CLB Pickleball Sao Mai", isActive: true };
@@ -34,6 +40,7 @@ describe("tasks TC-002: toTaskView (design 2.3)", () => {
         "createdAt",
         "createdBy",
         "description",
+        "descriptionHidden",
         "dueAt",
         "id",
         "status",
@@ -46,6 +53,7 @@ describe("tasks TC-002: toTaskView (design 2.3)", () => {
       id: 7,
       title: "Thay lưới sân 2",
       description: "Lưới rách góc trái\nMang lưới dự phòng",
+      descriptionHidden: false,
       status: "ASSIGNED",
       version: 3,
       dueAt: "2026-11-24T10:00:00.000Z",
@@ -97,6 +105,30 @@ describe("tasks TC-002: toTaskView (design 2.3)", () => {
       row({ assignee: { id: 5, name: "B", isActive: false, email: "x@y" } as TaskRow["assignee"] }),
     );
     expect(inactive.assignee).toEqual({ id: 5, name: "B", isActive: false });
+  });
+});
+
+describe("tasks TC-192, TC-194: mô tả theo người xem (M-3), thẻ bảng không mô tả (L-5)", () => {
+  const demo = { isDemo: true, seedUserIds: new Set([1]) };
+  const desc = row().description;
+
+  it("người xem demo: việc không do seed tạo → description null, descriptionHidden true", () => {
+    expect(hidesDescriptionOf(demo, 1)).toBe(false);
+    expect(hidesDescriptionOf(demo, 2)).toBe(true);
+    expect(hidesDescriptionOf({ isDemo: false, seedUserIds: new Set() }, 2)).toBe(false);
+    const real = toTaskView(row({ createdBy: { id: 2, name: "Quản lý thật" } }), demo);
+    expect(real).toMatchObject({ description: null, descriptionHidden: true });
+    expect(JSON.stringify(real)).not.toContain("Mang");
+    expect(toTaskView(row(), demo)).toMatchObject({ description: desc, descriptionHidden: false });
+    // Mặc định (không truyền người xem) = không phải demo
+    expect(toTaskView(row({ createdBy: { id: 2, name: "X" } })).descriptionHidden).toBe(false);
+  });
+
+  it("toBoardTaskView: không có description / descriptionHidden kể cả khi row lỡ có", () => {
+    const v = toBoardTaskView(row());
+    expect(v).not.toHaveProperty("description");
+    expect(v).not.toHaveProperty("descriptionHidden");
+    expect(JSON.stringify(v)).not.toContain("Mang");
   });
 });
 

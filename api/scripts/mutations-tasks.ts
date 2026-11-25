@@ -156,8 +156,8 @@ export const MUTATIONS: Mutation[] = [
     replace: [
       {
         file: t("rules.ts"),
-        from: "} else if (attachmentChanged && current.assigneeId !== null) {",
-        to: "} else if (false && attachmentChanged && current.assigneeId !== null) {",
+        from: "} else if (attachment !== null && current.assigneeId !== null) {",
+        to: "} else if (false && attachment !== null && current.assigneeId !== null) {",
       },
     ],
     tests: [t("rules.test.ts"), t("update.int.test.ts")],

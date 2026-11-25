@@ -18,6 +18,8 @@ import {
 //   status = NEW ⇔ assigneeId = null;  status = DONE ⇔ completedAt ≠ null.
 
 export const OPEN_LIMIT = 500;
+// Chế độ demo: việc chưa Xong do tài khoản seed tạo (review bảo mật M-2)
+export const DEMO_OPEN_LIMIT = 50;
 export const DUE_MAX_DAYS = 90;
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -191,14 +193,30 @@ export const planUpdate = (current: TaskState, input: UpdateInput, now: Date): U
     moveToTop = true;
     leavesDone = current.status === TaskStatus.DONE;
     if (next !== null) assigneeCheck = { assigneeId: next, venueOf };
-  } else if (attachmentChanged && current.assigneeId !== null) {
-    // Đổi gắn kèm mà giữ người làm → kiểm lại người làm với cụm mới (TL-6). A → A / không gửi người
-    // làm và không đổi gắn kèm → KHÔNG kiểm lại (Q-QA-03).
+  } else if (attachment !== null && current.assigneeId !== null) {
+    // Đổi sang gắn kèm MỚI mà giữ người làm → kiểm lại người làm với cụm mới (TL-6). A → A / không
+    // gửi người làm và không đổi gắn kèm → KHÔNG kiểm lại (Q-QA-03). Bỏ gắn kèm (sân / đơn → null)
+    // không thêm ràng buộc cụm nào → KHÔNG kiểm người làm (gợi ý review 2: người làm vừa ngừng hoạt
+    // động vẫn bỏ gắn được).
     assigneeCheck = { assigneeId: current.assigneeId, venueOf };
   }
 
   return { data, moveToTop, leavesDone, attachment, assigneeCheck };
 };
+
+// PATCH không có thay đổi thật (gợi ý review 3): mọi trường trong kế hoạch đều bằng giá trị đang lưu
+// (vd gửi lại đúng tiêu đề / mô tả / hạn cũ) → service không ghi, không tăng version, trả việc hiện
+// tại. planUpdate đã bỏ gắn kèm / người làm không đổi khỏi `data`; ở đây so nốt tiêu đề, mô tả, hạn.
+const sameValue = (a: unknown, b: unknown): boolean =>
+  a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b;
+
+export const isNoopUpdate = (
+  current: TaskState & { title: string; description: string | null },
+  data: TaskData,
+): boolean =>
+  (Object.keys(data) as Array<keyof TaskData>).every(
+    (k) => data[k] === undefined || sameValue(data[k], current[k]),
+  );
 
 // ----- Kéo thả (2.8) -----
 export type MoveInput = {

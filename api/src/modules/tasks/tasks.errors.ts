@@ -19,6 +19,7 @@ export const TASK_MESSAGES = {
   bookingNotFound: "Không tìm thấy đơn đặt sân",
   bookingCancelled: "Đơn đã bị huỷ, không gắn được",
   limitReached: "Đã đạt giới hạn 500 công việc chưa xong",
+  demoLimitReached: "Bản demo đã đạt giới hạn 50 công việc chưa xong",
   transitionInvalid: "Không thể chuyển công việc sang trạng thái này",
   // 400 phụ thuộc dữ liệu / đầu service
   dueInPast: "Hạn phải sau thời điểm hiện tại",
@@ -44,6 +45,10 @@ export const bookingNotFound = () =>
 export const bookingCancelled = () =>
   unprocessable("TASK_BOOKING_CANCELLED", TASK_MESSAGES.bookingCancelled);
 export const limitReached = () => unprocessable("TASK_LIMIT_REACHED", TASK_MESSAGES.limitReached);
+// Cùng mã với giới hạn 500 (M-2): bản chất là "hết chỗ", không phải "không có quyền" – nhân viên
+// Hoàn tác cũng có thể gặp và web nhân viên đã có câu chung cho mã này
+export const demoLimitReached = () =>
+  unprocessable("TASK_LIMIT_REACHED", TASK_MESSAGES.demoLimitReached);
 export const transitionInvalid = () =>
   unprocessable("TASK_TRANSITION_INVALID", TASK_MESSAGES.transitionInvalid);
 

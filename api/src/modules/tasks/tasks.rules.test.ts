@@ -8,6 +8,7 @@ import {
   classifyTaskWrite,
   demoTaskViolation,
   invariantHolds,
+  isNoopUpdate,
   planCreate,
   planMove,
   planTransition,
@@ -157,7 +158,7 @@ describe("tasks TC-030..TC-037, TC-042: planUpdate (bảng 2.7)", () => {
     expect(p.data).toEqual({ title: "Abc" });
   });
 
-  it("đổi gắn kèm giữ người làm → kiểm lại với cụm mới (TL-6); bỏ gắn → vẫn kiểm (đang hoạt động)", () => {
+  it("đổi gắn kèm giữ người làm → kiểm lại với cụm mới (TL-6); bỏ gắn → KHÔNG kiểm (gợi ý review 2)", () => {
     const p = planUpdate(task(), { courtId: 8 }, N0);
     expect(p.data).toEqual({ courtId: 8, bookingId: null });
     expect(p.attachment).toEqual({ courtId: 8, bookingId: null });
@@ -165,7 +166,10 @@ describe("tasks TC-030..TC-037, TC-042: planUpdate (bảng 2.7)", () => {
     const clear = planUpdate(task(), { courtId: null }, N0);
     expect(clear.attachment).toBeNull();
     expect(clear.data).toEqual({ courtId: null, bookingId: null });
-    expect(clear.assigneeCheck).toEqual({ assigneeId: 5, venueOf: "new" });
+    expect(clear.assigneeCheck).toBeNull();
+    // Bỏ gắn kèm cùng lúc đổi người → vẫn kiểm người MỚI (không ràng buộc cụm)
+    const clearAndAssign = planUpdate(task(), { courtId: null, assigneeId: 6 }, N0);
+    expect(clearAndAssign.assigneeCheck).toEqual({ assigneeId: 6, venueOf: "new" });
     // Gửi một trong hai → thay cả gắn kèm
     const toBooking = planUpdate(task(), { bookingId: 20 }, N0);
     expect(toBooking.data).toEqual({ courtId: null, bookingId: 20 });
@@ -375,5 +379,28 @@ describe("tasks TC-059: bất biến qua chuỗi thao tác ngẫu nhiên", () =>
       for (const t of tasks) expect(invariantHolds(t)).toBe(true);
     }
     expect(applied).toBeGreaterThan(300);
+  });
+});
+
+describe("tasks TC-196: isNoopUpdate (gợi ý review 3)", () => {
+  const due = new Date("2026-11-24T04:00:00.000Z");
+  const cur = { ...task({ dueAt: due }), title: "Thay lưới", description: "A\nB" };
+  it("mọi trường bằng giá trị đang lưu → true (ngày so theo thời điểm)", () => {
+    expect(isNoopUpdate(cur, {})).toBe(true);
+    expect(
+      isNoopUpdate(cur, { title: "Thay lưới", description: "A\nB", dueAt: new Date(due) }),
+    ).toBe(true);
+    expect(isNoopUpdate(cur, planUpdate(cur, { title: "Thay lưới", courtId: 4 }, N0).data)).toBe(
+      true,
+    );
+    expect(isNoopUpdate(cur, planUpdate(cur, { assigneeId: 5 }, N0).data)).toBe(true);
+  });
+  it("một trường khác → false", () => {
+    expect(isNoopUpdate(cur, { title: "Thay lưới mới" })).toBe(false);
+    expect(isNoopUpdate(cur, { description: null })).toBe(false);
+    expect(isNoopUpdate(cur, { dueAt: null })).toBe(false);
+    expect(isNoopUpdate(cur, { dueAt: new Date(due.getTime() + 900_000) })).toBe(false);
+    expect(isNoopUpdate(cur, planUpdate(cur, { courtId: null }, N0).data)).toBe(false);
+    expect(isNoopUpdate(cur, planUpdate(cur, { assigneeId: null }, N0).data)).toBe(false);
   });
 });

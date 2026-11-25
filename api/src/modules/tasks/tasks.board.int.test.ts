@@ -9,6 +9,7 @@ import {
   HOUR,
   MISSING_ID,
   N0,
+  BOARD_TASK_KEYS,
   TASK_VIEW_KEYS,
   type TasksWorld,
   allIds,
@@ -155,7 +156,8 @@ describe("tasks TC-002: dạng TaskView, không lộ dữ liệu", () => {
     const all = [...res.body.data.columns.NEW, ...res.body.data.columns.ASSIGNED] as Array<
       Record<string, unknown>
     >;
-    for (const item of all) expect(Object.keys(item).sort()).toEqual(TASK_VIEW_KEYS);
+    // Thẻ bảng không có mô tả (L-5)
+    for (const item of all) expect(Object.keys(item).sort()).toEqual(BOARD_TASK_KEYS);
     const find = (id: number) => all.find((t) => t["id"] === id)!;
     expect(find(tc.id)).toMatchObject({
       createdBy: { id: w.QL.user.id, name: "Quản lý QA" },
@@ -458,6 +460,18 @@ describe("tasks TC-012: GET /api/admin/tasks/:id", () => {
     expect(ok.headers["cache-control"]).toBe("no-store");
     expect(Object.keys(ok.body.data).sort()).toEqual(TASK_VIEW_KEYS);
     expect(ok.body.data.id).toBe(t.id);
+    // TC-194 (L-5): mô tả chỉ có ở GET /:id, không có trên bảng
+    const withDesc = await mkTask({ createdById: by(), description: "Dòng 1\nDòng 2" });
+    expect((await DT(w.QL.cookie, withDesc.id)).body.data).toMatchObject({
+      description: "Dòng 1\nDòng 2",
+      descriptionHidden: false,
+    });
+    const card = (await BL(w.QL.cookie)).body.data.columns.NEW.find(
+      (x: { id: number }) => x.id === withDesc.id,
+    );
+    expect(card).toBeDefined();
+    expect(card).not.toHaveProperty("description");
+    await prisma.task.delete({ where: { id: withDesc.id } });
     await prisma.task.delete({ where: { id: t.id } });
     const gone = await DT(w.QL.cookie, t.id);
     const missing = await DT(w.QL.cookie, MISSING_ID);

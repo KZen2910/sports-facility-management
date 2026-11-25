@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { Role, TaskStatus } from "../../generated/prisma/enums";
+import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { prisma } from "../../lib/prisma";
 import { addDaysToDateString, vietnamDateString, vietnamDayStartUtc } from "../../utils/time";
 import { taskNotFound } from "./tasks.errors";
@@ -7,10 +8,13 @@ import { OPEN_LIMIT } from "./tasks.rules";
 import type { AssigneeQuery, BoardQuery } from "./tasks.schema";
 import {
   type AssigneeItem,
+  type BoardTaskView,
   type TaskView,
   assigneeSelect,
+  boardTaskSelect,
   taskSelect,
   toAssigneeItem,
+  toBoardTaskView,
   toTaskView,
 } from "./tasks.view";
 
@@ -20,6 +24,8 @@ import {
 const DAY_MS = 24 * 60 * 60_000;
 export const ASSIGNEE_LIST_MAX = 200;
 export const STAFF_DONE_DAYS = 7;
+// Cột Xong của Việc của tôi: tối đa 50 việc mới xong nhất trong 7 ngày (review bảo mật M-1)
+export const STAFF_DONE_LIMIT = 50;
 
 const OPEN_STATUSES = [TaskStatus.NEW, TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS] as const;
 export const COLUMNS = [...OPEN_STATUSES, TaskStatus.DONE] as const;
@@ -67,7 +73,7 @@ export const boardFilter = (q: BoardQuery, now: Date): Prisma.TaskWhereInput[] =
 
 export type Board = {
   data: {
-    columns: Columns<TaskView[]>;
+    columns: Columns<BoardTaskView[]>;
     counts: Columns<number>;
     openTotal: number;
     openLimit: number;
@@ -76,7 +82,7 @@ export type Board = {
   meta: { serverTime: string };
 };
 
-// GET /api/admin/tasks (2.4): 4 câu chính – (1) 3 cột mở theo (status, position, id); (2) cột Xong
+// GET /api/admin/tasks (2.4): thẻ KHÔNG có mô tả (L-5). 4 câu chính – (1) 3 cột mở theo (status, position, id); (2) cột Xong
 // theo (completed_at DESC, id DESC) LIMIT doneLimit; (3) đếm theo cột có lọc; (4) việc chưa Xong
 // KHÔNG lọc (cảnh báo gần giới hạn 500).
 export const getBoard = async (q: BoardQuery, now = new Date()): Promise<Board> => {
@@ -84,12 +90,12 @@ export const getBoard = async (q: BoardQuery, now = new Date()): Promise<Board> 
   const [open, done, grouped, openTotal] = await Promise.all([
     prisma.task.findMany({
       where: { AND: [...filter, { status: { in: [...OPEN_STATUSES] } }] },
-      select: taskSelect,
+      select: boardTaskSelect,
       orderBy: [{ status: "asc" }, { position: "asc" }, { id: "asc" }],
     }),
     prisma.task.findMany({
       where: { AND: [...filter, { status: TaskStatus.DONE }] },
-      select: taskSelect,
+      select: boardTaskSelect,
       orderBy: [{ completedAt: "desc" }, { id: "desc" }],
       take: q.doneLimit,
     }),
@@ -97,8 +103,8 @@ export const getBoard = async (q: BoardQuery, now = new Date()): Promise<Board> 
     prisma.task.count({ where: { status: { not: TaskStatus.DONE } } }),
   ]);
 
-  const columns = emptyColumns<TaskView[]>(() => []);
-  for (const row of [...open, ...done]) columns[row.status].push(toTaskView(row));
+  const columns = emptyColumns<BoardTaskView[]>(() => []);
+  for (const row of [...open, ...done]) columns[row.status].push(toBoardTaskView(row));
   const counts = emptyColumns(() => 0);
   for (const g of grouped) counts[g.status] = g._count._all;
 
@@ -108,11 +114,12 @@ export const getBoard = async (q: BoardQuery, now = new Date()): Promise<Board> 
   };
 };
 
-// GET /api/admin/tasks/:id
-export const getTask = async (id: number): Promise<TaskView> => {
+// GET /api/admin/tasks/:id – mô tả theo người xem (demo: M-3)
+export const getTask = async (id: number, viewerId: number): Promise<TaskView> => {
+  const viewer = await loadDemoViewer(viewerId);
   const row = await prisma.task.findUnique({ where: { id }, select: taskSelect });
   if (!row) throw taskNotFound();
-  return toTaskView(row);
+  return toTaskView(row, viewer);
 };
 
 // GET /api/admin/tasks/assignees (2.5): Nhân viên ĐANG HOẠT ĐỘNG (+ thuộc cụm), name, id, ≤ 200.
@@ -132,31 +139,53 @@ export const listAssignees = async (q: AssigneeQuery): Promise<AssigneeItem[]> =
 };
 
 export type MyTasks = {
-  data: { ASSIGNED: TaskView[]; IN_PROGRESS: TaskView[]; DONE: TaskView[] };
+  data: {
+    ASSIGNED: TaskView[];
+    IN_PROGRESS: TaskView[];
+    DONE: TaskView[];
+    // Tổng số việc Xong trong 7 ngày (web hiện "còn n việc" khi > DONE.length) và trần cột Xong
+    doneTotal: number;
+    doneLimit: number;
+  };
   meta: { serverTime: string };
 };
 
-// GET /api/staff/tasks (2.12): theo NGƯỜI LÀM (không theo staff_venues – bị gỡ cụm vẫn thấy, Q4);
-// Đã giao / Đang làm theo (position, id); Xong trong 7 ngày (≥ now − 7 ngày), mới xong trước.
+// GET /api/staff/tasks (2.12): theo NGƯỜI LÀM (không theo staff_venues – bị gỡ cụm vẫn thấy, Q4).
+// 3 câu chính: (1) Đã giao / Đang làm theo (position, id); (2) Xong trong 7 ngày (≥ now − 7 ngày)
+// theo (completed_at DESC, id DESC) LIMIT 50 (M-1); (3) đếm Xong trong 7 ngày. Mô tả theo người xem
+// (demo: M-3; loadDemoViewer 0 câu khi tắt demo).
 export const getMyTasks = async (userId: number, now = new Date()): Promise<MyTasks> => {
-  const rows = await prisma.task.findMany({
-    where: {
-      assigneeId: userId,
-      OR: [
-        { status: { in: [TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS] } },
-        {
-          status: TaskStatus.DONE,
-          completedAt: { gte: new Date(now.getTime() - STAFF_DONE_DAYS * DAY_MS) },
-        },
-      ],
-    },
-    select: taskSelect,
-    orderBy: [{ position: "asc" }, { id: "asc" }],
-  });
-  const data: MyTasks["data"] = { ASSIGNED: [], IN_PROGRESS: [], DONE: [] };
-  for (const row of rows) {
-    if (row.status !== TaskStatus.NEW) data[row.status].push(toTaskView(row));
+  const viewer = await loadDemoViewer(userId);
+  const doneWhere: Prisma.TaskWhereInput = {
+    assigneeId: userId,
+    status: TaskStatus.DONE,
+    completedAt: { gte: new Date(now.getTime() - STAFF_DONE_DAYS * DAY_MS) },
+  };
+  const [open, done, doneTotal] = await Promise.all([
+    prisma.task.findMany({
+      where: { assigneeId: userId, status: { in: [TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS] } },
+      select: taskSelect,
+      orderBy: [{ position: "asc" }, { id: "asc" }],
+    }),
+    prisma.task.findMany({
+      where: doneWhere,
+      select: taskSelect,
+      orderBy: [{ completedAt: "desc" }, { id: "desc" }],
+      take: STAFF_DONE_LIMIT,
+    }),
+    prisma.task.count({ where: doneWhere }),
+  ]);
+  const data: MyTasks["data"] = {
+    ASSIGNED: [],
+    IN_PROGRESS: [],
+    DONE: done.map((row) => toTaskView(row, viewer)),
+    doneTotal,
+    doneLimit: STAFF_DONE_LIMIT,
+  };
+  for (const row of open) {
+    if (row.status === TaskStatus.ASSIGNED || row.status === TaskStatus.IN_PROGRESS) {
+      data[row.status].push(toTaskView(row, viewer));
+    }
   }
-  data.DONE.sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? "") || b.id - a.id);
   return { data, meta: { serverTime: now.toISOString() } };
 };

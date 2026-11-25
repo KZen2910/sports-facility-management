@@ -1,5 +1,6 @@
 import { Prisma } from "../../generated/prisma/client";
 import { TaskStatus } from "../../generated/prisma/enums";
+import type { DemoViewer } from "../../lib/demoViewer";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { TASK_MESSAGES, fieldError, taskChanged, taskDemoReadonly } from "./tasks.errors";
 import {
@@ -18,6 +19,7 @@ import {
   type TaskState,
   classifyTaskWrite,
   demoTaskViolation,
+  isNoopUpdate,
   planCreate,
   planMove,
   planTransition,
@@ -42,8 +44,9 @@ const stateSelect = {
   version: true,
 } as const satisfies Prisma.TaskSelect;
 
-const readView = async (tx: Tx, id: number): Promise<TaskView> =>
-  toTaskView(await tx.task.findUniqueOrThrow({ where: { id }, select: taskSelect }));
+// Mô tả theo người xem (demo: M-3)
+const readView = async (tx: Tx, id: number, viewer: DemoViewer): Promise<TaskView> =>
+  toTaskView(await tx.task.findUniqueOrThrow({ where: { id }, select: taskSelect }), viewer);
 
 // Thẻ của một cột (trừ chính thẻ đang chuyển), theo (position, id)
 const columnSlots = (tx: Tx, status: TaskStatus, excludeId?: number): Promise<Slot[]> =>
@@ -76,19 +79,20 @@ const placeIn = async (
   return placement.position;
 };
 
-// Kiểm theo thứ tự cố định (mọi đường): giới hạn 500 → gắn kèm mới → người làm (đều 422).
+// Kiểm theo thứ tự cố định (mọi đường): giới hạn 500 (+ 50 của demo, M-2) → gắn kèm mới → người làm
+// (đều 422). `opensFor` = người tạo của việc được mở thêm (tạo mới / rời Xong), null = không mở thêm.
 // Người làm kiểm với cụm của gắn kèm MỚI (venueOf "new", kể cả vừa bỏ gắn → không ràng buộc cụm)
 // hoặc của gắn kèm HIỆN TẠI.
 const runChecks = async (
   tx: Tx,
   current: AttachmentInput | null,
   checks: {
-    leavesDone: boolean;
+    opensFor: number | null;
     attachment: AttachmentInput | null;
     assigneeCheck: AssigneeCheck | null;
   },
 ) => {
-  if (checks.leavesDone) await assertOpenLimit(tx);
+  if (checks.opensFor !== null) await assertOpenLimit(tx, checks.opensFor);
   const newVenue = checks.attachment ? await resolveAttachment(tx, checks.attachment) : null;
   const a = checks.assigneeCheck;
   if (!a) return;
@@ -115,6 +119,13 @@ const updateVersioned = async (
 const loadState = (tx: Tx, id: number) =>
   tx.task.findUnique({ where: { id }, select: stateSelect });
 
+// PATCH cần thêm nội dung để biết có thay đổi thật không (gợi ý review 3)
+const loadStateWithContent = (tx: Tx, id: number) =>
+  tx.task.findUnique({
+    where: { id },
+    select: { ...stateSelect, title: true, description: true },
+  });
+
 const attachmentOf = (t: TaskState): AttachmentInput => ({
   courtId: t.courtId,
   bookingId: t.bookingId,
@@ -128,7 +139,7 @@ export const createTask = async (body: CreateBody, adminId: number): Promise<Tas
   return withTaskBoardLock("tasks.create", async (tx) => {
     const plan = planCreate(body, now); // 400 hạn
     await runChecks(tx, null, {
-      leavesDone: true, // tạo mới cũng làm tăng số việc chưa Xong
+      opensFor: adminId, // tạo mới cũng làm tăng số việc chưa Xong
       attachment: plan.attachment,
       assigneeCheck: plan.assigneeCheck,
     });
@@ -137,7 +148,7 @@ export const createTask = async (body: CreateBody, adminId: number): Promise<Tas
       data: { ...plan.data, position, createdById: adminId, version: 0 },
       select: taskSelect,
     });
-    return toTaskView(created);
+    return toTaskView(created, viewer);
   });
 };
 
@@ -150,7 +161,7 @@ export const updateTask = async (
   const now = new Date();
   const viewer = await loadDemoViewer(adminId);
   return withTaskBoardLock("tasks.update", async (tx) => {
-    const current = await loadState(tx, id);
+    const current = await loadStateWithContent(tx, id);
     const error = classifyTaskWrite({
       found: current !== null,
       demoViolation:
@@ -161,8 +172,10 @@ export const updateTask = async (
     if (error || !current) throw error;
 
     const plan = planUpdate(current, body, now); // 400 hạn
+    // Không có thay đổi thật (gửi lại đúng giá trị đang lưu): không ghi, không tăng version
+    if (isNoopUpdate(current, plan.data)) return readView(tx, id, viewer);
     await runChecks(tx, attachmentOf(current), {
-      leavesDone: plan.leavesDone,
+      opensFor: plan.leavesDone ? current.createdById : null,
       attachment: plan.attachment,
       assigneeCheck: plan.assigneeCheck,
     });
@@ -175,7 +188,7 @@ export const updateTask = async (
       ...plan.data,
       ...(position === undefined ? {} : { position }),
     });
-    return readView(tx, id);
+    return readView(tx, id, viewer);
   });
 };
 
@@ -198,17 +211,17 @@ export const moveTask = async (id: number, body: MoveBody, adminId: number): Pro
     if (error || !current) throw error;
 
     const plan = planMove(current, body, now); // 409 khác cột, 400 người làm thừa, 422 thiếu người
-    if (plan.kind === "noop") return readView(tx, id);
+    if (plan.kind === "noop") return readView(tx, id, viewer);
 
     if (plan.kind === "reorder") {
       const position = await placeIn(tx, plan.status, plan.afterId, id);
       // Cùng cột: KHÔNG kiểm, KHÔNG tăng version – người sau thắng (Q6)
       await tx.task.updateMany({ where: { id }, data: { position } });
-      return readView(tx, id);
+      return readView(tx, id, viewer);
     }
 
     await runChecks(tx, attachmentOf(current), {
-      leavesDone: plan.leavesDone,
+      opensFor: plan.leavesDone ? current.createdById : null,
       attachment: null,
       assigneeCheck: plan.assigneeCheck,
     });
@@ -221,7 +234,7 @@ export const moveTask = async (id: number, body: MoveBody, adminId: number): Pro
       ...plan.data,
       ...(position === undefined ? {} : { position }),
     });
-    return readView(tx, id);
+    return readView(tx, id, viewer);
   });
 };
 
@@ -243,13 +256,15 @@ export const deleteTask = async (id: number, version: number, adminId: number): 
 
 // ----- POST /api/staff/tasks/:id/transition (2.13) -----
 // Đọc và ghi đều có `assignee_id = <phiên>` (IDOR): việc của người khác / không có → CÙNG 404.
-// Không có nhánh demo (nhân viên demo cập nhật việc của mình như thường).
+// Không có nhánh chặn demo (nhân viên demo cập nhật việc của mình như thường); người xem demo chỉ dùng
+// để ẩn mô tả ở response (M-3) – loadDemoViewer 0 câu khi tắt demo.
 export const transitionTask = async (
   id: number,
   body: TransitionBody,
   staffId: number,
 ): Promise<TaskView> => {
   const now = new Date();
+  const viewer = await loadDemoViewer(staffId);
   return withTaskBoardLock("tasks.transition", async (tx) => {
     const current = await tx.task.findFirst({
       where: { id, assigneeId: staffId },
@@ -263,7 +278,8 @@ export const transitionTask = async (
     if (error || !current) throw error;
 
     const plan = planTransition(current, body, now); // 409 → 422 TASK_TRANSITION_INVALID
-    if (plan.leavesDone) await assertOpenLimit(tx); // Hoàn tác Xong → Đang làm (Q-QA-04)
+    // Hoàn tác Xong → Đang làm (Q-QA-04; demo: M-2)
+    if (plan.leavesDone) await assertOpenLimit(tx, current.createdById);
     const position =
       plan.status === TaskStatus.DONE ? undefined : await placeIn(tx, plan.status, null, id);
     await updateVersioned(
@@ -272,6 +288,6 @@ export const transitionTask = async (
       { ...plan.data, ...(position === undefined ? {} : { position }) },
       { assigneeId: staffId },
     );
-    return readView(tx, id);
+    return readView(tx, id, viewer);
   });
 };

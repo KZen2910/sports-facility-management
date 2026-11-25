@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, type TaskStatus } from "../../generated/prisma/enums";
+import { type DemoViewer, NOT_DEMO } from "../../lib/demoViewer";
 
 // Dạng dữ liệu TaskView (design tasks 2.3). Hàm THUẦN + select Prisma dùng chung.
 // KHÔNG có: position (thứ tự = thứ tự trong mảng), tên / SĐT / email / userId của khách đơn gắn kèm
@@ -11,10 +12,11 @@ const courtSelect = {
   select: { id: true, name: true, isActive: true, venue: venueSelect },
 } as const;
 
-export const taskSelect = {
+// Thẻ trên bảng (GET /api/admin/tasks, review bảo mật L-5): KHÔNG có mô tả – mô tả chỉ đọc ở
+// GET /:id, response tạo / sửa và Việc của tôi.
+export const boardTaskSelect = {
   id: true,
   title: true,
-  description: true,
   status: true,
   version: true,
   dueAt: true,
@@ -29,6 +31,12 @@ export const taskSelect = {
   },
 } as const satisfies Prisma.TaskSelect;
 
+export const taskSelect = {
+  ...boardTaskSelect,
+  description: true,
+} as const satisfies Prisma.TaskSelect;
+
+export type BoardTaskRow = Prisma.TaskGetPayload<{ select: typeof boardTaskSelect }>;
 export type TaskRow = Prisma.TaskGetPayload<{ select: typeof taskSelect }>;
 
 type Ref = { id: number; name: string; isActive: boolean };
@@ -43,10 +51,10 @@ export type TaskAttachment =
       venue: Ref;
     };
 
-export type TaskView = {
+// Thẻ trên bảng: như TaskView nhưng không có `description` / `descriptionHidden` (L-5)
+export type BoardTaskView = {
   id: number;
   title: string;
-  description: string | null;
   status: TaskStatus;
   version: number;
   dueAt: string | null;
@@ -56,6 +64,13 @@ export type TaskView = {
   createdBy: { id: number; name: string };
   assignee: Ref | null;
   attachment: TaskAttachment | null;
+};
+
+// Một việc đầy đủ (GET /:id, response ghi, Việc của tôi). `descriptionHidden: true` khi người xem là
+// tài khoản demo và việc không do tài khoản seed tạo → `description: null` (review bảo mật M-3).
+export type TaskView = BoardTaskView & {
+  description: string | null;
+  descriptionHidden: boolean;
 };
 
 const ref = (r: Ref): Ref => ({ id: r.id, name: r.name, isActive: r.isActive });
@@ -79,10 +94,9 @@ export const toAttachment = (row: Pick<TaskRow, "court" | "booking">): TaskAttac
   return null;
 };
 
-export const toTaskView = (row: TaskRow): TaskView => ({
+export const toBoardTaskView = (row: BoardTaskRow): BoardTaskView => ({
   id: row.id,
   title: row.title,
-  description: row.description,
   status: row.status,
   version: row.version,
   dueAt: iso(row.dueAt),
@@ -93,6 +107,20 @@ export const toTaskView = (row: TaskRow): TaskView => ({
   assignee: row.assignee ? ref(row.assignee) : null,
   attachment: toAttachment(row),
 });
+
+// Người xem demo chỉ thấy mô tả của việc do tài khoản seed tạo (M-3) – mô tả do Quản lý thật viết có
+// thể chứa thông tin nội bộ. Chế độ demo tắt / người xem không phải demo → luôn thấy.
+export const hidesDescriptionOf = (viewer: DemoViewer, createdById: number): boolean =>
+  viewer.isDemo && !viewer.seedUserIds.has(createdById);
+
+export const toTaskView = (row: TaskRow, viewer: DemoViewer = NOT_DEMO): TaskView => {
+  const hidden = hidesDescriptionOf(viewer, row.createdBy.id);
+  return {
+    ...toBoardTaskView(row),
+    description: hidden ? null : row.description,
+    descriptionHidden: hidden,
+  };
+};
 
 // Danh sách người làm (2.5): không email / SĐT
 export const assigneeSelect = {

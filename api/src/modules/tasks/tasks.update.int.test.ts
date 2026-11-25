@@ -132,6 +132,8 @@ describe("tasks TC-031..TC-034: giao, đổi, bỏ người làm", () => {
         ASSIGNED: [],
         IN_PROGRESS: [],
         DONE: [],
+        doneTotal: 0,
+        doneLimit: 50,
       });
       expect(
         (await MY(w.NV4.cookie)).body.data.ASSIGNED.map((x: { id: number }) => x.id),
@@ -223,14 +225,24 @@ describe("tasks TC-035, TC-036: đổi gắn kèm (TL-6)", () => {
     expect((await UP(w.QL.cookie, d.id, { version: 0, bookingId: w.DX.id })).status).toBe(422);
     // (e) bỏ gắn giữ NV1 → 200
     expect((await UP(w.QL.cookie, d.id, { version: 0, courtId: null })).status).toBe(200);
-    // (f), (g) NV3 đã ngừng → 422
+    // (f) NV3 đã ngừng, đổi sang sân khác → 422
     const f = await mk(w.NV3.user.id);
     expect((await UP(w.QL.cookie, f.id, { version: 0, courtId: w.A2.id })).body.error).toEqual(
       INVALID,
     );
-    expect((await UP(w.QL.cookie, f.id, { version: 0, courtId: null })).body.error).toEqual(
-      INVALID,
-    );
+    // (g) NV3 đã ngừng, BỎ gắn kèm → 200, giữ NV3 (gợi ý review 2: bỏ gắn không kiểm người làm)
+    const rg = await UP(w.QL.cookie, f.id, { version: 0, courtId: null });
+    expect(rg.status).toBe(200);
+    expect(rg.body.data.attachment).toBeNull();
+    expect(rg.body.data.assignee).toMatchObject({ id: w.NV3.user.id, isActive: false });
+    // (h) bỏ gắn kèm của việc gắn đơn, NV3 ngừng → 200
+    const h = await mkTask({
+      createdById: by(),
+      bookingId: w.DA.id,
+      assigneeId: w.NV3.user.id,
+      status: TaskStatus.ASSIGNED,
+    });
+    expect((await UP(w.QL.cookie, h.id, { version: 0, bookingId: null })).status).toBe(200);
   });
 
   it("tasks TC-036: ngữ nghĩa gắn kèm khi sửa", async () => {
@@ -393,5 +405,58 @@ describe("tasks TC-039, TC-041, TC-042: 409, 404, người làm sai, giới hạ
     }
     expect(await taskRow(x.id)).toEqual(before);
     expect((await UP(w.QL.cookie, x.id, { version: 0, title: "Vẫn Xong" })).status).toBe(200);
+  });
+});
+
+describe("tasks TC-196: PATCH không có thay đổi thật (gợi ý review 3)", () => {
+  it("gửi lại đúng giá trị đang lưu → 200 việc hiện tại, không ghi, không tăng version", async () => {
+    const due = plus(N0, 2 * HOUR);
+    const t = await mkTask({
+      createdById: by(),
+      title: "Thay lưới sân 2",
+      description: "Dòng 1\nDòng 2",
+      courtId: w.A1.id,
+      assigneeId: w.NV1.user.id,
+      dueAt: due,
+      version: 4,
+      position: 512,
+    });
+    const before = await taskRow(t.id);
+    const same = await UP(w.QL.cookie, t.id, {
+      version: 4,
+      // Khoảng trắng thừa / CRLF được schema chuẩn hoá về đúng giá trị đang lưu
+      title: "  Thay   lưới sân 2 ",
+      description: "Dòng 1\r\nDòng 2",
+      courtId: w.A1.id,
+      assigneeId: w.NV1.user.id,
+      dueAt: "2026-11-24T11:00:00+07:00",
+    });
+    expect(same.status).toBe(200);
+    expect(same.body.data).toMatchObject({ id: t.id, version: 4, title: "Thay lưới sân 2" });
+    expect(await taskRow(t.id)).toEqual(before);
+    // version cũ vẫn 409 (kiểm trước khi so thay đổi)
+    expect((await UP(w.QL.cookie, t.id, { version: 3, title: "Thay lưới sân 2" })).status).toBe(
+      409,
+    );
+    // Một trường đổi thật → ghi, version +1
+    const changed = await UP(w.QL.cookie, t.id, { version: 4, title: "Thay lưới sân 3" });
+    expect(changed.body.data.version).toBe(5);
+  });
+
+  it("việc Xong khi đủ 500 việc chưa Xong: gửi lại đúng người làm → 200, không 422", async () => {
+    await mkTasks(
+      Array.from({ length: 500 }, (_, i) => ({
+        title: `Mở ${i}`,
+        status: NEW,
+        createdById: by(),
+        position: i * 1024,
+      })),
+    );
+    const x = await mkTask({ createdById: by(), assigneeId: w.NV1.user.id, status: DONE });
+    const before = await taskRow(x.id);
+    const res = await UP(w.QL.cookie, x.id, { version: 0, assigneeId: w.NV1.user.id });
+    expect(res.status).toBe(200);
+    expect(res.body.data.version).toBe(0);
+    expect(await taskRow(x.id)).toEqual(before);
   });
 });

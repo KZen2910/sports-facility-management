@@ -23,7 +23,7 @@ const userIdOf = (req: Request): number => {
 };
 const idOf = (req: Request): number => (req.validated?.params as IdParam).id;
 
-// GET /api/admin/tasks → { data: { columns, counts, openTotal, openLimit, doneLimit }, meta }
+// GET /api/admin/tasks → { data: { columns (thẻ không mô tả), counts, openTotal, openLimit, doneLimit }, meta }
 export const board = async (req: Request, res: Response) => {
   sendJson(res, await read.getBoard(req.validated?.query as BoardQuery), NO_STORE);
 };
@@ -36,7 +36,7 @@ export const assignees = async (req: Request, res: Response) => {
 
 // GET /api/admin/tasks/:id → { data: TaskView }
 export const detail = async (req: Request, res: Response) => {
-  sendJson(res, { data: await read.getTask(idOf(req)) }, NO_STORE);
+  sendJson(res, { data: await read.getTask(idOf(req), userIdOf(req)) }, NO_STORE);
 };
 
 // POST /api/admin/tasks → 201 { data: TaskView }
@@ -65,7 +65,7 @@ export const remove = async (req: Request, res: Response) => {
   res.status(204).end();
 };
 
-// GET /api/staff/tasks → { data: { ASSIGNED, IN_PROGRESS, DONE }, meta }
+// GET /api/staff/tasks → { data: { ASSIGNED, IN_PROGRESS, DONE, doneTotal, doneLimit }, meta }
 export const mine = async (req: Request, res: Response) => {
   sendJson(res, await read.getMyTasks(userIdOf(req)), NO_STORE);
 };

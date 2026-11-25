@@ -264,13 +264,13 @@ export const detailsOf = (res: request.Response) =>
   (res.body.error?.details ?? []) as Array<{ field: string; message: string }>;
 
 // Khoá TaskView (design 2.3)
-export const TASK_VIEW_KEYS = [
+// Thẻ trên bảng (GET /api/admin/tasks): KHÔNG có mô tả (review bảo mật L-5)
+export const BOARD_TASK_KEYS = [
   "assignee",
   "attachment",
   "completedAt",
   "createdAt",
   "createdBy",
-  "description",
   "dueAt",
   "id",
   "status",
@@ -278,6 +278,9 @@ export const TASK_VIEW_KEYS = [
   "updatedAt",
   "version",
 ];
+
+// Một việc đầy đủ (GET /:id, response ghi, Việc của tôi): + description, descriptionHidden (M-3)
+export const TASK_VIEW_KEYS = [...BOARD_TASK_KEYS, "description", "descriptionHidden"].sort();
 
 export const allIds = (res: request.Response, status: TaskStatus): number[] =>
   (res.body.data.columns[status] as Array<{ id: number }>).map((t) => t.id);

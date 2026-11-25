@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { app } from "../../app";
 import type { Prisma } from "../../generated/prisma/client";
 import { TaskStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
@@ -9,6 +11,7 @@ import {
   BL,
   CR,
   DL,
+  DT,
   MV,
   MY,
   N0,
@@ -295,6 +298,47 @@ describe("tasks TC-089, TC-096: requireAuth chạy 1 lần; demo tắt không th
     const c = await capture(() => CR(w.QL.cookie, { title: "Không demo" }));
     expect(c.res.status).toBe(201);
     expect(c.sqls.filter((q) => /`users`\.`email`/.test(q))).toEqual([]);
+    // M-2 / M-3: rời Xong (PATCH, move, Hoàn tác), xem một việc, Việc của tôi – cũng 0 câu email
+    const done = () =>
+      mkTask({ createdById: w.QL.user.id, assigneeId: w.NV1.user.id, status: DONE });
+    const [d1, d2, d3] = [await done(), await done(), await done()];
+    for (const run of [
+      () => UP(w.QL.cookie, d1.id, { version: 0, assigneeId: w.NV4.user.id }),
+      () => MV(w.QL.cookie, d2.id, { version: 0, status: IN_PROGRESS }),
+      () => TR(w.NV1.cookie, d3.id, { version: 0, status: IN_PROGRESS }),
+      () => DT(w.QL.cookie, d1.id),
+      () => MY(w.NV1.cookie),
+    ]) {
+      const r = await capture(run);
+      expect(r.res.status).toBe(200);
+      expect(r.sqls.filter((q) => /`users`\.`email`|`email` IN/.test(q))).toEqual([]);
+    }
+  });
+
+  it("tasks TC-193: đường dẫn không khớp dưới /api/staff/tasks, /api/admin/tasks → 404 ngay, requireAuth 1 lần (L-3)", async () => {
+    const authCount = (sqls: string[]) =>
+      sqls.filter((q) => /`users`\.`token_version`|`token_version`.* FROM .*users/i.test(q)).length;
+    const cases = [
+      ["get", "/api/staff/tasks/khong-co", w.NV1.cookie],
+      ["post", "/api/staff/tasks/5", w.NV1.cookie],
+      ["put", "/api/staff/tasks/5/transition", w.NV1.cookie],
+      ["get", "/api/admin/tasks/5/move", w.QL.cookie],
+      ["put", "/api/admin/tasks/5", w.QL.cookie],
+    ] as const;
+    for (const [method, url, cookie] of cases) {
+      const r = await capture(() => request(app)[method](url).set("Cookie", cookie));
+      expect(r.res.status).toBe(404);
+      expect(r.res.body).toEqual({
+        error: { code: "NOT_FOUND", message: `Không có route ${method.toUpperCase()} ${url}` },
+      });
+      expect(r.res.headers["cache-control"]).toBe("no-store");
+      expect(authCount(r.sqls)).toBe(1);
+    }
+    // Sai vai trò vẫn 403 trước 404; chưa đăng nhập 401
+    expect(
+      (await request(app).get("/api/staff/tasks/khong-co").set("Cookie", w.QL.cookie)).status,
+    ).toBe(403);
+    expect((await request(app).get("/api/admin/tasks/5/move")).status).toBe(401);
   });
 });
 

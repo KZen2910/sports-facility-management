@@ -1,5 +1,6 @@
 import { type RequestHandler, Router } from "express";
 import { Role } from "../../generated/prisma/enums";
+import { notFound } from "../../lib/errors";
 import { noStore } from "../../lib/http";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
@@ -26,6 +27,13 @@ import {
 // writeLimiter: MỘT instance chung cho 5 route ghi của cả hai router (120 / 15 phút / tài khoản, đếm
 // mọi kết quả kể cả 403 demo – Q12). Demo KHÔNG phải middleware: kiểm ở service (demoTaskViolation)
 // vì phụ thuộc người tạo / người làm của việc (Q11). Gắn /api/staff/tasks TRƯỚC /api/staff (app.ts).
+// Cuối mỗi router: đường dẫn / method không khớp → 404 NOT_FOUND ngay (review bảo mật L-3), không
+// rơi xuống staffRouter (/api/staff) – nếu rơi thì staffLimiter và requireAuth chạy lần hai.
+// Cùng body với notFoundHandler chung (đường dẫn đầy đủ)
+const unmatched: RequestHandler = (req, _res, next) => {
+  next(notFound(`Không có route ${req.method} ${req.originalUrl.split("?")[0] ?? ""}`));
+};
+
 export const createTaskRouters = ({
   writeLimiter = defaultWriteLimiter,
   staffLimiter = defaultStaffLimiter,
@@ -47,6 +55,7 @@ export const createTaskRouters = ({
     validate(deleteQuerySchema, "query"),
     controller.remove,
   );
+  admin.use(unmatched);
 
   const staff = Router();
   staff.use(noStore, staffLimiter, requireAuth, requireRole(Role.STAFF));
@@ -58,6 +67,7 @@ export const createTaskRouters = ({
     validate(transitionBodySchema),
     controller.transition,
   );
+  staff.use(unmatched);
 
   return { admin, staff };
 };

@@ -1,6 +1,9 @@
+import { env } from "../../config/env";
 import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, Role, TaskStatus } from "../../generated/prisma/enums";
+import { emailSet } from "../../lib/demoViewer";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
+import { SEED_ACCOUNT_EMAILS } from "../../lib/seedAccounts";
 import { withDeadlockRetry } from "../../lib/transaction";
 import {
   assigneeInvalid,
@@ -8,9 +11,10 @@ import {
   bookingNotFound,
   courtInactive,
   courtNotFound,
+  demoLimitReached,
   limitReached,
 } from "./tasks.errors";
-import { type AttachmentInput, OPEN_LIMIT } from "./tasks.rules";
+import { type AttachmentInput, DEMO_OPEN_LIMIT, OPEN_LIMIT } from "./tasks.rules";
 
 // Khung transaction ghi việc và các phép kiểm đọc thường (design tasks 2.6, 3.3, ADR-0013).
 //
@@ -33,11 +37,32 @@ export const withTaskBoardLock = <T>(label: string, run: (tx: Tx) => Promise<T>)
     { label },
   );
 
-// Giới hạn 500 việc chưa Xong (BR-11): dùng chung cho tạo, PATCH rời Xong, move rời Xong, nhân viên
-// Hoàn tác (Q-QA-04). Đếm sau khoá bảng nên hai lệnh song song không vượt được 500.
-export const assertOpenLimit = async (tx: Tx) => {
+// Giới hạn việc chưa Xong: dùng chung cho tạo, PATCH rời Xong, move rời Xong, nhân viên Hoàn tác
+// (Q-QA-04). Đếm sau khoá bảng nên hai lệnh song song không vượt được giới hạn.
+//   (1) 500 việc chưa Xong toàn bảng (BR-11).
+//   (2) Chế độ demo bật: việc do tài khoản seed tạo tối đa 50 việc chưa Xong (review bảo mật M-2) –
+//       người lạ dùng tài khoản demo công khai không làm đầy bảng chung tới 500. Chỉ kiểm khi việc
+//       được mở thêm do tài khoản seed tạo (`createdById` – người tạo mới hoặc người tạo của việc rời
+//       Xong). Tắt demo (`DEMO_READONLY_EMAILS` rỗng) → không chạy câu SQL nào thêm.
+export const assertOpenLimit = async (
+  tx: Tx,
+  createdById: number,
+  demoEmails: readonly string[] = env.DEMO_READONLY_EMAILS,
+  seedEmails: readonly string[] = SEED_ACCOUNT_EMAILS,
+) => {
   const open = await tx.task.count({ where: { status: { not: TaskStatus.DONE } } });
   if (open >= OPEN_LIMIT) throw limitReached();
+  if (emailSet(demoEmails).size === 0) return;
+  const seed = [...emailSet(seedEmails)];
+  const seedCreator = await tx.user.findFirst({
+    where: { id: createdById, email: { in: seed } },
+    select: { id: true },
+  });
+  if (!seedCreator) return;
+  const seedOpen = await tx.task.count({
+    where: { status: { not: TaskStatus.DONE }, createdBy: { is: { email: { in: seed } } } },
+  });
+  if (seedOpen >= DEMO_OPEN_LIMIT) throw demoLimitReached();
 };
 
 // Gắn kèm MỚI (đọc thường): sân phải có, sân và cụm đang hoạt động; đơn phải có, không huỷ (sân /
