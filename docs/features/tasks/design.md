@@ -575,7 +575,7 @@ Chạy lại seed → về đúng trạng thái này (BR-16).
 | D-10 | 3.1 migration | Thêm 3 câu `UPDATE` chuẩn hoá dữ liệu cũ (seed trước bước 11): `completed_at = updated_at` cho việc DONE; việc không người làm → NEW; có người làm mà NEW → ASSIGNED | Giữ bất biến cho dữ liệu có sẵn |
 | D-11 | 6.1 "10 việc" | Tạo **11** việc theo đúng bảng 6.1 (Mới 3, Đã giao 3, Đang làm 2, Xong 3); hàm thuần `prisma/seedTasks.ts` + `seedTasks.test.ts`. Việc gắn đơn lấy đơn sắp tới gần nhất (không huỷ) của `khach2`; không có → không gắn, in cảnh báo | Bảng 6.1 liệt kê 11 tiêu đề |
 | D-12 | BE-15 thư mục "Công việc – Quản lý", "Công việc – Nhân viên" | Tên **"Quản lý – Công việc"**, **"Nhân viên – Công việc"** (cùng kiểu thư mục có sẵn, theo yêu cầu điều phối). TC-181 / TC-182 chạy `newman --folder` theo tên mới | QA cập nhật tên ở test-cases |
-| D-13 | 2.12 | Một câu `findMany` (sắp `position, id`), nhóm Xong sắp lại `completedAt DESC, id DESC` trong JS | Ít câu, cùng kết quả |
+| D-13 | 2.12 | Một câu `findMany` (sắp `position, id`), nhóm Xong sắp lại `completedAt DESC, id DESC` trong JS | Ít câu, cùng kết quả. **Đã thay** bằng 3 câu (Xong `LIMIT 50` + đếm) khi sửa theo review M-1 – mục 10.5 |
 | D-14 | Test chung | `test/db.ts` `cleanupTestUsers` xoá `tasks` của user test trước (`created_by_id` RESTRICT); `test/taskFixtures.ts` mới | Test các module khác không vướng khoá ngoại |
 | D-15 | TC-133 "script `scripts/mutate-tasks.ts`" | `scripts/mutate-tasks.ts` + `scripts/mutations-tasks.ts` + `vitest.mutate.config.mts` (plugin `transform` đổi mã trong bộ nhớ, **tắt `fsModuleCache`** – Vitest 5 mặc định cache module đã transform xuống đĩa và khoá cache không gồm biến `MUTATION`) | Không sửa file nguồn |
 | D-16 | TC-089 "spy requireAuth" | Đếm câu `SELECT … users.token_version` trong log query (requireAuth đúng 1 câu) | Không cần mock middleware |
@@ -592,7 +592,7 @@ Chạy lại seed → về đúng trạng thái này (BR-16).
 
 ### 10.3 Mutation test (TC-133)
 
-`cd api && npx tsx scripts/mutate-tasks.ts` – **20 / 20 đột biến bị bắt**:
+`cd api && npx tsx scripts/mutate-tasks.ts` – **27 / 27 đột biến bị bắt** (chạy lại 2026-11-25 sau khi sửa theo review; (21)–(27) mới, xem 10.5). Từ lần này script chỉ tính "bị bắt" khi **có test đỏ** (`Number(failed) > 0`); thoát khác 0 mà 0 test đỏ (DB không chạy, lỗi import, lỗi cú pháp do đột biến) → báo riêng "LỖI MÔI TRƯỜNG", in 30 dòng cuối, script thoát 1. Chuỗi `from` / mã nguồn được chuẩn hoá `\r\n` → `\n` trước khi so và thay (`toLf`, dùng chung script + `vitest.mutate.config.mts`):
 
 | Đột biến | Test đỏ |
 | --- | --- |
@@ -616,7 +616,32 @@ Chạy lại seed → về đúng trạng thái này (BR-16).
 | (18) `overdue` dùng `≤ now` | 2 (board TC-006) |
 | (19) Xong 7 ngày dùng `>` | 1 (staff TC-075) |
 | (20) `TaskView` thêm `booking.user` | 1 (board TC-002) |
+| (21) M-1 bỏ trần 50 cột Xong của Việc của tôi | 1 (staff TC-190) |
+| (22) M-2 bỏ giới hạn 50 việc seed khi bật demo | 2 (demo TC-191) |
+| (23) M-3 không ẩn mô tả với người xem demo | 2 (view, demo TC-192) |
+| (24) L-3 bỏ 404 cuối hai router | 1 (query TC-193 – `requireAuth` chạy 2 lần) |
+| (25) L-5 bảng trả lại mô tả | 3 (board TC-002 / TC-194, demo) |
+| (26) gợi ý 2: bỏ gắn kèm vẫn kiểm người làm | 2 (rules, update TC-035 g / TC-195) |
+| (27) gợi ý 3: PATCH không đổi gì vẫn ghi, tăng `version` | 2 (update TC-196) |
 
 ### 10.4 Kết quả chạy
 
 `npm run lint` sạch, `npm run typecheck` sạch, `npm test` **132 file / 2.523 test pass**, 0 fail (riêng tasks: 17 file / 328 test, gồm `prisma/seedTasks.test.ts`). Bộ đồng thời chạy lặp 3 lần liên tiếp không đỏ, `getDeadlockRetryCount() = 0`. `npm run db:seed` chạy 2 lần liên tiếp không lỗi, không nhân đôi: `task_boards` 1 dòng, 11 việc do `admin@` tạo đúng bảng 6.1, vị trí bội 1024. Gọi thử bằng curl trên API dev: đăng nhập, bảng, người làm, tạo → giao → kéo → xoá (201 / 200 / 200 / 204), việc của tôi. Chưa chạy `newman` (không cài trên máy) – QA chạy TC-181, TC-182.
+
+### 10.5 Sửa theo review (2026-11-25)
+
+Chủ dự án đồng ý (`progress.md` mục "Quyết định sau review"); quy tắc nghiệp vụ ghi ở requirements mục 6, test TC-190..TC-196 (test-cases mục 20). Đường dẫn và mã lỗi đã chốt **không đổi**; shape response đổi như bảng dưới (web làm sau).
+
+| # | Đã làm | Shape / mã lỗi cho web | Lý do / ghi chú |
+| --- | --- | --- | --- |
+| M-1 | `getMyTasks`: 3 câu chính – (1) Đã giao / Đang làm theo `position, id`; (2) Xong `assignee_id = ? AND status = DONE AND completed_at ≥ now − 7 ngày ORDER BY completed_at DESC, id DESC LIMIT 50`; (3) `COUNT` cùng điều kiện (2). Bỏ sắp lại trong JS (thay D-13) | `GET /api/staff/tasks` → `{ data: { ASSIGNED, IN_PROGRESS, DONE, doneTotal, doneLimit: 50 }, meta }`. Web hiện "còn n việc" khi `doneTotal > DONE.length` | Nhân viên có hàng trăm việc Xong trong 7 ngày không làm phình response / polling 60 s |
+| M-2 | `assertOpenLimit(tx, createdById)` (cùng chỗ, trong khoá `task_boards`): sau đếm 500, nếu bật demo **và** `createdById` là tài khoản seed → đếm việc chưa Xong có `createdBy.email ∈ SEED_ACCOUNT_EMAILS`; `≥ 50` → lỗi. Áp mọi đường mở thêm việc: tạo (`createdById` = người tạo), PATCH / move / transition rời Xong (`createdById` của việc). Tắt demo → return ngay, **0 câu SQL thêm** (TC-096 mở rộng kiểm) | **`422 TASK_LIMIT_REACHED`** "Bản demo đã đạt giới hạn 50 công việc chưa xong" (cùng mã với giới hạn 500, câu khác). Web nên dịch mã này thành câu chung không có số (vd "Đã đạt giới hạn số công việc chưa xong") hoặc hiện `error.message` | Chọn 422 thay 403: bản chất "hết chỗ", không phải "không có quyền"; nhân viên Hoàn tác và Quản lý thật cũng có thể gặp (403 demo với họ là sai nghĩa); web nhân viên đã có câu chung cho mã này. Kiểm theo **người tạo của việc** (không theo người xem) để bất biến "≤ 50 việc seed chưa Xong" luôn đúng, kể cả vòng "nhân viên Xong → demo tạo → nhân viên Hoàn tác". Người tạo kiểm bằng email (1 câu) vì người xem không phải demo không có `seedUserIds` |
+| M-3 | `toTaskView(row, viewer)` + hàm thuần `hidesDescriptionOf(viewer, createdById)`: người xem demo + `createdById ∉ seedUserIds` → `description: null`. `getTask`, `getMyTasks`, `transitionTask` gọi thêm `loadDemoViewer` (0 câu khi tắt demo); create / update / move dùng viewer đã có | `TaskView` thêm **`descriptionHidden: boolean`** (luôn có). `true` → `description: null`; web hiện "Mô tả bị ẩn với tài khoản demo" (không cho sửa mô tả – PATCH gửi `description` sẽ ghi đè). Áp cả **Nhân viên demo** (`/api/staff/tasks`, response chuyển bước) | Mô tả do Quản lý thật viết có thể chứa thông tin nội bộ; tài khoản demo dùng chung mật khẩu công khai. Quản lý demo chỉ ghi được việc seed nên response ghi của họ thực tế luôn thấy mô tả |
+| L-3 | Cuối `adminTaskRouter` và `staffTaskRouter`: `use(unmatched)` → `next(notFound("Không có route <METHOD> <đường dẫn>"))` (sau `noStore → (staffLimiter) → requireAuth → requireRole`) | `404 { error: { code: "NOT_FOUND", message } }` – cùng body với `notFoundHandler` chung; sai vai trò vẫn `403`, chưa đăng nhập `401` | Không rơi xuống `staffRouter` (`/api/staff`): trước đây `requireAuth` và `staffLimiter` chạy lần hai |
+| L-5 | `boardTaskSelect` (không `description`), `taskSelect = { ...boardTaskSelect, description }`; `getBoard` dùng `boardTaskSelect` + `toBoardTaskView` | Thẻ trong `GET /api/admin/tasks` (`columns.*[]`) **không có** `description` và `descriptionHidden` (kiểu `BoardTaskView = TaskView` trừ 2 khoá). Không thêm `hasDescription` (cần thêm cột tính / câu SQL). Sheet sửa: placeholder từ thẻ bảng không có mô tả → form phải lấy mô tả từ `GET /:id` (đã gọi sẵn) | Bảng tải lại mỗi 60 s; mô tả đến 2.000 ký tự × 500 việc. `GET /:id`, response tạo / sửa / kéo / chuyển bước và Việc của tôi vẫn có mô tả |
+| Gợi ý 2 | `planUpdate`: chỉ kiểm lại người làm hiện tại khi đổi sang gắn kèm **mới khác null** (`attachment !== null`); bỏ gắn (sân / đơn → null) không kiểm. Bỏ gắn + đổi người → vẫn kiểm người mới | Không đổi shape; trước đây bỏ gắn khi người làm đã ngừng → 422, nay 200 | Bỏ gắn không thêm ràng buộc cụm nào; chặn là vô lý (TC-035 g đổi kỳ vọng) |
+| Gợi ý 3 | `updateTask` đọc thêm `title`, `description`; sau `planUpdate` nếu `isNoopUpdate(current, plan.data)` (hàm thuần, so ngày theo thời điểm) → trả việc hiện tại, **không** `runChecks`, không `UPDATE`, không tăng `version`. Kiểm `version` (409) vẫn trước | `200 { data: TaskView }` với `version` cũ | Gửi lại đúng giá trị không làm người khác nhận 409 vô cớ; việc Xong khi đủ 500 gửi lại đúng người làm không còn 422 |
+| Gợi ý 5 | `scripts/mutate-tasks.ts`: "bị bắt" chỉ khi có test đỏ; lỗi môi trường báo riêng; `toLf` chuẩn hoá CRLF | – | Xem 10.3 (27 / 27) |
+| BUG-02 | Postman "Nhân viên – Công việc" tự đăng nhập `staff2@` lấy `tkOtherStaffTaskId` rồi đăng nhập lại `staff@`; thêm request 404 (L-3) ở hai thư mục, "Sửa – không có thay đổi thật" (gợi ý 3); test Postman cập nhật khoá mới (`descriptionHidden`, `doneTotal`, `doneLimit`, thẻ bảng không mô tả) | `docs/api/README.md` cập nhật | – |
+
+Kết quả sau khi sửa (2026-11-25): `npm run lint` sạch, `npm run typecheck` sạch, `npm test` **132 file / 2.536 test pass** (tasks: +13 test – TC-190..TC-196 và cập nhật TC-002, TC-012, TC-035, TC-074, TC-082, TC-096); mutation **27 / 27**; web `npm run typecheck` + `tasks.parity.test.ts` pass (kiểu web chỉ là khai báo, chưa đổi – frontend cập nhật `TaskView.descriptionHidden`, `BoardTaskView`, `MyTasksResponse.data.doneTotal / doneLimit` sau). newman ngay sau `npm run db:seed`: riêng thư mục Nhân viên 13 request / 33 assertion, hai thư mục 37 request / 104 assertion, 0 fail.

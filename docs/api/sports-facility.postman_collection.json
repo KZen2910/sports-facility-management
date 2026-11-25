@@ -5200,7 +5200,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/admin/tasks",
-            "description": "4 cột NEW / ASSIGNED / IN_PROGRESS / DONE (Xong theo giờ xong mới nhất, doneLimit mặc định 20), counts, openTotal, openLimit 500. Lưu id việc mẫu theo tiêu đề vào biến collection."
+            "description": "4 cột NEW / ASSIGNED / IN_PROGRESS / DONE (Xong theo giờ xong mới nhất, doneLimit mặc định 20), counts, openTotal, openLimit 500. Lưu id việc mẫu theo tiêu đề vào biến collection. Thẻ trên bảng KHÔNG có `description` (review bảo mật L-5) – mô tả chỉ ở Chi tiết việc."
           },
           "event": [
             {
@@ -5227,6 +5227,9 @@
                   "pm.test('Có việc mẫu của seed, không trả position', () => {",
                   "  pm.expect(net && bulb && other).to.be.ok;",
                   "  pm.expect(JSON.stringify(d)).not.to.include('position');",
+                  "});",
+                  "pm.test('Thẻ bảng không có mô tả (L-5)', () => {",
+                  "  pm.expect(all.some((x) => 'description' in x)).to.eql(false);",
                   "});",
                   "if (net) {",
                   "  pm.collectionVariables.set('tkNetTaskId', net.id);",
@@ -5392,7 +5395,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/admin/tasks/{{tkNetTaskId}}",
-            "description": "Một TaskView (mở sheet theo ?taskId=). Không có / đã xoá → 404 TASK_NOT_FOUND."
+            "description": "Một TaskView đầy đủ (mở sheet theo ?taskId=), có `description` và `descriptionHidden` (true khi người xem là tài khoản demo và việc không do tài khoản seed tạo → `description: null`, M-3). Không có / đã xoá → 404 TASK_NOT_FOUND."
           },
           "event": [
             {
@@ -5407,8 +5410,9 @@
                   "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
                   "});",
                   "pm.test('Đúng khoá TaskView', () => {",
-                  "  pm.expect(pm.response.json().data).to.have.all.keys('id', 'title', 'description', 'status', 'version', 'dueAt', 'completedAt', 'createdAt', 'updatedAt', 'createdBy', 'assignee', 'attachment');",
-                  "});"
+                  "  pm.expect(pm.response.json().data).to.have.all.keys('id', 'title', 'description', 'status', 'version', 'dueAt', 'completedAt', 'createdAt', 'updatedAt', 'createdBy', 'assignee', 'attachment', 'descriptionHidden');",
+                  "});",
+                  "pm.test('Máy dev (tắt demo): thấy mô tả', () => pm.expect(pm.response.json().data.descriptionHidden).to.eql(false));"
                 ]
               }
             }
@@ -5726,6 +5730,47 @@
           ]
         },
         {
+          "name": "Sửa – không có thay đổi thật",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks/{{tkTaskId}}",
+            "description": "Gửi lại đúng người làm đang lưu → 200 việc hiện tại, KHÔNG ghi, KHÔNG tăng version (review code gợi ý 3).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{tkTaskVersion}},\n  \"assigneeId\": {{tkStaffId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const t = pm.response.json().data;",
+                  "pm.test('Version không đổi', () => pm.expect(t.version).to.eql(Number(pm.collectionVariables.get('tkTaskVersion'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Sửa – phiên bản cũ",
           "request": {
             "method": "PATCH",
@@ -5894,6 +5939,46 @@
           ]
         },
         {
+          "name": "Đường dẫn không khớp",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/tasks/{{tkTaskId}}",
+            "description": "Method / đường dẫn không có dưới /api/admin/tasks → 404 NOT_FOUND ngay trong router (review bảo mật L-3).",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Xoá – phiên bản cũ",
           "request": {
             "method": "DELETE",
@@ -5978,7 +6063,7 @@
     },
     {
       "name": "Nhân viên – Công việc",
-      "description": "Việc của tôi (tasks, bước 11), chỉ STAFF. Chạy sau thư mục Quản lý – Công việc.",
+      "description": "Việc của tôi (tasks, bước 11), chỉ STAFF. Chạy riêng được ngay sau `npm run db:seed` (tự đăng nhập staff2@ để lấy mã việc của người khác, rồi đăng nhập lại staff@).",
       "item": [
         {
           "name": "Đăng nhập staff@demo.local",
@@ -5991,7 +6076,7 @@
               }
             ],
             "url": "{{baseUrl}}/auth/login",
-            "description": "Nhân viên demo. Chạy SAU thư mục \"Quản lý – Công việc\" (lấy mã việc của staff2@ để thử 404).",
+            "description": "Nhân viên demo. Thư mục tự lấy mọi mã cần dùng (không phụ thuộc thư mục Quản lý – Công việc).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
@@ -6022,7 +6107,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/staff/tasks",
-            "description": "{ data: { ASSIGNED, IN_PROGRESS, DONE }, meta.serverTime } – chỉ việc giao cho mình; Xong trong 7 ngày (\"Thay khăn lưới\" xong 10 ngày trước không hiện). Lưu id \"Thay lưới sân 2\"."
+            "description": "{ data: { ASSIGNED, IN_PROGRESS, DONE, doneTotal, doneLimit }, meta.serverTime } – chỉ việc giao cho mình; Xong trong 7 ngày, tối đa doneLimit = 50 việc mới xong nhất (M-1), doneTotal = tổng việc Xong trong 7 ngày (\"Thay khăn lưới\" xong 10 ngày trước không hiện). Lưu id \"Thay lưới sân 2\"."
           },
           "event": [
             {
@@ -6037,7 +6122,12 @@
                   "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
                   "});",
                   "const d = pm.response.json().data;",
-                  "pm.test('3 nhóm, không có cột Mới', () => pm.expect(Object.keys(d)).to.eql(['ASSIGNED', 'IN_PROGRESS', 'DONE']));",
+                  "pm.test('3 nhóm + doneTotal, doneLimit; không có cột Mới', () => pm.expect(Object.keys(d)).to.eql(['ASSIGNED', 'IN_PROGRESS', 'DONE', 'doneTotal', 'doneLimit']));",
+                  "pm.test('Cột Xong tối đa 50 (M-1)', () => {",
+                  "  pm.expect(d.doneLimit).to.eql(50);",
+                  "  pm.expect(d.DONE.length).to.be.at.most(50);",
+                  "  pm.expect(d.doneTotal).to.be.at.least(d.DONE.length);",
+                  "});",
                   "pm.test('Không hiện việc xong quá 7 ngày', () => pm.expect(d.DONE.map((x) => x.title)).not.to.include('Thay khăn lưới'));",
                   "const t = d.ASSIGNED.find((x) => x.title === 'Thay lưới sân 2');",
                   "if (t) {",
@@ -6258,6 +6348,103 @@
           ]
         },
         {
+          "name": "Đăng nhập staff2@demo.local (lấy việc của người khác)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Nhân viên thứ hai (cụm Bình Minh) – chỉ để lấy mã việc \"Kiểm tra đèn nhà thi đấu\" giao cho staff2@.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff2@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Việc của staff2@ (lưu mã)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/tasks",
+            "description": "Lưu id \"Kiểm tra đèn nhà thi đấu\" (Đã giao, staff2@) vào tkOtherStaffTaskId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const other = pm.response.json().data.ASSIGNED.find((x) => x.title === 'Kiểm tra đèn nhà thi đấu');",
+                  "pm.test('Có việc mẫu của staff2@', () => pm.expect(other).to.be.ok);",
+                  "if (other) pm.collectionVariables.set('tkOtherStaffTaskId', other.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập lại staff@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Quay lại phiên staff@ cho các request sau.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Việc của người khác",
           "request": {
             "method": "POST",
@@ -6294,6 +6481,32 @@
                   "pm.test('error.code = TASK_NOT_FOUND', () => {",
                   "  pm.expect(pm.response.json().error.code).to.eql('TASK_NOT_FOUND');",
                   "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đường dẫn không khớp",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/tasks/khong-co",
+            "description": "Đường dẫn không có dưới /api/staff/tasks → 404 NOT_FOUND ngay (không rơi xuống /api/staff, không đếm bộ đếm 300 hai lần – review bảo mật L-3)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
                 ]
               }
             }
