@@ -1,6 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, CancelActor } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
+import { notify } from "../notifications/notify";
 import {
   CANCELLABLE_STATUSES,
   CANCEL_NOTICE_MS,
@@ -129,6 +130,9 @@ export const cancelBooking = async ({
 }): Promise<MyBookingView> => {
   const { userId } = actor;
   await cancelOne(bookingId, actor, now);
+  // Email (email BR-01 sự kiện 3): cancelOne chỉ trả về khi câu UPDATE autocommit đổi đúng 1 dòng;
+  // yêu cầu huỷ thua (0 dòng) đã ném lỗi ở trên → không email (AC-03.4)
+  notify({ kind: "BOOKING_CANCELLED_BY_CUSTOMER", bookingId });
   const row = await prisma.booking.findFirst({
     where: { id: bookingId, userId },
     select: myBookingSelect,
@@ -154,6 +158,8 @@ export const cancelBookingAsAdmin = async ({
   now?: Date;
 }): Promise<void> => {
   await cancelOne(bookingId, { kind: "ADMIN", userId: adminId, reason }, now);
+  // Email báo khách (email BR-01 sự kiện 5): sau câu UPDATE đã commit, chỉ khi đổi được 1 dòng
+  notify({ kind: "BOOKING_CANCELLED_BY_ADMIN", bookingId });
 };
 
 // people BR-14 (design 2.11, ADR-0012): Quản lý ngừng tài khoản khách KÈM huỷ mọi đơn sắp tới. Chạy
@@ -164,7 +170,9 @@ export const cancelBookingAsAdmin = async ({
 //          index phụ → không next-key / gap lock chặn đơn của khách khác). Đơn vừa check-in / vừa bị
 //          khách huỷ giữa hai câu tự bị loại. Bỏ câu 2 khi danh sách rỗng.
 // UPDATE status không chạm index khoá ngoại nào → không xin khoá S courts / users (ADR-0012 bất biến).
-// Trả số dòng câu 2 thực sự đổi. Không gửi email, không hoàn tiền.
+// Trả số dòng câu 2 thực sự đổi (`count`) và id ứng viên của câu 2 (`candidateIds`) để email
+// (bước 12, design email 2.3) đọc lại đúng các dòng câu này đã đổi SAU commit. Hàm chạy TRONG
+// transaction nên KHÔNG gửi email ở đây – người gọi gửi sau withDeadlockRetry. Không hoàn tiền.
 export const cancelUpcomingOfCustomerAsAdmin = async (
   tx: Prisma.TransactionClient,
   {
@@ -173,16 +181,17 @@ export const cancelUpcomingOfCustomerAsAdmin = async (
     reason,
     now,
   }: { customerId: number; adminId: number; reason: string; now: Date },
-): Promise<number> => {
+): Promise<{ count: number; candidateIds: number[] }> => {
   const rule = cancelRuleOf({ kind: "ADMIN", userId: adminId, reason }, now);
   const rows = await tx.booking.findMany({
     where: { userId: customerId, ...rule.cancellable },
     select: { id: true },
   });
-  if (rows.length === 0) return 0;
+  if (rows.length === 0) return { count: 0, candidateIds: [] };
+  const candidateIds = rows.map((r) => r.id);
   const { count } = await tx.booking.updateMany({
-    where: { id: { in: rows.map((r) => r.id) }, userId: customerId, ...rule.cancellable },
+    where: { id: { in: candidateIds }, userId: customerId, ...rule.cancellable },
     data: { status: BookingStatus.CANCELLED, cancelledAt: now, ...rule.data },
   });
-  return count;
+  return { count, candidateIds };
 };

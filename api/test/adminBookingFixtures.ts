@@ -5,7 +5,7 @@ import { BookingStatus, CancelActor, Role } from "../src/generated/prisma/enums"
 import { prisma } from "../src/lib/prisma";
 import { addDaysToDateString, toDbDate } from "../src/utils/time";
 import { createCustomer } from "./bookingFixtures";
-import { TEST_EMAIL_PREFIX } from "./db";
+import { TEST_EMAIL_PREFIX, drainNotifications } from "./db";
 import { cookieFor, createCourt, createSport, createVenue, uid } from "./venueFixtures";
 
 // Dữ liệu cho test tích hợp admin-bookings (test-cases.md, mục "Dữ liệu dùng chung").
@@ -235,6 +235,7 @@ export const mkD123 = (w: AdminWorld, over: Partial<MkBooking> = {}) =>
 // Xoá mọi đơn / chuỗi của cụm test (giữ cụm, người dùng) – cho ca cần đếm toàn cục chính xác
 export const wipeQaBookings = async () => {
   const qa = { court: { venue: { slug: { startsWith: "qa-" } } } };
+  await drainNotifications(); // email TC-105
   await prisma.booking.deleteMany({ where: qa });
   await prisma.recurringBooking.deleteMany({ where: qa });
 };
