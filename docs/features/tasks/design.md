@@ -443,21 +443,21 @@ Frame cần vẽ (page `tasks`):
 ## 6. Danh sách task
 
 ### Backend
-- [ ] BE-1 Schema + migration `tasks_kanban`: `version`, `completed_at`, index `(status, completed_at)`, model `TaskBoard` (`task_boards`) + `INSERT (1)` viết tay; chú thích bất biến 3.3 trong `schema.prisma`; `prisma generate`.
-- [ ] BE-2 Hàm thuần `tasks.rules.ts` (`planCreate`, `planUpdate`, `planMove`, `staffTransition`, `validateDue`, `demoTaskViolation`, `classifyTaskWrite`) + `tasks.position.ts` (`topPosition`, `between`, `renumber`) + unit test đủ bảng 2.7 / 2.8 / 2.13 và bất biến NEW ⇔ không người làm, DONE ⇔ có `completed_at`; thứ tự lỗi 2.11, demo theo người làm hiện tại, A → A không kiểm lại, Xong → Xong không đổi, cùng trạng thái → 422, giới hạn 500 trên mọi đường rời Xong `[Q-QA-01..05, 13]`.
-- [ ] BE-3 `tasks.schema.ts` + test (strict body, `.catch` của bộ lọc, mô tả giữ xuống dòng, bước 15 phút, refine sân / đơn, `NEW` kèm `assigneeId` → 400, `assigneeQuery` sai → 400, đếm `.length`) `[Q-QA-06, 11, 12]`.
-- [ ] BE-4 `tasks.view.ts` + test (không lộ liên hệ khách, `cancelled`, `isActive` cụm / sân / người làm).
-- [ ] BE-5 `GET /api/admin/tasks` (lọc, `doneLimit`, `counts`, `openTotal`) + `GET /:id` + test số câu SQL cố định.
-- [ ] BE-6 `GET /api/admin/tasks/assignees` + test (chỉ STAFF đang hoạt động, theo cụm).
-- [ ] BE-7 Khung transaction ghi dùng chung (`withTaskBoardLock(run)` = `withDeadlockRetry` + `$transaction(LOCKING_TX_OPTIONS)` + câu khoá đầu tiên); `resolveAttachment`, `validateAssignee`.
-- [ ] BE-8 `POST /api/admin/tasks` (giới hạn 500, đầu cột) + test.
-- [ ] BE-9 `PATCH /api/admin/tasks/:id` (giao / đổi / bỏ giao, đổi gắn kèm kiểm lại người làm, hạn) + test.
-- [ ] BE-10 `POST /api/admin/tasks/:id/move` (cùng cột bỏ qua version, khác cột 409, cần người làm, Xong, đánh lại số) + test.
-- [ ] BE-11 `DELETE /api/admin/tasks/:id` + test.
-- [ ] BE-12 `GET /api/staff/tasks`, `POST /api/staff/tasks/:id/transition` + test IDOR (404 cùng body), 7 ngày, nhảy bước 422, Quản lý 403.
-- [ ] BE-13 Router + `tasks.rateLimit.ts` + gắn `app.ts` (staff tasks trước `/api/staff`); test 401 / 403 trước validate, `no-store` mọi response, 429 chung một bộ đếm admin + staff, demo 403 (đếm vào limiter).
-- [ ] BE-14 `tasks.concurrency.int.test.ts` theo 3.4 (a)–(h).
-- [ ] BE-15 Seed (mục 6.1) + Postman (thư mục "Công việc – Quản lý", "Công việc – Nhân viên", 9 request + ví dụ 409 / 422) + `docs/api/README.md` (limiter 120, việc mẫu).
+- [x] BE-1 Schema + migration `tasks_kanban`: `version`, `completed_at`, index `(status, completed_at)`, model `TaskBoard` (`task_boards`) + `INSERT (1)` viết tay; chú thích bất biến 3.3 trong `schema.prisma`; `prisma generate`.
+- [x] BE-2 Hàm thuần `tasks.rules.ts` (`planCreate`, `planUpdate`, `planMove`, `staffTransition`, `validateDue`, `demoTaskViolation`, `classifyTaskWrite`) + `tasks.position.ts` (`topPosition`, `between`, `renumber`) + unit test đủ bảng 2.7 / 2.8 / 2.13 và bất biến NEW ⇔ không người làm, DONE ⇔ có `completed_at`; thứ tự lỗi 2.11, demo theo người làm hiện tại, A → A không kiểm lại, Xong → Xong không đổi, cùng trạng thái → 422, giới hạn 500 trên mọi đường rời Xong `[Q-QA-01..05, 13]`.
+- [x] BE-3 `tasks.schema.ts` + test (strict body, `.catch` của bộ lọc, mô tả giữ xuống dòng, bước 15 phút, refine sân / đơn, `NEW` kèm `assigneeId` → 400, `assigneeQuery` sai → 400, đếm `.length`) `[Q-QA-06, 11, 12]`.
+- [x] BE-4 `tasks.view.ts` + test (không lộ liên hệ khách, `cancelled`, `isActive` cụm / sân / người làm).
+- [x] BE-5 `GET /api/admin/tasks` (lọc, `doneLimit`, `counts`, `openTotal`) + `GET /:id` + test số câu SQL cố định.
+- [x] BE-6 `GET /api/admin/tasks/assignees` + test (chỉ STAFF đang hoạt động, theo cụm).
+- [x] BE-7 Khung transaction ghi dùng chung (`withTaskBoardLock(run)` = `withDeadlockRetry` + `$transaction(LOCKING_TX_OPTIONS)` + câu khoá đầu tiên); `resolveAttachment`, `validateAssignee`.
+- [x] BE-8 `POST /api/admin/tasks` (giới hạn 500, đầu cột) + test.
+- [x] BE-9 `PATCH /api/admin/tasks/:id` (giao / đổi / bỏ giao, đổi gắn kèm kiểm lại người làm, hạn) + test.
+- [x] BE-10 `POST /api/admin/tasks/:id/move` (cùng cột bỏ qua version, khác cột 409, cần người làm, Xong, đánh lại số) + test.
+- [x] BE-11 `DELETE /api/admin/tasks/:id` + test.
+- [x] BE-12 `GET /api/staff/tasks`, `POST /api/staff/tasks/:id/transition` + test IDOR (404 cùng body), 7 ngày, nhảy bước 422, Quản lý 403.
+- [x] BE-13 Router + `tasks.rateLimit.ts` + gắn `app.ts` (staff tasks trước `/api/staff`); test 401 / 403 trước validate, `no-store` mọi response, 429 chung một bộ đếm admin + staff, demo 403 (đếm vào limiter).
+- [x] BE-14 `tasks.concurrency.int.test.ts` theo 3.4 (a)–(h).
+- [x] BE-15 Seed (mục 6.1) + Postman (thư mục "Công việc – Quản lý", "Công việc – Nhân viên", 9 request + ví dụ 409 / 422) + `docs/api/README.md` (limiter 120, việc mẫu).
 
 ### Frontend
 - [ ] FE-1 `@dnd-kit/utilities@3.2.2` vào `package.json`; `types.ts`, `api.ts`, `errors.ts` (+ test), `search-params.ts` (+ test).
@@ -528,3 +528,67 @@ Chạy lại seed → về đúng trạng thái này (BR-16).
 | Q-QA-11 | Đếm độ dài tiêu đề / mô tả | Giữ `.length` (emoji = 2), bộ đếm web cũng `.length` | 2.2, 4.1 |
 | Q-QA-12 | `GET /assignees?venueId=abc` | `400` | 2.2, 2.5, 2.14 |
 | Q-QA-13 | Nhân viên chuyển sang chính trạng thái hiện tại | `422 TASK_TRANSITION_INVALID`, không đổi gì | 2.2, 2.13, 2.14 |
+
+## 10. Khác design và kết quả backend (2026-11-25)
+
+### 10.1 Chỗ khác design (đã làm, không đổi đường dẫn / mã lỗi đã chốt)
+
+| # | Design | Đã làm | Lý do |
+| --- | --- | --- | --- |
+| D-1 | 2.2: `courtId` / `bookingId` / `assigneeId` (và `afterId`) là `positiveIntId` | Trong BODY chỉ nhận **số nguyên JSON thật** (`bodyId`): chuỗi `"1"`, `true`, `0`, `1.5`, > INT → 400. Params / query vẫn `positiveIntId` | TC-027, TC-058 yêu cầu `"1"` → 400 |
+| D-2 | 2.6: `400 details[{ path: ["dueAt"] }]` | `details: [{ field: "dueAt", message }]` – cùng dạng middleware `validate` (cả `afterId`, `assigneeId` 400 ở service) | Một dạng `details` cho web |
+| D-3 | 2.2: tiêu đề `collapseText` rồi chặn `\p{C}` | Chặn ký tự trên bản NFC **trước** khi gộp khoảng trắng: xuống dòng / `\r` / RLO / ZWSP → "Tiêu đề chứa ký tự không hợp lệ"; tab được gộp thành dấu cách; thêm chặn Zalgo (`\p{M}{4,}`) như mô tả. Thứ tự: độ dài rồi ký tự | TC-018 (`\n` → 400, `\t` → gộp) |
+| D-4 | 2.2 chưa ghi câu | Câu mới: `dueAt` sai định dạng "Hạn không hợp lệ"; `version` "Phiên bản không hợp lệ"; `status` "Trạng thái không hợp lệ"; `afterId = :id` "Không thể đặt công việc ngay sau chính nó"; move **cùng cột** kèm `assigneeId` → 400 "Dùng ô Người làm để đổi người" (field `assigneeId`); "Không có thay đổi" field `""` và chỉ báo khi body không có lỗi khác | Design chưa có câu |
+| D-5 | 2.6 bước 2: demo kiểm sau câu khoá | Tạo việc: `demoTaskViolation` (chỉ `newAssigneeId`) kiểm **trước** khi mở transaction (không cần DB); thứ tự lỗi trả về không đổi | Không giữ khoá vô ích |
+| D-6 | 2.7 / 2.8 / 2.13 thứ tự các 422 | Mọi đường dùng chung thứ tự: giới hạn 500 → gắn kèm mới → người làm | Nhất quán với 2.6 |
+| D-7 | 2.7: "gắn kèm đổi" | Gửi lại đúng gắn kèm đang lưu → coi như không đổi (không kiểm lại sân / đơn / người làm, như A → A) | Q-QA-03 |
+| D-8 | 2.8 bước 4 | Vào Xong **giữ nguyên** `position` (cột Xong không dùng); rời Xong luôn đặt đầu cột đích | – |
+| D-9 | 2.6–2.13 response | `TaskView` trả về đọc **trong** transaction (snapshot): thay đổi bảng cha commit trong khe (ngừng sân / huỷ đơn) hiện ở lần tải bảng sau, đúng 3.4 | REPEATABLE READ |
+| D-10 | 3.1 migration | Thêm 3 câu `UPDATE` chuẩn hoá dữ liệu cũ (seed trước bước 11): `completed_at = updated_at` cho việc DONE; việc không người làm → NEW; có người làm mà NEW → ASSIGNED | Giữ bất biến cho dữ liệu có sẵn |
+| D-11 | 6.1 "10 việc" | Tạo **11** việc theo đúng bảng 6.1 (Mới 3, Đã giao 3, Đang làm 2, Xong 3); hàm thuần `prisma/seedTasks.ts` + `seedTasks.test.ts`. Việc gắn đơn lấy đơn sắp tới gần nhất (không huỷ) của `khach2`; không có → không gắn, in cảnh báo | Bảng 6.1 liệt kê 11 tiêu đề |
+| D-12 | BE-15 thư mục "Công việc – Quản lý", "Công việc – Nhân viên" | Tên **"Quản lý – Công việc"**, **"Nhân viên – Công việc"** (cùng kiểu thư mục có sẵn, theo yêu cầu điều phối). TC-181 / TC-182 chạy `newman --folder` theo tên mới | QA cập nhật tên ở test-cases |
+| D-13 | 2.12 | Một câu `findMany` (sắp `position, id`), nhóm Xong sắp lại `completedAt DESC, id DESC` trong JS | Ít câu, cùng kết quả |
+| D-14 | Test chung | `test/db.ts` `cleanupTestUsers` xoá `tasks` của user test trước (`created_by_id` RESTRICT); `test/taskFixtures.ts` mới | Test các module khác không vướng khoá ngoại |
+| D-15 | TC-133 "script `scripts/mutate-tasks.ts`" | `scripts/mutate-tasks.ts` + `scripts/mutations-tasks.ts` + `vitest.mutate.config.mts` (plugin `transform` đổi mã trong bộ nhớ, **tắt `fsModuleCache`** – Vitest 5 mặc định cache module đã transform xuống đĩa và khoá cache không gồm biến `MUTATION`) | Không sửa file nguồn |
+| D-16 | TC-089 "spy requireAuth" | Đếm câu `SELECT … users.token_version` trong log query (requireAuth đúng 1 câu) | Không cần mock middleware |
+
+### 10.2 EXPLAIN (MySQL 8.4, DB test 2.000 việc: 15 % chưa Xong, còn lại Xong)
+
+| Câu | Kết quả |
+| --- | --- |
+| 3 cột mở (`status IN (…) ORDER BY status, position, id`) | `range` `tasks_status_position_idx`, `Using index condition`, **không filesort** (khi việc mở chiếm ~40 % bảng test MySQL chọn quét bảng + filesort – thực tế ≤ 500 việc mở) |
+| Cột Xong (`status = DONE ORDER BY completed_at DESC, id DESC LIMIT`) | `ref` `tasks_status_completed_at_idx`, `Backward index scan`, không filesort |
+| Việc của tôi (`assignee_id = ?`) | `ref` `tasks_assignee_id_fkey` (index ngầm của khoá ngoại), filesort trên vài chục dòng của một nhân viên (chấp nhận – TL-4) |
+| Số câu | BL: 1 (`requireAuth`) + 4 câu chính + câu `IN (…)` của include = **bằng nhau** với 1 và 300 việc, có / không lọc; MY bằng nhau 1 vs ~75 việc (TC-129) |
+| Log transaction ghi | Câu sau `requireAuth` luôn là `SELECT id FROM task_boards WHERE id = 1 FOR UPDATE`; không `FOR UPDATE` / `FOR SHARE` nào khác; `UPDATE tasks … WHERE id = ? AND version = ?` không subquery; đánh lại số = 1 câu `UPDATE tasks SET position = CASE id …`; lỗi → `ROLLBACK` (TC-114, TC-128) |
+
+### 10.3 Mutation test (TC-133)
+
+`cd api && npx tsx scripts/mutate-tasks.ts` – **20 / 20 đột biến bị bắt**:
+
+| Đột biến | Test đỏ |
+| --- | --- |
+| (1) bỏ câu khoá `task_boards` | 9 (query TC-114 / TC-128, concurrency TC-120…) |
+| (2) dời câu khoá xuống sau câu đọc việc | 7 |
+| (3) bỏ kiểm `version` khi đổi cột | 2 (rules, move TC-057) |
+| (4) kiểm `version` cả khi cùng cột | 2 (rules, move TC-046) |
+| (5) tăng `version` khi đổi thứ tự | 1 (move TC-046) |
+| (6) bỏ `assignee_id = <phiên>` ở câu đọc transition | 1 (staff TC-080) |
+| (7) `TASK_NOT_FOUND` trả 403 | 1 (staff TC-080) |
+| (8) `staffTransition` cho Đã giao → Xong | 3 |
+| (9) `between` dùng `(a + b) / 2` | 1 (position) |
+| (10) bỏ `id` khỏi `ORDER BY position, id` | 1 (position) |
+| (11) không xoá `completed_at` khi rời Xong | 3 |
+| (12) bỏ kiểm cụm ở `validateAssignee` | 1 (create TC-023) |
+| (13) bỏ kiểm lại người làm khi đổi gắn kèm | 2 (rules, update TC-035) |
+| (14) `z.object` thay `z.strictObject` | 25 |
+| (15) bỏ `.catch` của lọc hạn | 6 (schema, board TC-008) |
+| (16) bỏ `demoTaskViolation` | 4 (rules, demo TC-094 / TC-097) |
+| (17) bỏ đếm giới hạn 500 | 1 (create TC-024) |
+| (18) `overdue` dùng `≤ now` | 2 (board TC-006) |
+| (19) Xong 7 ngày dùng `>` | 1 (staff TC-075) |
+| (20) `TaskView` thêm `booking.user` | 1 (board TC-002) |
+
+### 10.4 Kết quả chạy
+
+`npm run lint` sạch, `npm run typecheck` sạch, `npm test` **132 file / 2.523 test pass**, 0 fail (riêng tasks: 17 file / 328 test, gồm `prisma/seedTasks.test.ts`). Bộ đồng thời chạy lặp 3 lần liên tiếp không đỏ, `getDeadlockRetryCount() = 0`. `npm run db:seed` chạy 2 lần liên tiếp không lỗi, không nhân đôi: `task_boards` 1 dòng, 11 việc do `admin@` tạo đúng bảng 6.1, vị trí bội 1024. Gọi thử bằng curl trên API dev: đăng nhập, bảng, người làm, tạo → giao → kéo → xoá (201 / 200 / 200 / 204), việc của tôi. Chưa chạy `newman` (không cài trên máy) – QA chạy TC-181, TC-182.
