@@ -447,6 +447,13 @@ Code: `web/src/features/tasks/` (+ `lib/validation/tasks.ts`), trang `web/src/ap
 
 **Figma:** đọc `cong-viec/desktop` (get_design_context), chụp `cong-viec/mobile`, `cong-viec/sheet-sua/desktop`, `cong-viec/menu/mobile`. Frame còn lại (đang kéo, hộp chọn người, về Mới, xoá, bộ lọc mobile, rỗng / lỗi / tải, sheet mobile, menu Xong) dựng theo ui-design.md, **chưa đối chiếu trực tiếp** – để TC-187 / TC-188.
 
+**Sửa theo review (2026-11-25, web):**
+- **Shape API mới (10.5):** `BoardTaskView` (thẻ bảng không mô tả), `TaskView.descriptionHidden`; sheet sửa lấy mô tả từ `GET /:id` (bỏ placeholder thẻ bảng, khi tải chỉ hiện tiêu đề thẻ). Mô tả bị ẩn → "Mô tả bị ẩn trên bản demo" (sheet và `/staff/tasks`), lưu **không gửi** `description` (`updateBodyOf`). `/staff/tasks`: số việc Xong theo `doneTotal`, `doneTotal > DONE.length` → "Đang hiện n việc xong gần nhất, còn m việc.". `TASK_LIMIT_REACHED` (Quản lý) → "Đã đạt giới hạn số công việc chưa xong" (không gắn số; nhân viên giữ câu chung Q-QA-04).
+- **BUG-01:** `refreshTasks` tải lại bảng / người làm nhưng không gọi lại chi tiết việc (chỉ đánh dấu cũ); `EditTask` báo 404 một lần (ref + `useEffectEvent`, không phụ thuộc identity `onClose`). Thử Chrome: `?taskId=<đã xoá>` → 1 toast, 1 GET chi tiết; lưu việc vừa bị xoá ở nơi khác → 1 toast, 1 GET chi tiết.
+- **BUG-03:** ghim `@dnd-kit/core` `6.3.1`, `@dnd-kit/sortable` `10.0.0`. **BUG-04:** lưu xong → `form.reset`, xoá cờ dirty và đóng hộp "Bỏ thay đổi chưa lưu?" rồi mới đóng sheet; hộp chỉ mở khi sheet còn mở (test tái hiện: hộp mở trong lúc chờ lưu).
+- **Tách code (nên sửa 1, 2, 3, 5):** `task-sheet` (sheet + `EditTask`) → `task-form`, `attachment-fields` (+ `useAttachmentState`), `due-fields`, `assignee-field`, `use-task-form-submit`; trang bảng → `use-board-moves`, `use-delete-from-menu`; `useTaskWriteOutcome` thay 3 `switch` lặp; `DeleteTaskDialog` dùng chung; `filters` memo, bỏ `eslint-disable`; `formatDayMonth`, `formatTimeRangeCompact` trong `lib/format.ts`.
+- **Nên sửa 4:** thanh cột điện thoại là `<nav aria-label="Cột công việc">` + nút chuyển cột có `aria-current` (không còn tablist / tab). **Gợi ý 1:** thả ra ngoài mọi vùng (`over === null`) = huỷ, thẻ về chỗ cũ, câu đọc "Đã huỷ kéo…". Gợi ý nhỏ: `isTaskStatus` thay ép kiểu; màu cột đích → token `--drop-target`.
+
 **Chưa thử được tự động:** TC-172 (hai cửa sổ đồng thời), TC-173 đủ các mã (đã thử 500; còn lại có test jsdom TC-152), TC-175 (múi giờ trình duyệt New York – có test hàm thuần), TC-176 (demo bật `DEMO_READONLY_EMAILS`), TC-177 trên trình duyệt (có test jsdom), Lighthouse Accessibility, trình đọc màn hình thật (NVDA / VoiceOver), điện thoại thật.
 
 ## 5. Rủi ro và cách xử lý
