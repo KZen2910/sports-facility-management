@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-11-24) | design.md: 9 endpoint /api/admin/tasks, /api/staff/tasks; migration tasks_kanban (version, completed_at, task_boards); ADR-0013 (đề xuất); TL-1..TL-14; BE-1..15, FE-1..9 |
 | 3 | Figma – chỉ màn hình chính | Đã duyệt (2026-11-24) | 16/16 frame ĐÃ VẼ trên Page `tasks`, đã chụp kiểm tra. Lần dừng 1 (giới hạn 3 Page) xử lý bằng phương án (a); lần dừng 2 (hết lượt MCP) xử lý bằng đổi tài khoản Figma |
 | 4 | QA – viết test case | Xong (chờ chốt Q-QA-01..13) | 153 TC, 5a5715d |
-| 5 | Backend | Đang làm | |
-| 6 | Frontend | | |
+| 5 | Backend | Xong | 2026-11-25; BE-1..BE-15, commit 3bf79ff..cb52f71; migration tasks_kanban; api 2523/2523 pass; mutation 20/20; chỗ khác design D-1..D-16 (design 10.1); newman chưa chạy (để QA) |
+| 6 | Frontend | Đang làm | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
