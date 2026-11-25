@@ -13,6 +13,8 @@ import {
   formatRecurrence,
   formatSessionDates,
   formatTimeRange,
+  formatTimeRangeCompact,
+  formatDayMonth,
   formatWeekday,
   formatWeekdayDate,
   minutesToHhmm,
@@ -329,5 +331,24 @@ describe("formatWeekRange, formatDateTimeVn", () => {
     expect(formatDateTimeVn("2026-11-20T03:15:00.000Z")).toBe("10:15 20/11/2026");
     expect(formatDateTimeVn("2026-11-20T17:00:00.000Z")).toBe("00:00 21/11/2026");
     expect(formatDateTimeVn("x")).toBe(EMPTY_VALUE);
+  });
+});
+
+describe("formatTimeRangeCompact, formatDayMonth (tasks – dòng gắn đơn)", () => {
+  it("dải giờ không khoảng trắng, 24:00 khi hết ngày; ngày dd/MM theo giờ VN", () => {
+    expect(formatTimeRangeCompact("2026-11-25T11:00:00.000Z", "2026-11-25T12:30:00.000Z")).toBe(
+      "18:00–19:30",
+    );
+    expect(formatTimeRangeCompact("2026-11-25T16:00:00.000Z", "2026-11-25T17:00:00.000Z")).toBe(
+      "23:00–24:00",
+    );
+    // 17:30 UTC ngày 24/11 là 00:30 ngày 25/11 ở Việt Nam
+    expect(formatDayMonth("2026-11-24T17:30:00.000Z")).toBe("25/11");
+    expect(formatDayMonth("2026-03-01T02:05:00Z")).toBe("01/03");
+  });
+
+  it("không hợp lệ → —", () => {
+    expect(formatTimeRangeCompact("x", "2026-11-25T12:30:00.000Z")).toBe(EMPTY_VALUE);
+    expect(formatDayMonth("x")).toBe(EMPTY_VALUE);
   });
 });
