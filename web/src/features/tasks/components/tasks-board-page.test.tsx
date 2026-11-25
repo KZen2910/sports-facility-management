@@ -135,7 +135,8 @@ describe("TC-157 bảng, 4 trạng thái", () => {
     ]);
     expect(cardTitles("Đã giao")).toEqual(["7", "8", "9"]);
     expect(within(column("Đã giao")).getByText("3")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /Đã giao\s*3/ })).toBeTruthy();
+    const nav = screen.getByRole("navigation", { name: "Cột công việc" });
+    expect(within(nav).getByRole("button", { name: /Đã giao\s*3/ })).toBeTruthy();
   });
 
   it("lỗi 500 → câu + Thử lại gọi lại", async () => {

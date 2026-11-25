@@ -1,18 +1,27 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { board, sampleTasks } from "../fixtures";
 import { TASK_STATUSES } from "../types";
 import { BoardColumns, MOUSE_ACTIVATION, TOUCH_ACTIVATION } from "./board-columns";
 
 // tasks TC-151 (cấu hình cảm biến) và TC-162 (bắt buộc, kéo bằng bàn phím trong jsdom: Space →
-// ArrowRight → ArrowDown → Space; Esc huỷ), câu đọc màn hình tiếng Việt trong vùng aria-live.
+// ArrowRight → ArrowDown → Space; Esc huỷ), câu đọc màn hình tiếng Việt trong vùng aria-live; thả ra
+// ngoài mọi vùng = huỷ (gợi ý 1 review); thanh chuyển cột trên điện thoại là `nav` (nên sửa 4).
 
+type DndProps = ComponentProps<typeof import("@dnd-kit/core").DndContext>;
 const useSensor = vi.hoisted(() => vi.fn());
+const dnd = vi.hoisted(() => ({ props: null as DndProps | null }));
 vi.mock("@dnd-kit/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@dnd-kit/core")>();
   useSensor.mockImplementation(actual.useSensor);
-  return { ...actual, useSensor };
+  // Giữ props của DndContext để gọi thẳng onDragStart / onDragOver / onDragEnd (over = null)
+  const DndContext = (props: DndProps) => {
+    dnd.props = props;
+    return <actual.DndContext {...props} />;
+  };
+  return { ...actual, useSensor, DndContext };
 });
 
 // jsdom không có bố cục: dựng toạ độ theo DOM – cột i ở x = 300·i, thẻ thứ j ở y = 100 + 110·j.
@@ -152,5 +161,57 @@ describe("TC-162 kéo bằng bàn phím", () => {
     expect(onDrop).not.toHaveBeenCalled();
     // Thẻ về cột cũ
     expect(card(7).closest("section")?.getAttribute("data-status")).toBe("ASSIGNED");
+  });
+});
+
+describe("thả ra ngoài mọi vùng (gợi ý 1)", () => {
+  type Handlers = Required<Pick<DndProps, "onDragStart" | "onDragOver" | "onDragEnd">>;
+  const handlers = () => dnd.props as Handlers;
+  const active = {
+    id: 7,
+    rect: { current: { translated: null, initial: null } },
+    data: { current: {} },
+  };
+  const overColumn = {
+    id: "column-IN_PROGRESS",
+    rect: { top: 0, height: 100 },
+    data: { current: {} },
+  };
+
+  async function dragToDoing() {
+    setup();
+    await act(async () => handlers().onDragStart({ active } as never));
+    await act(async () => handlers().onDragOver({ active, over: overColumn } as never));
+    // Đã rê sang cột Đang làm (state cục bộ)
+    expect(card(7).closest("section")?.getAttribute("data-status")).toBe("IN_PROGRESS");
+  }
+
+  it("over = null sau khi rê qua cột khác → thẻ về chỗ cũ, không gửi move", async () => {
+    await dragToDoing();
+    await act(async () => handlers().onDragEnd({ active, over: null } as never));
+    expect(onDrop).not.toHaveBeenCalled();
+    expect(card(7).closest("section")?.getAttribute("data-status")).toBe("ASSIGNED");
+    expect(onDraggingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("thả trên cột → vẫn gửi như cũ", async () => {
+    await dragToDoing();
+    await act(async () => handlers().onDragEnd({ active, over: overColumn } as never));
+    expect(onDrop).toHaveBeenCalledTimes(1);
+    expect(onDrop.mock.calls[0][1]).toBe("IN_PROGRESS");
+  });
+});
+
+describe("thanh chuyển cột (nên sửa 4)", () => {
+  it("nav có nhãn, nút có số việc, nút đang chọn có aria-current; không có tab", async () => {
+    setup();
+    const nav = screen.getByRole("navigation", { name: "Cột công việc" });
+    const buttons = within(nav).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Mới1", "Đã giao3", "Đang làm1", "Xong1"]);
+    expect(buttons[0].getAttribute("aria-current")).toBe("true");
+    expect(screen.queryByRole("tablist")).toBeNull();
+    fireEvent.click(buttons[2]);
+    await waitFor(() => expect(buttons[2].getAttribute("aria-current")).toBe("true"));
+    expect(buttons[0].getAttribute("aria-current")).toBeNull();
   });
 });

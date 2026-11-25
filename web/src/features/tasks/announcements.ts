@@ -36,7 +36,12 @@ export function makeAnnouncements(
       return at ? overText(at.title, at.status, at.position) : undefined;
     },
     onDragEnd: ({ active, over }) => {
-      const at = place(active.id, over?.id ?? null);
+      // Thả ra ngoài mọi vùng = huỷ, thẻ về chỗ cũ (gợi ý 1 review)
+      if (!over) {
+        const back = place(active.id, null);
+        return back ? cancelText(back.title) : undefined;
+      }
+      const at = place(active.id, over.id);
       return at ? dropText(at.status, at.position) : undefined;
     },
     onDragCancel: ({ active }) => {

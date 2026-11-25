@@ -35,4 +35,10 @@ describe("TC-150 announcements", () => {
     // Ở trên chính nó (ngay khi nhấc) → không đè câu "Đã nhấc"
     expect(announcements.onDragOver({ active, over: { id: 7 } as Over })).toBeUndefined();
   });
+
+  it("thả ra ngoài mọi vùng (over = null) → đọc câu huỷ, không phải 'Đã thả…'", () => {
+    expect(announcements.onDragEnd({ active, over: null })).toBe(
+      "Đã huỷ kéo, Thay lưới sân 2 về chỗ cũ",
+    );
+  });
 });

@@ -37,6 +37,7 @@ import {
 import {
   COLUMN_LABELS,
   TASK_STATUSES,
+  isTaskStatus,
   type TaskColumns,
   type TaskStatus,
   type BoardTaskView,
@@ -49,7 +50,9 @@ import { SortableTaskCard, TaskCardOverlay, taskCardId } from "./task-card";
 // cột cũng là droppable để thả vào cột rỗng) → useSortable mỗi thẻ; DragOverlay vẽ thẻ đang kéo.
 // Khi kéo, thứ tự đổi trong state CỤC BỘ (onDragOver); thả → computeDrop → `onDrop` (trang quyết định
 // gửi / hỏi người làm / hỏi về Mới / bỏ qua). Esc / huỷ → bỏ state cục bộ, thẻ về chỗ cũ.
-// Điện thoại (< 1024px): thanh tab cột + 4 cột cuộn ngang snap, mỗi cột 85vw; máy tính: lưới 4 cột.
+// Thả ra ngoài mọi vùng (over = null) = huỷ: thẻ về chỗ cũ, không gửi (gợi ý 1 review).
+// Điện thoại (< 1024px): thanh nút chuyển cột (`nav`) + 4 cột cuộn ngang snap, mỗi cột 85vw; máy
+// tính: lưới 4 cột.
 
 /** Cấu hình cảm biến (TC-151): chuột không trễ, chạm nhấn giữ 0,25 s, bàn phím theo thứ tự thẻ. */
 export const MOUSE_ACTIVATION = { distance: 5 } as const;
@@ -57,7 +60,6 @@ export const TOUCH_ACTIVATION = { delay: 250, tolerance: 5 } as const;
 
 export const columnSectionId = (status: TaskStatus) => `task-column-${status}`;
 const columnHeadingId = (status: TaskStatus) => `task-column-title-${status}`;
-const tabId = (status: TaskStatus) => `task-tab-${status}`;
 
 type Props = {
   columns: TaskColumns;
@@ -152,13 +154,14 @@ export function BoardColumns(props: Props) {
 
   const handleEnd = ({ active, over }: DragEndEvent) => {
     const current = tracker.drag;
-    if (!current || typeof active.id !== "number") {
+    if (!current || typeof active.id !== "number" || over === null) {
+      // Thả ra ngoài (kể cả sau khi đã rê qua cột khác) = huỷ: bỏ thứ tự cục bộ
+      tracker.setDropped(null);
+      if (typeof active.id === "number") setRefocusId(active.id);
       end();
       return;
     }
-    const finalColumns = over
-      ? moveTaskLocal(current.columns, active.id, over.id)
-      : current.columns;
+    const finalColumns = moveTaskLocal(current.columns, active.id, over.id);
     tracker.setDropped(finalColumns);
     setRefocusId(active.id);
     end();
@@ -206,9 +209,7 @@ function ColumnsLayout({
       (entries) => {
         const visible = entries.find((e) => e.isIntersecting);
         const status = visible?.target.getAttribute("data-status");
-        if (status && (TASK_STATUSES as readonly string[]).includes(status)) {
-          setActiveTab(status as TaskStatus);
-        }
+        if (status && isTaskStatus(status)) setActiveTab(status);
       },
       { root, threshold: 0.6 },
     );
@@ -228,8 +229,8 @@ function ColumnsLayout({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div
-        role="tablist"
+      {/* Nút chuyển tới cột (điện thoại): không phải tab – mọi cột luôn có trong trang (review) */}
+      <nav
         aria-label="Cột công việc"
         className="sticky top-0 z-10 -mx-4 flex overflow-x-auto border-b bg-background px-2 lg:hidden"
       >
@@ -238,10 +239,8 @@ function ColumnsLayout({
           return (
             <button
               key={status}
-              id={tabId(status)}
               type="button"
-              role="tab"
-              aria-selected={selected}
+              aria-current={selected ? "true" : undefined}
               aria-controls={columnSectionId(status)}
               onClick={() => goTo(status)}
               className={cn(
@@ -263,7 +262,7 @@ function ColumnsLayout({
             </button>
           );
         })}
-      </div>
+      </nav>
       <div
         ref={scrollRef}
         className="relative -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:snap-none lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:px-0"
@@ -338,7 +337,7 @@ function BoardColumn({
       className={cn(
         // relative: chữ sr-only (absolute) nằm trong cột, không kéo rộng trang trên điện thoại
         "relative flex w-[85vw] max-w-sm shrink-0 snap-start flex-col gap-2 rounded-xl bg-muted px-2 pt-1 pb-2 lg:w-auto lg:max-w-none",
-        highlight && "bg-[#EDEDED] ring-2 ring-foreground",
+        highlight && "bg-drop-target ring-2 ring-foreground",
       )}
     >
       <div className="flex h-11 items-center gap-2 pl-2">
