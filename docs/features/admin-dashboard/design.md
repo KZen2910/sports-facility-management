@@ -596,3 +596,16 @@ Frontend làm xong FE-1..FE-8 (`web/src/features/admin-dashboard/`, `web/src/app
 
 **Thử trình duyệt** (playwright-core + axe-core, `next start` + API riêng, seed demo, 375 × 812 và 1280 × 800): 53/55 kiểm tra đạt; 2 "không đạt" là F-6 (listbox đang mở). axe WCAG 2.1 AA 0 lỗi critical / serious ở: đang tải, có dữ liệu, bảng mở, lỗi một khối, chưa có cụm sân (cả hai khổ). Không cuộn ngang ở 375 (kể cả bảng mở); mọi link / nút trong `main` ≥ 44px; đúng một `h1`; thứ tự 375 doanh thu → việc quá hạn → hôm nay → sắp diễn ra → lấp đầy → truy cập nhanh; 1280 đúng 3 hàng; đổi khoảng chỉ gọi lấp đầy, đổi cụm không gọi việc quá hạn; 404 → toast + URL `/admin`; tham số sai bị bỏ; staff / customer thấy "Không có quyền"; chưa đăng nhập → `/login?next=/admin?venueId=2&range=30`.
 
+### 11.1 Sửa theo review (2026-11-26)
+
+Không đổi giao diện nhìn thấy, không đổi API gọi.
+
+| # | Chỗ | Sửa |
+| --- | --- | --- |
+| Nên sửa 1 | `occupancy-chart.tsx` | Tách `RangeSelect` (ô Khoảng) và `OccupancyBody` (biểu đồ, chú thích, chú giải Vắng, nút + bảng thay thế); `OccupancyChart` chỉ chọn nhánh trạng thái. Trạng thái mở bảng vẫn ở `OccupancyChart` nên bảng không tự đóng khi khối tải lại |
+| Gợi ý 4 | `lib/format.ts` | Thêm `formatDateRangeString(from, to)` ("23/11 – 29/11", vắt năm "28/12/2026 – 03/01/2027") và `formatMonthString` ("11/2026"), có test. `periodCaption`, `occupancyCaption` dùng hai hàm này; bỏ regex `DATE_STRING` lặp ở `features/admin-dashboard/format.ts` |
+| Gợi ý 5 | `api.ts` | `occupancyKeyVenueId(key)` đặt cạnh `dashboardKeys` (kiểu tuple của key), `placeholderData` dùng nó thay `queryKey[2]`; test `api.test.ts` |
+| Gợi ý 6 | `block-states.tsx` | Bỏ prop `className` không dùng của `DashboardCard` |
+| Gợi ý 7 | `dashboard-title.tsx` | `DashboardTitle` (h1 "Tổng quan", không "use client") dùng ở `app/admin/page.tsx`, `admin-dashboard-page.tsx`, `dashboard-header.tsx` |
+| Gợi ý 8 | `types.ts` | `UpcomingItem.status: "PENDING" \| "CONFIRMED"` (API chỉ lọc hai trạng thái này) |
+| Gợi ý 9 | `use-dashboard-state.ts` | Tách `useVenueNotFoundFallback(venueId, range, blockErrors)`: toast một lần mỗi venueId, `replaceState` bỏ venueId, trả `venueMissing` |
