@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorCodeOf, formatEmailLog, logAttemptFailed, logEmail, maskRecipient } from "./log";
+import { logger } from "../../lib/logger";
 
 // email TC-090 (unit): định dạng dòng log, info / warn, che địa chỉ, chỉ log mã lỗi.
 
@@ -9,7 +10,7 @@ afterEach(() => {
 
 describe("email TC-090 – định dạng log", () => {
   it("sent → info", () => {
-    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const info = vi.spyOn(logger, "info").mockImplementation(() => undefined);
     logEmail({
       kind: "BOOKING_CONFIRMED",
       ref: "booking:123",
@@ -23,7 +24,7 @@ describe("email TC-090 – định dạng log", () => {
   });
 
   it("failed → warn, có error=", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     logEmail({
       kind: "SERIES_CANCELLED_BY_ADMIN",
       ref: "recurring:45",
@@ -50,7 +51,7 @@ describe("email TC-090 – định dạng log", () => {
   });
 
   it("mỗi lần thử lỗi: 1 dòng warn có retry_in", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     logAttemptFailed({
       kind: "BOOKING_CONFIRMED",
       ref: "booking:1",

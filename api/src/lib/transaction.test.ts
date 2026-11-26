@@ -3,6 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { AppError, unprocessable } from "./errors";
 import { isDeadlock, isLockWaitTimeout, isTransactionTimeout } from "./prismaErrors";
 import { getDeadlockRetryCount, resetDeadlockRetryCount, withDeadlockRetry } from "./transaction";
+import { logger } from "./logger";
 
 // BE-3b (design 2.12): isDeadlock + withDeadlockRetry. Lỗi thật lấy từ deadlock dựng tay nằm ở
 // deadlock.int.test.ts; ở đây dùng đúng hình dạng lỗi đó (Prisma 7 + adapter MariaDB).
@@ -84,7 +85,7 @@ describe("isLockWaitTimeout / isTransactionTimeout (→ 503 SERVER_BUSY)", () =>
 describe("withDeadlockRetry", () => {
   beforeEach(() => {
     resetDeadlockRetryCount();
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(logger, "warn").mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -143,6 +144,6 @@ describe("withDeadlockRetry", () => {
   it("log cảnh báo chỉ có nhãn và lần thử", async () => {
     const run = vi.fn().mockRejectedValueOnce(deadlockError()).mockResolvedValue(1);
     await withDeadlockRetry(run, { label: "pricing.saveDay" });
-    expect(console.warn).toHaveBeenCalledWith("[deadlock] pricing.saveDay: thử lại lần 2/3");
+    expect(logger.warn).toHaveBeenCalledWith("[deadlock] pricing.saveDay: thử lại lần 2/3");
   });
 });

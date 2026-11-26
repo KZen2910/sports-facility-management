@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
+import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { bookingNotFound } from "./booking.errors";
 import { classifyCheckInFailure, latestCheckInStart } from "./booking.checkin.rules";
@@ -70,7 +71,7 @@ export const checkInBooking = async ({
   const failure = classifyCheckInFailure(current, now);
   if (failure.unclassified) {
     // Chỉ mã đơn, không dữ liệu cá nhân
-    console.warn(
+    logger.warn(
       `[booking.checkin] không phân loại được lý do check-in thất bại, bookingId=${bookingId}`,
     );
   }

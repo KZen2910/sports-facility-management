@@ -71,7 +71,6 @@ afterAll(async () => {
 
 // Kết quả EXPLAIN / danh sách câu SQL chỉ in khi cần soi: DEBUG_SQL=1 npm test
 const debugSql = (...args: unknown[]) => {
-  // eslint-disable-next-line no-console
   if (process.env["DEBUG_SQL"]) console.log(...args);
 };
 const noBigInt = (_k: string, v: unknown) => (typeof v === "bigint" ? Number(v) : v);

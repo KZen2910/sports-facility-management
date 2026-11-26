@@ -27,6 +27,7 @@ import {
 import { cleanupVenueData, createUserWithCookie, uid } from "../../../test/venueFixtures";
 import { BROWSE_MESSAGES as MSG } from "./browse.schema";
 import { listVenues } from "./browse.service";
+import { logger } from "../../lib/logger";
 
 // API tra cứu công khai (design venue-browse 2): TC-001..TC-008, TC-010..TC-022, TC-030..TC-033,
 // TC-040..TC-047, TC-080, TC-081. Cần MySQL test. "Bây giờ" = 11/11/2026 14:10 giờ VN.
@@ -708,7 +709,7 @@ describe("2. Danh sách cụm sân V2", () => {
       ids.push(v.id);
     }
     const base = { q: t, page: 1, pageSize: 12 } as const;
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     try {
       // Lọc giá: nạp tối đa 3 ứng viên theo thứ tự tên
       const byPrice = await listVenues(
@@ -749,7 +750,7 @@ describe("2. Danh sách cụm sân V2", () => {
       await mkCourt(v.id, sport.id, "Sân 1", [["06:00", "23:00", 100_000 + i * 1_000]]);
       ids.push(v.id);
     }
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     try {
       const all = await listVenues(
         { q: t, page: 1, pageSize: 12, sort: "name" },

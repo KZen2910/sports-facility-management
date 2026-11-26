@@ -28,12 +28,15 @@ import {
   person,
 } from "../../../test/peopleFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
+import { captureLogs, type LogCapture } from "../../lib/logger";
 
 // people POST /api/admin/staff/:id/reset-password (test-cases mục 4): TC-030..TC-033, TC-098,
 // TC-099 (phần đặt lại).
 
 let w: PeopleWorld;
 const consoleSpies: MockInstance[] = [];
+// Log pino (bước 14) – kiểm cùng đầu ra console
+let logs: LogCapture;
 const passwords: string[] = [];
 
 beforeAll(async () => {
@@ -43,6 +46,7 @@ beforeAll(async () => {
   for (const m of ["log", "info", "warn", "error", "debug"] as const) {
     consoleSpies.push(vi.spyOn(console, m));
   }
+  logs = captureLogs();
 });
 
 beforeEach(() => {
@@ -144,10 +148,15 @@ describe("people TC-030..TC-033", () => {
     expect(res.status).toBe(500);
     expect(JSON.stringify(res.body)).not.toMatch(/temporaryPassword|\$2[aby]\$/);
     spy.mockRestore();
-    const logged = consoleSpies
-      .flatMap((s) => s.mock.calls)
-      .map((args) => args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))))
-      .join("\n");
+    const logged = [
+      ...logs.lines,
+      consoleSpies
+        .flatMap((s) => s.mock.calls)
+        .map((args) =>
+          args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))),
+        )
+        .join("\n"),
+    ].join("\n");
     for (const p of passwords) expect(logged).not.toContain(p);
     expect(logged).not.toMatch(/\$2[aby]\$/);
     expect(logged).not.toContain(TEST_PASSWORD);

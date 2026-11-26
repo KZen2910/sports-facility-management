@@ -10,6 +10,7 @@ import {
   isValidRecipient,
   recipientKey,
 } from "./recipientGuard";
+import { logger } from "../../lib/logger";
 
 // Mỗi lần gọi một tài khoản mới: các ca cũ (hạn mức người nhận / tổng) không vướng hạn mức tài
 // khoản 10 / 24 giờ – ca riêng của hạn mức tài khoản truyền accountId cố định.
@@ -252,8 +253,8 @@ describe("email TC-074b – chạm hạn mức tổng: cảnh báo người vậ
     expect(warned).toHaveLength(2);
   });
 
-  it("logGlobalLimitReached ghi console.warn không có địa chỉ", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  it("logGlobalLimitReached ghi logger.warn không có địa chỉ", () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     try {
       logGlobalLimitReached(200);
       const line = String(warn.mock.calls[0]?.[0]);

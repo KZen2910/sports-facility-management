@@ -4,6 +4,7 @@ import { courtNotFound, venueNotFound } from "../../lib/errors";
 import { escapeLike } from "../../lib/like";
 import { byCourtOrder, viCollator } from "../../lib/courtOrder";
 import { clampPage } from "../../lib/pagination";
+import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import {
   MINUTES_PER_DAY,
@@ -305,9 +306,8 @@ export const listVenues = async (
   });
   const truncated = rows.length > maxCandidates;
   if (truncated) {
-    // TODO(vận hành, plan 6.5): chuyển sang logger pino khi dự án có log có cấu trúc.
     // Không log từ khoá / tham số của người dùng
-    console.warn(
+    logger.warn(
       `[browse] danh sách cụm vượt ${maxCandidates} ứng viên, chỉ xét ${maxCandidates} cụm đầu`,
     );
   }

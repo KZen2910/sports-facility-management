@@ -20,6 +20,7 @@ import {
   ensureTestDatabase,
   uniqueEmail,
 } from "../../../test/db";
+import { captureLogs, type LogCapture } from "../../lib/logger";
 
 // Test tích hợp CẦN MySQL thật (database "*_test", xem api/.env.test.example).
 // Chuẩn bị: cd api && npm run test:db:prepare. Chạy riêng: npm run test:int
@@ -79,6 +80,8 @@ const loginToken = async (email: string) => {
 };
 
 const consoleSpies: MockInstance[] = [];
+// Log pino (bước 14) – kiểm cùng đầu ra console
+let logs: LogCapture;
 let dbReady = false;
 
 beforeAll(async () => {
@@ -88,6 +91,7 @@ beforeAll(async () => {
   for (const method of ["log", "info", "warn", "error"] as const) {
     consoleSpies.push(vi.spyOn(console, method));
   }
+  logs = captureLogs();
 });
 
 // Chỉ dọn dẹp, không assert: dọn dữ liệu và đóng kết nối luôn chạy kể cả khi có test đỏ.
@@ -560,10 +564,15 @@ describe("Đăng nhập / đăng ký với tài khoản ngừng hoạt động (
 // Đặt cuối file: chạy sau mọi test khác trong file (Vitest chạy tuần tự theo thứ tự khai báo).
 describe("Không log bí mật (TC-115, BR-05)", () => {
   it("không lần log nào chứa mật khẩu test, token hay chuỗi băm", () => {
-    const logged = consoleSpies
-      .flatMap((spy) => spy.mock.calls)
-      .map((args) => args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))))
-      .join("\n");
+    const logged = [
+      ...logs.lines,
+      consoleSpies
+        .flatMap((spy) => spy.mock.calls)
+        .map((args) =>
+          args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))),
+        )
+        .join("\n"),
+    ].join("\n");
     expect(logged).not.toContain(TEST_PASSWORD);
     for (const token of seenTokens) expect(logged).not.toContain(token);
     expect(logged).not.toMatch(/\$2[aby]\$/);

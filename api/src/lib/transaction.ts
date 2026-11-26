@@ -1,4 +1,5 @@
 import { serverBusy } from "./errors";
+import { logger } from "./logger";
 import { isDeadlock } from "./prismaErrors";
 
 // Lưới an toàn cho deadlock (design pricing 2.12, ADR-0005). Thứ tự khoá chung và xoá theo khoá
@@ -40,12 +41,12 @@ export const withDeadlockRetry = async <T>(
     } catch (err) {
       if (!isDeadlock(err)) throw err;
       if (attempt >= maxAttempts) {
-        console.warn(`[deadlock] ${label}: hết ${maxAttempts} lần thử, trả 503 SERVER_BUSY`);
+        logger.warn(`[deadlock] ${label}: hết ${maxAttempts} lần thử, trả 503 SERVER_BUSY`);
         throw serverBusy();
       }
       retryCount++;
       // Chỉ ghi tên thao tác và lần thử, không ghi body / tham số truy vấn
-      console.warn(`[deadlock] ${label}: thử lại lần ${attempt + 1}/${maxAttempts}`);
+      logger.warn(`[deadlock] ${label}: thử lại lần ${attempt + 1}/${maxAttempts}`);
       await randomDelay();
     }
   }

@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, CancelActor } from "../../generated/prisma/enums";
+import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { notify } from "../notifications/notify";
 import {
@@ -111,9 +112,7 @@ const cancelOne = async (bookingId: number, actor: CancelActorInput, now: Date):
   const failure = classifyCancelFailure(current, now, rule.noticeMs);
   if (failure.unclassified) {
     // Chỉ mã đơn, không dữ liệu cá nhân (không log lý do huỷ)
-    console.warn(
-      `[booking.cancel] không phân loại được lý do huỷ thất bại, bookingId=${bookingId}`,
-    );
+    logger.warn(`[booking.cancel] không phân loại được lý do huỷ thất bại, bookingId=${bookingId}`);
   }
   throw failure.error;
 };

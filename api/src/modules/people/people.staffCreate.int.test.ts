@@ -34,11 +34,14 @@ import { getStaffVenues, postCheckIn } from "../../../test/staffFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 import type { CreateStaffBody } from "./people.schema";
 import { createStaff } from "./people.staff.service";
+import { captureLogs, type LogCapture } from "../../lib/logger";
 
 // people POST /api/admin/staff (test-cases mục 2): TC-010..TC-017, TC-095, TC-098 (phần tạo).
 
 let w: PeopleWorld;
 const consoleSpies: MockInstance[] = [];
+// Log pino (bước 14) – kiểm cùng đầu ra console
+let logs: LogCapture;
 const passwords: string[] = [];
 
 beforeAll(async () => {
@@ -48,6 +51,7 @@ beforeAll(async () => {
   for (const m of ["log", "info", "warn", "error", "debug"] as const) {
     consoleSpies.push(vi.spyOn(console, m));
   }
+  logs = captureLogs();
 });
 
 beforeEach(() => {
@@ -252,10 +256,13 @@ describe("people TC-013..TC-017: lỗi", () => {
 describe("people TC-098, TC-099 (phần tạo): không log, không cache, chỉ một lần", () => {
   it("không đầu ra console nào chứa mật khẩu tạm / hash; response khác không chứa mật khẩu", async () => {
     const list = JSON.stringify((await SL(w.QL.cookie, { q: "Trần Bình" })).body);
-    const logged = consoleSpies
-      .flatMap((s) => s.mock.calls)
-      .map((args) => args.map(String).join(" "))
-      .join("\n");
+    const logged = [
+      ...logs.lines,
+      consoleSpies
+        .flatMap((s) => s.mock.calls)
+        .map((args) => args.map(String).join(" "))
+        .join("\n"),
+    ].join("\n");
     expect(passwords.length).toBeGreaterThan(0);
     for (const p of passwords) {
       expect(logged).not.toContain(p);
