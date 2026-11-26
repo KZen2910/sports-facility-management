@@ -20,6 +20,8 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+const INTEGER_STRING = /^-?\d+$/;
+
 /** Tiền từ API là chuỗi Decimal ("120000" hoặc "120000.00") hoặc số. */
 export type MoneyInput = number | string;
 
@@ -29,6 +31,11 @@ export type DateInput = Date | string | number;
 /** 120000 → "120.000 ₫" (khoảng trắng trước ₫ là khoảng trắng không ngắt dòng U+00A0). */
 export function formatVnd(amount: MoneyInput): string {
   if (typeof amount === "string" && amount.trim() === "") return EMPTY_VALUE;
+  // Chuỗi số nguyên (tổng doanh thu, admin-dashboard BR-04) định dạng qua BigInt: tổng vượt
+  // Number.MAX_SAFE_INTEGER vẫn đúng từng chữ số (Number("99999999999999999") làm tròn sai).
+  if (typeof amount === "string" && INTEGER_STRING.test(amount.trim())) {
+    return vndFormatter.format(BigInt(amount.trim()));
+  }
   const value = typeof amount === "string" ? Number(amount) : amount;
   if (!Number.isFinite(value)) return EMPTY_VALUE;
   return vndFormatter.format(value);
@@ -108,6 +115,16 @@ const integerFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits:
 /** Số nguyên có dấu chấm ngăn cách hàng nghìn, không ký hiệu tiền: 300000 → "300.000" (ô nhập giá). */
 export function formatInteger(value: number): string {
   return Number.isFinite(value) ? integerFormatter.format(value) : "";
+}
+
+const hoursFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+
+/**
+ * Số phút → số giờ, tối đa 1 chữ số thập phân kiểu Việt Nam (bảng lấp đầy, admin-dashboard 4.5):
+ * 630 → "10,5", 840 → "14", 4116 → "68,6". Sai → "—".
+ */
+export function formatHours(minutes: number): string {
+  return Number.isFinite(minutes) ? hoursFormatter.format(minutes / 60) : EMPTY_VALUE;
 }
 
 const DATE_STRING = /^(\d{4})-(\d{2})-(\d{2})$/;

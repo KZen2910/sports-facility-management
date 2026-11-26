@@ -25,6 +25,7 @@ import {
   formatTime,
   formatVnd,
   formatDateTimeVn,
+  formatHours,
   formatWeekRange,
 } from "./format";
 
@@ -41,6 +42,13 @@ describe("formatVnd", () => {
   it("nhận chuỗi Decimal từ API", () => {
     expect(formatVnd("120000")).toBe(`120.000${NBSP}₫`);
     expect(formatVnd("120000.00")).toBe(`120.000${NBSP}₫`);
+  });
+
+  // admin-dashboard TC-127: tổng doanh thu là chuỗi số nguyên, có thể vượt Number.MAX_SAFE_INTEGER
+  it("chuỗi số nguyên lớn đúng từng chữ số", () => {
+    expect(formatVnd("9999999999990")).toBe(`9.999.999.999.990${NBSP}₫`);
+    expect(formatVnd("99999999999999999")).toBe(`99.999.999.999.999.999${NBSP}₫`);
+    expect(formatVnd("0")).toBe(`0${NBSP}₫`);
   });
 
   it("trả ký tự rỗng thay vì NaN khi giá trị không hợp lệ", () => {
@@ -350,5 +358,22 @@ describe("formatTimeRangeCompact, formatDayMonth (tasks – dòng gắn đơn)",
   it("không hợp lệ → —", () => {
     expect(formatTimeRangeCompact("x", "2026-11-25T12:30:00.000Z")).toBe(EMPTY_VALUE);
     expect(formatDayMonth("x")).toBe(EMPTY_VALUE);
+  });
+});
+
+// admin-dashboard TC-137: bảng lấp đầy ghi số giờ, 1 chữ số thập phân kiểu vi-VN
+describe("formatHours", () => {
+  it.each([
+    [630, "10,5"],
+    [840, "14"],
+    [0, "0"],
+    [4116, "68,6"],
+    [100, "1,7"],
+  ])("%d phút → %s giờ", (minutes, text) => {
+    expect(formatHours(minutes)).toBe(text);
+  });
+
+  it("giá trị sai → —", () => {
+    expect(formatHours(Number.NaN)).toBe(EMPTY_VALUE);
   });
 });
