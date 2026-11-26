@@ -31,7 +31,7 @@ import {
 } from "./seedBookings";
 import { seedPolicy } from "./seedPolicy";
 import { taskSeedRows } from "./seedTasks";
-import { SEED_USERS, unlistedSeedEmails } from "./seedUsers";
+import { DEMO_PASSWORD, SEED_USERS, seedPasswordOf, unlistedSeedEmails } from "./seedUsers";
 import { assertFullCoverage, type PriceTable, priceRulesFor, withPriceGap } from "./seedPrices";
 import {
   type DashboardSeedCourt,
@@ -41,9 +41,6 @@ import {
   seededRng,
   toCreateMany,
 } from "./seedDashboard";
-
-// Mật khẩu chung của tài khoản demo. CHỈ dùng cho dev / demo, không dùng ở môi trường thật.
-const DEMO_PASSWORD = "Demo@12345";
 
 // Giờ Việt Nam (UTC+7) → Date UTC. dayOffset tính từ hôm nay theo lịch Việt Nam.
 const vnTime = (dayOffset: number, hour: number, minute = 0): Date => {
@@ -698,15 +695,18 @@ async function main() {
     return;
   }
 
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const demoPasswordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
   // 1. Tài khoản cho 3 vai trò (+ staff2, khach-ngung của people TL-7) – danh sách ở seedUsers.ts
   // Upsert TUẦN TỰ (thứ tự id ổn định). Nhánh update GHI ĐÈ vai trò, họ tên, SĐT, mật khẩu demo và
   // trạng thái đúng giá trị seed cho MỌI tài khoản seed, và tăng token_version: người lạ đăng ký
   // trước một email seed trên bản demo mất quyền (phiên cũ 401, mật khẩu cũ hỏng) – people BR-18,
   // Q-QA-05; mật khẩu vừa ghi đè nên mọi phiên cũ hết hiệu lực (ADR-0008, review L1).
+  // Tài khoản demoLogin: false (khach3–5) nhận mật khẩu ngẫu nhiên MỚI mỗi lần seed, không in ra
+  // (admin-dashboard review M-1) – không ai đăng nhập được, kể cả người lạ đã đăng ký trước email đó.
   const accounts = [];
   for (const u of SEED_USERS) {
+    const passwordHash = u.demoLogin ? demoPasswordHash : await bcrypt.hash(seedPasswordOf(u), 10);
     const data = { name: u.name, role: u.role, phone: u.phone, isActive: u.isActive, passwordHash };
     accounts.push(
       await prisma.user.upsert({
@@ -1048,7 +1048,7 @@ async function main() {
     "  khach-ngung@demo.local – Khách hàng ĐANG NGỪNG hoạt động (đăng nhập báo tài khoản bị ngừng)",
   );
   console.log(
-    "  khach3–5@demo.local – Chủ đơn mẫu cho trang tổng quan /admin (không dùng để đăng nhập thử)",
+    "  khach3–5@demo.local – Chủ đơn mẫu cho trang tổng quan /admin (mật khẩu ngẫu nhiên, không đăng nhập được)",
   );
 }
 
