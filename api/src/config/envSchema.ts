@@ -21,11 +21,15 @@ const optionalText = () => z.preprocess(emptyToUndefined, z.string().optional())
 export const DEFAULT_SMTP_PORT = 1025;
 export const DEFAULT_SMTP_FROM = "Sân thể thao <no-reply@sfm.local>";
 export const DEFAULT_WEB_URL = "http://localhost:3000";
+export const DEFAULT_EMAIL_DAILY_LIMIT = 200;
 // Tên miền của SMTP_FROM mẫu: production bật email mà còn tên miền này là quên cấu hình [Q-QA-11]
 const SAMPLE_FROM_DOMAIN = "sfm.local";
 
-// "email" hoặc "Tên <email>"; không CR / LF (chống chèn header, BR-09). Trả địa chỉ email hoặc null.
-const FROM_PATTERN = /^(?:[^<>\r\n]*<\s*([^<>\s@]+@[^<>\s@]+)\s*>|([^<>\s@]+@[^<>\s@]+))$/;
+// "email" hoặc "Tên <email>"; không CR / LF (chống chèn header, BR-09). Tên hiển thị và địa chỉ
+// KHÔNG có `,` `;` `"` (L-1): Nodemailer đọc `,` / `;` là danh sách nhiều địa chỉ, `"` làm lệch
+// phần trích dẫn – "Sân, Hỗ trợ <a@b.vn>" có thể thành 2 người gửi. Trả địa chỉ email hoặc null.
+const FROM_PATTERN =
+  /^(?:[^<>\r\n,;"]*<\s*([^<>\s@,;"]+@[^<>\s@,;"]+)\s*>|([^<>\s@,;"]+@[^<>\s@,;"]+))$/;
 export const fromAddressOf = (from: string): string | null => {
   if (/[\r\n]/.test(from)) return null;
   const m = FROM_PATTERN.exec(from.trim());
@@ -121,8 +125,20 @@ const envSchema = z
       z
         .string()
         .refine((v) => fromAddressOf(v) !== null, {
-          message: 'SMTP_FROM phải có dạng "email" hoặc "Tên <email>", không xuống dòng',
+          message:
+            'SMTP_FROM phải có dạng "email" hoặc "Tên <email>", không xuống dòng, không có , ; "',
         })
+        .optional(),
+    ),
+    // Tổng số email / 24 giờ (cửa sổ trượt) cho CẢ hệ thống (M-2): chặn dùng API gửi thư hàng loạt
+    // tới nhiều địa chỉ khác nhau (hạn mức 20 / người nhận không chặn được). Đếm trong bộ nhớ.
+    EMAIL_DAILY_LIMIT: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(/^\d+$/, "EMAIL_DAILY_LIMIT phải là số nguyên ≥ 1")
+        .transform(Number)
+        .pipe(z.number().int().min(1, "EMAIL_DAILY_LIMIT phải là số nguyên ≥ 1"))
         .optional(),
     ),
     WEB_URL: z.preprocess(
@@ -216,6 +232,7 @@ const envSchema = z
     SMTP_SECURE: v.SMTP_SECURE ?? false,
     SMTP_FROM: v.SMTP_FROM ?? DEFAULT_SMTP_FROM,
     WEB_URL: v.WEB_URL ?? DEFAULT_WEB_URL,
+    EMAIL_DAILY_LIMIT: v.EMAIL_DAILY_LIMIT ?? DEFAULT_EMAIL_DAILY_LIMIT,
   }));
 
 export type Env = z.infer<typeof envSchema> & { allowedOrigins: string[] };

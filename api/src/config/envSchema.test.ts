@@ -222,6 +222,46 @@ describe("email TC-082 – SMTP_FROM không CR / LF, đúng dạng", () => {
   });
 });
 
+describe('email TC-082b – SMTP_FROM không có , ; " (L-1)', () => {
+  const dev = { ...base, NODE_ENV: "development" };
+  it.each([
+    "Sân, Hỗ trợ <no-reply@b.vn>",
+    "Sân; Hỗ trợ <no-reply@b.vn>",
+    '"Sân" <no-reply@b.vn>',
+    'Sân "A <no-reply@b.vn>',
+    "a,b@b.vn",
+    "a@b.vn;c@d.vn",
+    "Sân <a,b@b.vn>",
+  ])("%j → lỗi", (from) => {
+    const errors = errorsOf({ ...dev, SMTP_FROM: from });
+    expect(errors.some((e) => e.startsWith("SMTP_FROM"))).toBe(true);
+  });
+  it.each(["Sân thể thao – Hỗ trợ <no-reply@b.vn>", "Sân (CLB) <no-reply@b.vn>"])(
+    "%j → ok",
+    (from) => {
+      expect(errorsOf({ ...dev, SMTP_FROM: from })).toEqual([]);
+    },
+  );
+});
+
+describe("email TC-074 – EMAIL_DAILY_LIMIT (M-2)", () => {
+  const dev = { ...base, NODE_ENV: "development" };
+  it("mặc định 200; chuỗi rỗng coi như không đặt", () => {
+    for (const source of [dev, { ...dev, EMAIL_DAILY_LIMIT: "" }]) {
+      const r = parseEnv(source);
+      expect(r.ok && r.env.EMAIL_DAILY_LIMIT).toBe(200);
+    }
+  });
+  it("đặt 50 → 50", () => {
+    const r = parseEnv({ ...dev, EMAIL_DAILY_LIMIT: "50" });
+    expect(r.ok && r.env.EMAIL_DAILY_LIMIT).toBe(50);
+  });
+  it.each(["0", "-1", "1.5", "abc", "10 "])("%j → lỗi", (value) => {
+    const errors = errorsOf({ ...dev, EMAIL_DAILY_LIMIT: value });
+    expect(errors.some((e) => e.startsWith("EMAIL_DAILY_LIMIT"))).toBe(true);
+  });
+});
+
 describe("email TC-083 – WEB_URL chỉ là origin [Q-QA-11]", () => {
   const dev = { ...base, NODE_ENV: "development" };
   it("bỏ MỘT '/' cuối", () => {
