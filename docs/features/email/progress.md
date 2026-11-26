@@ -17,7 +17,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong | 2026-11-26; BE-1..BE-9, commit 9296ce5..5e7d70e; nodemailer 10.6.1; api 2774/2774 pass; mutation 17/17; chỗ khác design D-1..D-12 (design 11.2) |
 | 6 | Frontend | Xong | 2026-11-26; FE-1 parity định dạng (84 test), sửa formatWeekdayDate phía API (D-13); commit ce4a01a, 373c9bf; web 2009 test + build pass |
 | 7 | QA – chạy test | Xong (vòng 1) | 2026-11-26; 78/87 Pass, 0 Fail, 9 thủ công (Mailpit); BUG-01 Thấp (gửi trùng khi SMTP chậm) (2e4ddac); api 2777, web 2009 + build; mutation 17/17 |
-| 8 | Review code + bảo mật | Chờ chủ dự án quyết | Code: Đồng ý (2 Nên sửa + gợi ý); bảo mật: 0 Nghiêm trọng/Cao, M-1 (requireTLS), M-2 (lạm dụng gửi thư), L-1..L-4 |
+| 8 | Review code + bảo mật | Đang sửa | Code: Đồng ý (2 Nên sửa + gợi ý); bảo mật: 0 Nghiêm trọng/Cao, M-1 (requireTLS), M-2 (lạm dụng gửi thư), L-1..L-4 |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
@@ -38,3 +38,23 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **Thời gian:**
 - **Đã xong:**
 - **Còn lại:**
+
+## Quyết định sau review (2026-11-26)
+Chủ dự án đồng ý sửa theo đề xuất của PM:
+- **BUG-01 / L-2:**
+  - Timeout từng giai đoạn của Nodemailer: 5 / 5 / 8 giây.
+  - Hết timeout 10 giây phía mình thì không gửi lại (at-most-once).
+- **M-1:** production dùng `requireTLS` và `minVersion TLSv1.2`.
+- **M-2:**
+  - Giới hạn tổng số thư mỗi ngày của cả hệ thống qua env (mặc định 200).
+  - Chuẩn hoá khoá đếm theo người nhận: Gmail / Googlemail bỏ `+tag` và dấu chấm; nhà cung cấp khác bỏ `+tag`.
+  - Lời chào dùng "Chào bạn,".
+- **L-1:** `SMTP_FROM` chặn `, ; "` trong tên hiển thị.
+- **L-3:** bọc bước ghi log của việc nền để lỗi không làm sập tiến trình.
+- **Review code:**
+  - Hàm test có rào `NODE_ENV=test`.
+  - Tách `loadEmailData`; `keptWithin24h` thành hàm thuần.
+  - `MUTATION_SET` sai thì báo lỗi.
+  - Script mutation không import từ tasks.
+  - Test cũ gọi `drain()`.
+- **L-4 và trùng mili giây:** ghi vào mô tả PR.
