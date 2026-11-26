@@ -149,10 +149,15 @@ describe("people TC-115, TC-116: migration và bất biến index", () => {
     expect(u.get("users_role_created_at_idx")).toEqual(["role", "created_at"]);
     expect(u.get("users_role_name_idx")).toEqual(["role", "name"]);
     const b = await indexes("bookings");
+    // + bookings_created_at_idx, bookings_cancelled_at_idx: migration admin_dashboard_indexes (bước
+    // 13, admin-dashboard design 3) – cột đầu không phải khoá ngoại, bất biến ADR-0012 kiểm ở TC-116
+    // và admin-dashboard TC-103. Migration people vẫn không chạm bookings (kiểm SQL bên dưới).
     expect([...b.keys()].sort()).toEqual([
       "PRIMARY",
+      "bookings_cancelled_at_idx",
       "bookings_court_id_idx",
       "bookings_court_id_start_at_end_at_status_idx",
+      "bookings_created_at_idx",
       "bookings_recurring_id_fkey",
       "bookings_start_at_idx",
       "bookings_user_id_start_at_idx",
