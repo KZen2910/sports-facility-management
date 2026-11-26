@@ -40,7 +40,6 @@ vi.mock("../../lib/prisma", async (importOriginal) => {
 });
 
 const log = (...args: unknown[]) => {
-  // eslint-disable-next-line no-console
   if (process.env["DEBUG_PERF"]) console.log(...args);
 };
 

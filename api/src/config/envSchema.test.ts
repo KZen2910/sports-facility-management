@@ -347,3 +347,49 @@ describe("email TC-086 – production KHÔNG có SMTP_HOST: email tắt, không 
     expect(errorsOf({ ...production, WEB_URL: "http://localhost:3000" })).toEqual([]);
   });
 });
+
+describe("parseEnv – vận hành (bước 14: LOG_LEVEL, API_DOCS_ENABLED, Sentry)", () => {
+  const dev = { ...base, NODE_ENV: "development" };
+  const envOf = (source: Record<string, string | undefined>) => {
+    const r = parseEnv(source);
+    if (!r.ok) throw new Error(r.errors.join("; "));
+    return r.env;
+  };
+
+  it("mặc định: LOG_LEVEL info, docs bật khi dev, tắt khi production; Sentry tắt", () => {
+    expect(envOf(dev)).toMatchObject({
+      LOG_LEVEL: "info",
+      apiDocsEnabled: true,
+      SENTRY_ENVIRONMENT: "development",
+    });
+    expect(envOf(dev).SENTRY_DSN).toBeUndefined();
+    expect(envOf(production).apiDocsEnabled).toBe(false);
+    expect(envOf(production).SENTRY_DSN).toBeUndefined();
+  });
+
+  it("API_DOCS_ENABLED ghi đè: true bật cả production, false tắt cả dev; giá trị lạ → lỗi", () => {
+    expect(envOf({ ...production, API_DOCS_ENABLED: "true" }).apiDocsEnabled).toBe(true);
+    expect(envOf({ ...dev, API_DOCS_ENABLED: "false" }).apiDocsEnabled).toBe(false);
+    expect(envOf({ ...production, API_DOCS_ENABLED: "" }).apiDocsEnabled).toBe(false);
+    expect(errorsOf({ ...dev, API_DOCS_ENABLED: "yes" })[0]).toMatch(/^API_DOCS_ENABLED:/);
+  });
+
+  it("LOG_LEVEL chỉ nhận mức của pino", () => {
+    expect(envOf({ ...dev, LOG_LEVEL: "debug" }).LOG_LEVEL).toBe("debug");
+    expect(errorsOf({ ...dev, LOG_LEVEL: "verbose" })[0]).toMatch(/^LOG_LEVEL:/);
+  });
+
+  it("SENTRY_DSN là URL; lỗi không in giá trị; environment / release lấy từ env", () => {
+    const dsn = "https://abc@o1.ingest.sentry.io/2";
+    expect(
+      envOf({ ...production, SENTRY_DSN: dsn, SENTRY_ENVIRONMENT: "demo", SENTRY_RELEASE: "v1" }),
+    ).toMatchObject({ SENTRY_DSN: dsn, SENTRY_ENVIRONMENT: "demo", SENTRY_RELEASE: "v1" });
+    expect(envOf({ ...production, RAILWAY_GIT_COMMIT_SHA: "c0ffee" }).SENTRY_RELEASE).toBe(
+      "c0ffee",
+    );
+    expect(envOf({ ...production, SENTRY_DSN: "" }).SENTRY_DSN).toBeUndefined();
+    const errors = errorsOf({ ...dev, SENTRY_DSN: "khong-phai-url-bi-mat" });
+    expect(errors[0]).toMatch(/^SENTRY_DSN:/);
+    expect(errors.join()).not.toContain("khong-phai-url-bi-mat");
+  });
+});

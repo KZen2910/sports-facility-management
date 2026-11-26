@@ -1,5 +1,6 @@
 import { enqueue } from "./dispatcher";
 import { type NotificationEvent, refOf } from "./events";
+import { logger } from "../../lib/logger";
 import { errorCodeOf } from "./log";
 
 export type { NotificationEvent } from "./events";
@@ -19,7 +20,7 @@ export const notify = (event: NotificationEvent): void => {
   } catch (err) {
     // Không bao giờ để lỗi email làm hỏng đặt / huỷ (BR-04) – kể cả khi chính việc ghi log lỗi
     try {
-      console.warn(
+      logger.warn(
         `[email] kind=${event.kind} ref=${refOf(event)} result=failed attempts=0 error=${errorCodeOf(err)} to=-`,
       );
     } catch {

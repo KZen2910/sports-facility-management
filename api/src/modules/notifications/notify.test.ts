@@ -12,6 +12,7 @@ import {
 import { notify } from "./notify";
 import { createRecipientGuard } from "./recipientGuard";
 import type { EmailData } from "./templates/types";
+import { logger } from "../../lib/logger";
 
 // email TC-052, TC-060, TC-061 (unit, không DB): hàng đợi 500 việc tính cả việc chờ thử lại
 // [Q-QA-08], drain / reset, lỗi đồng bộ không lọt ra ngoài, timer unref.
@@ -49,8 +50,8 @@ beforeEach(() => {
   let n = 0;
   loadMock.mockReset();
   loadMock.mockImplementation(() => Promise.resolve(data(`k${n++}@test.local`)));
-  info = vi.spyOn(console, "info").mockImplementation(() => undefined);
-  warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  info = vi.spyOn(logger, "info").mockImplementation(() => undefined);
+  warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
 });
 
 afterEach(async () => {

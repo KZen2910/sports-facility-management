@@ -29,6 +29,7 @@ import {
   createVenue,
 } from "../../../test/venueFixtures";
 import { findOverlap, toSlot } from "./pricing.calc";
+import { logger } from "../../lib/logger";
 
 // Đồng thời (ADR-0001, ADR-0005, design 2.4, 2.8, 2.9, 2.12): TC-100..TC-106 và các ca deadlock
 // của 2.12. Mỗi ca lặp ROUNDS vòng. 500 / 503 / deadlock ở bất kỳ vòng nào = Fail; số lần
@@ -384,7 +385,7 @@ describe(`Chờ khoá dòng sân quá ${LOCK_WAIT_TIMEOUT_SECONDS} giây → 503
       { timeout: 15_000 },
     );
     await held.promise;
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     try {
       const customer = await customerCookie(); // khách mới: giới hạn 10 đơn sắp tới (booking BR-14)
       const [put, booking] = await Promise.all([

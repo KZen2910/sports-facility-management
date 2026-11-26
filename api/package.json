@@ -8,7 +8,7 @@
     "predev": "prisma generate",
     "dev": "tsx watch src/server.ts",
     "prebuild": "prisma generate",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.seed.json",
     "start": "node dist/server.js",
     "pretypecheck": "prisma generate",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
@@ -18,16 +18,19 @@
     "test:unit": "vitest run --exclude \"**/*.int.test.ts\"",
     "test:int": "vitest run int.test",
     "test:db:prepare": "tsx scripts/test-db-prepare.ts",
+    "openapi": "tsx scripts/export-openapi.ts",
     "test:watch": "vitest",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "predb:seed": "prisma generate",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:seed:prod": "node dist/seed/prisma/seed.js"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@sentry/node": "11.19.0",
     "bcryptjs": "^3.0.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -37,6 +40,9 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "10.6.1",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "swagger-ui-dist": "5.36.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
@@ -50,6 +56,7 @@
     "eslint": "^9.37.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^16.4.0",
+    "pino-pretty": "13.2.0",
     "prisma": "^7.10.1",
     "supertest": "^7.1.0",
     "tsx": "^4.20.0",

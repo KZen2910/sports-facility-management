@@ -16,6 +16,7 @@ import { Role } from "../../generated/prisma/enums";
 import { app } from "../../app";
 import { expectNoSecrets } from "../../../test/assertions";
 import { DUMMY_HASH } from "./auth.service";
+import { captureLogs, type LogCapture } from "../../lib/logger";
 
 // Luồng HTTP đầy đủ qua app thật (routes → validate → controller → service → cookie) với Prisma giả,
 // để kiểm được khi máy không có MySQL. Hành vi phụ thuộc DB thật (unique index, utf8mb4, song song)
@@ -45,6 +46,8 @@ let passwordHash = "";
 const users = new Map<number, StoredUser>();
 const seenTokens: string[] = [];
 const consoleSpies: MockInstance[] = [];
+// Log pino (bước 14) – kiểm cùng đầu ra console
+let logs: LogCapture;
 
 const validRegister = (overrides: Record<string, unknown> = {}) => ({
   name: "Nguyễn Văn A",
@@ -94,14 +97,18 @@ beforeAll(async () => {
   for (const method of ["log", "info", "warn", "error"] as const) {
     consoleSpies.push(vi.spyOn(console, method).mockImplementation(() => undefined));
   }
+  logs = captureLogs();
 });
 
 afterAll(() => {
   // TC-115 (BR-05): không lần log nào chứa mật khẩu, token hay chuỗi băm
-  const logged = consoleSpies
-    .flatMap((spy) => spy.mock.calls)
-    .map((args) => args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))))
-    .join("\n");
+  const logged = [
+    ...logs.lines,
+    consoleSpies
+      .flatMap((spy) => spy.mock.calls)
+      .map((args) => args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))))
+      .join("\n"),
+  ].join("\n");
   expect(logged).not.toContain(PASSWORD);
   for (const token of seenTokens) expect(logged).not.toContain(token);
   expect(logged).not.toMatch(/\$2[aby]\$/);

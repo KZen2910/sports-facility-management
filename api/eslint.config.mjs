@@ -21,17 +21,19 @@ export default tseslint.config(
       ],
       // Cho phép "declare global { namespace Express }" để mở rộng kiểu Request
       "@typescript-eslint/no-namespace": ["error", { allowDeclarations: true }],
-      "no-console": ["warn", { allow: ["error", "warn"] }],
+      // Code chạy thật log bằng logger pino (src/lib/logger.ts), không dùng console (bước 14)
+      "no-console": "error",
     },
   },
+  // Script dòng lệnh (seed, xuất OpenAPI, mutation) in ra màn hình; test dùng console khi gỡ lỗi
   {
-    files: ["src/server.ts", "prisma/seed.ts", "scripts/**/*.ts"],
+    files: ["prisma/seed.ts", "scripts/**/*.ts", "**/*.test.ts", "test/**/*.ts"],
     rules: { "no-console": "off" },
   },
-  // Log email (design email 3.4): sent / skipped là thông tin bình thường → console.info, có chủ đích
+  // env.ts chạy trước khi có logger (logger đọc LOG_LEVEL từ env): biến sai thì in lỗi rồi dừng
   {
-    files: ["src/modules/notifications/log.ts"],
-    rules: { "no-console": ["warn", { allow: ["error", "warn", "info"] }] },
+    files: ["src/config/env.ts"],
+    rules: { "no-console": ["error", { allow: ["error"] }] },
   },
   // Tắt các quy tắc trùng với Prettier (để Prettier lo định dạng)
   prettier,

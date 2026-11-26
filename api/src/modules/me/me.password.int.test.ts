@@ -35,6 +35,7 @@ import { cleanupVenueData } from "../../../test/venueFixtures";
 import { createPasswordLimiter } from "./me.rateLimit";
 import { createMeRouter } from "./me.routes";
 import * as meService from "./me.service";
+import { captureLogs, type LogCapture } from "../../lib/logger";
 
 // my-account POST /api/me/password, token_version, rate limit (test-cases mục 6–8:
 // TC-050..TC-056, TC-060, TC-064, TC-070..TC-073). Cần MySQL test. "Bây giờ" giả = NOW.
@@ -57,6 +58,8 @@ const TOO_MANY = {
 
 const seenTokens: string[] = [];
 const consoleSpies: MockInstance[] = [];
+// Log pino (bước 14) – kiểm cùng đầu ra console
+let logs: LogCapture;
 let oldHash = "";
 
 // Tài khoản có mật khẩu OLD (bcrypt cost thấp cho nhanh; compare không phụ thuộc cost)
@@ -126,6 +129,7 @@ beforeAll(async () => {
   for (const method of ["log", "info", "warn", "error"] as const) {
     consoleSpies.push(vi.spyOn(console, method));
   }
+  logs = captureLogs();
   vi.useFakeTimers({ toFake: ["Date"] });
 });
 
@@ -136,10 +140,13 @@ beforeEach(() => {
 afterAll(async () => {
   vi.useRealTimers();
   // TC-056 (BR-11): không lần log nào chứa mật khẩu, chuỗi băm, token
-  const logged = consoleSpies
-    .flatMap((spy) => spy.mock.calls)
-    .map((args) => args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))))
-    .join("\n");
+  const logged = [
+    ...logs.lines,
+    consoleSpies
+      .flatMap((spy) => spy.mock.calls)
+      .map((args) => args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))))
+      .join("\n"),
+  ].join("\n");
   for (const secret of [OLD, NEW, "Matkhau2027", "SaiMatkhau1"]) {
     expect(logged).not.toContain(secret);
   }

@@ -93,7 +93,6 @@ describe(`copy-courts tải tối đa (${TARGETS} sân × 7 ngày × ${SLOTS_PER
     const res = await copyCourts(admin, sourceId, targetIds);
     const elapsed = Math.round(performance.now() - started);
     // Ghi số đo vào log test để theo dõi xu hướng (không phải log của app)
-    // eslint-disable-next-line no-console
     console.info(`[L1] copy-courts ${TARGETS} sân × ${RULES_PER_COURT} khung: ${elapsed} ms`);
 
     expect(res.status).toBe(200);

@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import { clearAuthCookie } from "../lib/authCookie";
 import { AppError, serverBusy } from "../lib/errors";
+import { reportError } from "../lib/errorReporter";
+import { logger } from "../lib/logger";
 import { isLockWaitTimeout, isTransactionTimeout } from "../lib/prismaErrors";
 
 export const notFoundHandler = (req: Request, res: Response) => {
@@ -68,6 +70,16 @@ const summarizePrismaError = (err: Error) => ({
     .join("\n"),
 });
 
+// Bản Error an toàn để gửi Sentry: tên + mã, stack ngắn; không có message gốc
+const sanitizedPrismaError = (err: Error): Error => {
+  const summary = summarizePrismaError(err);
+  const code = typeof summary.code === "string" ? ` ${summary.code}` : "";
+  const safe = new Error(`${summary.name}${code}`);
+  safe.name = summary.name;
+  safe.stack = [`${summary.name}: ${safe.message}`, summary.stack].join("\n");
+  return safe;
+};
+
 // Chờ khoá dòng quá lâu (MySQL 1205) hoặc transaction quá thời gian (Prisma P2028): hệ thống đang
 // bận, không phải lỗi code → 503 SERVER_BUSY để client thử lại (design pricing 2.10).
 const busyReason = (err: unknown): string | undefined => {
@@ -97,13 +109,19 @@ export const errorHandler = (err: unknown, req: Request, res: Response, _next: N
   const busy = busyReason(err);
   if (busy) {
     // Log gọn: lý do + method + đường dẫn (không query string, không message gốc chứa tham số)
-    console.warn(`[server-busy] ${busy}: ${req.method} ${req.path}`);
+    logger.warn(`[server-busy] ${busy}: ${req.method} ${req.path}`);
     const e = serverBusy();
     return res.status(e.status).json({ error: { code: e.code, message: e.message } });
   }
 
-  // Lỗi không lường trước: ghi log ở server, không lộ chi tiết ra client.
-  console.error(isPrismaError(err) ? summarizePrismaError(err) : err);
+  // Lỗi không lường trước: ghi log ở server, báo Sentry (nếu bật), không lộ chi tiết ra client.
+  // Lỗi Prisma: chỉ gửi bản tóm tắt (message gốc có thể chứa tham số truy vấn).
+  const reported = isPrismaError(err) ? sanitizedPrismaError(err) : err;
+  logger.error(
+    { err: isPrismaError(err) ? summarizePrismaError(err) : err },
+    `Lỗi không lường trước: ${req.method} ${req.path}`,
+  );
+  reportError(reported);
   res.status(500).json({
     error: { code: "INTERNAL_ERROR", message: "Lỗi hệ thống, vui lòng thử lại sau" },
   });

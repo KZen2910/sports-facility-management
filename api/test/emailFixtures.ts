@@ -9,6 +9,7 @@ import {
 import type { OutgoingMail } from "../src/modules/notifications/mailer";
 import { createCustomer, rule, setRules } from "./bookingFixtures";
 import { createCourt, createSport, createVenue, uid } from "./venueFixtures";
+import { logger } from "../src/lib/logger";
 
 // Dữ liệu dùng chung cho test tích hợp email (test-cases email, mục "Dữ liệu dùng chung").
 // "Bây giờ" N0 = 10:15:00.000 Thứ Tư 25/11/2026 giờ VN. Test giả Date bằng
@@ -70,13 +71,25 @@ export const settled = async (): Promise<OutgoingMail[]> => {
   return outbox();
 };
 
-// Bắt log console để kiểm dòng [email]
+// Bắt log của logger pino (bước 14) để kiểm dòng [email]. Spy trên logger gốc: chỉ log của app,
+// không gồm log request của pino-http (logger con).
 export type LogSpies = { info: MockInstance; warn: MockInstance; error: MockInstance };
 export const spyLogs = (): LogSpies => ({
-  info: vi.spyOn(console, "info"),
-  warn: vi.spyOn(console, "warn"),
-  error: vi.spyOn(console, "error"),
+  info: vi.spyOn(logger, "info"),
+  warn: vi.spyOn(logger, "warn"),
+  error: vi.spyOn(logger, "error"),
 });
+const logArgText = (a: unknown): string => {
+  if (typeof a === "string") return a;
+  if (a instanceof Error) return `${a.message} ${a.stack ?? ""}`;
+  try {
+    return JSON.stringify(a) ?? String(a);
+  } catch {
+    // Object vòng (req / res do pino-http truyền qua logger con – kế thừa spy của logger gốc).
+    // Nội dung các object này đã có test redact riêng (src/lib/logger.test.ts).
+    return String(a);
+  }
+};
 // Xoá các lần gọi đã ghi (spyOn lần hai trả lại CÙNG spy, không tự xoá)
 export const clearLogs = (spies: LogSpies): void => {
   spies.info.mockClear();
@@ -85,7 +98,7 @@ export const clearLogs = (spies: LogSpies): void => {
 };
 export const allLogLines = (spies: LogSpies): string[] =>
   [spies.info, spies.warn, spies.error].flatMap((s) =>
-    s.mock.calls.map((c) => (c as unknown[]).map(String).join(" ")),
+    s.mock.calls.map((c) => (c as unknown[]).map(logArgText).join(" ")),
   );
 export const emailLogLines = (spies: LogSpies): string[] =>
   allLogLines(spies).filter((l) => l.startsWith("[email]"));

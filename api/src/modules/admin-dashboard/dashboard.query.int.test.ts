@@ -64,7 +64,6 @@ afterAll(async () => {
 });
 
 const debugSql = (...args: unknown[]) => {
-  // eslint-disable-next-line no-console
   if (process.env["DEBUG_SQL"]) console.log(...args);
 };
 const norm = (q: string) => q.replace(/\s+/g, " ").trim();

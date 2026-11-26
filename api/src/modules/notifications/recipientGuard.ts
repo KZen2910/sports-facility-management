@@ -79,7 +79,7 @@ export const createRecipientGuard = (opts: {
   accountLimit?: number;
   windowMs?: number;
   now?: () => number;
-  // Cảnh báo khi chạm hạn mức tổng (mặc định console.warn qua log.ts)
+  // Cảnh báo khi chạm hạn mức tổng (mặc định logger.warn qua log.ts)
   warnGlobalLimit?: (limit: number) => void;
 }): RecipientGuard => {
   const limit = opts.limit ?? RECIPIENT_LIMIT;

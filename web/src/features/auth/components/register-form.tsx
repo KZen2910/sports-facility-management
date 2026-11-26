@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
+import { LEGAL_PAGES } from "@/features/legal/pages";
 import { safeNext } from "@/lib/roles";
 import { registerSchema, type RegisterFormValues, type RegisterInput } from "@/lib/validation/auth";
 import { REGISTER_ERROR_MESSAGES, toFormError } from "../errors";
@@ -118,6 +119,23 @@ export function RegisterForm({ next }: { next: string | null }) {
         {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
         {busy ? "Đang đăng ký..." : "Đăng ký"}
       </Button>
+      <p className="text-center text-xs leading-5 text-muted-foreground">
+        Khi đăng ký, bạn đồng ý với{" "}
+        <Link
+          href={LEGAL_PAGES.terms.href}
+          className="text-foreground underline underline-offset-4"
+        >
+          Điều khoản sử dụng
+        </Link>{" "}
+        và{" "}
+        <Link
+          href={LEGAL_PAGES.privacy.href}
+          className="text-foreground underline underline-offset-4"
+        >
+          Chính sách bảo mật
+        </Link>
+        .
+      </p>
       <p className="text-center text-sm text-muted-foreground">
         Đã có tài khoản?{" "}
         <Link

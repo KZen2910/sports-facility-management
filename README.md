@@ -1,99 +1,295 @@
 # Sports Facility Booking & Management System
 
-Hệ thống đặt và quản lý sân thể thao (bóng đá mini, pickleball, cầu lông): khách đặt sân theo giờ hoặc định kỳ hằng tuần, hệ thống chống trùng lịch bằng transaction MySQL, nhân viên nhận và cập nhật công việc trên bảng Kanban.
+Web đặt sân thể thao (bóng đá mini, pickleball, cầu lông) kèm quản lý công việc cho nhân viên sân. Khách đặt sân theo giờ hoặc định kỳ hằng tuần; hệ thống chống đặt trùng bằng transaction MySQL có khoá dòng; nhân viên xem lịch sân trong ngày, check-in khách; quản lý cấu hình sân, bảng giá, giao việc trên bảng Kanban và xem thống kê.
 
-> Trạng thái: **đang xây dựng – bản 1 (tuần 1/6)**. Kế hoạch chi tiết: [docs/plan.md](docs/plan.md)
+Dự án portfolio Fullstack JavaScript (Next.js + Express + MySQL), làm theo quy trình doanh nghiệp: yêu cầu → thiết kế API / database → test case → code → review bảo mật → nghiệm thu ([docs/process.md](docs/process.md)).
+
+- **Demo:** `<link demo – cập nhật sau deploy>` (tài khoản thử ở [bên dưới](#tài-khoản-thử))
+- **Tài liệu API (Swagger):** `<link demo API>/api/docs`
+- **Mã nguồn:** repo này – kế hoạch [docs/plan.md](docs/plan.md), lộ trình [docs/roadmap.md](docs/roadmap.md)
+
+## Ảnh chụp màn hình
+
+| Trang chủ (mobile) | Chi tiết cụm sân (mobile) | Đặt sân (mobile) | Lịch sân hôm nay – nhân viên (mobile) |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/trang-chu-mobile.png" alt="Trang chủ trên điện thoại: ô tìm sân theo môn, ngày, giờ" width="200"> | <img src="docs/screenshots/chi-tiet-cum-san-mobile.png" alt="Chi tiết cụm sân trên điện thoại: bảng giá và lưới khung giờ trống" width="200"> | <img src="docs/screenshots/dat-san-mobile.png" alt="Trang đặt sân trên điện thoại: chọn sân con, giờ, đặt một lần hoặc định kỳ" width="200"> | <img src="docs/screenshots/lich-san-hom-nay-mobile.png" alt="Lịch sân hôm nay của nhân viên trên điện thoại, có nút check-in" width="200"> |
+
+| Chi tiết cụm sân (desktop) | Đơn của tôi (desktop) |
+| --- | --- |
+| ![Chi tiết cụm sân trên máy tính: ảnh, tiện ích, bảng giá, lưới khung giờ trống theo ngày](docs/screenshots/chi-tiet-cum-san-desktop.png) | ![Đơn của tôi trên máy tính: tab sắp tới, đã qua, đã huỷ](docs/screenshots/don-cua-toi-desktop.png) |
+
+| Quản lý – Tổng quan (desktop) | Quản lý – Bảng công việc Kanban (desktop) |
+| --- | --- |
+| ![Trang tổng quan của quản lý: doanh thu, số đơn, tỷ lệ lấp đầy](docs/screenshots/admin-tong-quan-desktop.png) | ![Bảng Kanban kéo thả: Mới, Đã giao, Đang làm, Xong](docs/screenshots/admin-kanban-desktop.png) |
+
+Toàn bộ ảnh (mobile 375px và desktop): [docs/screenshots/](docs/screenshots/).
+
+## Tính năng (bản 1)
+
+**Khách hàng**
+- Tìm sân theo môn, ngày, giờ; xem lưới khung giờ trống của từng sân con và bảng giá theo khung giờ
+- Đặt sân một lần (giá tính theo phút từ bảng giá, chống đặt trùng), tối đa 10 đơn sắp tới
+- Đặt định kỳ hằng tuần 2–12 tuần, xem trước từng buổi; có buổi trùng thì không tạo buổi nào (tất cả hoặc không)
+- "Đơn của tôi": sắp tới / đã qua / đã huỷ, huỷ đơn hoặc huỷ cả chuỗi (chỉ trước giờ chơi 24 giờ), sửa hồ sơ, đổi mật khẩu
+- Email xác nhận đặt sân và báo huỷ (tắt trên bản demo)
+
+**Nhân viên**
+- Lịch sân hôm nay theo cụm được phân công (lưới sân × giờ), check-in khách trong cửa sổ cho phép
+- "Việc của tôi": danh sách việc được giao, cập nhật trạng thái
+
+**Quản lý**
+- Cụm sân, sân con, môn; ngừng hoạt động thay vì xoá
+- Bảng giá theo sân, ngày trong tuần, khung giờ (giờ thường, cao điểm, cuối tuần), sao chép bảng giá
+- Đơn đặt sân: lọc, xem chi tiết, huỷ hộ khách kèm lý do; lịch tổng theo tuần
+- Bảng Kanban giao việc kéo thả (Mới → Đã giao → Đang làm → Xong), dùng được trên điện thoại
+- Nhân viên (thêm, gán cụm sân), khách hàng (lịch sử đặt, ngừng hoạt động)
+- Tổng quan: doanh thu, số đơn, tỷ lệ lấp đầy theo khung giờ
+
+**Chung:** trang công khai có SEO (metadata, Open Graph, JSON-LD, sitemap, ISR), thiết kế ưu tiên mobile, mọi màn hình có đủ 4 trạng thái (đang tải, lỗi kèm thử lại, rỗng, có dữ liệu), thông báo lỗi tiếng Việt theo mã lỗi API, tiền / ngày / giờ định dạng Việt Nam (Asia/Ho_Chi_Minh), trang Chính sách bảo mật, Điều khoản sử dụng, Chính sách huỷ đơn.
+
+## Tài khoản thử
+
+Mật khẩu chung `Demo@12345`. Dữ liệu demo được làm mới **mỗi giờ** (đơn, chuỗi định kỳ, công việc của tài khoản thử về lại trạng thái mẫu, phiên đăng nhập cũ hết hạn). Tài khoản thử **không đổi được mật khẩu và hồ sơ** để người xem không khoá mất tài khoản của nhau.
+
+| Vai trò | Email | Trang sau khi đăng nhập | Thử gì |
+| --- | --- | --- | --- |
+| Quản lý | `admin@demo.local` | `/admin` | Tổng quan, bảng giá, Kanban, huỷ hộ đơn |
+| Nhân viên | `staff@demo.local` | `/staff` | Lịch sân hôm nay (3 cụm), check-in, việc của tôi |
+| Khách hàng | `customer@demo.local` | `/` | Đặt sân, đặt định kỳ, Đơn của tôi, huỷ đơn |
+
+Thêm: `khach2@demo.local` (khách có đơn mẫu cho lưới giờ, chuỗi định kỳ), `staff2@demo.local` (nhân viên cụm Bình Minh). Chi tiết dữ liệu mẫu: [docs/api/README.md](docs/api/README.md).
 
 ## Công nghệ
 
 | Phần | Công nghệ |
 | --- | --- |
-| Frontend (`web/`) | Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form + Zod |
-| Backend (`api/`) | Node.js, Express, TypeScript, Zod, Helmet, express-rate-limit |
-| Database | MySQL 8 + Prisma |
-| Xác thực | JWT trong cookie httpOnly, bcrypt |
-| Hạ tầng | Docker, GitHub Actions |
+| Frontend (`web/`) | Next.js 16 (App Router, Server Components, ISR), React 19, TypeScript strict, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, React Hook Form + Zod, dnd-kit (Kanban) |
+| Backend (`api/`) | Node.js 22, Express 5, TypeScript strict, Zod, Helmet, express-rate-limit, pino, Nodemailer, OpenAPI / Swagger UI |
+| Database | MySQL 8 + Prisma ORM 7 (driver adapter MariaDB) |
+| Xác thực | JWT trong cookie httpOnly (`SameSite=Lax`, `Secure`), bcrypt, vô hiệu phiên bằng `token_version` |
+| Test | Vitest, Supertest, test tích hợp trên MySQL thật, test đồng thời, mutation test, Postman / Newman |
+| Hạ tầng | Docker Compose, GitHub Actions (lint, typecheck, test, build, Prettier, gitleaks), Vercel (web), Railway (API + MySQL + cron), Sentry |
 
-## Vai trò người dùng
+## Kiến trúc
 
-- **Khách hàng**: tìm sân trống, đặt sân, đặt định kỳ, huỷ đơn
-- **Nhân viên**: xem lịch sân trong ngày, check-in khách, xử lý công việc được giao
-- **Quản lý**: quản lý cụm sân, sân con, bảng giá, giao việc, xem thống kê
+```mermaid
+flowchart LR
+    B[Trình duyệt] -->|"trang + /api/* (cùng tên miền, cookie httpOnly)"| W["web – Next.js<br/>(Vercel)"]
+    W -->|"rewrites /api/* + Server Components<br/>khoá nội bộ + IP người dùng"| A["api – Express<br/>(Railway)"]
+    A -->|Prisma, transaction + FOR UPDATE| D[(MySQL 8)]
+    J[Cron seed mỗi giờ] --> D
+```
+
+- Trình duyệt chỉ gọi tên miền web; Next chuyển tiếp `/api/*` sang API, nên cookie phiên là cookie bên thứ nhất, không cần CORS hay `SameSite=None` ([ADR-0002](docs/adr/0002-phien-dang-nhap-jwt-cookie-httponly.md)).
+- API theo module: mỗi module có `*.routes.ts` (phân quyền, validate Zod), `*.controller.ts` (chỉ đọc request / trả response), `*.service.ts` (nghiệp vụ), `*.schema.ts`. Lỗi nghiệp vụ trả `{ error: { code, message } }`, frontend dịch `code` thành câu tiếng Việt.
+
+### Database (các bảng chính)
+
+```mermaid
+erDiagram
+    users ||--o{ bookings : "đặt"
+    users ||--o{ recurring_bookings : "đặt định kỳ"
+    users ||--o{ staff_venues : "làm ở"
+    venues ||--o{ staff_venues : "có nhân viên"
+    venues ||--o{ courts : "gồm"
+    sports ||--o{ courts : "môn"
+    courts ||--o{ price_rules : "bảng giá"
+    courts ||--o{ bookings : "được đặt"
+    courts ||--o{ recurring_bookings : ""
+    recurring_bookings ||--o{ bookings : "sinh ra các buổi"
+    users ||--o{ tasks : "được giao / tạo"
+    courts |o--o{ tasks : "gắn sân"
+    bookings |o--o{ tasks : "gắn đơn"
+
+    users {
+        int id PK
+        varchar email UK
+        varchar password_hash
+        enum role "CUSTOMER | STAFF | ADMIN"
+        int token_version
+        boolean is_active
+    }
+    venues {
+        int id PK
+        varchar slug UK
+        varchar name
+        char open_time "HH:mm giờ VN"
+        char close_time "tối đa 24:00"
+        boolean is_active
+    }
+    sports {
+        int id PK
+        varchar name UK
+    }
+    courts {
+        int id PK
+        int venue_id FK
+        int sport_id FK
+        varchar name
+        boolean is_active
+    }
+    price_rules {
+        int id PK
+        int court_id FK
+        int day_of_week "0 = CN"
+        char start_time
+        char end_time
+        decimal price_per_hour "DECIMAL(12,0) VND"
+    }
+    recurring_bookings {
+        int id PK
+        int user_id FK
+        int court_id FK
+        int day_of_week
+        date start_date
+        int weeks "2-12"
+    }
+    bookings {
+        int id PK
+        int user_id FK
+        int court_id FK
+        int recurring_id FK "null nếu đặt một lần"
+        datetime start_at "UTC"
+        datetime end_at "UTC"
+        decimal total_price "DECIMAL(12,0) VND"
+        enum status "PENDING | CONFIRMED | CHECKED_IN | CANCELLED"
+    }
+    tasks {
+        int id PK
+        varchar title
+        enum status "NEW | ASSIGNED | IN_PROGRESS | DONE"
+        int position
+        int version
+        int assignee_id FK
+        int court_id FK
+        int booking_id FK
+    }
+    staff_venues {
+        int user_id FK
+        int venue_id FK
+    }
+```
+
+Schema đầy đủ: [api/prisma/schema.prisma](api/prisma/schema.prisma).
+
+## Điểm nhấn kỹ thuật
+
+- **Chống đặt trùng bằng transaction + khoá dòng** ([ADR-0001](docs/adr/0001-chong-dat-trung-bang-khoa-dong.md), [ADR-0007](docs/adr/0007-dat-san-khoa-khach-gia-ky-vong-bam-hai-lan.md)): đặt sân chạy trong `prisma.$transaction`, khoá dòng sân bằng `SELECT ... FROM courts WHERE id = ? FOR UPDATE` rồi mới kiểm trùng giờ (`start < otherEnd && end > otherStart`, bỏ đơn đã huỷ). Hai người đặt cùng sân cùng lúc phải xếp hàng: người sau thấy đơn của người trước và nhận `409 BOOKING_CONFLICT`. Chỉ dùng unique index không đủ vì hai khoảng giờ trùng nhau không bằng nhau; kiểm trùng ngoài transaction thì hai request cùng thấy "còn trống". Thứ tự khoá cố định (sân → khách) nên không có deadlock.
+- **Đặt định kỳ "tất cả hoặc không"** ([ADR-0010](docs/adr/0010-dat-dinh-ky-tat-ca-hoac-khong-va-gioi-han-chuoi.md)): một transaction khoá sân và khách, kiểm trùng cho mọi buổi bằng một câu truy vấn; có buổi trùng thì trả 409 kèm danh sách ngày trùng, không tạo buổi nào.
+- **Tiền dùng `Decimal`**, không dùng `Float`: `0.1 + 0.2 !== 0.3` trong số thực nhị phân; giá tính theo phút cộng nhiều khung giờ sẽ lệch vài đồng. Cột `DECIMAL(12,0)` (VND không có phần lẻ), tính toán bằng `Prisma.Decimal`.
+- **Thời gian lưu UTC**, khung giờ trong ngày lưu `HH:mm` giờ Việt Nam, hỗ trợ `24:00` ([ADR-0004](docs/adr/0004-gio-trong-ngay-hhmm-va-2400.md)); hiển thị luôn theo Asia/Ho_Chi_Minh.
+- **Đổi trạng thái bằng `UPDATE` có điều kiện** ([ADR-0009](docs/adr/0009-doi-trang-thai-don-bang-update-co-dieu-kien.md)): huỷ / check-in song song chỉ một request thắng, không cần khoá.
+- **Kanban kéo thả an toàn khi nhiều người sửa** ([ADR-0013](docs/adr/0013-bang-cong-viec-khoa-bang-vi-tri-so-nguyen-va-phien-ban.md)): vị trí số nguyên có khoảng cách, cột `version` chống ghi đè.
+- **Bảo mật:** mọi route ghi dữ liệu có validate Zod và kiểm quyền ở API (khách chỉ thấy đơn của mình, nhân viên chỉ thấy cụm được gán – [ADR-0011](docs/adr/0011-phan-quyen-nhan-vien-theo-cum-san.md)); rate limit đăng nhập theo IP và theo email; vô hiệu phiên khi đổi mật khẩu / ngừng tài khoản ([ADR-0008](docs/adr/0008-vo-hieu-phien-bang-token-version.md)); Helmet, CSP; log và Sentry không chứa mật khẩu, token, cookie.
+- **Email gửi sau commit** ([ADR-0014](docs/adr/0014-email-gui-sau-commit-trong-tien-trinh.md)): lỗi SMTP không làm hỏng đơn đặt sân.
+
+Tất cả quyết định kiến trúc: [docs/adr/](docs/adr/).
 
 ## Chạy trên máy
 
-Yêu cầu: Node.js 22 (xem `.nvmrc`), MySQL 8.4 (cài trực tiếp hoặc chạy bằng Docker).
+Yêu cầu: Node.js 22 (`.nvmrc`), MySQL 8.4 (cài trực tiếp **hoặc** Docker).
+
+### Cách 1 – MySQL cài trực tiếp
 
 ```bash
-# 0. Công cụ dùng chung (Prettier, Husky) – chạy một lần ở thư mục gốc
+# 0. Công cụ dùng chung (Prettier, Husky) – một lần ở thư mục gốc
 npm install
 
-# 1. MySQL
-#    Cài trực tiếp: tạo database sports_facility (utf8mb4)
-#    Hoặc Docker:   cp .env.example .env && docker compose up -d mysql
+# 1. Tạo database sports_facility (utf8mb4) và user có quyền trên database đó
 
-# 2. Backend
+# 2. API
 cd api
-cp .env.example .env            # điền DATABASE_URL, JWT_SECRET
+cp .env.example .env            # sửa DATABASE_URL, JWT_SECRET (lệnh sinh secret có trong file)
 npm install
-npx prisma migrate dev --name init
-npm run db:seed                 # dữ liệu mẫu + tài khoản demo
-npm run dev                     # http://localhost:5000/api/health
+npx prisma migrate dev          # tạo bảng
+npm run db:seed                 # dữ liệu mẫu + tài khoản thử
+npm run dev                     # http://localhost:5000/api/health · Swagger: /api/docs
 
-# 3. Gọi thử API: import collection Postman trong docs/api/ (xem docs/api/README.md)
-# 4. Frontend: xem web/README.md
+# 3. Web (terminal khác)
+cd web
+cp .env.example .env.local      # không bắt buộc: mặc định gọi http://localhost:5000
+npm install
+npm run dev                     # http://localhost:3000
 ```
 
-### Tài khoản thử
-
-Sau khi chạy `cd api && npm run db:seed`. **Chỉ dùng cho dev / demo**, không dùng ở môi trường thật. Chạy lại seed sẽ đặt lại mật khẩu về `Demo@12345`. Seed từ chối chạy khi `NODE_ENV=production`; chỉ bản demo công khai mới đặt thêm `ALLOW_DEMO_SEED=true`.
-
-| Vai trò | Email | Mật khẩu | Trang sau khi đăng nhập |
-| --- | --- | --- | --- |
-| Quản lý | `admin@demo.local` | `Demo@12345` | `/admin` |
-| Nhân viên | `staff@demo.local` | `Demo@12345` | `/staff` |
-| Khách hàng | `customer@demo.local` | `Demo@12345` | `/` |
-
-Mỗi lần chạy seed, **mọi đơn** của `customer@demo.local` bị xoá và tạo lại theo giờ chạy (đơn huỷ được, đơn trong 24 giờ tới, 12 đơn đã qua, đơn đã huỷ), nên khách demo không chạm giới hạn 10 đơn sắp tới và thử được đủ trường hợp của **Đơn của tôi**. **Chạy lại `cd api && npm run db:seed` trước khi nghiệm thu hoặc chạy Postman.** Chi tiết: `docs/api/README.md`.
-
-`staff@demo.local` được gán 3 cụm (Ánh Dương, Sao Mai, Đêm Xanh); lịch **hôm nay** ở `/staff` có đơn mẫu đủ trạng thái (đã check-in, đang diễn ra, trong cửa sổ check-in, chưa tới giờ, định kỳ 2/4, sân ngừng) tính theo **giờ chạy seed**. **Trước khi demo `/staff`, chạy seed trong khung 08:00 – 19:00 giờ VN**; ngoài khung đó một số đơn mẫu bị bỏ (seed in lý do).
-
-### Deploy bản demo công khai
-
-Ngoài checklist deploy (`docs/features/auth/design.md` mục 2.12): đặt biến `DEMO_READONLY_EMAILS` cho api bằng các email tài khoản thử ở trên (phân tách dấu phẩy). Các tài khoản này vẫn đăng nhập, đặt sân, huỷ đơn được, nhưng **không đổi được mật khẩu và hồ sơ** (API trả `403 DEMO_ACCOUNT_READONLY`), để một người xem không khoá mất tài khoản thử của người khác. Máy dev và môi trường khác để trống biến này. Chạy lại seed sẽ làm mọi phiên cũ của tài khoản demo hết hiệu lực (seed đặt lại mật khẩu).
-
-### Chạy test API
+### Cách 2 – Docker (MySQL + API trong container)
 
 ```bash
-cd api
-npm run test:unit               # test không cần database
-npm test                        # tất cả, gồm test tích hợp (*.int.test.ts) cần MySQL
+cp .env.example .env            # mật khẩu MySQL cho docker-compose.yml
+cp api/.env.example api/.env    # sửa JWT_SECRET; để trống SMTP_HOST (trong container không có Mailpit)
+docker compose up -d --build    # MySQL + API, API tự chạy migrate deploy khi khởi động
+docker compose exec api npm run db:seed:prod   # dữ liệu mẫu (seed đã biên dịch, không cần tsx)
+curl http://localhost:5000/api/health
+
+cd web && npm install && npm run dev            # web chạy trên máy, gọi API ở cổng 5000
 ```
 
-**Không chạy `npm test` của api song song nhiều lượt trên cùng database test** (hai terminal, hai agent, watch mode cùng lúc với một lượt chạy khác): các lượt dọn dữ liệu của nhau, test đỏ hàng loạt kiểu 401 / lỗi khoá ngoại / deadlock dù code đúng. Trong một lượt, các file test đã chạy tuần tự (`fileParallelism: false`). Thấy đỏ hàng loạt như vậy thì kiểm còn tiến trình `vitest` nào khác đang chạy không rồi chạy lại.
+Chỉ chạy MySQL bằng Docker, API chạy trên máy: `docker compose up -d mysql` rồi làm bước 2–3 của cách 1 (`DATABASE_URL` dùng user / mật khẩu trong `.env` gốc).
 
-Test tích hợp dùng **database riêng** tên kết thúc bằng `_test` (test từ chối chạy nếu không phải), không đụng tới database dev:
+Gọi thử API bằng Postman: [docs/api/README.md](docs/api/README.md). Seed tính đơn mẫu theo giờ chạy: chạy lại `npm run db:seed` trước khi thử. Đơn mẫu cho `/staff` đầy đủ nhất khi seed trong 08:00 – 19:00 giờ VN.
+
+## Test
+
+| Phần | Lệnh | Nội dung |
+| --- | --- | --- |
+| API | `cd api && npm test` | Hơn 3.000 test (Vitest + Supertest): unit và test tích hợp trên MySQL thật (database riêng tên `*_test`) |
+| API – đồng thời | trong `npm test` | `Promise.all` nhiều request đặt cùng sân cùng giờ → đúng 1 thành công, còn lại 409, không 500, không deadlock ([booking.concurrency.int.test.ts](api/src/modules/bookings/booking.concurrency.int.test.ts)) |
+| API – mutation | `cd api && npx tsx scripts/mutate-tasks.ts` (tương tự `mutate-email.ts`, `mutate-dashboard.ts`) | Cố ý làm hỏng code (bỏ điều kiện, đổi so sánh...) trong bộ nhớ; mọi đột biến phải bị test bắt |
+| Web | `cd web && npm test` | Hơn 2.100 test (Vitest + Testing Library), gồm test đối chiếu quy tắc với API |
+| Postman | `docs/api/` | Collection cho mọi endpoint, có kiểm mã trạng thái |
+
+Test tích hợp cần database `*_test` riêng:
 
 ```bash
-# 1. Tạo database test (một lần).
-#    MySQL cài trực tiếp (mẫu dùng cổng 3307, user root):
-mysql -uroot -p -P 3307 -e "CREATE DATABASE IF NOT EXISTS sports_facility_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-#    Hoặc Docker:
+# MySQL cài trực tiếp
+mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS sports_facility_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+# Hoặc Docker
 docker compose exec mysql mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS sports_facility_test; GRANT ALL PRIVILEGES ON sports_facility_test.* TO 'sfm'@'%';"
-# 2. Cấu hình và áp migration
+
 cd api
-cp .env.test.example .env.test  # điền mật khẩu vào DATABASE_URL (sửa cổng / user nếu khác)
+cp .env.test.example .env.test  # điền mật khẩu vào DATABASE_URL
 npm run test:db:prepare
-npm run test:int
+npm test                        # hoặc npm run test:unit (không cần database)
 ```
+
+Không chạy `npm test` của api nhiều lượt song song trên cùng database test (các lượt dọn dữ liệu của nhau). CI (GitHub Actions) chạy lint, typecheck, test, build, seed hai lần, kiểm Prettier và quét lộ secret trên mỗi Pull Request.
+
+## Điểm Lighthouse
+
+Đo 2026-11-26 trên bản build production (máy local, Lighthouse 13.6). Thứ tự: Performance / Accessibility / Best Practices / SEO.
+
+| Trang | Mobile | Desktop |
+| --- | --- | --- |
+| `/` | 99 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | 98 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
+
+Cách đo và các tối ưu đã làm: [docs/lighthouse.md](docs/lighthouse.md). Sẽ đo lại trên bản demo bằng PageSpeed Insights sau khi deploy.
+
+## Deploy
+
+Web trên Vercel, API + MySQL + cron làm mới dữ liệu demo trên Railway, theo dõi lỗi bằng Sentry. Hướng dẫn từng bước, biến môi trường, kiểm tra sau deploy: [docs/deploy.md](docs/deploy.md).
+
+## Tài liệu
+
+| Tài liệu | Nội dung |
+| --- | --- |
+| [docs/plan.md](docs/plan.md) | Kế hoạch: chức năng, màn hình, database, yêu cầu phi chức năng |
+| [docs/roadmap.md](docs/roadmap.md) | Lộ trình 15 bước và trạng thái |
+| [docs/features/](docs/features/) | Mỗi chức năng: yêu cầu, thiết kế API / ERD, test case, tiến độ |
+| [docs/adr/](docs/adr/) | Quyết định kiến trúc (14 ADR) |
+| [docs/api/](docs/api/) | Postman collection, tài khoản demo, dữ liệu mẫu |
+| `/api/docs` khi chạy API | Swagger UI; xuất file OpenAPI: `cd api && npm run openapi` |
+| [docs/deploy.md](docs/deploy.md) | Deploy Vercel + Railway |
+| [docs/lighthouse.md](docs/lighthouse.md) | Điểm Lighthouse và cách đo |
+| [web/README.md](web/README.md) | Chi tiết frontend, biến môi trường web |
 
 ## Cấu trúc thư mục
 
 ```
-├── api/          Express + Prisma (REST API)
-├── web/          Next.js (trang khách, nhân viên, admin)
-├── docs/         Kế hoạch, user story, tài liệu API
-├── CLAUDE.md     Hướng dẫn dự án cho Claude Code
+├── api/          Express + Prisma (REST API), prisma/ (schema, migration, seed)
+├── web/          Next.js (trang khách, nhân viên, quản lý)
+├── docs/         Kế hoạch, tài liệu chức năng, ADR, API, deploy, ảnh chụp màn hình
+├── .github/      CI (GitHub Actions)
 └── docker-compose.yml
 ```
 

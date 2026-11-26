@@ -21,6 +21,7 @@ import {
 import { ensureTestDatabase } from "../../../test/db";
 import { deferred, putDay, sleep } from "../../../test/pricingFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
+import { logger } from "../../lib/logger";
 
 // Đặt sân đồng thời (test-cases booking mục 5–6: TC-052, TC-060..TC-072; AC-05.x, ADR-0001,
 // ADR-0007). Mỗi ca dùng Promise.all, lặp ROUNDS vòng, mỗi vòng sân / khách mới, kiểm DB SAU MỖI
@@ -420,7 +421,7 @@ describe("Đồng thời với thao tác của Quản lý", () => {
 
 describe(`Chờ khoá quá ${LOCK_WAIT_TIMEOUT_SECONDS} giây → 503 SERVER_BUSY (TC-052)`, () => {
   const expectBusy = async (courtId: number, cookie: string) => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     try {
       const started = performance.now();
       const res = await post(cookie, bookingBody(courtId, TOMORROW, "18:00"));

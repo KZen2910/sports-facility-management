@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import { assertSiteUrl, parseDevOrigins, resolveApiUrl } from "./src/lib/env-config";
 import { securityHeaders } from "./src/lib/security-headers";
 
@@ -27,9 +28,11 @@ const nextConfig: NextConfig = {
     // matcher, nên `/API/...` không khớp rewrite nào → 404. Trang trong app/ vốn đã phân biệt
     // (`/LOGIN` → 404), nên không route nào khác đổi hành vi.
     caseSensitiveRoutes: true,
-    // BUG-03: chèn CSS (Tailwind, ~16 KB nén) thẳng vào <head> thay vì file .css chặn hiển thị: bớt một
-    // vòng request trước lần vẽ đầu trên mạng chậm (Lighthouse Mobile "render-blocking").
-    inlineCss: true,
+    // Bước 14: TẮT inlineCss (BUG-03 từng bật). Khi bật, Next chèn toàn bộ CSS (~108 KB chưa nén) vào
+    // <style> VÀ lặp lại 2 lần trong payload RSC của trang: HTML trang chủ ~417 KB, mỗi trang tải lại CSS,
+    // trình duyệt phải parse thêm. Tắt: HTML ~75 KB, CSS là file riêng được cache giữa các trang.
+    // Lighthouse Mobile đo lại (docs/lighthouse.md): / 99–100, chi tiết cụm 97–98.
+    inlineCss: false,
   },
   turbopack: {
     // Repo có package-lock.json ở thư mục gốc (Prettier, Husky): chỉ định gốc là web/
@@ -52,4 +55,23 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry (bước 14): bọc config để build có release / source map. Chỉ tải source map lên Sentry khi có
+// SENTRY_AUTH_TOKEN (máy dev, CI không có secret vẫn build được, không tải gì). SDK chỉ khởi tạo khi có
+// NEXT_PUBLIC_SENTRY_DSN (src/instrumentation*.ts). Tắt telemetry của plugin Sentry.
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN?.trim() || undefined;
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: sentryAuthToken,
+  telemetry: false,
+  silent: !process.env.CI,
+  sourcemaps: { disable: !sentryAuthToken, deleteSourcemapsAfterUpload: true },
+  release: { create: Boolean(sentryAuthToken), finalize: Boolean(sentryAuthToken) },
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDom: true,
+    excludeReplayWorker: true,
+  },
+});

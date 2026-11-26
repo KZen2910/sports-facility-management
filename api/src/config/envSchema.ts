@@ -53,6 +53,20 @@ export const webOriginOf = (raw: string): string | null => {
   return url.origin;
 };
 
+// ----- Vận hành (bước 14): log, tài liệu API, Sentry -----
+export const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+export const DEFAULT_LOG_LEVEL: LogLevel = "info";
+
+const isHttpUrl = (raw: string): boolean => {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+};
+
 const envSchema = z
   .object({
     // Bắt buộc khai báo: thiếu thì không âm thầm chạy chế độ development (cookie mất Secure)
@@ -152,6 +166,37 @@ const envSchema = z
         .transform((v) => webOriginOf(v) ?? v)
         .optional(),
     ),
+    // ----- Vận hành (bước 14) -----
+    // Mức log pino. Mặc định "info". "silent" tắt log (không khuyến nghị khi production).
+    LOG_LEVEL: z.preprocess(
+      emptyToUndefined,
+      z.enum(LOG_LEVELS, { error: `LOG_LEVEL chỉ nhận: ${LOG_LEVELS.join(", ")}` }).optional(),
+    ),
+    // Tài liệu API (/api/docs). Không đặt → bật khi NODE_ENV khác production, tắt khi production.
+    // "true" bật cả khi production; "false" tắt ở mọi môi trường.
+    API_DOCS_ENABLED: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["true", "false"], { error: 'API_DOCS_ENABLED chỉ nhận "true" hoặc "false"' })
+        .transform((v) => v === "true")
+        .optional(),
+    ),
+    // Sentry (tuỳ chọn). Không có SENTRY_DSN → không khởi tạo Sentry, không gửi gì (CI không cần).
+    // Không in giá trị DSN trong thông báo lỗi.
+    SENTRY_DSN: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .refine((v) => isHttpUrl(v), {
+          message: "SENTRY_DSN phải là URL http(s) lấy từ Sentry (Settings → Client Keys (DSN))",
+        })
+        .optional(),
+    ),
+    // Tên môi trường hiện trên Sentry (vd. production, demo). Mặc định = NODE_ENV.
+    SENTRY_ENVIRONMENT: optionalText(),
+    // Phiên bản (vd. mã commit). Railway có sẵn RAILWAY_GIT_COMMIT_SHA, dùng khi không đặt.
+    SENTRY_RELEASE: optionalText(),
+    RAILWAY_GIT_COMMIT_SHA: optionalText(),
   })
   .superRefine((v, ctx) => {
     // Mọi môi trường: cặp tài khoản SMTP đủ cả hai hoặc không có (không in giá trị)
@@ -233,6 +278,11 @@ const envSchema = z
     SMTP_FROM: v.SMTP_FROM ?? DEFAULT_SMTP_FROM,
     WEB_URL: v.WEB_URL ?? DEFAULT_WEB_URL,
     EMAIL_DAILY_LIMIT: v.EMAIL_DAILY_LIMIT ?? DEFAULT_EMAIL_DAILY_LIMIT,
+    LOG_LEVEL: v.LOG_LEVEL ?? DEFAULT_LOG_LEVEL,
+    // Đặt rõ thì theo biến; không đặt thì chỉ bật khi không phải production
+    apiDocsEnabled: v.API_DOCS_ENABLED ?? v.NODE_ENV !== "production",
+    SENTRY_ENVIRONMENT: v.SENTRY_ENVIRONMENT ?? v.NODE_ENV,
+    SENTRY_RELEASE: v.SENTRY_RELEASE ?? v.RAILWAY_GIT_COMMIT_SHA,
   }));
 
 export type Env = z.infer<typeof envSchema> & { allowedOrigins: string[] };

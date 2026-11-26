@@ -1,3 +1,4 @@
+import { logger } from "../../lib/logger";
 import { maskEmail } from "../../lib/maskContact";
 import type { EmailKind } from "./events";
 
@@ -5,7 +6,7 @@ import type { EmailKind } from "./events";
 // warn cho mỗi lần thử lỗi. Chỉ ghi loại, mã đơn / chuỗi / khách, kết quả, số lần thử, lý do bỏ qua,
 // MÃ lỗi (err.code / responseCode) và địa chỉ ĐÃ CHE. KHÔNG ghi err.message (có thể chứa phản hồi
 // SMTP kèm địa chỉ / dữ liệu xác thực), tiêu đề, nội dung thư, SMTP_PASS.
-// Dùng console như phần còn lại của API; bước 14 chuyển sang pino và giữ nguyên các trường.
+// Ghi qua logger pino (bước 14); msg giữ nguyên dòng "[email] ..." như trước.
 
 export type SkipReason =
   | "disabled"
@@ -52,7 +53,7 @@ export const formatEmailLog = (entry: EmailLogEntry): string => {
 
 // Dòng thông tin chung của module (vd. "Email đang tắt" lúc khởi động)
 export const logInfo = (line: string): void => {
-  console.info(line);
+  logger.info(line);
 };
 
 // Bị chặn bởi hạn mức chống lạm dụng → warn (người vận hành cần thấy; địa chỉ vẫn che)
@@ -67,14 +68,14 @@ export const logEmail = (entry: EmailLogEntry): void => {
   const line = formatEmailLog(entry);
   const warn =
     entry.result === "failed" || (entry.result === "skipped" && LIMIT_REASONS.has(entry.reason));
-  if (warn) console.warn(line);
-  else console.info(line);
+  if (warn) logger.warn(line);
+  else logger.info(line);
 };
 
 // Chạm hạn mức tổng của cả hệ thống (recipientGuard gọi tối đa 1 lần / giờ): báo người vận hành.
 // KHÔNG có địa chỉ / tài khoản nào trong dòng log.
 export const logGlobalLimitReached = (limit: number): void => {
-  console.warn(
+  logger.warn(
     `${LOG_PREFIX} global_limit reached limit=${limit}/24h: email tiếp theo bị bỏ qua ` +
       "(skipped reason=global_limit) tới khi cửa sổ 24 giờ trôi qua – xem EMAIL_DAILY_LIMIT",
   );
@@ -90,7 +91,7 @@ export const logAttemptFailed = (entry: {
   retryInMs: number | null;
 }): void => {
   const retry = entry.retryInMs === null ? "none" : `${Math.round(entry.retryInMs / 1000)}s`;
-  console.warn(
+  logger.warn(
     `${LOG_PREFIX} kind=${entry.kind} ref=${entry.ref} attempt=${entry.attempt} ` +
       `error=${entry.errorCode} retry_in=${retry} to=${maskRecipient(entry.to)}`,
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { CalendarX } from "lucide-react";
@@ -11,6 +12,7 @@ import { DateStrip } from "@/features/browse/components/date-strip";
 import { SectionError } from "@/components/feedback/section-error";
 import { availabilityError } from "@/features/browse/errors";
 import { useToday } from "@/features/browse/use-today";
+import { LEGAL_PAGES } from "@/features/legal/pages";
 import { getErrorMessage } from "@/lib/error-messages";
 import { formatWeekdayDate } from "@/lib/format";
 import { useBookingContext } from "../api";
@@ -261,6 +263,15 @@ function BookingForm({ context, user, initial, today }: FormProps) {
         >
           <SummaryCard {...summary} />
           <CustomerInfo user={user} />
+          <p className="text-sm text-muted-foreground">
+            Huỷ được trong Đơn của tôi khi còn ít nhất 24 giờ trước giờ chơi.{" "}
+            <Link
+              href={LEGAL_PAGES.cancellation.href}
+              className="font-medium text-primary underline underline-offset-4"
+            >
+              Xem chính sách huỷ đơn
+            </Link>
+          </p>
         </aside>
       </div>
 
