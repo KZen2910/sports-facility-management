@@ -24,12 +24,12 @@ Trạng thái: **sẵn sàng deploy** (bước 14). Cấu hình trong repo đã 
 
 ```mermaid
 flowchart LR
-    B[Trình duyệt] -->|"https://&lt;web&gt;.vercel.app<br/>trang + /api/* (cookie access_token)"| V[Vercel – Next.js]
-    V -->|"rewrites /api/* + Server Component<br/>https://&lt;api&gt;.up.railway.app<br/>x-internal-key, x-client-ip"| R[Railway – API Express]
+    B[Trình duyệt] -->|"tên miền web (vercel.app)<br/>trang + /api/* (cookie access_token)"| V[Vercel – Next.js]
+    V -->|"rewrites /api/* + Server Component<br/>API_URL (up.railway.app)<br/>x-internal-key, x-client-ip"| R[Railway – API Express]
     R -->|"mysql.railway.internal (mạng riêng)"| M[(Railway – MySQL 8)]
     C[Railway – Cron seed mỗi giờ] --> M
-    R -.lỗi 5xx.-> S[Sentry]
-    V -.lỗi.-> S
+    R -. lỗi 5xx .-> S[Sentry]
+    V -. lỗi .-> S
 ```
 
 **Vì sao cookie httpOnly vẫn chạy khi web và API khác tên miền (ADR-0002):** trình duyệt **chỉ** nói chuyện với tên miền Vercel. Mọi lời gọi `/api/...` từ trình duyệt đi tới `https://<web>.vercel.app/api/...`, Next chuyển tiếp (`rewrites` trong `web/next.config.ts`) sang `API_URL`. Header `Set-Cookie` của API được trả nguyên về trình duyệt, nên cookie `access_token` là cookie **bên thứ nhất** của tên miền Vercel (không có thuộc tính `Domain`, `Secure` vì `NODE_ENV=production`, `SameSite=Lax`). Trình duyệt không bao giờ gọi thẳng tên miền Railway, nên không cần cookie bên thứ ba, không cần `SameSite=None`, không vướng chặn cookie của Safari. Server Component của Next gọi `API_URL` trực tiếp (server tới server) và tự gửi kèm cookie của người dùng.
