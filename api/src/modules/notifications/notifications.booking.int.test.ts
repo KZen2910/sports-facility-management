@@ -76,7 +76,7 @@ describe("email TC-001 – đặt một lần → đúng 1 thư (design 8.1)", (
     expect(mail.from).toBe(env.SMTP_FROM);
     expect(mail.subject).toBe(`Xác nhận đặt sân – Đơn #${id} – 28/11/2026`);
     for (const part of [
-      "Chào Nguyễn Văn An,",
+      "Chào bạn,",
       `#${id}`,
       "CLB Pickleball Sao Mai",
       "Sân 1",
@@ -89,6 +89,9 @@ describe("email TC-001 – đặt một lần → đúng 1 thư (design 8.1)", (
       expect(mail.html).toContain(part);
       expect(mail.text).toContain(part);
     }
+    // Không chèn họ tên khách ở bất cứ đâu (M-2)
+    expect(mail.html).not.toContain("Nguyễn Văn An");
+    expect(mail.text).not.toContain("Nguyễn Văn An");
     expect(hrefsOf(mail.html)).toEqual([MY_BOOKINGS]);
     expect(mail.text).toContain(MY_BOOKINGS);
     expect(mail.messageId).toMatch(/^<email-booking-confirmed-\d+-[0-9a-f-]{36}@sfm\.local>$/);

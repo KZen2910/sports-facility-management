@@ -125,12 +125,14 @@ const adminCancelLinks = (recipient: Recipient, ctx: RenderContext): Block[] =>
     ? linksBlock([myBookingsLink(ctx), venuesLink(ctx)])
     : [{ type: "p", text: CONTACT_VENUE }];
 
-const content = (
-  recipient: Recipient,
-  subject: string,
-  heading: string,
-  blocks: Block[],
-): EmailContent => ({ subject, heading, greetingName: clean(recipient.name), blocks });
+// Lời chào cố định "Chào bạn," (layout.ts) – không chèn họ tên (M-2): đăng ký không xác minh email,
+// người lạ đặt tên tài khoản là đoạn quảng cáo / lừa đảo rồi dùng email người khác thì thư (gửi từ
+// tên miền của sân) mang nội dung đó tới nạn nhân.
+const content = (subject: string, heading: string, blocks: Block[]): EmailContent => ({
+  subject,
+  heading,
+  blocks,
+});
 
 // ----- 1. Đặt một lần thành công -----
 export const renderBookingConfirmed = (
@@ -147,7 +149,6 @@ export const renderBookingConfirmed = (
       : `Hạn huỷ online: trước ${formatDateTimeVn(deadline)}`;
   return renderContent(
     content(
-      data.recipient,
       `Xác nhận đặt sân – Đơn #${booking.id} – ${formatDate(booking.startAt)}`,
       "Đặt sân thành công",
       [
@@ -174,7 +175,6 @@ export const renderSeriesConfirmed = (
   );
   return renderContent(
     content(
-      data.recipient,
       `Xác nhận đặt sân định kỳ – ${sessions.length} buổi từ ${first ? formatDate(first.startAt) : ""}`,
       "Đặt sân định kỳ thành công",
       [
@@ -195,7 +195,7 @@ export const renderBookingCancelledByCustomer = (
   ctx: RenderContext,
 ): RenderedEmail =>
   renderContent(
-    content(data.recipient, `Đã huỷ đơn #${data.booking.id}`, "Đã huỷ đơn đặt sân", [
+    content(`Đã huỷ đơn #${data.booking.id}`, "Đã huỷ đơn đặt sân", [
       { type: "p", text: "Bạn đã huỷ đơn đặt sân dưới đây." },
       ...positionLine(data.position),
       bookingRows(data.booking),
@@ -212,23 +212,18 @@ export const renderSeriesCancelledByCustomer = (
 ): RenderedEmail => {
   const kept = [...data.kept].sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   return renderContent(
-    content(
-      data.recipient,
-      `Đã huỷ ${data.sessions.length} buổi của lịch định kỳ`,
-      "Đã huỷ lịch định kỳ",
-      [
-        { type: "p", text: `Bạn đã huỷ ${data.sessions.length} buổi của lịch định kỳ dưới đây.` },
-        seriesRows(data.series),
-        sessionTable(data.sessions),
-        ...kept.map((k): Block => ({
-          type: "p",
-          text: `Buổi ${formatWeekdayDate(k.startAt)} vẫn giữ vì còn dưới 24 giờ`,
-        })),
-        { type: "p", text: `Huỷ lúc ${formatDateTimeVn(data.cancelledAt)}` },
-        { type: "p", text: "Không phát sinh phí" },
-        ...linksBlock([myBookingsLink(ctx), venuesLink(ctx)]),
-      ],
-    ),
+    content(`Đã huỷ ${data.sessions.length} buổi của lịch định kỳ`, "Đã huỷ lịch định kỳ", [
+      { type: "p", text: `Bạn đã huỷ ${data.sessions.length} buổi của lịch định kỳ dưới đây.` },
+      seriesRows(data.series),
+      sessionTable(data.sessions),
+      ...kept.map((k): Block => ({
+        type: "p",
+        text: `Buổi ${formatWeekdayDate(k.startAt)} vẫn giữ vì còn dưới 24 giờ`,
+      })),
+      { type: "p", text: `Huỷ lúc ${formatDateTimeVn(data.cancelledAt)}` },
+      { type: "p", text: "Không phát sinh phí" },
+      ...linksBlock([myBookingsLink(ctx), venuesLink(ctx)]),
+    ]),
   );
 };
 
@@ -238,19 +233,14 @@ export const renderBookingCancelledByAdmin = (
   ctx: RenderContext,
 ): RenderedEmail =>
   renderContent(
-    content(
-      data.recipient,
-      `Sân đã huỷ đơn #${data.booking.id} của bạn`,
-      "Sân đã huỷ đơn của bạn",
-      [
-        { type: "p", text: "Rất tiếc, sân đã huỷ đơn đặt sân dưới đây của bạn." },
-        ...positionLine(data.position),
-        bookingRows(data.booking),
-        reasonLine(data.reason),
-        contactLine(data.booking),
-        ...adminCancelLinks(data.recipient, ctx),
-      ],
-    ),
+    content(`Sân đã huỷ đơn #${data.booking.id} của bạn`, "Sân đã huỷ đơn của bạn", [
+      { type: "p", text: "Rất tiếc, sân đã huỷ đơn đặt sân dưới đây của bạn." },
+      ...positionLine(data.position),
+      bookingRows(data.booking),
+      reasonLine(data.reason),
+      contactLine(data.booking),
+      ...adminCancelLinks(data.recipient, ctx),
+    ]),
   );
 
 // ----- 6. Quản lý huỷ phần còn lại của chuỗi -----
@@ -260,7 +250,6 @@ export const renderSeriesCancelledByAdmin = (
 ): RenderedEmail =>
   renderContent(
     content(
-      data.recipient,
       `Sân đã huỷ ${data.sessions.length} buổi định kỳ của bạn`,
       "Sân đã huỷ lịch định kỳ của bạn",
       [
@@ -295,7 +284,7 @@ export const renderCustomerBookingsCancelled = (
       ? contactLine(first)
       : { type: "list", title: "Mọi thắc mắc vui lòng liên hệ sân:", items: venueLines };
   return renderContent(
-    content(data.recipient, `Sân đã huỷ ${sorted.length} đơn của bạn`, "Sân đã huỷ đơn của bạn", [
+    content(`Sân đã huỷ ${sorted.length} đơn của bạn`, "Sân đã huỷ đơn của bạn", [
       { type: "p", text: `Rất tiếc, sân đã huỷ ${sorted.length} đơn đặt sân sắp tới của bạn.` },
       cappedTable(["Cụm – Sân", "Ngày giờ", "Mã đơn", "Giá"], sorted, (b) => [
         `${clean(b.venueName)} – ${clean(b.courtName)}`,

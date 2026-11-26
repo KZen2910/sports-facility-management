@@ -205,7 +205,7 @@ describe("email TC-040 – lý do có HTML / script được escape (design 8.8,
 });
 
 describe("email TC-041 – escape mọi dữ liệu người dùng (BR-09)", () => {
-  it("tên khách, cụm, sân, địa chỉ có HTML: không thẻ nào lọt vào, href vẫn cố định", async () => {
+  it("tên khách, cụm, sân, địa chỉ có HTML: không thẻ nào lọt vào, tên khách không vào thư, href cố định", async () => {
     const venue = await createVenue({
       name: "Sao & Mai's <i>x</i>",
       address: '<a href="javascript:alert(1)">x</a>',
@@ -229,7 +229,9 @@ describe("email TC-041 – escape mọi dữ liệu người dùng (BR-09)", () 
       expect(mail.html).not.toContain('<a href="javascript');
       expect(mail.html).toContain("Sao &amp; Mai&#39;s &lt;i&gt;x&lt;/i&gt;");
       expect(mail.html).toContain("Sân &quot;1&quot;");
-      expect(mail.html).toContain("An &quot;&gt;&lt;img src=x onerror=alert(1)&gt;");
+      // Họ tên khách không vào thư (lời chào "Chào bạn," – M-2), dạng thô hay đã escape
+      expect(mail.html).not.toContain("onerror");
+      expect(mail.text).not.toContain("onerror");
       for (const href of hrefsOf(mail.html)) expect([MY_BOOKINGS, VENUES]).toContain(href);
     }
   });

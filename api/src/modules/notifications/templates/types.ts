@@ -1,14 +1,14 @@
 import type { Prisma } from "../../../generated/prisma/client";
 
 // Dữ liệu đã nạp cho từng loại email (email.load.ts dựng, templates/render.ts dùng). Chỉ gồm thông
-// tin được phép đưa vào thư (BR-08): tên + email + trạng thái tài khoản của khách chủ đơn, thông tin
-// đơn, tên + địa chỉ cụm, lý do huỷ (sự kiện 5–7). KHÔNG có tên / id Quản lý, SĐT, userId.
+// tin được phép đưa vào thư (BR-08): email + trạng thái tài khoản của khách chủ đơn, thông tin
+// đơn, tên + địa chỉ cụm, lý do huỷ (sự kiện 5–7). KHÔNG có họ tên khách (lời chào "Chào bạn," – M-2),
+// tên / id Quản lý, SĐT, userId.
 
 export type Money = Prisma.Decimal | string | number;
 
 export type Recipient = {
   email: string;
-  name: string;
   // users.is_active lúc dựng thư: false → thư báo huỷ không có link "Xem đơn của tôi" [Q-QA-04]
   isActive: boolean;
 };

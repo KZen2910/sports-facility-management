@@ -1,7 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, CancelActor } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
-import type { NotificationEvent } from "./events";
+import type { EmailKind, NotificationEvent } from "./events";
 import type {
   BookingInfo,
   EmailData,
@@ -20,7 +20,8 @@ import type {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const recipientSelect = {
-  select: { email: true, name: true, isActive: true },
+  // Không đọc họ tên: thư chào "Chào bạn," (M-2)
+  select: { email: true, isActive: true },
 } as const satisfies Prisma.UserDefaultArgs;
 
 const placeSelect = {
@@ -161,122 +162,156 @@ const cancelledIdsOf = async (
 
 const recipientOf = (user: Recipient): Recipient => ({
   email: user.email,
-  name: user.name,
   isActive: user.isActive,
 });
 
-export const loadEmailData = async (event: NotificationEvent): Promise<EmailData | null> => {
-  switch (event.kind) {
-    case "BOOKING_CONFIRMED": {
-      const row = await loadBooking(event.bookingId);
-      if (!row) return null;
-      return {
-        kind: event.kind,
-        recipient: recipientOf(row.user),
-        booking: toBookingInfo(row),
-        createdAt: row.createdAt,
-      };
-    }
-    case "BOOKING_CANCELLED_BY_CUSTOMER": {
-      const row = await loadBooking(event.bookingId);
-      if (!row?.cancelledAt) return null;
-      return {
-        kind: event.kind,
-        recipient: recipientOf(row.user),
-        booking: toBookingInfo(row),
-        cancelledAt: row.cancelledAt,
-        position: positionOf(row),
-      };
-    }
-    case "BOOKING_CANCELLED_BY_ADMIN": {
-      const row = await loadBooking(event.bookingId);
-      if (!row) return null;
-      return {
-        kind: event.kind,
-        recipient: recipientOf(row.user),
-        booking: toBookingInfo(row),
-        reason: row.cancelReason ?? "",
-        position: positionOf(row),
-      };
-    }
-    case "SERIES_CONFIRMED": {
-      const row = await loadSeries(event.recurringId);
-      if (!row || row.bookings.length === 0) return null;
-      return {
-        kind: event.kind,
-        recipient: recipientOf(row.user),
-        series: toSeriesInfo(row),
-        sessions: sessionsOf(row, new Set(row.bookings.map((b) => b.id))),
-      };
-    }
-    case "SERIES_CANCELLED_BY_CUSTOMER": {
-      const row = await loadSeries(event.recurringId);
-      if (!row) return null;
-      const cancelled = await cancelledIdsOf(
-        event.candidateIds,
-        { cancelledAt: event.cancelledAt, actor: CancelActor.CUSTOMER },
-        { recurringId: event.recurringId },
-      );
-      if (cancelled.length === 0) return null;
-      // Buổi vẫn giữ (AC-03.2): còn giữ chỗ và bắt đầu trong 24 giờ tới tính từ lúc huỷ
-      const now = event.cancelledAt.getTime();
-      const kept = row.bookings
-        .filter(
-          (b) =>
-            (b.status === BookingStatus.PENDING || b.status === BookingStatus.CONFIRMED) &&
-            b.startAt.getTime() > now &&
-            b.startAt.getTime() < now + DAY_MS,
-        )
-        .map((b) => ({ startAt: b.startAt, endAt: b.endAt }));
-      return {
-        kind: event.kind,
-        recipient: recipientOf(row.user),
-        series: toSeriesInfo(row),
-        sessions: sessionsOf(row, new Set(cancelled.map((c) => c.id))),
-        kept,
-        cancelledAt: event.cancelledAt,
-      };
-    }
-    case "SERIES_CANCELLED_BY_ADMIN": {
-      const row = await loadSeries(event.recurringId);
-      if (!row) return null;
-      const cancelled = await cancelledIdsOf(
-        event.candidateIds,
-        { cancelledAt: event.cancelledAt, actor: CancelActor.ADMIN, adminId: event.adminId },
-        { recurringId: event.recurringId },
-      );
-      if (cancelled.length === 0) return null;
-      return {
-        kind: event.kind,
-        recipient: recipientOf(row.user),
-        series: toSeriesInfo(row),
-        sessions: sessionsOf(row, new Set(cancelled.map((c) => c.id))),
-        reason: cancelled[0]?.cancelReason ?? "",
-      };
-    }
-    case "CUSTOMER_BOOKINGS_CANCELLED": {
-      if (event.candidateIds.length === 0) return null;
-      const [user, rows] = await Promise.all([
-        prisma.user.findUnique({ where: { id: event.customerId }, ...recipientSelect }),
-        prisma.booking.findMany({
-          where: {
-            ...cancelledByThisUpdate(event.candidateIds, {
-              cancelledAt: event.cancelledAt,
-              actor: CancelActor.ADMIN,
-              adminId: event.adminId,
-            }),
-            userId: event.customerId,
-          },
-          select: { ...bookingSelect, cancelReason: true },
-        }),
-      ]);
-      if (!user || rows.length === 0) return null;
-      return {
-        kind: event.kind,
-        recipient: recipientOf(user),
-        bookings: rows.map(toBookingInfo),
-        reason: rows[0]?.cancelReason ?? "",
-      };
-    }
-  }
+type BookingTime = { startAt: Date; endAt: Date; status: BookingStatus };
+
+// Buổi "vẫn giữ" khi khách huỷ cả chuỗi (AC-03.2, recurring-booking BR-12): còn giữ chỗ (PENDING /
+// CONFIRMED) và bắt đầu SAU lúc huỷ, TRƯỚC lúc huỷ + 24 giờ (hai đầu mở). Hàm thuần để test biên.
+export const keptWithin24h = (
+  bookings: readonly BookingTime[],
+  cancelledAt: Date,
+): Array<{ startAt: Date; endAt: Date }> => {
+  const now = cancelledAt.getTime();
+  return bookings
+    .filter(
+      (b) =>
+        (b.status === BookingStatus.PENDING || b.status === BookingStatus.CONFIRMED) &&
+        b.startAt.getTime() > now &&
+        b.startAt.getTime() < now + DAY_MS,
+    )
+    .map((b) => ({ startAt: b.startAt, endAt: b.endAt }));
 };
+
+// ----- Mỗi sự kiện một hàm nạp (bảng LOADERS bên dưới) -----
+
+type EventOf<K extends EmailKind> = Extract<NotificationEvent, { kind: K }>;
+type DataOf<K extends EmailKind> = Extract<EmailData, { kind: K }>;
+type Loader<K extends EmailKind> = (event: EventOf<K>) => Promise<DataOf<K> | null>;
+
+const loadBookingConfirmed: Loader<"BOOKING_CONFIRMED"> = async (event) => {
+  const row = await loadBooking(event.bookingId);
+  if (!row) return null;
+  return {
+    kind: event.kind,
+    recipient: recipientOf(row.user),
+    booking: toBookingInfo(row),
+    createdAt: row.createdAt,
+  };
+};
+
+const loadBookingCancelledByCustomer: Loader<"BOOKING_CANCELLED_BY_CUSTOMER"> = async (event) => {
+  const row = await loadBooking(event.bookingId);
+  if (!row?.cancelledAt) return null;
+  return {
+    kind: event.kind,
+    recipient: recipientOf(row.user),
+    booking: toBookingInfo(row),
+    cancelledAt: row.cancelledAt,
+    position: positionOf(row),
+  };
+};
+
+const loadBookingCancelledByAdmin: Loader<"BOOKING_CANCELLED_BY_ADMIN"> = async (event) => {
+  const row = await loadBooking(event.bookingId);
+  if (!row) return null;
+  return {
+    kind: event.kind,
+    recipient: recipientOf(row.user),
+    booking: toBookingInfo(row),
+    reason: row.cancelReason ?? "",
+    position: positionOf(row),
+  };
+};
+
+const loadSeriesConfirmed: Loader<"SERIES_CONFIRMED"> = async (event) => {
+  const row = await loadSeries(event.recurringId);
+  if (!row || row.bookings.length === 0) return null;
+  return {
+    kind: event.kind,
+    recipient: recipientOf(row.user),
+    series: toSeriesInfo(row),
+    sessions: sessionsOf(row, new Set(row.bookings.map((b) => b.id))),
+  };
+};
+
+const loadSeriesCancelledByCustomer: Loader<"SERIES_CANCELLED_BY_CUSTOMER"> = async (event) => {
+  const row = await loadSeries(event.recurringId);
+  if (!row) return null;
+  const cancelled = await cancelledIdsOf(
+    event.candidateIds,
+    { cancelledAt: event.cancelledAt, actor: CancelActor.CUSTOMER },
+    { recurringId: event.recurringId },
+  );
+  if (cancelled.length === 0) return null;
+  return {
+    kind: event.kind,
+    recipient: recipientOf(row.user),
+    series: toSeriesInfo(row),
+    sessions: sessionsOf(row, new Set(cancelled.map((c) => c.id))),
+    kept: keptWithin24h(row.bookings, event.cancelledAt),
+    cancelledAt: event.cancelledAt,
+  };
+};
+
+const loadSeriesCancelledByAdmin: Loader<"SERIES_CANCELLED_BY_ADMIN"> = async (event) => {
+  const row = await loadSeries(event.recurringId);
+  if (!row) return null;
+  const cancelled = await cancelledIdsOf(
+    event.candidateIds,
+    { cancelledAt: event.cancelledAt, actor: CancelActor.ADMIN, adminId: event.adminId },
+    { recurringId: event.recurringId },
+  );
+  if (cancelled.length === 0) return null;
+  return {
+    kind: event.kind,
+    recipient: recipientOf(row.user),
+    series: toSeriesInfo(row),
+    sessions: sessionsOf(row, new Set(cancelled.map((c) => c.id))),
+    reason: cancelled[0]?.cancelReason ?? "",
+  };
+};
+
+const loadCustomerBookingsCancelled: Loader<"CUSTOMER_BOOKINGS_CANCELLED"> = async (event) => {
+  if (event.candidateIds.length === 0) return null;
+  const [user, rows] = await Promise.all([
+    prisma.user.findUnique({ where: { id: event.customerId }, ...recipientSelect }),
+    prisma.booking.findMany({
+      where: {
+        ...cancelledByThisUpdate(event.candidateIds, {
+          cancelledAt: event.cancelledAt,
+          actor: CancelActor.ADMIN,
+          adminId: event.adminId,
+        }),
+        userId: event.customerId,
+      },
+      select: { ...bookingSelect, cancelReason: true },
+    }),
+  ]);
+  if (!user || rows.length === 0) return null;
+  return {
+    kind: event.kind,
+    recipient: recipientOf(user),
+    bookings: rows.map(toBookingInfo),
+    reason: rows[0]?.cancelReason ?? "",
+  };
+};
+
+// Bảng ánh xạ có kiểu: thiếu / thừa một EmailKind là lỗi biên dịch (thêm sự kiện mới phải thêm hàm)
+const LOADERS: { [K in EmailKind]: Loader<K> } = {
+  BOOKING_CONFIRMED: loadBookingConfirmed,
+  SERIES_CONFIRMED: loadSeriesConfirmed,
+  BOOKING_CANCELLED_BY_CUSTOMER: loadBookingCancelledByCustomer,
+  SERIES_CANCELLED_BY_CUSTOMER: loadSeriesCancelledByCustomer,
+  BOOKING_CANCELLED_BY_ADMIN: loadBookingCancelledByAdmin,
+  SERIES_CANCELLED_BY_ADMIN: loadSeriesCancelledByAdmin,
+  CUSTOMER_BOOKINGS_CANCELLED: loadCustomerBookingsCancelled,
+};
+
+// Gọi đúng hàm nạp theo kind. TypeScript không nối được kiểu event ↔ loader qua chỉ số tổng quát
+// nên ép một lần ở đây; bảng LOADERS ở trên đã bảo đảm mỗi kind có hàm đúng kiểu.
+const loaderOf = <K extends EmailKind>(kind: K): Loader<K> => LOADERS[kind] as Loader<K>;
+
+export const loadEmailData = (event: NotificationEvent): Promise<EmailData | null> =>
+  loaderOf(event.kind)(event);

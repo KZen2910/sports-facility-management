@@ -23,7 +23,7 @@ const placeB: Place = {
   courtName: "Sân B1",
   sportName: "Cầu lông",
 };
-const recipient = { email: "an@test.local", name: "Nguyễn Văn An", isActive: true };
+const recipient = { email: "an@test.local", isActive: true };
 
 const D1: BookingInfo = {
   id: 123,
@@ -54,9 +54,9 @@ const sessionsOf = (n: number, first = "2026-12-01"): SessionInfo[] =>
   });
 const N0 = new Date("2026-11-25T03:15:00.000Z"); // 10:15 Thứ Tư 25/11 VN
 
-// Mẫu cho cả 7 loại, `over` ghi đè tên / lý do
-const samples = (over: { name?: string; place?: Partial<Place>; reason?: string } = {}) => {
-  const r = { ...recipient, ...(over.name !== undefined ? { name: over.name } : {}) };
+// Mẫu cho cả 7 loại, `over` ghi đè cụm / sân / lý do
+const samples = (over: { place?: Partial<Place>; reason?: string } = {}) => {
+  const r = recipient;
   const b = { ...D1, ...over.place };
   const s = { ...series, ...over.place };
   const reason = over.reason ?? "Sân bảo trì mặt sân";
@@ -109,9 +109,8 @@ describe("email TC-020 – tiêu đề cố định (BR-07)", () => {
     expect(samples().map((d) => renderEmail(d, CTX).subject)).toEqual(SUBJECTS);
   });
 
-  it("tên khách / cụm / sân / lý do không bao giờ vào tiêu đề", () => {
+  it("cụm / sân / lý do không bao giờ vào tiêu đề", () => {
     const mark = samples({
-      name: "ZZQA khách",
       place: { venueName: "ZZQA cụm", courtName: "ZZQA sân", venueAddress: "ZZQA" },
       reason: "ZZQA lý do",
     });
@@ -119,7 +118,7 @@ describe("email TC-020 – tiêu đề cố định (BR-07)", () => {
       const out = renderEmail(d, CTX);
       expect(out.subject).not.toContain("ZZQA");
       // nhưng có trong thân thư
-      expect(out.text).toContain("ZZQA khách");
+      expect(out.text).toContain("ZZQA cụm");
     }
   });
 });
@@ -200,7 +199,7 @@ describe("email TC-024 – HTML + text, không tải gì bên ngoài", () => {
     expect(out.html).toContain("width:100%");
     expect(out.html).toContain(FOOTER);
     expect(out.text).toContain(FOOTER);
-    expect(out.text).toContain("Chào Nguyễn Văn An,");
+    expect(out.text).toContain("Chào bạn,");
     // text không có thẻ / thực thể HTML
     expect(out.text).not.toMatch(/<[a-z/]/i);
     expect(out.text).not.toMatch(/&(amp|lt|gt|quot|#39);/);
@@ -219,7 +218,7 @@ describe("email TC-024 – HTML + text, không tải gì bên ngoài", () => {
     const [confirmed] = samples();
     const out = renderEmail(confirmed as EmailData, CTX);
     for (const part of [
-      "Chào Nguyễn Văn An,",
+      "Chào bạn,",
       "#123",
       "CLB Pickleball Sao Mai",
       "Sân 1",
@@ -353,18 +352,12 @@ describe("email TC-027 – hạn huỷ [Q-QA-02]", () => {
   });
 });
 
-describe("email TC-030 – lời chào, chữ tiếng Việt", () => {
-  it("tên NFD và tên 100 ký tự giữ nguyên, không cắt", () => {
-    const nfd = "Nguyễn Văn An".normalize("NFD");
-    const long = "Trần".padEnd(100, "a");
-    for (const name of [nfd, long]) {
-      const out = renderEmail(
-        { ...(samples()[0] as EmailData), recipient: { ...recipient, name } },
-        CTX,
-      );
-      expect(out.text).toContain(`Chào ${name},`);
-      expect(out.html).toContain(`Chào ${name},`);
-    }
+describe("email TC-033 – lời chào 'Chào bạn,' ở mọi thư, không chèn họ tên (M-2)", () => {
+  it.each(samples().map((d) => [d.kind, d] as const))("%s", (_kind, data) => {
+    const out = renderEmail(data, CTX);
+    expect(out.text.startsWith("Chào bạn,\n")).toBe(true);
+    expect(out.html).toContain(">Chào bạn,</p>");
+    expect(out.text.match(/Chào /g)).toHaveLength(1);
   });
 });
 

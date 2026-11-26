@@ -19,13 +19,14 @@ export type Block =
 export type EmailContent = {
   subject: string;
   heading: string;
-  greetingName: string;
   blocks: readonly Block[];
 };
 
 export type RenderedEmail = { subject: string; html: string; text: string };
 
 export const FOOTER = "Email tự động, vui lòng không trả lời.";
+// Lời chào chung cho mọi thư, KHÔNG có họ tên khách (M-2, render.ts `content`)
+export const GREETING = "Chào bạn,";
 
 const FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const CELL = "padding:6px 8px;border-bottom:1px solid #e4e4e7;vertical-align:top;";
@@ -130,7 +131,7 @@ export const toHtml = (content: EmailContent): string =>
                     <h1 style="margin:0 0 16px 0;font-size:20px;line-height:1.3;">
                       ${content.heading}
                     </h1>
-                    <p style="margin:0 0 12px 0;">Chào ${content.greetingName},</p>
+                    <p style="margin:0 0 12px 0;">${GREETING}</p>
                     ${content.blocks.map(blockHtml)}
                   </td>
                 </tr>
@@ -166,7 +167,7 @@ const blockText = (block: Block): string[] => {
 
 export const toText = (content: EmailContent): string =>
   [
-    `Chào ${content.greetingName},`,
+    GREETING,
     "",
     content.heading,
     "",
