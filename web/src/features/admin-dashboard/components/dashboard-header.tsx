@@ -15,6 +15,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import type { VenueListItem } from "@/features/venues/types";
 import { VENUE_LIST_ERROR } from "../errors";
+import { DashboardTitle } from "./dashboard-title";
 
 // Đầu trang /admin (design 4.1, ui-design "Bố cục"): h1 "Tổng quan", "Cập nhật lúc HH:mm" (serverTime
 // mới nhất), nút "Làm mới" (icon + chữ từ 640px, dưới 640px chỉ icon; luôn aria-label; khoá khi đang
@@ -78,9 +79,7 @@ export function DashboardHeader({
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-end lg:gap-y-4">
-      <h1 className="col-start-1 row-start-1 text-2xl leading-8 font-bold tracking-tight lg:text-4xl lg:leading-11">
-        Tổng quan
-      </h1>
+      <DashboardTitle className="col-start-1 row-start-1" />
       <Button
         type="button"
         variant="outline"

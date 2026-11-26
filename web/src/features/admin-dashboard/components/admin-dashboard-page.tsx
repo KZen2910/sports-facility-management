@@ -6,6 +6,7 @@ import { Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDashboardState } from "../use-dashboard-state";
 import { DashboardHeader } from "./dashboard-header";
+import { DashboardTitle } from "./dashboard-title";
 import { OccupancyChart } from "./occupancy-chart";
 import { OverdueCard } from "./overdue-card";
 import { QuickLinks } from "./quick-links";
@@ -31,9 +32,7 @@ export function AdminDashboardPage() {
   if (noVenues) {
     return (
       <DashboardShell>
-        <h1 className="text-2xl leading-8 font-bold tracking-tight lg:text-4xl lg:leading-11">
-          Tổng quan
-        </h1>
+        <DashboardTitle />
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-12 text-center">
           <Inbox className="size-10 text-muted-foreground" aria-hidden="true" />
           <h2 className="text-base font-semibold">Chưa có cụm sân</h2>
