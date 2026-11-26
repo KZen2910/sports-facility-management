@@ -139,3 +139,36 @@ describe("email TC-077 – 20 email / người nhận / 24 giờ (design 8.13) [
     expect(mailsTo(ka.user.email)).toHaveLength(21);
   });
 });
+
+describe("email TC-074 – hạn mức tổng của cả hệ thống (M-2, tích hợp)", () => {
+  it("vượt hạn mức tổng: đặt sân vẫn 201, 0 thư, log skipped global_limit", async () => {
+    setRecipientGuardForTest(createRecipientGuard({ nodeEnv: "test", globalLimit: 1 }));
+    const k1 = await createCustomer();
+    const k2 = await createCustomer();
+    expect((await postBookingBody(k1.cookie, nextSlot())).status).toBe(201);
+    expect((await postBookingBody(k2.cookie, nextSlot())).status).toBe(201);
+    const mails = await settled();
+    expect(mails.map((m) => m.to)).toEqual([k1.user.email]);
+    const lines = emailLogLines(logs);
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toMatch(/result=skipped reason=global_limit to=t\*\*\*@test\.local$/);
+  });
+});
+
+describe("email TC-073 – khoá đếm chuẩn hoá, thư gửi đúng địa chỉ gốc (M-2, tích hợp)", () => {
+  it("hai tài khoản x.a+1@gmail.com / xa@googlemail.com chung hạn mức; `to` giữ nguyên", async () => {
+    setRecipientGuardForTest(createRecipientGuard({ nodeEnv: "test", limit: 1 }));
+    const id = uid();
+    const a = await createCustomer();
+    const b = await createCustomer();
+    const emailA = `test-${id}.a+1@gmail.com`;
+    const emailB = `test-${id}a@googlemail.com`;
+    await prisma.user.update({ where: { id: a.user.id }, data: { email: emailA } });
+    await prisma.user.update({ where: { id: b.user.id }, data: { email: emailB } });
+    expect((await postBookingBody(a.cookie, nextSlot())).status).toBe(201);
+    expect((await postBookingBody(b.cookie, nextSlot())).status).toBe(201);
+    const mails = await settled();
+    expect(mails.map((m) => m.to)).toEqual([emailA]);
+    expect(emailLogLines(logs)[1]).toContain("result=skipped reason=recipient_limit");
+  });
+});

@@ -8,7 +8,17 @@ import type { EmailKind } from "./events";
 // Dùng console như phần còn lại của API; bước 14 chuyển sang pino và giữ nguyên các trường.
 
 export type SkipReason =
-  "disabled" | "demo_domain" | "recipient_limit" | "invalid_recipient" | "queue_full" | "not_found";
+  | "disabled"
+  | "demo_domain"
+  | "recipient_limit"
+  | "global_limit"
+  | "invalid_recipient"
+  | "queue_full"
+  | "not_found";
+
+// Lý do kèm theo dòng failed: timeout_unknown = hết 10 giây phía mình, thư có thể đã được giao nên
+// không thử lại (at-most-once, BUG-01)
+export type FailReason = "timeout_unknown";
 
 export type EmailLogEntry = {
   kind: EmailKind;
@@ -16,7 +26,7 @@ export type EmailLogEntry = {
   to?: string | undefined;
 } & (
   | { result: "sent"; attempts: number }
-  | { result: "failed"; attempts: number; errorCode: string }
+  | { result: "failed"; attempts: number; errorCode: string; reason?: FailReason | undefined }
   | { result: "skipped"; reason: SkipReason }
 );
 
@@ -31,7 +41,10 @@ export const formatEmailLog = (entry: EmailLogEntry): string => {
   const parts = [LOG_PREFIX, `kind=${entry.kind}`, `ref=${entry.ref}`, `result=${entry.result}`];
   if (entry.result === "skipped") parts.push(`reason=${entry.reason}`);
   else parts.push(`attempts=${entry.attempts}`);
-  if (entry.result === "failed") parts.push(`error=${entry.errorCode}`);
+  if (entry.result === "failed") {
+    parts.push(`error=${entry.errorCode}`);
+    if (entry.reason !== undefined) parts.push(`reason=${entry.reason}`);
+  }
   parts.push(`to=${maskRecipient(entry.to)}`);
   return parts.join(" ");
 };
