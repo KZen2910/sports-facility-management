@@ -17,7 +17,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong | 2026-11-26; BE-1..BE-9, commit dea0301..3b4383c; api 3035/3035; hiệu năng trung vị ≤ 209 ms (10.002 đơn); mutation 30/30; D-1..D-10 (design 10), D-5 chờ chủ dự án chọn |
 | 6 | Frontend | Xong | 2026-11-26; FE-1..FE-8, commit 14f5170..22c5b04; web 2106/2106 test; thử 375/1280 + axe (design mục 11); F-1 vị trí toast chờ chủ dự án chọn |
 | 7 | QA – chạy test | Xong | 2026-11-26; 98 TC: 93 Pass, 0 Fail, 5 thủ công chờ nghiệm thu (TC-147 NVDA, TC-150..152 Figma, TC-156); api 3035, web 2106, newman 40/40; không bug |
-| 8 | Review code + bảo mật | | |
+| 8 | Review code + bảo mật | Chờ chủ dự án quyết | Code: Đồng ý (3 Nên sửa + gợi ý); bảo mật: 0 Nghiêm trọng/Cao, M-1 (khach3–5 đăng nhập bằng mật khẩu công khai), L-1..L-3 |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
