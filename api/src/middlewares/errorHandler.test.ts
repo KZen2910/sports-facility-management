@@ -1,8 +1,20 @@
 import express from "express";
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "../generated/prisma/client";
+import { AppError } from "../lib/errors";
+import { setErrorReporter } from "../lib/errorReporter";
+import { captureLogs, type LogCapture } from "../lib/logger";
 import { errorHandler } from "./errorHandler";
+
+// Log đi qua logger pino (bước 14): đọc dòng JSON thật bằng captureLogs()
+let logs: LogCapture;
+beforeEach(() => {
+  logs = captureLogs();
+});
+afterEach(() => {
+  logs.stop();
+});
 
 // TC-142 (BR-16): lỗi không lường trước (ví dụ mất kết nối DB) → 500 chung, không lộ chi tiết.
 
@@ -12,7 +24,6 @@ describe("errorHandler – lỗi không lường trước", () => {
   });
 
   it("trả 500 INTERNAL_ERROR, body không chứa thông điệp lỗi gốc hay stack", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const app = express();
     app.post("/boom", () => {
       throw new Error("connect ECONNREFUSED 127.0.0.1:3306");
@@ -25,7 +36,7 @@ describe("errorHandler – lỗi không lường trước", () => {
       error: { code: "INTERNAL_ERROR", message: "Lỗi hệ thống, vui lòng thử lại sau" },
     });
     expect(res.text).not.toMatch(/ECONNREFUSED|at |\.ts/);
-    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(logs.messages("error")).toEqual(["Lỗi không lường trước: POST /boom"]);
   });
 });
 
@@ -35,7 +46,6 @@ describe("errorHandler – log lỗi Prisma (L-1)", () => {
   });
 
   it("chỉ log name, code, meta đơn giản và stack ngắn; không log email, passwordHash", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const prismaError = new Prisma.PrismaClientKnownRequestError(
       'Invalid `prisma.user.create()` invocation: { email: "secret@test.local", passwordHash: "$2b$10$abcdefghijklmnopqrstuv" }',
       {
@@ -56,10 +66,8 @@ describe("errorHandler – log lỗi Prisma (L-1)", () => {
     const res = await request(app).post("/boom");
     expect(res.status).toBe(500);
 
-    const logged = consoleError.mock.calls
-      .flat()
-      .map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : JSON.stringify(a)))
-      .join("\n");
+    expect(logs.messages("error")).toHaveLength(1);
+    const logged = logs.lines.join("\n");
     expect(logged).not.toContain("secret@test.local");
     expect(logged).not.toMatch(/\$2[aby]\$/);
     expect(logged).toContain("PrismaClientKnownRequestError");
@@ -96,8 +104,6 @@ describe("errorHandler – hệ thống bận (P2028, MySQL 1205) → 503 SERVER
 
   for (const [name, error] of Object.entries(busyErrors)) {
     it(`${name}: 503, body không lộ chi tiết, log một dòng không chứa tham số`, async () => {
-      const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-      const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
       const app = express();
       app.post("/api/boom", () => {
         throw error;
@@ -111,16 +117,15 @@ describe("errorHandler – hệ thống bận (P2028, MySQL 1205) → 503 SERVER
       });
       expect(res.text).not.toMatch(/secret|P20|1205|Lock wait/);
 
-      expect(consoleError).not.toHaveBeenCalled();
-      expect(consoleWarn).toHaveBeenCalledTimes(1);
-      const logged = consoleWarn.mock.calls.flat().map(String).join("\n");
-      expect(logged).toMatch(/^\[server-busy\] .+: POST \/api\/boom$/);
-      expect(logged).not.toContain(SECRET);
+      expect(logs.messages("error")).toEqual([]);
+      const warned = logs.messages("warn");
+      expect(warned).toHaveLength(1);
+      expect(warned[0]).toMatch(/^\[server-busy\] .+: POST \/api\/boom$/);
+      expect(logs.lines.join("\n")).not.toContain(SECRET);
     });
   }
 
   it("P2010 khác 1205 (ví dụ lỗi cú pháp) vẫn là 500", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     const app = express();
     app.post("/boom", () => {
       throw new Prisma.PrismaClientKnownRequestError("Raw query failed. Code: 1064", {
@@ -133,5 +138,60 @@ describe("errorHandler – hệ thống bận (P2028, MySQL 1205) → 503 SERVER
 
     const res = await request(app).post("/boom");
     expect(res.status).toBe(500);
+  });
+});
+
+describe("errorHandler – báo Sentry (bước 14)", () => {
+  afterEach(() => {
+    setErrorReporter(undefined);
+  });
+
+  const appThrowing = (err: unknown) => {
+    const app = express();
+    app.post("/boom", () => {
+      throw err;
+    });
+    app.use(errorHandler);
+    return app;
+  };
+
+  it("lỗi 500 được báo; lỗi Prisma chỉ báo tên + mã, không message gốc", async () => {
+    const reported: unknown[] = [];
+    setErrorReporter((e) => reported.push(e));
+    const plain = new Error("mất kết nối");
+    await request(appThrowing(plain)).post("/boom");
+    expect(reported).toEqual([plain]);
+
+    const prismaError = new Prisma.PrismaClientKnownRequestError(
+      'Invalid invocation: { email: "secret@test.local" }',
+      { code: "P2003", clientVersion: "7.10.1" },
+    );
+    await request(appThrowing(prismaError)).post("/boom");
+    const sent = reported[1] as Error;
+    expect(sent).not.toBe(prismaError);
+    expect(sent.message).toBe("PrismaClientKnownRequestError P2003");
+    expect(`${sent.message} ${sent.stack}`).not.toContain("secret@test.local");
+  });
+
+  it("lỗi 4xx (AppError, body hỏng) và 503 bận không báo", async () => {
+    const reported: unknown[] = [];
+    setErrorReporter((e) => reported.push(e));
+    await request(appThrowing(new AppError(409, "BOOKING_CONFLICT", "trùng"))).post("/boom");
+    await request(
+      appThrowing(
+        new Prisma.PrismaClientKnownRequestError("closed", {
+          code: "P2028",
+          clientVersion: "7.10.1",
+        }),
+      ),
+    ).post("/boom");
+    const app = express();
+    app.use(express.json());
+    app.post("/json", (_req, res) => {
+      res.json({});
+    });
+    app.use(errorHandler);
+    await request(app).post("/json").set("Content-Type", "application/json").send("{hỏng");
+    expect(reported).toEqual([]);
   });
 });
