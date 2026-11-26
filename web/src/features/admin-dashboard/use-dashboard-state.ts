@@ -67,21 +67,12 @@ export function useDashboardState() {
     if (forbidden) router.refresh();
   }, [forbidden, router]);
 
-  // --- Cụm không tồn tại: toast đúng một lần cho mỗi venueId, rồi về tất cả cụm ---
-  const venueMissing =
-    venueId !== null &&
-    (isVenueNotFound(revenue.error) ||
-      isVenueNotFound(today.error) ||
-      isVenueNotFound(occupancy.error));
-  const notifiedFor = useRef<number | null>(null);
-  useEffect(() => {
-    if (!venueMissing || venueId === null) return;
-    if (notifiedFor.current !== venueId) {
-      notifiedFor.current = venueId;
-      toast.error(VENUE_NOT_FOUND_TOAST);
-    }
-    replaceUrl(dashboardHref({ venueId: null, range }));
-  }, [venueMissing, venueId, range]);
+  // --- Cụm không tồn tại: toast một lần rồi về tất cả cụm ---
+  const venueMissing = useVenueNotFoundFallback(venueId, range, [
+    revenue.error,
+    today.error,
+    occupancy.error,
+  ]);
 
   const serverTimes = [revenue.data, today.data, occupancy.data, overdue.data].map(
     (d) => d?.meta.serverTime,
@@ -105,6 +96,29 @@ export function useDashboardState() {
     selectVenue: (id: number | null) => pushUrl(dashboardHref({ venueId: id, range })),
     selectRange: (next: DashboardRange) => pushUrl(dashboardHref({ venueId, range: next })),
   };
+}
+
+/**
+ * Cụm trên URL không tồn tại (một khối theo cụm trả 404 VENUE_NOT_FOUND): toast đúng một lần cho mỗi
+ * venueId rồi replaceState bỏ venueId (các khối tự tải lại với "Tất cả"). Trả true trong lúc đang về
+ * "Tất cả" để trang giữ skeleton thay vì hiện lỗi.
+ */
+function useVenueNotFoundFallback(
+  venueId: number | null,
+  range: DashboardRange,
+  blockErrors: readonly unknown[],
+): boolean {
+  const venueMissing = venueId !== null && blockErrors.some(isVenueNotFound);
+  const notifiedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!venueMissing || venueId === null) return;
+    if (notifiedFor.current !== venueId) {
+      notifiedFor.current = venueId;
+      toast.error(VENUE_NOT_FOUND_TOAST);
+    }
+    replaceUrl(dashboardHref({ venueId: null, range }));
+  }, [venueMissing, venueId, range]);
+  return venueMissing;
 }
 
 export type DashboardState = ReturnType<typeof useDashboardState>;
