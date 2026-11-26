@@ -583,7 +583,7 @@ Frontend làm xong FE-1..FE-8 (`web/src/features/admin-dashboard/`, `web/src/app
 | # | Chỗ | Thiết kế / Figma | Hiện thực | Lý do |
 | --- | --- | --- | --- | --- |
 | F-1 | Toast "Không tìm thấy cụm sân, đang hiện tất cả" (4.5) | Mobile đáy màn hình, máy tính góc dưới phải | Dùng `Toaster` chung của web (`top-center`, `layout.tsx`) | Đổi vị trí chung ảnh hưởng mọi trang; sonner không đặt vị trí riêng cho từng toast. Chờ chủ dự án chọn có đổi vị trí chung không |
-| F-2 | Nhãn giờ cột dọc (≥ 1024px) | "18:00" dưới mỗi cột | Hiện "18", phần ":00" `sr-only` (trình đọc màn hình vẫn đọc "18:00"); từ 1536px hiện đủ "18:00"; chữ % cột dọc 11px | Trang `/admin` có menu quản trị bên trái (Figma không vẽ menu): ở 1280px thẻ lấp đầy chỉ ~645px, seed có 19 khung (05:00–23:00) → "18:00" chồng lên nhau. Thanh ngang (< 1024px) và bảng thay thế vẫn "18:00" |
+| F-2 | Nhãn giờ cột dọc (≥ 1024px) | "18:00" dưới mỗi cột | Hiện "18", phần ":00" `sr-only` (trình đọc màn hình vẫn đọc "18:00") ở **mọi** khổ ≥ 1024px (bỏ mở lại ":00" từ 1536px, xem 11.2); chữ % cột dọc 11px | Trang `/admin` có menu quản trị bên trái (Figma không vẽ menu): ở 1280px thẻ lấp đầy chỉ ~645px, seed có 19 khung (05:00–23:00) → "18:00" chồng lên nhau. Thanh ngang (< 1024px) và bảng thay thế vẫn "18:00" |
 | F-3 | Màu chữ nhãn ô số "Hôm nay" và đầu bảng thay thế | `muted-foreground` #737373 trên nền `muted` | `text-neutral-600` (#525252) | axe `color-contrast`: #737373 trên #F5F5F5 chỉ ~4.3:1 (< 4.5:1) |
 | F-4 | Bố cục máy tính | 1280 không menu: lấp đầy 800 / cột phải 400 | Lưới 3 cột trong vùng nội dung (cạnh menu): 2/3 | 1/3 | Cùng tỷ lệ 2:1; vì hẹp hơn nên vài nhãn ("Đơn chơi hôm nay", "Đơn đặt sân") xuống 2 dòng |
 | F-5 | Thẻ Việc quá hạn "không có việc" | ui-design: cả thẻ là link | Có việc → cả thẻ là link `/admin/tasks?due=overdue`; 0 việc → thẻ thường (không link) | Link tới bộ lọc rỗng không có ích |
@@ -609,3 +609,17 @@ Không đổi giao diện nhìn thấy, không đổi API gọi.
 | Gợi ý 7 | `dashboard-title.tsx` | `DashboardTitle` (h1 "Tổng quan", không "use client") dùng ở `app/admin/page.tsx`, `admin-dashboard-page.tsx`, `dashboard-header.tsx` |
 | Gợi ý 8 | `types.ts` | `UpcomingItem.status: "PENDING" \| "CONFIRMED"` (API chỉ lọc hai trạng thái này) |
 | Gợi ý 9 | `use-dashboard-state.ts` | Tách `useVenueNotFoundFallback(venueId, range, blockErrors)`: toast một lần mỗi venueId, `replaceState` bỏ venueId, trả `venueMissing` |
+
+### 11.2 Khu quản trị toàn màn hình (fix/admin-full-width, 2026-11-26)
+
+Chủ dự án chọn cách 1: chỉ chỉnh bố cục, giữ nguyên màu, font, component, token.
+
+| # | Chỗ | Figma (desktop 1280) | Hiện thực | Lý do |
+| --- | --- | --- | --- | --- |
+| W-1 | Khung `/admin/*` (`AdminShell`) | Frame 1280px, không vẽ menu | Bỏ `max-w-7xl` (1280px): menu trái bám mép trái, nội dung giãn hết phần còn lại, cả khung chặn ở 1920px (`max-w-[1920px]`, canh giữa trên màn rộng hơn). Menu lề `px-5` + mục `px-3` = 32px | Màn 1920px trước đây để trống ~640px hai bên. Dưới 1024px giữ nguyên Sheet "Mở menu" |
+| W-2 | Header + footer khu riêng | `SiteHeader` 1280 | `/admin`, `/staff`, `/account`: khổ tới 1920px, lề `px-4 lg:px-8` → logo thẳng hàng icon menu, "Quản lý Demo" sát mép phải nội dung. Trang công khai (`/`, `/venues`, `/venues/[slug]`, `/booking`, `/login`, `/register`, pháp lý) giữ `max-w-5xl` như cũ | Header nằm ở layout gốc nên layout khu riêng không truyền prop lên được; `SiteWidthFrame` (client) đọc `usePathname()` – có giá trị khi render trên server nên không lệch hydrate. Hàm thuần `isWideAreaPath` / `siteWidthClass` (`components/layout/site-width.ts`) có test |
+| W-3 | Trang trong khung admin | Nội dung rộng 1280 − lề | Bỏ `mx-auto max-w-6xl/7xl/[1280px]` ở Tổng quan, Đơn đặt sân, Lịch tổng, Công việc, Nhân viên, Khách hàng, Cụm sân, Bảng giá; lề `px-4 lg:px-8` | Tránh nội dung 1152px canh giữa giữa vùng 1680px (lệch so với header). Form hẹp (`/admin/venues/new`, `/admin/venues/[id]`) giữ khổ đọc dễ |
+| W-4 | `/staff` (lịch sân hôm nay) | – | `max-w-[1920px]` thay `max-w-6xl`, lề `lg:px-8` | Lưới sân × giờ dùng được thêm bề ngang, thẳng hàng header khu riêng. `/staff/tasks` (danh sách) và `/account` (form) giữ khổ hẹp canh giữa |
+| W-5 | Biểu đồ lấp đầy (F-2) | "18:00" | Cột dọc luôn "18" + ":00" `sr-only` | Ở 1920px trục giờ từng hiện "05:0006:0007:00…" dính nhau vì ":00" mở lại theo **khổ màn hình** (≥ 1536px) trong khi bề rộng cột phụ thuộc số khung (tới 19) và khung trang. Thanh ngang (< 1024px) và bảng thay thế vẫn "18:00" |
+
+Thử trình duyệt (playwright-core + axe-core, `next start` + API riêng, seed demo) ở 375, 1024, 1280, 1920, 2560px: xem báo cáo trong PR.
