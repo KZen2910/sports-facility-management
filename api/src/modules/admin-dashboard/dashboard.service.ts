@@ -18,9 +18,16 @@ import {
   comparePeriods,
   hourAxis,
 } from "./dashboard.calc";
-import { type PeriodKey, occupancyRange, revenuePeriods, scanRange } from "./dashboard.periods";
+import {
+  type PeriodKey,
+  type RevenuePeriod,
+  occupancyRange,
+  revenuePeriods,
+  scanRange,
+} from "./dashboard.periods";
 import type { OccupancyQuery, VenueQuery } from "./dashboard.schema";
 import {
+  type RevenueRow,
   bookedMinutesByHour,
   rawCount,
   rawDecimal,
@@ -62,7 +69,7 @@ export type RevenuePeriodItem = {
 };
 export type DashboardRevenue = { venueId: number | null; periods: RevenuePeriodItem[] };
 
-const ZERO_ROW = {
+const ZERO_ROW: RevenueRow = {
   today_amount: 0,
   today_count: 0,
   prev_today_amount: 0,
@@ -77,6 +84,27 @@ const ZERO_ROW = {
   prev_month_count: 0,
 };
 
+// Một kỳ của response từ dòng tổng hợp: đọc theo tên cột `${key}_…` / `prev_${key}_…` (kiểu
+// RevenueColumn – sai tên cột là lỗi biên dịch). Tiền giữ Decimal tới chuỗi (BR-04).
+const toPeriodItem = (p: RevenuePeriod, row: RevenueRow): RevenuePeriodItem => {
+  const amount = rawDecimal(row[`${p.key}_amount`]);
+  const previous = rawDecimal(row[`prev_${p.key}_amount`]);
+  return {
+    key: p.key,
+    from: p.from,
+    to: p.to,
+    amount: amount.toFixed(0),
+    count: rawCount(row[`${p.key}_count`]),
+    previous: {
+      from: p.prevFrom,
+      to: p.prevTo,
+      amount: previous.toFixed(0),
+      count: rawCount(row[`prev_${p.key}_count`]),
+    },
+    ...comparePeriods(amount, previous),
+  };
+};
+
 export const getRevenue = async (
   { venueId }: VenueQuery,
   now: Date = new Date(),
@@ -84,7 +112,6 @@ export const getRevenue = async (
   const courtIds = await courtIdsOfVenue(venueId);
   const periods = revenuePeriods(vietnamDateString(now));
   const [today, week, month] = periods;
-  if (!today || !week || !month) throw new Error("revenuePeriods phải trả 3 kỳ");
 
   // Cụm không có sân con → 0 cho mọi kỳ, không chạy câu tổng hợp
   const row =
@@ -103,44 +130,8 @@ export const getRevenue = async (
           courtIds,
         );
 
-  const columns: Record<PeriodKey, { cur: [unknown, unknown]; prev: [unknown, unknown] }> = {
-    today: {
-      cur: [row.today_amount, row.today_count],
-      prev: [row.prev_today_amount, row.prev_today_count],
-    },
-    week: {
-      cur: [row.week_amount, row.week_count],
-      prev: [row.prev_week_amount, row.prev_week_count],
-    },
-    month: {
-      cur: [row.month_amount, row.month_count],
-      prev: [row.prev_month_amount, row.prev_month_count],
-    },
-  };
-
   return {
-    data: {
-      venueId: venueId ?? null,
-      periods: periods.map((p) => {
-        const c = columns[p.key];
-        const amount = rawDecimal(c.cur[0]);
-        const previous = rawDecimal(c.prev[0]);
-        return {
-          key: p.key,
-          from: p.from,
-          to: p.to,
-          amount: amount.toFixed(0),
-          count: rawCount(c.cur[1]),
-          previous: {
-            from: p.prevFrom,
-            to: p.prevTo,
-            amount: previous.toFixed(0),
-            count: rawCount(c.prev[1]),
-          },
-          ...comparePeriods(amount, previous),
-        };
-      }),
-    },
+    data: { venueId: venueId ?? null, periods: periods.map((p) => toPeriodItem(p, row)) },
     meta: metaOf(now),
   };
 };

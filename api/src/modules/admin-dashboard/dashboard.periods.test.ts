@@ -109,18 +109,18 @@ describe("admin-dashboard TC-009: tháng 2 và năm nhuận", () => {
     ["2028-03-10", "2028-02-01..2028-02-29"],
     ["2027-02-28", "2027-01-01..2027-01-31"],
   ])("%s → tháng trước %s", (today, prev) => {
-    const month = revenuePeriods(today)[2]!;
+    const month = revenuePeriods(today)[2];
     expect(`${month.prevFrom}..${month.prevTo}`).toBe(prev);
   });
 
   it("2027-02-28 → tháng này 01/02 – 28/02", () => {
-    const month = revenuePeriods("2027-02-28")[2]!;
+    const month = revenuePeriods("2027-02-28")[2];
     expect([month.from, month.to]).toEqual(["2027-02-01", "2027-02-28"]);
   });
 
   it("29/02/2028 23:59:59.999 VN vẫn là ngày 29/02", () => {
     expect(vietnamDateString(new Date("2028-02-29T16:59:59.999Z"))).toBe("2028-02-29");
-    expect(revenuePeriods("2028-02-29")[0]?.from).toBe("2028-02-29");
+    expect(revenuePeriods("2028-02-29")[0].from).toBe("2028-02-29");
   });
 });
 
@@ -133,7 +133,7 @@ describe("admin-dashboard TC-010: biên 'bây giờ' ở nửa đêm VN", () => 
   ])("now %s → hôm nay %s, tuần từ %s", (iso, today, week) => {
     const d = vietnamDateString(new Date(iso));
     expect(d).toBe(today);
-    expect(revenuePeriods(d)[1]?.from).toBe(week);
+    expect(revenuePeriods(d)[1].from).toBe(week);
   });
 });
 

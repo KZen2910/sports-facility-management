@@ -6,8 +6,8 @@ import { addDaysToDateString, vnDateRange, weekStartOf } from "../../utils/time"
 
 export type PeriodKey = "today" | "week" | "month";
 
-export type RevenuePeriod = {
-  key: PeriodKey;
+export type RevenuePeriod<K extends PeriodKey = PeriodKey> = {
+  key: K;
   from: string; // ngày VN đầu kỳ (tính cả)
   to: string; // ngày VN cuối kỳ (tính cả)
   prevFrom: string;
@@ -39,10 +39,18 @@ export const addMonthsToMonthStart = (monthStart: string, n: number): string => 
 export const lastDayOfMonth = (monthStart: string): string =>
   addDaysToDateString(addMonthsToMonthStart(monthStartOf(monthStart), 1), -1);
 
+// Đúng 3 kỳ theo thứ tự hiển thị: kiểu tuple nên nơi gọi tách [today, week, month] không cần kiểm
+// undefined (review admin-dashboard).
+export type RevenuePeriods = readonly [
+  RevenuePeriod<"today">,
+  RevenuePeriod<"week">,
+  RevenuePeriod<"month">,
+];
+
 // 3 kỳ của thẻ doanh thu (design 2.2) từ ngày VN hôm nay [Q2, Q3]:
 //   today: hôm nay / hôm qua; week: Thứ Hai – Chủ Nhật chứa hôm nay / tuần trước;
 //   month: trọn tháng lịch / trọn tháng trước (dù khác số ngày).
-export const revenuePeriods = (today: string): RevenuePeriod[] => {
+export const revenuePeriods = (today: string): RevenuePeriods => {
   const weekFrom = weekStartOf(today);
   const monthFrom = monthStartOf(today);
   const prevMonthFrom = addMonthsToMonthStart(monthFrom, -1);
@@ -74,7 +82,7 @@ export const revenuePeriods = (today: string): RevenuePeriod[] => {
 // Khoảng quét của câu doanh thu: [00:00 VN ngày nhỏ nhất, 00:00 VN (ngày lớn nhất + 1)) của cả 6 kỳ.
 // So chuỗi "yyyy-MM-dd" đúng thứ tự thời gian. Tuần vắt sang tháng sau (30/11 – 06/12) → max(to) là
 // cuối tuần, không phải cuối tháng (TC-007).
-export const scanRange = (periods: RevenuePeriod[]): { gte: Date; lt: Date } => {
+export const scanRange = (periods: readonly RevenuePeriod[]): { gte: Date; lt: Date } => {
   const starts = periods.flatMap((p) => [p.from, p.prevFrom]).sort();
   const ends = periods.flatMap((p) => [p.to, p.prevTo]).sort();
   return vnDateRange(starts[0] ?? "", ends[ends.length - 1] ?? "");

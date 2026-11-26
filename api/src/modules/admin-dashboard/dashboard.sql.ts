@@ -2,6 +2,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES, REVENUE_STATUSES } from "../../lib/bookingStatus";
 import { prisma } from "../../lib/prisma";
+import type { PeriodKey } from "./dashboard.periods";
 
 // Câu SQL tổng hợp của trang tổng quan (design admin-dashboard 2.3, 2.4, 2.5). CHỈ $queryRaw dạng
 // tagged template + Prisma.sql / Prisma.join / Prisma.empty: mọi giá trị là tham số bind. KHÔNG
@@ -34,21 +35,9 @@ export type RevenueRanges = {
   scan: UtcRange; // [min(gte), max(lt)) của 6 kỳ
 };
 
-export type RevenueRow = Record<
-  | "today_amount"
-  | "today_count"
-  | "prev_today_amount"
-  | "prev_today_count"
-  | "week_amount"
-  | "week_count"
-  | "prev_week_amount"
-  | "prev_week_count"
-  | "month_amount"
-  | "month_count"
-  | "prev_month_amount"
-  | "prev_month_count",
-  unknown
->;
+// Tên cột của câu doanh thu: `${kỳ}_amount`, `${kỳ}_count`, `prev_${kỳ}_amount`, `prev_${kỳ}_count`
+export type RevenueColumn = `${"" | "prev_"}${PeriodKey}_${"amount" | "count"}`;
+export type RevenueRow = Record<RevenueColumn, unknown>;
 
 // Đơn thuộc kỳ theo ngày chơi: start_at trong [gte, lt) (BR-03). Đơn không qua nửa đêm (ADR-0004).
 const inRange = (r: UtcRange) => Prisma.sql`b.start_at >= ${r.gte} AND b.start_at < ${r.lt}`;
