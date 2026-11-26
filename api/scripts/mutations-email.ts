@@ -3,7 +3,7 @@
 //   cd api && npx tsx scripts/mutate-email.ts          (mọi đột biến)
 //   cd api && npx tsx scripts/mutate-email.ts 3 9      (chỉ đột biến 3 và 9)
 // Mỗi đột biến phải làm ít nhất 1 test trong `tests` đỏ ("bị bắt").
-import type { Mutation } from "./mutations-tasks";
+import type { Mutation } from "./mutation.types";
 
 const N = "src/modules/notifications/";
 const t = (name: string) => `${N}${name}`;
@@ -66,12 +66,12 @@ export const MUTATIONS: Mutation[] = [
     tests: [t("templates/html.test.ts"), t("notifications.security.int.test.ts")],
   },
   {
-    name: "(5) đưa tên khách vào tiêu đề",
+    name: "(5) đưa tên cụm (dữ liệu nhập tay) vào tiêu đề",
     replace: [
       {
         file: t("templates/render.ts"),
         from: "`Xác nhận đặt sân – Đơn #${booking.id} – ${formatDate(booking.startAt)}`",
-        to: "`Xác nhận đặt sân – Đơn #${booking.id} – ${formatDate(booking.startAt)} – ${data.recipient.name}`",
+        to: "`Xác nhận đặt sân – Đơn #${booking.id} – ${formatDate(booking.startAt)} – ${booking.venueName}`",
       },
     ],
     tests: [t("templates/templates.test.ts"), t("notifications.booking.int.test.ts")],
@@ -82,7 +82,7 @@ export const MUTATIONS: Mutation[] = [
       {
         file: t("dispatcher.ts"),
         from: "    to,\n    subject: rendered.subject,",
-        to: '    to: `"${data.recipient.name}" <${to}>`,\n    subject: rendered.subject,',
+        to: '    to: `"Khách" <${to}>`,\n    subject: rendered.subject,',
       },
     ],
     tests: [t("notifications.booking.int.test.ts")],
@@ -207,5 +207,104 @@ export const MUTATIONS: Mutation[] = [
       },
     ],
     tests: [t("templates/templates.test.ts")],
+  },
+  // ----- Sửa theo review / QA (2026-11-26) -----
+  {
+    name: "(18) hết timeout 10 giây phía mình vẫn thử lại (BUG-01)",
+    replace: [
+      {
+        file: t("retry.ts"),
+        from: "isPermanentError(err) || outcomeUnknown ? undefined",
+        to: "isPermanentError(err) ? undefined",
+      },
+    ],
+    tests: [t("retry.test.ts"), t("notify.test.ts")],
+  },
+  {
+    name: "(19) bỏ hạn mức tổng email / 24 giờ (M-2)",
+    replace: [
+      {
+        file: t("recipientGuard.ts"),
+        from: 'if (all.length >= globalLimit) return { ok: false, reason: "global_limit" };',
+        to: "",
+      },
+    ],
+    tests: [t("recipientGuard.test.ts"), t("notifications.guard.int.test.ts")],
+  },
+  {
+    name: "(20) khoá đếm Gmail không bỏ dấu chấm (M-2)",
+    replace: [
+      {
+        file: t("recipientGuard.ts"),
+        from: '    local = local.replaceAll(".", "");\n',
+        to: "",
+      },
+    ],
+    tests: [t("recipientGuard.test.ts"), t("notifications.guard.int.test.ts")],
+  },
+  {
+    name: "(21) production không bắt buộc STARTTLS (M-1)",
+    replace: [
+      {
+        file: t("mailer.ts"),
+        from: "requireTLS: !env.SMTP_SECURE",
+        to: "requireTLS: false",
+      },
+    ],
+    tests: [t("mailer.test.ts")],
+  },
+  {
+    name: '(22) SMTP_FROM cho phép , ; " trong tên hiển thị (L-1)',
+    replace: [
+      {
+        file: "src/config/envSchema.ts",
+        from: '/^(?:[^<>\\r\\n,;"]*<',
+        to: "/^(?:[^<>\\r\\n]*<",
+      },
+    ],
+    tests: ["src/config/envSchema.test.ts"],
+  },
+  {
+    name: "(23) bỏ lưới chống lỗi khi ghi log việc nền (L-3)",
+    replace: [
+      {
+        file: t("dispatcher.ts"),
+        from: "      try {\n        logEmail({",
+        to: "      {\n        logEmail({",
+      },
+      {
+        file: t("dispatcher.ts"),
+        from: "      } catch {\n        // bỏ qua: không còn chỗ nào an toàn để báo\n      }\n",
+        to: "      }\n",
+      },
+      {
+        file: t("dispatcher.ts"),
+        from: "    .catch(() => undefined);",
+        to: "    ;",
+      },
+    ],
+    tests: [t("notify.test.ts")],
+  },
+  {
+    name: "(24) bỏ rào NODE_ENV=test của hàm chỉ dùng cho test",
+    replace: [
+      {
+        file: t("dispatcher.ts"),
+        from: '  if (env.NODE_ENV !== "test") throw',
+        to: '  if (env.NODE_ENV === "never") throw',
+      },
+    ],
+    tests: [t("dispatcher.testOnly.test.ts")],
+  },
+  {
+    name: "(25) buổi 'vẫn giữ' tính cả buổi bắt đầu đúng +24 giờ",
+    replace: [
+      {
+        file: t("email.load.ts"),
+        from: "b.startAt.getTime() < now + DAY_MS",
+        to: "b.startAt.getTime() <= now + DAY_MS",
+      },
+    ],
+    tests: [t("email.load.test.ts")],
   },
 ];

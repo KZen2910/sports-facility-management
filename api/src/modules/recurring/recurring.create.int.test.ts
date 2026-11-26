@@ -17,7 +17,7 @@ import {
   seedUpcoming,
   setRules,
 } from "../../../test/bookingFixtures";
-import { ensureTestDatabase } from "../../../test/db";
+import { drainNotifications, ensureTestDatabase } from "../../../test/db";
 import { cancelMine, listMine } from "../../../test/meFixtures";
 import {
   HOUR,
@@ -874,6 +874,7 @@ describe("4. Gửi lại và giới hạn", () => {
 
     const kb = await newCustomer();
     await seedThreeSeries(kb.user.id).then(async (s) => {
+      await drainNotifications(); // email TC-105
       await prisma.booking.deleteMany({ where: { recurringId: s[0]!.series.id } });
       await prisma.recurringBooking.delete({ where: { id: s[0]!.series.id } });
     });

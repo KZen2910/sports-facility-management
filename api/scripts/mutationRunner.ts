@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { type Mutation, toLf } from "./mutations-tasks";
+import { type Mutation, toLf } from "./mutation.types";
 
 export const runMutations = (mutations: Mutation[], set: string, only: number[]): void => {
   const root = path.resolve(__dirname, "..");

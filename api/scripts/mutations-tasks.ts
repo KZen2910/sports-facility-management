@@ -3,16 +3,7 @@
 //   cd api && npx tsx scripts/mutate-tasks.ts          (mọi đột biến)
 //   cd api && npx tsx scripts/mutate-tasks.ts 3 9      (chỉ đột biến 3 và 9)
 // Mỗi đột biến phải làm ít nhất 1 test trong `tests` đỏ ("bị bắt").
-
-export type Mutation = {
-  name: string;
-  replace: Array<{ file: string; from: string; to: string }>;
-  // File test chạy cho đột biến này (đường dẫn tương đối thư mục api)
-  tests: string[];
-};
-
-// Chuẩn hoá xuống dòng CRLF → LF trước khi so / thay (file trên đĩa Windows có thể là CRLF)
-export const toLf = (text: string) => text.replace(/\r\n/g, "\n");
+import type { Mutation } from "./mutation.types";
 
 const T = "src/modules/tasks/";
 const t = (name: string) => `${T}tasks.${name}`;
