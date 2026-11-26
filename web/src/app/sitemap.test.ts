@@ -25,10 +25,13 @@ describe("sitemap.ts", () => {
     expect(entries.map((e) => e.url)).toEqual([
       "http://localhost:3000/",
       "http://localhost:3000/venues",
+      "http://localhost:3000/chinh-sach-bao-mat",
+      "http://localhost:3000/dieu-khoan-su-dung",
+      "http://localhost:3000/chinh-sach-huy-don",
       "http://localhost:3000/venues/clb-pickleball-sao-mai",
       "http://localhost:3000/venues/nha-thi-dau-binh-minh",
     ]);
-    expect(entries[2].lastModified).toEqual(new Date("2026-11-09T03:00:00.000Z"));
+    expect(entries[5].lastModified).toEqual(new Date("2026-11-09T03:00:00.000Z"));
   });
 
   it("SITE_URL có / cuối → không bị //", async () => {

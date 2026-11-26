@@ -1,0 +1,141 @@
+import Link from "next/link";
+import { LegalArticle, type LegalSection } from "@/features/legal/components/legal-article";
+import { LEGAL_PAGES, legalMetadata } from "@/features/legal/pages";
+
+// Chính sách bảo mật (bước 14, docs/plan.md 6.6). Trang công khai tĩnh: Server Component, không gọi
+// API nên Next dựng sẵn lúc build. Nội dung mô tả đúng cách hệ thống đang làm (cookie httpOnly 7 ngày,
+// email giao dịch, Sentry không gửi PII, log không ghi mật khẩu / token).
+
+const PAGE = LEGAL_PAGES.privacy;
+
+export const metadata = legalMetadata(PAGE);
+
+const SECTIONS: LegalSection[] = [
+  {
+    id: "du-lieu-thu-thap",
+    title: "Dữ liệu chúng tôi thu thập",
+    content: (
+      <ul>
+        <li>
+          <strong>Thông tin tài khoản:</strong> họ tên, email, số điện thoại (không bắt buộc) và mật
+          khẩu. Mật khẩu chỉ được lưu dưới dạng băm (bcrypt), không ai xem được mật khẩu gốc.
+        </li>
+        <li>
+          <strong>Lịch đặt sân:</strong> cụm sân, sân, ngày giờ chơi, giá, trạng thái đơn, chuỗi
+          định kỳ, thời điểm huỷ và lý do huỷ (nếu sân huỷ hộ).
+        </li>
+        <li>
+          <strong>Dữ liệu kỹ thuật:</strong> địa chỉ IP và thời điểm gửi yêu cầu, dùng tạm thời để
+          giới hạn số lần đăng nhập, đăng ký, đặt sân (chống dò mật khẩu và spam).
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "muc-dich",
+    title: "Mục đích sử dụng",
+    content: (
+      <ul>
+        <li>Tạo và quản lý tài khoản, đăng nhập.</li>
+        <li>Nhận, xác nhận, huỷ đơn đặt sân và đặt định kỳ.</li>
+        <li>
+          Nhân viên sân xem họ tên, số điện thoại của khách có đơn trong ngày để check-in và liên hệ
+          khi cần; quản lý xem lịch sử đặt để xử lý đơn.
+        </li>
+        <li>Gửi email giao dịch về đơn của bạn (mục 4).</li>
+        <li>Phát hiện và sửa lỗi, bảo vệ hệ thống khỏi truy cập trái phép.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "cookie",
+    title: "Cookie",
+    content: (
+      <>
+        <p>
+          Trang chỉ dùng <strong>một cookie phiên đăng nhập</strong>: đặt khi bạn đăng nhập, có cờ{" "}
+          <code>httpOnly</code> (mã JavaScript trên trang không đọc được) và{" "}
+          <code>SameSite=Lax</code>, hết hạn sau 7 ngày hoặc khi bạn đăng xuất.
+        </p>
+        <p>Không dùng cookie quảng cáo, không dùng công cụ theo dõi của bên thứ ba.</p>
+      </>
+    ),
+  },
+  {
+    id: "email",
+    title: "Email giao dịch",
+    content: (
+      <p>
+        Hệ thống gửi email tới địa chỉ tài khoản của bạn khi đặt sân, đặt chuỗi định kỳ thành công
+        và khi đơn bị huỷ (do bạn hoặc do sân huỷ hộ). Đây là email giao dịch, không phải email
+        quảng cáo; chúng tôi không gửi bản tin hay chia sẻ email cho bên khác.
+      </p>
+    ),
+  },
+  {
+    id: "theo-doi-loi",
+    title: "Theo dõi lỗi và nhật ký hệ thống",
+    content: (
+      <>
+        <p>
+          Khi trang hoặc máy chủ gặp lỗi, thông tin kỹ thuật về lỗi (loại lỗi, trang đang mở, trình
+          duyệt) có thể được gửi tới dịch vụ theo dõi lỗi <strong>Sentry</strong>. Chúng tôi tắt
+          tính năng gửi thông tin cá nhân mặc định, không quay lại màn hình, đồng thời xoá cookie và
+          tham số tìm kiếm trên đường dẫn trước khi gửi.
+        </p>
+        <p>
+          Nhật ký máy chủ ghi các yêu cầu và lỗi để vận hành; không ghi mật khẩu, mã phiên đăng nhập
+          hay nội dung cấu hình bí mật.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "thoi-gian-luu",
+    title: "Thời gian lưu",
+    content: (
+      <ul>
+        <li>
+          Tài khoản và lịch sử đơn được lưu đến khi bạn yêu cầu xoá. Đơn đã huỷ không bị xoá ngay để
+          giữ lịch sử.
+        </li>
+        <li>Dữ liệu giới hạn số lần yêu cầu theo IP chỉ giữ trong bộ nhớ máy chủ, tối đa 1 giờ.</li>
+        <li>
+          Vì là bản demo, dữ liệu mẫu và tài khoản thử có thể được đặt lại định kỳ; dữ liệu khác có
+          thể bị xoá khi dự án dừng chạy.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "quyen-cua-ban",
+    title: "Quyền của bạn",
+    content: (
+      <ul>
+        <li>
+          Xem và sửa họ tên, số điện thoại, đổi mật khẩu trong trang{" "}
+          <Link href="/account" className="font-medium text-primary underline underline-offset-4">
+            Hồ sơ
+          </Link>
+          .
+        </li>
+        <li>Xem toàn bộ đơn của mình trong mục Đơn của tôi.</li>
+        <li>Yêu cầu xoá tài khoản và dữ liệu liên quan qua kênh liên hệ ở mục 8.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "lien-he",
+    title: "Liên hệ",
+    content: (
+      <p>
+        Câu hỏi hoặc yêu cầu về dữ liệu cá nhân: vui lòng mở một issue trong kho mã nguồn GitHub của
+        dự án (đường dẫn ghi trong README). Không gửi mật khẩu hay thông tin nhạy cảm trong issue.
+      </p>
+    ),
+  },
+];
+
+export default function PrivacyPolicyPage() {
+  return <LegalArticle page={PAGE} sections={SECTIONS} />;
+}
