@@ -148,6 +148,27 @@ export function formatDayMonthString(date: string): string {
   return `${day}/${month}`;
 }
 
+/**
+ * Dải ngày "yyyy-MM-dd" (ngày Việt Nam) → "23/11 – 29/11"; vắt năm ghi đủ năm hai đầu:
+ * "28/12/2026 – 03/01/2027". Một đầu sai định dạng → "—".
+ */
+export function formatDateRangeString(from: string, to: string): string {
+  const start = DATE_STRING.exec(from);
+  const end = DATE_STRING.exec(to);
+  if (!start || !end) return EMPTY_VALUE;
+  return start[1] === end[1]
+    ? `${formatDayMonthString(from)} – ${formatDayMonthString(to)}`
+    : `${formatDateString(from)} – ${formatDateString(to)}`;
+}
+
+/** Ngày "yyyy-MM-dd" (ngày Việt Nam) → nhãn tháng "MM/yyyy": "2026-11-01" → "11/2026". Sai → "—". */
+export function formatMonthString(date: string): string {
+  const match = DATE_STRING.exec(date);
+  if (!match) return EMPTY_VALUE;
+  const [, year, month] = match;
+  return `${month}/${year}`;
+}
+
 // --- Đặt sân (design booking 4.2) -------------------------------------------------------------
 
 const WEEKDAY_FULL = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];

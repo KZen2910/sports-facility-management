@@ -5,6 +5,8 @@ import {
   formatDeadline,
   formatDateString,
   formatDayMonthString,
+  formatDateRangeString,
+  formatMonthString,
   formatDuration,
   formatPhone,
   displayPhone,
@@ -375,5 +377,27 @@ describe("formatHours", () => {
 
   it("giá trị sai → —", () => {
     expect(formatHours(Number.NaN)).toBe(EMPTY_VALUE);
+  });
+});
+
+describe("formatDateRangeString, formatMonthString", () => {
+  it("dải ngày cùng năm chỉ ghi ngày/tháng", () => {
+    expect(formatDateRangeString("2026-11-23", "2026-11-29")).toBe("23/11 – 29/11");
+    expect(formatDateRangeString("2026-10-28", "2026-11-26")).toBe("28/10 – 26/11");
+  });
+
+  it("dải ngày vắt năm ghi đủ năm hai đầu", () => {
+    expect(formatDateRangeString("2026-12-28", "2027-01-03")).toBe("28/12/2026 – 03/01/2027");
+  });
+
+  it("dải ngày sai định dạng → —", () => {
+    expect(formatDateRangeString("abc", "2026-11-29")).toBe(EMPTY_VALUE);
+    expect(formatDateRangeString("2026-11-23", "")).toBe(EMPTY_VALUE);
+  });
+
+  it("nhãn tháng MM/yyyy", () => {
+    expect(formatMonthString("2026-11-01")).toBe("11/2026");
+    expect(formatMonthString("2027-01-31")).toBe("01/2027");
+    expect(formatMonthString("11/2026")).toBe(EMPTY_VALUE);
   });
 });

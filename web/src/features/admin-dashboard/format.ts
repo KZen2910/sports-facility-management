@@ -1,8 +1,8 @@
 import {
-  EMPTY_VALUE,
+  formatDateRangeString,
   formatDateString,
-  formatDayMonthString,
   formatInteger,
+  formatMonthString,
   formatTime,
 } from "@/lib/format";
 import type { OccupancyHour, PeriodKey, RevenuePeriod } from "./types";
@@ -22,22 +22,14 @@ const PREVIOUS_LABELS: Readonly<Record<PeriodKey, string>> = {
   month: "tháng trước",
 };
 
-const DATE_STRING = /^(\d{4})-(\d{2})-(\d{2})$/;
-
 /**
  * Nhãn kỳ ở góc thẻ doanh thu: hôm nay "26/11/2026"; tuần "23/11 – 29/11" (tuần vắt năm ghi đủ năm
  * hai đầu "28/12/2026 – 03/01/2027"); tháng "11/2026".
  */
 export function periodCaption(key: PeriodKey, from: string, to: string): string {
   if (key === "today") return formatDateString(from);
-  if (key === "month") {
-    const match = DATE_STRING.exec(from);
-    return match ? `${match[2]}/${match[1]}` : EMPTY_VALUE;
-  }
-  if (from.slice(0, 4) !== to.slice(0, 4)) {
-    return `${formatDateString(from)} – ${formatDateString(to)}`;
-  }
-  return `${formatDayMonthString(from)} – ${formatDayMonthString(to)}`;
+  if (key === "month") return formatMonthString(from);
+  return formatDateRangeString(from, to);
 }
 
 export type CompareTone = "up" | "down" | "neutral";
@@ -87,7 +79,7 @@ export const rateText = (hour: Pick<OccupancyHour, "rate">): string =>
 
 /** Chú thích biểu đồ: "Tỷ lệ lấp đầy theo khung giờ, 7 ngày gần nhất (20/11 – 26/11)". */
 export function occupancyCaption(range: number, from: string, to: string): string {
-  return `Tỷ lệ lấp đầy theo khung giờ, ${range} ngày gần nhất (${periodCaption("week", from, to)})`;
+  return `Tỷ lệ lấp đầy theo khung giờ, ${range} ngày gần nhất (${formatDateRangeString(from, to)})`;
 }
 
 /** Nhãn ô "Khoảng". */
