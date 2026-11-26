@@ -9,6 +9,8 @@ export type Money = Prisma.Decimal | string | number;
 
 export type Recipient = {
   email: string;
+  // users.id chủ đơn: CHỈ làm khoá hạn mức theo tài khoản (recipientGuard), không đưa vào thư
+  userId: number;
   // users.is_active lúc dựng thư: false → thư báo huỷ không có link "Xem đơn của tôi" [Q-QA-04]
   isActive: boolean;
 };

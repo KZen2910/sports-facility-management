@@ -307,4 +307,37 @@ export const MUTATIONS: Mutation[] = [
     ],
     tests: [t("email.load.test.ts")],
   },
+  {
+    name: "(26) bỏ hạn mức 10 email / tài khoản / 24 giờ (M-2 bổ sung)",
+    replace: [
+      {
+        file: t("recipientGuard.ts"),
+        from: 'if (accountTimes.length >= accountLimit) return { ok: false, reason: "account_limit" };',
+        to: "",
+      },
+    ],
+    tests: [t("recipientGuard.test.ts"), t("notifications.guard.int.test.ts")],
+  },
+  {
+    name: "(27) thư do Quản lý gây ra cũng bị chặn / tính hạn mức",
+    replace: [
+      {
+        file: t("recipientGuard.ts"),
+        from: "      if (byAdmin) return { ok: true };",
+        to: "      if (byAdmin && false) return { ok: true };",
+      },
+    ],
+    tests: [t("recipientGuard.test.ts"), t("notifications.guard.int.test.ts")],
+  },
+  {
+    name: "(28) cảnh báo chạm hạn mức tổng mỗi lần (không giới hạn 1 lần / giờ)",
+    replace: [
+      {
+        file: t("recipientGuard.ts"),
+        from: "lastGlobalWarnAt === null || at - lastGlobalWarnAt >= GLOBAL_LIMIT_WARN_INTERVAL_MS",
+        to: "true",
+      },
+    ],
+    tests: [t("recipientGuard.test.ts")],
+  },
 ];

@@ -11,6 +11,7 @@ export type SkipReason =
   | "disabled"
   | "demo_domain"
   | "recipient_limit"
+  | "account_limit"
   | "global_limit"
   | "invalid_recipient"
   | "queue_full"
@@ -54,11 +55,29 @@ export const logInfo = (line: string): void => {
   console.info(line);
 };
 
-// sent / skipped → info; failed → warn
+// Bị chặn bởi hạn mức chống lạm dụng → warn (người vận hành cần thấy; địa chỉ vẫn che)
+const LIMIT_REASONS: ReadonlySet<SkipReason> = new Set([
+  "recipient_limit",
+  "account_limit",
+  "global_limit",
+]);
+
+// sent / skipped → info; failed và skipped do hạn mức → warn
 export const logEmail = (entry: EmailLogEntry): void => {
   const line = formatEmailLog(entry);
-  if (entry.result === "failed") console.warn(line);
+  const warn =
+    entry.result === "failed" || (entry.result === "skipped" && LIMIT_REASONS.has(entry.reason));
+  if (warn) console.warn(line);
   else console.info(line);
+};
+
+// Chạm hạn mức tổng của cả hệ thống (recipientGuard gọi tối đa 1 lần / giờ): báo người vận hành.
+// KHÔNG có địa chỉ / tài khoản nào trong dòng log.
+export const logGlobalLimitReached = (limit: number): void => {
+  console.warn(
+    `${LOG_PREFIX} global_limit reached limit=${limit}/24h: email tiếp theo bị bỏ qua ` +
+      "(skipped reason=global_limit) tới khi cửa sổ 24 giờ trôi qua – xem EMAIL_DAILY_LIMIT",
+  );
 };
 
 // Mỗi lần thử lỗi (trước khi biết kết quả cuối)

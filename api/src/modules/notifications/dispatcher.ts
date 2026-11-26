@@ -3,7 +3,7 @@ import { performance } from "node:perf_hooks";
 import { env } from "../../config/env";
 import { fromAddressOf } from "../../config/envSchema";
 import { loadEmailData } from "./email.load";
-import { type EmailKind, type NotificationEvent, refOf } from "./events";
+import { type EmailKind, type NotificationEvent, isAdminTriggered, refOf } from "./events";
 import { errorCodeOf, logAttemptFailed, logEmail } from "./log";
 import { type MailTransport, MemoryTransport, type OutgoingMail, createMailer } from "./mailer";
 import { type RecipientGuard, createRecipientGuard } from "./recipientGuard";
@@ -57,7 +57,10 @@ const dispatch = async (
   ctx.to = to;
   const rendered = renderEmail(data, { webUrl: env.WEB_URL });
 
-  const verdict = guard.admit(to);
+  const verdict = guard.admit(to, {
+    accountId: data.recipient.userId,
+    byAdmin: isAdminTriggered(kind),
+  });
   if (!verdict.ok) {
     logEmail({ kind, ref, to, result: "skipped", reason: verdict.reason });
     return;

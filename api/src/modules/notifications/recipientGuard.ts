@@ -1,4 +1,4 @@
-import type { SkipReason } from "./log";
+import { type SkipReason, logGlobalLimitReached } from "./log";
 
 // Kiểm người nhận trước khi gửi (requirements BR-12, design 3 `recipientGuard.ts`):
 //   (c) định dạng: một địa chỉ đơn giản, KHÔNG CR / LF / khoảng trắng / dấu phẩy / <> → nếu sai
@@ -10,15 +10,26 @@ import type { SkipReason } from "./log";
 //       chuẩn hoá (recipientKey, M-2): chữ thường, bỏ "+tag"; gmail.com / googlemail.com bỏ thêm dấu
 //       chấm ở phần trước "@" – a.n+x@googlemail.com và an@gmail.com là MỘT hộp thư nên chung hạn
 //       mức. Chỉ dùng để đếm: thư vẫn gửi tới đúng địa chỉ gốc.
+//   (e) tối đa 10 email / TÀI KHOẢN chủ đơn (userId) / 24 giờ, cửa sổ trượt → `account_limit`
+//       (M-2 bổ sung): một tài khoản không chiếm được phần lớn hạn mức tổng (d). Kiểm sau (b).
 //   (d) tối đa EMAIL_DAILY_LIMIT (mặc định 200) email / 24 giờ cho CẢ hệ thống, cửa sổ trượt (M-2)
-//       → `global_limit`. Kiểm sau (b): việc bị recipient_limit không tính vào tổng.
-//       Mỗi việc VƯỢT guard tính đúng 1 lần ở cả (b) và (d) (dù kết quả cuối là sent hay failed, thử
+//       → `global_limit`. Kiểm sau cùng: việc bị recipient_limit / account_limit không tính vào
+//       tổng. Đánh đổi đã chấp nhận: kẻ xấu dùng NHIỀU tài khoản vẫn có thể làm cạn hạn mức tổng
+//       và thư của khách thật bị bỏ qua (giữ hạn mức / uy tín nhà cung cấp SMTP quan trọng hơn);
+//       khi chạm hạn mức tổng, log warn tối đa 1 dòng / giờ để người vận hành biết.
+//   Thư do QUẢN LÝ gây ra (sự kiện 5, 6, 7 – `source.byAdmin`): chỉ kiểm (c) và (a); KHÔNG bị chặn
+//   và KHÔNG được tính vào (b), (e), (d) – khách không tự kích hoạt được, nên kẻ xấu không tiêu
+//   hộ được "ngân sách" này (quyết định PM 2026-11-26).
+//       Mỗi việc VƯỢT guard tính đúng 1 lần ở cả (b), (e) và (d) (dù kết quả cuối là sent hay failed, thử
 //       lại không tính thêm); việc bị skipped không tính. Đếm trong bộ nhớ (TL-2): đặt lại khi API
 //       khởi động lại.
 
 export const RECIPIENT_LIMIT = 20;
 export const RECIPIENT_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const GLOBAL_DAILY_LIMIT = 200;
+export const ACCOUNT_LIMIT = 10;
+// Báo người vận hành khi chạm hạn mức tổng: tối đa 1 dòng / giờ
+export const GLOBAL_LIMIT_WARN_INTERVAL_MS = 60 * 60 * 1000;
 const DEMO_DOMAIN = "demo.local";
 // Nhà cung cấp bỏ qua dấu chấm ở phần trước "@" (an.nguyen = annguyen); googlemail.com = gmail.com
 const GMAIL_DOMAINS = new Set(["gmail.com", "googlemail.com"]);
@@ -50,11 +61,14 @@ export const recipientKey = (email: string): string => {
   return `${local}@${domain}`;
 };
 
+// Ai gây ra thư: accountId = userId chủ đơn (khoá của (e)); byAdmin = sự kiện 5, 6, 7
+export type MailSource = { accountId: number; byAdmin: boolean };
+
 export type GuardVerdict = { ok: true } | { ok: false; reason: SkipReason };
 
 export type RecipientGuard = {
-  // Kiểm và, nếu cho qua, tính luôn 1 lần vào hạn mức
-  admit(email: string): GuardVerdict;
+  // Kiểm và, nếu cho qua, tính luôn 1 lần vào hạn mức (trừ thư do Quản lý gây ra)
+  admit(email: string, source: MailSource): GuardVerdict;
   reset(): void;
 };
 
@@ -62,49 +76,74 @@ export const createRecipientGuard = (opts: {
   nodeEnv: string;
   limit?: number;
   globalLimit?: number;
+  accountLimit?: number;
   windowMs?: number;
   now?: () => number;
+  // Cảnh báo khi chạm hạn mức tổng (mặc định console.warn qua log.ts)
+  warnGlobalLimit?: (limit: number) => void;
 }): RecipientGuard => {
   const limit = opts.limit ?? RECIPIENT_LIMIT;
   const globalLimit = opts.globalLimit ?? GLOBAL_DAILY_LIMIT;
+  const accountLimit = opts.accountLimit ?? ACCOUNT_LIMIT;
+  const warnGlobalLimit = opts.warnGlobalLimit ?? logGlobalLimitReached;
   const windowMs = opts.windowMs ?? RECIPIENT_WINDOW_MS;
   const now = opts.now ?? Date.now;
   const sent = new Map<string, number[]>();
+  const byAccount = new Map<number, number[]>();
   // Mốc thời gian mọi việc đã qua guard (tối đa globalLimit phần tử)
   let all: number[] = [];
+  let lastGlobalWarnAt: number | null = null;
 
-  const recent = (key: string, at: number): number[] => {
-    const kept = (sent.get(key) ?? []).filter((t) => at - t < windowMs);
-    if (kept.length === 0) sent.delete(key);
-    else sent.set(key, kept);
+  const recentIn = <K>(map: Map<K, number[]>, key: K, at: number): number[] => {
+    const kept = (map.get(key) ?? []).filter((t) => at - t < windowMs);
+    if (kept.length === 0) map.delete(key);
+    else map.set(key, kept);
     return kept;
   };
+  const recent = (key: string, at: number): number[] => recentIn(sent, key, at);
 
   const sweep = (at: number) => {
-    if (sent.size <= SWEEP_THRESHOLD) return;
-    for (const key of [...sent.keys()]) recent(key, at);
+    if (sent.size > SWEEP_THRESHOLD) for (const key of [...sent.keys()]) recent(key, at);
+    if (byAccount.size > SWEEP_THRESHOLD) {
+      for (const id of [...byAccount.keys()]) recentIn(byAccount, id, at);
+    }
+  };
+
+  // Chạm hạn mức tổng: cảnh báo người vận hành tối đa 1 lần / giờ
+  const globalLimitHit = (at: number): GuardVerdict => {
+    if (lastGlobalWarnAt === null || at - lastGlobalWarnAt >= GLOBAL_LIMIT_WARN_INTERVAL_MS) {
+      lastGlobalWarnAt = at;
+      warnGlobalLimit(globalLimit);
+    }
+    return { ok: false, reason: "global_limit" };
   };
 
   return {
-    admit(email) {
+    admit(email, { accountId, byAdmin }) {
       if (!isValidRecipient(email)) return { ok: false, reason: "invalid_recipient" };
       if (opts.nodeEnv === "production" && isDemoDomain(email)) {
         return { ok: false, reason: "demo_domain" };
       }
+      if (byAdmin) return { ok: true }; // không chặn, không tính hạn mức
       const at = now();
       sweep(at);
       const key = recipientKey(email);
       const times = recent(key, at);
       if (times.length >= limit) return { ok: false, reason: "recipient_limit" };
+      const accountTimes = recentIn(byAccount, accountId, at);
+      if (accountTimes.length >= accountLimit) return { ok: false, reason: "account_limit" };
       all = all.filter((t) => at - t < windowMs);
-      if (all.length >= globalLimit) return { ok: false, reason: "global_limit" };
+      if (all.length >= globalLimit) return globalLimitHit(at);
       all.push(at);
       sent.set(key, [...times, at]);
+      byAccount.set(accountId, [...accountTimes, at]);
       return { ok: true };
     },
     reset() {
       sent.clear();
+      byAccount.clear();
       all = [];
+      lastGlobalWarnAt = null;
     },
   };
 };

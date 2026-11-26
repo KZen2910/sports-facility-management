@@ -48,3 +48,17 @@ export const refOf = (event: NotificationEvent): string => {
       return `customer:${event.customerId}`;
   }
 };
+
+// Thư do Quản lý gây ra (huỷ hộ đơn / chuỗi, ngừng khách kèm huỷ): không tính / không bị chặn bởi
+// các hạn mức chống lạm dụng (recipientGuard). Bảng có kiểu: thêm sự kiện mới phải chọn rõ.
+const BY_ADMIN: { [K in EmailKind]: boolean } = {
+  BOOKING_CONFIRMED: false,
+  SERIES_CONFIRMED: false,
+  BOOKING_CANCELLED_BY_CUSTOMER: false,
+  SERIES_CANCELLED_BY_CUSTOMER: false,
+  BOOKING_CANCELLED_BY_ADMIN: true,
+  SERIES_CANCELLED_BY_ADMIN: true,
+  CUSTOMER_BOOKINGS_CANCELLED: true,
+};
+
+export const isAdminTriggered = (kind: EmailKind): boolean => BY_ADMIN[kind];

@@ -23,7 +23,7 @@ const placeB: Place = {
   courtName: "Sân B1",
   sportName: "Cầu lông",
 };
-const recipient = { email: "an@test.local", isActive: true };
+const recipient = { email: "an@test.local", userId: 1, isActive: true };
 
 const D1: BookingInfo = {
   id: 123,

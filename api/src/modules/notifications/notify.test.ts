@@ -20,9 +20,11 @@ const { loadMock } = vi.hoisted(() => ({ loadMock: vi.fn() }));
 vi.mock("./email.load", () => ({ loadEmailData: loadMock }));
 
 const start = new Date("2026-11-28T11:00:00.000Z");
-const data = (email = "an@test.local"): EmailData => ({
+// Mỗi việc một tài khoản riêng (userId) → không vướng hạn mức tài khoản 10 / 24 giờ
+let nextUserId = 1;
+const data = (email = "an@test.local", userId = nextUserId++): EmailData => ({
   kind: "BOOKING_CONFIRMED",
-  recipient: { email, isActive: true },
+  recipient: { email, userId, isActive: true },
   booking: {
     id: 1,
     startAt: start,

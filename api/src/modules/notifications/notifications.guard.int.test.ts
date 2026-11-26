@@ -19,12 +19,15 @@ import {
   spyLogs,
 } from "../../../test/emailFixtures";
 import { cancelMine } from "../../../test/meFixtures";
+import { CS } from "../../../test/peopleFixtures";
+import { mkB, mkSeries, postCancel, postCancelSeries } from "../../../test/adminBookingFixtures";
 import { cleanupVenueData, uid } from "../../../test/venueFixtures";
 import { setRecipientGuardForTest } from "./dispatcher";
 import { createRecipientGuard } from "./recipientGuard";
 
 // email TC-044, TC-076, TC-077 (tích hợp): kiểm người nhận – địa chỉ sai dạng, demo.local khi
-// production, hạn mức 20 email / người nhận / 24 giờ. Thao tác đặt / huỷ luôn thành công.
+// production, hạn mức 20 email / người nhận / 24 giờ, 10 / tài khoản, tổng; thư do Quản lý gây ra
+// không bị chặn (TC-080b). Thao tác đặt / huỷ luôn thành công.
 
 let w: EmailWorld;
 let logs: LogSpies;
@@ -98,6 +101,8 @@ describe("email TC-076 – production: tài khoản @demo.local không nhận em
 
 describe("email TC-077 – 20 email / người nhận / 24 giờ (design 8.13) [Q-QA-10]", () => {
   it("thư 21 → skipped recipient_limit, thao tác vẫn thành công; 24 giờ sau gửi lại được", async () => {
+    // Một tài khoản gây 21 thư: nới hạn mức tài khoản (10, TC-079) để kiểm riêng hạn mức người nhận
+    setRecipientGuardForTest(createRecipientGuard({ nodeEnv: "test", accountLimit: 1_000 }));
     const ka = await createCustomer();
     const kb = await createCustomer();
     // Đặt / huỷ xen kẽ: 11 đơn + 10 lần huỷ = 21 sự kiện; số đơn sắp tới không vượt 1
@@ -150,8 +155,14 @@ describe("email TC-074 – hạn mức tổng của cả hệ thống (M-2, tíc
     const mails = await settled();
     expect(mails.map((m) => m.to)).toEqual([k1.user.email]);
     const lines = emailLogLines(logs);
-    expect(lines).toHaveLength(2);
-    expect(lines[1]).toMatch(/result=skipped reason=global_limit to=t\*\*\*@test\.local$/);
+    expect(lines).toHaveLength(3);
+    // Cảnh báo người vận hành (warn, không có địa chỉ) + dòng skipped (warn, địa chỉ đã che)
+    expect(lines.filter((l) => l.startsWith("[email] global_limit reached"))).toHaveLength(1);
+    const skipped = lines.filter((l) => l.includes("reason=global_limit to="));
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0]).toMatch(/result=skipped reason=global_limit to=t\*\*\*@test\.local$/);
+    const warned = logs.warn.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(warned.some((l) => l.includes("reason=global_limit to="))).toBe(true);
   });
 });
 
@@ -170,5 +181,122 @@ describe("email TC-073 – khoá đếm chuẩn hoá, thư gửi đúng địa c
     const mails = await settled();
     expect(mails.map((m) => m.to)).toEqual([emailA]);
     expect(emailLogLines(logs)[1]).toContain("result=skipped reason=recipient_limit");
+  });
+});
+
+describe("email TC-079 – hạn mức tài khoản 10 / 24 giờ (M-2 bổ sung, tích hợp)", () => {
+  it("thư 11 do cùng một tài khoản gây ra → skipped account_limit (warn), thao tác vẫn thành công", async () => {
+    const ka = await createCustomer();
+    // 6 đặt + 5 huỷ xen kẽ = 11 sự kiện của KA, số đơn sắp tới không vượt 1
+    let events = 0;
+    let lastId = 0;
+    for (let i = 0; events < 11; i++) {
+      const b = await postBookingBody(
+        ka.cookie,
+        slotBody(w.A2.id, "2026-12-03", `${String(6 + i).padStart(2, "0")}:00`, 60),
+      );
+      expect(b.status, JSON.stringify(b.body)).toBe(201);
+      lastId = b.body.data.id;
+      events++;
+      if (events < 11) {
+        expect((await cancelMine(ka.cookie, lastId)).status).toBe(200);
+        events++;
+      }
+    }
+    await settled();
+    expect(mailsTo(ka.user.email)).toHaveLength(10);
+    const warned = logs.warn.mock.calls.map((c) => String((c as unknown[])[0]));
+    const limited = warned.filter((l) => l.includes("reason=account_limit"));
+    expect(limited).toHaveLength(1);
+    expect(limited[0]).toContain(`ref=booking:${lastId}`);
+    expect(limited[0]).not.toContain(ka.user.email);
+  });
+});
+
+describe("email TC-080b – thư do Quản lý gây ra (sự kiện 5, 6, 7) vẫn gửi khi đã chạm hạn mức", () => {
+  it("hạn mức người nhận / tài khoản / tổng đều đã đầy: huỷ hộ đơn, huỷ hộ chuỗi, ngừng khách kèm huỷ vẫn có thư", async () => {
+    setRecipientGuardForTest(
+      createRecipientGuard({ nodeEnv: "test", limit: 1, accountLimit: 1, globalLimit: 1 }),
+    );
+    const ka = await createCustomer();
+    // Thư của khách tự gây ra: cái đầu qua, cái sau bị chặn
+    const first = await postBookingBody(ka.cookie, slotBody(w.A1.id, "2026-12-04", "06:00", 60));
+    expect(first.status).toBe(201);
+    expect((await cancelMine(ka.cookie, first.body.data.id)).status).toBe(200);
+    await settled();
+    expect(mailsTo(ka.user.email)).toHaveLength(1);
+
+    // 5. Quản lý huỷ hộ đơn
+    const d = await mkB({
+      userId: ka.user.id,
+      courtId: w.A1.id,
+      startAt: plus(N0, 3 * DAY),
+      minutes: 60,
+    });
+    expect((await postCancel(w.QL.cookie, d.id, { reason: "Sân bảo trì" })).status).toBe(200);
+    // 6. Quản lý huỷ hộ chuỗi
+    const { series } = await mkSeries({
+      userId: ka.user.id,
+      courtId: w.A2.id,
+      date: "2026-12-08",
+      start: "06:00",
+      minutes: 60,
+      weeks: 2,
+    });
+    expect((await postCancelSeries(w.QL.cookie, series.id, { reason: "Sân bảo trì" })).status).toBe(
+      200,
+    );
+    // 7. Ngừng khách kèm huỷ đơn sắp tới
+    await mkB({
+      userId: ka.user.id,
+      courtId: w.A2.id,
+      startAt: plus(N0, 4 * DAY),
+      minutes: 60,
+    });
+    expect(
+      (
+        await CS(w.QL.cookie, ka.user.id, {
+          isActive: false,
+          cancelUpcoming: true,
+          reason: "Sân bảo trì",
+        })
+      ).status,
+    ).toBe(200);
+    await settled();
+    const subjects = mailsTo(ka.user.email).map((m) => m.subject);
+    expect(subjects).toHaveLength(4);
+    expect(subjects.slice(1)).toEqual([
+      `Sân đã huỷ đơn #${d.id} của bạn`,
+      "Sân đã huỷ 2 buổi định kỳ của bạn",
+      "Sân đã huỷ 1 đơn của bạn",
+    ]);
+    // Hạn mức tổng (= 1) vẫn đầy vì thư đầu của KA → thư khách khác tự gây ra vẫn bị chặn: thư
+    // Quản lý chỉ được miễn chứ không mở lại hạn mức cho khách.
+    const kb = await createCustomer();
+    expect(
+      (await postBookingBody(kb.cookie, slotBody(w.B1.id, "2026-12-04", "07:00", 60))).status,
+    ).toBe(201);
+    await settled();
+    expect(mailsTo(kb.user.email)).toHaveLength(0);
+  });
+
+  it("thư Quản lý không tiêu hạn mức của khách: sau 3 thư Quản lý, thư đầu của khách vẫn qua", async () => {
+    setRecipientGuardForTest(
+      createRecipientGuard({ nodeEnv: "test", limit: 1, accountLimit: 1, globalLimit: 1 }),
+    );
+    const ka = await createCustomer();
+    for (let i = 0; i < 3; i++) {
+      const d = await mkB({
+        userId: ka.user.id,
+        courtId: w.A1.id,
+        startAt: plus(N0, 3 * DAY + i * 2 * 60 * MINUTE),
+        minutes: 60,
+      });
+      expect((await postCancel(w.QL.cookie, d.id, { reason: "Sân bảo trì" })).status).toBe(200);
+    }
+    const b = await postBookingBody(ka.cookie, slotBody(w.B1.id, "2026-12-05", "06:00", 60));
+    expect(b.status).toBe(201);
+    await settled();
+    expect(mailsTo(ka.user.email)).toHaveLength(4);
   });
 });
