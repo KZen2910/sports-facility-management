@@ -37,7 +37,7 @@ export function TodayStats({ today, loading, error, onRetry }: Props) {
       <dl className="grid grid-cols-2 gap-2">
         {TILES.map(([key, label]) => (
           <div key={key} className="flex flex-col gap-1 rounded-lg bg-muted p-3">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dt className="text-sm text-neutral-600 dark:text-neutral-300">{label}</dt>
             <dd className="text-2xl leading-8 font-bold tabular-nums">
               {formatInteger(today.counts[key])}
             </dd>

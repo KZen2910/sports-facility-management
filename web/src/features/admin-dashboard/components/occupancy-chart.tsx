@@ -164,7 +164,7 @@ function OccupancyBar({ hour }: { hour: OccupancyHour }) {
       data-state={closed ? "closed" : low ? "low" : "normal"}
     >
       <span className="w-10 shrink-0 text-xs font-medium text-muted-foreground tabular-nums lg:order-3 lg:w-auto">
-        {hour.label}
+        <HourLabel label={hour.label} />
       </span>
       {closed ? (
         <span className="flex-1 text-xs text-muted-foreground lg:order-2 lg:flex-none lg:text-center">
@@ -187,7 +187,7 @@ function OccupancyBar({ hour }: { hour: OccupancyHour }) {
       )}
       <span
         className={cn(
-          "w-16 shrink-0 text-right text-xs font-medium tabular-nums lg:order-1 lg:w-auto lg:text-center",
+          "w-16 shrink-0 text-right text-xs font-medium tabular-nums lg:order-1 lg:w-auto lg:text-center lg:text-[11px] lg:tracking-tight",
           low ? "text-chart-4-foreground" : "text-foreground",
           closed && "lg:hidden",
         )}
@@ -196,6 +196,21 @@ function OccupancyBar({ hour }: { hour: OccupancyHour }) {
         {low && <span className="lg:sr-only"> Vắng</span>}
       </span>
     </li>
+  );
+}
+
+/**
+ * Nhãn giờ: thanh ngang ghi đủ "18:00"; cột dọc hẹp (tới 19 khung trong 2/3 bề rộng, cạnh menu quản
+ * trị) chỉ HIỆN "18", phần ":00" vẫn có cho trình đọc màn hình (sr-only); từ 1536px hiện đủ.
+ */
+function HourLabel({ label }: { label: string }) {
+  const [hh, rest] = [label.slice(0, 2), label.slice(2)];
+  if (!/^\d\d$/.test(hh) || rest !== ":00") return <>{label}</>;
+  return (
+    <>
+      {hh}
+      <span className="lg:sr-only 2xl:not-sr-only">{rest}</span>
+    </>
   );
 }
 

@@ -48,7 +48,11 @@ export function useDashboardState() {
   const occupancy = useDashboardOccupancy(venueId, range);
   const overdue = useDashboardOverdue();
   const refreshAll = useRefreshDashboard();
-  const fetching = useIsFetching({ queryKey: DASHBOARD_KEY }) > 0;
+  // useIsFetching chỉ tăng sau khi query bắt đầu tải (sau effect); isFetching của từng query đã đúng
+  // ngay lần render đầu (kết quả "lạc quan") nên nút Làm mới khoá cả lúc vừa mở trang
+  const fetching =
+    useIsFetching({ queryKey: DASHBOARD_KEY }) > 0 ||
+    [revenue, today, occupancy, overdue].some((q) => q.isFetching);
 
   // Tham số sai / lặp → ghi lại URL sạch (replace, không thêm lịch sử)
   useEffect(() => {

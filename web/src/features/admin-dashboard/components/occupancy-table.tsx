@@ -14,7 +14,7 @@ export function OccupancyTable({ id, occupancy }: { id: string; occupancy: Dashb
         <caption className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
           {occupancyCaption(occupancy.range, occupancy.from, occupancy.to)}
         </caption>
-        <thead className="bg-muted text-muted-foreground">
+        <thead className="bg-muted text-neutral-600 dark:text-neutral-300">
           <tr>
             <th scope="col" className="h-10 px-3 text-left font-medium">
               Khung giờ
