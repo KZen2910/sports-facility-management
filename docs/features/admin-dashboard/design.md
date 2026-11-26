@@ -438,15 +438,15 @@ Chi tiết từng component trong [ui-design.md](ui-design.md); frontend làm th
 ## 6. Danh sách task
 
 ### Backend (9 task)
-- [ ] **BE-1** Migration `admin_dashboard_indexes`: `@@index([createdAt])`, `@@index([cancelledAt])` + ghi chú trong `schema.prisma`; `prisma generate`; chạy lại test khoá / đồng thời hiện có.
-- [ ] **BE-2** `REVENUE_STATUSES` trong `lib/bookingStatus.ts`; `dashboard.periods.ts` + test thuần (ngày, tuần Thứ Hai, tháng lịch, biên năm / tháng 2 / tuần vắt hai tháng, `occupancyRange`).
-- [ ] **BE-3** `dashboard.calc.ts` + test thuần: `comparePeriods` (prev 0, âm, < 1%, làm tròn xa 0), `hourAxis`, `capacityByHour` (mở 06:30, đóng 24:00, nhiều cụm khác giờ, khung không cụm nào mở), `buildOccupancy` (kẹp 100%, `null`, tổng).
-- [ ] **BE-4** `dashboard.schema.ts`, `dashboard.routes.ts`, `dashboard.controller.ts`, gắn `app.ts`; test schema (`venueId` "abc" / "1e1" / lặp / > INT, `range` "15" / "07" / thiếu → 7) và test quyền + `no-store` (401, 403 CUSTOMER / STAFF, 400, demo ADMIN 200).
-- [ ] **BE-5** `getRevenue` + `dashboard.revenue.int.test.ts`: AC-01.1 (750.000 ₫ / 2 đơn), bỏ `CANCELLED` / `PENDING`, đơn sân ngừng vẫn tính, đơn 23:00–24:00 Chủ Nhật thuộc tuần đó, 00:00 Thứ Hai thuộc tuần sau, lọc cụm, 404, tổng Decimal lớn.
-- [ ] **BE-6** `getToday` + test: 4 số (AC-02.1, `createdAt` / `cancelledAt` sát nửa đêm VN, lọc cụm), upcoming ≤ 5 / sắp xếp / bỏ `CHECKED_IN` và đơn đã bắt đầu, response không có `phone` / `email`.
-- [ ] **BE-7** `getOccupancy` + test: AC-03.1 (75%, trục 16 khung), phần giao 18:30–19:30, cắt ngoài giờ mở cửa, sân / cụm ngừng, đơn huỷ, kết thúc 24:00, cụm ngừng → `hasActiveCourts: false`, **đối chiếu SQL với hàm tham chiếu JS** trên 300 đơn ngẫu nhiên (hạt giống cố định).
-- [ ] **BE-8** `getOverdueTasks` + test; `dashboard.perf.int.test.ts`: tạo 10.000 đơn (`createMany`), 1 lần khởi động + 5 lần đo, trung vị mỗi API < 1.000 ms (chạy trên MySQL 8.4 cài trực tiếp trên máy, không Docker – `[Q-QA-06]`; ghi số đo), `EXPLAIN` không `type = ALL` trên `bookings`, đếm số câu SQL cố định (theo mẫu `*.query.int.test.ts`); Postman thư mục "Quản lý – Tổng quan".
-- [ ] **BE-9** Seed `seedDashboard.ts` + `seedDashboard.test.ts` + 3 tài khoản khách seed `khach3`…`khach5@demo.local`: thêm vào `SEED_USERS` **và** `SEED_ACCOUNT_EMAILS` (`seedUsers.test.ts` kiểm hai danh sách khớp); sửa `docs/api/README.md` câu "Tài khoản seed = 6 email" → 9 email + dòng ghi chú khach3–5 `[Q-QA-01]`.
+- [x] **BE-1** Migration `admin_dashboard_indexes`: `@@index([createdAt])`, `@@index([cancelledAt])` + ghi chú trong `schema.prisma`; `prisma generate`; chạy lại test khoá / đồng thời hiện có.
+- [x] **BE-2** `REVENUE_STATUSES` trong `lib/bookingStatus.ts`; `dashboard.periods.ts` + test thuần (ngày, tuần Thứ Hai, tháng lịch, biên năm / tháng 2 / tuần vắt hai tháng, `occupancyRange`).
+- [x] **BE-3** `dashboard.calc.ts` + test thuần: `comparePeriods` (prev 0, âm, < 1%, làm tròn xa 0), `hourAxis`, `capacityByHour` (mở 06:30, đóng 24:00, nhiều cụm khác giờ, khung không cụm nào mở), `buildOccupancy` (kẹp 100%, `null`, tổng).
+- [x] **BE-4** `dashboard.schema.ts`, `dashboard.routes.ts`, `dashboard.controller.ts`, gắn `app.ts`; test schema (`venueId` "abc" / "1e1" / lặp / > INT, `range` "15" / "07" / thiếu → 7) và test quyền + `no-store` (401, 403 CUSTOMER / STAFF, 400, demo ADMIN 200).
+- [x] **BE-5** `getRevenue` + `dashboard.revenue.int.test.ts`: AC-01.1 (750.000 ₫ / 2 đơn), bỏ `CANCELLED` / `PENDING`, đơn sân ngừng vẫn tính, đơn 23:00–24:00 Chủ Nhật thuộc tuần đó, 00:00 Thứ Hai thuộc tuần sau, lọc cụm, 404, tổng Decimal lớn.
+- [x] **BE-6** `getToday` + test: 4 số (AC-02.1, `createdAt` / `cancelledAt` sát nửa đêm VN, lọc cụm), upcoming ≤ 5 / sắp xếp / bỏ `CHECKED_IN` và đơn đã bắt đầu, response không có `phone` / `email`.
+- [x] **BE-7** `getOccupancy` + test: AC-03.1 (75%, trục 16 khung), phần giao 18:30–19:30, cắt ngoài giờ mở cửa, sân / cụm ngừng, đơn huỷ, kết thúc 24:00, cụm ngừng → `hasActiveCourts: false`, **đối chiếu SQL với hàm tham chiếu JS** trên 300 đơn ngẫu nhiên (hạt giống cố định).
+- [x] **BE-8** `getOverdueTasks` + test; `dashboard.perf.int.test.ts`: tạo 10.000 đơn (`createMany`), 1 lần khởi động + 5 lần đo, trung vị mỗi API < 1.000 ms (chạy trên MySQL 8.4 cài trực tiếp trên máy, không Docker – `[Q-QA-06]`; ghi số đo), `EXPLAIN` không `type = ALL` trên `bookings`, đếm số câu SQL cố định (theo mẫu `*.query.int.test.ts`); Postman thư mục "Quản lý – Tổng quan".
+- [x] **BE-9** Seed `seedDashboard.ts` + `seedDashboard.test.ts` + 3 tài khoản khách seed `khach3`…`khach5@demo.local`: thêm vào `SEED_USERS` **và** `SEED_ACCOUNT_EMAILS` (`seedUsers.test.ts` kiểm hai danh sách khớp); sửa `docs/api/README.md` câu "Tài khoản seed = 6 email" → 9 email + dòng ghi chú khach3–5 `[Q-QA-01]`.
 
 ### Frontend (8 task)
 - [ ] **FE-1** `features/admin-dashboard/types.ts`, `search-params.ts` (+ test đọc mềm `venueId` / `range`), `format.ts` (`compareText`, `periodCaption` + test: tăng / giảm / dưới 1% / không đổi / kỳ trước 0).
@@ -489,3 +489,72 @@ Nguồn: mục "Câu hỏi cho BA" trong [test-cases.md](test-cases.md).
 | Q-QA-06 | Đo BR-13 trên MySQL 8.4 cài trực tiếp trên máy (không Docker): 1 lần khởi động + 5 lần, trung vị < 1.000 ms mỗi API, kèm `EXPLAIN` | 2.9, 5, BE-8; requirements BR-13 |
 | Q-QA-07 | Khoảng chưa có đơn: vẫn hiện "Lấp đầy trung bình 0%" cạnh câu rỗng; "Chưa có sân con đang hoạt động" thì ẩn dòng trung bình | 4.1; requirements AC-03.6 |
 | Q-QA-08 | Giữ BR-02 / BR-05 ở bản 1 ("n đơn" của thẻ doanh thu bỏ `PENDING`, "Đơn chơi hôm nay" tính `PENDING` – bản 1 không tạo `PENDING` nên luôn bằng nhau). **Ghi chú bản 2** (giữ chỗ VNPay): xem lại nhãn, ví dụ "n đơn đã xác nhận". Không đổi code | requirements BR-05 |
+
+## 10. Ghi chú hiện thực Backend (2026-11-26)
+
+Backend làm xong BE-1..BE-9. Các chỗ khác hoặc chi tiết hơn so với mục 2–3 (không đổi đường dẫn, quyền, mã lỗi):
+
+| # | Chỗ | Thiết kế | Hiện thực | Lý do |
+| --- | --- | --- | --- | --- |
+| D-1 | SQL lấp đầy (2.5 bước 4) | `LEFT JOIN spans sp ON sp.cs < (h+1)·60 AND sp.ce > h·60`; `CAST(... AS UNSIGNED)`; `SELECT ${axisStart}`; cột `booking_parts` | Thêm `sp.ce > sp.cs` vào điều kiện nối; `CAST(... AS SIGNED)`; `SELECT CAST(${axisStart} AS SIGNED)`; bỏ cột `booking_parts` (không dùng) | Đơn nằm trọn ngoài giờ mở cửa nhưng cùng khung giờ với mốc mở / đóng (ví dụ mở 09:30, đơn 09:00–09:20) có `ce < cs` mà vẫn khớp 2 điều kiện cũ → cộng số âm; phép trừ trên UNSIGNED âm thì MySQL báo lỗi tràn. Kiểu cột của CTE đệ quy lấy theo vế đầu nên ép SIGNED cho chắc |
+| D-2 | Response `occupancy` khi `hasActiveCourts: false` (2.5 bước 2) | `hasActiveCourts: false, hours: []` | Đủ khoá như ca có dữ liệu: `activeCourtCount: 0`, `hasBookings: false`, `hours: []`, `total: { bookedMinutes: 0, capacityMinutes: 0, rate: null }` | Web dùng một kiểu dữ liệu; `total.rate` kiểu `number \| null` (chỉ `null` khi sức chứa 0 – web ẩn dòng trung bình, Q-QA-07) |
+| D-3 | Response `revenue` | `data.venueId` (ví dụ có lọc) | `venueId: null` khi không lọc cụm | Rõ ràng cho web |
+| D-4 | Số câu SQL (2.9) | RV 1 (+1), TD 2 (+1), OC 2 (+1) | Đo bằng log query (TC-097, giống nhau giữa 1 và 1.000 đơn): RV **1** (+2 khi có `venueId`: `venues` + `courts`), TD **5** (câu 4 số + upcoming 4 câu vì Prisma đọc `court` / `venue` / `user` bằng câu `IN` riêng) (+2), OC **3** (`venues` + `courts` + câu tổng hợp) (+1 kiểm cụm), OT **1** | Prisma 7 không bật `relationJoins`, mỗi quan hệ lồng là một câu – vẫn cố định, không theo số đơn |
+| D-5 | EXPLAIN doanh thu mọi cụm (2.9, TC-096) | `range` trên `bookings_start_at_idx` | Dữ liệu TC-095 (10.000 đơn chỉ trong 70 ngày): MySQL chọn `ALL` cho câu doanh thu **không lọc cụm** – khoảng quét 01/10 – 01/12 chiếm ≈ 87% bảng; thử thêm 40.000 đơn lịch sử năm 2025 (khoảng quét ≈ 18% bảng) MySQL **vẫn** chọn `ALL` vì câu cần `total_price`, `status` không có trong index `start_at` (tra index rồi đọc lại từng dòng đắt hơn quét bảng ở cỡ này). Câu vẫn đi được index (`possible_keys = bookings_start_at_idx`), thời gian 18 ms. Mọi câu khác `range` (xem bảng đo). Test TC-096 kiểm: chỉ câu RV mọi cụm được `ALL`, khi khoảng quét > 50% bảng và `possible_keys` có `bookings_start_at_idx` | **Cần chủ dự án chọn** (không chặn bước sau): (a) chấp nhận – thời gian đạt BR-13 với dư địa lớn, khi bảng lớn dần tới nhiều năm MySQL tự chuyển sang `range`; (b) thêm index phủ `bookings(start_at, status, total_price)` cho riêng câu này (migration mới, không đụng bất biến khoá ngoại). Backend đề xuất (a) |
+| D-6 | EXPLAIN lấp đầy (2.9) | `c`, `v`: `eq_ref PRIMARY` | OC 30 ngày mọi cụm: MySQL có thể bắt đầu từ `venues` (bảng nhỏ, `ALL`) → `courts` `ref` → `bookings` `ref` trên `(court_id, start_at, …)`; các ca khác `eq_ref` | `bookings` vẫn đi index; `venues` chỉ vài chục dòng |
+| D-7 | Quét tĩnh `$queryRawUnsafe` / `Prisma.raw` (TC-098) | `admin-dashboard/**` | Quét mọi file mã nguồn của module, **trừ** `*.test.ts` | Test EXPLAIN chạy lại câu đã log bằng `$queryRawUnsafe` (như các `*.query.int.test.ts` khác) |
+| D-8 | Seed (3.1) | Xoá đơn khach3–5 rồi tạo lại, chạy sau các seed đơn khác | Xoá đơn khach3–5 **ở đầu** (trước seed đơn customer / khach2), tạo lại **ở cuối**; `existing` gồm cả đơn **đã huỷ** (ô "Trống" mẫu của khach2 / customer giữ trống); chỉ cụm seed đang hoạt động; mỗi sân mỗi ngày: ngày thường 2 đơn, cuối tuần 3–5, đơn đầu mỗi ngày quanh 18:00 → **1.468 đơn** (seed 3 lần liên tiếp đều 1.468, 0 đơn chồng giờ); `checkedInById` = `staff@`; đơn tương lai có `createdAt` rải trong 6 ngày trước hôm nay (chỉ 3–5 đơn chọn riêng có `createdAt` hôm nay) | Nếu xoá ở cuối, lần seed thứ hai các đơn mẫu của customer / khach2 (tạo lại theo giờ chạy) bị đơn tổng quan cũ chiếm giờ và bị bỏ. "2–5 đơn / sân / ngày" với 10 sân × 61 ngày cho ~2.100 đơn, vượt ~1.000–1.500 nên ngày thường giữ mức thấp |
+| D-9 | Test thêm | – | `dashboard.sql.test.ts` (unit `rawDecimal`: tổng vượt 2^53 đúng từng chữ số), `test/dashboardFixtures.ts` | Bắt đột biến "tiền đổi qua `Number`" (số tiền trong test tích hợp đều < 2^53 nên không bắt được) |
+
+### 10.1 Hiệu năng (BR-13, TC-095) – MySQL 8.4.13 cài trực tiếp trên máy (Windows, không Docker)
+
+10.002 đơn (10.000 đơn rải 70 ngày quanh N0 trên 20 sân / 4 cụm + 2 đơn sẵn có), 500 việc; 1 lần khởi động + 5 lần đo qua Supertest (gồm `requireAuth`), đơn vị ms:
+
+| API | 5 lần đo | Trung vị |
+| --- | --- | --- |
+| RV | 26, 17, 19, 19, 19 | 19 |
+| RV `venueId` | 17, 17, 16, 15, 15 | 16 |
+| TD | 17, 15, 12, 14, 12 | 14 |
+| TD `venueId` | 15, 17, 15, 15, 14 | 15 |
+| OC 7 | 39, 42, 39, 39, 39 | 39 |
+| OC 7 `venueId` | 19, 16, 19, 17, 15 | 17 |
+| OC 30 | 213, 217, 204, 207, 209 | 209 |
+| OC 30 `venueId` | 38, 40, 38, 37, 38 | 38 |
+| OT | 6, 6, 7, 6, 6 | 6 |
+
+EXPLAIN (bảng `bookings`): RV mọi cụm `ALL` (D-5); RV `venueId` `range bookings_court_id_start_at_end_at_status_idx`; TD: `playing` / `checked_in` `range bookings_start_at_idx` (có `venueId`: `range (court_id, start_at, …)`), `created` `range bookings_created_at_idx`, `cancelled` `range bookings_cancelled_at_idx`, upcoming `range bookings_start_at_idx`; OC `range` / `ref` trên `bookings_court_id_start_at_end_at_status_idx`, `hours` CTE ≤ 24 dòng.
+
+### 10.2 Mutation test (TC-110) – `cd api && npx tsx scripts/mutate-dashboard.ts` (MUTATION_SET=dashboard), 2026-11-26: **30 / 30 bị bắt**
+
+| Đột biến | Kết quả | Số test đỏ | File test bắt |
+| --- | --- | --- | --- |
+| (1) REVENUE_STATUSES thêm PENDING | Bị bắt | 2 test đỏ | dashboard.calc.test.ts, dashboard.revenue.int.test.ts |
+| (2) bỏ lọc trạng thái doanh thu | Bị bắt | 2 test đỏ | dashboard.revenue.int.test.ts |
+| (3) start_at <= t1 thay < | Bị bắt | 3 test đỏ | dashboard.revenue.int.test.ts |
+| (4) bỏ + 420 (giờ VN) ở SQL lấp đầy | Bị bắt | 10 test đỏ | dashboard.occupancy.int.test.ts |
+| (5) tuần bắt đầu Chủ Nhật | Bị bắt | 20 test đỏ | dashboard.periods.test.ts, dashboard.revenue.int.test.ts |
+| (6) tháng trước = 30 ngày trước | Bị bắt | 18 test đỏ | dashboard.periods.test.ts, dashboard.revenue.int.test.ts |
+| (7) scanTo = cuối tháng thay max(to) | Bị bắt | 2 test đỏ | dashboard.periods.test.ts, dashboard.revenue.int.test.ts |
+| (8) làm tròn ROUND_HALF_EVEN (−4,5 → −4) | Bị bắt | 3 test đỏ | dashboard.calc.test.ts, dashboard.revenue.int.test.ts |
+| (9) direction lấy theo changePercent đã làm tròn | Bị bắt | 2 test đỏ | dashboard.calc.test.ts, dashboard.revenue.int.test.ts |
+| (10) kỳ trước 0 → changePercent 0 thay null | Bị bắt | 4 test đỏ | dashboard.calc.test.ts, dashboard.revenue.int.test.ts |
+| (11) tiền đổi qua Number | Bị bắt | 3 test đỏ | dashboard.sql.test.ts, dashboard.revenue.int.test.ts |
+| (12) bỏ GREATEST(s, open_min) | Bị bắt | 2 test đỏ | dashboard.occupancy.int.test.ts |
+| (13) bỏ LEAST(…, close_min) | Bị bắt | 1 test đỏ | dashboard.occupancy.int.test.ts |
+| (14) bỏ kẹp min(booked, cap) | Bị bắt | 2 test đỏ | dashboard.calc.test.ts, dashboard.occupancy.int.test.ts |
+| (15) sức chứa đếm cả sân ngừng | Bị bắt | 4 test đỏ | dashboard.occupancy.int.test.ts |
+| (16) không loại cụm ngừng | Bị bắt | 3 test đỏ | dashboard.occupancy.int.test.ts |
+| (17) lấp đầy tính đơn CANCELLED | Bị bắt | 2 test đỏ | dashboard.occupancy.int.test.ts |
+| (18) upcoming bỏ gte: now | Bị bắt | 1 test đỏ | dashboard.today.int.test.ts |
+| (19) upcoming gồm CHECKED_IN | Bị bắt | 2 test đỏ | dashboard.today.int.test.ts |
+| (20) take: 6 | Bị bắt | 1 test đỏ | dashboard.today.int.test.ts |
+| (21) select thêm email / phone | Bị bắt | 1 test đỏ | dashboard.query.int.test.ts |
+| (22) created đếm theo start_at | Bị bắt | 4 test đỏ | dashboard.today.int.test.ts |
+| (23) cancelled không lọc cụm | Bị bắt | 1 test đỏ | dashboard.today.int.test.ts |
+| (24) OT lte: now | Bị bắt | 1 test đỏ | dashboard.overdue.int.test.ts |
+| (25) OT bỏ status ≠ DONE | Bị bắt | 1 test đỏ | dashboard.overdue.int.test.ts |
+| (26) bỏ requireRole | Bị bắt | 3 test đỏ | dashboard.authz.int.test.ts |
+| (27) bỏ noStore | Bị bắt | 45 test đỏ | dashboard.authz.int.test.ts |
+| (28) validate đặt trước requireRole | Bị bắt | 2 test đỏ | dashboard.authz.int.test.ts |
+| (29) 404 cụm không tồn tại đổi thành 200 rỗng | Bị bắt | 3 test đỏ | dashboard.authz.int.test.ts |
+| (30) range mặc định 30 | Bị bắt | 8 test đỏ | dashboard.schema.test.ts, dashboard.occupancy.int.test.ts |
