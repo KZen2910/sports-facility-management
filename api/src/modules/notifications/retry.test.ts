@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type MailTransport, type OutgoingMail } from "./mailer";
+import { type MailTransport, MemoryTransport, type OutgoingMail } from "./mailer";
 import { LOCAL_TIMEOUT_CODE, isPermanentError, sendWithRetry } from "./retry";
 
 // email TC-056..TC-059 (unit, fake timers): thời điểm thử lại 30 giây → 2 phút, timeout 10 giây,
@@ -78,7 +78,12 @@ describe("email TC-056 – thử lại 30 giây rồi 2 phút", () => {
       onAttemptFailed: (i) => failed.push(i.retryInMs),
     });
     await vi.advanceTimersByTimeAsync(150_000);
-    await expect(done).resolves.toEqual({ ok: false, attempts: 3, errorCode: "ECONNECTION" });
+    await expect(done).resolves.toEqual({
+      ok: false,
+      attempts: 3,
+      errorCode: "ECONNECTION",
+      outcomeUnknown: false,
+    });
     expect(calls).toHaveLength(3);
     expect(failed).toEqual([30_000, 120_000, null]);
   });
@@ -97,7 +102,12 @@ describe("email TC-057 – lỗi vĩnh viễn / tạm thời [Q-QA-07]", () => {
     const { transport, calls } = scripted([err, "ok"]);
     const done = sendWithRetry(transport, mail);
     await vi.advanceTimersByTimeAsync(5 * 60_000);
-    await expect(done).resolves.toEqual({ ok: false, attempts: 1, errorCode: code });
+    await expect(done).resolves.toEqual({
+      ok: false,
+      attempts: 1,
+      errorCode: code,
+      outcomeUnknown: false,
+    });
     expect(calls).toHaveLength(1);
   });
 
@@ -123,29 +133,38 @@ describe("email TC-057 – lỗi vĩnh viễn / tạm thời [Q-QA-07]", () => {
   });
 });
 
-describe("email TC-058 – timeout 10 giây mỗi lần gửi", () => {
-  it("transport treo: 9.999 ms chưa lỗi, 10.000 ms lỗi ETIMEOUT_LOCAL, sau 3 lần failed", async () => {
-    const { transport, calls } = scripted(["hang", "hang", "hang"]);
-    const attempts: string[] = [];
+describe("email TC-058 – timeout 10 giây mỗi lần gửi (BUG-01: hết giờ thì không thử lại)", () => {
+  it("transport treo: 9.999 ms chưa lỗi, 10.000 ms → ETIMEOUT_LOCAL, failed ngay, không thử lại", async () => {
+    const { transport, calls } = scripted(["hang", "ok", "ok"]);
+    const failed: Array<{ errorCode: string; retryInMs: number | null }> = [];
     let settled = false;
     const done = sendWithRetry(transport, mail, {
-      onAttemptFailed: (i) => attempts.push(i.errorCode),
+      onAttemptFailed: (i) => failed.push({ errorCode: i.errorCode, retryInMs: i.retryInMs }),
     }).finally(() => {
       settled = true;
     });
     await vi.advanceTimersByTimeAsync(9_999);
-    expect(attempts).toEqual([]);
+    expect(failed).toEqual([]);
+    expect(settled).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
-    expect(attempts).toEqual([LOCAL_TIMEOUT_CODE]);
-    // lần 2 ở +30 s sau lỗi, lần 3 ở +2 phút sau lỗi thứ 2
-    await vi.advanceTimersByTimeAsync(30_000 + 10_000 + 120_000 + 10_000);
-    expect(settled).toBe(true);
+    expect(failed).toEqual([{ errorCode: LOCAL_TIMEOUT_CODE, retryInMs: null }]);
     await expect(done).resolves.toEqual({
       ok: false,
-      attempts: 3,
+      attempts: 1,
       errorCode: LOCAL_TIMEOUT_CODE,
+      outcomeUnknown: true,
     });
-    expect(calls).toHaveLength(3);
+    // không có lần 2 ở +30 giây, lần 3 ở +2 phút
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("lỗi ETIMEDOUT do Nodemailer tự báo vẫn là tạm thời (thử lại)", async () => {
+    const { transport, calls } = scripted([{ code: "ETIMEDOUT" }, "ok"]);
+    const done = sendWithRetry(transport, mail);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await expect(done).resolves.toEqual({ ok: true, attempts: 2 });
+    expect(calls).toHaveLength(2);
   });
 
   it("transport ném lỗi ĐỒNG BỘ → coi là lỗi tạm thời, không ném ra ngoài", async () => {
@@ -170,5 +189,25 @@ describe("email TC-059 – Message-ID cố định giữa các lần thử", () 
     await vi.advanceTimersByTimeAsync(30_000);
     await done;
     expect(calls.map((c) => c.mail.messageId)).toEqual([mail.messageId, mail.messageId]);
+  });
+});
+
+describe("email TC-062 – BUG-01: SMTP chậm hơn timeout nhưng vẫn giao → chỉ 1 thư", () => {
+  it("lần 1 xong SAU timeout của mình: không gửi lần 2, outbox đúng 1 thư", async () => {
+    vi.useRealTimers();
+    const memory = new MemoryTransport();
+    // lần 1 xong sau 150 ms (timeout 100 ms), lần sau xong ngay – như cách QA tái hiện BUG-01
+    memory.behavior = (_m, attempt) =>
+      attempt === 1 ? new Promise<void>((r) => setTimeout(r, 150)) : undefined;
+    const result = await sendWithRetry(memory, mail, { timeoutMs: 100, delays: [50, 50] });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(result).toEqual({
+      ok: false,
+      attempts: 1,
+      errorCode: LOCAL_TIMEOUT_CODE,
+      outcomeUnknown: true,
+    });
+    expect(memory.calls).toHaveLength(1);
+    expect(memory.outbox).toHaveLength(1);
   });
 });

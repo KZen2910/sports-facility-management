@@ -5,7 +5,8 @@ import { logInfo } from "./log";
 // Transport gửi thư (design email 3 `mailer.ts`, BR-10). Tạo MỘT lần khi khởi động:
 //   NODE_ENV=test    → MemoryTransport (mảng outbox, KHÔNG mở mạng, không đọc SMTP_HOST – AC-05.4)
 //   thiếu SMTP_HOST  → null: email tắt, log 1 dòng lúc khởi động (AC-05.3), notify() không làm gì
-//   còn lại          → Nodemailer SMTP, timeout 10 giây mỗi giai đoạn, không pool
+//   còn lại          → Nodemailer SMTP, timeout kết nối / chào / socket 5 / 5 / 8 giây (nhỏ hơn timeout
+//                      tổng 10 giây của retry.ts – BUG-01), không pool; production bắt buộc TLS ≥ 1.2
 
 // Thư đã dựng xong. `to` CHỈ là chuỗi địa chỉ (không tên hiển thị), không cc / bcc / replyTo (BR-05,
 // BR-09); `subject` chỉ chữ cố định + số (BR-07).
@@ -58,7 +59,13 @@ type MailerEnv = Pick<
   "NODE_ENV" | "SMTP_HOST" | "SMTP_PORT" | "SMTP_SECURE" | "SMTP_USER" | "SMTP_PASS"
 >;
 
-export const SMTP_TIMEOUT_MS = 10_000;
+// Timeout từng giai đoạn của Nodemailer. Đều nhỏ hơn SEND_TIMEOUT_MS (10 giây, retry.ts) để lỗi
+// thường do Nodemailer tự báo (ETIMEDOUT / ECONNECTION – chắc chắn chưa giao, được thử lại); timeout
+// tổng phía mình chỉ là lưới an toàn (kết quả không rõ, không thử lại).
+export const SMTP_CONNECTION_TIMEOUT_MS = 5_000;
+export const SMTP_GREETING_TIMEOUT_MS = 5_000;
+export const SMTP_SOCKET_TIMEOUT_MS = 8_000;
+export const SMTP_MIN_TLS_VERSION = "TLSv1.2";
 export const EMAIL_DISABLED_MESSAGE = "Email đang tắt (thiếu SMTP_HOST)";
 
 export type MailerDeps = {
@@ -81,10 +88,16 @@ export const createMailer = (env: MailerEnv, deps: MailerDeps = {}): MailTranspo
     ...(env.SMTP_USER !== undefined && env.SMTP_PASS !== undefined
       ? { auth: { user: env.SMTP_USER, pass: env.SMTP_PASS } }
       : {}),
-    connectionTimeout: SMTP_TIMEOUT_MS,
-    greetingTimeout: SMTP_TIMEOUT_MS,
-    socketTimeout: SMTP_TIMEOUT_MS,
+    connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+    greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
+    socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
     pool: false,
+    // Production (M-1): SMTP_SECURE=false (cổng 587) thì BẮT BUỘC STARTTLS – máy chủ không hỗ trợ /
+    // bị hạ cấp thì lỗi, không gửi tài khoản + thư dạng rõ; TLS tối thiểu 1.2. Không bao giờ tắt
+    // kiểm chứng chỉ (rejectUnauthorized giữ mặc định true). Dev (Mailpit) không TLS.
+    ...(env.NODE_ENV === "production"
+      ? { requireTLS: !env.SMTP_SECURE, tls: { minVersion: SMTP_MIN_TLS_VERSION } }
+      : {}),
     // Thư chỉ có HTML / text tự dựng: cấm Nodemailer đọc file / tải URL nếu sau này lỡ truyền vào
     disableFileAccess: true,
     disableUrlAccess: true,

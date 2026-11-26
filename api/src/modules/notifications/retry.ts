@@ -2,10 +2,13 @@ import { errorCodeOf } from "./log";
 import type { MailTransport, OutgoingMail } from "./mailer";
 import { wait } from "./wait";
 
-// Gửi có thử lại (requirements BR-04, design 3 `retry.ts`, Q-QA-07):
+// Gửi có thử lại (requirements BR-04, design 3 `retry.ts`, 2.2, Q-QA-07, BUG-01):
 // - Mỗi lần gửi chờ tối đa 10 giây (Promise.race với timer riêng – lưới an toàn ngoài các timeout
-//   của Nodemailer). Hết giờ → lỗi tạm thời mã ETIMEOUT_LOCAL.
-// - Lỗi tạm thời thử lại sau 30 giây, rồi sau 2 phút (tối đa 3 lần gửi).
+//   5 / 5 / 8 giây của Nodemailer). Hết giờ → mã ETIMEOUT_LOCAL và KHÔNG thử lại: lần gửi đó không
+//   bị huỷ, có thể vẫn giao được thư → kết quả không rõ, thử lại có thể ra 2 thư (BUG-01). Chọn
+//   "tối đa 1 lần" (at-most-once): log failed reason=timeout_unknown.
+// - Lỗi tạm thời Nodemailer tự báo (ECONNECTION, ETIMEDOUT, 4xx…) thử lại sau 30 giây, rồi sau
+//   2 phút (tối đa 3 lần gửi).
 // - Lỗi vĩnh viễn không thử lại: SMTP 5xx, EENVELOPE (địa chỉ bị từ chối), EAUTH (sai tài khoản
 //   SMTP – không tự hết, thử nhiều dễ bị nhà cung cấp khoá). Lỗi không có code lẫn responseCode →
 //   tạm thời.
@@ -30,8 +33,12 @@ export const isPermanentError = (err: unknown): boolean => {
   return typeof code === "string" && PERMANENT_CODES.has(code);
 };
 
+// Lỗi mà thư có thể ĐÃ được giao (không biết chắc): không thử lại
+export const isOutcomeUnknown = (err: unknown): boolean => err instanceof LocalTimeout;
+
 export type SendResult =
-  { ok: true; attempts: number } | { ok: false; attempts: number; errorCode: string };
+  | { ok: true; attempts: number }
+  | { ok: false; attempts: number; errorCode: string; outcomeUnknown: boolean };
 
 export type RetryOptions = {
   delays?: readonly number[];
@@ -80,9 +87,10 @@ export const sendWithRetry = async (
       return { ok: true, attempts: attempt };
     } catch (err) {
       const errorCode = errorCodeOf(err);
-      const delay = isPermanentError(err) ? undefined : delays[attempt - 1];
+      const outcomeUnknown = isOutcomeUnknown(err);
+      const delay = isPermanentError(err) || outcomeUnknown ? undefined : delays[attempt - 1];
       onAttemptFailed?.({ attempt, errorCode, retryInMs: delay ?? null });
-      if (delay === undefined) return { ok: false, attempts: attempt, errorCode };
+      if (delay === undefined) return { ok: false, attempts: attempt, errorCode, outcomeUnknown };
       await wait(delay).promise;
     }
   }

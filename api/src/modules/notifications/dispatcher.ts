@@ -23,7 +23,8 @@ export const MAX_PENDING = 500;
 
 // Tạo transport MỘT lần khi khởi động (null = email tắt, đã log 1 dòng trong createMailer)
 let transport: MailTransport | null = createMailer(env);
-const defaultGuard = (): RecipientGuard => createRecipientGuard({ nodeEnv: env.NODE_ENV });
+const defaultGuard = (): RecipientGuard =>
+  createRecipientGuard({ nodeEnv: env.NODE_ENV, globalLimit: env.EMAIL_DAILY_LIMIT });
 let guard = defaultGuard();
 
 // Số việc chưa có kết quả cuối. `generation` tăng khi reset (test) để việc cũ không đụng bộ đếm mới.
@@ -86,6 +87,7 @@ const dispatch = async (
       result: "failed",
       attempts: result.attempts,
       errorCode: result.errorCode,
+      ...(result.outcomeUnknown ? { reason: "timeout_unknown" as const } : {}),
     });
   }
 };
@@ -106,23 +108,36 @@ export const enqueue = (event: NotificationEvent): void => {
   void nextImmediate()
     .then(() => dispatch(event, mailer, ctx, gen))
     .catch((err: unknown) => {
-      // Lỗi ngoài dự kiến (đọc DB, dựng thư…): chỉ log mã lỗi, không message
-      logEmail({
-        kind: ctx.kind,
-        ref: ctx.ref,
-        to: ctx.to,
-        result: "failed",
-        attempts: ctx.attempts,
-        errorCode: errorCodeOf(err),
-      });
+      // Lỗi ngoài dự kiến (đọc DB, dựng thư…): chỉ log mã lỗi, không message. Chính bước ghi log
+      // cũng có thể ném (console bị thay, stdout hỏng…) → bọc try/catch (L-3).
+      try {
+        logEmail({
+          kind: ctx.kind,
+          ref: ctx.ref,
+          to: ctx.to,
+          result: "failed",
+          attempts: ctx.attempts,
+          errorCode: errorCodeOf(err),
+        });
+      } catch {
+        // bỏ qua: không còn chỗ nào an toàn để báo
+      }
     })
     .finally(() => {
       if (gen === generation) active--;
       signalChange();
-    });
+    })
+    // Lưới cuối: không gì trong chuỗi này được thành unhandled rejection (API sập – design 6)
+    .catch(() => undefined);
 };
 
 // ----- Chỉ dùng cho test -----
+
+// Các hàm dưới chỉ chạy khi NODE_ENV=test (Nên sửa 1 – review): gọi nhầm trong code chạy thật thì
+// ném lỗi ngay thay vì âm thầm đổi transport / guard / bộ đếm của tiến trình đang phục vụ.
+const assertTestEnv = (name: string): void => {
+  if (env.NODE_ENV !== "test") throw new Error(`${name} chỉ dùng khi NODE_ENV=test`);
+};
 
 export const pendingCount = (): number => active;
 
@@ -137,6 +152,7 @@ const DRAIN_QUIET_MS = 300;
 // timers (đo bằng performance.now, chờ bằng setImmediate). Không gắn handler vào promise của việc
 // (lỗi chưa bắt phải lộ ra thành unhandled rejection trong test).
 export const drain = async (): Promise<void> => {
+  assertTestEnv("drain");
   let change = nextChange().then(() => true);
   let quietSince = performance.now();
   while (active > 0) {
@@ -151,6 +167,7 @@ export const drain = async (): Promise<void> => {
 };
 
 export const getMemoryTransport = (): MemoryTransport => {
+  assertTestEnv("getMemoryTransport");
   if (!(transport instanceof MemoryTransport)) {
     throw new Error("getMemoryTransport chỉ dùng khi NODE_ENV=test");
   }
@@ -159,17 +176,20 @@ export const getMemoryTransport = (): MemoryTransport => {
 
 // Thay guard (vd. giả lập NODE_ENV=production cho kiểm demo.local); reset trả về guard mặc định
 export const setRecipientGuardForTest = (next: RecipientGuard): void => {
+  assertTestEnv("setRecipientGuardForTest");
   guard = next;
 };
 
 // Thay transport (vd. null = email tắt); reset trả về MemoryTransport
 export const setTransportForTest = (next: MailTransport | null): void => {
+  assertTestEnv("setTransportForTest");
   transport = next;
 };
 
 const memory = transport;
 
 export const resetNotificationsForTest = (): void => {
+  assertTestEnv("resetNotificationsForTest");
   generation++;
   active = 0;
   resetWaitsForTest();

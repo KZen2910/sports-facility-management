@@ -6,9 +6,11 @@ import {
   getMemoryTransport,
   pendingCount,
   resetNotificationsForTest,
+  setRecipientGuardForTest,
   setTransportForTest,
 } from "./dispatcher";
 import { notify } from "./notify";
+import { createRecipientGuard } from "./recipientGuard";
 import type { EmailData } from "./templates/types";
 
 // email TC-052, TC-060, TC-061 (unit, không DB): hàng đợi 500 việc tính cả việc chờ thử lại
@@ -20,7 +22,7 @@ vi.mock("./email.load", () => ({ loadEmailData: loadMock }));
 const start = new Date("2026-11-28T11:00:00.000Z");
 const data = (email = "an@test.local"): EmailData => ({
   kind: "BOOKING_CONFIRMED",
-  recipient: { email, name: "An", isActive: true },
+  recipient: { email, isActive: true },
   booking: {
     id: 1,
     startAt: start,
@@ -94,6 +96,11 @@ describe("email TC-061 – drain / reset", () => {
 });
 
 describe("email TC-060 – hàng đợi tối đa 500 việc, tính cả việc chờ thử lại [Q-QA-08]", () => {
+  // 500 người nhận khác nhau > hạn mức tổng 200 / 24 giờ (M-2) → nới hạn mức tổng cho riêng ca này
+  beforeEach(() => {
+    setRecipientGuardForTest(createRecipientGuard({ nodeEnv: "test", globalLimit: 10_000 }));
+  });
+
   it("transport treo: việc 501 → skipped queue_full; hàng đợi rỗng lại nhận việc mới", async () => {
     expect(MAX_PENDING).toBe(500);
     getMemoryTransport().behavior = () => new Promise<void>(() => undefined);
@@ -199,6 +206,20 @@ describe("email TC-052 – lỗi nền không lọt ra ngoài (unit)", () => {
     expect(lines().some((l) => l.includes("ref=booking:7 result=failed"))).toBe(true);
   });
 
+  it("email TC-063 – chính bước ghi log lỗi cũng ném (L-3) → vẫn không unhandled rejection", async () => {
+    loadMock.mockImplementation(() => Promise.reject(new Error("db down")));
+    warn.mockImplementation(() => {
+      throw new Error("console hỏng");
+    });
+    expect(() => notify({ kind: "BOOKING_CONFIRMED", bookingId: 8 })).not.toThrow();
+    await drain();
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalled();
+    expect(pendingCount()).toBe(0);
+  });
+
   it("email tắt (transport null): notify không làm gì, không log từng việc", async () => {
     setTransportForTest(null);
     notify({ kind: "BOOKING_CONFIRMED", bookingId: 1 });
@@ -215,5 +236,17 @@ describe("email TC-052 – lỗi nền không lọt ra ngoài (unit)", () => {
       },
     };
     expect(() => notify(bad as never)).not.toThrow();
+  });
+});
+
+describe("email TC-062 – hết 10 giây phía mình: không thử lại, log timeout_unknown (BUG-01)", () => {
+  it("transport treo → đúng 1 lần gửi, failed attempts=1 error=ETIMEOUT_LOCAL reason=timeout_unknown", async () => {
+    getMemoryTransport().behavior = () => new Promise<void>(() => undefined);
+    notify({ kind: "BOOKING_CONFIRMED", bookingId: 3 });
+    await drain();
+    expect(getMemoryTransport().calls).toHaveLength(1);
+    expect(lines()).toContain(
+      "[email] kind=BOOKING_CONFIRMED ref=booking:3 result=failed attempts=1 error=ETIMEOUT_LOCAL reason=timeout_unknown to=k***@test.local",
+    );
   });
 });
