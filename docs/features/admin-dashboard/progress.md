@@ -19,7 +19,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 7 | QA – chạy test | Xong | 2026-11-26; 98 TC: 93 Pass, 0 Fail, 5 thủ công chờ nghiệm thu (TC-147 NVDA, TC-150..152 Figma, TC-156); api 3035, web 2106, newman 40/40; không bug |
 | 8 | Review code + bảo mật | Xong | Code: Đồng ý, 3 Nên sửa + gợi ý đã sửa; bảo mật: M-1 (mật khẩu ngẫu nhiên khach3–5), L-1, L-2 đã sửa, L-3 ghi PR; api 3047, web 2116 + build; mutation 30/30 |
 | 9 | Nghiệm thu | Xong | Chủ dự án nghiệm thu 2026-11-26 |
-| 10 | Pull Request | Đã mở, chờ chủ dự án merge | https://github.com/KZen2910/sports-facility-management/pull/44 |
+| 10 | Pull Request | Đã merge | https://github.com/KZen2910/sports-facility-management/pull/44 |
 
 ## Đồng bộ công cụ
 
