@@ -1,7 +1,7 @@
 # Thiết kế giao diện: Trang tổng quan admin
 
 - **Slug:** `admin-dashboard`
-- **Trạng thái:** ĐANG VẼ DỞ – dừng 2026-11-26 vì hết lượt gọi Figma MCP (gói Starter). Đã vẽ: frame Component + 2/8 frame màn hình (Desktop 1, 2). Còn lại 6 frame `CHƯA VẼ` (xem bảng dưới và `progress.md`)
+- **Trạng thái:** Chờ duyệt – 9/9 frame ĐÃ VẼ và đã chụp kiểm tra (2026-11-26). Lần vẽ đầu dừng sau 3 frame vì hết lượt Figma MCP; chủ dự án đổi tài khoản Figma rồi vẽ tiếp 6 frame còn lại cùng ngày
 - **Figma:** Section [`admin-dashboard`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=65-3967) trên Page `tasks` (phương án B chủ dự án chọn: file đã đủ 3 Page của gói Starter). Section nằm dưới các frame Kanban (y = 3000), không sửa frame nào của `tasks`
 - **Thiết kế kỹ thuật:** [design.md](design.md) (mục 4.1 – 4.4)
 
@@ -14,16 +14,16 @@ Khổ máy tính là **1280px** (giống Page `booking`, `tasks`, đúng design.
 | # | Frame | Đường dẫn | Khổ | Trạng thái | Ghi chú |
 | --- | --- | --- | --- | --- | --- |
 | C | [`Thành phần (admin-dashboard)`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=65-4069) | – | – | ĐÃ VẼ, đã chụp kiểm tra | Xem mục "Thành phần tái sử dụng" |
-| 1 | [`tong-quan/desktop`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=66-4295) | `/admin` | Desktop 1280 | ĐÃ VẼ, đã chụp kiểm tra | Tất cả cụm sân; 3 thẻ: tăng (Hôm nay ▲ 12%), giảm (Tuần này ▼ 5%), "Kỳ trước chưa có doanh thu" (Tháng này); biểu đồ 16 cột 06:00 – 21:00 có 6 cột "Vắng"; Việc quá hạn 3; 5 đơn sắp diễn ra; Truy cập nhanh 7 link |
+| 1 | [`tong-quan/desktop`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=66-4295) | `/admin` | Desktop 1280 | ĐÃ VẼ, đã chụp kiểm tra (chụp lại sau khi sửa lưới 2 cột) | Tất cả cụm sân; 3 thẻ: tăng (Hôm nay ▲ 12%), giảm (Tuần này ▼ 5%), "Kỳ trước chưa có doanh thu" (Tháng này); biểu đồ 16 cột 06:00 – 21:00 có 6 cột "Vắng"; Việc quá hạn 3; 5 đơn sắp diễn ra; Truy cập nhanh 7 link |
 | 2 | [`tong-quan/loc-cum-bang/desktop`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=66-4662) | `/admin?venueId=3&range=30` | Desktop 1280 | ĐÃ VẼ, đã chụp kiểm tra | Ô "Cụm sân" đang mở (listbox, mục "Cụm Sao Mai" được chọn có dấu ✓, "Cụm Hoà Bình" có nhãn "Ngừng hoạt động"); Khoảng "30 ngày gần nhất"; thẻ "▲ dưới 1% so với tháng trước"; bảng thay thế đang mở (nút "Ẩn bảng"), 16 dòng `Khung giờ \| Đã đặt (giờ) \| Sức chứa (giờ) \| Tỷ lệ` |
-| 3 | `tong-quan/dang-tai/desktop` | `/admin` | Desktop 1280 | **CHƯA VẼ** | Skeleton từng khối, nút "Làm mới" khoá (dùng `RefreshButton state=disabled`) |
-| 4 | `tong-quan/loi-rong/desktop` | `/admin` | Desktop 1280 | **CHƯA VẼ** | Khối lấp đầy lỗi (`BlockError`), doanh thu `0 ₫` / "0 đơn" / "Không đổi", Hôm nay 4 số 0, "Không còn đơn nào sắp diễn ra hôm nay" (`BlockEmpty`), `OverdueCard state=none` |
-| 5 | `tong-quan/mobile` | `/admin` | Mobile 375 | **CHƯA VẼ** | Thẻ xếp dọc, lấp đầy dạng thanh ngang (`OccupancyRow`), truy cập nhanh 2 cột |
-| 6 | `tong-quan/dang-tai/mobile` | `/admin` | Mobile 375 | **CHƯA VẼ** | Skeleton |
-| 7 | `tong-quan/rong-loi/mobile` | `/admin?venueId=999` | Mobile 375 | **CHƯA VẼ** | Toast "Không tìm thấy cụm sân, đang hiện tất cả", lỗi khối doanh thu, "Chưa có sân con đang hoạt động" + link "Quản lý cụm sân" |
-| 8 | `tong-quan/chua-co-cum/mobile` | `/admin` | Mobile 375 | **CHƯA VẼ** | Trạng thái toàn trang "Chưa có cụm sân" + nút "Thêm cụm sân" → `/admin/venues` |
+| 3 | [`tong-quan/dang-tai/desktop`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=70-4556) | `/admin` | Desktop 1280 | ĐÃ VẼ, đã chụp kiểm tra | Skeleton từng khối, nút "Làm mới" khoá (dùng `RefreshButton state=disabled`) |
+| 4 | [`tong-quan/loi-rong/desktop`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=70-4741) | `/admin` | Desktop 1280 | ĐÃ VẼ, đã chụp kiểm tra | Khối lấp đầy lỗi (`BlockError`), doanh thu `0 ₫` / "0 đơn" / "Không đổi", Hôm nay 4 số 0, "Không còn đơn nào sắp diễn ra hôm nay" (`BlockEmpty`), `OverdueCard state=none` |
+| 5 | [`tong-quan/mobile`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=71-4846) | `/admin` | Mobile 375 | ĐÃ VẼ, đã chụp kiểm tra | Thẻ xếp dọc, lấp đầy dạng thanh ngang (`OccupancyRow`), truy cập nhanh 2 cột |
+| 6 | [`tong-quan/dang-tai/mobile`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=71-5064) | `/admin` | Mobile 375 | ĐÃ VẼ, đã chụp kiểm tra | Skeleton |
+| 7 | [`tong-quan/rong-loi/mobile`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=71-5240) | `/admin?venueId=999` | Mobile 375 | ĐÃ VẼ, đã chụp kiểm tra | Toast "Không tìm thấy cụm sân, đang hiện tất cả", lỗi khối doanh thu, "Chưa có sân con đang hoạt động" + link "Quản lý cụm sân" |
+| 8 | [`tong-quan/chua-co-cum/mobile`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=71-5284) | `/admin` | Mobile 375 | ĐÃ VẼ, đã chụp kiểm tra | Trạng thái toàn trang "Chưa có cụm sân" + nút "Thêm cụm sân" → `/admin/venues` |
 
-Frame 3 – 8 chưa vẽ: frontend dựng theo design.md mục 4.1 và các ghi chú dưới đây (đã đủ component để ghép).
+Frame 7 ghép nhiều trạng thái trong một màn hình chỉ để minh hoạ: lỗi khối doanh thu, Hôm nay toàn số 0, Sắp diễn ra rỗng, Lấp đầy "Chưa có sân con đang hoạt động" + link "Quản lý cụm sân", và toast dính đáy viewport 812. Frame 8 cố định cao 812.
 
 ### Bố cục (theo frame 1, 2)
 - **Desktop 1280:** header `SiteHeader/da-dang-nhap` 56px; `main` padding 32, khoảng cách khối 24.
@@ -32,13 +32,13 @@ Frame 3 – 8 chưa vẽ: frontend dựng theo design.md mục 4.1 và các ghi 
   - Hàng 2: thẻ Lấp đầy rộng 800 | cột phải 400: thẻ Hôm nay (lưới 2 × 2 `StatTile`) + `OverdueCard`.
   - Hàng 3: thẻ Sắp diễn ra rộng 800 | thẻ Truy cập nhanh 400 (lưới 2 cột `QuickLink` cao 44).
   - Thẻ khối: nền `background`, viền `border`, bo 12, padding 24, khoảng cách 16; tiêu đề `h3` (trong code là `h2` của khối).
-- **Mobile 375 (chưa vẽ, theo design.md 4.1):** padding 16, khoảng cách 16. Đầu trang: hàng `h1` (24/32) + `IconButton` outline icon refresh (`aria-label="Làm mới số liệu"`), dòng "Cập nhật lúc 10:00", `SelectField` rộng hết. Thứ tự: 3 `RevenueCard` xếp dọc → `OverdueCard` → Hôm nay (2 × 2) → Sắp diễn ra → Lấp đầy (`OccupancyRow` thanh ngang, mỗi dòng một khung giờ) → Truy cập nhanh (2 cột). Thẻ padding 16.
+- **Mobile 375 (frame 5 – 8):** padding 16, khoảng cách 16. Đầu trang: hàng `h1` (24/32) + `IconButton` outline icon refresh (`aria-label="Làm mới số liệu"`), dòng "Cập nhật lúc 10:00", `SelectField` rộng hết. Thứ tự: 3 `RevenueCard` xếp dọc → `OverdueCard` → Hôm nay (2 × 2) → Sắp diễn ra → Lấp đầy (`OccupancyRow` thanh ngang, mỗi dòng một khung giờ) → Truy cập nhanh (2 cột). Thẻ padding 16.
 
-### Trạng thái (cho các frame chưa vẽ)
+### Trạng thái (frame 3, 4, 6, 7, 8)
 - **Đang tải:** mỗi khối giữ khung thẻ, tiêu đề tĩnh vẫn hiện; nội dung bằng `Skeleton`: thẻ doanh thu 5 dòng (80×20, 200×36, 60×16, 180×16, 240×12); biểu đồ 16 thanh skeleton rộng 24 cao khác nhau (đáy thẳng hàng, cao 224); Hôm nay 4 ô 68px; Việc quá hạn 1 khối cao 72; Sắp diễn ra 5 dòng cao 56 (104×16 + 180×16 / 120×14). "Cập nhật lúc" thay bằng skeleton 140×16; nút "Làm mới" `state=disabled` (mờ 50%). Truy cập nhanh tĩnh, không skeleton. Mobile: cùng skeleton, biểu đồ thành 16 dòng skeleton cao 16.
 - **Lỗi một khối:** thân thẻ thay bằng `BlockError` (Alert destructive + nút outline "Thử lại"); tiêu đề thẻ và ô "Khoảng" vẫn hiện. Câu: "Không tải được số liệu doanh thu" / "Không tải được số đơn hôm nay" / "Không tải được tỷ lệ lấp đầy" / "Không tải được việc quá hạn", mô tả "Kiểm tra kết nối mạng rồi bấm Thử lại.". Lỗi doanh thu: một `BlockError` thay cả hàng 3 thẻ.
 - **Rỗng:** doanh thu `0 ₫` / "0 đơn" / "Không đổi" (kiểu `no-prev`); Hôm nay 4 số 0; Sắp diễn ra `BlockEmpty` "Không còn đơn nào sắp diễn ra hôm nay"; Lấp đầy: đủ cột 0% + dòng "Chưa có đơn nào trong khoảng này" dưới biểu đồ, hoặc `BlockEmpty` "Chưa có sân con đang hoạt động" + link "Quản lý cụm sân" (`/admin/venues`); Việc quá hạn `OverdueCard state=none`.
-- **Chưa có cụm sân (toàn trang):** dưới đầu trang (chỉ `h1`, không ô cụm / nút làm mới), một ô rỗng viền nét đứt: icon inbox, "Chưa có cụm sân", nút `Button default` "Thêm cụm sân" → `/admin/venues`.
+- **Chưa có cụm sân (toàn trang):** dưới đầu trang (chỉ `h1`, không ô cụm / nút làm mới), một ô rỗng viền nét đứt bo 12: icon inbox, "Chưa có cụm sân" (`h3`), câu hướng dẫn "Thêm cụm sân đầu tiên để bắt đầu nhận đặt sân và xem số liệu.", nút `Button default` "Thêm cụm sân" → `/admin/venues`.
 - **Cụm không tồn tại:** `Toast` "Không tìm thấy cụm sân, đang hiện tất cả" (mobile: đáy màn hình, rộng 343; desktop: góc dưới phải), ô cụm về "Tất cả cụm sân".
 - **Đổi khoảng 7 ↔ 30:** khối lấp đầy mờ (opacity 0.6) + `aria-busy`, không nháy skeleton.
 

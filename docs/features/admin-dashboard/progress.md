@@ -12,7 +12,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | --- | --- | --- | --- |
 | 1 | BA – yêu cầu (bản gọn) | Xong (nháp, chờ duyệt) | 5 US, BR-01..13, Q1–Q14 kèm đề xuất |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Chờ duyệt | design.md: 4 API /api/admin/dashboard/*; migration admin_dashboard_indexes (created_at, cancelled_at); biểu đồ tự vẽ; TL-1..TL-10; BE-1..8, FE-1..8 |
-| 3 | Figma – chỉ màn hình chính | DỪNG (hết lượt Figma) | Section `admin-dashboard` trên Page `tasks` (phương án B). Đã vẽ frame Component + Desktop 1, 2; còn 6 frame (xem "Lần dừng gần nhất"). ui-design.md đã ghi ĐÃ VẼ / CHƯA VẼ |
+| 3 | Figma – chỉ màn hình chính | Chờ duyệt | Section `admin-dashboard` trên Page `tasks` (phương án B): frame Component + 8 frame màn hình (4 desktop 1280, 4 mobile 375), 9/9 ĐÃ VẼ, đã chụp kiểm tra. Link trong ui-design.md |
 | 4 | QA – viết test case | | |
 | 5 | Backend | | |
 | 6 | Frontend | | |
@@ -27,12 +27,13 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 
 | Tài liệu | Dịch vụ | Trạng thái | Link | Ghi chú |
 | --- | --- | --- | --- | --- |
-| Giao diện | Figma | ĐANG VẼ DỞ (3/9 frame ĐÃ VẼ) | [Section admin-dashboard](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=65-3967) | Trên Page `tasks` (phương án B, file đủ 3 Page gói Starter). Dừng vì hết lượt MCP |
+| Giao diện | Figma | ĐÃ VẼ (9/9 frame, 2026-11-26) | [Section admin-dashboard](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=65-3967) | Trên Page `tasks` (phương án B, file đủ 3 Page gói Starter). Lần dừng hết lượt đã xử lý bằng đổi tài khoản Figma |
 | requirements.md | Google Docs | KHÔNG DÙNG | | |
 | design.md | Google Docs | KHÔNG DÙNG | | |
 
 ### Lần dừng gần nhất
-- **Dịch vụ:** Figma (MCP, tài khoản mới `whoami`: gói Starter, seat "View", vẫn sửa được file)
+- **Đã xử lý (2026-11-26):** chủ dự án đổi tài khoản Figma (đã được nhắc lưu ý điều khoản ở tool-errors.md mục 4). `whoami` xác nhận tài khoản mới (gói Starter, seat "View", vẫn sửa được file); đã đọc lại Section (chỉ có 3 node như ghi bên dưới) rồi vẽ đủ 6 frame còn lại: [3 dang-tai/desktop](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=70-4556), [4 loi-rong/desktop](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=70-4741), [5 mobile](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=71-4846), [6 dang-tai/mobile](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=71-5064), [7 rong-loi/mobile](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=71-5240), [8 chua-co-cum/mobile](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=71-5284); đã thu Section vừa nội dung (7440 × 4430).
+- **Dịch vụ:** Figma (MCP, tài khoản thứ nhất `whoami`: gói Starter, seat "View", vẫn sửa được file)
 - **Loại lỗi:** hết lượt
 - **Thông báo lỗi:** "You've reached the Figma MCP tool call limit on the Starter plan. Upgrade your plan for more tool calls: https://www.figma.com/files/team/1426067930368353333/all-projects?upgrade=mcp_rate_limit_paywall Use the whoami tool for more plan details. Learn more: https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/"
 - **Thời gian:** 2026-11-26 (khi gọi `use_figma` dựng frame 3 + 4)
@@ -40,4 +41,4 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
   - [`Thành phần (admin-dashboard)`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=65-4069) – RevenueCard (up / down / under-1 / no-prev), OccupancyColumn, OccupancyRow (normal / low / closed), StatTile, UpcomingRow, QuickLink, OverdueCard (has / none), RefreshButton (default / disabled), BlockError, BlockEmpty, Toast – đã chụp kiểm tra
   - Frame 1 [`tong-quan/desktop`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=66-4295) – đã chụp kiểm tra
   - Frame 2 [`tong-quan/loc-cum-bang/desktop`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=66-4662) – đã chụp kiểm tra
-- **Còn lại (CHƯA VẼ):** frame 3 `tong-quan/dang-tai/desktop` (x=2800, y=1600 trong Section), frame 4 `tong-quan/loi-rong/desktop` (x=4180), frame 5 `tong-quan/mobile`, frame 6 `tong-quan/dang-tai/mobile`, frame 7 `tong-quan/rong-loi/mobile`, frame 8 `tong-quan/chua-co-cum/mobile` (mobile dự kiến x=5560 / 6035 / 6510 / 6985, y=1600). Cuối cùng thu Section (đang 8000 × 4000) vừa nội dung. Lần gọi bị chặn vì hết lượt bị từ chối trước khi chạy nên coi như không ghi gì; lần gọi lỗi script ngay trước đó đã kiểm: Section chỉ có 3 node trên. Khi làm tiếp, nên đọc Section một lần để chắc chắn trước khi vẽ.
+- **Còn lại lúc dừng (nay đã vẽ xong):** frame 3 `tong-quan/dang-tai/desktop` (x=2800, y=1600 trong Section), frame 4 `tong-quan/loi-rong/desktop` (x=4180), frame 5 `tong-quan/mobile`, frame 6 `tong-quan/dang-tai/mobile`, frame 7 `tong-quan/rong-loi/mobile`, frame 8 `tong-quan/chua-co-cum/mobile` (mobile dự kiến x=5560 / 6035 / 6510 / 6985, y=1600). Cuối cùng thu Section (đang 8000 × 4000) vừa nội dung. Lần gọi bị chặn vì hết lượt bị từ chối trước khi chạy nên coi như không ghi gì; lần gọi lỗi script ngay trước đó đã kiểm: Section chỉ có 3 node trên. Khi làm tiếp, nên đọc Section một lần để chắc chắn trước khi vẽ.
