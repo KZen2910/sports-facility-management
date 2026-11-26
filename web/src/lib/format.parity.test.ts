@@ -46,6 +46,12 @@ const MONEY: (number | string)[] = [
   1_000_000_000,
   9_007_199_254_740_991,
   -50000,
+  // Chuỗi số nguyên qua BigInt ở cả hai bản (admin-dashboard review "Nên sửa 3")
+  "-50000",
+  "-0",
+  " 120000 ",
+  "99999999999999999",
+  "123456789012345678901",
   "",
   "   ",
   "abc",
