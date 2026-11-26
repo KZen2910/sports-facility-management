@@ -37,6 +37,19 @@ describe("email TC-095 – vnFormat", () => {
     expect(formatVnd(input)).toBe(expected);
   });
 
+  // review admin-dashboard "Nên sửa 3": chuỗi số nguyên qua BigInt như web/src/lib/format.ts
+  it.each([
+    ["99999999999999999", `99.999.999.999.999.999${NBSP}₫`], // Number làm tròn thành ...000
+    ["123456789012345678901", `123.456.789.012.345.678.901${NBSP}₫`],
+    ["-0", `0${NBSP}₫`],
+    ["0", `0${NBSP}₫`],
+    [" 120000 ", `120.000${NBSP}₫`],
+    ["-50000", `-50.000${NBSP}₫`],
+    [new Prisma.Decimal("99999999999999999"), `99.999.999.999.999.999${NBSP}₫`],
+  ])("formatVnd chuỗi số nguyên %s → %s (BigInt, đúng từng chữ số)", (input, expected) => {
+    expect(formatVnd(input)).toBe(expected);
+  });
+
   it("formatVnd giá trị sai → —", () => {
     expect(formatVnd("")).toBe("—");
     expect(formatVnd("abc")).toBe("—");

@@ -6541,6 +6541,464 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Quản lý – Tổng quan",
+      "description": "Trang tổng quan admin (admin-dashboard, bước 13): 4 API chỉ đọc, chỉ ADMIN, mọi response `Cache-Control: no-store`. Chạy riêng được ngay sau `npm run db:seed` (đơn mẫu của khach3–5 cho tháng trước + tháng này): `npx newman run docs/api/sports-facility.postman_collection.json -e docs/api/sfm-local.postman_environment.json --folder \"Quản lý – Tổng quan\"`. Request cuối đăng nhập `staff@` để thử 403.",
+      "item": [
+        {
+          "name": "Đăng nhập admin@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "admin@demo.local (Quản lý).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách cụm → lưu dbVenueId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/venues?status=all&page=1&pageSize=50",
+            "description": "Ô chọn cụm của trang tổng quan dùng lại API này. Lưu cụm đang hoạt động đầu tiên vào `dbVenueId`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const v = pm.response.json().data.find((x) => x.isActive) ?? pm.response.json().data[0];",
+                  "pm.collectionVariables.set('dbVenueId', v ? String(v.id) : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Doanh thu – tất cả cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/dashboard/revenue",
+            "description": "Hôm nay / tuần này (Thứ Hai – Chủ Nhật) / tháng này theo ngày chơi giờ VN, kèm kỳ trước. Chỉ đơn CONFIRMED + CHECKED_IN. `amount` là chuỗi số nguyên VND; `changePercent` null khi kỳ trước 0."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('3 kỳ today, week, month; tiền là chuỗi chữ số', () => {",
+                  "  pm.expect(body.data.periods.map((p) => p.key)).to.eql(['today', 'week', 'month']);",
+                  "  for (const p of body.data.periods) {",
+                  "    pm.expect(p.amount).to.match(/^\\d+$/);",
+                  "    pm.expect(p.previous.amount).to.match(/^\\d+$/);",
+                  "    pm.expect(['up', 'down', 'same']).to.include(p.direction);",
+                  "    pm.expect(p.changePercent === null || Number.isInteger(p.changePercent)).to.eql(true);",
+                  "  }",
+                  "});",
+                  "pm.test('meta.serverTime', () => pm.expect(body.meta.serverTime).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Doanh thu – một cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/dashboard/revenue?venueId={{dbVenueId}}",
+            "description": "Lọc theo mọi sân con của cụm (kể cả sân ngừng)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dbVenueId')) {",
+                  "  console.log('Bỏ qua: chưa có cụm sân (chạy npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('3 kỳ today, week, month; tiền là chuỗi chữ số', () => {",
+                  "  pm.expect(body.data.periods.map((p) => p.key)).to.eql(['today', 'week', 'month']);",
+                  "  for (const p of body.data.periods) {",
+                  "    pm.expect(p.amount).to.match(/^\\d+$/);",
+                  "    pm.expect(p.previous.amount).to.match(/^\\d+$/);",
+                  "    pm.expect(['up', 'down', 'same']).to.include(p.direction);",
+                  "    pm.expect(p.changePercent === null || Number.isInteger(p.changePercent)).to.eql(true);",
+                  "  }",
+                  "});",
+                  "pm.test('meta.serverTime', () => pm.expect(body.meta.serverTime).to.be.a('string'));",
+                  "pm.test('venueId khớp', () => pm.expect(body.data.venueId).to.eql(Number(pm.collectionVariables.get('dbVenueId'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hôm nay – tất cả cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/dashboard/today",
+            "description": "4 số của hôm nay (đơn chơi, đã nhận sân, mới đặt, đã huỷ) + tối đa 5 đơn PENDING / CONFIRMED bắt đầu từ bây giờ tới hết hôm nay (chỉ họ tên khách)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('4 số và tối đa 5 đơn sắp diễn ra', () => {",
+                  "  pm.expect(body.data.counts).to.have.all.keys('playing', 'checkedIn', 'created', 'cancelled');",
+                  "  pm.expect(body.data.upcoming.length).to.be.at.most(5);",
+                  "});",
+                  "pm.test('Không lộ email / số điện thoại khách', () => {",
+                  "  pm.expect(pm.response.text()).to.not.include('@demo.local');",
+                  "  pm.expect(pm.response.text()).to.not.match(/\"(phone|email|userId)\"/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hôm nay – một cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/dashboard/today?venueId={{dbVenueId}}",
+            "description": "Cả 4 số và danh sách sắp diễn ra chỉ tính sân con của cụm."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dbVenueId')) {",
+                  "  console.log('Bỏ qua: chưa có cụm sân (chạy npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('4 số và tối đa 5 đơn sắp diễn ra', () => {",
+                  "  pm.expect(body.data.counts).to.have.all.keys('playing', 'checkedIn', 'created', 'cancelled');",
+                  "  pm.expect(body.data.upcoming.length).to.be.at.most(5);",
+                  "});",
+                  "pm.test('Không lộ email / số điện thoại khách', () => {",
+                  "  pm.expect(pm.response.text()).to.not.include('@demo.local');",
+                  "  pm.expect(pm.response.text()).to.not.match(/\"(phone|email|userId)\"/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấp đầy – 7 ngày, tất cả cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/dashboard/occupancy",
+            "description": "Tỷ lệ lấp đầy theo khung 60 phút, 7 ngày gần nhất (mặc định) tới hết hôm nay. Chỉ sân con đang hoạt động của cụm đang hoạt động; `rate: null` = Đóng cửa."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Mỗi khung rate ≤ 100 hoặc null (Đóng cửa); khung tăng dần', () => {",
+                  "  let prev = -1;",
+                  "  for (const h of body.data.hours) {",
+                  "    pm.expect(h.rate === null || (h.rate >= 0 && h.rate <= 100)).to.eql(true);",
+                  "    pm.expect(h.hour).to.be.above(prev);",
+                  "    prev = h.hour;",
+                  "  }",
+                  "  pm.expect(body.data.total.rate === null || body.data.total.rate <= 100).to.eql(true);",
+                  "});",
+                  "pm.test('range mặc định 7', () => pm.expect(body.data.range).to.eql(7));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấp đầy – 30 ngày, một cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/dashboard/occupancy?venueId={{dbVenueId}}&range=30",
+            "description": "`range` chỉ nhận 7 hoặc 30."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dbVenueId')) {",
+                  "  console.log('Bỏ qua: chưa có cụm sân (chạy npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Mỗi khung rate ≤ 100 hoặc null (Đóng cửa); khung tăng dần', () => {",
+                  "  let prev = -1;",
+                  "  for (const h of body.data.hours) {",
+                  "    pm.expect(h.rate === null || (h.rate >= 0 && h.rate <= 100)).to.eql(true);",
+                  "    pm.expect(h.hour).to.be.above(prev);",
+                  "    prev = h.hour;",
+                  "  }",
+                  "  pm.expect(body.data.total.rate === null || body.data.total.rate <= 100).to.eql(true);",
+                  "});",
+                  "pm.test('range 30', () => pm.expect(body.data.range).to.eql(30));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Việc quá hạn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/dashboard/overdue-tasks",
+            "description": "Đếm việc có hạn < bây giờ, chưa Xong, toàn hệ thống (không theo cụm)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('count là số nguyên ≥ 0', () => pm.expect(pm.response.json().data.count).to.be.at.least(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 400 – range=15",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/dashboard/occupancy?range=15",
+            "description": "Sai định dạng → 400 BAD_REQUEST, field `range`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('field range', () => pm.expect(pm.response.json().error.details[0].field).to.eql('range'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 404 – cụm không tồn tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/dashboard/revenue?venueId=999999",
+            "description": "Cụm không tồn tại → 404 VENUE_NOT_FOUND (web: \"Không tìm thấy cụm sân, đang hiện tất cả\")."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('VENUE_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('VENUE_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập staff@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Nhân viên – để thử 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 403 – Nhân viên gọi API thống kê",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/dashboard/revenue",
+            "description": "Vai trò khác ADMIN → 403 FORBIDDEN (kiểm trước validate)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('FORBIDDEN, không có số liệu', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "  pm.expect(pm.response.json().data).to.eql(undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -6754,6 +7212,10 @@
     },
     {
       "key": "tkMyVersion",
+      "value": ""
+    },
+    {
+      "key": "dbVenueId",
       "value": ""
     }
   ]

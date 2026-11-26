@@ -19,7 +19,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 7 | QA – chạy test | Xong (vòng 1) | 2026-11-26; 78/87 Pass, 0 Fail, 9 thủ công (Mailpit); BUG-01 Thấp (gửi trùng khi SMTP chậm) (2e4ddac); api 2777, web 2009 + build; mutation 17/17 |
 | 8 | Review code + bảo mật | Xong | Code: Đồng ý, 2 Nên sửa + gợi ý đã sửa; bảo mật: M-1, M-2 (hạn mức tổng/tài khoản/người nhận chuẩn hoá, thư Quản lý miễn hạn mức), L-1, L-3 đã sửa; L-2 = BUG-01 đã sửa; L-4 ghi PR; api 2840, web 2009 + build; mutation email 28/28, tasks 27/27 |
 | 9 | Nghiệm thu | Xong | Chủ dự án nghiệm thu 2026-11-26 |
-| 10 | Pull Request | Đã mở, chờ chủ dự án merge | https://github.com/KZen2910/sports-facility-management/pull/43 |
+| 10 | Pull Request | Đã merge | https://github.com/KZen2910/sports-facility-management/pull/43 |
 
 ## Đồng bộ công cụ
 

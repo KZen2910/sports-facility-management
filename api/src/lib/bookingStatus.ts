@@ -8,3 +8,7 @@ export const HOLDING_STATUSES = [
   BookingStatus.CONFIRMED,
   BookingStatus.CHECKED_IN,
 ];
+
+// Đơn được tính doanh thu trên trang tổng quan admin (admin-dashboard BR-02, Q1): đã xác nhận hoặc
+// đã nhận sân. PENDING (bản 2: giữ chỗ chờ thanh toán) và CANCELLED không tính.
+export const REVENUE_STATUSES = [BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN];

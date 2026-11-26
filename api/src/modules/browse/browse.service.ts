@@ -11,8 +11,9 @@ import {
   dayOfWeekOfDateString,
   hhmmToMinutes,
   vietnamDayStartUtc,
+  minutesToHhmm,
 } from "../../utils/time";
-import { minutesToHhmm, toSlot } from "../pricing/pricing.calc";
+import { toSlot } from "../pricing/pricing.calc";
 import {
   type BookingSpan,
   type Cell,

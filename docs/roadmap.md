@@ -21,7 +21,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 10 | Admin quản lý nhân viên, khách hàng | Chức năng | `people` | 1 | Không | Xong (PR #41) |
 | 11 | Bảng Kanban công việc | Chức năng | `tasks` | 10 | Kanban | Xong (PR #42) |
 | 12 | Email xác nhận đặt sân | Chức năng | `email` | 5 | Không | Xong (PR #43) |
-| 13 | Trang tổng quan admin | Chức năng | `admin-dashboard` | 5 | Tổng quan admin | Chưa làm |
+| 13 | Trang tổng quan admin | Chức năng | `admin-dashboard` | 5 | Tổng quan admin | Xong (PR #44) |
 | 14 | Hoàn thiện và deploy | Hoàn thiện | `release` | 0–13 | Không | Chưa làm |
 
 **Trạng thái:** `Chưa làm` · `Đang làm` · `Chờ giao diện` (xong backend, chờ bước 0 để làm giao diện) · `Xong (PR #n)`.

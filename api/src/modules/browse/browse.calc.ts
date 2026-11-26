@@ -1,12 +1,11 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { MINUTE_MS, overlaps } from "../../utils/time";
+import { MINUTE_MS, overlaps, minutesToHhmm } from "../../utils/time";
 import {
   type PricedSlot,
   type Slot,
   calcPriceFromRules,
   findGaps,
   isWithinHours,
-  minutesToHhmm,
   toSlot,
 } from "../pricing/pricing.calc";
 

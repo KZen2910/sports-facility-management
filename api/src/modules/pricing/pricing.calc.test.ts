@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Prisma } from "../../generated/prisma/client";
+import { minutesToHhmm } from "../../utils/time";
 import {
   calcPriceDetail,
   calcPriceFromRules,
@@ -7,7 +8,6 @@ import {
   findOverlap,
   formatRange,
   isWithinHours,
-  minutesToHhmm,
   priceBreakdown,
   type PricedSlot,
   toSlot,

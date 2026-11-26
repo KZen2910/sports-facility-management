@@ -5,7 +5,7 @@ import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { demoAccountReadonly } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
-import { vietnamDateString } from "../../utils/time";
+import { vietnamDateString, vnDateRange } from "../../utils/time";
 import { CANCELLABLE_STATUSES } from "../bookings/booking.cancel.rules";
 import { cancelBookingAsAdmin } from "../bookings/booking.cancel.service";
 import { bookingNotFound } from "../bookings/booking.errors";
@@ -26,7 +26,6 @@ import {
   resolveRange,
   toAdminBookingDetail,
   toAdminBookingItem,
-  vnDateRange,
 } from "./adminBookings.view";
 
 // Danh sách, chi tiết, huỷ hộ của Quản lý (design admin-bookings 2.3–2.6). Chỉ đọc (trừ huỷ),

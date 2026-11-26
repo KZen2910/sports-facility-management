@@ -17,4 +17,10 @@ export const SEED_ACCOUNT_EMAILS: readonly string[] = [
   // động (thử câu đăng nhập ACCOUNT_DISABLED)
   "staff2@demo.local",
   "khach-ngung@demo.local",
+  // admin-dashboard (TL-9, Q-QA-01): chủ ~1.000–1.500 đơn mẫu của trang tổng quan, không dùng để
+  // đăng nhập thử. Thuộc danh sách để bản demo không che liên hệ và Quản lý demo huỷ hộ / check-in
+  // được đơn mẫu như các tài khoản seed khác.
+  "khach3@demo.local",
+  "khach4@demo.local",
+  "khach5@demo.local",
 ];

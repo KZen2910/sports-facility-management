@@ -11,6 +11,8 @@ export const EMPTY_VALUE = "—";
 
 const vndFormatter = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 
+const INTEGER_STRING = /^-?\d+$/;
+
 const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: VN_TIME_ZONE,
   day: "2-digit",
@@ -31,6 +33,11 @@ export type DateInput = Date | string | number;
 export function formatVnd(amount: MoneyInput): string {
   const raw = typeof amount === "number" ? amount : amount.toString();
   if (typeof raw === "string" && raw.trim() === "") return EMPTY_VALUE;
+  // Chuỗi số nguyên (tổng doanh thu, admin-dashboard BR-04; Prisma.Decimal số nguyên) định dạng qua
+  // BigInt như web: tổng vượt Number.MAX_SAFE_INTEGER vẫn đúng từng chữ số, "-0" → "0 ₫".
+  if (typeof raw === "string" && INTEGER_STRING.test(raw.trim())) {
+    return vndFormatter.format(BigInt(raw.trim()));
+  }
   const value = typeof raw === "string" ? Number(raw) : raw;
   if (!Number.isFinite(value)) return EMPTY_VALUE;
   return vndFormatter.format(value);

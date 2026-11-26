@@ -10,6 +10,7 @@ import {
   adminCalendarRouter,
   adminRecurringRouter,
 } from "./modules/admin-bookings/adminBookings.routes";
+import { adminDashboardRouter } from "./modules/admin-dashboard/dashboard.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { bookingRouter } from "./modules/bookings/booking.routes";
 import {
@@ -80,6 +81,8 @@ app.use("/api/admin/sports", adminSportRouter);
 app.use("/api/admin/bookings", adminBookingRouter);
 app.use("/api/admin/recurring-bookings", adminRecurringRouter);
 app.use("/api/admin/calendar", adminCalendarRouter);
+// Trang tổng quan (admin-dashboard): 4 API chỉ đọc, router tự chặn ADMIN và no-store
+app.use("/api/admin/dashboard", adminDashboardRouter);
 // Nhân viên, khách hàng (people): 2 router, mỗi router tự chặn ADMIN và no-store; route ghi chặn
 // Quản lý demo và có bộ đếm ghi chung 30 / 15 phút / tài khoản. Không phải /api/staff (lịch nhân viên).
 app.use("/api/admin/staff", adminStaffRouter);

@@ -2,30 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  CalendarDays,
-  ClipboardList,
-  LayoutDashboard,
-  MapPin,
-  ReceiptText,
-  Tags,
-  UserCog,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { adminNavIcon } from "./nav-icons";
 import { ADMIN_NAV, isNavItemActive } from "./nav-items";
-
-const ICONS: Record<string, LucideIcon> = {
-  "/admin": LayoutDashboard,
-  "/admin/venues": MapPin,
-  "/admin/pricing": Tags,
-  "/admin/bookings": ReceiptText,
-  "/admin/calendar": CalendarDays,
-  "/admin/tasks": ClipboardList,
-  "/admin/staff": UserCog,
-  "/admin/customers": Users,
-};
 
 const itemClass =
   "flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors";
@@ -40,7 +19,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
     <nav aria-label="Menu quản trị">
       <ul className="flex flex-col gap-1">
         {ADMIN_NAV.map((item) => {
-          const Icon = ICONS[item.href] ?? LayoutDashboard;
+          const Icon = adminNavIcon(item.href);
           if (item.comingSoon) {
             return (
               <li key={item.href}>

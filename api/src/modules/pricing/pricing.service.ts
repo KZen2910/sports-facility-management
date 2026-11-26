@@ -2,14 +2,13 @@ import { Prisma } from "../../generated/prisma/client";
 import { AppError, courtNotFound, unprocessable } from "../../lib/errors";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
-import { diffMinutes, hhmmToMinutes, toVietnamParts } from "../../utils/time";
+import { diffMinutes, hhmmToMinutes, toVietnamParts, minutesToHhmm } from "../../utils/time";
 import { isBookable } from "../courts/court.policy";
 import {
   calcPriceDetail,
   findGaps,
   formatRange,
   isWithinHours,
-  minutesToHhmm,
   type PriceDetail,
   type Slot,
   toSlot,

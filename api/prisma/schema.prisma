@@ -188,6 +188,13 @@ model Booking {
   // Danh sách đơn của Quản lý (admin-bookings 2.3, TL-5): lọc ngày mọi cụm + ORDER BY start_at, id.
   // Huỷ / check-in không đổi start_at nên không chạm index này.
   @@index([startAt])
+  // Trang tổng quan admin (admin-dashboard design 3, TL-3): "Mới đặt hôm nay" quét theo created_at,
+  // "Đã huỷ hôm nay" quét theo cancelled_at. Cả hai index KHÔNG có cột đầu là khoá ngoại → không
+  // vi phạm bất biến ADR-0012 / ADR-0009 ở trên (InnoDB không dùng chúng cho khoá ngoại; UPDATE
+  // cancelled_at khi huỷ chỉ sửa thêm một mục index phụ, không xin khoá S courts / users). Không câu
+  // khoá nào (FOR UPDATE) quét theo hai cột này. Test: dashboard.query.int.test.ts (TC-102, TC-103).
+  @@index([createdAt])
+  @@index([cancelledAt])
   @@map("bookings")
 }
 

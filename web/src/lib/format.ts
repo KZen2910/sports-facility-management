@@ -20,6 +20,8 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+const INTEGER_STRING = /^-?\d+$/;
+
 /** Tiền từ API là chuỗi Decimal ("120000" hoặc "120000.00") hoặc số. */
 export type MoneyInput = number | string;
 
@@ -29,6 +31,11 @@ export type DateInput = Date | string | number;
 /** 120000 → "120.000 ₫" (khoảng trắng trước ₫ là khoảng trắng không ngắt dòng U+00A0). */
 export function formatVnd(amount: MoneyInput): string {
   if (typeof amount === "string" && amount.trim() === "") return EMPTY_VALUE;
+  // Chuỗi số nguyên (tổng doanh thu, admin-dashboard BR-04) định dạng qua BigInt: tổng vượt
+  // Number.MAX_SAFE_INTEGER vẫn đúng từng chữ số (Number("99999999999999999") làm tròn sai).
+  if (typeof amount === "string" && INTEGER_STRING.test(amount.trim())) {
+    return vndFormatter.format(BigInt(amount.trim()));
+  }
   const value = typeof amount === "string" ? Number(amount) : amount;
   if (!Number.isFinite(value)) return EMPTY_VALUE;
   return vndFormatter.format(value);
@@ -110,6 +117,16 @@ export function formatInteger(value: number): string {
   return Number.isFinite(value) ? integerFormatter.format(value) : "";
 }
 
+const hoursFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+
+/**
+ * Số phút → số giờ, tối đa 1 chữ số thập phân kiểu Việt Nam (bảng lấp đầy, admin-dashboard 4.5):
+ * 630 → "10,5", 840 → "14", 4116 → "68,6". Sai → "—".
+ */
+export function formatHours(minutes: number): string {
+  return Number.isFinite(minutes) ? hoursFormatter.format(minutes / 60) : EMPTY_VALUE;
+}
+
 const DATE_STRING = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
@@ -129,6 +146,27 @@ export function formatDayMonthString(date: string): string {
   if (!match) return EMPTY_VALUE;
   const [, , month, day] = match;
   return `${day}/${month}`;
+}
+
+/**
+ * Dải ngày "yyyy-MM-dd" (ngày Việt Nam) → "23/11 – 29/11"; vắt năm ghi đủ năm hai đầu:
+ * "28/12/2026 – 03/01/2027". Một đầu sai định dạng → "—".
+ */
+export function formatDateRangeString(from: string, to: string): string {
+  const start = DATE_STRING.exec(from);
+  const end = DATE_STRING.exec(to);
+  if (!start || !end) return EMPTY_VALUE;
+  return start[1] === end[1]
+    ? `${formatDayMonthString(from)} – ${formatDayMonthString(to)}`
+    : `${formatDateString(from)} – ${formatDateString(to)}`;
+}
+
+/** Ngày "yyyy-MM-dd" (ngày Việt Nam) → nhãn tháng "MM/yyyy": "2026-11-01" → "11/2026". Sai → "—". */
+export function formatMonthString(date: string): string {
+  const match = DATE_STRING.exec(date);
+  if (!match) return EMPTY_VALUE;
+  const [, year, month] = match;
+  return `${month}/${year}`;
 }
 
 // --- Đặt sân (design booking 4.2) -------------------------------------------------------------
