@@ -2,6 +2,7 @@ import { BookingStatus } from "../../generated/prisma/enums";
 import { unprocessable } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { type CancelActorInput, cancelRuleOf } from "../bookings/booking.cancel.service";
+import { notify } from "../notifications/notify";
 import { recurringNotFound } from "./recurring.mine.service";
 import { type RecurringView, recurringViewSelect, toRecurringView } from "./recurring.view";
 
@@ -35,12 +36,14 @@ const NOTHING_TO_CANCEL_MESSAGES: Record<CancelActorInput["kind"], string> = {
 const nothingToCancel = (actor: CancelActorInput) =>
   unprocessable("NOTHING_TO_CANCEL", NOTHING_TO_CANCEL_MESSAGES[actor.kind]);
 
-// Lõi: đọc buổi → lọc buổi còn huỷ được → một câu UPDATE theo khoá chính. Trả số buổi THỰC SỰ huỷ.
+// Lõi: đọc buổi → lọc buổi còn huỷ được → một câu UPDATE theo khoá chính. Trả số buổi THỰC SỰ huỷ
+// (`count`) và id ứng viên của câu UPDATE (`candidateIds`): email (bước 12, design email 2.3) đọc
+// lại đúng các dòng câu này đã đổi (cancelled_at = now, đúng người huỷ).
 const cancelSeries = async (
   recurringId: number,
   actor: CancelActorInput,
   now: Date,
-): Promise<number> => {
+): Promise<{ count: number; candidateIds: number[] }> => {
   const rule = cancelRuleOf(actor, now);
 
   // 1 – đọc thường; khách: chuỗi của người khác = không tồn tại → 404 (AC-03.3)
@@ -59,7 +62,7 @@ const cancelSeries = async (
   });
   // 3 – yêu cầu song song đã huỷ hết / buổi vừa qua mốc → không còn gì để huỷ
   if (count === 0) throw nothingToCancel(actor);
-  return count;
+  return { count, candidateIds };
 };
 
 type CancelRecurringResult = { view: RecurringView; cancelledCount: number };
@@ -75,7 +78,9 @@ export const cancelRecurring = async ({
   now?: Date;
 }): Promise<CancelRecurringResult> => {
   const { userId } = actor;
-  const cancelledCount = await cancelSeries(recurringId, actor, now);
+  const { count: cancelledCount, candidateIds } = await cancelSeries(recurringId, actor, now);
+  // 1 email tổng hợp (email BR-01 sự kiện 4): cancelSeries chỉ trả về khi count > 0
+  notify({ kind: "SERIES_CANCELLED_BY_CUSTOMER", recurringId, candidateIds, cancelledAt: now });
   const row = await prisma.recurringBooking.findFirst({
     where: { id: recurringId, userId },
     select: recurringViewSelect,
@@ -98,10 +103,18 @@ export const cancelRecurringAsAdmin = async ({
   reason: string;
   now?: Date;
 }): Promise<{ recurringId: number; cancelledCount: number }> => {
-  const cancelledCount = await cancelSeries(
+  const { count: cancelledCount, candidateIds } = await cancelSeries(
     recurringId,
     { kind: "ADMIN", userId: adminId, reason },
     now,
   );
+  // 1 email báo khách (email BR-01 sự kiện 6): sau câu UPDATE đã commit, chỉ khi count > 0
+  notify({
+    kind: "SERIES_CANCELLED_BY_ADMIN",
+    recurringId,
+    candidateIds,
+    cancelledAt: now,
+    adminId,
+  });
   return { recurringId, cancelledCount };
 };

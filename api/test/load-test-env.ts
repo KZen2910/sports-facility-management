@@ -20,6 +20,10 @@ export const loadTestEnv = (): void => {
   process.env["JWT_SECRET"] = fromFile?.["JWT_SECRET"] ?? TEST_JWT_SECRET;
   process.env["ALLOWED_ORIGINS"] = fromFile?.["ALLOWED_ORIGINS"] ?? "http://localhost:3000";
   process.env["TRUST_PROXY"] = "0";
+  // Email (design email 3.3): test luôn dùng transport giả trong bộ nhớ (không đọc SMTP_HOST). Cố
+  // định địa chỉ web và người gửi để link / header trong test không phụ thuộc api/.env của máy dev.
+  process.env["WEB_URL"] = "http://localhost:3000";
+  process.env["SMTP_FROM"] = "Sân thể thao <no-reply@sfm.local>";
 };
 
 // Chặn chạy nhầm vào database dev / thật: tên database phải kết thúc bằng "_test".

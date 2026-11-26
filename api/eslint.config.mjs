@@ -28,6 +28,11 @@ export default tseslint.config(
     files: ["src/server.ts", "prisma/seed.ts", "scripts/**/*.ts"],
     rules: { "no-console": "off" },
   },
+  // Log email (design email 3.4): sent / skipped là thông tin bình thường → console.info, có chủ đích
+  {
+    files: ["src/modules/notifications/log.ts"],
+    rules: { "no-console": ["warn", { allow: ["error", "warn", "info"] }] },
+  },
   // Tắt các quy tắc trùng với Prettier (để Prettier lo định dạng)
   prettier,
 );

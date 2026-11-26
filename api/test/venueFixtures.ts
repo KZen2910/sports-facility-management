@@ -3,7 +3,7 @@ import { Prisma } from "../src/generated/prisma/client";
 import { BookingStatus, Role } from "../src/generated/prisma/enums";
 import { prisma } from "../src/lib/prisma";
 import { signAccessToken } from "../src/modules/auth/auth.token";
-import { cleanupTestUsers, createUser } from "./db";
+import { cleanupTestUsers, createUser, drainNotifications } from "./db";
 
 // Dữ liệu cho test tích hợp của chức năng venues (cụm sân, sân con, môn, đặt sân).
 // Quy ước (test-cases.md): cụm slug "qa-...", môn tên "QA ...". Dọn bằng cleanupVenueData().
@@ -110,6 +110,7 @@ export const createBookingRow = (data: {
 export const cleanupVenueData = async () => {
   const qaVenue = { slug: { startsWith: "qa-" } };
   const qaSport = { name: { startsWith: "QA " } };
+  await drainNotifications(); // email TC-105: việc nền xong trước khi xoá đơn
   await prisma.booking.deleteMany({
     where: { OR: [{ court: { venue: qaVenue } }, { court: { sport: qaSport } }] },
   });

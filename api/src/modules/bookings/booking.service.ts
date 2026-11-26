@@ -8,6 +8,7 @@ import { withDeadlockRetry } from "../../lib/transaction";
 import { diffMinutes } from "../../utils/time";
 import { isBookable } from "../courts/court.policy";
 import type { PriceBreakdownItem } from "../pricing/pricing.calc";
+import { notify } from "../notifications/notify";
 import { quoteBookingPriceDetail } from "../pricing/pricing.service";
 import { findHoldingInRange } from "./booking.overlap";
 import { assertBookingWindow, assertWithinOpeningHours } from "./booking.rules";
@@ -205,7 +206,7 @@ export const createBooking = async (
   const { courtId, startAt, endAt, expectedPrice } = input;
   assertBookingWindow(startAt, endAt, now);
 
-  return withDeadlockRetry(
+  const view = await withDeadlockRetry(
     () =>
       prisma.$transaction(async (tx) => {
         // CÂU 1 – KHOÁ SÂN, PHẢI LÀ CÂU ĐẦU TIÊN của transaction (lockBookableCourt) → 5, 6, 7
@@ -285,6 +286,10 @@ export const createBooking = async (
       }, LOCKING_TX_OPTIONS),
     { label: "booking.create" },
   );
+  // Email xác nhận (email BR-01 sự kiện 1, ADR-0014): SAU commit – ngoài callback $transaction và
+  // sau withDeadlockRetry (deadlock thử lại không ra 2 email; 409 / 422 ném trước dòng này).
+  notify({ kind: "BOOKING_CONFIRMED", bookingId: view.id });
+  return view;
 };
 
 // --- GET /api/bookings/quote (design 2.4) -----------------------------------------------------

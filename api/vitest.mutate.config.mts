@@ -1,11 +1,26 @@
 import { defineConfig, mergeConfig } from "vitest/config";
 import base from "./vitest.config.mts";
-import { MUTATIONS, toLf } from "./scripts/mutations-tasks";
+import { type Mutation, toLf } from "./scripts/mutation.types";
+import { MUTATIONS as EMAIL_MUTATIONS } from "./scripts/mutations-email";
+import { MUTATIONS as TASK_MUTATIONS } from "./scripts/mutations-tasks";
 
-// Cấu hình chỉ dùng cho mutation test tasks (scripts/mutate-tasks.ts, TC-133): áp đột biến số
-// MUTATION vào mã nguồn TRONG BỘ NHỚ khi Vite transform – không sửa file trên đĩa. Mã nguồn có thể
-// là CRLF (Windows) còn đột biến viết bằng LF → chuẩn hoá cả hai (toLf) trước khi thay.
-const mutation = MUTATIONS[Number(process.env["MUTATION"]) - 1];
+// Cấu hình chỉ dùng cho mutation test:
+//   - scripts/mutate-tasks.ts (tasks TC-133) chạy với MUTATION_SET=tasks
+//   - scripts/mutate-email.ts (email TC-110) chạy với MUTATION_SET=email
+// Áp đột biến số MUTATION vào mã nguồn TRONG BỘ NHỚ khi Vite transform – không sửa file trên đĩa.
+// Mã nguồn có thể là CRLF (Windows) còn đột biến viết bằng LF → chuẩn hoá cả hai (toLf) trước khi
+// thay.
+const SETS: Record<string, Mutation[]> = { tasks: TASK_MUTATIONS, email: EMAIL_MUTATIONS };
+
+const setName = process.env["MUTATION_SET"] ?? "";
+const mutations = SETS[setName];
+// Sai tên bộ thì dừng ngay: chạy nhầm bộ đột biến khác mà vẫn báo "bị bắt" là kết quả sai
+if (!mutations) {
+  throw new Error(
+    `MUTATION_SET phải là một trong: ${Object.keys(SETS).join(", ")} (đang là "${setName}")`,
+  );
+}
+const mutation = mutations[Number(process.env["MUTATION"]) - 1];
 
 const normalize = (p: string) => p.replaceAll("\\", "/").split("?")[0] ?? "";
 
@@ -17,7 +32,7 @@ export default mergeConfig(
     test: { fsModuleCache: false },
     plugins: [
       {
-        name: "tasks-mutation",
+        name: "apply-mutation",
         enforce: "pre",
         transform(code: string, id: string) {
           if (!mutation) return null;

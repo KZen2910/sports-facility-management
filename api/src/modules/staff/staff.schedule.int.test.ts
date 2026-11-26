@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { BookingStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { toDbDate } from "../../utils/time";
-import { ensureTestDatabase } from "../../../test/db";
+import { drainNotifications, ensureTestDatabase } from "../../../test/db";
 import {
   ITEM_KEYS,
   N0,
@@ -40,6 +40,7 @@ beforeEach(() => {
 
 // Mỗi ca dựng đơn riêng; giữ đơn mặc định của X
 afterEach(async () => {
+  await drainNotifications(); // email TC-105: việc email nền xong trước khi xoá đơn
   await prisma.booking.deleteMany({
     where: { courtId: { in: courtIds }, id: { not: w.xBooking.id } },
   });

@@ -1,0 +1,90 @@
+import type { Prisma } from "../../../generated/prisma/client";
+
+// Dữ liệu đã nạp cho từng loại email (email.load.ts dựng, templates/render.ts dùng). Chỉ gồm thông
+// tin được phép đưa vào thư (BR-08): email + trạng thái tài khoản của khách chủ đơn, thông tin
+// đơn, tên + địa chỉ cụm, lý do huỷ (sự kiện 5–7). KHÔNG có họ tên khách (lời chào "Chào bạn," – M-2),
+// tên / id Quản lý, SĐT, userId.
+
+export type Money = Prisma.Decimal | string | number;
+
+export type Recipient = {
+  email: string;
+  // users.id chủ đơn: CHỈ làm khoá hạn mức theo tài khoản (recipientGuard), không đưa vào thư
+  userId: number;
+  // users.is_active lúc dựng thư: false → thư báo huỷ không có link "Xem đơn của tôi" [Q-QA-04]
+  isActive: boolean;
+};
+
+export type Place = {
+  venueName: string;
+  venueAddress: string;
+  courtName: string;
+  sportName: string;
+};
+
+export type BookingInfo = Place & {
+  id: number;
+  startAt: Date;
+  endAt: Date;
+  totalPrice: Money;
+};
+
+// Buổi của chuỗi: k = thứ tự theo startAt trong MỌI buổi của chuỗi, n = weeks
+export type SessionInfo = {
+  id: number;
+  startAt: Date;
+  endAt: Date;
+  totalPrice: Money;
+  k: number;
+  n: number;
+};
+
+export type SeriesInfo = Place & {
+  id: number;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  weeks: number;
+};
+
+export type SeriesPosition = { k: number; n: number };
+
+export type EmailData =
+  | { kind: "BOOKING_CONFIRMED"; recipient: Recipient; booking: BookingInfo; createdAt: Date }
+  | { kind: "SERIES_CONFIRMED"; recipient: Recipient; series: SeriesInfo; sessions: SessionInfo[] }
+  | {
+      kind: "BOOKING_CANCELLED_BY_CUSTOMER";
+      recipient: Recipient;
+      booking: BookingInfo;
+      cancelledAt: Date;
+      position: SeriesPosition | null;
+    }
+  | {
+      kind: "SERIES_CANCELLED_BY_CUSTOMER";
+      recipient: Recipient;
+      series: SeriesInfo;
+      sessions: SessionInfo[];
+      // Buổi còn dưới 24 giờ, vẫn giữ (AC-03.2)
+      kept: Array<{ startAt: Date; endAt: Date }>;
+      cancelledAt: Date;
+    }
+  | {
+      kind: "BOOKING_CANCELLED_BY_ADMIN";
+      recipient: Recipient;
+      booking: BookingInfo;
+      reason: string;
+      position: SeriesPosition | null;
+    }
+  | {
+      kind: "SERIES_CANCELLED_BY_ADMIN";
+      recipient: Recipient;
+      series: SeriesInfo;
+      sessions: SessionInfo[];
+      reason: string;
+    }
+  | {
+      kind: "CUSTOMER_BOOKINGS_CANCELLED";
+      recipient: Recipient;
+      bookings: BookingInfo[];
+      reason: string;
+    };

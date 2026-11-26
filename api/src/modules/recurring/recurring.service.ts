@@ -14,6 +14,7 @@ import {
   readBookableCourt,
   toBreakdownView,
 } from "../bookings/booking.service";
+import { notify } from "../notifications/notify";
 import { quoteBookingPriceDetail } from "../pricing/pricing.service";
 import {
   type Clash,
@@ -378,7 +379,7 @@ export const createRecurring = async (
     key: { ...seriesShape(startAt, endAt), courtId, weeks },
   };
 
-  return withDeadlockRetry(
+  const view = await withDeadlockRetry(
     () =>
       prisma.$transaction(async (tx) => {
         // CÂU 1 – KHOÁ SÂN, câu đầu tiên, y hệt đặt một lần (FOR UPDATE OF c FOR SHARE OF v, s).
@@ -404,4 +405,7 @@ export const createRecurring = async (
       }, LOCKING_TX_OPTIONS),
     { label: "booking.createRecurring" },
   );
+  // 1 email tổng hợp cho cả chuỗi (email BR-01 sự kiện 2, Q1): SAU commit, ngoài transaction
+  notify({ kind: "SERIES_CONFIRMED", recurringId: view.id });
+  return view;
 };

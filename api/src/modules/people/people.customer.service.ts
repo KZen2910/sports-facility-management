@@ -13,6 +13,7 @@ import {
   toAdminBookingItem,
 } from "../admin-bookings/adminBookings.view";
 import { cancelUpcomingOfCustomerAsAdmin } from "../bookings/booking.cancel.service";
+import { notify } from "../notifications/notify";
 import { customerNotFound } from "./people.errors";
 import {
   type CustomerListQuery,
@@ -261,10 +262,11 @@ export const setCustomerStatus = async (
     }
   } else {
     const reason = body.reason ?? "";
+    let candidateIds: number[] = [];
     try {
       // ADR-0012: users (X, câu ghi) → bookings theo khoá chính; KHÔNG khoá courts. Đặt sân của khách
       // đang giữ users → câu ghi chờ nó commit rồi huỷ luôn đơn vừa tạo (đọc sau khoá).
-      cancelledCount = await withDeadlockRetry(
+      ({ count: cancelledCount, candidateIds } = await withDeadlockRetry(
         () =>
           prisma.$transaction(async (tx) => {
             const changed = await setAccountStatus(tx, customerId, Role.CUSTOMER, false);
@@ -272,12 +274,23 @@ export const setCustomerStatus = async (
             return cancelUpcomingOfCustomerAsAdmin(tx, { customerId, adminId, reason, now });
           }, LOCKING_TX_OPTIONS),
         { label: "people.deactivateCustomer" },
-      );
+      ));
     } catch (err) {
       if (err instanceof StatusNotChanged) {
         await assertStatusChanged(customerId, Role.CUSTOMER, customerNotFound);
       }
       throw err;
+    }
+    // 1 email tổng hợp (email BR-01 sự kiện 7): SAU withDeadlockRetry (đã commit), chỉ khi có đơn
+    // thực sự bị huỷ; cancelledCount 0 hoặc không chọn huỷ → không email (BR-02)
+    if (cancelledCount > 0) {
+      notify({
+        kind: "CUSTOMER_BOOKINGS_CANCELLED",
+        customerId,
+        candidateIds,
+        cancelledAt: now,
+        adminId,
+      });
     }
   }
   return { customer: await loadCustomerItem(customerId, adminId, now), cancelledCount };
