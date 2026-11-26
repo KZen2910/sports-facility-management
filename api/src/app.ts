@@ -3,6 +3,9 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { env } from "./config/env";
+import { mountDocs } from "./docs/docs.routes";
+import { createHttpLogger } from "./lib/httpLogger";
+import { logger } from "./lib/logger";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler";
 import { globalLimiter } from "./middlewares/rateLimit";
 import {
@@ -36,6 +39,8 @@ app.disable("x-powered-by");
 // Số lớp proxy được tin để lấy IP thật của client (rate limit theo IP). Mặc định 0.
 app.set("trust proxy", env.TRUST_PROXY);
 app.use(helmet());
+// Log mỗi request (pino-http): không log body; cookie / authorization bị che (lib/logger.ts)
+app.use(createHttpLogger(logger));
 app.use(
   cors({
     origin: env.allowedOrigins, // chỉ các frontend của dự án được gọi API
@@ -55,6 +60,9 @@ app.use("/api", withStaffIpLimit(globalLimiter));
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
+
+// Tài liệu API (Swagger UI + openapi.json): chỉ khi env.apiDocsEnabled (mặc định tắt khi production)
+mountDocs(app, env.apiDocsEnabled);
 
 app.use("/api/auth", authRouter);
 app.use("/api/bookings", bookingRouter);
