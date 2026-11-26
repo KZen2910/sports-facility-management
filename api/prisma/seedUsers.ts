@@ -59,6 +59,29 @@ export const SEED_USERS: readonly SeedUser[] = [
     phone: "0900000003",
     isActive: false,
   },
+  // admin-dashboard (TL-9, Q-QA-01): 3 khách chủ đơn mẫu cho trang tổng quan /admin (tháng trước +
+  // tháng này). Không đưa vào bảng tài khoản thử của README.
+  {
+    email: "khach3@demo.local",
+    name: "Nguyễn Minh Anh",
+    role: Role.CUSTOMER,
+    phone: "0900000004",
+    isActive: true,
+  },
+  {
+    email: "khach4@demo.local",
+    name: "Trần Quốc Bảo",
+    role: Role.CUSTOMER,
+    phone: "0900000005",
+    isActive: true,
+  },
+  {
+    email: "khach5@demo.local",
+    name: "Lê Thị Cúc",
+    role: Role.CUSTOMER,
+    phone: "0900000006",
+    isActive: true,
+  },
 ];
 
 // Email seed không có trong danh sách cố định (so chữ thường). Rỗng = hợp lệ.

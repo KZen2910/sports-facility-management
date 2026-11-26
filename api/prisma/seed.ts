@@ -6,7 +6,7 @@ import { BookingStatus, CancelActor } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { SEED_ACCOUNT_EMAILS } from "../src/lib/seedAccounts";
-import { calcPriceFromRules, toSlot } from "../src/modules/pricing/pricing.calc";
+import { type PricedSlot, calcPriceFromRules, toSlot } from "../src/modules/pricing/pricing.calc";
 import { buildOccurrences, seriesShape } from "../src/modules/recurring/recurring.rules";
 import {
   addDaysToDateString,
@@ -33,6 +33,14 @@ import { seedPolicy } from "./seedPolicy";
 import { taskSeedRows } from "./seedTasks";
 import { SEED_USERS, unlistedSeedEmails } from "./seedUsers";
 import { assertFullCoverage, type PriceTable, priceRulesFor, withPriceGap } from "./seedPrices";
+import {
+  type DashboardSeedCourt,
+  dashboardSeedRange,
+  planDashboardBookings,
+  seedOfDate,
+  seededRng,
+  toCreateMany,
+} from "./seedDashboard";
 
 // Mật khẩu chung của tài khoản demo. CHỈ dùng cho dev / demo, không dùng ở môi trường thật.
 const DEMO_PASSWORD = "Demo@12345";
@@ -620,6 +628,67 @@ async function seedInactiveCustomerBookings(userId: number, courtIds: Record<str
   });
 }
 
+// Đơn mẫu cho trang tổng quan admin (admin-dashboard design 3.1, Q14, TL-9): ~1.000–1.500 đơn của
+// khach3–5 rải từ ngày 1 tháng trước tới hết tháng này trên các sân con đang hoạt động của cụm seed
+// đang hoạt động. Đơn cũ của 3 tài khoản này đã xoá ở đầu main (trước các seed đơn khác, để đơn mẫu
+// của customer / khach2 không bị đơn tổng quan lần trước chiếm giờ). Chạy SAU mọi seed đơn khác:
+// bỏ khung trùng với MỌI đơn có sẵn (kể cả đơn đã huỷ – ô "Trống" mẫu giữ nguyên).
+async function seedDashboardBookings(customerIds: number[], staffId: number, venueSlugs: string[]) {
+  const now = new Date();
+  const { from, to } = dashboardSeedRange(now);
+  const venues = await prisma.venue.findMany({
+    where: { slug: { in: venueSlugs }, isActive: true },
+    select: {
+      openTime: true,
+      closeTime: true,
+      courts: {
+        where: { isActive: true },
+        select: {
+          id: true,
+          priceRules: {
+            select: { dayOfWeek: true, startTime: true, endTime: true, pricePerHour: true },
+          },
+        },
+        orderBy: { id: "asc" },
+      },
+    },
+    orderBy: { id: "asc" },
+  });
+  const courts: DashboardSeedCourt[] = venues.flatMap((v) =>
+    v.courts.map((c) => {
+      const rulesByDay = new Map<number, PricedSlot[]>();
+      for (const r of c.priceRules) {
+        rulesByDay.set(r.dayOfWeek, [...(rulesByDay.get(r.dayOfWeek) ?? []), toSlot(r)]);
+      }
+      return { id: c.id, openTime: v.openTime, closeTime: v.closeTime, rulesByDay };
+    }),
+  );
+  const existing = await prisma.booking.findMany({
+    where: {
+      courtId: { in: courts.map((c) => c.id) },
+      startAt: {
+        gte: vietnamDayStartUtc(from),
+        lt: vietnamDayStartUtc(addDaysToDateString(to, 1)),
+      },
+    },
+    select: { courtId: true, startAt: true, endAt: true },
+  });
+  const rows = planDashboardBookings({
+    now,
+    courts,
+    customerIds,
+    existing,
+    rng: seededRng(seedOfDate(vietnamDateString(now))),
+  });
+  for (const b of rows)
+    assertSeedDuration(`tổng quan ${b.startAt.toISOString()}`, b.startAt, b.endAt);
+  const data = toCreateMany(rows, staffId);
+  for (let i = 0; i < data.length; i += 500) {
+    await prisma.booking.createMany({ data: data.slice(i, i + 500) });
+  }
+  console.log(`Đơn mẫu trang tổng quan (khach3–5): ${rows.length} đơn từ ${from} tới ${to}`);
+}
+
 async function main() {
   // Kiểm tra sau khi import (lib/prisma đã nạp .env) để đọc đúng NODE_ENV
   const policy = seedPolicy(process.env);
@@ -656,10 +725,21 @@ async function main() {
     throw new Error(`Thiếu trong SEED_ACCOUNT_EMAILS: ${missing.join(", ")}`);
   }
 
-  const [admin, staff, customer, khach2, staff2, khachNgung] = accounts;
-  if (!admin || !staff || !customer || !khach2 || !staff2 || !khachNgung) {
-    throw new Error("Không tạo được đủ 6 tài khoản demo");
+  const [admin, staff, customer, khach2, staff2, khachNgung, khach3, khach4, khach5] = accounts;
+  if (
+    !admin ||
+    !staff ||
+    !customer ||
+    !khach2 ||
+    !staff2 ||
+    !khachNgung ||
+    !khach3 ||
+    !khach4 ||
+    !khach5
+  ) {
+    throw new Error("Không tạo được đủ 9 tài khoản demo");
   }
+  const dashboardOwners = [khach3.id, khach4.id, khach5.id];
 
   // 1b. Công việc (tasks 6.1, Q-QA-09): xoá MỌI việc do tài khoản seed tạo (gồm việc người xem demo
   // tạo bằng admin@) TRƯỚC khi làm mới đơn mẫu – đơn mẫu không còn việc mẫu gắn nên làm mới được.
@@ -892,6 +972,10 @@ async function main() {
     create: { userId: staff2.id, venueId: staff2Venue.id },
   });
 
+  // 3b. Xoá đơn tổng quan cũ của khach3–5 TRƯỚC các seed đơn khác (admin-dashboard 3.1): đơn mẫu của
+  // customer / khach2 tạo lại theo giờ chạy không bị đơn tổng quan lần trước chiếm giờ
+  for (const id of dashboardOwners) await deleteStrayBookings(id);
+
   // 4. Đơn mẫu của customer@demo.local (làm mới mỗi lần seed), kèm 1 chuỗi định kỳ 4 tuần
   await seedCustomerBookings(customer.id, admin.id, courtIds);
   await seedCustomerRecurring(customer.id, courtIds);
@@ -906,6 +990,13 @@ async function main() {
   // 4d. staff2@ (nhân viên seed, không có đơn mẫu): xoá đơn / chuỗi lạ – người lạ đăng ký trước
   // email này khi còn là khách rồi đặt sân, seed đổi về STAFF nhưng đơn vẫn chiếm giờ (review L-4)
   await deleteStrayBookings(staff2.id);
+
+  // 4e. Đơn mẫu trang tổng quan của khach3–5 (sau mọi seed đơn khác, không trùng giờ)
+  await seedDashboardBookings(
+    dashboardOwners,
+    staff.id,
+    venues.map((v) => v.slug),
+  );
 
   // 5. Công việc mẫu trên bảng Kanban (tasks 6.1): 11 việc theo bảng design do admin@ tạo, giờ
   // theo lúc chạy seed.
@@ -955,6 +1046,9 @@ async function main() {
   console.log("  staff2@demo.local   – Nhân viên (chỉ Nhà thi đấu Bình Minh; thử gán / gỡ cụm)");
   console.log(
     "  khach-ngung@demo.local – Khách hàng ĐANG NGỪNG hoạt động (đăng nhập báo tài khoản bị ngừng)",
+  );
+  console.log(
+    "  khach3–5@demo.local – Chủ đơn mẫu cho trang tổng quan /admin (không dùng để đăng nhập thử)",
   );
 }
 
