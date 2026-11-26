@@ -26,6 +26,14 @@ export const dashboardKeys = {
   overdue: () => [...DASHBOARD_KEY, "overdue"] as const,
 };
 
+type OccupancyKey = ReturnType<typeof dashboardKeys.occupancy>;
+
+/**
+ * venueId trong key của dashboardKeys.occupancy. Đặt ngay cạnh dashboardKeys: đổi thứ tự phần tử
+ * của key thì kiểu tuple báo lỗi ở đây (và api.test.ts bắt), không âm thầm đọc sai chỉ số.
+ */
+export const occupancyKeyVenueId = (key: OccupancyKey): number | null => key[2];
+
 const venueSearch = (venueId: number | null, extra: Record<string, string> = {}): string => {
   const search = new URLSearchParams(extra);
   if (venueId !== null) search.set("venueId", String(venueId));
@@ -66,7 +74,9 @@ export function useDashboardOccupancy(venueId: number | null, range: DashboardRa
     // Đổi khoảng 7 ↔ 30 giữ biểu đồ cũ (mờ, aria-busy), không nháy skeleton (AC-03.2). Đổi cụm
     // thì không giữ: hiện skeleton để khỏi nhìn nhầm số của cụm trước.
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[2] === venueId ? previous : undefined,
+      previousQuery && occupancyKeyVenueId(previousQuery.queryKey) === venueId
+        ? previous
+        : undefined,
   });
 }
 
