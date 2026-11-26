@@ -153,7 +153,7 @@ const reference = async (now: Date, range: number, venueId?: number): Promise<Oc
   }
   const first = Math.floor(Math.min(...venues.map((v) => hhmmToMinutes(v.openTime))) / 60);
   const last = Math.ceil(Math.max(...venues.map((v) => hhmmToMinutes(v.closeTime))) / 60) - 1;
-  const rate = (b: number, c: number) => (c === 0 ? null : Math.round((Math.min(b, c) * 100) / c));
+  const rate = (b: number, c: number) => (c === 0 ? null : Math.round((b * 100) / c));
   const hoursOut: Hour[] = [];
   let tb = 0;
   let tc = 0;
@@ -164,10 +164,11 @@ const reference = async (now: Date, range: number, venueId?: number): Promise<Oc
       b += bookedPerMinute[m]!;
       c += capPerMinute[m]!;
     }
-    tb += Math.min(b, c);
+    const used = Math.min(b, c); // kẹp ≤ sức chứa (review admin-dashboard)
+    tb += used;
     tc += c;
     const label = `${String(h).padStart(2, "0")}:00`;
-    hoursOut.push({ hour: h, label, bookedMinutes: b, capacityMinutes: c, rate: rate(b, c) });
+    hoursOut.push({ hour: h, label, bookedMinutes: used, capacityMinutes: c, rate: rate(used, c) });
   }
   return {
     ...base,
@@ -302,7 +303,7 @@ describe("admin-dashboard TC-044: đơn huỷ, sân / cụm ngừng", () => {
 });
 
 describe("admin-dashboard TC-045: mỗi khung ≤ 100%", () => {
-  it("2 đơn trùng giờ mỗi ngày trên 1 sân: rate 100, total dùng min(booked, cap)", async () => {
+  it("2 đơn trùng giờ mỗi ngày trên 1 sân: bookedMinutes kẹp = cap, rate 100, total = Σ đã kẹp", async () => {
     const rows: Prisma.BookingCreateManyInput[] = [];
     for (let d = 0; d < 7; d++) {
       const date = addDaysToDateString("2026-11-20", d);
@@ -314,7 +315,7 @@ describe("admin-dashboard TC-045: mỗi khung ≤ 100%", () => {
     }
     await prisma.booking.createMany({ data: rows });
     const g = await oc({ venueId: G.id });
-    expect(hourOf(g, 18)).toMatchObject({ bookedMinutes: 840, capacityMinutes: 420, rate: 100 });
+    expect(hourOf(g, 18)).toMatchObject({ bookedMinutes: 420, capacityMinutes: 420, rate: 100 });
     expect(g.total.bookedMinutes).toBe(420);
     expect(g.total.rate).toBeLessThanOrEqual(100);
     for (const h of g.hours) expect(h.rate ?? 0).toBeLessThanOrEqual(100);

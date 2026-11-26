@@ -155,13 +155,8 @@ export const MUTATIONS: Mutation[] = [
     replace: [
       {
         file: f("calc.ts"),
-        from: "Math.round((Math.min(booked, capacity) * 100) / capacity)",
-        to: "Math.round((booked * 100) / capacity)",
-      },
-      {
-        file: f("calc.ts"),
-        from: "totalBooked += Math.min(used, cap);",
-        to: "totalBooked += used;",
+        from: "const used = Math.min(booked.get(hour) ?? 0, cap);",
+        to: "const used = booked.get(hour) ?? 0;",
       },
     ],
     tests: [...CALC, ...OCC],

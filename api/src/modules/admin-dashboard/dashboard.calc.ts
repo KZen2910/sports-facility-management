@@ -69,7 +69,7 @@ export const capacityByHour = (
 export type OccupancyHour = {
   hour: number;
   label: string; // "18:00"
-  bookedMinutes: number; // phút đã đặt (trong giờ mở cửa hiện tại), chưa kẹp
+  bookedMinutes: number; // phút đã đặt (trong giờ mở cửa hiện tại), đã kẹp ≤ capacityMinutes
   capacityMinutes: number;
   rate: number | null; // % số nguyên ≤ 100; null = "Đóng cửa" (không cụm nào mở – TL-6)
 };
@@ -81,12 +81,13 @@ export type OccupancyTotal = {
 };
 
 // Làm tròn nửa lên trên số nguyên phút (Q-QA-04): tử, mẫu đều ≥ 0 nên Math.round đúng nửa lên
-// (74,5 → 75; 0 < x < 0,5 → 0; 99,5 ≤ x < 100 → 100). Không có "dưới 1%".
+// (74,5 → 75; 0 < x < 0,5 → 0; 99,5 ≤ x < 100 → 100). Không có "dưới 1%". `booked` đã kẹp ≤ capacity.
 const percentOf = (booked: number, capacity: number): number | null =>
-  capacity === 0 ? null : Math.round((Math.min(booked, capacity) * 100) / capacity);
+  capacity === 0 ? null : Math.round((booked * 100) / capacity);
 
 // Ghép kết quả SQL (phút đã đặt theo khung) với trục và sức chứa. Khung SQL không trả → 0 phút.
-// Mỗi khung kẹp ≤ 100% (dữ liệu lỗi: hai đơn chồng nhau); tổng = Σ min(booked, cap) ÷ Σ cap.
+// Mỗi khung kẹp bookedMinutes ≤ capacityMinutes (dữ liệu lỗi: hai đơn chồng nhau) nên rate ≤ 100 và
+// tổng = Σ bookedMinutes ÷ Σ capacityMinutes khớp đúng các cột trả về (review admin-dashboard).
 export const buildOccupancy = (
   axis: readonly number[],
   capacity: ReadonlyMap<number, number>,
@@ -98,8 +99,8 @@ export const buildOccupancy = (
     .sort((a, b) => a - b)
     .map((hour) => {
       const cap = capacity.get(hour) ?? 0;
-      const used = booked.get(hour) ?? 0;
-      totalBooked += Math.min(used, cap);
+      const used = Math.min(booked.get(hour) ?? 0, cap);
+      totalBooked += used;
       totalCapacity += cap;
       return {
         hour,

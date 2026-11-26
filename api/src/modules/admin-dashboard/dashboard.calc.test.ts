@@ -99,21 +99,24 @@ describe("admin-dashboard TC-087: hourAxis, capacityByHour", () => {
 });
 
 describe("admin-dashboard TC-088, TC-045, TC-051: buildOccupancy", () => {
-  it("kẹp 100%, cap 0 → null, khung thiếu = 0, sắp tăng dần, đủ khung", () => {
+  it("kẹp bookedMinutes ≤ cap (100%), cap 0 → null, khung thiếu = 0, sắp tăng dần, đủ khung", () => {
     const axis = [8, 6, 7];
     const capacity = new Map([
       [6, 100],
       [7, 0],
       [8, 200],
     ]);
-    const booked = new Map([[6, 150]]);
+    const booked = new Map([
+      [6, 150],
+      [7, 30],
+    ]);
     const r = buildOccupancy(axis, capacity, booked);
     expect(r.hours).toEqual([
-      { hour: 6, label: "06:00", bookedMinutes: 150, capacityMinutes: 100, rate: 100 },
+      { hour: 6, label: "06:00", bookedMinutes: 100, capacityMinutes: 100, rate: 100 },
       { hour: 7, label: "07:00", bookedMinutes: 0, capacityMinutes: 0, rate: null },
       { hour: 8, label: "08:00", bookedMinutes: 0, capacityMinutes: 200, rate: 0 },
     ]);
-    // tổng dùng min(booked, cap): 100 / 300
+    // tổng = Σ bookedMinutes đã kẹp: 100 / 300 (khung 7 sức chứa 0 → 0 phút)
     expect(r.total).toEqual({ bookedMinutes: 100, capacityMinutes: 300, rate: 33 });
   });
 
