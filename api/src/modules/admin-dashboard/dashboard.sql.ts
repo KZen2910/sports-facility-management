@@ -5,7 +5,7 @@ import { prisma } from "../../lib/prisma";
 
 // Câu SQL tổng hợp của trang tổng quan (design admin-dashboard 2.3, 2.4, 2.5). CHỈ $queryRaw dạng
 // tagged template + Prisma.sql / Prisma.join / Prisma.empty: mọi giá trị là tham số bind. KHÔNG
-// Prisma.raw, KHÔNG $queryRawUnsafe (review kiểm, dashboard.query.int.test.ts quét tĩnh).
+// Prisma.raw, KHÔNG $queryRawUnsafe (dashboard.static.test.ts quét tĩnh).
 // Chỉ đọc: không transaction, không FOR UPDATE / FOR SHARE – SELECT thường của InnoDB không lấy khoá
 // dòng nên không chặn đặt sân, huỷ, check-in (design 2.8).
 // Mốc thời gian đã đổi sang UTC ở service (vnDateRange). Không CONVERT_TZ (bảng múi giờ MySQL có thể

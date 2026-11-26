@@ -180,19 +180,7 @@ describe("admin-dashboard TC-098: chỉ đọc, không khoá, không đổi gi�
     expect(joined).not.toMatch(/^\s*(INSERT|UPDATE|DELETE)\b/im);
     expect(joined).not.toMatch(/CONVERT_TZ|\bDATE\(/i);
   });
-
-  it("quét tĩnh mã nguồn module: không $queryRawUnsafe, $executeRawUnsafe, Prisma.raw(", () => {
-    const dir = __dirname;
-    const files = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
-    expect(files.length).toBeGreaterThanOrEqual(7);
-    for (const f of files) {
-      const code = readFileSync(path.join(dir, f), "utf8")
-        .split("\n")
-        .map((l) => l.replace(/\/\/.*$/, ""))
-        .join("\n");
-      expect(code, f).not.toMatch(/\$queryRawUnsafe|\$executeRawUnsafe|Prisma\.raw\s*\(/);
-    }
-  });
+  // Quét tĩnh $queryRawUnsafe / Prisma.raw: dashboard.static.test.ts (unit, review L-2)
 });
 
 describe("admin-dashboard TC-014, TC-044, TC-065, TC-025: phần log query", () => {
