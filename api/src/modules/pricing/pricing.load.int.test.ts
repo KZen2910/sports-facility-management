@@ -3,7 +3,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { Role } from "../../generated/prisma/enums";
 import { LOCK_WAIT_TIMEOUT_SECONDS, prisma } from "../../lib/prisma";
 import { getDeadlockRetryCount, resetDeadlockRetryCount } from "../../lib/transaction";
-import { minutesToHhmm } from "./pricing.calc";
+import { minutesToHhmm } from "../../utils/time";
 import { createUser, ensureTestDatabase } from "../../../test/db";
 import { at, copyCourts, postBooking } from "../../../test/pricingFixtures";
 import {

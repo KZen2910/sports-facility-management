@@ -42,6 +42,13 @@ export const hhmmToMinutes = (hhmm: string): number => {
   return Number(match[1]) * 60 + Number(match[2]);
 };
 
+// 1440 → "24:00", 1050 → "17:30". Nghịch đảo của hhmmToMinutes (cùng quy ước "24:00" – ADR-0004).
+export const minutesToHhmm = (minutes: number): string => {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+};
+
 export const diffMinutes = (start: Date, end: Date): number =>
   Math.round((end.getTime() - start.getTime()) / MINUTE_MS);
 
@@ -87,6 +94,16 @@ export const dayOfWeekOfDateString = (date: string): number => {
   const { y, m, d } = parseDateString(date);
   return utcMidnight(y, m, d).getUTCDay();
 };
+
+// [00:00 VN from, 00:00 VN (to + 1)) dạng UTC – khoảng ngày VN tính cả hai đầu (admin-bookings BR-03)
+export const vnDateRange = (from: string, to: string): { gte: Date; lt: Date } => ({
+  gte: vietnamDayStartUtc(from),
+  lt: vietnamDayStartUtc(addDaysToDateString(to, 1)),
+});
+
+// Thứ Hai VN của tuần chứa `date` (admin-bookings Q13): Thứ Hai → chính nó, Chủ Nhật → lùi 6 ngày
+export const weekStartOf = (date: string): string =>
+  addDaysToDateString(date, -((dayOfWeekOfDateString(date) + 6) % 7));
 
 // Cột kiểu DATE (ví dụ recurring_bookings.start_date) lưu NỬA ĐÊM UTC của ngày VN:
 // "2026-11-17" → 2026-11-17T00:00:00.000Z. KHÔNG dùng vietnamDayStartUtc (17:00 UTC hôm trước) –

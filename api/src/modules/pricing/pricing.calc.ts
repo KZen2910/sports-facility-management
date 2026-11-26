@@ -1,5 +1,5 @@
 import { Prisma } from "../../generated/prisma/client";
-import { hhmmToMinutes, overlaps } from "../../utils/time";
+import { hhmmToMinutes, minutesToHhmm, overlaps } from "../../utils/time";
 
 // Hàm thuần của bảng giá (design 2.2, ADR-0005): làm việc trên PHÚT TRONG NGÀY (0–1440),
 // không đụng DB, không đụng Date. Khoảng luôn hiểu là nửa mở [start, end).
@@ -13,13 +13,6 @@ export const toSlot = <T extends { startTime: string; endTime: string }>(rule: T
   start: hhmmToMinutes(rule.startTime),
   end: hhmmToMinutes(rule.endTime),
 });
-
-// 1440 → "24:00", 1050 → "17:30".
-export const minutesToHhmm = (minutes: number): string => {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-};
 
 // "06:00 – 17:00" để ghép câu lỗi tiếng Việt.
 export const formatRange = (start: number, end: number): string =>

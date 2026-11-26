@@ -5,10 +5,10 @@ import { demoAccountReadonly, venueNotFound } from "../../lib/errors";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
+import { minutesToHhmm } from "../../utils/time";
 import { bookingNotFound } from "../bookings/booking.errors";
 import { checkInBooking } from "../bookings/booking.checkin.service";
 import { SLOT_MINUTES } from "../browse/browse.calc";
-import { minutesToHhmm } from "../pricing/pricing.calc";
 import { type StaffActor, bookingScopeWhere, venueScopeWhere } from "./staff.scope";
 import {
   type StaffBookingItem,

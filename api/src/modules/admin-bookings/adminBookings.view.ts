@@ -5,9 +5,9 @@ import { escapeLike } from "../../lib/like";
 import { maskEmail, maskPhone } from "../../lib/maskContact";
 import {
   addDaysToDateString,
-  dayOfWeekOfDateString,
   diffMinutes,
   fromDbDate,
+  minutesToHhmm,
   sessionIndex,
   toDbDate,
   toVietnamParts,
@@ -15,7 +15,6 @@ import {
   vietnamDayStartUtc,
 } from "../../utils/time";
 import { adminCancelPolicy } from "../bookings/booking.cancel.rules";
-import { minutesToHhmm } from "../pricing/pricing.calc";
 
 // Hàm thuần của admin-bookings (design 2.2). Không đọc DB, không phụ thuộc TZ của máy chạy: mọi
 // phép tính ngày đi qua các hàm ngày VN của utils/time (chỉ Date.UTC / getUTC*).
@@ -24,12 +23,6 @@ const DAY_MS = 24 * 60 * 60_000;
 export const DEFAULT_SPAN_DAYS = 6; // thiếu một đầu → khoảng 7 ngày
 
 // ----- Ngày, tuần theo lịch VN -----
-
-// [00:00 VN from, 00:00 VN (to + 1)) dạng UTC – BR-03
-export const vnDateRange = (from: string, to: string): { gte: Date; lt: Date } => ({
-  gte: vietnamDayStartUtc(from),
-  lt: vietnamDayStartUtc(addDaysToDateString(to, 1)),
-});
 
 // Số ngày tính cả hai đầu: ("2026-11-23", "2027-02-22") → 92
 export const rangeDays = (from: string, to: string): number =>
@@ -46,10 +39,6 @@ export const resolveRange = (
   if (to !== undefined) return { from: addDaysToDateString(to, -DEFAULT_SPAN_DAYS), to };
   return { from: today, to: addDaysToDateString(today, DEFAULT_SPAN_DAYS) };
 };
-
-// Thứ Hai VN của tuần chứa `date` [Q13]: Thứ Hai → chính nó, Chủ Nhật → lùi 6 ngày
-export const weekStartOf = (date: string): string =>
-  addDaysToDateString(date, -((dayOfWeekOfDateString(date) + 6) % 7));
 
 // 7 ngày của tuần và khoảng [00:00 VN Thứ Hai, 00:00 VN Thứ Hai tuần sau) dạng UTC. VN không có giờ
 // mùa hè nên lt = gte + 7 × 24 giờ.

@@ -8,12 +8,12 @@ import {
   toVietnamParts,
   vietnamDateString,
   vietnamDayStartUtc,
+  minutesToHhmm,
 } from "../../utils/time";
 import { byCourtOrder } from "../../lib/courtOrder";
 import { type DemoViewer, NOT_DEMO, hidesContactOf } from "../../lib/demoViewer";
 import { maskPhone } from "../../lib/maskContact";
 import { checkInWindow } from "../bookings/booking.checkin.rules";
-import { minutesToHhmm } from "../pricing/pricing.calc";
 
 // Hàm thuần dựng dữ liệu lịch nhân viên (design staff-schedule 2.2, 2.3). Không đọc DB.
 

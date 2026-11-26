@@ -7,8 +7,8 @@ import {
   toVietnamParts,
   vietnamDateString,
   vietnamDayStartUtc,
+  minutesToHhmm,
 } from "../../utils/time";
-import { minutesToHhmm } from "../pricing/pricing.calc";
 
 // Hàm thuần của đặt định kỳ (design recurring-booking 2.2). Không đụng DB, không phụ thuộc TZ của
 // máy chạy: mọi phép tính ngày đi qua các hàm ngày VN của utils/time (chỉ Date.UTC / getUTC*).
@@ -48,7 +48,7 @@ type SeriesShape = {
 };
 
 // Hình dạng chuỗi lưu vào recurring_bookings – suy ra từ buổi đầu, không nhận từ request [Q16].
-// Cùng cách viết "24:00" với bảng giá (minutesToHhmm của pricing.calc).
+// Cùng cách viết "24:00" với bảng giá (minutesToHhmm của utils/time).
 export const seriesShape = (startAt: Date, endAt: Date): SeriesShape => {
   const { dayOfWeek, minuteOfDay } = toVietnamParts(startAt);
   return {

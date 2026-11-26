@@ -1,9 +1,8 @@
-import { addDaysToDateString } from "../../utils/time";
-import { vnDateRange, weekStartOf } from "../admin-bookings/adminBookings.view";
+import { addDaysToDateString, vnDateRange, weekStartOf } from "../../utils/time";
 
 // Hàm ngày thuần của trang tổng quan (design admin-dashboard 2.2). Không đọc DB, không phụ thuộc TZ
 // của máy chạy: ngày là chuỗi "yyyy-MM-dd" theo lịch VN, mọi phép tính qua Date.UTC / getUTC*
-// (utils/time). weekStartOf / vnDateRange dùng lại của admin-bookings (hàm thuần, không chuyển file).
+// (utils/time). weekStartOf / vnDateRange dùng chung với admin-bookings (utils/time).
 
 export type PeriodKey = "today" | "week" | "month";
 

@@ -1,6 +1,5 @@
 import { Prisma } from "../../generated/prisma/client";
-import { hhmmToMinutes } from "../../utils/time";
-import { minutesToHhmm } from "../pricing/pricing.calc";
+import { hhmmToMinutes, minutesToHhmm } from "../../utils/time";
 
 // Hàm tính thuần của trang tổng quan (design admin-dashboard 2.2, 2.3, 2.5). Không đọc DB.
 // Tiền luôn là Prisma.Decimal (BR-04), không bao giờ đổi sang number.
