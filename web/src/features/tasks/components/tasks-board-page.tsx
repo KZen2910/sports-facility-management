@@ -173,7 +173,7 @@ export function TasksBoardPage() {
   const boardTitle = taskId !== null && board ? findTask(board.columns, taskId)?.title : undefined;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1280px] min-w-0 flex-1 flex-col gap-4 px-4 py-6 lg:px-8 lg:py-6">
+    <div className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-6 lg:px-8 lg:py-6">
       <BoardToolbar
         filters={filters}
         venues={venues}

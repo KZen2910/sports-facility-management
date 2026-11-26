@@ -114,7 +114,7 @@ export function StaffSchedulePage() {
   })();
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-6 lg:py-8">
+    <div className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col gap-4 px-4 py-6 lg:px-8 lg:py-8">
       {heading}
       {body}
       {slug && schedule && (
