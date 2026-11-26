@@ -11,7 +11,7 @@ Trạng thái: **sẵn sàng deploy** (bước 14). Cấu hình trong repo đã 
 | Email thật trên bản demo | **Không bật** | Để trống `SMTP_HOST` → email tự tắt (log 1 dòng "Email đang tắt"). Không cần tài khoản SMTP |
 | Theo dõi lỗi | Sentry (gói miễn phí) | 2 project: Node.js cho API, Next.js cho web. Không có DSN thì Sentry tự tắt |
 | Làm mới dữ liệu demo | **Service Cron trên Railway, mỗi giờ** | Chạy seed bản biên dịch `node dist/seed/prisma/seed.js` (mục 5) |
-| Tài liệu API trên demo | Đề xuất **bật** (`API_DOCS_ENABLED=true`) | Chờ chủ dự án xác nhận; tắt thì để trống biến |
+| Tài liệu API trên demo | **Bật** (`API_DOCS_ENABLED=true`) | Chủ dự án chốt 2026-11-26: Swagger UI ở `/api/docs` cho nhà tuyển dụng xem; không chứa secret |
 
 ## Nguyên tắc
 
@@ -96,7 +96,7 @@ Hệ quả:
 | `TRUST_PROXY` | `1` | Có | Một lớp proxy Railway (lý do ở mục 1). Production thiếu là API không chạy |
 | `ALLOWED_ORIGINS` | `https://datsan-demo.vercel.app` | Nên có | Origin web, nhiều giá trị tách dấu phẩy, không có `/` cuối |
 | `DEMO_READONLY_EMAILS` | `admin@demo.local,staff@demo.local,staff2@demo.local,customer@demo.local,khach2@demo.local` | Có (bản demo) | Các tài khoản thử đăng nhập được (mục 7) |
-| `API_DOCS_ENABLED` | `true` | Tuỳ chọn | `true` = Swagger UI ở `/api/docs` trên production (đề xuất cho portfolio). Để trống = tắt khi production |
+| `API_DOCS_ENABLED` | `true` | Đặt `true` (đã chốt) | `true` = Swagger UI ở `/api/docs` trên production. Để trống = tắt khi production |
 | `LOG_LEVEL` | `info` | Tuỳ chọn | Mặc định `info` |
 | `SENTRY_DSN` | `https://<key>@o<org>.ingest.sentry.io/<id>` | Tuỳ chọn | Coi như secret; để trống = tắt Sentry (mục 8) |
 | `SENTRY_ENVIRONMENT` | `demo` | Tuỳ chọn | Mặc định = `NODE_ENV` |
