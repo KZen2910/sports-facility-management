@@ -449,14 +449,14 @@ Chi tiết từng component trong [ui-design.md](ui-design.md); frontend làm th
 - [x] **BE-9** Seed `seedDashboard.ts` + `seedDashboard.test.ts` + 3 tài khoản khách seed `khach3`…`khach5@demo.local`: thêm vào `SEED_USERS` **và** `SEED_ACCOUNT_EMAILS` (`seedUsers.test.ts` kiểm hai danh sách khớp); sửa `docs/api/README.md` câu "Tài khoản seed = 6 email" → 9 email + dòng ghi chú khach3–5 `[Q-QA-01]`.
 
 ### Frontend (8 task)
-- [ ] **FE-1** `features/admin-dashboard/types.ts`, `search-params.ts` (+ test đọc mềm `venueId` / `range`), `format.ts` (`compareText`, `periodCaption` + test: tăng / giảm / dưới 1% / không đổi / kỳ trước 0).
-- [ ] **FE-2** `api.ts`: 4 hook TanStack Query + key `["admin-dashboard", …]`, hook "Làm mới", xử lý 404 cụm (toast + bỏ `venueId`) + test.
-- [ ] **FE-3** `AdminDashboardPage` + `dashboard-header.tsx` (h1, Cập nhật lúc, Làm mới, ô cụm sắp đang hoạt động / ngừng), `app/admin/page.tsx` thay `ComingSoon` (Suspense + skeleton), trạng thái "Chưa có cụm sân".
-- [ ] **FE-4** `revenue-cards.tsx` (4 trạng thái, ghi chú "Tạm tính").
-- [ ] **FE-5** `today-stats.tsx` + `upcoming-list.tsx` (link `bookingId`, "Xem tất cả").
-- [ ] **FE-6** `occupancy-chart.tsx` + `occupancy-table.tsx` + ô khoảng: một DOM hai hướng, nhãn %, "Vắng", "Đóng cửa", bảng thay thế, rỗng / không sân / tải / lỗi; test Testing Library (đọc được "18:00 75%", nút "Xem dạng bảng" `aria-expanded`, không có cột nào > 100%).
-- [ ] **FE-7** `overdue-card.tsx` + `quick-links.tsx` (từ `ADMIN_NAV`, ≥ 44 px).
-- [ ] **FE-8** Test trang: một khối 500 các khối khác vẫn hiện; đổi cụm cập nhật URL và 3 khối (không gọi lại việc quá hạn); đổi khoảng chỉ gọi lại lấp đầy; "Làm mới" khoá khi đang tải; 375 px không cuộn ngang (kiểm class); `npm run lint`, `typecheck`, `test`, `build`.
+- [x] **FE-1** `features/admin-dashboard/types.ts`, `search-params.ts` (+ test đọc mềm `venueId` / `range`), `format.ts` (`compareText`, `periodCaption` + test: tăng / giảm / dưới 1% / không đổi / kỳ trước 0).
+- [x] **FE-2** `api.ts`: 4 hook TanStack Query + key `["admin-dashboard", …]`, hook "Làm mới", xử lý 404 cụm (toast + bỏ `venueId`) + test.
+- [x] **FE-3** `AdminDashboardPage` + `dashboard-header.tsx` (h1, Cập nhật lúc, Làm mới, ô cụm sắp đang hoạt động / ngừng), `app/admin/page.tsx` thay `ComingSoon` (Suspense + skeleton), trạng thái "Chưa có cụm sân".
+- [x] **FE-4** `revenue-cards.tsx` (4 trạng thái, ghi chú "Tạm tính").
+- [x] **FE-5** `today-stats.tsx` + `upcoming-list.tsx` (link `bookingId`, "Xem tất cả").
+- [x] **FE-6** `occupancy-chart.tsx` + `occupancy-table.tsx` + ô khoảng: một DOM hai hướng, nhãn %, "Vắng", "Đóng cửa", bảng thay thế, rỗng / không sân / tải / lỗi; test Testing Library (đọc được "18:00 75%", nút "Xem dạng bảng" `aria-expanded`, không có cột nào > 100%).
+- [x] **FE-7** `overdue-card.tsx` + `quick-links.tsx` (từ `ADMIN_NAV`, ≥ 44 px).
+- [x] **FE-8** Test trang: một khối 500 các khối khác vẫn hiện; đổi cụm cập nhật URL và 3 khối (không gọi lại việc quá hạn); đổi khoảng chỉ gọi lại lấp đầy; "Làm mới" khoá khi đang tải; 375 px không cuộn ngang (kiểm class); `npm run lint`, `typecheck`, `test`, `build`.
 
 ## 7. Quyết định kiến trúc
 
@@ -559,3 +559,24 @@ EXPLAIN (bảng `bookings`): RV mọi cụm `ALL` (D-5); RV `venueId` `range boo
 | (28) validate đặt trước requireRole | Bị bắt | 2 test đỏ | dashboard.authz.int.test.ts |
 | (29) 404 cụm không tồn tại đổi thành 200 rỗng | Bị bắt | 3 test đỏ | dashboard.authz.int.test.ts |
 | (30) range mặc định 30 | Bị bắt | 8 test đỏ | dashboard.schema.test.ts, dashboard.occupancy.int.test.ts |
+
+## 11. Ghi chú hiện thực Frontend (2026-11-26)
+
+Frontend làm xong FE-1..FE-8 (`web/src/features/admin-dashboard/`, `web/src/app/admin/page.tsx`). Không thêm thư viện biểu đồ (TL-4). Các chỗ khác hoặc chi tiết hơn so với mục 4 và Figma:
+
+| # | Chỗ | Thiết kế / Figma | Hiện thực | Lý do |
+| --- | --- | --- | --- | --- |
+| F-1 | Toast "Không tìm thấy cụm sân, đang hiện tất cả" (4.5) | Mobile đáy màn hình, máy tính góc dưới phải | Dùng `Toaster` chung của web (`top-center`, `layout.tsx`) | Đổi vị trí chung ảnh hưởng mọi trang; sonner không đặt vị trí riêng cho từng toast. Chờ chủ dự án chọn có đổi vị trí chung không |
+| F-2 | Nhãn giờ cột dọc (≥ 1024px) | "18:00" dưới mỗi cột | Hiện "18", phần ":00" `sr-only` (trình đọc màn hình vẫn đọc "18:00"); từ 1536px hiện đủ "18:00"; chữ % cột dọc 11px | Trang `/admin` có menu quản trị bên trái (Figma không vẽ menu): ở 1280px thẻ lấp đầy chỉ ~645px, seed có 19 khung (05:00–23:00) → "18:00" chồng lên nhau. Thanh ngang (< 1024px) và bảng thay thế vẫn "18:00" |
+| F-3 | Màu chữ nhãn ô số "Hôm nay" và đầu bảng thay thế | `muted-foreground` #737373 trên nền `muted` | `text-neutral-600` (#525252) | axe `color-contrast`: #737373 trên #F5F5F5 chỉ ~4.3:1 (< 4.5:1) |
+| F-4 | Bố cục máy tính | 1280 không menu: lấp đầy 800 / cột phải 400 | Lưới 3 cột trong vùng nội dung (cạnh menu): 2/3 | 1/3 | Cùng tỷ lệ 2:1; vì hẹp hơn nên vài nhãn ("Đơn chơi hôm nay", "Đơn đặt sân") xuống 2 dòng |
+| F-5 | Thẻ Việc quá hạn "không có việc" | ui-design: cả thẻ là link | Có việc → cả thẻ là link `/admin/tasks?due=overdue`; 0 việc → thẻ thường (không link) | Link tới bộ lọc rỗng không có ích |
+| F-6 | Ô chọn cụm, ô Khoảng | shadcn `Select` | Radix `Select` (shadcn) – axe báo `aria-hidden-focus` khi listbox ĐANG MỞ | Do Radix ẩn phần còn lại của trang bằng `aria-hidden` khi mở (focus bị giữ trong listbox); trang `/admin/pricing` có sẵn cũng báo y hệt – không phải lỗi mới của trang này |
+| F-7 | Tiêu đề khối sắp diễn ra | "Sắp diễn ra" | "Sắp diễn ra hôm nay" | Theo Figma |
+| F-8 | `formatVnd` (lib/format.ts) | `Number(amount)` | Chuỗi số nguyên định dạng qua `BigInt` | TC-127: tổng vượt `Number.MAX_SAFE_INTEGER` phải đúng từng chữ số. Thêm `formatHours` (phút → giờ "10,5") |
+| F-9 | Token theme | `--chart-1`, `--chart-4` | Thêm `--chart-4-foreground` (#92400E, chữ % / "Vắng") | Không viết mã màu trong component |
+
+**Đối chiếu Figma:** đọc 3 frame theo yêu cầu tiết kiệm lượt (gói Starter): `tong-quan/desktop` (`get_design_context`), `tong-quan/mobile` và `Thành phần (admin-dashboard)` (`get_screenshot`). Không hết lượt. 6 frame còn lại (loc-cum-bang/desktop, dang-tai ×2, loi-rong/desktop, rong-loi/mobile, chua-co-cum/mobile) **chưa đối chiếu trực tiếp**, dựng theo ui-design.md (chữ, trạng thái, vị trí đã ghi đủ ở đó). Icon dùng `lucide-react` (cùng bộ icon Figma), không tải tài sản từ Figma.
+
+**Thử trình duyệt** (playwright-core + axe-core, `next start` + API riêng, seed demo, 375 × 812 và 1280 × 800): 53/55 kiểm tra đạt; 2 "không đạt" là F-6 (listbox đang mở). axe WCAG 2.1 AA 0 lỗi critical / serious ở: đang tải, có dữ liệu, bảng mở, lỗi một khối, chưa có cụm sân (cả hai khổ). Không cuộn ngang ở 375 (kể cả bảng mở); mọi link / nút trong `main` ≥ 44px; đúng một `h1`; thứ tự 375 doanh thu → việc quá hạn → hôm nay → sắp diễn ra → lấp đầy → truy cập nhanh; 1280 đúng 3 hàng; đổi khoảng chỉ gọi lấp đầy, đổi cụm không gọi việc quá hạn; 404 → toast + URL `/admin`; tham số sai bị bỏ; staff / customer thấy "Không có quyền"; chưa đăng nhập → `/login?next=/admin?venueId=2&range=30`.
+
