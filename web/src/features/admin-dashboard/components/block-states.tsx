@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { CircleAlert, Inbox, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TOUCH_TARGET } from "@/lib/touch";
-import { cn } from "@/lib/utils";
 import { BLOCK_ERROR_DESCRIPTION } from "../errors";
 
 // Khung thẻ và trạng thái lỗi / rỗng dùng chung cho các khối của trang tổng quan (ui-design
@@ -14,7 +13,6 @@ export function DashboardCard({
   title,
   subtitle,
   action,
-  className,
   busy,
   children,
 }: {
@@ -22,7 +20,6 @@ export function DashboardCard({
   title: string;
   subtitle?: ReactNode;
   action?: ReactNode;
-  className?: string;
   /** Đang tải dữ liệu mới nhưng còn giữ dữ liệu cũ: mờ + aria-busy (không nháy skeleton). */
   busy?: boolean;
   children: ReactNode;
@@ -32,10 +29,7 @@ export function DashboardCard({
     <section
       aria-labelledby={headingId}
       aria-busy={busy || undefined}
-      className={cn(
-        "flex min-w-0 flex-col gap-4 rounded-xl border bg-background p-4 lg:p-6",
-        className,
-      )}
+      className="flex min-w-0 flex-col gap-4 rounded-xl border bg-background p-4 lg:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
