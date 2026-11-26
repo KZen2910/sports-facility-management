@@ -199,7 +199,7 @@ ORDER BY hours.h
 
   - Đơn `18:30 – 19:30` → 30 phút vào `18`, 30 phút vào `19`; phần ngoài giờ mở cửa bị cắt (`ce ≤ cs` → không khớp điều kiện JOIN).
   - `[from, to) = vnDateRange(today − (range − 1), today)`, gồm đơn đã đặt cho phần còn lại của hôm nay `[Q4]`.
-  5. `buildOccupancy` kẹp mỗi khung ≤ 100% (phòng dữ liệu lỗi; về lý thuyết không vượt vì cả tử và mẫu cùng tính trên sân đang hoạt động, giờ mở cửa hiện tại, đơn không chồng nhau).
+  5. `buildOccupancy` kẹp mỗi khung ≤ 100% – từ 2026-11-26 (sửa theo review, mục 10.3) kẹp luôn `bookedMinutes ≤ capacityMinutes` của khung (phòng dữ liệu lỗi; về lý thuyết không vượt vì cả tử và mẫu cùng tính trên sân đang hoạt động, giờ mở cửa hiện tại, đơn không chồng nhau).
 - **200:**
 
 ```json
@@ -525,7 +525,7 @@ Backend làm xong BE-1..BE-9. Các chỗ khác hoặc chi tiết hơn so với m
 
 EXPLAIN (bảng `bookings`): RV mọi cụm `ALL` (D-5); RV `venueId` `range bookings_court_id_start_at_end_at_status_idx`; TD: `playing` / `checked_in` `range bookings_start_at_idx` (có `venueId`: `range (court_id, start_at, …)`), `created` `range bookings_created_at_idx`, `cancelled` `range bookings_cancelled_at_idx`, upcoming `range bookings_start_at_idx`; OC `range` / `ref` trên `bookings_court_id_start_at_end_at_status_idx`, `hours` CTE ≤ 24 dòng.
 
-### 10.2 Mutation test (TC-110) – `cd api && npx tsx scripts/mutate-dashboard.ts` (MUTATION_SET=dashboard), 2026-11-26: **30 / 30 bị bắt**
+### 10.2 Mutation test (TC-110) – `cd api && npx tsx scripts/mutate-dashboard.ts` (MUTATION_SET=dashboard), 2026-11-26: **30 / 30 bị bắt** (chạy lại sau sửa theo review 10.3: vẫn 30 / 30, số test đỏ từng đột biến không đổi; (14) nay thay `const used = Math.min(booked.get(hour) ?? 0, cap);`)
 
 | Đột biến | Kết quả | Số test đỏ | File test bắt |
 | --- | --- | --- | --- |
@@ -559,6 +559,22 @@ EXPLAIN (bảng `bookings`): RV mọi cụm `ALL` (D-5); RV `venueId` `range boo
 | (28) validate đặt trước requireRole | Bị bắt | 2 test đỏ | dashboard.authz.int.test.ts |
 | (29) 404 cụm không tồn tại đổi thành 200 rỗng | Bị bắt | 3 test đỏ | dashboard.authz.int.test.ts |
 | (30) range mặc định 30 | Bị bắt | 8 test đỏ | dashboard.schema.test.ts, dashboard.occupancy.int.test.ts |
+
+### 10.3 Sửa theo review (2026-11-26)
+
+Theo "Quyết định sau review" trong `progress.md` (chủ dự án đồng ý). Không đổi đường dẫn, quyền, mã lỗi.
+
+| # | Chỗ | Sửa | Shape response |
+| --- | --- | --- | --- |
+| M-1 | Seed `khach3/4/5@demo.local` | `SeedUser.demoLogin: false` → mỗi lần seed mật khẩu ngẫu nhiên mới (`seedPasswordOf`: 32 byte `crypto.randomBytes`, base64url, hash bcrypt 10, không in ra), vẫn ghi đè và tăng `token_version`. `DEMO_PASSWORD` chuyển sang `prisma/seedUsers.ts` (một nguồn). Test `prisma/seedUsers.test.ts`: chỉ khach3–5 `demoLogin: false`, `bcrypt.compare("Demo@12345", …)` sai với 3 tài khoản này (đúng với `customer@`), 20 lần sinh khác nhau, `seed.ts` hash theo `seedPasswordOf` và không log nó. README `docs/api/README.md` ghi khach3–5 không đăng nhập được | Không đổi |
+| L-1 | Checklist deploy `docs/features/auth/design.md` 2.12 | Chạy `npm run db:seed` ngay sau khi deploy branch này; trước đó kiểm DB production đã có `khach3/4/5@demo.local` do người lạ đăng ký chưa | – |
+| L-2 | Quét tĩnh TC-098 | Chuyển từ `dashboard.query.int.test.ts` sang unit `dashboard.static.test.ts` (không cần DB). Bắt thêm `Prisma?.raw`, `Prisma["raw"]` / `` Prisma[`raw`] ``, tham chiếu `Prisma.raw` không gọi, `import { raw }` / `{ raw as … }`, `const { raw } = Prisma`, `sql-template-tag`; bỏ chú thích dòng và khối; có test tự kiểm bộ quét (mẫu cấm phải bị bắt, chú thích / `$queryRaw` tagged template / `rawDecimal` không bị bắt) | – |
+| Nên sửa 2 | `getRevenue` | Bỏ bảng `columns` (tuple `unknown`). `RevenueRow = Record<RevenueColumn, unknown>` với ``RevenueColumn = `${"" \| "prev_"}${PeriodKey}_${"amount" \| "count"}` `` (`dashboard.sql.ts`); `toPeriodItem(p, row)` đọc `` row[`${p.key}_amount`] `` / `` row[`prev_${p.key}_amount`] `` – sai tên cột là lỗi biên dịch | Không đổi |
+| Nên sửa 3 | `api/src/lib/vnFormat.ts` `formatVnd` | Chuỗi số nguyên (kể cả `Prisma.Decimal` số nguyên) định dạng qua `BigInt` như `web/src/lib/format.ts`: `"99999999999999999"` đúng từng chữ số, `"-0"` → `0 ₫`. Test `vnFormat.test.ts` + 5 ca mới trong `web/src/lib/format.parity.test.ts` (`"-50000"`, `"-0"`, `" 120000 "`, 17 và 21 chữ số) | – (chỉ email) |
+| Gợi ý | Hàm thời gian | `vnDateRange`, `weekStartOf` (từ `admin-bookings/adminBookings.view`) và `minutesToHhmm` (từ `pricing/pricing.calc`) chuyển về `src/utils/time.ts`; mọi module đổi import (không re-export), không đổi hành vi. `revenuePeriods` trả tuple `RevenuePeriods` 3 kỳ nên bỏ câu chặn `if (!today …)` | Không đổi |
+| Gợi ý | `buildOccupancy` | Kẹp `bookedMinutes` từng khung ≤ `capacityMinutes` (trước: trả số chưa kẹp, chỉ `rate` và `total` dùng `min`). Nay `total.bookedMinutes = Σ hours[].bookedMinutes`, `percentOf` không cần `min` nữa | **Đổi giá trị** (khoá không đổi): `hours[].bookedMinutes` không còn > `capacityMinutes` (chỉ xảy ra khi dữ liệu lỗi có đơn chồng giờ). `rate`, `total` không đổi. Web hiện số giờ đã đặt theo khung (`occupancy-table.tsx`) – nay không bao giờ vượt sức chứa; không phải sửa web |
+
+Mutation (14) đổi đoạn thay cho khớp mã mới (`const used = Math.min(booked.get(hour) ?? 0, cap);` → bỏ `Math.min`). Chạy lại `npx tsx scripts/mutate-dashboard.ts` sau mọi sửa: **30 / 30 bị bắt**, số test đỏ giống bảng 10.2. Kiểm: `npm run lint`, `npm run typecheck`, `npm test` (164 file, 3.047 test) pass; parity web `format.parity.test.ts` 89 pass.
 
 ## 11. Ghi chú hiện thực Frontend (2026-11-26)
 
