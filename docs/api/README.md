@@ -200,6 +200,26 @@ Production **có** `SMTP_HOST` thì bắt buộc tự khai báo `SMTP_PORT`, `SM
 
 **Giới hạn đã chấp nhận (ADR-0014):** thư gửi ngay trong tiến trình API (không có bảng outbox) – API khởi động lại / deploy lúc còn thư chờ thử lại thì **mất thư đó**; quá 10 giây chưa gửi xong thì **không thử lại** (tối đa 1 lần – có thể mất thư, không gửi trùng). Hạn mức **20 thư / người nhận / 24 giờ** (khoá đếm chuẩn hoá theo hộp thư: bỏ `+tag`; Gmail / Googlemail bỏ thêm dấu chấm – thư vẫn gửi tới đúng địa chỉ gốc), **10 thư / tài khoản / 24 giờ**, **`EMAIL_DAILY_LIMIT` (mặc định 200) thư / 24 giờ cho cả hệ thống** (chạm thì log `warn` "global_limit reached" tối đa 1 lần / giờ); thư do Quản lý gây ra (huỷ hộ, ngừng khách kèm huỷ) không bị chặn và không bị tính và hàng đợi **tối đa 500 việc** đếm trong bộ nhớ (đặt lại khi khởi động lại). Thư chào "Chào bạn," – không chèn họ tên khách (người lạ đăng ký bằng email người khác không đưa được chữ tuỳ ý vào thư). Rủi ro còn lại: kẻ xấu có thể tiêu hết hạn mức để khách thật không nhận thư do chính khách đặt / huỷ (đơn vẫn thành công, xem ở "Đơn của tôi"); triệt để cần xác minh email khi đăng ký (bản 2). Trên bản demo production, **tài khoản `@demo.local` không nhận email** (log `skipped reason=demo_domain`); muốn giới thiệu email thì dùng ảnh chụp Mailpit hoặc tự đăng ký bằng email thật.
 
+## Tài liệu API (OpenAPI / Swagger UI)
+- Máy dev: chạy `cd api && npm run dev` rồi mở **http://localhost:5000/api/docs** (Swagger UI). File OpenAPI 3.1: `GET /api/docs/openapi.json`. Bản đã xuất nằm ở `docs/api/openapi.json` (import được vào Postman, Insomnia, Redocly…).
+- Schema request (body, query, tham số đường dẫn) sinh **từ chính schema Zod** mà `validate()` dùng (`z.toJSONSchema` của Zod 4, không thư viện ngoài). Đường dẫn, quyền và mã lỗi chính khai báo trong `api/src/docs/openapi.routes.ts`; mã lỗi chung tự thêm: 400 `BAD_REQUEST` (có dữ liệu vào), 401 `UNAUTHORIZED` / `SESSION_EXPIRED` (cần đăng nhập), 403 `FORBIDDEN` (giới hạn vai trò), 429 `TOO_MANY_REQUESTS`, 500 `INTERNAL_ERROR`.
+- **Thêm / đổi route hoặc schema:** sửa `openapi.routes.ts` nếu cần, chạy `cd api && npm run openapi` để ghi lại `docs/api/openapi.json` và commit. Test `src/docs/openapi.test.ts` báo đỏ khi file đã commit lệch với code, và gọi thử mọi route cần đăng nhập (phải trả 401, không 404).
+- "Try it out": đăng nhập trước bằng `POST /api/auth/login` ngay trên trang (cookie `access_token` cùng origin được trình duyệt gửi kèm).
+- Bật / tắt: mặc định **bật** khi `NODE_ENV` khác `production`, **tắt** khi production (`/api/docs` trả 404). Ghi đè bằng `API_DOCS_ENABLED=true|false`. Swagger UI lấy từ gói `swagger-ui-dist` và phục vụ từ chính API (không CDN, không script inline) nên Helmet CSP mặc định không phải nới.
+
+## Log (pino)
+- API log bằng **pino** (`api/src/lib/logger.ts`), mỗi request một dòng qua **pino-http** (method, đường dẫn **không có query**, mã trạng thái, thời gian; 4xx mức `warn`, 5xx mức `error`; `/api/health` không log).
+- Dev: hiển thị dễ đọc bằng `pino-pretty`. Production: JSON một dòng / bản ghi (Railway / Render lọc được theo `level`). Mức log: `LOG_LEVEL` (mặc định `info`).
+- **Không log body request.** Header `cookie`, `authorization`, `x-internal-key`, `set-cookie` và các trường `password*`, `token`, `SMTP_PASS`, `JWT_SECRET`… bị thay bằng `[REDACTED]` (redact của pino, có test).
+- Dòng `[email] …` của thông báo email giữ nguyên nội dung (địa chỉ đã che), chỉ chuyển sang logger. Test đọc log bằng `captureLogs()` (khi `NODE_ENV=test` log ghi vào bộ nhớ, không in ra màn hình).
+
+## Theo dõi lỗi (Sentry)
+- Tuỳ chọn: chỉ bật khi đặt `SENTRY_DSN` (khởi tạo trong `api/src/instrument.ts`, nạp đầu tiên trong `server.ts`). Không có DSN → không làm gì; máy dev và CI không cần secret.
+- Chỉ gửi **lỗi 500** (từ `errorHandler`) và **lỗi không bắt** (uncaughtException / unhandledRejection). Lỗi 4xx (`AppError`, body hỏng) và 503 `SERVER_BUSY` không gửi. Lỗi Prisma chỉ gửi tên + mã (message gốc có thể chứa tham số truy vấn).
+- Không gửi dữ liệu cá nhân: `dataCollection` (tên mới của `sendDefaultPii` ở `@sentry/node` 11) tắt user, cookie, body, query, biến cục bộ; `beforeSend` xoá thêm cookie, header xác thực, body, query string, IP, email và bỏ query khỏi URL / transaction / breadcrumb.
+- `SENTRY_ENVIRONMENT` (mặc định = `NODE_ENV`), `SENTRY_RELEASE` (Railway: tự lấy `RAILWAY_GIT_COMMIT_SHA`).
+- Cần chủ dự án: tạo project **Node.js** trên sentry.io (gói miễn phí), lấy DSN ở *Settings → Client Keys (DSN)*, đặt `SENTRY_DSN` làm biến bí mật trên Railway. Thử: tạm gây lỗi 500 trên bản demo rồi xem issue trên Sentry – không được có cookie, token, body.
+
 ## Quy ước
 - Đăng nhập dùng cookie httpOnly; Postman tự lưu và gửi cookie. Thử trạng thái chưa đăng nhập: xoá cookie `localhost` trong mục **Cookies**.
 - Giờ gửi lên API là ISO 8601 có múi giờ: 18:00 giờ Việt Nam = `11:00:00.000Z` (hoặc `18:00:00+07:00`).
