@@ -3,8 +3,9 @@
 - **Slug:** `admin-dashboard`
 - **Trạng thái:** Đã duyệt (2026-11-26, cùng [requirements.md](requirements.md))
 - **Yêu cầu:** [requirements.md](requirements.md) – Q1–Q14 và TL-1..TL-10 đã chốt theo đề xuất mặc định; chỗ phụ thuộc ghi `[Qn]`
+- **Câu hỏi QA:** Q-QA-01..08 ([test-cases.md](test-cases.md)) đã chốt 2026-11-26 theo đề xuất – cập nhật vào các mục dưới, ghi nguồn `[Q-QA-xx]`; tóm tắt ở mục 9
 - **Google Doc:** KHÔNG DÙNG
-- **Giao diện:** [ui-design.md](ui-design.md) (sau bước Figma – `/admin` là 1 trong 5 màn hình chính). Figma: Section `admin-dashboard` trên Page `tasks` của file `ekUs10jlUfl94bco1ktTFP` (phương án B – gói Starter giới hạn 3 Page, không tạo Page riêng)
+- **Giao diện:** [ui-design.md](ui-design.md) – **đã duyệt 2026-11-26** (9/9 frame, kèm các điểm designer tự quyết ở mục 4.5). Figma: Section `admin-dashboard` trên Page `tasks` của file `ekUs10jlUfl94bco1ktTFP` (phương án B – gói Starter giới hạn 3 Page, không tạo Page riêng)
 
 ## 1. Tóm tắt giải pháp
 
@@ -58,7 +59,7 @@ Tham số lạ bị `z.object` bỏ. Controller đọc `req.validated.query`, tr
 | `comparePeriods(current, previous: Decimal)` | `{ direction: "up" \| "down" \| "same", changePercent: number \| null }` – xem 2.3. |
 | `hourAxis(venues)` | Trục khung giờ: `floor(min open / 60)` … `ceil(max close / 60) − 1` của các cụm có ≥ 1 sân con đang hoạt động (BR-06, `[Q5]`). |
 | `capacityByHour(venues, days)` | `Map<hour, phút>`: Σ theo cụm `max(0, min(close, 60(h+1)) − max(open, 60h)) × số sân đang hoạt động × days` (cụm mở `06:30` → khung `06:00` chỉ 30 phút / sân). |
-| `buildOccupancy(axis, capacity, booked)` | Ghép kết quả SQL: mỗi khung `rate = round(min(booked, cap) / cap × 100)`, `cap = 0` → `rate: null` ("Đóng cửa"); tổng = Σ `min(booked_h, cap_h)` ÷ Σ `cap_h`. |
+| `buildOccupancy(axis, capacity, booked)` | Ghép kết quả SQL: mỗi khung `rate = round(min(booked, cap) / cap × 100)`, `cap = 0` → `rate: null` ("Đóng cửa"); tổng = Σ `min(booked_h, cap_h)` ÷ Σ `cap_h`. Làm tròn số nguyên **nửa lên** (74,5 → 75; 0 < x < 0,5 → `0`; 99,5 ≤ x < 100 → `100`), không có "dưới 1%" như dòng so sánh doanh thu `[Q-QA-04]`. Tính bằng số nguyên phút (`Math.round(booked × 100 / cap)` – tử, mẫu đều ≥ 0 nên `Math.round` đúng nửa lên). |
 
 Kỳ của `revenuePeriods` (ví dụ hôm nay Thứ Năm 26/11/2026) `[Q2, Q3]`:
 
@@ -135,6 +136,7 @@ SELECT
 ```
 
   `[d0, d1) = vnDateRange(today, today)`; `courtFilter` = `AND b.court_id IN (…)` khi lọc cụm (BR-05, `[Q7]`). Mỗi buổi của chuỗi định kỳ là một dòng `bookings` → tự đếm 1 đơn.
+  **Đơn trên sân con / cụm đã ngừng hoạt động vẫn được tính** ở cả 4 số và khối sắp diễn ra (đơn còn giữ, khách vẫn tới) – không lọc `courts.is_active` / `venues.is_active`, `courtFilter` lấy **mọi** sân con của cụm như 2.3 bước 1; không thêm nhãn riêng `[Q-QA-02]`.
 - **Câu 2 – sắp diễn ra** `[Q8]`: `prisma.booking.findMany({ where: { startAt: { gte: now, lt: d1 }, status: { in: [PENDING, CONFIRMED] }, courtId?: { in } }, orderBy: [{ startAt: "asc" }, { id: "asc" }], take: 5, select: { id, startAt, endAt, status, court: { select: { id, name, venue: { select: { id, name } } } }, user: { select: { name: true } } } })`. **Không** select `phone`, `email` (BR-10, AC-02.3).
 - **200:**
 
@@ -285,6 +287,8 @@ api/src/modules/admin-dashboard/
 
 Câu cụm Prisma có `courts` lồng có thể thành 2 câu (Prisma tách quan hệ) – vẫn cố định, không phụ thuộc số đơn. Không có `type: ALL` trên `bookings` (test 6.x kiểm).
 
+**Cách đo BR-13** `[Q-QA-06]`: đo trên **MySQL 8.4 cài trực tiếp trên máy (không Docker)** với 10.000 đơn rải 70 ngày quanh "bây giờ" trên 20 sân / 4 cụm; mỗi API (có / không `venueId`, `range` 7 và 30) gọi **1 lần khởi động** rồi đo **5 lần**, lấy **trung vị < 1.000 ms**; kèm `EXPLAIN` (không `ALL` trên `bookings`) để kết quả không phụ thuộc máy nhanh / chậm. Ghi số đo vào test-cases TC-095.
+
 ### 2.10 Postman
 
 Thêm thư mục **"Quản lý – Tổng quan"** vào `docs/api/sports-facility.postman_collection.json`: đăng nhập `admin@demo.local` (dùng lại request có sẵn), 4 request 200 (có / không `venueId`, `range=30`), 1 request 400 (`range=15`), 1 request 404 (`venueId=999999`), 1 request 403 (đăng nhập `staff@demo.local`). Test script kiểm `Cache-Control: no-store`, `amount` khớp `/^\d+$/`, `rate` ≤ 100.
@@ -349,7 +353,7 @@ erDiagram
 - Trạng thái: đơn đã qua → ~85% `CHECKED_IN` (`checkedInAt` = `startAt − 5 phút`), ~10% `CANCELLED` (`cancelledAt` vài ngày trước `startAt`, `cancelledBy = CUSTOMER`), còn lại `CONFIRMED`; đơn tương lai → `CONFIRMED`, ~5% `CANCELLED`. `createdAt` = 1–7 ngày trước `startAt` (không sau `now`); thêm 3–5 đơn có `createdAt` hôm nay và 1–2 đơn `cancelledAt` hôm nay để 4 số "hôm nay" khác 0.
 - `totalPrice` tính bằng hàm báo giá có sẵn (`priceOf` của seed / `pricing.calc`) theo bảng giá seed – không gõ tay.
 - Bỏ khung trùng với đơn seed khác (`existing` nạp một lần trong khoảng, kiểm `overlaps` trong bộ nhớ), chạy **sau** các seed đơn hiện có.
-- Chủ đơn: **3 tài khoản khách seed mới** (`khach3@demo.local` … `khach5@demo.local`, họ tên tiếng Việt, mật khẩu demo, không ghi vào README vì không dùng để đăng nhập thử) – TL-9. Idempotent: xoá đơn của 3 tài khoản này (không có việc gắn) rồi tạo lại bằng `createMany`, giống `seedKhach2Bookings`.
+- Chủ đơn: **3 tài khoản khách seed mới** (`khach3@demo.local` … `khach5@demo.local`, họ tên tiếng Việt, mật khẩu demo) – TL-9. **Thêm cả 3 email vào `SEED_ACCOUNT_EMAILS`** (`api/src/lib/seedAccounts.ts`) và `SEED_USERS` (`prisma/seedUsers.ts`) để trên bản demo công khai liên hệ của họ không bị che và Quản lý demo huỷ hộ / check-in được đơn mẫu như các tài khoản seed khác `[Q-QA-01]`. `docs/api/README.md`: sửa câu "Tài khoản seed = 6 email ở bảng trên" thành 9 email, thêm một dòng "khach3–5: chủ đơn mẫu cho trang tổng quan, không dùng để đăng nhập thử" (không đưa vào bảng tài khoản thử). Idempotent: xoá đơn của 3 tài khoản này (không có việc gắn) rồi tạo lại bằng `createMany`, giống `seedKhach2Bookings`.
 - Dự kiến ~1.000–1.500 đơn. Test thuần `seedDashboard.test.ts`: không chồng giờ trên cùng sân, mọi đơn trong giờ mở cửa, `createdAt ≤ now`, đủ tháng trước + tháng này, có đơn hôm nay.
 
 ## 4. Frontend
@@ -362,11 +366,11 @@ erDiagram
 
 | Khối (component) | Nội dung | Rỗng | Lỗi (+ "Thử lại" chỉ khối đó) |
 | --- | --- | --- | --- |
-| Đầu trang (`dashboard-header.tsx`) | `h1` "Tổng quan"; "Cập nhật lúc 10:00" (serverTime mới nhất trong các khối đã tải, `formatTime`); nút "Làm mới" (icon `RotateCcw` + chữ "Làm mới" trên ≥ 640 px, `aria-label="Làm mới số liệu"`, khoá khi `useIsFetching({ queryKey: ["admin-dashboard"] }) > 0`); ô "Cụm sân" (shadcn `Select`, `label`) | – | Danh sách cụm lỗi → ô chọn chỉ còn "Tất cả cụm sân" + chữ nhỏ "Không tải được danh sách cụm" |
-| Doanh thu (`revenue-cards.tsx`) | 3 thẻ Hôm nay / Tuần này (23/11 – 29/11) / Tháng này (11/2026): `formatVnd(amount)`, "n đơn", dòng so sánh (`compareText` thuần: "▲ 12% so với tuần trước", "▼ 5% …", "▲ dưới 1% …", "Không đổi", "Kỳ trước chưa có doanh thu"; màu xanh / đỏ **kèm** mũi tên chữ), ghi chú "Tạm tính theo ngày chơi, gồm đơn chưa diễn ra" | `0 ₫`, "0 đơn" (dữ liệu bình thường) | "Không tải được số liệu doanh thu" |
+| Đầu trang (`dashboard-header.tsx`) | `h1` "Tổng quan"; "Cập nhật lúc 10:00" (serverTime mới nhất trong các khối đã tải, `formatTime`); nút "Làm mới" (icon `RotateCcw` + chữ "Làm mới" trên ≥ 640 px, **dưới 640 px chỉ icon** – mục 4.5; `aria-label="Làm mới số liệu"`, khoá khi `useIsFetching({ queryKey: ["admin-dashboard"] }) > 0`); ô "Cụm sân" (shadcn `Select`, `label`) | – | Danh sách cụm lỗi → ô chọn chỉ còn "Tất cả cụm sân" + chữ nhỏ "Không tải được danh sách cụm" |
+| Doanh thu (`revenue-cards.tsx`) | 3 thẻ Hôm nay / Tuần này (23/11 – 29/11) / Tháng này (11/2026): `formatVnd(amount)`, "n đơn", dòng so sánh (`compareText` thuần: "▲ 12% so với tuần trước", "▼ 5% …", "▲ dưới 1% …", "Không đổi", "Kỳ trước chưa có doanh thu"; màu xanh / đỏ **kèm** mũi tên chữ; % lớn hiện **đủ số** có ngăn nghìn qua `formatInteger`, ví dụ "▲ 23.900% so với tháng trước", không rút gọn "> 999%" `[Q-QA-05]`), ghi chú "Tạm tính theo ngày chơi, gồm đơn chưa diễn ra" | `0 ₫`, "0 đơn" (dữ liệu bình thường) | "Không tải được số liệu doanh thu" |
 | Hôm nay (`today-stats.tsx`) | 4 ô số: Đơn chơi hôm nay / Đã nhận sân / Mới đặt hôm nay / Đã huỷ hôm nay (`formatInteger`) | 4 số 0 | "Không tải được số đơn hôm nay" |
 | Sắp diễn ra (`upcoming-list.tsx`) | ≤ 5 dòng `18:00 – 19:30 · Cụm Ánh Dương – Sân 1 · Nguyễn Văn An`, mỗi dòng là `Link` → `/admin/bookings?bookingId=<id>`; "Xem tất cả" → `/admin/bookings?from=<today>&to=<today>[&venueId=]` | "Không còn đơn nào sắp diễn ra hôm nay" | dùng chung lỗi khối Hôm nay (cùng API) |
-| Lấp đầy (`occupancy-chart.tsx`, `occupancy-table.tsx`) | Tiêu đề + ô "Khoảng" (7 / 30 ngày gần nhất) + "Lấp đầy trung bình 42%"; biểu đồ; chú thích "■ Vắng (dưới 30%)"; nút "Xem dạng bảng" (`aria-expanded`) mở `<table>` `Khung giờ \| Đã đặt (giờ) \| Sức chứa (giờ) \| Tỷ lệ` (giờ = phút / 60, 1 chữ số thập phân, `formatDuration` hoặc `Intl` vi-VN) | Đủ cột 0% + "Chưa có đơn nào trong khoảng này"; `hasActiveCourts: false` → "Chưa có sân con đang hoạt động" + link "Quản lý cụm sân" | "Không tải được tỷ lệ lấp đầy" |
+| Lấp đầy (`occupancy-chart.tsx`, `occupancy-table.tsx`) | Tiêu đề + ô "Khoảng" (7 / 30 ngày gần nhất) + "Lấp đầy trung bình 42%"; biểu đồ; chú thích "■ Vắng (dưới 30%)"; nút "Xem dạng bảng" (`aria-expanded`) mở `<table>` `Khung giờ \| Đã đặt (giờ) \| Sức chứa (giờ) \| Tỷ lệ` (giờ = phút / 60, 1 chữ số thập phân, `formatDuration` hoặc `Intl` vi-VN) | Đủ cột 0% + "Chưa có đơn nào trong khoảng này", **vẫn hiện "Lấp đầy trung bình 0%"** cạnh câu đó; `hasActiveCourts: false` → "Chưa có sân con đang hoạt động" + link "Quản lý cụm sân", **ẩn** dòng trung bình `[Q-QA-07]` | "Không tải được tỷ lệ lấp đầy" |
 | Việc quá hạn (`overdue-card.tsx`) | "Việc quá hạn **3**" nền đỏ nhạt + icon + chữ, cả thẻ là `Link` → `/admin/tasks?due=overdue` | "Không có việc quá hạn" (màu trung tính) | "Không tải được việc quá hạn" |
 | Truy cập nhanh (`quick-links.tsx`) | 7 link có chữ + icon `aria-hidden` (lấy từ `ADMIN_NAV` bỏ "Tổng quan"), `min-h-11` (≥ 44 px) | – | – (tĩnh) |
 
@@ -378,8 +382,8 @@ erDiagram
 
 - **Chọn:** component `OccupancyChart` thuần React + Tailwind, **một DOM cho cả hai hướng**: `<ul>` mỗi khung một `<li>`; dưới `lg` là thanh ngang (nhãn giờ trái, thanh `width: rate%`, chữ "75%" phải); từ `lg` đổi sang `flex-row items-end` cột dọc (`height: rate%`, nhãn % trên cột, nhãn giờ dưới). Chuyển hướng bằng class `lg:` (CSS) – không đo `window.innerWidth`, không lệch hydrate.
 - **Vì sao không Recharts (ví dụ `recharts@2.15.4`):** chỉ có **một** biểu đồ cột đơn giản; Recharts kéo theo các module d3 + lodash, thêm cỡ ~100 KB gzip vào bundle trang `/admin`, render SVG cần đo kích thước ở client (`ResponsiveContainer`), khó có thanh ngang + cột dọc chung một DOM và nhãn đọc được bằng trình đọc màn hình mà không cấu hình thêm. Tự vẽ: 0 KB phụ thuộc, a11y tự kiểm soát, dễ test bằng Testing Library, dễ giải thích khi phỏng vấn. Khi bản 2 cần biểu đồ đường / nhiều chuỗi (thống kê nâng cao) mới cân nhắc thư viện – lúc đó ghi ADR.
-- **A11y (AC-03.4, BR-09):** `<figure>` có `<figcaption>` "Tỷ lệ lấp đầy theo khung giờ, 7 ngày gần nhất"; mỗi `<li>` có chữ hiển thị "18:00" và "75%" (không chỉ `aria-label`), thanh màu `aria-hidden`; cột < 30% dùng màu "vắng" (amber, tương phản ≥ 3:1 với nền) **và** thêm chữ "Vắng" (ẩn trực quan trên cột dọc hẹp bằng `sr-only`, hiện ở thanh ngang); `rate: null` → chữ "Đóng cửa", không vẽ thanh. Bảng thay thế là `<table>` có `<caption>` và `<th scope>`.
-- Màu lấy từ token theme (`--chart-1`, `--chart-4` của shadcn) – không mã màu cứng.
+- **A11y (AC-03.4, BR-09):** `<figure>` có `<figcaption>` "Tỷ lệ lấp đầy theo khung giờ, 7 ngày gần nhất"; mỗi `<li>` có chữ hiển thị "18:00" và "75%" (không chỉ `aria-label`), thanh màu `aria-hidden`; cột "vắng" = `rate` **đã làm tròn** < 30 (29% → Vắng, 30% → không; khung có sức chứa mà 0% cũng là Vắng; `rate: null` không phải Vắng) `[Q-QA-03]` – dùng màu "vắng" (amber, tương phản ≥ 3:1 với nền) **và** thêm chữ "Vắng" (ẩn trực quan trên cột dọc hẹp bằng `sr-only`, hiện ở thanh ngang); `rate: null` → chữ "Đóng cửa", không vẽ thanh. Bảng thay thế là `<table>` có `<caption>` và `<th scope>`.
+- Màu lấy từ token theme – không mã màu cứng: `--chart-1` = neutral-700 `#404040` (cột thường), `--chart-4` = amber-600 `#D97706` (cột vắng); chữ % của cột vắng amber-800 `#92400E` (đã duyệt cùng Figma – mục 4.5).
 
 ### 4.3 URL, dữ liệu, trạng thái
 
@@ -405,6 +409,18 @@ erDiagram
 | 8 | Mobile 375 – Chưa có cụm sân | Trạng thái toàn trang + nút "Thêm cụm sân" |
 | C | Component | Thẻ doanh thu (4 biến thể so sánh), cột / thanh lấp đầy (thường / vắng / đóng cửa), ô số hôm nay, dòng đơn sắp diễn ra |
 
+### 4.5 Điểm designer tự quyết – đã duyệt cùng Figma (2026-11-26)
+
+Chi tiết từng component trong [ui-design.md](ui-design.md); frontend làm theo các điểm sau:
+
+- **Màu biểu đồ:** gán `--chart-1` = neutral-700 `#404040` (cột / thanh thường), `--chart-4` = amber-600 `#D97706` (vắng, ≥ 3:1 với nền trắng); chữ % / "Vắng" amber-800 `#92400E`. Tăng / giảm ở thẻ doanh thu green-700 `#15803D` / red-700 `#B91C1C`, luôn kèm "▲" / "▼". Khai báo token trong theme, không viết mã màu trong component.
+- **Chữ nút:** "Xem dạng bảng" (icon chevron xuống, `aria-expanded="false"`) → khi mở đổi thành **"Ẩn bảng"** (chevron lên, `aria-expanded="true"`); thẻ Việc quá hạn có chữ **"Xem việc →"** (cả thẻ là link); khối lỗi dùng "Thử lại" kèm mô tả "Kiểm tra kết nối mạng rồi bấm Thử lại.".
+- **Nút làm mới:** máy tính là nút outline cao 44 có icon + chữ "Làm mới"; **mobile chỉ icon** (`IconButton` outline, vẫn `aria-label="Làm mới số liệu"`, vùng bấm ≥ 44 px).
+- **"Chưa có cụm sân" (toàn trang):** chỉ còn `h1` (ẩn ô cụm, nút làm mới, "Cập nhật lúc"); ô rỗng viền nét đứt có icon, tiêu đề "Chưa có cụm sân", **câu gợi ý "Thêm cụm sân đầu tiên để bắt đầu nhận đặt sân và xem số liệu."** và nút "Thêm cụm sân" → `/admin/venues`.
+- **Toast cụm không tồn tại:** mobile ở đáy màn hình, máy tính góc dưới phải.
+- **Lỗi khối doanh thu:** một khối lỗi thay cả hàng 3 thẻ (một nút "Thử lại").
+- **Bảng thay thế:** tỷ lệ < 30% thêm chữ "(Vắng)" màu amber-800; giờ 1 chữ số thập phân kiểu vi-VN ("73,8").
+
 ## 5. Rủi ro và cách xử lý
 
 | Rủi ro | Cách xử lý |
@@ -414,14 +430,14 @@ erDiagram
 | **Tỷ lệ > 100%** (giờ mở cửa đổi, sân ngừng giữa khoảng, dữ liệu lỗi) | Cả tử và mẫu theo trạng thái / giờ mở cửa **hiện tại** `[Q6]`; cắt phần ngoài giờ mở cửa trong SQL; kẹp `min(booked, cap)` khi ghép. Chấp nhận sai số: sân mới thêm giữa khoảng vẫn tính sức chứa đủ ngày (ghi chú dưới biểu đồ không cần ở bản 1). |
 | **Phân quyền** | Router `noStore → requireAuth → requireRole(ADMIN)` trước `validate`; test 401 / 403 cho cả 4 API với CUSTOMER, STAFF; Nhân viên không có API thống kê. |
 | **SQL injection** trong câu raw | Chỉ `$queryRaw` dạng tagged template, `Prisma.join` / `Prisma.sql` / `Prisma.empty`; `venueId` đã qua Zod; `range` là hằng 7 / 30. Cấm `Prisma.raw` / `$queryRawUnsafe` (review kiểm). |
-| **Hiệu năng** khi dữ liệu lớn | Số câu cố định, chỉ quét theo khoảng `start_at` có index; test 10.000 đơn ≤ 1 giây / API và EXPLAIN không `ALL` trên `bookings`. Không cache phía máy chủ `[Q13]`. |
+| **Hiệu năng** khi dữ liệu lớn | Số câu cố định, chỉ quét theo khoảng `start_at` có index; test 10.000 đơn: trung vị 5 lần đo (sau 1 lần khởi động) < 1.000 ms / API trên MySQL 8.4 cài trực tiếp trên máy, không Docker `[Q-QA-06]`, và EXPLAIN không `ALL` trên `bookings`. Không cache phía máy chủ `[Q13]`. |
 | **Tài khoản Quản lý demo** xem số liệu | Chỉ số tổng hợp + họ tên khách (không SĐT / email – không select hai cột này), giống quy tắc admin-bookings (họ tên luôn hiện, liên hệ che). Không có route ghi. `[Q11]` |
 | **Index mới làm chậm / khoá lệch** huỷ, đặt sân | Hai index không có cột khoá ngoại đầu (bất biến ADR-0012 giữ nguyên); chạy lại `deadlock.int.test.ts`, test đồng thời huỷ / check-in / đặt sân hiện có sau migration. |
 | **Lệch giờ máy khách** khi hiện "Cập nhật lúc" | Lấy `meta.serverTime`, không lấy `Date.now()`. |
 
 ## 6. Danh sách task
 
-### Backend (8 task)
+### Backend (9 task)
 - [ ] **BE-1** Migration `admin_dashboard_indexes`: `@@index([createdAt])`, `@@index([cancelledAt])` + ghi chú trong `schema.prisma`; `prisma generate`; chạy lại test khoá / đồng thời hiện có.
 - [ ] **BE-2** `REVENUE_STATUSES` trong `lib/bookingStatus.ts`; `dashboard.periods.ts` + test thuần (ngày, tuần Thứ Hai, tháng lịch, biên năm / tháng 2 / tuần vắt hai tháng, `occupancyRange`).
 - [ ] **BE-3** `dashboard.calc.ts` + test thuần: `comparePeriods` (prev 0, âm, < 1%, làm tròn xa 0), `hourAxis`, `capacityByHour` (mở 06:30, đóng 24:00, nhiều cụm khác giờ, khung không cụm nào mở), `buildOccupancy` (kẹp 100%, `null`, tổng).
@@ -429,7 +445,8 @@ erDiagram
 - [ ] **BE-5** `getRevenue` + `dashboard.revenue.int.test.ts`: AC-01.1 (750.000 ₫ / 2 đơn), bỏ `CANCELLED` / `PENDING`, đơn sân ngừng vẫn tính, đơn 23:00–24:00 Chủ Nhật thuộc tuần đó, 00:00 Thứ Hai thuộc tuần sau, lọc cụm, 404, tổng Decimal lớn.
 - [ ] **BE-6** `getToday` + test: 4 số (AC-02.1, `createdAt` / `cancelledAt` sát nửa đêm VN, lọc cụm), upcoming ≤ 5 / sắp xếp / bỏ `CHECKED_IN` và đơn đã bắt đầu, response không có `phone` / `email`.
 - [ ] **BE-7** `getOccupancy` + test: AC-03.1 (75%, trục 16 khung), phần giao 18:30–19:30, cắt ngoài giờ mở cửa, sân / cụm ngừng, đơn huỷ, kết thúc 24:00, cụm ngừng → `hasActiveCourts: false`, **đối chiếu SQL với hàm tham chiếu JS** trên 300 đơn ngẫu nhiên (hạt giống cố định).
-- [ ] **BE-8** `getOverdueTasks` + test; `dashboard.perf.int.test.ts`: tạo 10.000 đơn (`createMany`), mỗi API < 1.000 ms, `EXPLAIN` không `type = ALL` trên `bookings`, đếm số câu SQL cố định (theo mẫu `*.query.int.test.ts`); seed `seedDashboard.ts` + `seedDashboard.test.ts` + 3 tài khoản khách seed; Postman thư mục "Quản lý – Tổng quan".
+- [ ] **BE-8** `getOverdueTasks` + test; `dashboard.perf.int.test.ts`: tạo 10.000 đơn (`createMany`), 1 lần khởi động + 5 lần đo, trung vị mỗi API < 1.000 ms (chạy trên MySQL 8.4 cài trực tiếp trên máy, không Docker – `[Q-QA-06]`; ghi số đo), `EXPLAIN` không `type = ALL` trên `bookings`, đếm số câu SQL cố định (theo mẫu `*.query.int.test.ts`); Postman thư mục "Quản lý – Tổng quan".
+- [ ] **BE-9** Seed `seedDashboard.ts` + `seedDashboard.test.ts` + 3 tài khoản khách seed `khach3`…`khach5@demo.local`: thêm vào `SEED_USERS` **và** `SEED_ACCOUNT_EMAILS` (`seedUsers.test.ts` kiểm hai danh sách khớp); sửa `docs/api/README.md` câu "Tài khoản seed = 6 email" → 9 email + dòng ghi chú khach3–5 `[Q-QA-01]`.
 
 ### Frontend (8 task)
 - [ ] **FE-1** `features/admin-dashboard/types.ts`, `search-params.ts` (+ test đọc mềm `venueId` / `range`), `format.ts` (`compareText`, `periodCaption` + test: tăng / giảm / dưới 1% / không đổi / kỳ trước 0).
@@ -457,3 +474,18 @@ Không có ADR mới: 4 API chỉ đọc, không khoá, không đổi luồng gh
 - [x] **TL-8 – Ô chọn cụm tối đa 50 cụm** (pageSize tối đa của `/api/admin/venues`, giống lịch tổng TL-3): Đề xuất: chấp nhận ở bản 1; cụm ngoài 50 vẫn xem được qua `?venueId=`.
 - [x] **TL-9 – Seed `[Q14]`:** Đề xuất: **3 tài khoản khách seed mới** (`khach3`…`khach5@demo.local`) làm chủ ~1.000–1.500 đơn rải tháng trước + tháng này, để không đụng số đơn / giới hạn 10 đơn sắp tới của `customer@` và `khach2@` mà các test seed khác đang dựa vào. Phương án khác: dùng `khach2@demo.local` (ít tài khoản hơn nhưng tài khoản này sẽ vượt giới hạn 10 đơn sắp tới).
 - [x] **TL-10 – "Xem tất cả" của Sắp diễn ra:** Đề xuất: `/admin/bookings?from=<hôm nay>&to=<hôm nay>[&venueId=]` (danh sách mặc định sắp theo giờ bắt đầu); việc quá hạn link `/admin/tasks?due=overdue` (bộ lọc đã có) thay vì `/admin/tasks` trơn như AC-05.1.
+
+## 9. Câu hỏi QA đã chốt (2026-11-26: mọi câu theo đề xuất của QA)
+
+Nguồn: mục "Câu hỏi cho BA" trong [test-cases.md](test-cases.md).
+
+| Mã | Chốt | Cập nhật ở |
+| --- | --- | --- |
+| Q-QA-01 | `khach3`…`khach5@demo.local` thuộc `SEED_ACCOUNT_EMAILS` (+ `SEED_USERS`); README "6 email" → 9 email + dòng ghi chú khach3–5 | 3.1, BE-9; requirements Q14 |
+| Q-QA-02 | "Hôm nay" (4 số) và "Sắp diễn ra" **tính** đơn trên sân con / cụm đã ngừng, không nhãn riêng | 2.4; requirements BR-05 |
+| Q-QA-03 | Ngưỡng "Vắng" so trên `rate` đã làm tròn (< 30); khung có sức chứa mà 0% là Vắng; "Đóng cửa" không Vắng | 4.2; requirements BR-06, AC-03.4 |
+| Q-QA-04 | Tỷ lệ lấp đầy làm tròn số nguyên nửa lên; không có "dưới 1%" | 2.2; requirements BR-06 |
+| Q-QA-05 | % so sánh lớn hiện đủ số có ngăn nghìn ("▲ 23.900% …"), không rút gọn | 4.1; requirements BR-04 |
+| Q-QA-06 | Đo BR-13 trên MySQL 8.4 cài trực tiếp trên máy (không Docker): 1 lần khởi động + 5 lần, trung vị < 1.000 ms mỗi API, kèm `EXPLAIN` | 2.9, 5, BE-8; requirements BR-13 |
+| Q-QA-07 | Khoảng chưa có đơn: vẫn hiện "Lấp đầy trung bình 0%" cạnh câu rỗng; "Chưa có sân con đang hoạt động" thì ẩn dòng trung bình | 4.1; requirements AC-03.6 |
+| Q-QA-08 | Giữ BR-02 / BR-05 ở bản 1 ("n đơn" của thẻ doanh thu bỏ `PENDING`, "Đơn chơi hôm nay" tính `PENDING` – bản 1 không tạo `PENDING` nên luôn bằng nhau). **Ghi chú bản 2** (giữ chỗ VNPay): xem lại nhãn, ví dụ "n đơn đã xác nhận". Không đổi code | requirements BR-05 |
