@@ -41,5 +41,5 @@ Chi tiết Mobile (khoảng giá trị qua các lần đo):
 
 ### Lưu ý
 
-- **`--disable-gpu`:** khi máy đang bận, Chrome headless bật GPU trên Windows có lúc treo luồng chính 400–500 ms mà không dùng CPU (trace: task `RunTask` có `tdur` = 0). Lighthouse nhân 4 lần thời gian này khi giả lập CPU chậm, nên TBT nhảy 1–3 giây và Performance chỉ còn 70–80 ở cả bản cũ lẫn bản mới, không phụ thuộc code. Tắt GPU thì kết quả ổn định như bảng trên.
+- **`--disable-gpu`:** khi máy đang bận, Chrome headless bật GPU trên Windows có lúc treo luồng chính 400–500 ms mà không dùng CPU (trace: task `RunTask` có `tdur` = 0). Lighthouse nhân 4 lần thời gian này khi giả lập CPU chậm, nên TBT nhảy 1–3 giây và Performance chỉ còn 70–80 với mọi bản build đã thử (kể cả bản bỏ Sentry, bản bỏ `inlineCss`) và cả trang chi tiết vốn đạt 92 lúc máy rảnh; dao động theo tải máy, không theo code. Tắt GPU thì kết quả ổn định như bảng trên.
 - Điểm trên máy local chỉ để tham khảo; điểm thật trên bản deploy (Vercel + API Railway / Render) có thể khác do mạng, CDN, vị trí máy chủ và thời gian API trả lời. Khi deploy xong nên đo lại bằng PageSpeed Insights hoặc Chrome DevTools (chế độ Mobile, cửa sổ ẩn danh) và cập nhật bảng này.
