@@ -33,7 +33,7 @@ Thêm module `api/src/modules/notifications` (không có route). Bảy service g
 - **Không giữ khoá khi gửi:** lúc gửi, transaction đã đóng và khoá `courts` / `users` đã nhả (BR-03).
 - **Không chặn response:** hàm báo sự kiện là hàm đồng bộ, chỉ thêm việc vào hàng đợi (`setImmediate`) rồi trả `void`. Việc đọc DB và gọi SMTP chạy sau khi controller đã gửi response.
 - **Có thể mất:** API khởi động lại hoặc sập khi còn việc chờ trong hàng đợi / chờ thử lại thì mất email đó (BR-04 chấp nhận). Hàng đợi quá `MAX_PENDING = 500` việc (SMTP chết lâu) thì việc mới bị bỏ, log `skipped reason=queue_full`, để bộ nhớ không phình mãi. Con số 500 tính **mọi việc chưa có kết quả cuối**: đang chờ chạy, đang gửi **và đang chờ thử lại** [Q-QA-08]; việc rời khỏi bộ đếm khi đã log `sent` / `failed` / `skipped`.
-- **Hiếm khi trùng:** hết 10 giây ở phía client nhưng thực ra máy chủ SMTP đã nhận thư, thì lần thử lại gửi thêm một bản nữa. Chấp nhận được; mỗi việc có `Message-ID` cố định (`<email-{loại}-{mã}-{uuid}@{tên miền SMTP_FROM}>`) dùng lại ở mọi lần thử.
+- **Không gửi trùng khi timeout (sửa 2026-11-26, BUG-01 / L-2):** Nodemailer có timeout riêng từng giai đoạn **5 / 5 / 8 giây** (kết nối / chào / socket), nhỏ hơn timeout tổng 10 giây phía mình. Lỗi Nodemailer tự báo (`ETIMEDOUT`, `ECONNECTION`, 4xx…) nghĩa là thư chưa được nhận → thử lại như cũ. Còn hết **10 giây phía mình** (`ETIMEOUT_LOCAL`) thì lần gửi đó không bị huỷ và có thể vẫn giao được, nên kết quả **không rõ** → **không thử lại**, log `failed … error=ETIMEOUT_LOCAL reason=timeout_unknown`. Đảm bảo là **tối đa 1 lần** (at-most-once): có thể mất thư trong ca hiếm này, không gửi 2 thư. Khe còn lại (socket timeout sau khi máy chủ đã nhận hết dữ liệu) ghi ở ADR-0014. Mỗi việc vẫn có `Message-ID` cố định (`<email-{loại}-{mã}-{uuid}@{tên miền SMTP_FROM}>`) dùng lại ở mọi lần thử.
 - **Lỗi không bao giờ lan ra ngoài:** mọi promise chạy nền đều có `.catch` ghi log. Một unhandled rejection làm Node dừng tiến trình, tức là API sập, nên đây là rủi ro số 1 (mục 6).
 
 ### 2.3 Điểm gắn sự kiện (sau commit, chỉ nhánh thành công)
@@ -74,11 +74,13 @@ sequenceDiagram
         A->>Q: notify({ BOOKING_CONFIRMED, bookingId }) – không await
         A-->>C: 201 { data }
         Q->>D: đọc đơn + email, tên khách, sân, cụm (đọc thường)
-        Q->>Q: chặn? (email tắt / demo.local khi production / quá 20 email trong 24h / hàng đợi đầy) → log skipped
+        Q->>Q: chặn? (email tắt / demo.local khi production / quá 20 email cho hộp thư trong 24h / quá EMAIL_DAILY_LIMIT cả hệ thống / hàng đợi đầy) → log skipped
         Q->>S: sendMail (tối đa 10 giây)
         alt Gửi được
             Q->>Q: log sent
-        else Lỗi tạm thời (mạng, timeout, SMTP 4xx)
+        else Hết 10 giây phía mình (ETIMEOUT_LOCAL – không rõ đã giao chưa)
+            Q->>Q: log failed reason=timeout_unknown, không thử lại
+        else Lỗi tạm thời (mạng, ETIMEDOUT của Nodemailer, SMTP 4xx)
             Q->>Q: chờ 30 giây → thử lần 2; lỗi tiếp → chờ 2 phút → thử lần 3
             Q->>Q: vẫn lỗi → log failed (đơn giữ nguyên)
         else Lỗi vĩnh viễn (SMTP 5xx, EENVELOPE, EAUTH)
@@ -93,9 +95,9 @@ sequenceDiagram
 | --- | --- |
 | `notify.ts` | API công khai cho các service: `notify(event: NotificationEvent): void`, kiểu union 7 sự kiện ở 2.3. Đồng bộ, không ném lỗi. Dùng `setImmediate` để chạy `dispatch(event)` và lưu promise vào tập `pending` |
 | `dispatcher.ts` | `dispatch`: nạp dữ liệu → dựng email → `recipientGuard` → `sendWithRetry` → ghi log. Chỉ dùng cho test: `drain(): Promise<void>` (chờ mọi việc đang chạy, kể cả lần thử lại khi đang dùng fake timers), `resetNotificationsForTest()` |
-| `mailer.ts` | Tạo transport một lần khi khởi động. `NODE_ENV=test` → `MemoryTransport` (mảng `outbox`, không mở mạng; có chế độ ép lỗi để test, mục 8). Thiếu `SMTP_HOST` → `null` (email tắt, log 1 dòng "Email đang tắt (thiếu SMTP_HOST)" lúc khởi động). Còn lại → `nodemailer.createTransport({ host, port, secure, auth?, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 10_000, pool: false })`. Interface `MailTransport { send(msg: OutgoingMail): Promise<void> }` |
-| `retry.ts` | `sendWithRetry(transport, mail, { delays: [30_000, 120_000], timeoutMs: 10_000 })`: mỗi lần gửi bọc `Promise.race` với timeout 10 giây (lưới an toàn ngoài các timeout của Nodemailer). Phân loại lỗi: `responseCode` 5xx, `code` `EENVELOPE` hoặc `EAUTH` (sai tài khoản SMTP, thường kèm `535`; không tự hết sau 2,5 phút, thử nhiều dễ bị nhà cung cấp khoá) là vĩnh viễn, không thử lại [Q-QA-07]; còn lại (`ECONNECTION`, `ETIMEDOUT`, `ESOCKET`, `EDNS`, 4xx, timeout của mình, **lỗi không có `code` lẫn `responseCode`**) là tạm thời. Timer gọi `.unref()` để không giữ tiến trình / test |
-| `recipientGuard.ts` | (a) `NODE_ENV=production` và phần tên miền (sau `@` cuối cùng, chuyển chữ thường) **bằng `demo.local` hoặc kết thúc bằng `.demo.local`** → `skipped reason=demo_domain` [Q6, Q-QA-09]. Vẫn gửi bình thường cho `demo.local@gmail.com`, `a@demo.local.evil.com`. (b) Hạn mức 20 email / người nhận / 24 giờ cửa sổ trượt: `Map<email chữ thường, number[]>` lưu mốc thời gian, dọn mốc cũ hơn 24 giờ mỗi lần kiểm [Q9]. Mỗi việc đã vượt qua guard tính **1 lần** lúc vượt guard, dù kết quả cuối là `sent` hay `failed` (lần thử lại không tính thêm); việc bị `skipped` (demo, `invalid_recipient`, `queue_full`, `not_found`, `recipient_limit`) không tính [Q-QA-10]. (c) Kiểm định dạng địa chỉ lần cuối: khớp regex email đơn giản và **không có CR/LF**; sai thì `skipped reason=invalid_recipient` |
+| `mailer.ts` | Tạo transport một lần khi khởi động. `NODE_ENV=test` → `MemoryTransport` (mảng `outbox`, không mở mạng; có chế độ ép lỗi để test, mục 8). Thiếu `SMTP_HOST` → `null` (email tắt, log 1 dòng "Email đang tắt (thiếu SMTP_HOST)" lúc khởi động). Còn lại → `nodemailer.createTransport({ host, port, secure, auth?, connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 8_000, pool: false })` (sửa 2026-11-26, BUG-01: nhỏ hơn timeout tổng 10 giây); **production** thêm `requireTLS: !SMTP_SECURE`, `tls: { minVersion: "TLSv1.2" }`, không tắt `rejectUnauthorized` (review M-1). Interface `MailTransport { send(msg: OutgoingMail): Promise<void> }` |
+| `retry.ts` | `sendWithRetry(transport, mail, { delays: [30_000, 120_000], timeoutMs: 10_000 })`: mỗi lần gửi bọc `Promise.race` với timeout 10 giây (lưới an toàn ngoài các timeout của Nodemailer). Phân loại lỗi: `responseCode` 5xx, `code` `EENVELOPE` hoặc `EAUTH` (sai tài khoản SMTP, thường kèm `535`; không tự hết sau 2,5 phút, thử nhiều dễ bị nhà cung cấp khoá) là vĩnh viễn, không thử lại [Q-QA-07]; còn lại (`ECONNECTION`, `ETIMEDOUT`, `ESOCKET`, `EDNS`, 4xx, **lỗi không có `code` lẫn `responseCode`**) là tạm thời. **Timeout của mình (`ETIMEOUT_LOCAL`) không thử lại** – kết quả không rõ (2.2, sửa 2026-11-26). Timer gọi `.unref()` để không giữ tiến trình / test |
+| `recipientGuard.ts` | (a) `NODE_ENV=production` và phần tên miền (sau `@` cuối cùng, chuyển chữ thường) **bằng `demo.local` hoặc kết thúc bằng `.demo.local`** → `skipped reason=demo_domain` [Q6, Q-QA-09]. Vẫn gửi bình thường cho `demo.local@gmail.com`, `a@demo.local.evil.com`. (b) Hạn mức 20 email / người nhận / 24 giờ cửa sổ trượt: `Map<khoá đếm, number[]>` lưu mốc thời gian, dọn mốc cũ hơn 24 giờ mỗi lần kiểm [Q9]. Khoá đếm = `recipientKey(email)` (review M-2): chữ thường, bỏ `+tag`; `gmail.com` / `googlemail.com` bỏ thêm dấu chấm phần trước `@`, `googlemail.com` → `gmail.com`. Chỉ dùng để đếm, `to` giữ địa chỉ gốc. (e) Hạn mức **10 email / tài khoản chủ đơn** (`userId`, nạp kèm người nhận – chỉ làm khoá, không vào thư) / 24 giờ → `skipped reason=account_limit`. (d) Hạn mức tổng `EMAIL_DAILY_LIMIT` (mặc định 200) email / 24 giờ cửa sổ trượt cho cả hệ thống → `skipped reason=global_limit`; chạm hạn mức tổng thì `console.warn` một dòng `[email] global_limit reached limit=…/24h …` tối đa 1 lần / giờ (không địa chỉ). Thứ tự (b) → (e) → (d), việc bị chặn ở bước trước không tính vào bước sau; `skipped` do hạn mức log mức `warn` (review M-2). **Thư do Quản lý gây ra** (sự kiện 5, 6, 7; bảng có kiểu `isAdminTriggered` trong `events.ts`) chỉ qua (c) và (a), không bị chặn và không được tính ở (b), (e), (d) – quyết định PM 2026-11-26. Mỗi việc đã vượt qua guard tính **1 lần** lúc vượt guard, dù kết quả cuối là `sent` hay `failed` (lần thử lại không tính thêm); việc bị `skipped` (demo, `invalid_recipient`, `queue_full`, `not_found`, `recipient_limit`) không tính [Q-QA-10]. (c) Kiểm định dạng địa chỉ lần cuối: khớp regex email đơn giản và **không có CR/LF**; sai thì `skipped reason=invalid_recipient` |
 | `email.load.ts` | Đọc dữ liệu cho từng sự kiện bằng `prisma` (đọc thường, sau commit): email + tên khách + `isActive` (sự kiện 5, 6 – [Q-QA-04]), đơn / buổi (id, startAt, endAt, totalPrice, recurringId; `createdAt` cho sự kiện 1 – [Q-QA-02]; số thứ tự buổi k/n khi đơn thuộc chuỗi, sự kiện 3, 5 – [Q-QA-05]), sân, môn, cụm (tên, địa chỉ). Sự kiện 4: thêm các buổi **vẫn giữ** = buổi của chuỗi có trạng thái `PENDING`/`CONFIRMED` và `now < startAt < now + 24h` (AC-03.2). Không đọc lý do ngừng tài khoản, tên Quản lý, `cancelledById` để hiển thị (BR-08, Q8). Đơn / chuỗi không còn (không thể xảy ra) → `skipped reason=not_found` |
 | `templates/html.ts` | Tagged template `html\`…\``: **tự escape mọi giá trị chèn vào** (`& < > " '`), chỉ đoạn đã bọc `trusted(...)` (đoạn HTML do chính template dựng) mới chèn thẳng. Cách này khiến việc quên escape gần như không xảy ra được (BR-09). `escapeHtml` export riêng để test |
 | `templates/layout.ts` | Khung HTML chung: bảng 1 cột rộng tối đa 600px, `width:100%`, CSS inline, không ảnh / font / CSS ngoài, chữ hệ thống, nút link dạng `<a>` có nền. Chân thư: "Email tự động, vui lòng không trả lời." |
@@ -122,7 +124,7 @@ Tiêu đề chỉ gồm chữ cố định + số, không có dữ liệu ngư�
 - Bảng buổi (sự kiện 2, 4, 6, 7): mỗi dòng gồm "Buổi k/n" (hoặc cụm + sân ở sự kiện 7 vì đơn có thể ở nhiều cụm) · ngày giờ · `#id` · giá; sắp theo `startAt`. Tối đa **50 dòng**; dư thì thêm dòng "và {m} đơn khác – vui lòng liên hệ sân". Hạn mức hiện tại (10 đơn lẻ + 3 chuỗi × 12 buổi = 46 dòng) chưa vượt 50. Sự kiện 2 thêm tổng tiền chuỗi (cộng `Decimal`) và "Thanh toán tại sân, theo từng buổi".
 - Sự kiện 5–7: dòng "Lý do: {lý do nguyên văn}" (đã escape), "Mọi thắc mắc vui lòng liên hệ sân {tên cụm} – {địa chỉ}". Sự kiện 7 có đơn ở nhiều cụm: dòng "Mọi thắc mắc vui lòng liên hệ sân:" rồi **mỗi cụm một dòng** "{tên cụm} – {địa chỉ}", mỗi cụm xuất hiện một lần, theo thứ tự xuất hiện đầu tiên trong bảng buổi [Q-QA-03]. Không có tên Quản lý [Q8]. Bảng `venues` **không có cột số điện thoại**, nên chỉ ghi địa chỉ (TL-1).
 - Bản text: cùng nội dung, mỗi ý một dòng, link viết đầy đủ URL. Không escape HTML trong bản text (mail client không chạy HTML ở phần text).
-- Lời chào "Chào {tên khách}," (escape trong HTML).
+- Lời chào **"Chào bạn,"** ở mọi thư, không chèn họ tên khách (sửa 2026-11-26, review M-2): đăng ký không xác minh email, người lạ đặt họ tên là đoạn quảng cáo / lừa đảo rồi đặt sân bằng email người khác thì thư (gửi từ tên miền của sân) mang chữ đó tới nạn nhân. `email.load.ts` không đọc `users.name`.
 
 ### 3.2 Header và link (BR-09)
 
@@ -139,10 +141,11 @@ Thêm vào `envSchema.ts` (chuỗi rỗng coi như không đặt, giống `INTER
 | --- | --- | --- |
 | `SMTP_HOST` | chuỗi, tuỳ chọn | Không có → email tắt (`NODE_ENV=test` luôn dùng `MemoryTransport`, không đọc biến này) |
 | `SMTP_PORT` | số nguyên 1–65535, mặc định `1025` | |
-| `SMTP_SECURE` | `"true"` / `"false"`, mặc định `false` | `true` = TLS ngay từ đầu (cổng 465); `false` = STARTTLS nếu máy chủ hỗ trợ (587), Mailpit thì không dùng TLS |
+| `SMTP_SECURE` | `"true"` / `"false"`, mặc định `false` | `true` = TLS ngay từ đầu (cổng 465); `false` = STARTTLS (587), Mailpit thì không dùng TLS. **Production:** `false` → `requireTLS` (bắt buộc STARTTLS, không gửi dạng rõ); cả hai: `tls.minVersion = TLSv1.2`, luôn kiểm chứng chỉ (review M-1) |
 | `SMTP_USER`, `SMTP_PASS` | chuỗi, tuỳ chọn | Phải có **cả hai hoặc không có cái nào** (đặt một cái là lỗi khởi động). Không bao giờ in giá trị |
-| `SMTP_FROM` | chuỗi, mặc định `Sân thể thao <no-reply@sfm.local>` | Không được chứa `\r`, `\n`; phải có dạng `email` hoặc `Tên <email>` |
+| `SMTP_FROM` | chuỗi, mặc định `Sân thể thao <no-reply@sfm.local>` | Không được chứa `\r`, `\n`; phải có dạng `email` hoặc `Tên <email>`; tên hiển thị và địa chỉ không có `,` `;` `"` (review L-1 – Nodemailer đọc `,` / `;` là nhiều địa chỉ) |
 | `WEB_URL` | URL `http(s)`, mặc định `http://localhost:3000` | Chỉ là origin. Có path (khác `/`), query hoặc fragment → **lỗi khởi động ở mọi môi trường**, không tự cắt [Q-QA-11]. Chỉ tự bỏ **một** `/` cuối (`https://sfm.example/` → `https://sfm.example`) |
+| `EMAIL_DAILY_LIMIT` | số nguyên ≥ 1, mặc định `200` | Tổng email / 24 giờ (cửa sổ trượt) cho cả hệ thống, đếm trong bộ nhớ; vượt → `skipped reason=global_limit` (review M-2) |
 
 Quy tắc khi `NODE_ENV=production` **và có `SMTP_HOST`** (email bật): bắt buộc khai báo `SMTP_PORT`, `SMTP_FROM`, `WEB_URL` (không dùng mặc định). `WEB_URL` phải là `https://`. `SMTP_FROM` không được là giá trị mẫu: tức tên miền của địa chỉ email trong `SMTP_FROM` (phần sau `@`, so không phân biệt hoa thường) **bằng `sfm.local`** là lỗi (`no-reply@SFM.LOCAL` cũng lỗi) [Q-QA-11]. Khi production mà không có `SMTP_HOST` thì email tắt và không bắt buộc gì thêm, để bản deploy hiện tại / CI vẫn chạy (TL-6).
 
@@ -162,7 +165,8 @@ Một dòng cho mỗi email, ghi khi có kết quả cuối (và `warn` cho mỗ
 ```
 
 - `to` che bằng `maskEmail` (`lib/maskContact.ts`). `error` chỉ là `err.code` / `responseCode` của Nodemailer (vd. `ECONNECTION`, `EAUTH`, `550`), **không** log `err.message` (có thể chứa phản hồi SMTP kèm địa chỉ hoặc dữ liệu xác thực), không log nội dung thư, tiêu đề, `SMTP_PASS`.
-- `reason` của `skipped`: `disabled` (không log từng việc khi email tắt, chỉ 1 dòng lúc khởi động), `demo_domain`, `recipient_limit`, `invalid_recipient`, `queue_full`, `not_found`.
+- `reason` của `skipped`: `disabled` (không log từng việc khi email tắt, chỉ 1 dòng lúc khởi động), `demo_domain`, `recipient_limit`, `account_limit`, `global_limit` (ba lý do hạn mức ghi mức `warn`), `invalid_recipient`, `queue_full`, `not_found`.
+- `failed` có thể kèm `reason=timeout_unknown` (sau `error=`): hết 10 giây phía mình, không thử lại (2.2). Ví dụ: `[email] kind=BOOKING_CONFIRMED ref=booking:125 result=failed attempts=1 error=ETIMEOUT_LOCAL reason=timeout_unknown to=c***@demo.local`.
 - Dùng `console` như hiện tại; bước 14 chuyển sang pino và giữ nguyên các trường.
 
 ## 4. Database
@@ -240,7 +244,8 @@ erDiagram
 | Gửi cho đơn bị rollback (409) hoặc yêu cầu huỷ thua | Chỉ gọi trên nhánh thành công; test 2 đặt song song và huỷ đồng thời (mục 8) |
 | Chèn HTML / script qua tên khách, tên cụm, lý do | Tagged template tự escape; test `<script>`, `<b>`, `"` `'` `&` trong lý do và tên |
 | Chèn header bằng xuống dòng (`\r\nBcc:`) | Dữ liệu người dùng không vào header; `to` chỉ là địa chỉ đã kiểm không có CR/LF; `SMTP_FROM` kiểm ở `envSchema`; test tên khách chứa `\r\nBcc: x@y` → thư chỉ có 1 người nhận, tiêu đề cố định |
-| Dùng hệ thống gửi thư rác tới email người khác (đăng ký không xác minh) | 20 email / người nhận / 24 giờ + rate limit đặt / huỷ sẵn có + bỏ `@demo.local` khi production; hàng đợi tối đa 500 việc |
+| Dùng hệ thống gửi thư rác tới email người khác (đăng ký không xác minh) | 20 email / hộp thư / 24 giờ (khoá chuẩn hoá `+tag`, dấu chấm Gmail) + 10 email / tài khoản / 24 giờ + tổng `EMAIL_DAILY_LIMIT` (200) / 24 giờ cho cả hệ thống (chạm thì warn 1 lần / giờ) + lời chào "Chào bạn," (không chèn họ tên) + rate limit đặt / huỷ sẵn có + bỏ `@demo.local` khi production; hàng đợi tối đa 500 việc |
+| Kẻ xấu tiêu hết hạn mức (alias của hộp thư khách thật, nhiều tài khoản → hạn mức tổng) để khách thật không nhận thư (DoS thư) | Thư do Quản lý gây ra (5, 6, 7) không bị chặn / không bị tính – báo huỷ từ sân luôn tới. Còn lại là đánh đổi đã chấp nhận: kẻ xấu đăng ký nhiều tài khoản bằng email người khác / alias (`+tag`, dấu chấm Gmail) có thể tiêu hết hạn mức người nhận của một khách thật, hoặc tiêu hết hạn mức tổng của cả hệ thống – khi đó khách thật **không nhận thư xác nhận / huỷ do chính khách tự làm** (sự kiện 1–4); đơn vẫn thành công và xem được ở "Đơn của tôi". Cách triệt để là **xác minh email khi đăng ký** – để bản 2. |
 | Lộ bí mật / dữ liệu cá nhân trong log | Che người nhận, chỉ log mã lỗi, không log `err.message` / nội dung; test chụp `console` kiểm không có `SMTP_PASS` và địa chỉ đầy đủ |
 | Sai múi giờ / ngày qua nửa đêm, `24:00` | `vnFormat` chép từ web + test parity; test đơn `23:00 – 24:00` và đơn bắt đầu 00:30 giờ VN (17:30Z hôm trước) |
 | Tiền sai (Float, tính lại giá) | Dùng `totalPrice` đã lưu; tổng chuỗi cộng bằng `Prisma.Decimal`; chỉ đổi sang `number` ở bước format |
@@ -347,31 +352,68 @@ Câu hỏi QA phát hiện khi viết [test-cases.md](test-cases.md); chủ dự
 
 ### 11.3 Mutation test (TC-110)
 
-`cd api && npx tsx scripts/mutate-email.ts` – **17 / 17 đột biến bị bắt** (2026-11-26):
+`cd api && npx tsx scripts/mutate-email.ts` – **28 / 28 đột biến bị bắt** (chạy lại 2026-11-26 sau khi sửa theo review; (1)–(17) như lần đầu, (5) đổi thành "tên cụm vào tiêu đề" và (6) "`to` kèm tên hiển thị cố định" vì thư không còn họ tên khách; (18)–(28) mới). Bộ tasks chạy lại (`scripts/mutate-tasks.ts`): **27 / 27 bị bắt**.
 
 | Đột biến | Kết quả | Số test đỏ | File test |
 | --- | --- | --- | --- |
-| (1) `notify` vào trong callback `$transaction` (trong `run` của `withDeadlockRetry`) | Bị bắt | 5 | `notifications.resilience.int.test.ts` |
+| (1) notify vào trong callback $transaction (trong run của withDeadlockRetry) | Bị bắt | 4 | `notifications.resilience.int.test.ts` |
 | (2) chờ gửi xong rồi mới trả response | Bị bắt | 6 | `notifications.resilience.int.test.ts` |
-| (3) gọi `notify` trước khi biết câu UPDATE đổi được dòng | Bị bắt | 2 | `notifications.cancel.int.test.ts`, `notifications.concurrency.int.test.ts` |
-| (4) bỏ escape trong tag `html` | Bị bắt | 7 | `html.test.ts`, `notifications.security.int.test.ts` |
-| (5) đưa tên khách vào tiêu đề | Bị bắt | 5 | `templates.test.ts`, `notifications.booking.int.test.ts` |
+| (3) gọi notify trước khi biết câu UPDATE đổi được dòng | Bị bắt | 2 | `notifications.cancel.int.test.ts`, `notifications.concurrency.int.test.ts` |
+| (4) bỏ escape trong tag html | Bị bắt | 7 | `html.test.ts`, `notifications.security.int.test.ts` |
+| (5) đưa tên cụm (dữ liệu nhập tay) vào tiêu đề | Bị bắt | 5 | `templates.test.ts`, `notifications.booking.int.test.ts` |
 | (6) `to` kèm tên hiển thị | Bị bắt | 2 | `notifications.booking.int.test.ts` |
-| (7) đảo thứ tự chờ thử lại (2 phút rồi 30 giây) | Bị bắt | 5 | `retry.test.ts` |
+| (7) đảo thứ tự chờ thử lại (2 phút rồi 30 giây) | Bị bắt | 6 | `retry.test.ts` |
 | (8) coi SMTP 5xx là lỗi tạm thời | Bị bắt | 3 | `retry.test.ts` |
-| (9) bỏ kiểm `@demo.local` khi production | Bị bắt | 5 | `recipientGuard.test.ts`, `notifications.guard.int.test.ts` |
-| (10) hạn mức 20 → 21 | Bị bắt | 2 | `recipientGuard.test.ts`, `notifications.guard.int.test.ts` |
-| (11) bỏ `maskEmail` trong log | Bị bắt | 7 | `log.test.ts`, `notifications.resilience.int.test.ts` |
-| (12) log `err.message` | Bị bắt | 3 | `log.test.ts`, `notifications.resilience.int.test.ts` |
-| (13) bỏ điều kiện `cancelled_at = now` | Bị bắt | 1 | `notifications.cancel.int.test.ts` |
-| (14) sự kiện 7 có link `/account/bookings` | Bị bắt | 4 | `templates.test.ts`, `notifications.people.int.test.ts` |
-| (15) không chuẩn hoá `WEB_URL` (giữ `/` cuối) | Bị bắt | 1 | `envSchema.test.ts` |
-| (16) bỏ `.catch` ở promise nền | Bị bắt | 3 | `notify.test.ts`, `notifications.resilience.int.test.ts` |
+| (9) bỏ kiểm @demo.local khi production | Bị bắt | 7 | `recipientGuard.test.ts`, `notifications.guard.int.test.ts` |
+| (10) hạn mức 20 → 21 email / 24 giờ | Bị bắt | 3 | `recipientGuard.test.ts`, `notifications.guard.int.test.ts` |
+| (11) bỏ maskEmail trong log | Bị bắt | 7 | `log.test.ts`, `notifications.resilience.int.test.ts` |
+| (12) log err.message | Bị bắt | 3 | `log.test.ts`, `notifications.resilience.int.test.ts` |
+| (13) bỏ điều kiện cancelled_at = now khi đọc buổi đã huỷ | Bị bắt | 1 | `notifications.cancel.int.test.ts` |
+| (14) sự kiện 7 có link /account/bookings | Bị bắt | 4 | `templates.test.ts`, `notifications.people.int.test.ts` |
+| (15) không chuẩn hoá WEB_URL (giữ '/' cuối) | Bị bắt | 1 | `envSchema.test.ts` |
+| (16) bỏ .catch ở promise nền | Bị bắt | 4 | `notify.test.ts`, `notifications.resilience.int.test.ts` |
 | (17) bảng không giới hạn 50 dòng | Bị bắt | 2 | `templates.test.ts` |
+| (18) hết timeout 10 giây phía mình vẫn thử lại (BUG-01) | Bị bắt | 3 | `retry.test.ts`, `notify.test.ts` |
+| (19) bỏ hạn mức tổng email / 24 giờ (M-2) | Bị bắt | 6 | `recipientGuard.test.ts`, `notifications.guard.int.test.ts` |
+| (20) khoá đếm Gmail không bỏ dấu chấm (M-2) | Bị bắt | 4 | `recipientGuard.test.ts`, `notifications.guard.int.test.ts` |
+| (21) production không bắt buộc STARTTLS (M-1) | Bị bắt | 1 | `mailer.test.ts` |
+| (22) SMTP_FROM cho phép , ; " trong tên hiển thị (L-1) | Bị bắt | 4 | `envSchema.test.ts` |
+| (23) bỏ lưới chống lỗi khi ghi log việc nền (L-3) | Bị bắt | 1 | `notify.test.ts` |
+| (24) bỏ rào NODE_ENV=test của hàm chỉ dùng cho test | Bị bắt | 4 | `dispatcher.testOnly.test.ts` |
+| (25) buổi 'vẫn giữ' tính cả buổi bắt đầu đúng +24 giờ | Bị bắt | 1 | `email.load.test.ts` |
+| (26) bỏ hạn mức 10 email / tài khoản / 24 giờ (M-2 bổ sung) | Bị bắt | 3 | `recipientGuard.test.ts`, `notifications.guard.int.test.ts` |
+| (27) thư do Quản lý gây ra cũng bị chặn / tính hạn mức | Bị bắt | 4 | `recipientGuard.test.ts`, `notifications.guard.int.test.ts` |
+| (28) cảnh báo chạm hạn mức tổng mỗi lần (không giới hạn 1 lần / giờ) | Bị bắt | 1 | `recipientGuard.test.ts` |
 
 ### 11.4 Việc cho Frontend
 
 - **FE-1** `web/src/lib/format.parity.test.ts`: so `api/src/lib/vnFormat.ts` với `web/src/lib/format.ts` (`formatVnd`, `formatDate`, `formatTimeRange`, `formatDateTimeVn`, `formatRecurrence`, `formatWeekdayDate`). Bản API của `formatWeekdayDate` nhận **cả** chuỗi `yyyy-MM-dd` (như web) **lẫn** `Date` / ISO (đổi sang ngày VN trước) – parity so trên chuỗi ngày, và so `api.formatWeekdayDate(date)` với `web.formatWeekdayDate(ngày VN của date)`. `formatVnd` bản API nhận thêm `Prisma.Decimal` (đối tượng có `toString()`). Các hàm chỉ có ở API (`vnDateString`, `formatSlot`) không cần parity. Không sửa giao diện (TL-3).
+
+### 11.5 Sửa theo review (2026-11-26)
+
+Theo "Quyết định sau review" trong [progress.md](progress.md) (chủ dự án đồng ý) và hai bổ sung của PM cho M-2 cùng ngày.
+
+| Mục | Đã sửa | File chính | Test |
+| --- | --- | --- | --- |
+| BUG-01 / L-2 (gửi trùng khi SMTP chậm) | Nodemailer `connectionTimeout` / `greetingTimeout` / `socketTimeout` = 5 / 5 / 8 giây (< timeout tổng 10 giây). Hết 10 giây phía mình (`ETIMEOUT_LOCAL`) → **không thử lại**, `SendResult.outcomeUnknown = true`, log `failed attempts=n error=ETIMEOUT_LOCAL reason=timeout_unknown`. Lỗi Nodemailer tự báo (`ETIMEDOUT`, `ECONNECTION`, 4xx…) vẫn thử lại 30 giây → 2 phút. ADR-0014 thêm mục "Cập nhật 2026-11-26", 2.2 và 2.4 sửa theo | `retry.ts`, `mailer.ts`, `log.ts`, `dispatcher.ts` | TC-058 (đổi kỳ vọng), TC-062, TC-088, TC-088b |
+| M-1 (TLS) | Chỉ khi `NODE_ENV=production`: `requireTLS: !SMTP_SECURE`, `tls: { minVersion: "TLSv1.2" }`; không đặt `rejectUnauthorized` (giữ mặc định kiểm chứng chỉ). Dev / Mailpit không đổi | `mailer.ts`, `.env.example`, `docs/api/README.md`, checklist deploy | TC-088c |
+| M-2 (a) hạn mức tổng | Env `EMAIL_DAILY_LIMIT` (số nguyên ≥ 1, mặc định 200): tổng email / 24 giờ cửa sổ trượt cả hệ thống → `skipped reason=global_limit`; chạm hạn mức → `console.warn` "[email] global_limit reached limit=…/24h" tối đa 1 lần / giờ, không địa chỉ | `envSchema.ts`, `recipientGuard.ts`, `log.ts` | TC-074, TC-074b |
+| M-2 (b) khoá đếm | `recipientKey`: chữ thường, bỏ `+tag`; `gmail.com` / `googlemail.com` bỏ thêm dấu chấm phần trước `@`, `googlemail` → `gmail`. Chỉ dùng để đếm, `to` giữ nguyên | `recipientGuard.ts` | TC-073 |
+| M-2 (c) lời chào | Mọi thư "Chào bạn,"; `email.load.ts` không đọc `users.name`; `Recipient` bỏ `name` | `templates/layout.ts`, `render.ts`, `types.ts`, `email.load.ts` | TC-033 (thay TC-030), TC-001, TC-041 |
+| M-2 bổ sung 1 (PM) | Hạn mức **10 email / tài khoản chủ đơn / 24 giờ** (`account_limit`; `Recipient.userId` chỉ làm khoá, không vào thư). Thứ tự người nhận → tài khoản → tổng; bị chặn ở bước trước không tính bước sau. `skipped` do hạn mức log mức `warn` | `recipientGuard.ts`, `email.load.ts`, `log.ts` | TC-079 |
+| M-2 bổ sung 2 (PM) | **Thư do Quản lý gây ra (sự kiện 5, 6, 7)** không bị chặn, không được tính ở mọi hạn mức (bảng có kiểu `isAdminTriggered` trong `events.ts`, `guard.admit(email, { accountId, byAdmin })`); vẫn kiểm định dạng, `demo.local`, hàng đợi 500. Rủi ro còn lại (DoS thư khách tự gây ra) ghi ở mục 6 và BR-12b; triệt để = xác minh email khi đăng ký (bản 2) | `events.ts`, `recipientGuard.ts`, `dispatcher.ts` | TC-080b |
+| L-1 | `SMTP_FROM`: tên hiển thị và địa chỉ không có `,` `;` `"` | `envSchema.ts` | TC-082b |
+| L-3 | `.catch` của việc nền bọc `logEmail` trong try/catch, thêm `.catch(() => undefined)` cuối chuỗi | `dispatcher.ts` | TC-063 |
+| Review code Nên sửa 1 | `drain`, `getMemoryTransport`, `setTransportForTest`, `setRecipientGuardForTest`, `resetNotificationsForTest` ném lỗi khi `NODE_ENV !== "test"` | `dispatcher.ts` | TC-064 |
+| Review code Nên sửa 2 | `loadEmailData` tách thành 7 hàm nạp, gọi qua bảng `LOADERS: { [K in EmailKind]: Loader<K> }` (thiếu / thừa loại là lỗi biên dịch); `keptWithin24h(bookings, cancelledAt)` là hàm thuần export | `email.load.ts` | TC-034 + test tích hợp cũ |
+| Gợi ý (mutation) | `vitest.mutate.config.mts`: `MUTATION_SET` chỉ nhận `tasks` / `email`, sai → ném lỗi; `Mutation` / `toLf` chuyển sang `scripts/mutation.types.ts` (bộ email không import từ tasks); `staff.schedule.int.test.ts`, `recurring.create.int.test.ts` gọi `drainNotifications()` trước khi xoá đơn | `scripts/`, `vitest.mutate.config.mts` | Mutation 11.3 |
+
+Chỗ khác so với yêu cầu sửa:
+- D-14: `Recipient` thêm `userId` (dữ liệu nội bộ cho hạn mức tài khoản). Không render vào thư (BR-08 vẫn đúng: không có `userId` trong thư).
+- D-15: hạn mức tài khoản 10 / 24 giờ thấp hơn hạn mức người nhận 20 nên với một tài khoản thì hạn mức 10 chặn trước; hạn mức 20 còn tác dụng khi **nhiều tài khoản** cùng một hộp thư (alias). Khách đặt nhiều đơn + huỷ trong một ngày (> 10 thao tác) sẽ không nhận các thư sau (đơn vẫn thành công).
+- D-16: Test tích hợp TC-077 (20 / người nhận) nới `accountLimit` để kiểm riêng hạn mức người nhận; `notify.test.ts` TC-060 nới hạn mức tổng (500 người nhận khác nhau).
+
+Mutation sau khi sửa: email **28 / 28** bị bắt, tasks **27 / 27** (bảng 11.3). Kiểm tra: `npm run lint`, `npm run typecheck` sạch; `npm test` **2840 / 2840** pass (151 file).
 
 ## Phụ lục: cài Mailpit trên Windows (không Docker)
 
