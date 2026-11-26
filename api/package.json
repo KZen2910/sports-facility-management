@@ -8,7 +8,7 @@
     "predev": "prisma generate",
     "dev": "tsx watch src/server.ts",
     "prebuild": "prisma generate",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.seed.json",
     "start": "node dist/server.js",
     "pretypecheck": "prisma generate",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
@@ -24,7 +24,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "predb:seed": "prisma generate",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:seed:prod": "node dist/seed/prisma/seed.js"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.10.1",

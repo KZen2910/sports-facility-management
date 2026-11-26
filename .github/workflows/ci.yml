@@ -84,6 +84,10 @@ jobs:
       # Biên dịch và chạy thử server thật (kiểm tra Prisma Client + driver adapter sau khi build)
       - name: Build
         run: npm run build
+      # Seed bản biên dịch (dist/seed, chạy bằng node, không cần tsx) – đúng lệnh cron Railway dùng
+      # để làm mới dữ liệu demo mỗi giờ (docs/deploy.md)
+      - name: Seed bản biên dịch (như cron trên Railway)
+        run: npm run db:seed:prod
       # Chạy như production thật: secret ngẫu nhiên (production từ chối chuỗi mẫu), TRUST_PROXY rõ ràng
       - name: Chạy thử server và gọi /api/health
         env:

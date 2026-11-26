@@ -1,0 +1,13 @@
+{
+  // Biên dịch seed (prisma/seed.ts và các file nó import trong src/) sang JavaScript để chạy bằng
+  // `node` trên production (Railway, Docker) mà không cần tsx / prisma CLI (devDependencies).
+  // Kết quả: dist/seed/prisma/seed.js – chạy bằng `npm run db:seed:prod`. Xem docs/deploy.md.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist/seed",
+    "sourceMap": false
+  },
+  "include": ["prisma/seed.ts"],
+  "exclude": ["node_modules", "dist", "**/*.test.ts"]
+}
