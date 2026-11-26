@@ -225,7 +225,7 @@ export const MUTATIONS: Mutation[] = [
     replace: [
       {
         file: t("recipientGuard.ts"),
-        from: 'if (all.length >= globalLimit) return { ok: false, reason: "global_limit" };',
+        from: "if (all.length >= globalLimit) return globalLimitHit(at);",
         to: "",
       },
     ],
