@@ -58,8 +58,28 @@ function guardVenueSlug(request: NextRequest, slug: string) {
   return NextResponse.rewrite(url);
 }
 
+const ME_PATH = "/api/auth/me";
+
+/**
+ * Bước 14 (Lighthouse Best Practices): header gọi GET /api/auth/me ở mọi trang; khách chưa đăng nhập
+ * nhận 401 và trình duyệt ghi lỗi đỏ vào console. Không có cookie phiên thì chắc chắn chưa đăng nhập
+ * (API cũng trả 401), nên trả luôn `{ data: null }` 200 ở đây: không lỗi console, bớt một vòng gọi
+ * API. Có cookie (kể cả cookie giả / hết hạn) vẫn chuyển tới API như cũ. Server (lib/auth.ts) gọi
+ * thẳng API, không qua đây.
+ */
+function isAnonymousMe(request: NextRequest): boolean {
+  return (
+    request.method === "GET" &&
+    request.nextUrl.pathname === ME_PATH &&
+    !request.cookies.has(ACCESS_TOKEN_COOKIE)
+  );
+}
+
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (isAnonymousMe(request)) {
+    return NextResponse.json({ data: null }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (isApiPath(pathname)) return forwardToApi(request);
   const venue = VENUE_DETAIL_PATH.exec(pathname);
   if (venue) return guardVenueSlug(request, venue[1]);

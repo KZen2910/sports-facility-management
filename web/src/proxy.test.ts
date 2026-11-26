@@ -257,3 +257,33 @@ describe("proxy – Location đọc được bằng NextURL như adapter của N
     expect(() => new NextURL(raw, { headers: Object.fromEntries(req.headers) })).not.toThrow();
   });
 });
+
+describe("proxy – GET /api/auth/me khi chưa đăng nhập (bước 14)", () => {
+  const meRequest = (init: { method?: string; cookie?: string } = {}) =>
+    new NextRequest(new URL("/api/auth/me", "http://localhost:3000"), {
+      method: init.method ?? "GET",
+      headers: init.cookie ? { cookie: init.cookie } : {},
+    });
+
+  it("không cookie phiên → 200 { data: null }, no-store, không chuyển tới API", async () => {
+    const response = proxy(meRequest());
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+    await expect(response.json()).resolves.toEqual({ data: null });
+  });
+
+  it("có cookie phiên (kể cả giả) → chuyển tới API như cũ", () => {
+    const response = proxy(meRequest({ cookie: "access_token=gia" }));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("cookie khác tên vẫn coi là chưa đăng nhập; phương thức khác GET hoặc đường dẫn khác không bị chặn", async () => {
+    await expect(proxy(meRequest({ cookie: "theme=dark" })).json()).resolves.toEqual({
+      data: null,
+    });
+    expect(proxy(meRequest({ method: "POST" })).headers.get("x-middleware-next")).toBe("1");
+    const other = new NextRequest(new URL("/api/auth/me/x", "http://localhost:3000"));
+    expect(proxy(other).headers.get("x-middleware-next")).toBe("1");
+  });
+});

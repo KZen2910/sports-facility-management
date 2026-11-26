@@ -11,11 +11,14 @@ export const ME_QUERY_KEY = ["me"] as const;
 
 type DataResponse<T> = { data: T };
 
-/** Người đang đăng nhập; null khi chưa đăng nhập hoặc phiên đã hết (401). */
+/**
+ * Người đang đăng nhập; null khi chưa đăng nhập hoặc phiên đã hết (401). Không có cookie phiên thì
+ * proxy.ts trả `{ data: null }` (200) thay vì để API trả 401.
+ */
 export async function fetchMe(): Promise<CurrentUser | null> {
   try {
-    const { data } = await apiFetch<DataResponse<CurrentUser>>("/api/auth/me");
-    return data;
+    const { data } = await apiFetch<DataResponse<CurrentUser | null>>("/api/auth/me");
+    return data ?? null;
   } catch (error) {
     if (isApiError(error) && error.status === 401) return null;
     throw error;
