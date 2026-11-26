@@ -9,6 +9,8 @@ Dữ liệu mẫu trong frame: hôm nay Thứ Ba 24/11/2026, bây giờ 15:30 (g
 
 Khổ máy tính là **1280px** (giống Page `booking`, đúng design.md mục 4.5), không phải 1440.
 
+> **Ghi chú (2026-11-26, fix/admin-full-width):** code không còn chặn khu quản trị ở 1280px. Khung admin giãn hết màn tới 1920px (menu trái bám mép, nội dung giãn phần còn lại); frame desktop 1280 vẫn là bản tham chiếu bố cục và chi tiết, chỉ khác bề ngang. Chi tiết: `docs/features/admin-dashboard/design.md` mục 11.2.
+
 ## Màn hình
 
 | Màn hình | Đường dẫn | Mobile 375px | Desktop 1280px | Ghi chú |
