@@ -42,3 +42,6 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
   - Frame 1 [`tong-quan/desktop`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=66-4295) – đã chụp kiểm tra
   - Frame 2 [`tong-quan/loc-cum-bang/desktop`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=66-4662) – đã chụp kiểm tra
 - **Còn lại lúc dừng (nay đã vẽ xong):** frame 3 `tong-quan/dang-tai/desktop` (x=2800, y=1600 trong Section), frame 4 `tong-quan/loi-rong/desktop` (x=4180), frame 5 `tong-quan/mobile`, frame 6 `tong-quan/dang-tai/mobile`, frame 7 `tong-quan/rong-loi/mobile`, frame 8 `tong-quan/chua-co-cum/mobile` (mobile dự kiến x=5560 / 6035 / 6510 / 6985, y=1600). Cuối cùng thu Section (đang 8000 × 4000) vừa nội dung. Lần gọi bị chặn vì hết lượt bị từ chối trước khi chạy nên coi như không ghi gì; lần gọi lỗi script ngay trước đó đã kiểm: Section chỉ có 3 node trên. Khi làm tiếp, nên đọc Section một lần để chắc chắn trước khi vẽ.
+
+## Quyết định (2026-11-26)
+- D-5: chủ dự án chọn (a) – giữ nguyên câu doanh thu "tất cả cụm" quét `ALL` (19 ms với 10.002 đơn), không thêm index phủ. Ghi vào mô tả PR.
