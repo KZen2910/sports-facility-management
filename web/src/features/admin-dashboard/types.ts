@@ -27,7 +27,8 @@ export type UpcomingItem = {
   startTime: string;
   /** "HH:mm" giờ VN; "24:00" khi kết thúc nửa đêm (ADR-0004). */
   endTime: string;
-  status: string;
+  /** Khối Sắp diễn ra chỉ lấy đơn PENDING / CONFIRMED (API lọc, design mục 2). */
+  status: "PENDING" | "CONFIRMED";
   venue: { id: number; name: string };
   court: { id: number; name: string };
   customerName: string;
