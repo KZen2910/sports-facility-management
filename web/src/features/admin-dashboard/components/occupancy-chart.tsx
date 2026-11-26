@@ -51,8 +51,7 @@ export function OccupancyChart({
   onRetry,
   onRangeChange,
 }: Props) {
-  const rangeId = useId();
-  const tableId = useId();
+  // Bảng mở / đóng giữ ở đây để không đóng lại khi khối tải lại (skeleton) rồi có dữ liệu
   const [tableOpen, setTableOpen] = useState(false);
 
   const showAverage =
@@ -76,42 +75,12 @@ export function OccupancyChart({
     );
   } else {
     body = (
-      <div className={cn("flex flex-col gap-4 transition-opacity", stale && "opacity-60")}>
-        <figure className="flex flex-col gap-3">
-          <ul
-            className="flex flex-col gap-2 lg:flex-row lg:items-end lg:gap-2"
-            data-testid="occupancy-chart"
-          >
-            {occupancy.hours.map((hour) => (
-              <OccupancyBar key={hour.hour} hour={hour} />
-            ))}
-          </ul>
-          <figcaption className="text-xs font-medium text-muted-foreground">
-            {occupancyCaption(occupancy.range, occupancy.from, occupancy.to)}
-          </figcaption>
-        </figure>
-        {!occupancy.hasBookings && (
-          <p className="text-sm text-muted-foreground">Chưa có đơn nào trong khoảng này</p>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <span className="size-3 rounded-xs bg-chart-4" aria-hidden="true" />
-            Vắng (dưới 30%)
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            aria-expanded={tableOpen}
-            aria-controls={tableId}
-            onClick={() => setTableOpen((open) => !open)}
-          >
-            {tableOpen ? "Ẩn bảng" : "Xem dạng bảng"}
-            {tableOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
-          </Button>
-        </div>
-        {tableOpen && <OccupancyTable id={tableId} occupancy={occupancy} />}
-      </div>
+      <OccupancyBody
+        occupancy={occupancy}
+        stale={stale}
+        tableOpen={tableOpen}
+        onToggleTable={() => setTableOpen((open) => !open)}
+      />
     );
   }
 
@@ -127,29 +96,88 @@ export function OccupancyChart({
           </p>
         ) : undefined
       }
-      action={
-        <div className="flex w-full flex-col gap-1.5 sm:w-50">
-          <Label htmlFor={rangeId}>Khoảng</Label>
-          <Select
-            value={String(range)}
-            onValueChange={(value) => onRangeChange(value === "30" ? 30 : 7)}
-          >
-            <SelectTrigger id={rangeId} className="w-full data-[size=default]:h-11">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {DASHBOARD_RANGES.map((value) => (
-                <SelectItem key={value} value={String(value)} className="min-h-11">
-                  {rangeLabel(value)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      }
+      action={<RangeSelect range={range} onRangeChange={onRangeChange} />}
     >
       {body}
     </DashboardCard>
+  );
+}
+
+/** Ô "Khoảng" (7 / 30 ngày gần nhất) ở góc thẻ. */
+function RangeSelect({ range, onRangeChange }: Pick<Props, "range" | "onRangeChange">) {
+  const rangeId = useId();
+  return (
+    <div className="flex w-full flex-col gap-1.5 sm:w-50">
+      <Label htmlFor={rangeId}>Khoảng</Label>
+      <Select
+        value={String(range)}
+        onValueChange={(value) => onRangeChange(value === "30" ? 30 : 7)}
+      >
+        <SelectTrigger id={rangeId} className="w-full data-[size=default]:h-11">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper">
+          {DASHBOARD_RANGES.map((value) => (
+            <SelectItem key={value} value={String(value)} className="min-h-11">
+              {rangeLabel(value)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/** Nhánh có dữ liệu: biểu đồ + chú thích, câu "chưa có đơn", chú giải Vắng, nút và bảng thay thế. */
+function OccupancyBody({
+  occupancy,
+  stale,
+  tableOpen,
+  onToggleTable,
+}: {
+  occupancy: DashboardOccupancy;
+  stale: boolean;
+  tableOpen: boolean;
+  onToggleTable: () => void;
+}) {
+  const tableId = useId();
+  return (
+    <div className={cn("flex flex-col gap-4 transition-opacity", stale && "opacity-60")}>
+      <figure className="flex flex-col gap-3">
+        <ul
+          className="flex flex-col gap-2 lg:flex-row lg:items-end lg:gap-2"
+          data-testid="occupancy-chart"
+        >
+          {occupancy.hours.map((hour) => (
+            <OccupancyBar key={hour.hour} hour={hour} />
+          ))}
+        </ul>
+        <figcaption className="text-xs font-medium text-muted-foreground">
+          {occupancyCaption(occupancy.range, occupancy.from, occupancy.to)}
+        </figcaption>
+      </figure>
+      {!occupancy.hasBookings && (
+        <p className="text-sm text-muted-foreground">Chưa có đơn nào trong khoảng này</p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <span className="size-3 rounded-xs bg-chart-4" aria-hidden="true" />
+          Vắng (dưới 30%)
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11"
+          aria-expanded={tableOpen}
+          aria-controls={tableId}
+          onClick={onToggleTable}
+        >
+          {tableOpen ? "Ẩn bảng" : "Xem dạng bảng"}
+          {tableOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+        </Button>
+      </div>
+      {tableOpen && <OccupancyTable id={tableId} occupancy={occupancy} />}
+    </div>
   );
 }
 
