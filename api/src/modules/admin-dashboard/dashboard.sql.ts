@@ -1,0 +1,156 @@
+import { Prisma } from "../../generated/prisma/client";
+import { BookingStatus } from "../../generated/prisma/enums";
+import { HOLDING_STATUSES, REVENUE_STATUSES } from "../../lib/bookingStatus";
+import { prisma } from "../../lib/prisma";
+
+// Câu SQL tổng hợp của trang tổng quan (design admin-dashboard 2.3, 2.4, 2.5). CHỈ $queryRaw dạng
+// tagged template + Prisma.sql / Prisma.join / Prisma.empty: mọi giá trị là tham số bind. KHÔNG
+// Prisma.raw, KHÔNG $queryRawUnsafe (review kiểm, dashboard.query.int.test.ts quét tĩnh).
+// Chỉ đọc: không transaction, không FOR UPDATE / FOR SHARE – SELECT thường của InnoDB không lấy khoá
+// dòng nên không chặn đặt sân, huỷ, check-in (design 2.8).
+// Mốc thời gian đã đổi sang UTC ở service (vnDateRange). Không CONVERT_TZ (bảng múi giờ MySQL có thể
+// trống), không DATE() trên cột (mất index).
+
+export type UtcRange = { gte: Date; lt: Date };
+
+// Đọc giá trị từ câu raw: SUM(DECIMAL) có thể về chuỗi / Decimal / số; COUNT là BIGINT
+export const rawDecimal = (v: unknown): Prisma.Decimal =>
+  new Prisma.Decimal(v === null || v === undefined ? "0" : String(v));
+export const rawCount = (v: unknown): number => Number(v ?? 0);
+
+// `AND b.court_id IN (…)` khi lọc cụm (mọi sân con của cụm, kể cả sân ngừng – BR-03, Q-QA-02)
+const courtFilter = (courtIds: readonly number[] | null) =>
+  courtIds ? Prisma.sql`AND b.court_id IN (${Prisma.join(courtIds)})` : Prisma.empty;
+
+// ----- Doanh thu: MỘT câu cho 6 kỳ (design 2.3) -----
+
+export type RevenueRanges = {
+  today: UtcRange;
+  prevToday: UtcRange;
+  week: UtcRange;
+  prevWeek: UtcRange;
+  month: UtcRange;
+  prevMonth: UtcRange;
+  scan: UtcRange; // [min(gte), max(lt)) của 6 kỳ
+};
+
+export type RevenueRow = Record<
+  | "today_amount"
+  | "today_count"
+  | "prev_today_amount"
+  | "prev_today_count"
+  | "week_amount"
+  | "week_count"
+  | "prev_week_amount"
+  | "prev_week_count"
+  | "month_amount"
+  | "month_count"
+  | "prev_month_amount"
+  | "prev_month_count",
+  unknown
+>;
+
+// Đơn thuộc kỳ theo ngày chơi: start_at trong [gte, lt) (BR-03). Đơn không qua nửa đêm (ADR-0004).
+const inRange = (r: UtcRange) => Prisma.sql`b.start_at >= ${r.gte} AND b.start_at < ${r.lt}`;
+
+export const revenueTotals = async (
+  r: RevenueRanges,
+  courtIds: readonly number[] | null,
+): Promise<RevenueRow> => {
+  const rows = await prisma.$queryRaw<RevenueRow[]>`
+    SELECT
+      COALESCE(SUM(CASE WHEN ${inRange(r.today)} THEN b.total_price END), 0) AS today_amount,
+      COUNT(CASE WHEN ${inRange(r.today)} THEN 1 END) AS today_count,
+      COALESCE(SUM(CASE WHEN ${inRange(r.prevToday)} THEN b.total_price END), 0) AS prev_today_amount,
+      COUNT(CASE WHEN ${inRange(r.prevToday)} THEN 1 END) AS prev_today_count,
+      COALESCE(SUM(CASE WHEN ${inRange(r.week)} THEN b.total_price END), 0) AS week_amount,
+      COUNT(CASE WHEN ${inRange(r.week)} THEN 1 END) AS week_count,
+      COALESCE(SUM(CASE WHEN ${inRange(r.prevWeek)} THEN b.total_price END), 0) AS prev_week_amount,
+      COUNT(CASE WHEN ${inRange(r.prevWeek)} THEN 1 END) AS prev_week_count,
+      COALESCE(SUM(CASE WHEN ${inRange(r.month)} THEN b.total_price END), 0) AS month_amount,
+      COUNT(CASE WHEN ${inRange(r.month)} THEN 1 END) AS month_count,
+      COALESCE(SUM(CASE WHEN ${inRange(r.prevMonth)} THEN b.total_price END), 0) AS prev_month_amount,
+      COUNT(CASE WHEN ${inRange(r.prevMonth)} THEN 1 END) AS prev_month_count
+    FROM bookings b
+    WHERE b.start_at >= ${r.scan.gte} AND b.start_at < ${r.scan.lt}
+      AND b.status IN (${Prisma.join(REVENUE_STATUSES)})
+      ${courtFilter(courtIds)}`;
+  const row = rows[0];
+  if (!row) throw new Error("Câu tổng hợp doanh thu không trả dòng nào");
+  return row;
+};
+
+// ----- Hôm nay: 4 số trong MỘT câu, mỗi truy vấn con đi một index (design 2.4) -----
+
+export type TodayRow = Record<"playing" | "checked_in" | "created" | "cancelled", unknown>;
+
+export const todayCounts = async (
+  day: UtcRange,
+  courtIds: readonly number[] | null,
+): Promise<TodayRow> => {
+  const filter = courtFilter(courtIds);
+  const rows = await prisma.$queryRaw<TodayRow[]>`
+    SELECT
+      (SELECT COUNT(*) FROM bookings b
+         WHERE b.start_at >= ${day.gte} AND b.start_at < ${day.lt}
+           AND b.status IN (${Prisma.join(HOLDING_STATUSES)}) ${filter}) AS playing,
+      (SELECT COUNT(*) FROM bookings b
+         WHERE b.start_at >= ${day.gte} AND b.start_at < ${day.lt}
+           AND b.status = ${BookingStatus.CHECKED_IN} ${filter}) AS checked_in,
+      (SELECT COUNT(*) FROM bookings b
+         WHERE b.created_at >= ${day.gte} AND b.created_at < ${day.lt} ${filter}) AS created,
+      (SELECT COUNT(*) FROM bookings b
+         WHERE b.cancelled_at >= ${day.gte} AND b.cancelled_at < ${day.lt} ${filter}) AS cancelled`;
+  const row = rows[0];
+  if (!row) throw new Error("Câu đếm đơn hôm nay không trả dòng nào");
+  return row;
+};
+
+// ----- Lấp đầy: phút đã đặt theo khung giờ (design 2.5 bước 4) -----
+
+export type BookedHourRow = { hour: unknown; booked_minutes: unknown };
+
+// axis: [axisStart, axisEnd) giờ (số nguyên 0..24). activeCourtIds: sân đang hoạt động của cụm đang
+// hoạt động (không rỗng). Phút trong ngày giờ VN = (giờ UTC × 60 + phút + 420) % 1440 (VN UTC+7,
+// không giờ mùa hè). Mỗi đơn chỉ lấy phần nằm trong giờ mở cửa HIỆN TẠI [Q6]: cs = max(s, open),
+// ce = min(s + dur, close); ce ≤ cs (đơn nằm ngoài giờ mở cửa) → không khớp JOIN. Mỗi khung cộng
+// phần giao [cs, ce) ∩ [60h, 60(h+1)) (AC-03.3).
+export const bookedMinutesByHour = (
+  range: UtcRange,
+  axisStart: number,
+  axisEnd: number,
+  activeCourtIds: readonly number[],
+): Promise<BookedHourRow[]> => prisma.$queryRaw<BookedHourRow[]>`
+    WITH RECURSIVE hours (h) AS (
+      SELECT CAST(${axisStart} AS SIGNED)
+      UNION ALL
+      SELECT h + 1 FROM hours WHERE h + 1 < ${axisEnd}
+    ),
+    spans AS (
+      SELECT
+        GREATEST(x.s, x.open_min) AS cs,
+        LEAST(x.s + x.dur, x.close_min) AS ce
+      FROM (
+        SELECT
+          (HOUR(b.start_at) * 60 + MINUTE(b.start_at) + 420) % 1440 AS s,
+          TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at) AS dur,
+          CAST(SUBSTRING(v.open_time, 1, 2) AS SIGNED) * 60
+            + CAST(SUBSTRING(v.open_time, 4, 2) AS SIGNED) AS open_min,
+          CAST(SUBSTRING(v.close_time, 1, 2) AS SIGNED) * 60
+            + CAST(SUBSTRING(v.close_time, 4, 2) AS SIGNED) AS close_min
+        FROM bookings b
+        JOIN courts c ON c.id = b.court_id
+        JOIN venues v ON v.id = c.venue_id
+        WHERE b.start_at >= ${range.gte} AND b.start_at < ${range.lt}
+          AND b.status IN (${Prisma.join(HOLDING_STATUSES)})
+          AND b.court_id IN (${Prisma.join(activeCourtIds)})
+      ) x
+    )
+    SELECT hours.h AS hour,
+           COALESCE(SUM(LEAST(sp.ce, (hours.h + 1) * 60) - GREATEST(sp.cs, hours.h * 60)), 0)
+             AS booked_minutes
+    FROM hours
+    LEFT JOIN spans sp
+      ON sp.ce > sp.cs AND sp.cs < (hours.h + 1) * 60 AND sp.ce > hours.h * 60
+    GROUP BY hours.h
+    ORDER BY hours.h`;
