@@ -12,9 +12,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | --- | --- | --- | --- |
 | 1 | BA – yêu cầu (bản gọn) | Xong (nháp, chờ duyệt) | 5 US, BR-01..13, Q1–Q14 kèm đề xuất |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Chờ duyệt | design.md: 4 API /api/admin/dashboard/*; migration admin_dashboard_indexes (created_at, cancelled_at); biểu đồ tự vẽ; TL-1..TL-10; BE-1..8, FE-1..8 |
-| 3 | Figma – chỉ màn hình chính | Chờ duyệt | Section `admin-dashboard` trên Page `tasks` (phương án B): frame Component + 8 frame màn hình (4 desktop 1280, 4 mobile 375), 9/9 ĐÃ VẼ, đã chụp kiểm tra. Link trong ui-design.md |
-| 4 | QA – viết test case | | |
-| 5 | Backend | | |
+| 3 | Figma – chỉ màn hình chính | Đã duyệt (2026-11-26, kèm 7 điểm designer tự quyết) | Section `admin-dashboard` trên Page `tasks` (phương án B): frame Component + 8 frame màn hình (4 desktop 1280, 4 mobile 375), 9/9 ĐÃ VẼ, đã chụp kiểm tra. Link trong ui-design.md |
+| 4 | QA – viết test case | Xong | 98 TC, a5f4c47; Q-QA-01..08 chốt theo đề xuất 2026-11-26 (Q-QA-06 đo trên MySQL local, không Docker) |
+| 5 | Backend | Đang làm | |
 | 6 | Frontend | | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |

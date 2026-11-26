@@ -1,7 +1,7 @@
 # Thiết kế giao diện: Trang tổng quan admin
 
 - **Slug:** `admin-dashboard`
-- **Trạng thái:** Chờ duyệt – 9/9 frame ĐÃ VẼ và đã chụp kiểm tra (2026-11-26). Lần vẽ đầu dừng sau 3 frame vì hết lượt Figma MCP; chủ dự án đổi tài khoản Figma rồi vẽ tiếp 6 frame còn lại cùng ngày
+- **Trạng thái:** Đã duyệt (2026-11-26) – 9/9 frame ĐÃ VẼ và đã chụp kiểm tra (2026-11-26). Lần vẽ đầu dừng sau 3 frame vì hết lượt Figma MCP; chủ dự án đổi tài khoản Figma rồi vẽ tiếp 6 frame còn lại cùng ngày
 - **Figma:** Section [`admin-dashboard`](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=65-3967) trên Page `tasks` (phương án B chủ dự án chọn: file đã đủ 3 Page của gói Starter). Section nằm dưới các frame Kanban (y = 3000), không sửa frame nào của `tasks`
 - **Thiết kế kỹ thuật:** [design.md](design.md) (mục 4.1 – 4.4)
 
