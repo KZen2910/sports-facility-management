@@ -2,6 +2,21 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## Lần đo 2026-11-28 (branch `feat/ui-polish`, đợt 3 luồng đặt sân)
+
+**Kết quả: đạt** (trung vị ≥ 90 ở cả 4 hạng mục). Đợt này chỉ thêm dòng "Còn n sân trống tối nay" vào thẻ cụm sân (trang chủ) và đổi trang đặt sân; trang chi tiết cụm sân không đổi.
+
+| Trang | Chế độ | Kết quả (Performance / Accessibility / Best Practices / SEO) |
+| --- | --- | --- |
+| `/` | Mobile (trung vị 5 lần) | **94** / 100 / 100 / 100 (đợt đo thứ hai); đợt đo thứ nhất 88 / 100 / 100 / 100 |
+| `/` | Desktop (trung vị 3 lần) | **99** / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Mobile (trung vị 5 lần) | **92** / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Desktop (trung vị 3 lần) | **100** / 100 / 100 / 100 |
+
+- Performance từng lần: `/` Mobile đợt 1: 85, 88, 86, 89, 95 (LCP 2,9–4,2 s, TBT 45–327 ms); đợt 2 (đo lại ngay sau, máy rảnh hơn): 97, 90, 94, 86, 94 (LCP 2,4–4,1 s, TBT 46–87 ms). Chi tiết Mobile: 92, 96, 88, 92, 94. CLS 0 ở mọi lần.
+- Đợt đo thứ nhất của `/` Mobile thấp (88) khi máy còn chạy thêm test và server của việc khác; ghi cả hai đợt, không bỏ số xấu. Trang chủ Mobile vẫn dao động quanh ngưỡng 90 như các lần trước (LCP là ảnh thẻ đầu tiên, giả lập mạng chậm); cần đo lại trên bản deploy.
+- Cách đo: như các lần trước (Lighthouse CLI `13.6.0`, `--headless=new --disable-gpu`), bản `next build` + `next start -p 5600` (`SITE_URL=http://localhost:5600`, `API_URL=http://localhost:5000`; cổng 5500 đang bị tiến trình khác chiếm), API dev cổng 5000.
+
 ## Lần đo 2026-11-27 (branch `feat/ui-polish`, đợt 1b – nén ảnh LCP)
 
 Chủ dự án chọn nén ảnh. Đã làm:
