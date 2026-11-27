@@ -28,6 +28,7 @@ import {
   type VenueInput,
 } from "@/lib/validation/venues";
 import { useCreateVenue, useUpdateVenue } from "../api";
+import { withImageFieldErrors } from "../image-picker";
 import {
   VENUE_ERROR_MESSAGES,
   VENUE_FIELD_CODES,
@@ -37,8 +38,18 @@ import {
 import type { VenueDetail } from "../types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { TOUCH_BUTTON } from "./shared";
+import { VenueImagePicker } from "./venue-image-picker";
 
-const FIELDS = ["name", "slug", "address", "description", "openTime", "closeTime"] as const;
+const FIELDS = [
+  "name",
+  "slug",
+  "address",
+  "description",
+  "openTime",
+  "closeTime",
+  "coverImage",
+  "gallery",
+] as const;
 
 const toOptions = (times: readonly string[]) => times.map((t) => ({ value: t, label: t }));
 const OPEN_OPTIONS = toOptions(OPEN_TIME_OPTIONS);
@@ -51,6 +62,8 @@ const EMPTY_VALUES: VenueFormValues = {
   description: "",
   openTime: "06:00",
   closeTime: "22:00",
+  coverImage: null,
+  gallery: [],
 };
 
 const valuesOf = (venue: VenueDetail): VenueFormValues => ({
@@ -60,6 +73,8 @@ const valuesOf = (venue: VenueDetail): VenueFormValues => ({
   description: venue.description ?? "",
   openTime: venue.openTime,
   closeTime: venue.closeTime,
+  coverImage: venue.coverImage,
+  gallery: venue.gallery,
 });
 
 /** Thêm cụm sân (không truyền `venue`) hoặc sửa thông tin cụm sân (US-03). */
@@ -75,7 +90,8 @@ function useVenueForm(defaultValues: VenueFormValues) {
   const [banner, setBanner] = useState<string | null>(null);
 
   const showServerError = (error: unknown) => {
-    const result = toFormError(error, {
+    // 400 lỗi từng ảnh (`gallery.<i>`) → hiện dưới ô bộ ảnh
+    const result = toFormError(withImageFieldErrors(error), {
       fields: FIELDS,
       messages: VENUE_ERROR_MESSAGES,
       fieldCodes: VENUE_FIELD_CODES,
@@ -232,6 +248,8 @@ function VenueFields({
   secondaryAction,
 }: VenueFieldsProps) {
   const { errors } = form.formState;
+  const coverImage = form.watch("coverImage") ?? null;
+  const gallery = form.watch("gallery") ?? [];
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
       {banner && <FormAlert message={banner} />}
@@ -319,6 +337,16 @@ function VenueFields({
         <p className="-mt-2 text-sm text-muted-foreground">
           Giờ Việt Nam, áp dụng cho mọi ngày trong tuần. Chọn 24:00 nếu sân mở tới nửa đêm.
         </p>
+        <VenueImagePicker
+          value={{ coverImage, gallery }}
+          onChange={(next) => {
+            const options = { shouldDirty: true, shouldValidate: form.formState.isSubmitted };
+            form.setValue("coverImage", next.coverImage, options);
+            form.setValue("gallery", next.gallery, options);
+          }}
+          coverError={errors.coverImage}
+          galleryError={errors.gallery?.message ? errors.gallery : errors.gallery?.root}
+        />
       </FieldGroup>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {secondaryAction}
