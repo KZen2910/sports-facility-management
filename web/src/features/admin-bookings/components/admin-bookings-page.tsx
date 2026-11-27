@@ -4,6 +4,8 @@ import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Filter, Repeat, UserRound, X } from "lucide-react";
+import { ActiveFilterChips } from "@/components/filters/active-filter-chips";
+import { DensityToggle } from "@/components/data-table/density-toggle";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
@@ -17,6 +19,7 @@ import {
 import { Pagination } from "@/features/my-bookings/components/pagination";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useVenue } from "@/features/venues/api";
 import { formatDateString } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -33,6 +36,12 @@ import {
   withSort,
   type AdminBookingsParams,
 } from "../search-params";
+import {
+  bookingFilterChips,
+  withoutBookingFilter,
+  withoutBookingFilters,
+  type BookingChipKey,
+} from "../filter-chips";
 import type { AdminBookingSort, AdminBookingsResponse } from "../types";
 import { BookingDetailSheet } from "./booking-detail-sheet";
 import { BookingFilterForm, type BookingFilters } from "./booking-filter-form";
@@ -83,6 +92,12 @@ export function AdminBookingsPage() {
     pushUrl(adminBookingsHref({ sort: params.sort, page: 1 }));
   };
 
+  // Tên cụm / sân cho chip: dùng lại cache của form lọc (cùng khoá truy vấn), chưa có thì "#id"
+  const chipVenue = useVenue(params.venueId ?? 0, params.venueId !== undefined);
+  const chips = bookingFilterChips(params, {
+    venueName: chipVenue.data?.name,
+    courtName: chipVenue.data?.courts.find((c) => c.id === params.courtId)?.name,
+  });
   const filterCount = activeFilterCount(params);
   // Form dựng lại khi bộ lọc trên URL đổi (Back / Forward, "Bỏ lọc chuỗi") để ô hiện đúng giá trị
   const formKey = adminBookingsHref({ ...params, sort: "start_asc", page: 1 });
@@ -130,6 +145,14 @@ export function AdminBookingsPage() {
         </>
       )}
 
+      <ActiveFilterChips
+        chips={chips}
+        onRemove={(key) =>
+          pushUrl(adminBookingsHref(withoutBookingFilter(params, key as BookingChipKey)))
+        }
+        onClearAll={() => pushUrl(adminBookingsHref(withoutBookingFilters(params)))}
+      />
+
       {params.recurringId !== undefined && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-950">
           <span className="inline-flex items-center gap-2">
@@ -174,26 +197,31 @@ export function AdminBookingsPage() {
         <p className="min-h-5 text-sm text-foreground/75" aria-live="polite">
           {data && !isPlaceholderData && summaryLine(data)}
         </p>
-        <div className="flex items-center gap-2">
-          <label htmlFor={sortId} className="text-sm font-medium">
-            Sắp xếp
-          </label>
-          <select
-            id={sortId}
-            value={params.sort}
-            onChange={(event) => {
-              const sort = event.target.value;
-              if (isSort(sort)) pushUrl(adminBookingsHref(withSort(params, sort)));
-            }}
-            className="h-11 rounded-lg border border-input bg-background px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:h-9"
-          >
-            {SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        {wide ? (
+          // Từ 1024px bảng có tiêu đề cột bấm để sắp (wave5 2.2) nên bỏ ô chọn trùng
+          <DensityToggle />
+        ) : (
+          <div className="flex items-center gap-2">
+            <label htmlFor={sortId} className="text-sm font-medium">
+              Sắp xếp
+            </label>
+            <select
+              id={sortId}
+              value={params.sort}
+              onChange={(event) => {
+                const sort = event.target.value;
+                if (isSort(sort)) pushUrl(adminBookingsHref(withSort(params, sort)));
+              }}
+              className="h-11 rounded-lg border border-input bg-background px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:h-9"
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <ListBody
@@ -313,7 +341,13 @@ function ListBody({
       aria-busy={isPlaceholderData}
       className={cn("flex flex-col gap-6 transition-opacity", isPlaceholderData && "opacity-60")}
     >
-      <BookingList bookings={data.data} wide={wide} onOpen={onOpen} />
+      <BookingList
+        bookings={data.data}
+        wide={wide}
+        onOpen={onOpen}
+        sort={params.sort}
+        onSort={(sort) => pushUrl(adminBookingsHref(withSort(params, sort)))}
+      />
       <Pagination
         page={params.page}
         totalPages={data.meta.totalPages}

@@ -340,3 +340,56 @@ describe("TC-108 form bộ lọc", () => {
     expect((screen.getByLabelText("Khách") as HTMLInputElement).value).toBe("An");
   });
 });
+
+describe("wave5 bảng đơn: sắp xếp theo cột, chip bộ lọc", () => {
+  it("≥ 1024px: cột Giờ chơi có aria-sort theo ?sort; bấm đổi chiều trên URL, về trang 1", async () => {
+    serve(() => json(200, listResponse()));
+    setup("status=PENDING&page=2", true);
+    const table = await screen.findByRole("table");
+    const th = within(table).getByRole("columnheader", { name: /Giờ chơi/ });
+    expect(th.getAttribute("aria-sort")).toBe("ascending");
+    // Cột không có kiểu sắp xếp của API thì không có nút
+    expect(
+      within(table).getByRole("columnheader", { name: "Khách" }).querySelector("button"),
+    ).toBeNull();
+    fireEvent.click(within(th).getByRole("button", { name: "Giờ chơi, sắp xếp muộn trước" }));
+    expect(pushState).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "/admin/bookings?status=PENDING&sort=start_desc",
+    );
+  });
+
+  it("≥ 1024px ẩn ô chọn Sắp xếp (trùng tiêu đề cột); điện thoại vẫn có", async () => {
+    serve(() => json(200, listResponse()));
+    const { unmount } = setup("", true);
+    await screen.findByRole("table");
+    expect(screen.queryByLabelText("Sắp xếp")).toBeNull();
+    unmount();
+    setup("", false);
+    await screen.findByRole("button", { name: /#000123/ });
+    expect(screen.getByLabelText("Sắp xếp")).toBeTruthy();
+  });
+
+  it("chip: hiện theo bộ lọc, ✕ bỏ đúng một bộ lọc, 'Xoá tất cả bộ lọc' bỏ hết", async () => {
+    serve(() => json(200, listResponse()));
+    setup("status=PENDING&q=An&sort=start_desc");
+    const group = await screen.findByRole("group", { name: "Bộ lọc đang áp dụng" });
+    expect(within(group).getByText("Trạng thái: Chờ xác nhận")).toBeTruthy();
+    fireEvent.click(within(group).getByRole("button", { name: 'Bỏ lọc Khách: "An"' }));
+    expect(pushState).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "/admin/bookings?status=PENDING&sort=start_desc",
+    );
+    fireEvent.click(within(group).getByRole("button", { name: "Xoá tất cả bộ lọc" }));
+    expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/bookings?sort=start_desc");
+  });
+
+  it("không lọc thì không có hàng chip", async () => {
+    serve(() => json(200, listResponse()));
+    setup();
+    await screen.findByRole("button", { name: /#000123/ });
+    expect(screen.queryByRole("group", { name: "Bộ lọc đang áp dụng" })).toBeNull();
+  });
+});

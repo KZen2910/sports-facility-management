@@ -6,7 +6,15 @@ import { Button } from "@/components/ui/button";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { displayPhone, formatBookingCode, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
-import type { AdminBookingItem } from "../types";
+import {
+  DataTableFrame,
+  CELL,
+  ROW_ACTION,
+  STICKY_HEAD,
+} from "@/components/data-table/data-table-frame";
+import { PlainHeader, SortHeader } from "@/components/data-table/sort-header";
+import { cn } from "@/lib/utils";
+import type { AdminBookingItem, AdminBookingSort } from "../types";
 
 // Danh sách đơn (design 4.1, AC-01.1): < 1024px thẻ (cả thẻ là <button> mở chi tiết), ≥ 1024px
 // bảng có <th scope>, mỗi dòng nút "Xem". Phần tử mở đơn mang data-booking-id để bảng chi tiết trả
@@ -16,6 +24,9 @@ type Props = {
   bookings: readonly AdminBookingItem[];
   wide: boolean;
   onOpen: (id: number) => void;
+  /** Kiểu sắp đang dùng và hàm đổi (tiêu đề cột "Giờ chơi" ở bảng, wave5 2.2). */
+  sort: AdminBookingSort;
+  onSort: (sort: AdminBookingSort) => void;
 };
 
 // SĐT đã che trên bản demo (contactMasked, design 2.11 C-1) hiện nguyên văn, không định dạng lại.
@@ -36,8 +47,8 @@ function RecurringTag({ recurring }: { recurring: NonNullable<AdminBookingItem["
   );
 }
 
-export function BookingList({ bookings, wide, onOpen }: Props) {
-  if (wide) return <BookingTable bookings={bookings} onOpen={onOpen} />;
+export function BookingList({ bookings, wide, onOpen, sort, onSort }: Props) {
+  if (wide) return <BookingTable bookings={bookings} onOpen={onOpen} sort={sort} onSort={onSort} />;
   return (
     <ul className="flex flex-col gap-3" data-testid="booking-cards">
       {bookings.map((b) => (
@@ -70,19 +81,26 @@ export function BookingList({ bookings, wide, onOpen }: Props) {
   );
 }
 
-function BookingTable({ bookings, onOpen }: Omit<Props, "wide">) {
+function BookingTable({ bookings, onOpen, sort, onSort }: Omit<Props, "wide">) {
+  const ascending = sort === "start_asc";
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <DataTableFrame>
       <table className="w-full text-sm">
         <caption className="sr-only">Danh sách đơn đặt sân</caption>
-        <thead className="bg-muted/50 text-left">
+        <thead className={STICKY_HEAD}>
           <tr>
-            {["Mã", "Ngày", "Giờ", "Sân", "Khách", "Tổng tiền", "Trạng thái"].map((h) => (
-              <th key={h} scope="col" className="px-3 py-2 font-medium whitespace-nowrap">
-                {h}
-              </th>
-            ))}
-            <th scope="col" className="px-3 py-2">
+            <PlainHeader>Mã</PlainHeader>
+            <SortHeader
+              label="Giờ chơi"
+              direction={ascending ? "ascending" : "descending"}
+              actionLabel={ascending ? "sắp xếp muộn trước" : "sắp xếp sớm trước"}
+              onSort={() => onSort(ascending ? "start_desc" : "start_asc")}
+            />
+            <PlainHeader>Sân</PlainHeader>
+            <PlainHeader>Khách</PlainHeader>
+            <PlainHeader>Tổng tiền</PlainHeader>
+            <PlainHeader>Trạng thái</PlainHeader>
+            <th scope="col" className={CELL}>
               <span className="sr-only">Thao tác</span>
             </th>
           </tr>
@@ -90,14 +108,16 @@ function BookingTable({ bookings, onOpen }: Omit<Props, "wide">) {
         <tbody>
           {bookings.map((b) => (
             <tr key={b.id} className="border-t align-top hover:bg-muted/30">
-              <th scope="row" className="px-3 py-2 font-medium whitespace-nowrap">
+              <th scope="row" className={cn(CELL, "font-medium whitespace-nowrap")}>
                 {formatBookingCode(b.id)}
               </th>
-              <td className="px-3 py-2 whitespace-nowrap">{formatWeekdayDate(b.date, ", ")}</td>
-              <td className="px-3 py-2 whitespace-nowrap tabular-nums">
-                {b.startTime} – {b.endTime}
+              <td className={cn(CELL, "whitespace-nowrap")}>
+                <span className="block">{formatWeekdayDate(b.date, ", ")}</span>
+                <span className="block tabular-nums">
+                  {b.startTime} – {b.endTime}
+                </span>
               </td>
-              <td className="px-3 py-2">
+              <td className={CELL}>
                 {placeLine(b)}
                 {b.recurring && (
                   <span className="mt-1 block">
@@ -105,17 +125,19 @@ function BookingTable({ bookings, onOpen }: Omit<Props, "wide">) {
                   </span>
                 )}
               </td>
-              <td className="px-3 py-2">{customerLine(b)}</td>
-              <td className="px-3 py-2 font-medium whitespace-nowrap">{formatVnd(b.totalPrice)}</td>
-              <td className="px-3 py-2">
+              <td className={CELL}>{customerLine(b)}</td>
+              <td className={cn(CELL, "font-medium whitespace-nowrap")}>
+                {formatVnd(b.totalPrice)}
+              </td>
+              <td className={CELL}>
                 <BookingStatusBadge status={b.status} />
               </td>
-              <td className="px-3 py-2 text-right">
+              <td className={cn(CELL, "text-right")}>
                 <Button
                   type="button"
                   variant="outline"
                   data-booking-id={b.id}
-                  className={TOUCH_TARGET}
+                  className={cn(TOUCH_TARGET, ROW_ACTION)}
                   aria-label={`Xem đơn ${formatBookingCode(b.id)}`}
                   onClick={() => onOpen(b.id)}
                 >
@@ -126,7 +148,7 @@ function BookingTable({ bookings, onOpen }: Omit<Props, "wide">) {
           ))}
         </tbody>
       </table>
-    </div>
+    </DataTableFrame>
   );
 }
 
