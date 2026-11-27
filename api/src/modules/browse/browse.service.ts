@@ -6,6 +6,7 @@ import { byCourtOrder, viCollator } from "../../lib/courtOrder";
 import { clampPage } from "../../lib/pagination";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
+import { type VenueImages, toVenueImages } from "../../lib/venueImages";
 import {
   MINUTES_PER_DAY,
   MINUTE_MS,
@@ -84,6 +85,7 @@ export const listSports = async (): Promise<{ data: SportItem[] }> => {
 
 // ----- GET /api/venues (design 2.4) -----
 
+// coverImage / gallery: key thư viện ảnh (ui-polish design-api), web ghép thành /venues/<key>.webp
 export type VenueCard = {
   id: number;
   slug: string;
@@ -93,7 +95,7 @@ export type VenueCard = {
   closeTime: string;
   sports: SportItem[];
   fromPrice: string | null;
-};
+} & VenueImages;
 
 export type AvailableSlot = { date: string; start: string; end: string };
 
@@ -121,6 +123,8 @@ const listVenueSelect = {
   address: true,
   openTime: true,
   closeTime: true,
+  coverImage: true,
+  gallery: true,
   courts: {
     where: visibleCourtWhere(),
     select: {
@@ -166,6 +170,7 @@ const toVenueCard = ({ venue, fromPrice }: Candidate): VenueCard => ({
   closeTime: venue.closeTime,
   sports: uniqueSports(venue.courts),
   fromPrice: decimalString(fromPrice),
+  ...toVenueImages(venue),
 });
 
 // Lọc giá theo "giá từ"; cụm chưa có giá bị loại khi có lọc giá (AC-02.3). Giữ thứ tự.
@@ -351,7 +356,7 @@ export type PublicVenue = {
   fromPrice: string | null;
   sports: SportItem[];
   courts: PublicCourt[];
-};
+} & VenueImages;
 
 export const getVenueBySlug = async (slug: string): Promise<{ data: PublicVenue }> => {
   const venue = await prisma.venue.findFirst({
@@ -365,6 +370,8 @@ export const getVenueBySlug = async (slug: string): Promise<{ data: PublicVenue 
       openTime: true,
       closeTime: true,
       updatedAt: true,
+      coverImage: true,
+      gallery: true,
       courts: {
         where: visibleCourtWhere(),
         select: {
@@ -399,6 +406,7 @@ export const getVenueBySlug = async (slug: string): Promise<{ data: PublicVenue 
       openTime: venue.openTime,
       closeTime: venue.closeTime,
       updatedAt: venue.updatedAt,
+      ...toVenueImages(venue),
       fromPrice: decimalString(minDecimal(courts.map((c) => c.fromPrice))),
       sports: uniqueSports(venue.courts),
       courts: courts.map(({ court, fromPrice, priceTable }) => ({

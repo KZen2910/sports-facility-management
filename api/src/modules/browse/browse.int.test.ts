@@ -121,10 +121,13 @@ describe("1. Công khai, tham số, bảo mật", () => {
     const v4 = await get(`/api/venues/${venue.slug}/availability`, { date: TOMORROW });
     const v5 = await get("/api/sitemap/venues");
 
+    // coverImage, gallery thêm ở ui-polish (design-api.md)
     expect(sortedKeys(v2.body.data[0])).toEqual([
       "address",
       "closeTime",
+      "coverImage",
       "fromPrice",
+      "gallery",
       "id",
       "name",
       "openTime",
@@ -144,8 +147,10 @@ describe("1. Công khai, tham số, bảo mật", () => {
       "address",
       "closeTime",
       "courts",
+      "coverImage",
       "description",
       "fromPrice",
+      "gallery",
       "id",
       "name",
       "openTime",
