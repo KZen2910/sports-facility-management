@@ -2,7 +2,7 @@
 
 - **Slug:** `ui-polish`
 - **Branch:** `feat/ui-polish`
-- **Cập nhật lần cuối:** 2026-11-27
+- **Cập nhật lần cuối:** 2026-11-28
 
 ## Quyết định của chủ dự án (2026-11-27)
 
@@ -21,7 +21,7 @@
 | 1a | Web – nhận diện (2026-11-27): token màu Sân cỏ, Barlow Condensed, logo / favicon / apple-icon / ảnh OG (chung + từng cụm sân), hero "vạch sân", thẻ cụm sân 16:10 (minh hoạ SVG, chờ gắn ảnh), 404 / lỗi / global-error. axe 0 lỗi nghiêm trọng, Lighthouse ≥ 96 (docs/lighthouse.md). Ghi chú lệch: design-direction.md mục 9 | Xong |
 | 1b | Web – gắn ảnh cụm sân (2026-11-27): thư viện 15 ảnh (`lib/venue-images.ts`), thẻ cụm sân và trang chi tiết dùng `next/image` (ảnh bìa + bộ ảnh ≤ 4, minh hoạ SVG khi chưa có ảnh), JSON-LD `image`, form admin chọn ảnh bìa / bộ ảnh từ thư viện, proxy cho qua `/venues/<key>.webp`. axe 0 lỗi nghiêm trọng, Lighthouse trong docs/lighthouse.md. Ghi chú lệch: design-direction.md mục 9 "Đợt 1b" | Xong |
 | 2 | Trang Tổng quan: 10 điểm (API series doanh thu theo ngày) – thiết kế: `design-wave2.md`. Chủ dự án nghiệm thu 2026-11-28 | Xong |
-| 3 | Luồng đặt sân: thanh tiến trình, thanh tóm tắt dính đáy, trang thành công có `.ics` và Maps, gợi ý giờ, số sân trống tối nay – thiết kế: `design-wave3.md` | Đang làm |
-| 4 | Điều hướng và chi tiết chung: thanh điều hướng đáy, breadcrumb, toast, ô mật khẩu, khoảng cách, trạng thái rỗng, focus, chuyển động | Chưa làm |
+| 3 | Luồng đặt sân: thanh tiến trình, thanh tóm tắt dính đáy, trang thành công có `.ics` và Maps, gợi ý giờ, số sân trống tối nay – thiết kế: `design-wave3.md`. Chủ dự án nghiệm thu 2026-11-28: đếm sân trống bỏ khung chưa có giá, mã đơn `#000123` ở mọi nơi, trang thành công đặt giữa | Xong |
+| 4 | Điều hướng và chi tiết chung: thanh điều hướng đáy, breadcrumb, toast, ô mật khẩu, khoảng cách, trạng thái rỗng, focus, chuyển động – thiết kế: `design-wave4.md` | Đang làm |
 | 5 | Khu quản trị và nhân viên: bảng dữ liệu, Kanban, `/staff` (tìm khách) | Chưa làm |
 | 6 | QR check-in, dark mode, PWA | Chưa làm |
