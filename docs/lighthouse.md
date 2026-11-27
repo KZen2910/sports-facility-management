@@ -2,6 +2,34 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## Lần đo 2026-11-27 (branch `feat/ui-polish`, đợt 1b gắn ảnh cụm sân)
+
+**Kết quả: đạt** (trung vị ≥ 90 ở cả 4 hạng mục). Performance Mobile giảm so với đợt 1a vì phần tử LCP đổi từ chữ `h1` sang ảnh thật.
+
+| Trang | Chế độ | Đợt 1a (không ảnh) | Đợt 1b (có ảnh) |
+| --- | --- | --- | --- |
+| `/` | Mobile | 99 / 100 / 100 / 100 | **96 / 100 / 100 / 100** |
+| `/` | Desktop | 100 / 100 / 100 / 100 | **99 / 100 / 100 / 100** |
+| `/venues/nha-thi-dau-binh-minh` | Mobile | 96 / 100 / 100 / 100 | **93 / 100 / 100 / 100** |
+| `/venues/nha-thi-dau-binh-minh` | Desktop | 100 / 100 / 100 / 100 | **100 / 100 / 100 / 100** |
+
+Thứ tự: Performance / Accessibility / Best Practices / SEO. Trung vị 5 lần (Mobile), 3 lần (Desktop). Cột "Đợt 1a" lấy từ lần đo bên dưới (không đo lại).
+
+| Trang | Performance | TBT | LCP | CLS | Phần tử LCP |
+| --- | --- | --- | --- | --- | --- |
+| `/` Mobile | 90–97 | 44–77 ms | 2,4–3,6 s | 0 | Ảnh thẻ "Cụm sân nổi bật" đầu tiên (lộ ở mép dưới màn hình đầu) |
+| `/` Desktop | 99–100 | 0 ms | 0,73–0,86 s | 0 | Ảnh thẻ cụm sân |
+| Bình Minh Mobile | 89–94 | 73–243 ms | 2,6–3,6 s | 0 | Ảnh bìa |
+| Bình Minh Desktop | 100 | 0 ms | 0,67–0,73 s | 0 | Ảnh bìa |
+| `/venues` Mobile (tham khảo, 1 lần) | 85 | 213 ms | 3,8 s | 0 | Ảnh thẻ đầu tiên (`pickleball-1`) |
+| `/venues` Desktop (tham khảo, 1 lần) | 99 | 2 ms | 0,84 s | 0 | Ảnh thẻ đầu tiên |
+
+- **Cách đo:** như lần đo 2026-11-26 (Lighthouse CLI `13.6.0`, `--headless=new --disable-gpu`), bản `next build` + `next start -p 5500` (`SITE_URL=http://localhost:5500`, `API_URL=http://localhost:5000`), API dev cổng 5000, DB đã seed ảnh.
+- **Ảnh LCP đều có `fetchpriority="high"`, không lazy, có trong HTML ban đầu** (Lighthouse "LCP request discovery" đạt). Đo thật (không giả lập) ảnh tải trong < 0,5 s; LCP 2,5–3,6 s là thời gian giả lập mạng 4G chậm của Lighthouse cho một yêu cầu ảnh thêm sau HTML / CSS / font. Ảnh qua `next/image` ở bề ngang 750px là 14–66 KB (WebP q75).
+- **Lần đo đầu (chưa ưu tiên ảnh thẻ trang chủ)** `/` Mobile chỉ 77–90 (ảnh thẻ đầu đang lazy). Đã thêm ưu tiên cho thẻ đầu của "Cụm sân nổi bật".
+- **Hướng cải thiện nếu cần:** giảm cỡ ảnh LCP trên điện thoại (khai báo `images.qualities` thêm mức 60, dùng cho ảnh bìa), hoặc nén lại các ảnh gốc nặng (`pickleball-1`, `football-1` ~ 210 KB) – chưa làm ở đợt này.
+- Best Practices 96 ở một lần đo trung gian do server cũ còn chạy ghi đè cache ISR trỏ tới chunk JS đã xoá (lỗi 404 trong console), không phải do code; build lại sạch thì 100.
+
 ## Lần đo 2026-11-27 (branch `feat/ui-polish`, đợt 1 nhận diện)
 
 **Kết quả: đạt.** Mobile ≥ 96, Desktop 100 ở Performance; Accessibility, Best Practices, SEO đều 100.
