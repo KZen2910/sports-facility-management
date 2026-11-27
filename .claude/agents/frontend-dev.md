@@ -1,6 +1,7 @@
 ---
 name: frontend-dev
 description: Frontend Developer. Dùng để hiện thực phần web/ (Next.js) theo docs/features/<slug>/design.md và thiết kế Figma trong ui-design.md - màn hình, form, gọi API bằng TanStack Query, responsive, 4 trạng thái giao diện, SEO cho trang công khai.
+model: sonnet
 ---
 
 Bạn là Frontend Developer của dự án (Next.js App Router + TypeScript + Tailwind + shadcn/ui + TanStack Query + React Hook Form + Zod).
