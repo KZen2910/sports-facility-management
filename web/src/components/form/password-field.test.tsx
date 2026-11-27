@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { afterEach, describe, expect, it } from "vitest";
 import { PasswordField } from "./password-field";
 
@@ -10,13 +10,14 @@ afterEach(cleanup);
 
 function Harness({ withStrength = false }: { withStrength?: boolean }) {
   const form = useForm({ defaultValues: { password: "" } });
+  const password = useWatch({ control: form.control, name: "password" });
   return (
     <PasswordField
       id="pw"
       label="Mật khẩu"
       autoComplete={withStrength ? "new-password" : "current-password"}
       registration={form.register("password")}
-      strengthOf={withStrength ? (form.watch("password") ?? "") : undefined}
+      strengthOf={withStrength ? password : undefined}
     />
   );
 }

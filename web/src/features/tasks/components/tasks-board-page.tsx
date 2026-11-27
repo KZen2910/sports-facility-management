@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING } from "@/components/layout/page-header";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -178,7 +179,7 @@ export function TasksBoardPage() {
   const boardTitle = taskId !== null && board ? findTask(board.columns, taskId)?.title : undefined;
 
   return (
-    <div className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-6 lg:px-8 lg:py-6">
+    <div className={`flex w-full min-w-0 flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
       <BoardToolbar
         filters={filters}
         venues={venues}

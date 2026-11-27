@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm, type Resolver } from "react-hook-form";
+import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -35,6 +35,7 @@ export function RegisterForm({ next }: { next: string | null }) {
     defaultValues: { name: "", email: "", password: "", confirmPassword: "", phone: "" },
   });
   const { errors } = form.formState;
+  const password = useWatch({ control: form.control, name: "password" });
 
   const onSubmit = (values: RegisterInput) => {
     // Chống bấm 2 lần (AC-01.6): nút đã khoá, chặn thêm ở đây phòng Enter liên tiếp.
@@ -93,7 +94,7 @@ export function RegisterForm({ next }: { next: string | null }) {
           id="register-password"
           label="Mật khẩu"
           autoComplete="new-password"
-          strengthOf={form.watch("password") ?? ""}
+          strengthOf={password}
           description="Ít nhất 8 ký tự, gồm cả chữ và số."
           error={errors.password}
           registration={form.register("password")}

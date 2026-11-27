@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarX, Filter, Repeat, UserRound, X } from "lucide-react";
@@ -92,10 +93,8 @@ export function AdminBookingsPage() {
   };
 
   return (
-    <div className="flex w-full flex-1 flex-col gap-4 px-4 lg:px-8 py-6 lg:py-8">
-      <h1 ref={headingRef} tabIndex={-1} className="type-h1-sm focus-visible:outline-none">
-        {PAGE_TITLE}
-      </h1>
+    <div className={`flex w-full flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
+      <PageHeader headingRef={headingRef} title={PAGE_TITLE} />
 
       {wide ? (
         <BookingFilterForm key={formKey} layout="inline" {...formProps} />

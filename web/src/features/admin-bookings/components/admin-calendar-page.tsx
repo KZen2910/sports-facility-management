@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useRef } from "react";
 import Link from "next/link";
 import { MapPinOff, Store } from "lucide-react";
@@ -85,10 +86,8 @@ export function AdminCalendarPage() {
   })();
 
   return (
-    <div className="flex w-full flex-1 flex-col gap-4 px-4 lg:px-8 py-6 lg:py-8">
-      <h1 ref={headingRef} tabIndex={-1} className="type-h1-sm focus-visible:outline-none">
-        Lịch tổng
-      </h1>
+    <div className={`flex w-full flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
+      <PageHeader headingRef={headingRef} title="Lịch tổng" />
       {body}
       <BookingDetailSheet
         bookingParam={state.bookingParam}

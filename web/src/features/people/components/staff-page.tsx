@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { UserPlus } from "lucide-react";
@@ -107,19 +108,21 @@ export function StaffPage() {
   const venueOptions = venues.data?.data ?? [];
 
   return (
-    <div className="flex w-full flex-1 flex-col gap-4 px-4 lg:px-8 py-6 lg:py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="type-h1-sm">{PAGE_TITLE}</h1>
-          <p className="min-h-5 text-sm text-foreground/75" aria-live="polite">
+    <div className={`flex w-full flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
+      <PageHeader
+        title={PAGE_TITLE}
+        description={
+          <span className="block min-h-5 text-foreground/75" aria-live="polite">
             {data && !isPlaceholderData && `${formatInteger(data.meta.total)} nhân viên`}
-          </p>
-        </div>
-        <Button type="button" className={TOUCH_TARGET} id="add-staff" onClick={openCreate}>
-          <UserPlus aria-hidden="true" />
-          Thêm nhân viên
-        </Button>
-      </div>
+          </span>
+        }
+        actions={
+          <Button type="button" className={TOUCH_TARGET} id="add-staff" onClick={openCreate}>
+            <UserPlus aria-hidden="true" />
+            Thêm nhân viên
+          </Button>
+        }
+      />
 
       <PeopleFilterForm
         key={filterKey}

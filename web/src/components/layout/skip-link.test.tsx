@@ -13,14 +13,15 @@ describe("SkipLink", () => {
       <>
         <SkipLink />
         <nav>
-          <a href="/">Trang chủ</a>
+          <button type="button">Menu</button>
         </nav>
         <main id={MAIN_CONTENT_ID} tabIndex={-1} />
       </>,
     );
-    const links = screen.getAllByRole("link");
-    expect(links[0].textContent).toBe("Bỏ qua tới nội dung chính");
-    expect(links[0].getAttribute("href")).toBe("#main");
+    // Phần tử nhận Tab đầu tiên theo thứ tự DOM
+    const first = document.querySelector<HTMLElement>("a[href], button");
+    expect(first?.textContent).toBe("Bỏ qua tới nội dung chính");
+    expect(first?.getAttribute("href")).toBe("#main");
     expect(document.getElementById(MAIN_CONTENT_ID)?.tagName).toBe("MAIN");
   });
 

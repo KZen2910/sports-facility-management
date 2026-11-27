@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING } from "@/components/layout/page-header";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Inbox } from "lucide-react";
@@ -113,7 +114,7 @@ export function AdminDashboardPage() {
 
 function DashboardShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-6 lg:gap-6 lg:px-8 lg:py-8">
+    <div className={`flex w-full min-w-0 flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
       {children}
     </div>
   );

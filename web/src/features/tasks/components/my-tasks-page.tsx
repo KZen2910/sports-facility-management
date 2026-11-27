@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -178,23 +179,25 @@ export function MyTasksPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-8">
-      <div className="flex items-center gap-2">
-        <h1 className="type-h1-sm flex-1">{MY_TASKS_TITLE}</h1>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11"
-          aria-busy={isFetching && !isPending}
-          onClick={() => void refetch()}
-        >
-          <RefreshCw
-            className={cn(isFetching && !isPending && "animate-spin")}
-            aria-hidden="true"
-          />
-          Làm mới
-        </Button>
-      </div>
+    <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
+      <PageHeader
+        title={MY_TASKS_TITLE}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            aria-busy={isFetching && !isPending}
+            onClick={() => void refetch()}
+          >
+            <RefreshCw
+              className={cn(isFetching && !isPending && "animate-spin")}
+              aria-hidden="true"
+            />
+            Làm mới
+          </Button>
+        }
+      />
       {body}
     </div>
   );

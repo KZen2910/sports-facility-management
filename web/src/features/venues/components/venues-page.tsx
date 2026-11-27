@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -25,23 +26,21 @@ export function VenuesPage() {
     });
 
   return (
-    <div className="flex w-full flex-1 flex-col gap-6 px-4 lg:px-8 py-6 lg:py-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="type-h1-sm">Cụm sân</h1>
-          <p className="text-sm text-muted-foreground">
-            Quản lý cụm sân, sân con và các môn thể thao.
-          </p>
-        </div>
-        {tab === "venues" && (
-          <Button asChild className={TOUCH_BUTTON}>
-            <Link href="/admin/venues/new">
-              <Plus aria-hidden="true" />
-              Thêm cụm sân
-            </Link>
-          </Button>
-        )}
-      </div>
+    <div className={`flex w-full flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
+      <PageHeader
+        title="Cụm sân"
+        description="Quản lý cụm sân, sân con và các môn thể thao."
+        actions={
+          tab === "venues" && (
+            <Button asChild className={TOUCH_BUTTON}>
+              <Link href="/admin/venues/new">
+                <Plus aria-hidden="true" />
+                Thêm cụm sân
+              </Link>
+            </Button>
+          )
+        }
+      />
 
       <Tabs value={tab} onValueChange={changeTab} className="gap-4">
         <TabsList className="w-full group-data-horizontal/tabs:h-auto sm:w-fit">

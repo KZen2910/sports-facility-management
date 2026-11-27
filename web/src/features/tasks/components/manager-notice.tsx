@@ -1,3 +1,4 @@
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -8,8 +9,8 @@ import { MY_TASKS_TITLE } from "../constants";
 
 export function ManagerNotice() {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-8">
-      <h1 className="type-h1-sm">{MY_TASKS_TITLE}</h1>
+    <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
+      <PageHeader title={MY_TASKS_TITLE} />
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-12 text-center">
         <ClipboardList className="size-10 text-muted-foreground" aria-hidden="true" />
         <p className="font-medium">Quản lý không được giao việc</p>

@@ -80,7 +80,8 @@ describe("VenueForm – ảnh cụm sân", () => {
       coverImage: "football-2",
       gallery: ["football-3", "football-1"],
     });
-  });
+    // Nhiều getByRole trên DOM lớn: chậm khi cả bộ test chạy song song (mặc định 5 giây không đủ)
+  }, 20_000);
 
   it("400 BAD_REQUEST gallery.<i> → câu tiếng Việt dưới nhóm bộ ảnh, không có thông báo chung", async () => {
     setup();

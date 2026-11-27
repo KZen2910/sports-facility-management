@@ -109,7 +109,10 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
       noValidate
       aria-label="Bộ lọc đơn"
       onSubmit={handleSubmit((values) => onApply(toFilters(values, params)))}
-      className={cn("flex flex-col gap-4", layout === "inline" && "rounded-xl border bg-card p-4")}
+      className={cn(
+        "flex flex-col gap-4",
+        layout === "inline" && "rounded-xl border bg-card p-4 lg:p-6",
+      )}
     >
       <div
         className={cn(

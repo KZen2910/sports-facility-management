@@ -1,3 +1,4 @@
+import { PAGE_SPACING } from "@/components/layout/page-header";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,7 +23,7 @@ export default async function Page() {
 function DashboardFallback() {
   // Khớp bố cục thật: h1, thanh công cụ (cụm + khoảng + nút), 3 thẻ doanh thu cao như thẻ có sparkline
   return (
-    <div className="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:gap-6 lg:px-8 lg:py-8">
+    <div className={`flex w-full flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
       <div className="flex flex-col gap-3 lg:gap-4">
         <DashboardTitle />
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">

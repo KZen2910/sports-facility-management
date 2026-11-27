@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MapPinOff, UserX } from "lucide-react";
@@ -62,11 +63,7 @@ export function StaffSchedulePage() {
       ? errorUpdatedAt + (Date.parse(data.meta.serverTime) - dataUpdatedAt)
       : null;
 
-  const heading = (
-    <h1 ref={headingRef} tabIndex={-1} className="type-h1-sm focus-visible:outline-none">
-      {pageHeading(schedule?.date)}
-    </h1>
-  );
+  const heading = <PageHeader headingRef={headingRef} title={pageHeading(schedule?.date)} />;
 
   const body = (() => {
     if (venuesQuery.isPending || authRedirect || forbidden) {
@@ -110,7 +107,9 @@ export function StaffSchedulePage() {
   })();
 
   return (
-    <div className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col gap-4 px-4 py-6 lg:px-8 lg:py-8">
+    <div
+      className={`mx-auto flex w-full max-w-[1920px] flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}
+    >
       {heading}
       {body}
       {slug && schedule && (

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -48,6 +48,7 @@ export function ChangePasswordForm() {
     defaultValues: EMPTY,
   });
   const { errors } = form.formState;
+  const newPassword = useWatch({ control: form.control, name: "newPassword" });
 
   const onSubmit = (values: ChangePasswordInput) => {
     if (change.isPending) return;
@@ -108,7 +109,7 @@ export function ChangePasswordForm() {
           id="password-new"
           label="Mật khẩu mới"
           autoComplete="new-password"
-          strengthOf={form.watch("newPassword") ?? ""}
+          strengthOf={newPassword}
           description="Ít nhất 8 ký tự, gồm cả chữ và số; khác mật khẩu hiện tại."
           error={errors.newPassword}
           registration={form.register("newPassword")}

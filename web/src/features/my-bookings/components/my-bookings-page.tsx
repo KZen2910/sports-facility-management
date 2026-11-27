@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING } from "@/components/layout/page-header";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -85,7 +86,7 @@ export function MyBookingsPage() {
   const total = data && !isPlaceholderData && data.meta.tab === tab ? data.meta.total : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-10">
+    <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
       <MyBookingsHeading headingRef={headingRef} />
       <MyBookingsTabs current={tab} />
       <p className="min-h-5 text-sm text-foreground/75" aria-live="polite">

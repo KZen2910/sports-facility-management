@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { useState } from "react";
 import { MapPinOff, Power, PowerOff, TriangleAlert } from "lucide-react";
@@ -89,18 +90,22 @@ function VenueDetailContent({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 lg:py-8">
-      <div className="flex flex-col gap-3">
-        <Breadcrumbs items={[{ label: "Cụm sân", href: "/admin/venues" }, { label: venue.name }]} />
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="type-h1-sm break-words">{venue.name}</h1>
-            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <StatusBadge active={venue.isActive} />
-              <span>Giờ mở cửa {formatOpeningHours(venue.openTime, venue.closeTime)}</span>
-              <span>· {venue.upcomingBookingCount} đơn sắp tới</span>
-            </p>
-          </div>
+    <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
+      <PageHeader
+        breadcrumbs={
+          <Breadcrumbs
+            items={[{ label: "Cụm sân", href: "/admin/venues" }, { label: venue.name }]}
+          />
+        }
+        title={venue.name}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <StatusBadge active={venue.isActive} />
+            <span>Giờ mở cửa {formatOpeningHours(venue.openTime, venue.closeTime)}</span>
+            <span>· {venue.upcomingBookingCount} đơn sắp tới</span>
+          </span>
+        }
+        actions={
           <Button
             variant={venue.isActive ? "destructive" : "default"}
             className={`${TOUCH_BUTTON} shrink-0`}
@@ -109,8 +114,8 @@ function VenueDetailContent({
             {venue.isActive ? <PowerOff aria-hidden="true" /> : <Power aria-hidden="true" />}
             {venue.isActive ? "Ngừng hoạt động" : "Mở lại"}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {!venue.isActive && (
         <div
@@ -190,7 +195,7 @@ function VenueDetailSkeleton() {
   return (
     <div
       role="status"
-      className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 lg:py-8"
+      className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}
     >
       <span className="sr-only">Đang tải thông tin cụm sân</span>
       <Skeleton className="h-4 w-36" />

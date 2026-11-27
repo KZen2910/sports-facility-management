@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/layout/page-header";
 import { useState } from "react";
 import { Plus, RefreshCw, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
 import { SelectField, type SelectOption } from "@/components/form/select-field";
@@ -170,24 +171,33 @@ export function BoardToolbar({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <h1 className="type-h1 flex-1">{PAGE_TITLE}</h1>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="size-11"
-          aria-label="Làm mới"
-          aria-busy={refreshing}
-          onClick={onRefresh}
-        >
-          <RefreshCw className={cn(refreshing && "animate-spin")} aria-hidden="true" />
-        </Button>
-        <Button type="button" className={cn(TOUCH_TARGET, "hidden lg:inline-flex")} onClick={onAdd}>
-          <Plus aria-hidden="true" />
-          Thêm việc
-        </Button>
-      </div>
+      <PageHeader
+        size="lg"
+        title={PAGE_TITLE}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-11"
+              aria-label="Làm mới"
+              aria-busy={refreshing}
+              onClick={onRefresh}
+            >
+              <RefreshCw className={cn(refreshing && "animate-spin")} aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              className={cn(TOUCH_TARGET, "hidden lg:inline-flex")}
+              onClick={onAdd}
+            >
+              <Plus aria-hidden="true" />
+              Thêm việc
+            </Button>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-2 gap-2 lg:hidden">
         <Button

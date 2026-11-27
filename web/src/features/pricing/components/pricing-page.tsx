@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -35,13 +36,11 @@ export function PricingPage() {
     router.replace(`${pathname}${pricingSearch({ ...state, ...next })}`, { scroll: false });
 
   return (
-    <div className="flex w-full flex-1 flex-col gap-6 px-4 lg:px-8 py-6 lg:py-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="type-h1-sm">Bảng giá</h1>
-        <p className="text-sm text-muted-foreground">
-          Giá mỗi giờ theo sân con, ngày trong tuần và khung giờ.
-        </p>
-      </div>
+    <div className={`flex w-full flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
+      <PageHeader
+        title="Bảng giá"
+        description="Giá mỗi giờ theo sân con, ngày trong tuần và khung giờ."
+      />
       <PricingContent state={state} navigate={navigate} />
     </div>
   );
