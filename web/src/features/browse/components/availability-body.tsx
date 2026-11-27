@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarX } from "lucide-react";
+import Link from "next/link";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -39,9 +39,14 @@ export function AvailabilityBody({
   if (data.courts.length === 0) {
     return (
       <EmptyState
-        icon={<CalendarX aria-hidden="true" />}
+        illustration="calendar"
         title="Cụm sân tạm thời chưa có sân nhận đặt"
         description="Hãy quay lại sau hoặc xem các cụm sân khác."
+        action={
+          <Link href="/venues" className="text-sm font-medium underline underline-offset-4">
+            Xem các cụm sân khác
+          </Link>
+        }
       />
     );
   }

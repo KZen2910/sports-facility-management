@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Info, LandPlot, Pencil, Plus, Power, PowerOff } from "lucide-react";
+import { Info, Pencil, Plus, Power, PowerOff } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/error-messages";
@@ -83,7 +83,6 @@ export function CourtList({ venue, refresh, refreshing }: CourtListProps) {
 
       {courts.length === 0 ? (
         <EmptyState
-          icon={<LandPlot aria-hidden="true" />}
           title="Cụm sân chưa có sân con nào"
           description="Thêm sân con (ví dụ Sân 1, môn Pickleball) để khách có thể đặt."
           action={

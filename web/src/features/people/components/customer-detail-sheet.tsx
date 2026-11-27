@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useIsMutating } from "@tanstack/react-query";
-import { CalendarX, UserX } from "lucide-react";
 import { EmailContact, PhoneContact } from "@/components/contact/customer-contact";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
@@ -105,7 +104,12 @@ export function CustomerDetailSheet({ customerParam, onClose, headingRef }: Prop
 
   const body = (() => {
     if (id === null || (query.isError && isCustomerNotFound(query.error))) {
-      return <EmptyState icon={<UserX aria-hidden="true" />} title={CUSTOMER_NOT_FOUND_MESSAGE} />;
+      return (
+        <EmptyState
+          title={CUSTOMER_NOT_FOUND_MESSAGE}
+          description="Khách có thể không còn tồn tại hoặc đường dẫn không đúng."
+        />
+      );
     }
     if (query.isPending || authRedirect || forbidden) return <DetailSkeleton />;
     if (!customer) {
@@ -277,7 +281,11 @@ function RecentBookingsSection({
         5 đơn gần nhất
       </h3>
       {bookings.length === 0 ? (
-        <EmptyState icon={<CalendarX aria-hidden="true" />} title="Khách này chưa đặt sân" />
+        <EmptyState
+          illustration="calendar"
+          title="Khách này chưa đặt sân"
+          description="Lịch sử đặt sân của khách sẽ hiện ở đây."
+        />
       ) : (
         <ul className="flex flex-col divide-y rounded-lg border text-sm">
           {bookings.map((b) => (

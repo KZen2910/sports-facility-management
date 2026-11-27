@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { CalendarX } from "lucide-react";
 import { breadcrumbJsonLd } from "@/components/layout/breadcrumb-items";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -75,7 +74,7 @@ export default async function VenueDetailPage({ params }: PageProps<"/venues/[sl
         </CourtSelectionProvider>
       ) : (
         <EmptyState
-          icon={<CalendarX aria-hidden="true" />}
+          illustration="calendar"
           title="Cụm sân tạm thời chưa có sân nhận đặt"
           description="Hãy quay lại sau hoặc xem các cụm sân khác."
           action={

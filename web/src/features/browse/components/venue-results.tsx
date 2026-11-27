@@ -1,4 +1,3 @@
-import { SearchX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { TOUCH_TARGET } from "@/lib/touch";
@@ -27,7 +26,7 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
   if (meta.total === 0) {
     return (
       <EmptyState
-        icon={<SearchX aria-hidden="true" />}
+        illustration="search"
         title="Không tìm thấy cụm sân phù hợp"
         description={
           meta.truncated

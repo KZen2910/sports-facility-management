@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, MapPin, Plus, Search, SearchX } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { ErrorState } from "@/components/layout/error-state";
 import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
@@ -105,7 +105,7 @@ export function VenueList() {
   } else if (query.data.data.length === 0) {
     content = filtered ? (
       <EmptyState
-        icon={<SearchX aria-hidden="true" />}
+        illustration="search"
         title="Không có cụm sân phù hợp"
         description="Thử từ khoá khác hoặc bỏ bộ lọc trạng thái."
         action={
@@ -116,7 +116,6 @@ export function VenueList() {
       />
     ) : (
       <EmptyState
-        icon={<MapPin aria-hidden="true" />}
         title="Chưa có cụm sân nào"
         description="Thêm cụm sân đầu tiên để khách có thể tìm và đặt sân."
         action={

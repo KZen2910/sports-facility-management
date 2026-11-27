@@ -4,7 +4,7 @@ import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, EyeOff, Loader2, RefreshCw, Undo2 } from "lucide-react";
+import { EyeOff, Loader2, RefreshCw, Undo2 } from "lucide-react";
 import { shortName, toast } from "@/lib/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
@@ -126,7 +126,7 @@ export function MyTasksPage() {
   } else if (STAFF_STATUSES.every((s) => data.data[s].length === 0) && data.data.doneTotal === 0) {
     body = (
       <EmptyState
-        icon={<ClipboardList aria-hidden="true" />}
+        illustration="tasks"
         title="Bạn chưa có việc nào được giao"
         description="Khi Quản lý giao việc, việc sẽ hiện ở đây. Bấm Làm mới để kiểm tra."
       />

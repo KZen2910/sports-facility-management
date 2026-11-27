@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { UsersRound } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
@@ -61,7 +60,6 @@ export function PeopleListBody<T>({
     return <SectionError title={errorTitle} message={readErrorMessage(error)} onRetry={onRetry} />;
   }
   if (data.data.length === 0) {
-    const icon = <UsersRound aria-hidden="true" />;
     const outlineButton = (label: string, href: string) => (
       <Button
         type="button"
@@ -75,8 +73,8 @@ export function PeopleListBody<T>({
     if (data.meta.total > 0 && page > 1) {
       return (
         <EmptyState
-          icon={icon}
           title={`Trang này không có ${noun}`}
+          description="Bạn đã đi quá số trang hiện có."
           action={outlineButton("Về trang 1", hrefFor(1))}
         />
       );
@@ -84,7 +82,7 @@ export function PeopleListBody<T>({
     if (filtered) {
       return (
         <EmptyState
-          icon={icon}
+          illustration="search"
           title={`Không có ${noun} nào phù hợp`}
           description="Thử bỏ bớt điều kiện lọc."
           action={outlineButton("Xoá bộ lọc", clearHref)}
@@ -93,7 +91,6 @@ export function PeopleListBody<T>({
     }
     return (
       <EmptyState
-        icon={icon}
         title={`Chưa có ${noun} nào`}
         description={emptyDescription}
         action={emptyAction}

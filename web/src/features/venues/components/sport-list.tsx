@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, Power, PowerOff, Trophy } from "lucide-react";
+import { Pencil, Plus, Power, PowerOff } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { ErrorState } from "@/components/layout/error-state";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,6 @@ export function SportList() {
   } else if (query.data.length === 0) {
     content = (
       <EmptyState
-        icon={<Trophy aria-hidden="true" />}
         title="Chưa có môn nào"
         description="Thêm môn (ví dụ Pickleball, Cầu lông) trước khi thêm sân con."
         action={

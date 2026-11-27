@@ -3,7 +3,7 @@
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarX, Filter, Repeat, UserRound, X } from "lucide-react";
+import { Filter, Repeat, UserRound, X } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
@@ -277,8 +277,9 @@ function ListBody({
     if (data.meta.total > 0 && params.page > 1) {
       return (
         <EmptyState
-          icon={<CalendarX aria-hidden="true" />}
+          illustration="calendar"
           title="Trang này không có đơn"
+          description="Bạn đã đi quá số trang hiện có."
           action={
             <Button
               type="button"
@@ -294,7 +295,7 @@ function ListBody({
     }
     return (
       <EmptyState
-        icon={<CalendarX aria-hidden="true" />}
+        illustration={hasFilters(params) ? "search" : "calendar"}
         title="Không có đơn nào phù hợp bộ lọc"
         description={hasFilters(params) ? "Thử bỏ bớt điều kiện lọc." : undefined}
         action={

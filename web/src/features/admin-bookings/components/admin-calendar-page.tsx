@@ -3,7 +3,6 @@
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useRef } from "react";
 import Link from "next/link";
-import { MapPinOff, Store } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
@@ -46,7 +45,6 @@ export function AdminCalendarPage() {
     if (venues.length === 0 || venueId === null) {
       return (
         <EmptyState
-          icon={<Store aria-hidden="true" />}
           title="Chưa có cụm sân"
           description="Thêm cụm sân và sân con để xem lịch tổng."
           action={
@@ -144,7 +142,15 @@ function CalendarBody({
     return (
       <>
         {summary}
-        <EmptyState icon={<MapPinOff aria-hidden="true" />} title="Cụm sân này chưa có sân con" />
+        <EmptyState
+          title="Cụm sân này chưa có sân con"
+          description="Thêm sân con ở trang quản lý cụm sân để xem lịch."
+          action={
+            <Button asChild variant="outline" className={TOUCH_TARGET}>
+              <Link href="/admin/venues">Quản lý cụm sân</Link>
+            </Button>
+          }
+        />
       </>
     );
   }

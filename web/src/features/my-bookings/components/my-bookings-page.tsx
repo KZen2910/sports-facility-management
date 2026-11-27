@@ -4,7 +4,7 @@ import { PAGE_SPACING } from "@/components/layout/page-header";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarX, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { SectionError } from "@/components/feedback/section-error";
@@ -34,6 +34,12 @@ const TABS: ReadonlyArray<{ tab: MyBookingTab; label: string }> = [
   { tab: "past", label: "Đã qua" },
   { tab: "cancelled", label: "Đã huỷ" },
 ];
+
+const EMPTY_DESCRIPTION: Record<MyBookingTab, string> = {
+  upcoming: "Tìm sân trống và đặt sân chỉ trong vài bước.",
+  past: "Các buổi đã chơi sẽ hiện ở đây.",
+  cancelled: "Đơn bạn đã huỷ sẽ hiện ở đây.",
+};
 
 const EMPTY_TITLE: Record<MyBookingTab, string> = {
   upcoming: "Bạn chưa có đơn sắp tới",
@@ -151,11 +157,9 @@ export function MyBookingsBody({
   if (data.data.length === 0) {
     return (
       <EmptyState
-        icon={<CalendarX aria-hidden="true" />}
+        illustration="calendar"
         title={EMPTY_TITLE[tab]}
-        description={
-          tab === "upcoming" ? "Tìm sân trống và đặt sân chỉ trong vài bước." : undefined
-        }
+        description={EMPTY_DESCRIPTION[tab]}
         action={
           tab === "upcoming" ? (
             <Button asChild className={TOUCH_TARGET}>

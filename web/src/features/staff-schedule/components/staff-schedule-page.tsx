@@ -3,7 +3,6 @@
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { MapPinOff, UserX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
@@ -79,12 +78,7 @@ export function StaffSchedulePage() {
       );
     }
     if (!venue) {
-      return (
-        <EmptyState
-          icon={<UserX aria-hidden="true" />}
-          title="Bạn chưa được phân công cụm sân nào. Vui lòng liên hệ Quản lý."
-        />
-      );
+      return <EmptyState title="Bạn chưa được phân công cụm sân nào. Vui lòng liên hệ Quản lý." />;
     }
     return (
       <>
@@ -201,10 +195,7 @@ export function ScheduleBody({
     return (
       <>
         {summary}
-        <EmptyState
-          icon={<MapPinOff aria-hidden="true" />}
-          title="Cụm sân này chưa có sân con đang hoạt động"
-        />
+        <EmptyState title="Cụm sân này chưa có sân con đang hoạt động" />
       </>
     );
   }

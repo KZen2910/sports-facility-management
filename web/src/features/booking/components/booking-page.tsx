@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { CalendarX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CurrentUser } from "@/features/auth/types";
@@ -426,7 +425,7 @@ function StartSection({
       )}
       {noneFree && (
         <EmptyState
-          icon={<CalendarX aria-hidden="true" />}
+          illustration="calendar"
           title="Ngày này đã hết giờ trống, hãy chọn ngày khác hoặc sân khác"
         />
       )}

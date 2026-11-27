@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { SearchX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,7 +43,7 @@ export function BookingSkeleton() {
 export function CourtNotFound() {
   return (
     <EmptyState
-      icon={<SearchX aria-hidden="true" />}
+      illustration="search"
       title={NOT_FOUND_MESSAGE}
       description="Sân có thể đã ngừng nhận đặt hoặc đường dẫn không đúng. Hãy tìm sân khác."
       action={

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Store } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
@@ -63,7 +63,6 @@ export async function FeaturedVenues() {
     return (
       <Section showAll={false}>
         <EmptyState
-          icon={<Store aria-hidden="true" />}
           title="Chưa có cụm sân nào nhận đặt"
           description="Các cụm sân sẽ hiện ở đây khi bắt đầu nhận đặt online."
         />
