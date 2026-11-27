@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_GALLERY_IMAGES, isVenueImageKey } from "@/lib/venue-images";
 import { MAX_INT_ID, MAX_PAGE, SLUG_PATTERN } from "./venue-rules";
 
 export { MAX_INT_ID, MAX_PAGE, SLUG_PATTERN, isVenueSlug } from "./venue-rules";
@@ -32,6 +33,16 @@ export const VENUE_MESSAGES = {
   statusFilterInvalid: "Bộ lọc trạng thái không hợp lệ",
   pageInvalid: "Số trang không hợp lệ",
   pageSizeInvalid: "Số dòng mỗi trang cần từ 1 đến 50",
+} as const;
+
+/** Câu lỗi ảnh cụm sân (giống VENUE_IMAGE_MESSAGES của api/src/lib/venueImages.ts). */
+export const VENUE_IMAGE_MESSAGES = {
+  coverInvalid: "Ảnh bìa không có trong thư viện ảnh",
+  galleryInvalid: "Bộ ảnh phải là danh sách ảnh trong thư viện",
+  galleryItemInvalid: "Ảnh không có trong thư viện ảnh",
+  galleryTooMany: `Bộ ảnh tối đa ${MAX_GALLERY_IMAGES} ảnh`,
+  galleryDuplicate: "Bộ ảnh có ảnh bị trùng",
+  galleryHasCover: "Bộ ảnh không được chứa ảnh bìa",
 } as const;
 
 export const COURT_MESSAGES = {
@@ -121,10 +132,9 @@ const slugSchema = z
 const timeSchema = (pattern: RegExp, message: string) =>
   z.string({ error: message }).regex(pattern, message);
 
-const checkOpeningHours = (
-  v: { openTime?: unknown; closeTime?: unknown },
-  ctx: z.RefinementCtx,
-) => {
+type IssueCtx = Pick<z.RefinementCtx, "addIssue">;
+
+const checkOpeningHours = (v: { openTime?: unknown; closeTime?: unknown }, ctx: IssueCtx) => {
   if (typeof v.openTime !== "string" || typeof v.closeTime !== "string") return;
   if (!OPEN_TIME_PATTERN.test(v.openTime) || !CLOSE_TIME_PATTERN.test(v.closeTime)) return;
   const open = timeToMinutes(v.openTime);
@@ -139,6 +149,27 @@ const checkOpeningHours = (
     ctx.addIssue({ code: "custom", message: VENUE_MESSAGES.minOpenDuration, path: ["closeTime"] });
   }
 };
+
+// Ảnh bìa: key trong thư viện hoặc null (bỏ ảnh). Giống coverImageSchema của API.
+const coverImageSchema = z
+  .string({ error: VENUE_IMAGE_MESSAGES.coverInvalid })
+  .refine(isVenueImageKey, VENUE_IMAGE_MESSAGES.coverInvalid)
+  .nullable();
+
+// Bộ ảnh: mảng key trong thư viện, tối đa 4, không trùng; [] = bỏ hết. Giống gallerySchema của API.
+const gallerySchema = z
+  .array(
+    z
+      .string({ error: VENUE_IMAGE_MESSAGES.galleryItemInvalid })
+      .refine(isVenueImageKey, VENUE_IMAGE_MESSAGES.galleryItemInvalid),
+    { error: VENUE_IMAGE_MESSAGES.galleryInvalid },
+  )
+  .pipe(
+    z
+      .array(z.string())
+      .max(MAX_GALLERY_IMAGES, VENUE_IMAGE_MESSAGES.galleryTooMany)
+      .refine((v) => new Set(v).size === v.length, VENUE_IMAGE_MESSAGES.galleryDuplicate),
+  );
 
 // Các ô của form cụm sân, chưa kiểm quan hệ giữa giờ mở và giờ đóng.
 const venueFieldsSchema = z.object({
@@ -157,24 +188,45 @@ const venueFieldsSchema = z.object({
   }),
   openTime: timeSchema(OPEN_TIME_PATTERN, VENUE_MESSAGES.openTimeInvalid),
   closeTime: timeSchema(CLOSE_TIME_PATTERN, VENUE_MESSAGES.closeTimeInvalid),
+  // Ảnh từ thư viện (ui-polish design-api): thiếu trường = POST không ảnh, PUT giữ nguyên. Form web
+  // luôn gửi cả hai.
+  coverImage: coverImageSchema.optional(),
+  gallery: gallerySchema.optional(),
 });
 
-// Kiểm giờ đóng sau giờ mở trên dữ liệu thô, tách khỏi venueFieldsSchema: superRefine gắn vào object
-// bị Zod bỏ qua khi một ô con lỗi (tên trống dùng abort), nên lỗi giờ không hiện cùng lỗi tên / địa chỉ
-// (BUG-01, TC-210). Trả {} để phần gộp của z.intersection giữ nguyên dữ liệu của venueFieldsSchema.
-const openingHoursCheck = z
-  .unknown()
-  .superRefine((value, ctx) => {
-    if (typeof value === "object" && value !== null) checkOpeningHours(value, ctx);
-  })
-  .transform(() => ({}));
+// Bộ ảnh không chứa ảnh bìa (giống checkImages của API): chỉ khi ảnh bìa là chuỗi và bộ ảnh là mảng.
+// Lỗi gắn vào ô `gallery`.
+const checkImages = (v: { coverImage?: unknown; gallery?: unknown }, ctx: IssueCtx) => {
+  if (typeof v.coverImage !== "string" || !Array.isArray(v.gallery)) return;
+  if (v.gallery.includes(v.coverImage)) {
+    ctx.addIssue({
+      code: "custom",
+      message: VENUE_IMAGE_MESSAGES.galleryHasCover,
+      path: ["gallery"],
+    });
+  }
+};
+
+// Kiểm giờ đóng sau giờ mở và ảnh trên dữ liệu thô, tách khỏi venueFieldsSchema: superRefine gắn vào
+// object bị Zod bỏ qua khi một ô con lỗi (tên trống dùng abort), nên lỗi giờ không hiện cùng lỗi tên /
+// địa chỉ (BUG-01, TC-210). Kiểm trong transform và LUÔN trả {} (kể cả khi có lỗi) để phần gộp của
+// z.intersection giữ nguyên dữ liệu của venueFieldsSchema. Trước đây dùng superRefine rồi transform:
+// có lỗi thì transform không chạy, phần phải giữ dữ liệu thô (mô tả "" khác null đã chuẩn hoá) và
+// Zod ném "Unmergable intersection" thay vì báo lỗi giờ (ui-polish 1b phát hiện).
+const crossFieldCheck = z.unknown().transform((value, ctx) => {
+  if (typeof value === "object" && value !== null) {
+    checkOpeningHours(value, ctx);
+    checkImages(value, ctx);
+  }
+  return {};
+});
 
 /**
  * Form thêm / sửa cụm sân (giống createVenueSchema của API; confirmOutsideHours gửi riêng khi sửa).
  * Hai phần chạy độc lập rồi gộp lỗi, nên web báo cả lỗi giờ lẫn lỗi ô khác; API dừng ở lỗi ô khác.
  * Hai bên vẫn cùng hợp lệ / không hợp lệ và cùng câu thông báo (venues.parity.test.ts).
  */
-export const venueSchema = z.intersection(venueFieldsSchema, openingHoursCheck);
+export const venueSchema = z.intersection(venueFieldsSchema, crossFieldCheck);
 
 export const VENUE_STATUS_FILTERS = ["all", "active", "inactive"] as const;
 export type VenueStatusFilter = (typeof VENUE_STATUS_FILTERS)[number];

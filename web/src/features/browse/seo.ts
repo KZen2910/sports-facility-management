@@ -1,4 +1,5 @@
 import { formatOpeningHours, formatPricePerHour } from "@/lib/format";
+import { venueImage, venueImageSrc } from "@/lib/venue-images";
 import { hasFilters, type VenueSearch } from "./search-params";
 import type { PublicVenue } from "./types";
 
@@ -59,22 +60,34 @@ const DAYS_OF_WEEK = [
   "Sunday",
 ] as const;
 
-/** JSON-LD SportsActivityLocation (AC-05.3). "24:00" → "23:59" (schema.org không nhận 24:00). */
+/**
+ * JSON-LD SportsActivityLocation (AC-05.3). "24:00" → "23:59" (schema.org không nhận 24:00).
+ * `image`: có ảnh bìa trong thư viện → [ảnh bìa, ảnh Open Graph]; không có → chỉ ảnh Open Graph.
+ */
 export function venueJsonLd(
   venue: Pick<
     PublicVenue,
-    "slug" | "name" | "address" | "description" | "openTime" | "closeTime" | "fromPrice"
+    | "slug"
+    | "name"
+    | "address"
+    | "description"
+    | "openTime"
+    | "closeTime"
+    | "fromPrice"
+    | "coverImage"
   >,
   siteUrl: string,
 ): Record<string, unknown> {
   const closes = venue.closeTime === "24:00" ? "23:59" : venue.closeTime;
+  const ogImage = `${siteUrl}/venues/${venue.slug}/opengraph-image`;
+  const cover = venueImage(venue.coverImage);
   return {
     "@context": "https://schema.org",
     "@type": "SportsActivityLocation",
     name: venue.name,
     description: venueDescription(venue),
     url: `${siteUrl}/venues/${venue.slug}`,
-    image: `${siteUrl}/venues/${venue.slug}/opengraph-image`,
+    image: cover ? [`${siteUrl}${venueImageSrc(cover.key)}`, ogImage] : ogImage,
     address: {
       "@type": "PostalAddress",
       streetAddress: venue.address,
