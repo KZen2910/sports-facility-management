@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Be_Vietnam_Pro } from "next/font/google";
+import { BottomNav } from "@/components/layout/bottom-nav";
 import { HideInAdmin } from "@/components/layout/hide-in-admin";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <HideInAdmin>
             <SiteFooter />
           </HideInAdmin>
+          <BottomNav />
           <LazyToaster richColors position="top-center" />
         </QueryProvider>
       </body>

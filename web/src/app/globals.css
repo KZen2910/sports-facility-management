@@ -221,6 +221,25 @@
 }
 
 /*
+ * Viền focus thống nhất cho link / nút tự viết (đợt 4, mục 4.7): outline 2px màu --ring, cách 2px,
+ * chỉ khi dùng bàn phím (focus-visible). Component shadcn giữ ring riêng của chúng. `focus-ring-light`
+ * cho nền xanh mặt sân (hero): màu chalk để đủ tương phản.
+ */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility focus-ring-light {
+  &:focus-visible {
+    outline: 2px solid var(--chalk);
+    outline-offset: 2px;
+  }
+}
+
+/*
  * Cột biểu đồ lấp đầy "mọc lên" một lần khi tải (trang Tổng quan, design-direction mục 6, wave2 điểm 10).
  * Chỉ dùng transform (scale) nên không đổi bố cục, không gây CLS. Giữ nguyên bố cục khi người dùng
  * bật giảm chuyển động (không có animation). Trễ theo thứ tự cột qua biến --i.
