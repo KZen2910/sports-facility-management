@@ -178,7 +178,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Tìm cụm sân (môn, ngày, giờ, giá, từ khoá), phân trang",
     access: "public",
     query: listVenuesQuery,
-    success: ok("Danh sách cụm sân + meta phân trang"),
+    success: ok("Danh sách cụm sân (kèm coverImage, gallery là key ảnh) + meta phân trang"),
   },
   {
     method: "get",
@@ -187,7 +187,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Chi tiết cụm sân",
     access: "public",
     params: slugParamSchema,
-    success: ok("Chi tiết cụm sân, sân con, bảng giá"),
+    success: ok("Chi tiết cụm sân (kèm coverImage, gallery), sân con, bảng giá"),
     errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
   },
   {
@@ -429,7 +429,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Danh sách cụm sân (lọc trạng thái, tìm kiếm)",
     access: ADMIN,
     query: adminVenuesQuery,
-    success: ok("Danh sách cụm + meta"),
+    success: ok("Danh sách cụm (kèm coverImage, gallery) + meta"),
   },
   {
     method: "post",
@@ -438,7 +438,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Tạo cụm sân",
     access: ADMIN,
     body: createVenueSchema,
-    success: created("Cụm vừa tạo"),
+    success: created("Cụm vừa tạo (kèm coverImage, gallery)"),
     errors: [{ status: 409, codes: ["SLUG_TAKEN"] }],
   },
   {
@@ -448,7 +448,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Chi tiết cụm sân và sân con",
     access: ADMIN,
     params: commonIdParam,
-    success: ok("Chi tiết cụm"),
+    success: ok("Chi tiết cụm (kèm coverImage, gallery)"),
     errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
   },
   {
@@ -459,7 +459,7 @@ export const ROUTES: readonly RouteDoc[] = [
     access: ADMIN,
     params: commonIdParam,
     body: updateVenueSchema,
-    success: ok("Cụm sau khi sửa"),
+    success: ok("Cụm sau khi sửa (kèm coverImage, gallery)"),
     errors: [
       { status: 404, codes: ["VENUE_NOT_FOUND"] },
       { status: 409, codes: ["SLUG_TAKEN", "HOURS_CONFLICT_BOOKINGS"] },

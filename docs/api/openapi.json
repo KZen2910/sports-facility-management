@@ -830,7 +830,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách cụm sân + meta phân trang",
+            "description": "Danh sách cụm sân (kèm coverImage, gallery là key ảnh) + meta phân trang",
             "content": {
               "application/json": {
                 "schema": {
@@ -948,7 +948,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Chi tiết cụm sân, sân con, bảng giá",
+            "description": "Chi tiết cụm sân (kèm coverImage, gallery), sân con, bảng giá",
             "content": {
               "application/json": {
                 "schema": {
@@ -5034,7 +5034,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách cụm + meta",
+            "description": "Danh sách cụm (kèm coverImage, gallery) + meta",
             "content": {
               "application/json": {
                 "schema": {
@@ -5221,6 +5221,15 @@
                   "closeTime": {
                     "type": "string",
                     "pattern": "^(?:(?:0[1-9]|1\\d|2[0-3]):(?:00|30)|24:00)$"
+                  },
+                  "coverImage": {
+                    "type": ["string", "null"]
+                  },
+                  "gallery": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 },
                 "required": ["name", "slug", "address", "openTime", "closeTime"]
@@ -5230,7 +5239,7 @@
         },
         "responses": {
           "201": {
-            "description": "Cụm vừa tạo",
+            "description": "Cụm vừa tạo (kèm coverImage, gallery)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5435,7 +5444,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Chi tiết cụm",
+            "description": "Chi tiết cụm (kèm coverImage, gallery)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5663,6 +5672,15 @@
                     "type": "string",
                     "pattern": "^(?:(?:0[1-9]|1\\d|2[0-3]):(?:00|30)|24:00)$"
                   },
+                  "coverImage": {
+                    "type": ["string", "null"]
+                  },
+                  "gallery": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "confirmOutsideHours": {
                     "default": false,
                     "type": "boolean"
@@ -5675,7 +5693,7 @@
         },
         "responses": {
           "200": {
-            "description": "Cụm sau khi sửa",
+            "description": "Cụm sau khi sửa (kèm coverImage, gallery)",
             "content": {
               "application/json": {
                 "schema": {
