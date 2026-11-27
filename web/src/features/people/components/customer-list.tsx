@@ -33,7 +33,7 @@ export function CustomerList({ customers, wide, onOpen }: Props) {
             type="button"
             data-customer-id={c.id}
             onClick={() => onOpen(c.id)}
-            className="flex w-full flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-xs transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+            className="flex w-full flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-xs transition-colors hover:bg-muted/50 focus-ring"
           >
             <span className="flex w-full flex-wrap items-center justify-between gap-2">
               <span className="text-base font-semibold break-words">{c.name}</span>

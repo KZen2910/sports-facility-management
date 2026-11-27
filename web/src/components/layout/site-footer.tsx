@@ -8,10 +8,7 @@ export function SiteFooter() {
   return (
     <footer className="border-t bg-muted/40">
       <SiteWidthFrame className="flex flex-col gap-3 py-6 text-sm text-muted-foreground">
-        <Link
-          href="/"
-          className="w-fit rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-        >
+        <Link href="/" className="w-fit rounded-md focus-ring">
           <Logo />
         </Link>
         <nav aria-label="Chính sách">

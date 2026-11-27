@@ -262,7 +262,7 @@ function OccupancyBar({
     <li
       tabIndex={0}
       aria-describedby={tooltipId}
-      className="group relative flex min-h-6 items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-50 lg:min-w-0 lg:flex-1 lg:flex-col lg:justify-end lg:gap-1"
+      className="group relative flex min-h-6 items-center gap-2 rounded-md focus-ring lg:h-50 lg:min-w-0 lg:flex-1 lg:flex-col lg:justify-end lg:gap-1"
       data-state={closed ? "closed" : low ? "low" : "normal"}
       data-peak={peak || undefined}
     >

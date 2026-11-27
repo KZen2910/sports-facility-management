@@ -124,7 +124,7 @@ export function WeekTable({ calendar, today, onOpen }: Props) {
                               onClick={() => onOpen(b.id)}
                               className={cn(
                                 "flex min-h-11 w-full flex-col items-start gap-1 rounded-md border px-2 py-1.5 text-left text-xs shadow-xs transition-colors",
-                                "focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
+                                "focus-ring",
                                 BLOCK_CLASS[b.status],
                               )}
                             >

@@ -72,7 +72,7 @@ export function CourtPicker({ courts, selectedId, onSelect }: Props) {
                   onClick={() => onSelect(court.id)}
                   onKeyDown={(event) => onKeyDown(event, court.id)}
                   className={cn(
-                    "flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
+                    "flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-ring",
                     checked
                       ? "bg-primary text-primary-foreground"
                       : "border bg-background hover:bg-muted",

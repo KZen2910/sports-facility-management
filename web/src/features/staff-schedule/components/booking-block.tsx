@@ -31,7 +31,7 @@ export function BookingBlock({ booking, courtName, gridStart, onOpen }: Props) {
       }
       className={cn(
         "relative z-10 m-0.5 flex min-h-11 scroll-mt-16 scroll-ml-16 flex-col items-start gap-1 overflow-hidden rounded-md border px-2 py-1.5 text-left shadow-xs transition-colors",
-        "focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
+        "focus-ring",
         checkedIn
           ? "border-sky-300 bg-sky-50 hover:bg-sky-100"
           : booking.status === "PENDING"

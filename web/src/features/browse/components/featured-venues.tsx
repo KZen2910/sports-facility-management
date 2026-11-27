@@ -27,7 +27,7 @@ function Heading({ showAll }: { showAll: boolean }) {
           href="/venues"
           className={cn(
             TOUCH_MIN,
-            "hidden items-center gap-1 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex",
+            "hidden items-center gap-1 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-ring sm:inline-flex",
           )}
         >
           Xem tất cả cụm sân

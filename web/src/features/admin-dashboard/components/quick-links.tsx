@@ -12,7 +12,7 @@ import { DashboardCard } from "./block-states";
 type Props = { today: string | undefined; venueId: number | null };
 
 const ACTION =
-  "flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  "flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-medium hover:bg-muted focus-ring";
 
 export function QuickLinks({ today, venueId }: Props) {
   const links = [

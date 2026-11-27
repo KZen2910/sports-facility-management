@@ -90,7 +90,7 @@ function Ready({
         role="group"
         aria-label="Danh sách các buổi"
         tabIndex={0}
-        className="rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:max-h-[45vh] lg:overflow-y-auto"
+        className="rounded-lg focus-ring lg:max-h-[45vh] lg:overflow-y-auto"
       >
         <ol className="flex flex-col gap-2">
           {preview.sessions.map((session) => {

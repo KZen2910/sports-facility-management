@@ -26,7 +26,7 @@ function VenueSummary({ venue }: { venue: BookingContext["venue"] }) {
       <Link
         href={`/venues/${venue.slug}`}
         className={cn(
-          "flex w-fit items-center rounded-sm text-base leading-6 font-semibold text-foreground underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          "flex w-fit items-center rounded-sm text-base leading-6 font-semibold text-foreground underline underline-offset-2 focus-ring",
           TOUCH_MIN,
         )}
       >

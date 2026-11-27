@@ -55,7 +55,7 @@ export function ConflictSuggestions({ suggestions, duration, attemptedCourtId, o
               type="button"
               onClick={() => onPick(s)}
               className={cn(
-                "flex w-full flex-col items-start rounded-lg border bg-background px-3 py-2 text-left text-sm transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "flex w-full flex-col items-start rounded-lg border bg-background px-3 py-2 text-left text-sm transition-colors hover:border-primary focus-ring",
                 TOUCH_MIN,
               )}
             >

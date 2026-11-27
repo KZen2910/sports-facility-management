@@ -10,7 +10,7 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
     <Link
       href={href}
       className={cn(
-        "flex w-fit items-center gap-1 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "flex w-fit items-center gap-1 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-ring",
         TOUCH_MIN,
       )}
     >

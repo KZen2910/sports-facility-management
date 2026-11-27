@@ -13,10 +13,7 @@ export function SiteHeader() {
         aria-label="Điều hướng chính"
         className="flex h-14 items-center justify-between gap-3"
       >
-        <Link
-          href="/"
-          className="flex min-h-11 min-w-0 items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-        >
+        <Link href="/" className="flex min-h-11 min-w-0 items-center rounded-md focus-ring">
           <Logo />
         </Link>
         <UserNav />

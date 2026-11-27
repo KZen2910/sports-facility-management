@@ -60,7 +60,7 @@ export function BookingAlert({ error, recurring = false, className, children }: 
       role="alert"
       tabIndex={-1}
       className={cn(
-        "flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm focus-ring",
         toneClass,
         className,
       )}

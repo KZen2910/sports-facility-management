@@ -21,7 +21,7 @@ type Props = {
   onRetry: () => void;
 };
 
-const FOCUS = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const FOCUS = "focus-ring";
 
 export function UpcomingList({ today, venueId, loading, error, onRetry }: Props) {
   const ready = today !== undefined && !loading && !error;

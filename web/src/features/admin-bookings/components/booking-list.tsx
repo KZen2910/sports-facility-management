@@ -46,7 +46,7 @@ export function BookingList({ bookings, wide, onOpen }: Props) {
             type="button"
             data-booking-id={b.id}
             onClick={() => onOpen(b.id)}
-            className="flex w-full flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-xs transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+            className="flex w-full flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-xs transition-colors hover:bg-muted/50 focus-ring"
           >
             <span className="flex w-full flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold">

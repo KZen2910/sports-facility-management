@@ -40,7 +40,7 @@ export function CustomerInfo({ user }: Props) {
             <Link
               href="/account"
               className={cn(
-                "flex items-center rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "flex items-center rounded-sm underline underline-offset-2 focus-ring",
                 TOUCH_MIN,
               )}
             >

@@ -14,7 +14,7 @@ export function AdminPolicyLinks({ onNavigate }: { onNavigate?: () => void }) {
             <Link
               href={page.href}
               onClick={onNavigate}
-              className="flex min-h-11 items-center rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex min-h-11 items-center rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-ring"
             >
               {page.title}
             </Link>

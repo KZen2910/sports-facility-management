@@ -111,7 +111,7 @@ export default async function HomePage() {
               <li key={name}>
                 <Link
                   href={sportHref(name, sports)}
-                  className="flex h-full flex-col gap-2 rounded-xl border bg-card p-4 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex h-full flex-col gap-2 rounded-xl border bg-card p-4 transition-shadow hover:shadow-md focus-ring"
                 >
                   <Icon className="size-6 text-primary" aria-hidden="true" />
                   <h3 className="text-base font-semibold">{name}</h3>

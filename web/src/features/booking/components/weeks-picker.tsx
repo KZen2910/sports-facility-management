@@ -22,7 +22,7 @@ export function WeeksPicker({ weeks, summary, onChange }: Props) {
         id="recurring-weeks"
         value={weeks}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="h-11 w-full rounded-lg border bg-background px-3 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none sm:w-44"
+        className="h-11 w-full rounded-lg border bg-background px-3 text-base focus-ring sm:w-44"
       >
         {RECURRING_WEEK_OPTIONS.map((option) => (
           <option key={option} value={option}>

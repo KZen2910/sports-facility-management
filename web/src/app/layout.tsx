@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Be_Vietnam_Pro } from "next/font/google";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { HideInAdmin } from "@/components/layout/hide-in-admin";
+import { SkipLink, MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { QueryProvider } from "@/components/providers/query-provider";
@@ -63,9 +64,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="vi" className={`${fontSans.variable} ${fontHeading.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-background text-foreground">
+        <SkipLink />
         <QueryProvider>
           <SiteHeader />
-          <main id="main" className="flex flex-1 flex-col">
+          <main
+            id={MAIN_CONTENT_ID}
+            tabIndex={-1}
+            className="flex flex-1 flex-col focus:outline-none"
+          >
             {children}
           </main>
           <HideInAdmin>

@@ -22,8 +22,7 @@ type ViewStyle = {
   srText: string;
 };
 
-const FOCUS =
-  "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none";
+const FOCUS = "focus-ring";
 
 export const VIEW_STYLE: Record<SlotView, ViewStyle> = {
   available: { ...STATUS_STYLE.AVAILABLE, srText: "còn trống" },

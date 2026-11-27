@@ -42,7 +42,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
                 onClick={onNavigate}
                 className={cn(
                   itemClass,
-                  "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "focus-ring",
                   active
                     ? "bg-primary/10 text-primary"
                     : "text-foreground hover:bg-muted hover:text-foreground",
