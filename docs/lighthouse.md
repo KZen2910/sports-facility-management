@@ -2,6 +2,31 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## Lần đo 2026-11-27 (branch `fix/admin-full-width`, trang công khai nới khung 1280px)
+
+**Kết quả: đạt.** Mobile và Desktop đều ≥ 97 ở cả 4 hạng mục; nới khung không làm giảm điểm.
+
+| Trang | Chế độ | Trước (`22207e1`, khung 1024px) | Sau (khung 1280px) |
+| --- | --- | --- | --- |
+| `/` | Mobile | 99 / 100 / 100 / 100 | **99 / 100 / 100 / 100** |
+| `/` | Desktop | 100 / 100 / 100 / 100 | **100 / 100 / 100 / 100** |
+| `/venues/nha-thi-dau-binh-minh` | Mobile | 97 / 100 / 100 / 100 | **97 / 100 / 100 / 100** |
+| `/venues/nha-thi-dau-binh-minh` | Desktop | 100 / 100 / 100 / 100 | **100 / 100 / 100 / 100** |
+
+Thứ tự điểm: Performance / Accessibility / Best Practices / SEO. Trung vị 5 lần (Mobile), 3 lần (Desktop); cùng máy, cùng lệnh, cùng phiên (mục "Cách đo" bên dưới).
+
+| Trang | Bản | Performance | TBT | LCP | CLS |
+| --- | --- | --- | --- | --- | --- |
+| `/` Mobile | Trước | 71–100 (1 lần 71 do máy bận: TBT 2,6 s) | 70–2.590 ms | 1,1–1,3 s | 0 |
+| `/` Mobile | Sau | 98–100 | 90–160 ms | 1,1 s | 0 |
+| Bình Minh Mobile | Trước | 97–98 | 170–200 ms | 1,1 s | 0 |
+| Bình Minh Mobile | Sau | 95–97 | 180–270 ms | 1,1 s | 0 |
+| Bình Minh Desktop | Trước | 100 | 0 ms | 0,3 s | 0,008 |
+| Bình Minh Desktop | Sau | 99–100 | 50–100 ms | 0,3 s | 0,009 |
+
+- Không đổi JavaScript; chỉ đổi class bố cục. Không có `next/image` trên trang công khai (ảnh minh hoạ cụm sân là `<svg>` chèn thẳng, BUG-03; ảnh Open Graph sinh bằng `opengraph-image.tsx`), nên không có thuộc tính `sizes` cần cập nhật.
+- CLS Desktop ~0,008 của trang chi tiết có sẵn từ trước: skeleton lịch sân (3 hàng) thấp hơn bảng thật nên bảng giá bên dưới bị đẩy xuống khi lịch tải xong. Vẫn trong ngưỡng tốt (< 0,1).
+
 ## Lần đo 2026-11-26 (bước 14, branch `chore/release`)
 
 **Kết quả: đạt.** Mobile và Desktop đều ≥ 97 ở cả 4 hạng mục.
