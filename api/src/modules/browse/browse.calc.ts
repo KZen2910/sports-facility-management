@@ -36,6 +36,46 @@ export const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 // Bước ô lưới giờ (Q5) và độ dài khung kiểm tra "còn trống" ở danh sách (Q4).
 export const SLOT_MINUTES = 30;
 
+// Số sân trống tối nay (ui-polish đợt 3, mục 1). "Tối nay" = 17:00–22:00 giờ VN của hôm nay, giao
+// với giờ mở cửa; sân trống khi còn ít nhất một khoảng liền 60 phút bắt đầu ở mốc 30 phút.
+export const TONIGHT_START = 17 * 60;
+export const TONIGHT_END = 22 * 60;
+export const TONIGHT_FREE_MINUTES = 60;
+
+// Các phút bắt đầu hợp lệ của khoảng 60 phút trong tối nay: mốc 30 phút, trong giờ mở cửa, kết
+// thúc không quá 22:00 / giờ đóng cửa, và bắt đầu SAU `nowMinute` (làm tròn lên mốc kế tiếp).
+// Rỗng nghĩa là không còn khoảng nào (kết quả `null`).
+export const tonightStarts = (open: number, close: number, nowMinute: number): number[] => {
+  const from = Math.max(
+    Math.ceil(Math.max(TONIGHT_START, open) / SLOT_MINUTES) * SLOT_MINUTES,
+    (Math.floor(nowMinute / SLOT_MINUTES) + 1) * SLOT_MINUTES,
+  );
+  const to = Math.min(TONIGHT_END, close);
+  const starts: number[] = [];
+  for (let s = from; s + TONIGHT_FREE_MINUTES <= to; s += SLOT_MINUTES) starts.push(s);
+  return starts;
+};
+
+// Đếm sân còn ít nhất một khoảng trống trong `starts`. `bookingsByCourt`: đơn còn giữ chỗ.
+// null khi `starts` rỗng; 0 khi còn khung nhưng mọi sân kín.
+export const countFreeCourtsTonight = (args: {
+  courtIds: number[];
+  starts: number[];
+  dayStartUtc: Date;
+  bookingsByCourt: Map<number, BookingSpan[]>;
+}): number | null => {
+  const { courtIds, starts, dayStartUtc, bookingsByCourt } = args;
+  if (starts.length === 0) return null;
+  return courtIds.filter((id) => {
+    const bookings = bookingsByCourt.get(id) ?? [];
+    return starts.some((s) => {
+      const start = new Date(dayStartUtc.getTime() + s * MINUTE_MS);
+      const end = new Date(start.getTime() + TONIGHT_FREE_MINUTES * MINUTE_MS);
+      return !bookings.some((b) => overlaps(start, end, b.startAt, b.endAt));
+    });
+  }).length;
+};
+
 // BR-06. Giá mỗi giờ thấp nhất trong các khung có phần nằm trong giờ mở cửa
 // (rule.start < close && rule.end > open), xét mọi ngày trong tuần. null khi không có khung nào.
 export const minPriceWithinHours = (

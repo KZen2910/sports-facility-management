@@ -13,6 +13,7 @@ import {
   dayOfWeekOfDateString,
   hhmmToMinutes,
   vietnamDayStartUtc,
+  vietnamDateString,
   minutesToHhmm,
 } from "../../utils/time";
 import { toSlot } from "../pricing/pricing.calc";
@@ -22,10 +23,14 @@ import {
   type PriceGroup,
   type RuleRow,
   SLOT_MINUTES,
+  TONIGHT_END,
+  TONIGHT_START,
   buildCourtCells,
+  countFreeCourtsTonight,
   groupPriceTable,
   isCourtFreeFor,
   minPriceWithinHours,
+  tonightStarts,
 } from "./browse.calc";
 import type { ListVenuesQuery } from "./browse.schema";
 
@@ -95,6 +100,8 @@ export type VenueCard = {
   closeTime: string;
   sports: SportItem[];
   fromPrice: string | null;
+  // Số sân con trống tối nay (17:00–22:00 giờ VN); null khi không còn khoảng 60 phút nào
+  freeCourtsTonight: number | null;
 } & VenueImages;
 
 export type AvailableSlot = { date: string; start: string; end: string };
@@ -161,7 +168,10 @@ const toCandidate = (venue: ListVenueRow, sport: number | undefined): Candidate 
   return { venue, open, close, relevant, fromPrice };
 };
 
-const toVenueCard = ({ venue, fromPrice }: Candidate): VenueCard => ({
+const toVenueCard = (
+  { venue, fromPrice }: Candidate,
+  freeCourtsTonight: number | null,
+): VenueCard => ({
   id: venue.id,
   slug: venue.slug,
   name: venue.name,
@@ -170,8 +180,58 @@ const toVenueCard = ({ venue, fromPrice }: Candidate): VenueCard => ({
   closeTime: venue.closeTime,
   sports: uniqueSports(venue.courts),
   fromPrice: decimalString(fromPrice),
+  freeCourtsTonight,
   ...toVenueImages(venue),
 });
+
+// Số sân trống tối nay cho các cụm của một trang kết quả. Đúng 1 câu bookings cho mọi sân con của
+// mọi cụm (index court_id, start_at, end_at); không có cụm nào còn khung tối nay thì không truy vấn.
+export const tonightCounts = async (
+  candidates: Candidate[],
+  now: Date,
+): Promise<Map<number, number | null>> => {
+  const dayStartUtc = vietnamDayStartUtc(vietnamDateString(now));
+  const nowMinute = Math.floor((now.getTime() - dayStartUtc.getTime()) / MINUTE_MS);
+  const plans = candidates.map((m) => ({
+    venueId: m.venue.id,
+    courtIds: m.relevant.map((c) => c.id),
+    starts: tonightStarts(m.open, m.close, nowMinute),
+  }));
+  const ids = plans.filter((p) => p.starts.length > 0).flatMap((p) => p.courtIds);
+  const bookingsByCourt = new Map<number, BookingSpan[]>();
+  if (ids.length > 0) {
+    const bookings = await prisma.booking.findMany({
+      where: {
+        courtId: { in: ids },
+        status: { in: HOLDING_STATUSES },
+        startAt: { lt: new Date(dayStartUtc.getTime() + TONIGHT_END * MINUTE_MS) },
+        endAt: { gt: new Date(dayStartUtc.getTime() + TONIGHT_START * MINUTE_MS) },
+      },
+      select: { courtId: true, startAt: true, endAt: true },
+    });
+    for (const b of bookings) {
+      const list = bookingsByCourt.get(b.courtId) ?? [];
+      list.push({ startAt: b.startAt, endAt: b.endAt });
+      bookingsByCourt.set(b.courtId, list);
+    }
+  }
+  return new Map(
+    plans.map((p) => [
+      p.venueId,
+      countFreeCourtsTonight({
+        courtIds: p.courtIds,
+        starts: p.starts,
+        dayStartUtc,
+        bookingsByCourt,
+      }),
+    ]),
+  );
+};
+
+const toVenueCards = async (candidates: Candidate[], now: Date): Promise<VenueCard[]> => {
+  const counts = await tonightCounts(candidates, now);
+  return candidates.map((m) => toVenueCard(m, counts.get(m.venue.id) ?? null));
+};
 
 // Lọc giá theo "giá từ"; cụm chưa có giá bị loại khi có lọc giá (AC-02.3). Giữ thứ tự.
 export const filterByPrice = (
@@ -289,7 +349,10 @@ export const listVenues = async (
             take: pageSize,
           });
     return {
-      data: rows.map((v) => toVenueCard(toCandidate(v, sport))),
+      data: await toVenueCards(
+        rows.map((v) => toCandidate(v, sport)),
+        now,
+      ),
       meta: {
         page: actualPage,
         pageSize,
@@ -326,7 +389,10 @@ export const listVenues = async (
 
   const total = matched.length;
   const { totalPages, actualPage } = clampPage(page, total, pageSize);
-  const data = matched.slice((actualPage - 1) * pageSize, actualPage * pageSize).map(toVenueCard);
+  const data = await toVenueCards(
+    matched.slice((actualPage - 1) * pageSize, actualPage * pageSize),
+    now,
+  );
 
   return {
     data,
