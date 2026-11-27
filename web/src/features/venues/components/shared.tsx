@@ -17,7 +17,7 @@ export function StatusBadge({ active, className }: { active: boolean; className?
       variant={active ? "secondary" : "outline"}
       className={cn(
         active
-          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+          ? "bg-primary/15 text-turf-strong dark:bg-emerald-950 dark:text-emerald-200"
           : "text-muted-foreground",
         className,
       )}

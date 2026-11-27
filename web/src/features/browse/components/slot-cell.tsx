@@ -15,8 +15,8 @@ export const STATUS_STYLE: Record<CellStatus, StatusStyle> = {
     label: CELL_LABEL.AVAILABLE,
     icon: Check,
     className:
-      "border-[1.5px] border-emerald-700 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
-    iconClassName: "text-emerald-700",
+      "border-[1.5px] border-primary bg-accent text-turf-strong hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
+    iconClassName: "text-primary",
   },
   BOOKED: {
     label: CELL_LABEL.BOOKED,

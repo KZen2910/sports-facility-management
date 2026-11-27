@@ -43,8 +43,8 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
       className="flex w-full flex-col items-center gap-6 rounded-xl border bg-background p-4 lg:max-w-[560px] lg:p-6"
     >
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="flex size-16 items-center justify-center rounded-full bg-emerald-50">
-          <CircleCheck className="size-8 text-emerald-700" aria-hidden="true" />
+        <span className="flex size-16 items-center justify-center rounded-full bg-accent">
+          <CircleCheck className="size-8 text-primary" aria-hidden="true" />
         </span>
         <h2
           id="booking-result-title"
@@ -71,7 +71,7 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
         </div>
         <div className="flex items-center justify-between gap-4 py-2.5">
           <dt className="text-foreground/75">Trạng thái</dt>
-          <dd className="flex items-center gap-1 rounded-md border border-emerald-700 bg-background px-2 py-0.5 text-xs font-medium text-emerald-800">
+          <dd className="flex items-center gap-1 rounded-md border border-primary bg-background px-2 py-0.5 text-xs font-medium text-turf-strong">
             <CircleCheck className="size-3.5" aria-hidden="true" />
             {STATUS_LABEL[booking.status] ?? booking.status}
           </dd>

@@ -32,7 +32,7 @@ const AVAILABILITY: Record<
   SessionAvailability,
   { label: string; icon: LucideIcon; text: string; row: string }
 > = {
-  AVAILABLE: { label: "Trống", icon: CircleCheck, text: "text-emerald-800", row: "bg-background" },
+  AVAILABLE: { label: "Trống", icon: CircleCheck, text: "text-turf-strong", row: "bg-background" },
   BOOKED: {
     label: "Đã có người đặt",
     icon: CircleX,

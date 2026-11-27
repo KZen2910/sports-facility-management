@@ -36,7 +36,7 @@ export function BookingBlock({ booking, courtName, gridStart, onOpen }: Props) {
           ? "border-sky-300 bg-sky-50 hover:bg-sky-100"
           : booking.status === "PENDING"
             ? "border-amber-300 bg-amber-50/60 hover:bg-amber-50"
-            : "border-emerald-300 bg-white hover:bg-emerald-50",
+            : "border-primary/40 bg-white hover:bg-accent",
       )}
     >
       {/* Tên đọc được = nội dung theo thứ tự DOM (không dùng aria-label để tên chứa đúng chữ đang

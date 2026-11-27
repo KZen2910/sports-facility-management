@@ -43,7 +43,7 @@ type Props = {
 const BLOCK_CLASS: Record<BookingStatus, string> = {
   CHECKED_IN: "border-sky-300 bg-sky-50 hover:bg-sky-100",
   PENDING: "border-amber-300 bg-amber-50/60 hover:bg-amber-50",
-  CONFIRMED: "border-emerald-300 bg-white hover:bg-emerald-50",
+  CONFIRMED: "border-primary/40 bg-white hover:bg-accent",
   CANCELLED: "border-zinc-300 bg-zinc-50 hover:bg-zinc-100",
 };
 
