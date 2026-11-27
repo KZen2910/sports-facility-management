@@ -2,6 +2,33 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## Lần đo 2026-11-27 (branch `feat/ui-polish`, đợt 1 nhận diện)
+
+**Kết quả: đạt.** Mobile ≥ 96, Desktop 100 ở Performance; Accessibility, Best Practices, SEO đều 100.
+
+| Trang | Chế độ | Trước (`36106c9`) | Sau (đợt 1) |
+| --- | --- | --- | --- |
+| `/` | Mobile | 85 / 100 / 100 / 100 | **99 / 100 / 100 / 100** |
+| `/` | Desktop | 100 / 100 / 100 / 100 | **100 / 100 / 100 / 100** |
+| `/venues/nha-thi-dau-binh-minh` | Mobile | 92 / 100 / 100 / 100 | **96 / 100 / 100 / 100** |
+| `/venues/nha-thi-dau-binh-minh` | Desktop | 100 / 100 / 100 / 100 | **100 / 100 / 100 / 100** |
+
+Trung vị 5 lần (Mobile), 3 lần (Desktop); cùng máy, cùng lệnh (mục "Cách đo" của lần đo 2026-11-26).
+
+| Trang | Bản | Performance | TBT | LCP | CLS |
+| --- | --- | --- | --- | --- | --- |
+| `/` Mobile | Trước | 76–95 | 266–1.196 ms | 1,06–1,23 s | 0 |
+| `/` Mobile | Sau | 97–100 | 51–199 ms | 1,21 s | 0 |
+| Bình Minh Mobile | Trước | 84–96 | 211–662 ms | 1,06–1,08 s | 0 |
+| Bình Minh Mobile | Sau | 96–98 | 169–233 ms | 1,06 s | 0 |
+| `/` Desktop | Trước / Sau | 100 / 100 | 0–80 / 0–6 ms | 0,30–0,34 / 0,33 s | 0–0,002 / 0 |
+| Bình Minh Desktop | Trước / Sau | 100 / 100 | 0–40 / 1–40 ms | 0,30 / 0,31 s | 0,009 / 0,008 |
+
+- **"Trước" thấp hơn lần đo sáng nay (99 / 97)** không phải do code: lúc đo bản trước, máy đang chạy song song việc của backend (test, migration), TBT dao động 0,2–1,2 s. Bản sau đo khi máy rảnh hơn. So sánh công bằng nhất là LCP và CLS (ít phụ thuộc tải CPU).
+- **LCP `/` Mobile 1,06 → 1,21 s:** phần tử LCP vẫn là `h1`; hero mới có nền xanh và tiêu đề Barlow Condensed (font không preload, `display: swap`). Vẫn ở mức tốt (< 2,5 s).
+- **CLS = 0** ở trang chủ Mobile / Desktop sau khi thêm Barlow Condensed: `next/font` tạo font dự phòng đã chỉnh cỡ nên đổi font không nhảy bố cục. Hero vẽ nét bằng CSS (`stroke-dashoffset`), ô tìm hiện bằng `opacity` / `transform`, không đổi kích thước.
+- Hero là SVG chèn thẳng (khoảng 0,6 KB, không có ảnh nền), không thêm JavaScript.
+
 ## Lần đo 2026-11-27 (branch `fix/admin-full-width`, trang công khai nới khung 1280px)
 
 **Kết quả: đạt.** Mobile và Desktop đều ≥ 97 ở cả 4 hạng mục; nới khung không làm giảm điểm.
