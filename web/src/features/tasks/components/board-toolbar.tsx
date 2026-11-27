@@ -2,7 +2,7 @@
 
 import { PageHeader } from "@/components/layout/page-header";
 import { useState } from "react";
-import { Plus, RefreshCw, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { Check, Plus, RefreshCw, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { ActiveFilterChips, type FilterChip } from "@/components/filters/active-filter-chips";
 import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
@@ -214,10 +214,14 @@ export function BoardToolbar({
               aria-pressed={on}
               className={cn(
                 TOUCH_TARGET,
-                "rounded-full aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground",
+                "rounded-full",
+                // Đang bật: nền màu chính + dấu tích (không chỉ dựa vào màu)
+                on &&
+                  "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground",
               )}
               onClick={() => onFiltersChange(toggleQuickFilter(filters, quick.id))}
             >
+              {on && <Check aria-hidden="true" />}
               {quick.label}
             </Button>
           );

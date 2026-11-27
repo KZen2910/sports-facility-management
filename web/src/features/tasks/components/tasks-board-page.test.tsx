@@ -510,6 +510,10 @@ describe("wave5 Kanban: đếm quá hạn, màu theo hạn, lọc nhanh", () => 
     expect(
       within(group).getByRole("button", { name: "Quá hạn" }).getAttribute("aria-pressed"),
     ).toBe("true");
+    // Đang bật nhìn thấy rõ: nền màu chính + dấu tích, không chỉ aria-pressed
+    const pressed = within(group).getByRole("button", { name: "Quá hạn" });
+    expect(pressed.className).toContain("bg-primary");
+    expect(pressed.querySelector("svg")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Bỏ lọc Hạn: Quá hạn" })).toBeTruthy();
     fireEvent.click(within(group).getByRole("button", { name: "Quá hạn" }));
     await waitFor(() => expect(window.location.search).toBe(""));
