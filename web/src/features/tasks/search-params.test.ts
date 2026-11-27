@@ -3,8 +3,10 @@ import {
   activeFilterCount,
   boardApiQuery,
   boardHref,
+  isQuickFilterOn,
   parseBoardFilters,
   readTaskId,
+  toggleQuickFilter,
   withFilter,
 } from "./search-params";
 
@@ -54,5 +56,29 @@ describe("TC-154 search-params", () => {
     expect(boardApiQuery({ due: "today" })).toBe("due=today");
     expect(boardApiQuery({ due: "today" }, 40)).toBe("due=today&doneLimit=40");
     expect(boardHref({ due: "today" })).not.toContain("doneLimit");
+  });
+});
+
+describe("wave5 3.2 lọc nhanh", () => {
+  it("bật: đặt đúng khoá; bấm lại: bỏ khoá, giữ lọc khác", () => {
+    const on = toggleQuickFilter({ venueId: 2 }, "overdue");
+    expect(on).toEqual({ venueId: 2, due: "overdue" });
+    expect(isQuickFilterOn(on, "overdue")).toBe(true);
+    expect(toggleQuickFilter(on, "overdue")).toEqual({ venueId: 2 });
+  });
+
+  it("'Quá hạn' và 'Hết hạn hôm nay' dùng chung khoá due: bật cái này thay cái kia", () => {
+    const overdue = toggleQuickFilter({}, "overdue");
+    const today = toggleQuickFilter(overdue, "today");
+    expect(today).toEqual({ due: "today" });
+    expect(isQuickFilterOn(today, "overdue")).toBe(false);
+    expect(isQuickFilterOn(today, "today")).toBe(true);
+  });
+
+  it("'Chưa giao' đặt assigneeId=unassigned và không đụng hạn", () => {
+    const next = toggleQuickFilter({ due: "next7" }, "unassigned");
+    expect(next).toEqual({ due: "next7", assigneeId: "unassigned" });
+    expect(boardApiQuery(next)).toBe("assigneeId=unassigned&due=next7");
+    expect(isQuickFilterOn({ assigneeId: 5 }, "unassigned")).toBe(false);
   });
 });

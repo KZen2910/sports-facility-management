@@ -445,3 +445,85 @@ describe("mở sheet theo URL", () => {
 });
 
 export type { BoardResponse };
+
+describe("wave5 Kanban: đếm quá hạn, màu theo hạn, lọc nhanh", () => {
+  // Bây giờ 15:30 VN 24/11: 7 và 8 quá hạn (12:00 VN), 9 hết hạn hôm nay (22:00 VN), 12 quá hạn nhưng
+  // thuộc cột Đang làm, 20 Xong và cũng quá hạn (không tính, không tô)
+  const dated = () =>
+    boardResponse(
+      board([
+        task({ id: 1, title: "Thay bóng đèn", status: "NEW", assignee: null, attachment: null }),
+        task({ id: 7, title: "Thay lưới sân 2", dueAt: "2026-11-24T05:00:00.000Z" }),
+        task({ id: 8, title: "Dọn Sân 1", dueAt: "2026-11-23T05:00:00.000Z" }),
+        task({ id: 9, title: "Kiểm tra đèn", dueAt: "2026-11-24T15:00:00.000Z" }),
+        task({
+          id: 12,
+          title: "Bơm bóng",
+          status: "IN_PROGRESS",
+          dueAt: "2026-11-24T05:00:00.000Z",
+        }),
+        task({
+          id: 20,
+          title: "Dọn kho",
+          status: "DONE",
+          completedAt: "2026-11-24T06:00:00.000Z",
+          dueAt: "2026-11-24T05:00:00.000Z",
+        }),
+      ]),
+    );
+
+  it("3.1 tiêu đề cột: '· N quá hạn' bằng chữ; cột không có việc quá hạn và cột Xong không hiện", async () => {
+    serve(() => json(200, dated()));
+    setup();
+    await screen.findByText("Thay lưới sân 2");
+    expect(within(column("Đã giao")).getByText("· 2 quá hạn")).toBeTruthy();
+    expect(within(column("Đang làm")).getByText("· 1 quá hạn")).toBeTruthy();
+    expect(within(column("Mới")).queryByText(/quá hạn/)).toBeNull();
+    expect(within(column("Xong")).queryByText(/quá hạn/)).toBeNull();
+  });
+
+  it("3.3 thẻ: quá hạn → viền đỏ + nhãn 'Quá hạn'; hôm nay → viền cờ + nhãn 'Hôm nay'; Xong không tô", async () => {
+    serve(() => json(200, dated()));
+    setup();
+    await screen.findByText("Thay lưới sân 2");
+    const card = (id: number) =>
+      document.querySelector(`article[data-task-id="${id}"]`) as HTMLElement;
+    expect(card(7).className).toContain("border-l-destructive");
+    expect(within(card(7)).getByText("Quá hạn")).toBeTruthy();
+    expect(card(9).className).toContain("border-l-flag");
+    expect(within(card(9)).getByText("Hôm nay")).toBeTruthy();
+    expect(card(1).className).not.toContain("border-l-");
+    expect(card(20).className).not.toContain("border-l-");
+    expect(within(card(20)).queryByText("Quá hạn")).toBeNull();
+  });
+
+  it("3.2 lọc nhanh: 'Quá hạn' bật → due=overdue trên URL và API, có chip; bấm lại → bỏ", async () => {
+    serve(() => json(200, dated()));
+    setup();
+    await screen.findByText("Thay lưới sân 2");
+    const group = screen.getByRole("group", { name: "Lọc nhanh" });
+    const overdue = within(group).getByRole("button", { name: "Quá hạn" });
+    expect(overdue.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(overdue);
+    await waitFor(() => expect(window.location.search).toBe("?due=overdue"));
+    await waitFor(() => expect(boardCalls().some((c) => c.url.includes("due=overdue"))).toBe(true));
+    expect(
+      within(group).getByRole("button", { name: "Quá hạn" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(screen.getByRole("button", { name: "Bỏ lọc Hạn: Quá hạn" })).toBeTruthy();
+    fireEvent.click(within(group).getByRole("button", { name: "Quá hạn" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+  });
+
+  it("3.2 lọc nhanh: 'Chưa giao' giữ lọc hạn đang có", async () => {
+    serve(() => json(200, dated()));
+    setup("?due=today");
+    await screen.findByText("Thay lưới sân 2");
+    const group = screen.getByRole("group", { name: "Lọc nhanh" });
+    expect(
+      within(group).getByRole("button", { name: "Hết hạn hôm nay" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    fireEvent.click(within(group).getByRole("button", { name: "Chưa giao" }));
+    await waitFor(() => expect(window.location.search).toBe("?assigneeId=unassigned&due=today"));
+  });
+});

@@ -21,8 +21,11 @@ import {
   ALL,
   DUE_FILTERS,
   DUE_FILTER_LABELS,
+  QUICK_FILTERS,
   activeFilterCount,
   filterValue,
+  isQuickFilterOn,
+  toggleQuickFilter,
   withFilter,
   type BoardFilters,
 } from "../search-params";
@@ -199,6 +202,27 @@ export function BoardToolbar({
           </>
         }
       />
+
+      <div role="group" aria-label="Lọc nhanh" className="flex flex-wrap gap-2">
+        {QUICK_FILTERS.map((quick) => {
+          const on = isQuickFilterOn(filters, quick.id);
+          return (
+            <Button
+              key={quick.id}
+              type="button"
+              variant="outline"
+              aria-pressed={on}
+              className={cn(
+                TOUCH_TARGET,
+                "rounded-full aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground",
+              )}
+              onClick={() => onFiltersChange(toggleQuickFilter(filters, quick.id))}
+            >
+              {quick.label}
+            </Button>
+          );
+        })}
+      </div>
 
       <div className="grid grid-cols-2 gap-2 lg:hidden">
         <Button

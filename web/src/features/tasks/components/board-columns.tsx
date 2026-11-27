@@ -42,6 +42,7 @@ import {
   type TaskStatus,
   type BoardTaskView,
 } from "../types";
+import { countOverdue } from "../due";
 import { DragTracker, type DragState } from "../drag-tracker";
 import { TaskActionsMenu, type TaskMenuAction } from "./task-actions-menu";
 import { SortableTaskCard, TaskCardOverlay, taskCardId } from "./task-card";
@@ -308,6 +309,8 @@ function BoardColumn({
   const { setNodeRef } = useDroppable({ id: columnDragId(status), data: { type: "column" } });
   const reorderable = !filtered && status !== "DONE";
   const label = COLUMN_LABELS[status];
+  // Các cột chưa Xong luôn tải đủ (chỉ cột Xong bị giới hạn), nên đếm trên danh sách đang hiện là đúng
+  const overdue = status === "DONE" || now === null ? 0 : countOverdue(tasks, now);
 
   let empty: ReactNode = null;
   if (tasks.length === 0) {
@@ -348,6 +351,10 @@ function BoardColumn({
           <span className="sr-only">Số việc: </span>
           {count}
         </span>
+        {overdue > 0 && (
+          // Chữ, không chỉ màu (wave5 3.1); red-800 đạt AA trên nền cột
+          <span className="text-xs font-medium text-red-800">· {overdue} quá hạn</span>
+        )}
         <span className="flex-1" />
         {status === "NEW" && (
           <Button
