@@ -24,7 +24,7 @@ describe("RecurringSuccess", () => {
     expect(screen.getByText("Thanh toán tại sân")).toBeTruthy();
     const rows = container.querySelectorAll("ol > li");
     expect(rows).toHaveLength(8);
-    expect(rows[0].textContent).toBe("Buổi 1 · Thứ Ba 17/11/2026 · #301");
+    expect(rows[0].textContent).toBe("Buổi 1 · Thứ Ba 17/11/2026 · #000301");
     expect(screen.getByRole("link", { name: "Xem đơn của tôi" }).getAttribute("href")).toBe(
       "/account/bookings",
     );

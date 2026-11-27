@@ -21,7 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
+import { formatBookingCode, formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
 import { ADMIN_CANCEL_MUTATION_KEY, useAdminBooking } from "../api";
 import { DETAIL_LOAD_ERROR_TITLE, isForbidden, isNotFound, readErrorMessage } from "../errors";
@@ -149,7 +149,7 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
         >
           <SheetHeader className="pr-14">
             <SheetTitle className="text-lg font-semibold">
-              {id !== null ? `Đơn #${id}` : "Chi tiết đơn"}
+              {id !== null ? `Đơn ${formatBookingCode(id)}` : "Chi tiết đơn"}
             </SheetTitle>
             <SheetDescription>
               {booking

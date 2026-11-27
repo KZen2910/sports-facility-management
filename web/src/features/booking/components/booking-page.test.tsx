@@ -340,6 +340,11 @@ describe("BookingPage – đợt 3", () => {
     fireEvent.click((await readyButtons(/^Xác nhận đặt sân$/))[0]);
     await waitFor(() => expect(screen.getByText("Đặt sân thành công")).toBeTruthy());
     expect(currentStep()).toContain("Xong");
+    // Trang thành công: thanh tiến trình và khối thành công cùng một cột giữa rộng 560px
+    const column = document.querySelector('[aria-label="Tiến trình đặt sân"]')?.parentElement;
+    expect(column?.className).toContain("lg:mx-auto");
+    expect(column?.className).toContain("lg:max-w-[560px]");
+    expect(column?.textContent).toContain("Đặt sân thành công");
   });
 
   it("thanh đáy có dòng tóm tắt sân · ngày · giờ", async () => {

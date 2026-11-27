@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vnDateOf } from "@/features/browse/dates";
-import { formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
+import { formatBookingCode, formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { recurringIcsEvents } from "../calendar-events";
 import type { RecurringView } from "../types";
 import { SuccessActions } from "./success-actions";
@@ -69,7 +69,8 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
         <ol className="flex flex-col gap-1 text-sm">
           {recurring.sessions.map((session) => (
             <li key={session.id}>
-              Buổi {session.index} · {formatWeekdayDate(vnDateOf(session.startAt))} · #{session.id}
+              Buổi {session.index} · {formatWeekdayDate(vnDateOf(session.startAt))} ·{" "}
+              {formatBookingCode(session.id)}
               {session.status === "CANCELLED" && " · Đã huỷ"}
             </li>
           ))}

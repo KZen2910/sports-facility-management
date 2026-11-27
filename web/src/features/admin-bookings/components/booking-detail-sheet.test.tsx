@@ -30,7 +30,7 @@ function serve(handler: (url: string) => Response | Promise<Response>) {
   });
 }
 
-/** Trang giả: h1 + (tuỳ chọn) dòng mở đơn #123; bảng mở theo `initial`. */
+/** Trang giả: h1 + (tuỳ chọn) dòng mở đơn #000123; bảng mở theo `initial`. */
 function Harness({ initial, withRow }: { initial: string | null; withRow: boolean }) {
   const [param, setParam] = useState<string | null>(initial);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -41,7 +41,7 @@ function Harness({ initial, withRow }: { initial: string | null; withRow: boolea
       </h1>
       {withRow && (
         <button type="button" data-booking-id="123" onClick={() => setParam("123")}>
-          Dòng #123
+          Dòng #000123
         </button>
       )}
       <BookingDetailSheet
@@ -111,7 +111,7 @@ describe("TC-109 bảng chi tiết – nội dung", () => {
     serveDetail();
     setup("123");
     expect(await screen.findByText("an@example.com")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Đơn #123" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Đơn #000123" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /0901 234 567/ }).getAttribute("href")).toBe(
       "tel:0901234567",
     );
@@ -195,7 +195,7 @@ describe("TC-109 focus khi đóng (Q-QA-06)", () => {
   it("mở bằng bấm dòng → Esc → focus về dòng", async () => {
     serveDetail();
     setup(null, true);
-    const row = screen.getByRole("button", { name: "Dòng #123" });
+    const row = screen.getByRole("button", { name: "Dòng #000123" });
     row.focus();
     fireEvent.click(row);
     await screen.findByText("an@example.com");
@@ -209,7 +209,7 @@ describe("TC-109 focus khi đóng (Q-QA-06)", () => {
     await screen.findByText("an@example.com");
     fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Dòng #123" })),
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Dòng #000123" })),
     );
   });
 

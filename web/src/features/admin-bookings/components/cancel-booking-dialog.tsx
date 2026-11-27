@@ -2,7 +2,7 @@
 
 import { toast } from "sonner";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
-import { formatWeekdayDate } from "@/lib/format";
+import { formatBookingCode, formatWeekdayDate } from "@/lib/format";
 import { useCancelBooking } from "../api";
 import type { AdminBookingDetail } from "../types";
 import { CancelReasonDialog } from "./cancel-reason-dialog";
@@ -27,7 +27,11 @@ export function CancelBookingDialog({ booking, open, onOpenChange, onCloseAutoFo
     <CancelReasonDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={booking ? `Huỷ đơn #${booking.id} của ${booking.customer.name}?` : "Huỷ đơn?"}
+      title={
+        booking
+          ? `Huỷ đơn ${formatBookingCode(booking.id)} của ${booking.customer.name}?`
+          : "Huỷ đơn?"
+      }
       description={booking ? <p>{bookingSummary(booking)}</p> : null}
       target="booking"
       pending={mutation.isPending}
@@ -39,7 +43,7 @@ export function CancelBookingDialog({ booking, open, onOpenChange, onCloseAutoFo
           {
             onSuccess: () => {
               onSuccess();
-              toast.success(`Đã huỷ đơn #${booking.id}`);
+              toast.success(`Đã huỷ đơn ${formatBookingCode(booking.id)}`);
             },
             onError,
           },

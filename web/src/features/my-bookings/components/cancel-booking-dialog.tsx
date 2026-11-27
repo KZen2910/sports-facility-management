@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormAlert } from "@/components/form/form-alert";
 import { vnDateOf } from "@/features/browse/dates";
-import { formatTimeRange, formatWeekdayDate } from "@/lib/format";
+import { formatBookingCode, formatTimeRange, formatWeekdayDate } from "@/lib/format";
 import { MY_BOOKINGS_KEY, useCancelBooking } from "../api";
 import { cancelErrorOutcome } from "../errors";
 import type { MyBooking } from "../types";
@@ -72,7 +72,7 @@ export function CancelBookingDialog({
     mutation.mutate(booking.id, {
       onSuccess: (cancelled) => {
         close(true);
-        toast.success(`Đã huỷ đơn #${cancelled.id}`);
+        toast.success(`Đã huỷ đơn ${formatBookingCode(cancelled.id)}`);
       },
       onError: (err) => {
         const outcome = cancelErrorOutcome(err);
@@ -92,7 +92,7 @@ export function CancelBookingDialog({
     <ConfirmDialog
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : close(false))}
-      title={booking ? `Huỷ đơn #${booking.id}?` : "Huỷ đơn?"}
+      title={booking ? `Huỷ đơn ${formatBookingCode(booking.id)}?` : "Huỷ đơn?"}
       description={booking ? <p>{cancelSummary(booking)}</p> : null}
       confirmLabel={pending ? "Đang huỷ…" : "Huỷ đơn"}
       cancelLabel="Giữ lại"

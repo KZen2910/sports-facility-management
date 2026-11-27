@@ -331,8 +331,18 @@ function Shell({
   return (
     <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-8 pt-4 lg:py-10")}>
       <BookingHeading venue={venue} />
-      <BookingSteps current={step} />
-      <div className="flex flex-col">{children}</div>
+      {step === 3 ? (
+        // Trang thành công: khối 560px đặt giữa, thanh tiến trình rộng bằng khối
+        <div className="flex w-full flex-col gap-8 lg:mx-auto lg:max-w-[560px]">
+          <BookingSteps current={step} />
+          {children}
+        </div>
+      ) : (
+        <>
+          <BookingSteps current={step} />
+          <div className="flex flex-col">{children}</div>
+        </>
+      )}
     </div>
   );
 }

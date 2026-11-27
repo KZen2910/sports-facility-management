@@ -76,7 +76,7 @@ describe("TC-158 TaskCard", () => {
       }),
     );
     expect(screen.getByText("Ngừng hoạt động")).toBeTruthy();
-    expect(screen.getByText("Đơn #1024 · Sân 1 – Sao Mai · 18:00–19:30 25/11")).toBeTruthy();
+    expect(screen.getByText("Đơn #001024 · Sân 1 – Sao Mai · 18:00–19:30 25/11")).toBeTruthy();
     expect(screen.getByText("Đơn đã huỷ")).toBeTruthy();
     expect(screen.getByText("Sân ngừng hoạt động")).toBeTruthy();
     expect(screen.getByRole("article").textContent).not.toContain("Hạn");

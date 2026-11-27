@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormAlert } from "@/components/form/form-alert";
 import { useSubmitGuard } from "@/features/booking/components/confirm-bar";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
-import { formatVnd } from "@/lib/format";
+import { formatBookingCode, formatVnd } from "@/lib/format";
 import { STAFF_VENUES_KEY, staffScheduleKey, useCheckIn } from "../api";
 import { checkInErrorOutcome } from "../errors";
 import type { StaffBooking } from "../types";
@@ -19,7 +19,7 @@ import type { StaffBooking } from "../types";
 // thứ hai (409 BOOKING_ALREADY_CHECKED_IN).
 
 export const checkInQuestion = (booking: StaffBooking, courtName: string): string =>
-  `Check-in đơn #${booking.id} – ${booking.customer.name}, ${courtName}, ${booking.startTime} – ${booking.endTime}?`;
+  `Check-in đơn ${formatBookingCode(booking.id)} – ${booking.customer.name}, ${courtName}, ${booking.startTime} – ${booking.endTime}?`;
 
 type Props = {
   booking: StaffBooking | null;
@@ -62,7 +62,7 @@ export function CheckInDialog({
     mutation.mutate(target.id, {
       onSuccess: ({ data }) => {
         close();
-        toast.success(`Đã check-in đơn #${data.id}`);
+        toast.success(`Đã check-in đơn ${formatBookingCode(data.id)}`);
       },
       onError: (err) => {
         const outcome = checkInErrorOutcome(err);

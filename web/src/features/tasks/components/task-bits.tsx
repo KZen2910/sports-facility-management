@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Ban, CircleAlert, Clock, MapPin, ReceiptText, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatDayMonth, formatTimeRangeCompact } from "@/lib/format";
+import { formatBookingCode, formatDayMonth, formatTimeRangeCompact } from "@/lib/format";
 import type { DueState } from "../due";
 import type { BoardTaskView, TaskAttachment } from "../types";
 
@@ -85,12 +85,12 @@ export function AssigneeLine({ assignee }: { assignee: BoardTaskView["assignee"]
 export const bookingSlotText = (startAt: string, endAt: string): string =>
   `${formatTimeRangeCompact(startAt, endAt)} ${formatDayMonth(startAt)}`;
 
-/** "Sân 2 – Sao Mai" hoặc "Đơn #1024 · Sân 1 – Sao Mai · 18:00–19:30 25/11". */
+/** "Sân 2 – Sao Mai" hoặc "Đơn #001024 · Sân 1 – Sao Mai · 18:00–19:30 25/11". */
 export function attachmentText(attachment: TaskAttachment): string {
   const place = `${attachment.court.name} – ${attachment.venue.name}`;
   if (attachment.type === "COURT") return place;
   const { booking } = attachment;
-  return `Đơn #${booking.id} · ${place} · ${bookingSlotText(booking.startAt, booking.endAt)}`;
+  return `Đơn ${formatBookingCode(booking.id)} · ${place} · ${bookingSlotText(booking.startAt, booking.endAt)}`;
 }
 
 export function AttachmentLine({ attachment }: { attachment: TaskAttachment | null }) {

@@ -112,10 +112,10 @@ describe("TC-108 trạng thái danh sách", () => {
     serve(() => json(200, listResponse([item()], { total: 25, totalPages: 2 })));
     setup();
     expect(screen.getAllByTestId("skeleton-card")).toHaveLength(5);
-    const card = await screen.findByRole("button", { name: /#123/ });
+    const card = await screen.findByRole("button", { name: /#000123/ });
     const text = card.textContent ?? "";
     for (const part of [
-      "#123 · Thứ Bảy, 28/11/2026",
+      "#000123 · Thứ Bảy, 28/11/2026",
       "18:00 – 19:30",
       "Cụm ABC – Sân 1 – Pickleball",
       "Nguyễn Văn An · 0901 234 567",
@@ -140,7 +140,7 @@ describe("TC-108 trạng thái danh sách", () => {
     });
     serve(() => json(200, listResponse([masked])));
     setup();
-    const card = await screen.findByRole("button", { name: /#123/ });
+    const card = await screen.findByRole("button", { name: /#000123/ });
     expect(card.textContent).toContain("Khách thật · 09******67");
     cleanup();
     setup("", true);
@@ -154,8 +154,8 @@ describe("TC-108 trạng thái danh sách", () => {
     expect(screen.getAllByTestId("skeleton-row")).toHaveLength(8);
     const table = await screen.findByRole("table");
     expect(table.querySelectorAll('th[scope="col"]').length).toBeGreaterThanOrEqual(7);
-    expect(table.querySelector('th[scope="row"]')?.textContent).toBe("#123");
-    expect(within(table).getByRole("button", { name: "Xem đơn #123" })).toBeTruthy();
+    expect(table.querySelector('th[scope="row"]')?.textContent).toBe("#000123");
+    expect(within(table).getByRole("button", { name: "Xem đơn #000123" })).toBeTruthy();
   });
 
   it("lỗi 500 → 'Không tải được danh sách đơn' + Thử lại gọi lại", async () => {
@@ -221,7 +221,7 @@ describe("TC-108 trạng thái danh sách", () => {
   it("tham số URL sai bị bỏ trước khi gọi API (kèm id)", async () => {
     serve(() => json(200, listResponse()));
     setup("id=123&status=abc&from=2026-02-30");
-    await screen.findByRole("button", { name: /#123/ });
+    await screen.findByRole("button", { name: /#000123/ });
     expect(listCalls()[0]).toBe("/api/admin/bookings?id=123");
   });
 
@@ -229,7 +229,7 @@ describe("TC-108 trạng thái danh sách", () => {
     const replace = vi.spyOn(window.history, "replaceState");
     serve(() => json(200, listResponse([item()], { total: 25, totalPages: 2, page: 2 })));
     setup("page=2");
-    fireEvent.click(await screen.findByRole("button", { name: /#123/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /#000123/ }));
     expect(replace).toHaveBeenLastCalledWith(null, "", "/admin/bookings?page=2&bookingId=123");
     replace.mockRestore();
   });

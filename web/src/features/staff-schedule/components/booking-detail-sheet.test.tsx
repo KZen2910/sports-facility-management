@@ -31,7 +31,7 @@ describe("TC-089 BookingDetailSheet", () => {
   it("D101 trong cửa sổ: đủ thông tin, link tel:, không email, nút Check-in bật cao 48px", () => {
     renderSheet(booking(), vn("17:45"));
     const dialog = screen.getByRole("dialog");
-    expect(screen.getByText("Đơn #101")).toBeTruthy();
+    expect(screen.getByText("Đơn #000101")).toBeTruthy();
     expect(dialog.textContent).toContain("18:00 – 19:30, 19/11/2026");
     expect(dialog.textContent).toContain("Nguyễn Văn An");
     expect(dialog.textContent).toContain("270.000");

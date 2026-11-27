@@ -183,7 +183,7 @@ describe("TC-160 tạo việc", () => {
     fireEvent.change(input, { target: { value: "1024" } });
     fireEvent.blur(input);
     expect(
-      await screen.findByText(/Đơn #1024 · Sân 1 – Sao Mai · 18:00–19:30 25\/11/),
+      await screen.findByText(/Đơn #001024 · Sân 1 – Sao Mai · 18:00–19:30 25\/11/),
     ).toBeTruthy();
     fireEvent.change(input, { target: { value: "999" } });
     fireEvent.blur(input);

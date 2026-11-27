@@ -4,7 +4,7 @@ import { Repeat } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
-import { displayPhone, formatVnd, formatWeekdayDate } from "@/lib/format";
+import { displayPhone, formatBookingCode, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
 import type { AdminBookingItem } from "../types";
 
@@ -50,7 +50,7 @@ export function BookingList({ bookings, wide, onOpen }: Props) {
           >
             <span className="flex w-full flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold">
-                #{b.id} · {formatWeekdayDate(b.date, ", ")}
+                {formatBookingCode(b.id)} · {formatWeekdayDate(b.date, ", ")}
               </span>
               <BookingStatusBadge status={b.status} />
             </span>
@@ -91,7 +91,7 @@ function BookingTable({ bookings, onOpen }: Omit<Props, "wide">) {
           {bookings.map((b) => (
             <tr key={b.id} className="border-t align-top hover:bg-muted/30">
               <th scope="row" className="px-3 py-2 font-medium whitespace-nowrap">
-                #{b.id}
+                {formatBookingCode(b.id)}
               </th>
               <td className="px-3 py-2 whitespace-nowrap">{formatWeekdayDate(b.date, ", ")}</td>
               <td className="px-3 py-2 whitespace-nowrap tabular-nums">
@@ -116,7 +116,7 @@ function BookingTable({ bookings, onOpen }: Omit<Props, "wide">) {
                   variant="outline"
                   data-booking-id={b.id}
                   className={TOUCH_TARGET}
-                  aria-label={`Xem đơn #${b.id}`}
+                  aria-label={`Xem đơn ${formatBookingCode(b.id)}`}
                   onClick={() => onOpen(b.id)}
                 >
                   Xem

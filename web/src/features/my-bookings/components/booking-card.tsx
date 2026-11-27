@@ -2,7 +2,13 @@ import Link from "next/link";
 import { CalendarDays, Clock, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vnDateOf } from "@/features/browse/dates";
-import { formatDeadline, formatTimeRange, formatVnd, formatWeekdayDate } from "@/lib/format";
+import {
+  formatBookingCode,
+  formatDeadline,
+  formatTimeRange,
+  formatVnd,
+  formatWeekdayDate,
+} from "@/lib/format";
 import { TOUCH_MIN } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { sessionLine } from "../recurring";
@@ -76,7 +82,9 @@ export function BookingCard({ booking, tab, serverNow, onCancel, onCancelSeries 
         className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium text-foreground/75">#{booking.id}</span>
+          <span className="text-sm font-medium text-foreground/75">
+            {formatBookingCode(booking.id)}
+          </span>
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             {recurring !== null && (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-400 bg-background px-2 py-0.5 text-xs font-medium text-zinc-800">
@@ -165,7 +173,7 @@ export function BookingCard({ booking, tab, serverNow, onCancel, onCancelSeries 
                   <Button
                     type="button"
                     variant="outline"
-                    aria-label={`Huỷ đơn #${booking.id}`}
+                    aria-label={`Huỷ đơn ${formatBookingCode(booking.id)}`}
                     onClick={() => onCancel(booking)}
                     className={CANCEL_BUTTON_CLASS}
                   >
