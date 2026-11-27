@@ -5,7 +5,7 @@ import { siteConfig } from "@/lib/site";
 import { SiteWidthFrame } from "./site-width-frame";
 
 // Thanh điều hướng chung. Phần tài khoản (UserNav) là client component. Khổ ngang theo khu vực
-// (SiteWidthFrame): hẹp ở trang công khai, rộng tới 1920px ở /admin, /staff, /account.
+// (SiteWidthFrame): tới 1280px ở trang công khai, tới 1920px ở /admin, /staff, /account.
 export function SiteHeader() {
   return (
     <header className="border-b bg-background">
