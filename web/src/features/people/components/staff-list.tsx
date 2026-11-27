@@ -14,6 +14,8 @@ import { EMPTY_VALUE, displayPhone, formatDate } from "@/lib/format";
 import { MASKED_CONTACT_NOTE } from "@/components/contact/customer-contact";
 import { TOUCH_MIN } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { DataTableFrame, CELL, STICKY_HEAD } from "@/components/data-table/data-table-frame";
+import { PlainHeader } from "@/components/data-table/sort-header";
 import type { StaffItem } from "../types";
 
 // Danh sách nhân viên (people design 4.1, AC-01.1): < 768px thẻ, từ 768px bảng có <th scope>. Mỗi
@@ -77,7 +79,7 @@ function ActionsMenu({ item, onAction }: { item: StaffItem; onAction: Props["onA
           variant="outline"
           size="icon"
           data-staff-id={item.id}
-          className="size-11 shrink-0 lg:size-9"
+          className="size-11 shrink-0 lg:size-9 lg:group-data-[density=compact]/table:size-7"
           aria-label={`Thao tác với ${item.name}`}
         >
           <MoreVertical aria-hidden="true" />
@@ -129,19 +131,20 @@ export function StaffList({ staff, wide, onAction }: Props) {
   );
 }
 
+// API danh sách nhân viên không có kiểu sắp xếp nên tiêu đề chỉ là chữ (wave5 2.2).
 function StaffTable({ staff, onAction }: Omit<Props, "wide">) {
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <DataTableFrame>
       <table className="w-full text-sm">
         <caption className="sr-only">Danh sách nhân viên</caption>
-        <thead className="bg-muted/50 text-left">
+        <thead className={STICKY_HEAD}>
           <tr>
-            {["Họ tên", "Liên hệ", "Cụm sân", "Trạng thái", "Ngày tạo"].map((h) => (
-              <th key={h} scope="col" className="px-3 py-2 font-medium whitespace-nowrap">
-                {h}
-              </th>
-            ))}
-            <th scope="col" className="px-3 py-2">
+            <PlainHeader>Họ tên</PlainHeader>
+            <PlainHeader>Liên hệ</PlainHeader>
+            <PlainHeader>Cụm sân</PlainHeader>
+            <PlainHeader>Trạng thái</PlainHeader>
+            <PlainHeader>Ngày tạo</PlainHeader>
+            <th scope="col" className={CELL}>
               <span className="sr-only">Thao tác</span>
             </th>
           </tr>
@@ -149,29 +152,29 @@ function StaffTable({ staff, onAction }: Omit<Props, "wide">) {
         <tbody>
           {staff.map((s) => (
             <tr key={s.id} className="border-t align-top hover:bg-muted/30">
-              <th scope="row" className="px-3 py-2 text-left font-medium">
+              <th scope="row" className={cn(CELL, "text-left font-medium")}>
                 {s.name}
               </th>
-              <td className="px-3 py-2">
+              <td className={CELL}>
                 <Contact item={s} />
               </td>
-              <td className="px-3 py-2">
+              <td className={CELL}>
                 <VenueBadges venues={s.venues} />
               </td>
-              <td className="px-3 py-2">
+              <td className={CELL}>
                 <StatusBadge active={s.isActive} />
               </td>
-              <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+              <td className={cn(CELL, "whitespace-nowrap tabular-nums")}>
                 {formatDate(s.createdAt)}
               </td>
-              <td className="px-3 py-2 text-right">
+              <td className={cn(CELL, "text-right")}>
                 <ActionsMenu item={s} onAction={onAction} />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </DataTableFrame>
   );
 }
 

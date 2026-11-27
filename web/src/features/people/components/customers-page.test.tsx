@@ -386,3 +386,59 @@ describe("TC-140 hộp ngừng khách", () => {
     expect(replaceState).not.toHaveBeenCalled();
   });
 });
+
+describe("wave5 bảng khách: sắp xếp theo cột, chip, Gọn / Thoáng", () => {
+  it("≥ 768px: chỉ cột sắp được mới có nút; cột đang sắp có aria-sort; bấm đổi sort về trang 1", async () => {
+    serve(() => json(200, customerList([customer()])));
+    setup("sort=name_asc&page=2", true);
+    const table = await screen.findByRole("table");
+    const name = within(table).getByRole("columnheader", { name: /Họ tên/ });
+    expect(name.getAttribute("aria-sort")).toBe("ascending");
+    const created = within(table).getByRole("columnheader", { name: /Ngày đăng ký/ });
+    expect(created.hasAttribute("aria-sort")).toBe(false);
+    expect(
+      within(table).getByRole("columnheader", { name: "Liên hệ" }).querySelector("button"),
+    ).toBeNull();
+    fireEvent.click(
+      within(created).getByRole("button", { name: "Ngày đăng ký, sắp xếp mới đăng ký nhất" }),
+    );
+    expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/customers");
+    fireEvent.click(
+      within(within(table).getByRole("columnheader", { name: /Sắp tới/ })).getByRole("button"),
+    );
+    expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/customers?sort=upcoming_desc");
+  });
+
+  it("mặc định created_desc: cột Ngày đăng ký có aria-sort descending", async () => {
+    serve(() => json(200, customerList([customer()])));
+    setup("", true);
+    const table = await screen.findByRole("table");
+    expect(
+      within(table)
+        .getByRole("columnheader", { name: /Ngày đăng ký/ })
+        .getAttribute("aria-sort"),
+    ).toBe("descending");
+    expect(screen.queryByLabelText("Sắp xếp")).toBeNull();
+    expect(screen.getByRole("button", { name: "Gọn" })).toBeTruthy();
+  });
+
+  it("chip theo ô tìm và trạng thái; ✕ bỏ đúng một bộ lọc; xoá tất cả giữ sort", async () => {
+    serve(() => json(200, customerList([customer()])));
+    setup("q=an&status=ACTIVE&sort=name_asc");
+    const group = await screen.findByRole("group", { name: "Bộ lọc đang áp dụng" });
+    expect(within(group).getByText('Tìm: "an"')).toBeTruthy();
+    fireEvent.click(
+      within(group).getByRole("button", { name: "Bỏ lọc Trạng thái: Đang hoạt động" }),
+    );
+    expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/customers?q=an&sort=name_asc");
+    fireEvent.click(within(group).getByRole("button", { name: "Xoá tất cả bộ lọc" }));
+    expect(pushState).toHaveBeenLastCalledWith(null, "", "/admin/customers?sort=name_asc");
+  });
+
+  it("không lọc thì không có hàng chip", async () => {
+    serve(() => json(200, customerList([customer()])));
+    setup();
+    await screen.findByRole("button", { name: /Nguyễn An/ });
+    expect(screen.queryByRole("group", { name: "Bộ lọc đang áp dụng" })).toBeNull();
+  });
+});

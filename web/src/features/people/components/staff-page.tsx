@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DensityToggle } from "@/components/data-table/density-toggle";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatInteger } from "@/lib/format";
@@ -132,6 +133,12 @@ export function StaffPage() {
         onApply={(filters) => pushUrl(staffHref(withStaffFilters(filters)))}
         onClear={() => pushUrl(staffHref({ page: 1 }))}
       />
+
+      {wide && (
+        <div className="flex items-center justify-end">
+          <DensityToggle />
+        </div>
+      )}
 
       <PeopleListBody
         noun="nhân viên"

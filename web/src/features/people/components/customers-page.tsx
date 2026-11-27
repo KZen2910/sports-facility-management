@@ -3,6 +3,8 @@
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useId, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ActiveFilterChips } from "@/components/filters/active-filter-chips";
+import { DensityToggle } from "@/components/data-table/density-toggle";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatInteger } from "@/lib/format";
@@ -19,6 +21,12 @@ import {
   withCustomerFilters,
   withCustomerSort,
 } from "../search-params";
+import {
+  customerFilterChips,
+  withoutCustomerFilter,
+  withoutCustomerFilters,
+  type CustomerChipKey,
+} from "../filter-chips";
 import { CustomerDetailSheet } from "./customer-detail-sheet";
 import { CustomerList } from "./customer-list";
 import { PeopleFilterForm, SELECT_CLASS } from "./people-filter-form";
@@ -75,26 +83,41 @@ export function CustomersPage() {
         onClear={() => pushUrl(customersHref({ sort: params.sort, page: 1 }))}
       />
 
-      <div className="flex items-center justify-end gap-2">
-        <label htmlFor={sortId} className="text-sm font-medium whitespace-nowrap">
-          Sắp xếp
-        </label>
-        <select
-          id={sortId}
-          value={params.sort}
-          onChange={(event) => {
-            const sort = event.target.value;
-            if (isCustomerSort(sort)) pushUrl(customersHref(withCustomerSort(params, sort)));
-          }}
-          className={cn(SELECT_CLASS, "w-auto")}
-        >
-          {SORT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ActiveFilterChips
+        chips={customerFilterChips(params)}
+        onRemove={(key) =>
+          pushUrl(customersHref(withoutCustomerFilter(params, key as CustomerChipKey)))
+        }
+        onClearAll={() => pushUrl(customersHref(withoutCustomerFilters(params)))}
+      />
+
+      {wide ? (
+        // Có bảng thì tiêu đề cột là chỗ sắp xếp (wave5 2.2): bỏ ô chọn trùng, thêm nút Gọn
+        <div className="flex items-center justify-end">
+          <DensityToggle />
+        </div>
+      ) : (
+        <div className="flex items-center justify-end gap-2">
+          <label htmlFor={sortId} className="text-sm font-medium whitespace-nowrap">
+            Sắp xếp
+          </label>
+          <select
+            id={sortId}
+            value={params.sort}
+            onChange={(event) => {
+              const sort = event.target.value;
+              if (isCustomerSort(sort)) pushUrl(customersHref(withCustomerSort(params, sort)));
+            }}
+            className={cn(SELECT_CLASS, "w-auto")}
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <PeopleListBody
         noun="khách hàng"
@@ -115,6 +138,8 @@ export function CustomersPage() {
             customers={customers}
             wide={wide}
             onOpen={(id) => replaceUrl(customersHref(params, id))}
+            sort={params.sort}
+            onSort={(sort) => pushUrl(customersHref(withCustomerSort(params, sort)))}
           />
         )}
       />
