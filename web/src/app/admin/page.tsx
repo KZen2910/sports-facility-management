@@ -20,13 +20,19 @@ export default async function Page() {
 }
 
 function DashboardFallback() {
+  // Khớp bố cục thật: h1, thanh công cụ (cụm + khoảng + nút), 3 thẻ doanh thu cao như thẻ có sparkline
   return (
     <div className="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:gap-6 lg:px-8 lg:py-8">
-      <DashboardTitle />
-      <Skeleton className="h-11 w-full lg:w-70" />
+      <div className="flex flex-col gap-3 lg:gap-4">
+        <DashboardTitle />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+          <Skeleton className="h-16 w-full lg:w-70" />
+          <Skeleton className="h-16 w-full lg:w-50" />
+        </div>
+      </div>
       <div className="grid gap-4 lg:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-40 rounded-xl" />
+          <Skeleton key={i} className="h-55 rounded-xl" />
         ))}
       </div>
     </div>

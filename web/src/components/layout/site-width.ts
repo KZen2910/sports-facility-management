@@ -35,3 +35,9 @@ export function isWideAreaPath(pathname: string | null | undefined): boolean {
 export function siteWidthClass(pathname: string | null | undefined): string {
   return isWideAreaPath(pathname) ? WIDE_CLASS : PUBLIC_CONTAINER_CLASS;
 }
+
+/** Khu quản trị (/admin, /admin/*): không hiện chân trang của khách (wave2 điểm 9). */
+export function isAdminPath(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}

@@ -53,7 +53,12 @@ export function TasksBoardPage() {
   });
   const doneLimit = more.key === filterKey ? more.limit : DONE_LIMIT_DEFAULT;
 
-  const [creating, setCreating] = useState(false);
+  // `?new=1` (lối tắt "Tạo việc" ở trang Tổng quan): mở sẵn hộp tạo việc rồi xoá tham số khỏi URL
+  const [creating, setCreating] = useState(() => searchParams.getAll("new")[0] === "1");
+  const hasNewParam = searchParams.has("new");
+  useEffect(() => {
+    if (hasNewParam) replaceUrl(boardHref(filters, taskId));
+  }, [hasNewParam, filters, taskId]);
   const [dragging, setDragging] = useState(false);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const mutating = useBoardMutating();

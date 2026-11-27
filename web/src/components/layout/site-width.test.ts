@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PUBLIC_CONTAINER_CLASS, isWideAreaPath, siteWidthClass } from "./site-width";
+import { PUBLIC_CONTAINER_CLASS, isAdminPath, isWideAreaPath, siteWidthClass } from "./site-width";
 
 describe("isWideAreaPath", () => {
   it("khu riêng dùng khổ rộng", () => {
@@ -45,5 +45,25 @@ describe("siteWidthClass", () => {
     expect(PUBLIC_CONTAINER_CLASS).toContain("max-w-7xl");
     expect(PUBLIC_CONTAINER_CLASS).toContain("px-4");
     expect(siteWidthClass("/booking/new")).not.toContain("1920px");
+  });
+});
+
+describe("isAdminPath (ẩn chân trang khách ở khu quản trị)", () => {
+  it("chỉ /admin và /admin/*", () => {
+    for (const path of ["/admin", "/admin/tasks", "/admin/venues/abc"]) {
+      expect(isAdminPath(path), path).toBe(true);
+    }
+    for (const path of [
+      "/",
+      "/staff",
+      "/account",
+      "/administrator",
+      "/venues/admin",
+      "",
+      null,
+      undefined,
+    ]) {
+      expect(isAdminPath(path), String(path)).toBe(false);
+    }
   });
 });

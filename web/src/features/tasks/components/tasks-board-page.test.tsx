@@ -366,6 +366,13 @@ describe("TC-153 polling tạm dừng", () => {
 });
 
 describe("mở sheet theo URL", () => {
+  it("?new=1 (lối tắt ở trang Tổng quan) → mở sẵn form Thêm việc, xoá tham số khỏi URL", async () => {
+    serve(() => json(200, sample()));
+    setup("?new=1&due=overdue");
+    expect(await screen.findByRole("heading", { name: "Thêm việc" })).toBeTruthy();
+    await waitFor(() => expect(window.location.search).toBe("?due=overdue"));
+  });
+
   it("?taskId của việc đã xoá → toast, bỏ taskId", async () => {
     serve(() => json(200, sample()));
     setup("?taskId=999");

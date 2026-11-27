@@ -16,12 +16,14 @@ import {
 import { WIDE_FRAME_CLASS } from "../site-width";
 import { activeNavItem } from "./nav-items";
 import { AdminNav } from "./admin-nav";
+import { AdminPolicyLinks } from "./admin-policy-links";
 
 /**
  * Khung khu vực quản trị (design 4, AC-01.1): màn ≥ 1024px có menu cột trái; màn nhỏ hơn có thanh
  * trên cùng với nút "Mở menu" mở ngăn kéo (Sheet). Chỉ render khi AreaGate đã cho phép (ADMIN).
  * Khổ rộng tới 1920px (WIDE_FRAME_CLASS, cùng khung với header khu riêng): menu bám mép trái, nội
- * dung giãn hết phần còn lại. Menu lề px-5 + mục px-3 = 32px, thẳng hàng logo (header lg:px-8).
+ * dung giãn hết phần còn lại. Khu này không có chân trang của khách; ba link chính sách nằm cuối menu
+ * (AdminPolicyLinks, wave2 điểm 9). Menu lề px-5 + mục px-3 = 32px, thẳng hàng logo (header lg:px-8).
  */
 export function AdminShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -30,11 +32,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <div className={cn(WIDE_FRAME_CLASS, "flex flex-1 flex-col lg:flex-row")}>
-      <aside className="hidden w-60 shrink-0 border-r px-5 py-6 lg:block">
+      <aside className="hidden w-60 shrink-0 flex-col border-r px-5 py-6 lg:flex">
         <p className="px-3 pb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           Quản trị
         </p>
         <AdminNav />
+        <div className="mt-auto pt-6">
+          <AdminPolicyLinks />
+        </div>
       </aside>
 
       <div className="flex items-center gap-2 border-b px-4 py-2 lg:hidden">
@@ -53,6 +58,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </SheetHeader>
             <div className="px-3 pb-6">
               <AdminNav onNavigate={() => setOpen(false)} />
+              <div className="pt-6">
+                <AdminPolicyLinks onNavigate={() => setOpen(false)} />
+              </div>
             </div>
           </SheetContent>
         </Sheet>

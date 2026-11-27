@@ -15,12 +15,16 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import type { VenueListItem } from "@/features/venues/types";
 import { VENUE_LIST_ERROR } from "../errors";
+import { rangeLabel } from "../format";
+import { DASHBOARD_RANGES } from "../search-params";
+import type { DashboardRange } from "../types";
 import { DashboardTitle } from "./dashboard-title";
 
-// Đầu trang /admin (design 4.1, ui-design "Bố cục"): h1 "Tổng quan", "Cập nhật lúc HH:mm" (serverTime
-// mới nhất), nút "Làm mới" (icon + chữ từ 640px, dưới 640px chỉ icon; luôn aria-label; khoá khi đang
-// tải) và ô "Cụm sân". Một DOM, đổi vị trí bằng lưới: điện thoại h1 + nút trên một hàng, dòng cập
-// nhật, ô cụm rộng hết; từ 1024px ô cụm dưới h1, cập nhật + nút bên phải.
+// Đầu trang /admin (design 4.1; wave2 điểm 2): h1 "Tổng quan" rồi MỘT thanh công cụ: ô "Cụm sân", ô
+// "Khoảng" (7 / 30 ngày, chuyển ra từ thẻ biểu đồ), "Cập nhật lúc HH:mm" (serverTime mới nhất) và nút
+// "Làm mới" (icon + chữ từ 640px, dưới 640px chỉ icon; luôn aria-label; khoá khi đang tải). Một DOM,
+// đổi vị trí bằng lưới: điện thoại cụm rộng hết hàng, hàng 2 khoảng + nút, hàng 3 dòng cập nhật; từ
+// 1024px cả bốn nằm một hàng (cụm | khoảng | cập nhật dồn phải | làm mới), không cuộn ngang.
 
 const ALL = "all";
 
@@ -57,6 +61,8 @@ type Props = {
   venuesError: boolean;
   venueId: number | null;
   onSelectVenue: (venueId: number | null) => void;
+  range: DashboardRange;
+  onRangeChange: (range: DashboardRange) => void;
   updatedText: string | null;
   refreshing: boolean;
   onRefresh: () => void;
@@ -68,70 +74,95 @@ export function DashboardHeader({
   venuesError,
   venueId,
   onSelectVenue,
+  range,
+  onRangeChange,
   updatedText,
   refreshing,
   onRefresh,
 }: Props) {
   const selectId = useId();
+  const rangeId = useId();
   const errorId = useId();
   // Danh sách cụm lỗi → chỉ còn "Tất cả cụm sân" (+ cụm đang xem) và chữ nhỏ báo lỗi
   const options = venueOptions(venues ?? [], venueId);
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-end lg:gap-y-4">
-      <DashboardTitle className="col-start-1 row-start-1" />
-      <Button
-        type="button"
-        variant="outline"
-        className="col-start-2 row-start-1 size-11 sm:w-auto sm:px-4 lg:col-start-3 lg:row-start-2"
-        aria-label="Làm mới số liệu"
-        disabled={refreshing}
-        onClick={onRefresh}
-      >
-        <RotateCcw aria-hidden="true" />
-        <span className="hidden sm:inline">Làm mới</span>
-      </Button>
-      <div
-        className="col-span-2 row-start-2 text-sm text-muted-foreground lg:col-span-1 lg:col-start-2 lg:self-center"
-        aria-live="polite"
-      >
-        {updatedText ?? <Skeleton className="h-4 w-35" data-testid="updated-skeleton" />}
-      </div>
-      <div className="col-span-2 row-start-3 flex flex-col gap-1.5 lg:col-span-1 lg:col-start-1 lg:row-start-2 lg:w-70">
-        <Label htmlFor={selectId}>Cụm sân</Label>
-        {venuesLoading ? (
-          <Skeleton className="h-11 w-full" data-testid="venue-select-skeleton" />
-        ) : (
-          <Select
-            value={venueId === null ? ALL : String(venueId)}
-            onValueChange={(value) => onSelectVenue(value === ALL ? null : Number(value))}
-          >
-            <SelectTrigger
-              id={selectId}
-              className="w-full data-[size=default]:h-11"
-              aria-describedby={venuesError ? errorId : undefined}
+    <div className="flex flex-col gap-3 lg:gap-4">
+      <DashboardTitle />
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3 lg:grid-cols-[17.5rem_12.5rem_minmax(0,1fr)_auto]">
+        <div className="col-span-2 flex flex-col gap-1.5 lg:col-span-1">
+          <Label htmlFor={selectId}>Cụm sân</Label>
+          {venuesLoading ? (
+            <Skeleton className="h-11 w-full" data-testid="venue-select-skeleton" />
+          ) : (
+            <Select
+              value={venueId === null ? ALL : String(venueId)}
+              onValueChange={(value) => onSelectVenue(value === ALL ? null : Number(value))}
             >
+              <SelectTrigger
+                id={selectId}
+                className="w-full data-[size=default]:h-11"
+                aria-describedby={venuesError ? errorId : undefined}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" className="max-h-80">
+                {options.map((option) => (
+                  <SelectItem key={option.value} value={option.value} className="min-h-11">
+                    {option.label}
+                    {option.inactive && (
+                      <Badge variant="secondary" className="ml-1 font-normal">
+                        Ngừng hoạt động
+                      </Badge>
+                    )}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {venuesError && (
+            <p id={errorId} className="text-xs text-red-700">
+              {VENUE_LIST_ERROR}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={rangeId}>Khoảng</Label>
+          <Select
+            value={String(range)}
+            onValueChange={(value) => onRangeChange(value === "30" ? 30 : 7)}
+          >
+            <SelectTrigger id={rangeId} className="w-full data-[size=default]:h-11">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent position="popper" className="max-h-80">
-              {options.map((option) => (
-                <SelectItem key={option.value} value={option.value} className="min-h-11">
-                  {option.label}
-                  {option.inactive && (
-                    <Badge variant="secondary" className="ml-1 font-normal">
-                      Ngừng hoạt động
-                    </Badge>
-                  )}
+            <SelectContent position="popper">
+              {DASHBOARD_RANGES.map((value) => (
+                <SelectItem key={value} value={String(value)} className="min-h-11">
+                  {rangeLabel(value)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        )}
-        {venuesError && (
-          <p id={errorId} className="text-xs text-red-700">
-            {VENUE_LIST_ERROR}
-          </p>
-        )}
+        </div>
+        <div
+          className="order-last col-span-2 text-sm text-muted-foreground lg:order-none lg:col-span-1 lg:pb-3 lg:text-right"
+          aria-live="polite"
+        >
+          {updatedText ?? (
+            <Skeleton className="h-4 w-35 lg:ml-auto" data-testid="updated-skeleton" />
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="size-11 sm:w-auto sm:px-4"
+          aria-label="Làm mới số liệu"
+          disabled={refreshing}
+          onClick={onRefresh}
+        >
+          <RotateCcw aria-hidden="true" />
+          <span className="hidden sm:inline">Làm mới</span>
+        </Button>
       </div>
     </div>
   );
