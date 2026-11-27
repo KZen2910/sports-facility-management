@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Ban, Check, History, Lock, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { bookingHref, cellAriaLabel } from "../grid";
+import { bookingHref, CELL_LABEL, cellSrSuffix } from "../grid";
 import type { Cell, CellStatus } from "../types";
 
 // Ô giờ 4 trạng thái (design venue-browse 4.4, ui-design.md "Bốn trạng thái ô giờ"): màu + chữ +
@@ -12,25 +12,25 @@ type StatusStyle = { label: string; icon: LucideIcon; className: string; iconCla
 
 export const STATUS_STYLE: Record<CellStatus, StatusStyle> = {
   AVAILABLE: {
-    label: "Trống",
+    label: CELL_LABEL.AVAILABLE,
     icon: Check,
     className:
       "border-[1.5px] border-emerald-700 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
     iconClassName: "text-emerald-700",
   },
   BOOKED: {
-    label: "Đã đặt",
+    label: CELL_LABEL.BOOKED,
     icon: Lock,
     className: "border border-neutral-700 bg-neutral-700 text-white",
   },
   UNAVAILABLE: {
-    label: "Nghỉ",
+    label: CELL_LABEL.UNAVAILABLE,
     icon: Ban,
     className:
       "border border-border bg-muted bg-[repeating-linear-gradient(135deg,var(--color-neutral-300)_0_1.5px,transparent_1.5px_7px)] text-neutral-600",
   },
   PAST: {
-    label: "Đã qua",
+    label: CELL_LABEL.PAST,
     icon: History,
     className: "border border-border bg-white text-muted-foreground",
   },
@@ -93,32 +93,26 @@ function CellShell({
   courtName,
   date,
   className,
+  showsTime,
   children,
-}: CellProps & { className: string; children: React.ReactNode }) {
-  const label = cellAriaLabel(courtName, cell);
+}: CellProps & { className: string; showsTime: boolean; children: React.ReactNode }) {
+  // Tên đọc = chữ hiển thị + phần sr-only (", Sân 1" …), không dùng aria-label: tên phải bắt đầu
+  // bằng chữ đang thấy (WCAG 2.5.3 Label in Name, axe label-content-name-mismatch – AC-04.1).
+  const content = (
+    <>
+      {children}
+      <span className="sr-only">{cellSrSuffix(courtName, cell, showsTime)}</span>
+    </>
+  );
   const classes = cn(className, STATUS_STYLE[cell.status].className);
   if (cell.status === "AVAILABLE") {
     return (
-      <Link
-        href={bookingHref(courtId, date, cell.start)}
-        prefetch={false}
-        aria-label={label}
-        className={classes}
-      >
-        {children}
+      <Link href={bookingHref(courtId, date, cell.start)} prefetch={false} className={classes}>
+        {content}
       </Link>
     );
   }
-  // span không có role: aria-label bị cấm trên phần tử chung (axe aria-prohibited-attr), nên câu đọc
-  // cho trình đọc màn hình nằm trong chữ ẩn sr-only, phần hiển thị aria-hidden.
-  return (
-    <span className={classes}>
-      <span className="sr-only">{label}</span>
-      <span aria-hidden="true" className="contents">
-        {children}
-      </span>
-    </span>
-  );
+  return <span className={classes}>{content}</span>;
 }
 
 /** Ô của lưới mobile: giờ + biểu tượng + nhãn, cao 52px (≥ 44px). */
@@ -126,9 +120,12 @@ export function SlotCell(props: CellProps) {
   return (
     <CellShell
       {...props}
+      showsTime
       className="flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5"
     >
       <span className="text-sm leading-5 font-semibold">{props.cell.start}</span>
+      {/* Khoảng trắng giữa giờ và trạng thái trong tên đọc ("18:00 Trống") */}
+      <span className="sr-only"> </span>
       <StatusLabel status={props.cell.status} />
     </CellShell>
   );
@@ -139,6 +136,7 @@ export function TableCell(props: CellProps) {
   return (
     <CellShell
       {...props}
+      showsTime={false}
       className="flex h-11 w-[76px] items-center justify-center rounded-md px-1"
     >
       <StatusLabel status={props.cell.status} />
