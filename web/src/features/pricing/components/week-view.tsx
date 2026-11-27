@@ -46,10 +46,12 @@ export function WeekView({ days, day, onDayChange, onEdit, onCopy }: WeekViewPro
               <TabsTrigger
                 key={d.dayOfWeek}
                 value={String(d.dayOfWeek)}
-                aria-label={dayLabel(d.dayOfWeek)}
                 className="h-11 min-w-11 flex-1 gap-1"
               >
+                {/* Tên đọc bắt đầu bằng chữ hiển thị ("T2 (Thứ 2)") để người dùng điều khiển bằng
+                    giọng nói gọi được "T2" (axe label-content-name-mismatch); không dùng aria-label */}
                 {dayShortLabel(d.dayOfWeek)}
+                <span className="sr-only"> ({dayLabel(d.dayOfWeek)})</span>
                 {d.gaps.length > 0 && (
                   <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
                 )}
