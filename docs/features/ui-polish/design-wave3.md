@@ -15,6 +15,7 @@ Mở rộng `GET /api/venues` (danh sách cụm sân, dùng ở trang chủ và 
 Định nghĩa (một chỗ trong code, có test):
 - **"Tối nay"** = khung 17:00–22:00 giờ VN của **hôm nay**, giao với giờ mở cửa của cụm.
 - Một sân con được tính là **trống tối nay** khi sân đang hoạt động và còn ít nhất **một khoảng trống liền 60 phút** trong khung trên, bắt đầu ở mốc 30 phút (`:00` / `:30`), **bắt đầu không sớm hơn bây giờ** (làm tròn lên mốc 30 phút kế tiếp). Đơn `CANCELLED` không chiếm chỗ (giống quy tắc chống trùng).
+- Khoảng 60 phút phải **có giá trọn vẹn** theo bảng giá của sân cho ngày hôm nay; chạm phần chưa có giá thì không tính là trống (giống ô `UNAVAILABLE` của lưới giờ trống, khách mở ra đặt được). Chủ dự án chọn 2026-11-28.
 - Khi danh sách đang lọc theo môn (`sportId`) thì chỉ đếm sân con của môn đó.
 - `null` khi khung tối nay của cụm không còn khoảng 60 phút nào có thể bắt đầu (đã quá 21:00, hoặc cụm đóng cửa trước 18:00) – giao diện không hiện dòng này. `0` khi còn khung nhưng mọi sân đã kín.
 - Hiệu năng: **một câu truy vấn** lấy đơn tối nay của mọi sân con thuộc các cụm trong trang kết quả (index `courtId, startAt, endAt`), tính trong bộ nhớ; không truy vấn theo từng cụm.
@@ -44,7 +45,8 @@ Ràng buộc chung: 4 trạng thái giữ nguyên; tiền / ngày / giờ qua `w
 
 - **Thanh tiến trình** (mới, không có trên Figma): nằm giữa đầu trang và form. Bước 2 "Xác nhận" thành bước hiện tại ngay khi khách chọn xong giờ bắt đầu (form chỉ có một màn hình, không có màn "xác nhận" riêng); bước 1 đã qua có dấu tích. Trang thành công ở bước 3.
 - **Thanh dính đáy**: giữ `sticky bottom-0` như cũ (không đổi sang `fixed`) nên tự nó không che nội dung cuối trang, không cần thêm đệm. Dòng tóm tắt thêm phía trên "Tổng", cắt bằng dấu "…" khi quá dài; chưa chọn giờ thì ghi "Chưa chọn giờ bắt đầu" để chiều cao thanh không nhảy. Đặt định kỳ: "Sân 1 · từ T3 01/12 · 18:00–19:30". Ví dụ "T3 02/12" trong bảng mục 2 chỉ là minh hoạ: 02/12/2026 là thứ Tư.
-- **Mã đơn**: dạng `#000123` chỉ ở trang đặt thành công và tên file / UID của .ics; "Đơn của tôi" và hộp thoại huỷ vẫn ghi `#123` (chưa đồng bộ, chờ chủ dự án quyết định). Chuỗi định kỳ vẫn ghi "Chuỗi #12" và "#301" từng buổi như cũ.
+- **Mã đơn** (chủ dự án chọn đồng bộ 2026-11-28): mọi chỗ hiện mã đơn dùng `formatBookingCode` → `#000123`: trang thành công, từng buổi của chuỗi, "Đơn của tôi", hộp thoại và toast huỷ, danh sách / chi tiết / huỷ đơn ở admin, chi tiết và check-in ở `/staff`, đơn gắn với công việc. Mã chuỗi định kỳ vẫn ghi "Chuỗi #12" (không phải mã đơn).
+- **Trang thành công trên máy tính** (chủ dự án duyệt 2026-11-28): thanh tiến trình và khối thành công nằm chung một cột 560px đặt giữa (trước đây khối lệch trái, thanh tiến trình trải hết bề ngang). Tiêu đề trang vẫn căn trái như bước 1–2.
 - **.ics của chuỗi định kỳ**: chọn nhiều `VEVENT` (mỗi buổi chưa huỷ một sự kiện, UID theo mã buổi) thay vì `RRULE`, vì từng buổi có thể bị huỷ lẻ và API đã trả sẵn danh sách buổi.
 - **Gợi ý giờ**: khối "Giờ trống gần nhất" nằm trong cột chính, ngay dưới phần "Giờ bắt đầu" (cả mobile lẫn desktop), không nằm trong khối báo lỗi, để không làm thanh dính đáy cao thêm; tự cuộn tới khối khi có gợi ý. Thứ tự đúng như design: cùng sân (gần giờ đã chọn nhất) trước, rồi sân khác cùng môn đúng giờ, rồi sân khác giờ gần nhất. Hệ quả: nếu cùng sân còn đủ 3 giờ trống thì không thấy sân khác. Không có gợi ý: câu cũ kèm link "Xem lịch sân →" (trang cụm sân đúng ngày).
 - **Số sân trống tối nay**: dòng nằm giữa chip môn và dòng giá. Màu chữ `--primary` (axe 0 lỗi tương phản ở 375 / 1024 / 1440px).
