@@ -43,10 +43,10 @@ Thành phần dùng chung nằm trong section [Thành phần (dùng chung)](http
 | --- | --- | --- | --- |
 | Trống | `slot/available-bg` #ECFDF5 (emerald-50), viền 1.5px `slot/available-border` #047857 (emerald-700) | giờ đậm + `Check` "Trống", chữ `slot/available-fg` #065F46 (emerald-800, tương phản ≈ 7:1 trên nền) | `Link` tới `/booking/new?courtId&date&start`, `prefetch={false}` |
 | Đã đặt | `slot/booked` #404040 | chữ trắng + `Lock` "Đã đặt" (tương phản ≈ 10:1) | `span aria-disabled` |
-| Nghỉ (không nhận đặt) | `muted` + sọc chéo #D4D4D4, viền `border` | #525252 + `Ban` "Nghỉ" (11px); chú giải ghi "Nghỉ – không nhận đặt"; `aria-label` vẫn là "không nhận đặt" | `span aria-disabled` |
+| Nghỉ (không nhận đặt) | `muted` + sọc chéo #D4D4D4, viền `border` | #525252 + `Ban` "Nghỉ" (11px); chú giải ghi "Nghỉ – không nhận đặt"; tên đọc thêm "không nhận đặt" | `span aria-disabled` |
 | Đã qua | trắng, viền `border` (không làm mờ) | chữ và `History` màu `muted-foreground` #737373 (tương phản 4.7:1), "Đã qua" | `span aria-disabled` |
 
-Ô có `aria-label` theo design.md ("Sân 1, 18:00, còn trống"). Chỉ ô Trống nhận focus: `focus-visible` = ring 2px `ring`, hover = nền emerald-100.
+Tên đọc của ô theo design.md: chữ hiển thị + chữ `sr-only`, ví dụ "18:00 Trống, Sân 1" (không `aria-label` – WCAG 2.5.3, 2026-11-27). Chỉ ô Trống nhận focus: `focus-visible` = ring 2px `ring`, hover = nền emerald-100.
 
 ## Luồng tương tác
 1. Trang chủ: chọn Môn / Ngày / Giờ → "Tìm sân" → `/venues?…` (`buildVenueSearch`).
