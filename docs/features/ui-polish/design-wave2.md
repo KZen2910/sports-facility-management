@@ -62,4 +62,14 @@ Ràng buộc chung: 4 trạng thái (skeleton khớp bố cục mới, lỗi có
 
 ## 4. Lệch so với Figma đã duyệt (`admin-dashboard/ui-design.md`)
 
-Frontend ghi vào đây khi làm xong.
+Frontend làm xong 2026-11-28 (không vẽ lại Figma). Chỗ lệch:
+
+- **Thanh công cụ (2):** h1 rồi một thanh: Cụm sân · Khoảng · "Cập nhật lúc" (dồn phải từ 1024px) · Làm mới. Nút Làm mới không còn nằm cạnh h1. Thẻ biểu đồ mất ô Khoảng.
+- **Biểu đồ (3, 8, 10):** đường kẻ mờ, "Cao điểm", tooltip và vạch "Bây giờ" đầy đủ từ 1024px (cột dọc). Dưới 1024px (thanh ngang) chỉ có "Cao điểm" bằng chữ cạnh %, chấm cờ góc ở khung đang diễn ra và mục chú giải; tooltip không hiện vì mỗi hàng đã đủ giờ và %. Thang vẫn 0–100%; "giảm khoảng trống cột thấp" làm bằng cách hạ vùng cột 180px xuống 160px. Cột thường nhạt (`chart-1` 60%), cao điểm đậm. Mỗi khung là một điểm Tab (kể cả dưới 1024px, nơi tooltip ẩn).
+- **Lối tắt (4):** nút "Thêm việc" (không phải "Tạo việc") cho khớp nút trên Kanban; mở `/admin/tasks?new=1`, trang Kanban đọc tham số rồi xoá khỏi URL. Khối ẩn từ `lg`, tiêu đề "Lối tắt".
+- **Ô rỗng (5):** link "Xem lịch ngày mai" mở `/admin/calendar?week=<thứ Hai>&day=<mai>` (giữ cụm).
+- **Cân cột (6):** lưới `items-stretch`, thẻ "Hôm nay" giãn bằng thẻ biểu đồ. Khối "Sắp diễn ra" trải 3 cột từ 1024px vì cột phải không còn "Truy cập nhanh".
+- **Sparkline (7):** trục x theo cả kỳ (đường dừng ở hôm nay, phần sau để trống), trục y từ ngày thấp nhất tới cao nhất (thang từ 0 làm đường gần phẳng); mọi ngày 0 thì phẳng sát đáy. Dưới 2 ngày tới hôm nay (ví dụ Thứ Hai) không vẽ.
+- **Footer (9):** `HideInAdmin` ẩn footer ở `/admin/*`; ba link chính sách nằm cuối menu trái và cuối ngăn kéo. `/staff`, `/account` vẫn có footer.
+- **Số tiền (10):** từ 1024px tới dưới 1280px cỡ số tiền 32px (thay 44px) vì thẻ hẹp 229px làm "167.465.000 ₫" tràn (cuộn ngang 3px); từ 1280px giữ 44px.
+- **Skeleton:** thẻ doanh thu thêm dải sparkline và dòng chú thích; biểu đồ có cùng đệm / chú thích / nút để giảm CLS.
