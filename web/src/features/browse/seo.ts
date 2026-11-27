@@ -74,7 +74,7 @@ export function venueJsonLd(
     name: venue.name,
     description: venueDescription(venue),
     url: `${siteUrl}/venues/${venue.slug}`,
-    image: `${siteUrl}/opengraph-image`,
+    image: `${siteUrl}/venues/${venue.slug}/opengraph-image`,
     address: {
       "@type": "PostalAddress",
       streetAddress: venue.address,

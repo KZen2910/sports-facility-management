@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/brand/logo";
 import { LEGAL_PAGE_LIST } from "@/features/legal/pages";
 import { siteConfig } from "@/lib/site";
 import { SiteWidthFrame } from "./site-width-frame";
@@ -7,6 +8,12 @@ export function SiteFooter() {
   return (
     <footer className="border-t bg-muted/40">
       <SiteWidthFrame className="flex flex-col gap-3 py-6 text-sm text-muted-foreground">
+        <Link
+          href="/"
+          className="w-fit rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+        >
+          <Logo />
+        </Link>
         <nav aria-label="Chính sách">
           <ul className="flex flex-col gap-x-6 sm:flex-row sm:flex-wrap">
             {LEGAL_PAGE_LIST.map((page) => (

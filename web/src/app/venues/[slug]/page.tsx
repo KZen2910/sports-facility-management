@@ -14,7 +14,7 @@ import { PriceTable } from "@/features/browse/components/price-table";
 import { VenueInfo } from "@/features/browse/components/venue-info";
 import { venueDescription, venueJsonLd, venueTitle } from "@/features/browse/seo";
 import { getVenue } from "@/features/browse/server";
-import { OG_IMAGE, getSiteUrl } from "@/lib/site";
+import { getSiteUrl } from "@/lib/site";
 import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +39,8 @@ export async function generateMetadata({ params }: PageProps<"/venues/[slug]">):
     title: { absolute: title },
     description,
     alternates: { canonical: url },
-    openGraph: { type: "website", url, title, description, images: [OG_IMAGE] },
+    // Ảnh: app/venues/[slug]/opengraph-image.tsx (Next tự thêm og:image, ưu tiên hơn metadata)
+    openGraph: { type: "website", url, title, description },
   };
 }
 
