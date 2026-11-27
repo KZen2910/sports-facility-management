@@ -1,8 +1,14 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { AppError, conflict, venueNotFound } from "../../lib/errors";
+import { AppError, badRequest, conflict, venueNotFound } from "../../lib/errors";
 import { escapeLike } from "../../lib/like";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
+import {
+  VENUE_IMAGE_MESSAGES,
+  type VenueImages,
+  galleryExcludesCover,
+  toVenueImages,
+} from "../../lib/venueImages";
 import type { CourtItem } from "../courts/court.policy";
 import { listCourtItems, upcomingBookingWhere } from "../courts/court.service";
 import { countOutsideHours } from "./venue.hours";
@@ -21,9 +27,18 @@ const venueSelect = {
   openTime: true,
   closeTime: true,
   isActive: true,
+  coverImage: true,
+  gallery: true,
 } as const satisfies Prisma.VenueSelect;
 
-type VenueRow = Prisma.VenueGetPayload<{ select: typeof venueSelect }>;
+type VenueRowDb = Prisma.VenueGetPayload<{ select: typeof venueSelect }>;
+// Ảnh trả về dạng key đã kiểm (gallery luôn là mảng), không trả JSON thô của DB
+type VenueRow = Omit<VenueRowDb, "coverImage" | "gallery"> & VenueImages;
+
+const toVenueRow = <T extends { coverImage: string | null; gallery: unknown }>(row: T) => ({
+  ...row,
+  ...toVenueImages(row),
+});
 
 export type VenueListItem = Omit<VenueRow, "description"> & {
   courtCount: number;
@@ -79,7 +94,7 @@ export const listVenues = async (query: ListVenuesQuery): Promise<Paginated<Venu
 
   return {
     data: venues.map((v) => ({
-      ...v,
+      ...toVenueRow(v),
       ...(counts.get(v.id) ?? { courtCount: 0, activeCourtCount: 0 }),
     })),
     meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
@@ -98,10 +113,11 @@ export const getVenue = async (id: number): Promise<VenueDetail> => {
     listCourtItems({ venueId: id }),
     countVenueUpcoming(id),
   ]);
-  return { ...venue, upcomingBookingCount, courts };
+  return { ...toVenueRow(venue), upcomingBookingCount, courts };
 };
 
 // Chỉ ghi các trường đã validate (không truyền thẳng body). isActive không đổi ở đây.
+// Ảnh: chỉ ghi khi body có trường đó (PUT thiếu trường = giữ nguyên ảnh đang lưu).
 const venueData = (input: CreateVenueInput) => ({
   name: input.name,
   slug: input.slug,
@@ -109,7 +125,26 @@ const venueData = (input: CreateVenueInput) => ({
   description: input.description,
   openTime: input.openTime,
   closeTime: input.closeTime,
+  ...(input.coverImage !== undefined && { coverImage: input.coverImage }),
+  ...(input.gallery !== undefined && { gallery: input.gallery }),
 });
+
+// PUT chỉ gửi ảnh bìa hoặc chỉ gửi bộ ảnh: kiểm "bộ ảnh không chứa ảnh bìa" với giá trị sẽ lưu.
+// Cùng dạng lỗi 400 như middleware validate (field "gallery").
+const assertImagesAfterMerge = (
+  current: { coverImage: string | null; gallery: unknown },
+  input: UpdateVenueInput,
+) => {
+  if (input.coverImage === undefined && input.gallery === undefined) return;
+  const stored = toVenueImages(current);
+  const cover = input.coverImage !== undefined ? input.coverImage : stored.coverImage;
+  const gallery = input.gallery ?? stored.gallery;
+  if (!galleryExcludesCover(cover, gallery)) {
+    throw badRequest("Dữ liệu không hợp lệ", [
+      { field: "gallery", message: VENUE_IMAGE_MESSAGES.galleryHasCover },
+    ]);
+  }
+};
 
 // POST /api/admin/venues (design 2.3). Không kiểm tra slug trước (dễ đua): để unique index
 // venues_slug_key chặn và đổi P2002 thành 409 SLUG_TAKEN. Slug đã được đổi về chữ thường.
@@ -119,7 +154,7 @@ export const createVenue = async (input: CreateVenueInput): Promise<VenueDetail>
       data: { ...venueData(input), isActive: true },
       select: venueSelect,
     });
-    return { ...venue, upcomingBookingCount: 0, courts: [] };
+    return { ...toVenueRow(venue), upcomingBookingCount: 0, courts: [] };
   } catch (err) {
     if (isUniqueViolation(err, SLUG_INDEX)) throw slugTaken();
     throw err;
@@ -133,10 +168,14 @@ export const createVenue = async (input: CreateVenueInput): Promise<VenueDetail>
 export const updateVenue = async (id: number, input: UpdateVenueInput): Promise<VenueDetail> => {
   try {
     await prisma.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<{ openTime: string; closeTime: string }[]>`
-        SELECT open_time AS openTime, close_time AS closeTime FROM venues WHERE id = ${id} FOR UPDATE`;
+      const locked = await tx.$queryRaw<
+        { openTime: string; closeTime: string; coverImage: string | null; gallery: unknown }[]
+      >`
+        SELECT open_time AS openTime, close_time AS closeTime, cover_image AS coverImage,
+          gallery FROM venues WHERE id = ${id} FOR UPDATE`;
       const current = locked[0];
       if (!current) throw venueNotFound();
+      assertImagesAfterMerge(current, input);
 
       const hoursChanged =
         current.openTime !== input.openTime || current.closeTime !== input.closeTime;

@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { nfcText, optionalNfcText, toNfc } from "../../lib/zodText";
+import {
+  VENUE_IMAGE_MESSAGES,
+  coverImageSchema,
+  galleryExcludesCover,
+  gallerySchema,
+} from "../../lib/venueImages";
 import { hhmmToMinutes } from "../../utils/time";
 
 // Quy tắc dữ liệu cụm sân (design 2.1, BR-02..BR-04, ADR-0004). Web dùng cùng quy tắc và cùng câu
@@ -71,6 +77,23 @@ const venueFields = {
   }),
   openTime: timeSchema(OPEN_TIME_PATTERN, VENUE_MESSAGES.openTimeInvalid),
   closeTime: timeSchema(CLOSE_TIME_PATTERN, VENUE_MESSAGES.closeTimeInvalid),
+  // Ảnh từ thư viện (ui-polish design-api). Thiếu trường: POST → không ảnh, PUT → giữ nguyên.
+  // null = bỏ ảnh bìa, [] = bỏ bộ ảnh.
+  coverImage: coverImageSchema.optional(),
+  gallery: gallerySchema.optional(),
+};
+
+// Bộ ảnh không chứa ảnh bìa khi gửi cả hai. PUT chỉ gửi một trong hai: service kiểm với giá trị
+// đang lưu (venue.service.ts).
+const checkImages = (v: { coverImage?: unknown; gallery?: unknown }, ctx: z.RefinementCtx) => {
+  if (typeof v.coverImage !== "string" || !Array.isArray(v.gallery)) return;
+  if (!galleryExcludesCover(v.coverImage, v.gallery as string[])) {
+    ctx.addIssue({
+      code: "custom",
+      message: VENUE_IMAGE_MESSAGES.galleryHasCover,
+      path: ["gallery"],
+    });
+  }
 };
 
 // Kiểm giờ đóng sau giờ mở, khung tối thiểu 1 giờ (BR-04). Chỉ chạy khi cả hai giờ đúng định dạng.
@@ -94,7 +117,10 @@ const checkOpeningHours = (
 };
 
 // z.object bỏ trường lạ (isActive, id, createdAt...): trạng thái chỉ đổi qua route /status.
-export const createVenueSchema = z.object(venueFields).superRefine(checkOpeningHours);
+export const createVenueSchema = z
+  .object(venueFields)
+  .superRefine(checkOpeningHours)
+  .superRefine(checkImages);
 
 export const updateVenueSchema = z
   .object({
@@ -102,7 +128,8 @@ export const updateVenueSchema = z
     // Gửi lại với true sau khi nhận 409 HOURS_CONFLICT_BOOKINGS (BR-05)
     confirmOutsideHours: z.boolean({ error: VENUE_MESSAGES.confirmInvalid }).default(false),
   })
-  .superRefine(checkOpeningHours);
+  .superRefine(checkOpeningHours)
+  .superRefine(checkImages);
 
 export const VENUE_STATUS_FILTERS = ["all", "active", "inactive"] as const;
 

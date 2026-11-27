@@ -285,6 +285,9 @@ describe("GET /api/admin/venues – lọc, tìm, phân trang", () => {
         "address",
         "closeTime",
         "courtCount",
+        // ảnh cụm sân (ui-polish design-api.md)
+        "coverImage",
+        "gallery",
         "id",
         "isActive",
         "name",
