@@ -94,6 +94,13 @@ export const MAX_GALLERY_IMAGES = 4;
 export const VENUE_IMAGE_WIDTH = 1600;
 export const VENUE_IMAGE_HEIGHT = 1000;
 
+/**
+ * Chất lượng nén (next/image) cho ảnh tải ưu tiên (ảnh bìa trang chi tiết, thẻ đầu tiên): ảnh này là
+ * LCP trên điện thoại nên nén mạnh hơn mặc định 75 cho nhẹ (ảnh cỏ / sân nhiều chi tiết, khó nhận ra
+ * khác biệt ở bề ngang điện thoại). Phải có trong `images.qualities` của next.config.ts.
+ */
+export const VENUE_PRIORITY_IMAGE_QUALITY = 60;
+
 /** Tên nhóm ảnh theo môn, dùng làm tiêu đề nhóm trong bộ chọn ảnh. */
 export const VENUE_IMAGE_SPORT_LABELS: Record<VenueImageSport, string> = {
   football: "Bóng đá mini",

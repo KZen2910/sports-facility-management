@@ -1,5 +1,10 @@
 import Image from "next/image";
-import { venueImage, venueImageSrc, type VenueImage } from "@/lib/venue-images";
+import {
+  VENUE_PRIORITY_IMAGE_QUALITY,
+  venueImage,
+  venueImageSrc,
+  type VenueImage,
+} from "@/lib/venue-images";
 import { cn } from "@/lib/utils";
 import { sportImage } from "../sport-image";
 import { SportIllustration } from "./sport-illustration";
@@ -44,6 +49,7 @@ export function VenuePhotos({ coverImage, gallery, sportName, className }: Venue
             alt={cover.alt}
             fill
             sizes={COVER_SIZES}
+            quality={VENUE_PRIORITY_IMAGE_QUALITY}
             preload
             fetchPriority="high"
             loading="eager"

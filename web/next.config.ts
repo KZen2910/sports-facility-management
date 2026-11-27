@@ -44,6 +44,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // next/image: 60 cho ảnh cụm sân tải ưu tiên (LCP điện thoại, VENUE_PRIORITY_IMAGE_QUALITY), 75 mặc định
+  images: {
+    qualities: [60, 75],
+  },
   // Header theo đường dẫn (T-1 admin-bookings: Referrer-Policy same-origin cho /admin).
   async headers() {
     return securityHeaders();

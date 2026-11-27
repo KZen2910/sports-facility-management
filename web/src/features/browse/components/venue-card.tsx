@@ -4,7 +4,7 @@ import { Clock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatOpeningHours, formatPricePerHour } from "@/lib/format";
-import { venueImage, venueImageSrc } from "@/lib/venue-images";
+import { VENUE_PRIORITY_IMAGE_QUALITY, venueImage, venueImageSrc } from "@/lib/venue-images";
 import { sportImage } from "../sport-image";
 import { SportIllustration } from "./sport-illustration";
 import type { PublicVenueCard } from "../types";
@@ -62,6 +62,7 @@ export function VenueCardMedia({
           alt={cover.alt}
           fill
           sizes={sizes}
+          quality={priority ? VENUE_PRIORITY_IMAGE_QUALITY : undefined}
           preload={priority}
           fetchPriority={priority ? "high" : undefined}
           loading={priority ? "eager" : "lazy"}

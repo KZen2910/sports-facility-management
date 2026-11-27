@@ -1,6 +1,9 @@
+import { imageConfigDefault } from "next/dist/shared/lib/image-config";
+import { ImageConfigContext } from "next/dist/shared/lib/image-config-context.shared-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { venueImageAlt } from "@/lib/venue-images";
+import { VENUE_PRIORITY_IMAGE_QUALITY, venueImageAlt } from "@/lib/venue-images";
+import nextConfig from "../../../../next.config";
 import type { PublicVenueCard } from "../types";
 import { VENUE_CARD_SIZES, VenueCard } from "./venue-card";
 
@@ -37,6 +40,7 @@ describe("VenueCard – ảnh bìa", () => {
     expect(attr(img, "sizes")).toBe(VENUE_CARD_SIZES.home);
     expect(attr(img, "loading")).toBe("lazy");
     expect(attr(img, "fetchpriority")).toBeUndefined();
+    expect(attr(img, "src")).toContain("q=75");
     expect(html).toContain('data-cover="photo"');
     expect(html).not.toContain('role="img"');
   });
@@ -48,6 +52,22 @@ describe("VenueCard – ảnh bìa", () => {
     expect(attr(imgs[0], "sizes")).toBe(VENUE_CARD_SIZES.results);
     expect(attr(imgs[0], "loading")).not.toBe("lazy");
     expect(attr(imgs[0], "fetchpriority")).toBe("high");
+  });
+
+  it("thẻ ưu tiên (LCP) nén mạnh hơn: quality nằm trong images.qualities của next.config", () => {
+    const qualities = nextConfig.images?.qualities;
+    expect(qualities).toContain(VENUE_PRIORITY_IMAGE_QUALITY);
+    // Vitest không nạp next.config vào next/image: truyền cấu hình ảnh qua context như lúc chạy thật
+    const { imgs } = parse(
+      renderToStaticMarkup(
+        <ImageConfigContext.Provider value={{ ...imageConfigDefault, qualities }}>
+          <VenueCard venue={venue} priority />
+          <VenueCard venue={venue} />
+        </ImageConfigContext.Provider>,
+      ),
+    );
+    expect(attr(imgs[0], "src")).toContain(`q=${VENUE_PRIORITY_IMAGE_QUALITY}`);
+    expect(attr(imgs[1], "src")).toContain("q=75");
   });
 
   it.each([null, "football-9"])("ảnh bìa %s → minh hoạ SVG theo môn, không có <img>", (cover) => {
