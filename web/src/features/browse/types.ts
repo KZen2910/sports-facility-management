@@ -2,6 +2,8 @@
 // api/src/modules/browse/browse.service.ts). Tiền là chuỗi Decimal, giờ "HH:mm" giờ VN ("24:00" giữ
 // nguyên), ngày "yyyy-MM-dd" giờ VN.
 
+import type { VenueImages } from "@/lib/venue-images";
+
 export type PublicSport = { id: number; name: string };
 
 /** Thẻ cụm sân trong danh sách (GET /api/venues). */
@@ -14,12 +16,7 @@ export type PublicVenueCard = {
   closeTime: string;
   sports: PublicSport[];
   fromPrice: string | null;
-  /**
-   * Key ảnh bìa trong public/venues (backend ui-polish đợt 1 đang thêm). Chưa hiển thị ở đợt này;
-   * tuỳ chọn để giao diện chạy được với API cũ.
-   */
-  coverImage?: string | null;
-};
+} & VenueImages;
 
 /** Khung thực sự dùng để lọc giờ trống (Q-QA-09). */
 export type AvailableSlot = { date: string; start: string; end: string };
@@ -64,7 +61,7 @@ export type PublicVenue = {
   fromPrice: string | null;
   sports: PublicSport[];
   courts: PublicCourt[];
-};
+} & VenueImages;
 
 export type CellStatus = "AVAILABLE" | "BOOKED" | "UNAVAILABLE" | "PAST";
 export type Cell = { start: string; status: CellStatus };

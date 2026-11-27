@@ -185,6 +185,21 @@ describe("proxy – /venues/<slug> (BUG-01)", () => {
     },
   );
 
+  it("ảnh thư viện /venues/<key>.webp → đi tiếp (Next trả file tĩnh), không rewrite 404", () => {
+    const response = proxy(request("/venues/football-1.webp"));
+    expect(response.status).toBe(200);
+    expect(rewriteTarget(response)).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it.each(["football-9.webp", "Football-1.webp", "CREDITS.md"])(
+    "file khác thư viện %s → rewrite sang 404",
+    (name) => {
+      const response = proxy(request(`/venues/${name}`));
+      expect(new URL(rewriteTarget(response) ?? "").pathname).toBe("/venues/_");
+    },
+  );
+
   it("chỉ khác hoa thường → 308 về chữ thường, giữ query", () => {
     const response = proxy(request("/venues/Nha-Thi-Dau-Binh-Minh?date=2026-11-12"));
     expect(response.status).toBe(308);
