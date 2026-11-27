@@ -30,6 +30,7 @@ import {
   todaySlotProblem,
 } from "./seedBookings";
 import { seedPolicy } from "./seedPolicy";
+import { seedVenueImagesFor } from "./seedVenueImages";
 import { taskSeedRows } from "./seedTasks";
 import { DEMO_PASSWORD, SEED_USERS, seedPasswordOf, unlistedSeedEmails } from "./seedUsers";
 import { assertFullCoverage, type PriceTable, priceRulesFor, withPriceGap } from "./seedPrices";
@@ -912,6 +913,8 @@ async function main() {
       openTime: v.openTime ?? "06:00",
       closeTime: v.closeTime ?? "23:00",
       isActive: v.isActive ?? true,
+      // Ảnh bìa + bộ ảnh theo môn chính (ui-polish design-api)
+      ...seedVenueImagesFor(v.slug),
     };
     const venue = await prisma.venue.upsert({
       where: { slug: v.slug },
