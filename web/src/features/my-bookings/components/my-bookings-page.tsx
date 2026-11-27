@@ -20,6 +20,7 @@ import { BookingCard } from "./booking-card";
 import { CancelBookingDialog } from "./cancel-booking-dialog";
 import { CancelSeriesDialog } from "./cancel-series-dialog";
 import { HistoryLink } from "./history-link";
+import { MyBookingsHeading } from "./my-bookings-heading";
 import { MyBookingsSkeleton } from "./my-bookings-skeleton";
 import { Pagination } from "./pagination";
 
@@ -38,18 +39,6 @@ const EMPTY_TITLE: Record<MyBookingTab, string> = {
   past: "Chưa có đơn đã qua",
   cancelled: "Chưa có đơn đã huỷ",
 };
-
-function MyBookingsHeading({
-  headingRef,
-}: {
-  headingRef?: React.RefObject<HTMLHeadingElement | null>;
-}) {
-  return (
-    <h1 ref={headingRef} tabIndex={-1} className="type-h1-sm focus-visible:outline-none">
-      Đơn của tôi
-    </h1>
-  );
-}
 
 export function MyBookingsPage() {
   const searchParams = useSearchParams();

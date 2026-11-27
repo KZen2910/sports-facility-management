@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronRight, CalendarX } from "lucide-react";
+import { CalendarX } from "lucide-react";
+import { breadcrumbJsonLd } from "@/components/layout/breadcrumb-items";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { EmptyState } from "@/components/feedback/empty-state";
 import {
   AvailabilitySection,
@@ -50,33 +52,17 @@ export default async function VenueDetailPage({ params }: PageProps<"/venues/[sl
   if (!venue) notFound();
 
   const hasCourts = venue.courts.length > 0;
+  const crumbs = [
+    { label: "Trang chủ", href: "/" },
+    { label: "Tìm sân", href: "/venues" },
+    { label: venue.name, href: `/venues/${venue.slug}` },
+  ];
 
   return (
     <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-8 py-6 lg:gap-14 lg:py-10")}>
       <JsonLd data={venueJsonLd(venue, getSiteUrl())} />
-      <nav aria-label="Đường dẫn">
-        <ol className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-          <li className="shrink-0">
-            <Link href="/" className="rounded-sm hover:text-foreground hover:underline">
-              Trang chủ
-            </Link>
-          </li>
-          <li aria-hidden="true" className="shrink-0">
-            <ChevronRight className="size-4" />
-          </li>
-          <li className="shrink-0">
-            <Link href="/venues" className="rounded-sm hover:text-foreground hover:underline">
-              Tìm sân
-            </Link>
-          </li>
-          <li aria-hidden="true" className="shrink-0">
-            <ChevronRight className="size-4" />
-          </li>
-          <li className="min-w-0 truncate font-medium text-foreground" aria-current="page">
-            {venue.name}
-          </li>
-        </ol>
-      </nav>
+      <JsonLd data={breadcrumbJsonLd(crumbs, getSiteUrl())} />
+      <Breadcrumbs items={crumbs} />
 
       <VenueInfo venue={venue} />
 

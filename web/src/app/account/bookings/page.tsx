@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireArea } from "@/features/auth/server";
+import { MyBookingsHeading } from "@/features/my-bookings/components/my-bookings-heading";
 import { MyBookingsPage } from "@/features/my-bookings/components/my-bookings-page";
 import { MyBookingsSkeleton } from "@/features/my-bookings/components/my-bookings-skeleton";
 
@@ -16,7 +17,7 @@ export default async function Page() {
     <Suspense
       fallback={
         <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-10">
-          <h1 className="type-h1-sm">Đơn của tôi</h1>
+          <MyBookingsHeading />
           <MyBookingsSkeleton />
         </div>
       }

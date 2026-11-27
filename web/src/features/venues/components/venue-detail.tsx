@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { MapPinOff, Power, PowerOff, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { BackLink } from "@/components/layout/back-link";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { ErrorState } from "@/components/layout/error-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -91,7 +91,7 @@ function VenueDetailContent({
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 lg:py-8">
       <div className="flex flex-col gap-3">
-        <BackLink href="/admin/venues">Danh sách cụm sân</BackLink>
+        <Breadcrumbs items={[{ label: "Cụm sân", href: "/admin/venues" }, { label: venue.name }]} />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="type-h1-sm break-words">{venue.name}</h1>

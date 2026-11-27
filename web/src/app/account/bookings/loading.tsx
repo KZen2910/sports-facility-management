@@ -1,3 +1,4 @@
+import { MyBookingsHeading } from "@/features/my-bookings/components/my-bookings-heading";
 import { MyBookingsSkeleton } from "@/features/my-bookings/components/my-bookings-skeleton";
 
 // Skeleton khi /account/bookings đang hỏi API ở server (requireArea). Không có file này thì
@@ -5,7 +6,7 @@ import { MyBookingsSkeleton } from "@/features/my-bookings/components/my-booking
 export default function Loading() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-10">
-      <h1 className="type-h1-sm">Đơn của tôi</h1>
+      <MyBookingsHeading />
       <MyBookingsSkeleton />
     </div>
   );
