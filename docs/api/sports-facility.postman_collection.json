@@ -274,7 +274,7 @@
                 }
               ]
             },
-            "description": "200: { data: [{ id, slug, name, address, openTime, closeTime, sports [{ id, name }], fromPrice (chuỗi | null) }], meta { page, pageSize, total, totalPages, availableSlot { date, start, end } | null } }. page vượt số trang → trả trang cuối. 400 BAD_REQUEST khi tham số sai (details[].field)."
+            "description": "200: { data: [{ id, slug, name, address, openTime, closeTime, sports [{ id, name }], fromPrice (chuỗi | null), freeCourtsTonight (số sân trống 17:00–22:00 giờ VN hôm nay | null khi không còn khoảng 60 phút nào) }], meta { page, pageSize, total, totalPages, availableSlot { date, start, end } | null } }. page vượt số trang → trả trang cuối. 400 BAD_REQUEST khi tham số sai (details[].field)."
           },
           "event": [
             {
@@ -288,6 +288,12 @@
                   "if (pm.response.code === 200) {",
                   "  pm.test('Cache-Control public, max-age=60', () => {",
                   "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('public, max-age=60');",
+                  "  });",
+                  "  pm.test('Mỗi cụm có freeCourtsTonight là số nguyên >= 0 hoặc null', () => {",
+                  "    pm.response.json().data.forEach((v) => {",
+                  "      pm.expect(v).to.have.property('freeCourtsTonight');",
+                  "      if (v.freeCourtsTonight !== null) pm.expect(v.freeCourtsTonight).to.be.a('number').and.at.least(0);",
+                  "    });",
                   "  });",
                   "  pm.test('Có meta phân trang và availableSlot', () => {",
                   "    const meta = pm.response.json().meta;",
