@@ -294,3 +294,133 @@ describe("BookingPage (mức trang)", () => {
     expect(attempt).toBe(2);
   });
 });
+
+// ui-polish đợt 3: thanh tiến trình, thanh tóm tắt, trang thành công, gợi ý giờ khi trùng
+const BOOKING_201 = {
+  id: 42,
+  courtId: 5,
+  ...RANGE,
+  totalPrice: "450000",
+  status: "CONFIRMED",
+  court: { id: 5, name: "Sân 1", sport: { id: 2, name: "Pickleball" } },
+  venue: { id: 1, slug: "sao-mai", name: "CLB Pickleball Sao Mai", address: "1 Đường A, Quận 3" },
+};
+
+/** Sau khi `conflicted.value` bật, lưới có 18:00–19:30 đã đặt (như thật sau khi người khác đặt trước). */
+function routeWithConflict(conflicted: { value: boolean }, extraBusy: readonly string[] = []) {
+  routeApi({ createOnce: () => apiError(409, "BOOKING_CONFLICT") });
+  const base = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation(async (input, init) => {
+    const url = new URL(String(input), "http://web.test");
+    if (url.pathname === "/api/venues/sao-mai/availability" && conflicted.value) {
+      const busy = ["18:00", "18:30", "19:00", ...extraBusy];
+      const body = availability(url.searchParams.get("date") ?? "");
+      body.courts[0].cells = body.courts[0].cells.map((c) =>
+        busy.includes(c.start) ? { ...c, status: "BOOKED" as const } : c,
+      );
+      return json(200, { data: body });
+    }
+    if (init?.method === "POST" && url.pathname === "/api/bookings") conflicted.value = true;
+    return base!(input, init);
+  });
+}
+
+describe("BookingPage – đợt 3", () => {
+  const currentStep = () =>
+    document.querySelector('[aria-label="Tiến trình đặt sân"] [aria-current="step"]')?.textContent;
+
+  it("thanh tiến trình: Chọn giờ → Xác nhận → Xong theo trạng thái", async () => {
+    routeApi({ createOnce: () => json(201, { data: BOOKING_201 }) });
+    renderPage("courtId=5&date=2026-11-17");
+    await waitFor(() => expect(currentStep()).toContain("Chọn giờ"));
+    cleanup();
+    routeApi({ createOnce: () => json(201, { data: BOOKING_201 }) });
+    renderPage(ONCE);
+    await waitFor(() => expect(currentStep()).toContain("Xác nhận"));
+    fireEvent.click((await readyButtons(/^Xác nhận đặt sân$/))[0]);
+    await waitFor(() => expect(screen.getByText("Đặt sân thành công")).toBeTruthy());
+    expect(currentStep()).toContain("Xong");
+  });
+
+  it("thanh đáy có dòng tóm tắt sân · ngày · giờ", async () => {
+    routeApi();
+    const { container } = renderPage(ONCE);
+    await readyButtons(/^Xác nhận đặt sân$/);
+    const summary = container.querySelector('[data-testid="bar-summary"]');
+    expect(summary?.textContent).toBe("Sân 1 · T3 17/11 · 18:00–19:30");
+  });
+
+  it("thành công: mã đơn #000042, Thêm vào lịch tải .ics bằng Blob, Chỉ đường mở Maps", async () => {
+    routeApi({ createOnce: () => json(201, { data: BOOKING_201 }) });
+    const createObjectURL = vi.fn(() => "blob:x");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderPage(ONCE);
+    fireEvent.click((await readyButtons(/^Xác nhận đặt sân$/))[0]);
+    await waitFor(() => expect(screen.getByText("#000042")).toBeTruthy());
+
+    const maps = screen.getByRole("link", { name: /Chỉ đường/ });
+    expect(maps.getAttribute("href")).toBe(
+      "https://www.google.com/maps/search/?api=1&query=1%20%C4%90%C6%B0%E1%BB%9Dng%20A%2C%20Qu%E1%BA%ADn%203",
+    );
+    expect(maps.getAttribute("target")).toBe("_blank");
+    expect(maps.getAttribute("rel")).toBe("noopener noreferrer");
+
+    fireEvent.click(screen.getByRole("button", { name: "Thêm vào lịch" }));
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const blob = (createObjectURL.mock.calls[0] as unknown as [Blob])[0];
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(blob.type).toContain("text/calendar");
+    const text = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob);
+    });
+    expect(text).toContain("UID:booking-000042@sports-facility.local");
+    expect(text).toContain("DTSTART:20261117T110000Z");
+    expect(calls("/api/bookings", "POST")).toHaveLength(1); // không gọi máy chủ để tạo .ics
+    click.mockRestore();
+  });
+
+  it("409 BOOKING_CONFLICT: gợi ý giờ gần nhất, bấm gợi ý điền sẵn form, không tự gửi", async () => {
+    const state = { value: false };
+    routeWithConflict(state);
+    renderPage(ONCE);
+    fireEvent.click((await readyButtons(/^Xác nhận đặt sân$/))[0]);
+    await waitFor(() => expect(screen.getByText("Giờ trống gần nhất")).toBeTruthy());
+    const region = screen.getByRole("region", { name: "Giờ trống gần nhất" });
+    const options = within(region).getAllByRole("button");
+    expect(options).toHaveLength(3);
+    // 90 phút, giờ bận 18:00–19:30: 16:30–18:00 (cách 90) và 19:30–21:00 (cách 90), rồi 16:00
+    expect(options[0].textContent).toContain("16:30–18:00");
+    expect(options[1].textContent).toContain("19:30–21:00");
+    expect(calls("/api/bookings", "POST")).toHaveLength(1);
+
+    fireEvent.click(options[1]);
+    await waitFor(() => expect(screen.queryByText("Giờ trống gần nhất")).toBeNull());
+    await waitFor(() =>
+      expect(new URLSearchParams(window.location.search).get("start")).toBe("19:30"),
+    );
+    expect(calls("/api/bookings", "POST")).toHaveLength(1);
+  });
+
+  it("409 mà không còn giờ trống: giữ thông báo cũ + link Xem lịch sân", async () => {
+    const state = { value: false };
+    // Kín hết ngày
+    const all = Array.from({ length: 32 }, (_, i) => minutesToHhmm(6 * 60 + i * 30));
+    routeWithConflict(state, all);
+    renderPage(ONCE);
+    fireEvent.click((await readyButtons(/^Xác nhận đặt sân$/))[0]);
+    await waitFor(() =>
+      expect(screen.getAllByText(/Khung giờ này đã có người đặt/).length).toBeGreaterThan(0),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole("link", { name: "Xem lịch sân →" }).length).toBeGreaterThan(0),
+    );
+    expect(screen.queryByText("Giờ trống gần nhất")).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Xem lịch sân →" })[0].getAttribute("href")).toBe(
+      "/venues/sao-mai?date=2026-11-17",
+    );
+  });
+});

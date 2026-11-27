@@ -103,6 +103,8 @@ describe("ConfirmButton + useSubmitGuard", () => {
 });
 
 // recurring TC-105 (bắt buộc, AC-02.4, design 4.2)
+const button0 = (container: HTMLElement) => container.querySelector("button") as HTMLElement;
+
 describe("chế độ định kỳ", () => {
   const SERIES: CreateRecurringBody = {
     courtId: 5,
@@ -129,6 +131,7 @@ describe("chế độ định kỳ", () => {
         label="Xác nhận đặt 8 buổi"
         pendingLabel="Đang đặt…"
         onConfirm={submit}
+        summary="Sân 1 · từ T3 17/11 · 18:00–19:30"
         totalPrice="3600000"
         caption="8 buổi"
       />
@@ -139,6 +142,12 @@ describe("chế độ định kỳ", () => {
     const mutate = vi.fn(() => true);
     const { container } = render(<SeriesHarness mutate={mutate} />);
     expect(container.textContent).toContain("Tổng · 8 buổi");
+    // Dòng tóm tắt nằm phía trên tổng tiền + nút (đợt 3, mục 6)
+    const summary = screen.getByTestId("bar-summary");
+    expect(summary.textContent).toBe("Sân 1 · từ T3 17/11 · 18:00–19:30");
+    expect(
+      summary.compareDocumentPosition(button0(container)) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(container.textContent).toContain("3.600.000");
     const button = screen.getByRole("button", { name: "Xác nhận đặt 8 buổi" });
     act(() => {
@@ -177,5 +186,22 @@ describe("chế độ định kỳ", () => {
       />,
     );
     expect(screen.getByRole("button").textContent).toBe("Xác nhận với giá mới");
+  });
+});
+
+describe("thanh đáy: dòng tóm tắt", () => {
+  it("chưa chọn giờ → nhắc chọn giờ, nút khoá", () => {
+    render(
+      <MobileConfirmBar<CreateBookingBody>
+        request={null}
+        pending={false}
+        onConfirm={vi.fn()}
+        summary={null}
+        totalPrice={null}
+        caption={null}
+      />,
+    );
+    expect(screen.getByTestId("bar-summary").textContent).toBe("Chưa chọn giờ bắt đầu");
+    expect(screen.getByRole("button")).toHaveProperty("disabled", true);
   });
 });

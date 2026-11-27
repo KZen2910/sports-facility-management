@@ -24,10 +24,13 @@ import { parseBookingParams } from "../search-params";
 import type { BookingContext, BookingSelection } from "../types";
 import { useBookingQuote } from "../use-booking-quote";
 import { useBookingSelection } from "../use-booking-selection";
+import { suggestAlternatives, type Suggestion } from "../suggestions";
 import { useBookingSubmit } from "../use-booking-submit";
 import { useRecurringBooking } from "../use-recurring-booking";
 import { BookingModePicker } from "./booking-mode-picker";
 import { BookingSkeleton, CourtNotFound } from "./booking-skeleton";
+import { BookingSteps, currentBookingStep, type BookingStep } from "./booking-steps";
+import { ConflictSuggestions } from "./conflict-suggestions";
 import { BookingSuccess } from "./booking-success";
 import { SummaryBar, SummaryCard, type SummaryProps } from "./booking-summary";
 import { CourtPicker } from "./court-picker";
@@ -148,7 +151,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
 
   if (series.result) {
     return (
-      <Shell venue={venue}>
+      <Shell venue={venue} step={3}>
         <RecurringSuccess
           recurring={series.result.recurring}
           already={series.result.already}
@@ -163,7 +166,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
 
   if (booking.result) {
     return (
-      <Shell venue={venue}>
+      <Shell venue={venue} step={3}>
         <BookingSuccess
           booking={booking.result.booking}
           already={booking.result.already}
@@ -176,6 +179,19 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     );
   }
 
+  // Gợi ý giờ khi đặt một lần bị trùng: dùng lưới vừa tải lại của đúng ngày đã thử (null: đang tải)
+  const conflict = isRecurring ? null : booking.conflict;
+  let suggestions: Suggestion[] | null = null;
+  if (conflict && conflict.date === date) {
+    const { data, isFetching } = selection.availability;
+    if (data && !isFetching && data.date === conflict.date) {
+      suggestions = suggestAlternatives(data.courts, conflict);
+    }
+  } else if (conflict) {
+    suggestions = [];
+  }
+  const noSuggestions = conflict !== null && suggestions !== null && suggestions.length === 0;
+
   const priceState = derivePriceState({
     hasCourt: court !== null,
     start,
@@ -185,19 +201,29 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     onRetry: () => void quote.refetch(),
   });
   const summary: SummaryProps = isRecurring
-    ? { kind: "recurring", series, weeks }
+    ? {
+        kind: "recurring",
+        series,
+        weeks,
+        courtName: court?.name ?? null,
+        date,
+        start,
+        duration,
+      }
     : {
         kind: "once",
         booking,
         priceState,
         date,
         courtLabel: court ? `${court.name} · ${court.sport.name}` : null,
+        courtName: court?.name ?? null,
         start,
         duration,
+        conflictLink: noSuggestions ? `/venues/${venue.slug}?date=${date}` : null,
       };
 
   return (
-    <Shell venue={venue}>
+    <Shell venue={venue} step={currentBookingStep({ hasStart: start !== null, done: false })}>
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-col gap-8">
           <Step id="step-court" title="Sân con">
@@ -231,6 +257,17 @@ function BookingForm({ context, user, initial, today }: FormProps) {
               onSelect={(next) => update({ start: next })}
             />
           </Step>
+
+          {conflict && (
+            <ConflictSuggestions
+              suggestions={suggestions}
+              duration={conflict.duration}
+              attemptedCourtId={conflict.courtId}
+              onPick={(pick) =>
+                update({ courtId: pick.courtId, start: pick.start, duration: conflict.duration })
+              }
+            />
+          )}
 
           <Step
             id="step-duration"
@@ -282,10 +319,19 @@ function BookingForm({ context, user, initial, today }: FormProps) {
   );
 }
 
-function Shell({ venue, children }: { venue: BookingContext["venue"]; children: React.ReactNode }) {
+function Shell({
+  venue,
+  step,
+  children,
+}: {
+  venue: BookingContext["venue"];
+  step: BookingStep;
+  children: React.ReactNode;
+}) {
   return (
     <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-8 pt-4 lg:py-10")}>
       <BookingHeading venue={venue} />
+      <BookingSteps current={step} />
       <div className="flex flex-col">{children}</div>
     </div>
   );

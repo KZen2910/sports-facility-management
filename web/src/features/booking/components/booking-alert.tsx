@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { CircleAlert, Info, TriangleAlert } from "lucide-react";
 import { TOUCH_MIN } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -38,9 +38,11 @@ type Props = {
   /** Đặt chuỗi dùng bảng câu riêng (design recurring-booking 4.4). */
   recurring?: boolean;
   className?: string;
+  /** Nội dung thêm dưới câu báo (ví dụ link "Xem lịch sân" khi bị trùng giờ mà không có gợi ý). */
+  children?: ReactNode;
 };
 
-export function BookingAlert({ error, recurring = false, className }: Props) {
+export function BookingAlert({ error, recurring = false, className, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -77,6 +79,7 @@ export function BookingAlert({ error, recurring = false, className }: Props) {
             Xem đơn của tôi →
           </Link>
         )}
+        {children}
       </div>
     </div>
   );

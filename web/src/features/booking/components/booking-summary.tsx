@@ -1,7 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { formatDuration } from "@/lib/format";
+import Link from "next/link";
+import { TOUCH_MIN } from "@/lib/touch";
+import { cn } from "@/lib/utils";
+import { formatDuration, formatRangeFromCompact, formatShortDayDate } from "@/lib/format";
 import type { PriceState } from "../price-state";
 import type { CreateBookingBody, CreateRecurringBody, Quote } from "../types";
 import type { useBookingSubmit } from "../use-booking-submit";
@@ -21,20 +24,29 @@ type OnceProps = {
   priceState: PriceState<Quote>;
   date: string;
   courtLabel: string | null;
+  courtName: string | null;
   start: string | null;
   duration: number;
+  /** Bị trùng giờ mà không có gợi ý: link "Xem lịch sân" (trang cụm sân đúng ngày). */
+  conflictLink: string | null;
 };
 
 type SeriesProps = {
   kind: "recurring";
   series: ReturnType<typeof useRecurringBooking>;
   weeks: number;
+  courtName: string | null;
+  /** Ngày bắt đầu chuỗi. */
+  date: string;
+  start: string | null;
+  duration: number;
 };
 
 export type SummaryProps = OnceProps | SeriesProps;
 
 /** Nút, khối báo lỗi và số liệu của thanh đáy cho một kiểu đặt. */
 type ConfirmParts<B> = {
+  summary: string | null;
   button: ConfirmButtonProps<B>;
   alert: ReactNode;
   totalPrice: string | null;
@@ -42,8 +54,20 @@ type ConfirmParts<B> = {
   priceChanged: boolean;
 };
 
-function onceParts({ booking, priceState, start, duration }: OnceProps) {
+function onceParts({
+  booking,
+  priceState,
+  courtName,
+  date,
+  start,
+  duration,
+  conflictLink,
+}: OnceProps) {
   return {
+    summary:
+      courtName !== null && start !== null
+        ? `${courtName} · ${formatShortDayDate(date)} · ${formatRangeFromCompact(start, duration)}`
+        : null,
     button: {
       request: booking.request,
       pending: booking.pending,
@@ -51,16 +75,35 @@ function onceParts({ booking, priceState, start, duration }: OnceProps) {
       mode: booking.mode,
       onConfirm: booking.submit,
     },
-    alert: booking.submitError !== null ? <BookingAlert error={booking.submitError} /> : null,
+    alert:
+      booking.submitError !== null ? (
+        <BookingAlert error={booking.submitError}>
+          {conflictLink !== null && (
+            <Link
+              href={conflictLink}
+              className={cn(
+                "flex w-fit items-center font-medium underline underline-offset-2",
+                TOUCH_MIN,
+              )}
+            >
+              Xem lịch sân →
+            </Link>
+          )}
+        </BookingAlert>
+      ) : null,
     totalPrice: priceState.kind === "ready" ? priceState.quote.totalPrice : null,
     caption: start !== null ? formatDuration(duration) : null,
     priceChanged: booking.oldTotal !== null,
   } satisfies ConfirmParts<CreateBookingBody>;
 }
 
-function seriesParts({ series, weeks }: SeriesProps) {
+function seriesParts({ series, weeks, courtName, date, start, duration }: SeriesProps) {
   const ready = series.state.kind === "ready" ? series.state.quote : null;
   return {
+    summary:
+      courtName !== null && start !== null
+        ? `${courtName} · từ ${formatShortDayDate(date)} · ${formatRangeFromCompact(start, duration)}`
+        : null,
     button: {
       request: series.request,
       pending: series.pending,

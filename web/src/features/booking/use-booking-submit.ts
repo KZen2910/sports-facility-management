@@ -18,6 +18,9 @@ import { useSubmitGuard } from "./components/confirm-bar";
 
 export type BookingResult = { booking: Booking; already: boolean };
 
+/** Khoảng giờ vừa bị trùng (409 BOOKING_CONFLICT), giữ lại để gợi ý giờ gần nhất (đợt 3, mục 8). */
+export type ConflictAttempt = { courtId: number; date: string; start: string; duration: number };
+
 /** Phần dùng chung của đặt một lần và đặt chuỗi. */
 export type FormActionContext = {
   setSel: Dispatch<SetStateAction<BookingSelection>>;
@@ -103,6 +106,7 @@ export function useBookingSubmit({
   const [oldTotal, setOldTotal] = useState<string | null>(null);
   const [limitReached, setLimitReached] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
+  const [conflict, setConflict] = useState<ConflictAttempt | null>(null);
 
   const code = errorCode(submitError);
   const mode: ConfirmMode =
@@ -122,6 +126,10 @@ export function useBookingSubmit({
       return;
     }
     setSubmitError(error);
+    // BOOKING_CONFLICT xoá giờ đã chọn khỏi form; nhớ lại khoảng giờ vừa thử để gợi ý giờ gần nhất
+    if (errorCode(error) === "BOOKING_CONFLICT" && start !== null) {
+      setConflict({ courtId: body.courtId, date, start, duration });
+    }
     const action = ERROR_ACTIONS[errorCode(error) ?? ""];
     action?.({
       error,
@@ -150,6 +158,7 @@ export function useBookingSubmit({
       }
     }
     setSubmitError(null);
+    setConflict(null);
     setLastBody(body);
     mutation.mutate(body, {
       onSuccess: (booking) => {
@@ -170,16 +179,19 @@ export function useBookingSubmit({
     oldTotal,
     limitReached,
     result,
+    conflict,
     /** Thao tác của khách: bỏ khối báo lỗi cũ (giới hạn 10 đơn vẫn khoá nút). */
     clearFeedback: () => {
       setSubmitError(null);
       setOldTotal(null);
+      setConflict(null);
     },
     /** "Đặt thêm sân" từ khối thành công. */
     reset: () => {
       mutation.reset();
       setResult(null);
       setLastBody(null);
+      setConflict(null);
     },
   };
 }
