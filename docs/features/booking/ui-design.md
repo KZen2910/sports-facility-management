@@ -37,6 +37,7 @@ Thành phần riêng của chức năng: section [Thành phần (booking)](https
 10. **Thanh xác nhận dính đáy** (`confirm-bar`): bên trái là "Tổng · 1 giờ" và giá (18px Bold), bên phải là nút "Xác nhận đặt sân" cao 48px giãn hết phần còn lại. Có viền trên, bóng nhẹ, `pb-[env(safe-area-inset-bottom)]`. Khi có lỗi, khối báo lỗi nằm **trong vùng dính đáy, phía trên thanh**.
 
 **Desktop (1280px)**: khung `max-w-5xl` (1024px) có `px-4`.
+> **Code khác Figma (2026-11-27, fix/admin-full-width):** khung trang nới lên `max-w-7xl` (1280px, lề `px-4 lg:px-8`) cùng các trang công khai; cột trái giãn (`minmax(0,1fr)`, ~860px ở màn ≥ 1280px), lưới giờ vẫn 8 cột (ô ~100 × 52), cột phải giữ 320px. Mobile 375px không đổi.
 - Phía trên: link quay lại, `h1` 36px, rồi một hàng gồm tên cụm, địa chỉ và giờ mở cửa.
 - Hai cột cách nhau 32px. Cột trái rộng 640px chứa các bước chọn: nhóm sân con xếp ngang, dải ngày, lưới giờ **8 cột** (ô khoảng 73 × 52), 7 nút thời lượng trên 1 hàng. Cột phải rộng 320px, `sticky top-6`, gồm thẻ "Chi phí" (breakdown, Tổng, nút "Xác nhận đặt sân" rộng hết thẻ, cao 48px) và thẻ "Thông tin liên hệ". Desktop không có thanh dính đáy.
 

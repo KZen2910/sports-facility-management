@@ -13,6 +13,12 @@
 | Chi tiết cụm sân | `/venues/[slug]` | [chi-tiet-cum-san/mobile](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=8-367) | [chi-tiet-cum-san/desktop](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=8-828) | [chi-tiet-cum-san/trang-thai](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=9-1162): tải = skeleton dải ngày + tab + lưới 4 × 6; đổi ngày = lưới cũ mờ 50% + spinner cạnh "Lịch sân"; lỗi = "Không tải được lịch sân" + "Thử lại" (`refetch`); API 404 = "Cụm sân không còn nhận đặt"; không sân con = "Cụm sân tạm thời chưa có sân nhận đặt" (ẩn lưới và bảng giá); hết giờ trống = dòng "Ngày này đã hết giờ trống, hãy chọn ngày khác" trên lưới |
 | 404 cụm sân | `/venues/[slug]` (not-found) | [chi-tiet-cum-san/404/mobile](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=9-1283) | Dùng bố cục mobile, căn giữa trong `max-w-md` | – |
 
+> **Ghi chú (2026-11-27, fix/admin-full-width) – code khác Figma về bề ngang:** frame desktop 1440 vẽ nội dung trong khung 1024px (`max-w-5xl`). Code nới khung trang công khai (header, footer, nội dung) lên **1280px** (`max-w-7xl`, lề `px-4 lg:px-8`, hằng `PUBLIC_CONTAINER_CLASS` trong `web/src/components/layout/site-width.ts`); nền hero trang chủ vẫn trải hết màn. Chỉ đổi bố cục, không đổi màu, font, component:
+> - Trang chủ: thẻ "Cụm sân nổi bật" vẫn 3 cột (rộng hơn, ~395px), thẻ môn 3 cột.
+> - `/venues`: lưới kết quả thêm cột thứ 4 từ 1280px (thẻ ~226px); 1024–1279px vẫn 3 cột; skeleton 8 thẻ từ 1280px.
+> - `/venues/[slug]`: bảng sân × giờ hiện nhiều cột giờ hơn (khung bảng rộng theo khung trang); dải 14 ngày không còn kín hàng mà canh trái; mô tả cụm sân giới hạn `max-w-prose`.
+> - Mobile 375px giữ như Figma.
+
 Thành phần dùng chung nằm trong section [Thành phần (dùng chung)](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=4-24). Dữ liệu mẫu: hôm nay là T2 09/11/2026, bây giờ 14:10.
 
 ## Bố cục
