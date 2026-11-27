@@ -5,8 +5,16 @@ import { useEffect, useRef } from "react";
 import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vnDateOf } from "@/features/browse/dates";
-import { formatDuration, formatTimeRange, formatVnd, formatWeekdayDate } from "@/lib/format";
+import {
+  formatBookingCode,
+  formatDuration,
+  formatTimeRange,
+  formatVnd,
+  formatWeekdayDate,
+} from "@/lib/format";
+import { bookingIcsEvent } from "../calendar-events";
 import type { Booking, BookingStatus } from "../types";
+import { SuccessActions } from "./success-actions";
 
 // Khối kết quả sau 201 (hoặc 409 ALREADY_BOOKED, tiêu đề "Bạn đã đặt khung giờ này rồi") – design
 // booking 4.5, Figma dat-san/thanh-cong. Dữ liệu lấy từ máy chủ. Focus chuyển vào tiêu đề.
@@ -54,7 +62,12 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
         >
           {already ? "Bạn đã đặt khung giờ này rồi" : "Đặt sân thành công"}
         </h2>
-        <p className="text-sm text-muted-foreground">Mã đơn #{booking.id}</p>
+        <p className="text-sm text-muted-foreground">
+          Mã đơn{" "}
+          <span className="font-semibold text-foreground tabular-nums">
+            {formatBookingCode(booking.id)}
+          </span>
+        </p>
       </div>
 
       {/* BUG-02: nhãn dt dùng text-foreground/75 (≈ 6:1 trên bg-muted), không dùng muted-foreground (4.34:1) */}
@@ -77,6 +90,12 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
           </dd>
         </div>
       </dl>
+
+      <SuccessActions
+        events={[bookingIcsEvent(booking)]}
+        filename={`dat-san-${formatBookingCode(booking.id).slice(1)}`}
+        address={booking.venue.address}
+      />
 
       {/* BUG-01: flex-1 chỉ ở hàng ngang; trong cột dọc flex-basis 0% ghi đè h-11 (nút còn 22px) */}
       <div className="flex w-full flex-col gap-3 lg:flex-row">

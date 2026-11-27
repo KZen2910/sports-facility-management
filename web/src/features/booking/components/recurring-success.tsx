@@ -6,7 +6,9 @@ import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vnDateOf } from "@/features/browse/dates";
 import { formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
+import { recurringIcsEvents } from "../calendar-events";
 import type { RecurringView } from "../types";
+import { SuccessActions } from "./success-actions";
 
 // Kết quả sau 201 hoặc 409 ALREADY_BOOKED (design recurring-booking 4.2, cùng kiểu khối thành công
 // của đặt một lần). Dữ liệu lấy từ máy chủ. Focus chuyển vào tiêu đề.
@@ -73,6 +75,12 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
           ))}
         </ol>
       </div>
+
+      <SuccessActions
+        events={recurringIcsEvents(recurring)}
+        filename={`dat-san-dinh-ky-${recurring.id}`}
+        address={recurring.venue.address}
+      />
 
       <div className="flex w-full flex-col gap-3 lg:flex-row">
         <Button asChild className="h-11 shrink-0 lg:flex-1">
