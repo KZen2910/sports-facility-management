@@ -247,7 +247,7 @@ export function BoardToolbar({
         venues={venues}
         assignees={assignees}
         onChange={onFiltersChange}
-        className="hidden gap-4 lg:grid lg:grid-cols-[repeat(3,15rem)] lg:items-end"
+        className="hidden gap-4 lg:grid lg:grid-cols-[repeat(3,minmax(0,15rem))] lg:items-end"
       />
 
       <ActiveFilterChips

@@ -129,7 +129,7 @@ function BookingTable({ bookings, onOpen, sort, onSort }: Omit<Props, "wide">) {
               <td className={cn(CELL, "font-medium whitespace-nowrap")}>
                 {formatVnd(b.totalPrice)}
               </td>
-              <td className={CELL}>
+              <td className={cn(CELL, "whitespace-nowrap")}>
                 <BookingStatusBadge status={b.status} />
               </td>
               <td className={cn(CELL, "text-right")}>
