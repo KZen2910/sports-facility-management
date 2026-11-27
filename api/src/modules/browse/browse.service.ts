@@ -190,14 +190,20 @@ export const tonightCounts = async (
   candidates: Candidate[],
   now: Date,
 ): Promise<Map<number, number | null>> => {
-  const dayStartUtc = vietnamDayStartUtc(vietnamDateString(now));
+  const today = vietnamDateString(now);
+  const dayStartUtc = vietnamDayStartUtc(today);
+  const dayOfWeek = dayOfWeekOfDateString(today);
   const nowMinute = Math.floor((now.getTime() - dayStartUtc.getTime()) / MINUTE_MS);
+  // Khung giá hôm nay đã nạp sẵn cùng cụm (không thêm câu truy vấn)
   const plans = candidates.map((m) => ({
     venueId: m.venue.id,
-    courtIds: m.relevant.map((c) => c.id),
+    courts: m.relevant.map((c) => ({
+      id: c.id,
+      rules: c.priceRules.filter((r) => r.dayOfWeek === dayOfWeek).map(toSlot),
+    })),
     starts: tonightStarts(m.open, m.close, nowMinute),
   }));
-  const ids = plans.filter((p) => p.starts.length > 0).flatMap((p) => p.courtIds);
+  const ids = plans.filter((p) => p.starts.length > 0).flatMap((p) => p.courts.map((c) => c.id));
   const bookingsByCourt = new Map<number, BookingSpan[]>();
   if (ids.length > 0) {
     const bookings = await prisma.booking.findMany({
@@ -219,7 +225,7 @@ export const tonightCounts = async (
     plans.map((p) => [
       p.venueId,
       countFreeCourtsTonight({
-        courtIds: p.courtIds,
+        courts: p.courts,
         starts: p.starts,
         dayStartUtc,
         bookingsByCourt,

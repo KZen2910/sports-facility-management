@@ -57,18 +57,21 @@ export const tonightStarts = (open: number, close: number, nowMinute: number): n
 };
 
 // Đếm sân còn ít nhất một khoảng trống trong `starts`. `bookingsByCourt`: đơn còn giữ chỗ.
-// null khi `starts` rỗng; 0 khi còn khung nhưng mọi sân kín.
+// `rules`: khung giá HÔM NAY của sân; khoảng chạm phần chưa có giá không tính là trống (giống lưới
+// giờ trống – ô UNAVAILABLE, và giống lúc đặt). null khi `starts` rỗng; 0 khi còn khung nhưng mọi
+// sân kín hoặc chưa có giá.
 export const countFreeCourtsTonight = (args: {
-  courtIds: number[];
+  courts: Array<{ id: number; rules: PricedSlot[] }>;
   starts: number[];
   dayStartUtc: Date;
   bookingsByCourt: Map<number, BookingSpan[]>;
 }): number | null => {
-  const { courtIds, starts, dayStartUtc, bookingsByCourt } = args;
+  const { courts, starts, dayStartUtc, bookingsByCourt } = args;
   if (starts.length === 0) return null;
-  return courtIds.filter((id) => {
+  return courts.filter(({ id, rules }) => {
     const bookings = bookingsByCourt.get(id) ?? [];
     return starts.some((s) => {
+      if (calcPriceFromRules(rules, s, s + TONIGHT_FREE_MINUTES) === null) return false;
       const start = new Date(dayStartUtc.getTime() + s * MINUTE_MS);
       const end = new Date(start.getTime() + TONIGHT_FREE_MINUTES * MINUTE_MS);
       return !bookings.some((b) => overlaps(start, end, b.startAt, b.endAt));

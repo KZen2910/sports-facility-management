@@ -178,4 +178,30 @@ describe("freeCourtsTonight", () => {
     await mkBooking(userId, cid(courts, 0), TOMORROW, "17:00", "22:00");
     expect(await read()).toBe(1);
   });
+
+  it("khoảng chưa có giá hôm nay không tính là trống (giống lưới giờ trống)", async () => {
+    const tag = `tonight${uid()}`;
+    const sport = await mkSport("Pickleball");
+    const venue = await mkVenue({ name: `QA ${tag}` });
+    // Không có khung giá nào
+    await mkCourt(venue.id, sport.id, "Sân chưa giá", []);
+    // Chỉ có giá ban ngày
+    await mkCourt(venue.id, sport.id, "Sân giá ngày", [["06:00", "17:00", 100_000]]);
+    // Có giá tối nay nhưng chỉ cho ngày khác (TODAY là Thứ 4 = 3)
+    await mkCourt(venue.id, sport.id, "Sân giá T5", [["17:00", "22:00", 100_000]], { days: [4] });
+    // Giá tối chỉ 30 phút → không đủ khoảng 60 phút
+    await mkCourt(venue.id, sport.id, "Sân giá 30 phút", [["20:00", "20:30", 100_000]]);
+    const read = async () => {
+      const res = await get("/api/venues", { q: tag });
+      expect(res.status).toBe(200);
+      return (res.body.data as Array<{ freeCourtsTonight: number | null }>)[0]?.freeCourtsTonight;
+    };
+    expect(await read()).toBe(0);
+    // Giá đủ 60 phút liền (hai khung nối nhau) → được tính
+    await mkCourt(venue.id, sport.id, "Sân giá 20–21", [
+      ["20:00", "20:30", 100_000],
+      ["20:30", "21:00", 150_000],
+    ]);
+    expect(await read()).toBe(1);
+  });
 });
