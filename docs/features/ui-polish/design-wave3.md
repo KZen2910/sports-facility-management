@@ -40,4 +40,11 @@ Ràng buộc chung: 4 trạng thái giữ nguyên; tiền / ngày / giờ qua `w
 
 ## 4. Lệch so với Figma đã duyệt
 
-Ghi khi làm xong.
+Đã làm xong phần giao diện (2026-11-28). Figma không vẽ lại ở đợt này, nên các điểm dưới đây là chỗ làm khác bản Figma cũ hoặc chỗ design chưa nói rõ:
+
+- **Thanh tiến trình** (mới, không có trên Figma): nằm giữa đầu trang và form. Bước 2 "Xác nhận" thành bước hiện tại ngay khi khách chọn xong giờ bắt đầu (form chỉ có một màn hình, không có màn "xác nhận" riêng); bước 1 đã qua có dấu tích. Trang thành công ở bước 3.
+- **Thanh dính đáy**: giữ `sticky bottom-0` như cũ (không đổi sang `fixed`) nên tự nó không che nội dung cuối trang, không cần thêm đệm. Dòng tóm tắt thêm phía trên "Tổng", cắt bằng dấu "…" khi quá dài; chưa chọn giờ thì ghi "Chưa chọn giờ bắt đầu" để chiều cao thanh không nhảy. Đặt định kỳ: "Sân 1 · từ T3 01/12 · 18:00–19:30". Ví dụ "T3 02/12" trong bảng mục 2 chỉ là minh hoạ: 02/12/2026 là thứ Tư.
+- **Mã đơn**: dạng `#000123` chỉ ở trang đặt thành công và tên file / UID của .ics; "Đơn của tôi" và hộp thoại huỷ vẫn ghi `#123` (chưa đồng bộ, chờ chủ dự án quyết định). Chuỗi định kỳ vẫn ghi "Chuỗi #12" và "#301" từng buổi như cũ.
+- **.ics của chuỗi định kỳ**: chọn nhiều `VEVENT` (mỗi buổi chưa huỷ một sự kiện, UID theo mã buổi) thay vì `RRULE`, vì từng buổi có thể bị huỷ lẻ và API đã trả sẵn danh sách buổi.
+- **Gợi ý giờ**: khối "Giờ trống gần nhất" nằm trong cột chính, ngay dưới phần "Giờ bắt đầu" (cả mobile lẫn desktop), không nằm trong khối báo lỗi, để không làm thanh dính đáy cao thêm; tự cuộn tới khối khi có gợi ý. Thứ tự đúng như design: cùng sân (gần giờ đã chọn nhất) trước, rồi sân khác cùng môn đúng giờ, rồi sân khác giờ gần nhất. Hệ quả: nếu cùng sân còn đủ 3 giờ trống thì không thấy sân khác. Không có gợi ý: câu cũ kèm link "Xem lịch sân →" (trang cụm sân đúng ngày).
+- **Số sân trống tối nay**: dòng nằm giữa chip môn và dòng giá. Màu chữ `--primary` (axe 0 lỗi tương phản ở 375 / 1024 / 1440px).
