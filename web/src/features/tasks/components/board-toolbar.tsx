@@ -2,7 +2,8 @@
 
 import { PageHeader } from "@/components/layout/page-header";
 import { useState } from "react";
-import { Plus, RefreshCw, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
+import { Plus, RefreshCw, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { ActiveFilterChips, type FilterChip } from "@/components/filters/active-filter-chips";
 import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,7 +75,7 @@ const dueOptions: SelectOption[] = [
 ];
 
 function chipLabels({ filters, venues, assignees }: FilterProps) {
-  const chips: Array<{ key: keyof BoardFilters; label: string }> = [];
+  const chips: FilterChip[] = [];
   if (filters.venueId !== undefined) {
     const name =
       filters.venueId === "none"
@@ -225,38 +226,12 @@ export function BoardToolbar({
         className="hidden gap-4 lg:grid lg:grid-cols-[repeat(3,15rem)] lg:items-end"
       />
 
-      {chips.length > 0 && (
-        <div
-          role="group"
-          className="flex flex-wrap items-center gap-2"
-          aria-label="Bộ lọc đang áp dụng"
-        >
-          {chips.map((chip) => (
-            <span
-              key={chip.key}
-              className="inline-flex h-9 items-center gap-0.5 rounded-full border bg-background pr-1 pl-3 text-sm font-medium"
-            >
-              {chip.label}
-              <button
-                type="button"
-                className="flex size-8 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                aria-label={`Bỏ lọc ${chip.label}`}
-                onClick={() => onFiltersChange(withFilter(filters, chip.key, ALL))}
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </button>
-            </span>
-          ))}
-          <Button
-            type="button"
-            variant="ghost"
-            className={TOUCH_TARGET}
-            onClick={() => onFiltersChange({})}
-          >
-            Xoá lọc
-          </Button>
-        </div>
-      )}
+      <ActiveFilterChips
+        chips={chips}
+        clearLabel="Xoá lọc"
+        onRemove={(key) => onFiltersChange(withFilter(filters, key as keyof BoardFilters, ALL))}
+        onClearAll={() => onFiltersChange({})}
+      />
 
       {openTotal !== null && openTotal >= LIMIT_WARNING_FROM && (
         <div
