@@ -74,9 +74,11 @@ export async function FeaturedVenues() {
   return (
     <Section showAll>
       <ul className={VENUE_GRID}>
-        {venues.map((venue) => (
+        {venues.map((venue, i) => (
           <li key={venue.id}>
-            <VenueCard venue={venue} />
+            {/* Lighthouse Mobile (ui-polish 1b): ảnh thẻ đầu tiên lộ ở mép dưới màn hình đầu và là
+                LCP (h1 hero không còn là phần tử lớn nhất) → tải ngay, ưu tiên cao. */}
+            <VenueCard venue={venue} priority={i === 0} />
           </li>
         ))}
       </ul>
