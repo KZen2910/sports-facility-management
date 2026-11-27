@@ -63,10 +63,14 @@ describe("TC-136 biểu đồ lấp đầy", () => {
       const rate = Number.parseFloat(bar.style.getPropertyValue("--rate"));
       expect(rate).toBeGreaterThanOrEqual(0);
       expect(rate).toBeLessThanOrEqual(100);
-      expect(bar.className).toMatch(/bg-chart-(1|4)\b/);
+      expect(bar.className).toMatch(/bg-chart-1\b/);
+      expect(bar.className).not.toContain("bg-chart-4");
       expect(bar.getAttribute("style")).not.toMatch(/#|rgb/);
     }
-    expect(within(itemFor("09:00")).getByTestId("occupancy-bar").className).toContain("bg-chart-4");
+    // Khung vắng nhạt hơn khung thường (không dùng cam, đợt 2 ui-polish)
+    expect(within(itemFor("09:00")).getByTestId("occupancy-bar").className).toContain(
+      "bg-chart-1/35",
+    );
     // Khung 19:00 (100%) là cao điểm: đậm; khung thường nhạt hơn
     expect(within(itemFor("19:00")).getByTestId("occupancy-bar").className).toMatch(
       /bg-chart-1(\s|$)/,
@@ -150,8 +154,11 @@ describe("TC-138 một DOM hai hướng", () => {
     const bar = within(itemFor("18:00")).getByTestId("occupancy-bar");
     expect(bar.className).toContain("w-(--rate)");
     expect(bar.className).toContain("lg:h-(--rate)");
+    // "Vắng" chỉ cho trình đọc màn hình; dưới 1024px hiện vòng rỗng (hình, không chỉ màu)
     const vang = within(itemFor("09:00")).getByText("Vắng", { exact: false });
-    expect(vang.className).toContain("lg:sr-only");
+    expect(vang.className).toContain("sr-only");
+    expect(within(itemFor("09:00")).getByTestId("low-mark").className).toContain("lg:hidden");
+    expect(within(itemFor("18:00")).queryByTestId("low-mark")).toBeNull();
   });
 
   it('nhãn giờ cột dọc không bao giờ mở lại ":00" theo khổ màn hình (chống chồng nhãn ở 1920px)', () => {

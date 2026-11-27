@@ -73,3 +73,5 @@ Frontend làm xong 2026-11-28 (không vẽ lại Figma). Chỗ lệch:
 - **Footer (9):** `HideInAdmin` ẩn footer ở `/admin/*`; ba link chính sách nằm cuối menu trái và cuối ngăn kéo. `/staff`, `/account` vẫn có footer.
 - **Số tiền (10):** từ 1024px tới dưới 1280px cỡ số tiền 32px (thay 44px) vì thẻ hẹp 229px làm "167.465.000 ₫" tràn (cuộn ngang 3px); từ 1280px giữ 44px.
 - **Skeleton:** thẻ doanh thu thêm dải sparkline và dòng chú thích; biểu đồ có cùng đệm / chú thích / nút để giảm CLS.
+- **Khung "Vắng" (3, chủ dự án duyệt 2026-11-28):** bỏ màu cam (`chart-4`) ở cột và nhãn %: cột vắng là `chart-1` 35% (nhạt hơn cột thường 60%), nhãn % màu chữ phụ như khung thường. Dưới 1024px bỏ chữ "Vắng" hiện trên từng hàng, thay bằng vòng rỗng nhỏ cạnh % (hình, không chỉ màu); chữ "Vắng" vẫn đọc cho trình đọc màn hình và vẫn có trong bảng "Xem dạng bảng". Chú giải "Vắng (dưới 30%)" dùng cùng ký hiệu. Lý do: sân vắng phần lớn giờ nên biểu đồ gần như toàn cam, mắt không dồn vào giờ cao điểm; màu Cờ góc chỉ dùng cho điểm nhấn nhỏ (design-direction.md).
+- **"Xem tất cả" ở "Sắp diễn ra hôm nay":** thẳng hàng với tiêu đề thẻ (`-my-2.5`, vùng bấm vẫn 44px).

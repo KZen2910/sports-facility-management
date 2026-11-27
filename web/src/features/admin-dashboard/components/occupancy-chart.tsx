@@ -26,7 +26,8 @@ import { OccupancyTable } from "./occupancy-table";
 // MỘT DOM cho cả hai hướng: dưới 1024px mỗi khung là một hàng thanh ngang (giờ · thanh width = % · chữ
 // %), từ 1024px `<ul>` thành hàng cột dọc (chữ % trên, cột height = %, giờ dưới) – chỉ đổi bằng class
 // `lg:`, không đo window nên không lệch hydrate. Mỗi khung có CHỮ thật "18:00" và "75%"; thanh màu
-// aria-hidden; khung vắng (< 30% đã làm tròn) thêm chữ "Vắng" và màu --chart-4; "Đóng cửa" không vẽ
+// aria-hidden; khung vắng (< 30% đã làm tròn): cột nhạt hơn, dưới 1024px thêm vòng rỗng cạnh %, chữ
+// "Vắng" chỉ cho trình đọc màn hình; "Đóng cửa" không vẽ
 // thanh. Từ 1024px thêm: đường kẻ mờ 25 / 50 / 75 / 100%, cột cao nhất đậm + nhãn "Cao điểm" (các cột
 // khác nhạt hơn), tooltip khi rê chuột HOẶC focus bàn phím (mỗi khung là một điểm Tab), vạch "Bây
 // giờ" theo giờ VN khi khoảng gồm hôm nay. Dưới 1024px dòng của khung đang diễn ra có chấm cờ góc.
@@ -182,7 +183,10 @@ function OccupancyBody({
             </p>
           )}
           <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <span className="size-3 rounded-xs bg-chart-4" aria-hidden="true" />
+            <span
+              className="size-2 rounded-full border border-muted-foreground lg:size-3 lg:rounded-xs lg:border-0 lg:bg-chart-1/35"
+              aria-hidden="true"
+            />
             Vắng (dưới 30%)
           </p>
           {marker && (
@@ -288,7 +292,8 @@ function OccupancyBar({
             style={style}
             className={cn(
               "bar-grow-x lg:bar-grow-y block h-full w-(--rate) rounded-sm lg:h-(--rate) lg:w-full",
-              low ? "bg-chart-4" : peak ? "bg-chart-1" : "bg-chart-1/60",
+              // Chỉ cột cao điểm đậm; khung vắng nhạt hơn khung thường (đợt 2: bỏ cam để mắt dồn vào cao điểm)
+              peak ? "bg-chart-1" : low ? "bg-chart-1/35" : "bg-chart-1/60",
             )}
           />
         </span>
@@ -296,11 +301,7 @@ function OccupancyBar({
       <span
         className={cn(
           "relative w-24 shrink-0 text-right text-xs tabular-nums lg:order-1 lg:w-auto lg:text-center lg:text-[11px] lg:tracking-tight",
-          low
-            ? "font-medium text-chart-4-foreground"
-            : peak
-              ? "font-semibold text-foreground"
-              : "font-medium text-muted-foreground",
+          peak ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
           closed && "lg:hidden",
         )}
       >
@@ -317,7 +318,17 @@ function OccupancyBar({
           </>
         )}
         <span aria-hidden={closed || undefined}>{rateText(hour)}</span>
-        {low && <span className="lg:sr-only"> Vắng</span>}
+        {low && (
+          <>
+            {/* Dấu vắng: vòng rỗng (hình, không chỉ màu) + chữ cho trình đọc màn hình */}
+            <span
+              aria-hidden="true"
+              data-testid="low-mark"
+              className="ml-1 inline-block size-1.5 rounded-full border border-muted-foreground align-middle lg:hidden"
+            />
+            <span className="sr-only"> Vắng</span>
+          </>
+        )}
       </span>
       <span
         id={tooltipId}

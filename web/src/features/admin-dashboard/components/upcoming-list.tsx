@@ -99,7 +99,8 @@ export function UpcomingList({ today, venueId, loading, error, onRetry }: Props)
           <Link
             href={upcomingAllHref(today.date, venueId)}
             className={cn(
-              "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-muted",
+              // -my-2.5: vùng bấm vẫn 44px nhưng chữ thẳng hàng với tiêu đề 24px của thẻ
+              "-my-2.5 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-muted",
               FOCUS,
             )}
           >
