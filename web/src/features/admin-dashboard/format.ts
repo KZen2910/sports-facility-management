@@ -1,3 +1,4 @@
+import { vnMinuteOfDay, vnToday } from "@/features/browse/dates";
 import {
   formatDateRangeString,
   formatDateString,
@@ -98,4 +99,47 @@ export function lastUpdatedText(serverTimes: readonly (string | undefined)[]): s
     if (latest === null || time > latest) latest = time;
   }
   return latest === null ? null : `Cập nhật lúc ${formatTime(latest)}`;
+}
+
+/** Khung cao nhất (cột "Cao điểm"): chỉ số của khung có % lớn nhất và > 0; trùng thì lấy khung đầu. */
+export function peakHourIndex(hours: readonly Pick<OccupancyHour, "rate">[]): number | null {
+  let best: number | null = null;
+  hours.forEach((hour, i) => {
+    if (hour.rate === null || hour.rate <= 0) return;
+    if (best === null || hour.rate > (hours[best].rate ?? 0)) best = i;
+  });
+  return best;
+}
+
+/** Chữ tooltip của một khung: "18:00 · 84% · 352/420 phút"; "Đóng cửa" thì "05:00 · Đóng cửa". */
+export function hourTooltipText(
+  hour: Pick<OccupancyHour, "label" | "rate" | "bookedMinutes" | "capacityMinutes">,
+): string {
+  if (hour.rate === null) return `${hour.label} · Đóng cửa`;
+  const booked = formatInteger(hour.bookedMinutes);
+  const capacity = formatInteger(hour.capacityMinutes);
+  return `${hour.label} · ${formatInteger(hour.rate)}% · ${booked}/${capacity} phút`;
+}
+
+export type NowMarker = {
+  /** Chỉ số khung giờ đang diễn ra. */
+  index: number;
+  /** Vị trí tính theo khung: 3,5 = giữa khung thứ tư (đếm từ 0). */
+  position: number;
+};
+
+/**
+ * Vạch "Bây giờ" (wave2 điểm 8): chỉ khi khoảng biểu đồ kết thúc ở hôm nay (giờ VN) và giờ hiện tại
+ * rơi vào một khung có trong biểu đồ. `now` do người gọi đưa vào (không đọc đồng hồ ở đây).
+ */
+export function nowMarker(
+  hours: readonly Pick<OccupancyHour, "hour">[],
+  to: string,
+  now: Date,
+): NowMarker | null {
+  if (to !== vnToday(now)) return null;
+  const minute = vnMinuteOfDay(now);
+  const index = hours.findIndex((h) => minute >= h.hour * 60 && minute < (h.hour + 1) * 60);
+  if (index === -1) return null;
+  return { index, position: index + (minute - hours[index].hour * 60) / 60 };
 }

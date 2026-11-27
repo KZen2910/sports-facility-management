@@ -16,12 +16,10 @@ afterEach(cleanup);
 type Props = Parameters<typeof OccupancyChart>[0];
 const props = (overrides: Partial<Props> = {}): Props => ({
   occupancy: occupancyData(),
-  range: 7,
   loading: false,
   error: false,
   stale: false,
   onRetry: vi.fn(),
-  onRangeChange: vi.fn(),
   ...overrides,
 });
 
@@ -41,7 +39,7 @@ describe("TC-136 biểu đồ lấp đầy", () => {
       "Tỷ lệ lấp đầy theo khung giờ, 7 ngày gần nhất (20/11 – 26/11)",
     );
     expect(chartItems()).toHaveLength(16);
-    expect(itemFor("18:00").textContent).toBe("18:0075%");
+    expect(itemFor("18:00").textContent).toBe("18:0075%18:00 · 75% · 630/840 phút");
   });
 
   it("Vắng theo % đã làm tròn: 29% có, 30% không, 0% có, Đóng cửa không", () => {
@@ -52,6 +50,7 @@ describe("TC-136 biểu đồ lấp đầy", () => {
     const closed = itemFor("12:00");
     expect(closed.textContent).toContain("Đóng cửa");
     expect(closed.textContent).not.toContain("Vắng");
+    expect(closed.textContent).toContain("12:00 · Đóng cửa");
     expect(within(closed).queryByTestId("occupancy-bar")).toBeNull();
   });
 
@@ -68,7 +67,13 @@ describe("TC-136 biểu đồ lấp đầy", () => {
       expect(bar.getAttribute("style")).not.toMatch(/#|rgb/);
     }
     expect(within(itemFor("09:00")).getByTestId("occupancy-bar").className).toContain("bg-chart-4");
-    expect(within(itemFor("18:00")).getByTestId("occupancy-bar").className).toContain("bg-chart-1");
+    // Khung 19:00 (100%) là cao điểm: đậm; khung thường nhạt hơn
+    expect(within(itemFor("19:00")).getByTestId("occupancy-bar").className).toMatch(
+      /bg-chart-1(\s|$)/,
+    );
+    expect(within(itemFor("18:00")).getByTestId("occupancy-bar").className).toContain(
+      "bg-chart-1/60",
+    );
   });
 
   it("kẹp dữ liệu lỗi > 100%", () => {
@@ -222,11 +227,12 @@ describe("TC-139 rỗng / không sân / tải / lỗi", () => {
     expect(screen.queryByTestId("occupancy-chart")).toBeNull();
   });
 
-  it("đang tải: 16 thanh skeleton; tiêu đề và ô Khoảng vẫn hiện", () => {
+  it("đang tải: 16 thanh skeleton; tiêu đề vẫn hiện", () => {
     render(<OccupancyChart {...props({ occupancy: undefined, loading: true })} />);
     expect(screen.getByTestId("occupancy-skeleton").children).toHaveLength(16);
     expect(screen.getByRole("heading", { name: "Tỷ lệ lấp đầy" })).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "Khoảng" })).toBeTruthy();
+    // Ô Khoảng đã chuyển lên đầu trang (wave2 điểm 2)
+    expect(screen.queryByRole("combobox", { name: "Khoảng" })).toBeNull();
   });
 
   it("lỗi: câu riêng + Thử lại", () => {
@@ -235,5 +241,82 @@ describe("TC-139 rỗng / không sân / tải / lỗi", () => {
     expect(screen.getByRole("alert").textContent).toContain("Không tải được tỷ lệ lấp đầy");
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("wave2 điểm 3, 8, 10: dễ đọc, tooltip bàn phím, vạch Bây giờ", () => {
+  it("đường kẻ mờ 25 / 50 / 75 / 100% (aria-hidden)", () => {
+    render(<OccupancyChart {...props()} />);
+    const grid = screen.getByTestId("occupancy-grid");
+    expect(grid.getAttribute("aria-hidden")).toBe("true");
+    expect(grid.textContent).toBe("100%75%50%25%");
+  });
+
+  it("cột cao nhất có nhãn Cao điểm; chỉ một khung", () => {
+    render(<OccupancyChart {...props()} />);
+    const peaks = chartItems().filter((li) => li.hasAttribute("data-peak"));
+    expect(peaks).toHaveLength(1);
+    expect(peaks[0].textContent).toContain("19:00");
+    expect(peaks[0].textContent).toContain("Cao điểm");
+    expect(screen.getByText("Cao điểm", { selector: "p" })).toBeTruthy();
+    // % khác nhạt đi, % cao điểm đậm
+    expect(within(peaks[0]).getByText("100%").parentElement?.className).toContain("font-semibold");
+    expect(within(itemFor("18:00")).getByText("75%").parentElement?.className).toContain(
+      "text-muted-foreground",
+    );
+  });
+
+  it("mỗi khung là một điểm Tab và có tooltip mô tả (rê chuột hoặc focus)", () => {
+    render(<OccupancyChart {...props()} />);
+    const item = itemFor("18:00");
+    expect(item.getAttribute("tabindex")).toBe("0");
+    const tooltip = within(item).getByRole("tooltip");
+    expect(item.getAttribute("aria-describedby")).toBe(tooltip.id);
+    expect(tooltip.textContent).toBe("18:00 · 75% · 630/840 phút");
+    // Hiện bằng cả hover và focus-visible, không chỉ hover
+    expect(tooltip.className).toContain("lg:group-hover:block");
+    expect(tooltip.className).toContain("lg:group-focus-visible:block");
+    expect(item.className).toContain("group");
+    item.focus();
+    expect(document.activeElement).toBe(item);
+  });
+
+  it("vạch Bây giờ chỉ khi khoảng kết thúc hôm nay và giờ hiện tại có trong biểu đồ", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      // 18:30 VN ngày 26/11/2026 = 11:30Z
+      vi.setSystemTime(new Date("2026-11-26T11:30:00.000Z"));
+      render(<OccupancyChart {...props()} />);
+      expect(screen.getByTestId("now-line").textContent).toBe("Bây giờ");
+      expect(itemFor("18:00").textContent).toContain("Bây giờ");
+      expect(itemFor("17:00").textContent).not.toContain("Bây giờ");
+      cleanup();
+      // Khoảng kết thúc 26/11 nhưng hôm nay là 27/11 → không có vạch
+      vi.setSystemTime(new Date("2026-11-27T11:30:00.000Z"));
+      render(<OccupancyChart {...props()} />);
+      expect(screen.queryByTestId("now-line")).toBeNull();
+      cleanup();
+      // Ngoài giờ có trong biểu đồ (03:00 VN, biểu đồ từ 06:00) → không có vạch
+      vi.setSystemTime(new Date("2026-11-25T20:00:00.000Z"));
+      render(<OccupancyChart {...props()} />);
+      expect(screen.queryByTestId("now-line")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cột mọc lên bằng CSS (tắt khi giảm chuyển động trong globals.css), không dùng JS", () => {
+    render(<OccupancyChart {...props()} />);
+    const bar = within(itemFor("18:00")).getByTestId("occupancy-bar");
+    expect(bar.className).toContain("bar-grow-x");
+    expect(bar.className).toContain("lg:bar-grow-y");
+    const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+    for (const axis of ["x", "y"]) {
+      expect(css).toMatch(
+        new RegExp(
+          `@utility bar-grow-${axis} \\{\\s*@media \\(prefers-reduced-motion: no-preference\\)`,
+        ),
+      );
+    }
   });
 });

@@ -221,6 +221,37 @@
 }
 
 /*
+ * Cột biểu đồ lấp đầy "mọc lên" một lần khi tải (trang Tổng quan, design-direction mục 6, wave2 điểm 10).
+ * Chỉ dùng transform (scale) nên không đổi bố cục, không gây CLS. Giữ nguyên bố cục khi người dùng
+ * bật giảm chuyển động (không có animation). Trễ theo thứ tự cột qua biến --i.
+ */
+@keyframes bar-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes bar-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@utility bar-grow-x {
+  @media (prefers-reduced-motion: no-preference) {
+    transform-origin: left center;
+    animation: bar-grow-x 600ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--i, 0) * 20ms) both;
+  }
+}
+
+@utility bar-grow-y {
+  @media (prefers-reduced-motion: no-preference) {
+    transform-origin: center bottom;
+    animation: bar-grow-y 600ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--i, 0) * 20ms) both;
+  }
+}
+
+/*
  * Chuyển động duy nhất của trang chủ (design-direction mục 6): nét vạch sân "vẽ" ra trong 600ms
  * (các hình có pathLength=1), rồi ô tìm hiện lên. Không chạy khi người dùng bật giảm chuyển động.
  */

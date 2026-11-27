@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   barPercent,
   compareText,
+  hourTooltipText,
   isLowRate,
   lastUpdatedText,
+  nowMarker,
   occupancyCaption,
+  peakHourIndex,
   periodCaption,
   rateText,
 } from "./format";
@@ -85,5 +88,49 @@ describe("TC-133 Cập nhật lúc", () => {
 
   it("chưa có khối nào → null", () => {
     expect(lastUpdatedText([undefined, "x"])).toBeNull();
+  });
+});
+
+describe("wave2: peakHourIndex, hourTooltipText, nowMarker", () => {
+  it("peakHourIndex: khung % cao nhất, trùng lấy khung đầu, bỏ qua 0% / Đóng cửa", () => {
+    expect(peakHourIndex([{ rate: 10 }, { rate: 84 }, { rate: 84 }, { rate: null }])).toBe(1);
+    expect(peakHourIndex([{ rate: 0 }, { rate: null }])).toBeNull();
+    expect(peakHourIndex([])).toBeNull();
+  });
+
+  it("hourTooltipText: giờ · % · đã đặt/sức chứa phút; Đóng cửa", () => {
+    expect(
+      hourTooltipText({ label: "18:00", rate: 84, bookedMinutes: 352, capacityMinutes: 420 }),
+    ).toBe("18:00 · 84% · 352/420 phút");
+    expect(
+      hourTooltipText({ label: "05:00", rate: null, bookedMinutes: 0, capacityMinutes: 0 }),
+    ).toBe("05:00 · Đóng cửa");
+    expect(
+      hourTooltipText({ label: "19:00", rate: 100, bookedMinutes: 1260, capacityMinutes: 1260 }),
+    ).toBe("19:00 · 100% · 1.260/1.260 phút");
+  });
+
+  const hours = [6, 7, 8, 9].map((hour) => ({ hour }));
+
+  it("nowMarker: vị trí trong khung theo giờ VN; 07:30 VN = giữa khung thứ hai", () => {
+    // 07:30 VN 26/11 = 00:30Z
+    expect(nowMarker(hours, "2026-11-26", new Date("2026-11-26T00:30:00.000Z"))).toEqual({
+      index: 1,
+      position: 1.5,
+    });
+  });
+
+  it("nowMarker: khoảng không kết thúc hôm nay hoặc ngoài các khung → null", () => {
+    expect(nowMarker(hours, "2026-11-25", new Date("2026-11-26T00:30:00.000Z"))).toBeNull();
+    // 05:59 VN và 10:00 VN: ngoài 06:00 – 10:00
+    expect(nowMarker(hours, "2026-11-26", new Date("2026-11-25T22:59:00.000Z"))).toBeNull();
+    expect(nowMarker(hours, "2026-11-26", new Date("2026-11-26T03:00:00.000Z"))).toBeNull();
+  });
+
+  it("nowMarker: ngày VN khác ngày UTC (00:10 VN 27/11 = 17:10Z 26/11)", () => {
+    expect(nowMarker([{ hour: 0 }], "2026-11-27", new Date("2026-11-26T17:10:00.000Z"))).toEqual({
+      index: 0,
+      position: 10 / 60,
+    });
   });
 });
