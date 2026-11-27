@@ -16,6 +16,7 @@ import { REGISTER_ERROR_MESSAGES, toFormError } from "../errors";
 import { useRegister } from "../hooks";
 import { authLink } from "./auth-link";
 import { FormAlert } from "@/components/form/form-alert";
+import { PasswordField } from "@/components/form/password-field";
 import { TextField } from "@/components/form/text-field";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -88,19 +89,18 @@ export function RegisterForm({ next }: { next: string | null }) {
           error={errors.email}
           registration={form.register("email")}
         />
-        <TextField
+        <PasswordField
           id="register-password"
           label="Mật khẩu"
-          type="password"
           autoComplete="new-password"
+          strengthOf={form.watch("password") ?? ""}
           description="Ít nhất 8 ký tự, gồm cả chữ và số."
           error={errors.password}
           registration={form.register("password")}
         />
-        <TextField
+        <PasswordField
           id="register-confirmPassword"
           label="Nhập lại mật khẩu"
-          type="password"
           autoComplete="new-password"
           error={errors.confirmPassword}
           registration={form.register("confirmPassword")}

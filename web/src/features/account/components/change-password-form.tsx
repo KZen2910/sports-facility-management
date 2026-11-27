@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { FormAlert } from "@/components/form/form-alert";
-import { TextField } from "@/components/form/text-field";
+import { PasswordField } from "@/components/form/password-field";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -97,27 +97,25 @@ export function ChangePasswordForm() {
           <FormAlert message={banner.message} />
         ))}
       <FieldGroup className="gap-5">
-        <TextField
+        <PasswordField
           id="password-current"
           label="Mật khẩu hiện tại"
-          type="password"
           autoComplete="current-password"
           error={errors.currentPassword}
           registration={form.register("currentPassword")}
         />
-        <TextField
+        <PasswordField
           id="password-new"
           label="Mật khẩu mới"
-          type="password"
           autoComplete="new-password"
+          strengthOf={form.watch("newPassword") ?? ""}
           description="Ít nhất 8 ký tự, gồm cả chữ và số; khác mật khẩu hiện tại."
           error={errors.newPassword}
           registration={form.register("newPassword")}
         />
-        <TextField
+        <PasswordField
           id="password-confirm"
           label="Nhập lại mật khẩu mới"
-          type="password"
           autoComplete="new-password"
           error={errors.confirmPassword}
           registration={form.register("confirmPassword")}

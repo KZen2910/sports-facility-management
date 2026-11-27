@@ -19,7 +19,8 @@ const relative = (file: string) => path.relative(srcDir, file).replaceAll("\\", 
 const formTags = (source: string) => source.match(/<form\b[^>]*>/g) ?? [];
 
 const passwordForms = tsxFiles.filter(
-  (file) => formTags(read(file)).length > 0 && /type="password"/.test(read(file)),
+  // PasswordField (components/form) là ô mật khẩu dùng type="password" bên trong
+  (file) => formTags(read(file)).length > 0 && /type="password"|<PasswordField\b/.test(read(file)),
 );
 
 describe("Form có ô mật khẩu gửi bằng POST", () => {

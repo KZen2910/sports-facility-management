@@ -15,6 +15,7 @@ import { LOGIN_ERROR_MESSAGES, toFormError } from "../errors";
 import { useLogin } from "../hooks";
 import { FormAlert } from "@/components/form/form-alert";
 import { authLink } from "./auth-link";
+import { PasswordField } from "@/components/form/password-field";
 import { TextField } from "@/components/form/text-field";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -74,10 +75,9 @@ export function LoginForm({ next }: { next: string | null }) {
           error={errors.email}
           registration={form.register("email")}
         />
-        <TextField
+        <PasswordField
           id="login-password"
           label="Mật khẩu"
-          type="password"
           autoComplete="current-password"
           error={errors.password}
           registration={form.register("password")}
