@@ -1,8 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Clock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatOpeningHours, formatPricePerHour } from "@/lib/format";
+import { venueImage, venueImageSrc } from "@/lib/venue-images";
 import { sportImage } from "../sport-image";
 import { SportIllustration } from "./sport-illustration";
 import type { PublicVenueCard } from "../types";
@@ -15,25 +17,62 @@ type VenueCardProps = {
   venue: PublicVenueCard;
   /** Ngày đang lọc ở /venues: link mang `?date=` để trang chi tiết mở đúng ngày (AC-02.4). */
   date?: string;
+  /** Lưới chứa thẻ, để chọn `sizes` của ảnh đúng bề ngang cột. */
+  layout?: VenueCardLayout;
+  /** Ảnh tải ngay, ưu tiên cao: chỉ thẻ đầu tiên khi ảnh của nó là LCP. */
+  priority?: boolean;
 };
 
 /**
- * Vùng ảnh 16:10. Đợt 1 luôn vẽ minh hoạ SVG theo môn đầu tiên; bước sau, khi API trả `coverImage`
- * (key ảnh trong public/venues), vùng này đổi sang next/image và giữ minh hoạ làm ảnh dự phòng.
+ * `sizes` của ảnh thẻ theo lưới cột (khung công khai tối đa 1280px, lề 16px / 32px từ 1024px):
+ * - VENUE_GRID (trang chủ): 1 cột → 2 cột ≥ 640px → 3 cột ≥ 1024px (thẻ ~395px ở khung 1280px).
+ * - VENUE_RESULTS_GRID (/venues, cạnh cột lọc 240px + khoảng 24px): 3 cột ≥ 1024px → 4 cột ≥ 1280px
+ *   (thẻ ~226px).
+ */
+export const VENUE_CARD_SIZES = {
+  home: "(min-width: 1280px) 395px, (min-width: 1024px) calc((100vw - 96px) / 3), (min-width: 640px) calc((100vw - 48px) / 2), calc(100vw - 32px)",
+  results:
+    "(min-width: 1280px) 226px, (min-width: 1024px) calc((100vw - 360px) / 3), (min-width: 640px) calc((100vw - 48px) / 2), calc(100vw - 32px)",
+} as const;
+
+export type VenueCardLayout = keyof typeof VENUE_CARD_SIZES;
+
+/**
+ * Vùng ảnh 16:10: ảnh bìa thật (next/image, public/venues) khi có `coverImage` trong thư viện; không
+ * có (null, key lạ) → minh hoạ SVG theo môn đầu tiên. Ảnh lazy, trừ thẻ được đánh dấu `priority`
+ * (thẻ đầu tiên khi nó là LCP).
  */
 export function VenueCardMedia({
   sportName,
   coverImage,
+  sizes = VENUE_CARD_SIZES.home,
+  priority = false,
 }: {
   sportName: string | undefined;
-  coverImage?: string | null;
+  coverImage: string | null;
+  sizes?: string;
+  priority?: boolean;
 }) {
+  const cover = venueImage(coverImage);
+  if (cover) {
+    return (
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted" data-cover="photo">
+        <Image
+          src={venueImageSrc(cover.key)}
+          alt={cover.alt}
+          fill
+          sizes={sizes}
+          preload={priority}
+          fetchPriority={priority ? "high" : undefined}
+          loading={priority ? "eager" : "lazy"}
+          className="object-cover"
+        />
+      </div>
+    );
+  }
   const image = sportImage(sportName);
   return (
-    <div
-      className="aspect-[16/10] w-full overflow-hidden bg-muted"
-      data-cover={coverImage ? "pending" : "illustration"}
-    >
+    <div className="aspect-[16/10] w-full overflow-hidden bg-muted" data-cover="illustration">
       <SportIllustration
         imageKey={image.key}
         label={image.alt}
@@ -44,11 +83,16 @@ export function VenueCardMedia({
   );
 }
 
-export function VenueCard({ venue, date }: VenueCardProps) {
+export function VenueCard({ venue, date, layout = "home", priority = false }: VenueCardProps) {
   const href = date ? `/venues/${venue.slug}?date=${date}` : `/venues/${venue.slug}`;
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-md">
-      <VenueCardMedia sportName={venue.sports[0]?.name} coverImage={venue.coverImage} />
+      <VenueCardMedia
+        sportName={venue.sports[0]?.name}
+        coverImage={venue.coverImage}
+        sizes={VENUE_CARD_SIZES[layout]}
+        priority={priority}
+      />
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h3 className="font-heading text-[1.375rem] leading-7 font-semibold">
           {/* Lớp phủ after: cả thẻ bấm được nhưng chỉ có một link trong cây truy cập */}

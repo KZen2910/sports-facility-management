@@ -1,0 +1,68 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { venueImageAlt } from "@/lib/venue-images";
+import type { PublicVenueCard } from "../types";
+import { VENUE_CARD_SIZES, VenueCard } from "./venue-card";
+
+// Thẻ cụm sân (ui-polish 1b): có ảnh bìa → next/image (fill, sizes theo lưới, lazy trừ thẻ ưu tiên);
+// không có ảnh bìa / key lạ → minh hoạ SVG theo môn.
+
+const venue: PublicVenueCard = {
+  id: 1,
+  slug: "san-bong-hoa-binh",
+  name: "Sân bóng Hoà Bình",
+  address: "12 Đường Mẫu, Quận 3",
+  openTime: "06:00",
+  closeTime: "23:00",
+  sports: [{ id: 1, name: "Bóng đá mini" }],
+  fromPrice: "300000",
+  coverImage: "football-1",
+  gallery: ["football-2"],
+};
+
+const parse = (html: string) => {
+  const imgs = [...html.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
+  return { imgs, html };
+};
+const attr = (tag: string, name: string) =>
+  new RegExp(` ${name}="([^"]*)"`, "i").exec(tag)?.[1]?.replace(/&amp;/g, "&");
+
+describe("VenueCard – ảnh bìa", () => {
+  it("có ảnh bìa: một <img> alt mô tả ảnh, src ảnh thư viện, sizes lưới trang chủ, lazy, không có SVG minh hoạ", () => {
+    const { imgs, html } = parse(renderToStaticMarkup(<VenueCard venue={venue} />));
+    expect(imgs).toHaveLength(1);
+    const img = imgs[0];
+    expect(attr(img, "alt")).toBe(venueImageAlt("football-1"));
+    expect(attr(img, "src")).toContain(encodeURIComponent("/venues/football-1.webp"));
+    expect(attr(img, "sizes")).toBe(VENUE_CARD_SIZES.home);
+    expect(attr(img, "loading")).toBe("lazy");
+    expect(attr(img, "fetchpriority")).toBeUndefined();
+    expect(html).toContain('data-cover="photo"');
+    expect(html).not.toContain('role="img"');
+  });
+
+  it("lưới /venues: sizes theo lưới kết quả; thẻ ưu tiên tải ngay, fetchpriority high", () => {
+    const { imgs } = parse(
+      renderToStaticMarkup(<VenueCard venue={venue} layout="results" priority />),
+    );
+    expect(attr(imgs[0], "sizes")).toBe(VENUE_CARD_SIZES.results);
+    expect(attr(imgs[0], "loading")).not.toBe("lazy");
+    expect(attr(imgs[0], "fetchpriority")).toBe("high");
+  });
+
+  it.each([null, "football-9"])("ảnh bìa %s → minh hoạ SVG theo môn, không có <img>", (cover) => {
+    const { imgs, html } = parse(
+      renderToStaticMarkup(<VenueCard venue={{ ...venue, coverImage: cover }} />),
+    );
+    expect(imgs).toHaveLength(0);
+    expect(html).toContain('data-cover="illustration"');
+    expect(html).toMatch(/<svg[^>]*role="img"[^>]*aria-label="Minh hoạ sân Bóng đá mini"/);
+  });
+
+  it("khung ảnh luôn 16:10, link duy nhất trỏ tới trang chi tiết (giữ ?date=)", () => {
+    const html = renderToStaticMarkup(<VenueCard venue={venue} date="2026-11-30" />);
+    expect(html).toContain("aspect-[16/10]");
+    const links = [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1]);
+    expect(links).toEqual(["/venues/san-bong-hoa-binh?date=2026-11-30"]);
+  });
+});
