@@ -39,7 +39,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <div className={cn("flex flex-wrap items-end justify-between gap-x-4 gap-y-3", className)}>
-      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
         {breadcrumbs}
         <h1
           ref={headingRef}

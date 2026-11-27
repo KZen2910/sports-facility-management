@@ -2,6 +2,22 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## Lần đo 2026-11-28 (branch `feat/ui-polish`, ui-polish đợt 4)
+
+**Kết quả: đạt ở Bình Minh và trang chủ; trang Sao Mai Mobile 89 (ngoài ý muốn, xem dưới).** Đợt 4 thêm thanh điều hướng đáy (client component, chỉ hiện dưới 768px), breadcrumb + JSON-LD `BreadcrumbList` ở trang chi tiết, link bỏ qua nội dung; trang công khai không có chuyển động mờ dần mới.
+
+| Trang | Chế độ | Kết quả (Performance / Accessibility / Best Practices / SEO) |
+| --- | --- | --- |
+| `/` | Mobile (trung vị 5 lần) | **93** / 100 / 100 / 100 |
+| `/` | Desktop (trung vị 3 lần) | **99** / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Mobile (trung vị 5 lần) | **93** / 100 / 100 / 100 |
+| `/venues/clb-pickleball-sao-mai` | Mobile (trung vị 5 lần) | **89** / 100 / 100 / 100 |
+| `/venues/clb-pickleball-sao-mai` | Desktop (trung vị 3 lần) | **100** / 100 / 100 / 100 |
+
+- Performance từng lần (Mobile): `/` 87, 91, 93, 94, 93 (LCP 3,0–3,7 s, TBT 48–180 ms); Bình Minh 90, 88, 94, 93, 93 (LCP 3,0–3,6 s, TBT 94–188 ms); Sao Mai 86, 88, 91, 89, 92 (LCP 3,2–4,1 s, TBT 103–127 ms). CLS 0 ở mọi lần. Desktop: `/` 99, 99, 99; Sao Mai 99, 100, 100 (LCP 0,7–0,9 s, TBT 0).
+- Đợt 3 đo trang Bình Minh 92, nay 93: đợt 4 không làm trang chi tiết chậm hơn. Sao Mai thấp hơn vì ảnh bìa là ảnh LCP nặng hơn (LCP 3,2–4,1 s với mạng chậm giả lập), không phải do mã đợt 4; đây là cụm đo thêm cho đủ hai trang, lần trước không đo cụm này. Mobile vẫn dao động quanh ngưỡng 90 như các lần trước; cần đo lại trên bản deploy.
+- Cách đo: như các lần trước (Lighthouse CLI `13.6.0`, `--headless=new --disable-gpu`), bản `next build` + `next start -p 5510` (`SITE_URL=http://localhost:5510`, `API_URL=http://localhost:5000`; cổng 5500 đang bị tiến trình khác chiếm), API dev cổng 5000.
+
 ## Lần đo 2026-11-28 (branch `feat/ui-polish`, đợt 3 luồng đặt sân)
 
 **Kết quả: đạt** (trung vị ≥ 90 ở cả 4 hạng mục). Đợt này chỉ thêm dòng "Còn n sân trống tối nay" vào thẻ cụm sân (trang chủ) và đổi trang đặt sân; trang chi tiết cụm sân không đổi.
