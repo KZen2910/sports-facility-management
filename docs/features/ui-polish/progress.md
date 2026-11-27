@@ -17,7 +17,7 @@
 
 | Đợt | Nội dung | Trạng thái |
 | --- | --- | --- |
-| 1 | Nhận diện: token màu, chữ Barlow Condensed, logo / favicon / ảnh OG, hero "vạch sân", thẻ cụm sân, trang 404 / 500; ảnh cụm sân (migration + thư viện ảnh) | Đang làm |
+| 1 | Nhận diện: token màu, chữ Barlow Condensed, logo / favicon / ảnh OG, hero "vạch sân", thẻ cụm sân, trang 404 / 500; ảnh cụm sân (migration + thư viện ảnh). Chủ dự án nghiệm thu 2026-11-27: giữ 15 ảnh, nén ảnh LCP (quality 60) | Xong |
 | 1a | Web – nhận diện (2026-11-27): token màu Sân cỏ, Barlow Condensed, logo / favicon / apple-icon / ảnh OG (chung + từng cụm sân), hero "vạch sân", thẻ cụm sân 16:10 (minh hoạ SVG, chờ gắn ảnh), 404 / lỗi / global-error. axe 0 lỗi nghiêm trọng, Lighthouse ≥ 96 (docs/lighthouse.md). Ghi chú lệch: design-direction.md mục 9 | Xong |
 | 1b | Web – gắn ảnh cụm sân (2026-11-27): thư viện 15 ảnh (`lib/venue-images.ts`), thẻ cụm sân và trang chi tiết dùng `next/image` (ảnh bìa + bộ ảnh ≤ 4, minh hoạ SVG khi chưa có ảnh), JSON-LD `image`, form admin chọn ảnh bìa / bộ ảnh từ thư viện, proxy cho qua `/venues/<key>.webp`. axe 0 lỗi nghiêm trọng, Lighthouse trong docs/lighthouse.md. Ghi chú lệch: design-direction.md mục 9 "Đợt 1b" | Xong |
 | 2 | Trang Tổng quan: 10 điểm (cần thêm API sparkline) | Chưa làm |

@@ -2,6 +2,21 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## Lần đo 2026-11-27 (branch `feat/ui-polish`, đợt 1b – nén ảnh LCP)
+
+Chủ dự án chọn nén ảnh. Đã làm:
+- Ảnh tải ưu tiên (ảnh bìa trang chi tiết, thẻ đầu tiên ở trang chủ và `/venues`) dùng `quality={60}` (`VENUE_PRIORITY_IMAGE_QUALITY`), khai báo `images.qualities: [60, 75]` trong `next.config.ts`. Ảnh khác giữ 75.
+- Ở bề ngang 750px: `badminton-2` 14,0 → 11,7 KB, `pickleball-1` 66,1 → 55,5 KB, `football-1` 57,2 → 44,8 KB.
+- Nén lại file gốc `pickleball-1`, `football-1` (WebP q58–70) **không giảm được** (file gốc đã tối ưu, chỉ nhỏ hơn ~5 % mà mất chất lượng lần nữa) nên giữ nguyên file gốc.
+
+| Trang | Mobile (trung vị 5 lần) | Mobile (các lần) | Desktop (trung vị 3 lần) |
+| --- | --- | --- | --- |
+| `/` | 90 / 100 / 100 / 100 | 89, 89, 90, 96, 97 | 99 / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | 93 / 100 / 100 / 100 | 89, 93, 93, 94, 94 | 100 / 100 / 100 / 100 |
+
+- Đạt ≥ 90 nhưng `/` Mobile sát ngưỡng và dao động hai mức (LCP giả lập 2,6–2,7 s hoặc 3,6–3,7 s). Đo thật trên máy (không giả lập) ảnh LCP tải xong ~120 ms sau HTML, 11 KB; phần LCP giả lập lớn đến từ cách Lighthouse (Lantern) cộng mọi yêu cầu JS / font chạy trước thời điểm LCP quan sát trên localhost. Lượt đo này không cho thấy Performance tăng so với lần đo trước (khác máy tải / phiên đo), chỉ giảm dung lượng ảnh.
+- Cần đo lại trên bản deploy (Vercel, có CDN, HTTP/2) – số liệu đó mới là số ghi vào README.
+
 ## Lần đo 2026-11-27 (branch `feat/ui-polish`, đợt 1b gắn ảnh cụm sân)
 
 **Kết quả: đạt** (trung vị ≥ 90 ở cả 4 hạng mục). Performance Mobile giảm so với đợt 1a vì phần tử LCP đổi từ chữ `h1` sang ảnh thật.
