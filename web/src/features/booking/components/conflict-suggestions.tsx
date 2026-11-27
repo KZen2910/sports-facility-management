@@ -63,8 +63,7 @@ export function ConflictSuggestions({ suggestions, duration, attemptedCourtId, o
                 {formatRangeFromCompact(s.start, duration)}
               </span>
               <span className="text-muted-foreground">
-                {s.courtName}
-                {s.courtId === attemptedCourtId ? " (sân đã chọn)" : ""}
+                {s.courtId === attemptedCourtId ? `${s.courtName} · cùng sân` : s.courtName}
               </span>
             </button>
           </li>
