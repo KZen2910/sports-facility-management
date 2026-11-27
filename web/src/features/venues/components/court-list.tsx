@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Info, LandPlot, Pencil, Plus, Power, PowerOff } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/error-messages";
 import { useSetCourtStatus } from "../api";

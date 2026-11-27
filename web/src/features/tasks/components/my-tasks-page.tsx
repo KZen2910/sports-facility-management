@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, EyeOff, Loader2, RefreshCw, Undo2 } from "lucide-react";
-import { toast } from "sonner";
+import { shortName, toast } from "@/lib/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
@@ -57,10 +57,11 @@ export function actionsFor(status: TaskView["status"]): Action[] {
   }
 }
 
-const SUCCESS: Record<StaffTaskStatus, string> = {
-  ASSIGNED: "Đã chuyển về Đã giao",
-  IN_PROGRESS: "Đã chuyển sang Đang làm",
-  DONE: "Đã hoàn thành công việc",
+// Câu theo nhãn nút: "Bắt đầu" → "Đã bắt đầu …", "Hoàn thành" → "Đã hoàn thành …", "Hoàn tác" → "Đã hoàn tác …"
+const successMessage = (to: StaffTaskStatus, undo: boolean, title: string): string => {
+  const name = `"${shortName(title)}"`;
+  if (undo) return `Đã hoàn tác việc ${name}, về ${to === "ASSIGNED" ? "Đã giao" : "Đang làm"}`;
+  return to === "DONE" ? `Đã hoàn thành việc ${name}` : `Đã bắt đầu việc ${name}`;
 };
 
 export function MyTasksPage() {
@@ -81,7 +82,7 @@ export function MyTasksPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const lockRef = useRef(false);
 
-  const run = (task: TaskView, to: StaffTaskStatus) => {
+  const run = (task: TaskView, to: StaffTaskStatus, undo: boolean) => {
     // Cờ đồng bộ: double-click chỉ gửi một request
     if (lockRef.current) return;
     lockRef.current = true;
@@ -89,7 +90,7 @@ export function MyTasksPage() {
     transition.mutate(
       { task, status: to },
       {
-        onSuccess: () => toast.success(SUCCESS[to]),
+        onSuccess: () => toast.success(successMessage(to, undo, task.title)),
         onError: (err) => {
           const message = handleOutcome(staffWriteOutcome(err), {
             onStale: () => void queryClient.invalidateQueries({ queryKey: STAFF_TASKS_KEY }),
@@ -158,7 +159,7 @@ export function MyTasksPage() {
                         now={now}
                         busy={busyId === task.id}
                         disabled={busyId !== null}
-                        onAction={(to) => run(task, to)}
+                        onAction={(to, undo) => run(task, to, undo)}
                       />
                     </li>
                   ))}
@@ -210,7 +211,7 @@ function MyTaskItem({
   now: number | null;
   busy: boolean;
   disabled: boolean;
-  onAction: (to: StaffTaskStatus) => void;
+  onAction: (to: StaffTaskStatus, undo: boolean) => void;
 }) {
   const headingId = `my-task-${task.id}`;
   return (
@@ -245,7 +246,7 @@ function MyTaskItem({
             className="h-11 min-w-28"
             disabled={disabled}
             aria-busy={busy}
-            onClick={() => onAction(action.to)}
+            onClick={() => onAction(action.to, action.undo ?? false)}
           >
             {busy && !action.undo && <Loader2 className="animate-spin" aria-hidden="true" />}
             {action.undo && <Undo2 aria-hidden="true" />}

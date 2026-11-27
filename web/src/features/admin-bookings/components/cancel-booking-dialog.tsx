@@ -1,6 +1,6 @@
 "use client";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { formatBookingCode, formatWeekdayDate } from "@/lib/format";
 import { useCancelBooking } from "../api";

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
-import { toast } from "sonner";
+import { shortName, toast } from "@/lib/toast";
 import { isApiError } from "@/lib/api";
 import { parseFieldErrors } from "@/lib/form-errors";
 import { toCreateBody, type TaskContent, type TaskFormValues } from "@/lib/validation/tasks";
@@ -113,7 +113,7 @@ export function useTaskFormSubmit({ task, form, onFinish }: Options) {
     if (!task) {
       lockRef.current = true;
       create.mutate(toCreateBody(content), {
-        onSuccess: () => saved("Đã thêm việc"),
+        onSuccess: () => saved(`Đã thêm việc "${shortName(content.title)}"`),
         onError: failed,
       });
       return;
@@ -126,7 +126,10 @@ export function useTaskFormSubmit({ task, form, onFinish }: Options) {
     lockRef.current = true;
     update.mutate(
       { id: task.id, body },
-      { onSuccess: () => saved("Đã lưu thay đổi"), onError: failed },
+      {
+        onSuccess: () => saved(`Đã lưu thay đổi việc "${shortName(content.title)}"`),
+        onError: failed,
+      },
     );
   };
 
@@ -138,7 +141,7 @@ export function useTaskFormSubmit({ task, form, onFinish }: Options) {
       {
         onSuccess: () => {
           setDeleteOpen(false);
-          toast.success("Đã xoá việc");
+          toast.success(`Đã xoá việc "${shortName(task.title)}"`);
           onFinish();
         },
         onError: (error) => handleWriteError(error, true),

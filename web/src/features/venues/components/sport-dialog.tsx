@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormAlert } from "@/components/form/form-alert";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
@@ -78,7 +78,7 @@ function SportForm({ sport, onDone }: { sport?: SportItem; onDone: () => void })
         { id: sport.id, input },
         {
           onSuccess: (saved) => {
-            toast.success(`Đã đổi tên môn thành "${saved.name}"`);
+            toast.success(`Đã lưu môn "${saved.name}"`);
             onDone();
           },
           onError,
@@ -87,7 +87,7 @@ function SportForm({ sport, onDone }: { sport?: SportItem; onDone: () => void })
     } else {
       create.mutate(input, {
         onSuccess: (saved) => {
-          toast.success(`Đã thêm môn "${saved.name}"`);
+          toast.success(`Đã lưu môn "${saved.name}"`);
           onDone();
         },
         onError,

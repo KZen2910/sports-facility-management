@@ -359,6 +359,7 @@ describe("TC-140 hộp ngừng khách", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "Trạng thái tài khoản đã thay đổi, vui lòng tải lại",
+        expect.anything(),
       ),
     );
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -371,7 +372,9 @@ describe("TC-140 hộp ngừng khách", () => {
     );
     expect(within(dialog).getByText(/Đơn đã huỷ không được khôi phục/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Mở lại" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã mở lại tài khoản"));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Đã mở lại tài khoản /)),
+    );
     expect(writes()[0].body).toEqual({ isActive: true });
   });
 

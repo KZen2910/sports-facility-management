@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { LEGAL_PAGES } from "@/features/legal/pages";
@@ -42,7 +42,7 @@ export function RegisterForm({ next }: { next: string | null }) {
     setBanner(null);
     registerUser.mutate(values, {
       onSuccess: (user) => {
-        toast.success("Đăng ký thành công");
+        toast.success("Đã đăng ký tài khoản");
         router.replace(safeNext(next, user.role));
       },
       onError: (error) => {

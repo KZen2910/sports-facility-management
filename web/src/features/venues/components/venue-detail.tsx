@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { MapPinOff, Power, PowerOff, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
+import { shortName, toast } from "@/lib/toast";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { ErrorState } from "@/components/layout/error-state";
 import { Button } from "@/components/ui/button";
@@ -74,10 +74,10 @@ function VenueDetailContent({
     const isActive = !venue.isActive;
     setStatus.mutate(isActive, {
       onSuccess: (result) => {
-        if (isActive) toast.success("Đã mở lại cụm sân");
+        if (isActive) toast.success(`Đã mở lại cụm sân "${shortName(venue.name)}"`);
         else
           toast.success(
-            "Đã ngừng hoạt động cụm sân",
+            `Đã ngừng hoạt động cụm sân "${shortName(venue.name)}"`,
             result.upcomingBookingCount > 0
               ? { description: `${result.upcomingBookingCount} đơn sắp tới vẫn giữ nguyên` }
               : undefined,

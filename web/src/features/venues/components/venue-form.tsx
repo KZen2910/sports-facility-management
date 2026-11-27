@@ -11,7 +11,7 @@ import {
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
+import { shortName, toast } from "@/lib/toast";
 import { FormAlert } from "@/components/form/form-alert";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
@@ -118,7 +118,7 @@ function CreateVenueForm() {
     setBanner(null);
     create.mutate(input, {
       onSuccess: (venue) => {
-        toast.success("Đã thêm cụm sân");
+        toast.success(`Đã lưu cụm sân "${shortName(venue.name)}"`);
         router.push(`/admin/venues/${venue.id}`);
       },
       onError: showServerError,
@@ -169,7 +169,7 @@ function EditVenueForm({ venue }: { venue: VenueDetail }) {
         onSuccess: (saved) => {
           setConflict(null);
           form.reset(valuesOf(saved));
-          toast.success("Đã lưu thay đổi");
+          toast.success(`Đã lưu cụm sân "${shortName(saved.name)}"`);
         },
         onError: (error) => {
           if (isHoursConflict(error)) {

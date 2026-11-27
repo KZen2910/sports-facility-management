@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useIsFetching } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useVenueList } from "@/features/venues/api";
 import {

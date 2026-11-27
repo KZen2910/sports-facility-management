@@ -286,7 +286,7 @@ describe("TC-152 lạc quan + hoàn tác", () => {
     serve(() => json(200, sample()), respond as Handler);
     setup();
     await chooseAction("Thay lưới sân 2", "Đang làm");
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message, expect.anything()));
     await waitFor(() => expect(cardTitles("Đã giao")).toEqual(["7", "8", "9"]));
     expect(cardTitles("Đang làm")).toEqual(["12"]);
     // Sau lỗi: tải lại bảng
@@ -379,6 +379,7 @@ describe("mở sheet theo URL", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "Công việc không còn tồn tại. Bảng đã được tải lại.",
+        expect.anything(),
       ),
     );
     await waitFor(() => expect(window.location.search).toBe(""));
@@ -424,7 +425,10 @@ describe("mở sheet theo URL", () => {
     await waitFor(() => expect(window.location.search).toBe(""));
     await settle();
     expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(toast.error).toHaveBeenCalledWith("Công việc không còn tồn tại. Bảng đã được tải lại.");
+    expect(toast.error).toHaveBeenCalledWith(
+      "Công việc không còn tồn tại. Bảng đã được tải lại.",
+      expect.anything(),
+    );
     expect(detailCalls(7)).toHaveLength(1);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });

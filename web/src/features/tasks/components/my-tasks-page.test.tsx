@@ -132,7 +132,9 @@ describe("TC-163 /staff/tasks", () => {
       true,
     );
     await act(async () => release(json(200, { data: task({ status: "IN_PROGRESS" }) })));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã chuyển sang Đang làm"));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Đã bắt đầu việc "/)),
+    );
   });
 
   it.each([
@@ -146,7 +148,10 @@ describe("TC-163 /staff/tasks", () => {
     setup();
     fireEvent.click(await screen.findByRole("button", { name: "Hoàn thành" }));
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Công việc đã thay đổi hoặc không còn giao cho bạn"),
+      expect(toast.error).toHaveBeenCalledWith(
+        "Công việc đã thay đổi hoặc không còn giao cho bạn",
+        expect.anything(),
+      ),
     );
     await waitFor(() => expect(gets().length).toBeGreaterThanOrEqual(2));
   });
@@ -159,7 +164,10 @@ describe("TC-163 /staff/tasks", () => {
     setup();
     fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu" }));
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Không thể chuyển công việc sang trạng thái này"),
+      expect(toast.error).toHaveBeenCalledWith(
+        "Không thể chuyển công việc sang trạng thái này",
+        expect.anything(),
+      ),
     );
     serve(
       () => json(200, mine()),
@@ -168,7 +176,10 @@ describe("TC-163 /staff/tasks", () => {
     const done = screen.getByRole("article", { name: "Dọn kho" });
     fireEvent.click(within(done).getByRole("button", { name: "Hoàn tác" }));
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Không lưu được thay đổi, vui lòng thử lại"),
+      expect(toast.error).toHaveBeenCalledWith(
+        "Không lưu được thay đổi, vui lòng thử lại",
+        expect.anything(),
+      ),
     );
   });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useVenue, useVenueList } from "@/features/venues/api";
 import { isApiError } from "@/lib/api";
 import { PRICING_ERROR_MESSAGES } from "./errors";

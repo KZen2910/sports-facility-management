@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormAlert } from "@/components/form/form-alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -104,7 +104,7 @@ export function DayEditorDialog({
       { dayOfWeek, rules: input.rules },
       {
         onSuccess: () => {
-          toast.success("Đã lưu bảng giá");
+          toast.success(`Đã lưu bảng giá ${label} của ${courtName}`);
           onClose();
         },
         onError: (error) => setBanner(applyServerErrors(error, rows.length, form.setError)),

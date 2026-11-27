@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormAlert } from "@/components/form/form-alert";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
@@ -56,7 +56,7 @@ export function ProfileForm({ user }: { user: CurrentUser }) {
       onSuccess: (saved) => {
         // Giá trị mới (số đã chuẩn hoá) thành mốc so sánh: nút Lưu khoá lại
         form.reset(toValues(saved));
-        toast.success("Đã cập nhật thông tin");
+        toast.success("Đã lưu thông tin");
       },
       onError: (error) => {
         const outcome = accountFormOutcome(error, {

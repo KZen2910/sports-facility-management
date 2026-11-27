@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormAlert } from "@/components/form/form-alert";
 import { useSubmitGuard } from "@/features/booking/components/confirm-bar";

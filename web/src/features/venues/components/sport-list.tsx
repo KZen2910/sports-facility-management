@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Pencil, Plus, Power, PowerOff, Trophy } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ErrorState } from "@/components/layout/error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";

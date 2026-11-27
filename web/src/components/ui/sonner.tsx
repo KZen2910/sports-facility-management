@@ -2,6 +2,7 @@
 
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { TOAST_DURATION_MS } from "@/lib/toast";
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -32,7 +33,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
+      // Thời gian hiện thống nhất; toast lỗi lâu hơn (lib/toast.ts). Vị trí do layout gốc đặt:
+      // top-center ở mọi cỡ màn hình, vì đáy màn hình điện thoại đã có thanh điều hướng / thanh xác nhận.
       toastOptions={{
+        duration: TOAST_DURATION_MS,
         classNames: {
           toast: "cn-toast",
         },

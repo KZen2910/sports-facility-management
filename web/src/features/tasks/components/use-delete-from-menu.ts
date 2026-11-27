@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { shortName, toast } from "@/lib/toast";
 import { refreshTasks, useDeleteTask } from "../api";
 import { adminWriteOutcome } from "../errors";
 import type { BoardTaskView } from "../types";
@@ -27,7 +27,7 @@ export function useDeleteFromMenu() {
       { id: deleting.id, version: deleting.version },
       {
         onSuccess: () => {
-          toast.success("Đã xoá việc");
+          toast.success(`Đã xoá việc "${shortName(deleting.title)}"`);
           setDeleting(null);
         },
         onError: (err) => {

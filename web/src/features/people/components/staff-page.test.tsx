@@ -390,7 +390,9 @@ describe("TC-137 gán cụm sân", () => {
     reply = apiError(404, "STAFF_NOT_FOUND");
     const before = listCalls().length;
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Không tìm thấy nhân viên"));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Không tìm thấy nhân viên", expect.anything()),
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(before));
   });
@@ -445,6 +447,7 @@ describe("TC-138 đặt lại mật khẩu, ngừng / mở lại", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "Trạng thái tài khoản đã thay đổi, vui lòng tải lại",
+        expect.anything(),
       ),
     );
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(before));

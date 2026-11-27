@@ -78,6 +78,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <SiteFooter />
           </HideInAdmin>
           <BottomNav />
+          {/* top-center ở mọi cỡ màn hình: không bị thanh đáy (BottomNav) hay thanh xác nhận che */}
           <LazyToaster richColors position="top-center" />
         </QueryProvider>
       </body>
