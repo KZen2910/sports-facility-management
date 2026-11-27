@@ -66,7 +66,7 @@ export function VenueCardMedia({
           preload={priority}
           fetchPriority={priority ? "high" : undefined}
           loading={priority ? "eager" : "lazy"}
-          className="object-cover"
+          className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]"
         />
       </div>
     );
@@ -87,7 +87,7 @@ export function VenueCardMedia({
 export function VenueCard({ venue, date, layout = "home", priority = false }: VenueCardProps) {
   const href = date ? `/venues/${venue.slug}?date=${date}` : `/venues/${venue.slug}`;
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-md">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color,transform] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none">
       <VenueCardMedia
         sportName={venue.sports[0]?.name}
         coverImage={venue.coverImage}

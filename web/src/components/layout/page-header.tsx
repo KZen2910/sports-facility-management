@@ -3,9 +3,11 @@ import { cn } from "@/lib/utils";
 
 /**
  * Khoảng cách chung của trang riêng tư (/account, /staff, /admin, đợt 4 mục 4.5): đầu trang pt-6
- * (lg:pt-10), giữa các khối gap-6 (lg:gap-8). Viết nguyên chuỗi để Tailwind quét được.
+ * (lg:pt-10), giữa các khối gap-6 (lg:gap-8), nội dung hiện mờ dần 150ms khi vào (page-enter, tắt khi
+ * giảm chuyển động; chỉ trang riêng tư nên không ảnh hưởng LCP của trang công khai). Viết nguyên chuỗi
+ * để Tailwind quét được.
  */
-export const PAGE_SPACING = "gap-6 pt-6 pb-6 lg:gap-8 lg:pt-10 lg:pb-10";
+export const PAGE_SPACING = "page-enter gap-6 pt-6 pb-6 lg:gap-8 lg:pt-10 lg:pb-10";
 
 type PageHeaderProps = {
   title: ReactNode;

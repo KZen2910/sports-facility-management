@@ -305,6 +305,22 @@
 }
 
 /*
+ * Nội dung trang riêng tư hiện mờ dần 150ms khi vào (đợt 4, mục 4.8). Chỉ opacity nên không đổi bố
+ * cục (không CLS); không áp dụng cho trang công khai để không làm chậm LCP. Tắt khi giảm chuyển động.
+ */
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility page-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: page-in 150ms ease-out both;
+  }
+}
+
+/*
  * Toast richColors (sonner) ở giao diện sáng: chữ xanh / đỏ mặc định trên nền nhạt chỉ đạt ~4.25:1
  * (axe color-contrast, people FE-9). Chữ đậm hơn để đạt AA 4.5:1. `html` tăng độ ưu tiên vì CSS của
  * sonner được chèn sau globals.css.
