@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { LEGAL_PAGE_LIST } from "@/features/legal/pages";
 import { siteConfig } from "@/lib/site";
+import { SiteWidthFrame } from "./site-width-frame";
 
 export function SiteFooter() {
   return (
     <footer className="border-t bg-muted/40">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-6 text-sm text-muted-foreground">
+      <SiteWidthFrame className="flex flex-col gap-3 py-6 text-sm text-muted-foreground">
         <nav aria-label="Chính sách">
           <ul className="flex flex-col gap-x-6 sm:flex-row sm:flex-wrap">
             {LEGAL_PAGE_LIST.map((page) => (
@@ -27,7 +28,7 @@ export function SiteFooter() {
           </p>
           <p>Giờ hiển thị theo giờ Việt Nam (GMT+7)</p>
         </div>
-      </div>
+      </SiteWidthFrame>
     </footer>
   );
 }

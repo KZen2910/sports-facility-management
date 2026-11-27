@@ -37,6 +37,8 @@ import { RecurringSuccess } from "./recurring-success";
 import { StartLegend, StartTimePicker } from "./start-time-picker";
 import { BookingHeading } from "./venue-summary";
 import { WeeksPicker } from "./weeks-picker";
+import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
+import { cn } from "@/lib/utils";
 
 // Trang /booking/new phía trình duyệt (design booking 4.1–4.5). Điều phối 4 trạng thái: đang tải
 // (skeleton), lỗi (Thử lại), không tìm thấy sân, có dữ liệu (form). Lựa chọn (sân, ngày, giờ, thời
@@ -81,7 +83,7 @@ export function BookingPage({ user }: { user: CurrentUser }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-4 lg:py-10">
+    <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-8 py-4 lg:py-10")}>
       <BookingHeading />
       {body}
     </div>
@@ -282,7 +284,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
 
 function Shell({ venue, children }: { venue: BookingContext["venue"]; children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 pt-4 lg:py-10">
+    <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-8 pt-4 lg:py-10")}>
       <BookingHeading venue={venue} />
       <div className="flex flex-col">{children}</div>
     </div>

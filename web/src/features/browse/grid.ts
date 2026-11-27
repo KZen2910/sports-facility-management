@@ -19,16 +19,31 @@ export function autoScrollTarget(cells: readonly Pick<Cell, "status">[]):
   return { index };
 }
 
-const ARIA_STATUS: Record<CellStatus, string> = {
-  AVAILABLE: "còn trống",
-  BOOKED: "đã có người đặt",
-  UNAVAILABLE: "không nhận đặt",
-  PAST: "đã qua",
+/** Chữ trạng thái hiện trên ô (ui-design.md "Bốn trạng thái ô giờ"). */
+export const CELL_LABEL: Record<CellStatus, string> = {
+  AVAILABLE: "Trống",
+  BOOKED: "Đã đặt",
+  UNAVAILABLE: "Nghỉ",
+  PAST: "Đã qua",
 };
 
-/** "Sân 1, 18:00, còn trống" (TC-164). */
-export const cellAriaLabel = (courtName: string, cell: Cell): string =>
-  `${courtName}, ${cell.start}, ${ARIA_STATUS[cell.status]}`;
+/** Mô tả thêm cho trình đọc màn hình khi chữ trên ô quá ngắn (Q-QA-01: "Nghỉ" → "không nhận đặt"). */
+const SR_DETAIL: Partial<Record<CellStatus, string>> = { UNAVAILABLE: "không nhận đặt" };
+
+/**
+ * Phần chữ ẩn (sr-only) nối sau chữ hiển thị của ô (AC-04.1, TC-164). Tên đọc phải bắt đầu bằng chữ
+ * hiển thị (WCAG 2.5.3 Label in Name), nên không dùng aria-label mà nối thêm: ", [mô tả], Sân 1" và
+ * ", 18:00" khi ô không ghi giờ (bảng desktop, giờ ở hàng tiêu đề).
+ */
+export const cellSrSuffix = (courtName: string, cell: Cell, showsTime: boolean): string =>
+  [SR_DETAIL[cell.status], courtName, showsTime ? undefined : cell.start]
+    .filter((part): part is string => Boolean(part))
+    .map((part) => `, ${part}`)
+    .join("");
+
+/** Tên đọc đầy đủ của ô: mobile "18:00 Trống, Sân 1"; desktop "Trống, Sân 1, 18:00" (TC-164). */
+export const cellAccessibleName = (courtName: string, cell: Cell, showsTime: boolean): string =>
+  `${showsTime ? `${cell.start} ` : ""}${CELL_LABEL[cell.status]}${cellSrSuffix(courtName, cell, showsTime)}`;
 
 /** Link ô Trống tới trang đặt sân (AC-04.5, BR-13): ngày yyyy-MM-dd, giờ HH:mm nguyên văn. */
 export const bookingHref = (courtId: number, date: string, start: string): string =>

@@ -149,6 +149,22 @@ describe("TC-138 một DOM hai hướng", () => {
     expect(vang.className).toContain("lg:sr-only");
   });
 
+  it('nhãn giờ cột dọc không bao giờ mở lại ":00" theo khổ màn hình (chống chồng nhãn ở 1920px)', () => {
+    render(<OccupancyChart {...props()} />);
+    const item = itemFor("18:00");
+    // Trình đọc màn hình vẫn đọc đủ "18:00"
+    expect(item.textContent?.startsWith("18:00")).toBe(true);
+    const suffix = within(item).getByTestId("hour-suffix");
+    expect(suffix.textContent).toBe(":00");
+    // Thanh ngang (< lg) hiện đủ, cột dọc (lg trở lên) chỉ hiện "18" ở MỌI chiều rộng
+    expect(suffix.className.split(/\s+/)).toEqual(["lg:sr-only"]);
+    const source = readFileSync(
+      join(process.cwd(), "src/features/admin-dashboard/components/occupancy-chart.tsx"),
+      "utf8",
+    );
+    expect(source).not.toMatch(/(xl|2xl|3xl):not-sr-only/);
+  });
+
   it("render server và client cùng HTML (không đo window)", () => {
     // Hydrate HTML của server: lệch markup thì React báo lỗi qua console.error
     const element = <OccupancyChart {...props()} />;

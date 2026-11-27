@@ -114,7 +114,7 @@ export function AdminDashboardPage() {
 
 function DashboardShell({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-4 py-6 lg:gap-6 lg:px-8 lg:py-8">
+    <div className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-6 lg:gap-6 lg:px-8 lg:py-8">
       {children}
     </div>
   );

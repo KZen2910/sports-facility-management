@@ -228,8 +228,9 @@ function OccupancyBar({ hour }: { hour: OccupancyHour }) {
 }
 
 /**
- * Nhãn giờ: thanh ngang ghi đủ "18:00"; cột dọc hẹp (tới 19 khung trong 2/3 bề rộng, cạnh menu quản
- * trị) chỉ HIỆN "18", phần ":00" vẫn có cho trình đọc màn hình (sr-only); từ 1536px hiện đủ.
+ * Nhãn giờ: thanh ngang ghi đủ "18:00"; cột dọc (từ 1024px) LUÔN chỉ hiện "18", phần ":00" vẫn có cho
+ * trình đọc màn hình (sr-only). Không mở lại ":00" theo khổ màn hình: bề rộng mỗi cột phụ thuộc số
+ * khung (tới 19) và khung trang, nên "05:0006:00…" từng dính nhau ở 1920px (fix/admin-full-width).
  */
 function HourLabel({ label }: { label: string }) {
   const [hh, rest] = [label.slice(0, 2), label.slice(2)];
@@ -237,7 +238,9 @@ function HourLabel({ label }: { label: string }) {
   return (
     <>
       {hh}
-      <span className="lg:sr-only 2xl:not-sr-only">{rest}</span>
+      <span className="lg:sr-only" data-testid="hour-suffix">
+        {rest}
+      </span>
     </>
   );
 }

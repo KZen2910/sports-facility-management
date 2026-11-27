@@ -256,12 +256,12 @@ Không chạy `npm test` của api nhiều lượt song song trên cùng databas
 
 ## Điểm Lighthouse
 
-Đo 2026-11-26 trên bản build production (máy local, Lighthouse 13.6). Thứ tự: Performance / Accessibility / Best Practices / SEO.
+Đo 2026-11-27 (sau khi nới khung trang công khai lên 1280px) trên bản build production (máy local, Lighthouse 13.6). Thứ tự: Performance / Accessibility / Best Practices / SEO.
 
 | Trang | Mobile | Desktop |
 | --- | --- | --- |
 | `/` | 99 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
-| `/venues/nha-thi-dau-binh-minh` | 98 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | 97 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
 
 Cách đo và các tối ưu đã làm: [docs/lighthouse.md](docs/lighthouse.md). Sẽ đo lại trên bản demo bằng PageSpeed Insights sau khi deploy.
 

@@ -10,7 +10,7 @@ import { Pagination } from "./pagination";
 import { TRUNCATED_NOTE, ResultsSummary } from "./results-summary";
 import { SectionError } from "@/components/feedback/section-error";
 import { SearchLink } from "./search-transition";
-import { VENUE_GRID, VenueCard } from "./venue-card";
+import { VENUE_RESULTS_GRID, VenueCard } from "./venue-card";
 
 // Kết quả /venues (design venue-browse 4.3). Lỗi API hiện khối lỗi ngay trong trang (câu theo
 // error.code, ví dụ 429 "Bạn thao tác quá nhanh…"); bộ lọc vẫn dùng được.
@@ -50,7 +50,7 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
   return (
     <div className="flex flex-col gap-4">
       <ResultsSummary meta={meta} />
-      <ul className={VENUE_GRID}>
+      <ul className={VENUE_RESULTS_GRID}>
         {data.map((venue) => (
           <li key={venue.id}>
             <VenueCard venue={venue} date={search.date} showHours />

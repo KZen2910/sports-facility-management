@@ -9,6 +9,8 @@ Dữ liệu mẫu trong frame: hôm nay Thứ Năm 26/11/2026, "Cập nhật lú
 
 Khổ máy tính là **1280px** (giống Page `booking`, `tasks`, đúng design.md mục 4.4), không phải 1440. Design system dùng lại: biến `sfm-tokens`, text style (`h1/desktop` 36/44 Bold, `h1/mobile` 24/32, `h3` 16/24 SemiBold, `body-sm`, `label`, `caption`), font Be Vietnam Pro, component `SiteHeader/da-dang-nhap`, `SelectField`, `Button`, `Alert`, `Skeleton`, `IconButton`, `TaskLabel` (neutral, cho nhãn "Ngừng hoạt động"), bộ icon của Section `Thành phần (tasks)`.
 
+> **Ghi chú (2026-11-26, fix/admin-full-width):** code không còn chặn khu quản trị ở 1280px. Khung admin giãn hết màn tới 1920px (menu trái bám mép, nội dung giãn phần còn lại); frame desktop 1280 vẫn là bản tham chiếu bố cục và chi tiết, chỉ khác bề ngang. Chi tiết: `docs/features/admin-dashboard/design.md` mục 11.2.
+
 ## Màn hình
 
 | # | Frame | Đường dẫn | Khổ | Trạng thái | Ghi chú |

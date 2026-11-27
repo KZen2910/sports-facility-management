@@ -56,8 +56,9 @@ export function VenueInfo({ venue }: { venue: PublicVenue }) {
             </>
           )}
         </p>
+        {/* max-w-prose: dòng mô tả không quá ~65 ký tự khi khung công khai rộng 1280px */}
         {venue.description && (
-          <p className="text-sm leading-6 whitespace-pre-line text-muted-foreground">
+          <p className="max-w-prose text-sm leading-6 whitespace-pre-line text-muted-foreground">
             {venue.description}
           </p>
         )}

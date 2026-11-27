@@ -2,14 +2,17 @@ import Link from "next/link";
 import { CalendarCheck } from "lucide-react";
 import { UserNav } from "@/features/auth/components/user-nav";
 import { siteConfig } from "@/lib/site";
+import { SiteWidthFrame } from "./site-width-frame";
 
-// Thanh điều hướng chung. Phần tài khoản (UserNav) là client component.
+// Thanh điều hướng chung. Phần tài khoản (UserNav) là client component. Khổ ngang theo khu vực
+// (SiteWidthFrame): tới 1280px ở trang công khai, tới 1920px ở /admin, /staff, /account.
 export function SiteHeader() {
   return (
     <header className="border-b bg-background">
-      <nav
+      <SiteWidthFrame
+        as="nav"
         aria-label="Điều hướng chính"
-        className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4"
+        className="flex h-14 items-center justify-between gap-3"
       >
         <Link
           href="/"
@@ -19,7 +22,7 @@ export function SiteHeader() {
           <span className="truncate">{siteConfig.name}</span>
         </Link>
         <UserNav />
-      </nav>
+      </SiteWidthFrame>
     </header>
   );
 }

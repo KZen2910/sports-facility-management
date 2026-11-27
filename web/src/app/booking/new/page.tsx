@@ -4,6 +4,8 @@ import { requireArea } from "@/features/auth/server";
 import { BookingPage } from "@/features/booking/components/booking-page";
 import { BookingSkeleton } from "@/features/booking/components/booking-skeleton";
 import { BookingHeading } from "@/features/booking/components/venue-summary";
+import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
+import { cn } from "@/lib/utils";
 
 // Đặt sân (design booking 4.5). Riêng tư: layout /booking đặt noindex + AreaGate; chưa đăng nhập →
 // proxy.ts chuyển /login?next=<đường dẫn + đủ tham số>. requireArea gọi ĐẦU TIÊN (Next render page
@@ -16,7 +18,7 @@ export default async function Page() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-4 lg:py-10">
+        <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-8 py-4 lg:py-10")}>
           <BookingHeading />
           <BookingSkeleton />
         </div>

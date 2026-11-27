@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoScrollTarget, bookingHref, cellAriaLabel, hasNoAvailable } from "./grid";
+import { autoScrollTarget, bookingHref, cellAccessibleName, hasNoAvailable } from "./grid";
 import type { Cell } from "./types";
 
 const cells = (...statuses: Cell["status"][]): Cell[] =>
@@ -26,12 +26,16 @@ describe("autoScrollTarget", () => {
 
 // TC-164
 describe("ô giờ", () => {
-  it("aria-label theo 4 trạng thái", () => {
+  it("tên đọc bắt đầu bằng chữ hiển thị, 4 trạng thái (WCAG 2.5.3)", () => {
     const [a, b, c, d] = cells("AVAILABLE", "BOOKED", "UNAVAILABLE", "PAST");
-    expect(cellAriaLabel("Sân 1", a)).toBe("Sân 1, 06:00, còn trống");
-    expect(cellAriaLabel("Sân 1", b)).toBe("Sân 1, 07:00, đã có người đặt");
-    expect(cellAriaLabel("Sân 1", c)).toBe("Sân 1, 08:00, không nhận đặt");
-    expect(cellAriaLabel("Sân 1", d)).toBe("Sân 1, 09:00, đã qua");
+    // Lưới mobile: ô ghi giờ + trạng thái
+    expect(cellAccessibleName("Sân 1", a, true)).toBe("06:00 Trống, Sân 1");
+    expect(cellAccessibleName("Sân 1", b, true)).toBe("07:00 Đã đặt, Sân 1");
+    expect(cellAccessibleName("Sân 1", c, true)).toBe("08:00 Nghỉ, không nhận đặt, Sân 1");
+    expect(cellAccessibleName("Sân 1", d, true)).toBe("09:00 Đã qua, Sân 1");
+    // Bảng desktop: ô chỉ ghi trạng thái, giờ đọc sau tên sân
+    expect(cellAccessibleName("Sân 1", a, false)).toBe("Trống, Sân 1, 06:00");
+    expect(cellAccessibleName("Sân 1", c, false)).toBe("Nghỉ, không nhận đặt, Sân 1, 08:00");
   });
 
   it("link đặt sân giữ giờ HH:mm nguyên văn", () => {

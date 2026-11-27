@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Sheet,
   SheetContent,
@@ -12,12 +13,15 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { WIDE_FRAME_CLASS } from "../site-width";
 import { activeNavItem } from "./nav-items";
 import { AdminNav } from "./admin-nav";
 
 /**
  * Khung khu vực quản trị (design 4, AC-01.1): màn ≥ 1024px có menu cột trái; màn nhỏ hơn có thanh
  * trên cùng với nút "Mở menu" mở ngăn kéo (Sheet). Chỉ render khi AreaGate đã cho phép (ADMIN).
+ * Khổ rộng tới 1920px (WIDE_FRAME_CLASS, cùng khung với header khu riêng): menu bám mép trái, nội
+ * dung giãn hết phần còn lại. Menu lề px-5 + mục px-3 = 32px, thẳng hàng logo (header lg:px-8).
  */
 export function AdminShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -25,8 +29,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const current = activeNavItem(pathname);
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col lg:flex-row">
-      <aside className="hidden w-60 shrink-0 border-r px-3 py-6 lg:block">
+    <div className={cn(WIDE_FRAME_CLASS, "flex flex-1 flex-col lg:flex-row")}>
+      <aside className="hidden w-60 shrink-0 border-r px-5 py-6 lg:block">
         <p className="px-3 pb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           Quản trị
         </p>

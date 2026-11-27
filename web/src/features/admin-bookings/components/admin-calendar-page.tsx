@@ -85,7 +85,7 @@ export function AdminCalendarPage() {
   })();
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-6 lg:py-8">
+    <div className="flex w-full flex-1 flex-col gap-4 px-4 lg:px-8 py-6 lg:py-8">
       <h1
         ref={headingRef}
         tabIndex={-1}

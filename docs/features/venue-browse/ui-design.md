@@ -13,6 +13,12 @@
 | Chi tiết cụm sân | `/venues/[slug]` | [chi-tiet-cum-san/mobile](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=8-367) | [chi-tiet-cum-san/desktop](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=8-828) | [chi-tiet-cum-san/trang-thai](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=9-1162): tải = skeleton dải ngày + tab + lưới 4 × 6; đổi ngày = lưới cũ mờ 50% + spinner cạnh "Lịch sân"; lỗi = "Không tải được lịch sân" + "Thử lại" (`refetch`); API 404 = "Cụm sân không còn nhận đặt"; không sân con = "Cụm sân tạm thời chưa có sân nhận đặt" (ẩn lưới và bảng giá); hết giờ trống = dòng "Ngày này đã hết giờ trống, hãy chọn ngày khác" trên lưới |
 | 404 cụm sân | `/venues/[slug]` (not-found) | [chi-tiet-cum-san/404/mobile](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=9-1283) | Dùng bố cục mobile, căn giữa trong `max-w-md` | – |
 
+> **Ghi chú (2026-11-27, fix/admin-full-width) – code khác Figma về bề ngang:** frame desktop 1440 vẽ nội dung trong khung 1024px (`max-w-5xl`). Code nới khung trang công khai (header, footer, nội dung) lên **1280px** (`max-w-7xl`, lề `px-4 lg:px-8`, hằng `PUBLIC_CONTAINER_CLASS` trong `web/src/components/layout/site-width.ts`); nền hero trang chủ vẫn trải hết màn. Chỉ đổi bố cục, không đổi màu, font, component:
+> - Trang chủ: thẻ "Cụm sân nổi bật" vẫn 3 cột (rộng hơn, ~395px), thẻ môn 3 cột.
+> - `/venues`: lưới kết quả thêm cột thứ 4 từ 1280px (thẻ ~226px); 1024–1279px vẫn 3 cột; skeleton 8 thẻ từ 1280px.
+> - `/venues/[slug]`: bảng sân × giờ hiện nhiều cột giờ hơn (khung bảng rộng theo khung trang); dải 14 ngày không còn kín hàng mà canh trái; mô tả cụm sân giới hạn `max-w-prose`.
+> - Mobile 375px giữ như Figma.
+
 Thành phần dùng chung nằm trong section [Thành phần (dùng chung)](https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=4-24). Dữ liệu mẫu: hôm nay là T2 09/11/2026, bây giờ 14:10.
 
 ## Bố cục
@@ -37,10 +43,10 @@ Thành phần dùng chung nằm trong section [Thành phần (dùng chung)](http
 | --- | --- | --- | --- |
 | Trống | `slot/available-bg` #ECFDF5 (emerald-50), viền 1.5px `slot/available-border` #047857 (emerald-700) | giờ đậm + `Check` "Trống", chữ `slot/available-fg` #065F46 (emerald-800, tương phản ≈ 7:1 trên nền) | `Link` tới `/booking/new?courtId&date&start`, `prefetch={false}` |
 | Đã đặt | `slot/booked` #404040 | chữ trắng + `Lock` "Đã đặt" (tương phản ≈ 10:1) | `span aria-disabled` |
-| Nghỉ (không nhận đặt) | `muted` + sọc chéo #D4D4D4, viền `border` | #525252 + `Ban` "Nghỉ" (11px); chú giải ghi "Nghỉ – không nhận đặt"; `aria-label` vẫn là "không nhận đặt" | `span aria-disabled` |
+| Nghỉ (không nhận đặt) | `muted` + sọc chéo #D4D4D4, viền `border` | #525252 + `Ban` "Nghỉ" (11px); chú giải ghi "Nghỉ – không nhận đặt"; tên đọc thêm "không nhận đặt" | `span aria-disabled` |
 | Đã qua | trắng, viền `border` (không làm mờ) | chữ và `History` màu `muted-foreground` #737373 (tương phản 4.7:1), "Đã qua" | `span aria-disabled` |
 
-Ô có `aria-label` theo design.md ("Sân 1, 18:00, còn trống"). Chỉ ô Trống nhận focus: `focus-visible` = ring 2px `ring`, hover = nền emerald-100.
+Tên đọc của ô theo design.md: chữ hiển thị + chữ `sr-only`, ví dụ "18:00 Trống, Sân 1" (không `aria-label` – WCAG 2.5.3, 2026-11-27). Chỉ ô Trống nhận focus: `focus-visible` = ring 2px `ring`, hover = nền emerald-100.
 
 ## Luồng tương tác
 1. Trang chủ: chọn Môn / Ngày / Giờ → "Tìm sân" → `/venues?…` (`buildVenueSearch`).
