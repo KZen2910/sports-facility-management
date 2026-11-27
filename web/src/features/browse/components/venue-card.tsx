@@ -7,52 +7,73 @@ import { sportImage } from "../sport-image";
 import { SportIllustration } from "./sport-illustration";
 import type { PublicVenueCard } from "../types";
 
-// Thẻ cụm sân dùng chung cho trang chủ và /venues (design venue-browse 4.2, Figma VenueCard).
-// Server Component: cả thẻ là một link, ảnh minh hoạ theo môn đầu tiên.
+// Thẻ cụm sân dùng chung cho trang chủ và /venues (design venue-browse 4.2; bố cục mới theo
+// ui-polish design-direction mục 4): ảnh bìa 16:10 → tên (Barlow Condensed) → địa chỉ, giờ mở cửa →
+// chip môn → "Từ 120.000 ₫/giờ". Server Component: cả thẻ là một link (lớp phủ after).
 
 type VenueCardProps = {
   venue: PublicVenueCard;
   /** Ngày đang lọc ở /venues: link mang `?date=` để trang chi tiết mở đúng ngày (AC-02.4). */
   date?: string;
-  /** /venues hiện thêm giờ mở cửa. */
-  showHours?: boolean;
 };
 
-export function VenueCard({ venue, date, showHours = false }: VenueCardProps) {
-  const image = sportImage(venue.sports[0]?.name);
-  const href = date ? `/venues/${venue.slug}?date=${date}` : `/venues/${venue.slug}`;
+/**
+ * Vùng ảnh 16:10. Đợt 1 luôn vẽ minh hoạ SVG theo môn đầu tiên; bước sau, khi API trả `coverImage`
+ * (key ảnh trong public/venues), vùng này đổi sang next/image và giữ minh hoạ làm ảnh dự phòng.
+ */
+export function VenueCardMedia({
+  sportName,
+  coverImage,
+}: {
+  sportName: string | undefined;
+  coverImage?: string | null;
+}) {
+  const image = sportImage(sportName);
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-md">
+    <div
+      className="aspect-[16/10] w-full overflow-hidden bg-muted"
+      data-cover={coverImage ? "pending" : "illustration"}
+    >
       <SportIllustration
         imageKey={image.key}
         label={image.alt}
-        className="aspect-video w-full bg-muted"
+        className="size-full"
+        preserveAspectRatio="xMidYMid slice"
       />
+    </div>
+  );
+}
+
+export function VenueCard({ venue, date }: VenueCardProps) {
+  const href = date ? `/venues/${venue.slug}?date=${date}` : `/venues/${venue.slug}`;
+  return (
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-md">
+      <VenueCardMedia sportName={venue.sports[0]?.name} coverImage={venue.coverImage} />
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <h3 className="text-base leading-6 font-semibold">
+        <h3 className="font-heading text-[1.375rem] leading-7 font-semibold">
           {/* Lớp phủ after: cả thẻ bấm được nhưng chỉ có một link trong cây truy cập */}
           <Link
             href={href}
-            className="outline-none after:absolute after:inset-0 after:content-['']"
+            className="outline-none after:absolute after:inset-0 after:content-[''] group-hover:text-primary"
           >
             {venue.name}
           </Link>
         </h3>
-        <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-          <MapPin className="size-4 shrink-0" aria-hidden="true" />
-          <span className="truncate" title={venue.address}>
-            {venue.address}
-          </span>
-        </p>
-        {showHours && (
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+          <p className="flex min-w-0 items-center gap-1.5">
+            <MapPin className="size-4 shrink-0" aria-hidden="true" />
+            <span className="truncate" title={venue.address}>
+              {venue.address}
+            </span>
+          </p>
+          <p className="flex items-center gap-1.5">
             <Clock className="size-4 shrink-0" aria-hidden="true" />
-            <span>
+            <span className="tabular-nums">
               <span className="sr-only">Mở cửa </span>
               {formatOpeningHours(venue.openTime, venue.closeTime)}
             </span>
           </p>
-        )}
+        </div>
         {venue.sports.length > 0 && (
           <ul className="flex flex-wrap gap-1.5" aria-label="Môn">
             {venue.sports.map((sport) => (
@@ -62,12 +83,15 @@ export function VenueCard({ venue, date, showHours = false }: VenueCardProps) {
             ))}
           </ul>
         )}
-        <p className="mt-auto pt-1 text-sm">
+        <p className="mt-auto border-t pt-3 text-sm">
           {venue.fromPrice === null ? (
             <span className="text-muted-foreground">Chưa có giá</span>
           ) : (
             <>
-              Giá từ <span className="font-semibold">{formatPricePerHour(venue.fromPrice)}</span>
+              Từ{" "}
+              <span className="text-base font-semibold text-foreground tabular-nums">
+                {formatPricePerHour(venue.fromPrice)}
+              </span>
             </>
           )}
         </p>
@@ -79,12 +103,13 @@ export function VenueCard({ venue, date, showHours = false }: VenueCardProps) {
 export function VenueCardSkeleton() {
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border" aria-hidden="true">
-      <Skeleton className="aspect-video w-full rounded-none" />
+      <Skeleton className="aspect-[16/10] w-full rounded-none" />
       <div className="flex flex-col gap-2 p-4">
-        <Skeleton className="h-5 w-3/4" />
+        <Skeleton className="h-7 w-3/4" />
         <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-28" />
         <Skeleton className="h-5 w-24" />
-        <Skeleton className="h-4 w-32" />
+        <Skeleton className="mt-1 h-5 w-36" />
       </div>
     </div>
   );

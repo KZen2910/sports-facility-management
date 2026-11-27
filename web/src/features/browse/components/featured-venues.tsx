@@ -19,7 +19,7 @@ const HEADING_ID = "featured-title";
 function Heading({ showAll }: { showAll: boolean }) {
   return (
     <div className="flex items-end justify-between gap-4">
-      <h2 id={HEADING_ID} className="text-xl leading-7 font-semibold">
+      <h2 id={HEADING_ID} className="type-h2">
         Cụm sân nổi bật
       </h2>
       {showAll && (

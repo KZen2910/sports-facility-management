@@ -14,6 +14,11 @@ export type PublicVenueCard = {
   closeTime: string;
   sports: PublicSport[];
   fromPrice: string | null;
+  /**
+   * Key ảnh bìa trong public/venues (backend ui-polish đợt 1 đang thêm). Chưa hiển thị ở đợt này;
+   * tuỳ chọn để giao diện chạy được với API cũ.
+   */
+  coverImage?: string | null;
 };
 
 /** Khung thực sự dùng để lọc giờ trống (Q-QA-09). */

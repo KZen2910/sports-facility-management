@@ -53,7 +53,7 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
       <ul className={VENUE_RESULTS_GRID}>
         {data.map((venue) => (
           <li key={venue.id}>
-            <VenueCard venue={venue} date={search.date} showHours />
+            <VenueCard venue={venue} date={search.date} />
           </li>
         ))}
       </ul>
