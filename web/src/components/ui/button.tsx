@@ -15,8 +15,10 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+        // Chữ red-800 (≈ 7:1 trên nền đỏ nhạt, ≥ 5:1 khi hover) thay cho text-destructive (≈ 4,0:1,
+        // axe báo ở nút "Ngừng hoạt động" trang sửa cụm sân – ui-polish 1b), giống FormAlert.
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+          "bg-destructive/10 text-red-800 hover:bg-destructive/20 dark:text-red-200 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         // Nút nguy hiểm tô đặc cho hộp xác nhận (chữ trắng trên đỏ ≈ 4,8:1). Biến thể destructive
         // (chữ đỏ trên nền đỏ nhạt) đặt trên chân hộp xám chỉ ≈ 4,3:1, axe báo thiếu tương phản AA.
         destructiveSolid:
