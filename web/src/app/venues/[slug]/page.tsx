@@ -15,6 +15,8 @@ import { VenueInfo } from "@/features/browse/components/venue-info";
 import { venueDescription, venueJsonLd, venueTitle } from "@/features/browse/seo";
 import { getVenue } from "@/features/browse/server";
 import { OG_IMAGE, getSiteUrl } from "@/lib/site";
+import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
+import { cn } from "@/lib/utils";
 
 // Chi tiết cụm sân (design venue-browse 4.4, ADR-0006): ISR 5 phút, không render lúc build.
 // KHÔNG gọi headers() / cookies() / đọc searchParams ở đây (mất ISR). ?date= đọc ở trình duyệt
@@ -49,7 +51,7 @@ export default async function VenueDetailPage({ params }: PageProps<"/venues/[sl
   const hasCourts = venue.courts.length > 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-6 lg:gap-14 lg:py-10">
+    <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-8 py-6 lg:gap-14 lg:py-10")}>
       <JsonLd data={venueJsonLd(venue, getSiteUrl())} />
       <nav aria-label="Đường dẫn">
         <ol className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">

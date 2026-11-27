@@ -10,6 +10,8 @@ import { venuesCanonical } from "@/features/browse/seo";
 import { searchVenues } from "@/features/browse/server";
 import { loadVenueSearch } from "@/features/browse/venues-page-data";
 import { OG_IMAGE } from "@/lib/site";
+import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
+import { cn } from "@/lib/utils";
 
 // Kết quả tìm kiếm (design venue-browse 4.3): Server Component động (đọc searchParams), gọi API
 // no-store kèm IP người dùng. Bộ lọc sai bị bỏ (AC-02.6), không chuyển hướng.
@@ -42,7 +44,7 @@ export default async function VenuesPage({ searchParams }: PageProps<"/venues">)
   const key = buildVenueSearch(search);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 lg:py-10">
+    <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-6 py-6 lg:py-10")}>
       <h1 className="text-2xl leading-8 font-bold tracking-tight lg:text-3xl">{TITLE}</h1>
       <SearchTransitionProvider>
         <div className="grid gap-6 lg:grid-cols-[240px_1fr] lg:items-start">

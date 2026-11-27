@@ -7,6 +7,8 @@ import { getSports } from "@/features/browse/server";
 import { normalizeSportName } from "@/features/browse/sport-image";
 import type { PublicSport } from "@/features/browse/types";
 import { siteConfig } from "@/lib/site";
+import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
+import { cn } from "@/lib/utils";
 
 // Trang chủ (design venue-browse 4.2, Figma trang-chu). Không ISR: CI build không có API (TL-3) nên
 // render mỗi request, dữ liệu API nằm trong data cache của Next (môn 5 phút, cụm nổi bật 60 giây).
@@ -61,7 +63,7 @@ export default async function HomePage() {
   return (
     <div className="flex flex-col gap-10 pb-10 lg:gap-14 lg:pb-14">
       <section aria-labelledby="hero-title" className="bg-muted">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 lg:py-14">
+        <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-6 py-8 lg:py-14")}>
           <div className="flex flex-col gap-2">
             <h1
               id="hero-title"
@@ -76,7 +78,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 lg:gap-14">
+      <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-10 lg:gap-14")}>
         <FeaturedVenues />
 
         <section aria-labelledby="sports-title" className="flex flex-col gap-4">

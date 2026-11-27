@@ -90,26 +90,38 @@ export function VenueCardSkeleton() {
   );
 }
 
-/** Lưới thẻ: 1 cột mobile, 2 cột ≥ 640px, 3 cột ≥ 1024px. */
+/** Lưới thẻ trang chủ (6 cụm nổi bật, cả bề ngang): 1 cột mobile, 2 cột ≥ 640px, 3 cột ≥ 1024px. */
 export const VENUE_GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
 
-/** Skeleton lưới thẻ: hiện `mobile` thẻ ở < 640px, `tablet` thẻ ở 640–1023px, `count` thẻ từ 1024px. */
+/**
+ * Lưới kết quả /venues (cạnh cột bộ lọc 240px): thêm cột thứ 4 từ 1280px khi khung công khai rộng
+ * 1280px; thẻ ~226px, bằng bề ngang thẻ 3 cột ở khổ 1024px cũ. 12 cụm mỗi trang = 3 hàng đủ.
+ */
+export const VENUE_RESULTS_GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+
+/**
+ * Skeleton lưới kết quả /venues: hiện `mobile` thẻ ở < 640px, `tablet` thẻ ở 640–1023px, `desktop`
+ * thẻ ở 1024–1279px, `count` thẻ từ 1280px.
+ */
 export function VenueGridSkeleton({
   count,
   mobile = count,
   tablet = count,
+  desktop = count,
 }: {
   count: number;
   mobile?: number;
   tablet?: number;
+  desktop?: number;
 }) {
   const visibility = (i: number) => {
+    if (i >= desktop) return "hidden xl:block";
     if (i >= tablet) return "hidden lg:block";
     if (i >= mobile) return "hidden sm:block";
     return undefined;
   };
   return (
-    <div role="status" aria-label="Đang tải danh sách cụm sân" className={VENUE_GRID}>
+    <div role="status" aria-label="Đang tải danh sách cụm sân" className={VENUE_RESULTS_GRID}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className={visibility(i)}>
           <VenueCardSkeleton />

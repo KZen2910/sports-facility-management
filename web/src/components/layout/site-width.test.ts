@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isWideAreaPath, siteWidthClass } from "./site-width";
+import { PUBLIC_CONTAINER_CLASS, isWideAreaPath, siteWidthClass } from "./site-width";
 
 describe("isWideAreaPath", () => {
   it("khu riêng dùng khổ rộng", () => {
@@ -16,7 +16,7 @@ describe("isWideAreaPath", () => {
     }
   });
 
-  it("trang công khai giữ khổ hẹp", () => {
+  it("trang công khai dùng khung công khai", () => {
     for (const path of [
       "/",
       "/venues",
@@ -37,10 +37,13 @@ describe("isWideAreaPath", () => {
 });
 
 describe("siteWidthClass", () => {
-  it("khu riêng: tối đa 1920px, lề lg:px-8; công khai: max-w-5xl như cũ", () => {
+  it("khu riêng: tối đa 1920px, lề lg:px-8; công khai: tối đa 1280px (max-w-7xl)", () => {
     expect(siteWidthClass("/admin")).toContain("max-w-[1920px]");
     expect(siteWidthClass("/admin")).toContain("lg:px-8");
     expect(siteWidthClass("/admin")).not.toContain("max-w-5xl");
-    expect(siteWidthClass("/venues")).toBe("mx-auto w-full max-w-5xl px-4");
+    expect(siteWidthClass("/venues")).toBe(PUBLIC_CONTAINER_CLASS);
+    expect(PUBLIC_CONTAINER_CLASS).toContain("max-w-7xl");
+    expect(PUBLIC_CONTAINER_CLASS).toContain("px-4");
+    expect(siteWidthClass("/booking/new")).not.toContain("1920px");
   });
 });
