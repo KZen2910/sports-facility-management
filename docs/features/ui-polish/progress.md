@@ -1,0 +1,25 @@
+# Tiến độ: Trau chuốt giao diện (UI/UX) trước khi deploy
+
+- **Slug:** `ui-polish`
+- **Branch:** `feat/ui-polish`
+- **Cập nhật lần cuối:** 2026-11-27
+
+## Quyết định của chủ dự án (2026-11-27)
+
+- Làm cả 10 điểm của trang Tổng quan và 20 mục cải thiện toàn web, kể cả đợt 6 (QR check-in, dark mode, PWA).
+- Trau chuốt xong rồi mới deploy.
+- Màu nhận diện chọn **phương án A – Sân cỏ**.
+- Ảnh cụm sân chọn **phương án a – ảnh Unsplash**: lưu trong repo, có ghi nguồn; admin chọn ảnh từ thư viện có sẵn, không có chức năng tải ảnh lên.
+- Không vẽ lại Figma; chỗ nào lệch so với Figma thì ghi vào tài liệu.
+- Định hướng giao diện (màu, chữ, logo, điểm nhấn "vạch sân"): xem `design-direction.md`.
+
+## Các đợt
+
+| Đợt | Nội dung | Trạng thái |
+| --- | --- | --- |
+| 1 | Nhận diện: token màu, chữ Barlow Condensed, logo / favicon / ảnh OG, hero "vạch sân", thẻ cụm sân, trang 404 / 500; ảnh cụm sân (migration + thư viện ảnh) | Đang làm |
+| 2 | Trang Tổng quan: 10 điểm (cần thêm API sparkline) | Chưa làm |
+| 3 | Luồng đặt sân: thanh tiến trình, thanh tóm tắt dính đáy, trang thành công có `.ics` và Maps, gợi ý giờ, số sân trống tối nay | Chưa làm |
+| 4 | Điều hướng và chi tiết chung: thanh điều hướng đáy, breadcrumb, toast, ô mật khẩu, khoảng cách, trạng thái rỗng, focus, chuyển động | Chưa làm |
+| 5 | Khu quản trị và nhân viên: bảng dữ liệu, Kanban, `/staff` (tìm khách) | Chưa làm |
+| 6 | QR check-in, dark mode, PWA | Chưa làm |
