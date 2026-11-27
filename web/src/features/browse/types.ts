@@ -16,6 +16,11 @@ export type PublicVenueCard = {
   closeTime: string;
   sports: PublicSport[];
   fromPrice: string | null;
+  /**
+   * Số sân con còn trống tối nay (17:00–22:00 giờ VN, còn khoảng liền 60 phút). `null`: hết khung tối
+   * nay; `0`: kín. Optional: API cũ chưa có trường này thì thẻ không hiện dòng (ui-polish đợt 3).
+   */
+  freeCourtsTonight?: number | null;
 } & VenueImages;
 
 /** Khung thực sự dùng để lọc giờ trống (Q-QA-09). */

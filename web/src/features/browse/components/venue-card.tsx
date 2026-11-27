@@ -128,6 +128,7 @@ export function VenueCard({ venue, date, layout = "home", priority = false }: Ve
             ))}
           </ul>
         )}
+        <TonightLine free={venue.freeCourtsTonight} />
         <p className="mt-auto border-t pt-3 text-sm">
           {venue.fromPrice === null ? (
             <span className="text-muted-foreground">Chưa có giá</span>
@@ -142,6 +143,19 @@ export function VenueCard({ venue, date, layout = "home", priority = false }: Ve
         </p>
       </div>
     </article>
+  );
+}
+
+/**
+ * Dòng "Còn 3 sân trống tối nay" (đợt 3, mục 3b). 0 thì "Tối nay đã kín sân"; `null` hoặc thiếu
+ * trường thì không hiện. Số liệu có thể cũ bằng thời gian cache của trang nên không hứa chắc chắn.
+ */
+export function TonightLine({ free }: { free: number | null | undefined }) {
+  if (free === null || free === undefined) return null;
+  return free > 0 ? (
+    <p className="text-sm font-medium text-primary tabular-nums">Còn {free} sân trống tối nay</p>
+  ) : (
+    <p className="text-sm text-muted-foreground">Tối nay đã kín sân</p>
   );
 }
 

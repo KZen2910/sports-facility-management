@@ -86,3 +86,23 @@ describe("VenueCard – ảnh bìa", () => {
     expect(links).toEqual(["/venues/san-bong-hoa-binh?date=2026-11-30"]);
   });
 });
+
+describe("VenueCard – số sân trống tối nay (đợt 3)", () => {
+  const text = (v: PublicVenueCard) => renderToStaticMarkup(<VenueCard venue={v} />);
+
+  it('n > 0: hiện "Còn n sân trống tối nay"', () => {
+    expect(text({ ...venue, freeCourtsTonight: 3 })).toContain("Còn 3 sân trống tối nay");
+  });
+  it('0: hiện "Tối nay đã kín sân", không có chữ "Còn"', () => {
+    const html = text({ ...venue, freeCourtsTonight: 0 });
+    expect(html).toContain("Tối nay đã kín sân");
+    expect(html).not.toContain("sân trống tối nay");
+  });
+  it("null hoặc thiếu trường: không hiện dòng nào", () => {
+    for (const v of [{ ...venue, freeCourtsTonight: null }, venue]) {
+      const html = text(v);
+      expect(html).not.toContain("tối nay");
+      expect(html).not.toContain("Tối nay");
+    }
+  });
+});
