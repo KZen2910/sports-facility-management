@@ -179,7 +179,7 @@ export function MyTasksPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-8">
       <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-2xl font-semibold tracking-tight">{MY_TASKS_TITLE}</h1>
+        <h1 className="type-h1-sm flex-1">{MY_TASKS_TITLE}</h1>
         <Button
           type="button"
           variant="outline"

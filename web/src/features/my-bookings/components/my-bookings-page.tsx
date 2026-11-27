@@ -45,11 +45,7 @@ function MyBookingsHeading({
   headingRef?: React.RefObject<HTMLHeadingElement | null>;
 }) {
   return (
-    <h1
-      ref={headingRef}
-      tabIndex={-1}
-      className="text-2xl font-semibold tracking-tight focus-visible:outline-none"
-    >
+    <h1 ref={headingRef} tabIndex={-1} className="type-h1-sm focus-visible:outline-none">
       Đơn của tôi
     </h1>
   );

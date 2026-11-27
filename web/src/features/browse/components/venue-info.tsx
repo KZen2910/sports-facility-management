@@ -21,10 +21,7 @@ export function VenueInfo({ venue }: { venue: PublicVenue }) {
         className="aspect-video w-full rounded-xl border bg-muted"
       />
       <div className="flex min-w-0 flex-col gap-3">
-        <h1
-          id="venue-title"
-          className="text-2xl leading-8 font-bold tracking-tight text-balance lg:text-4xl lg:leading-11"
-        >
+        <h1 id="venue-title" className="type-h1 text-balance">
           {venue.name}
         </h1>
         <p className="flex items-start gap-2 text-sm">

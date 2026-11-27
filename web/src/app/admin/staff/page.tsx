@@ -15,7 +15,7 @@ export default async function Page() {
     <Suspense
       fallback={
         <div className="flex w-full flex-1 flex-col gap-4 px-4 lg:px-8 py-6 lg:py-8">
-          <h1 className="text-2xl font-semibold tracking-tight">Nhân viên</h1>
+          <h1 className="type-h1-sm">Nhân viên</h1>
           <PeopleListSkeleton wide={false} label="Đang tải danh sách nhân viên" />
         </div>
       }

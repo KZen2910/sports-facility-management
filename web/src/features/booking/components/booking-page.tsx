@@ -305,7 +305,7 @@ function Step({
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <h2 id={id} className="text-xl leading-7 font-semibold">
+        <h2 id={id} className="type-h2">
           {title}
         </h2>
         {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}

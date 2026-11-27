@@ -14,7 +14,7 @@ export function ProfilePage({ user }: { user: CurrentUser }) {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-6 lg:py-10">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Hồ sơ</h1>
+        <h1 className="type-h1-sm">Hồ sơ</h1>
         {user.role === "CUSTOMER" && (
           <Link
             href="/account/bookings"

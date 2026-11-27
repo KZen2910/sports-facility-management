@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro } from "next/font/google";
+import { Barlow_Condensed, Be_Vietnam_Pro } from "next/font/google";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { QueryProvider } from "@/components/providers/query-provider";
@@ -20,6 +20,17 @@ const fontSans = Be_Vietnam_Pro({
   // BUG-03: 4 độ đậm × 2 subset = 8 file preload ưu tiên cao, tranh băng thông với ảnh LCP trên mạng
   // chậm. Không preload: trình duyệt tải font khi gặp chữ cần dùng (display swap + font dự phòng đã
   // chỉnh cỡ của next/font nên không nhảy bố cục).
+  preload: false,
+});
+
+// Font tiêu đề (design-direction mục 3): h1, h2 khối, tên cụm sân, số tiền lớn. Chỉ 2 độ đậm. Không
+// preload (cùng lý do BUG-03); next/font tự tạo font dự phòng đã chỉnh cỡ nên đổi font không nhảy
+// bố cục (CLS đo lại trong docs/lighthouse.md).
+const fontHeading = Barlow_Condensed({
+  variable: "--font-barlow",
+  subsets: ["latin", "vietnamese"],
+  weight: ["600", "700"],
+  display: "swap",
   preload: false,
 });
 
@@ -48,7 +59,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${fontSans.variable} h-full antialiased`}>
+    <html lang="vi" className={`${fontSans.variable} ${fontHeading.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <QueryProvider>
           <SiteHeader />

@@ -94,7 +94,7 @@ function VenueDetailContent({
         <BackLink href="/admin/venues">Danh sách cụm sân</BackLink>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-2xl font-semibold tracking-tight break-words">{venue.name}</h1>
+            <h1 className="type-h1-sm break-words">{venue.name}</h1>
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <StatusBadge active={venue.isActive} />
               <span>Giờ mở cửa {formatOpeningHours(venue.openTime, venue.closeTime)}</span>
@@ -175,7 +175,7 @@ function VenueNotFound() {
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
       <MapPinOff className="size-12 text-muted-foreground" aria-hidden="true" />
-      <h1 className="text-xl font-semibold">Không tìm thấy cụm sân</h1>
+      <h1 className="type-h1-sm">Không tìm thấy cụm sân</h1>
       <p className="text-sm text-muted-foreground">
         Cụm sân không tồn tại hoặc đường dẫn không đúng.
       </p>

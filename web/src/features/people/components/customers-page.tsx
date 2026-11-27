@@ -57,11 +57,7 @@ export function CustomersPage() {
   return (
     <div className="flex w-full flex-1 flex-col gap-4 px-4 lg:px-8 py-6 lg:py-8">
       <div className="flex flex-col gap-1">
-        <h1
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-2xl font-semibold tracking-tight focus-visible:outline-none"
-        >
+        <h1 ref={headingRef} tabIndex={-1} className="type-h1-sm focus-visible:outline-none">
           {PAGE_TITLE}
         </h1>
         <p className="min-h-5 text-sm text-foreground/75" aria-live="polite">

@@ -171,7 +171,7 @@ export function BoardToolbar({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-3xl font-bold tracking-tight lg:text-4xl">{PAGE_TITLE}</h1>
+        <h1 className="type-h1 flex-1">{PAGE_TITLE}</h1>
         <Button
           type="button"
           variant="outline"

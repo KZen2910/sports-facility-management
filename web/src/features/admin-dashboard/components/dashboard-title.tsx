@@ -4,14 +4,5 @@ import { cn } from "@/lib/utils";
 // trang (một chỗ giữ cỡ chữ theo Figma). Không "use client": trang server import được.
 
 export function DashboardTitle({ className }: { className?: string }) {
-  return (
-    <h1
-      className={cn(
-        "text-2xl leading-8 font-bold tracking-tight lg:text-4xl lg:leading-11",
-        className,
-      )}
-    >
-      Tổng quan
-    </h1>
-  );
+  return <h1 className={cn("type-h1", className)}>Tổng quan</h1>;
 }

@@ -79,7 +79,7 @@ function RevenueCard({ period }: { period: RevenuePeriod }) {
           {periodCaption(period.key, period.from, period.to)}
         </p>
       </div>
-      <p className="text-[28px] leading-9 font-bold tabular-nums">{formatVnd(period.amount)}</p>
+      <p className="type-figure">{formatVnd(period.amount)}</p>
       <p className="text-sm text-muted-foreground">{orderCountText(period.count)}</p>
       <p className={cn("text-sm font-medium", TONE_CLASS[compare.tone])}>{compare.text}</p>
       <p className="text-xs text-muted-foreground">{REVENUE_NOTE}</p>
@@ -91,7 +91,7 @@ function RevenueSkeleton() {
   return (
     <div className="flex flex-col gap-2 rounded-xl border bg-background p-4 lg:p-5">
       <Skeleton className="h-5 w-20" />
-      <Skeleton className="h-9 w-50 max-w-full" />
+      <Skeleton className="h-11 w-50 max-w-full lg:h-12" />
       <Skeleton className="h-4 w-15" />
       <Skeleton className="h-4 w-45 max-w-full" />
       <Skeleton className="h-3 w-60 max-w-full" />

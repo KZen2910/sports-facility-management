@@ -14,9 +14,7 @@ export function BookingHeading({ venue }: { venue?: BookingContext["venue"] }) {
   return (
     <div className="flex flex-col gap-2">
       {venue && <BackLink href={`/venues/${venue.slug}`}>Về {venue.name}</BackLink>}
-      <h1 className="text-2xl leading-8 font-bold tracking-tight lg:text-4xl lg:leading-10">
-        Đặt sân
-      </h1>
+      <h1 className="type-h1">Đặt sân</h1>
       {venue && <VenueSummary venue={venue} />}
     </div>
   );

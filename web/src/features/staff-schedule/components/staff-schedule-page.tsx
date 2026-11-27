@@ -63,11 +63,7 @@ export function StaffSchedulePage() {
       : null;
 
   const heading = (
-    <h1
-      ref={headingRef}
-      tabIndex={-1}
-      className="text-2xl font-semibold tracking-tight focus-visible:outline-none"
-    >
+    <h1 ref={headingRef} tabIndex={-1} className="type-h1-sm focus-visible:outline-none">
       {pageHeading(schedule?.date)}
     </h1>
   );

@@ -17,7 +17,7 @@ export function BookingModePicker({ value, onChange }: Props) {
   return (
     <fieldset role="radiogroup" aria-labelledby="step-mode" className="min-w-0">
       <legend className="mb-3 p-0">
-        <h2 id="step-mode" className="text-xl leading-7 font-semibold">
+        <h2 id="step-mode" className="type-h2">
           Kiểu đặt
         </h2>
       </legend>

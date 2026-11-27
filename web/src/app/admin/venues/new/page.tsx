@@ -11,7 +11,7 @@ export default async function Page() {
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-6 lg:py-8">
       <div className="flex flex-col gap-2">
         <BackLink href="/admin/venues">Danh sách cụm sân</BackLink>
-        <h1 className="text-2xl font-semibold tracking-tight">Thêm cụm sân</h1>
+        <h1 className="type-h1-sm">Thêm cụm sân</h1>
         <p className="text-sm text-muted-foreground">
           Cụm sân mới ở trạng thái đang hoạt động. Thêm sân con sau khi lưu.
         </p>

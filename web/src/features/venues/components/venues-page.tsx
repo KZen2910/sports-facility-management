@@ -28,7 +28,7 @@ export function VenuesPage() {
     <div className="flex w-full flex-1 flex-col gap-6 px-4 lg:px-8 py-6 lg:py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Cụm sân</h1>
+          <h1 className="type-h1-sm">Cụm sân</h1>
           <p className="text-sm text-muted-foreground">
             Quản lý cụm sân, sân con và các môn thể thao.
           </p>

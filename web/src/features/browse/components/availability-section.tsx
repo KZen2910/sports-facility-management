@@ -21,7 +21,7 @@ const HEADING_ID = "schedule-title";
 function Heading({ busy = false }: { busy?: boolean }) {
   return (
     <div className="flex items-center gap-2">
-      <h2 id={HEADING_ID} className="text-xl leading-7 font-semibold">
+      <h2 id={HEADING_ID} className="type-h2">
         Lịch sân
       </h2>
       {/* Vùng status luôn có trong DOM để trình đọc màn hình báo khi bắt đầu tải; icon chỉ để nhìn */}
