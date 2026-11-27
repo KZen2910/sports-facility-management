@@ -14,7 +14,7 @@ export function SiteHeader() {
         className="flex h-14 items-center justify-between gap-3"
       >
         <Link href="/" className="flex min-h-11 min-w-0 items-center rounded-md focus-ring">
-          <Logo />
+          <Logo compact />
         </Link>
         <UserNav />
       </SiteWidthFrame>

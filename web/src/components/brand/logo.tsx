@@ -50,9 +50,12 @@ export function LogoMark({ className, title }: { className?: string; title?: str
 export function Logo({
   className,
   tone = "turf",
+  compact = false,
 }: {
   className?: string;
   tone?: "turf" | "chalk";
+  /** Thanh đầu trang: dưới 640px chỉ hiện "Đặt Sân" để chữ không gãy dòng cạnh menu tài khoản. */
+  compact?: boolean;
 }) {
   return (
     <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
@@ -60,7 +63,7 @@ export function Logo({
       <span className="flex min-w-0 items-baseline gap-1.5 leading-none">
         <span
           className={cn(
-            "font-heading text-[1.375rem] font-bold tracking-[-0.01em]",
+            "font-heading text-[1.375rem] font-bold tracking-[-0.01em] whitespace-nowrap",
             tone === "turf" ? "text-foreground" : "text-chalk",
           )}
         >
@@ -69,6 +72,7 @@ export function Logo({
         <span
           className={cn(
             "truncate text-[0.8125rem] font-medium",
+            compact && "hidden sm:inline",
             tone === "turf" ? "text-muted-foreground" : "text-chalk",
           )}
         >
