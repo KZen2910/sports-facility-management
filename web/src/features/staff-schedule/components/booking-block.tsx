@@ -3,7 +3,7 @@
 import { Repeat } from "lucide-react";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { cn } from "@/lib/utils";
-import { blockRows } from "../schedule";
+import { blockRows, checkInState } from "../schedule";
 import type { StaffBooking } from "../types";
 
 // Khối đơn trên lưới (design 4.2, BR-13): <button> phủ các ô của đơn (grid-row tính từ startTime /
@@ -14,12 +14,15 @@ type Props = {
   booking: StaffBooking;
   courtName: string;
   gridStart: string;
+  /** Giờ máy chủ (ms): trong cửa sổ check-in thì khối có dấu "Đến giờ check-in" (wave5 4.2). */
+  serverNow?: number | null;
   onOpen: (bookingId: number) => void;
 };
 
-export function BookingBlock({ booking, courtName, gridStart, onOpen }: Props) {
+export function BookingBlock({ booking, courtName, gridStart, serverNow = null, onOpen }: Props) {
   const { row, span } = blockRows(booking, gridStart);
   const checkedIn = booking.status === "CHECKED_IN";
+  const checkInOpen = serverNow !== null && checkInState(booking, serverNow) === "OPEN";
   return (
     <button
       type="button"
@@ -41,6 +44,12 @@ export function BookingBlock({ booking, courtName, gridStart, onOpen }: Props) {
     >
       {/* Tên đọc được = nội dung theo thứ tự DOM (không dùng aria-label để tên chứa đúng chữ đang
           hiện, WCAG 2.5.3): "Sân 1, 18:00 – 19:30, Nguyễn Văn An, Đã xác nhận, định kỳ buổi 3 trên 8" */}
+      {checkInOpen && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-flag ring-2 ring-white"
+        />
+      )}
       <span className="sr-only">{courtName}, </span>
       <span className="text-xs font-medium text-foreground/80 tabular-nums">
         {booking.startTime} – {booking.endTime}
@@ -62,6 +71,18 @@ export function BookingBlock({ booking, courtName, gridStart, onOpen }: Props) {
           >
             <Repeat className="size-3.5" aria-hidden="true" />
             Định kỳ {booking.recurring.index}/{booking.recurring.weeks}
+          </span>
+        </>
+      )}
+      {checkInOpen && (
+        <>
+          <span className="sr-only">, </span>
+          <span
+            data-testid="check-in-ready"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-turf-strong"
+          >
+            <span aria-hidden="true" className="size-2 rounded-full bg-flag" />
+            Đến giờ check-in
           </span>
         </>
       )}

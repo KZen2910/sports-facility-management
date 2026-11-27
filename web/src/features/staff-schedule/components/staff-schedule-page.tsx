@@ -16,6 +16,7 @@ import { useBookingSheet } from "../use-booking-sheet";
 import { useVenueSelection } from "../use-venue-selection";
 import { BookingDetailSheet } from "./booking-detail-sheet";
 import { CheckInDialog } from "./check-in-dialog";
+import { CustomerSearch } from "./customer-search";
 import { ScheduleGrid } from "./schedule-grid";
 import { ScheduleSkeleton } from "./schedule-skeleton";
 import { ScheduleSummary } from "./schedule-summary";
@@ -51,7 +52,7 @@ export function StaffSchedulePage() {
   }, [forbidden, router]);
 
   // --- Bảng chi tiết + hộp check-in ---
-  const { selected, sheetOpen, dialogOpen, openBooking, closeSheet, setDialogOpen } =
+  const { selected, sheetOpen, dialogOpen, openBooking, openCheckIn, closeSheet, setDialogOpen } =
     useBookingSheet(schedule, slug);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const checkInButtonRef = useRef<HTMLButtonElement>(null);
@@ -95,6 +96,7 @@ export function StaffSchedulePage() {
           onRefresh={() => void refetch()}
           serverNow={serverNow}
           onOpen={openBooking}
+          onCheckIn={openCheckIn}
         />
       </>
     );
@@ -162,6 +164,8 @@ type BodyProps = {
   onRefresh: () => void;
   serverNow: number | null;
   onOpen: (id: number) => void;
+  /** Mở hộp check-in của một đơn (nút "Check-in" trong kết quả tìm khách). */
+  onCheckIn?: (id: number) => void;
 };
 
 /** 4 trạng thái của lịch + "không có sân con" (4.4). */
@@ -175,6 +179,7 @@ export function ScheduleBody({
   onRefresh,
   serverNow,
   onOpen,
+  onCheckIn = onOpen,
 }: BodyProps) {
   if (loading) return <ScheduleSkeleton />;
   if (!schedule || updatedAt === undefined) {
@@ -202,6 +207,13 @@ export function ScheduleBody({
   return (
     <>
       {summary}
+      <CustomerSearch
+        key={schedule.venue.slug}
+        schedule={schedule}
+        serverNow={serverNow}
+        onOpen={onOpen}
+        onCheckIn={onCheckIn}
+      />
       <ScheduleGrid schedule={schedule} serverNow={serverNow} onOpen={onOpen} />
     </>
   );

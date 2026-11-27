@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { booking, court, schedule } from "../fixtures";
-import { bookingAriaLabel } from "../schedule";
+import { bookingAriaLabel, checkInState } from "../schedule";
 import type { StaffSchedule } from "../types";
 import { ScheduleGrid } from "./schedule-grid";
 
@@ -54,7 +54,7 @@ describe("TC-088 ScheduleGrid", () => {
     const s = extended();
     for (const c of s.courts) {
       for (const b of c.bookings) {
-        const expected = bookingAriaLabel(c.name, b);
+        const expected = bookingAriaLabel(c.name, b, checkInState(b, vn("17:45")) === "OPEN");
         // Tên tính từ nội dung (sr-only + chữ hiện): bỏ khoảng trắng trước dấu phẩy, không phân biệt hoa
         const button = screen.getByRole("button", {
           name: (name) => name.replace(/\s+,/g, ",").toLowerCase() === expected.toLowerCase(),
@@ -71,6 +71,16 @@ describe("TC-088 ScheduleGrid", () => {
     expect(nameOf(document.querySelector('[data-booking-id="102"]')!)).toContain("Đã nhận sân");
     fireEvent.click(b101);
     expect(onOpen).toHaveBeenCalledWith(101);
+  });
+
+  it("wave5 4.2: đơn trong cửa sổ check-in có dấu chữ 'Đến giờ check-in'; ngoài cửa sổ thì không", () => {
+    const { rerender } = render(
+      <ScheduleGrid schedule={extended()} serverNow={vn("17:45")} onOpen={() => {}} />,
+    );
+    const b101 = document.querySelector<HTMLElement>('[data-booking-id="101"]')!;
+    expect(b101.textContent).toContain("Đến giờ check-in");
+    rerender(<ScheduleGrid schedule={extended()} serverNow={vn("10:00")} onOpen={() => {}} />);
+    expect(screen.queryByTestId("check-in-ready")).toBeNull();
   });
 
   it("mỗi cột là section có h2 tên sân; sân ngừng có nhãn; chỉ khối đơn là phần tử bấm được", () => {

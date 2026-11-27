@@ -132,6 +132,7 @@ export function ScheduleGrid({ schedule, serverNow, onOpen }: Props) {
                       booking={booking}
                       courtName={court.name}
                       gridStart={gridStart}
+                      serverNow={serverNow}
                       onOpen={onOpen}
                     />
                   ))}

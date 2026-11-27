@@ -105,10 +105,14 @@ const ARIA_STATUS: Readonly<Record<BookingStatus, string>> = {
   CANCELLED: "đã huỷ",
 };
 
-/** "Sân 1, 18:00 – 19:30, Nguyễn Văn An, đã xác nhận, định kỳ buổi 3 trên 8" (BR-13). */
+/**
+ * "Sân 1, 18:00 – 19:30, Nguyễn Văn An, đã xác nhận, định kỳ buổi 3 trên 8" (BR-13). `checkInOpen`
+ * (đang trong cửa sổ check-in, wave5 4.2) thêm ", đến giờ check-in" ở cuối.
+ */
 export function bookingAriaLabel(
   courtName: string,
   booking: Pick<StaffBooking, "startTime" | "endTime" | "customer" | "status" | "recurring">,
+  checkInOpen = false,
 ): string {
   const parts = [
     courtName,
@@ -119,6 +123,7 @@ export function bookingAriaLabel(
   if (booking.recurring) {
     parts.push(`định kỳ buổi ${booking.recurring.index} trên ${booking.recurring.weeks}`);
   }
+  if (checkInOpen) parts.push("đến giờ check-in");
   return parts.join(", ");
 }
 
