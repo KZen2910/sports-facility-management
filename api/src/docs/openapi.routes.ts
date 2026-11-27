@@ -709,7 +709,9 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Doanh thu (hôm nay, 7 / 30 ngày)",
     access: ADMIN,
     query: venueQuerySchema,
-    success: ok("Doanh thu (chuỗi Decimal VND)"),
+    success: ok(
+      "Doanh thu 3 kỳ (chuỗi Decimal VND); mỗi kỳ có thêm series[{ date: yyyy-MM-dd, amount }] doanh thu từng ngày, đủ ngày, tăng dần (today = 7 ngày gần nhất)",
+    ),
     errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
   },
   {

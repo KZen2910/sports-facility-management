@@ -93,3 +93,22 @@ export const occupancyRange = (today: string, range: number): { from: string; to
   from: addDaysToDateString(today, -(range - 1)),
   to: today,
 });
+
+// Danh sách ngày VN liên tiếp [from, to] (tính cả hai đầu), tăng dần: ("2026-11-29", "2026-12-01") →
+// ["2026-11-29", "2026-11-30", "2026-12-01"]. from > to → []. Dùng cho series doanh thu theo ngày.
+export const dateList = (from: string, to: string): string[] => {
+  const days: string[] = [];
+  for (let d = from; d <= to; d = addDaysToDateString(d, 1)) days.push(d);
+  return days;
+};
+
+// Các ngày của `series` mỗi kỳ (ui-polish đợt 2): today → 7 ngày gần nhất tới hôm nay, week / month →
+// from…to của kỳ.
+export const seriesDates = (p: RevenuePeriod): string[] =>
+  p.key === "today" ? dateList(addDaysToDateString(p.to, -6), p.to) : dateList(p.from, p.to);
+
+// Khoảng quét của câu series: [min ngày đầu, max ngày cuối] của 3 kỳ (không tính kỳ trước)
+export const seriesRange = (periods: readonly RevenuePeriod[]): { gte: Date; lt: Date } => {
+  const all = periods.flatMap(seriesDates).sort();
+  return vnDateRange(all[0] ?? "", all[all.length - 1] ?? "");
+};

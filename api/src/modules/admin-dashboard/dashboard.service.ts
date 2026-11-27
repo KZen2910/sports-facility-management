@@ -1,4 +1,4 @@
-import type { Prisma } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, TaskStatus } from "../../generated/prisma/enums";
 import { venueNotFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
@@ -24,11 +24,15 @@ import {
   occupancyRange,
   revenuePeriods,
   scanRange,
+  seriesDates,
+  seriesRange,
 } from "./dashboard.periods";
 import type { OccupancyQuery, VenueQuery } from "./dashboard.schema";
 import {
+  type DailyRevenueRow,
   type RevenueRow,
   bookedMinutesByHour,
+  dailyRevenue,
   rawCount,
   rawDecimal,
   revenueTotals,
@@ -57,6 +61,7 @@ const courtIdsOfVenue = async (venueId: number | undefined): Promise<number[] | 
 // ----- GET /api/admin/dashboard/revenue (US-01) -----
 
 type Amount = { amount: string; count: number };
+export type DailyAmount = { date: string; amount: string };
 export type RevenuePeriodItem = {
   key: PeriodKey;
   from: string;
@@ -66,6 +71,7 @@ export type RevenuePeriodItem = {
   previous: { from: string; to: string } & Amount;
   direction: Direction;
   changePercent: number | null;
+  series: DailyAmount[]; // doanh thu từng ngày, đủ ngày, tăng dần (ui-polish đợt 2)
 };
 export type DashboardRevenue = { venueId: number | null; periods: RevenuePeriodItem[] };
 
@@ -86,7 +92,11 @@ const ZERO_ROW: RevenueRow = {
 
 // Một kỳ của response từ dòng tổng hợp: đọc theo tên cột `${key}_…` / `prev_${key}_…` (kiểu
 // RevenueColumn – sai tên cột là lỗi biên dịch). Tiền giữ Decimal tới chuỗi (BR-04).
-const toPeriodItem = (p: RevenuePeriod, row: RevenueRow): RevenuePeriodItem => {
+const toPeriodItem = (
+  p: RevenuePeriod,
+  row: RevenueRow,
+  daily: ReadonlyMap<string, Prisma.Decimal>,
+): RevenuePeriodItem => {
   const amount = rawDecimal(row[`${p.key}_amount`]);
   const previous = rawDecimal(row[`prev_${p.key}_amount`]);
   return {
@@ -102,8 +112,16 @@ const toPeriodItem = (p: RevenuePeriod, row: RevenueRow): RevenuePeriodItem => {
       count: rawCount(row[`prev_${p.key}_count`]),
     },
     ...comparePeriods(amount, previous),
+    // Ngày không có đơn → "0" (không bỏ ngày)
+    series: seriesDates(p).map((date) => ({
+      date,
+      amount: (daily.get(date) ?? new Prisma.Decimal(0)).toFixed(0),
+    })),
   };
 };
+
+const dailyMap = (rows: readonly DailyRevenueRow[]): Map<string, Prisma.Decimal> =>
+  new Map(rows.map((r) => [String(r.day), rawDecimal(r.amount)]));
 
 export const getRevenue = async (
   { venueId }: VenueQuery,
@@ -114,10 +132,11 @@ export const getRevenue = async (
   const [today, week, month] = periods;
 
   // Cụm không có sân con → 0 cho mọi kỳ, không chạy câu tổng hợp
-  const row =
-    courtIds !== null && courtIds.length === 0
-      ? ZERO_ROW
-      : await revenueTotals(
+  const noCourts = courtIds !== null && courtIds.length === 0;
+  const [row, daily] = noCourts
+    ? [ZERO_ROW, []]
+    : await Promise.all([
+        revenueTotals(
           {
             today: vnDateRange(today.from, today.to),
             prevToday: vnDateRange(today.prevFrom, today.prevTo),
@@ -128,10 +147,13 @@ export const getRevenue = async (
             scan: scanRange(periods),
           },
           courtIds,
-        );
+        ),
+        dailyRevenue(seriesRange(periods), courtIds),
+      ]);
+  const byDay = dailyMap(daily);
 
   return {
-    data: { venueId: venueId ?? null, periods: periods.map((p) => toPeriodItem(p, row)) },
+    data: { venueId: venueId ?? null, periods: periods.map((p) => toPeriodItem(p, row, byDay)) },
     meta: metaOf(now),
   };
 };

@@ -122,7 +122,17 @@ describe("admin-dashboard TC-001: ví dụ AC-01.1 (750.000 ₫ / 2 đơn)", () 
       previous: { from: "2026-10-01", to: "2026-10-31" },
     });
     expect(Object.keys(today).sort()).toEqual(
-      ["amount", "changePercent", "count", "direction", "from", "key", "previous", "to"].sort(),
+      [
+        "amount",
+        "changePercent",
+        "count",
+        "direction",
+        "from",
+        "key",
+        "previous",
+        "series",
+        "to",
+      ].sort(),
     );
   });
 });

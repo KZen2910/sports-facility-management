@@ -10377,7 +10377,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Doanh thu (chuỗi Decimal VND)",
+            "description": "Doanh thu 3 kỳ (chuỗi Decimal VND); mỗi kỳ có thêm series[{ date: yyyy-MM-dd, amount }] doanh thu từng ngày, đủ ngày, tăng dần (today = 7 ngày gần nhất)",
             "content": {
               "application/json": {
                 "schema": {
