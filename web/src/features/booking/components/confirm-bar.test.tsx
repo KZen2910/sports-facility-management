@@ -205,3 +205,33 @@ describe("thanh đáy: dòng tóm tắt", () => {
     expect(screen.getByRole("button")).toHaveProperty("disabled", true);
   });
 });
+
+describe("thanh đáy báo chiều cao cho nút nổi Rái Cá (chat-widget TC-009)", () => {
+  it("đặt --sfc-bottom-bar lên <html> khi có thanh, xoá khi gỡ", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      height: 100,
+    } as DOMRect);
+    const { unmount } = render(
+      <MobileConfirmBar<CreateBookingBody>
+        request={null}
+        pending={false}
+        onConfirm={vi.fn()}
+        summary={null}
+        totalPrice={null}
+        caption={null}
+      />,
+    );
+    expect(document.documentElement.style.getPropertyValue("--sfc-bottom-bar")).toBe("100px");
+    unmount();
+    expect(document.documentElement.style.getPropertyValue("--sfc-bottom-bar")).toBe("");
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+});

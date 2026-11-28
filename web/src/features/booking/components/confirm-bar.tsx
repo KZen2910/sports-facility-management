@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { useBottomObstruction } from "@/features/chat-widget/use-bottom-obstruction";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatVnd } from "@/lib/format";
@@ -105,8 +106,14 @@ export function MobileConfirmBar<B>({
   alert,
   ...button
 }: BarProps<B>) {
+  // Báo chiều cao thanh cho nút nổi Rái Cá để nó nằm trên thanh, không che nút "Xác nhận"
+  const barRef = useRef<HTMLDivElement>(null);
+  useBottomObstruction(barRef);
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-2px_8px_rgba(0,0,0,0.08)] lg:hidden">
+    <div
+      ref={barRef}
+      className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-2px_8px_rgba(0,0,0,0.08)] lg:hidden"
+    >
       {alert}
       <p className="truncate text-sm leading-5 font-medium" data-testid="bar-summary">
         {summary ?? (

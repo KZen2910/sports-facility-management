@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { LazyToaster } from "@/components/ui/lazy-toaster";
+import { ChatWidget } from "@/features/chat-widget/components/chat-widget";
 import { getSiteUrl, siteConfig } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -95,6 +96,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <SiteFooter />
           </HideInAdmin>
           <BottomNav />
+          {/* Nút nổi Rái Cá (tầng 0, vài KB); khung chat và linh vật 3D chỉ tải khi người dùng mở */}
+          <ChatWidget />
           {/* top-center ở mọi cỡ màn hình: không bị thanh đáy (BottomNav) hay thanh xác nhận che */}
           <LazyToaster richColors position="top-center" />
           <RegisterServiceWorker />

@@ -14,6 +14,26 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Three.js / React Three Fiber chỉ được import trong thư mục three/ của linh vật (ADR-0016): nếu lọt
+  // sang nơi khác, nó vào JS ban đầu của mọi trang và làm tụt điểm Lighthouse.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/features/chat-widget/mascot/otter/three/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["three", "three/*", "@react-three/*"],
+              message:
+                "Chỉ import three / @react-three/* trong features/chat-widget/mascot/otter/three/ (ADR-0016).",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

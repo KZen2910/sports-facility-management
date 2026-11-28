@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { INTENT_IDS } from "./answers/types";
+import { isIntentId, type BotReplyKind } from "./answers/types";
 import { defaultStorage, type HistoryStorage } from "./clear-history";
 import type { ChatMessage } from "./conversation";
 import {
@@ -10,7 +9,7 @@ import {
 } from "./config";
 
 // Lịch sử chat trong sessionStorage (BR-09): không gửi lên máy chủ, mất khi đóng tab. Mọi truy cập
-// bọc try/catch: storage lỗi / bị chặn thì widget vẫn chạy, chỉ không nhớ. Đọc bằng Zod: dữ liệu sai
+// bọc try/catch: storage lỗi / bị chặn thì widget vẫn chạy, chỉ không nhớ. Đọc có kiểm tra: dữ liệu sai
 // dạng bị bỏ, trường thừa bị bỏ (không chèn được chữ / liên kết lạ bằng cách sửa tay storage).
 
 export { clearChatHistory } from "./clear-history";
@@ -20,35 +19,36 @@ export type HistoryOwner = "guest" | `u:${number}`;
 export const historyOwner = (userId: number | null | undefined): HistoryOwner =>
   typeof userId === "number" ? `u:${userId}` : "guest";
 
-const intentId = z.enum(INTENT_IDS);
-const userMessage = z.object({
-  id: z.number().int().nonnegative(),
-  from: z.literal("user"),
-  text: z.string().max(MAX_INPUT_LENGTH),
-  intentId: intentId.optional().catch(undefined),
-});
-const botMessage = z.object({
-  id: z.number().int().nonnegative(),
-  from: z.literal("bot"),
-  kind: z.enum(["greeting", "answer", "fallback", "soon"]),
-  intentId: intentId.nullable(),
-});
-const message = z.union([userMessage, botMessage]);
-
-const container = z.object({
-  v: z.literal(HISTORY_VERSION),
-  owner: z.string(),
-  messages: z.array(z.unknown()),
-});
+// Kiểm tra bằng tay thay cho Zod: Zod thêm ~30 KB gzip vào tầng 1 (ngân sách 25 KB), mà dạng dữ
+// liệu ở đây chỉ có hai loại tin. Trường thừa bị bỏ vì ta dựng lại object mới từ các trường đã kiểm.
+const KINDS: readonly string[] = ["greeting", "answer", "fallback", "soon"];
 
 function toMessage(value: unknown): ChatMessage | null {
-  const parsed = message.safeParse(value);
-  if (!parsed.success) return null;
-  const data = parsed.data;
-  if (data.from === "bot") return data;
-  return data.intentId
-    ? { id: data.id, from: "user", text: data.text, intentId: data.intentId }
-    : { id: data.id, from: "user", text: data.text };
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.id !== "number" || !Number.isInteger(v.id) || v.id < 0) return null;
+  if (v.from === "user") {
+    if (typeof v.text !== "string" || v.text.length > MAX_INPUT_LENGTH) return null;
+    return isIntentId(v.intentId)
+      ? { id: v.id, from: "user", text: v.text, intentId: v.intentId }
+      : { id: v.id, from: "user", text: v.text };
+  }
+  if (v.from === "bot") {
+    if (typeof v.kind !== "string" || !KINDS.includes(v.kind)) return null;
+    if (v.intentId !== null && !isIntentId(v.intentId)) return null;
+    return { id: v.id, from: "bot", kind: v.kind as BotReplyKind, intentId: v.intentId };
+  }
+  return null;
+}
+
+function parseContainer(raw: string): { owner: string; messages: unknown[] } | null {
+  const data: unknown = JSON.parse(raw);
+  if (typeof data !== "object" || data === null) return null;
+  const v = data as Record<string, unknown>;
+  if (v.v !== HISTORY_VERSION || typeof v.owner !== "string" || !Array.isArray(v.messages)) {
+    return null;
+  }
+  return { owner: v.owner, messages: v.messages };
 }
 
 /** Đọc lịch sử của `owner`; mọi lỗi, sai dạng, khác chủ đều cho kết quả rỗng (khác chủ thì xoá luôn). */
@@ -60,15 +60,15 @@ export function loadHistory(
   try {
     const raw = storage.getItem(HISTORY_STORAGE_KEY);
     if (raw === null) return [];
-    const parsed = container.safeParse(JSON.parse(raw));
-    if (!parsed.success) return [];
-    if (parsed.data.owner !== owner) {
+    const parsed = parseContainer(raw);
+    if (!parsed) return [];
+    if (parsed.owner !== owner) {
       storage.removeItem(HISTORY_STORAGE_KEY);
       return [];
     }
     const seen = new Set<number>();
     const messages: ChatMessage[] = [];
-    for (const item of parsed.data.messages) {
+    for (const item of parsed.messages) {
       const m = toMessage(item);
       if (!m || seen.has(m.id)) continue;
       seen.add(m.id);
