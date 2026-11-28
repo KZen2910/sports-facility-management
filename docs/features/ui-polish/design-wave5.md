@@ -52,3 +52,11 @@ Làm xong 2026-11-28, chỉ sửa `web/`, không đổi API. Không vẽ lại F
 - **Mục 4 (/staff):** tìm theo tên không dấu hoặc chữ số SĐT; **dưới 3 chữ số không tìm theo SĐT** (1–2 chữ số khớp gần như mọi số); SĐT đã che chỉ so các đoạn số còn lại, không nối qua phần che. Ô tìm hiện trên lưới khi cụm có sân con. Nút Check-in trong kết quả chỉ hiện khi đơn đang trong cửa sổ check-in (đơn chưa tới giờ không có nút; bấm dòng để xem chi tiết). Bấm nút mở thẳng hộp xác nhận (thêm `openCheckIn` vào `useBookingSheet`). Nút Check-in trong chi tiết đơn đã sẵn `h-12` rộng hết khung, giữ nguyên. Ô đơn trên lưới có chữ "Đến giờ check-in" và chấm cờ góc; tên đọc được thêm ", đến giờ check-in" (`bookingAriaLabel` có tham số thứ ba).
 - **Sửa kèm:** lưới 3 ô lọc của Kanban tràn ngang trang ở 1024px (`repeat(3,15rem)` cộng thanh bên) nên đổi thành `minmax(0,15rem)`; nhãn trạng thái ở bảng đơn không còn xuống dòng.
 - **Kiểm tra:** axe (wcag2a/2aa/21aa) 0 lỗi và không cuộn ngang ở 375 / 1024 / 1440 / 1920px cho `/admin/bookings`, `/admin/customers`, `/admin/staff`, `/admin/tasks`, `/staff`; thử tay sắp xếp, Gọn (nhớ sau tải lại), tiêu đề dính, lọc nhanh, ô tìm khách.
+
+### Chủ dự án nghiệm thu 2026-11-28
+
+- Đồng ý: gộp cột "Giờ chơi"; ẩn ô "Sắp xếp" khi hiện bảng; tìm theo SĐT từ 3 chữ số.
+- **Bỏ nút "Xoá bộ lọc" trong khung lọc trên trang đơn đặt sân** (trùng "Xoá tất cả bộ lọc" ở hàng chip); ngăn kéo lọc trên điện thoại vẫn giữ nút.
+- **Kanban khi lọc không ra việc:** mỗi cột chỉ một dòng "Không có việc khớp bộ lọc", không icon, không nút "Xoá lọc" lặp lại (hàng chip đã có). Cột rỗng không lọc bỏ khung viền đứt như đợt 4.
+- Nút lọc nhanh đang bật: nền màu chính + dấu tích (trước đó gần như không phân biệt được).
+- `.playwright-mcp/` thêm vào `.gitignore`.

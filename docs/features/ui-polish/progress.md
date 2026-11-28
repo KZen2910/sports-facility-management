@@ -23,5 +23,5 @@
 | 2 | Trang Tổng quan: 10 điểm (API series doanh thu theo ngày) – thiết kế: `design-wave2.md`. Chủ dự án nghiệm thu 2026-11-28 | Xong |
 | 3 | Luồng đặt sân: thanh tiến trình, thanh tóm tắt dính đáy, trang thành công có `.ics` và Maps, gợi ý giờ, số sân trống tối nay – thiết kế: `design-wave3.md`. Chủ dự án nghiệm thu 2026-11-28: đếm sân trống bỏ khung chưa có giá, mã đơn `#000123` ở mọi nơi, trang thành công đặt giữa | Xong |
 | 4 | Điều hướng và chi tiết chung: thanh điều hướng đáy, breadcrumb, toast, ô mật khẩu, khoảng cách, trạng thái rỗng, focus, chuyển động – thiết kế: `design-wave4.md`. Chủ dự án nghiệm thu 2026-11-28: toast giữa trên, "Đã lưu …" theo nút Lưu, mức Mạnh 16 ký tự (hoặc 12 + ký tự đặc biệt), tab trang sửa cụm giữ "Chi tiết cụm sân"; sửa thêm logo gãy dòng ở 375px | Xong |
-| 5 | Khu quản trị và nhân viên: bảng dữ liệu, Kanban, `/staff` (tìm khách, không cần API mới) – thiết kế: `design-wave5.md` | Đang làm |
+| 5 | Khu quản trị và nhân viên: bảng dữ liệu, Kanban, `/staff` (tìm khách, không cần API mới) – thiết kế: `design-wave5.md`. Chủ dự án nghiệm thu 2026-11-28 (mục 5 của design-wave5.md) | Xong |
 | 6 | QR check-in, dark mode, PWA | Chưa làm |
