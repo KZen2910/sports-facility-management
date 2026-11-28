@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "./envSchema";
+import { DEV_CHECKIN_QR_SECRET, parseEnv } from "./envSchema";
 
 // M-2, M-3: kiểm tra biến môi trường, đặc biệt khi NODE_ENV=production.
 
 // Sinh lúc chạy test, không viết chuỗi giống secret thật vào code (để gitleaks không báo nhầm).
 const STRONG_SECRET = randomBytes(32).toString("hex");
 const INTERNAL_KEY = randomBytes(32).toString("hex");
+const QR_SECRET = randomBytes(32).toString("hex");
 // Chuỗi mẫu trong api/.env.example
 const EXAMPLE_PLACEHOLDER = "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu";
 
@@ -19,6 +20,7 @@ const production = {
   NODE_ENV: "production",
   TRUST_PROXY: "1",
   INTERNAL_API_KEY: INTERNAL_KEY,
+  CHECKIN_QR_SECRET: QR_SECRET,
 };
 
 const errorsOf = (source: Record<string, string | undefined>) => {
@@ -391,5 +393,47 @@ describe("parseEnv – vận hành (bước 14: LOG_LEVEL, API_DOCS_ENABLED, Sen
     const errors = errorsOf({ ...dev, SENTRY_DSN: "khong-phai-url-bi-mat" });
     expect(errors[0]).toMatch(/^SENTRY_DSN:/);
     expect(errors.join()).not.toContain("khong-phai-url-bi-mat");
+  });
+});
+
+describe("parseEnv – CHECKIN_QR_SECRET (ADR-0015)", () => {
+  it("development / test: không đặt hoặc để trống → dùng giá trị mặc định cố định", () => {
+    for (const NODE_ENV of ["development", "test"]) {
+      const r = parseEnv({ ...base, NODE_ENV });
+      expect(r.ok && r.env.CHECKIN_QR_SECRET).toBe(DEV_CHECKIN_QR_SECRET);
+      const empty = parseEnv({ ...base, NODE_ENV, CHECKIN_QR_SECRET: "" });
+      expect(empty.ok && empty.env.CHECKIN_QR_SECRET).toBe(DEV_CHECKIN_QR_SECRET);
+    }
+  });
+
+  it("ngắn hơn 32 ký tự → lỗi ở mọi môi trường", () => {
+    expect(
+      errorsOf({ ...base, NODE_ENV: "development", CHECKIN_QR_SECRET: "short" }).some((e) =>
+        e.startsWith("CHECKIN_QR_SECRET"),
+      ),
+    ).toBe(true);
+  });
+
+  it("production thiếu hoặc rỗng → lỗi", () => {
+    const { CHECKIN_QR_SECRET: _omit, ...noKey } = production;
+    expect(errorsOf(noKey).some((e) => e.startsWith("CHECKIN_QR_SECRET"))).toBe(true);
+    expect(
+      errorsOf({ ...production, CHECKIN_QR_SECRET: "" }).some((e) =>
+        e.startsWith("CHECKIN_QR_SECRET"),
+      ),
+    ).toBe(true);
+  });
+
+  it("production dùng giá trị mặc định dev hoặc chuỗi mẫu → lỗi, thông báo không chứa giá trị", () => {
+    for (const bad of [DEV_CHECKIN_QR_SECRET, EXAMPLE_PLACEHOLDER + "_xxxx"]) {
+      const errors = errorsOf({ ...production, CHECKIN_QR_SECRET: bad });
+      expect(errors.some((e) => e.startsWith("CHECKIN_QR_SECRET"))).toBe(true);
+      expect(errors.join(" ")).not.toContain(bad);
+    }
+  });
+
+  it("production có khoá mạnh → hợp lệ", () => {
+    const r = parseEnv(production);
+    expect(r.ok && r.env.CHECKIN_QR_SECRET).toBe(QR_SECRET);
   });
 });
