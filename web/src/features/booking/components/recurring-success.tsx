@@ -5,8 +5,10 @@ import { useEffect, useRef } from "react";
 import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vnDateOf } from "@/features/browse/dates";
-import { formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
+import { formatBookingCode, formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
+import { recurringIcsEvents } from "../calendar-events";
 import type { RecurringView } from "../types";
+import { SuccessActions } from "./success-actions";
 
 // Kết quả sau 201 hoặc 409 ALREADY_BOOKED (design recurring-booking 4.2, cùng kiểu khối thành công
 // của đặt một lần). Dữ liệu lấy từ máy chủ. Focus chuyển vào tiêu đề.
@@ -31,8 +33,8 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
       className="flex w-full flex-col items-center gap-6 rounded-xl border bg-background p-4 lg:max-w-[560px] lg:p-6"
     >
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="flex size-16 items-center justify-center rounded-full bg-emerald-50">
-          <CircleCheck className="size-8 text-emerald-700" aria-hidden="true" />
+        <span className="flex size-16 items-center justify-center rounded-full bg-accent">
+          <CircleCheck className="size-8 text-primary" aria-hidden="true" />
         </span>
         <h2
           id="recurring-result-title"
@@ -67,12 +69,19 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
         <ol className="flex flex-col gap-1 text-sm">
           {recurring.sessions.map((session) => (
             <li key={session.id}>
-              Buổi {session.index} · {formatWeekdayDate(vnDateOf(session.startAt))} · #{session.id}
+              Buổi {session.index} · {formatWeekdayDate(vnDateOf(session.startAt))} ·{" "}
+              {formatBookingCode(session.id)}
               {session.status === "CANCELLED" && " · Đã huỷ"}
             </li>
           ))}
         </ol>
       </div>
+
+      <SuccessActions
+        events={recurringIcsEvents(recurring)}
+        filename={`dat-san-dinh-ky-${recurring.id}`}
+        address={recurring.venue.address}
+      />
 
       <div className="flex w-full flex-col gap-3 lg:flex-row">
         <Button asChild className="h-11 shrink-0 lg:flex-1">

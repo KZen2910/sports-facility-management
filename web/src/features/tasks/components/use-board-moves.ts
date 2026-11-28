@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { refreshTasks, useMoveTask, usePendingMoveIds, type MoveVariables } from "../api";
 import { currentAfterId, locate } from "../board-order";
 import { FILTER_REORDER_MESSAGE, adminWriteOutcome } from "../errors";

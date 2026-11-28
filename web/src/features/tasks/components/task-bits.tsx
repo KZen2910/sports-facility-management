@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Ban, CircleAlert, Clock, MapPin, ReceiptText, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatDayMonth, formatTimeRangeCompact } from "@/lib/format";
+import { formatBookingCode, formatDayMonth, formatTimeRangeCompact } from "@/lib/format";
 import type { DueState } from "../due";
 import type { BoardTaskView, TaskAttachment } from "../types";
 
@@ -12,9 +12,11 @@ type LabelTone = "overdue" | "due-soon" | "neutral";
 
 const TONE: Record<LabelTone, string> = {
   // Màu ghi thẳng theo Figma (đều đạt AA trên nền của nhãn)
-  overdue: "border-red-200 bg-red-50 text-red-700",
-  "due-soon": "border-orange-200 bg-orange-50 text-orange-800",
-  neutral: "border-border bg-muted text-neutral-600",
+  overdue:
+    "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-100",
+  "due-soon":
+    "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-100",
+  neutral: "border-border bg-muted text-muted-foreground",
 };
 
 const TONE_ICON: Record<LabelTone, ReactNode> = {
@@ -70,7 +72,7 @@ export function AssigneeLine({ assignee }: { assignee: BoardTaskView["assignee"]
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span
-        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-xs font-medium text-foreground"
+        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-foreground"
         aria-hidden="true"
       >
         {initials(assignee.name)}
@@ -85,12 +87,12 @@ export function AssigneeLine({ assignee }: { assignee: BoardTaskView["assignee"]
 export const bookingSlotText = (startAt: string, endAt: string): string =>
   `${formatTimeRangeCompact(startAt, endAt)} ${formatDayMonth(startAt)}`;
 
-/** "Sân 2 – Sao Mai" hoặc "Đơn #1024 · Sân 1 – Sao Mai · 18:00–19:30 25/11". */
+/** "Sân 2 – Sao Mai" hoặc "Đơn #001024 · Sân 1 – Sao Mai · 18:00–19:30 25/11". */
 export function attachmentText(attachment: TaskAttachment): string {
   const place = `${attachment.court.name} – ${attachment.venue.name}`;
   if (attachment.type === "COURT") return place;
   const { booking } = attachment;
-  return `Đơn #${booking.id} · ${place} · ${bookingSlotText(booking.startAt, booking.endAt)}`;
+  return `Đơn ${formatBookingCode(booking.id)} · ${place} · ${bookingSlotText(booking.startAt, booking.endAt)}`;
 }
 
 export function AttachmentLine({ attachment }: { attachment: TaskAttachment | null }) {

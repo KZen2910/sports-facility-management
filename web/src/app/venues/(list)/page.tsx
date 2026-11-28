@@ -45,7 +45,7 @@ export default async function VenuesPage({ searchParams }: PageProps<"/venues">)
 
   return (
     <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-6 py-6 lg:py-10")}>
-      <h1 className="text-2xl leading-8 font-bold tracking-tight lg:text-3xl">{TITLE}</h1>
+      <h1 className="type-h1">{TITLE}</h1>
       <SearchTransitionProvider>
         <div className="grid gap-6 lg:grid-cols-[240px_1fr] lg:items-start">
           {/* key theo URL: đổi bộ lọc (kể cả nút Back) → form lấy lại giá trị trên URL mới */}

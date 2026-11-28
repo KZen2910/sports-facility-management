@@ -24,7 +24,7 @@ export function PriceTable({ courts }: { courts: readonly PublicCourt[] }) {
           hidden={court.id !== shownId}
           className="flex flex-col gap-3"
         >
-          <h2 id={`price-title-${court.id}`} className="text-xl leading-7 font-semibold">
+          <h2 id={`price-title-${court.id}`} className="type-h2">
             Bảng giá · {courtLabel(court)}
           </h2>
           <div className="grid divide-y rounded-xl border sm:grid-flow-col sm:auto-cols-fr sm:divide-x sm:divide-y-0">

@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormAlert } from "@/components/form/form-alert";
 import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
@@ -120,10 +120,13 @@ function CourtForm({
     if (court) {
       update.mutate(
         { id: court.id, input },
-        { onSuccess: (saved) => onSaved(saved, "Đã lưu sân con"), onError },
+        { onSuccess: (saved) => onSaved(saved, `Đã lưu ${saved.name}`), onError },
       );
     } else {
-      create.mutate(input, { onSuccess: (saved) => onSaved(saved, "Đã thêm sân con"), onError });
+      create.mutate(input, {
+        onSuccess: (saved) => onSaved(saved, `Đã lưu ${saved.name}`),
+        onError,
+      });
     }
   };
 

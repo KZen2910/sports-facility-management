@@ -157,6 +157,8 @@ describe("TC-157 bảng, 4 trạng thái", () => {
     cleanup();
     setup("?due=today");
     expect(await screen.findAllByText("Không có việc khớp bộ lọc")).toHaveLength(4);
+    // Cột rỗng khi lọc chỉ một dòng chữ: "Xoá lọc" chỉ còn một nút ở hàng chip, không lặp ở 4 cột
+    expect(screen.queryAllByRole("button", { name: "Xoá lọc" })).toHaveLength(1);
     expect(boardCalls().at(-1)?.url).toBe("/api/admin/tasks?due=today");
   });
 
@@ -286,7 +288,7 @@ describe("TC-152 lạc quan + hoàn tác", () => {
     serve(() => json(200, sample()), respond as Handler);
     setup();
     await chooseAction("Thay lưới sân 2", "Đang làm");
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message, expect.anything()));
     await waitFor(() => expect(cardTitles("Đã giao")).toEqual(["7", "8", "9"]));
     expect(cardTitles("Đang làm")).toEqual(["12"]);
     // Sau lỗi: tải lại bảng
@@ -366,12 +368,20 @@ describe("TC-153 polling tạm dừng", () => {
 });
 
 describe("mở sheet theo URL", () => {
+  it("?new=1 (lối tắt ở trang Tổng quan) → mở sẵn form Thêm việc, xoá tham số khỏi URL", async () => {
+    serve(() => json(200, sample()));
+    setup("?new=1&due=overdue");
+    expect(await screen.findByRole("heading", { name: "Thêm việc" })).toBeTruthy();
+    await waitFor(() => expect(window.location.search).toBe("?due=overdue"));
+  });
+
   it("?taskId của việc đã xoá → toast, bỏ taskId", async () => {
     serve(() => json(200, sample()));
     setup("?taskId=999");
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "Công việc không còn tồn tại. Bảng đã được tải lại.",
+        expect.anything(),
       ),
     );
     await waitFor(() => expect(window.location.search).toBe(""));
@@ -417,7 +427,10 @@ describe("mở sheet theo URL", () => {
     await waitFor(() => expect(window.location.search).toBe(""));
     await settle();
     expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(toast.error).toHaveBeenCalledWith("Công việc không còn tồn tại. Bảng đã được tải lại.");
+    expect(toast.error).toHaveBeenCalledWith(
+      "Công việc không còn tồn tại. Bảng đã được tải lại.",
+      expect.anything(),
+    );
     expect(detailCalls(7)).toHaveLength(1);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
@@ -434,3 +447,89 @@ describe("mở sheet theo URL", () => {
 });
 
 export type { BoardResponse };
+
+describe("wave5 Kanban: đếm quá hạn, màu theo hạn, lọc nhanh", () => {
+  // Bây giờ 15:30 VN 24/11: 7 và 8 quá hạn (12:00 VN), 9 hết hạn hôm nay (22:00 VN), 12 quá hạn nhưng
+  // thuộc cột Đang làm, 20 Xong và cũng quá hạn (không tính, không tô)
+  const dated = () =>
+    boardResponse(
+      board([
+        task({ id: 1, title: "Thay bóng đèn", status: "NEW", assignee: null, attachment: null }),
+        task({ id: 7, title: "Thay lưới sân 2", dueAt: "2026-11-24T05:00:00.000Z" }),
+        task({ id: 8, title: "Dọn Sân 1", dueAt: "2026-11-23T05:00:00.000Z" }),
+        task({ id: 9, title: "Kiểm tra đèn", dueAt: "2026-11-24T15:00:00.000Z" }),
+        task({
+          id: 12,
+          title: "Bơm bóng",
+          status: "IN_PROGRESS",
+          dueAt: "2026-11-24T05:00:00.000Z",
+        }),
+        task({
+          id: 20,
+          title: "Dọn kho",
+          status: "DONE",
+          completedAt: "2026-11-24T06:00:00.000Z",
+          dueAt: "2026-11-24T05:00:00.000Z",
+        }),
+      ]),
+    );
+
+  it("3.1 tiêu đề cột: '· N quá hạn' bằng chữ; cột không có việc quá hạn và cột Xong không hiện", async () => {
+    serve(() => json(200, dated()));
+    setup();
+    await screen.findByText("Thay lưới sân 2");
+    expect(within(column("Đã giao")).getByText("· 2 quá hạn")).toBeTruthy();
+    expect(within(column("Đang làm")).getByText("· 1 quá hạn")).toBeTruthy();
+    expect(within(column("Mới")).queryByText(/quá hạn/)).toBeNull();
+    expect(within(column("Xong")).queryByText(/quá hạn/)).toBeNull();
+  });
+
+  it("3.3 thẻ: quá hạn → viền đỏ + nhãn 'Quá hạn'; hôm nay → viền cờ + nhãn 'Hôm nay'; Xong không tô", async () => {
+    serve(() => json(200, dated()));
+    setup();
+    await screen.findByText("Thay lưới sân 2");
+    const card = (id: number) =>
+      document.querySelector(`article[data-task-id="${id}"]`) as HTMLElement;
+    expect(card(7).className).toContain("border-l-destructive");
+    expect(within(card(7)).getByText("Quá hạn")).toBeTruthy();
+    expect(card(9).className).toContain("border-l-flag");
+    expect(within(card(9)).getByText("Hôm nay")).toBeTruthy();
+    expect(card(1).className).not.toContain("border-l-");
+    expect(card(20).className).not.toContain("border-l-");
+    expect(within(card(20)).queryByText("Quá hạn")).toBeNull();
+  });
+
+  it("3.2 lọc nhanh: 'Quá hạn' bật → due=overdue trên URL và API, có chip; bấm lại → bỏ", async () => {
+    serve(() => json(200, dated()));
+    setup();
+    await screen.findByText("Thay lưới sân 2");
+    const group = screen.getByRole("group", { name: "Lọc nhanh" });
+    const overdue = within(group).getByRole("button", { name: "Quá hạn" });
+    expect(overdue.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(overdue);
+    await waitFor(() => expect(window.location.search).toBe("?due=overdue"));
+    await waitFor(() => expect(boardCalls().some((c) => c.url.includes("due=overdue"))).toBe(true));
+    expect(
+      within(group).getByRole("button", { name: "Quá hạn" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    // Đang bật nhìn thấy rõ: nền màu chính + dấu tích, không chỉ aria-pressed
+    const pressed = within(group).getByRole("button", { name: "Quá hạn" });
+    expect(pressed.className).toContain("bg-primary");
+    expect(pressed.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Bỏ lọc Hạn: Quá hạn" })).toBeTruthy();
+    fireEvent.click(within(group).getByRole("button", { name: "Quá hạn" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+  });
+
+  it("3.2 lọc nhanh: 'Chưa giao' giữ lọc hạn đang có", async () => {
+    serve(() => json(200, dated()));
+    setup("?due=today");
+    await screen.findByText("Thay lưới sân 2");
+    const group = screen.getByRole("group", { name: "Lọc nhanh" });
+    expect(
+      within(group).getByRole("button", { name: "Hết hạn hôm nay" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    fireEvent.click(within(group).getByRole("button", { name: "Chưa giao" }));
+    await waitFor(() => expect(window.location.search).toBe("?assigneeId=unassigned&due=today"));
+  });
+});

@@ -9,7 +9,7 @@ import { slotView } from "../options";
 
 // Ô giờ bắt đầu 7 trạng thái (design booking 4.5, ui-design.md "Trạng thái ô giờ bắt đầu"): màu +
 // chữ + biểu tượng, không chỉ dựa vào màu. Dùng chung màu của SlotCell (browse) cho Trống / Đã đặt /
-// Nghỉ / Đã qua; thêm Đã chọn (emerald-700, UI-3), Cùng lượt (in-range, UI-1) và "< 1 giờ".
+// Nghỉ / Đã qua; thêm Đã chọn (primary, UI-3), Cùng lượt (in-range, UI-1) và "< 1 giờ".
 // radiogroup: chỉ ô đang chọn (hoặc ô chọn được đầu tiên) nhận Tab; phím ← → Home End chuyển giữa
 // các ô chọn được. Ô không chọn được có aria-disabled + lý do sr-only, không nhận focus.
 
@@ -22,25 +22,24 @@ type ViewStyle = {
   srText: string;
 };
 
-const FOCUS =
-  "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none";
+const FOCUS = "focus-ring";
 
 export const VIEW_STYLE: Record<SlotView, ViewStyle> = {
   available: { ...STATUS_STYLE.AVAILABLE, srText: "còn trống" },
   selected: {
     label: "Đã chọn",
     icon: CircleCheck,
-    className: cn("bg-emerald-700 text-white ring-2 ring-emerald-700/35", FOCUS),
+    className: cn("bg-primary text-primary-foreground ring-2 ring-primary/35", FOCUS),
     srText: "giờ bắt đầu đã chọn",
   },
   "in-range": {
     label: "Cùng lượt",
     icon: CircleCheck,
     className: cn(
-      "border-[1.5px] border-emerald-700 bg-emerald-100 text-emerald-900 hover:bg-emerald-200",
+      "border-[1.5px] border-primary bg-primary/15 text-turf-strong hover:bg-primary/25",
       FOCUS,
     ),
-    iconClassName: "text-emerald-800",
+    iconClassName: "text-turf-strong",
     srText: "trong khoảng giờ đã chọn",
   },
   booked: { ...STATUS_STYLE.BOOKED, srText: "đã có người đặt" },
@@ -49,7 +48,7 @@ export const VIEW_STYLE: Record<SlotView, ViewStyle> = {
   "too-short": {
     label: "< 1 giờ",
     icon: Hourglass,
-    className: "border border-dashed border-ring bg-white text-muted-foreground",
+    className: "border border-dashed border-ring bg-background text-muted-foreground",
     srText: "không đủ 1 giờ liền nhau",
   },
 };

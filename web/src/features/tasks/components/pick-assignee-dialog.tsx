@@ -51,7 +51,7 @@ function PickAssigneeBody({ request, onCancel, onConfirm }: Props) {
   } else if (query.isError) {
     body = (
       <div role="alert" className="flex flex-col items-start gap-2 text-sm">
-        <p className="text-red-800">{readErrorMessage(query.error)}</p>
+        <p className="text-red-800 dark:text-red-300">{readErrorMessage(query.error)}</p>
         <Button
           type="button"
           variant="outline"
@@ -86,7 +86,7 @@ function PickAssigneeBody({ request, onCancel, onConfirm }: Props) {
               className="size-4 accent-foreground"
             />
             <span
-              className="flex size-7 items-center justify-center rounded-full bg-neutral-200 text-xs font-medium"
+              className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-medium"
               aria-hidden="true"
             >
               {initials(a.name)}

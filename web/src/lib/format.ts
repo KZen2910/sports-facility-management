@@ -329,3 +329,36 @@ export function formatWeekRange(weekStart: string): string {
     ? `${day}/${month} – ${endText}`
     : `${day}/${month}/${year} – ${endText}`;
 }
+
+// --- Luồng đặt sân, đợt 3 (ui-polish design-wave3) ----------------------------------------------
+
+const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+/**
+ * Ngày "yyyy-MM-dd" (ngày Việt Nam) → "T3 02/12" (thứ viết tắt + dd/MM; Chủ nhật → "CN"), dòng tóm
+ * tắt gọn của thanh dính đáy. Tính thứ bằng Date.UTC nên không phụ thuộc múi giờ máy. Sai → "—".
+ */
+export function formatShortDayDate(date: string): string {
+  const match = DATE_STRING.exec(date);
+  if (!match) return EMPTY_VALUE;
+  const [, year, month, day] = match;
+  const utc = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (utc.getUTCDate() !== Number(day)) return EMPTY_VALUE;
+  return `${WEEKDAY_SHORT[utc.getUTCDay()]} ${day}/${month}`;
+}
+
+/** Thứ viết tắt của ngày trong tuần (0 = Chủ nhật … 6 = Thứ Bảy): 2 → "T3". Sai → "—". */
+export function formatWeekdayShort(dayOfWeek: number): string {
+  return WEEKDAY_SHORT[dayOfWeek] ?? EMPTY_VALUE;
+}
+
+/** Như `formatRangeFrom` nhưng không khoảng trắng quanh gạch: ("18:00", 90) → "18:00–19:30". */
+export function formatRangeFromCompact(start: string, minutes: number): string {
+  const text = formatRangeFrom(start, minutes);
+  return text === EMPTY_VALUE ? EMPTY_VALUE : text.replace(" – ", "–");
+}
+
+/** Mã đơn hiển thị cho khách: id 123 → "#000123" (ít nhất 6 chữ số). */
+export function formatBookingCode(id: number): string {
+  return `#${String(id).padStart(6, "0")}`;
+}

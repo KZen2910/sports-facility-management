@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { setAuthCookie } from "../../lib/authCookie";
 import { unauthorized } from "../../lib/errors";
 import { signAccessToken } from "../auth/auth.token";
+import { getMyCheckInCode as getCode } from "../check-in-codes/checkInCode.service";
 import { cancelBooking } from "../bookings/booking.cancel.service";
 import { listMyBookings as listMine } from "../bookings/booking.mine.service";
 import { cancelRecurring } from "../recurring/recurring.cancel.service";
@@ -40,6 +41,13 @@ export const cancelMyBooking = async (req: Request, res: Response) => {
     actor: { userId: user.id, kind: "CUSTOMER" },
   });
   res.json({ data: booking });
+};
+
+// GET /api/me/bookings/:id/check-in-code – mã QR check-in của đơn của chính mình (ADR-0015)
+export const getMyCheckInCode = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  const { id } = req.validated?.params as BookingIdParam;
+  res.json(await getCode(user.id, id));
 };
 
 // GET /api/me/recurring-bookings/:id – chuỗi của chính mình, kèm mọi buổi

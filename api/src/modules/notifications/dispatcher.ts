@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { env } from "../../config/env";
 import { fromAddressOf } from "../../config/envSchema";
+import { buildQrPart } from "./checkInQr";
 import { loadEmailData } from "./email.load";
 import { type EmailKind, type NotificationEvent, isAdminTriggered, refOf } from "./events";
 import { errorCodeOf, logAttemptFailed, logEmail } from "./log";
@@ -55,8 +56,6 @@ const dispatch = async (
   }
   const to = data.recipient.email;
   ctx.to = to;
-  const rendered = renderEmail(data, { webUrl: env.WEB_URL });
-
   const verdict = guard.admit(to, {
     accountId: data.recipient.userId,
     byAdmin: isAdminTriggered(kind),
@@ -66,6 +65,12 @@ const dispatch = async (
     return;
   }
 
+  // Ảnh QR check-in cho email xác nhận (ADR-0015); lỗi tạo ảnh → không QR, thư vẫn gửi. Dựng SAU
+  // kiểm người nhận để thư bị chặn không tốn công tạo ảnh.
+  const qr = await buildQrPart(data);
+  if (gen !== generation) return;
+  const rendered = renderEmail(data, { webUrl: env.WEB_URL, qr: qr.entries });
+
   // `to` CHỈ là địa chỉ (không tên hiển thị); không cc / bcc / replyTo (BR-05, BR-09)
   const mail: OutgoingMail = {
     from: env.SMTP_FROM,
@@ -74,6 +79,7 @@ const dispatch = async (
     html: rendered.html,
     text: rendered.text,
     messageId: messageIdOf(event),
+    ...(qr.attachments.length > 0 ? { attachments: qr.attachments } : {}),
   };
   const result = await sendWithRetry(mailer, mail, {
     onAttemptFailed: ({ attempt, errorCode, retryInMs }) => {

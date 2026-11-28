@@ -77,7 +77,7 @@ const jsonResponse = (status: number, body: unknown) =>
 describe("CancelBookingDialog", () => {
   it("chữ chốt Q-QA-04: tiêu đề, nội dung, 2 nút", () => {
     setup();
-    expect(screen.getByRole("alertdialog", { name: "Huỷ đơn #123?" })).toBeTruthy();
+    expect(screen.getByRole("alertdialog", { name: "Huỷ đơn #000123?" })).toBeTruthy();
     expect(
       screen.getByText("Sân 1, CLB Pickleball Sao Mai, 18:00 – 19:00 Thứ Bảy 14/11/2026"),
     ).toBeTruthy();
@@ -135,14 +135,14 @@ describe("CancelBookingDialog", () => {
     expect(push.mock.calls[0]?.[0]).toMatch(/^\/login\?next=/);
   });
 
-  it("200: đóng hộp, toast Đã huỷ đơn #123", async () => {
+  it("200: đóng hộp, toast Đã huỷ đơn #000123", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(200, { data: { ...booking, status: "CANCELLED", cancellable: false } }),
     );
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Huỷ đơn" }));
     await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("closed"));
-    expect(toastSuccess).toHaveBeenCalledWith("Đã huỷ đơn #123");
+    expect(toastSuccess).toHaveBeenCalledWith("Đã huỷ đơn #000123");
   });
 
   it("Esc khi chưa gửi = Giữ lại: đóng, không gọi API", () => {

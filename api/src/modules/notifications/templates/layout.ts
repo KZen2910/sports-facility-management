@@ -8,13 +8,16 @@ import { type TrustedHtml, html, trusted } from "./html";
 
 export type InfoRow = readonly [label: string, value: string];
 export type Link = { label: string; href: string };
+// Mã QR check-in (ADR-0015): ảnh PNG đính kèm inline theo `cid`, kèm mã chữ để nhập tay khi camera hỏng
+export type QrItem = { cid: string; label: string; code: string };
 
 export type Block =
   | { type: "p"; text: string }
   | { type: "info"; rows: readonly InfoRow[] }
   | { type: "table"; head: readonly string[]; rows: readonly (readonly string[])[]; more?: string }
   | { type: "list"; title: string; items: readonly string[] }
-  | { type: "links"; links: readonly Link[] };
+  | { type: "links"; links: readonly Link[] }
+  | { type: "qr"; title: string; items: readonly QrItem[] };
 
 export type EmailContent = {
   subject: string;
@@ -87,6 +90,24 @@ const blockHtml = (block: Block): TrustedHtml => {
         <ul style="margin:0 0 12px 0;padding-left:20px;">
           ${block.items.map((item) => html`<li>${item}</li>`)}
         </ul>`;
+    case "qr":
+      return html`<p style="margin:8px 0 8px 0;font-weight:600;">${block.title}</p>
+        ${block.items.map(
+          (item) =>
+            html`<p style="margin:0 0 4px 0;">${item.label}</p>
+              <img
+                src="cid:${item.cid}"
+                width="200"
+                height="200"
+                alt="Mã QR check-in"
+                style="display:block;width:200px;height:200px;background:#ffffff;border:1px solid #e4e4e7;margin:0 0 4px 0;"
+              />
+              <p
+                style="margin:0 0 16px 0;font-family:monospace;font-size:12px;word-break:break-all;"
+              >
+                ${item.code}
+              </p>`,
+        )}`;
     case "links":
       return html`<p style="margin:8px 0 16px 0;">
         ${block.links.map(
@@ -162,6 +183,8 @@ const blockText = (block: Block): string[] => {
       return [block.title, ...block.items.map((item) => `- ${item}`)];
     case "links":
       return block.links.map((link) => `${link.label}: ${link.href}`);
+    case "qr":
+      return [block.title, ...block.items.flatMap((item) => [item.label, `Mã: ${item.code}`])];
   }
 };
 

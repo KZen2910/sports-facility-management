@@ -18,6 +18,12 @@ const nextConfig: NextConfig = {
   // ở /venues/[slug], `dynamic = "force-dynamic"` cho trang cần đăng nhập), hai cấu hình
   // này báo lỗi khi bật Cache Components.
   cacheComponents: false,
+  // Mã build cho cache của service worker (public/sw.js?v=...): mỗi bản build một cache riêng, bản cũ
+  // bị xoá khi bản mới kích hoạt. Vercel có sẵn mã commit; chỗ khác dùng thời điểm build.
+  env: {
+    NEXT_PUBLIC_BUILD_ID:
+      process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? Date.now().toString(36),
+  },
   // Mở `next dev` qua IP LAN (thử trên điện thoại): Next chặn tải JS dev từ hostname lạ nên form không
   // hydrate. Khai báo hostname trong DEV_ALLOWED_ORIGINS (tách dấu phẩy), không ghi cứng IP ở đây.
   allowedDevOrigins: parseDevOrigins(process.env.DEV_ALLOWED_ORIGINS),
@@ -43,6 +49,10 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  // next/image: 60 cho ảnh cụm sân tải ưu tiên (LCP điện thoại, VENUE_PRIORITY_IMAGE_QUALITY), 75 mặc định
+  images: {
+    qualities: [60, 75],
   },
   // Header theo đường dẫn (T-1 admin-bookings: Referrer-Policy same-origin cho /admin).
   async headers() {

@@ -1,30 +1,26 @@
 import { Clock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatOpeningHours, formatPricePerHour } from "@/lib/format";
-import { sportImage } from "../sport-image";
-import { SportIllustration } from "./sport-illustration";
 import type { PublicVenue } from "../types";
+import { VenuePhotos } from "./venue-photos";
 
 // Thông tin cụm sân (design venue-browse 4.4, AC-03.1, BR-12): `article` render trên server. Mô tả
-// là văn bản thuần (React tự escape), giữ xuống dòng bằng whitespace-pre-line.
+// là văn bản thuần (React tự escape), giữ xuống dòng bằng whitespace-pre-line. Ảnh (ui-polish 1b): ảnh
+// bìa + bộ ảnh ở cột trái 7/12 từ 1024px, trên điện thoại nằm trên cùng.
 
 export function VenueInfo({ venue }: { venue: PublicVenue }) {
-  const image = sportImage(venue.sports[0]?.name);
   return (
     <article
       aria-labelledby="venue-title"
-      className="grid gap-5 lg:grid-cols-[440px_1fr] lg:items-start lg:gap-8"
+      className="grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-8"
     >
-      <SportIllustration
-        imageKey={image.key}
-        label={image.alt}
-        className="aspect-video w-full rounded-xl border bg-muted"
+      <VenuePhotos
+        coverImage={venue.coverImage}
+        gallery={venue.gallery}
+        sportName={venue.sports[0]?.name}
       />
       <div className="flex min-w-0 flex-col gap-3">
-        <h1
-          id="venue-title"
-          className="text-2xl leading-8 font-bold tracking-tight text-balance lg:text-4xl lg:leading-11"
-        >
+        <h1 id="venue-title" className="type-h1 text-balance">
           {venue.name}
         </h1>
         <p className="flex items-start gap-2 text-sm">

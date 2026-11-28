@@ -1,10 +1,11 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, EyeOff, Loader2, RefreshCw, Undo2 } from "lucide-react";
-import { toast } from "sonner";
+import { EyeOff, Loader2, RefreshCw, Undo2 } from "lucide-react";
+import { shortName, toast } from "@/lib/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
@@ -57,10 +58,11 @@ export function actionsFor(status: TaskView["status"]): Action[] {
   }
 }
 
-const SUCCESS: Record<StaffTaskStatus, string> = {
-  ASSIGNED: "Đã chuyển về Đã giao",
-  IN_PROGRESS: "Đã chuyển sang Đang làm",
-  DONE: "Đã hoàn thành công việc",
+// Câu theo nhãn nút: "Bắt đầu" → "Đã bắt đầu …", "Hoàn thành" → "Đã hoàn thành …", "Hoàn tác" → "Đã hoàn tác …"
+const successMessage = (to: StaffTaskStatus, undo: boolean, title: string): string => {
+  const name = `"${shortName(title)}"`;
+  if (undo) return `Đã hoàn tác việc ${name}, về ${to === "ASSIGNED" ? "Đã giao" : "Đang làm"}`;
+  return to === "DONE" ? `Đã hoàn thành việc ${name}` : `Đã bắt đầu việc ${name}`;
 };
 
 export function MyTasksPage() {
@@ -81,7 +83,7 @@ export function MyTasksPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const lockRef = useRef(false);
 
-  const run = (task: TaskView, to: StaffTaskStatus) => {
+  const run = (task: TaskView, to: StaffTaskStatus, undo: boolean) => {
     // Cờ đồng bộ: double-click chỉ gửi một request
     if (lockRef.current) return;
     lockRef.current = true;
@@ -89,7 +91,7 @@ export function MyTasksPage() {
     transition.mutate(
       { task, status: to },
       {
-        onSuccess: () => toast.success(SUCCESS[to]),
+        onSuccess: () => toast.success(successMessage(to, undo, task.title)),
         onError: (err) => {
           const message = handleOutcome(staffWriteOutcome(err), {
             onStale: () => void queryClient.invalidateQueries({ queryKey: STAFF_TASKS_KEY }),
@@ -124,7 +126,7 @@ export function MyTasksPage() {
   } else if (STAFF_STATUSES.every((s) => data.data[s].length === 0) && data.data.doneTotal === 0) {
     body = (
       <EmptyState
-        icon={<ClipboardList aria-hidden="true" />}
+        illustration="tasks"
         title="Bạn chưa có việc nào được giao"
         description="Khi Quản lý giao việc, việc sẽ hiện ở đây. Bấm Làm mới để kiểm tra."
       />
@@ -142,7 +144,7 @@ export function MyTasksPage() {
             <section key={status} aria-labelledby={headingId} className="flex flex-col gap-3">
               <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold">
                 {GROUP_TITLES[status]}
-                <span className="rounded-full border px-2 text-xs leading-5 font-medium text-neutral-600">
+                <span className="rounded-full border px-2 text-xs leading-5 font-medium text-muted-foreground">
                   <span className="sr-only">Số việc: </span>
                   {total}
                 </span>
@@ -158,7 +160,7 @@ export function MyTasksPage() {
                         now={now}
                         busy={busyId === task.id}
                         disabled={busyId !== null}
-                        onAction={(to) => run(task, to)}
+                        onAction={(to, undo) => run(task, to, undo)}
                       />
                     </li>
                   ))}
@@ -177,23 +179,25 @@ export function MyTasksPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-8">
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-2xl font-semibold tracking-tight">{MY_TASKS_TITLE}</h1>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11"
-          aria-busy={isFetching && !isPending}
-          onClick={() => void refetch()}
-        >
-          <RefreshCw
-            className={cn(isFetching && !isPending && "animate-spin")}
-            aria-hidden="true"
-          />
-          Làm mới
-        </Button>
-      </div>
+    <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
+      <PageHeader
+        title={MY_TASKS_TITLE}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            aria-busy={isFetching && !isPending}
+            onClick={() => void refetch()}
+          >
+            <RefreshCw
+              className={cn(isFetching && !isPending && "animate-spin")}
+              aria-hidden="true"
+            />
+            Làm mới
+          </Button>
+        }
+      />
       {body}
     </div>
   );
@@ -210,7 +214,7 @@ function MyTaskItem({
   now: number | null;
   busy: boolean;
   disabled: boolean;
-  onAction: (to: StaffTaskStatus) => void;
+  onAction: (to: StaffTaskStatus, undo: boolean) => void;
 }) {
   const headingId = `my-task-${task.id}`;
   return (
@@ -229,7 +233,7 @@ function MyTaskItem({
         </p>
       ) : (
         task.description && (
-          <p className="text-sm break-words whitespace-pre-line text-neutral-700">
+          <p className="text-sm break-words whitespace-pre-line text-foreground/80">
             {task.description}
           </p>
         )
@@ -245,7 +249,7 @@ function MyTaskItem({
             className="h-11 min-w-28"
             disabled={disabled}
             aria-busy={busy}
-            onClick={() => onAction(action.to)}
+            onClick={() => onAction(action.to, action.undo ?? false)}
           >
             {busy && !action.undo && <Loader2 className="animate-spin" aria-hidden="true" />}
             {action.undo && <Undo2 aria-hidden="true" />}

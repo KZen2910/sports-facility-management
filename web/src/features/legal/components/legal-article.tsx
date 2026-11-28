@@ -27,7 +27,7 @@ export function LegalArticle({
         className="flex max-w-3xl flex-col gap-6 py-6 lg:py-10"
       >
         <header className="flex flex-col gap-2">
-          <h1 id="legal-title" className="text-2xl leading-8 font-bold tracking-tight lg:text-3xl">
+          <h1 id="legal-title" className="type-h1">
             {page.title}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -38,7 +38,7 @@ export function LegalArticle({
 
         <aside
           aria-label="Lưu ý về dự án demo"
-          className="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950"
+          className="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
         >
           <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <p>
@@ -72,7 +72,7 @@ export function LegalArticle({
             aria-labelledby={`${s.id}-title`}
             className="flex scroll-mt-20 flex-col gap-3 text-base leading-7 [&_li]:pl-1 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5"
           >
-            <h2 id={`${s.id}-title`} className="text-xl leading-7 font-semibold">
+            <h2 id={`${s.id}-title`} className="type-h2">
               {i + 1}. {s.title}
             </h2>
             {s.content}

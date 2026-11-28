@@ -56,6 +56,8 @@ describe("OpenAPI – tài liệu hợp lệ", () => {
       ["/api/me/password", "post"],
       ["/api/staff/venues/{slug}/schedule", "get"],
       ["/api/staff/bookings/{id}/check-in", "post"],
+      ["/api/me/bookings/{id}/check-in-code", "get"],
+      ["/api/staff/check-in-codes/verify", "post"],
       ["/api/staff/tasks", "get"],
       ["/api/admin/venues", "post"],
       ["/api/admin/courts/{id}/price-rules/days/{dayOfWeek}", "put"],

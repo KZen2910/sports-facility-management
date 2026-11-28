@@ -5,6 +5,9 @@ import type { Prisma } from "../../../generated/prisma/client";
 // đơn, tên + địa chỉ cụm, lý do huỷ (sự kiện 5–7). KHÔNG có họ tên khách (lời chào "Chào bạn," – M-2),
 // tên / id Quản lý, SĐT, userId.
 
+// Mã QR đã tạo cho một đơn (checkInQr.ts): `cid` trỏ tới ảnh đính kèm inline, `code` là mã chữ
+export type QrEntry = { bookingId: number; cid: string; code: string };
+
 export type Money = Prisma.Decimal | string | number;
 
 export type Recipient = {

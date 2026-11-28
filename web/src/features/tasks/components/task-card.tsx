@@ -6,7 +6,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/format";
-import { dueState } from "../due";
+import { dueBorderClass, dueFlag, dueState } from "../due";
 import type { BoardTaskView } from "../types";
 import { AssigneeLine, AttachmentLine, DUE_LABEL, TaskLabel } from "./task-bits";
 
@@ -29,6 +29,7 @@ type ViewProps = {
 export function DueLine({ task, now }: { task: BoardTaskView; now: number | null }) {
   if (task.dueAt === null) return null;
   const state = now === null ? null : dueState(task.dueAt, task.status, now);
+  const flag = now === null ? null : dueFlag(task.dueAt, task.status, now);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
@@ -37,6 +38,7 @@ export function DueLine({ task, now }: { task: BoardTaskView; now: number | null
         {formatDateTime(task.dueAt)}
       </span>
       {state && <TaskLabel tone={state}>{DUE_LABEL[state]}</TaskLabel>}
+      {flag === "today" && <TaskLabel tone="due-soon">Hôm nay</TaskLabel>}
     </div>
   );
 }
@@ -76,6 +78,10 @@ export function TaskCardBody({ task, now, menu, onOpen }: Omit<ViewProps, "class
 const CARD =
   "flex flex-col gap-2 rounded-xl border bg-background pt-1 pr-1 pb-3 pl-3 text-foreground shadow-xs";
 
+/** Viền trái theo hạn (wave5 3.3): quá hạn đỏ, hạn hôm nay màu cờ; việc Xong không tô. */
+const dueBorder = (task: BoardTaskView, now: number | null): string =>
+  now === null ? "" : dueBorderClass(dueFlag(task.dueAt, task.status, now));
+
 /** Thẻ đang được kéo (DragOverlay): bóng, nghiêng nhẹ. */
 export function TaskCardOverlay({ task, now }: { task: BoardTaskView; now: number | null }) {
   // dnd-kit đo phần tử con đầu tiên của DragOverlay làm khung va chạm: khung ngoài KHÔNG xoay (xoay
@@ -83,7 +89,11 @@ export function TaskCardOverlay({ task, now }: { task: BoardTaskView; now: numbe
   return (
     <div aria-hidden="true">
       <article
-        className={cn(CARD, "-rotate-2 cursor-grabbing shadow-lg ring-2 ring-foreground/10")}
+        className={cn(
+          CARD,
+          dueBorder(task, now),
+          "-rotate-2 cursor-grabbing shadow-lg ring-2 ring-foreground/10",
+        )}
       >
         <TaskCardBody task={task} now={now} />
       </article>
@@ -127,6 +137,7 @@ export function SortableTaskCard({ task, now, menu, onOpen, locked }: SortablePr
       data-task-id={task.id}
       className={cn(
         CARD,
+        dueBorder(task, now),
         "cursor-grab touch-manipulation outline-none select-none [-webkit-touch-callout:none] focus-visible:ring-3 focus-visible:ring-ring/60",
         isDragging && "opacity-40",
         locked && "cursor-progress opacity-70",

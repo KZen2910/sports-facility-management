@@ -143,9 +143,9 @@ describe("admin-dashboard TC-097: số câu SQL cố định (1 đơn = 1.000 đ
     });
     const count = (p: DashboardPath, venue: boolean) =>
       CASES.find(([x, q]) => x === p && "venueId" in q === venue)?.[2];
-    // Doanh thu: 1 câu tổng hợp (+ câu cụm: Prisma tách venue / courts)
-    expect(count("revenue", false)).toBe(1);
-    expect(count("revenue", true)).toBeLessThanOrEqual(3);
+    // Doanh thu: 1 câu tổng hợp + 1 câu series theo ngày (ui-polish đợt 2) (+ câu cụm: Prisma tách venue / courts)
+    expect(count("revenue", false)).toBe(2);
+    expect(count("revenue", true)).toBeLessThanOrEqual(4);
     // Hôm nay: câu 4 số + upcoming (Prisma đọc quan hệ court / venue / user bằng câu IN riêng)
     expect(count("today", false)).toBeLessThanOrEqual(5);
     expect(count("today", true)! - count("today", false)!).toBeLessThanOrEqual(2);

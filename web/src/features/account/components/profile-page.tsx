@@ -1,3 +1,4 @@
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,22 +13,24 @@ import { ProfileForm } from "./profile-form";
 
 export function ProfilePage({ user }: { user: CurrentUser }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-6 lg:py-10">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Hồ sơ</h1>
-        {user.role === "CUSTOMER" && (
-          <Link
-            href="/account/bookings"
-            className={cn(
-              "inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline",
-              TOUCH_MIN,
-            )}
-          >
-            Đơn của tôi
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        )}
-      </div>
+    <div className={`mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
+      <PageHeader
+        title="Hồ sơ"
+        actions={
+          user.role === "CUSTOMER" && (
+            <Link
+              href="/account/bookings"
+              className={cn(
+                "inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline",
+                TOUCH_MIN,
+              )}
+            >
+              Đơn của tôi
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          )
+        }
+      />
       <Card>
         <CardHeader>
           <CardTitle>

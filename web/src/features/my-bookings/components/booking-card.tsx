@@ -1,8 +1,14 @@
 import Link from "next/link";
-import { CalendarDays, Clock, Repeat } from "lucide-react";
+import { CalendarDays, Clock, QrCode, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vnDateOf } from "@/features/browse/dates";
-import { formatDeadline, formatTimeRange, formatVnd, formatWeekdayDate } from "@/lib/format";
+import {
+  formatBookingCode,
+  formatDeadline,
+  formatTimeRange,
+  formatVnd,
+  formatWeekdayDate,
+} from "@/lib/format";
 import { TOUCH_MIN } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { sessionLine } from "../recurring";
@@ -48,18 +54,41 @@ export function cardFooter(
   return null;
 }
 
+/**
+ * Nút "Mã check-in": đơn đã xác nhận (chưa nhận sân, chưa huỷ) ở tab Sắp tới và chưa kết thúc theo giờ
+ * máy chủ (wave6 1.4). Máy chủ vẫn kiểm lại khi cấp mã.
+ */
+export function canShowCheckInCode(
+  booking: Pick<MyBooking, "status" | "endAt">,
+  tab: MyBookingTab,
+  serverNow: number | null,
+): boolean {
+  if (tab !== "upcoming" || booking.status !== "CONFIRMED") return false;
+  const end = Date.parse(booking.endAt);
+  return serverNow === null || (!Number.isNaN(end) && serverNow < end);
+}
+
 type Props = {
   booking: MyBooking;
   tab: MyBookingTab;
   serverNow: number | null;
   onCancel: (booking: MyBooking) => void;
   onCancelSeries: (recurringId: number) => void;
+  /** Mở hộp thoại mã QR check-in; không truyền thì không có nút "Mã check-in". */
+  onShowCode?: (booking: MyBooking) => void;
 };
 
 const CANCEL_BUTTON_CLASS =
   "h-11 flex-1 border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive sm:flex-none";
 
-export function BookingCard({ booking, tab, serverNow, onCancel, onCancelSeries }: Props) {
+export function BookingCard({
+  booking,
+  tab,
+  serverNow,
+  onCancel,
+  onCancelSeries,
+  onShowCode,
+}: Props) {
   const { court, venue, recurring } = booking;
   const footer = cardFooter(booking, tab, serverNow);
   const titleId = `booking-${booking.id}-title`;
@@ -67,7 +96,8 @@ export function BookingCard({ booking, tab, serverNow, onCancel, onCancelSeries 
     tab === "upcoming" && recurring !== null && recurring.cancellableCount > 0
       ? recurring.id
       : null;
-  const hasButtons = footer?.kind === "cancel" || seriesId !== null;
+  const showCode = onShowCode !== undefined && canShowCheckInCode(booking, tab, serverNow);
+  const hasButtons = footer?.kind === "cancel" || seriesId !== null || showCode;
 
   return (
     <li>
@@ -76,10 +106,12 @@ export function BookingCard({ booking, tab, serverNow, onCancel, onCancelSeries 
         className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium text-foreground/75">#{booking.id}</span>
+          <span className="text-sm font-medium text-foreground/75">
+            {formatBookingCode(booking.id)}
+          </span>
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             {recurring !== null && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-400 bg-background px-2 py-0.5 text-xs font-medium text-zinc-800">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-400 bg-background px-2 py-0.5 text-xs font-medium text-zinc-800 dark:border-zinc-500 dark:text-zinc-100">
                 <Repeat className="size-3.5" aria-hidden="true" />
                 Định kỳ
               </span>
@@ -137,7 +169,7 @@ export function BookingCard({ booking, tab, serverNow, onCancel, onCancelSeries 
           <span className="text-sm text-foreground/75">Thanh toán tại sân</span>
         </p>
 
-        {(footer !== null || seriesId !== null) && (
+        {(footer !== null || seriesId !== null || showCode) && (
           <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
             {footer?.kind === "cancel" && (
               <p className="text-sm text-foreground/75">
@@ -161,11 +193,22 @@ export function BookingCard({ booking, tab, serverNow, onCancel, onCancelSeries 
             )}
             {hasButtons && (
               <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
+                {showCode && (
+                  <Button
+                    type="button"
+                    aria-label={`Mã check-in đơn ${formatBookingCode(booking.id)}`}
+                    onClick={() => onShowCode?.(booking)}
+                    className="h-11 flex-1 sm:flex-none"
+                  >
+                    <QrCode aria-hidden="true" />
+                    Mã check-in
+                  </Button>
+                )}
                 {footer?.kind === "cancel" && (
                   <Button
                     type="button"
                     variant="outline"
-                    aria-label={`Huỷ đơn #${booking.id}`}
+                    aria-label={`Huỷ đơn ${formatBookingCode(booking.id)}`}
                     onClick={() => onCancel(booking)}
                     className={CANCEL_BUTTON_CLASS}
                   >

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormAlert } from "@/components/form/form-alert";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";

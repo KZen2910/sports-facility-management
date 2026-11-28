@@ -93,12 +93,19 @@ describe("TC-090 danh sách V2", () => {
       const a = await count(`/api/venues?q=${enc(small)}${extra}`);
       const b = await count(`/api/venues?q=${enc(big)}${extra}`);
       expect(b.total, extra).toBe(a.total);
-      const expectedBookings = extra.includes("18:00") ? 1 : 0;
+      // Lọc giờ tương lai: 1 câu lọc + 1 câu "số sân trống tối nay"; khung đã qua: kết quả rỗng nên
+      // không có câu nào; không lọc: chỉ câu "tối nay" (1 câu cho cả trang, không theo cụm)
+      const expectedBookings = extra.includes("18:00") ? 2 : extra.includes("13:00") ? 0 : 1;
       expect(a.bookings, extra).toHaveLength(expectedBookings);
       expect(b.bookings, extra).toHaveLength(expectedBookings);
     }
     const withTime = await count(`/api/venues?q=${enc(big)}&date=${fx.TOMORROW}&time=18:00`);
     const sql = withTime.bookings[0] ?? "";
+    // Câu "tối nay" cũng IN theo lô sân, cùng quy tắc đơn còn giữ chỗ, chỉ 3 cột
+    const tonightSql = withTime.bookings[1] ?? "";
+    expect(tonightSql).toMatch(/`court_id` IN \(/i);
+    expect(tonightSql).toMatch(/`status` IN \(/i);
+    expect(tonightSql).not.toMatch(/`user_id`|`total_price`/i);
     expect(sql).toMatch(/`court_id` IN \(/i);
     // Cùng định nghĩa "đơn còn giữ chỗ" với lưới giờ (HOLDING_STATUSES)
     expect(sql).toMatch(/`status` IN \(/i);

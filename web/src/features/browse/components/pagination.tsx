@@ -9,10 +9,7 @@ import { SearchLink } from "./search-transition";
 
 const itemClass =
   "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-3 text-sm lg:min-h-9 lg:min-w-9";
-const linkClass = cn(
-  itemClass,
-  "hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-);
+const linkClass = cn(itemClass, "hover:bg-muted focus-ring");
 
 export function Pagination({
   search,

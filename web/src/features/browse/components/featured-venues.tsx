@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Store } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
@@ -19,7 +19,7 @@ const HEADING_ID = "featured-title";
 function Heading({ showAll }: { showAll: boolean }) {
   return (
     <div className="flex items-end justify-between gap-4">
-      <h2 id={HEADING_ID} className="text-xl leading-7 font-semibold">
+      <h2 id={HEADING_ID} className="type-h2">
         Cụm sân nổi bật
       </h2>
       {showAll && (
@@ -27,7 +27,7 @@ function Heading({ showAll }: { showAll: boolean }) {
           href="/venues"
           className={cn(
             TOUCH_MIN,
-            "hidden items-center gap-1 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex",
+            "hidden items-center gap-1 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-ring sm:inline-flex",
           )}
         >
           Xem tất cả cụm sân
@@ -63,7 +63,6 @@ export async function FeaturedVenues() {
     return (
       <Section showAll={false}>
         <EmptyState
-          icon={<Store aria-hidden="true" />}
           title="Chưa có cụm sân nào nhận đặt"
           description="Các cụm sân sẽ hiện ở đây khi bắt đầu nhận đặt online."
         />
@@ -74,9 +73,11 @@ export async function FeaturedVenues() {
   return (
     <Section showAll>
       <ul className={VENUE_GRID}>
-        {venues.map((venue) => (
+        {venues.map((venue, i) => (
           <li key={venue.id}>
-            <VenueCard venue={venue} />
+            {/* Lighthouse Mobile (ui-polish 1b): ảnh thẻ đầu tiên lộ ở mép dưới màn hình đầu và là
+                LCP (h1 hero không còn là phần tử lớn nhất) → tải ngay, ưu tiên cao. */}
+            <VenueCard venue={venue} priority={i === 0} />
           </li>
         ))}
       </ul>

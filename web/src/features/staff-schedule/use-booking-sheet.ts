@@ -37,6 +37,12 @@ export function useBookingSheet(schedule: StaffSchedule | undefined, slug: strin
     setDialogFor(null);
     setSheet({ id, slug, date });
   };
+  /** Mở bảng chi tiết và hộp check-in cùng lúc (nút "Check-in" trong kết quả tìm khách, wave5 4.2). */
+  const openCheckIn = (id: number) => {
+    if (!slug || !date) return;
+    setDialogFor(id);
+    setSheet({ id, slug, date });
+  };
   const closeSheet = () => {
     setDialogFor(null);
     setSheet(null);
@@ -44,5 +50,5 @@ export function useBookingSheet(schedule: StaffSchedule | undefined, slug: strin
   /** Mở / đóng hộp check-in của đơn đang mở trong bảng. */
   const setDialogOpen = (next: boolean) => setDialogFor(next && sheet ? sheet.id : null);
 
-  return { selected, sheetOpen, dialogOpen, openBooking, closeSheet, setDialogOpen };
+  return { selected, sheetOpen, dialogOpen, openBooking, openCheckIn, closeSheet, setDialogOpen };
 }

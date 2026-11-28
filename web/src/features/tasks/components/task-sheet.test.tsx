@@ -158,7 +158,7 @@ describe("TC-160 tạo việc", () => {
       },
     });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(toast.success).toHaveBeenCalledWith("Đã thêm việc");
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Đã thêm việc "/));
   });
 
   it("hạn quá khứ → lỗi ô Ngày; 'Bỏ hạn' xoá hạn", async () => {
@@ -183,7 +183,7 @@ describe("TC-160 tạo việc", () => {
     fireEvent.change(input, { target: { value: "1024" } });
     fireEvent.blur(input);
     expect(
-      await screen.findByText(/Đơn #1024 · Sân 1 – Sao Mai · 18:00–19:30 25\/11/),
+      await screen.findByText(/Đơn #001024 · Sân 1 – Sao Mai · 18:00–19:30 25\/11/),
     ).toBeTruthy();
     fireEvent.change(input, { target: { value: "999" } });
     fireEvent.blur(input);
@@ -267,7 +267,7 @@ describe("BUG-04 lưu xong không hỏi 'Bỏ thay đổi chưa lưu?'", () => {
     await screen.findByRole("alertdialog", { name: "Bỏ thay đổi chưa lưu?" });
     await act(async () => release(json(201, { data: task() })));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(toast.success).toHaveBeenCalledWith("Đã thêm việc");
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Đã thêm việc "/));
     await waitFor(() =>
       expect(screen.queryByRole("alertdialog", { name: "Bỏ thay đổi chưa lưu?" })).toBeNull(),
     );
@@ -326,6 +326,7 @@ describe("TC-160 sửa / xoá", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(toast.error).toHaveBeenCalledWith(
       "Công việc vừa được người khác cập nhật. Bảng đã được tải lại.",
+      expect.anything(),
     );
   });
 

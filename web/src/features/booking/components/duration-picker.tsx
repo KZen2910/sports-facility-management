@@ -60,7 +60,7 @@ export function DurationPicker({ options, value, start, onChange }: Props) {
               onClick={() => option.selectable && onChange(option.minutes)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={cn(
-                "flex h-11 items-center justify-center rounded-lg px-1 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
+                "flex h-11 items-center justify-center rounded-lg px-1 text-sm font-medium whitespace-nowrap transition-colors focus-ring",
                 checked && "bg-primary text-primary-foreground",
                 !checked && option.selectable && "border bg-background hover:bg-muted",
                 !option.selectable &&

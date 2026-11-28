@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronRight, CalendarX } from "lucide-react";
+import { breadcrumbJsonLd } from "@/components/layout/breadcrumb-items";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { EmptyState } from "@/components/feedback/empty-state";
 import {
   AvailabilitySection,
@@ -14,7 +15,7 @@ import { PriceTable } from "@/features/browse/components/price-table";
 import { VenueInfo } from "@/features/browse/components/venue-info";
 import { venueDescription, venueJsonLd, venueTitle } from "@/features/browse/seo";
 import { getVenue } from "@/features/browse/server";
-import { OG_IMAGE, getSiteUrl } from "@/lib/site";
+import { getSiteUrl } from "@/lib/site";
 import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +40,8 @@ export async function generateMetadata({ params }: PageProps<"/venues/[slug]">):
     title: { absolute: title },
     description,
     alternates: { canonical: url },
-    openGraph: { type: "website", url, title, description, images: [OG_IMAGE] },
+    // Ảnh: app/venues/[slug]/opengraph-image.tsx (Next tự thêm og:image, ưu tiên hơn metadata)
+    openGraph: { type: "website", url, title, description },
   };
 }
 
@@ -49,33 +51,17 @@ export default async function VenueDetailPage({ params }: PageProps<"/venues/[sl
   if (!venue) notFound();
 
   const hasCourts = venue.courts.length > 0;
+  const crumbs = [
+    { label: "Trang chủ", href: "/" },
+    { label: "Tìm sân", href: "/venues" },
+    { label: venue.name, href: `/venues/${venue.slug}` },
+  ];
 
   return (
     <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-8 py-6 lg:gap-14 lg:py-10")}>
       <JsonLd data={venueJsonLd(venue, getSiteUrl())} />
-      <nav aria-label="Đường dẫn">
-        <ol className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-          <li className="shrink-0">
-            <Link href="/" className="rounded-sm hover:text-foreground hover:underline">
-              Trang chủ
-            </Link>
-          </li>
-          <li aria-hidden="true" className="shrink-0">
-            <ChevronRight className="size-4" />
-          </li>
-          <li className="shrink-0">
-            <Link href="/venues" className="rounded-sm hover:text-foreground hover:underline">
-              Tìm sân
-            </Link>
-          </li>
-          <li aria-hidden="true" className="shrink-0">
-            <ChevronRight className="size-4" />
-          </li>
-          <li className="min-w-0 truncate font-medium text-foreground" aria-current="page">
-            {venue.name}
-          </li>
-        </ol>
-      </nav>
+      <JsonLd data={breadcrumbJsonLd(crumbs, getSiteUrl())} />
+      <Breadcrumbs items={crumbs} />
 
       <VenueInfo venue={venue} />
 
@@ -88,7 +74,7 @@ export default async function VenueDetailPage({ params }: PageProps<"/venues/[sl
         </CourtSelectionProvider>
       ) : (
         <EmptyState
-          icon={<CalendarX aria-hidden="true" />}
+          illustration="calendar"
           title="Cụm sân tạm thời chưa có sân nhận đặt"
           description="Hãy quay lại sau hoặc xem các cụm sân khác."
           action={

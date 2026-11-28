@@ -109,7 +109,10 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
       noValidate
       aria-label="Bộ lọc đơn"
       onSubmit={handleSubmit((values) => onApply(toFilters(values, params)))}
-      className={cn("flex flex-col gap-4", layout === "inline" && "rounded-xl border bg-card p-4")}
+      className={cn(
+        "flex flex-col gap-4",
+        layout === "inline" && "rounded-xl border bg-card p-4 lg:p-6",
+      )}
     >
       <div
         className={cn(
@@ -230,15 +233,19 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
           <Search aria-hidden="true" />
           Áp dụng
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={cn(TOUCH_TARGET, layout === "sheet" && "flex-1")}
-          onClick={onClear}
-        >
-          <RotateCcw aria-hidden="true" />
-          Xoá bộ lọc
-        </Button>
+        {/* Khung lọc trên trang: bỏ nút xoá vì hàng chip có "Xoá tất cả bộ lọc"; ngăn kéo lọc
+            trên điện thoại vẫn giữ nút */}
+        {layout === "sheet" && (
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(TOUCH_TARGET, "flex-1")}
+            onClick={onClear}
+          >
+            <RotateCcw aria-hidden="true" />
+            Xoá bộ lọc
+          </Button>
+        )}
       </div>
     </form>
   );

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useIsMutating } from "@tanstack/react-query";
-import { FileQuestion, Repeat } from "lucide-react";
+import { Repeat } from "lucide-react";
 import { EmailContact, PhoneContact } from "@/components/contact/customer-contact";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
@@ -21,7 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
+import { formatBookingCode, formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
 import { ADMIN_CANCEL_MUTATION_KEY, useAdminBooking } from "../api";
 import { DETAIL_LOAD_ERROR_TITLE, isForbidden, isNotFound, readErrorMessage } from "../errors";
@@ -98,7 +98,12 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
 
   const body = (() => {
     if (id === null || (query.isError && isNotFound(query.error))) {
-      return <EmptyState icon={<FileQuestion aria-hidden="true" />} title="Không tìm thấy đơn" />;
+      return (
+        <EmptyState
+          title="Không tìm thấy đơn"
+          description="Đơn có thể không còn tồn tại hoặc đường dẫn không đúng."
+        />
+      );
     }
     if (query.isPending || authRedirect || forbidden) return <DetailSkeleton />;
     if (!booking) {
@@ -149,7 +154,7 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
         >
           <SheetHeader className="pr-14">
             <SheetTitle className="text-lg font-semibold">
-              {id !== null ? `Đơn #${id}` : "Chi tiết đơn"}
+              {id !== null ? `Đơn ${formatBookingCode(id)}` : "Chi tiết đơn"}
             </SheetTitle>
             <SheetDescription>
               {booking

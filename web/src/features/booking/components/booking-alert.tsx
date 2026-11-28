@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { CircleAlert, Info, TriangleAlert } from "lucide-react";
 import { TOUCH_MIN } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -21,14 +21,16 @@ import {
 const TONE: Record<AlertTone, { className: string; icon: typeof CircleAlert; iconClass: string }> =
   {
     destructive: {
-      className: "border-red-200 bg-red-50 text-red-900",
+      className:
+        "border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100",
       icon: CircleAlert,
-      iconClass: "text-red-700",
+      iconClass: "text-red-700 dark:text-red-300",
     },
     warning: {
-      className: "border-amber-200 bg-amber-50 text-amber-800",
+      className:
+        "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100",
       icon: TriangleAlert,
-      iconClass: "text-amber-800",
+      iconClass: "text-amber-800 dark:text-amber-200",
     },
     neutral: { className: "border-border bg-muted text-foreground", icon: Info, iconClass: "" },
   };
@@ -38,9 +40,11 @@ type Props = {
   /** Đặt chuỗi dùng bảng câu riêng (design recurring-booking 4.4). */
   recurring?: boolean;
   className?: string;
+  /** Nội dung thêm dưới câu báo (ví dụ link "Xem lịch sân" khi bị trùng giờ mà không có gợi ý). */
+  children?: ReactNode;
 };
 
-export function BookingAlert({ error, recurring = false, className }: Props) {
+export function BookingAlert({ error, recurring = false, className, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -58,7 +62,7 @@ export function BookingAlert({ error, recurring = false, className }: Props) {
       role="alert"
       tabIndex={-1}
       className={cn(
-        "flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm focus-ring",
         toneClass,
         className,
       )}
@@ -77,6 +81,7 @@ export function BookingAlert({ error, recurring = false, className }: Props) {
             Xem đơn của tôi →
           </Link>
         )}
+        {children}
       </div>
     </div>
   );

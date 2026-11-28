@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { revenueData } from "../fixtures";
+import { daySeries, revenueData } from "../fixtures";
 import { RevenueCards } from "./revenue-cards";
 
 // admin-dashboard TC-134 (AC-01.1..AC-01.5): 3 thẻ doanh thu, 4 trạng thái.
@@ -37,7 +37,9 @@ describe("TC-134 thẻ doanh thu", () => {
     expect(down.className).toContain("text-red-700");
     expect(month.getByText("11/2026")).toBeTruthy();
     expect(month.getByText("Kỳ trước chưa có doanh thu")).toBeTruthy();
-    expect(screen.getAllByText("Tạm tính theo ngày chơi, gồm đơn chưa diễn ra")).toHaveLength(3);
+    // wave2 điểm 1: chú thích chỉ MỘT dòng chung, không lặp ở từng thẻ
+    expect(screen.getAllByText("Tạm tính theo ngày chơi, gồm đơn chưa diễn ra")).toHaveLength(1);
+    expect(within(cards[0]).queryByText(/Tạm tính/)).toBeNull();
   });
 
   it("rỗng: 0 ₫, 0 đơn, Không đổi (không coi là lỗi)", () => {
@@ -58,7 +60,7 @@ describe("TC-134 thẻ doanh thu", () => {
 
   it("đang tải: skeleton 3 thẻ", () => {
     renderCards({ periods: undefined, loading: true });
-    expect(screen.getByTestId("revenue-skeleton").children).toHaveLength(3);
+    expect(screen.getByTestId("revenue-skeleton").firstElementChild?.children).toHaveLength(3);
     expect(screen.queryByRole("article")).toBeNull();
   });
 
@@ -76,5 +78,32 @@ describe("TC-134 thẻ doanh thu", () => {
     periods[2] = { ...periods[2], amount: "99999999999999999" };
     renderCards({ periods });
     expect(screen.getByText(`99.999.999.999.999.999${NBSP}₫`)).toBeTruthy();
+  });
+
+  it("sparkline: có series thì vẽ, cắt ở hôm nay, aria-hidden + câu sr-only", () => {
+    const periods = revenueData().periods;
+    periods[0] = {
+      ...periods[0],
+      series: daySeries("2026-11-20", ["0", "300000", "1200000", "100000", "50000", "0", "750000"]),
+    };
+    // Tuần 23/11 – 29/11, hôm nay 26/11: 27, 28, 29 (tương lai) không được vẽ
+    periods[1] = {
+      ...periods[1],
+      series: daySeries("2026-11-23", ["1", "2", "3", "4", "999999999", "999999999", "999999999"]),
+    };
+    renderCards({ periods });
+    const sparks = screen.getAllByTestId("sparkline");
+    expect(sparks).toHaveLength(2);
+    expect(sparks[0].querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(within(sparks[0]).getByText(`Cao nhất 1.200.000${NBSP}₫ ngày 22/11`)).toBeTruthy();
+    // Ngày tương lai có số lớn nhất nhưng bị cắt → cao nhất của phần đã vẽ là ngày 26/11
+    expect(within(sparks[1]).getByText(`Cao nhất 4${NBSP}₫ ngày 26/11`)).toBeTruthy();
+    expect(sparks[1].querySelector("polyline")?.getAttribute("points")?.split(" ")).toHaveLength(4);
+  });
+
+  it("API chưa có series → không vẽ sparkline, thẻ vẫn đủ nội dung", () => {
+    renderCards();
+    expect(screen.queryByTestId("sparkline")).toBeNull();
+    expect(screen.getAllByRole("article")).toHaveLength(3);
   });
 });

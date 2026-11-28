@@ -116,6 +116,8 @@ WHERE b.start_at >= ${scanFrom} AND b.start_at < ${scanTo}
 
 `amount` là chuỗi chỉ gồm chữ số (`Decimal.toFixed(0)`), không có `.00` – BR-04 `[Q3]`.
 
+**Mở rộng ở ui-polish đợt 2:** mỗi kỳ có thêm `series: { date: "yyyy-MM-dd", amount: string }[]` (doanh thu từng ngày cho sparkline). `today` = 7 ngày `today−6 … today`; `week` / `month` = `from … to` của kỳ. Cùng định nghĩa với `amount` (`REVENUE_STATUSES`, ngày chơi giờ VN, lọc cụm); đủ ngày, ngày không có đơn là `"0"`; tổng `series` của `week` / `month` bằng `amount`. Thêm một câu SQL `GROUP BY` ngày (`dailyRevenue` trong `dashboard.sql.ts`), cụm không có sân con thì không chạy. Không đổi các trường cũ, quyền, query. Chi tiết: `docs/features/ui-polish/design-wave2.md` mục 1.
+
 ### 2.4 `GET /api/admin/dashboard/today` (US-02)
 
 - **Query:** `venueId?` (cùng bước 1 của 2.3; 404 `VENUE_NOT_FOUND`).

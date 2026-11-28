@@ -13,6 +13,7 @@ import { readErrorMessage } from "../errors";
 import type { TaskView } from "../types";
 import type { VenueOption } from "./board-toolbar";
 import { bookingSlotText } from "./task-bits";
+import { formatBookingCode } from "@/lib/format";
 
 // Ô "Gắn kèm" của sheet (design 4.1): Không / Sân (Cụm → Sân, chỉ cụm / sân đang hoạt động) / Đơn (mã
 // đơn, rời ô → xem trước). `useAttachmentState` cũng cho biết cụm của gắn kèm để lọc người làm
@@ -198,9 +199,12 @@ function BookingPreview({
   const b = query.data.data;
   return (
     <p className="rounded-md bg-muted px-3 py-2 text-sm" aria-live="polite">
-      Đơn #{b.id} · {b.court.name} – {b.venue.name} · {bookingSlotText(b.startAt, b.endAt)}
+      Đơn {formatBookingCode(b.id)} · {b.court.name} – {b.venue.name} ·{" "}
+      {bookingSlotText(b.startAt, b.endAt)}
       {b.status === "CANCELLED" && (
-        <span className="mt-1 block font-medium text-red-800">Đơn đã bị huỷ, không gắn được</span>
+        <span className="mt-1 block font-medium text-red-800 dark:text-red-200">
+          Đơn đã bị huỷ, không gắn được
+        </span>
       )}
     </p>
   );

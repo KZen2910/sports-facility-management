@@ -36,7 +36,7 @@ export function DayStrip({ days, selected, today, onSelect }: Props) {
             onClick={() => onSelect(day)}
             className={cn(
               "relative flex min-h-12 min-w-11 flex-col items-center justify-center rounded-lg border px-1 text-xs leading-tight transition-colors",
-              "focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
+              "focus-ring",
               active
                 ? "border-primary bg-primary font-semibold text-primary-foreground"
                 : "bg-background hover:bg-muted",

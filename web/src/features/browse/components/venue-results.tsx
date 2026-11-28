@@ -1,4 +1,3 @@
-import { SearchX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { TOUCH_TARGET } from "@/lib/touch";
@@ -27,7 +26,7 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
   if (meta.total === 0) {
     return (
       <EmptyState
-        icon={<SearchX aria-hidden="true" />}
+        illustration="search"
         title="Không tìm thấy cụm sân phù hợp"
         description={
           meta.truncated
@@ -51,9 +50,10 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
     <div className="flex flex-col gap-4">
       <ResultsSummary meta={meta} />
       <ul className={VENUE_RESULTS_GRID}>
-        {data.map((venue) => (
+        {data.map((venue, i) => (
           <li key={venue.id}>
-            <VenueCard venue={venue} date={search.date} showHours />
+            {/* Thẻ đầu tiên nằm trong màn hình đầu ở mọi khổ (desktop cạnh cột lọc): ảnh của nó là LCP */}
+            <VenueCard venue={venue} date={search.date} layout="results" priority={i === 0} />
           </li>
         ))}
       </ul>

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { addDays, vnDateOf } from "@/features/browse/dates";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useServerNow } from "@/features/my-bookings/use-server-now";

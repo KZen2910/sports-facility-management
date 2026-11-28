@@ -76,7 +76,7 @@ describe("TC-089 CheckInDialog", () => {
     setup();
     expect(
       screen.getByRole("alertdialog", {
-        name: "Check-in đơn #101 – Nguyễn Văn An, Sân 1, 18:00 – 19:30?",
+        name: "Check-in đơn #000101 – Nguyễn Văn An, Sân 1, 18:00 – 19:30?",
       }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Check-in" })).toBeTruthy();
@@ -109,7 +109,7 @@ describe("TC-089 CheckInDialog", () => {
     expect(screen.getByTestId("state").textContent).toBe("open");
   });
 
-  it("200: toast 'Đã check-in đơn #101', hộp đóng, cache đổi trạng thái + tóm tắt +1", async () => {
+  it("200: toast 'Đã check-in đơn #000101', hộp đóng, cache đổi trạng thái + tóm tắt +1", async () => {
     const checked = booking({
       status: "CHECKED_IN",
       checkedInAt: "2026-11-19T10:45:00.000Z",
@@ -119,7 +119,7 @@ describe("TC-089 CheckInDialog", () => {
     fetchMock.mockImplementation(() => new Promise<Response>(() => {})); // refetch lịch treo
     setup();
     fireEvent.click(confirmButton());
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Đã check-in đơn #101"));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Đã check-in đơn #000101"));
     expect(screen.getByTestId("state").textContent).toBe("closed");
     const cached = client.getQueryData<StaffScheduleResponse>(staffScheduleKey(SLUG));
     expect(cached?.data.courts[0].bookings[0].status).toBe("CHECKED_IN");

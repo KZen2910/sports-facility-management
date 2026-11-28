@@ -1,3 +1,4 @@
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireArea } from "@/features/auth/server";
@@ -14,8 +15,8 @@ export default async function Page() {
   return (
     <Suspense
       fallback={
-        <div className="flex w-full flex-1 flex-col gap-4 px-4 lg:px-8 py-6 lg:py-8">
-          <h1 className="text-2xl font-semibold tracking-tight">Khách hàng</h1>
+        <div className={`flex w-full flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
+          <PageHeader title="Khách hàng" />
           <PeopleListSkeleton wide={false} label="Đang tải danh sách khách hàng" />
         </div>
       }

@@ -1,0 +1,100 @@
+import Image from "next/image";
+import {
+  VENUE_PRIORITY_IMAGE_QUALITY,
+  venueImage,
+  venueImageSrc,
+  type VenueImage,
+} from "@/lib/venue-images";
+import { cn } from "@/lib/utils";
+import { sportImage } from "../sport-image";
+import { SportIllustration } from "./sport-illustration";
+
+// Ảnh trang chi tiết cụm sân (ui-polish đợt 1b): ảnh bìa 16:10 lớn + bộ ảnh tối đa 4 ảnh xếp lưới 4
+// cột nhỏ bên dưới. Server Component. Ảnh bìa thường là LCP của trang nên tải ngay (preload,
+// fetchPriority high); bộ ảnh lazy. Không có ảnh bìa → minh hoạ SVG theo môn (cùng khung 16:10, không
+// để khoảng trống); bộ ảnh rỗng → không render lưới.
+
+/**
+ * Bề ngang cột ảnh (khung công khai 1280px, lề 16px / 32px từ 1024px, cột ảnh 7/12 cạnh cột thông
+ * tin 5/12, khoảng 32px): ~690px ở khung 1280px.
+ */
+export const COVER_SIZES =
+  "(min-width: 1280px) 690px, (min-width: 1024px) 55vw, calc(100vw - 32px)";
+/** Mỗi ảnh nhỏ = 1/4 cột ảnh trừ 3 khoảng 8px. */
+export const GALLERY_SIZES = "(min-width: 1280px) 168px, (min-width: 1024px) 14vw, 25vw";
+
+type VenuePhotosProps = {
+  coverImage: string | null;
+  gallery: readonly string[];
+  /** Môn đầu tiên của cụm: chọn minh hoạ khi không có ảnh bìa. */
+  sportName: string | undefined;
+  className?: string;
+};
+
+export function VenuePhotos({ coverImage, gallery, sportName, className }: VenuePhotosProps) {
+  const cover = venueImage(coverImage);
+  const photos = gallery
+    .map((key) => venueImage(key))
+    .filter((image): image is VenueImage => image !== undefined && image.key !== cover?.key);
+
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
+      {cover ? (
+        <div
+          className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border bg-muted"
+          data-cover="photo"
+        >
+          <Image
+            src={venueImageSrc(cover.key)}
+            alt={cover.alt}
+            fill
+            sizes={COVER_SIZES}
+            quality={VENUE_PRIORITY_IMAGE_QUALITY}
+            preload
+            fetchPriority="high"
+            loading="eager"
+            className="object-cover"
+          />
+        </div>
+      ) : (
+        <CoverIllustration sportName={sportName} />
+      )}
+      {photos.length > 0 && (
+        <ul aria-label="Bộ ảnh cụm sân" className="grid grid-cols-4 gap-2">
+          {photos.map((photo) => (
+            <li
+              key={photo.key}
+              className="relative aspect-[16/10] overflow-hidden rounded-lg border bg-muted"
+            >
+              <Image
+                src={venueImageSrc(photo.key)}
+                alt={photo.alt}
+                fill
+                sizes={GALLERY_SIZES}
+                loading="lazy"
+                className="object-cover"
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function CoverIllustration({ sportName }: { sportName: string | undefined }) {
+  const image = sportImage(sportName);
+  return (
+    <div
+      className="aspect-[16/10] w-full overflow-hidden rounded-xl border bg-muted"
+      data-cover="illustration"
+    >
+      <SportIllustration
+        imageKey={image.key}
+        label={image.alt}
+        className="size-full"
+        preserveAspectRatio="xMidYMid slice"
+      />
+    </div>
+  );
+}

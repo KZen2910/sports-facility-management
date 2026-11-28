@@ -1,10 +1,11 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { useState } from "react";
 import { MapPinOff, Power, PowerOff, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
-import { BackLink } from "@/components/layout/back-link";
+import { shortName, toast } from "@/lib/toast";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { ErrorState } from "@/components/layout/error-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,10 +75,10 @@ function VenueDetailContent({
     const isActive = !venue.isActive;
     setStatus.mutate(isActive, {
       onSuccess: (result) => {
-        if (isActive) toast.success("Đã mở lại cụm sân");
+        if (isActive) toast.success(`Đã mở lại cụm sân "${shortName(venue.name)}"`);
         else
           toast.success(
-            "Đã ngừng hoạt động cụm sân",
+            `Đã ngừng hoạt động cụm sân "${shortName(venue.name)}"`,
             result.upcomingBookingCount > 0
               ? { description: `${result.upcomingBookingCount} đơn sắp tới vẫn giữ nguyên` }
               : undefined,
@@ -89,18 +90,22 @@ function VenueDetailContent({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 lg:py-8">
-      <div className="flex flex-col gap-3">
-        <BackLink href="/admin/venues">Danh sách cụm sân</BackLink>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-2xl font-semibold tracking-tight break-words">{venue.name}</h1>
-            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <StatusBadge active={venue.isActive} />
-              <span>Giờ mở cửa {formatOpeningHours(venue.openTime, venue.closeTime)}</span>
-              <span>· {venue.upcomingBookingCount} đơn sắp tới</span>
-            </p>
-          </div>
+    <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
+      <PageHeader
+        breadcrumbs={
+          <Breadcrumbs
+            items={[{ label: "Cụm sân", href: "/admin/venues" }, { label: venue.name }]}
+          />
+        }
+        title={venue.name}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <StatusBadge active={venue.isActive} />
+            <span>Giờ mở cửa {formatOpeningHours(venue.openTime, venue.closeTime)}</span>
+            <span>· {venue.upcomingBookingCount} đơn sắp tới</span>
+          </span>
+        }
+        actions={
           <Button
             variant={venue.isActive ? "destructive" : "default"}
             className={`${TOUCH_BUTTON} shrink-0`}
@@ -109,8 +114,8 @@ function VenueDetailContent({
             {venue.isActive ? <PowerOff aria-hidden="true" /> : <Power aria-hidden="true" />}
             {venue.isActive ? "Ngừng hoạt động" : "Mở lại"}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {!venue.isActive && (
         <div
@@ -175,7 +180,7 @@ function VenueNotFound() {
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
       <MapPinOff className="size-12 text-muted-foreground" aria-hidden="true" />
-      <h1 className="text-xl font-semibold">Không tìm thấy cụm sân</h1>
+      <h1 className="type-h1-sm">Không tìm thấy cụm sân</h1>
       <p className="text-sm text-muted-foreground">
         Cụm sân không tồn tại hoặc đường dẫn không đúng.
       </p>
@@ -190,7 +195,7 @@ function VenueDetailSkeleton() {
   return (
     <div
       role="status"
-      className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 lg:py-8"
+      className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}
     >
       <span className="sr-only">Đang tải thông tin cụm sân</span>
       <Skeleton className="h-4 w-36" />

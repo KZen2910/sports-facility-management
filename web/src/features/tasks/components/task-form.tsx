@@ -159,7 +159,10 @@ export function TaskForm({ task, now, venues, dirtyRef, onFinish, onCancel }: Ta
           <Button
             type="button"
             variant="ghost"
-            className={cn(TOUCH_TARGET, "text-red-700 hover:text-red-800 md:mr-auto")}
+            className={cn(
+              TOUCH_TARGET,
+              "text-red-700 hover:text-red-800 md:mr-auto dark:text-red-300 dark:hover:text-red-200",
+            )}
             disabled={pending}
             onClick={openDelete}
           >

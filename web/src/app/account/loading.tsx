@@ -1,3 +1,4 @@
+import { PAGE_SPACING } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -11,7 +12,7 @@ export default function Loading() {
   return (
     <div
       role="status"
-      className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-6 lg:py-10"
+      className={`mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 ${PAGE_SPACING}`}
     >
       <span className="sr-only">Đang tải hồ sơ</span>
       <Skeleton className="h-8 w-24" />

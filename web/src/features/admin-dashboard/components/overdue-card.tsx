@@ -40,7 +40,7 @@ export function OverdueCard({ count, loading, error, onRetry }: Props) {
     body = (
       <Link
         href={OVERDUE_TASKS_HREF}
-        className={`${CARD} border-red-200 bg-red-50 text-red-700 hover:bg-red-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-red-900 dark:bg-red-950 dark:text-red-300`}
+        className={`${CARD} border-red-200 bg-red-50 text-red-700 hover:bg-red-100 focus-ring dark:border-red-900 dark:bg-red-950 dark:text-red-300`}
       >
         <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
         <span className="flex flex-1 flex-col">

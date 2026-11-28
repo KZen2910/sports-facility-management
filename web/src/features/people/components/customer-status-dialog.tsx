@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Controller, useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormAlert } from "@/components/form/form-alert";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -78,7 +78,9 @@ export function CustomerStatusDialog({ open, onOpenChange, customer, onCloseAuto
         onSuccess: (result) => {
           lockRef.current = false;
           toast.success(
-            body.isActive ? "Đã mở lại tài khoản" : deactivatedMessage(result.cancelledCount),
+            body.isActive
+              ? `Đã mở lại tài khoản ${customer.name}`
+              : deactivatedMessage(result.cancelledCount),
           );
           onOpenChange(false);
         },

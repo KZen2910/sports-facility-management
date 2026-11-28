@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Dumbbell, Goal, Volleyball } from "lucide-react";
 import { FeaturedVenues } from "@/features/browse/components/featured-venues";
+import { PitchLines } from "@/features/browse/components/pitch-lines";
 import { SearchForm } from "@/features/browse/components/search-form";
 import { getSports } from "@/features/browse/server";
 import { normalizeSportName } from "@/features/browse/sport-image";
@@ -22,6 +23,9 @@ export const metadata: Metadata = {
   description: siteConfig.description,
   alternates: { canonical: "/" },
 };
+
+/** Dòng phụ cố định; đợt 3 thay bằng số khung giờ trống thật từ API. */
+const HERO_SUBTITLE = "Xem giờ trống bóng đá mini, pickleball, cầu lông và đặt sân trong một phút.";
 
 const SPORT_CARDS = [
   {
@@ -62,19 +66,36 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-10 pb-10 lg:gap-14 lg:pb-14">
-      <section aria-labelledby="hero-title" className="bg-muted">
-        <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-6 py-8 lg:py-14")}>
-          <div className="flex flex-col gap-2">
-            <h1
-              id="hero-title"
-              className="text-2xl leading-8 font-bold tracking-tight text-balance lg:text-4xl lg:leading-11"
-            >
-              Đặt sân thể thao online, xem giờ trống ngay
+      {/*
+        Hero "vạch sân" (design-direction mục 4): nền mặt sân, khung sân nét phấn. Desktop: ô tìm nằm
+        đúng vòng tròn giữa (lưới 3 hàng 1fr / auto / 1fr giữ ô tìm ở giữa khối). Mobile: vạch sân thu
+        thành dải hẹp phía trên ô tìm. Chuyển động duy nhất: vẽ nét ~600ms rồi hiện ô tìm (tắt khi
+        prefers-reduced-motion).
+      */}
+      <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-turf">
+        <PitchLines
+          circleRadius={150}
+          className="pointer-events-none absolute inset-0 -z-10 hidden stroke-2 opacity-60 lg:block"
+        />
+        <div
+          className={cn(
+            PUBLIC_CONTAINER_CLASS,
+            "flex flex-col gap-5 py-8 lg:grid lg:min-h-[520px] lg:grid-rows-[1fr_auto_1fr] lg:gap-0 lg:py-0",
+          )}
+        >
+          <div className="flex flex-col gap-2 text-chalk lg:self-start lg:pt-14 lg:pl-8">
+            <h1 id="hero-title" className="type-h1 text-balance">
+              Tối nay chơi ở đâu?
             </h1>
-            {/* Nền hero là muted: muted-foreground chỉ đạt 4,34:1, neutral-600 đạt 7:1 (BUG-05) */}
-            <p className="max-w-2xl text-base text-neutral-600">{siteConfig.description}</p>
+            <p className="max-w-md text-base">{HERO_SUBTITLE}</p>
           </div>
-          <SearchForm sports={sports} />
+          <PitchLines
+            circleRadius={22}
+            className="pointer-events-none h-16 w-full stroke-[1.5] opacity-70 lg:hidden"
+          />
+          <div className="hero-rise lg:mx-auto lg:w-full lg:max-w-4xl">
+            <SearchForm sports={sports} />
+          </div>
         </div>
       </section>
 
@@ -82,7 +103,7 @@ export default async function HomePage() {
         <FeaturedVenues />
 
         <section aria-labelledby="sports-title" className="flex flex-col gap-4">
-          <h2 id="sports-title" className="text-xl leading-7 font-semibold">
+          <h2 id="sports-title" className="type-h2">
             Các môn có thể đặt
           </h2>
           <ul className="grid gap-4 sm:grid-cols-3">
@@ -90,9 +111,9 @@ export default async function HomePage() {
               <li key={name}>
                 <Link
                   href={sportHref(name, sports)}
-                  className="flex h-full flex-col gap-2 rounded-xl border bg-card p-4 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex h-full flex-col gap-2 rounded-xl border bg-card p-4 transition-shadow hover:shadow-md focus-ring"
                 >
-                  <Icon className="size-6 text-emerald-700" aria-hidden="true" />
+                  <Icon className="size-6 text-primary" aria-hidden="true" />
                   <h3 className="text-base font-semibold">{name}</h3>
                   <p className="text-sm text-muted-foreground">{description}</p>
                   <span className="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-medium">

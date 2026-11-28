@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_SPACING } from "@/components/layout/page-header";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -53,7 +54,12 @@ export function TasksBoardPage() {
   });
   const doneLimit = more.key === filterKey ? more.limit : DONE_LIMIT_DEFAULT;
 
-  const [creating, setCreating] = useState(false);
+  // `?new=1` (lối tắt "Tạo việc" ở trang Tổng quan): mở sẵn hộp tạo việc rồi xoá tham số khỏi URL
+  const [creating, setCreating] = useState(() => searchParams.getAll("new")[0] === "1");
+  const hasNewParam = searchParams.has("new");
+  useEffect(() => {
+    if (hasNewParam) replaceUrl(boardHref(filters, taskId));
+  }, [hasNewParam, filters, taskId]);
   const [dragging, setDragging] = useState(false);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const mutating = useBoardMutating();
@@ -159,7 +165,6 @@ export function TasksBoardPage() {
           onOpen={openTask}
           onMenu={onMenu}
           onAdd={() => setCreating(true)}
-          onClearFilters={() => setFilters({})}
           onDraggingChange={(value) => {
             setDragging(value);
             if (value) void queryClient.cancelQueries({ queryKey: ADMIN_TASKS_KEY });
@@ -173,7 +178,7 @@ export function TasksBoardPage() {
   const boardTitle = taskId !== null && board ? findTask(board.columns, taskId)?.title : undefined;
 
   return (
-    <div className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-6 lg:px-8 lg:py-6">
+    <div className={`flex w-full min-w-0 flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
       <BoardToolbar
         filters={filters}
         venues={venues}

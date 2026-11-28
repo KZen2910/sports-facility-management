@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { formatDateString, formatTime, formatVnd } from "@/lib/format";
+import { formatBookingCode, formatDateString, formatTime, formatVnd } from "@/lib/format";
 import { checkInState } from "../schedule";
 import type { StaffBooking } from "../types";
 
@@ -68,7 +68,9 @@ export function BookingDetailSheet({
         {booking && (
           <>
             <SheetHeader className="pr-14">
-              <SheetTitle className="text-lg font-semibold">Đơn #{booking.id}</SheetTitle>
+              <SheetTitle className="text-lg font-semibold">
+                Đơn {formatBookingCode(booking.id)}
+              </SheetTitle>
               <SheetDescription>
                 {courtName}, {booking.startTime} – {booking.endTime}
               </SheetDescription>
@@ -142,7 +144,7 @@ function CheckInAction({
   buttonRef?: RefObject<HTMLButtonElement | null>;
 }) {
   if (booking.status === "CHECKED_IN") {
-    return <p className="font-medium text-sky-900">{checkedInLine(booking)}</p>;
+    return <p className="font-medium text-sky-900 dark:text-sky-200">{checkedInLine(booking)}</p>;
   }
   if (serverNow === null) return null;
   const state = checkInState(booking, serverNow);

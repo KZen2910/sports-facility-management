@@ -82,6 +82,8 @@ export function ConfirmButton<B>({
 }
 
 type BarProps<B> = ConfirmButtonProps<B> & {
+  /** Dòng tóm tắt trên cùng: "Sân 1 · T3 02/12 · 18:00–19:30"; null → nhắc chọn giờ. */
+  summary: string | null;
   totalPrice: string | null;
   /** Phần sau "Tổng · ": thời lượng ("1 giờ 30") hoặc số buổi ("8 buổi"). */
   caption: string | null;
@@ -92,10 +94,11 @@ type BarProps<B> = ConfirmButtonProps<B> & {
 };
 
 /**
- * Thanh dính đáy (< 1024px): Tổng + nút cao 48px. `sticky bottom-0` (không `fixed`) nên khi cuộn
+ * Thanh dính đáy (< 1024px): dòng tóm tắt (sân · ngày · giờ), Tổng + nút cao 48px. `sticky bottom-0` (không `fixed`) nên khi cuộn
  * tới cuối trang thanh nằm đúng chỗ của nó, không che nội dung cuối hay footer.
  */
 export function MobileConfirmBar<B>({
+  summary,
   totalPrice,
   caption,
   priceChanged = false,
@@ -103,8 +106,13 @@ export function MobileConfirmBar<B>({
   ...button
 }: BarProps<B>) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-col gap-3 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-2px_8px_rgba(0,0,0,0.08)] lg:hidden">
+    <div className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-2px_8px_rgba(0,0,0,0.08)] lg:hidden">
       {alert}
+      <p className="truncate text-sm leading-5 font-medium" data-testid="bar-summary">
+        {summary ?? (
+          <span className="font-normal text-muted-foreground">Chưa chọn giờ bắt đầu</span>
+        )}
+      </p>
       <div className="flex items-center gap-3">
         <div className="flex shrink-0 flex-col">
           <span className="text-xs leading-4 font-medium text-muted-foreground">

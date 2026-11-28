@@ -42,6 +42,12 @@ export const createMeRouter = ({
     validate(bookingIdParamSchema, "params"),
     controller.cancelMyBooking,
   );
+  router.get(
+    "/bookings/:id/check-in-code",
+    requireRole(Role.CUSTOMER),
+    validate(bookingIdParamSchema, "params"),
+    controller.getMyCheckInCode,
+  );
 
   // Chuỗi định kỳ của tôi (design recurring-booking 2.6, 2.7): chỉ khách hàng, vai trò trước validate.
   // Huỷ chuỗi không đọc body, chỉ rate limit chung theo IP.

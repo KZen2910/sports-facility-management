@@ -4,6 +4,7 @@ import { PATH_HEADER } from "@/lib/request-path";
 import { getSiteUrl } from "@/lib/site";
 import { ACCESS_TOKEN_COOKIE } from "@/lib/session-cookie";
 import { isVenueSlug } from "@/lib/validation/venue-rules";
+import { isVenueImageFile } from "@/lib/venue-images";
 
 // Next 16: file middleware.ts đổi tên thành proxy.ts. Ba việc:
 // 1. /api/*: trước khi rewrites (next.config.ts) chuyển tiếp sang API, xoá header nội bộ do client tự
@@ -49,7 +50,9 @@ function redirectTo(path: string, status: 307 | 308) {
 }
 
 function guardVenueSlug(request: NextRequest, slug: string) {
-  if (isVenueSlug(slug)) return NextResponse.next();
+  // Ảnh thư viện public/venues/<key>.webp (ui-polish) trùng mẫu /venues/:slug: cho đi tiếp để Next trả
+  // file tĩnh. Chỉ đúng 15 tên file trong thư viện; tên .webp khác vẫn rewrite sang 404 như slug sai.
+  if (isVenueSlug(slug) || isVenueImageFile(slug)) return NextResponse.next();
   const lower = slug.toLowerCase();
   if (isVenueSlug(lower)) return redirectTo(`/venues/${lower}${request.nextUrl.search}`, 308);
   const url = request.nextUrl.clone();

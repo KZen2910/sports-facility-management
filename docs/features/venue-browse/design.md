@@ -110,7 +110,8 @@ Ghi chú: `UNAVAILABLE` dùng `findGaps(rulesCuaNgay, open, close)` một lần 
   ```json
   { "data": [{ "id": 1, "slug": "clb-pickleball-sao-mai", "name": "CLB Pickleball Sao Mai",
       "address": "…", "openTime": "06:00", "closeTime": "23:00",
-      "sports": [{ "id": 2, "name": "Pickleball" }], "fromPrice": "120000" }],
+      "sports": [{ "id": 2, "name": "Pickleball" }], "fromPrice": "120000",
+      "freeCourtsTonight": 3 }],
     "meta": { "page": 1, "pageSize": 12, "total": 3, "totalPages": 1,
       "availableSlot": { "date": "2026-11-12", "start": "18:00", "end": "19:00" },
       "truncated": false } }
@@ -129,6 +130,7 @@ Ghi chú: `UNAVAILABLE` dùng `findGaps(rulesCuaNgay, open, close)` một lần 
   - Vượt 500 ứng viên (chỉ nhánh có lọc): ghi log cảnh báo (không log query người dùng), trả kết quả từ 500 cụm đầu kèm `meta.truncated: true` – giới hạn đã biết của bản 1 (mục 5.1).
   - `HOLDING_STATUSES = [PENDING, CONFIRMED, CHECKED_IN]` (`browse.service.ts`) là định nghĩa "đơn còn giữ chỗ" dùng chung cho lọc giờ trống (2.4) và lưới giờ (2.6).
   - `q` và `sort=name` dựa vào collation `utf8mb4_unicode_ci` của bảng: "binh minh" khớp "Bình Minh" (không phân biệt dấu); "d"/"đ" và vị trí "Đ" khi sắp A→Z theo collation, không theo từ điển tiếng Việt – giới hạn đã biết `[Q-QA-06]` (5.1).
+- **Mở rộng ở ui-polish đợt 3 – `freeCourtsTonight`:** mỗi cụm thêm `freeCourtsTonight` (số nguyên | `null`) = số sân con còn ít nhất một khoảng trống liền 60 phút, bắt đầu ở mốc 30 phút, trong khung 17:00–22:00 giờ VN của hôm nay (giao giờ mở cửa), bắt đầu sau bây giờ (làm tròn lên mốc kế tiếp); chỉ đếm sân đúng môn khi có `sport`; đơn `CANCELLED` không chiếm chỗ. `null` khi không còn khoảng 60 phút nào (quá 21:00, hoặc cụm đóng cửa trước 18:00); `0` khi còn khung nhưng mọi sân kín. Khoảng chạm phần chưa có giá của hôm nay không tính là trống (giống ô `UNAVAILABLE` của lưới giờ trống; chủ dự án chọn 2026-11-28), dùng khung giá đã nạp cùng cụm nên không thêm câu truy vấn. Code: `tonightStarts`, `countFreeCourtsTonight` (`browse.calc.ts`), `tonightCounts` (`browse.service.ts`). Thêm đúng **1 câu** `bookings` (`court_id IN (...)`, `HOLDING_STATUSES`, 3 cột) cho cả trang kết quả, bỏ qua khi không cụm nào còn khung. Chi tiết: `docs/features/ui-polish/design-wave3.md` mục 1.
 - **Lỗi:** 400 `BAD_REQUEST` (2.1), 429 `TOO_MANY_REQUESTS`.
 
 ### 2.5 `GET /api/venues/:slug` (US-03, US-05)

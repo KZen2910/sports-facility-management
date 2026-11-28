@@ -59,5 +59,8 @@ export function upcomingAllHref(date: string, venueId: number | null): string {
 /** Một đơn sắp diễn ra → bảng chi tiết đơn ở /admin/bookings. */
 export const bookingDetailHref = (id: number): string => `/admin/bookings?bookingId=${id}`;
 
+/** Lối tắt "Tạo việc": mở Kanban với hộp tạo việc đã mở (`?new=1`, tasks-board-page đọc rồi xoá khỏi URL). */
+export const CREATE_TASK_HREF = "/admin/tasks?new=1";
+
 /** Thẻ việc quá hạn → bảng Kanban lọc sẵn việc quá hạn (TL-10). */
 export const OVERDUE_TASKS_HREF = "/admin/tasks?due=overdue";

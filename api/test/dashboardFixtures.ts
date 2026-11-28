@@ -118,6 +118,7 @@ export type RevenuePeriodBody = {
   previous: { from: string; to: string; amount: string; count: number };
   direction: string;
   changePercent: number | null;
+  series: { date: string; amount: string }[];
 };
 
 export const periodOf = (body: { data: { periods: RevenuePeriodBody[] } }, key: string) => {

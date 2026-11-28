@@ -19,6 +19,10 @@ import { logger } from "../../lib/logger";
 
 const { loadMock } = vi.hoisted(() => ({ loadMock: vi.fn() }));
 vi.mock("./email.load", () => ({ loadEmailData: loadMock }));
+// Test hàng đợi không cần ảnh QR thật (tạo 500 ảnh PNG làm chậm test)
+vi.mock("./checkInQr", () => ({
+  buildQrPart: () => Promise.resolve({ entries: [], attachments: [] }),
+}));
 
 const start = new Date("2026-11-28T11:00:00.000Z");
 // Mỗi việc một tài khoản riêng (userId) → không vướng hạn mức tài khoản 10 / 24 giờ

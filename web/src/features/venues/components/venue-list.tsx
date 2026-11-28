@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, MapPin, Plus, Search, SearchX } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { ErrorState } from "@/components/layout/error-state";
 import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
@@ -105,7 +105,7 @@ export function VenueList() {
   } else if (query.data.data.length === 0) {
     content = filtered ? (
       <EmptyState
-        icon={<SearchX aria-hidden="true" />}
+        illustration="search"
         title="Không có cụm sân phù hợp"
         description="Thử từ khoá khác hoặc bỏ bộ lọc trạng thái."
         action={
@@ -116,7 +116,6 @@ export function VenueList() {
       />
     ) : (
       <EmptyState
-        icon={<MapPin aria-hidden="true" />}
         title="Chưa có cụm sân nào"
         description="Thêm cụm sân đầu tiên để khách có thể tìm và đặt sân."
         action={
@@ -187,7 +186,7 @@ function VenueCards({ venues }: { venues: VenueListItem[] }) {
         <li key={venue.id}>
           <Link
             href={`/admin/venues/${venue.id}`}
-            className="flex flex-col gap-2 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="flex flex-col gap-2 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-ring"
           >
             <span className="flex items-start justify-between gap-2">
               <span className="font-medium break-words">{venue.name}</span>
@@ -224,7 +223,7 @@ function VenueTable({ venues }: { venues: VenueListItem[] }) {
               <TableCell className="max-w-56 font-medium whitespace-normal">
                 <Link
                   href={`/admin/venues/${venue.id}`}
-                  className="rounded-sm text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="rounded-sm text-primary underline-offset-4 hover:underline focus-ring"
                 >
                   {venue.name}
                 </Link>

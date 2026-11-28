@@ -2,6 +2,124 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## ui-polish đợt 6 (2026-11-28, branch `feat/ui-polish`: giao diện tối, PWA, QR check-in)
+
+**Kết quả: đạt** (trung vị ≥ 90 ở cả 4 hạng mục, trừ Best Practices Mobile 96 do một lỗi của cách đo, xem dưới). Đợt này thêm script nội tuyến chống nháy trong `<head>`, bộ chọn giao diện ở footer, đăng ký service worker sau sự kiện `load`, manifest; không thêm JavaScript nặng vào trang công khai (`qrcode`, `jsqr` chỉ nằm trong chunk của hộp thoại mã / trang quét).
+
+| Trang | Chế độ | Kết quả (Performance / Accessibility / Best Practices / SEO) |
+| --- | --- | --- |
+| `/` | Mobile (trung vị 5 lần) | **92** / 100 / 96 / 100 |
+| `/` | Desktop (trung vị 3 lần) | **99** / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Mobile (trung vị 5 lần) | **92** / 100 / 96 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Desktop (trung vị 3 lần) | **100** / 100 / 100 / 100 |
+
+- Performance Mobile từng lần: `/` 90–95 (LCP 2,95–3,56 s, TBT 46–102 ms); Bình Minh 90–95 (LCP 2,8–3,33 s, TBT 104–180 ms). Desktop: LCP 0,7–0,9 s, TBT 0. CLS 0 ở mọi lần. So với đợt 4 (93 / 93) thấp hơn 1 điểm, nằm trong dao động giữa các lần đo; LCP vẫn là ảnh thẻ cụm sân đầu tiên với mạng chậm giả lập.
+- **Service worker không làm chậm:** đo thêm 3 + 3 lần Mobile ở `/` cùng lúc, chặn `sw.js` (`--blocked-url-patterns`) và không chặn: 92, 92, 90 và 87, 87, 87 (máy bận hơn lúc này, nên cả hai thấp hơn bảng trên); không chặn lại thấp hơn vì lúc cài đặt worker tải thêm trang `/offline` và các file tĩnh của nó. Worker đăng ký sau `load` nên không chặn việc vẽ, nhưng Lighthouse giả lập mạng chậm cộng cả các yêu cầu này. Đã chấp nhận (đúng ≥ 90 ở trung vị bảng trên); nếu muốn chắc hơn, đổi sang đăng ký khi trình duyệt rảnh (`requestIdleCallback`) hoặc sau 3 giây.
+- **Best Practices Mobile 96 là lỗi của cách đo, không phải của code:** audit `errors-in-console` báo `ERR_CONNECTION_REFUSED` tới `http://localhost:5500/login?next=%2Faccount%2Fbookings`. Thanh đáy (chỉ Mobile) prefetch `/account/bookings`; `proxy.ts` chuyển hướng khách chưa đăng nhập về origin của `SITE_URL` (TB-3), mà lần đo này chạy `SITE_URL=http://localhost:5500` trong khi server nghe cổng 5540 (cổng 5500 bị tiến trình khác chiếm). Desktop (không có thanh đáy) là 100. Đo lại với `SITE_URL` trùng cổng server sẽ về 100.
+- **Installable:** Lighthouse 13 không còn nhóm PWA, nên kiểm bằng Chrome DevTools Protocol (`Page.getInstallabilityErrors`, `Page.getAppManifest`) trên bản production: không lỗi, manifest đọc được (`/manifest.webmanifest`, 3 icon). Service worker đăng ký ở `/` (scope `/`); khi `setOffline(true)`, điều hướng tới `/venues` và `/account/bookings` đều hiện trang `/offline`; kho cache chỉ chứa `/_next/static/*` (không có `/api`, `/account`, `/staff`, `/admin`).
+- Cách đo: như các lần trước (Lighthouse CLI `13.6.0`, `--headless=new --disable-gpu`), bản `next build` + `next start -p 5540` (`SITE_URL=http://localhost:5500`, `API_URL=http://localhost:5000`), API dev cổng 5000. Máy còn chạy test của việc khác khi đo; số trên bản deploy mới là số ghi vào README.
+
+## Lần đo 2026-11-28 (branch `feat/ui-polish`, ui-polish đợt 4)
+
+**Kết quả: đạt ở Bình Minh và trang chủ; trang Sao Mai Mobile 89 (ngoài ý muốn, xem dưới).** Đợt 4 thêm thanh điều hướng đáy (client component, chỉ hiện dưới 768px), breadcrumb + JSON-LD `BreadcrumbList` ở trang chi tiết, link bỏ qua nội dung; trang công khai không có chuyển động mờ dần mới.
+
+| Trang | Chế độ | Kết quả (Performance / Accessibility / Best Practices / SEO) |
+| --- | --- | --- |
+| `/` | Mobile (trung vị 5 lần) | **93** / 100 / 100 / 100 |
+| `/` | Desktop (trung vị 3 lần) | **99** / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Mobile (trung vị 5 lần) | **93** / 100 / 100 / 100 |
+| `/venues/clb-pickleball-sao-mai` | Mobile (trung vị 5 lần) | **89** / 100 / 100 / 100 |
+| `/venues/clb-pickleball-sao-mai` | Desktop (trung vị 3 lần) | **100** / 100 / 100 / 100 |
+
+- Performance từng lần (Mobile): `/` 87, 91, 93, 94, 93 (LCP 3,0–3,7 s, TBT 48–180 ms); Bình Minh 90, 88, 94, 93, 93 (LCP 3,0–3,6 s, TBT 94–188 ms); Sao Mai 86, 88, 91, 89, 92 (LCP 3,2–4,1 s, TBT 103–127 ms). CLS 0 ở mọi lần. Desktop: `/` 99, 99, 99; Sao Mai 99, 100, 100 (LCP 0,7–0,9 s, TBT 0).
+- Đợt 3 đo trang Bình Minh 92, nay 93: đợt 4 không làm trang chi tiết chậm hơn. Sao Mai thấp hơn vì ảnh bìa là ảnh LCP nặng hơn (LCP 3,2–4,1 s với mạng chậm giả lập), không phải do mã đợt 4; đây là cụm đo thêm cho đủ hai trang, lần trước không đo cụm này. Mobile vẫn dao động quanh ngưỡng 90 như các lần trước; cần đo lại trên bản deploy.
+- Cách đo: như các lần trước (Lighthouse CLI `13.6.0`, `--headless=new --disable-gpu`), bản `next build` + `next start -p 5510` (`SITE_URL=http://localhost:5510`, `API_URL=http://localhost:5000`; cổng 5500 đang bị tiến trình khác chiếm), API dev cổng 5000.
+
+## Lần đo 2026-11-28 (branch `feat/ui-polish`, đợt 3 luồng đặt sân)
+
+**Kết quả: đạt** (trung vị ≥ 90 ở cả 4 hạng mục). Đợt này chỉ thêm dòng "Còn n sân trống tối nay" vào thẻ cụm sân (trang chủ) và đổi trang đặt sân; trang chi tiết cụm sân không đổi.
+
+| Trang | Chế độ | Kết quả (Performance / Accessibility / Best Practices / SEO) |
+| --- | --- | --- |
+| `/` | Mobile (trung vị 5 lần) | **94** / 100 / 100 / 100 (đợt đo thứ hai); đợt đo thứ nhất 88 / 100 / 100 / 100 |
+| `/` | Desktop (trung vị 3 lần) | **99** / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Mobile (trung vị 5 lần) | **92** / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Desktop (trung vị 3 lần) | **100** / 100 / 100 / 100 |
+
+- Performance từng lần: `/` Mobile đợt 1: 85, 88, 86, 89, 95 (LCP 2,9–4,2 s, TBT 45–327 ms); đợt 2 (đo lại ngay sau, máy rảnh hơn): 97, 90, 94, 86, 94 (LCP 2,4–4,1 s, TBT 46–87 ms). Chi tiết Mobile: 92, 96, 88, 92, 94. CLS 0 ở mọi lần.
+- Đợt đo thứ nhất của `/` Mobile thấp (88) khi máy còn chạy thêm test và server của việc khác; ghi cả hai đợt, không bỏ số xấu. Trang chủ Mobile vẫn dao động quanh ngưỡng 90 như các lần trước (LCP là ảnh thẻ đầu tiên, giả lập mạng chậm); cần đo lại trên bản deploy.
+- Cách đo: như các lần trước (Lighthouse CLI `13.6.0`, `--headless=new --disable-gpu`), bản `next build` + `next start -p 5600` (`SITE_URL=http://localhost:5600`, `API_URL=http://localhost:5000`; cổng 5500 đang bị tiến trình khác chiếm), API dev cổng 5000.
+
+## Lần đo 2026-11-27 (branch `feat/ui-polish`, đợt 1b – nén ảnh LCP)
+
+Chủ dự án chọn nén ảnh. Đã làm:
+- Ảnh tải ưu tiên (ảnh bìa trang chi tiết, thẻ đầu tiên ở trang chủ và `/venues`) dùng `quality={60}` (`VENUE_PRIORITY_IMAGE_QUALITY`), khai báo `images.qualities: [60, 75]` trong `next.config.ts`. Ảnh khác giữ 75.
+- Ở bề ngang 750px: `badminton-2` 14,0 → 11,7 KB, `pickleball-1` 66,1 → 55,5 KB, `football-1` 57,2 → 44,8 KB.
+- Nén lại file gốc `pickleball-1`, `football-1` (WebP q58–70) **không giảm được** (file gốc đã tối ưu, chỉ nhỏ hơn ~5 % mà mất chất lượng lần nữa) nên giữ nguyên file gốc.
+
+| Trang | Mobile (trung vị 5 lần) | Mobile (các lần) | Desktop (trung vị 3 lần) |
+| --- | --- | --- | --- |
+| `/` | 90 / 100 / 100 / 100 | 89, 89, 90, 96, 97 | 99 / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | 93 / 100 / 100 / 100 | 89, 93, 93, 94, 94 | 100 / 100 / 100 / 100 |
+
+- Đạt ≥ 90 nhưng `/` Mobile sát ngưỡng và dao động hai mức (LCP giả lập 2,6–2,7 s hoặc 3,6–3,7 s). Đo thật trên máy (không giả lập) ảnh LCP tải xong ~120 ms sau HTML, 11 KB; phần LCP giả lập lớn đến từ cách Lighthouse (Lantern) cộng mọi yêu cầu JS / font chạy trước thời điểm LCP quan sát trên localhost. Lượt đo này không cho thấy Performance tăng so với lần đo trước (khác máy tải / phiên đo), chỉ giảm dung lượng ảnh.
+- Cần đo lại trên bản deploy (Vercel, có CDN, HTTP/2) – số liệu đó mới là số ghi vào README.
+
+## Lần đo 2026-11-27 (branch `feat/ui-polish`, đợt 1b gắn ảnh cụm sân)
+
+**Kết quả: đạt** (trung vị ≥ 90 ở cả 4 hạng mục). Performance Mobile giảm so với đợt 1a vì phần tử LCP đổi từ chữ `h1` sang ảnh thật.
+
+| Trang | Chế độ | Đợt 1a (không ảnh) | Đợt 1b (có ảnh) |
+| --- | --- | --- | --- |
+| `/` | Mobile | 99 / 100 / 100 / 100 | **96 / 100 / 100 / 100** |
+| `/` | Desktop | 100 / 100 / 100 / 100 | **99 / 100 / 100 / 100** |
+| `/venues/nha-thi-dau-binh-minh` | Mobile | 96 / 100 / 100 / 100 | **93 / 100 / 100 / 100** |
+| `/venues/nha-thi-dau-binh-minh` | Desktop | 100 / 100 / 100 / 100 | **100 / 100 / 100 / 100** |
+
+Thứ tự: Performance / Accessibility / Best Practices / SEO. Trung vị 5 lần (Mobile), 3 lần (Desktop). Cột "Đợt 1a" lấy từ lần đo bên dưới (không đo lại).
+
+| Trang | Performance | TBT | LCP | CLS | Phần tử LCP |
+| --- | --- | --- | --- | --- | --- |
+| `/` Mobile | 90–97 | 44–77 ms | 2,4–3,6 s | 0 | Ảnh thẻ "Cụm sân nổi bật" đầu tiên (lộ ở mép dưới màn hình đầu) |
+| `/` Desktop | 99–100 | 0 ms | 0,73–0,86 s | 0 | Ảnh thẻ cụm sân |
+| Bình Minh Mobile | 89–94 | 73–243 ms | 2,6–3,6 s | 0 | Ảnh bìa |
+| Bình Minh Desktop | 100 | 0 ms | 0,67–0,73 s | 0 | Ảnh bìa |
+| `/venues` Mobile (tham khảo, 1 lần) | 85 | 213 ms | 3,8 s | 0 | Ảnh thẻ đầu tiên (`pickleball-1`) |
+| `/venues` Desktop (tham khảo, 1 lần) | 99 | 2 ms | 0,84 s | 0 | Ảnh thẻ đầu tiên |
+
+- **Cách đo:** như lần đo 2026-11-26 (Lighthouse CLI `13.6.0`, `--headless=new --disable-gpu`), bản `next build` + `next start -p 5500` (`SITE_URL=http://localhost:5500`, `API_URL=http://localhost:5000`), API dev cổng 5000, DB đã seed ảnh.
+- **Ảnh LCP đều có `fetchpriority="high"`, không lazy, có trong HTML ban đầu** (Lighthouse "LCP request discovery" đạt). Đo thật (không giả lập) ảnh tải trong < 0,5 s; LCP 2,5–3,6 s là thời gian giả lập mạng 4G chậm của Lighthouse cho một yêu cầu ảnh thêm sau HTML / CSS / font. Ảnh qua `next/image` ở bề ngang 750px là 14–66 KB (WebP q75).
+- **Lần đo đầu (chưa ưu tiên ảnh thẻ trang chủ)** `/` Mobile chỉ 77–90 (ảnh thẻ đầu đang lazy). Đã thêm ưu tiên cho thẻ đầu của "Cụm sân nổi bật".
+- **Hướng cải thiện nếu cần:** giảm cỡ ảnh LCP trên điện thoại (khai báo `images.qualities` thêm mức 60, dùng cho ảnh bìa), hoặc nén lại các ảnh gốc nặng (`pickleball-1`, `football-1` ~ 210 KB) – chưa làm ở đợt này.
+- Best Practices 96 ở một lần đo trung gian do server cũ còn chạy ghi đè cache ISR trỏ tới chunk JS đã xoá (lỗi 404 trong console), không phải do code; build lại sạch thì 100.
+
+## Lần đo 2026-11-27 (branch `feat/ui-polish`, đợt 1 nhận diện)
+
+**Kết quả: đạt.** Mobile ≥ 96, Desktop 100 ở Performance; Accessibility, Best Practices, SEO đều 100.
+
+| Trang | Chế độ | Trước (`36106c9`) | Sau (đợt 1) |
+| --- | --- | --- | --- |
+| `/` | Mobile | 85 / 100 / 100 / 100 | **99 / 100 / 100 / 100** |
+| `/` | Desktop | 100 / 100 / 100 / 100 | **100 / 100 / 100 / 100** |
+| `/venues/nha-thi-dau-binh-minh` | Mobile | 92 / 100 / 100 / 100 | **96 / 100 / 100 / 100** |
+| `/venues/nha-thi-dau-binh-minh` | Desktop | 100 / 100 / 100 / 100 | **100 / 100 / 100 / 100** |
+
+Trung vị 5 lần (Mobile), 3 lần (Desktop); cùng máy, cùng lệnh (mục "Cách đo" của lần đo 2026-11-26).
+
+| Trang | Bản | Performance | TBT | LCP | CLS |
+| --- | --- | --- | --- | --- | --- |
+| `/` Mobile | Trước | 76–95 | 266–1.196 ms | 1,06–1,23 s | 0 |
+| `/` Mobile | Sau | 97–100 | 51–199 ms | 1,21 s | 0 |
+| Bình Minh Mobile | Trước | 84–96 | 211–662 ms | 1,06–1,08 s | 0 |
+| Bình Minh Mobile | Sau | 96–98 | 169–233 ms | 1,06 s | 0 |
+| `/` Desktop | Trước / Sau | 100 / 100 | 0–80 / 0–6 ms | 0,30–0,34 / 0,33 s | 0–0,002 / 0 |
+| Bình Minh Desktop | Trước / Sau | 100 / 100 | 0–40 / 1–40 ms | 0,30 / 0,31 s | 0,009 / 0,008 |
+
+- **"Trước" thấp hơn lần đo sáng nay (99 / 97)** không phải do code: lúc đo bản trước, máy đang chạy song song việc của backend (test, migration), TBT dao động 0,2–1,2 s. Bản sau đo khi máy rảnh hơn. So sánh công bằng nhất là LCP và CLS (ít phụ thuộc tải CPU).
+- **LCP `/` Mobile 1,06 → 1,21 s:** phần tử LCP vẫn là `h1`; hero mới có nền xanh và tiêu đề Barlow Condensed (font không preload, `display: swap`). Vẫn ở mức tốt (< 2,5 s).
+- **CLS = 0** ở trang chủ Mobile / Desktop sau khi thêm Barlow Condensed: `next/font` tạo font dự phòng đã chỉnh cỡ nên đổi font không nhảy bố cục. Hero vẽ nét bằng CSS (`stroke-dashoffset`), ô tìm hiện bằng `opacity` / `transform`, không đổi kích thước.
+- Hero là SVG chèn thẳng (khoảng 0,6 KB, không có ảnh nền), không thêm JavaScript.
+
 ## Lần đo 2026-11-27 (branch `fix/admin-full-width`, trang công khai nới khung 1280px)
 
 **Kết quả: đạt.** Mobile và Desktop đều ≥ 97 ở cả 4 hạng mục; nới khung không làm giảm điểm.

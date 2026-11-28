@@ -17,6 +17,7 @@ describe("JsonLd", () => {
         openTime: "06:00",
         closeTime: "24:00",
         fromPrice: null,
+        coverImage: null,
       },
       "https://datsan.vn",
     );

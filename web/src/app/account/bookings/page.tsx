@@ -1,6 +1,8 @@
+import { PAGE_SPACING } from "@/components/layout/page-header";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireArea } from "@/features/auth/server";
+import { MyBookingsHeading } from "@/features/my-bookings/components/my-bookings-heading";
 import { MyBookingsPage } from "@/features/my-bookings/components/my-bookings-page";
 import { MyBookingsSkeleton } from "@/features/my-bookings/components/my-bookings-skeleton";
 
@@ -15,8 +17,8 @@ export default async function Page() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-10">
-          <h1 className="text-2xl font-semibold tracking-tight">Đơn của tôi</h1>
+        <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
+          <MyBookingsHeading />
           <MyBookingsSkeleton />
         </div>
       }

@@ -16,5 +16,11 @@ export function securityHeaders(): HeaderRule[] {
       source: "/admin/:path*",
       headers: [{ key: "Referrer-Policy", value: "same-origin" }],
     },
+    // PWA (ui-polish đợt 6): trình duyệt luôn hỏi lại sw.js để nhận bản mới (không để CDN / cache HTTP
+    // giữ service worker cũ nhiều ngày).
+    {
+      source: "/sw.js",
+      headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
+    },
   ];
 }

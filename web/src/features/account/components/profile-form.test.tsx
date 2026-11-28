@@ -110,7 +110,7 @@ describe("ProfileForm", () => {
     await waitFor(() => expect(save().disabled).toBe(false));
     fireEvent.click(save());
 
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Đã cập nhật thông tin"));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Đã lưu thông tin"));
     expect(client.getQueryData(ME_QUERY_KEY)).toEqual(saved);
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(String(url)).toContain("/api/me");

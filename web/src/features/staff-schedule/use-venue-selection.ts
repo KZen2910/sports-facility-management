@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { STAFF_VENUES_KEY, useStaffVenues } from "./api";
 import { VENUE_NOT_ASSIGNED_MESSAGE, isVenueNotFound } from "./errors";
 import { pickVenue, staffHref } from "./schedule";

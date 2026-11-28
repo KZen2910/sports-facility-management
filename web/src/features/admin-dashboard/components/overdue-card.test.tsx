@@ -36,22 +36,27 @@ describe("TC-140 việc quá hạn", () => {
   });
 });
 
-describe("TC-140 truy cập nhanh", () => {
-  it("đúng 7 link có chữ từ ADMIN_NAV (không có Tổng quan), icon aria-hidden, cao 44px", () => {
-    render(<QuickLinks />);
+describe("TC-140 lối tắt hành động (wave2 điểm 4)", () => {
+  it("3 lối tắt có chữ, icon aria-hidden, cao 44px; ẩn từ lg (menu trái đã hiện)", () => {
+    render(<QuickLinks today="2026-11-26" venueId={null} />);
     const links = within(screen.getByRole("list")).getAllByRole("link");
     expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["Đơn đặt sân", "/admin/bookings"],
+      ["Thêm việc", "/admin/tasks?new=1"],
+      ["Đơn hôm nay", "/admin/bookings?from=2026-11-26&to=2026-11-26"],
       ["Lịch tổng", "/admin/calendar"],
-      ["Công việc", "/admin/tasks"],
-      ["Cụm sân", "/admin/venues"],
-      ["Bảng giá", "/admin/pricing"],
-      ["Nhân viên", "/admin/staff"],
-      ["Khách hàng", "/admin/customers"],
     ]);
     for (const link of links) {
       expect(link.className).toContain("min-h-11");
       expect(link.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     }
+    expect(screen.getByTestId("quick-links").className).toContain("lg:hidden");
+  });
+
+  it("giữ cụm đang lọc; chưa có ngày hôm nay thì mở danh sách đơn không lọc ngày", () => {
+    render(<QuickLinks today={undefined} venueId={2} />);
+    const hrefs = within(screen.getByRole("list"))
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/admin/tasks?new=1", "/admin/bookings", "/admin/calendar?venueId=2"]);
   });
 });

@@ -100,3 +100,30 @@ export function withFilter(
   const parsed = parseBoardFilters({ getAll: (name) => (name === key ? [value] : []) });
   return { ...next, ...parsed };
 }
+
+// --- Lọc nhanh (design wave5 3.2) ---------------------------------------------------------------
+// Lối tắt cho bộ lọc đang có: bấm để bật, bấm lại để bỏ. Mỗi lối tắt chỉ đụng một khoá của bộ lọc.
+
+export const QUICK_FILTERS = [
+  { id: "overdue", label: "Quá hạn", key: "due", value: "overdue" },
+  { id: "today", label: "Hết hạn hôm nay", key: "due", value: "today" },
+  { id: "unassigned", label: "Chưa giao", key: "assigneeId", value: "unassigned" },
+] as const;
+
+export type QuickFilterId = (typeof QUICK_FILTERS)[number]["id"];
+
+const quickFilter = (id: QuickFilterId) => QUICK_FILTERS.find((f) => f.id === id)!;
+
+export function isQuickFilterOn(filters: BoardFilters, id: QuickFilterId): boolean {
+  const { key, value } = quickFilter(id);
+  return filters[key] === value;
+}
+
+/** Bật lối tắt (thay giá trị cũ của cùng khoá) hoặc bỏ nó nếu đang bật; giữ các bộ lọc khác. */
+export function toggleQuickFilter(filters: BoardFilters, id: QuickFilterId): BoardFilters {
+  const { key, value } = quickFilter(id);
+  const next: BoardFilters = { ...filters };
+  if (filters[key] === value) delete next[key];
+  else Object.assign(next, { [key]: value });
+  return next;
+}

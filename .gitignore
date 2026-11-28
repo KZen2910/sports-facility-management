@@ -29,3 +29,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Playwright MCP (ảnh chụp, log khi kiểm giao diện)
+.playwright-mcp/

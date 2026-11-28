@@ -3,12 +3,15 @@ import { z } from "zod";
 // Quy tắc biến môi trường. Tách khỏi env.ts (nơi đọc process.env và dừng app) để test được.
 
 // JWT_SECRET (và chuỗi mẫu INTERNAL_API_KEY) đã xuất hiện công khai trong repo (.env.example, test, CI): không được dùng khi production.
+// Giá trị mặc định của CHECKIN_QR_SECRET khi dev / test (ADR-0015): cố định, nằm trong repo nên bị cấm ở production.
+export const DEV_CHECKIN_QR_SECRET = "dev_only_checkin_qr_secret_0123456789_abcdef";
 const KNOWN_SECRETS = new Set([
+  DEV_CHECKIN_QR_SECRET,
   "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu",
   "test_only_jwt_secret_do_not_use_in_production_0123456789",
   "ci_only_secret_with_at_least_32_characters",
 ]);
-const PLACEHOLDER_MARKERS = ["thay_bang", "test_only", "ci_only"];
+const PLACEHOLDER_MARKERS = ["thay_bang", "test_only", "ci_only", "dev_only"];
 
 const isPublicSecret = (secret: string) =>
   KNOWN_SECRETS.has(secret) || PLACEHOLDER_MARKERS.some((m) => secret.includes(m));
@@ -76,6 +79,12 @@ const envSchema = z
     PORT: z.coerce.number().int().positive().default(5000),
     DATABASE_URL: z.string().startsWith("mysql://"),
     JWT_SECRET: z.string().min(32, "JWT_SECRET phải dài ít nhất 32 ký tự"),
+    // Bí mật ký mã QR check-in (ADR-0015), riêng với JWT_SECRET. Dev / test: không đặt thì dùng giá
+    // trị mặc định cố định; production bắt buộc đặt ≥ 32 ký tự, không phải chuỗi mẫu (superRefine).
+    CHECKIN_QR_SECRET: z.preprocess(
+      emptyToUndefined,
+      z.string().min(32, "CHECKIN_QR_SECRET phải dài ít nhất 32 ký tự").optional(),
+    ),
     ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
     // Số lớp proxy đứng trước API (Railway, Nginx...). 0 = không tin X-Forwarded-For.
     // Đặt sai thì rate limit theo IP bị lách (quá lớn) hoặc mọi người chung 1 IP (quá nhỏ).
@@ -246,6 +255,29 @@ const envSchema = z
           "Sinh chuỗi mới: node -e \"console.log(require('crypto').randomBytes(48).toString('hex'))\"",
       });
     }
+    const qrHint =
+      "Sinh chuỗi mới: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\" " +
+      "(khác JWT_SECRET)";
+    if (v.CHECKIN_QR_SECRET === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CHECKIN_QR_SECRET"],
+        message: `CHECKIN_QR_SECRET bắt buộc khi production. ${qrHint}`,
+      });
+    } else if (isPublicSecret(v.CHECKIN_QR_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CHECKIN_QR_SECRET"],
+        message: `CHECKIN_QR_SECRET đang là chuỗi mẫu / test, không dùng được khi production. ${qrHint}`,
+      });
+    } else if (v.CHECKIN_QR_SECRET === v.JWT_SECRET) {
+      // ADR-0015: hai khoá riêng để lộ một khoá không kéo theo khoá kia
+      ctx.addIssue({
+        code: "custom",
+        path: ["CHECKIN_QR_SECRET"],
+        message: `CHECKIN_QR_SECRET không được trùng JWT_SECRET. ${qrHint}`,
+      });
+    }
     if (v.TRUST_PROXY === undefined) {
       ctx.addIssue({
         code: "custom",
@@ -273,6 +305,7 @@ const envSchema = z
   .transform((v) => ({
     ...v,
     TRUST_PROXY: v.TRUST_PROXY ?? 0,
+    CHECKIN_QR_SECRET: v.CHECKIN_QR_SECRET ?? DEV_CHECKIN_QR_SECRET,
     SMTP_PORT: v.SMTP_PORT ?? DEFAULT_SMTP_PORT,
     SMTP_SECURE: v.SMTP_SECURE ?? false,
     SMTP_FROM: v.SMTP_FROM ?? DEFAULT_SMTP_FROM,

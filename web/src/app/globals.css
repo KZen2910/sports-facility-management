@@ -9,7 +9,13 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  /* Barlow Condensed (layout.tsx): chỉ tiêu đề lớn, tên cụm sân, số tiền lớn (design-direction 3) */
+  --font-heading: var(--font-barlow);
+  --color-turf: var(--turf);
+  --color-turf-strong: var(--turf-strong);
+  --color-primary-hover: var(--primary-hover);
+  --color-chalk: var(--chalk);
+  --color-flag: var(--flag);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -51,82 +57,109 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  /* Cột đích khi kéo thẻ (Figma #EDEDED) */
-  --drop-target: oklch(0.946 0 0);
-  --ring: oklch(0.708 0 0);
   /*
-   * Biểu đồ lấp đầy của trang tổng quan (admin-dashboard 4.5, đã duyệt cùng Figma): chart-1 = cột
-   * thường neutral-700 #404040; chart-4 = cột "vắng" amber-600 #D97706 (≥ 3:1 với nền trắng);
+   * Bảng màu "Sân cỏ" (docs/features/ui-polish/design-direction.md mục 2). Tương phản đã đo (WCAG):
+   * chữ trắng / primary #0F6B3A 6,59:1; foreground #10231A / trắng 16,4:1; turf-strong #0A4A28 /
+   * mist #EEF4F0 9,31:1; primary / mist 5,91:1; muted-foreground #56655C / trắng 6,1:1, / mist 5,52:1;
+   * chalk #F3F1E7 / primary 5,82:1. Mọi cặp chữ / nền đang dùng ≥ 4,5:1.
+   */
+  --background: #ffffff;
+  --foreground: #10231a;
+  --card: #ffffff;
+  --card-foreground: #10231a;
+  --popover: #ffffff;
+  --popover-foreground: #10231a;
+  --primary: #0f6b3a;
+  --primary-foreground: #ffffff;
+  /* Mặt sân đậm: hover / pressed của nút chính, chữ đậm trên nền cỏ nhạt */
+  /* Mặt sân: nền khối luôn xanh (hero, ô chữ trắng / phấn) ở cả hai giao diện */
+  --turf: #0f6b3a;
+  /* Hover / pressed của nút chính (tối: sáng hơn primary, vì chữ nút là màu tối) */
+  --primary-hover: #0a4a28;
+  --turf-strong: #0a4a28;
+  /* Vạch phấn: CHỈ cho nét vạch sân và chữ trên nền xanh, không làm nền trang */
+  --chalk: #f3f1e7;
+  /* Cờ góc: điểm nhấn rất nhỏ (chấm, vạch giờ hiện tại); không đặt chữ trên nền vàng */
+  --flag: #e3a008;
+  --secondary: #eef4f0;
+  --secondary-foreground: #0a4a28;
+  --muted: #eef4f0;
+  --muted-foreground: #56655c;
+  --accent: #eef4f0;
+  --accent-foreground: #0a4a28;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: #dbe5df;
+  --input: #cbd8d0;
+  /* Cột đích khi kéo thẻ */
+  --drop-target: #e3ece6;
+  --ring: #0f6b3a;
+  /*
+   * Biểu đồ lấp đầy của trang tổng quan: chart-1 = cột thường, mặt sân đậm #0A4A28 (design-direction
+   * mục 2, thay neutral-700); chart-4 = cột "vắng" amber-600 #D97706 (≥ 3:1 với nền trắng);
    * chart-4-foreground = chữ % / "Vắng" amber-800 #92400E (≥ 4.5:1).
    */
-  --chart-1: #404040;
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
+  --chart-1: #0a4a28;
+  --chart-2: #56655c;
+  --chart-3: #3d4c43;
   --chart-4: #d97706;
   --chart-4-foreground: #92400e;
-  --chart-5: oklch(0.269 0 0);
+  --chart-5: #1f3328;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #f7faf8;
+  --sidebar-foreground: #10231a;
+  --sidebar-primary: #0f6b3a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef4f0;
+  --sidebar-accent-foreground: #0a4a28;
+  --sidebar-border: #dbe5df;
+  --sidebar-ring: #0f6b3a;
 }
 
+/*
+ * Giao diện tối "Sân cỏ" (ui-polish đợt 6, bảng token và tương phản đã đo ở design-direction.md mục 10).
+ * Nền xanh rêu rất tối, chữ phấn trắng; primary sáng hơn để đủ tương phản (chữ tối trên nền primary).
+ * Gắn lớp "dark" lên <html> bằng script trong <head> (lib/theme.ts).
+ */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  color-scheme: dark;
+  --background: #0a130e;
+  --foreground: #e8efe9;
+  --card: #101c15;
+  --card-foreground: #e8efe9;
+  --popover: #14231a;
+  --popover-foreground: #e8efe9;
+  --primary: #3fbf7a;
+  --primary-foreground: #06140c;
+  --primary-hover: #66d597;
+  --turf: #0f5a32;
+  --turf-strong: #a5e0be;
+  --chalk: #f3f1e7;
+  --flag: #e3a008;
+  --secondary: #172a1f;
+  --secondary-foreground: #cdebda;
+  --muted: #172a1f;
+  --muted-foreground: #a3b5aa;
+  --accent: #1b3326;
+  --accent-foreground: #cdebda;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --drop-target: oklch(0.3 0 0);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
+  --border: #243a2d;
+  --input: #2e4838;
+  --drop-target: #1e3a2b;
+  --ring: #3fbf7a;
+  --chart-1: #5bc98c;
+  --chart-2: #a3b5aa;
+  --chart-3: #7c9285;
   --chart-4: #f59e0b;
   --chart-4-foreground: #fcd34d;
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --chart-5: #2c4a39;
+  --sidebar: #0d1812;
+  --sidebar-foreground: #e8efe9;
+  --sidebar-primary: #3fbf7a;
+  --sidebar-primary-foreground: #06140c;
+  --sidebar-accent: #1b3326;
+  --sidebar-accent-foreground: #cdebda;
+  --sidebar-border: #243a2d;
+  --sidebar-ring: #3fbf7a;
 }
 
 @layer base {
@@ -138,6 +171,165 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Mọi h1 dùng font tiêu đề; cỡ chữ đặt bằng tiện ích type-h1 / type-h1-sm bên dưới */
+  h1 {
+    font-family: var(--font-barlow);
+  }
+  /* Giờ, giá trong bảng: chữ số rộng bằng nhau để cột thẳng hàng */
+  table,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * Thang chữ tiêu đề (design-direction mục 3). Barlow Condensed hẹp nên cỡ chữ lớn hơn Be Vietnam Pro
+ * cùng bề ngang. type-h1: 32/36 → 48/52 từ 1024px (trang công khai, Tổng quan, Kanban); type-h1-sm:
+ * 32/36 cố định cho tiêu đề trang danh sách ở khu riêng (đầu trang còn nút thao tác).
+ */
+@utility type-h1 {
+  font-family: var(--font-barlow);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-size: 2rem;
+  line-height: 2.25rem;
+  @media (width >= 64rem) {
+    font-size: 3rem;
+    line-height: 3.25rem;
+  }
+}
+
+@utility type-h1-sm {
+  font-family: var(--font-barlow);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-size: 2rem;
+  line-height: 2.25rem;
+}
+
+/* h2 tiêu đề khối: 22 → 28 */
+@utility type-h2 {
+  font-family: var(--font-barlow);
+  font-weight: 600;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  @media (width >= 64rem) {
+    font-size: 1.75rem;
+    line-height: 2.125rem;
+  }
+}
+
+/* Số tiền lớn ở trang Tổng quan: Barlow Condensed 700, 40 → 44 */
+@utility type-figure {
+  font-family: var(--font-barlow);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 2.5rem;
+  line-height: 2.75rem;
+  @media (width >= 64rem) {
+    font-size: 2.75rem;
+    line-height: 3rem;
+  }
+}
+
+/*
+ * Viền focus thống nhất cho link / nút tự viết (đợt 4, mục 4.7): outline 2px màu --ring, cách 2px,
+ * chỉ khi dùng bàn phím (focus-visible). Component shadcn giữ ring riêng của chúng. `focus-ring-light`
+ * cho nền xanh mặt sân (hero): màu chalk để đủ tương phản.
+ */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility focus-ring-light {
+  &:focus-visible {
+    outline: 2px solid var(--chalk);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Cột biểu đồ lấp đầy "mọc lên" một lần khi tải (trang Tổng quan, design-direction mục 6, wave2 điểm 10).
+ * Chỉ dùng transform (scale) nên không đổi bố cục, không gây CLS. Giữ nguyên bố cục khi người dùng
+ * bật giảm chuyển động (không có animation). Trễ theo thứ tự cột qua biến --i.
+ */
+@keyframes bar-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes bar-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@utility bar-grow-x {
+  @media (prefers-reduced-motion: no-preference) {
+    transform-origin: left center;
+    animation: bar-grow-x 600ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--i, 0) * 20ms) both;
+  }
+}
+
+@utility bar-grow-y {
+  @media (prefers-reduced-motion: no-preference) {
+    transform-origin: center bottom;
+    animation: bar-grow-y 600ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--i, 0) * 20ms) both;
+  }
+}
+
+/*
+ * Chuyển động duy nhất của trang chủ (design-direction mục 6): nét vạch sân "vẽ" ra trong 600ms
+ * (các hình có pathLength=1), rồi ô tìm hiện lên. Không chạy khi người dùng bật giảm chuyển động.
+ */
+@keyframes chalk-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chalk-draw > * {
+    stroke-dasharray: 1;
+    animation: chalk-draw 600ms cubic-bezier(0.33, 1, 0.68, 1) both;
+  }
+  .hero-rise {
+    animation: rise-in 240ms ease-out 480ms both;
+  }
+}
+
+/*
+ * Nội dung trang riêng tư hiện mờ dần 150ms khi vào (đợt 4, mục 4.8). Chỉ opacity nên không đổi bố
+ * cục (không CLS); không áp dụng cho trang công khai để không làm chậm LCP. Tắt khi giảm chuyển động.
+ */
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility page-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: page-in 150ms ease-out both;
   }
 }
 

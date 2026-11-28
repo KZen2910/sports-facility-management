@@ -69,6 +69,26 @@ export const revenueTotals = async (
   return row;
 };
 
+// ----- Doanh thu theo ngày (series, ui-polish đợt 2): MỘT câu GROUP BY ngày VN -----
+
+export type DailyRevenueRow = { day: unknown; amount: unknown };
+
+// Ngày chơi VN = DATE(start_at + 7 giờ) (VN UTC+7, không giờ mùa hè). Điều kiện lọc vẫn là khoảng
+// start_at trần (dùng index); phép + INTERVAL chỉ nằm ở SELECT / GROUP BY. DATE_FORMAT trả chuỗi nên
+// không phụ thuộc cách driver đọc kiểu DATE.
+export const dailyRevenue = (
+  range: UtcRange,
+  courtIds: readonly number[] | null,
+): Promise<DailyRevenueRow[]> => prisma.$queryRaw<DailyRevenueRow[]>`
+    SELECT DATE_FORMAT(b.start_at + INTERVAL 7 HOUR, '%Y-%m-%d') AS day,
+           COALESCE(SUM(b.total_price), 0) AS amount
+    FROM bookings b
+    WHERE b.start_at >= ${range.gte} AND b.start_at < ${range.lt}
+      AND b.status IN (${Prisma.join(REVENUE_STATUSES)})
+      ${courtFilter(courtIds)}
+    GROUP BY day
+    ORDER BY day`;
+
 // ----- Hôm nay: 4 số trong MỘT câu, mỗi truy vấn con đi một index (design 2.4) -----
 
 export type TodayRow = Record<"playing" | "checked_in" | "created" | "cancelled", unknown>;

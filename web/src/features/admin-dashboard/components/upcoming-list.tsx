@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { calendarHref, weekStartOf } from "@/features/admin-bookings/calendar";
+import { addDays } from "@/features/browse/dates";
 import { cn } from "@/lib/utils";
 import { BLOCK_ERROR_TITLES } from "../errors";
 import { bookingDetailHref, upcomingAllHref } from "../search-params";
 import type { DashboardToday } from "../types";
-import { BlockEmpty, BlockError, DashboardCard } from "./block-states";
+import { BlockError, DashboardCard } from "./block-states";
 
 // Khối "Sắp diễn ra hôm nay" (AC-02.2): tối đa 5 đơn, mỗi dòng là link tới chi tiết đơn; "Xem tất
 // cả" → danh sách đơn hôm nay, giữ cụm đang lọc (TL-10). Giờ "HH:mm" giờ VN do API tính sẵn
@@ -19,7 +21,7 @@ type Props = {
   onRetry: () => void;
 };
 
-const FOCUS = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const FOCUS = "focus-ring";
 
 export function UpcomingList({ today, venueId, loading, error, onRetry }: Props) {
   const ready = today !== undefined && !loading && !error;
@@ -42,7 +44,23 @@ export function UpcomingList({ today, venueId, loading, error, onRetry }: Props)
   } else if (!ready) {
     body = <BlockError title={BLOCK_ERROR_TITLES.today} onRetry={onRetry} />;
   } else if (today.upcoming.length === 0) {
-    body = <BlockEmpty message="Không còn đơn nào sắp diễn ra hôm nay" />;
+    // Rỗng (wave2 điểm 5): một dòng chỉ việc nên làm, không khung viền đứt
+    const tomorrow = addDays(today.date, 1);
+    body = (
+      <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+        <span>Không còn đơn nào hôm nay ·</span>
+        <Link
+          href={calendarHref({ venueId, week: weekStartOf(tomorrow), day: tomorrow })}
+          className={cn(
+            "inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 font-medium text-primary underline-offset-4 hover:underline",
+            FOCUS,
+          )}
+        >
+          Xem lịch ngày mai
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </p>
+    );
   } else {
     body = (
       <ul className="flex flex-col divide-y">
@@ -81,7 +99,8 @@ export function UpcomingList({ today, venueId, loading, error, onRetry }: Props)
           <Link
             href={upcomingAllHref(today.date, venueId)}
             className={cn(
-              "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-muted",
+              // -my-2.5: vùng bấm vẫn 44px nhưng chữ thẳng hàng với tiêu đề 24px của thẻ
+              "-my-2.5 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-muted",
               FOCUS,
             )}
           >

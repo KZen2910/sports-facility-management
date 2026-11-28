@@ -1,6 +1,8 @@
 // Kiểu dữ liệu API quản trị cụm sân / sân con / môn (design 2.2–2.9).
 // Chỉ là khai báo, không được kiểm tra lúc chạy.
 
+import type { VenueImages } from "@/lib/venue-images";
+
 export type Paginated<T> = {
   data: T[];
   meta: { page: number; pageSize: number; total: number; totalPages: number };
@@ -19,7 +21,7 @@ export type VenueListItem = {
   courtCount: number;
   /** Chỉ đếm cờ trạng thái của sân con (Q-QA-04). */
   activeCourtCount: number;
-};
+} & VenueImages;
 
 /** Sân con trong chi tiết cụm và kết quả thêm / sửa sân con (design 2.7). */
 export type CourtItem = {

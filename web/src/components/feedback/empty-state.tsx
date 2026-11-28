@@ -1,22 +1,27 @@
 import type { ReactNode } from "react";
+import { EmptyIllustrationSvg, type EmptyIllustration } from "./empty-illustrations";
 
 // Dùng chung cho mọi màn hình lấy dữ liệu (trạng thái rỗng, docs/plan.md 6.2).
 
-/** Khối trạng thái rỗng: câu chính, hướng dẫn và nút hành động. */
+/**
+ * Khối trạng thái rỗng: hình minh hoạ, câu chính, hướng dẫn và nút hành động (đợt 4, mục 4.6).
+ * `illustration`: `calendar` (đơn, lịch), `search` (không có kết quả lọc), `tasks` (danh sách việc),
+ * `general` (mặc định). Không có khung viền; hình chỉ để trang trí (aria-hidden).
+ */
 export function EmptyState({
-  icon,
+  illustration = "general",
   title,
   description,
   action,
 }: {
-  icon: ReactNode;
+  illustration?: EmptyIllustration;
   title: string;
   description?: string;
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-12 text-center">
-      <span className="text-muted-foreground [&_svg]:size-10">{icon}</span>
+    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+      <EmptyIllustrationSvg name={illustration} />
       <p className="font-medium">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action}

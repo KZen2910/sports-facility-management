@@ -63,7 +63,7 @@ export function DateStrip({ dates, today, value, onChange }: Props) {
             onClick={() => onChange(date)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-lg border text-xs leading-4 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
+              "flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-lg border text-xs leading-4 transition-colors focus-ring",
               checked
                 ? "border-primary bg-primary text-primary-foreground"
                 : "bg-background hover:bg-muted",

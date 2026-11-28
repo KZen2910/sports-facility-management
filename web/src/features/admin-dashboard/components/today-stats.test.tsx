@@ -99,7 +99,12 @@ describe("TC-135 Sắp diễn ra", () => {
         onRetry={vi.fn()}
       />,
     );
-    expect(screen.getByText("Không còn đơn nào sắp diễn ra hôm nay")).toBeTruthy();
+    // wave2 điểm 5: một dòng + link lịch ngày mai (hôm nay Thứ Năm 26/11 → ngày mai 27/11, tuần 23/11)
+    expect(screen.getByText(/Không còn đơn nào hôm nay/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Xem lịch ngày mai" }).getAttribute("href")).toBe(
+      "/admin/calendar?week=2026-11-23&day=2026-11-27",
+    );
+    expect(document.querySelector(".border-dashed")).toBeNull();
   });
 
   it("lỗi API today → cùng câu lỗi khối Hôm nay, không có Xem tất cả", () => {

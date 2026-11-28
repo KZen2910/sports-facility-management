@@ -19,6 +19,7 @@ const base = {
   openTime: "06:00",
   closeTime: "23:00",
   fromPrice: "120000" as string | null,
+  coverImage: null as string | null,
 };
 const len = (s: string) => Array.from(s).length;
 
@@ -101,6 +102,17 @@ describe("TC-114 venueJsonLd", () => {
     const hours = data.openingHoursSpecification as Array<{ opens: string; closes: string }>;
     expect(hours).toHaveLength(7);
     expect(hours[0]).toMatchObject({ opens: "06:00", closes: "23:00" });
+  });
+
+  it("image: không ảnh bìa → ảnh Open Graph; có ảnh bìa → [ảnh bìa, ảnh Open Graph]", () => {
+    const og = "https://datsan.vn/venues/nha-thi-dau-binh-minh/opengraph-image";
+    expect(venueJsonLd(base, site).image).toBe(og);
+    expect(venueJsonLd({ ...base, coverImage: "badminton-2" }, site).image).toEqual([
+      "https://datsan.vn/venues/badminton-2.webp",
+      og,
+    ]);
+    // key không còn trong thư viện → như không có ảnh bìa
+    expect(venueJsonLd({ ...base, coverImage: "badminton-9" }, site).image).toBe(og);
   });
 
   it("24:00 → closes 23:59; không giá → không có priceRange", () => {

@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Loader2, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ErrorList } from "@/components/feedback/error-list";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";

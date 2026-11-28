@@ -1,9 +1,10 @@
 "use client";
 
+import { PAGE_SPACING } from "@/components/layout/page-header";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarX, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { SectionError } from "@/components/feedback/section-error";
@@ -18,8 +19,10 @@ import { useAuthRedirect } from "../use-auth-redirect";
 import { useServerNow } from "../use-server-now";
 import { BookingCard } from "./booking-card";
 import { CancelBookingDialog } from "./cancel-booking-dialog";
+import { CheckInCodeDialog } from "@/features/check-in/components/check-in-code-dialog";
 import { CancelSeriesDialog } from "./cancel-series-dialog";
 import { HistoryLink } from "./history-link";
+import { MyBookingsHeading } from "./my-bookings-heading";
 import { MyBookingsSkeleton } from "./my-bookings-skeleton";
 import { Pagination } from "./pagination";
 
@@ -33,27 +36,17 @@ const TABS: ReadonlyArray<{ tab: MyBookingTab; label: string }> = [
   { tab: "cancelled", label: "Đã huỷ" },
 ];
 
+const EMPTY_DESCRIPTION: Record<MyBookingTab, string> = {
+  upcoming: "Tìm sân trống và đặt sân chỉ trong vài bước.",
+  past: "Các buổi đã chơi sẽ hiện ở đây.",
+  cancelled: "Đơn bạn đã huỷ sẽ hiện ở đây.",
+};
+
 const EMPTY_TITLE: Record<MyBookingTab, string> = {
   upcoming: "Bạn chưa có đơn sắp tới",
   past: "Chưa có đơn đã qua",
   cancelled: "Chưa có đơn đã huỷ",
 };
-
-function MyBookingsHeading({
-  headingRef,
-}: {
-  headingRef?: React.RefObject<HTMLHeadingElement | null>;
-}) {
-  return (
-    <h1
-      ref={headingRef}
-      tabIndex={-1}
-      className="text-2xl font-semibold tracking-tight focus-visible:outline-none"
-    >
-      Đơn của tôi
-    </h1>
-  );
-}
 
 export function MyBookingsPage() {
   const searchParams = useSearchParams();
@@ -68,6 +61,8 @@ export function MyBookingsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [seriesId, setSeriesId] = useState<number | null>(null);
   const [seriesOpen, setSeriesOpen] = useState(false);
+  const [codeBookingId, setCodeBookingId] = useState<number | null>(null);
+  const [codeOpen, setCodeOpen] = useState(false);
 
   // Phiên hết khi đang ở trang → đăng nhập lại rồi quay về đúng tab / trang
   const authError = useAuthRedirect(isError ? error : null);
@@ -97,10 +92,15 @@ export function MyBookingsPage() {
     setSeriesOpen(true);
   };
 
+  const openCode = (booking: MyBooking) => {
+    setCodeBookingId(booking.id);
+    setCodeOpen(true);
+  };
+
   const total = data && !isPlaceholderData && data.meta.tab === tab ? data.meta.total : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 lg:py-10">
+    <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
       <MyBookingsHeading headingRef={headingRef} />
       <MyBookingsTabs current={tab} />
       <p className="min-h-5 text-sm text-foreground/75" aria-live="polite">
@@ -113,7 +113,9 @@ export function MyBookingsPage() {
         serverNow={serverNow}
         onCancel={openCancel}
         onCancelSeries={openCancelSeries}
+        onShowCode={openCode}
       />
+      <CheckInCodeDialog bookingId={codeBookingId} open={codeOpen} onOpenChange={setCodeOpen} />
       <CancelBookingDialog
         booking={target}
         open={dialogOpen}
@@ -140,6 +142,7 @@ type BodyProps = {
   serverNow: number | null;
   onCancel: (booking: MyBooking) => void;
   onCancelSeries: (recurringId: number) => void;
+  onShowCode: (booking: MyBooking) => void;
 };
 
 /** 4 trạng thái của danh sách: skeleton / lỗi + Thử lại / rỗng theo tab / danh sách + phân trang. */
@@ -150,6 +153,7 @@ export function MyBookingsBody({
   serverNow,
   onCancel,
   onCancelSeries,
+  onShowCode,
 }: BodyProps) {
   const { data, error, isPlaceholderData, refetch } = query;
   if (loading) return <MyBookingsSkeleton />;
@@ -165,11 +169,9 @@ export function MyBookingsBody({
   if (data.data.length === 0) {
     return (
       <EmptyState
-        icon={<CalendarX aria-hidden="true" />}
+        illustration="calendar"
         title={EMPTY_TITLE[tab]}
-        description={
-          tab === "upcoming" ? "Tìm sân trống và đặt sân chỉ trong vài bước." : undefined
-        }
+        description={EMPTY_DESCRIPTION[tab]}
         action={
           tab === "upcoming" ? (
             <Button asChild className={TOUCH_TARGET}>
@@ -197,6 +199,7 @@ export function MyBookingsBody({
             serverNow={serverNow}
             onCancel={onCancel}
             onCancelSeries={onCancelSeries}
+            onShowCode={onShowCode}
           />
         ))}
       </ul>

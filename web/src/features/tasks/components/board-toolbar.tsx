@@ -1,7 +1,9 @@
 "use client";
 
+import { PageHeader } from "@/components/layout/page-header";
 import { useState } from "react";
-import { Plus, RefreshCw, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
+import { Check, Plus, RefreshCw, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { ActiveFilterChips, type FilterChip } from "@/components/filters/active-filter-chips";
 import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,8 +21,11 @@ import {
   ALL,
   DUE_FILTERS,
   DUE_FILTER_LABELS,
+  QUICK_FILTERS,
   activeFilterCount,
   filterValue,
+  isQuickFilterOn,
+  toggleQuickFilter,
   withFilter,
   type BoardFilters,
 } from "../search-params";
@@ -73,7 +78,7 @@ const dueOptions: SelectOption[] = [
 ];
 
 function chipLabels({ filters, venues, assignees }: FilterProps) {
-  const chips: Array<{ key: keyof BoardFilters; label: string }> = [];
+  const chips: FilterChip[] = [];
   if (filters.venueId !== undefined) {
     const name =
       filters.venueId === "none"
@@ -170,23 +175,57 @@ export function BoardToolbar({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-3xl font-bold tracking-tight lg:text-4xl">{PAGE_TITLE}</h1>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="size-11"
-          aria-label="Làm mới"
-          aria-busy={refreshing}
-          onClick={onRefresh}
-        >
-          <RefreshCw className={cn(refreshing && "animate-spin")} aria-hidden="true" />
-        </Button>
-        <Button type="button" className={cn(TOUCH_TARGET, "hidden lg:inline-flex")} onClick={onAdd}>
-          <Plus aria-hidden="true" />
-          Thêm việc
-        </Button>
+      <PageHeader
+        size="lg"
+        title={PAGE_TITLE}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-11"
+              aria-label="Làm mới"
+              aria-busy={refreshing}
+              onClick={onRefresh}
+            >
+              <RefreshCw className={cn(refreshing && "animate-spin")} aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              className={cn(TOUCH_TARGET, "hidden lg:inline-flex")}
+              onClick={onAdd}
+            >
+              <Plus aria-hidden="true" />
+              Thêm việc
+            </Button>
+          </>
+        }
+      />
+
+      <div role="group" aria-label="Lọc nhanh" className="flex flex-wrap gap-2">
+        {QUICK_FILTERS.map((quick) => {
+          const on = isQuickFilterOn(filters, quick.id);
+          return (
+            <Button
+              key={quick.id}
+              type="button"
+              variant="outline"
+              aria-pressed={on}
+              className={cn(
+                TOUCH_TARGET,
+                "rounded-full",
+                // Đang bật: nền màu chính + dấu tích (không chỉ dựa vào màu)
+                on &&
+                  "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground",
+              )}
+              onClick={() => onFiltersChange(toggleQuickFilter(filters, quick.id))}
+            >
+              {on && <Check aria-hidden="true" />}
+              {quick.label}
+            </Button>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-2 gap-2 lg:hidden">
@@ -212,46 +251,20 @@ export function BoardToolbar({
         venues={venues}
         assignees={assignees}
         onChange={onFiltersChange}
-        className="hidden gap-4 lg:grid lg:grid-cols-[repeat(3,15rem)] lg:items-end"
+        className="hidden gap-4 lg:grid lg:grid-cols-[repeat(3,minmax(0,15rem))] lg:items-end"
       />
 
-      {chips.length > 0 && (
-        <div
-          role="group"
-          className="flex flex-wrap items-center gap-2"
-          aria-label="Bộ lọc đang áp dụng"
-        >
-          {chips.map((chip) => (
-            <span
-              key={chip.key}
-              className="inline-flex h-9 items-center gap-0.5 rounded-full border bg-background pr-1 pl-3 text-sm font-medium"
-            >
-              {chip.label}
-              <button
-                type="button"
-                className="flex size-8 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                aria-label={`Bỏ lọc ${chip.label}`}
-                onClick={() => onFiltersChange(withFilter(filters, chip.key, ALL))}
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </button>
-            </span>
-          ))}
-          <Button
-            type="button"
-            variant="ghost"
-            className={TOUCH_TARGET}
-            onClick={() => onFiltersChange({})}
-          >
-            Xoá lọc
-          </Button>
-        </div>
-      )}
+      <ActiveFilterChips
+        chips={chips}
+        clearLabel="Xoá lọc"
+        onRemove={(key) => onFiltersChange(withFilter(filters, key as keyof BoardFilters, ALL))}
+        onClearAll={() => onFiltersChange({})}
+      />
 
       {openTotal !== null && openTotal >= LIMIT_WARNING_FROM && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+          className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
         >
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>Còn {Math.max(0, OPEN_LIMIT - openTotal)} chỗ trước giới hạn 500</p>

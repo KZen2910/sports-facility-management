@@ -279,8 +279,9 @@ describe("admin-dashboard TC-096: EXPLAIN trên bookings", () => {
           ]),
         );
       }
-      // Lọc cụm: doanh thu dùng index (court_id, start_at, …)
-      expect(keysOf("RV venueId")).toEqual(["range:bookings_court_id_start_at_end_at_status_idx"]);
+      // Lọc cụm: doanh thu dùng index (court_id, start_at, …) – cả câu tổng hợp lẫn câu series theo ngày
+      const idx = "range:bookings_court_id_start_at_end_at_status_idx";
+      expect(keysOf("RV venueId")).toEqual([idx, idx]);
     } finally {
       vi.useRealTimers();
       log("[TC-096a] EXPLAIN (10.000 đơn / 70 ngày)\n" + describePlans(plans));

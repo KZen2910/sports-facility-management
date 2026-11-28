@@ -152,16 +152,20 @@ export function SportIllustration({
   imageKey,
   label,
   className,
+  preserveAspectRatio,
 }: {
   imageKey: SportImageKey;
   label: string;
   className?: string;
+  /** "xMidYMid slice": phủ kín khung khác tỉ lệ 16:9 (thẻ cụm sân 16:10). */
+  preserveAspectRatio?: string;
 }) {
   return (
     <svg
       viewBox={`0 0 ${SPORT_IMAGE_WIDTH} ${SPORT_IMAGE_HEIGHT}`}
       width={SPORT_IMAGE_WIDTH}
       height={SPORT_IMAGE_HEIGHT}
+      preserveAspectRatio={preserveAspectRatio}
       role="img"
       aria-label={label}
       className={cn("h-auto", className)}

@@ -72,7 +72,7 @@ describe("TC-109 hộp huỷ đơn", () => {
   it("nội dung: tiêu đề, sân + giờ, label, bộ đếm, gợi ý; focus mặc định 'Giữ lại'", async () => {
     setup(<BookingHarness />);
     expect(
-      screen.getByRole("alertdialog", { name: "Huỷ đơn #123 của Nguyễn Văn An?" }),
+      screen.getByRole("alertdialog", { name: "Huỷ đơn #000123 của Nguyễn Văn An?" }),
     ).toBeTruthy();
     expect(screen.getByText("Cụm ABC – Sân 1, 18:00 – 19:30 Thứ Bảy 28/11/2026")).toBeTruthy();
     expect(screen.getByText("Khách sẽ thấy lý do này trong Đơn của tôi")).toBeTruthy();
@@ -106,7 +106,7 @@ describe("TC-109 hộp huỷ đơn", () => {
     const [url, init] = posts()[0];
     expect(url).toBe("/api/admin/bookings/123/cancel");
     expect(JSON.parse(String(init?.body))).toEqual({ reason: "Sân 1 hỏng lưới" });
-    expect(toastSuccess).toHaveBeenCalledWith("Đã huỷ đơn #123");
+    expect(toastSuccess).toHaveBeenCalledWith("Đã huỷ đơn #000123");
     expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["admin-bookings"] });
   });
 

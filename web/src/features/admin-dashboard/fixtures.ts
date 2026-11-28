@@ -5,6 +5,7 @@ import type {
   DashboardRevenue,
   DashboardToday,
   OccupancyHour,
+  RevenueDay,
 } from "./types";
 
 // Dữ liệu mẫu cho test web của trang tổng quan (khớp response mục 2 design; hôm nay Thứ Năm
@@ -16,6 +17,15 @@ const wrap = <T>(data: T, serverTime = SERVER_TIME): DashboardResponse<T> => ({
   data,
   meta: { serverTime },
 });
+
+/** Chuỗi ngày liên tiếp từ `from` (yyyy-MM-dd) với doanh thu cho trước (Date.UTC, không phụ thuộc múi giờ máy). */
+export const daySeries = (from: string, amounts: readonly string[]): RevenueDay[] => {
+  const [y, m, d] = from.split("-").map(Number);
+  return amounts.map((amount, i) => ({
+    date: new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10),
+    amount,
+  }));
+};
 
 export const revenueData = (overrides: Partial<DashboardRevenue> = {}): DashboardRevenue => ({
   venueId: null,

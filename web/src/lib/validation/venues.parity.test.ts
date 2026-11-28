@@ -5,6 +5,7 @@ import {
   COMMON_MESSAGES,
   COURT_MESSAGES,
   SPORT_MESSAGES,
+  VENUE_IMAGE_MESSAGES,
   VENUE_MESSAGES,
   courtFormSchema,
   courtSchema,
@@ -27,6 +28,7 @@ const apiPaths = {
   venue: apiFile("modules/venues/venue.schema.ts"),
   court: apiFile("modules/courts/court.schema.ts"),
   sport: apiFile("modules/sports/sport.schema.ts"),
+  images: apiFile("lib/venueImages.ts"),
 };
 const apiZodPath = fileURLToPath(new URL("../../../../api/node_modules/zod", import.meta.url));
 const apiAvailable = apiParityReady([...Object.values(apiPaths), apiZodPath]);
@@ -42,6 +44,7 @@ type ApiSchemas = {
   MAX_INT_ID: number;
   MAX_PAGE: number;
   VENUE_MESSAGES: Record<string, string>;
+  VENUE_IMAGE_MESSAGES: Record<string, string>;
   COURT_MESSAGES: Record<string, string>;
   SPORT_MESSAGES: Record<string, string>;
   createVenueSchema: Schema;
@@ -178,6 +181,30 @@ const VENUE_CASES: Case[] = [
   ["TC-023 00:00/24:00", hours("00:00", "24:00")],
   ["thiếu cả hai giờ", { ...without("openTime"), closeTime: undefined }],
   ["trường lạ bị bỏ", v({ isActive: false, id: 9 })],
+  // Ảnh cụm sân (ui-polish design-api)
+  [
+    "ảnh: bìa + 4 ảnh",
+    v({
+      coverImage: "football-1",
+      gallery: ["football-2", "football-3", "badminton-1", "pickleball-5"],
+    }),
+  ],
+  ["ảnh: bìa null, bộ ảnh rỗng", v({ coverImage: null, gallery: [] })],
+  ["ảnh: chỉ bìa", v({ coverImage: "badminton-3" })],
+  ["ảnh: chỉ bộ ảnh", v({ gallery: ["pickleball-1"] })],
+  ["ảnh: bìa lạ", v({ coverImage: "football-9" })],
+  ["ảnh: bìa là số", v({ coverImage: 1 })],
+  ["ảnh: bìa rỗng", v({ coverImage: "" })],
+  ["ảnh: bộ ảnh là chuỗi", v({ gallery: "football-1" })],
+  ["ảnh: bộ ảnh null", v({ gallery: null })],
+  ["ảnh: bộ ảnh có key lạ", v({ gallery: ["football-1", "x"] })],
+  [
+    "ảnh: bộ ảnh 5",
+    v({ gallery: ["football-1", "football-2", "football-3", "football-4", "football-5"] }),
+  ],
+  ["ảnh: bộ ảnh trùng", v({ gallery: ["football-1", "football-1"] })],
+  ["ảnh: bộ ảnh chứa bìa", v({ coverImage: "football-1", gallery: ["football-2", "football-1"] })],
+  ["ảnh: bìa null + bộ ảnh bất kỳ", v({ coverImage: null, gallery: ["football-1"] })],
 ];
 
 const COURT_CASES: Case[] = [
@@ -245,6 +272,7 @@ describe.skipIf(!apiAvailable)("TC-181: schema web và API cho cùng kết quả
     expect(VENUE_MESSAGES).toEqual(api.VENUE_MESSAGES);
     expect(COURT_MESSAGES).toEqual(api.COURT_MESSAGES);
     expect(SPORT_MESSAGES).toEqual(api.SPORT_MESSAGES);
+    expect(VENUE_IMAGE_MESSAGES).toEqual(api.VENUE_IMAGE_MESSAGES);
     expect(COMMON_MESSAGES).toEqual(api.COMMON_MESSAGES);
     expect(MAX_INT_ID).toBe(api.MAX_INT_ID);
     expect(MAX_PAGE).toBe(api.MAX_PAGE);
@@ -311,6 +339,13 @@ describe("venueSchema báo lỗi giờ cả khi ô khác đang lỗi", () => {
     expect(issues({ ...hours("06:15", "05:00"), name: "" })).toEqual([
       ["name", VENUE_MESSAGES.nameRequired],
       ["openTime", VENUE_MESSAGES.openTimeInvalid],
+    ]);
+  });
+
+  it("mô tả rỗng / tên có khoảng trắng + giờ đóng trước giờ mở → báo lỗi giờ, không ném lỗi Zod", () => {
+    // Trước ui-polish 1b: "Unmergable intersection" vì mô tả "" (thô) khác null (đã chuẩn hoá)
+    expect(issues({ ...hours("10:00", "09:00"), description: "", name: " Sân A " })).toEqual([
+      ["closeTime", VENUE_MESSAGES.closeNotAfterOpen],
     ]);
   });
 

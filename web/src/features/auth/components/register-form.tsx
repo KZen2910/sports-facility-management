@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm, type Resolver } from "react-hook-form";
+import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { LEGAL_PAGES } from "@/features/legal/pages";
@@ -16,6 +16,7 @@ import { REGISTER_ERROR_MESSAGES, toFormError } from "../errors";
 import { useRegister } from "../hooks";
 import { authLink } from "./auth-link";
 import { FormAlert } from "@/components/form/form-alert";
+import { PasswordField } from "@/components/form/password-field";
 import { TextField } from "@/components/form/text-field";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ export function RegisterForm({ next }: { next: string | null }) {
     defaultValues: { name: "", email: "", password: "", confirmPassword: "", phone: "" },
   });
   const { errors } = form.formState;
+  const password = useWatch({ control: form.control, name: "password" });
 
   const onSubmit = (values: RegisterInput) => {
     // Chống bấm 2 lần (AC-01.6): nút đã khoá, chặn thêm ở đây phòng Enter liên tiếp.
@@ -41,7 +43,7 @@ export function RegisterForm({ next }: { next: string | null }) {
     setBanner(null);
     registerUser.mutate(values, {
       onSuccess: (user) => {
-        toast.success("Đăng ký thành công");
+        toast.success("Đã đăng ký tài khoản");
         router.replace(safeNext(next, user.role));
       },
       onError: (error) => {
@@ -88,19 +90,18 @@ export function RegisterForm({ next }: { next: string | null }) {
           error={errors.email}
           registration={form.register("email")}
         />
-        <TextField
+        <PasswordField
           id="register-password"
           label="Mật khẩu"
-          type="password"
           autoComplete="new-password"
+          strengthOf={password}
           description="Ít nhất 8 ký tự, gồm cả chữ và số."
           error={errors.password}
           registration={form.register("password")}
         />
-        <TextField
+        <PasswordField
           id="register-confirmPassword"
           label="Nhập lại mật khẩu"
-          type="password"
           autoComplete="new-password"
           error={errors.confirmPassword}
           registration={form.register("confirmPassword")}

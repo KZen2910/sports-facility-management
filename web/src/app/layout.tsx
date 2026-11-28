@@ -1,10 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro } from "next/font/google";
+import { Barlow_Condensed, Be_Vietnam_Pro } from "next/font/google";
+import { BottomNav } from "@/components/layout/bottom-nav";
+import { HideInAdmin } from "@/components/layout/hide-in-admin";
+import { SkipLink, MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { LazyToaster } from "@/components/ui/lazy-toaster";
 import { getSiteUrl, siteConfig } from "@/lib/site";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 // Không thêm app/loading.tsx (ở gốc): layout các khu vực cần đăng nhập sẽ nằm trong Suspense và
@@ -20,6 +25,17 @@ const fontSans = Be_Vietnam_Pro({
   // BUG-03: 4 độ đậm × 2 subset = 8 file preload ưu tiên cao, tranh băng thông với ảnh LCP trên mạng
   // chậm. Không preload: trình duyệt tải font khi gặp chữ cần dùng (display swap + font dự phòng đã
   // chỉnh cỡ của next/font nên không nhảy bố cục).
+  preload: false,
+});
+
+// Font tiêu đề (design-direction mục 3): h1, h2 khối, tên cụm sân, số tiền lớn. Chỉ 2 độ đậm. Không
+// preload (cùng lý do BUG-03); next/font tự tạo font dự phòng đã chỉnh cỡ nên đổi font không nhảy
+// bố cục (CLS đo lại trong docs/lighthouse.md).
+const fontHeading = Barlow_Condensed({
+  variable: "--font-barlow",
+  subsets: ["latin", "vietnamese"],
+  weight: ["600", "700"],
+  display: "swap",
   preload: false,
 });
 
@@ -44,19 +60,44 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Màu thanh trạng thái / thanh địa chỉ theo giao diện (PWA đã cài, Chrome Android)
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#0f6b3a" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a130e" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${fontSans.variable} h-full antialiased`}>
+    // suppressHydrationWarning: script trong <head> thêm lớp "dark" / color-scheme trước khi React
+    // hydrate nên thuộc tính của <html> khác bản server; chỉ bỏ cảnh báo của đúng phần tử này.
+    <html
+      lang="vi"
+      suppressHydrationWarning
+      className={`${fontSans.variable} ${fontHeading.variable} h-full antialiased`}
+    >
+      <head>
+        {/* Chống nháy trắng khi chọn giao diện tối: chạy trước khi vẽ (lib/theme.ts) */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
+        <SkipLink />
         <QueryProvider>
           <SiteHeader />
-          <main id="main" className="flex flex-1 flex-col">
+          <main
+            id={MAIN_CONTENT_ID}
+            tabIndex={-1}
+            className="flex flex-1 flex-col focus:outline-none"
+          >
             {children}
           </main>
-          <SiteFooter />
+          <HideInAdmin>
+            <SiteFooter />
+          </HideInAdmin>
+          <BottomNav />
+          {/* top-center ở mọi cỡ màn hình: không bị thanh đáy (BottomNav) hay thanh xác nhận che */}
           <LazyToaster richColors position="top-center" />
+          <RegisterServiceWorker />
         </QueryProvider>
       </body>
     </html>

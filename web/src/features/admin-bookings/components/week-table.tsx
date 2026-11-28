@@ -41,10 +41,13 @@ type Props = {
 };
 
 const BLOCK_CLASS: Record<BookingStatus, string> = {
-  CHECKED_IN: "border-sky-300 bg-sky-50 hover:bg-sky-100",
-  PENDING: "border-amber-300 bg-amber-50/60 hover:bg-amber-50",
-  CONFIRMED: "border-emerald-300 bg-white hover:bg-emerald-50",
-  CANCELLED: "border-zinc-300 bg-zinc-50 hover:bg-zinc-100",
+  CHECKED_IN:
+    "border-sky-300 bg-sky-50 hover:bg-sky-100 dark:border-sky-700 dark:bg-sky-950 dark:hover:bg-sky-900",
+  PENDING:
+    "border-amber-300 bg-amber-50/60 hover:bg-amber-50 dark:border-amber-700 dark:bg-amber-950/60 dark:hover:bg-amber-950",
+  CONFIRMED: "border-primary/40 bg-card hover:bg-accent",
+  CANCELLED:
+    "border-zinc-300 bg-zinc-50 hover:bg-zinc-100 dark:border-zinc-600 dark:bg-zinc-900 dark:hover:bg-zinc-800",
 };
 
 export function WeekTable({ calendar, today, onOpen }: Props) {
@@ -74,7 +77,7 @@ export function WeekTable({ calendar, today, onOpen }: Props) {
                   aria-current={isToday ? "date" : undefined}
                   className={cn(
                     "sticky top-0 z-20 border-b px-2 py-2 text-left font-medium whitespace-nowrap",
-                    isToday ? "bg-sky-100 text-foreground" : "bg-background",
+                    isToday ? "bg-sky-100 text-foreground dark:bg-sky-950" : "bg-background",
                   )}
                 >
                   {dayColumnLabel(day)}
@@ -83,7 +86,7 @@ export function WeekTable({ calendar, today, onOpen }: Props) {
                       <span className="sr-only">, hôm nay</span>
                       <span
                         aria-hidden="true"
-                        className="ml-1.5 inline-block size-2 rounded-full bg-sky-700 align-middle"
+                        className="ml-1.5 inline-block size-2 rounded-full bg-sky-700 align-middle dark:bg-sky-400"
                       />
                     </>
                   )}
@@ -102,7 +105,7 @@ export function WeekTable({ calendar, today, onOpen }: Props) {
                 <span className="block font-semibold">{court.name}</span>
                 <span className="block text-xs text-muted-foreground">{court.sport.name}</span>
                 {!court.isActive && (
-                  <span className="mt-1 inline-block rounded-full border border-zinc-300 bg-zinc-100 px-1.5 text-[11px] font-medium text-zinc-800">
+                  <span className="mt-1 inline-block rounded-full border border-zinc-300 bg-zinc-100 px-1.5 text-[11px] font-medium text-zinc-800 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100">
                     Ngừng hoạt động
                   </span>
                 )}
@@ -112,7 +115,10 @@ export function WeekTable({ calendar, today, onOpen }: Props) {
                 return (
                   <td
                     key={day}
-                    className={cn("border-b px-1.5 py-1.5 align-top", day === today && "bg-sky-50")}
+                    className={cn(
+                      "border-b px-1.5 py-1.5 align-top",
+                      day === today && "bg-sky-50 dark:bg-sky-950/60",
+                    )}
                   >
                     {bookings.length > 0 && (
                       <ul className="flex flex-col gap-1">
@@ -124,7 +130,7 @@ export function WeekTable({ calendar, today, onOpen }: Props) {
                               onClick={() => onOpen(b.id)}
                               className={cn(
                                 "flex min-h-11 w-full flex-col items-start gap-1 rounded-md border px-2 py-1.5 text-left text-xs shadow-xs transition-colors",
-                                "focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
+                                "focus-ring",
                                 BLOCK_CLASS[b.status],
                               )}
                             >

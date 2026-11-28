@@ -1,13 +1,17 @@
 "use client";
 
+import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useRef } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { MapPinOff, UserX } from "lucide-react";
+import { ScanLine } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
+import { Button } from "@/components/ui/button";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useServerNow } from "@/features/my-bookings/use-server-now";
 import { getErrorMessage } from "@/lib/error-messages";
+import { TOUCH_TARGET } from "@/lib/touch";
 import { useStaffSchedule } from "../api";
 import { SCHEDULE_ERROR_MESSAGES, SCHEDULE_LOAD_ERROR_TITLE, isForbidden } from "../errors";
 import { pageHeading } from "../schedule";
@@ -16,6 +20,7 @@ import { useBookingSheet } from "../use-booking-sheet";
 import { useVenueSelection } from "../use-venue-selection";
 import { BookingDetailSheet } from "./booking-detail-sheet";
 import { CheckInDialog } from "./check-in-dialog";
+import { CustomerSearch } from "./customer-search";
 import { ScheduleGrid } from "./schedule-grid";
 import { ScheduleSkeleton } from "./schedule-skeleton";
 import { ScheduleSummary } from "./schedule-summary";
@@ -51,7 +56,7 @@ export function StaffSchedulePage() {
   }, [forbidden, router]);
 
   // --- Bảng chi tiết + hộp check-in ---
-  const { selected, sheetOpen, dialogOpen, openBooking, closeSheet, setDialogOpen } =
+  const { selected, sheetOpen, dialogOpen, openBooking, openCheckIn, closeSheet, setDialogOpen } =
     useBookingSheet(schedule, slug);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const checkInButtonRef = useRef<HTMLButtonElement>(null);
@@ -63,13 +68,18 @@ export function StaffSchedulePage() {
       : null;
 
   const heading = (
-    <h1
-      ref={headingRef}
-      tabIndex={-1}
-      className="text-2xl font-semibold tracking-tight focus-visible:outline-none"
-    >
-      {pageHeading(schedule?.date)}
-    </h1>
+    <PageHeader
+      headingRef={headingRef}
+      title={pageHeading(schedule?.date)}
+      actions={
+        <Button asChild className={TOUCH_TARGET}>
+          <Link href="/staff/scan">
+            <ScanLine aria-hidden="true" />
+            Quét mã
+          </Link>
+        </Button>
+      }
+    />
   );
 
   const body = (() => {
@@ -86,12 +96,7 @@ export function StaffSchedulePage() {
       );
     }
     if (!venue) {
-      return (
-        <EmptyState
-          icon={<UserX aria-hidden="true" />}
-          title="Bạn chưa được phân công cụm sân nào. Vui lòng liên hệ Quản lý."
-        />
-      );
+      return <EmptyState title="Bạn chưa được phân công cụm sân nào. Vui lòng liên hệ Quản lý." />;
     }
     return (
       <>
@@ -108,13 +113,16 @@ export function StaffSchedulePage() {
           onRefresh={() => void refetch()}
           serverNow={serverNow}
           onOpen={openBooking}
+          onCheckIn={openCheckIn}
         />
       </>
     );
   })();
 
   return (
-    <div className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col gap-4 px-4 py-6 lg:px-8 lg:py-8">
+    <div
+      className={`mx-auto flex w-full max-w-[1920px] flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}
+    >
       {heading}
       {body}
       {slug && schedule && (
@@ -173,6 +181,8 @@ type BodyProps = {
   onRefresh: () => void;
   serverNow: number | null;
   onOpen: (id: number) => void;
+  /** Mở hộp check-in của một đơn (nút "Check-in" trong kết quả tìm khách). */
+  onCheckIn?: (id: number) => void;
 };
 
 /** 4 trạng thái của lịch + "không có sân con" (4.4). */
@@ -186,6 +196,7 @@ export function ScheduleBody({
   onRefresh,
   serverNow,
   onOpen,
+  onCheckIn = onOpen,
 }: BodyProps) {
   if (loading) return <ScheduleSkeleton />;
   if (!schedule || updatedAt === undefined) {
@@ -206,16 +217,20 @@ export function ScheduleBody({
     return (
       <>
         {summary}
-        <EmptyState
-          icon={<MapPinOff aria-hidden="true" />}
-          title="Cụm sân này chưa có sân con đang hoạt động"
-        />
+        <EmptyState title="Cụm sân này chưa có sân con đang hoạt động" />
       </>
     );
   }
   return (
     <>
       {summary}
+      <CustomerSearch
+        key={schedule.venue.slug}
+        schedule={schedule}
+        serverNow={serverNow}
+        onOpen={onOpen}
+        onCheckIn={onCheckIn}
+      />
       <ScheduleGrid schedule={schedule} serverNow={serverNow} onOpen={onOpen} />
     </>
   );

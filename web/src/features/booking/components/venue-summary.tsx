@@ -1,22 +1,31 @@
 import Link from "next/link";
 import { Clock, MapPin } from "lucide-react";
-import { BackLink } from "@/components/layout/back-link";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { formatOpeningHours } from "@/lib/format";
 import { TOUCH_MIN } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import type { BookingContext } from "../types";
 
-// Đầu trang đặt sân (design booking 4.5, Figma venue-summary): link "‹ Về <cụm>" (cao 44px) trên h1
+// Đầu trang đặt sân (design booking 4.5, Figma venue-summary): breadcrumb "Tìm sân › <cụm> › Đặt sân"
+// (điện thoại: "‹ <cụm>", cao 44px) trên h1
 // "Đặt sân" (trang có đúng một h1), rồi tên cụm (link), địa chỉ, giờ mở cửa. Desktop: thông tin cụm
 // nằm trên một hàng.
 
 export function BookingHeading({ venue }: { venue?: BookingContext["venue"] }) {
   return (
     <div className="flex flex-col gap-2">
-      {venue && <BackLink href={`/venues/${venue.slug}`}>Về {venue.name}</BackLink>}
-      <h1 className="text-2xl leading-8 font-bold tracking-tight lg:text-4xl lg:leading-10">
-        Đặt sân
-      </h1>
+      <Breadcrumbs
+        items={
+          venue
+            ? [
+                { label: "Tìm sân", href: "/venues" },
+                { label: venue.name, href: `/venues/${venue.slug}` },
+                { label: "Đặt sân" },
+              ]
+            : [{ label: "Tìm sân", href: "/venues" }, { label: "Đặt sân" }]
+        }
+      />
+      <h1 className="type-h1">Đặt sân</h1>
       {venue && <VenueSummary venue={venue} />}
     </div>
   );
@@ -28,7 +37,7 @@ function VenueSummary({ venue }: { venue: BookingContext["venue"] }) {
       <Link
         href={`/venues/${venue.slug}`}
         className={cn(
-          "flex w-fit items-center rounded-sm text-base leading-6 font-semibold text-foreground underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          "flex w-fit items-center rounded-sm text-base leading-6 font-semibold text-foreground underline underline-offset-2 focus-ring",
           TOUCH_MIN,
         )}
       >

@@ -20,6 +20,7 @@ import {
   listVenuesQuery,
   slugParamSchema,
 } from "../modules/browse/browse.schema";
+import { verifyCheckInCodeSchema } from "../modules/check-in-codes/checkInCode.schema";
 import { courtSchema } from "../modules/courts/court.schema";
 import {
   changePasswordSchema,
@@ -178,7 +179,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Tìm cụm sân (môn, ngày, giờ, giá, từ khoá), phân trang",
     access: "public",
     query: listVenuesQuery,
-    success: ok("Danh sách cụm sân + meta phân trang"),
+    success: ok("Danh sách cụm sân (kèm coverImage, gallery là key ảnh) + meta phân trang"),
   },
   {
     method: "get",
@@ -187,7 +188,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Chi tiết cụm sân",
     access: "public",
     params: slugParamSchema,
-    success: ok("Chi tiết cụm sân, sân con, bảng giá"),
+    success: ok("Chi tiết cụm sân (kèm coverImage, gallery), sân con, bảng giá"),
     errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
   },
   {
@@ -312,6 +313,19 @@ export const ROUTES: readonly RouteDoc[] = [
   },
   {
     method: "get",
+    path: "/api/me/bookings/{id}/check-in-code",
+    tag: "Tài khoản",
+    summary: "Mã QR check-in của đơn của tôi (đơn CONFIRMED chưa kết thúc)",
+    access: CUSTOMER,
+    params: commonIdParam,
+    success: ok("{ code, expiresAt }: chuỗi SFC1.<id>.<exp>.<sig>, hết hạn ở giờ kết thúc đơn"),
+    errors: [
+      { status: 404, codes: ["NOT_FOUND"] },
+      { status: 409, codes: ["CHECK_IN_CODE_UNAVAILABLE"] },
+    ],
+  },
+  {
+    method: "get",
     path: "/api/me/recurring-bookings/{id}",
     tag: "Tài khoản",
     summary: "Chi tiết chuỗi định kỳ của tôi",
@@ -397,6 +411,20 @@ export const ROUTES: readonly RouteDoc[] = [
     ],
   },
   {
+    method: "post",
+    path: "/api/staff/check-in-codes/verify",
+    tag: "Nhân viên",
+    summary: "Xác minh mã QR check-in, trả thẻ đơn (chỉ đọc; check-in vẫn qua endpoint check-in)",
+    access: STAFF_OR_ADMIN,
+    body: verifyCheckInCodeSchema,
+    success: ok("Đơn (dạng lịch hôm nay) kèm court { id, name } và venue { slug, name }"),
+    errors: [
+      { status: 400, codes: ["INVALID_CHECK_IN_CODE"] },
+      { status: 404, codes: ["NOT_FOUND"] },
+      { status: 422, codes: ["CHECK_IN_CODE_EXPIRED", "CHECK_IN_CODE_NOT_TODAY"] },
+    ],
+  },
+  {
     method: "get",
     path: "/api/staff/tasks",
     tag: "Nhân viên",
@@ -429,7 +457,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Danh sách cụm sân (lọc trạng thái, tìm kiếm)",
     access: ADMIN,
     query: adminVenuesQuery,
-    success: ok("Danh sách cụm + meta"),
+    success: ok("Danh sách cụm (kèm coverImage, gallery) + meta"),
   },
   {
     method: "post",
@@ -438,7 +466,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Tạo cụm sân",
     access: ADMIN,
     body: createVenueSchema,
-    success: created("Cụm vừa tạo"),
+    success: created("Cụm vừa tạo (kèm coverImage, gallery)"),
     errors: [{ status: 409, codes: ["SLUG_TAKEN"] }],
   },
   {
@@ -448,7 +476,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Chi tiết cụm sân và sân con",
     access: ADMIN,
     params: commonIdParam,
-    success: ok("Chi tiết cụm"),
+    success: ok("Chi tiết cụm (kèm coverImage, gallery)"),
     errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
   },
   {
@@ -459,7 +487,7 @@ export const ROUTES: readonly RouteDoc[] = [
     access: ADMIN,
     params: commonIdParam,
     body: updateVenueSchema,
-    success: ok("Cụm sau khi sửa"),
+    success: ok("Cụm sau khi sửa (kèm coverImage, gallery)"),
     errors: [
       { status: 404, codes: ["VENUE_NOT_FOUND"] },
       { status: 409, codes: ["SLUG_TAKEN", "HOURS_CONFLICT_BOOKINGS"] },
@@ -709,7 +737,9 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Doanh thu (hôm nay, 7 / 30 ngày)",
     access: ADMIN,
     query: venueQuerySchema,
-    success: ok("Doanh thu (chuỗi Decimal VND)"),
+    success: ok(
+      "Doanh thu 3 kỳ (chuỗi Decimal VND); mỗi kỳ có thêm series[{ date: yyyy-MM-dd, amount }] doanh thu từng ngày, đủ ngày, tăng dần (today = 7 ngày gần nhất)",
+    ),
     errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
   },
   {

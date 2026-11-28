@@ -5,8 +5,16 @@ import { useEffect, useRef } from "react";
 import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vnDateOf } from "@/features/browse/dates";
-import { formatDuration, formatTimeRange, formatVnd, formatWeekdayDate } from "@/lib/format";
+import {
+  formatBookingCode,
+  formatDuration,
+  formatTimeRange,
+  formatVnd,
+  formatWeekdayDate,
+} from "@/lib/format";
+import { bookingIcsEvent } from "../calendar-events";
 import type { Booking, BookingStatus } from "../types";
+import { SuccessActions } from "./success-actions";
 
 // Khối kết quả sau 201 (hoặc 409 ALREADY_BOOKED, tiêu đề "Bạn đã đặt khung giờ này rồi") – design
 // booking 4.5, Figma dat-san/thanh-cong. Dữ liệu lấy từ máy chủ. Focus chuyển vào tiêu đề.
@@ -43,8 +51,8 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
       className="flex w-full flex-col items-center gap-6 rounded-xl border bg-background p-4 lg:max-w-[560px] lg:p-6"
     >
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="flex size-16 items-center justify-center rounded-full bg-emerald-50">
-          <CircleCheck className="size-8 text-emerald-700" aria-hidden="true" />
+        <span className="flex size-16 items-center justify-center rounded-full bg-accent">
+          <CircleCheck className="size-8 text-primary" aria-hidden="true" />
         </span>
         <h2
           id="booking-result-title"
@@ -54,7 +62,12 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
         >
           {already ? "Bạn đã đặt khung giờ này rồi" : "Đặt sân thành công"}
         </h2>
-        <p className="text-sm text-muted-foreground">Mã đơn #{booking.id}</p>
+        <p className="text-sm text-muted-foreground">
+          Mã đơn{" "}
+          <span className="font-semibold text-foreground tabular-nums">
+            {formatBookingCode(booking.id)}
+          </span>
+        </p>
       </div>
 
       {/* BUG-02: nhãn dt dùng text-foreground/75 (≈ 6:1 trên bg-muted), không dùng muted-foreground (4.34:1) */}
@@ -71,12 +84,18 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
         </div>
         <div className="flex items-center justify-between gap-4 py-2.5">
           <dt className="text-foreground/75">Trạng thái</dt>
-          <dd className="flex items-center gap-1 rounded-md border border-emerald-700 bg-background px-2 py-0.5 text-xs font-medium text-emerald-800">
+          <dd className="flex items-center gap-1 rounded-md border border-primary bg-background px-2 py-0.5 text-xs font-medium text-turf-strong">
             <CircleCheck className="size-3.5" aria-hidden="true" />
             {STATUS_LABEL[booking.status] ?? booking.status}
           </dd>
         </div>
       </dl>
+
+      <SuccessActions
+        events={[bookingIcsEvent(booking)]}
+        filename={`dat-san-${formatBookingCode(booking.id).slice(1)}`}
+        address={booking.venue.address}
+      />
 
       {/* BUG-01: flex-1 chỉ ở hàng ngang; trong cột dọc flex-basis 0% ghi đè h-11 (nút còn 22px) */}
       <div className="flex w-full flex-col gap-3 lg:flex-row">

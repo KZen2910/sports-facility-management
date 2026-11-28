@@ -274,7 +274,7 @@
                 }
               ]
             },
-            "description": "200: { data: [{ id, slug, name, address, openTime, closeTime, sports [{ id, name }], fromPrice (chuỗi | null) }], meta { page, pageSize, total, totalPages, availableSlot { date, start, end } | null } }. page vượt số trang → trả trang cuối. 400 BAD_REQUEST khi tham số sai (details[].field)."
+            "description": "200: { data: [{ id, slug, name, address, openTime, closeTime, sports [{ id, name }], fromPrice (chuỗi | null), freeCourtsTonight (số sân trống 17:00–22:00 giờ VN hôm nay | null khi không còn khoảng 60 phút nào) }], meta { page, pageSize, total, totalPages, availableSlot { date, start, end } | null } }. page vượt số trang → trả trang cuối. 400 BAD_REQUEST khi tham số sai (details[].field)."
           },
           "event": [
             {
@@ -288,6 +288,12 @@
                   "if (pm.response.code === 200) {",
                   "  pm.test('Cache-Control public, max-age=60', () => {",
                   "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('public, max-age=60');",
+                  "  });",
+                  "  pm.test('Mỗi cụm có freeCourtsTonight là số nguyên >= 0 hoặc null', () => {",
+                  "    pm.response.json().data.forEach((v) => {",
+                  "      pm.expect(v).to.have.property('freeCourtsTonight');",
+                  "      if (v.freeCourtsTonight !== null) pm.expect(v.freeCourtsTonight).to.be.a('number').and.at.least(0);",
+                  "    });",
                   "  });",
                   "  pm.test('Có meta phân trang và availableSlot', () => {",
                   "    const meta = pm.response.json().meta;",
@@ -1129,6 +1135,93 @@
           ]
         },
         {
+          "name": "Mã check-in của đơn sắp tới → lưu checkInCode",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{cancellableBookingId}}/check-in-code",
+            "description": "Cần đăng nhập CUSTOMER, chỉ chủ đơn. Đơn CONFIRMED chưa kết thúc.\n\n200: { data: { code, expiresAt } } – code dạng SFC1.<id>.<exp>.<sig> (ký HMAC, không lưu DB, ADR-0015); expiresAt = giờ kết thúc đơn. Cache-Control: no-store.\n\nLỗi: 400 (:id sai); 401; 403 (Nhân viên / Quản lý); 404 NOT_FOUND (không có / của người khác, cùng một body); 409 CHECK_IN_CODE_UNAVAILABLE (đơn huỷ / đã check-in / đã qua / chờ xác nhận)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('code đúng định dạng SFC1', () => {",
+                  "  pm.expect(d.code).to.match(/^SFC1\\.\\d+\\.\\d+\\.[A-Za-z0-9_-]{22}$/);",
+                  "});",
+                  "pm.test('expiresAt là ISO UTC', () => pm.expect(Date.parse(d.expiresAt)).to.be.a('number').and.not.NaN);",
+                  "pm.collectionVariables.set('checkInCode', d.code);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mã check-in – đơn của khách khác → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{otherBookingId}}/check-in-code",
+            "description": "Đơn của khach2: cùng 404 NOT_FOUND như đơn không tồn tại (không lộ đơn có tồn tại)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mã check-in – mã đơn sai → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/abc/check-in-code",
+            "description": "Mã đơn không phải số nguyên dương → 400 BAD_REQUEST."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Đơn của tôi – Đã qua (trang 2)",
           "request": {
             "method": "GET",
@@ -1277,6 +1370,34 @@
                   "});",
                   "pm.test('error.code = BOOKING_ALREADY_CANCELLED', () => {",
                   "  pm.expect(pm.response.json().error.code).to.eql('BOOKING_ALREADY_CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mã check-in – đơn đã huỷ → 409 CHECK_IN_CODE_UNAVAILABLE",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{cancellableBookingId}}/check-in-code",
+            "description": "Đơn vừa huỷ không còn cấp mã mới (mã đã phát vẫn đúng chữ ký nhưng xác minh sẽ báo CANCELLED)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = CHECK_IN_CODE_UNAVAILABLE', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('CHECK_IN_CODE_UNAVAILABLE');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
                   "});"
                 ]
               }
@@ -2512,6 +2633,184 @@
           ]
         },
         {
+          "name": "Xác minh mã sai chữ ký → 400 INVALID_CHECK_IN_CODE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/check-in-codes/verify",
+            "description": "STAFF / ADMIN. Body { code } (≤ 100 ký tự). Chỉ đọc, không đổi dữ liệu; check-in vẫn gọi POST /staff/bookings/:id/check-in. Dùng chung giới hạn 60 lần / phút / tài khoản với check-in.\n\n200: { data: <đơn như lịch hôm nay> + court { id, name } + venue { slug, name }, meta: { serverTime } }. SĐT khách được che với tài khoản demo.\n\nLỗi theo thứ tự: 400 (body sai) / 400 INVALID_CHECK_IN_CODE (sai định dạng, sai chữ ký – một mã chung); 401; 403 (khách); 422 CHECK_IN_CODE_EXPIRED (sau giờ kết thúc đơn); 404 NOT_FOUND (không có / ngoài cụm được gán); 422 CHECK_IN_CODE_NOT_TODAY (đơn không phải hôm nay, details.date); 429.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"SFC1.1.4102444800.AAAAAAAAAAAAAAAAAAAAAA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = INVALID_CHECK_IN_CODE', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('INVALID_CHECK_IN_CODE');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xác minh mã quá dài → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/check-in-codes/verify",
+            "description": "code > 100 ký tự bị validate Zod chặn (400 BAD_REQUEST).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập Quản lý (xác minh mã)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Quản lý xem được mọi cụm; dùng để xác minh mã của đơn do request 'Mã check-in của đơn sắp tới' lưu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xác minh mã của đơn sắp tới → 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/check-in-codes/verify",
+            "description": "STAFF / ADMIN. Body { code } (≤ 100 ký tự). Chỉ đọc, không đổi dữ liệu; check-in vẫn gọi POST /staff/bookings/:id/check-in. Dùng chung giới hạn 60 lần / phút / tài khoản với check-in.\n\n200: { data: <đơn như lịch hôm nay> + court { id, name } + venue { slug, name }, meta: { serverTime } }. SĐT khách được che với tài khoản demo.\n\nLỗi theo thứ tự: 400 (body sai) / 400 INVALID_CHECK_IN_CODE (sai định dạng, sai chữ ký – một mã chung); 401; 403 (khách); 422 CHECK_IN_CODE_EXPIRED (sau giờ kết thúc đơn); 404 NOT_FOUND (không có / ngoài cụm được gán); 422 CHECK_IN_CODE_NOT_TODAY (đơn không phải hôm nay, details.date); 429.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{checkInCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('checkInCode')) {",
+                  "  console.log('Bỏ qua: chưa có checkInCode (chạy thư mục Khách – Tài khoản trước)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có thẻ đơn kèm sân và cụm', () => {",
+                  "  pm.expect(d).to.have.property('court');",
+                  "  pm.expect(d).to.have.property('venue');",
+                  "  pm.expect(d.checkIn).to.have.keys('opensAt', 'closesAt');",
+                  "});",
+                  "pm.test('Không lộ email khách', () => pm.expect(pm.response.text()).to.not.include('@demo.local'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Đăng nhập khách",
           "request": {
             "method": "POST",
@@ -2594,6 +2893,48 @@
                   "});",
                   "pm.test('error.code = FORBIDDEN', () => {",
                   "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách xác minh mã → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/check-in-codes/verify",
+            "description": "Khách không dùng được API xác minh (vai trò kiểm trước validate).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"SFC1.1.4102444800.AAAAAAAAAAAAAAAAAAAAAA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
                   "});"
                 ]
               }
@@ -2810,10 +3151,10 @@
               }
             ],
             "url": "{{baseUrl}}/admin/venues",
-            "description": "201: VenueDetail (isActive = true, courts rỗng). 409 SLUG_TAKEN khi slug đã dùng. 400 khi dữ liệu sai (giờ mở 00:00–23:00, giờ đóng 01:00–24:00, phút 00 / 30, tối thiểu 1 giờ). 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "description": "201: VenueDetail (isActive = true, courts rỗng). 409 SLUG_TAKEN khi slug đã dùng. 400 khi dữ liệu sai (giờ mở 00:00–23:00, giờ đóng 01:00–24:00, phút 00 / 30, tối thiểu 1 giờ). 401 khi chưa đăng nhập, 403 khi không phải ADMIN. coverImage (key thư viện hoặc null) và gallery (tối đa 4 key, không trùng, không chứa ảnh bìa) tuỳ chọn; ở PUT thiếu trường thì giữ ảnh đang lưu.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Sân Pickleball Postman\",\n  \"slug\": \"san-pickleball-postman-{{$randomInt}}\",\n  \"address\": \"Số 9 Đường Mẫu, Phường Demo\",\n  \"description\": \"Tạo từ Postman\",\n  \"openTime\": \"06:00\",\n  \"closeTime\": \"24:00\"\n}",
+              "raw": "{\n  \"name\": \"Sân Pickleball Postman\",\n  \"slug\": \"san-pickleball-postman-{{$randomInt}}\",\n  \"address\": \"Số 9 Đường Mẫu, Phường Demo\",\n  \"description\": \"Tạo từ Postman\",\n  \"openTime\": \"06:00\",\n  \"closeTime\": \"24:00\",\n  \"coverImage\": \"pickleball-1\",\n  \"gallery\": [\"pickleball-2\", \"pickleball-3\", \"pickleball-4\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2839,6 +3180,49 @@
                   "}",
                   "if (pm.response.code === 201) {",
                   "  pm.collectionVariables.set('adminVenueId', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thêm cụm sân – ảnh không có trong thư viện (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/venues",
+            "description": "Key ảnh phải thuộc thư viện 15 ảnh (football-1..5, pickleball-1..5, badminton-1..5). Mong đợi 400 BAD_REQUEST, details có coverImage và gallery.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sân ảnh sai\",\n  \"slug\": \"san-anh-sai-{{$randomInt}}\",\n  \"address\": \"Số 9 Đường Mẫu, Phường Demo\",\n  \"openTime\": \"06:00\",\n  \"closeTime\": \"22:00\",\n  \"coverImage\": \"tennis-1\",\n  \"gallery\": [\"football-1\", \"football-1\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 khi key ảnh không hợp lệ (đăng nhập admin)', () => {",
+                  "  pm.expect([400,401,403]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 400) {",
+                  "  pm.test('details có coverImage và gallery', () => {",
+                  "    const fields = pm.response.json().error.details.map((d) => d.field);",
+                  "    pm.expect(fields).to.include('coverImage');",
+                  "    pm.expect(fields).to.include('gallery');",
+                  "  });",
                   "}"
                 ]
               }
@@ -2885,10 +3269,10 @@
               }
             ],
             "url": "{{baseUrl}}/admin/venues/{{adminVenueId}}",
-            "description": "Gửi đủ trường. Đổi giờ làm đơn sắp tới nằm ngoài khung → 409 HOURS_CONFLICT_BOOKINGS với details.count; gửi lại với confirmOutsideHours: true để vẫn lưu. 409 SLUG_TAKEN, 404 VENUE_NOT_FOUND, 400. 401 khi chưa đăng nhập, 403 khi không phải ADMIN.",
+            "description": "Gửi đủ trường. Đổi giờ làm đơn sắp tới nằm ngoài khung → 409 HOURS_CONFLICT_BOOKINGS với details.count; gửi lại với confirmOutsideHours: true để vẫn lưu. 409 SLUG_TAKEN, 404 VENUE_NOT_FOUND, 400. 401 khi chưa đăng nhập, 403 khi không phải ADMIN. coverImage (key thư viện hoặc null) và gallery (tối đa 4 key, không trùng, không chứa ảnh bìa) tuỳ chọn; ở PUT thiếu trường thì giữ ảnh đang lưu.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Sân Pickleball Postman (đã sửa)\",\n  \"slug\": \"san-pickleball-postman-sua-{{$randomInt}}\",\n  \"address\": \"Số 9 Đường Mẫu, Phường Demo\",\n  \"description\": null,\n  \"openTime\": \"07:00\",\n  \"closeTime\": \"22:00\",\n  \"confirmOutsideHours\": false\n}",
+              "raw": "{\n  \"name\": \"Sân Pickleball Postman (đã sửa)\",\n  \"slug\": \"san-pickleball-postman-sua-{{$randomInt}}\",\n  \"address\": \"Số 9 Đường Mẫu, Phường Demo\",\n  \"description\": null,\n  \"openTime\": \"07:00\",\n  \"closeTime\": \"22:00\",\n  \"confirmOutsideHours\": false,\n  \"coverImage\": \"pickleball-2\",\n  \"gallery\": [\"pickleball-1\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6612,7 +6996,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/admin/dashboard/revenue",
-            "description": "Hôm nay / tuần này (Thứ Hai – Chủ Nhật) / tháng này theo ngày chơi giờ VN, kèm kỳ trước. Chỉ đơn CONFIRMED + CHECKED_IN. `amount` là chuỗi số nguyên VND; `changePercent` null khi kỳ trước 0."
+            "description": "Hôm nay / tuần này (Thứ Hai – Chủ Nhật) / tháng này theo ngày chơi giờ VN, kèm kỳ trước. Chỉ đơn CONFIRMED + CHECKED_IN. `amount` là chuỗi số nguyên VND; `changePercent` null khi kỳ trước 0. `series`: doanh thu từng ngày (today = 7 ngày gần nhất, week / month = trọn kỳ), ngày không có đơn là \"0\"."
           },
           "event": [
             {
@@ -6634,6 +7018,22 @@
                   "    pm.expect(p.previous.amount).to.match(/^\\d+$/);",
                   "    pm.expect(['up', 'down', 'same']).to.include(p.direction);",
                   "    pm.expect(p.changePercent === null || Number.isInteger(p.changePercent)).to.eql(true);",
+                  "  }",
+                  "});",
+                  "pm.test('series: today 7 ngày, week 7 ngày, month 28-31 ngày, tăng dần, tiền là chuỗi chữ số', () => {",
+                  "  const [today, week, month] = body.data.periods;",
+                  "  pm.expect(today.series).to.have.length(7);",
+                  "  pm.expect(week.series).to.have.length(7);",
+                  "  pm.expect(month.series.length).to.be.within(28, 31);",
+                  "  for (const p of body.data.periods) {",
+                  "    const dates = p.series.map((x) => x.date);",
+                  "    pm.expect(dates).to.eql([...dates].sort());",
+                  "    for (const x of p.series) pm.expect(x.amount).to.match(/^\\d+$/);",
+                  "  }",
+                  "});",
+                  "pm.test('tổng series tuần / tháng = amount', () => {",
+                  "  for (const p of body.data.periods.slice(1)) {",
+                  "    pm.expect(p.series.reduce((t, x) => t + Number(x.amount), 0)).to.eql(Number(p.amount));",
                   "  }",
                   "});",
                   "pm.test('meta.serverTime', () => pm.expect(body.meta.serverTime).to.be.a('string'));"
@@ -6682,6 +7082,22 @@
                   "    pm.expect(p.previous.amount).to.match(/^\\d+$/);",
                   "    pm.expect(['up', 'down', 'same']).to.include(p.direction);",
                   "    pm.expect(p.changePercent === null || Number.isInteger(p.changePercent)).to.eql(true);",
+                  "  }",
+                  "});",
+                  "pm.test('series: today 7 ngày, week 7 ngày, month 28-31 ngày, tăng dần, tiền là chuỗi chữ số', () => {",
+                  "  const [today, week, month] = body.data.periods;",
+                  "  pm.expect(today.series).to.have.length(7);",
+                  "  pm.expect(week.series).to.have.length(7);",
+                  "  pm.expect(month.series.length).to.be.within(28, 31);",
+                  "  for (const p of body.data.periods) {",
+                  "    const dates = p.series.map((x) => x.date);",
+                  "    pm.expect(dates).to.eql([...dates].sort());",
+                  "    for (const x of p.series) pm.expect(x.amount).to.match(/^\\d+$/);",
+                  "  }",
+                  "});",
+                  "pm.test('tổng series tuần / tháng = amount', () => {",
+                  "  for (const p of body.data.periods.slice(1)) {",
+                  "    pm.expect(p.series.reduce((t, x) => t + Number(x.amount), 0)).to.eql(Number(p.amount));",
                   "  }",
                   "});",
                   "pm.test('meta.serverTime', () => pm.expect(body.meta.serverTime).to.be.a('string'));",

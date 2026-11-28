@@ -12,7 +12,7 @@ export function Forbidden({ role }: { role: Role }) {
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
       <ShieldX className="size-12 text-destructive" aria-hidden="true" />
-      <h1 className="text-xl font-semibold">Bạn không có quyền truy cập trang này</h1>
+      <h1 className="type-h1-sm">Bạn không có quyền truy cập trang này</h1>
       <p className="text-sm text-muted-foreground">
         Tài khoản của bạn không được phép xem khu vực này. Nếu cần quyền, hãy liên hệ quản lý sân.
       </p>

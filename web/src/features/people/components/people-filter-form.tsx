@@ -80,7 +80,7 @@ export function PeopleFilterForm({ value, onApply, onClear, label, venues }: Pro
       role="search"
       aria-label="Bộ lọc"
       onSubmit={handleSubmit(submit)}
-      className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+      className="flex flex-col gap-4 rounded-xl border bg-card p-4 lg:p-6"
     >
       <div
         className={cn(

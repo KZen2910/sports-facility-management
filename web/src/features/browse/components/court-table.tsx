@@ -98,14 +98,14 @@ export function CourtTable({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => onSelect(court.id)}
-                    className="flex h-11 w-full flex-col justify-center rounded-md px-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flex h-11 w-full flex-col justify-center rounded-md px-2 text-left hover:bg-muted focus-ring"
                   >
                     <span className="truncate text-sm leading-5 font-medium">{court.name}</span>
                     {/* Hàng đang chọn có nền muted: muted-foreground chỉ 4,34:1 → neutral-600 (BUG-05) */}
                     <span
                       className={cn(
                         "truncate text-xs leading-4",
-                        selected ? "text-neutral-600" : "text-muted-foreground",
+                        selected ? "text-muted-foreground" : "text-muted-foreground",
                       )}
                     >
                       {sportName(court.sportId)}

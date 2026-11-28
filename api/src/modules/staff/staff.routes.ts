@@ -3,6 +3,7 @@ import { Role } from "../../generated/prisma/enums";
 import { noStore } from "../../lib/http";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
+import { verifyCheckInCodeSchema } from "../check-in-codes/checkInCode.schema";
 import * as controller from "./staff.controller";
 import {
   staffCheckInLimiter as defaultCheckInLimiter,
@@ -36,6 +37,14 @@ export const createStaffRouter = ({
     checkInLimiter,
     validate(checkInParamSchema, "params"),
     controller.checkIn,
+  );
+
+  // Xác minh mã QR (ADR-0015): chung checkInLimiter với check-in để không dò chữ ký hàng loạt
+  router.post(
+    "/check-in-codes/verify",
+    checkInLimiter,
+    validate(verifyCheckInCodeSchema),
+    controller.verifyCheckInCode,
   );
 
   return router;

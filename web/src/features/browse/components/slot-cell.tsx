@@ -15,24 +15,25 @@ export const STATUS_STYLE: Record<CellStatus, StatusStyle> = {
     label: CELL_LABEL.AVAILABLE,
     icon: Check,
     className:
-      "border-[1.5px] border-emerald-700 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
-    iconClassName: "text-emerald-700",
+      "border-[1.5px] border-primary bg-accent text-turf-strong hover:bg-primary/15 focus-ring",
+    iconClassName: "text-primary",
   },
   BOOKED: {
     label: CELL_LABEL.BOOKED,
     icon: Lock,
-    className: "border border-neutral-700 bg-neutral-700 text-white",
+    className:
+      "border border-neutral-700 bg-neutral-700 text-white dark:border-neutral-500 dark:bg-neutral-600",
   },
   UNAVAILABLE: {
     label: CELL_LABEL.UNAVAILABLE,
     icon: Ban,
     className:
-      "border border-border bg-muted bg-[repeating-linear-gradient(135deg,var(--color-neutral-300)_0_1.5px,transparent_1.5px_7px)] text-neutral-600",
+      "border border-border bg-muted bg-[repeating-linear-gradient(135deg,var(--color-neutral-300)_0_1.5px,transparent_1.5px_7px)] text-muted-foreground dark:bg-[repeating-linear-gradient(135deg,var(--color-neutral-700)_0_1.5px,transparent_1.5px_7px)]",
   },
   PAST: {
     label: CELL_LABEL.PAST,
     icon: History,
-    className: "border border-border bg-white text-muted-foreground",
+    className: "border border-border bg-card text-muted-foreground",
   },
 };
 

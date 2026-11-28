@@ -63,7 +63,7 @@ describe("BookingCard", () => {
     const article = container.querySelector("li > article");
     expect(article).not.toBeNull();
     const text = article?.textContent ?? "";
-    expect(text).toContain("#123");
+    expect(text).toContain("#000123");
     expect(text).toContain("Sân 1 · Pickleball");
     expect(text).toContain("Thứ Bảy 14/11/2026");
     expect(text).toContain("18:00 – 19:00");
@@ -77,7 +77,7 @@ describe("BookingCard", () => {
   it("cancellable: nút Huỷ đơn có aria-label + hạn huỷ; bấm gọi onCancel", () => {
     const { onCancel } = renderCard();
     expect(screen.getByText("Huỷ được trước 18:00 Thứ Sáu 13/11/2026")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Huỷ đơn #123" }));
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ đơn #000123" }));
     expect(onCancel).toHaveBeenCalledWith(expect.objectContaining({ id: 123 }));
   });
 
@@ -95,7 +95,7 @@ describe("BookingCard", () => {
 
   it("đúng hạn (serverNow = cancelDeadline) vẫn hiện nút", () => {
     renderCard({}, { serverNow: Date.parse("2026-11-13T11:00:00.000Z") });
-    expect(screen.getByRole("button", { name: "Huỷ đơn #123" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Huỷ đơn #000123" })).toBeTruthy();
   });
 
   it("CONFIRMED đã qua (tab Đã qua): không nút, không ghi chú", () => {
@@ -294,7 +294,7 @@ describe("BookingCard – buổi của chuỗi định kỳ", () => {
     const { onCancelSeries } = renderCard({ recurring });
     expect(screen.getByText("Định kỳ")).toBeTruthy();
     expect(screen.getByText("Buổi 3/8 · Thứ Ba hằng tuần, 18:00 – 19:30")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Huỷ đơn #123" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Huỷ đơn #000123" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: SERIES_BUTTON }));
     expect(onCancelSeries).toHaveBeenCalledWith(12);
   });
@@ -302,7 +302,7 @@ describe("BookingCard – buổi của chuỗi định kỳ", () => {
   it("buổi không tự huỷ được: có Huỷ cả chuỗi, không có Huỷ đơn", () => {
     renderCard({ recurring, cancellable: false });
     expect(screen.getByRole("button", { name: SERIES_BUTTON })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Huỷ đơn #123" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Huỷ đơn #000123" })).toBeNull();
     expect(screen.getByText(OVERDUE_TEXT)).toBeTruthy();
   });
 
