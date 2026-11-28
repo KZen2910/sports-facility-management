@@ -1,7 +1,7 @@
 # ADR-0015: Mã QR check-in ký HMAC, không lưu DB
 
 - **Ngày:** 2026-11-28
-- **Trạng thái:** Đề xuất (chờ chủ dự án duyệt cùng `docs/features/ui-polish/design-wave6.md`)
+- **Trạng thái:** Chấp nhận (2026-11-28, duyệt cùng `docs/features/ui-polish/design-wave6.md`)
 
 ## Bối cảnh
 Đợt 6 của ui-polish thêm check-in bằng mã QR: khách đưa mã (trong email hoặc "Đơn của tôi"), nhân viên quét ở `/staff/scan`. Yêu cầu: mã không đoán được, không sửa được để trỏ sang đơn khác, hết hạn, chỉ check-in trong cửa sổ check-in, nhân viên chỉ thấy đơn thuộc cụm được gán (ADR-0011), không lộ dữ liệu khách.
