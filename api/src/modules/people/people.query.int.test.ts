@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, Role } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
+import { resetNotificationsForTest, setTransportForTest } from "../notifications/dispatcher";
 import { bookingBody, postBookingBody } from "../../../test/bookingFixtures";
 import { ensureTestDatabase } from "../../../test/db";
 import {
@@ -54,6 +55,9 @@ beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
   w = await peopleWorld();
+  // File này chỉ soi câu SQL của request. Tắt email: hàng đợi email chạy nền sau khi huỷ đơn và đọc
+  // `courts` để soạn thư; câu đó có lúc lọt vào khoảng ghi log (CI chậm) làm test chập chờn.
+  setTransportForTest(null);
 });
 
 beforeEach(() => {
@@ -63,6 +67,7 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
+  resetNotificationsForTest();
   try {
     await cleanupVenueData();
   } finally {
