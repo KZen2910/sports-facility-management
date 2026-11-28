@@ -224,7 +224,9 @@ describe("email TC-041 – escape mọi dữ liệu người dùng (BR-09)", () 
     const mails = await settled();
     expect(mails).toHaveLength(2);
     for (const mail of mails) {
-      expect(mail.html).not.toContain("<img");
+      // Chỉ cho phép ảnh QR do hệ thống đính kèm (src="cid:..."), không thẻ img nào từ dữ liệu người dùng
+      expect(mail.html).not.toMatch(/<img(?![^>]*src="cid:)/);
+      expect(mail.html).not.toContain("onerror");
       expect(mail.html).not.toContain("<i>x");
       expect(mail.html).not.toContain('<a href="javascript');
       expect(mail.html).toContain("Sao &amp; Mai&#39;s &lt;i&gt;x&lt;/i&gt;");

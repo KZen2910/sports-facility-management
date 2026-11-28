@@ -10,6 +10,14 @@ import { logInfo } from "./log";
 
 // Thư đã dựng xong. `to` CHỈ là chuỗi địa chỉ (không tên hiển thị), không cc / bcc / replyTo (BR-05,
 // BR-09); `subject` chỉ chữ cố định + số (BR-07).
+// Ảnh đính kèm inline (CID), vd. mã QR check-in (ADR-0015)
+export type MailAttachment = {
+  filename: string;
+  content: Buffer;
+  cid: string;
+  contentType: string;
+};
+
 export type OutgoingMail = {
   from: string;
   to: string;
@@ -17,6 +25,7 @@ export type OutgoingMail = {
   html: string;
   text: string;
   messageId: string;
+  attachments?: MailAttachment[];
 };
 
 export interface MailTransport {
@@ -111,6 +120,17 @@ export const createMailer = (env: MailerEnv, deps: MailerDeps = {}): MailTranspo
         html: mail.html,
         text: mail.text,
         messageId: mail.messageId,
+        ...(mail.attachments && mail.attachments.length > 0
+          ? {
+              attachments: mail.attachments.map((a) => ({
+                filename: a.filename,
+                content: a.content,
+                cid: a.cid,
+                contentType: a.contentType,
+                contentDisposition: "inline" as const,
+              })),
+            }
+          : {}),
       });
     },
   };

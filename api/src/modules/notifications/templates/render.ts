@@ -17,6 +17,7 @@ import {
 import type {
   BookingInfo,
   EmailData,
+  QrEntry,
   Recipient,
   SeriesInfo,
   SeriesPosition,
@@ -31,7 +32,7 @@ import type {
 //   layout (html``); ký tự điều khiển (CR / LF …) đổi thành khoảng trắng ở cả HTML lẫn text.
 // - Tiền lấy từ totalPrice đã lưu (Decimal), tổng chuỗi cộng bằng Prisma.Decimal.
 
-export type RenderContext = { webUrl: string };
+export type RenderContext = { webUrl: string; qr?: readonly QrEntry[] };
 
 // Bảng liệt kê tối đa 50 dòng; dư thì thêm dòng "và m đơn khác" (BR-07)
 export const TABLE_LIMIT = 50;
@@ -79,6 +80,17 @@ const seriesRows = (s: SeriesInfo): Block => ({
     ["Lịch", formatRecurrence(s.dayOfWeek, s.startTime, s.endTime)],
   ],
 });
+
+const QR_TITLE = "Mã QR check-in – đưa cho nhân viên khi tới sân";
+
+// Khối QR (bỏ khi không có ảnh nào, vd. lỗi tạo ảnh – thư vẫn gửi)
+const qrBlock = (ctx: RenderContext, labelOf: (bookingId: number) => string | null): Block[] => {
+  const items = (ctx.qr ?? []).flatMap((e) => {
+    const label = labelOf(e.bookingId);
+    return label === null ? [] : [{ cid: e.cid, label, code: e.code }];
+  });
+  return items.length > 0 ? [{ type: "qr", title: QR_TITLE, items }] : [];
+};
 
 const byStart = <T extends { startAt: Date; id: number }>(items: readonly T[]): T[] =>
   [...items].sort((a, b) => a.startAt.getTime() - b.startAt.getTime() || a.id - b.id);
@@ -154,6 +166,7 @@ export const renderBookingConfirmed = (
       [
         { type: "p", text: "Đơn đặt sân của bạn đã được xác nhận." },
         bookingRows(booking),
+        ...qrBlock(ctx, (id) => (id === booking.id ? `Đơn #${booking.id}` : null)),
         { type: "p", text: "Thanh toán tại sân" },
         { type: "p", text: cancelNote },
         ...linksBlock([myBookingsLink(ctx)]),
@@ -181,6 +194,10 @@ export const renderSeriesConfirmed = (
         { type: "p", text: `Lịch định kỳ ${sessions.length} buổi của bạn đã được xác nhận.` },
         seriesRows(data.series),
         sessionTable(sessions),
+        ...qrBlock(ctx, (id) => {
+          const s = sessions.find((x) => x.id === id);
+          return s ? `Buổi ${s.k}/${s.n} – ${formatSlot(s.startAt, s.endAt)} – #${s.id}` : null;
+        }),
         { type: "info", rows: [["Tổng tiền", formatVnd(total)]] },
         { type: "p", text: "Thanh toán tại sân, theo từng buổi" },
         ...linksBlock([myBookingsLink(ctx)]),

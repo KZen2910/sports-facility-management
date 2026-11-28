@@ -21,8 +21,11 @@ import {
   vn,
 } from "../../../test/emailFixtures";
 import { postRecurring, seriesBody } from "../../../test/recurringFixtures";
+import { cancelMine } from "../../../test/meFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
+import QRCode from "qrcode";
 import { env } from "../../config/env";
+import { verifyCheckInCode } from "../check-in-codes/checkInCode";
 
 // email TC-001..TC-004, TC-021, TC-023 (tích hợp): sự kiện 1, 2 và các trường hợp không gửi.
 
@@ -66,6 +69,7 @@ describe("email TC-001 – đặt một lần → đúng 1 thư (design 8.1)", (
     if (!mail) throw new Error("không có thư");
     expect(mail.to).toBe(w.KA.user.email);
     expect(Object.keys(mail).sort()).toEqual([
+      "attachments",
       "from",
       "html",
       "messageId",
@@ -235,6 +239,85 @@ describe("email TC-003 – đặt chuỗi 8 buổi → 1 thư tổng hợp (desi
     expect(text).toContain(`Tổng tiền: 2.160.000${NBSP}₫`);
     expect(text).toContain("Thanh toán tại sân, theo từng buổi");
     expect(hrefsOf(mail?.html ?? "")).toEqual([MY_BOOKINGS]);
+  });
+});
+
+// ADR-0015: ảnh QR check-in đính kèm inline (CID) kèm mã chữ trong email xác nhận
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const cidsOf = (html: string): string[] =>
+  [...html.matchAll(/<img[^>]*src="cid:([^"]+)"/g)].map((m) => m[1] ?? "");
+
+describe("QR check-in trong email xác nhận (ADR-0015)", () => {
+  it("đặt một lần: 1 ảnh PNG inline, cid khớp thẻ img, mã chữ đúng đơn và ký hợp lệ", async () => {
+    const res = await postBookingBody(w.KB.cookie, slotBody(w.A2.id, "2026-12-05", "18:00"));
+    expect(res.status).toBe(201);
+    const id = res.body.data.id as number;
+    const [mail] = await settled();
+    const attachments = mail?.attachments ?? [];
+    expect(attachments).toHaveLength(1);
+    const att = attachments[0];
+    expect(att?.contentType).toBe("image/png");
+    expect(att?.content.subarray(0, 8).equals(PNG_SIGNATURE)).toBe(true);
+    expect(cidsOf(mail?.html ?? "")).toEqual([att?.cid]);
+    const code = /SFC1\.[0-9A-Za-z._-]+/.exec(mail?.text ?? "")?.[0] ?? "";
+    expect(mail?.html).toContain(code);
+    const verified = verifyCheckInCode(code, env.CHECKIN_QR_SECRET, N0);
+    expect(verified).toMatchObject({ ok: true, bookingId: id });
+    // Mã không bị ghi vào log
+    expect(logs.info.mock.calls.flat().join(" ")).not.toContain("SFC1.");
+  });
+
+  it("đặt chuỗi 8 buổi: mỗi buổi một ảnh + một mã, đúng id từng buổi, cid không trùng", async () => {
+    const res = await postRecurring(w.KB.cookie, seriesBody(w.A2.id, "2026-12-01", "20:00", 90, 8));
+    expect(res.status).toBe(201);
+    const ids = (
+      await prisma.booking.findMany({
+        where: { recurringId: res.body.data.id },
+        orderBy: { startAt: "asc" },
+        select: { id: true },
+      })
+    ).map((b) => b.id);
+    const [mail] = await settled();
+    const attachments = mail?.attachments ?? [];
+    expect(attachments).toHaveLength(8);
+    expect(new Set(attachments.map((a) => a.cid)).size).toBe(8);
+    expect(cidsOf(mail?.html ?? "")).toEqual(attachments.map((a) => a.cid));
+    const codes = [...(mail?.text ?? "").matchAll(/^Mã: (SFC1\.\S+)$/gm)].map((m) => m[1] ?? "");
+    expect(codes).toHaveLength(8);
+    codes.forEach((code, i) => {
+      expect(verifyCheckInCode(code, env.CHECKIN_QR_SECRET, N0)).toMatchObject({
+        ok: true,
+        bookingId: ids[i],
+      });
+    });
+  });
+
+  it("lỗi tạo ảnh QR → thư vẫn gửi, không đính kèm, không có thẻ img, log chỉ có tên lỗi", async () => {
+    vi.spyOn(QRCode, "toBuffer").mockRejectedValue(new Error("boom SFC1.secret"));
+    const res = await postBookingBody(w.KB.cookie, slotBody(w.A2.id, "2026-12-06", "18:00"));
+    expect(res.status).toBe(201);
+    const mails = await settled();
+    expect(mails).toHaveLength(1);
+    expect(mails[0]?.attachments).toBeUndefined();
+    expect(mails[0]?.html).not.toContain("<img");
+    expect(mails[0]?.text).not.toContain("SFC1.");
+    const logged = [...logs.warn.mock.calls, ...logs.info.mock.calls].flat().join(" ");
+    expect(logged).toContain("[email] qr result=failed error=Error");
+    expect(logged).not.toContain("boom");
+    expect(logged).toContain("result=sent");
+  });
+
+  it("thư báo huỷ không có QR", async () => {
+    const d = await mkB({
+      userId: w.KA.user.id,
+      courtId: w.A1.id,
+      startAt: vn("2026-11-30", "09:00"),
+      minutes: 60,
+    });
+    expect((await cancelMine(w.KA.cookie, d.id)).status).toBe(200);
+    const [mail] = await settled();
+    expect(mail?.attachments).toBeUndefined();
+    expect(mail?.html).not.toContain("cid:");
   });
 });
 

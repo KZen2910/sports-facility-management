@@ -20,6 +20,7 @@ const envOf = (source: Record<string, string>) => {
     JWT_SECRET: "x".repeat(40) + "-mailer-test-secret",
     TRUST_PROXY: "1",
     INTERNAL_API_KEY: "k".repeat(40) + "-mailer-test-key",
+    CHECKIN_QR_SECRET: "q".repeat(40) + "-mailer-test-qr",
     ...source,
   });
   if (!r.ok) throw new Error(r.errors.join("; "));
