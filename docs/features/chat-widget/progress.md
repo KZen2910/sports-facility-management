@@ -12,7 +12,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | --- | --- | --- | --- |
 | 1 | BA – yêu cầu (bản gọn) | Xong | 7 user story, 33 tiêu chí, BR-01..15, câu hỏi Q1–Q5 |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-11-29, theo đề xuất; design.md + ADR-0016; không API / DB mới; 14 task FE; câu hỏi QT-1..3 |
-| 3 | Figma – chỉ màn hình chính | DỪNG | 2026-11-29 lần 2: đã chọn (b) vẽ trong Section `chat-widget` ở Page `booking`; dừng tiếp vì gói Starter chỉ cho 1 mode / bộ biến (không tạo được bộ biến Sáng/Tối). Chờ chủ dự án chọn cách xử lý |
+| 3 | Figma – chỉ màn hình chính | DỪNG | 2026-11-29 lần 3: chủ dự án chọn (b2); đã vẽ concept Rái Cá + bảng biểu cảm + bộ biến 1 mode; dừng vì hết lượt gọi MCP Figma (gói Starter). Chưa vẽ nút nổi / khung chat / trạng thái |
 | 4 | QA – viết test case | Chưa làm | |
 | 5 | Backend | Chưa làm | |
 | 6 | Frontend | Chưa làm | |
@@ -25,13 +25,32 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 
 | Tài liệu | Dịch vụ | Trạng thái | Link | Ghi chú |
 | --- | --- | --- | --- | --- |
-| Giao diện | Figma | DỪNG – bị giới hạn gói (lần 2) | https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP | Chưa vẽ frame nào; file Figma không thay đổi; xem mục Lần dừng gần nhất |
+| Giao diện | Figma | DỪNG – hết lượt gọi MCP (lần 3) | https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=93-5776 | Đã có Section `chat-widget` (Page `booking`), bộ biến `sfc-web-theme (light + dark, 1 mode)`, concept + bảng biểu cảm; còn phần widget |
 | requirements.md | Google Docs | KHÔNG DÙNG | | |
 | design.md | Google Docs | KHÔNG DÙNG | | |
 
 ## Lần dừng gần nhất
 
-- **Thời gian:** 2026-11-29 (lần 2)
+- **Thời gian:** 2026-11-29 (lần 3)
+- **Dịch vụ:** Figma
+- **Loại lỗi:** Hết lượt / bị giới hạn (giới hạn số lần gọi MCP của gói Starter)
+- **Thông báo lỗi nguyên văn:** `You've reached the Figma MCP tool call limit on the Starter plan. Upgrade your plan for more tool calls: https://www.figma.com/files/team/<team-id>/all-projects?upgrade=mcp_rate_limit_paywall Use the whoami tool for more plan details. Learn more: https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/`
+- **Bước bị lỗi:** lần gọi tạo frame `chat/thanh-phan` (các component nút nổi, menu, nút liên kết, tin nhắn, sáng / tối) trong Section. Lệnh bị chặn trước khi chạy, nhiều khả năng không tạo gì; lần sau mở Section kiểm tra, nếu có frame `chat/thanh-phan` dở thì xoá rồi tạo lại.
+- **Đã xong (tài khoản mới có quyền sửa file):**
+  - Bộ biến `sfc-web-theme (light + dark, 1 mode)`: 57 biến (23 `light/*`, 23 `dark/*`, 11 `mascot/*`); `sfm-tokens` không đổi
+  - Section `chat-widget` (node 93:5776) trong Page `booking`, x 0, y 4600; frame cũ không đổi
+  - `rai-ca/concept` (95:6058): 3 phương án A / B / C, đề xuất A
+  - Component set `Rái Cá / 2.5D` (95:6844): 8 biến thể (7 trạng thái, `talking` có 2 khung miệng); `Rái Cá / huy hiệu 48` (95:6845)
+  - `rai-ca/bieu-cam` (95:6891): bảng biểu cảm kèm tham số
+  - Không dùng công cụ tạo ảnh AI (không tốn credit)
+- **Còn lại:** component widget (`chat/thanh-phan`: nút nổi mặc định / focus, menu, nút liên kết, tin Rái Cá, tin người dùng, sáng / tối); `nut-noi/desktop`, `nut-noi/mobile-bottomnav`, `nut-noi/mobile-dat-san`; `khung-chat/desktop-sang`, `khung-chat/desktop-toi` (380×600); `khung-chat/mobile`, `khung-chat/mobile-ban-phim`; trạng thái trong khung: đang tải, lỗi tải, đang nghĩ, đang trả lời, chưa hiểu, có nút liên kết, tối đa 200 ký tự (kèm menu Nhân viên), Gặp nhân viên. Sau đó nới kích thước Section cho vừa nội dung.
+- **Không làm (theo docs/tool-errors.md):** không thử lại, không đổi tài khoản khác để lách, không tạo file Figma khác.
+- **Chủ dự án cần chọn:** (1) chờ hồi lượt gọi MCP rồi chạy tiếp; (2) nâng gói Figma; (3) bỏ qua phần còn lại, frontend dựng widget theo `ui-design.md` mục "Ghi chú cho frontend" + `design.md` 4.5–4.7. Ngoài ra cần chọn phương án Rái Cá (đề xuất A).
+
+## Lịch sử lần dừng
+
+### Lần 2 – 2026-11-29
+
 - **Dịch vụ:** Figma
 - **Loại lỗi:** Hết lượt / bị giới hạn (giới hạn của gói Starter)
 - **Bối cảnh:** chủ dự án đã chọn phương án (b) cho lần dừng 1: không tạo Page mới, vẽ trong Section `chat-widget` đặt trong Page `booking` (vùng trống phía dưới, từ y ≈ 4600, không đụng frame cũ). Đã mở phiên Figma, đọc Page `booking` (8 node cũ, chiếm vùng x 0–4275, y 0–3913).
@@ -40,8 +59,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 - **Không làm (theo docs/tool-errors.md, không lách giới hạn):** không tách thành 2 bộ biến riêng cho sáng / tối, không vẽ tiếp bằng màu cứng.
 - **Còn lại (toàn bộ):** bộ biến Sáng / Tối; Section `chat-widget` trong Page `booking`; 2–3 concept Rái Cá + chọn đề xuất; bảng 7 biểu cảm 2.5D; nút nổi (desktop, 375 có BottomNav, 375 trên thanh xác nhận `/booking/new`); khung 380×600 sáng + tối; 375 toàn màn hình (thường + bàn phím); trạng thái trong khung (đang tải, lỗi tải, đang nghĩ, đang trả lời, chưa hiểu, có nút liên kết, tối đa 200 ký tự).
 - **Chủ dự án cần chọn:** (a) nâng gói Figma Professional (mở cả Page và mode); (b2) bỏ yêu cầu bộ biến 2 mode: vẽ khung tối bằng bộ biến 1 mode chứa cả token sáng và tối (vd `light/primary`, `dark/primary`) – cách này là thay đổi phạm vi nên cần chủ dự án đồng ý rõ, không tự làm; (c) file Figma mới riêng cho chức năng này; (d) bỏ qua Figma, frontend dựng theo `design.md` mục 4.5–4.7 và `globals.css`.
+- **Cách xử lý:** chủ dự án chọn (b2) ngày 2026-11-29: một bộ biến mới 1 mode chứa `light/*`, `dark/*`, `mascot/*`; bản tối vẽ bằng `dark/*`.
 
-## Lịch sử lần dừng
 
 ### Lần 1 – 2026-11-29
 
