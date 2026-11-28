@@ -459,6 +459,93 @@ describe("lịch sử (TC-096, 102, 107, Q6)", () => {
   });
 });
 
+describe("linh vật theo câu trả lời (TC-116)", () => {
+  const mascot = () => document.querySelector("svg[data-state]")?.getAttribute("data-state");
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  });
+
+  it("câu có nút liên kết: thinking, talking, point, rồi happy, rồi idle", async () => {
+    await openChat();
+    await tick(1600 + 100);
+    expect(mascot()).toBe("idle");
+    ask("Chính sách huỷ đơn");
+    await tick(100);
+    expect(mascot()).toBe("thinking");
+    await tick(400);
+    expect(mascot()).toBe("talking");
+    await tick((cancelAnswer.length / 40) * 1000 + 200);
+    expect(mascot()).toBe("point");
+    await tick(1200);
+    expect(mascot()).toBe("happy");
+    await tick(1500 + 100);
+    expect(mascot()).toBe("idle");
+  });
+
+  it("câu chưa hiểu: sorry, rồi về idle sau 2 giây", async () => {
+    await openChat();
+    send("thời tiết mai thế nào");
+    await tick(450 + (FALLBACK_TEXT.length / 40) * 1000 + 200);
+    expect(mascot()).toBe("sorry");
+    await tick(2000 + 100);
+    expect(mascot()).toBe("idle");
+  });
+
+  it("Gặp nhân viên (sắp có): sorry", async () => {
+    await openChat();
+    ask("Gặp nhân viên");
+    const soon =
+      "Tính năng chat trực tiếp với nhân viên sắp có. Trong lúc chờ, bạn xem mục Liên hệ nhé.";
+    await tick(450 + (soon.length / 40) * 1000 + 200);
+    expect(mascot()).toBe("sorry");
+  });
+});
+
+describe("thông báo cho trình đọc màn hình (TC-168)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  });
+
+  it("hai câu liên tiếp: mỗi tin đọc đúng một lần, không đọc lại tin cũ", async () => {
+    await openChat();
+    const live = document.querySelector("[aria-live='polite']") as HTMLElement;
+    const seen: string[] = [];
+    new MutationObserver(() => {
+      const text = live.textContent ?? "";
+      if (text && seen[seen.length - 1] !== text) seen.push(text);
+    }).observe(live, { childList: true, subtree: true, characterData: true });
+    await tick(0);
+    seen.length = 0;
+    ask("Liên hệ");
+    await tick(450 + 8000);
+    ask("Chính sách huỷ đơn");
+    await tick(450 + 15000);
+    const contact = seen.filter((t) => t.includes("Địa chỉ và giờ mở cửa"));
+    const cancel = seen.filter((t) => t.includes("ít nhất 24 giờ"));
+    expect(contact).toHaveLength(1);
+    expect(cancel).toHaveLength(1);
+    expect(seen).toHaveLength(2);
+    expect(cancel[0]).not.toContain("Địa chỉ và giờ mở cửa");
+  });
+
+  it("reduced-motion: câu trả lời được đọc đúng một lần", async () => {
+    media.set(REDUCED, true);
+    await openChat();
+    const live = document.querySelector("[aria-live='polite']") as HTMLElement;
+    let added = 0;
+    new MutationObserver((records) => {
+      for (const r of records) added += r.addedNodes.length;
+    }).observe(live, { childList: true, subtree: true });
+    await tick(0);
+    added = 0;
+    ask("Liên hệ");
+    await tick(450 + 3000);
+    expect(added).toBe(1);
+    expect(live.textContent).toContain("Địa chỉ và giờ mở cửa");
+  });
+});
+
 describe("đóng giữa chừng (TC-128)", () => {
   it("huỷ hẹn giờ, không cảnh báo React; mở lại thì trả lời bù", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
