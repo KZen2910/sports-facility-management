@@ -314,4 +314,4 @@ Ghi kết quả vào bảng "Nhật ký deploy" cuối file.
 
 | Ngày | Commit | Web | API | Ghi chú (seed lần đầu, kiểm mục 10, điểm PageSpeed) |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-11-28 | `723b9e8` | https://sports-facility-management-nine.vercel.app | https://api-production-a904f78a.up.railway.app | Seed lần đầu qua `railway ssh`; `seed-cron` chạy thử bằng `railway cron run` → "Đã seed dữ liệu mẫu."; Railway build bằng `api/Dockerfile`, lệnh đặt trong Settings (PR #54). Đã kiểm: health qua web, robots, sitemap (4 cụm sân, đúng tên miền), canonical, chuyển hướng `/login?next=` đúng tên miền, CORS, đăng nhập admin / staff / customer (cookie `HttpOnly; Secure; SameSite=Lax`), `khach3` → 401, `khach-ngung` → 403. Lighthouse Mobile 99 / 99, Desktop 100 / 100 (`docs/lighthouse.md`). Còn chủ dự án tự kiểm trên trình duyệt: luồng đặt / huỷ, QR bằng 2 điện thoại, giới hạn đăng nhập (mục 10) |

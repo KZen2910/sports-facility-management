@@ -22,7 +22,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 11 | Bảng Kanban công việc | Chức năng | `tasks` | 10 | Kanban | Xong (PR #42) |
 | 12 | Email xác nhận đặt sân | Chức năng | `email` | 5 | Không | Xong (PR #43) |
 | 13 | Trang tổng quan admin | Chức năng | `admin-dashboard` | 5 | Tổng quan admin | Xong (PR #44) |
-| 14 | Hoàn thiện và deploy | Hoàn thiện | `release` | 0–13 | Không | Đang làm (PR mở, chờ deploy) |
+| 14 | Hoàn thiện và deploy | Hoàn thiện | `release` | 0–13 | Không | Đang làm (đã deploy; còn chuyển repo Public + CodeQL) |
 
 **Trạng thái:** `Chưa làm` · `Đang làm` · `Chờ giao diện` (xong backend, chờ bước 0 để làm giao diện) · `Xong (PR #n)`.
 
@@ -104,11 +104,11 @@ Mục **Mô tả** là nội dung `/buoc` giao cho quy trình. Sửa mô tả �
 ### Bước 14 – Hoàn thiện và deploy
 - **Loại:** Hoàn thiện (làm trực tiếp theo checklist, branch `chore/release`; dừng hỏi chủ dự án ở các mục cần tài khoản)
 - **Checklist:**
-    - [ ] Tài liệu API (Swagger / OpenAPI) từ schema Zod
-    - [ ] Sentry cho `web/` và `api/`; log bằng pino
-    - [ ] Trang Chính sách bảo mật, Điều khoản sử dụng, Chính sách huỷ đơn
-    - [ ] Lighthouse trang chủ và chi tiết cụm sân ≥ 90 ở cả 4 hạng mục
-    - [ ] Deploy: web lên Vercel, API + MySQL lên Railway hoặc Render; seed dữ liệu demo (cần tài khoản của chủ dự án); làm đủ checklist deploy ở `docs/features/auth/design.md` 2.12 (gồm chạy lại seed tài khoản demo theo lịch, ví dụ mỗi giờ – recurring-booking TB-1)
-    - [ ] README: ảnh chụp màn hình, link demo, tài khoản thử, một hình ERD, điểm Lighthouse
+    - [x] Tài liệu API (Swagger / OpenAPI) từ schema Zod
+    - [x] Sentry cho `web/` và `api/`; log bằng pino (bản demo chưa đặt `SENTRY_DSN`, Sentry đang tắt)
+    - [x] Trang Chính sách bảo mật, Điều khoản sử dụng, Chính sách huỷ đơn
+    - [x] Lighthouse trang chủ và chi tiết cụm sân ≥ 90 ở cả 4 hạng mục
+    - [x] Deploy: web lên Vercel, API + MySQL lên Railway hoặc Render; seed dữ liệu demo (cần tài khoản của chủ dự án); làm đủ checklist deploy ở `docs/features/auth/design.md` 2.12 (gồm chạy lại seed tài khoản demo theo lịch, ví dụ mỗi giờ – recurring-booking TB-1)
+    - [x] README: ảnh chụp màn hình, link demo, tài khoản thử, một hình ERD, điểm Lighthouse
     - [ ] Chuyển repo sang Public, bật CodeQL
 - **Xong khi:** đạt toàn bộ mục "Bản 1 được coi là xong khi" trong `docs/plan.md`.
