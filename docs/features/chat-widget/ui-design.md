@@ -1,8 +1,9 @@
 # Thiết kế giao diện: Widget chat và linh vật Rái Cá
 
 - **Slug:** `chat-widget`
-- **Trạng thái:** Nháp – **DỪNG ở bước Figma (2026-11-29)**, chưa vẽ frame nào
-- **Figma Page:** CHƯA CÓ. Không tạo được Page `chat-widget`: file Figma đang ở gói Starter, chỉ cho 3 Page và đã dùng hết (`tasks`, `venue-browse`, `booking`). Chi tiết lỗi trong [progress.md](progress.md), mục "Lần dừng gần nhất".
+- **Trạng thái:** Nháp – **DỪNG ở bước Figma lần 2 (2026-11-29)**, chưa vẽ frame nào
+- **Vị trí trong Figma (quyết định của chủ dự án, 2026-11-29, phương án b):** không tạo Page mới (gói Starter chỉ cho 3 Page). Thiết kế đặt trong **Section `chat-widget`** nằm trong Page `booking` có sẵn, ở vùng trống phía dưới các frame đặt sân (dự kiến từ y ≈ 4600), không sửa, không di chuyển frame cũ. Đây là ngoại lệ của quy ước "mỗi chức năng một Page" trong `docs/links.md`.
+- **Section Figma:** CHƯA TẠO. Lần 2 dừng ngay ở việc đầu tiên: tạo bộ biến màu Sáng / Tối bị chặn bởi gói Starter (`Error: in addMode: Limited to 1 modes only`). File Figma không thay đổi. Chi tiết trong [progress.md](progress.md), mục "Lần dừng gần nhất".
 - **Thiết kế kỹ thuật:** [design.md](design.md) (mục 4.1, 4.5, 4.7, 9)
 
 ## Màn hình
@@ -26,5 +27,5 @@ Theo `requirements.md` mục 3 và máy trạng thái linh vật trong `design.m
 Sẽ bổ sung khi vẽ xong frame.
 
 ## Ghi chú cho frontend
-- Token màu dùng đúng `web/src/app/globals.css` (sáng / tối). Lưu ý: biến màu đang có trong file Figma (`sfm-tokens`) là bảng màu xám cũ, chưa khớp bảng màu xanh `turf` hiện tại của web; khi vẽ sẽ dùng token của web.
+- Token màu dùng đúng `web/src/app/globals.css` (sáng / tối). Lưu ý: biến màu đang có trong file Figma (`sfm-tokens`) là bảng màu xám cũ, chưa khớp bảng màu xanh `turf` hiện tại của web. Dự kiến tạo bộ biến mới `sfc-theme (web globals.css)` hai mode Sáng / Tối (giữ nguyên `sfm-tokens`), kèm nhóm `mascot/*` (lông, bụng, mũi, bóng trắng / đen, mồ hôi); chưa tạo được vì gói Starter chỉ cho 1 mode mỗi bộ biến.
 - Font: Be Vietnam Pro (text style `h2`, `h3`, `body`, `body-sm`, `label`, `caption` có sẵn trong file Figma).

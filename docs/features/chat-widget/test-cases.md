@@ -288,16 +288,18 @@ Theo nhóm nghiệp vụ: xem các mục A–L ở trên (A hiển thị 15, B m
 
 Tiêu chí mơ hồ, mâu thuẫn hoặc không kiểm tra được. QA đã chọn cách hiểu ghi trong ngoặc để viết test, cần xác nhận.
 
-- [ ] **Câu hỏi 1 – Đóng khung khi bot đang nghĩ / gõ chữ:** bot dừng ngay hay chạy tiếp nền? Tin người dùng đã lưu mà chưa có trả lời thì khi mở lại hiển thị gì (mất, hay bot trả lời bù)? (QA đang mong đợi: hẹn giờ huỷ sạch, không lỗi; hành vi lịch sử chưa có test cụ thể, TC-128.)
-- [ ] **Câu hỏi 2 – Thứ tự Tab:** AC-05.1 ghi "menu → ô nhập → Gửi → nút đóng", còn design 4.7 ghi "Bắt đầu lại → Đóng → tin → menu → ô nhập → Gửi" (theo thứ tự hiển thị, đóng ở đầu khung). Test theo design (TC-166); xin xác nhận sửa lại AC-05.1.
-- [ ] **Câu hỏi 3 – Dán quá 200 ký tự và ký tự đặc biệt:** `maxLength` cắt cứng còn 200 (đếm UTF-16 nên một emoji tính 2). Chấp nhận cắt, hay cần từ chối cả đoạn dán và báo lỗi? (TC-079, TC-080.)
-- [ ] **Câu hỏi 4 – Khách chat rồi đăng nhập:** design đổi `owner` nên lịch sử chat của khách chưa đăng nhập bị xoá sau khi đăng nhập (kể cả luồng AC-02.4: bấm "Mở Đơn của tôi" → đăng nhập → quay lại, khung đóng và lịch sử mất). BR-09 chỉ nói xoá khi đăng xuất. Chấp nhận mất lịch sử này không? (TC-098.)
-- [ ] **Câu hỏi 5 – Quay lại sau trang ẩn widget:** nhân viên đang mở khung ở `/staff/tasks`, bấm link tới `/staff/scan` (widget biến mất), rồi quay lại. Khung nên mở hay đóng, hội thoại còn không? Requirements chưa quy định (TC-035).
-- [ ] **Câu hỏi 6 – Điện thoại xoay ngang:** màn 667×375 (≥ 640px) dùng chế độ máy tính với chiều cao còn 279px. Chấp nhận, hay đổi ngưỡng toàn màn hình theo cả chiều cao? (TC-029.)
-- [ ] **Câu hỏi 7 – FPS guard khi tab ẩn:** đang đo 2 giây đầu mà người dùng chuyển tab (`frameloop="never"`) thì không được báo `slow` nhầm. Design chưa nói; QA đề xuất hoãn đo khi tab ẩn. Xin Tech Lead / BA xác nhận (chưa có TC riêng; sẽ thêm khi chốt).
-- [ ] **Câu hỏi 8 – Requirements còn ghi ngưỡng cũ:** BR-13 và AC-04.3 vẫn ghi `hardwareConcurrency ≤ 2`, trong khi QT-3 đã chốt `≤ 4` + `saveData`. Test viết theo QT-3 (TC-133); đề nghị BA cập nhật requirements.md cho khớp.
-- [ ] **Câu hỏi 9 – Tiêu chí "mượt, không giật, không nháy" (AC-04.2, AC-04.4):** chưa có số đo. QA đề xuất kiểm tay: khi đổi trạng thái / đổi 2.5D → 3D không có khung hình trống, CLS khung = 0, FPS ≥ 30 sau chuyển (TC-124, TC-151). Xin xác nhận ngưỡng.
-- [ ] **Câu hỏi 10 – Tên người dùng rỗng:** AC-02.1 chỉ ghi "Chào <tên>, …". QA mong đợi tên rỗng / chỉ khoảng trắng → dùng "Chào bạn, …" (TC-038). Xin xác nhận.
+> Chủ dự án trả lời 2026-11-29: đồng ý cách hiểu QA; requirements.md đã cập nhật.
+
+- [x] **Câu hỏi 1 – Đóng khung khi bot đang nghĩ / gõ chữ:** bot dừng ngay hay chạy tiếp nền? Tin người dùng đã lưu mà chưa có trả lời thì khi mở lại hiển thị gì (mất, hay bot trả lời bù)? (QA đang mong đợi: hẹn giờ huỷ sạch, không lỗi; hành vi lịch sử chưa có test cụ thể, TC-128.) → Đã trả lời phần dừng ngay; phần lịch sử: mở lại thì bot trả lời bù (Q6 requirements.md, chốt 2026-11-29).
+- [x] **Câu hỏi 2 – Thứ tự Tab:** AC-05.1 ghi "menu → ô nhập → Gửi → nút đóng", còn design 4.7 ghi "Bắt đầu lại → Đóng → tin → menu → ô nhập → Gửi" (theo thứ tự hiển thị, đóng ở đầu khung). Test theo design (TC-166); xin xác nhận sửa lại AC-05.1.
+- [x] **Câu hỏi 3 – Dán quá 200 ký tự và ký tự đặc biệt:** `maxLength` cắt cứng còn 200 (đếm UTF-16 nên một emoji tính 2). Chấp nhận cắt, hay cần từ chối cả đoạn dán và báo lỗi? (TC-079, TC-080.)
+- [x] **Câu hỏi 4 – Khách chat rồi đăng nhập:** design đổi `owner` nên lịch sử chat của khách chưa đăng nhập bị xoá sau khi đăng nhập (kể cả luồng AC-02.4: bấm "Mở Đơn của tôi" → đăng nhập → quay lại, khung đóng và lịch sử mất). BR-09 chỉ nói xoá khi đăng xuất. Chấp nhận mất lịch sử này không? (TC-098.)
+- [x] **Câu hỏi 5 – Quay lại sau trang ẩn widget:** nhân viên đang mở khung ở `/staff/tasks`, bấm link tới `/staff/scan` (widget biến mất), rồi quay lại. Khung nên mở hay đóng, hội thoại còn không? Requirements chưa quy định (TC-035). → Đã trả lời 2026-11-29: khung đóng, hội thoại giữ (Q7 requirements.md).
+- [x] **Câu hỏi 6 – Điện thoại xoay ngang:** màn 667×375 (≥ 640px) dùng chế độ máy tính với chiều cao còn 279px. Chấp nhận, hay đổi ngưỡng toàn màn hình theo cả chiều cao? (TC-029.)
+- [x] **Câu hỏi 7 – FPS guard khi tab ẩn:** đang đo 2 giây đầu mà người dùng chuyển tab (`frameloop="never"`) thì không được báo `slow` nhầm. Design chưa nói; QA đề xuất hoãn đo khi tab ẩn. Xin Tech Lead / BA xác nhận (chưa có TC riêng; sẽ thêm khi chốt).
+- [x] **Câu hỏi 8 – Requirements còn ghi ngưỡng cũ:** BR-13 và AC-04.3 vẫn ghi `hardwareConcurrency ≤ 2`, trong khi QT-3 đã chốt `≤ 4` + `saveData`. Test viết theo QT-3 (TC-133); đề nghị BA cập nhật requirements.md cho khớp.
+- [x] **Câu hỏi 9 – Tiêu chí "mượt, không giật, không nháy" (AC-04.2, AC-04.4):** chưa có số đo. QA đề xuất kiểm tay: khi đổi trạng thái / đổi 2.5D → 3D không có khung hình trống, CLS khung = 0, FPS ≥ 30 sau chuyển (TC-124, TC-151). Xin xác nhận ngưỡng.
+- [x] **Câu hỏi 10 – Tên người dùng rỗng:** AC-02.1 chỉ ghi "Chào <tên>, …". QA mong đợi tên rỗng / chỉ khoảng trắng → dùng "Chào bạn, …" (TC-038). Xin xác nhận.
 
 ## Bug
 
