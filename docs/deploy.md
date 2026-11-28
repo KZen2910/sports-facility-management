@@ -57,12 +57,14 @@ Hệ quả:
 ## 3. Chuẩn bị (máy của bạn)
 
 1. Gộp Pull Request bước 14 vào `main`; CI xanh.
-2. Sinh 2 secret mới (không dùng lại giá trị dev). Chạy từng lệnh, chép kết quả vào trình quản lý mật khẩu, **không dán vào chat / commit**:
+2. Sinh 3 secret mới (không dùng lại giá trị dev, mỗi secret một giá trị khác nhau). Chạy từng lệnh, chép kết quả vào trình quản lý mật khẩu, **không dán vào chat / commit**:
 
    ```bash
    # JWT_SECRET (API)
    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
    # INTERNAL_API_KEY (dùng CHUNG cho API và web)
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   # CHECKIN_QR_SECRET (API, ký mã QR check-in – ADR-0015; KHÁC JWT_SECRET)
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
 3. Chọn tên project Vercel trước (ví dụ `datsan-demo`) để biết trước tên miền `https://datsan-demo.vercel.app`; nếu tên đã có người dùng, Vercel thêm hậu tố – khi đó sửa lại `SITE_URL` và `ALLOWED_ORIGINS` theo tên miền thật (mục 9 bước 5).
@@ -93,6 +95,7 @@ Hệ quả:
 | `DATABASE_URL` | `${{MySQL.MYSQL_URL}}` | Có | Tham chiếu biến của service MySQL (tên service phải đúng `MySQL`; khác thì sửa) |
 | `JWT_SECRET` | *(chuỗi 96 ký tự hex vừa sinh)* | Có | ≥ 32 ký tự; API từ chối chạy nếu là chuỗi mẫu / chứa `thay_bang`, `test_only`, `ci_only` |
 | `INTERNAL_API_KEY` | *(chuỗi 64 ký tự hex vừa sinh)* | Có | **Giống hệt** biến cùng tên ở Vercel |
+| `CHECKIN_QR_SECRET` | *(chuỗi 64 ký tự hex vừa sinh)* | Có | Ký mã QR check-in (ADR-0015). ≥ 32 ký tự, **khác** `JWT_SECRET`; thiếu, là chuỗi mẫu hoặc trùng `JWT_SECRET` thì API không chạy. Đổi giá trị = mọi mã QR đã gửi hết hiệu lực (khách mở lại mã mới ở "Đơn của tôi") |
 | `TRUST_PROXY` | `1` | Có | Một lớp proxy Railway (lý do ở mục 1). Production thiếu là API không chạy |
 | `ALLOWED_ORIGINS` | `https://datsan-demo.vercel.app` | Nên có | Origin web, nhiều giá trị tách dấu phẩy, không có `/` cuối |
 | `DEMO_READONLY_EMAILS` | `admin@demo.local,staff@demo.local,staff2@demo.local,customer@demo.local,khach2@demo.local` | Có (bản demo) | Các tài khoản thử đăng nhập được (mục 7) |
@@ -113,6 +116,7 @@ NODE_ENV=production
 DATABASE_URL=${{MySQL.MYSQL_URL}}
 JWT_SECRET=<chuỗi vừa sinh bằng randomBytes(48)>
 INTERNAL_API_KEY=<chuỗi vừa sinh bằng randomBytes(32)>
+CHECKIN_QR_SECRET=<chuỗi khác vừa sinh bằng randomBytes(32)>
 TRUST_PROXY=1
 ALLOWED_ORIGINS=https://<web>.vercel.app
 DEMO_READONLY_EMAILS=admin@demo.local,staff@demo.local,staff2@demo.local,customer@demo.local,khach2@demo.local
@@ -250,6 +254,8 @@ Ghi kết quả vào bảng "Nhật ký deploy" cuối file.
 - [ ] `customer@demo.local`: tìm sân → chi tiết cụm → chọn giờ trống → đặt → thấy ở "Đơn của tôi" → huỷ đơn huỷ được.
 - [ ] Đặt định kỳ 2 tuần ở một cụm khác Sao Mai → thấy nhãn "Định kỳ".
 - [ ] `staff@demo.local` check-in một đơn trong cửa sổ check-in; `admin@demo.local` kéo thả một thẻ trên `/admin/tasks`.
+- [ ] QR check-in (ADR-0015): `customer@demo.local` mở "Mã check-in" của một đơn hôm nay trên điện thoại A; `staff@demo.local` mở `/staff/scan` trên điện thoại B (HTTPS, cho phép camera) → quét ra đúng thẻ đơn → Check-in khi trong cửa sổ. Thử thêm: nhập mã tay sửa một ký tự → "Mã không hợp lệ".
+- [ ] Giao diện tối và PWA: đổi Sáng / Tối ở cuối trang; Chrome Android hiện gợi ý "Cài ứng dụng"; tắt mạng rồi mở trang → trang "Bạn đang ngoại tuyến".
 - [ ] Sau lượt cron kế tiếp: "Đơn của tôi" của `customer@` về lại dữ liệu seed, phiên cũ phải đăng nhập lại.
 
 **Giới hạn đăng nhập và proxy (checklist 2.12)**
