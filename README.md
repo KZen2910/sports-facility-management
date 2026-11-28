@@ -28,24 +28,26 @@ Toàn bộ ảnh (mobile 375px và desktop): [docs/screenshots/](docs/screenshot
 
 **Khách hàng**
 - Tìm sân theo môn, ngày, giờ; xem lưới khung giờ trống của từng sân con và bảng giá theo khung giờ
-- Đặt sân một lần (giá tính theo phút từ bảng giá, chống đặt trùng), tối đa 10 đơn sắp tới
+- Đặt sân một lần (giá tính theo phút từ bảng giá, chống đặt trùng), tối đa 10 đơn sắp tới; trùng giờ thì gợi ý 3 khung trống gần nhất; đặt xong có mã đơn, thêm vào lịch (.ics), chỉ đường Google Maps
 - Đặt định kỳ hằng tuần 2–12 tuần, xem trước từng buổi; có buổi trùng thì không tạo buổi nào (tất cả hoặc không)
-- "Đơn của tôi": sắp tới / đã qua / đã huỷ, huỷ đơn hoặc huỷ cả chuỗi (chỉ trước giờ chơi 24 giờ), sửa hồ sơ, đổi mật khẩu
-- Email xác nhận đặt sân và báo huỷ (tắt trên bản demo)
+- "Đơn của tôi": sắp tới / đã qua / đã huỷ, huỷ đơn hoặc huỷ cả chuỗi (chỉ trước giờ chơi 24 giờ), **mã QR check-in** cho từng đơn, sửa hồ sơ, đổi mật khẩu
+- Thẻ cụm sân ghi số sân còn trống tối nay
+- Email xác nhận đặt sân (kèm mã QR) và báo huỷ (tắt trên bản demo)
 
 **Nhân viên**
-- Lịch sân hôm nay theo cụm được phân công (lưới sân × giờ), check-in khách trong cửa sổ cho phép
+- Lịch sân hôm nay theo cụm được phân công (lưới sân × giờ), tìm khách theo tên / số điện thoại, check-in khách trong cửa sổ cho phép
+- **Quét mã QR** của khách bằng camera điện thoại (hoặc nhập mã tay) để check-in; mã ký HMAC, chỉ nhận đơn hôm nay trong cụm được phân công ([ADR-0015](docs/adr/0015-ma-qr-check-in-ky-hmac-khong-luu-db.md))
 - "Việc của tôi": danh sách việc được giao, cập nhật trạng thái
 
 **Quản lý**
 - Cụm sân, sân con, môn; ngừng hoạt động thay vì xoá
 - Bảng giá theo sân, ngày trong tuần, khung giờ (giờ thường, cao điểm, cuối tuần), sao chép bảng giá
-- Đơn đặt sân: lọc, xem chi tiết, huỷ hộ khách kèm lý do; lịch tổng theo tuần
-- Bảng Kanban giao việc kéo thả (Mới → Đã giao → Đang làm → Xong), dùng được trên điện thoại
+- Đơn đặt sân: lọc (chip bộ lọc), sắp xếp theo cột, xem chi tiết, huỷ hộ khách kèm lý do; lịch tổng theo tuần
+- Bảng Kanban giao việc kéo thả (Mới → Đã giao → Đang làm → Xong), đếm việc quá hạn, lọc nhanh, dùng được trên điện thoại
 - Nhân viên (thêm, gán cụm sân), khách hàng (lịch sử đặt, ngừng hoạt động)
-- Tổng quan: doanh thu, số đơn, tỷ lệ lấp đầy theo khung giờ
+- Tổng quan: doanh thu kèm biểu đồ xu hướng theo ngày, số đơn, tỷ lệ lấp đầy theo khung giờ (giờ cao điểm, vạch "bây giờ")
 
-**Chung:** trang công khai có SEO (metadata, Open Graph, JSON-LD, sitemap, ISR), thiết kế ưu tiên mobile, mọi màn hình có đủ 4 trạng thái (đang tải, lỗi kèm thử lại, rỗng, có dữ liệu), thông báo lỗi tiếng Việt theo mã lỗi API, tiền / ngày / giờ định dạng Việt Nam (Asia/Ho_Chi_Minh), trang Chính sách bảo mật, Điều khoản sử dụng, Chính sách huỷ đơn.
+**Chung:** trang công khai có SEO (metadata, Open Graph, JSON-LD, sitemap, ISR), thiết kế ưu tiên mobile, mọi màn hình có đủ 4 trạng thái (đang tải, lỗi kèm thử lại, rỗng, có dữ liệu), thông báo lỗi tiếng Việt theo mã lỗi API, tiền / ngày / giờ định dạng Việt Nam (Asia/Ho_Chi_Minh), trang Chính sách bảo mật, Điều khoản sử dụng, Chính sách huỷ đơn. Giao diện tối (Sáng / Tối / Theo hệ thống), cài được như ứng dụng (PWA, có trang ngoại tuyến), thanh điều hướng đáy trên điện thoại, dùng được bằng bàn phím (link bỏ qua tới nội dung, viền focus thống nhất).
 
 ## Tài khoản thử
 
@@ -256,12 +258,14 @@ Không chạy `npm test` của api nhiều lượt song song trên cùng databas
 
 ## Điểm Lighthouse
 
-Đo 2026-11-27 (sau khi nới khung trang công khai lên 1280px) trên bản build production (máy local, Lighthouse 13.6). Thứ tự: Performance / Accessibility / Best Practices / SEO.
+Đo 2026-11-28 (sau đợt trau chuốt giao diện: ảnh thật cho cụm sân, giao diện tối, PWA) trên bản build production (máy local, Lighthouse 13.6, trung vị 5 lần mobile / 3 lần desktop). Thứ tự: Performance / Accessibility / Best Practices / SEO.
 
 | Trang | Mobile | Desktop |
 | --- | --- | --- |
-| `/` | 99 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
-| `/venues/nha-thi-dau-binh-minh` | 97 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
+| `/` | 92 / 100 / 96 / 100 | 99 / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | 92 / 100 / 96 / 100 | 100 / 100 / 100 / 100 |
+
+Best Practices mobile 96 là do cách đo trên máy (một link tải trước bị chuyển sang cổng không chạy); desktop cùng bản build đạt 100.
 
 Cách đo và các tối ưu đã làm: [docs/lighthouse.md](docs/lighthouse.md). Sẽ đo lại trên bản demo bằng PageSpeed Insights sau khi deploy.
 
