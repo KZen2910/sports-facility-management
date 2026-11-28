@@ -105,6 +105,6 @@ Không có lỗi chặn nghiệm thu (không có mức nghiêm trọng / cao / t
 - **T3:** test email so từng thẻ `<img>` với ảnh đính kèm (mẫu cố định, không thuộc tính lạ).
 
 Chờ chủ dự án quyết định:
-- **T4:** xác minh mã không giới hạn ngày: nhân viên có mã khách đưa xem được đơn ngày khác trong cụm mình (lịch nhân viên chỉ có hôm nay). Rủi ro nhỏ vì vẫn cần mã và vẫn trong phạm vi cụm.
+- **T4 (chủ dự án chọn sửa, 2026-11-28):** xác minh mã chỉ nhận đơn hôm nay theo giờ VN, đơn ngày khác → `422 CHECK_IN_CODE_NOT_TODAY` (`details.date`, không trả thông tin khách). Kiểm phạm vi cụm trước nên đơn ngoài cụm vẫn `404`.
 
-Ghi chú để sau: chưa có CSP (khi thêm phải cho phép script chống nháy giao diện tối bằng hash); nếu thêm Permissions-Policy phải cho `camera=(self)`; `next-themes` không còn dùng, có thể gỡ.
+Ghi chú để sau: chưa có CSP (khi thêm phải cho phép script chống nháy giao diện tối bằng hash); nếu thêm Permissions-Policy phải cho `camera=(self)`; `next-themes` đã gỡ (2026-11-28).
