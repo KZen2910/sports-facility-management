@@ -14,6 +14,12 @@
   - `destructive` trong globals.css viết bằng oklch, trong Figma đổi gần đúng sang hex (sáng `#e7000b`, tối `#ff6467`). Code vẫn dùng token Tailwind, không dùng hex này.
 - **Section:** https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP?node-id=93-5776
 
+## Quyết định duyệt giao diện (2026-11-29)
+
+- **Phương án Rái Cá: A** (ôm bóng trước bụng).
+- **Giao diện tối:** Rái Cá có **viền sáng** (rim / outline sáng quanh thân) để nổi trên nền tối; frontend thêm token `mascot/outline-dark` (bản 2.5D: stroke sáng; bản 3D: rim light / outline). Bản sáng không có viền.
+- **Phần Figma còn lại (nút nổi, khung chat, trạng thái trong khung): BỎ QUA** – frontend dựng theo `design.md` mục 4.5–4.7 và "Ghi chú cho frontend" bên dưới; chủ dự án duyệt trực tiếp trên web ở bước nghiệm thu.
+
 ## Màn hình
 
 | Màn hình | Đường dẫn | Mobile 375px | Desktop | Đang tải / Lỗi / Rỗng (mô tả ngắn) |
@@ -28,7 +34,7 @@
 
 Với các màn hình CHƯA VẼ, frontend dựng theo `design.md` mục 4.5–4.7 (kích thước, z-index, token màu, thứ tự Tab), nội dung trả lời trong `requirements.md` BR-05, BR-06, và phần "Ghi chú cho frontend" dưới đây.
 
-## Linh vật Rái Cá – phương án đề xuất A (chờ chủ dự án chọn)
+## Linh vật Rái Cá – phương án A (chủ dự án chọn 2026-11-29)
 
 - **A – Ôm bóng trước bụng (đề xuất):** bóng nằm giữa thân nên ở huy hiệu 48px vẫn nhận ra ngay "rái cá + bóng đá". Một tay rảnh để vẫy / chỉ, tay kia vẫn ôm bóng, nên đủ 7 trạng thái mà không đổi bố cục. Hình khối gọn, dễ dựng lại bằng khối hình học trong Three.js (đầu elip, thân hình quả lê, bóng cầu, tay elip).
 - **B – Băng đô + bóng kẹp nách:** có cá tính "cầu thủ" hơn, nhưng bóng lệch sang phải nên bị cắt trong huy hiệu tròn 48px, và băng đô mất chi tiết khi thu nhỏ.

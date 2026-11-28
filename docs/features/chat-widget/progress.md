@@ -12,10 +12,10 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | --- | --- | --- | --- |
 | 1 | BA – yêu cầu (bản gọn) | Xong | 7 user story, 33 tiêu chí, BR-01..15, câu hỏi Q1–Q5 |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-11-29, theo đề xuất; design.md + ADR-0016; không API / DB mới; 14 task FE; câu hỏi QT-1..3 |
-| 3 | Figma – chỉ màn hình chính | DỪNG | 2026-11-29 lần 3: chủ dự án chọn (b2); đã vẽ concept Rái Cá + bảng biểu cảm + bộ biến 1 mode; dừng vì hết lượt gọi MCP Figma (gói Starter). Chưa vẽ nút nổi / khung chat / trạng thái |
+| 3 | Figma – chỉ màn hình chính | Đã duyệt (một phần) | 2026-11-29: chọn Rái Cá phương án A, thêm viền sáng ở giao diện tối; phần nút nổi / khung chat BỎ QUA (hết lượt MCP Figma), frontend dựng theo design.md + ui-design.md |
 | 4 | QA – viết test case | Chưa làm | |
-| 5 | Backend | Chưa làm | |
-| 6 | Frontend | Chưa làm | |
+| 5 | Backend | BỎ QUA | Không có API / DB mới (design.md) |
+| 6 | Frontend | Đang làm | |
 | 7 | QA – chạy test | Chưa làm | |
 | 8 | Review code + bảo mật | Chưa làm | |
 | 9 | Nghiệm thu | Chưa làm | |
