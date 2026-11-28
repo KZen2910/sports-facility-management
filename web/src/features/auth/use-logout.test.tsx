@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HISTORY_STORAGE_KEY } from "@/features/chat-widget/config";
+import { useLogout } from "./hooks";
+
+// chat-widget TC-099, TC-100 (BR-09): đăng xuất xoá lịch sử chat TRƯỚC khi tải lại trang; storage lỗi
+// vẫn đăng xuất được.
+
+vi.mock("@/lib/api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+  return { ...actual, apiFetch: vi.fn().mockResolvedValue(undefined) };
+});
+
+const assign = vi.fn();
+
+beforeEach(() => {
+  assign.mockReset();
+  vi.stubGlobal("location", { assign });
+  sessionStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+);
+
+describe("useLogout xoá lịch sử chat", () => {
+  it("TC-099: khoá lịch sử không còn khi chuyển trang /login", async () => {
+    sessionStorage.setItem(HISTORY_STORAGE_KEY, "{}");
+    let existedAtAssign: boolean | null = null;
+    assign.mockImplementation(() => {
+      existedAtAssign = sessionStorage.getItem(HISTORY_STORAGE_KEY) !== null;
+    });
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    act(() => result.current.mutate());
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+    expect(existedAtAssign).toBe(false);
+    expect(sessionStorage.getItem(HISTORY_STORAGE_KEY)).toBeNull();
+  });
+
+  it("TC-100: storage ném lỗi vẫn đăng xuất và chuyển trang", async () => {
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    act(() => result.current.mutate());
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+  });
+});

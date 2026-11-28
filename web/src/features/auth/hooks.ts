@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { clearChatHistory } from "@/features/chat-widget/clear-history";
 import { apiFetch, isApiError } from "@/lib/api";
 import type { LoginInput, RegisterInput } from "@/lib/validation/auth";
 import type { CurrentUser } from "./types";
@@ -91,6 +92,8 @@ export function useLogout() {
     },
     onSettled: () => {
       queryClient.clear();
+      // Lịch sử chat nằm trong sessionStorage (còn sau khi tải lại trang): xoá để người sau không thấy
+      clearChatHistory();
       // Cố ý tải lại hẳn trang (không dùng router.push) để xoá cả Router Cache của Next.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/login");
