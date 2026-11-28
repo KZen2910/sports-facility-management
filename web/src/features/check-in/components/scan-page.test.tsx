@@ -209,6 +209,7 @@ describe("ScanPage – xác minh mã tay và check-in", () => {
   it.each([
     [400, "INVALID_CHECK_IN_CODE", "Mã không hợp lệ", false],
     [422, "CHECK_IN_CODE_EXPIRED", "Mã đã hết hạn", false],
+    [422, "CHECK_IN_CODE_NOT_TODAY", "đơn ngày khác", false],
     [409, "CHECK_IN_CODE_UNAVAILABLE", "không còn dùng được mã", false],
     [404, "NOT_FOUND", "không thuộc cụm sân", false],
     [503, "SERVER_BUSY", "Hệ thống đang bận", true],

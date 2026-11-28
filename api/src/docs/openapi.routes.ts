@@ -421,7 +421,7 @@ export const ROUTES: readonly RouteDoc[] = [
     errors: [
       { status: 400, codes: ["INVALID_CHECK_IN_CODE"] },
       { status: 404, codes: ["NOT_FOUND"] },
-      { status: 422, codes: ["CHECK_IN_CODE_EXPIRED"] },
+      { status: 422, codes: ["CHECK_IN_CODE_EXPIRED", "CHECK_IN_CODE_NOT_TODAY"] },
     ],
   },
   {

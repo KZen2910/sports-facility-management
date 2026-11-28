@@ -2643,7 +2643,7 @@
               }
             ],
             "url": "{{baseUrl}}/staff/check-in-codes/verify",
-            "description": "STAFF / ADMIN. Body { code } (≤ 100 ký tự). Chỉ đọc, không đổi dữ liệu; check-in vẫn gọi POST /staff/bookings/:id/check-in. Dùng chung giới hạn 60 lần / phút / tài khoản với check-in.\n\n200: { data: <đơn như lịch hôm nay> + court { id, name } + venue { slug, name }, meta: { serverTime } }. SĐT khách được che với tài khoản demo.\n\nLỗi theo thứ tự: 400 (body sai) / 400 INVALID_CHECK_IN_CODE (sai định dạng, sai chữ ký – một mã chung); 401; 403 (khách); 422 CHECK_IN_CODE_EXPIRED (sau giờ kết thúc đơn); 404 NOT_FOUND (không có / ngoài cụm được gán); 429.",
+            "description": "STAFF / ADMIN. Body { code } (≤ 100 ký tự). Chỉ đọc, không đổi dữ liệu; check-in vẫn gọi POST /staff/bookings/:id/check-in. Dùng chung giới hạn 60 lần / phút / tài khoản với check-in.\n\n200: { data: <đơn như lịch hôm nay> + court { id, name } + venue { slug, name }, meta: { serverTime } }. SĐT khách được che với tài khoản demo.\n\nLỗi theo thứ tự: 400 (body sai) / 400 INVALID_CHECK_IN_CODE (sai định dạng, sai chữ ký – một mã chung); 401; 403 (khách); 422 CHECK_IN_CODE_EXPIRED (sau giờ kết thúc đơn); 404 NOT_FOUND (không có / ngoài cụm được gán); 422 CHECK_IN_CODE_NOT_TODAY (đơn không phải hôm nay, details.date); 429.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"code\": \"SFC1.1.4102444800.AAAAAAAAAAAAAAAAAAAAAA\"\n}",
@@ -2763,7 +2763,7 @@
               }
             ],
             "url": "{{baseUrl}}/staff/check-in-codes/verify",
-            "description": "STAFF / ADMIN. Body { code } (≤ 100 ký tự). Chỉ đọc, không đổi dữ liệu; check-in vẫn gọi POST /staff/bookings/:id/check-in. Dùng chung giới hạn 60 lần / phút / tài khoản với check-in.\n\n200: { data: <đơn như lịch hôm nay> + court { id, name } + venue { slug, name }, meta: { serverTime } }. SĐT khách được che với tài khoản demo.\n\nLỗi theo thứ tự: 400 (body sai) / 400 INVALID_CHECK_IN_CODE (sai định dạng, sai chữ ký – một mã chung); 401; 403 (khách); 422 CHECK_IN_CODE_EXPIRED (sau giờ kết thúc đơn); 404 NOT_FOUND (không có / ngoài cụm được gán); 429.",
+            "description": "STAFF / ADMIN. Body { code } (≤ 100 ký tự). Chỉ đọc, không đổi dữ liệu; check-in vẫn gọi POST /staff/bookings/:id/check-in. Dùng chung giới hạn 60 lần / phút / tài khoản với check-in.\n\n200: { data: <đơn như lịch hôm nay> + court { id, name } + venue { slug, name }, meta: { serverTime } }. SĐT khách được che với tài khoản demo.\n\nLỗi theo thứ tự: 400 (body sai) / 400 INVALID_CHECK_IN_CODE (sai định dạng, sai chữ ký – một mã chung); 401; 403 (khách); 422 CHECK_IN_CODE_EXPIRED (sau giờ kết thúc đơn); 404 NOT_FOUND (không có / ngoài cụm được gán); 422 CHECK_IN_CODE_NOT_TODAY (đơn không phải hôm nay, details.date); 429.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"code\": \"{{checkInCode}}\"\n}",

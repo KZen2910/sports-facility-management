@@ -8,6 +8,7 @@ describe("verifyErrorMessage", () => {
   it.each([
     ["INVALID_CHECK_IN_CODE", 400, "Mã không hợp lệ"],
     ["CHECK_IN_CODE_EXPIRED", 422, "Mã đã hết hạn"],
+    ["CHECK_IN_CODE_NOT_TODAY", 422, "đơn ngày khác"],
     ["CHECK_IN_CODE_UNAVAILABLE", 409, "không còn dùng được mã"],
     ["NOT_FOUND", 404, "không thuộc cụm sân"],
   ])("%s → câu tiếng Việt, không lộ mã lỗi", (code, status, text) => {
@@ -34,6 +35,7 @@ describe("isFinalCodeError", () => {
     for (const code of [
       "INVALID_CHECK_IN_CODE",
       "CHECK_IN_CODE_EXPIRED",
+      "CHECK_IN_CODE_NOT_TODAY",
       "CHECK_IN_CODE_UNAVAILABLE",
       "NOT_FOUND",
     ]) {

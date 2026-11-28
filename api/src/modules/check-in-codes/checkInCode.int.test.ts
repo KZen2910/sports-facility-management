@@ -12,6 +12,7 @@ import {
   ITEM_KEYS,
   N0,
   TODAY,
+  TOMORROW,
   type StaffWorld,
   mkD101,
   mkStaffBooking,
@@ -212,6 +213,27 @@ describe("POST /api/staff/check-in-codes/verify", () => {
     expect((await verify(w.NV.cookie, {})).status).toBe(400);
     expect((await verify(w.NV.cookie, { code: 123 })).status).toBe(400);
     expect((await verify(w.NV.cookie, { code: "x".repeat(101) })).status).toBe(400);
+  });
+
+  it("đơn ngày mai → 422 CHECK_IN_CODE_NOT_TODAY kèm ngày, không lộ tên khách; ngoài cụm vẫn 404", async () => {
+    const tomorrow = await mkStaffBooking({
+      userId: w.KA.user.id,
+      courtId: w.A1.id,
+      startAt: vn(TOMORROW, "18:00"),
+    });
+    const res = await verify(w.NV.cookie, { code: await codeOf(tomorrow.id) });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe("CHECK_IN_CODE_NOT_TODAY");
+    expect(res.body.error.details).toEqual({ date: TOMORROW });
+    expect(JSON.stringify(res.body)).not.toContain("Nguyễn Văn An");
+    // Ngoài cụm: 404 trước khi xét ngày (không lộ đơn tồn tại ở cụm khác)
+    const otherVenue = await mkStaffBooking({
+      userId: w.KA.user.id,
+      courtId: w.C1.id,
+      startAt: vn(TOMORROW, "18:00"),
+    });
+    const out = await verify(w.NV.cookie, { code: await codeOf(otherVenue.id) });
+    expect(out.status).toBe(404);
   });
 
   it("mã hết hạn → 422 CHECK_IN_CODE_EXPIRED (đúng ranh giới endAt)", async () => {

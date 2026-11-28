@@ -4915,7 +4915,7 @@
             }
           },
           "422": {
-            "description": "Vi phạm quy tắc nghiệp vụ. Mã lỗi: CHECK_IN_CODE_EXPIRED",
+            "description": "Vi phạm quy tắc nghiệp vụ. Mã lỗi: CHECK_IN_CODE_EXPIRED, CHECK_IN_CODE_NOT_TODAY",
             "content": {
               "application/json": {
                 "schema": {
@@ -4931,7 +4931,7 @@
                           "properties": {
                             "code": {
                               "type": "string",
-                              "enum": ["CHECK_IN_CODE_EXPIRED"]
+                              "enum": ["CHECK_IN_CODE_EXPIRED", "CHECK_IN_CODE_NOT_TODAY"]
                             }
                           }
                         }

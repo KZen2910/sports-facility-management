@@ -5,12 +5,14 @@ import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
+import { vietnamDateString } from "../../utils/time";
 import { bookingNotFound } from "../bookings/booking.errors";
 import { type StaffActor, bookingScopeWhere } from "../staff/staff.scope";
 import {
   type StaffBookingItem,
   checkerIdsOf,
   staffBookingSelect,
+  todayRange,
   toStaffBookingItem,
 } from "../staff/staff.view";
 import { expSecondsOf, signCheckInCode, verifyCheckInCode } from "./checkInCode";
@@ -32,6 +34,11 @@ export const invalidCheckInCode = () =>
   new AppError(400, "INVALID_CHECK_IN_CODE", INVALID_CHECK_IN_CODE_MESSAGE);
 export const checkInCodeExpired = () =>
   unprocessable("CHECK_IN_CODE_EXPIRED", CHECK_IN_CODE_EXPIRED_MESSAGE);
+export const CHECK_IN_CODE_NOT_TODAY_MESSAGE =
+  "Mã này của đơn ngày khác, chỉ xác minh được vào đúng ngày chơi";
+// details.date (YYYY-MM-DD giờ VN) để web ghi "Đơn ngày dd/MM/yyyy"
+export const checkInCodeNotToday = (date: string) =>
+  new AppError(422, "CHECK_IN_CODE_NOT_TODAY", CHECK_IN_CODE_NOT_TODAY_MESSAGE, { date });
 
 export type MyCheckInCode = { code: string; expiresAt: string };
 
@@ -64,7 +71,9 @@ export type VerifiedBooking = StaffBookingItem & {
 };
 
 // POST /api/staff/check-in-codes/verify. Thứ tự lỗi: định dạng / chữ ký (400) → hết hạn (422) →
-// đơn trong phạm vi cụm (404, ADR-0011). Chỉ đọc; check-in vẫn qua endpoint check-in (ADR-0009).
+// đơn trong phạm vi cụm (404, ADR-0011) → đơn không phải hôm nay (422 CHECK_IN_CODE_NOT_TODAY, chủ
+// dự án chọn 2026-11-28 theo review bảo mật T4: nhân viên chỉ xem được đơn hôm nay như lịch sân).
+// Chỉ đọc; check-in vẫn qua endpoint check-in (ADR-0009).
 export const verifyCodeForStaff = async (
   actor: StaffActor,
   code: string,
@@ -83,6 +92,11 @@ export const verifyCodeForStaff = async (
     },
   });
   if (!row) throw bookingNotFound();
+  const today = todayRange(now);
+  if (row.startAt < today.from || row.startAt >= today.to) {
+    logger.info(`[check-in-code] verify result=not_today bookingId=${row.id}`);
+    throw checkInCodeNotToday(vietnamDateString(row.startAt));
+  }
   const [names, viewer] = await Promise.all([
     loadUserNames(checkerIdsOf([row])),
     loadDemoViewer(actor.userId),

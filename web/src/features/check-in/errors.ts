@@ -15,6 +15,7 @@ export const MY_CODE_ERROR_MESSAGES: ErrorMessages = {
 export const VERIFY_ERROR_MESSAGES: ErrorMessages = {
   INVALID_CHECK_IN_CODE: "Mã không hợp lệ. Hãy quét lại hoặc kiểm tra mã khách đọc.",
   CHECK_IN_CODE_EXPIRED: "Mã đã hết hạn: buổi chơi này đã kết thúc.",
+  CHECK_IN_CODE_NOT_TODAY: "Mã này của đơn ngày khác. Chỉ xác minh được vào đúng ngày chơi.",
   CHECK_IN_CODE_UNAVAILABLE: "Đơn này không còn dùng được mã (đã huỷ hoặc đã nhận sân).",
   NOT_FOUND: "Đơn này không thuộc cụm sân bạn được phân công.",
   FORBIDDEN: "Chỉ nhân viên và quản lý mới quét được mã check-in",
@@ -31,6 +32,7 @@ export const verifyErrorMessage = (error: unknown): string =>
 const FINAL_CODES = new Set([
   "INVALID_CHECK_IN_CODE",
   "CHECK_IN_CODE_EXPIRED",
+  "CHECK_IN_CODE_NOT_TODAY",
   "CHECK_IN_CODE_UNAVAILABLE",
   "NOT_FOUND",
   "BAD_REQUEST",
