@@ -118,3 +118,34 @@ Không vẽ lại Figma (quyết định của chủ dự án); các điểm dư
 - **Form cụm sân (admin):** thêm 2 nhóm "Ảnh bìa" (radio gốc, có lựa chọn "Không dùng ảnh bìa") và "Bộ ảnh" (checkbox gốc, tối đa 4) dạng lưới ảnh nhỏ 3/4/5 cột. Bàn phím: Tab vào nhóm, mũi tên đổi ảnh bìa, phím cách chọn ảnh bộ ảnh. Đã chọn có viền + dấu tích + chữ "Ảnh bìa" / "Đã chọn"; ảnh đang là ảnh bìa bị khoá ở nhóm bộ ảnh kèm chữ "Đang là ảnh bìa"; đủ 4 ảnh thì khoá ảnh chưa chọn và hiện "Bỏ chọn một ảnh để chọn ảnh khác". Chọn làm ảnh bìa một ảnh đang trong bộ ảnh → ảnh đó tự rời bộ ảnh. Form luôn gửi cả `coverImage` và `gallery`. Lỗi 400 `gallery.<i>` gộp về nhóm bộ ảnh.
 - **Sửa kèm (có sẵn từ trước):** `venueSchema` của web ném lỗi Zod "Unmergable intersection" thay vì báo "Giờ đóng cửa phải sau giờ mở cửa" khi mô tả trống (hoặc tên có khoảng trắng hai đầu) – phần kiểm giờ giờ chạy trong `transform` luôn trả `{}`. Nút biến thể `destructive` đổi chữ sang `red-800` (axe báo 4,0:1 ở nút "Ngừng hoạt động").
 - **Ảnh nên xem lại** (chủ dự án quyết định thay hay giữ): `pickleball-1` người chơi quá nhỏ, gần như chỉ thấy sân; `badminton-1` có chữ "athletica" trên tường; `pickleball-3`, `pickleball-5` chụp trên sân tennis đất nện.
+
+## 10. Giao diện tối (đợt 6, 2026-11-28)
+
+Ba lựa chọn Sáng / Tối / Theo hệ thống (mặc định theo hệ thống), lưu `localStorage` khoá `sfc-theme`; script nội tuyến trong `<head>` (`lib/theme.ts`) gắn lớp `dark` và `color-scheme` trước khi vẽ để không nháy trắng. Bảng token nằm trong khối `.dark` của `web/src/app/globals.css` (thay khối mặc định của shadcn). Nguyên tắc: nền xanh rêu rất tối, chữ phấn trắng; màu chính **sáng hơn** nên chữ trên nút chính đổi sang màu mực tối.
+
+| Token | Sáng | Tối | Ghi chú |
+| --- | --- | --- | --- |
+| `--background` | `#FFFFFF` | `#0A130E` | Nền trang |
+| `--foreground` | `#10231A` | `#E8EFE9` | Chữ chính |
+| `--card` / `--popover` | `#FFFFFF` | `#101C15` / `#14231A` | Thẻ / hộp thoại, nhạt hơn nền một bậc |
+| `--primary` | `#0F6B3A` | `#3FBF7A` | Nút chính, link, vòng focus |
+| `--primary-foreground` | `#FFFFFF` | `#06140C` | Chữ trên nền primary |
+| `--primary-hover` (mới) | `#0A4A28` | `#66D597` | Hover / pressed của nút chính (trước là `turf-strong`, nhưng ở tối `turf-strong` là màu chữ) |
+| `--turf` (mới) | `#0F6B3A` | `#0F5A32` | Nền khối luôn xanh (hero, hình sân 404) với chữ / nét phấn; không đổi theo primary |
+| `--turf-strong` | `#0A4A28` | `#A5E0BE` | Chữ nhấn trên nền cỏ nhạt (ô "Trống", nhãn chọn) |
+| `--chalk` / `--flag` | `#F3F1E7` / `#E3A008` | giữ nguyên | Vạch phấn, cờ góc |
+| `--secondary` / `--muted` | `#EEF4F0` | `#172A1F` | Nền phụ |
+| `--accent` | `#EEF4F0` | `#1B3326` | Nền được chọn / hover |
+| `--secondary-foreground` / `--accent-foreground` | `#0A4A28` | `#CDEBDA` | |
+| `--muted-foreground` | `#56655C` | `#A3B5AA` | Chữ phụ |
+| `--border` / `--input` | `#DBE5DF` / `#CBD8D0` | `#243A2D` / `#2E4838` | |
+| `--drop-target` | `#E3ECE6` | `#1E3A2B` | Cột đích khi kéo thẻ Kanban |
+| `--ring` | `#0F6B3A` | `#3FBF7A` | |
+| `--destructive` | `oklch(.577 .245 27.3)` | `oklch(.704 .191 22.2)` | |
+| `--chart-1` / `-2` / `-3` / `-5` | `#0A4A28` / `#56655C` / `#3D4C43` / `#1F3328` | `#5BC98C` / `#A3B5AA` / `#7C9285` / `#2C4A39` | Cột biểu đồ thường sáng hơn nền |
+| `--chart-4` / `-4-foreground` | `#D97706` / `#92400E` | `#F59E0B` / `#FCD34D` | Cột "Vắng" |
+| `--sidebar*` | theo sáng | `#0D1812`, chữ `#E8EFE9`, accent `#1B3326` | |
+
+Tương phản đã đo (WCAG 2.x): chữ chính / nền 16,1:1, / thẻ 15,0:1; chữ phụ / nền 8,8:1, / `muted` 7,0:1; primary / nền (link) 8,0:1; chữ mực / primary (nút) 8,0:1, / primary-hover 10,4:1; `turf-strong` / `accent` 9,1:1; chalk / `turf` 7,3:1; `chart-4-foreground` / thẻ 12,2:1. Viền `border` / `input` chỉ 1,5 / 1,9:1 với nền: đúng ý (đường kẻ nhẹ); ô nhập có thêm vòng focus 8,0:1.
+
+Chỗ **không** đổi theo giao diện: ảnh cụm sân, ảnh OG / email, mã QR (nền trắng cứng `bg-white`, nét đen: máy quét cần đen trên trắng), nền khối hero (`--turf`). Màu trạng thái Tailwind cứng (amber, sky, emerald, red, zinc, orange) có thêm biến thể `dark:` (nền `*-950`, viền `*-700`, chữ `*-100`).

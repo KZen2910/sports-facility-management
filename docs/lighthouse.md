@@ -2,6 +2,23 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## ui-polish đợt 6 (2026-11-28, branch `feat/ui-polish`: giao diện tối, PWA, QR check-in)
+
+**Kết quả: đạt** (trung vị ≥ 90 ở cả 4 hạng mục, trừ Best Practices Mobile 96 do một lỗi của cách đo, xem dưới). Đợt này thêm script nội tuyến chống nháy trong `<head>`, bộ chọn giao diện ở footer, đăng ký service worker sau sự kiện `load`, manifest; không thêm JavaScript nặng vào trang công khai (`qrcode`, `jsqr` chỉ nằm trong chunk của hộp thoại mã / trang quét).
+
+| Trang | Chế độ | Kết quả (Performance / Accessibility / Best Practices / SEO) |
+| --- | --- | --- |
+| `/` | Mobile (trung vị 5 lần) | **92** / 100 / 96 / 100 |
+| `/` | Desktop (trung vị 3 lần) | **99** / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Mobile (trung vị 5 lần) | **92** / 100 / 96 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Desktop (trung vị 3 lần) | **100** / 100 / 100 / 100 |
+
+- Performance Mobile từng lần: `/` 90–95 (LCP 2,95–3,56 s, TBT 46–102 ms); Bình Minh 90–95 (LCP 2,8–3,33 s, TBT 104–180 ms). Desktop: LCP 0,7–0,9 s, TBT 0. CLS 0 ở mọi lần. So với đợt 4 (93 / 93) thấp hơn 1 điểm, nằm trong dao động giữa các lần đo; LCP vẫn là ảnh thẻ cụm sân đầu tiên với mạng chậm giả lập.
+- **Service worker không làm chậm:** đo thêm 3 + 3 lần Mobile ở `/` cùng lúc, chặn `sw.js` (`--blocked-url-patterns`) và không chặn: 92, 92, 90 và 87, 87, 87 (máy bận hơn lúc này, nên cả hai thấp hơn bảng trên); không chặn lại thấp hơn vì lúc cài đặt worker tải thêm trang `/offline` và các file tĩnh của nó. Worker đăng ký sau `load` nên không chặn việc vẽ, nhưng Lighthouse giả lập mạng chậm cộng cả các yêu cầu này. Đã chấp nhận (đúng ≥ 90 ở trung vị bảng trên); nếu muốn chắc hơn, đổi sang đăng ký khi trình duyệt rảnh (`requestIdleCallback`) hoặc sau 3 giây.
+- **Best Practices Mobile 96 là lỗi của cách đo, không phải của code:** audit `errors-in-console` báo `ERR_CONNECTION_REFUSED` tới `http://localhost:5500/login?next=%2Faccount%2Fbookings`. Thanh đáy (chỉ Mobile) prefetch `/account/bookings`; `proxy.ts` chuyển hướng khách chưa đăng nhập về origin của `SITE_URL` (TB-3), mà lần đo này chạy `SITE_URL=http://localhost:5500` trong khi server nghe cổng 5540 (cổng 5500 bị tiến trình khác chiếm). Desktop (không có thanh đáy) là 100. Đo lại với `SITE_URL` trùng cổng server sẽ về 100.
+- **Installable:** Lighthouse 13 không còn nhóm PWA, nên kiểm bằng Chrome DevTools Protocol (`Page.getInstallabilityErrors`, `Page.getAppManifest`) trên bản production: không lỗi, manifest đọc được (`/manifest.webmanifest`, 3 icon). Service worker đăng ký ở `/` (scope `/`); khi `setOffline(true)`, điều hướng tới `/venues` và `/account/bookings` đều hiện trang `/offline`; kho cache chỉ chứa `/_next/static/*` (không có `/api`, `/account`, `/staff`, `/admin`).
+- Cách đo: như các lần trước (Lighthouse CLI `13.6.0`, `--headless=new --disable-gpu`), bản `next build` + `next start -p 5540` (`SITE_URL=http://localhost:5500`, `API_URL=http://localhost:5000`), API dev cổng 5000. Máy còn chạy test của việc khác khi đo; số trên bản deploy mới là số ghi vào README.
+
 ## Lần đo 2026-11-28 (branch `feat/ui-polish`, ui-polish đợt 4)
 
 **Kết quả: đạt ở Bình Minh và trang chủ; trang Sao Mai Mobile 89 (ngoài ý muốn, xem dưới).** Đợt 4 thêm thanh điều hướng đáy (client component, chỉ hiện dưới 768px), breadcrumb + JSON-LD `BreadcrumbList` ở trang chi tiết, link bỏ qua nội dung; trang công khai không có chuyển động mờ dần mới.
