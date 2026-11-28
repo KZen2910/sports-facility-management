@@ -202,7 +202,9 @@ function BookingPreview({
       Đơn {formatBookingCode(b.id)} · {b.court.name} – {b.venue.name} ·{" "}
       {bookingSlotText(b.startAt, b.endAt)}
       {b.status === "CANCELLED" && (
-        <span className="mt-1 block font-medium text-red-800">Đơn đã bị huỷ, không gắn được</span>
+        <span className="mt-1 block font-medium text-red-800 dark:text-red-200">
+          Đơn đã bị huỷ, không gắn được
+        </span>
       )}
     </p>
   );

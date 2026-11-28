@@ -72,7 +72,7 @@ export default async function HomePage() {
         thành dải hẹp phía trên ô tìm. Chuyển động duy nhất: vẽ nét ~600ms rồi hiện ô tìm (tắt khi
         prefers-reduced-motion).
       */}
-      <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-primary">
+      <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-turf">
         <PitchLines
           circleRadius={150}
           className="pointer-events-none absolute inset-0 -z-10 hidden stroke-2 opacity-60 lg:block"

@@ -11,7 +11,9 @@
   --font-mono: var(--font-geist-mono);
   /* Barlow Condensed (layout.tsx): chỉ tiêu đề lớn, tên cụm sân, số tiền lớn (design-direction 3) */
   --font-heading: var(--font-barlow);
+  --color-turf: var(--turf);
   --color-turf-strong: var(--turf-strong);
+  --color-primary-hover: var(--primary-hover);
   --color-chalk: var(--chalk);
   --color-flag: var(--flag);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -70,6 +72,10 @@
   --primary: #0f6b3a;
   --primary-foreground: #ffffff;
   /* Mặt sân đậm: hover / pressed của nút chính, chữ đậm trên nền cỏ nhạt */
+  /* Mặt sân: nền khối luôn xanh (hero, ô chữ trắng / phấn) ở cả hai giao diện */
+  --turf: #0f6b3a;
+  /* Hover / pressed của nút chính (tối: sáng hơn primary, vì chữ nút là màu tối) */
+  --primary-hover: #0a4a28;
   --turf-strong: #0a4a28;
   /* Vạch phấn: CHỈ cho nét vạch sân và chữ trên nền xanh, không làm nền trang */
   --chalk: #f3f1e7;
@@ -109,44 +115,51 @@
   --sidebar-ring: #0f6b3a;
 }
 
+/*
+ * Giao diện tối "Sân cỏ" (ui-polish đợt 6, bảng token và tương phản đã đo ở design-direction.md mục 10).
+ * Nền xanh rêu rất tối, chữ phấn trắng; primary sáng hơn để đủ tương phản (chữ tối trên nền primary).
+ * Gắn lớp "dark" lên <html> bằng script trong <head> (lib/theme.ts).
+ */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --drop-target: oklch(0.3 0 0);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: #f59e0b;
-  --chart-4-foreground: #fcd34d;
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-  /* Dark mode làm ở đợt 6; tạm giữ các token mới để không vỡ */
-  --turf-strong: #0a4a28;
+  color-scheme: dark;
+  --background: #0a130e;
+  --foreground: #e8efe9;
+  --card: #101c15;
+  --card-foreground: #e8efe9;
+  --popover: #14231a;
+  --popover-foreground: #e8efe9;
+  --primary: #3fbf7a;
+  --primary-foreground: #06140c;
+  --primary-hover: #66d597;
+  --turf: #0f5a32;
+  --turf-strong: #a5e0be;
   --chalk: #f3f1e7;
   --flag: #e3a008;
+  --secondary: #172a1f;
+  --secondary-foreground: #cdebda;
+  --muted: #172a1f;
+  --muted-foreground: #a3b5aa;
+  --accent: #1b3326;
+  --accent-foreground: #cdebda;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: #243a2d;
+  --input: #2e4838;
+  --drop-target: #1e3a2b;
+  --ring: #3fbf7a;
+  --chart-1: #5bc98c;
+  --chart-2: #a3b5aa;
+  --chart-3: #7c9285;
+  --chart-4: #f59e0b;
+  --chart-4-foreground: #fcd34d;
+  --chart-5: #2c4a39;
+  --sidebar: #0d1812;
+  --sidebar-foreground: #e8efe9;
+  --sidebar-primary: #3fbf7a;
+  --sidebar-primary-foreground: #06140c;
+  --sidebar-accent: #1b3326;
+  --sidebar-accent-foreground: #cdebda;
+  --sidebar-border: #243a2d;
+  --sidebar-ring: #3fbf7a;
 }
 
 @layer base {

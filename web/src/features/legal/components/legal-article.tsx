@@ -38,7 +38,7 @@ export function LegalArticle({
 
         <aside
           aria-label="Lưu ý về dự án demo"
-          className="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950"
+          className="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
         >
           <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <p>

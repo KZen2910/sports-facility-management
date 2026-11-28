@@ -40,7 +40,7 @@ const placeLine = (b: AdminBookingItem): string =>
 
 function RecurringTag({ recurring }: { recurring: NonNullable<AdminBookingItem["recurring"]> }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-400 bg-background px-2 py-0.5 text-xs font-medium text-zinc-800">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-400 bg-background px-2 py-0.5 text-xs font-medium text-zinc-800 dark:border-zinc-500 dark:text-zinc-100">
       <Repeat className="size-3.5" aria-hidden="true" />
       Định kỳ {recurring.index}/{recurring.weeks}
     </span>

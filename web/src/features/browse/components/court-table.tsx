@@ -105,7 +105,7 @@ export function CourtTable({
                     <span
                       className={cn(
                         "truncate text-xs leading-4",
-                        selected ? "text-neutral-600" : "text-muted-foreground",
+                        selected ? "text-muted-foreground" : "text-muted-foreground",
                       )}
                     >
                       {sportName(court.sportId)}

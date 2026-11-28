@@ -8,10 +8,14 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useThemePreference } from "@/components/theme/use-theme";
 import { ROLE_LABEL } from "@/lib/roles";
+import { THEME_OPTIONS, parseThemePreference } from "@/lib/theme";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { useLogout } from "../hooks";
@@ -23,6 +27,7 @@ import type { CurrentUser } from "../types";
 // DropdownMenu (bước 14, Lighthouse Mobile).
 export function UserMenu({ user }: { user: CurrentUser }) {
   const logout = useLogout();
+  const [theme, setTheme] = useThemePreference();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -46,6 +51,20 @@ export function UserMenu({ user }: { user: CurrentUser }) {
             <Link href={item.href}>{item.label}</Link>
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+          Giao diện
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(value) => setTheme(parseThemePreference(value))}
+        >
+          {THEME_OPTIONS.map(({ value, label }) => (
+            <DropdownMenuRadioItem key={value} value={value} onSelect={(e) => e.preventDefault()}>
+              {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           disabled={logout.isPending}

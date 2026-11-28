@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { LEGAL_PAGE_LIST } from "@/features/legal/pages";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { siteConfig } from "@/lib/site";
 import { SiteWidthFrame } from "./site-width-frame";
 
@@ -26,6 +27,7 @@ export function SiteFooter() {
             ))}
           </ul>
         </nav>
+        <ThemeSwitcher />
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <p>
             © {new Date().getFullYear()} {siteConfig.name} · Dự án portfolio, dữ liệu mẫu

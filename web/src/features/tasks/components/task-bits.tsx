@@ -12,9 +12,11 @@ type LabelTone = "overdue" | "due-soon" | "neutral";
 
 const TONE: Record<LabelTone, string> = {
   // Màu ghi thẳng theo Figma (đều đạt AA trên nền của nhãn)
-  overdue: "border-red-200 bg-red-50 text-red-700",
-  "due-soon": "border-orange-200 bg-orange-50 text-orange-800",
-  neutral: "border-border bg-muted text-neutral-600",
+  overdue:
+    "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-100",
+  "due-soon":
+    "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-100",
+  neutral: "border-border bg-muted text-muted-foreground",
 };
 
 const TONE_ICON: Record<LabelTone, ReactNode> = {
@@ -70,7 +72,7 @@ export function AssigneeLine({ assignee }: { assignee: BoardTaskView["assignee"]
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span
-        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-xs font-medium text-foreground"
+        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-foreground"
         aria-hidden="true"
       >
         {initials(assignee.name)}

@@ -21,14 +21,16 @@ import {
 const TONE: Record<AlertTone, { className: string; icon: typeof CircleAlert; iconClass: string }> =
   {
     destructive: {
-      className: "border-red-200 bg-red-50 text-red-900",
+      className:
+        "border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100",
       icon: CircleAlert,
-      iconClass: "text-red-700",
+      iconClass: "text-red-700 dark:text-red-300",
     },
     warning: {
-      className: "border-amber-200 bg-amber-50 text-amber-800",
+      className:
+        "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100",
       icon: TriangleAlert,
-      iconClass: "text-amber-800",
+      iconClass: "text-amber-800 dark:text-amber-200",
     },
     neutral: { className: "border-border bg-muted text-foreground", icon: Info, iconClass: "" },
   };

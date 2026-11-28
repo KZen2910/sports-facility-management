@@ -102,7 +102,7 @@ export function ScheduleGrid({ schedule, serverNow, onOpen }: Props) {
                   <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
                     <span className="truncate">{court.sport.name}</span>
                     {!court.isActive && (
-                      <span className="shrink-0 rounded-full border border-zinc-300 bg-zinc-100 px-1.5 text-[11px] font-medium text-zinc-800">
+                      <span className="shrink-0 rounded-full border border-zinc-300 bg-zinc-100 px-1.5 text-[11px] font-medium text-zinc-800 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100">
                         Ngừng hoạt động
                       </span>
                     )}
@@ -146,10 +146,10 @@ export function ScheduleGrid({ schedule, serverNow, onOpen }: Props) {
               aria-hidden="true"
               data-testid="now-line"
               data-minutes={nowOffset}
-              className="pointer-events-none absolute right-0 left-14 z-[15] h-0.5 bg-red-600"
+              className="pointer-events-none absolute right-0 left-14 z-[15] h-0.5 bg-red-600 dark:bg-red-400"
               style={{ top: HEADER_HEIGHT_PX + (nowOffset / SLOT_MINUTES) * SLOT_HEIGHT_PX }}
             >
-              <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-red-600" />
+              <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-red-600 dark:bg-red-400" />
             </div>
           )}
         </div>

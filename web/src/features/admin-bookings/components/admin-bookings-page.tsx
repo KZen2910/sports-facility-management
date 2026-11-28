@@ -154,7 +154,7 @@ export function AdminBookingsPage() {
       />
 
       {params.recurringId !== undefined && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-950">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-950 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100">
           <span className="inline-flex items-center gap-2">
             <Repeat className="size-4 shrink-0" aria-hidden="true" />
             Đang xem các buổi của chuỗi định kỳ #{params.recurringId}
@@ -174,7 +174,7 @@ export function AdminBookingsPage() {
       )}
 
       {params.customerId !== undefined && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-950">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-950 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100">
           <span className="inline-flex items-center gap-2">
             <UserRound className="size-4 shrink-0" aria-hidden="true" />
             {customerChipLabel(params.customerId, data)}

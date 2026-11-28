@@ -29,7 +29,7 @@ export const VIEW_STYLE: Record<SlotView, ViewStyle> = {
   selected: {
     label: "Đã chọn",
     icon: CircleCheck,
-    className: cn("bg-primary text-white ring-2 ring-primary/35", FOCUS),
+    className: cn("bg-primary text-primary-foreground ring-2 ring-primary/35", FOCUS),
     srText: "giờ bắt đầu đã chọn",
   },
   "in-range": {
@@ -48,7 +48,7 @@ export const VIEW_STYLE: Record<SlotView, ViewStyle> = {
   "too-short": {
     label: "< 1 giờ",
     icon: Hourglass,
-    className: "border border-dashed border-ring bg-white text-muted-foreground",
+    className: "border border-dashed border-ring bg-background text-muted-foreground",
     srText: "không đủ 1 giờ liền nhau",
   },
 };

@@ -28,7 +28,7 @@ function OutOfBoundsPitch() {
       fill="none"
       strokeLinecap="round"
     >
-      <rect width="132" height="84" x="4" y="8" rx="8" className="fill-primary" />
+      <rect width="132" height="84" x="4" y="8" rx="8" className="fill-turf" />
       <g className="stroke-chalk" strokeWidth="2">
         <rect width="116" height="68" x="12" y="16" rx="3" />
         <path d="M70 16v68M12 38h14v24H12M128 38h-14v24h14" />

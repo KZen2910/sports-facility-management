@@ -52,7 +52,10 @@ export function ScheduleSummary({
         </Button>
       </div>
       {refreshFailedAt !== null && (
-        <p role="status" className="flex items-center gap-1.5 text-sm text-amber-800">
+        <p
+          role="status"
+          className="flex items-center gap-1.5 text-sm text-amber-800 dark:text-amber-200"
+        >
           <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
           Không cập nhật được lúc {formatTime(refreshFailedAt)}
         </p>

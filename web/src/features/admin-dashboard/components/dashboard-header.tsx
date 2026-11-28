@@ -121,7 +121,7 @@ export function DashboardHeader({
             </Select>
           )}
           {venuesError && (
-            <p id={errorId} className="text-xs text-red-700">
+            <p id={errorId} className="text-xs text-red-700 dark:text-red-300">
               {VENUE_LIST_ERROR}
             </p>
           )}

@@ -52,7 +52,7 @@ export function CourtPicker({ courts, sportName, selectedId, onSelect }: PickerP
               "h-10 flex-none rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-ring",
               checked
                 ? "bg-background text-foreground shadow-sm"
-                : "text-neutral-600 hover:text-foreground",
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {court.name} · {sportName(court.sportId)}

@@ -36,10 +36,10 @@ export function BookingBlock({ booking, courtName, gridStart, serverNow = null, 
         "relative z-10 m-0.5 flex min-h-11 scroll-mt-16 scroll-ml-16 flex-col items-start gap-1 overflow-hidden rounded-md border px-2 py-1.5 text-left shadow-xs transition-colors",
         "focus-ring",
         checkedIn
-          ? "border-sky-300 bg-sky-50 hover:bg-sky-100"
+          ? "border-sky-300 bg-sky-50 hover:bg-sky-100 dark:border-sky-700 dark:bg-sky-950 dark:hover:bg-sky-900"
           : booking.status === "PENDING"
-            ? "border-amber-300 bg-amber-50/60 hover:bg-amber-50"
-            : "border-primary/40 bg-white hover:bg-accent",
+            ? "border-amber-300 bg-amber-50/60 hover:bg-amber-50 dark:border-amber-700 dark:bg-amber-950/60 dark:hover:bg-amber-950"
+            : "border-primary/40 bg-card hover:bg-accent",
       )}
     >
       {/* Tên đọc được = nội dung theo thứ tự DOM (không dùng aria-label để tên chứa đúng chữ đang

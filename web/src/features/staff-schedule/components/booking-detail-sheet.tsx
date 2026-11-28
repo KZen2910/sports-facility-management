@@ -144,7 +144,7 @@ function CheckInAction({
   buttonRef?: RefObject<HTMLButtonElement | null>;
 }) {
   if (booking.status === "CHECKED_IN") {
-    return <p className="font-medium text-sky-900">{checkedInLine(booking)}</p>;
+    return <p className="font-medium text-sky-900 dark:text-sky-200">{checkedInLine(booking)}</p>;
   }
   if (serverNow === null) return null;
   const state = checkInState(booking, serverNow);

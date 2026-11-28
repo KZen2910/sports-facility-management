@@ -247,14 +247,16 @@ function ColumnsLayout({
                 "flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm font-medium whitespace-nowrap",
                 selected
                   ? "border-foreground text-foreground"
-                  : "border-transparent text-neutral-600",
+                  : "border-transparent text-muted-foreground",
               )}
             >
               {COLUMN_LABELS[status]}
               <span
                 className={cn(
                   "rounded-full px-1.5 text-xs leading-4",
-                  selected ? "bg-primary text-primary-foreground" : "bg-muted text-neutral-600",
+                  selected
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground",
                 )}
               >
                 {counts[status]}
@@ -314,7 +316,7 @@ function BoardColumn({
   if (tasks.length === 0) {
     // Đang lọc: một dòng mảnh, không nút (thanh chip phía trên đã có "Xoá tất cả bộ lọc")
     empty = filtered ? (
-      <p className="px-2 py-3 text-sm text-neutral-600">Không có việc khớp bộ lọc</p>
+      <p className="px-2 py-3 text-sm text-muted-foreground">Không có việc khớp bộ lọc</p>
     ) : (
       <EmptyColumn icon={<Inbox aria-hidden="true" />} text="Chưa có việc">
         {status === "NEW" && (
@@ -342,13 +344,15 @@ function BoardColumn({
         <h2 id={columnHeadingId(status)} className="text-base font-semibold">
           {label}
         </h2>
-        <span className="rounded-full border bg-background px-2 text-xs leading-4 font-medium text-neutral-600">
+        <span className="rounded-full border bg-background px-2 text-xs leading-4 font-medium text-muted-foreground">
           <span className="sr-only">Số việc: </span>
           {count}
         </span>
         {overdue > 0 && (
           // Chữ, không chỉ màu (wave5 3.1); red-800 đạt AA trên nền cột
-          <span className="text-xs font-medium text-red-800">· {overdue} quá hạn</span>
+          <span className="text-xs font-medium text-red-800 dark:text-red-300">
+            · {overdue} quá hạn
+          </span>
         )}
         <span className="flex-1" />
         {status === "NEW" && (
@@ -418,7 +422,7 @@ function EmptyColumn({
   return (
     <div className="flex flex-col items-center gap-2 rounded-xl bg-background/60 px-3 py-6 text-center">
       <span className="text-muted-foreground [&_svg]:size-6">{icon}</span>
-      <p className="text-sm text-neutral-600">{text}</p>
+      <p className="text-sm text-muted-foreground">{text}</p>
       {children}
     </div>
   );

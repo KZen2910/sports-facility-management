@@ -144,7 +144,7 @@ export function MyTasksPage() {
             <section key={status} aria-labelledby={headingId} className="flex flex-col gap-3">
               <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold">
                 {GROUP_TITLES[status]}
-                <span className="rounded-full border px-2 text-xs leading-5 font-medium text-neutral-600">
+                <span className="rounded-full border px-2 text-xs leading-5 font-medium text-muted-foreground">
                   <span className="sr-only">Số việc: </span>
                   {total}
                 </span>
@@ -233,7 +233,7 @@ function MyTaskItem({
         </p>
       ) : (
         task.description && (
-          <p className="text-sm break-words whitespace-pre-line text-neutral-700">
+          <p className="text-sm break-words whitespace-pre-line text-foreground/80">
             {task.description}
           </p>
         )
