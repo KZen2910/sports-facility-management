@@ -2,6 +2,21 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## Bản demo đã deploy (2026-11-28, commit `723b9e8`)
+
+**Kết quả: đạt.** Đo trên https://sports-facility-management-nine.vercel.app (Vercel, API trên Railway).
+
+| Trang | Chế độ | Kết quả (Performance / Accessibility / Best Practices / SEO) |
+| --- | --- | --- |
+| `/` | Mobile (trung vị 3 lần) | **99** / 100 / 100 / 100 |
+| `/` | Desktop (trung vị 3 lần) | **100** / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Mobile (trung vị 3 lần) | **99** / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | Desktop (trung vị 3 lần) | **100** / 100 / 100 / 100 |
+
+- Performance Mobile từng lần: `/` 94, 100, 99 (LCP 1,3–2,9 s, TBT 60–130 ms); Bình Minh 94, 99, 99 (LCP 1,1–2,8 s, TBT 90–140 ms). Desktop: LCP 0,4–0,6 s, TBT 0. CLS 0 ở mọi lần.
+- Cao hơn số đo trên máy (92 Mobile) vì CDN của Vercel nén và cache sẵn HTML / ảnh; Best Practices Mobile lên 100 vì lỗi link tải trước sang cổng local không còn.
+- Cách đo: Lighthouse CLI `13.6.0` (`--headless=new --disable-gpu`, cấu hình mặc định cho Mobile, `--preset=desktop`) chạy từ máy local tới bản demo. PageSpeed Insights API hết lượt gọi không cần khoá trong ngày nên không dùng.
+
 ## ui-polish đợt 6 (2026-11-28, branch `feat/ui-polish`: giao diện tối, PWA, QR check-in)
 
 **Kết quả: đạt** (trung vị ≥ 90 ở cả 4 hạng mục, trừ Best Practices Mobile 96 do một lỗi của cách đo, xem dưới). Đợt này thêm script nội tuyến chống nháy trong `<head>`, bộ chọn giao diện ở footer, đăng ký service worker sau sự kiện `load`, manifest; không thêm JavaScript nặng vào trang công khai (`qrcode`, `jsqr` chỉ nằm trong chunk của hộp thoại mã / trang quét).

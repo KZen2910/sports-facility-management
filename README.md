@@ -4,8 +4,8 @@ Web đặt sân thể thao (bóng đá mini, pickleball, cầu lông) kèm quả
 
 Dự án portfolio Fullstack JavaScript (Next.js + Express + MySQL), làm theo quy trình doanh nghiệp: yêu cầu → thiết kế API / database → test case → code → review bảo mật → nghiệm thu ([docs/process.md](docs/process.md)).
 
-- **Demo:** `<link demo – cập nhật sau deploy>` (tài khoản thử ở [bên dưới](#tài-khoản-thử))
-- **Tài liệu API (Swagger):** `<link demo API>/api/docs`
+- **Demo:** https://sports-facility-management-nine.vercel.app (tài khoản thử ở [bên dưới](#tài-khoản-thử))
+- **Tài liệu API (Swagger):** https://api-production-a904f78a.up.railway.app/api/docs
 - **Mã nguồn:** repo này – kế hoạch [docs/plan.md](docs/plan.md), lộ trình [docs/roadmap.md](docs/roadmap.md)
 
 ## Ảnh chụp màn hình
@@ -258,16 +258,14 @@ Không chạy `npm test` của api nhiều lượt song song trên cùng databas
 
 ## Điểm Lighthouse
 
-Đo 2026-11-28 (sau đợt trau chuốt giao diện: ảnh thật cho cụm sân, giao diện tối, PWA) trên bản build production (máy local, Lighthouse 13.6, trung vị 5 lần mobile / 3 lần desktop). Thứ tự: Performance / Accessibility / Best Practices / SEO.
+Đo 2026-11-28 trên **bản demo đã deploy** (Vercel + Railway), Lighthouse 13.6, trung vị 3 lần mỗi chế độ. Thứ tự: Performance / Accessibility / Best Practices / SEO.
 
 | Trang | Mobile | Desktop |
 | --- | --- | --- |
-| `/` | 92 / 100 / 96 / 100 | 99 / 100 / 100 / 100 |
-| `/venues/nha-thi-dau-binh-minh` | 92 / 100 / 96 / 100 | 100 / 100 / 100 / 100 |
+| `/` | 99 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
+| `/venues/nha-thi-dau-binh-minh` | 99 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
 
-Best Practices mobile 96 là do cách đo trên máy (một link tải trước bị chuyển sang cổng không chạy); desktop cùng bản build đạt 100.
-
-Cách đo và các tối ưu đã làm: [docs/lighthouse.md](docs/lighthouse.md). Sẽ đo lại trên bản demo bằng PageSpeed Insights sau khi deploy.
+Cách đo và các tối ưu đã làm: [docs/lighthouse.md](docs/lighthouse.md).
 
 ## Deploy
 
