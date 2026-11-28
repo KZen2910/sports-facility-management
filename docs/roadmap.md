@@ -23,10 +23,23 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 12 | Email xác nhận đặt sân | Chức năng | `email` | 5 | Không | Xong (PR #43) |
 | 13 | Trang tổng quan admin | Chức năng | `admin-dashboard` | 5 | Tổng quan admin | Xong (PR #44) |
 | 14 | Hoàn thiện và deploy | Hoàn thiện | `release` | 0–13 | Không | Đang làm (đã deploy; còn chuyển repo Public + CodeQL) |
+| 15 | Widget chat và linh vật Rái Cá | Chức năng | `chat-widget` | 14 | Widget chat, linh vật | Chưa làm |
+| 16 | Test E2E (Playwright) và Storybook | Thiết lập | `e2e-tests` | 15 | Không | Chưa làm |
+| 17 | Chat với nhân viên | Chức năng | `live-chat` | 15, 16 | Hộp thư nhân viên | Chưa làm |
+| 18 | Lưới giờ trống real-time | Chức năng | `realtime-slots` | 17 | Không | Chưa làm |
+| 19 | Hướng dẫn sử dụng từng bước | Chức năng | `guided-tours` | 15, 16 | Không | Chưa làm |
+| 20 | Xuất báo cáo Excel | Chức năng | `excel-export` | 14 | Không | Chưa làm |
+| 21 | Nhập dữ liệu từ Excel | Chức năng | `excel-import` | 20 | Nhập Excel (xem trước) | Chưa làm |
+| 22 | Lịch tổng kéo thả dời giờ đơn | Chức năng | `admin-calendar-dnd` | 16 | Không | Chưa làm |
+| 23 | Ctrl+K, hoàn tác, chuyển trang mượt | Chức năng | `ux-power` | 16 | Không | Chưa làm |
+| 24 | Trợ lý AI trong widget | Chức năng | `ai-assistant` | 15, 17 | Không | Chưa làm |
+| 25 | MCP server | Chức năng | `mcp-server` | 24 | Không | Chưa làm |
 
 **Trạng thái:** `Chưa làm` · `Đang làm` · `Chờ giao diện` (xong backend, chờ bước 0 để làm giao diện) · `Xong (PR #n)`.
 
-**Thứ tự gợi ý theo tuần:** tuần 1: 0, 1 · tuần 2: 2, 3, 4 · tuần 3: 5, 6 · tuần 4: 7, 8, 9 · tuần 5: 10, 11, 12, 13 · tuần 6: 14. Bước có cùng điều kiện (ví dụ 6–9 sau bước 5) làm theo thứ tự nào cũng được.
+**Thứ tự gợi ý theo tuần:** tuần 1: 0, 1 · tuần 2: 2, 3, 4 · tuần 3: 5, 6 · tuần 4: 7, 8, 9 · tuần 5: 10, 11, 12, 13 · tuần 6: 14.
+
+**Bản 2 (bước 15–25, chốt 2026-11-29):** làm theo thứ tự số. Bản demo vẫn chạy trong lúc làm; mỗi bước một branch, một Pull Request. Bước có cùng điều kiện (ví dụ 6–9 sau bước 5) làm theo thứ tự nào cũng được.
 
 ## Chi tiết từng bước
 
@@ -112,3 +125,46 @@ Mục **Mô tả** là nội dung `/buoc` giao cho quy trình. Sửa mô tả �
     - [x] README: ảnh chụp màn hình, link demo, tài khoản thử, một hình ERD, điểm Lighthouse
     - [ ] Chuyển repo sang Public, bật CodeQL
 - **Xong khi:** đạt toàn bộ mục "Bản 1 được coi là xong khi" trong `docs/plan.md`.
+
+## Bản 2 – chi tiết từng bước
+
+Quyết định chung đã chốt (2026-11-29): linh vật là **rái cá ôm bóng đá**, tên **Rái Cá**, dựng 3D kiểu đồ chơi bằng Three.js (React Three Fiber), có bản 2.5D (SVG) dự phòng cho máy yếu và khi bật "giảm chuyển động"; chưa cho người dùng tự chọn linh vật (kiến trúc chừa chỗ thay); real-time dùng SSE; chat chỉ gửi chữ.
+
+### Bước 15 – Widget chat và linh vật Rái Cá
+- **Mô tả:** Nút nổi ở góc mọi trang, mở khung chat (máy tính ~380×600, điện thoại 375px toàn màn hình). Linh vật Rái Cá 3D ôm bóng đá: các trạng thái rảnh (chớp mắt, mắt nhìn theo chuột), đang nghĩ, đang trả lời (miệng mấp máy), vui, xin lỗi, vẫy tay, chỉ tay; chuyển biểu cảm mượt. Bot **chưa dùng AI**: menu câu hỏi soạn sẵn (chính sách huỷ, cách đặt sân, đặt định kỳ, liên hệ) và câu trả lời có sẵn. Three.js chỉ tải khi mở widget (không ảnh hưởng Lighthouse trang công khai); bản 2.5D khi máy yếu / `prefers-reduced-motion`.
+- **Figma:** 2–3 ảnh concept linh vật để duyệt hình dáng, màu; khung widget (mở, đóng, điện thoại).
+- **Lưu ý:** dùng được bằng bàn phím, `aria-live` cho tin mới, giao diện tối; tin nhắn hiển thị dạng chữ (không HTML).
+
+### Bước 16 – Test E2E (Playwright) và Storybook
+- **Loại:** Thiết lập (làm trực tiếp, branch `chore/e2e-tests`)
+- **Mô tả:** Playwright cho luồng chính (đăng nhập 3 vai trò, đặt sân, huỷ, đặt định kỳ, check-in, kéo thả Kanban, mở widget) chạy trong CI trên MySQL dịch vụ; Storybook cho các component chính (lưới giờ, thẻ đơn, widget chat, linh vật).
+
+### Bước 17 – Chat với nhân viên
+- **Mô tả:** Khách **đã đăng nhập** chuyển từ bot sang nhân viên ("Gặp nhân viên", kèm tóm tắt câu đã hỏi); khách chưa đăng nhập chỉ chat với bot. Nhân viên trả lời ở `/staff/inbox`, chỉ thấy cuộc chat của cụm sân mình phụ trách; admin thấy tất cả. Giờ trực theo giờ mở cửa cụm sân, ngoài giờ hiện "Để lại lời nhắn". Real-time bằng SSE; số tin chưa đọc, "đang gõ…", "đã xem"; giới hạn số tin mỗi phút.
+- **Màn hình:** khung chat trong widget, `/staff/inbox`
+
+### Bước 18 – Lưới giờ trống real-time
+- **Mô tả:** Lưới giờ ở chi tiết cụm sân và trang đặt sân tự cập nhật khi có người vừa đặt / huỷ (dùng lại hạ tầng SSE của bước 17).
+
+### Bước 19 – Hướng dẫn sử dụng từng bước
+- **Mô tả:** Rái Cá di chuyển (đường cong, quay mặt theo hướng) tới cạnh nút cần bấm, làm sáng nút, bong bóng lời nói; tự cuộn trang, bám theo khi cuộn / đổi kích thước; điện thoại thì đứng mép màn hình và dùng mũi tên. Bài hướng dẫn cho khách (đặt sân, định kỳ, huỷ, mã QR), nhân viên (check-in, quét QR, công việc), admin (bảng giá, Kanban, xuất Excel); khai báo trong một file cấu hình; gợi ý ở lần đăng nhập đầu, mở từ widget; lưu tiến độ từng người; mỗi bài có test E2E.
+
+### Bước 20 – Xuất báo cáo Excel
+- **Mô tả:** Admin xuất `.xlsx`: doanh thu theo ngày / cụm / môn, danh sách đơn theo bộ lọc hiện tại, tỷ lệ lấp đầy; nhiều sheet, tiền VND, ngày giờ theo Asia/Ho_Chi_Minh; xuất dạng stream; chỉ admin.
+
+### Bước 21 – Nhập dữ liệu từ Excel
+- **Mô tả:** Nhập **bảng giá** và **sân con**: tải file mẫu → upload → xem trước và báo lỗi từng dòng (Zod) → xác nhận → ghi trong một transaction (tất cả hoặc không). Giới hạn dung lượng, chỉ `.xlsx`, bỏ qua công thức.
+- **Màn hình:** màn xem trước nhập Excel
+
+### Bước 22 – Lịch tổng kéo thả dời giờ đơn
+- **Mô tả:** Trên `/admin/calendar`, kéo thả đơn sang giờ / sân khác; kiểm tra trùng giờ trong transaction có khoá dòng; tính lại giá; có hoàn tác.
+
+### Bước 23 – Ctrl+K, hoàn tác, chuyển trang mượt
+- **Mô tả:** Command palette (Ctrl+K) cho admin / nhân viên: tìm đơn, khách, cụm sân, nhảy trang; cập nhật lạc quan và toast "Hoàn tác" khi huỷ / check-in; chuyển trang bằng View Transitions.
+
+### Bước 24 – Trợ lý AI trong widget
+- **Mô tả:** Bộ tool dùng chung trong `api/` (schema Zod, gọi service có sẵn, chạy bằng quyền người đang chat): tìm sân, giờ trống, báo giá, đơn của tôi, chính sách. Bot Claude Haiku trả lời trong widget; đặt / huỷ chỉ thực hiện **sau khi người dùng bấm xác nhận**. Bộ eval ~50 câu chạy trong CI; giới hạn lượt / ngày, giới hạn chi tiêu, công tắc `AI_ENABLED`, hết hạn mức thì quay về menu soạn sẵn.
+- **Lưu ý:** cần API key Anthropic của chủ dự án (đặt giới hạn chi tiêu trong Console).
+
+### Bước 25 – MCP server
+- **Mô tả:** Dùng lại bộ tool bước 24, cho Claude Desktop / IDE gọi: xem lịch sân, tạo công việc, báo cáo ngày. Xác thực bằng **token cá nhân** tạo trong `/account` (lưu hash, thu hồi được, loại chỉ đọc / có quyền ghi). Không tốn phí API phía server.
