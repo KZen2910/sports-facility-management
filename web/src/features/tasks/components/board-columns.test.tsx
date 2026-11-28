@@ -77,7 +77,6 @@ function setup() {
       onOpen={() => {}}
       onMenu={() => {}}
       onAdd={() => {}}
-      onClearFilters={() => {}}
       onDraggingChange={onDraggingChange}
       onDrop={onDrop}
     />,

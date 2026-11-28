@@ -165,7 +165,6 @@ export function TasksBoardPage() {
           onOpen={openTask}
           onMenu={onMenu}
           onAdd={() => setCreating(true)}
-          onClearFilters={() => setFilters({})}
           onDraggingChange={(value) => {
             setDragging(value);
             if (value) void queryClient.cancelQueries({ queryKey: ADMIN_TASKS_KEY });

@@ -233,15 +233,19 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
           <Search aria-hidden="true" />
           Áp dụng
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={cn(TOUCH_TARGET, layout === "sheet" && "flex-1")}
-          onClick={onClear}
-        >
-          <RotateCcw aria-hidden="true" />
-          Xoá bộ lọc
-        </Button>
+        {/* Khung lọc trên trang: bỏ nút xoá vì hàng chip có "Xoá tất cả bộ lọc"; ngăn kéo lọc
+            trên điện thoại vẫn giữ nút */}
+        {layout === "sheet" && (
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(TOUCH_TARGET, "flex-1")}
+            onClick={onClear}
+          >
+            <RotateCcw aria-hidden="true" />
+            Xoá bộ lọc
+          </Button>
+        )}
       </div>
     </form>
   );

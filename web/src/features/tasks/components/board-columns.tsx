@@ -21,7 +21,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { Inbox, Plus, SearchX } from "lucide-react";
+import { Inbox, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TOUCH_TARGET } from "@/lib/touch";
@@ -74,7 +74,6 @@ type Props = {
   onOpen: (task: BoardTaskView) => void;
   onMenu: (task: BoardTaskView, action: TaskMenuAction) => void;
   onAdd: () => void;
-  onClearFilters: () => void;
   onDraggingChange: (dragging: boolean) => void;
   /** Thả xong ở chỗ khác chỗ cũ: cột đích + thẻ ngay trên (null = đầu cột). */
   onDrop: (task: BoardTaskView, status: TaskStatus, afterId: number | null) => void;
@@ -304,7 +303,6 @@ function BoardColumn({
   onOpen,
   onMenu,
   onAdd,
-  onClearFilters,
 }: ColumnProps) {
   const { setNodeRef } = useDroppable({ id: columnDragId(status), data: { type: "column" } });
   const reorderable = !filtered && status !== "DONE";
@@ -314,12 +312,9 @@ function BoardColumn({
 
   let empty: ReactNode = null;
   if (tasks.length === 0) {
+    // Đang lọc: một dòng mảnh, không nút (thanh chip phía trên đã có "Xoá tất cả bộ lọc")
     empty = filtered ? (
-      <EmptyColumn icon={<SearchX aria-hidden="true" />} text="Không có việc khớp bộ lọc">
-        <Button type="button" variant="ghost" className={TOUCH_TARGET} onClick={onClearFilters}>
-          Xoá lọc
-        </Button>
-      </EmptyColumn>
+      <p className="px-2 py-3 text-sm text-neutral-600">Không có việc khớp bộ lọc</p>
     ) : (
       <EmptyColumn icon={<Inbox aria-hidden="true" />} text="Chưa có việc">
         {status === "NEW" && (
@@ -421,7 +416,7 @@ function EmptyColumn({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-ring/60 bg-background/60 px-3 py-6 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-xl bg-background/60 px-3 py-6 text-center">
       <span className="text-muted-foreground [&_svg]:size-6">{icon}</span>
       <p className="text-sm text-neutral-600">{text}</p>
       {children}

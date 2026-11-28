@@ -157,6 +157,8 @@ describe("TC-157 bảng, 4 trạng thái", () => {
     cleanup();
     setup("?due=today");
     expect(await screen.findAllByText("Không có việc khớp bộ lọc")).toHaveLength(4);
+    // Cột rỗng khi lọc chỉ một dòng chữ: "Xoá lọc" chỉ còn một nút ở hàng chip, không lặp ở 4 cột
+    expect(screen.queryAllByRole("button", { name: "Xoá lọc" })).toHaveLength(1);
     expect(boardCalls().at(-1)?.url).toBe("/api/admin/tasks?due=today");
   });
 
