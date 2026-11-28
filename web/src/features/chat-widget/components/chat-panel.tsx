@@ -112,6 +112,10 @@ function ChatSession({
       }}
     >
       <DialogPrimitive.Portal>
+        {/* Khoá cuộn trang phía sau chỉ ở chế độ modal (< 640px): Radix đặt RemoveScroll (data-scroll-locked
+            trên body) bên trong Overlay, nên thiếu Overlay thì lăn chuột trên header vẫn cuộn trang (BUG-CW-01).
+            Khung nổi >= 640px không có Overlay và không khoá (AC-01.2). */}
+        {!isDesktop ? <DialogPrimitive.Overlay className="fixed inset-0 z-50" /> : null}
         <DialogPrimitive.Content
           ref={setContent}
           id={PANEL_ID}

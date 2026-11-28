@@ -135,6 +135,18 @@ describe("mở khung, vai trò, focus (TC-015, 016, 019, 023, 036, 042, 166, 169
     expect(launcher(true).closest("[aria-hidden='true']")).not.toBeNull();
   });
 
+  it("BUG-CW-01: < 640px khoá cuộn trang sau (data-scroll-locked trên body); >= 640px không khoá", async () => {
+    media.set(DESKTOP, false);
+    await openChat();
+    expect(document.body.hasAttribute("data-scroll-locked")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Đóng trò chuyện" }));
+    expect(document.body.hasAttribute("data-scroll-locked")).toBe(false);
+    cleanup();
+    media.set(DESKTOP, true);
+    await openChat();
+    expect(document.body.hasAttribute("data-scroll-locked")).toBe(false);
+  });
+
   it("TC-166: thứ tự Tab: Bắt đầu lại, Đóng, nút liên kết, menu, ô nhập, Gửi; không tabindex dương", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     await openChat();
