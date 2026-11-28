@@ -14,7 +14,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY package*.json ./
 # prisma CLI (devDependency) cần cho "migrate deploy" khi container khởi động
-RUN npm install --omit=dev && npm install --no-save prisma
+# Ghim đúng phiên bản prisma trong package.json (không lấy bản mới nhất, tránh lệch major với @prisma/client)
+RUN npm install --omit=dev && npm install --no-save "prisma@$(node -p "require('./package.json').devDependencies.prisma")"
 COPY prisma.config.ts ./
 COPY prisma ./prisma
 COPY --from=build /app/dist ./dist

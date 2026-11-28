@@ -44,15 +44,21 @@ Hệ quả:
 
 | File | Dùng cho |
 | --- | --- |
-| `api/railway.json` | Service **API**: build `npm ci --include=dev && npm run build`, trước khi chạy `npx prisma migrate deploy`, chạy `node dist/server.js`, healthcheck `/api/health`, tự khởi động lại khi lỗi (tối đa 5 lần) |
-| `api/railway.cron.json` | Service **Cron seed**: cùng lệnh build, chạy `node dist/seed/prisma/seed.js` lúc phút 0 mỗi giờ (`0 * * * *`, giờ UTC), không khởi động lại |
+| `api/Dockerfile` | Railway **tự nhận** file này và build cả hai service `api`, `seed-cron` bằng nó (Node 22, 2 tầng: tầng build cài đủ devDependencies, chạy `npm run build` gồm cả seed; tầng chạy chỉ giữ `dependencies` + `prisma` CLI đúng phiên bản trong `package.json` để chạy `migrate deploy`) |
 | `api/tsconfig.seed.json` | Biên dịch `prisma/seed.ts` (và các file nó import) sang `dist/seed/` khi `npm run build` |
 | `api/package.json` | `npm run build` (gồm seed), `npm start`, `npm run db:seed:prod` (= `node dist/seed/prisma/seed.js`) |
 | `web/next.config.ts` | `rewrites` `/api/:path*` → `API_URL`, kiểm `API_URL` / `SITE_URL` lúc build. **Không cần `web/vercel.json`** (Vercel tự nhận Next.js) |
 
 **Vì sao biên dịch seed:** `npm run db:seed` chạy qua `prisma db seed` → `tsx prisma/seed.ts`, cả `prisma` CLI và `tsx` đều là devDependency. Bản biên dịch chỉ cần `node` và các gói trong `dependencies` (`@prisma/client`, adapter MariaDB, `bcryptjs`, `dotenv`, `zod`), chạy được cả trong image Docker `--omit=dev`. Seed **không** nạp `src/config/env.ts`, nên service Cron chỉ cần `DATABASE_URL`, `NODE_ENV`, `ALLOW_DEMO_SEED`. CI (job Database) chạy `npm run db:seed:prod` sau khi build để chắc bản biên dịch luôn chạy được.
 
-**Vì sao build có `--include=dev`:** biến của service Railway có mặt cả lúc build; khi `NODE_ENV=production`, `npm ci` mặc định **bỏ** devDependencies → không có `prisma` (cần cho `prisma generate`, `migrate deploy`) và `typescript`. Vì `migrate deploy` chạy ở bước pre-deploy bằng `prisma` CLI, **không bật** tuỳ chọn tỉa devDependencies của Railpack (`RAILPACK_PRUNE_DEPS`).
+**Vì sao không còn `railway.json`:** Railway đã ngừng hỗ trợ Config as Code (`railway.json` / `railway.toml`) – service tạo mới không đọc file này nữa, service cũ hết đọc từ 2027-01-01 (thay bằng Infrastructure as Code `.railway/railway.ts`). Dự án chỉ có 2 service đơn giản nên đặt lệnh chạy **trực tiếp trong Settings** của từng service (bảng dưới); không cần thêm gói `railway` và file IaC.
+
+| Service | Settings → Deploy |
+| --- | --- |
+| `api` | **Pre-deploy command** `npx prisma migrate deploy` · **Start command** `node dist/server.js` · **Healthcheck path** `/api/health` (timeout 120 giây) · **Restart policy** On failure, tối đa 5 lần |
+| `seed-cron` | **Start command** `node dist/seed/prisma/seed.js` · **Cron schedule** `0 * * * *` (phút 0 mỗi giờ, giờ UTC) · **Restart policy** Never |
+
+Cả hai: **Source** Root Directory `/api`, Branch `main`; **Build** để mặc định (Railway báo dùng `api/Dockerfile`). Đặt bằng CLI thay cho giao diện: `railway api` với mutation `serviceInstanceUpdate` (trường `preDeployCommand`, `startCommand`, `healthcheckPath`, `healthcheckTimeout`, `restartPolicyType`, `restartPolicyMaxRetries`, `cronSchedule`).
 
 ## 3. Chuẩn bị (máy của bạn)
 
@@ -81,8 +87,8 @@ Hệ quả:
 2. **Settings** của service `api`:
    - **Source → Root Directory**: `/api`
    - **Source → Branch**: `main`
-   - **Config-as-code → Railway Config File**: `/api/railway.json` (đường dẫn tính từ gốc repo, không theo Root Directory)
-   - Kiểm phần **Build / Deploy** hiện đúng lệnh từ file (build, pre-deploy, start, healthcheck `/api/health`).
+   - **Deploy**: Pre-deploy command, Start command, Healthcheck path, Restart policy theo bảng ở mục 2.
+   - **Build**: để mặc định. Log build có dòng `load build definition from api/Dockerfile` là đúng.
 3. Tab **Variables** → **Raw Editor**, dán rồi sửa giá trị (bảng 4.3). Lưu → Railway deploy.
 4. **Settings → Networking → Public Networking → Generate Domain**. Railway hỏi cổng: chọn cổng mà API đang nghe (Railway tự cấp biến `PORT`, API đọc biến này; **không** tự khai báo `PORT`). Kết quả ví dụ `https://sfm-api-production.up.railway.app` → đây là `API_URL` cho Vercel.
 5. Mở `https://<api>.up.railway.app/api/health` → `{"status":"ok"}`.
@@ -104,7 +110,7 @@ Hệ quả:
 | `SENTRY_DSN` | `https://<key>@o<org>.ingest.sentry.io/<id>` | Tuỳ chọn | Coi như secret; để trống = tắt Sentry (mục 8) |
 | `SENTRY_ENVIRONMENT` | `demo` | Tuỳ chọn | Mặc định = `NODE_ENV` |
 | `SENTRY_RELEASE` | *(để trống)* | Tuỳ chọn | Trống thì tự dùng `RAILWAY_GIT_COMMIT_SHA` |
-| `RAILPACK_NODE_VERSION` | `22` | Nên có | Khớp `.nvmrc`; `engines` của api chỉ ghi `>=20.19` nên không đặt thì có thể build bằng Node mới hơn |
+| `RAILPACK_NODE_VERSION` | *(không cần)* | Không | Build bằng `api/Dockerfile` (`node:22-alpine`), biến này chỉ có tác dụng với Railpack. Đã lỡ đặt thì để nguyên cũng không sao |
 | `SMTP_HOST` | *(không khai báo)* | Không | Không có = email tắt (quyết định đã chốt). Không khai báo cả `SMTP_*`, `WEB_URL`, `EMAIL_DAILY_LIMIT` |
 
 **Không** đặt `ALLOW_DEMO_SEED` ở service `api` (chỉ service Cron cần). Không đặt `PORT`.
@@ -122,7 +128,6 @@ ALLOWED_ORIGINS=https://<web>.vercel.app
 DEMO_READONLY_EMAILS=admin@demo.local,staff@demo.local,staff2@demo.local,customer@demo.local,khach2@demo.local
 API_DOCS_ENABLED=true
 LOG_LEVEL=info
-RAILPACK_NODE_VERSION=22
 SENTRY_DSN=
 SENTRY_ENVIRONMENT=demo
 ```
@@ -135,14 +140,13 @@ Không cần làm tay: mỗi lần deploy, Railway chạy `npx prisma migrate de
 Ai cũng đăng nhập được `customer@demo.local`, nên có thể đặt kín sân hoặc huỷ hết dữ liệu mẫu (recurring-booking review TB-1). Seed xoá và tạo lại đơn, chuỗi, công việc của tài khoản demo, ghi đè mật khẩu, đưa bản demo về trạng thái chuẩn.
 
 1. Trong project: **+ Create** → **GitHub Repo** → cùng repo. Đổi tên service thành `seed-cron`.
-2. **Settings**: Root Directory `/api`, Branch `main`, **Railway Config File** `/api/railway.cron.json`. Kiểm **Cron Schedule** hiện `0 * * * *`. **Không** tạo domain cho service này.
+2. **Settings**: Root Directory `/api`, Branch `main`; **Deploy**: Start command `node dist/seed/prisma/seed.js`, **Cron Schedule** `0 * * * *`, Restart policy **Never** (mục 2). **Không** tạo domain cho service này. Thiếu Start command thì service chạy `CMD` của Dockerfile (migrate + server API) và chết vì thiếu `JWT_SECRET`.
 3. **Variables**:
 
    ```
    NODE_ENV=production
    DATABASE_URL=${{MySQL.MYSQL_URL}}
    ALLOW_DEMO_SEED=true
-   RAILPACK_NODE_VERSION=22
    ```
    `ALLOW_DEMO_SEED=true` là cách duy nhất để seed chạy khi `NODE_ENV=production` (`api/prisma/seedPolicy.ts`); thiếu thì seed dừng với mã lỗi 1 và không đụng dữ liệu. Seed không in mật khẩu khi `NODE_ENV` khác `development`.
 4. Lịch tính theo **UTC**: `0 * * * *` = phút 0 mỗi giờ. Railway bỏ qua lượt mới nếu lượt trước chưa xong (seed chạy khoảng 10–60 giây).
@@ -282,8 +286,9 @@ Ghi kết quả vào bảng "Nhật ký deploy" cuối file.
 
 | Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
 | --- | --- | --- |
-| Build Railway lỗi `prisma: not found` / `tsc: not found` | `npm ci` bỏ devDependencies vì `NODE_ENV=production`; hoặc service không dùng `railway.json` | Kiểm **Railway Config File** = `/api/railway.json`, build command có `--include=dev`; không đặt `NPM_CONFIG_PRODUCTION`, `RAILPACK_PRUNE_DEPS` |
-| Railway build bằng Dockerfile thay vì Railpack | Không nạp được `railway.json` (thư mục `api/` có `Dockerfile`) | Như trên; file đã ghi rõ `"builder": "RAILPACK"` |
+| Log `seed-cron`: chạy `prisma migrate deploy` rồi `Biến môi trường không hợp lệ: - JWT_SECRET` | Service chưa có Start command, đang chạy `CMD` của Dockerfile (server API) | Đặt Start command, Cron schedule, Restart policy theo mục 2, deploy lại. **Không** thêm `JWT_SECRET` cho cron |
+| Không tìm thấy ô **Railway Config File** / đặt bằng API báo `Config as Code ... is deprecated` | Railway đã bỏ `railway.json` | Đặt lệnh trực tiếp trong Settings (mục 2) |
+| Chạy thử cron ngay, không chờ đầu giờ | | `railway cron run --service seed-cron --yes`, xem kết quả `railway cron list --service seed-cron`, log `railway logs --service seed-cron` |
 | Log API: `Biến môi trường không hợp lệ: - TRUST_PROXY ...` (hoặc `JWT_SECRET`, `INTERNAL_API_KEY`, `NODE_ENV`) | Thiếu / sai biến (chỉ in tên biến, không in giá trị) | Sửa biến ở tab Variables theo bảng 4.3 |
 | Pre-deploy `migrate deploy` lỗi `P1001` (không kết nối được DB) | `DATABASE_URL` tham chiếu sai tên service MySQL, hoặc MySQL chưa chạy | Kiểm `${{MySQL.MYSQL_URL}}` khớp tên service; MySQL đang Active |
 | Healthcheck thất bại, deploy bị huỷ | Domain trỏ sai cổng; API dừng vì biến sai | Xem log Deploy; **Settings → Networking** chọn đúng cổng API nghe (`PORT` do Railway cấp) |
