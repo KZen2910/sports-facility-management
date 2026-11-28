@@ -15,7 +15,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | Đã duyệt (một phần) | 2026-11-29: chọn Rái Cá phương án A, thêm viền sáng ở giao diện tối; phần nút nổi / khung chat BỎ QUA (hết lượt MCP Figma), frontend dựng theo design.md + ui-design.md |
 | 4 | QA – viết test case | Chưa làm | |
 | 5 | Backend | BỎ QUA | Không có API / DB mới (design.md) |
-| 6 | Frontend | Đang làm | |
+| 6 | Frontend | Xong (chờ QA) | 2026-11-29: FE-1..FE-14; lint, tsc, 2816 test, build pass; 260 test mới; Lighthouse Mobile `/` 91, Bình Minh 95 (docs/lighthouse.md); chunk tầng 0 +2,8 KB, tầng 1 17,3 KB (+ phần dùng chung), tầng 2 244,5 KB |
 | 7 | QA – chạy test | Chưa làm | |
 | 8 | Review code + bảo mật | Chưa làm | |
 | 9 | Nghiệm thu | Chưa làm | |
@@ -68,3 +68,19 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 - **Thông báo lỗi nguyên văn:** `Error: in createPage: The Starter plan only comes with 3 pages. Upgrade to Professional for unlimited pages: https://www.figma.com/pricing`
 - **Đã xong lúc đó:** mở phiên Figma, đọc cấu trúc file (3 Page `tasks`, `venue-browse`, `booking`; collection `sfm-tokens` 15 biến 1 mode; 8 text style Be Vietnam Pro). Không thay đổi file Figma. Viết `ui-design.md` đánh dấu CHƯA VẼ.
 - **Cách xử lý:** chủ dự án chọn (b) ngày 2026-11-29: vẽ trong Section `chat-widget` ở Page `booking`.
+
+## Frontend (2026-11-29)
+
+- **Thư viện:** `three` 0.187.0, `@react-three/fiber` 9.8.2, `@types/three` 0.187.0 (ghim chính xác); peer React của R3F `>=19 <19.4` khớp React 19.3.0; `npm audit`: 0 lỗ hổng trước và sau.
+- **Làm đủ FE-1..FE-14**, mount ở `app/layout.tsx` ngay sau `BottomNav`. Sửa ba file sẵn có ở mức tối thiểu: `features/auth/hooks.ts` (useLogout xoá lịch sử chat), `booking/components/confirm-bar.tsx` (1 ref + 1 hook), `tasks/components/board-columns.tsx` (cờ `data-dragging`); test của cả ba pass.
+- **Lệch so với thiết kế:**
+  1. Bỏ Zod ở `history.ts` (kiểm tra tay): Zod thêm ~31 KB gzip vào tầng 1.
+  2. Tầng 0 có thêm khung chờ không dùng Radix (`panel-shell.tsx`) cho "đang tải / lỗi tải"; Dialog (Radix) nằm hẳn ở tầng 1, nên nút nổi KHÔNG là `DialogTrigger`; focus trả về nút nổi bằng `ChatWidget`.
+  3. Đổi linh vật phải sửa hai dòng nhỏ (`mascot/active-skin.ts` và `mascot/active-badge.ts`) thay vì một dòng `ACTIVE_SKIN` trong `config.ts`: tầng 0 chỉ được nạp huy hiệu tĩnh.
+  4. `--sfc-bottom-bar` đặt theo chiều cao thanh xác nhận khi thanh đang hiện (không kiểm "đang dính đáy" bằng scroll): cuối trang nút nổi vẫn nằm trên chỗ của thanh.
+  5. `ChatSpacer` không đổi màu theo chân trang (trong suốt), vì sau chân trang còn khối đệm của BottomNav.
+  6. Menu ẩn khi bot đang nghĩ / gõ (hiện lại khi xong); ô nhập vẫn gửi được giữa chừng. Vì vậy TC-062 (bấm menu hai lần trong cùng một tick) không tái hiện được; đã kiểm bằng bấm menu rồi gõ câu mới.
+  7. Màu linh vật (`palette.ts`) lấy bằng mắt từ ảnh bảng biểu cảm (không gọi MCP Figma): cần đối chiếu hex `mascot/*` và `mascot/outline-dark` với Figma khi nghiệm thu. Viền sáng bản tối: 2.5D dùng `drop-shadow`, 3D dùng vỏ ngược mặt + đèn viền.
+  8. Tầng 1 tính cả chunk dùng chung (Radix Dialog, icon) là ~39 KB, vượt ngân sách 25 KB; phần riêng của khung chat 17,3 KB.
+  9. R3F 9.8.2 in cảnh báo `THREE.Clock deprecated` ra console (do thư viện, không phải mã dự án).
+- **Chưa phủ bằng test tự động:** các TC thủ công (Lighthouse đã đo; thiết bị thật, NVDA / VoiceOver, bàn phím ảo, DevTools throttling, Firefox tắt WebGL, đối chiếu Figma TC-181, TC-006/010/012/013/014/018/020, 025, 027, 029, 030, 058, 059, 080, 083, 101, 109, 124, 146..153, 158 (đã kiểm tay bằng ESLint), 159, 160, 163, 164, 171, 173..180, 184); và TC-056 (dùng spy `fetch` / XHR thay MSW), TC-116 (chỉ kiểm máy trạng thái thuần và 2.5D theo từng trạng thái, chưa kiểm cặp "trả lời → trạng thái linh vật" ở mức giao diện), TC-108 (nội dung dựng lại từ `script.ts` theo thiết kế; chưa có test đổi nội dung bằng mock), TC-168 (chào lúc mở và reduced-motion chỉ kiểm gián tiếp).
