@@ -1,7 +1,9 @@
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../app";
+import { env } from "../config/env";
 import { BookingStatus, Role } from "../generated/prisma/enums";
+import { expSecondsOf, signCheckInCode } from "../modules/check-in-codes/checkInCode";
 import { prisma } from "./prisma";
 import {
   type AdminWorld,
@@ -102,6 +104,21 @@ describe("people H-1: nhân viên seed ngoài DEMO_READONLY_EMAILS (staff2@) là
     const items = (res.body.data.courts as Array<{ bookings: Item[] }>).flatMap((c) => c.bookings);
     expect(items.find((i) => i.id === ka.id)?.customer).toEqual(MASKED_KA);
     expect(items.find((i) => i.id === sd.id)?.customer).toEqual(SEED_FULL);
+  });
+
+  it("verify mã QR (ui-polish đợt 6, review bảo mật T2): SĐT khách thật bị che như lịch", async () => {
+    const ka = await mkB({
+      userId: w.KA.user.id,
+      courtId: w.A1.id,
+      startAt: vn("2026-11-23", "20:00"),
+    });
+    const code = signCheckInCode(ka.id, expSecondsOf(ka.endAt), env.CHECKIN_QR_SECRET);
+    const res = await request(app)
+      .post("/api/staff/check-in-codes/verify")
+      .set("Cookie", staff2)
+      .send({ code });
+    expect(res.status).toBe(200);
+    expect(res.body.data.customer).toEqual(MASKED_KA);
   });
 
   it("check-in đơn khách thật → 403 DEMO_ACCOUNT_READONLY, đơn không đổi; nhân viên thường check-in được", async () => {

@@ -414,6 +414,12 @@ describe("parseEnv – CHECKIN_QR_SECRET (ADR-0015)", () => {
     ).toBe(true);
   });
 
+  it("production: trùng JWT_SECRET → lỗi (ADR-0015, review bảo mật T1)", () => {
+    const errors = errorsOf({ ...production, CHECKIN_QR_SECRET: production.JWT_SECRET });
+    expect(errors.some((e) => e.startsWith("CHECKIN_QR_SECRET"))).toBe(true);
+    expect(errors.join()).not.toContain(production.JWT_SECRET);
+  });
+
   it("production thiếu hoặc rỗng → lỗi", () => {
     const { CHECKIN_QR_SECRET: _omit, ...noKey } = production;
     expect(errorsOf(noKey).some((e) => e.startsWith("CHECKIN_QR_SECRET"))).toBe(true);

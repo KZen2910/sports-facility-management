@@ -270,6 +270,13 @@ const envSchema = z
         path: ["CHECKIN_QR_SECRET"],
         message: `CHECKIN_QR_SECRET đang là chuỗi mẫu / test, không dùng được khi production. ${qrHint}`,
       });
+    } else if (v.CHECKIN_QR_SECRET === v.JWT_SECRET) {
+      // ADR-0015: hai khoá riêng để lộ một khoá không kéo theo khoá kia
+      ctx.addIssue({
+        code: "custom",
+        path: ["CHECKIN_QR_SECRET"],
+        message: `CHECKIN_QR_SECRET không được trùng JWT_SECRET. ${qrHint}`,
+      });
     }
     if (v.TRUST_PROXY === undefined) {
       ctx.addIssue({

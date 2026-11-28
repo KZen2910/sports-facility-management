@@ -200,6 +200,15 @@ describe("POST /api/staff/check-in-codes/verify", () => {
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe("INVALID_CHECK_IN_CODE");
     }
+    // Mã đúng định dạng nhưng ký bằng khoá khác (review bảo mật T2) → cùng 400
+    const foreign = signCheckInCode(
+      b.id,
+      Math.floor(b.endAt.getTime() / 1000),
+      "khoa-khac-khong-phai-cua-he-thong-0123456789",
+    );
+    const res = await verify(w.NV.cookie, { code: foreign });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("INVALID_CHECK_IN_CODE");
     expect((await verify(w.NV.cookie, {})).status).toBe(400);
     expect((await verify(w.NV.cookie, { code: 123 })).status).toBe(400);
     expect((await verify(w.NV.cookie, { code: "x".repeat(101) })).status).toBe(400);
