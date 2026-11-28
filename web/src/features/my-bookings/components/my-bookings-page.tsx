@@ -19,6 +19,7 @@ import { useAuthRedirect } from "../use-auth-redirect";
 import { useServerNow } from "../use-server-now";
 import { BookingCard } from "./booking-card";
 import { CancelBookingDialog } from "./cancel-booking-dialog";
+import { CheckInCodeDialog } from "@/features/check-in/components/check-in-code-dialog";
 import { CancelSeriesDialog } from "./cancel-series-dialog";
 import { HistoryLink } from "./history-link";
 import { MyBookingsHeading } from "./my-bookings-heading";
@@ -60,6 +61,8 @@ export function MyBookingsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [seriesId, setSeriesId] = useState<number | null>(null);
   const [seriesOpen, setSeriesOpen] = useState(false);
+  const [codeBookingId, setCodeBookingId] = useState<number | null>(null);
+  const [codeOpen, setCodeOpen] = useState(false);
 
   // Phiên hết khi đang ở trang → đăng nhập lại rồi quay về đúng tab / trang
   const authError = useAuthRedirect(isError ? error : null);
@@ -89,6 +92,11 @@ export function MyBookingsPage() {
     setSeriesOpen(true);
   };
 
+  const openCode = (booking: MyBooking) => {
+    setCodeBookingId(booking.id);
+    setCodeOpen(true);
+  };
+
   const total = data && !isPlaceholderData && data.meta.tab === tab ? data.meta.total : null;
 
   return (
@@ -105,7 +113,9 @@ export function MyBookingsPage() {
         serverNow={serverNow}
         onCancel={openCancel}
         onCancelSeries={openCancelSeries}
+        onShowCode={openCode}
       />
+      <CheckInCodeDialog bookingId={codeBookingId} open={codeOpen} onOpenChange={setCodeOpen} />
       <CancelBookingDialog
         booking={target}
         open={dialogOpen}
@@ -132,6 +142,7 @@ type BodyProps = {
   serverNow: number | null;
   onCancel: (booking: MyBooking) => void;
   onCancelSeries: (recurringId: number) => void;
+  onShowCode: (booking: MyBooking) => void;
 };
 
 /** 4 trạng thái của danh sách: skeleton / lỗi + Thử lại / rỗng theo tab / danh sách + phân trang. */
@@ -142,6 +153,7 @@ export function MyBookingsBody({
   serverNow,
   onCancel,
   onCancelSeries,
+  onShowCode,
 }: BodyProps) {
   const { data, error, isPlaceholderData, refetch } = query;
   if (loading) return <MyBookingsSkeleton />;
@@ -187,6 +199,7 @@ export function MyBookingsBody({
             serverNow={serverNow}
             onCancel={onCancel}
             onCancelSeries={onCancelSeries}
+            onShowCode={onShowCode}
           />
         ))}
       </ul>

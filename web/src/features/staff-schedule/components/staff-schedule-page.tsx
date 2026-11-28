@@ -2,12 +2,16 @@
 
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useEffect, useRef } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ScanLine } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
+import { Button } from "@/components/ui/button";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useServerNow } from "@/features/my-bookings/use-server-now";
 import { getErrorMessage } from "@/lib/error-messages";
+import { TOUCH_TARGET } from "@/lib/touch";
 import { useStaffSchedule } from "../api";
 import { SCHEDULE_ERROR_MESSAGES, SCHEDULE_LOAD_ERROR_TITLE, isForbidden } from "../errors";
 import { pageHeading } from "../schedule";
@@ -63,7 +67,20 @@ export function StaffSchedulePage() {
       ? errorUpdatedAt + (Date.parse(data.meta.serverTime) - dataUpdatedAt)
       : null;
 
-  const heading = <PageHeader headingRef={headingRef} title={pageHeading(schedule?.date)} />;
+  const heading = (
+    <PageHeader
+      headingRef={headingRef}
+      title={pageHeading(schedule?.date)}
+      actions={
+        <Button asChild className={TOUCH_TARGET}>
+          <Link href="/staff/scan">
+            <ScanLine aria-hidden="true" />
+            Quét mã
+          </Link>
+        </Button>
+      }
+    />
+  );
 
   const body = (() => {
     if (venuesQuery.isPending || authRedirect || forbidden) {

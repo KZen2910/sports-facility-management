@@ -8,8 +8,19 @@ const labels = (role: (typeof ROLES)[number]) => menuItemsFor(role).map((i) => i
 describe("menuItemsFor (TC-217)", () => {
   it("menu đúng theo vai trò", () => {
     expect(labels("CUSTOMER")).toEqual(["Đơn của tôi", "Hồ sơ"]);
-    expect(labels("STAFF")).toEqual(["Lịch sân hôm nay", "Việc của tôi", "Hồ sơ"]);
-    expect(labels("ADMIN")).toEqual(["Tổng quan", "Lịch sân hôm nay", "Việc của tôi", "Hồ sơ"]);
+    expect(labels("STAFF")).toEqual([
+      "Lịch sân hôm nay",
+      "Quét mã check-in",
+      "Việc của tôi",
+      "Hồ sơ",
+    ]);
+    expect(labels("ADMIN")).toEqual([
+      "Tổng quan",
+      "Lịch sân hôm nay",
+      "Quét mã check-in",
+      "Việc của tôi",
+      "Hồ sơ",
+    ]);
   });
 
   it.each(ROLES)("%s chỉ thấy link vào được (BR-15)", (role) => {

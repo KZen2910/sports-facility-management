@@ -5,6 +5,7 @@ export type NavItem = { href: string; label: string };
 const PROFILE: NavItem = { href: "/account", label: "Hồ sơ" };
 const STAFF_ITEMS: NavItem[] = [
   { href: "/staff", label: "Lịch sân hôm nay" },
+  { href: "/staff/scan", label: "Quét mã check-in" },
   { href: "/staff/tasks", label: "Việc của tôi" },
 ];
 
