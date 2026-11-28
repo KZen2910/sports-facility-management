@@ -63,4 +63,18 @@ Cập nhật: 2026-11-28. Chủ dự án nghiệm thu đợt 5 (2026-11-28). Đ�
 
 ## 5. Lệch / ghi chú khi làm
 
-(Ghi khi làm xong.)
+### Backend
+
+Làm xong (2026-11-28): hàm ký / kiểm, 2 endpoint, env, QR trong email, test, OpenAPI, Postman, README.
+
+- **Chỗ lệch nhỏ so với 1.3 (cần web biết):** `POST /api/staff/check-in-codes/verify` trả `StaffBookingItem` **kèm thêm** `court { id, name }` và `venue { slug, name }` (trường mới, không bỏ trường nào). Lý do: `StaffBookingItem` của lịch hôm nay không có tên sân (lịch gom theo sân), mà thẻ đơn ở `/staff/scan` cần "sân" (1.1 bước 3). Đơn không phải của hôm nay vẫn xác minh được (không giới hạn "hôm nay"); check-in vẫn bị cửa sổ giờ chặn.
+- **Mã lỗi:** `400 INVALID_CHECK_IN_CODE`, `422 CHECK_IN_CODE_EXPIRED`, `409 CHECK_IN_CODE_UNAVAILABLE` (mới); body sai kiểu / thiếu `code` / `code` > 100 ký tự → `400 BAD_REQUEST` (validate Zod, trước khi xét mã). Mã rỗng `""` → `INVALID_CHECK_IN_CODE`.
+- **Hết hạn:** `now >= exp` (giây Unix của `endAt`) là hết hạn; chỉ xét sau khi chữ ký đúng (mã giả không lộ trạng thái hạn). Endpoint của khách trả 409 khi `endAt <= now`.
+- **Vai trò:** `GET /api/me/bookings/:id/check-in-code` chỉ `CUSTOMER` (giống các route đơn của tôi khác): nhân viên / quản lý → `403`.
+- **Env:** `CHECKIN_QR_SECRET` không đặt ở dev / test thì dùng giá trị mặc định cố định (nằm trong danh sách bị cấm ở production, cùng các chuỗi chứa `dev_only`); production bắt buộc ≥ 32 ký tự. Phải thêm biến này vào Railway **trước khi deploy**, nếu không API không khởi động. CI `production-smoke` (`.github/workflows/ci.yml`) đã thêm biến sinh ngẫu nhiên.
+- **Email:** `SERIES_CONFIRMED` hiện liệt kê từng buổi nên mỗi buổi có một QR riêng (tối đa 12 ảnh PNG 240px, cid `qr-<id>-<uuid>@sfc`, tên tệp `check-in-<id>.png`), nhãn "Buổi k/n – giờ – #id" và mã chữ ở dưới; `BOOKING_CONFIRMED` một QR. Thư báo huỷ không có QR. Ảnh tạo trong hàng đợi **sau** bước kiểm người nhận (thư bị chặn không tốn công tạo ảnh); lỗi `qrcode` → log `[email] qr result=failed error=<tên lỗi>` (không in mã) và vẫn gửi thư không QR, không mã chữ. Quy ước "email không ảnh" của design email 3.1 được nới đúng cho ảnh QR đính kèm (không ảnh ngoài, không URL ảnh); test bảo mật escape đổi từ "không có `<img`" sang "không có `<img` nào ngoài `src=\"cid:`".
+- **Thư viện:** `qrcode@1.5.4` (dependency), `@types/qrcode@1.5.6` (dev), version cố định.
+- **Log:** verify chỉ log `result=ok bookingId=<id>` hoặc `result=invalid|expired`; không log mã, chữ ký, nội dung body.
+- **Chưa làm / ngoài phạm vi:** không có cột / migration mới; không thu hồi từng mã (ADR-0015). Không thêm giới hạn riêng cho endpoint của khách (dùng mức chung theo IP).
+
+(Frontend ghi tiếp bên dưới.)

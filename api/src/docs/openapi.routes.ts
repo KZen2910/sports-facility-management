@@ -20,6 +20,7 @@ import {
   listVenuesQuery,
   slugParamSchema,
 } from "../modules/browse/browse.schema";
+import { verifyCheckInCodeSchema } from "../modules/check-in-codes/checkInCode.schema";
 import { courtSchema } from "../modules/courts/court.schema";
 import {
   changePasswordSchema,
@@ -312,6 +313,19 @@ export const ROUTES: readonly RouteDoc[] = [
   },
   {
     method: "get",
+    path: "/api/me/bookings/{id}/check-in-code",
+    tag: "Tài khoản",
+    summary: "Mã QR check-in của đơn của tôi (đơn CONFIRMED chưa kết thúc)",
+    access: CUSTOMER,
+    params: commonIdParam,
+    success: ok("{ code, expiresAt }: chuỗi SFC1.<id>.<exp>.<sig>, hết hạn ở giờ kết thúc đơn"),
+    errors: [
+      { status: 404, codes: ["NOT_FOUND"] },
+      { status: 409, codes: ["CHECK_IN_CODE_UNAVAILABLE"] },
+    ],
+  },
+  {
+    method: "get",
     path: "/api/me/recurring-bookings/{id}",
     tag: "Tài khoản",
     summary: "Chi tiết chuỗi định kỳ của tôi",
@@ -394,6 +408,20 @@ export const ROUTES: readonly RouteDoc[] = [
         status: 422,
         codes: ["CHECK_IN_TOO_EARLY", "CHECK_IN_TOO_LATE", "BOOKING_NOT_CHECKINABLE"],
       },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/staff/check-in-codes/verify",
+    tag: "Nhân viên",
+    summary: "Xác minh mã QR check-in, trả thẻ đơn (chỉ đọc; check-in vẫn qua endpoint check-in)",
+    access: STAFF_OR_ADMIN,
+    body: verifyCheckInCodeSchema,
+    success: ok("Đơn (dạng lịch hôm nay) kèm court { id, name } và venue { slug, name }"),
+    errors: [
+      { status: 400, codes: ["INVALID_CHECK_IN_CODE"] },
+      { status: 404, codes: ["NOT_FOUND"] },
+      { status: 422, codes: ["CHECK_IN_CODE_EXPIRED"] },
     ],
   },
   {

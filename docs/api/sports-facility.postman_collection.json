@@ -1135,6 +1135,93 @@
           ]
         },
         {
+          "name": "Mã check-in của đơn sắp tới → lưu checkInCode",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{cancellableBookingId}}/check-in-code",
+            "description": "Cần đăng nhập CUSTOMER, chỉ chủ đơn. Đơn CONFIRMED chưa kết thúc.\n\n200: { data: { code, expiresAt } } – code dạng SFC1.<id>.<exp>.<sig> (ký HMAC, không lưu DB, ADR-0015); expiresAt = giờ kết thúc đơn. Cache-Control: no-store.\n\nLỗi: 400 (:id sai); 401; 403 (Nhân viên / Quản lý); 404 NOT_FOUND (không có / của người khác, cùng một body); 409 CHECK_IN_CODE_UNAVAILABLE (đơn huỷ / đã check-in / đã qua / chờ xác nhận)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('code đúng định dạng SFC1', () => {",
+                  "  pm.expect(d.code).to.match(/^SFC1\\.\\d+\\.\\d+\\.[A-Za-z0-9_-]{22}$/);",
+                  "});",
+                  "pm.test('expiresAt là ISO UTC', () => pm.expect(Date.parse(d.expiresAt)).to.be.a('number').and.not.NaN);",
+                  "pm.collectionVariables.set('checkInCode', d.code);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mã check-in – đơn của khách khác → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{otherBookingId}}/check-in-code",
+            "description": "Đơn của khach2: cùng 404 NOT_FOUND như đơn không tồn tại (không lộ đơn có tồn tại)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mã check-in – mã đơn sai → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/abc/check-in-code",
+            "description": "Mã đơn không phải số nguyên dương → 400 BAD_REQUEST."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Đơn của tôi – Đã qua (trang 2)",
           "request": {
             "method": "GET",
@@ -1283,6 +1370,34 @@
                   "});",
                   "pm.test('error.code = BOOKING_ALREADY_CANCELLED', () => {",
                   "  pm.expect(pm.response.json().error.code).to.eql('BOOKING_ALREADY_CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mã check-in – đơn đã huỷ → 409 CHECK_IN_CODE_UNAVAILABLE",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{cancellableBookingId}}/check-in-code",
+            "description": "Đơn vừa huỷ không còn cấp mã mới (mã đã phát vẫn đúng chữ ký nhưng xác minh sẽ báo CANCELLED)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = CHECK_IN_CODE_UNAVAILABLE', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('CHECK_IN_CODE_UNAVAILABLE');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
                   "});"
                 ]
               }
@@ -2518,6 +2633,184 @@
           ]
         },
         {
+          "name": "Xác minh mã sai chữ ký → 400 INVALID_CHECK_IN_CODE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/check-in-codes/verify",
+            "description": "STAFF / ADMIN. Body { code } (≤ 100 ký tự). Chỉ đọc, không đổi dữ liệu; check-in vẫn gọi POST /staff/bookings/:id/check-in. Dùng chung giới hạn 60 lần / phút / tài khoản với check-in.\n\n200: { data: <đơn như lịch hôm nay> + court { id, name } + venue { slug, name }, meta: { serverTime } }. SĐT khách được che với tài khoản demo.\n\nLỗi theo thứ tự: 400 (body sai) / 400 INVALID_CHECK_IN_CODE (sai định dạng, sai chữ ký – một mã chung); 401; 403 (khách); 422 CHECK_IN_CODE_EXPIRED (sau giờ kết thúc đơn); 404 NOT_FOUND (không có / ngoài cụm được gán); 429.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"SFC1.1.4102444800.AAAAAAAAAAAAAAAAAAAAAA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = INVALID_CHECK_IN_CODE', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('INVALID_CHECK_IN_CODE');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xác minh mã quá dài → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/check-in-codes/verify",
+            "description": "code > 100 ký tự bị validate Zod chặn (400 BAD_REQUEST).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập Quản lý (xác minh mã)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Quản lý xem được mọi cụm; dùng để xác minh mã của đơn do request 'Mã check-in của đơn sắp tới' lưu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xác minh mã của đơn sắp tới → 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/check-in-codes/verify",
+            "description": "STAFF / ADMIN. Body { code } (≤ 100 ký tự). Chỉ đọc, không đổi dữ liệu; check-in vẫn gọi POST /staff/bookings/:id/check-in. Dùng chung giới hạn 60 lần / phút / tài khoản với check-in.\n\n200: { data: <đơn như lịch hôm nay> + court { id, name } + venue { slug, name }, meta: { serverTime } }. SĐT khách được che với tài khoản demo.\n\nLỗi theo thứ tự: 400 (body sai) / 400 INVALID_CHECK_IN_CODE (sai định dạng, sai chữ ký – một mã chung); 401; 403 (khách); 422 CHECK_IN_CODE_EXPIRED (sau giờ kết thúc đơn); 404 NOT_FOUND (không có / ngoài cụm được gán); 429.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{checkInCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('checkInCode')) {",
+                  "  console.log('Bỏ qua: chưa có checkInCode (chạy thư mục Khách – Tài khoản trước)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có thẻ đơn kèm sân và cụm', () => {",
+                  "  pm.expect(d).to.have.property('court');",
+                  "  pm.expect(d).to.have.property('venue');",
+                  "  pm.expect(d.checkIn).to.have.keys('opensAt', 'closesAt');",
+                  "});",
+                  "pm.test('Không lộ email khách', () => pm.expect(pm.response.text()).to.not.include('@demo.local'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Đăng nhập khách",
           "request": {
             "method": "POST",
@@ -2600,6 +2893,48 @@
                   "});",
                   "pm.test('error.code = FORBIDDEN', () => {",
                   "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách xác minh mã → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/check-in-codes/verify",
+            "description": "Khách không dùng được API xác minh (vai trò kiểm trước validate).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"SFC1.1.4102444800.AAAAAAAAAAAAAAAAAAAAAA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
                   "});"
                 ]
               }
