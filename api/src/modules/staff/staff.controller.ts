@@ -1,6 +1,8 @@
 import type { Request, Response } from "express";
 import { unauthorized } from "../../lib/errors";
 import { NO_STORE, sendJson } from "../../lib/http";
+import type { VerifyCheckInCodeInput } from "../check-in-codes/checkInCode.schema";
+import { verifyCodeForStaff } from "../check-in-codes/checkInCode.service";
 import type { StaffActor } from "./staff.scope";
 import type { CheckInParam, StaffScheduleParam } from "./staff.schema";
 import * as staffService from "./staff.service";
@@ -28,4 +30,10 @@ export const getSchedule = async (req: Request, res: Response) => {
 export const checkIn = async (req: Request, res: Response) => {
   const { id } = req.validated?.params as CheckInParam;
   sendJson(res, await staffService.checkInForStaff(actorOf(req), id), NO_STORE);
+};
+
+// POST /api/staff/check-in-codes/verify – body { code }; chỉ đọc, không đổi dữ liệu (ADR-0015)
+export const verifyCheckInCode = async (req: Request, res: Response) => {
+  const { code } = req.body as VerifyCheckInCodeInput;
+  sendJson(res, await verifyCodeForStaff(actorOf(req), code), NO_STORE);
 };
