@@ -96,3 +96,15 @@ Làm xong (2026-11-28). Quyết định tự chọn (chủ dự án xác nhận 
 - **Thử với API thật (cổng 5000):** khách lấy mã (200), khách gọi verify (403), nhân viên nhập mã sửa 1 ký tự (400, câu "Mã không hợp lệ"), mã đúng (thẻ đơn đúng sân, cụm, giờ; nút Check-in khoá vì đơn mẫu 18:00 chưa tới cửa sổ 17:30). Chưa bấm Check-in thật trên đơn trong cửa sổ giờ (đơn seed không có sẵn); bước đó dùng endpoint check-in cũ, đã có test.
 - **Camera thật chưa thử** (Playwright không có camera): đường quét bằng camera được kiểm bằng `getUserMedia` giả (Vitest) và vòng mã hoá, giải mã thật giữa `qrcode` và `jsqr`. Nên thử một lần trên điện thoại thật sau khi deploy (cần HTTPS).
 - **Kiểm axe (wcag2a + wcag2aa)**: 0 lỗi ở sáng và tối, 375 / 1024 / 1440px, trên `/`, `/venues/nha-thi-dau-binh-minh`, `/account/bookings` (cả hộp thoại mã), `/staff`, `/staff/scan`, `/admin`, `/admin/tasks`.
+
+### Review bảo mật (2026-11-28)
+
+Không có lỗi chặn nghiệm thu (không có mức nghiêm trọng / cao / trung bình). Đã sửa:
+- **T1:** production báo lỗi khi `CHECKIN_QR_SECRET` trùng `JWT_SECRET` (ADR-0015).
+- **T2:** thêm test: tài khoản demo xác minh mã thấy SĐT bị che; mã ký bằng khoá khác → `400 INVALID_CHECK_IN_CODE`.
+- **T3:** test email so từng thẻ `<img>` với ảnh đính kèm (mẫu cố định, không thuộc tính lạ).
+
+Chờ chủ dự án quyết định:
+- **T4:** xác minh mã không giới hạn ngày: nhân viên có mã khách đưa xem được đơn ngày khác trong cụm mình (lịch nhân viên chỉ có hôm nay). Rủi ro nhỏ vì vẫn cần mã và vẫn trong phạm vi cụm.
+
+Ghi chú để sau: chưa có CSP (khi thêm phải cho phép script chống nháy giao diện tối bằng hash); nếu thêm Permissions-Policy phải cho `camera=(self)`; `next-themes` không còn dùng, có thể gỡ.
