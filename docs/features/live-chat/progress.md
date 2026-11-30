@@ -13,8 +13,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Xong | 7 story, 35 AC, 20 BR, Q1–Q12 |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-11-30 theo đề xuất; design.md + ADR-0017 (SSE cùng tên miền, hub trong tiến trình); TQ-1..5 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | TQ-2: Hộp thư không thuộc 5 màn hình chính; Figma Starter hết lượt MCP |
-| 4 | QA – viết test case | Đang làm | |
-| 5 | Backend | Chưa làm | |
+| 4 | QA – viết test case | Xong | 292 TC; 12 câu QA trả lời 2026-11-30 (theo QA) |
+| 5 | Backend | Đang làm | |
 | 6 | Frontend | Chưa làm | |
 | 7 | QA – chạy test | Chưa làm | |
 | 8 | Review code + bảo mật | Chưa làm | |

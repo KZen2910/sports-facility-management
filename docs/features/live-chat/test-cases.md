@@ -454,18 +454,20 @@ Tài khoản và request Postman: collection `docs/api/` → thư mục **Live c
 
 Mỗi câu kèm cách hiểu đề xuất. Test được viết theo cách hiểu đề xuất; nếu BA trả lời khác thì QA sửa test case tương ứng.
 
-- [ ] **Câu hỏi 1 – Demo viewer có gửi tin / kết thúc cuộc seed không (TQ-1, TC-017..021):** TQ-1 chỉ nói Hộp thư và SSE của viewer demo chỉ gồm cuộc của khách seed. Chưa nói viewer demo có được **trả lời, kết thúc** cuộc seed không (tài khoản demo có `createDemoReadonlyGuard` trên các route ghi khác, còn Q8 nói không tắt chat). *Đề xuất:* NV / QL demo được gửi tin và kết thúc **cuộc của khách seed**, các cuộc khác 404; nếu không thì mọi route ghi của Hộp thư trả 403 cho viewer demo.
-- [ ] **Câu hỏi 2 – SĐT trong cuộc seed với viewer demo (BR-17, TC-023):** viewer demo chỉ thấy khách seed, mà "SĐT che khi khách không phải tài khoản seed". *Đề xuất:* SĐT khách seed hiện đầy đủ (dữ liệu giả); SĐT che chỉ còn tác dụng phòng hờ khi viewer demo thấy khách không seed (không xảy ra sau TQ-1).
-- [ ] **Câu hỏi 3 – Mốc đóng cửa là trong hay ngoài giờ trực (AC-02.3, TC-031):** cụm mở 06:00–23:00; đúng 23:00:00 là trong hay ngoài giờ? *Đề xuất:* khoảng nửa mở `[open, close)`: 06:00 trong, 23:00 ngoài (khớp ví dụ 23:15 ngoài giờ và ADR-0004).
-- [ ] **Câu hỏi 4 – Thứ tự kiểm khi vừa đang mở cuộc vừa đủ 5 cuộc / 24 giờ (TC-044):** thiết kế kiểm hạn mức (429) trước khi chèn (409). *Đề xuất:* chấp nhận 429 `CHAT_DAILY_LIMIT` (web gọi `GET start` trước nên khách có cuộc mở không bao giờ gửi `POST /conversations`).
-- [ ] **Câu hỏi 5 – Đơn đã huỷ có dùng để gợi ý cụm không (BR-04, TC-049):** BR-04 chỉ nói "đơn sắp tới / đã qua". *Đề xuất:* bỏ qua đơn `CANCELLED`.
-- [ ] **Câu hỏi 6 – Gửi lại cùng `clientMsgId` nhưng nội dung khác (BR-11, TC-067):** *Đề xuất:* trả 200 tin cũ (không so nội dung), vì web luôn gửi lại đúng nội dung cũ.
-- [ ] **Câu hỏi 7 – Tin đầu tạo cuộc có tính vào hạn mức 10 tin / phút không (BR-09, TC-075):** thiết kế gắn `chatSendLimiter` cho cả hai route. *Đề xuất:* có tính chung một bộ đếm theo tài khoản.
-- [ ] **Câu hỏi 8 – Số trong `aria-label` huy hiệu khi ≥ 10 tin (AC-03.4, TC-217):** AC ghi huy hiệu "9+" nhưng `aria-label` ví dụ "3 tin mới". *Đề xuất:* `aria-label` đọc số thật ("Mở trò chuyện, 12 tin mới"), chữ hiển thị là "9+".
-- [ ] **Câu hỏi 9 – "Tin mới" làm gia hạn 24 giờ có tính tin `SUMMARY` / `SYSTEM` không (BR-06, TC-083):** *Đề xuất:* chỉ tin `TEXT` của khách hoặc nhân viên làm mới đồng hồ 24 giờ (`last_message_at`); `SUMMARY` được tạo cùng tin đầu nên không khác biệt; `SYSTEM` chỉ xuất hiện khi đóng.
-- [ ] **Câu hỏi 10 – Cửa sổ rate limit (AC-03.7, TC-072, 073):** "10 tin / phút" là cửa sổ cố định (express-rate-limit) hay cuốn chiếu? *Đề xuất:* cửa sổ cố định như các limiter hiện có; test dùng router hạn mức nhỏ, không kiểm ranh giới giữa hai cửa sổ.
-- [ ] **Câu hỏi 11 – Nhãn "Lời nhắn ngoài giờ" tồn tại bao lâu (AC-06.2, TC-120):** nhãn theo `opened_off_duty` (lúc tạo) nên sau khi nhân viên đã trả lời vẫn còn nhãn. *Đề xuất:* giữ nhãn cho tới khi cuộc kết thúc; không ẩn khi có trả lời.
-- [ ] **Câu hỏi 12 – Phạm vi trang chính sách (BR-20, TC-257):** chưa có tiêu chí cụ thể về chữ. *Đề xuất:* chấp nhận các ý trong TC-257 (90 ngày, ai xem được, khuyên không gửi mật khẩu / thanh toán) là đủ.
+> **Đã trả lời 2026-11-30:** chủ dự án đồng ý toàn bộ cách hiểu đề xuất của cả 12 câu; đã cập nhật `requirements.md` (xem dòng "Cập nhật 2026-11-30 theo câu hỏi QA").
+
+- [x] **Câu hỏi 1 – Demo viewer có gửi tin / kết thúc cuộc seed không (TQ-1, TC-017..021):** TQ-1 chỉ nói Hộp thư và SSE của viewer demo chỉ gồm cuộc của khách seed. Chưa nói viewer demo có được **trả lời, kết thúc** cuộc seed không (tài khoản demo có `createDemoReadonlyGuard` trên các route ghi khác, còn Q8 nói không tắt chat). *Đề xuất:* NV / QL demo được gửi tin và kết thúc **cuộc của khách seed**, các cuộc khác 404; nếu không thì mọi route ghi của Hộp thư trả 403 cho viewer demo.
+- [x] **Câu hỏi 2 – SĐT trong cuộc seed với viewer demo (BR-17, TC-023):** viewer demo chỉ thấy khách seed, mà "SĐT che khi khách không phải tài khoản seed". *Đề xuất:* SĐT khách seed hiện đầy đủ (dữ liệu giả); SĐT che chỉ còn tác dụng phòng hờ khi viewer demo thấy khách không seed (không xảy ra sau TQ-1).
+- [x] **Câu hỏi 3 – Mốc đóng cửa là trong hay ngoài giờ trực (AC-02.3, TC-031):** cụm mở 06:00–23:00; đúng 23:00:00 là trong hay ngoài giờ? *Đề xuất:* khoảng nửa mở `[open, close)`: 06:00 trong, 23:00 ngoài (khớp ví dụ 23:15 ngoài giờ và ADR-0004).
+- [x] **Câu hỏi 4 – Thứ tự kiểm khi vừa đang mở cuộc vừa đủ 5 cuộc / 24 giờ (TC-044):** thiết kế kiểm hạn mức (429) trước khi chèn (409). *Đề xuất:* chấp nhận 429 `CHAT_DAILY_LIMIT` (web gọi `GET start` trước nên khách có cuộc mở không bao giờ gửi `POST /conversations`).
+- [x] **Câu hỏi 5 – Đơn đã huỷ có dùng để gợi ý cụm không (BR-04, TC-049):** BR-04 chỉ nói "đơn sắp tới / đã qua". *Đề xuất:* bỏ qua đơn `CANCELLED`.
+- [x] **Câu hỏi 6 – Gửi lại cùng `clientMsgId` nhưng nội dung khác (BR-11, TC-067):** *Đề xuất:* trả 200 tin cũ (không so nội dung), vì web luôn gửi lại đúng nội dung cũ.
+- [x] **Câu hỏi 7 – Tin đầu tạo cuộc có tính vào hạn mức 10 tin / phút không (BR-09, TC-075):** thiết kế gắn `chatSendLimiter` cho cả hai route. *Đề xuất:* có tính chung một bộ đếm theo tài khoản.
+- [x] **Câu hỏi 8 – Số trong `aria-label` huy hiệu khi ≥ 10 tin (AC-03.4, TC-217):** AC ghi huy hiệu "9+" nhưng `aria-label` ví dụ "3 tin mới". *Đề xuất:* `aria-label` đọc số thật ("Mở trò chuyện, 12 tin mới"), chữ hiển thị là "9+".
+- [x] **Câu hỏi 9 – "Tin mới" làm gia hạn 24 giờ có tính tin `SUMMARY` / `SYSTEM` không (BR-06, TC-083):** *Đề xuất:* chỉ tin `TEXT` của khách hoặc nhân viên làm mới đồng hồ 24 giờ (`last_message_at`); `SUMMARY` được tạo cùng tin đầu nên không khác biệt; `SYSTEM` chỉ xuất hiện khi đóng.
+- [x] **Câu hỏi 10 – Cửa sổ rate limit (AC-03.7, TC-072, 073):** "10 tin / phút" là cửa sổ cố định (express-rate-limit) hay cuốn chiếu? *Đề xuất:* cửa sổ cố định như các limiter hiện có; test dùng router hạn mức nhỏ, không kiểm ranh giới giữa hai cửa sổ.
+- [x] **Câu hỏi 11 – Nhãn "Lời nhắn ngoài giờ" tồn tại bao lâu (AC-06.2, TC-120):** nhãn theo `opened_off_duty` (lúc tạo) nên sau khi nhân viên đã trả lời vẫn còn nhãn. *Đề xuất:* giữ nhãn cho tới khi cuộc kết thúc; không ẩn khi có trả lời.
+- [x] **Câu hỏi 12 – Phạm vi trang chính sách (BR-20, TC-257):** chưa có tiêu chí cụ thể về chữ. *Đề xuất:* chấp nhận các ý trong TC-257 (90 ngày, ai xem được, khuyên không gửi mật khẩu / thanh toán) là đủ.
 
 ## Bug
 
