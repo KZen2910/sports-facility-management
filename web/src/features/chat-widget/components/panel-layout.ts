@@ -13,6 +13,13 @@ export const PANEL_BASE_CLASS =
   "sm:inset-x-auto sm:top-auto sm:right-4 sm:z-40 sm:h-[min(600px,calc(100dvh-96px))] sm:w-[380px] sm:max-w-[calc(100vw-2rem)] " +
   "sm:rounded-2xl sm:p-0";
 
+/** Đầu khung, khung linh vật, tên và nút icon: dùng chung khung chờ và khung thật để không lệch pixel. */
+export const HEADER_CLASS = "flex items-center gap-3 bg-secondary px-3 py-2";
+export const MASCOT_BOX_CLASS = "size-28 shrink-0 sm:size-24";
+export const NAME_CLASS = "min-w-0 flex-1 truncate text-lg font-semibold text-secondary-foreground";
+export const ICON_BUTTON_CLASS =
+  "focus-ring inline-flex size-10 items-center justify-center rounded-full text-secondary-foreground hover:bg-background/60";
+
 /** Đáy khung ≥ 640px: trên nút nổi (16px + 56px + 8px = 5rem) và trên BottomNav nếu đang hiện. */
 export const panelBottomClass = (navRem: number) =>
   navRem > 0

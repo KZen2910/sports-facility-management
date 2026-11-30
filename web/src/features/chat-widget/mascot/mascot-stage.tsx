@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
+import { MASCOT_BOX_CLASS } from "../components/panel-layout";
 import { ACTIVE_SKIN } from "./active-skin";
 import { browserRenderEnv, chooseRenderMode, rememberTwoD, type RenderMode } from "./render-mode";
 import type { FailureReason, MascotProps } from "./types";
@@ -75,12 +76,24 @@ export function MascotStage({ state, liveRef, reducedMotion, theme, className }:
 
   const show3d = mode === "3d" && !reducedMotion && Otter3D !== null;
 
+  // Rời 3D (reduced-motion bật, hoặc lỗi) thì quên "đã sẵn sàng / 2.5D đã rút": bật lại 3D sau đó phải
+  // bắt đầu từ 2.5D hiện đủ rồi mới mờ chéo, không để khoảng trống. Chỉnh state ngay trong lúc render
+  // (cách React khuyến nghị cho state suy ra từ prop) nên không cần effect.
+  const [wasShow3d, setWasShow3d] = useState(false);
+  if (wasShow3d !== show3d) {
+    setWasShow3d(show3d);
+    if (!show3d) {
+      setReady3d(false);
+      setFlatGone(false);
+    }
+  }
+
   return (
     <div
       ref={containerRef}
       aria-hidden="true"
       data-mode={show3d ? "3d" : "2d"}
-      className={cn("relative size-28 shrink-0 sm:size-24", className)}
+      className={cn("relative", MASCOT_BOX_CLASS, className)}
     >
       {!flatGone || !show3d ? (
         <div

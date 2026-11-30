@@ -127,6 +127,31 @@ describe("MascotStage", () => {
     expect(screen.getByTestId("flat")).toBeTruthy();
   });
 
+  it("rời 3D rồi bật lại: 2.5D hiện đủ trước, không để khoảng trống (reset ready / flatGone)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const view = render(stage(false));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    act(() => (hoisted.mounts.props as MascotProps).onReady?.());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(screen.queryByTestId("flat")).toBeNull(); // 2.5D đã rút sau khi mờ chéo
+    view.rerender(stage(true)); // reduced-motion bật: về 2.5D
+    expect(screen.getByTestId("flat")).toBeTruthy();
+    expect(screen.queryByTestId("three")).toBeNull();
+    view.rerender(stage(false)); // tắt lại: 3D tải lại nhưng chưa vẽ
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByTestId("flat")).toBeTruthy();
+    const three = screen.getByTestId("three").parentElement as HTMLElement;
+    expect(three.style.opacity).toBe("0");
+    expect((screen.getByTestId("flat").parentElement as HTMLElement).style.opacity).toBe("1");
+    vi.useRealTimers();
+  });
+
   it("reduced-motion từ đầu: không gọi load3D", async () => {
     render(stage(true));
     await act(async () => {});

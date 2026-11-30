@@ -4,7 +4,15 @@ import { useEffect } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MASCOT_NAME } from "../config";
-import { PANEL_BASE_CLASS, PANEL_ID, panelBottomClass } from "./panel-layout";
+import {
+  HEADER_CLASS,
+  ICON_BUTTON_CLASS,
+  MASCOT_BOX_CLASS,
+  NAME_CLASS,
+  PANEL_BASE_CLASS,
+  PANEL_ID,
+  panelBottomClass,
+} from "./panel-layout";
 
 type Props = {
   variant: "loading" | "error";
@@ -35,17 +43,17 @@ export function PanelShell({ variant, navRem, onClose, onRetry }: Props) {
       aria-busy={variant === "loading"}
       className={cn(PANEL_BASE_CLASS, panelBottomClass(navRem))}
     >
-      <div className="flex items-center gap-3 bg-secondary p-3">
+      <div className={HEADER_CLASS}>
         <div
           aria-hidden="true"
-          className="size-24 shrink-0 animate-pulse rounded-full bg-muted sm:size-20"
+          className={cn(MASCOT_BOX_CLASS, "animate-pulse rounded-full bg-muted")}
         />
-        <p className="text-base font-semibold text-secondary-foreground">{MASCOT_NAME}</p>
+        <p className={NAME_CLASS}>{MASCOT_NAME}</p>
         <button
           type="button"
           aria-label="Đóng trò chuyện"
           onClick={onClose}
-          className="focus-ring ml-auto inline-flex size-10 items-center justify-center rounded-full text-secondary-foreground hover:bg-background/60"
+          className={ICON_BUTTON_CLASS}
         >
           <X className="size-5" aria-hidden="true" />
         </button>
