@@ -42,3 +42,31 @@ test.describe("điện thoại 375px", () => {
     await expect(panel).toHaveCount(0);
   });
 });
+
+// Chat với nhân viên (live-chat TC-267): ở 375px Hộp thư là HAI màn riêng có nút quay lại, không tràn ngang.
+test.describe("Hộp thư ở 375px", () => {
+  test.use({ storageState: ACCOUNTS.staff.file });
+
+  test("danh sách → bấm một cuộc → chỉ còn nội dung cuộc, 'Về Hộp thư' quay lại danh sách", async ({
+    page,
+  }) => {
+    await page.goto("/staff/inbox");
+    await expect(page.getByRole("heading", { level: 1, name: "Hộp thư" })).toBeVisible();
+    const list = page.getByRole("complementary", { name: "Danh sách cuộc trò chuyện" });
+    const detail = page.getByRole("region", { name: "Cuộc trò chuyện" });
+    await expect(list.getByRole("link").first()).toBeVisible();
+    await expect(detail).toBeHidden();
+    expect(await page.evaluate(noHorizontalScroll)).toBe(true);
+
+    await list.getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/staff\/inbox\/\d+$/);
+    await expect(detail).toBeVisible();
+    await expect(list).toBeHidden();
+    await expect(page.getByRole("link", { name: "Về Hộp thư" })).toBeVisible();
+    expect(await page.evaluate(noHorizontalScroll)).toBe(true);
+
+    await page.getByRole("link", { name: "Về Hộp thư" }).click();
+    await expect(page).toHaveURL(/\/staff\/inbox$/);
+    await expect(list).toBeVisible();
+  });
+});

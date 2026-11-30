@@ -16,7 +16,8 @@
     "e2e:ui": "npm run e2e:build && playwright test --ui",
     "e2e:report": "playwright show-report",
     "storybook": "node .storybook/run.mjs dev -p 6006",
-    "build-storybook": "node .storybook/run.mjs build"
+    "build-storybook": "node .storybook/run.mjs build",
+    "size": "node scripts/chunk-sizes.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

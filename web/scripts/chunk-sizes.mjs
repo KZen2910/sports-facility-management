@@ -1,0 +1,56 @@
+// Đo kích thước (gzip -9) các chunk của widget chat theo ADR-0016 / ADR-0017 (docs/lighthouse.md).
+// Cách dùng: `next build`, `next start -p <cổng>` rồi `node scripts/chunk-sizes.mjs http://localhost:<cổng>`.
+// - JS ban đầu của một trang: các <script src> trong HTML trả về (khách chưa đăng nhập).
+// - Tầng 1 / 1b / watcher / luồng SSE: tìm trong .next/static/chunks theo chuỗi chữ đặc trưng (chuỗi
+//   literal không bị minify đổi tên) và tính cả các chunk dùng chung mà chunk đó kéo theo.
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { gzipSync } from "node:zlib";
+
+const base = process.argv[2] ?? "http://localhost:5602";
+const chunksDir = path.resolve(".next/static/chunks");
+const gz = (buffer) => gzipSync(buffer, { level: 9 }).length;
+const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
+
+async function initialJs(pathname) {
+  const html = await (await fetch(base + pathname)).text();
+  const urls = [...new Set([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]))];
+  let total = 0;
+  for (const url of urls) {
+    const body = Buffer.from(await (await fetch(new URL(url, base))).arrayBuffer());
+    total += gz(body);
+  }
+  return { files: urls.length, bytes: total };
+}
+
+const files = readdirSync(chunksDir)
+  .filter((name) => name.endsWith(".js"))
+  .map((name) => ({ name, text: readFileSync(path.join(chunksDir, name), "utf8") }));
+
+const find = (marker) => files.filter((file) => file.text.includes(marker));
+
+const markers = {
+  "Tầng 1 (khung chat, kịch bản bot, linh vật 2.5D)": ["Rái Cá chưa hiểu câu này"],
+  "Tầng 1b (chế độ nhân viên: bước bắt đầu, thread, composer, lịch sử)": [
+    "Gửi kèm câu bạn đã hỏi Rái Cá",
+  ],
+  "Watcher tin chưa đọc (tầng 0, tải sau khi biết là CUSTOMER)": ["/api/chat/unread"],
+  "Luồng SSE dùng chung": ["/api/chat/stream"],
+  "Hộp thư: danh sách": ["Chưa có tin nhắn nào từ khách"],
+  "Hộp thư: một cuộc": ["Lịch sân hôm nay"],
+  StaffRealtimeProvider: ["/api/staff/inbox/unread"],
+};
+
+for (const pathname of ["/", "/venues/nha-thi-dau-binh-minh"]) {
+  const result = await initialJs(pathname);
+  console.log(
+    `JS ban đầu ${pathname}: ${result.bytes} B (${kb(result.bytes)}, ${result.files} tệp)`,
+  );
+}
+console.log("");
+for (const [label, list] of Object.entries(markers)) {
+  const hits = list.flatMap(find);
+  const unique = [...new Map(hits.map((h) => [h.name, h])).values()];
+  const rows = unique.map((h) => `${h.name} ${kb(gz(Buffer.from(h.text)))}`);
+  console.log(`${label}:\n  ${rows.length ? rows.join("\n  ") : "(không thấy chunk)"}`);
+}
