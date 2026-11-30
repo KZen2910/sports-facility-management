@@ -115,8 +115,16 @@ export function BoardColumns(props: Props) {
     setDrag(next);
   };
 
+  // Nút nổi Rái Cá mờ đi khi đang kéo thẻ (không che cột sát góc dưới phải): cờ trên <html>
+  const setDraggingFlag = (dragging: boolean) => {
+    if (dragging) document.documentElement.dataset.dragging = "true";
+    else delete document.documentElement.dataset.dragging;
+  };
+  useEffect(() => () => setDraggingFlag(false), []);
+
   const end = () => {
     track(null);
+    setDraggingFlag(false);
     onDraggingChange(false);
   };
 
@@ -125,6 +133,7 @@ export function BoardColumns(props: Props) {
     tracker.setDropped(null);
     tracker.setOverView(null);
     track({ id: active.id, columns });
+    setDraggingFlag(true);
     onDraggingChange(true);
   };
 

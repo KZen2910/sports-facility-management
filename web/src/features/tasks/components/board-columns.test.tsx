@@ -138,6 +138,8 @@ describe("TC-162 kéo bằng bàn phím", () => {
     await press("Space", " ");
     await waitFor(() => expect(liveText()).toContain("Đã nhấc Thay lưới sân 2"));
     expect(onDraggingChange).toHaveBeenLastCalledWith(true);
+    // chat-widget TC-011: cờ cho nút nổi Rái Cá mờ đi khi đang kéo
+    expect(document.documentElement.dataset.dragging).toBe("true");
     await press("ArrowRight");
     await waitFor(() => expect(liveText()).toContain("Thay lưới sân 2 đang ở cột Đang làm"));
     await press("ArrowDown");
@@ -148,6 +150,7 @@ describe("TC-162 kéo bằng bàn phím", () => {
     expect(status).toBe("IN_PROGRESS");
     await waitFor(() => expect(liveText()).toContain("Đã thả vào cột Đang làm"));
     expect(onDraggingChange).toHaveBeenLastCalledWith(false);
+    expect(document.documentElement.dataset.dragging).toBeUndefined();
   });
 
   it("Esc sau khi nhấc → không thả, câu 'Đã huỷ kéo…'", async () => {
@@ -158,6 +161,8 @@ describe("TC-162 kéo bằng bàn phím", () => {
     await press("Escape");
     await waitFor(() => expect(liveText()).toContain("Đã huỷ kéo, Thay lưới sân 2 về chỗ cũ"));
     expect(onDrop).not.toHaveBeenCalled();
+    // chat-widget TC-011: huỷ kéo cũng xoá cờ
+    expect(document.documentElement.dataset.dragging).toBeUndefined();
     // Thẻ về cột cũ
     expect(card(7).closest("section")?.getAttribute("data-status")).toBe("ASSIGNED");
   });
