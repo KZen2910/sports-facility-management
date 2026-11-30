@@ -20,6 +20,16 @@ import {
   listVenuesQuery,
   slugParamSchema,
 } from "../modules/browse/browse.schema";
+import {
+  chatIdParamSchema,
+  createConversationSchema,
+  customerHistoryQuerySchema,
+  inboxQuerySchema,
+  messagesQuerySchema,
+  readSchema,
+  sendMessageSchema,
+  startQuerySchema,
+} from "../modules/chat/chat.schema";
 import { verifyCheckInCodeSchema } from "../modules/check-in-codes/checkInCode.schema";
 import { courtSchema } from "../modules/courts/court.schema";
 import {
@@ -88,6 +98,8 @@ export type RouteDoc = {
   query?: ZodType;
   body?: ZodType;
   success: { status: 200 | 201 | 204; description: string };
+  // Mặc định application/json; luồng SSE là text/event-stream
+  successContentType?: "application/json" | "text/event-stream";
   errors?: readonly ErrorDoc[];
 };
 
@@ -446,6 +458,225 @@ export const ROUTES: readonly RouteDoc[] = [
       { status: 409, codes: ["TASK_CHANGED"] },
       { status: 422, codes: ["TASK_TRANSITION_INVALID"] },
       BUSY,
+    ],
+  },
+
+  // ----- Chat với nhân viên (live-chat) -----
+  {
+    method: "get",
+    path: "/api/chat/start",
+    tag: "Chat",
+    summary:
+      "Ngữ cảnh khi bấm Gặp nhân viên: cuộc đang mở, cụm gợi ý, danh sách cụm, số cuộc còn được mở hôm nay",
+    access: CUSTOMER,
+    query: startQuerySchema,
+    success: ok("{ current, suggestedVenueId, venues[], remainingToday, demoNotice }"),
+  },
+  {
+    method: "get",
+    path: "/api/chat/unread",
+    tag: "Chat",
+    summary: "Số tin nhân viên chưa đọc của cuộc đang mở (huy hiệu nút nổi)",
+    access: CUSTOMER,
+    success: ok("{ conversationId hoặc null, count }"),
+  },
+  {
+    method: "get",
+    path: "/api/chat/stream",
+    tag: "Chat",
+    summary:
+      "Luồng SSE (khách, nhân viên, Quản lý). Sự kiện: ready, message (có id:), read, typing, conversation, rotate, session-expired; ': ping' mỗi 20 giây; máy chủ đóng sau khoảng 90 giây (rotate), trình duyệt nối lại kèm Last-Event-ID",
+    access: ["CUSTOMER", "STAFF", "ADMIN"],
+    success: ok(
+      "text/event-stream. retry: 2000; ready { serverTime, resume: ok | resync }; message = MessageDto + venueId; read { conversationId, side, upToId }; typing { conversationId, side, name }; conversation { conversationId, action, status, closeReason }",
+    ),
+    successContentType: "text/event-stream",
+    errors: [BUSY],
+  },
+  {
+    method: "post",
+    path: "/api/chat/conversations",
+    tag: "Chat",
+    summary: "Tạo cuộc chat kèm tóm tắt và tin đầu (mỗi khách 1 cuộc mở, 5 cuộc / 24 giờ)",
+    access: CUSTOMER,
+    body: createConversationSchema,
+    success: created("{ conversation, messages[] }"),
+    errors: [
+      { status: 409, codes: ["CHAT_ALREADY_OPEN"] },
+      { status: 422, codes: ["CHAT_VENUE_UNAVAILABLE"] },
+      { status: 429, codes: ["CHAT_DAILY_LIMIT"] },
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/chat/conversations",
+    tag: "Chat",
+    summary: "Cuộc đã kết thúc trong 30 ngày (phân trang con trỏ, 20 cuộc / lần)",
+    access: CUSTOMER,
+    query: customerHistoryQuerySchema,
+    success: ok("Danh sách cuộc + meta.nextCursor"),
+  },
+  {
+    method: "get",
+    path: "/api/chat/conversations/{id}",
+    tag: "Chat",
+    summary: "Chi tiết cuộc của mình (cụm, giờ trực, onDuty, mốc đọc)",
+    access: CUSTOMER,
+    params: chatIdParamSchema,
+    success: ok("ConversationDto"),
+    errors: [{ status: 404, codes: ["CHAT_NOT_FOUND"] }],
+  },
+  {
+    method: "get",
+    path: "/api/chat/conversations/{id}/messages",
+    tag: "Chat",
+    summary: "Tin của cuộc, ?before=<id>, 30 tin / lần (tối đa 50)",
+    access: CUSTOMER,
+    params: chatIdParamSchema,
+    query: messagesQuerySchema,
+    success: ok("MessageDto[] (cũ → mới) + meta { hasMore, nextBefore }"),
+    errors: [{ status: 404, codes: ["CHAT_NOT_FOUND"] }],
+  },
+  {
+    method: "post",
+    path: "/api/chat/conversations/{id}/messages",
+    tag: "Chat",
+    summary: "Gửi tin (idempotent theo clientMsgId: gửi lại trả 200 tin cũ)",
+    access: CUSTOMER,
+    params: chatIdParamSchema,
+    body: sendMessageSchema,
+    success: created("MessageDto (200 khi gửi lại cùng clientMsgId)"),
+    errors: [
+      { status: 404, codes: ["CHAT_NOT_FOUND"] },
+      { status: 409, codes: ["CHAT_CLOSED"] },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/chat/conversations/{id}/read",
+    tag: "Chat",
+    summary: "Đánh dấu đã đọc tới tin upToId (mốc chỉ tăng)",
+    access: CUSTOMER,
+    params: chatIdParamSchema,
+    body: readSchema,
+    success: noContent("Đã ghi mốc đọc"),
+    errors: [{ status: 404, codes: ["CHAT_NOT_FOUND"] }],
+  },
+  {
+    method: "post",
+    path: "/api/chat/conversations/{id}/typing",
+    tag: "Chat",
+    summary: "Báo đang gõ (không ghi DB)",
+    access: CUSTOMER,
+    params: chatIdParamSchema,
+    success: noContent("Đã phát sự kiện typing"),
+    errors: [
+      { status: 404, codes: ["CHAT_NOT_FOUND"] },
+      { status: 409, codes: ["CHAT_CLOSED"] },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/chat/conversations/{id}/close",
+    tag: "Chat",
+    summary: "Kết thúc cuộc",
+    access: CUSTOMER,
+    params: chatIdParamSchema,
+    success: ok("ConversationDto sau khi kết thúc"),
+    errors: [
+      { status: 404, codes: ["CHAT_NOT_FOUND"] },
+      { status: 409, codes: ["CHAT_CLOSED"] },
+    ],
+  },
+
+  // ----- Hộp thư nhân viên (live-chat) -----
+  {
+    method: "get",
+    path: "/api/staff/inbox/conversations",
+    tag: "Hộp thư",
+    summary: "Hộp thư: ?status=OPEN|CLOSED&venueId=&page= (20 cuộc / trang, theo cụm được gán)",
+    access: STAFF_OR_ADMIN,
+    query: inboxQuerySchema,
+    success: ok("Danh sách cuộc (khách, tin cuối 80 ký tự, unread) + meta phân trang"),
+  },
+  {
+    method: "get",
+    path: "/api/staff/inbox/unread",
+    tag: "Hộp thư",
+    summary: "Số CUỘC đang mở có tin khách chưa đọc (huy hiệu Hộp thư)",
+    access: STAFF_OR_ADMIN,
+    success: ok("{ conversations }"),
+  },
+  {
+    method: "get",
+    path: "/api/staff/inbox/conversations/{id}",
+    tag: "Hộp thư",
+    summary: "Chi tiết cuộc kèm khách (họ tên, SĐT) và venue.slug",
+    access: STAFF_OR_ADMIN,
+    params: chatIdParamSchema,
+    success: ok("ConversationDto + customer"),
+    errors: [{ status: 404, codes: ["CHAT_NOT_FOUND"] }],
+  },
+  {
+    method: "get",
+    path: "/api/staff/inbox/conversations/{id}/messages",
+    tag: "Hộp thư",
+    summary: "Tin của cuộc (như phía khách, sender có id)",
+    access: STAFF_OR_ADMIN,
+    params: chatIdParamSchema,
+    query: messagesQuerySchema,
+    success: ok("MessageDto[] + meta { hasMore, nextBefore }"),
+    errors: [{ status: 404, codes: ["CHAT_NOT_FOUND"] }],
+  },
+  {
+    method: "post",
+    path: "/api/staff/inbox/conversations/{id}/messages",
+    tag: "Hộp thư",
+    summary: "Nhân viên / Quản lý gửi tin",
+    access: STAFF_OR_ADMIN,
+    params: chatIdParamSchema,
+    body: sendMessageSchema,
+    success: created("MessageDto (200 khi gửi lại cùng clientMsgId)"),
+    errors: [
+      { status: 404, codes: ["CHAT_NOT_FOUND"] },
+      { status: 409, codes: ["CHAT_CLOSED"] },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/staff/inbox/conversations/{id}/read",
+    tag: "Hộp thư",
+    summary: "Đã xem tới tin upToId (phía nhân viên chung một mốc)",
+    access: STAFF_OR_ADMIN,
+    params: chatIdParamSchema,
+    body: readSchema,
+    success: noContent("Đã ghi mốc đọc"),
+    errors: [{ status: 404, codes: ["CHAT_NOT_FOUND"] }],
+  },
+  {
+    method: "post",
+    path: "/api/staff/inbox/conversations/{id}/typing",
+    tag: "Hộp thư",
+    summary: "Báo đang gõ (không ghi DB)",
+    access: STAFF_OR_ADMIN,
+    params: chatIdParamSchema,
+    success: noContent("Đã phát sự kiện typing"),
+    errors: [
+      { status: 404, codes: ["CHAT_NOT_FOUND"] },
+      { status: 409, codes: ["CHAT_CLOSED"] },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/staff/inbox/conversations/{id}/close",
+    tag: "Hộp thư",
+    summary: "Kết thúc cuộc",
+    access: STAFF_OR_ADMIN,
+    params: chatIdParamSchema,
+    success: ok("ConversationDto sau khi kết thúc"),
+    errors: [
+      { status: 404, codes: ["CHAT_NOT_FOUND"] },
+      { status: 409, codes: ["CHAT_CLOSED"] },
     ],
   },
 

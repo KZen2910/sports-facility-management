@@ -167,6 +167,37 @@ Mỗi lần seed **ghi đè** cả 6 tài khoản trên về đúng vai trò, h�
 - `GET /api/admin/dashboard/overdue-tasks` – `{ count }` việc có hạn < bây giờ, chưa Xong, toàn hệ thống (không nhận tham số; tham số lạ bị bỏ).
 - Lỗi: `venueId` / `range` sai định dạng hoặc lặp → `400 BAD_REQUEST` (`details[0].field`); cụm không tồn tại → `404 VENUE_NOT_FOUND`.
 
+## Thư mục Live chat
+
+- Chạy từ trên xuống: đăng nhập `customer@demo.local` (không có cuộc chat mở sau seed) → **start** → **Tạo cuộc** → gửi tin, gửi lại cùng `clientMsgId` (200, không tin trùng), tin sai (400), đang gõ, đã đọc → đăng nhập `staff@demo.local` → **Hộp thư** (danh sách, chi tiết có SĐT, trả lời, kết thúc) → đăng nhập lại khách để thấy `409 CHAT_CLOSED` và lịch sử 30 ngày.
+- Biến collection: `chatVenueId`, `chatConvId`, `chatMsgId` (pre-request tự sinh `{{$guid}}`), `chatLastMsgId`, `chatInboxConvId`. Chạy lại khi cuộc cũ còn mở: `Tạo cuộc` trả `409 CHAT_ALREADY_OPEN` và tự lấy lại mã cuộc.
+- Giới hạn: tin 1–1.000 ký tự; khách 10 tin / phút, nhân viên 30 tin / phút (tin đầu tạo cuộc tính chung); 5 cuộc mới / 24 giờ / khách; mỗi khách 1 cuộc mở. Cuộc 24 giờ không có tin chữ tự kết thúc; cuộc đã kết thúc lưu 90 ngày.
+- Seed: `khach2@` có 1 cuộc đang mở ở Ánh Dương (1 tin chưa đọc cho `staff@`), `customer@` có 1 cuộc đã kết thúc hôm qua. Mỗi lần seed xoá và tạo lại chat của tài khoản seed; cuộc chat của khách thật không bị đụng. Trên bản demo công khai, Nhân viên / Quản lý demo chỉ thấy (và chỉ trả lời / kết thúc được) cuộc của khách seed.
+
+## Real-time (SSE)
+
+`GET /api/chat/stream` (khách, nhân viên, Quản lý; cần cookie phiên, chưa đăng nhập → `401` JSON) trả `text/event-stream`. Thử bằng `curl` (đăng nhập trước để có cookie):
+
+```bash
+curl -c cookies.txt -H "Content-Type: application/json" \
+  -d '{"email":"customer@demo.local","password":"Demo@12345"}' http://localhost:5000/api/auth/login
+curl -N -b cookies.txt http://localhost:5000/api/chat/stream
+# nối lại kèm tin đã nhận cuối cùng:
+curl -N -b cookies.txt -H "Last-Event-ID: 123" http://localhost:5000/api/chat/stream
+```
+
+| Sự kiện | Ý nghĩa |
+| --- | --- |
+| `retry: 2000` | Trình duyệt nối lại sau 2 giây |
+| `ready` | `{ serverTime, resume: "ok" \| "resync" }`; `resync` = web phải tải lại toàn bộ (mốc `Last-Event-ID` đã mất hoặc quá 200 tin) |
+| `message` | Tin mới (MessageDto + `venueId`); **chỉ sự kiện này có `id:`** (= id tin) để `Last-Event-ID` bắt kịp |
+| `read`, `typing`, `conversation` | Đã xem, đang gõ, cuộc mới / đã kết thúc (sự kiện tạm, không bắt kịp; web tải lại sau khi nối lại) |
+| `: ping` | Heartbeat mỗi 20 giây giữ kết nối qua proxy |
+| `rotate` | Máy chủ sắp đóng luồng (sau khoảng 90 giây ± 10, hoặc deploy lại, hoặc luồng thứ 6 của tài khoản): trình duyệt tự nối lại, quyền được kiểm lại |
+| `session-expired` | Phiên hết hạn / tài khoản bị ngừng: đóng luồng, mời đăng nhập lại |
+
+Giới hạn: 5 luồng / tài khoản (luồng thứ 6 đóng luồng cũ nhất bằng `rotate`), 1.000 luồng / tiến trình (hết chỗ → `503 SERVER_BUSY`), 20 lần nối / phút / tài khoản. Chỉ chạy 1 instance API (xem `docs/deploy.md`).
+
 ## Email khi chạy dev (Mailpit)
 Bước 12 (`docs/features/email/`): API gửi email sau khi **đặt sân, đặt chuỗi, khách huỷ đơn / chuỗi, Quản lý huỷ hộ đơn / chuỗi, ngừng khách kèm huỷ** – 7 sự kiện, mỗi thao tác tối đa 1 thư, gửi **sau commit** và **không chờ** (response đặt / huỷ không đổi). Không có endpoint mới: dùng các request đặt / huỷ có sẵn trong collection rồi xem thư ở Mailpit.
 

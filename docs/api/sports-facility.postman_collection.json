@@ -7415,6 +7415,848 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Live chat",
+      "item": [
+        {
+          "name": "Đăng nhập customer@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Khách demo. Sau seed khách này KHÔNG có cuộc chat mở (thấy bước chọn cụm). Chạy lại thư mục nhiều lần: cuộc mở cũ trả 409 CHAT_ALREADY_OPEN, request Tạo cuộc tự lấy lại mã cuộc.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Ngữ cảnh bắt đầu (start)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/chat/start",
+            "description": "{ data: { current, suggestedVenueId, venues[], remainingToday, demoNotice } }. Thêm ?venueSlug=<slug> để gợi ý theo trang đang xem. Lưu chatVenueId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có danh sách cụm hoạt động và remainingToday', () => {",
+                  "  pm.expect(d.venues.length).to.be.above(0);",
+                  "  pm.expect(d.remainingToday).to.be.within(0, 5);",
+                  "});",
+                  "pm.collectionVariables.set('chatVenueId', String(d.suggestedVenueId || d.venues[0].id));",
+                  "if (d.current) pm.collectionVariables.set('chatConvId', String(d.current.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Tạo cuộc chat (kèm tóm tắt)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chat/conversations",
+            "description": "201 { conversation, messages[] }; 409 CHAT_ALREADY_OPEN (details.conversationId) nếu đã có cuộc mở; 422 CHAT_VENUE_UNAVAILABLE; 429 CHAT_DAILY_LIMIT (5 cuộc / 24 giờ). summary tối đa 5 câu x 200 ký tự.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venueId\": {{chatVenueId}},\n  \"text\": \"Chào bạn, cho mình hỏi giá sân tối thứ Ba.\",\n  \"clientMsgId\": \"{{chatMsgId}}\",\n  \"summary\": [\"Giá thuê sân?\", \"Có đặt định kỳ không?\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('chatMsgId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201, 409, 429]).to.include(pm.response.code);",
+                  "});",
+                  "const j = pm.response.json();",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('Cuộc mở, có tin tóm tắt rồi tin đầu', () => {",
+                  "    pm.expect(j.data.conversation.status).to.eql('OPEN');",
+                  "    pm.expect(j.data.messages.map((m) => m.kind)).to.eql(['SUMMARY', 'TEXT']);",
+                  "  });",
+                  "  pm.collectionVariables.set('chatConvId', String(j.data.conversation.id));",
+                  "} else if (pm.response.code === 409) {",
+                  "  pm.test('CHAT_ALREADY_OPEN kèm mã cuộc đang mở', () => {",
+                  "    pm.expect(j.error.code).to.eql('CHAT_ALREADY_OPEN');",
+                  "  });",
+                  "  pm.collectionVariables.set('chatConvId', String(j.error.details.conversationId));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Gửi tin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chat/conversations/{{chatConvId}}/messages",
+            "description": "201 MessageDto; gửi lại cùng clientMsgId (request kế tiếp) trả 200 tin cũ. Tối đa 1.000 ký tự, 10 tin / phút.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Mình muốn đặt 2 tiếng.\",\n  \"clientMsgId\": \"{{chatMsgId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('chatMsgId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});",
+                  "const m = pm.response.json().data;",
+                  "pm.test('Tin chữ của khách, sender không có id nhân viên', () => {",
+                  "  pm.expect(m.kind).to.eql('TEXT');",
+                  "  pm.expect(m.sender.role).to.eql('CUSTOMER');",
+                  "});",
+                  "pm.collectionVariables.set('chatLastMsgId', String(m.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Gửi lại cùng clientMsgId (không tạo tin trùng)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chat/conversations/{{chatConvId}}/messages",
+            "description": "Cùng clientMsgId với request ngay trước → 200, trả đúng tin đã lưu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Mình muốn đặt 2 tiếng.\",\n  \"clientMsgId\": \"{{chatMsgId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Trả lại đúng tin cũ', () => {",
+                  "  pm.expect(String(pm.response.json().data.id)).to.eql(pm.collectionVariables.get('chatLastMsgId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Gửi tin sai (quá 1.000 ký tự → 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chat/conversations/{{chatConvId}}/messages",
+            "description": "Dữ liệu sai: text rỗng → 400 BAD_REQUEST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"   \",\n  \"clientMsgId\": \"{{chatMsgId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('BAD_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Danh sách tin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/chat/conversations/{{chatConvId}}/messages?limit=30",
+            "description": "{ data: MessageDto[] (cũ → mới), meta: { hasMore, nextBefore } }. ?before=<id> tải tin cũ hơn."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});",
+                  "pm.test('Có tin', () => pm.expect(pm.response.json().data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Chi tiết cuộc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/chat/conversations/{{chatConvId}}",
+            "description": "ConversationDto: cụm, giờ trực, onDuty, openedOffDuty, mốc đọc, unread."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});",
+                  "pm.test('onDuty là boolean', () => pm.expect(pm.response.json().data.onDuty).to.be.a('boolean'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Số tin chưa đọc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/chat/unread",
+            "description": "{ data: { conversationId | null, count } } cho huy hiệu nút nổi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Đang gõ (typing)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chat/conversations/{{chatConvId}}/typing",
+            "description": "204, không ghi DB. Body rỗng.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Đánh dấu đã đọc",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chat/conversations/{{chatConvId}}/read",
+            "description": "204. Mốc chỉ tăng, bị chặn trên bằng tin cuối của cuộc.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"upToId\": {{chatLastMsgId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Luồng SSE – GET /chat/stream",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/chat/stream",
+            "description": "Postman hiển thị luồng sự kiện: retry, ready, message, read, typing, conversation, rotate, session-expired; ': ping' mỗi 20 giây; máy chủ đóng sau khoảng 90 giây (rotate) – gửi lại request (hoặc header Last-Event-ID) để nối lại. Dùng cùng cookie phiên; chưa đăng nhập → 401 JSON."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 text/event-stream hoặc 429 / 503', () => {",
+                  "  pm.expect([200, 429, 503]).to.include(pm.response.code);",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.headers.get('Content-Type')).to.include('text/event-stream');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập staff@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Nhân viên demo (Ánh Dương, Sao Mai, Đêm Xanh). Trên bản demo công khai chỉ thấy cuộc của khách seed (TQ-1).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hộp thư – Danh sách cuộc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/inbox/conversations?status=OPEN&page=1",
+            "description": "20 cuộc / trang, sắp theo tin mới nhất. Lọc ?venueId=. Mỗi dòng: customer { id, name }, lastMessage (80 ký tự), unread, openedOffDuty."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});",
+                  "const j = pm.response.json();",
+                  "pm.test('Có meta phân trang và danh sách', () => {",
+                  "  pm.expect(j.meta.pageSize).to.eql(20);",
+                  "  pm.expect(j.data).to.be.an('array');",
+                  "});",
+                  "const mine = j.data.find((c) => String(c.id) === pm.collectionVariables.get('chatConvId'));",
+                  "const pick = mine || j.data[0];",
+                  "if (pick) pm.collectionVariables.set('chatInboxConvId', String(pick.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hộp thư – Số cuộc chưa đọc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/inbox/unread",
+            "description": "{ data: { conversations } } – số CUỘC (không phải số tin) cho huy hiệu mục Hộp thư."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hộp thư – Chi tiết cuộc (kèm khách)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/inbox/conversations/{{chatInboxConvId}}",
+            "description": "Thêm customer { id, name, phone, contactMasked } và venue.slug. Cuộc ngoài phạm vi → 404 CHAT_NOT_FOUND."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});",
+                  "pm.test('Có SĐT, không có email', () => {",
+                  "  const j = pm.response.json().data;",
+                  "  pm.expect(j.customer).to.have.property('phone');",
+                  "  pm.expect(j.customer).not.to.have.property('email');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hộp thư – Danh sách tin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/staff/inbox/conversations/{{chatInboxConvId}}/messages",
+            "description": "Tin có sender.id (nhân viên thấy đủ)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const msgs = pm.response.json().data;",
+                  "if (msgs.length) pm.collectionVariables.set('chatLastMsgId', String(msgs[msgs.length - 1].id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hộp thư – Gửi tin trả lời",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/inbox/conversations/{{chatInboxConvId}}/messages",
+            "description": "201 MessageDto; 30 tin / phút; cuộc đã kết thúc → 409 CHAT_CLOSED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Chào bạn, bên mình còn sân tối thứ Ba ạ.\",\n  \"clientMsgId\": \"{{chatMsgId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('chatMsgId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hộp thư – Đã xem",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/inbox/conversations/{{chatInboxConvId}}/read",
+            "description": "204. Phía nhân viên chung một mốc đã xem.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"upToId\": {{chatLastMsgId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hộp thư – Đang gõ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/inbox/conversations/{{chatInboxConvId}}/typing",
+            "description": "204, không ghi DB.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hộp thư – Kết thúc cuộc",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/inbox/conversations/{{chatInboxConvId}}/close",
+            "description": "200 ConversationDto CLOSED (closeReason STAFF); lần hai → 409 CHAT_CLOSED. Hộp thư của cuộc ngoài phạm vi → 404 CHAT_NOT_FOUND.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 409]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập customer@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đăng nhập lại khách để xem lịch sử và thử gửi vào cuộc đã đóng.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Gửi vào cuộc đã kết thúc (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chat/conversations/{{chatConvId}}/messages",
+            "description": "Cuộc đã kết thúc (bởi nhân viên ở trên) → 409 CHAT_CLOSED, tin không lưu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Còn ai không?\",\n  \"clientMsgId\": \"{{chatMsgId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('chatMsgId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('CHAT_CLOSED', () => pm.expect(pm.response.json().error.code).to.eql('CHAT_CLOSED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách – Lịch sử cuộc đã kết thúc (30 ngày)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/chat/conversations",
+            "description": "20 cuộc / lần, ?cursor=<meta.nextCursor>. Không gồm cuộc đang mở."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});",
+                  "pm.test('Có meta.nextCursor', () => pm.expect(pm.response.json().meta).to.have.property('nextCursor'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -7632,6 +8474,26 @@
     },
     {
       "key": "dbVenueId",
+      "value": ""
+    },
+    {
+      "key": "chatVenueId",
+      "value": ""
+    },
+    {
+      "key": "chatConvId",
+      "value": ""
+    },
+    {
+      "key": "chatMsgId",
+      "value": ""
+    },
+    {
+      "key": "chatLastMsgId",
+      "value": ""
+    },
+    {
+      "key": "chatInboxConvId",
       "value": ""
     }
   ]

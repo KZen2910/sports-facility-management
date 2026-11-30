@@ -107,9 +107,10 @@ const successResponse = (route: RouteDoc) =>
     ? { description: route.success.description }
     : {
         description: route.success.description,
-        content: {
-          "application/json": { schema: { $ref: "#/components/schemas/DataResponse" } },
-        },
+        content:
+          route.successContentType === "text/event-stream"
+            ? { "text/event-stream": { schema: { type: "string" } } }
+            : { "application/json": { schema: { $ref: "#/components/schemas/DataResponse" } } },
       };
 
 const accessText = (route: RouteDoc): string => {

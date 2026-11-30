@@ -67,6 +67,14 @@ describe("OpenAPI – tài liệu hợp lệ", () => {
       ["/api/admin/staff", "post"],
       ["/api/admin/customers/{id}/status", "patch"],
       ["/api/admin/tasks/{id}/move", "post"],
+      ["/api/chat/start", "get"],
+      ["/api/chat/stream", "get"],
+      ["/api/chat/conversations", "post"],
+      ["/api/chat/conversations/{id}/messages", "post"],
+      ["/api/chat/conversations/{id}/close", "post"],
+      ["/api/staff/inbox/conversations", "get"],
+      ["/api/staff/inbox/unread", "get"],
+      ["/api/staff/inbox/conversations/{id}/messages", "post"],
     ];
     for (const [p, method] of expected) expect(doc.paths[p], p).toHaveProperty(method);
   });
@@ -105,6 +113,21 @@ describe("OpenAPI – tài liệu hợp lệ", () => {
     expect([...sports.keys()]).toEqual([429, 500]);
     const op = doc.paths["/api/sports"]?.["get"] as Operation;
     expect(op.security).toEqual([]);
+  });
+
+  it("live-chat TC-185: route chat có mã lỗi mới; stream trả text/event-stream", () => {
+    const codes = (p: string, m: string) =>
+      Object.values((doc.paths[p]?.[m] as Operation).responses)
+        .map((r) => JSON.stringify(r))
+        .join("");
+    expect(codes("/api/chat/conversations", "post")).toContain("CHAT_ALREADY_OPEN");
+    expect(codes("/api/chat/conversations", "post")).toContain("CHAT_VENUE_UNAVAILABLE");
+    expect(codes("/api/chat/conversations", "post")).toContain("CHAT_DAILY_LIMIT");
+    expect(codes("/api/chat/conversations/{id}/messages", "post")).toContain("CHAT_CLOSED");
+    expect(codes("/api/staff/inbox/conversations/{id}", "get")).toContain("CHAT_NOT_FOUND");
+    const stream = doc.paths["/api/chat/stream"]?.["get"] as Operation;
+    expect(JSON.stringify(stream.responses["200"])).toContain("text/event-stream");
+    expect(JSON.stringify(stream.responses["503"])).toContain("SERVER_BUSY");
   });
 
   it("tên cookie trong tài liệu khớp cookie thật của API", () => {
