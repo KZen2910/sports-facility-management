@@ -25,6 +25,10 @@ const SECTIONS: LegalSection[] = [
           định kỳ, thời điểm huỷ và lý do huỷ (nếu sân huỷ hộ).
         </li>
         <li>
+          <strong>Nội dung trò chuyện với nhân viên:</strong> tin bạn gửi và tin nhân viên trả lời
+          khi dùng mục &ldquo;Gặp nhân viên&rdquo; (mục 5).
+        </li>
+        <li>
           <strong>Dữ liệu kỹ thuật:</strong> địa chỉ IP và thời điểm gửi yêu cầu, dùng tạm thời để
           giới hạn số lần đăng nhập, đăng ký, đặt sân (chống dò mật khẩu và spam).
         </li>
@@ -70,6 +74,26 @@ const SECTIONS: LegalSection[] = [
         và khi đơn bị huỷ (do bạn hoặc do sân huỷ hộ). Đây là email giao dịch, không phải email
         quảng cáo; chúng tôi không gửi bản tin hay chia sẻ email cho bên khác.
       </p>
+    ),
+  },
+  {
+    id: "tro-chuyen",
+    title: "Trò chuyện với nhân viên",
+    content: (
+      <ul>
+        <li>
+          Nội dung trò chuyện được <strong>lưu 90 ngày</strong> kể từ khi cuộc trò chuyện kết thúc,
+          sau đó bị xoá hẳn. Bạn xem lại được các cuộc đã kết thúc trong 30 ngày gần nhất.
+        </li>
+        <li>
+          Chỉ <strong>nhân viên của cụm sân bạn nhắn tới và Quản lý</strong> xem được nội dung. Họ
+          cũng thấy họ tên và số điện thoại của bạn trong cuộc trò chuyện.
+        </li>
+        <li>
+          Vui lòng <strong>không gửi mật khẩu hoặc thông tin thanh toán</strong> (số thẻ, mã OTP)
+          trong cuộc trò chuyện; nhân viên sẽ không bao giờ hỏi những thông tin này.
+        </li>
+      </ul>
     ),
   },
   {
@@ -120,7 +144,7 @@ const SECTIONS: LegalSection[] = [
           .
         </li>
         <li>Xem toàn bộ đơn của mình trong mục Đơn của tôi.</li>
-        <li>Yêu cầu xoá tài khoản và dữ liệu liên quan qua kênh liên hệ ở mục 8.</li>
+        <li>Yêu cầu xoá tài khoản và dữ liệu liên quan qua kênh liên hệ ở mục 9.</li>
       </ul>
     ),
   },
