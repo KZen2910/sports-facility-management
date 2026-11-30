@@ -19,5 +19,5 @@ Chọn phương án 3. Trang công khai chỉ thêm tầng 0; người dùng lu�
 - Bước 17 / 24 thêm một `AnswerSource` mới (AI ghép `withFallback(ai, scripted)`), không sửa giao diện chat. Bước 19 cắm vào slot `actions` của header.
 - Đổi linh vật = thêm một `MascotSkin`, sửa `mascot/active-skin.ts` (skin) và `mascot/active-badge.ts` (huy hiệu); tách hai file để tầng 0 chỉ nạp huy hiệu tĩnh.
 - Radix Dialog chỉ ở tầng 1; tầng 0 dùng khung chờ không Radix (`panel-shell.tsx`) cho đang tải / lỗi tải.
-- Mọi thay đổi widget phải đo lại kích thước chunk và Lighthouse `/`, `/venues/[slug]`. Đo 2026-11-30: tầng 0 +2,8 KB, tầng 1 17,3 KB riêng (39,1 KB tính cả Radix Dialog + icon dùng chung), tầng 2 244,5 KB; Lighthouse Mobile local `/` 91, Bình Minh 95. Ngân sách tầng 1 đề xuất tính phần riêng (≤ 25 KB) – chờ chủ dự án chấp nhận.
+- Mọi thay đổi widget phải đo lại kích thước chunk và Lighthouse `/`, `/venues/[slug]`. Đo 2026-11-30: tầng 0 +2,8 KB, tầng 1 17,3 KB riêng (39,1 KB tính cả Radix Dialog + icon dùng chung), tầng 2 244,5 KB; Lighthouse Mobile local `/` 91, Bình Minh 95. Ngân sách tầng 1 tính phần riêng (≤ 25 KB) – chủ dự án chấp nhận 2026-11-30.
 - Thêm phụ thuộc `three`, `@react-three/fiber` (peer React `< 19.4`): nâng React phải chờ R3F.

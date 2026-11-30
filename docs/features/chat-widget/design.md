@@ -2,7 +2,7 @@
 
 - **Slug:** `chat-widget`
 - **Trạng thái:** Đã duyệt (2026-11-29)
-- **Cập nhật 2026-11-30 theo code:** history.ts kiểm tay (bỏ Zod), đổi skin qua `active-skin.ts` + `active-badge.ts`, panel-shell tầng 0 + Radix Dialog tầng 1, `--sfc-bottom-bar`, `ChatSpacer`, màu linh vật, số đo chunk / Lighthouse, ngân sách tầng 1 (chờ chủ dự án chấp nhận, mục 4.4)
+- **Cập nhật 2026-11-30 theo code:** history.ts kiểm tay (bỏ Zod), đổi skin qua `active-skin.ts` + `active-badge.ts`, panel-shell tầng 0 + Radix Dialog tầng 1, `--sfc-bottom-bar`, `ChatSpacer`, màu linh vật, số đo chunk / Lighthouse, ngân sách tầng 1 (chủ dự án chấp nhận 2026-11-30, mục 4.4)
 - **Yêu cầu:** [requirements.md](requirements.md)
 - **Google Doc:** không dùng
 - **Giao diện:** [ui-design.md](ui-design.md) (sau bước Figma)
@@ -141,7 +141,7 @@ RootLayout
 | 1 | `ChatPanel` + kịch bản + so khớp + history + máy trạng thái + `OtterFlat` | `import()` khi rê chuột / focus / `pointerdown` vào nút (prefetch), chắc chắn khi bấm | ≤ 25 KB (xem đề xuất dưới) | **đo: 17,3 KB riêng; 39,1 KB tính cả Radix Dialog + icon dùng chung** |
 | 2 | `three` + `@react-three/fiber` (+ react-reconciler, zustand) + `otter-3d` | Sau khi khung mở và `chooseRenderMode() === "3d"` | ≤ 260 KB | **đo: 244,5 KB** (ước lượng ban đầu ~230 KB) |
 
-**Đề xuất – chờ chủ dự án chấp nhận:** định nghĩa lại ngân sách tầng 1 là "phần riêng ≤ 25 KB; phần dùng chung (Radix Dialog, icon) được cache và dùng lại với các trang khác". Theo định nghĩa này tầng 1 đạt (17,3 KB); theo định nghĩa cũ (tính cả chunk dùng chung) thì vượt (39,1 KB).
+**Chủ dự án chấp nhận 2026-11-30:** định nghĩa lại ngân sách tầng 1 là "phần riêng ≤ 25 KB; phần dùng chung (Radix Dialog, icon) được cache và dùng lại với các trang khác". Theo định nghĩa này tầng 1 đạt (17,3 KB); theo định nghĩa cũ (tính cả chunk dùng chung) thì vượt (39,1 KB).
 
 **Lighthouse Mobile đo local (2026-11-30):** `/` 91, `/venues/nha-thi-dau-binh-minh` 95 – đều ≥ 90. Chi tiết trong `docs/lighthouse.md`.
 
