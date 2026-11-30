@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 // ADR-0016 / chat-widget TC-089, TC-110, TC-154..TC-157, TC-172: đọc mã nguồn để giữ ranh giới ba
 // tầng tải, chỉ-hiển-thị-chữ và chỉ-dùng-token-màu. Giống app/motion.test.ts: Vitest không build.
@@ -10,12 +10,30 @@ const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..
 const widgetDir = path.join(srcDir, "features/chat-widget");
 const threeDir = path.join(widgetDir, "mascot/otter/three");
 
-const read = (file: string) => readFileSync(file, "utf8");
+// Quét nhiều file: đặt timeout riêng và nhớ kết quả (chạy song song với cả bộ test sẽ chậm)
+vi.setConfig({ testTimeout: 30_000 });
+
+const readCache = new Map<string, string>();
+const read = (file: string) => {
+  let text = readCache.get(file);
+  if (text === undefined) {
+    text = readFileSync(file, "utf8");
+    readCache.set(file, text);
+  }
+  return text;
+};
 /** Bỏ chú thích để câu chữ trong comment không bị coi là mã. */
-const code = (file: string) =>
-  read(file)
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+const codeCache = new Map<string, string>();
+const code = (file: string) => {
+  let text = codeCache.get(file);
+  if (text === undefined) {
+    text = stripComments(read(file));
+    codeCache.set(file, text);
+  }
+  return text;
+};
+const stripComments = (text: string) =>
+  text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -25,7 +43,15 @@ function walk(dir: string): string[] {
   });
 }
 const isTest = (file: string) => /\.test\.(ts|tsx)$/.test(file);
-const sources = (dir: string) => walk(dir).filter((file) => !isTest(file));
+const sourcesCache = new Map<string, string[]>();
+const sources = (dir: string) => {
+  let list = sourcesCache.get(dir);
+  if (!list) {
+    list = walk(dir).filter((file) => !isTest(file));
+    sourcesCache.set(dir, list);
+  }
+  return list;
+};
 
 const EXTENSIONS = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"];
 function resolveImport(from: string, specifier: string): string | null {
