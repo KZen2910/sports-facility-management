@@ -8,3 +8,9 @@ api/prisma/migrations
 api/src/generated
 # Tài liệu Markdown: giữ nguyên định dạng tay (bảng tiếng Việt, sơ đồ Mermaid)
 *.md
+
+# Playwright: cookie phiên và báo cáo sinh ra khi chạy E2E (không commit)
+web/e2e/.auth
+web/test-results
+web/playwright-report
+web/storybook-static

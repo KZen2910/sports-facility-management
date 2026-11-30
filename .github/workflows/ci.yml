@@ -141,6 +141,67 @@ jobs:
         env:
           API_URL: http://localhost:5000
           SITE_URL: http://localhost:3000
+      # Storybook dựng tĩnh được = mọi story biên dịch và chạy không lỗi cấu hình (docs/testing.md).
+      # Không phụ thuộc API; không lọt vào bundle của app.
+      - run: npm run build-storybook
+
+  e2e:
+    name: E2E – Playwright (Chromium)
+    runs-on: ubuntu-latest
+    # Database riêng "*_e2e" (api/scripts/e2e-prepare.ts từ chối tên khác): playwright.config.ts khởi động
+    # API (node dist/server.js) và web (next start) ở cổng 5100 / 3100, migrate + seed trước khi API chạy.
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root
+          MYSQL_DATABASE: sports_facility_e2e
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pci_root"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      E2E_DATABASE_URL: mysql://root:ci_root@127.0.0.1:3306/sports_facility_e2e
+      # prisma generate (prebuild của api) cần DATABASE_URL để prisma.config.ts có giá trị
+      DATABASE_URL: mysql://root:ci_root@127.0.0.1:3306/sports_facility_e2e
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            api/package-lock.json
+      - name: Cài api
+        working-directory: api
+        run: |
+          npm ci
+          npx prisma generate
+      - name: Cài web
+        working-directory: web
+        run: npm ci
+      - name: Cài trình duyệt Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      # e2e = build api + web rồi chạy Playwright (web/package.json). Bí mật JWT / khoá nội bộ do
+      # playwright.config.ts sinh ngẫu nhiên mỗi lần chạy, không có giá trị nào nằm trong repo.
+      - name: Chạy test E2E
+        working-directory: web
+        run: npm run e2e
+      - name: Tải báo cáo Playwright lên khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 7
 
   format:
     name: Định dạng (Prettier)

@@ -238,6 +238,8 @@ Gọi thử API bằng Postman: [docs/api/README.md](docs/api/README.md). Seed t
 | API – đồng thời | trong `npm test` | `Promise.all` nhiều request đặt cùng sân cùng giờ → đúng 1 thành công, còn lại 409, không 500, không deadlock ([booking.concurrency.int.test.ts](api/src/modules/bookings/booking.concurrency.int.test.ts)) |
 | API – mutation | `cd api && npx tsx scripts/mutate-tasks.ts` (tương tự `mutate-email.ts`, `mutate-dashboard.ts`) | Cố ý làm hỏng code (bỏ điều kiện, đổi so sánh...) trong bộ nhớ; mọi đột biến phải bị test bắt |
 | Web | `cd web && npm test` | Hơn 2.100 test (Vitest + Testing Library), gồm test đối chiếu quy tắc với API |
+| E2E | `cd web && npm run e2e` | Playwright (Chromium) trên bản build thật: đăng nhập 3 vai trò, đặt / huỷ / đặt định kỳ, check-in, Kanban, widget chat, màn hình 375px. Cần database `*_e2e` riêng, xem [docs/testing.md](docs/testing.md) |
+| Storybook | `cd web && npm run storybook` | Component chính ở nhiều trạng thái, sáng / tối (lưới giờ, thẻ đơn, widget chat, Rái Cá); `npm run build-storybook` chạy trong CI |
 | Postman | `docs/api/` | Collection cho mọi endpoint, có kiểm mã trạng thái |
 
 Test tích hợp cần database `*_test` riêng:
@@ -254,7 +256,7 @@ npm run test:db:prepare
 npm test                        # hoặc npm run test:unit (không cần database)
 ```
 
-Không chạy `npm test` của api nhiều lượt song song trên cùng database test (các lượt dọn dữ liệu của nhau). CI (GitHub Actions) chạy lint, typecheck, test, build, seed hai lần, kiểm Prettier và quét lộ secret trên mỗi Pull Request.
+Không chạy `npm test` của api nhiều lượt song song trên cùng database test (các lượt dọn dữ liệu của nhau). CI (GitHub Actions) chạy lint, typecheck, test, build, seed hai lần, test E2E Playwright (MySQL 8.4), build Storybook, kiểm Prettier và quét lộ secret trên mỗi Pull Request. Hướng dẫn E2E và Storybook: [docs/testing.md](docs/testing.md).
 
 ## Điểm Lighthouse
 
@@ -283,6 +285,7 @@ Web trên Vercel, API + MySQL + cron làm mới dữ liệu demo trên Railway, 
 | `/api/docs` khi chạy API | Swagger UI; xuất file OpenAPI: `cd api && npm run openapi` |
 | [docs/deploy.md](docs/deploy.md) | Deploy Vercel + Railway |
 | [docs/lighthouse.md](docs/lighthouse.md) | Điểm Lighthouse và cách đo |
+| [docs/testing.md](docs/testing.md) | Test E2E (Playwright) và Storybook: cách chạy, cấu trúc, CI |
 | [web/README.md](web/README.md) | Chi tiết frontend, biến môi trường web |
 
 ## Cấu trúc thư mục

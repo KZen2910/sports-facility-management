@@ -22,6 +22,8 @@ npm run dev                  # http://localhost:3000
 | `npm run typecheck` | Sinh kiểu route (`next typegen`) rồi `tsc --noEmit` |
 | `npm test` | Vitest (chạy một lần); `npm run test:watch` để chạy theo dõi |
 | `npm run build` / `npm start` | Build và chạy bản production |
+| `npm run e2e` | Test E2E Playwright (build api + web rồi chạy; cần `E2E_DATABASE_URL`, xem [docs/testing.md](../docs/testing.md)); `e2e:ui`, `e2e:run`, `e2e:report` |
+| `npm run storybook` / `npm run build-storybook` | Storybook ở cổng 6006 / bản tĩnh `storybook-static/` |
 
 Thêm component shadcn/ui: `npx shadcn@latest add <tên>` (cấu hình trong `components.json`, style `radix-nova`). Sau đó chạy `npm run format` ở thư mục gốc.
 
