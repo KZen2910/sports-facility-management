@@ -32,6 +32,10 @@ const QR_STAFF_CONTENT = {
   links: [{ label: "Mở trang quét mã", href: "/staff/scan" }],
 } as const;
 
+const STAFF_INBOX_CONTENT = {
+  answer: "Bạn đang dùng tài khoản nhân viên. Tin nhắn của khách nằm ở Hộp thư",
+  links: [{ label: "Mở Hộp thư", href: "/staff/inbox" }],
+} as const;
 /** Thứ tự mảng = thứ tự menu và thứ tự ưu tiên khi hoà điểm: mục riêng của vai trò đứng trước. */
 export const INTENTS: readonly Intent[] = [
   {
@@ -194,7 +198,6 @@ export const INTENTS: readonly Intent[] = [
   {
     id: "talk-to-staff",
     label: "Gặp nhân viên",
-    kind: "soon",
     audiences: ALL,
     keywords: [
       "gặp nhân viên",
@@ -204,9 +207,19 @@ export const INTENTS: readonly Intent[] = [
       "tư vấn",
       "người thật",
     ],
-    mood: "sorry",
+    mood: "happy",
+    // Khách đã đăng nhập: nút chuyển sang chế độ nhân viên (live-chat BR-01). Người chưa đăng nhập và nhân
+    // viên / Quản lý nhận câu riêng (variants), không gửi gì lên máy chủ (AC-01.1, AC-01.3).
     answer:
-      "Tính năng chat trực tiếp với nhân viên sắp có. Trong lúc chờ, bạn xem mục Liên hệ nhé.",
-    links: [{ label: "Liên hệ", href: "/chinh-sach-bao-mat#lien-he" }],
+      "Mình sẽ chuyển bạn sang nhân viên sân nhé. Bấm nút bên dưới để chọn cụm sân và gửi tin nhắn.",
+    action: "handoff",
+    variants: {
+      guest: {
+        answer: "Bạn cần đăng nhập để chat với nhân viên sân",
+        action: "login",
+      },
+      STAFF: STAFF_INBOX_CONTENT,
+      ADMIN: STAFF_INBOX_CONTENT,
+    },
   },
 ];

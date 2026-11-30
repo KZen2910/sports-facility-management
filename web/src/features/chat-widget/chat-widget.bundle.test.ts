@@ -221,3 +221,85 @@ describe("chỉ dùng token màu của site (TC-172)", () => {
     expect(offenders.map((f) => path.relative(widgetDir, f))).toEqual([]);
   });
 });
+
+// live-chat (bước 17) TC-259, TC-261, BR-12, BR-13: chat với nhân viên không làm phình tầng 0, người
+// chưa đăng nhập không gọi /api/chat/*, chỉ render chữ.
+describe("live-chat: ranh giới tải (TC-259)", () => {
+  const liveDir = path.join(srcDir, "features/live-chat");
+  const rel = (file: string) => path.relative(srcDir, file).replace(/\\/g, "/");
+  const liveFiles = (entries: string[]) =>
+    [...closure(entries).files].filter((f) => f.startsWith(liveDir)).map(rel);
+
+  const TIER_0 = [
+    "components/chat-widget.tsx",
+    "components/chat-launcher.tsx",
+    "components/chat-spacer.tsx",
+    "components/panel-shell.tsx",
+    "components/panel-layout.ts",
+    "components/panel-loader.ts",
+    "mascot/otter/otter-badge.tsx",
+    "mascot/active-badge.ts",
+    "visibility.ts",
+    "config.ts",
+  ].map(widget);
+
+  it("tầng 0 chỉ import tĩnh DUY NHẤT live-chat/unread-store.ts (kho huy hiệu, không import gì khác ngoài react)", () => {
+    expect(liveFiles(TIER_0)).toEqual(["features/live-chat/unread-store.ts"]);
+    const store = code(path.join(liveDir, "unread-store.ts"));
+    const imports = [...store.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+    expect(imports).toEqual(["react"]);
+  });
+
+  it("watcher chỉ nạp bằng import() động, và chỉ khi vai trò là CUSTOMER", () => {
+    const text = code(widget("components/chat-widget.tsx"));
+    expect(text).not.toMatch(/from\s+["'][^"']*unread-watcher["']/);
+    expect(text).toMatch(/import\(\s*["']@\/features\/live-chat\/unread-watcher["']\s*\)/);
+    expect(text).toMatch(/me\.data\?\.role === "CUSTOMER"/);
+    expect(text).toMatch(/if \(!isCustomer\) return;/);
+  });
+
+  it("tầng 1 (chat-panel) không import tĩnh live-chat ngoài unread-store; chế độ nhân viên chỉ qua lazy import", () => {
+    expect(liveFiles([widget("components/chat-panel.tsx")])).toEqual([
+      "features/live-chat/unread-store.ts",
+    ]);
+    const loader = code(widget("components/staff-chat-loader.ts"));
+    expect(loader).toMatch(
+      /import\(\s*["']@\/features\/live-chat\/components\/staff-chat["']\s*\)/,
+    );
+    expect(loader).toContain("lazy(");
+  });
+
+  it("tầng 0 không kéo EventSource / event-stream / api của chat", () => {
+    const names = [...closure(TIER_0).files].map(rel);
+    expect(names.filter((n) => /event-stream|live-chat\/api|use-thread/.test(n))).toEqual([]);
+  });
+
+  it("chỉ hiển thị chữ: không dangerouslySetInnerHTML, không Markdown, không localStorage, không cookie", () => {
+    for (const file of sources(liveDir)) {
+      const text = code(file);
+      expect(text, file).not.toContain("dangerouslySetInnerHTML");
+      expect(text, file).not.toMatch(
+        /from\s+["'](marked|markdown-it|react-markdown|remark|rehype)/,
+      );
+      expect(text, file).not.toMatch(/\blocalStorage\b/);
+      expect(text, file).not.toMatch(/document\.cookie/);
+    }
+  });
+
+  it("TC-261: luồng SSE dùng đường dẫn tương đối cùng tên miền, không NEXT_PUBLIC_REALTIME_URL, không thư viện ngoài", () => {
+    const stream = code(path.join(srcDir, "lib/realtime/event-stream.ts"));
+    expect(stream).toMatch(/CHAT_STREAM_URL = "\/api\/chat\/stream"/);
+    expect(stream).not.toContain("NEXT_PUBLIC_REALTIME_URL");
+    expect(stream).not.toMatch(
+      /from\s+["'](eventsource|event-source|@microsoft\/fetch-event-source)/,
+    );
+  });
+
+  it("không dùng màu cứng trong live-chat/components (chỉ token của site)", () => {
+    const HARD_COLOR =
+      /#[0-9a-fA-F]{3,8}\b|\b(?:bg|text|border|ring|fill|stroke)-(?:white|black|gray|slate|zinc|neutral|stone|green|blue|yellow|orange)(?:-\d+)?\b|\b(?:rgb|hsl|oklch)a?\(/;
+    for (const file of sources(path.join(liveDir, "components"))) {
+      expect(code(file), file).not.toMatch(HARD_COLOR);
+    }
+  });
+});

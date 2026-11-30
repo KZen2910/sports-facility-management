@@ -48,3 +48,40 @@ describe("ChatLauncher (chat-widget TC-005, TC-033)", () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("ChatLauncher: huy hiệu tin chưa đọc (live-chat TC-217, AC-03.4)", () => {
+  const mount = (unread?: number) =>
+    render(
+      <ChatLauncher
+        open={false}
+        navRem={0}
+        onToggle={() => {}}
+        onPreload={() => {}}
+        unread={unread}
+      />,
+    );
+
+  it("0 tin hoặc không truyền: không hiện huy hiệu, aria-label gốc", () => {
+    for (const unread of [undefined, 0]) {
+      const { unmount } = mount(unread);
+      expect(screen.queryByTestId("chat-unread")).toBeNull();
+      expect(screen.getByRole("button", { name: "Mở trò chuyện với Rái Cá" })).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it.each([
+    [1, "1"],
+    [3, "3"],
+    [9, "9"],
+    [10, "9+"],
+    [12, "9+"],
+    [25, "9+"],
+  ])("%i tin → hiện %s, aria-label đọc SỐ THẬT", (unread, shown) => {
+    mount(unread);
+    const badge = screen.getByTestId("chat-unread");
+    expect(badge.textContent).toBe(shown);
+    expect(badge.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByRole("button", { name: `Mở trò chuyện, ${unread} tin mới` })).toBeTruthy();
+  });
+});

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { usePathname } from "next/navigation";
 import { useMe } from "@/features/auth/hooks";
+import { useCustomerUnread } from "@/features/live-chat/unread-store";
 import { clearChatHistoryUnlessOwner, historyOwner } from "../clear-history";
 import { fabBottomOffset, isChatVisible } from "../visibility";
 import { ChatLauncher } from "./chat-launcher";
@@ -40,6 +41,27 @@ export function ChatWidget() {
   useEffect(() => {
     if (meSettled) clearChatHistoryUnlessOwner(historyOwner(userId));
   }, [meSettled, userId]);
+
+  // Huy hiệu tin chưa đọc (live-chat AC-03.4): chỉ khách đã đăng nhập (CUSTOMER) nạp watcher, bằng
+  // import() động để người chưa đăng nhập, nhân viên và Quản lý không tải mã chat và không gọi /api/chat/*
+  // (BR-01, BR-13). Watcher tự mở luồng SSE chỉ khi khách đang có cuộc mở.
+  const isCustomer = me.data?.role === "CUSTOMER";
+  const unread = useCustomerUnread();
+  useEffect(() => {
+    if (!isCustomer) return;
+    let cancelled = false;
+    let stop: (() => void) | null = null;
+    import("@/features/live-chat/unread-watcher").then(
+      (module) => {
+        if (!cancelled) stop = module.startUnreadWatcher();
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [isCustomer, userId]);
 
   // Sang trang ẩn widget (/staff/scan, /offline) thì đóng khung; quay lại khung vẫn đóng (Q7).
   // Chỉnh state ngay trong lúc render thay vì useEffect: effect chạy SAU khi vẽ nên một khung hình
@@ -87,6 +109,7 @@ export function ChatWidget() {
         open={open}
         navRem={navRem}
         onToggle={handleToggle}
+        unread={isCustomer ? unread : 0}
         onPreload={preloadPanel}
       />
       {open && panel.status === "ready" ? (

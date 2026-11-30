@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef } from "react";
+import { badgeText } from "@/features/live-chat/unread-store";
 import { cn } from "@/lib/utils";
 import { ActiveBadge } from "../mascot/active-badge";
 import { PANEL_ID } from "./panel-layout";
@@ -12,22 +13,25 @@ type Props = {
   onToggle: () => void;
   /** Tải sớm chunk khung chat khi rê chuột / focus / chạm. */
   onPreload: () => void;
+  /** Số tin nhân viên chưa đọc (khách đã đăng nhập, live-chat AC-03.4); 0 = không hiện huy hiệu. */
+  unread?: number;
 };
 
 /**
  * Nút nổi Rái Cá (tầng 0). `fixed`, 56×56 (vùng bấm ≥ 48), cách mép 16px + vùng an toàn. Vị trí chỉ
  * đổi bằng transform (thanh đáy, thanh xác nhận) nên không gây dịch chuyển bố cục (CLS 0). Z-index 40
  * như BottomNav, dưới lớp phủ hộp thoại (z-50). Mờ và không bắt chuột khi đang kéo thẻ Kanban.
+ * Huy hiệu tin chưa đọc: ≥ 10 hiện "9+", nhưng aria-label luôn đọc số thật.
  */
 export const ChatLauncher = forwardRef<HTMLButtonElement, Props>(function ChatLauncher(
-  { open, navRem, onToggle, onPreload },
+  { open, navRem, onToggle, onPreload, unread = 0 },
   ref,
 ) {
   return (
     <button
       ref={ref}
       type="button"
-      aria-label="Mở trò chuyện với Rái Cá"
+      aria-label={unread > 0 ? `Mở trò chuyện, ${unread} tin mới` : "Mở trò chuyện với Rái Cá"}
       aria-expanded={open}
       aria-controls={PANEL_ID}
       data-nav={navRem > 0 ? "true" : "false"}
@@ -45,6 +49,15 @@ export const ChatLauncher = forwardRef<HTMLButtonElement, Props>(function ChatLa
       )}
     >
       <ActiveBadge className="size-full" />
+      {unread > 0 ? (
+        <span
+          aria-hidden="true"
+          data-testid="chat-unread"
+          className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-xs font-bold text-background ring-2 ring-background"
+        >
+          {badgeText(unread)}
+        </span>
+      ) : null}
     </button>
   );
 });

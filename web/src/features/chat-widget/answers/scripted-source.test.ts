@@ -44,13 +44,27 @@ describe("scriptedSource (chat-widget TC-036..TC-038, TC-055, TC-061)", () => {
     expect(none).toEqual({ kind: "fallback", intentId: null, text: FALLBACK_TEXT, links: [] });
   });
 
-  it("Gặp nhân viên → soon", async () => {
+  it("Gặp nhân viên → trả lời theo vai trò, kèm hành động (live-chat TC-220, TC-222)", async () => {
     const reply = await scriptedSource.reply(
       { type: "menu", intentId: "talk-to-staff" },
       guest,
       signal,
     );
-    expect(reply.kind).toBe("soon");
+    expect(reply.kind).toBe("answer");
+    expect(reply.action).toBe("login");
+    const customer = await scriptedSource.reply(
+      { type: "menu", intentId: "talk-to-staff" },
+      { audience: "CUSTOMER", userName: "A" },
+      signal,
+    );
+    expect(customer.action).toBe("handoff");
+    const staff = await scriptedSource.reply(
+      { type: "menu", intentId: "talk-to-staff" },
+      { audience: "STAFF", userName: "B" },
+      signal,
+    );
+    expect(staff.action).toBeUndefined();
+    expect(staff.links.map((l) => l.href)).toEqual(["/staff/inbox"]);
   });
 
   it("check-in-qr: bản khách và bản nhân viên khác nhau theo variants", () => {
