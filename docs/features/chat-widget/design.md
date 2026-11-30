@@ -2,6 +2,7 @@
 
 - **Slug:** `chat-widget`
 - **Trạng thái:** Đã duyệt (2026-11-29)
+- **Cập nhật 2026-11-30 theo code:** history.ts kiểm tay (bỏ Zod), đổi skin qua `active-skin.ts` + `active-badge.ts`, panel-shell tầng 0 + Radix Dialog tầng 1, `--sfc-bottom-bar`, `ChatSpacer`, màu linh vật, số đo chunk / Lighthouse, ngân sách tầng 1 (chờ chủ dự án chấp nhận, mục 4.4)
 - **Yêu cầu:** [requirements.md](requirements.md)
 - **Google Doc:** không dùng
 - **Giao diện:** [ui-design.md](ui-design.md) (sau bước Figma)
@@ -74,7 +75,7 @@ web/src/features/chat-widget/
   config.ts                                 hằng số: HIDDEN_PATHS, kích thước, thời gian, giới hạn
   links.ts                                  ALLOWED_HREFS (union literal) + isAllowedHref()
   visibility.ts                             isChatVisible(pathname), fabBottomOffset(...) – hàm thuần
-  history.ts                                đọc / ghi sessionStorage (Zod, try/catch), cắt 50 tin
+  history.ts                                đọc / ghi sessionStorage (kiểm dạng bằng tay, try/catch), cắt 50 tin
   conversation.ts                           reducer hội thoại (ready / thinking / typing)
   use-chat.ts                               hook nối reducer + AnswerSource + history + hẹn giờ
   answers/types.ts                          AnswerSource, BotReply, MenuItem, Audience
@@ -87,6 +88,8 @@ web/src/features/chat-widget/
   mascot/render-mode.ts                     chooseRenderMode(env) + FPS guard (thuần)
   mascot/use-mascot.ts                      hook: machine + hẹn giờ + gaze + talkRef
   mascot/mascot-stage.tsx                   chọn 2.5D / 3D, Suspense + ErrorBoundary → 2.5D
+  mascot/active-skin.ts                     skin đang dùng (tầng 1)
+  mascot/active-badge.ts                    huy hiệu tĩnh của skin đang dùng (tầng 0 chỉ nạp file này)
   mascot/otter/index.ts                     otterSkin: MascotSkin
   mascot/otter/palette.ts                   màu lông, bụng, mũi, bóng (sáng / tối)
   mascot/otter/otter-badge.tsx              SVG tĩnh đầu Rái Cá cho nút nổi (tầng 0)
@@ -97,12 +100,13 @@ web/src/features/chat-widget/
   components/chat-widget.tsx                gốc: mount trong layout, giữ open, dynamic import panel
   components/chat-launcher.tsx              nút nổi (tầng 0)
   components/chat-spacer.tsx                khối đệm trong luồng để cuối trang không bị nút che
+  components/panel-shell.tsx                khung chờ không Radix (đang tải / lỗi tải) – tầng 0
   components/chat-panel.tsx                 khung chat (tầng 1)
   components/chat-header.tsx                linh vật + "Rái Cá" + Bắt đầu lại + Đóng (+ slot bước 19)
   components/message-list.tsx, message-bubble.tsx, typing-text.tsx
   components/quick-replies.tsx, answer-links.tsx, chat-input.tsx
   components/live-announcer.tsx             vùng aria-live đọc tin khi hiện đủ
-  use-bottom-obstruction.ts                 thanh dính đáy báo chiều cao cho nút nổi (CSS var)
+  use-bottom-obstruction.ts                 thanh đáy đang hiện báo chiều cao cho nút nổi (CSS var)
 ```
 
 ### 4.3 Cây component và nơi mount
@@ -114,10 +118,11 @@ RootLayout
 └─ QueryProvider
    ├─ SiteHeader / main / SiteFooter / BottomNav (giữ nguyên)
    └─ ChatWidget                       "use client" – tầng 0
-      ├─ ChatSpacer                    div aria-hidden h-[72px], cùng màu chân trang (trừ /admin)
-      ├─ ChatLauncher                  button 56×56, OtterBadge (SVG tĩnh), aria-expanded, aria-controls
+      ├─ ChatSpacer                    div aria-hidden h-[72px], trong suốt (sau chân trang còn đệm của BottomNav)
+      ├─ ChatLauncher                  button 56×56, huy hiệu từ active-badge.ts, aria-expanded, aria-controls
+      ├─ PanelShell                    khung chờ không Radix: đang tải / lỗi tải + Thử lại
       └─ ChatPanel (next/dynamic, ssr:false, chỉ render sau lần mở đầu)   – tầng 1
-         └─ Dialog (radix-ui sẵn có) modal = màn < 640px
+         └─ Dialog (radix-ui sẵn có, chỉ ở tầng 1); Overlay chỉ khi modal (< 640px)
             ├─ ChatHeader → MascotStage → OtterFlat | lazy(Otter3D)      – tầng 2
             ├─ MessageList → MessageBubble (TypingText) + AnswerLinks
             ├─ QuickReplies (menu theo vai trò)
@@ -132,9 +137,13 @@ RootLayout
 
 | Tầng | Nội dung | Khi nào tải | Ngân sách (gzip) | Ước lượng |
 | --- | --- | --- | --- | --- |
-| 0 | `ChatWidget`, `ChatLauncher`, `ChatSpacer`, `OtterBadge`, `visibility.ts` | JS ban đầu mọi trang | ≤ 4 KB | ~2–3 KB |
-| 1 | `ChatPanel` + kịch bản + so khớp + history + máy trạng thái + `OtterFlat` | `import()` khi rê chuột / focus / `pointerdown` vào nút (prefetch), chắc chắn khi bấm | ≤ 25 KB | ~12–18 KB |
-| 2 | `three` + `@react-three/fiber` (+ react-reconciler, zustand) + `otter-3d` | Sau khi khung mở và `chooseRenderMode() === "3d"` | ≤ 260 KB | ~230 KB (three ~175 KB, vì R3F import cả namespace THREE nên không tree-shake; R3F + reconciler ~50 KB; cảnh ~6 KB) |
+| 0 | `ChatWidget`, `ChatLauncher`, `ChatSpacer`, `PanelShell`, huy hiệu, `visibility.ts` | JS ban đầu mọi trang | ≤ 4 KB | **đo: +2,8 KB** |
+| 1 | `ChatPanel` + kịch bản + so khớp + history + máy trạng thái + `OtterFlat` | `import()` khi rê chuột / focus / `pointerdown` vào nút (prefetch), chắc chắn khi bấm | ≤ 25 KB (xem đề xuất dưới) | **đo: 17,3 KB riêng; 39,1 KB tính cả Radix Dialog + icon dùng chung** |
+| 2 | `three` + `@react-three/fiber` (+ react-reconciler, zustand) + `otter-3d` | Sau khi khung mở và `chooseRenderMode() === "3d"` | ≤ 260 KB | **đo: 244,5 KB** (ước lượng ban đầu ~230 KB) |
+
+**Đề xuất – chờ chủ dự án chấp nhận:** định nghĩa lại ngân sách tầng 1 là "phần riêng ≤ 25 KB; phần dùng chung (Radix Dialog, icon) được cache và dùng lại với các trang khác". Theo định nghĩa này tầng 1 đạt (17,3 KB); theo định nghĩa cũ (tính cả chunk dùng chung) thì vượt (39,1 KB).
+
+**Lighthouse Mobile đo local (2026-11-30):** `/` 91, `/venues/nha-thi-dau-binh-minh` 95 – đều ≥ 90. Chi tiết trong `docs/lighthouse.md`.
 
 Cách giữ đúng:
 - Tầng 1: `const ChatPanel = dynamic(() => import("./chat-panel"), { ssr: false, loading: PanelSkeleton })`, chỉ render khi `hasOpened`; hàm `preloadPanel = () => import("./chat-panel")` gọi ở `onPointerEnter` / `onFocus` / `onPointerDown`.
@@ -186,7 +195,7 @@ export type MascotSkin = {
 };
 ```
 
-Đổi linh vật sau này = thêm một `MascotSkin` khác và đổi một dòng `ACTIVE_SKIN` trong `config.ts`; chat không biết linh vật là gì (BR-15c, chưa cho người dùng chọn).
+Đổi linh vật sau này = thêm một `MascotSkin` khác rồi sửa `mascot/active-skin.ts` (skin, tầng 1) và `mascot/active-badge.ts` (huy hiệu, tầng 0 – tách riêng để tầng 0 chỉ nạp huy hiệu tĩnh, không kéo cả skin); chat không biết linh vật là gì (BR-15c, chưa cho người dùng chọn).
 
 **Biểu cảm theo trạng thái** (`expression.ts`, giá trị đích; ui-designer có thể chỉnh số theo Figma):
 
@@ -242,9 +251,9 @@ Sự kiện `ASK` đến giữa chừng (người dùng hỏi tiếp khi bot đa
 
 Ngưỡng CPU chọn **≤ 4** (BA gợi ý ≤ 2): máy Android giá rẻ phổ biến 8 nhân nhưng yếu, còn ≤ 4 nhân gần như chắc chắn là máy cũ; `deviceMemory` chỉ có trên Chromium nên không dựa riêng vào nó. Sau khi 3D chạy còn **FPS guard**: bỏ 500ms đầu (biên dịch shader), đo 2 giây; trung bình < 30 khung/giây → `onFailure("slow")`. Sự kiện `webglcontextlost` → `onFailure("context-lost")`. Mọi `onFailure` → về 2.5D và ghi `sfc-chat-render=2d` cho cả tab. Đổi `prefers-reduced-motion` khi đang mở → đổi chế độ ngay (lắng nghe `matchMedia`).
 
-**3D (tầng 2):** `<Canvas>` cố định cùng kích thước khung linh vật (96×96 trên máy tính, 112×112 trên điện thoại), `gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}`, `dpr={[1, 1.75]}`, camera phối cảnh 30°. Vật liệu `MeshPhysicalMaterial` có `clearcoat` cho cảm giác đồ chơi bóng; ánh sáng `HemisphereLight` + một `DirectionalLight`, đổi cường độ theo giao diện sáng / tối. Khung đóng → unmount `Canvas` (R3F tự dispose geometry / material khai báo; `CanvasTexture` tự tạo thì dispose trong cleanup) → vòng vẽ dừng. Tab ẩn (`visibilitychange`) → `frameloop="never"`. 2.5D nằm dưới 3D trong cùng khung; khi `onReady` thì 3D hiện mờ dần 150ms và 2.5D ẩn (với reduced-motion thì không vào 3D).
+**3D (tầng 2):** `<Canvas>` cố định cùng kích thước khung linh vật (96×96 trên máy tính, 112×112 trên điện thoại), `gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}`, `dpr={[1, 1.75]}`, camera phối cảnh 30°. Vật liệu `MeshPhysicalMaterial` có `clearcoat` cho cảm giác đồ chơi bóng; ánh sáng `HemisphereLight` + một `DirectionalLight`, đổi cường độ theo giao diện sáng / tối. Khung đóng → unmount `Canvas` (R3F tự dispose geometry / material khai báo; `CanvasTexture` tự tạo thì dispose trong cleanup) → vòng vẽ dừng. Tab ẩn (`visibilitychange`) → `frameloop="never"`. 2.5D nằm dưới 3D trong cùng khung; khi `onReady` thì 3D hiện mờ dần 150ms và 2.5D ẩn (với reduced-motion thì không vào 3D). Viền sáng ở giao diện tối: vỏ ngược mặt (back-face hull) + đèn viền.
 
-**2.5D (tầng 1):** SVG inline, các bộ phận là `<g>` riêng (đầu, mí mắt, con ngươi, lông mày, miệng dạng path tham số `mouthCurve` / `mouthOpen`, tai, tay, đuôi, bóng, giọt mồ hôi); tham số ghi bằng CSS custom properties trên phần tử gốc qua `ref.style.setProperty` trong một vòng `requestAnimationFrame` chỉ chạy khi khung mở (reduced-motion: không có vòng, gán một lần mỗi lần đổi trạng thái). Màu từ `palette.ts`, có biến thể tối. Toàn bộ linh vật `aria-hidden="true"` (AC-04.5).
+**2.5D (tầng 1):** SVG inline, các bộ phận là `<g>` riêng (đầu, mí mắt, con ngươi, lông mày, miệng dạng path tham số `mouthCurve` / `mouthOpen`, tai, tay, đuôi, bóng, giọt mồ hôi); tham số ghi bằng CSS custom properties trên phần tử gốc qua `ref.style.setProperty` trong một vòng `requestAnimationFrame` chỉ chạy khi khung mở (reduced-motion: không có vòng, gán một lần mỗi lần đổi trạng thái). Màu từ `palette.ts`, có biến thể tối; viền sáng bản tối bằng `drop-shadow`. Hex trong `palette.ts` lấy bằng mắt từ ảnh bảng biểu cảm Figma – **cần đối chiếu `mascot/*`, `mascot/outline-dark` với Figma khi nghiệm thu**. Toàn bộ linh vật `aria-hidden="true"` (AC-04.5).
 
 ### 4.6 Bot soạn sẵn
 
@@ -299,7 +308,7 @@ export interface AnswerSource {
 - **Nhịp trả lời:** `thinking` ngẫu nhiên 400–800ms (hàm `random` tiêm vào để test) → chữ hiện dần 40 ký tự/giây; bấm vào tin đang chạy hoặc gửi câu mới thì hiện hết ngay; reduced-motion thì hiện ngay. Sau mỗi câu trả lời thêm dòng "Bạn muốn hỏi thêm gì không?" và hiện lại menu (AC-02.3).
 - **Hội thoại (`conversation.ts`):** state `{ messages, phase: "ready" | "thinking" | "typing", typingId }`; action `GREET`, `ASK(question)`, `REPLY_START(reply)`, `REPLY_DONE`, `REVEAL_ALL`, `RESET`. Tin lưu dạng `{ id, from: "user", text }` hoặc `{ id, from: "bot", kind, intentId }` – **bot chỉ lưu `intentId`**, chữ và link dựng lại từ `script.ts` lúc hiển thị (sửa nội dung thì lịch sử cũ hiện nội dung mới; sửa tay `sessionStorage` không chèn được link lạ).
 
-**Lịch sử (`history.ts`):** key `sfc-chat:v1`, giá trị `{ v: 1, owner: "guest" | "u:<id>", messages: [...] }`, parse bằng Zod `safeParse` (sai dạng / sai phiên bản / `intentId` không còn → bỏ tin đó hoặc rỗng). Cắt còn 50 tin mới nhất khi ghi. `owner` khác người đang đăng nhập (đăng nhập / đăng xuất / đổi tài khoản trên cùng tab) → xoá. Đăng xuất: `useLogout` gọi thêm `clearChatHistory()` trước `window.location.assign` (một dòng, vì đăng xuất tải lại trang mà `sessionStorage` vẫn còn). Nút "Bắt đầu lại" (icon, `aria-label`) xoá và chào lại. Mọi truy cập `sessionStorage` bọc try/catch; lỗi → chạy không nhớ (BR-09).
+**Lịch sử (`history.ts`):** key `sfc-chat:v1`, giá trị `{ v: 1, owner: "guest" | "u:<id>", messages: [...] }`, kiểm dạng **bằng tay** (không dùng Zod: Zod thêm ~30 KB gzip, vượt ngân sách tầng 1; `history.test.ts` phủ các trường hợp sai dạng) – sai dạng / sai phiên bản / `intentId` không còn → bỏ tin đó hoặc rỗng. Cắt còn 50 tin mới nhất khi ghi. `owner` khác người đang đăng nhập (đăng nhập / đăng xuất / đổi tài khoản trên cùng tab) → xoá. Đăng xuất: `useLogout` gọi thêm `clearChatHistory()` trước `window.location.assign` (một dòng, vì đăng xuất tải lại trang mà `sessionStorage` vẫn còn). Nút "Bắt đầu lại" (icon, `aria-label`) xoá và chào lại. Mọi truy cập `sessionStorage` bọc try/catch; lỗi → chạy không nhớ (BR-09).
 
 **Điểm mở rộng (chỉ chừa chỗ):**
 - Bước 17 (live chat): thêm `LiveStaffSource implements AnswerSource`; intent `talk-to-staff` hiện trả `soon`, sau chuyển `useChat` sang nguồn này. Interface có thể thêm `subscribe?(onReply)` cho tin đẩy từ máy chủ – thêm khi làm bước 17, không thêm trước.
@@ -308,7 +317,7 @@ export interface AnswerSource {
 
 ### 4.7 Accessibility, dark mode, mobile, vị trí nút
 
-- **Hộp thoại:** dùng `Dialog` của `radix-ui` (đã có, cùng gói với `components/ui/dialog.tsx`), không thêm thư viện focus trap. `< 640px`: `modal` = true → giữ focus trong khung, khoá cuộn trang, `aria-hidden` phần còn lại (AC-01.3). `≥ 640px`: `modal={false}`, `onInteractOutside` gọi `preventDefault` (bấm ra trang không đóng khung, trang vẫn dùng được, AC-01.2). `role="dialog"`, `DialogTitle` sr-only "Trò chuyện với Rái Cá" (tên hiển thị "Rái Cá" là `<p>`/`<h2>`, không `h1`). `Esc` đóng (Radix lo cả khi không modal). `onOpenAutoFocus` → focus ô nhập; `ChatLauncher` là `DialogTrigger` nên đóng xong focus về nút nổi. Chế độ modal tính lúc mở bằng `useMediaQuery("(min-width: 640px)")`; xoay / đổi cỡ khi đang mở thì đóng và mở lại ở chế độ mới (giữ hội thoại).
+- **Hộp thoại:** dùng `Dialog` của `radix-ui` (đã có, cùng gói với `components/ui/dialog.tsx`), không thêm thư viện focus trap. Radix chỉ nằm ở tầng 1; trong lúc chunk tầng 1 đang tải hoặc lỗi, tầng 0 hiện `PanelShell` (không Radix). `< 640px`: `modal` = true, có `Dialog.Overlay` → giữ focus trong khung, khoá cuộn trang (BUG-CW-01), `aria-hidden` phần còn lại (AC-01.3). `≥ 640px` không render Overlay. `≥ 640px`: `modal={false}`, `onInteractOutside` gọi `preventDefault` (bấm ra trang không đóng khung, trang vẫn dùng được, AC-01.2). `role="dialog"`, `DialogTitle` sr-only "Trò chuyện với Rái Cá" (tên hiển thị "Rái Cá" là `<p>`/`<h2>`, không `h1`). `Esc` đóng (Radix lo cả khi không modal). `onOpenAutoFocus` → focus ô nhập. `ChatLauncher` **không** là `DialogTrigger` (nằm ở tầng 0, không kéo Radix); `ChatWidget` tự trả focus về nút nổi khi đóng. Chế độ modal tính lúc mở bằng `useMediaQuery("(min-width: 640px)")`; xoay / đổi cỡ khi đang mở thì đóng và mở lại ở chế độ mới (giữ hội thoại).
 - **Thứ tự Tab** theo hiển thị: Bắt đầu lại → Đóng → tin nhắn (nút liên kết) → menu → ô nhập → Gửi. Vòng focus dùng `focus-ring` có sẵn. Nút nổi: `aria-label` "Mở trò chuyện với Rái Cá", `aria-expanded`, `aria-controls`.
 - **Đọc màn hình:** danh sách tin là `<ol aria-label="Tin nhắn">` **không** có `aria-live`/`role="log"`; bong bóng đang chạy chữ có `aria-hidden="true"`. Khi chạy xong, `LiveAnnouncer` (một `div` sr-only `aria-live="polite"`) đặt toàn văn tin (kèm "Có liên kết: <nhãn>") – đọc đúng một lần (AC-05.2).
 - **Dark mode:** chỉ dùng token Tailwind sẵn có (`bg-popover`, `text-popover-foreground`, `bg-muted` cho tin bot, `bg-primary text-primary-foreground` cho tin người dùng, `border`) nên đổi theo lớp `.dark` ngay khi đổi giao diện; 3D đọc `useResolvedTheme()` để đổi ánh sáng / màu. Không thêm màu chữ mới ngoài token đã đạt 4.5:1.
@@ -318,7 +327,7 @@ export interface AnswerSource {
 | Thành phần sẵn có | Vị trí | Xử lý |
 | --- | --- | --- |
 | `BottomNav` (`components/layout/bottom-nav.tsx`) | `fixed bottom-0 z-40`, cao `3.5rem + safe-area`, `< 768px`, ẩn ở `/booking`, `/login`, `/register`, `/admin`, vai trò ADMIN | `fabBottomOffset` dùng lại `isBottomNavVisible(pathname, role)`; hiện thì nút cao thêm `3.5rem`. SSR `role = null` giống `BottomNav` nên không lệch hydrate |
-| `MobileConfirmBar` (`features/booking/components/confirm-bar.tsx`) | `sticky bottom-0 z-10`, `< 1024px`, cao ~100px + khối lỗi (thay đổi) | `useBottomObstruction(ref)` (ResizeObserver) ghi `--sfc-bottom-bar` lên `<html>` khi thanh đang dính đáy, xoá khi unmount; nút nổi cộng biến này (AC-01.5). Sửa confirm-bar: thêm 1 ref + 1 hook |
+| `MobileConfirmBar` (`features/booking/components/confirm-bar.tsx`) | `sticky bottom-0 z-10`, `< 1024px`, cao ~100px + khối lỗi (thay đổi) | `useBottomObstruction(ref)` (ResizeObserver) ghi `--sfc-bottom-bar` lên `<html>` theo chiều cao thanh khi thanh đang hiện (không kiểm "đang dính đáy" theo cuộn: cuối trang nút vẫn nằm trên chỗ của thanh), xoá khi unmount; nút nổi cộng biến này (AC-01.5). Sửa confirm-bar: thêm 1 ref + 1 hook |
 | Kanban `/admin/tasks`, `/staff/tasks` (`board-columns.tsx`) | cột cuộn ngang 85vw, thẻ có thể nằm dưới nút | Trong `onDragStart` / `onDragEnd` / `onDragCancel` đặt / xoá `document.documentElement.dataset.dragging`; nút nổi `[data-dragging] &` → `opacity-0 pointer-events-none` khi đang kéo |
 | Chân trang, phân trang cuối trang quản trị | nội dung sát góc dưới phải khi cuộn tới cuối | `ChatSpacer` cao 72px trong luồng (cùng cách `BottomNav` làm) để mọi thứ cuối trang cuộn lên được khỏi nút |
 | `Sheet` đáy của lịch nhân viên, `Dialog` | `z-50` có overlay | overlay phủ nút nổi; không cần xử lý |
@@ -340,7 +349,7 @@ Công thức: `bottom = 16px + env(safe-area-inset-bottom)`; `translateY(-(botto
 | Bàn phím ảo che ô nhập trên điện thoại | Chiều cao theo `visualViewport`; không đổi `viewport` toàn site (`interactiveWidget`) vì ảnh hưởng thanh xác nhận đặt sân |
 | Enter gửi giữa lúc gõ dấu (IME) | Bỏ qua khi `isComposing` |
 | Nội dung trả lời lệch quy tắc thật | Số ghép từ hằng số; test so với hằng số và trang `/chinh-sach-huy-don` |
-| XSS / chèn link qua ô nhập hoặc `sessionStorage` | Chỉ render chữ; bot lưu `intentId`; Zod khi đọc; allowlist link kiểu + lúc chạy |
+| XSS / chèn link qua ô nhập hoặc `sessionStorage` | Chỉ render chữ; bot lưu `intentId`; kiểm dạng bằng tay khi đọc (có test); allowlist link kiểu + lúc chạy |
 | Lộ lịch sử chat cho người dùng sau trên cùng tab | `owner` trong bản lưu + xoá khi đăng xuất; lịch sử không chứa dữ liệu đơn (BR-07) |
 | Trình đọc màn hình đọc từng chữ hoặc đọc 2 lần | Bong bóng đang chạy `aria-hidden`, chỉ `LiveAnnouncer` đọc, một lần |
 | Đổi modal / không modal khi xoay màn hình | Đóng rồi mở lại theo chế độ mới, giữ hội thoại |

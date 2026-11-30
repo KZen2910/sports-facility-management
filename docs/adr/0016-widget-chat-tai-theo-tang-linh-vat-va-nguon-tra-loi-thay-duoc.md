@@ -2,6 +2,7 @@
 
 - **Ngày:** 2026-11-29
 - **Trạng thái:** Đề xuất (duyệt cùng `docs/features/chat-widget/design.md`)
+- **Cập nhật 2026-11-30 theo code:** cách đổi skin, vị trí Radix Dialog, số đo chunk / Lighthouse
 
 ## Bối cảnh
 Bước 15 thêm widget chat có linh vật Rái Cá 3D (Three.js / React Three Fiber, dựng từ khối hình học) trên mọi trang, kể cả trang công khai đang đạt Lighthouse Mobile 99 (`docs/lighthouse.md`). Three.js + R3F nặng ~230 KB gzip. Bot bước này chỉ là kịch bản soạn sẵn, nhưng bước 17 (chat với nhân viên), 19 (hướng dẫn từng bước) và 24 (AI) sẽ dùng lại khung này; linh vật cũng phải đổi được sau này mà không sửa chat.
@@ -16,6 +17,7 @@ Chọn phương án 3. Trang công khai chỉ thêm tầng 0; người dùng lu�
 
 ## Hệ quả
 - Bước 17 / 24 thêm một `AnswerSource` mới (AI ghép `withFallback(ai, scripted)`), không sửa giao diện chat. Bước 19 cắm vào slot `actions` của header.
-- Đổi linh vật = thêm một `MascotSkin`, đổi `ACTIVE_SKIN`.
-- Mọi thay đổi widget phải đo lại kích thước chunk và Lighthouse `/`, `/venues/[slug]`.
+- Đổi linh vật = thêm một `MascotSkin`, sửa `mascot/active-skin.ts` (skin) và `mascot/active-badge.ts` (huy hiệu); tách hai file để tầng 0 chỉ nạp huy hiệu tĩnh.
+- Radix Dialog chỉ ở tầng 1; tầng 0 dùng khung chờ không Radix (`panel-shell.tsx`) cho đang tải / lỗi tải.
+- Mọi thay đổi widget phải đo lại kích thước chunk và Lighthouse `/`, `/venues/[slug]`. Đo 2026-11-30: tầng 0 +2,8 KB, tầng 1 17,3 KB riêng (39,1 KB tính cả Radix Dialog + icon dùng chung), tầng 2 244,5 KB; Lighthouse Mobile local `/` 91, Bình Minh 95. Ngân sách tầng 1 đề xuất tính phần riêng (≤ 25 KB) – chờ chủ dự án chấp nhận.
 - Thêm phụ thuộc `three`, `@react-three/fiber` (peer React `< 19.4`): nâng React phải chờ R3F.
