@@ -41,6 +41,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Sinh ra khi chạy Storybook / Playwright (không phải mã nguồn)
+    "storybook-static/**",
+    "playwright-report/**",
+    "test-results/**",
   ]),
 ]);
 

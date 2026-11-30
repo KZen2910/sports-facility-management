@@ -84,7 +84,8 @@ export default defineConfig({
       env: apiEnv,
       timeout: 240_000,
       reuseExistingServer: false,
-      stdout: "ignore",
+      // Trên CI giữ log của API (lỗi 500 hiện ở đây) để đọc khi test lỗi; máy dev ẩn cho gọn
+      stdout: process.env["CI"] ? "pipe" : "ignore",
       stderr: "pipe",
     },
     {
