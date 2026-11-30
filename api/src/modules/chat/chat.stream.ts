@@ -5,6 +5,7 @@ import { loadUserNames } from "../../lib/userNames";
 import { hub, type StreamClient } from "../../lib/realtime/hub";
 import { MAX_INT_ID } from "../../lib/commonSchemas";
 import { CHAT_CATCH_UP_LIMIT, CHAT_CATCH_UP_SKEW_MS } from "./chat.config";
+import type { StreamQuery } from "./chat.schema";
 import { type ChatActor, conversationScopeWhere } from "./chat.scope";
 import { viewerOf } from "./chat.service";
 import { toMessageDto } from "./chat.view";
@@ -81,7 +82,10 @@ export const stream = async (req: Request, res: Response): Promise<void> => {
   res.write("retry: 2000\n\n");
 
   let resume: Resume = "ok";
-  const lastId = parseLastEventId(req.header("last-event-id"));
+  // Header ưu tiên; header sai / thiếu thì dùng query lastEventId (client tự nối lại EventSource)
+  const query = req.validated?.query as StreamQuery | undefined;
+  const lastId =
+    parseLastEventId(req.header("last-event-id")) ?? parseLastEventId(query?.lastEventId);
   if (lastId !== null) {
     try {
       resume = await catchUp(client, actor, lastId);

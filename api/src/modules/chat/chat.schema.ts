@@ -127,6 +127,12 @@ export const startQuerySchema = z.object({
     .optional(),
 });
 
+// GET /api/chat/stream?lastEventId=: cho client tự tạo lại EventSource (không gửi được header
+// Last-Event-ID). Sai kiểu / định dạng KHÔNG báo lỗi: bỏ qua như header sai (chat.stream.ts kiểm số nguyên dương).
+export const streamQuerySchema = z.object({
+  lastEventId: z.string().optional().catch(undefined),
+});
+
 export const chatIdParamSchema = z.object({ id: positiveIntId });
 
 export type CreateConversationInput = z.infer<typeof createConversationSchema>;
@@ -136,4 +142,5 @@ export type MessagesQuery = z.infer<typeof messagesQuerySchema>;
 export type InboxQuery = z.infer<typeof inboxQuerySchema>;
 export type CustomerHistoryQuery = z.infer<typeof customerHistoryQuerySchema>;
 export type StartQuery = z.infer<typeof startQuerySchema>;
+export type StreamQuery = z.infer<typeof streamQuerySchema>;
 export type ChatIdParam = z.infer<typeof chatIdParamSchema>;

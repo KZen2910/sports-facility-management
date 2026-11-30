@@ -21,6 +21,7 @@ import {
   readSchema,
   sendMessageSchema,
   startQuerySchema,
+  streamQuerySchema,
 } from "./chat.schema";
 import { stream } from "./chat.stream";
 
@@ -63,6 +64,7 @@ export const createChatRouters = ({
     "/stream",
     requireRole(Role.CUSTOMER, Role.STAFF, Role.ADMIN),
     streamLimiter,
+    validate(streamQuerySchema, "query"),
     stream,
   );
   chatRouter.post(

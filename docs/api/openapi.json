@@ -5774,12 +5774,22 @@
     "/api/chat/stream": {
       "get": {
         "tags": ["Chat"],
-        "summary": "Luồng SSE (khách, nhân viên, Quản lý). Sự kiện: ready, message (có id:), read, typing, conversation, rotate, session-expired; ': ping' mỗi 20 giây; máy chủ đóng sau khoảng 90 giây (rotate), trình duyệt nối lại kèm Last-Event-ID",
+        "summary": "Luồng SSE (khách, nhân viên, Quản lý). Sự kiện: ready, message (có id:), read, typing, conversation, rotate, session-expired; ': ping' mỗi 20 giây; máy chủ đóng sau khoảng 90 giây (rotate), trình duyệt nối lại kèm Last-Event-ID (hoặc ?lastEventId= khi client tự tạo lại EventSource; header ưu tiên, giá trị sai bị bỏ qua)",
         "description": "Cần đăng nhập, vai trò: CUSTOMER, STAFF, ADMIN.",
         "operationId": "getApiChatStream",
         "security": [
           {
             "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lastEventId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5789,6 +5799,34 @@
               "text/event-stream": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ. Mã lỗi: BAD_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["BAD_REQUEST"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }

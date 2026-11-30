@@ -29,6 +29,7 @@ import {
   readSchema,
   sendMessageSchema,
   startQuerySchema,
+  streamQuerySchema,
 } from "../modules/chat/chat.schema";
 import { verifyCheckInCodeSchema } from "../modules/check-in-codes/checkInCode.schema";
 import { courtSchema } from "../modules/courts/court.schema";
@@ -485,8 +486,9 @@ export const ROUTES: readonly RouteDoc[] = [
     path: "/api/chat/stream",
     tag: "Chat",
     summary:
-      "Luồng SSE (khách, nhân viên, Quản lý). Sự kiện: ready, message (có id:), read, typing, conversation, rotate, session-expired; ': ping' mỗi 20 giây; máy chủ đóng sau khoảng 90 giây (rotate), trình duyệt nối lại kèm Last-Event-ID",
+      "Luồng SSE (khách, nhân viên, Quản lý). Sự kiện: ready, message (có id:), read, typing, conversation, rotate, session-expired; ': ping' mỗi 20 giây; máy chủ đóng sau khoảng 90 giây (rotate), trình duyệt nối lại kèm Last-Event-ID (hoặc ?lastEventId= khi client tự tạo lại EventSource; header ưu tiên, giá trị sai bị bỏ qua)",
     access: ["CUSTOMER", "STAFF", "ADMIN"],
+    query: streamQuerySchema,
     success: ok(
       "text/event-stream. retry: 2000; ready { serverTime, resume: ok | resync }; message = MessageDto + venueId; read { conversationId, side, upToId }; typing { conversationId, side, name }; conversation { conversationId, action, status, closeReason }",
     ),

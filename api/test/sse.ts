@@ -69,9 +69,10 @@ export const openStream = async (
   url: string,
   cookie?: string,
   headers: Record<string, string> = {},
+  query = "",
 ): Promise<StreamHandle> => {
   const controller = new AbortController();
-  const res = await fetch(`${url}/api/chat/stream`, {
+  const res = await fetch(`${url}/api/chat/stream${query}`, {
     headers: { ...(cookie ? { Cookie: cookie } : {}), ...headers },
     signal: controller.signal,
   });

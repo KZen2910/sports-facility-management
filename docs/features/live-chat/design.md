@@ -23,27 +23,27 @@ Widget có thêm **chế độ "nhân viên"**, nạp lười ở tầng 1b. Nú
 
 Mọi route `no-store`, `requireAuth`, nhận dữ liệu qua `validate(schema)`. `:id` dùng `idParam` chung (số nguyên dương). Lỗi có dạng `{ error: { code, message } }`.
 
-| Method | Đường dẫn | Quyền | Mô tả | US |
-| --- | --- | --- | --- | --- |
-| GET | `/api/chat/start` | CUSTOMER | Ngữ cảnh khi bấm "Gặp nhân viên": cuộc đang mở, cụm gợi ý (BR-04), danh sách cụm, số cuộc còn được mở hôm nay | US-02 |
-| POST | `/api/chat/conversations` | CUSTOMER | Tạo cuộc kèm tóm tắt và tin đầu | US-02 |
-| GET | `/api/chat/conversations` | CUSTOMER | Cuộc đã kết thúc trong 30 ngày, phân trang con trỏ, 20 cuộc / lần | US-04 |
-| GET | `/api/chat/conversations/:id` | CUSTOMER (của mình) | Chi tiết: cụm, giờ trực, `onDuty`, trạng thái, `staffLastReadId` | US-03, 04 |
-| GET | `/api/chat/conversations/:id/messages` | CUSTOMER (của mình) | Tin, `?before=<id>`, 30 tin / lần | US-03 |
-| POST | `/api/chat/conversations/:id/messages` | CUSTOMER (của mình) | Gửi tin (idempotent theo `clientMsgId`) | US-03 |
-| POST | `/api/chat/conversations/:id/read` | CUSTOMER (của mình) | Đánh dấu đã đọc tới tin `upToId` | US-03 |
-| POST | `/api/chat/conversations/:id/typing` | CUSTOMER (của mình) | Báo "đang gõ", không ghi DB | US-03 |
-| POST | `/api/chat/conversations/:id/close` | CUSTOMER (của mình) | Kết thúc cuộc | US-04 |
-| GET | `/api/chat/unread` | CUSTOMER | `{ conversationId \| null, count }` cho huy hiệu nút nổi | US-03 |
-| GET | `/api/chat/stream` | CUSTOMER, STAFF, ADMIN | Luồng SSE (mục 2.3) | US-03, 05, 06 |
-| GET | `/api/staff/inbox/conversations` | STAFF, ADMIN | Hộp thư: `?status=OPEN\|CLOSED&venueId=&page=`, 20 cuộc / trang | US-05, 07 |
-| GET | `/api/staff/inbox/unread` | STAFF, ADMIN | `{ conversations: n }` số **cuộc** có tin chưa đọc (huy hiệu "Hộp thư") | US-06 |
-| GET | `/api/staff/inbox/conversations/:id` | STAFF (cụm mình), ADMIN | Chi tiết + khách (họ tên, SĐT che khi demo) | US-05 |
-| GET | `/api/staff/inbox/conversations/:id/messages` | như trên | Như phía khách | US-05 |
-| POST | `/api/staff/inbox/conversations/:id/messages` | như trên | Gửi tin | US-05 |
-| POST | `/api/staff/inbox/conversations/:id/read` | như trên | Đã xem (phía nhân viên chung một mốc, BR-07) | US-05 |
-| POST | `/api/staff/inbox/conversations/:id/typing` | như trên | Đang gõ | US-05 |
-| POST | `/api/staff/inbox/conversations/:id/close` | như trên | Kết thúc | US-05 |
+| Method | Đường dẫn                                     | Quyền                   | Mô tả                                                                                                         | US            |
+| ------ | --------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- | ------------- |
+| GET    | `/api/chat/start`                             | CUSTOMER                | Ngữ cảnh khi bấm "Gặp nhân viên": cuộc đang mở, cụm gợi ý (BR-04), danh sách cụm, số cuộc còn được mở hôm nay | US-02         |
+| POST   | `/api/chat/conversations`                     | CUSTOMER                | Tạo cuộc kèm tóm tắt và tin đầu                                                                               | US-02         |
+| GET    | `/api/chat/conversations`                     | CUSTOMER                | Cuộc đã kết thúc trong 30 ngày, phân trang con trỏ, 20 cuộc / lần                                             | US-04         |
+| GET    | `/api/chat/conversations/:id`                 | CUSTOMER (của mình)     | Chi tiết: cụm, giờ trực, `onDuty`, trạng thái, `staffLastReadId`                                              | US-03, 04     |
+| GET    | `/api/chat/conversations/:id/messages`        | CUSTOMER (của mình)     | Tin, `?before=<id>`, 30 tin / lần                                                                             | US-03         |
+| POST   | `/api/chat/conversations/:id/messages`        | CUSTOMER (của mình)     | Gửi tin (idempotent theo `clientMsgId`)                                                                       | US-03         |
+| POST   | `/api/chat/conversations/:id/read`            | CUSTOMER (của mình)     | Đánh dấu đã đọc tới tin `upToId`                                                                              | US-03         |
+| POST   | `/api/chat/conversations/:id/typing`          | CUSTOMER (của mình)     | Báo "đang gõ", không ghi DB                                                                                   | US-03         |
+| POST   | `/api/chat/conversations/:id/close`           | CUSTOMER (của mình)     | Kết thúc cuộc                                                                                                 | US-04         |
+| GET    | `/api/chat/unread`                            | CUSTOMER                | `{ conversationId \| null, count }` cho huy hiệu nút nổi                                                      | US-03         |
+| GET    | `/api/chat/stream`                            | CUSTOMER, STAFF, ADMIN  | Luồng SSE (mục 2.3)                                                                                           | US-03, 05, 06 |
+| GET    | `/api/staff/inbox/conversations`              | STAFF, ADMIN            | Hộp thư: `?status=OPEN\|CLOSED&venueId=&page=`, 20 cuộc / trang                                               | US-05, 07     |
+| GET    | `/api/staff/inbox/unread`                     | STAFF, ADMIN            | `{ conversations: n }` số **cuộc** có tin chưa đọc (huy hiệu "Hộp thư")                                       | US-06         |
+| GET    | `/api/staff/inbox/conversations/:id`          | STAFF (cụm mình), ADMIN | Chi tiết + khách (họ tên, SĐT che khi demo)                                                                   | US-05         |
+| GET    | `/api/staff/inbox/conversations/:id/messages` | như trên                | Như phía khách                                                                                                | US-05         |
+| POST   | `/api/staff/inbox/conversations/:id/messages` | như trên                | Gửi tin                                                                                                       | US-05         |
+| POST   | `/api/staff/inbox/conversations/:id/read`     | như trên                | Đã xem (phía nhân viên chung một mốc, BR-07)                                                                  | US-05         |
+| POST   | `/api/staff/inbox/conversations/:id/typing`   | như trên                | Đang gõ                                                                                                       | US-05         |
+| POST   | `/api/staff/inbox/conversations/:id/close`    | như trên                | Kết thúc                                                                                                      | US-05         |
 
 Hai router `chatRouter` (`/api/chat`) và `inboxRouter` (`/api/staff/inbox`) dùng chung `chat.service.ts`. Service nhận `actor = { userId, role }` và dựng phạm vi trong `chat.scope.ts`:
 
@@ -158,6 +158,7 @@ Luồng chi tiết ở mục 2.4. Kết quả:
   - Tên người gửi nạp bằng `loadUserNames`.
   - Phía khách chỉ nhận `sender.name` và `role`, không nhận `sender.id` của nhân viên.
   - Web tự ghép "<tên> – Nhân viên <cụm>" hoặc "– Quản lý" (BR-08) [Q5]. Nếu chủ dự án chọn giấu tên nhân viên, máy chủ bỏ `name` ở DTO phía khách.
+
 - `ConversationDto`:
 
   ```
@@ -168,15 +169,15 @@ Luồng chi tiết ở mục 2.4. Kết quả:
 
 #### Mã lỗi mới
 
-| HTTP | `error.code` | Khi nào | Thông báo hiển thị (web) |
-| --- | --- | --- | --- |
-| 404 | `CHAT_NOT_FOUND` | Cuộc không tồn tại / ngoài phạm vi / đã xoá | "Không tìm thấy cuộc trò chuyện" |
-| 409 | `CHAT_ALREADY_OPEN` | Đã có cuộc mở (`details.conversationId`) | (không báo; mở cuộc đó) |
-| 409 | `CHAT_CLOSED` | Gửi / typing / close vào cuộc đã kết thúc (kể cả hết 24 giờ, khách bị ngừng) | "Cuộc trò chuyện đã kết thúc. Bạn có thể bắt đầu cuộc mới" |
-| 422 | `CHAT_VENUE_UNAVAILABLE` | Cụm ngừng hoạt động / không tồn tại khi tạo | "Cụm sân này hiện không nhận tin nhắn, vui lòng chọn cụm khác" |
-| 429 | `CHAT_DAILY_LIMIT` | Cuộc thứ 6 trong 24 giờ | "Bạn đã mở quá nhiều cuộc trò chuyện hôm nay, vui lòng thử lại sau" |
-| 429 | `TOO_MANY_REQUESTS` | Quá hạn mức gửi tin / typing / nối luồng | "Bạn gửi nhanh quá, vui lòng đợi một chút" (trên route gửi tin) |
-| 503 | `SERVER_BUSY` | Tiến trình đã đủ số luồng SSE tối đa | "Hệ thống đang bận, vui lòng thử lại" |
+| HTTP | `error.code`             | Khi nào                                                                      | Thông báo hiển thị (web)                                            |
+| ---- | ------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 404  | `CHAT_NOT_FOUND`         | Cuộc không tồn tại / ngoài phạm vi / đã xoá                                  | "Không tìm thấy cuộc trò chuyện"                                    |
+| 409  | `CHAT_ALREADY_OPEN`      | Đã có cuộc mở (`details.conversationId`)                                     | (không báo; mở cuộc đó)                                             |
+| 409  | `CHAT_CLOSED`            | Gửi / typing / close vào cuộc đã kết thúc (kể cả hết 24 giờ, khách bị ngừng) | "Cuộc trò chuyện đã kết thúc. Bạn có thể bắt đầu cuộc mới"          |
+| 422  | `CHAT_VENUE_UNAVAILABLE` | Cụm ngừng hoạt động / không tồn tại khi tạo                                  | "Cụm sân này hiện không nhận tin nhắn, vui lòng chọn cụm khác"      |
+| 429  | `CHAT_DAILY_LIMIT`       | Cuộc thứ 6 trong 24 giờ                                                      | "Bạn đã mở quá nhiều cuộc trò chuyện hôm nay, vui lòng thử lại sau" |
+| 429  | `TOO_MANY_REQUESTS`      | Quá hạn mức gửi tin / typing / nối luồng                                     | "Bạn gửi nhanh quá, vui lòng đợi một chút" (trên route gửi tin)     |
+| 503  | `SERVER_BUSY`            | Tiến trình đã đủ số luồng SSE tối đa                                         | "Hệ thống đang bận, vui lòng thử lại"                               |
 
 Các lỗi có sẵn: 400 `BAD_REQUEST`, 401 `UNAUTHORIZED` / `SESSION_EXPIRED` (web: "Phiên đăng nhập đã hết, vui lòng đăng nhập lại", AC-03.9), 403 `FORBIDDEN` (sai vai trò).
 
@@ -184,13 +185,13 @@ Các lỗi có sẵn: 400 `BAD_REQUEST`, 401 `UNAUTHORIZED` / `SESSION_EXPIRED` 
 
 Mọi bộ đếm theo **tài khoản** (khoá `chat:*:user:<id>`, lấy từ `sessionUserId` như `staff.rateLimit.ts`) và lưu trong bộ nhớ.
 
-| Bộ đếm | Hạn mức | Áp cho |
-| --- | --- | --- |
-| `chatSendLimiter` | khách 10 / phút, STAFF / ADMIN 30 / phút [Q7] | POST messages, POST conversations |
-| `chatTypingLimiter` | 30 / phút | POST typing |
-| `chatStreamLimiter` | 20 / phút | GET stream (luồng xoay 90 giây ≈ 0,7 lần / phút / tab) |
-| `chatLimiter` | 900 / 15 phút | mọi route chat (kể cả các route trên) |
-| Trần IP | 3000 / 15 phút / IP | thay mức chung 300 / IP cho request `/api/chat/*`, `/api/staff/inbox/*` có JWT hợp lệ (mở rộng `withStaffIpLimit` thành `withSessionIpLimit`) |
+| Bộ đếm              | Hạn mức                                       | Áp cho                                                                                                                                        |
+| ------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chatSendLimiter`   | khách 10 / phút, STAFF / ADMIN 30 / phút [Q7] | POST messages, POST conversations                                                                                                             |
+| `chatTypingLimiter` | 30 / phút                                     | POST typing                                                                                                                                   |
+| `chatStreamLimiter` | 20 / phút                                     | GET stream (luồng xoay 90 giây ≈ 0,7 lần / phút / tab)                                                                                        |
+| `chatLimiter`       | 900 / 15 phút                                 | mọi route chat (kể cả các route trên)                                                                                                         |
+| Trần IP             | 3000 / 15 phút / IP                           | thay mức chung 300 / IP cho request `/api/chat/*`, `/api/staff/inbox/*` có JWT hợp lệ (mở rộng `withStaffIpLimit` thành `withSessionIpLimit`) |
 
 Lý do có trần IP riêng: typing và nối lại luồng làm số request tăng nhiều. Nhân viên một cụm dùng chung Wi-Fi sẽ cạn mức chung 300 / IP rất nhanh. Phép tính tương tự T1 ở `staff.rateLimit.ts`.
 
@@ -199,11 +200,13 @@ Lý do có trần IP riêng: typing và nối lại luồng làm số request t�
 ### 2.3 Luồng SSE `GET /api/chat/stream`
 
 **Xác thực:**
+
 - Chạy `requireAuth` + `requireRole(CUSTOMER, STAFF, ADMIN)`, đọc cookie phiên cùng tên miền.
 - Chưa đăng nhập thì 401 JSON và không mở luồng (BR-12).
 - Web **không bao giờ** gọi route này khi `useMe` chưa trả người dùng.
 
 **Header:**
+
 - `Content-Type: text/event-stream; charset=utf-8`
 - `Cache-Control: no-store, no-transform` (`no-transform` để Next / proxy không nén và không gom buffer)
 - `X-Accel-Buffering: no`
@@ -245,21 +248,26 @@ data: {}
 - Phía khách, `typing.name` luôn là `null`; web hiện "Nhân viên đang gõ…" (AC-03.2).
 
 **Heartbeat:**
+
 - Gửi comment `: ping` mỗi **20 giây**.
 - Mục đích: giữ kết nối qua proxy có timeout theo thời gian rảnh. Ví dụ `experimental.proxyTimeout` mặc định 30 giây của rewrites khi tự host (`next start`, E2E), và load balancer của Railway.
 
 **Xoay luồng:**
+
 - Sau **90 giây** (±10 giây ngẫu nhiên để các tab không nối lại cùng lúc), máy chủ gửi `rotate` rồi `res.end()`.
 - `EventSource` tự nối lại sau `retry` 2 giây, mang theo `Last-Event-ID`.
 - Ba tác dụng: luôn dưới giới hạn 120 giây của proxy Vercel (Proxied request timeout, `vercel.com/docs/limits`); `requireAuth` và phạm vi chạy lại tối thiểu mỗi ~100 giây; deploy lại không để luồng treo.
 
 **Bắt kịp (Last-Event-ID):**
+
 - Header `Last-Event-ID` là số nguyên dương thì máy chủ tìm `created_at` của tin đó và gửi lại mọi tin **trong phạm vi người xem** có `created_at >= mốc − 5 giây`, sắp theo `id`, tối đa 200 tin. Web khử trùng theo `id`.
 - Lùi 5 giây để phủ ca hai transaction commit khác thứ tự `id`.
 - Tin mốc không còn (đã xoá) hoặc vượt 200 tin thì gửi `ready.resume="resync"`; web invalidate mọi query chat.
+- **Cập nhật 2026-11-30:** client tự tạo lại `EventSource` (backoff riêng) nên không gửi được header. `GET /api/chat/stream` nhận thêm query `lastEventId` (Zod: chuỗi; số nguyên dương trong khoảng INT mới dùng, sai định dạng thì **bỏ qua** như header sai, không 400). Nếu có cả hai thì **header ưu tiên**. Cùng phạm vi người xem, cùng giới hạn 200 tin và `resync`.
 - Không có header thì không gửi tin cũ; web đã tải qua REST.
 
 **Giới hạn và dọn dẹp:**
+
 - Tối đa **5 luồng / tài khoản**. Luồng thứ 6 thì máy chủ đóng luồng **cũ nhất** bằng sự kiện `rotate`.
 - Tối đa **1000 luồng / tiến trình** (`CHAT_MAX_STREAMS`). Vượt mức thì 503 `SERVER_BUSY`; `EventSource` nhận lỗi và thử lại theo backoff của web.
 - `req.on("close")` gỡ client khỏi hub, xoá timer heartbeat và timer xoay.
@@ -299,6 +307,7 @@ data: {}
 - Người gửi cũng nhận `message` ở các tab khác của mình, để đồng bộ giữa các tab.
 
 **Giới hạn khi nhiều instance (không làm ở bước này):**
+
 - Hub chỉ phát tới luồng nối vào cùng tiến trình.
 - Ngưỡng "đang gõ" và các bộ đếm rate limit cũng chỉ tính trong một tiến trình.
 - Railway chạy 1 instance (`docs/deploy.md`). Không được bật thêm replica cho tới khi có hướng mở rộng.
@@ -339,6 +348,7 @@ sequenceDiagram
 ```
 
 Vì sao khoá dòng cuộc trước khi chèn tin:
+
 - Chèn `chat_messages` lấy khoá S trên dòng cha (khoá ngoại `conversation_id`). Nếu chèn trước rồi mới `UPDATE` cuộc, hai người gửi cùng lúc sẽ cùng giữ S rồi cùng xin X, gây deadlock.
 - `FOR UPDATE` trước làm các lần gửi vào cùng một cuộc xếp hàng.
 - Transaction chỉ chạm `chat_conversations` và `chat_messages`; `sender_id` không có khoá ngoại (mục 3). Vì vậy không giao với thứ tự khoá `courts → venues / sports → users → bookings` của đặt sân.
@@ -375,14 +385,17 @@ sequenceDiagram
 ### 2.7 Tự kết thúc 24 giờ, xoá 90 ngày, tài khoản demo
 
 Việc này chạy bằng **job trong API**, không dùng `seed-cron`:
+
 - `seed-cron` chỉ chạy trên bản demo (cần `ALLOW_DEMO_SEED`), là seed, mỗi giờ một lần.
 - Quy tắc 24 giờ / 90 ngày phải đúng ở mọi môi trường (máy dev, CI, production).
 
 Job `chat.maintenance.ts`:
+
 - Khởi động trong `server.ts`, không ở `app.ts`, để test không tự chạy job.
 - `setInterval` mỗi 10 phút, `unref()`, chặn chạy chồng (cờ `running`). Có hàm `runChatMaintenance(now)` để test gọi trực tiếp.
 
 Ba việc mỗi lượt:
+
 1. **Tự kết thúc:** chọn tối đa 200 id `status='OPEN' AND last_message_at < now − 24h`. Từng id chạy một transaction: `FOR UPDATE`, kiểm lại, `UPDATE` đóng với `close_reason='INACTIVE'`, chèn tin `SYSTEM`. Sau commit thì publish. Kèm theo: cuộc mở của khách `is_active = 0` (lưới an toàn cho mục 2.8).
 2. **Xoá hẳn:** `DELETE FROM chat_conversations WHERE status='CLOSED' AND closed_at < now − 90 ngày LIMIT 500`, lặp tới khi hết. Tin xoá theo `ON DELETE CASCADE` [Q9].
 3. **Demo [Q8]:** khi `DEMO_READONLY_EMAILS` khác rỗng, xoá thêm cuộc đã đóng quá 24 giờ của khách là tài khoản demo (email trong danh sách).
@@ -392,6 +405,7 @@ Ba việc mỗi lượt:
 Nhiều instance chạy job cùng lúc vẫn an toàn: mọi câu đều có điều kiện, `FOR UPDATE` kiểm lại, và `DELETE` không gây hại khi chạy lặp.
 
 **Seed (`prisma/seed.ts`, BR-19):**
+
 - Xoá mọi cuộc chat của tài khoản seed (`customer_id IN seed`), trước phần xoá đơn hiện có.
 - Tạo mẫu để Hộp thư demo không rỗng:
   - 1 cuộc **đang mở** (`khach2@` ↔ cụm Ánh Dương: tóm tắt, 2 tin của khách, 1 trả lời của `staff@`);
@@ -416,26 +430,27 @@ Nhiều instance chạy job cùng lúc vẫn an toàn: mọi câu đều có đi
 
 Migration: **`live_chat`**. Thêm 4 enum, 2 bảng. Không sửa bảng cũ ngoài quan hệ ngược trong Prisma (không đổi cột).
 
-| Bảng / cột | Ghi chú |
-| --- | --- |
-| `chat_conversations.customer_id` | FK `users`. Index `(customer_id, created_at)` dùng cho đếm 5 cuộc / 24 giờ, lịch sử 30 ngày, và cũng là index của khoá ngoại. `created_at` không đổi nên không vướng bất biến ADR-0012 |
-| `venue_id` | FK `venues`. Index **riêng** `(venue_id)` tạo trước, để MySQL dùng cho khoá ngoại (cùng cách với `bookings.court_id`). Sau đó index `(venue_id, status, last_message_at)` cho Hộp thư |
-| `status` | enum `ChatStatus { OPEN, CLOSED }`. Index `(status, last_message_at)` cho Quản lý xem mọi cụm và cho job 24 giờ; index `(status, closed_at)` cho xoá 90 ngày |
-| `open_customer_id` | `INT NULL`, **UNIQUE**. Bằng `customer_id` khi `OPEN`, `NULL` khi `CLOSED`; MySQL cho nhiều NULL. Giữ quy tắc 1 cuộc mở / khách mà không khoá dòng `users` |
-| `opened_off_duty` | `BOOLEAN`. Tạo ngoài giờ trực, dùng cho nhãn "Lời nhắn ngoài giờ" (AC-06.2) |
-| `last_message_id`, `last_message_at` | Tin cuối (INT thường, không FK để tránh vòng khoá ngoại) |
-| `last_customer_message_id`, `last_staff_message_id` | `INT NULL`, dùng tính "chưa đọc" và "đã xem" mà không đếm lại |
-| `customer_last_read_id`, `staff_last_read_id` | `INT DEFAULT 0`. Mốc đã đọc theo **bên** (BR-07) |
-| `closed_at`, `close_reason`, `closed_by_id` | enum `ChatCloseReason { CUSTOMER, STAFF, INACTIVE, CUSTOMER_DEACTIVATED }`. `closed_by_id` là INT thường (ADR-0009) |
-| `chat_messages.conversation_id` | FK, `ON DELETE CASCADE`. Index `(conversation_id, id)` cho phân trang tin và đếm chưa đọc |
-| `sender_id` | `INT NULL`, **không FK** (ADR-0009, ADR-0011: ghi tin không xin khoá S `users`). NULL khi là tin `SYSTEM` |
-| `sender_role` | enum `ChatSenderRole { CUSTOMER, STAFF, ADMIN, SYSTEM }`. Vai trò **lúc gửi**, để nhãn "Quản lý" giữ nguyên |
-| `kind` | enum `ChatMessageKind { TEXT, SUMMARY, SYSTEM }` |
-| `body` | `VARCHAR(1024)` (tin ≤ 1000, tóm tắt ≤ 5×200 + 4). Với `SYSTEM`, cột chứa mã: `CLOSED_BY_CUSTOMER`, `CLOSED_BY_STAFF`, `CLOSED_INACTIVE`, `CUSTOMER_DEACTIVATED` |
-| `client_msg_id` | `CHAR(36) NULL`. UNIQUE `(sender_id, client_msg_id)` để gửi lại không tạo tin trùng |
-| `created_at` | `DATETIME(3)`. Index `(created_at)` cho bắt kịp `Last-Event-ID` |
+| Bảng / cột                                          | Ghi chú                                                                                                                                                                                |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chat_conversations.customer_id`                    | FK `users`. Index `(customer_id, created_at)` dùng cho đếm 5 cuộc / 24 giờ, lịch sử 30 ngày, và cũng là index của khoá ngoại. `created_at` không đổi nên không vướng bất biến ADR-0012 |
+| `venue_id`                                          | FK `venues`. Index **riêng** `(venue_id)` tạo trước, để MySQL dùng cho khoá ngoại (cùng cách với `bookings.court_id`). Sau đó index `(venue_id, status, last_message_at)` cho Hộp thư  |
+| `status`                                            | enum `ChatStatus { OPEN, CLOSED }`. Index `(status, last_message_at)` cho Quản lý xem mọi cụm và cho job 24 giờ; index `(status, closed_at)` cho xoá 90 ngày                           |
+| `open_customer_id`                                  | `INT NULL`, **UNIQUE**. Bằng `customer_id` khi `OPEN`, `NULL` khi `CLOSED`; MySQL cho nhiều NULL. Giữ quy tắc 1 cuộc mở / khách mà không khoá dòng `users`                             |
+| `opened_off_duty`                                   | `BOOLEAN`. Tạo ngoài giờ trực, dùng cho nhãn "Lời nhắn ngoài giờ" (AC-06.2)                                                                                                            |
+| `last_message_id`, `last_message_at`                | Tin cuối (INT thường, không FK để tránh vòng khoá ngoại)                                                                                                                               |
+| `last_customer_message_id`, `last_staff_message_id` | `INT NULL`, dùng tính "chưa đọc" và "đã xem" mà không đếm lại                                                                                                                          |
+| `customer_last_read_id`, `staff_last_read_id`       | `INT DEFAULT 0`. Mốc đã đọc theo **bên** (BR-07)                                                                                                                                       |
+| `closed_at`, `close_reason`, `closed_by_id`         | enum `ChatCloseReason { CUSTOMER, STAFF, INACTIVE, CUSTOMER_DEACTIVATED }`. `closed_by_id` là INT thường (ADR-0009)                                                                    |
+| `chat_messages.conversation_id`                     | FK, `ON DELETE CASCADE`. Index `(conversation_id, id)` cho phân trang tin và đếm chưa đọc                                                                                              |
+| `sender_id`                                         | `INT NULL`, **không FK** (ADR-0009, ADR-0011: ghi tin không xin khoá S `users`). NULL khi là tin `SYSTEM`                                                                              |
+| `sender_role`                                       | enum `ChatSenderRole { CUSTOMER, STAFF, ADMIN, SYSTEM }`. Vai trò **lúc gửi**, để nhãn "Quản lý" giữ nguyên                                                                            |
+| `kind`                                              | enum `ChatMessageKind { TEXT, SUMMARY, SYSTEM }`                                                                                                                                       |
+| `body`                                              | `VARCHAR(1024)` (tin ≤ 1000, tóm tắt ≤ 5×200 + 4). Với `SYSTEM`, cột chứa mã: `CLOSED_BY_CUSTOMER`, `CLOSED_BY_STAFF`, `CLOSED_INACTIVE`, `CUSTOMER_DEACTIVATED`                       |
+| `client_msg_id`                                     | `CHAR(36) NULL`. UNIQUE `(sender_id, client_msg_id)` để gửi lại không tạo tin trùng                                                                                                    |
+| `created_at`                                        | `DATETIME(3)`. Index `(created_at)` cho bắt kịp `Last-Event-ID`                                                                                                                        |
 
 Tính chưa đọc:
+
 - Khách: đếm tin trong cuộc có `sender_role <> 'CUSTOMER'`, `kind <> 'SUMMARY'` và `id > customer_last_read_id`.
 - Huy hiệu "Hộp thư": `COUNT(*)` các cuộc trong phạm vi có `status='OPEN' AND last_customer_message_id > staff_last_read_id`.
 - "Đã xem" dưới tin cuối của khách: `staff_last_read_id >= id` của tin đó. Chiều ngược lại tương tự.
@@ -495,30 +510,33 @@ erDiagram
 ```
 
 Tên model Prisma: `ChatConversation` (`@@map("chat_conversations")`) và `ChatMessage` (`@@map("chat_messages")`). Cột dùng `@map` snake_case như trên. Thêm comment bất biến vào schema:
+
 - (a) chỉ `modules/chat` ghi hai bảng này;
 - (b) ghi tin luôn `FOR UPDATE` dòng cuộc trước;
 - (c) không thêm FK từ `sender_id` / `closed_by_id` / `last_message_id`.
 
 ## 4. Frontend
 
-| Màn hình | Đường dẫn | Server / Client | API dùng | Ghi chú |
-| --- | --- | --- | --- | --- |
-| Widget – chế độ "nhân viên" | mọi trang có widget | Client, chunk tầng 1b | `/api/chat/*`, stream | Không phải màn hình chính |
-| Hộp thư – danh sách | `/staff/inbox` | Client trong layout `/staff` (đã `noindex`, chặn trong `robots.ts`) | `/api/staff/inbox/conversations`, stream | 4 trạng thái; không phải màn hình chính |
-| Hộp thư – một cuộc | `/staff/inbox/[id]` | Client | `…/:id`, `…/messages`, stream | 375px: màn riêng có nút quay lại; ≥ 1024px: `layout.tsx` hiện 2 cột (danh sách + cuộc) |
-| Chính sách bảo mật | `/chinh-sach-bao-mat` | Server (sẵn có) | – | Thêm mục "Trò chuyện với nhân viên" (BR-20) [Q10] |
+| Màn hình                    | Đường dẫn             | Server / Client                                                     | API dùng                                 | Ghi chú                                                                                |
+| --------------------------- | --------------------- | ------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| Widget – chế độ "nhân viên" | mọi trang có widget   | Client, chunk tầng 1b                                               | `/api/chat/*`, stream                    | Không phải màn hình chính                                                              |
+| Hộp thư – danh sách         | `/staff/inbox`        | Client trong layout `/staff` (đã `noindex`, chặn trong `robots.ts`) | `/api/staff/inbox/conversations`, stream | 4 trạng thái; không phải màn hình chính                                                |
+| Hộp thư – một cuộc          | `/staff/inbox/[id]`   | Client                                                              | `…/:id`, `…/messages`, stream            | 375px: màn riêng có nút quay lại; ≥ 1024px: `layout.tsx` hiện 2 cột (danh sách + cuộc) |
+| Chính sách bảo mật          | `/chinh-sach-bao-mat` | Server (sẵn có)                                                     | –                                        | Thêm mục "Trò chuyện với nhân viên" (BR-20) [Q10]                                      |
 
 **Figma:** cả hai màn hình **không thuộc 5 màn hình chính** (`docs/process.md`). Roadmap có ghi "Hộp thư nhân viên", nhưng gói Figma Starter đã hết lượt MCP (xem `chat-widget/progress.md`). Đề xuất **bỏ qua Figma**, dựng bằng shadcn/ui theo bảng này (TQ-2).
 
 ### 4.1 Widget (giữ ngân sách ADR-0016)
 
 **Tầng 0** (`chat-widget.tsx`, nút nổi):
+
 - Chỉ khi `me.data?.role === "CUSTOMER"` mới `import()` động `live-chat/unread-watcher.ts` (mục tiêu ≤ 3 KB gzip).
 - Watcher gọi `GET /api/chat/unread`. Có `conversationId` thì đăng ký `event-stream` (một kết nối / tab). Không có cuộc mở thì **không mở SSE**, vì nhân viên không chủ động mở cuộc được.
 - Huy hiệu nhận số: ≥ 10 hiện "9+". `aria-label` đổi thành "Mở trò chuyện, n tin mới" (AC-03.4).
 - Người chưa đăng nhập không nạp watcher, không gọi `/api/chat/*`, không mở SSE. Có test bundle (`chat-widget.bundle.test.ts`: tầng 0 không import tĩnh `live-chat`) và test E2E (không có request `/api/chat` khi ẩn danh). Lighthouse `/`, `/venues/[slug]` đo ẩn danh nên không đổi; vẫn đo lại theo ADR-0016.
 
 **Tầng 1** (`chat-panel.tsx`):
+
 - Thêm state `mode: "bot" | "staff"`. Intent `talk-to-staff` đổi từ `kind: "soon"` sang câu theo vai trò:
   - khách chưa đăng nhập: nút "Đăng nhập" (`/login?next=<trang hiện tại>`) (AC-01.1, 01.2);
   - STAFF / ADMIN: nút mở `/staff/inbox` (AC-01.3);
@@ -527,18 +545,21 @@ Tên model Prisma: `ChatConversation` (`@@map("chat_conversations")`) và `ChatM
 - Header giữ nút "Về Rái Cá" (quay lại bot) và mục "Cuộc trò chuyện trước".
 
 **Về `AnswerSource`:**
+
 - Chat với nhân viên là hội thoại **đẩy** (nhiều người gửi, đã xem, đang gõ). Nó không khớp `reply(question) → BotReply` của `AnswerSource`, vốn là hỏi-đáp một lượt.
 - Vì vậy không ép chat nhân viên vào `AnswerSource`. Giữ `AnswerSource` cho bot / AI (bước 24), thêm `ConversationMode` ở khung chat.
 - `AnswerSource` chỉ đổi ở chỗ intent `talk-to-staff` trả hành động `{ type: "handoff" }` thay vì `soon`.
 - Ghi vào ADR-0017 và cập nhật mục Hệ quả của ADR-0016 (TQ-4).
 
 **Bước bắt đầu (AC-02.1–02.6):**
+
 - `GET /api/chat/start?venueSlug=` lấy slug từ `/venues/[slug]` hoặc từ cụm của `/booking/new`.
 - Có `current` thì mở thẳng cuộc đó.
 - Không có thì hiện: thẻ cụm chọn sẵn, nút "Đổi cụm" (danh sách `venues`), khung xem trước tóm tắt kèm checkbox "Gửi kèm câu bạn đã hỏi Rái Cá", và dòng giờ trực.
 - Tóm tắt lấy từ lịch sử bot trong `sessionStorage`: 5 câu **người dùng** gần nhất, câu menu ghi theo nhãn [Q11].
 
 **Khung chat:**
+
 - Dòng đầu: "Nhân viên <cụm> sẽ trả lời bạn sớm" hoặc "Ngoài giờ trực (06:00–23:00)…" theo `onDuty` của máy chủ. Refetch chi tiết mỗi 5 phút khi khung mở.
 - Tài khoản Khách demo: thêm dòng BR-19. Web biết qua cờ `isDemo` trong `GET /api/auth/me` nếu đã có, nếu chưa thì thêm cờ vào `ConversationDto.demoNotice`.
 - Tin: `MessageBubble` mới chỉ render **text** (`whitespace-pre-wrap`, không `dangerouslySetInnerHTML`, không tự nhận link) (BR-10, AC-03.6). Giờ format bằng `lib/format.ts`; khác ngày hôm nay thì thêm `dd/MM/yyyy`.
@@ -589,27 +610,28 @@ Tên model Prisma: `ChatConversation` (`@@map("chat_conversations")`) và `ChatM
 
 ## 5. Rủi ro và cách xử lý
 
-| Rủi ro | Cách xử lý |
-| --- | --- |
+| Rủi ro                                                                                            | Cách xử lý                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Proxy Vercel cắt external rewrite ở **120 giây** và chưa có tài liệu nói có stream hay gom buffer | Xoay luồng 90 giây, heartbeat 20 giây, `no-transform`. **Bắt buộc thử trên Vercel preview** trước khi merge (task FE-11): tin tới ≤ 2 giây, không mất tin qua các lần xoay. Hỏng thì chuyển sang phương án B (ADR-0017) |
-| Next tự host (`next start`, E2E) nén / gom buffer, `proxyTimeout` 30 giây | `Cache-Control: no-transform` (thư viện compression bỏ qua), heartbeat 20 giây < 30 giây. Test E2E chạy đúng bản build qua rewrite |
-| Hai tab cùng tạo cuộc | Unique `open_customer_id` + 409 `CHAT_ALREADY_OPEN`. Có test song song |
-| Hai người gửi cùng lúc vào một cuộc gây deadlock | `FOR UPDATE` dòng cuộc trước khi chèn, `withDeadlockRetry`. Test `Promise.all` 10 tin, đủ 10 tin, không lỗi |
-| Gửi lại sau mất mạng tạo tin trùng | `clientMsgId` + UNIQUE `(sender_id, client_msg_id)`, trả 200 tin cũ |
-| Mất tin khi nối lại (commit khác thứ tự `id`) | Bắt kịp theo `created_at − 5s`, web khử trùng theo `id`. Quá 200 tin thì `resync` |
-| Nhân viên bị gỡ cụm vẫn nhận sự kiện | Lọc người nhận bằng SQL **mỗi sự kiện**. Luồng xoay 90 giây chạy lại `requireAuth`. Test |
-| Lộ chat của khách thật cho người dùng tài khoản demo nhân viên / Quản lý trên bản công khai | TQ-1: viewer demo chỉ thấy cuộc của khách seed |
-| SSE làm cạn rate limit chung theo IP | Trần IP riêng cho request có phiên (mục 2.2), luồng tính theo tài khoản |
-| Deploy lại treo vì `server.close` chờ luồng SSE | `hub.closeAll()` trước `server.close()` |
-| Nhiều instance làm hub không thấy nhau | Ghi rõ "chạy 1 instance" trong `docs/deploy.md`. Hướng Redis ở ADR-0017 |
-| Múi giờ giờ trực (23:15 ngoài giờ, `24:00`) | Tính ở máy chủ bằng `toVietnamParts` + ADR-0004. Test các mốc 05:59 / 06:00 / 22:59 / 23:00 / `24:00` với `vi.setSystemTime` |
-| XSS qua tin nhắn | Chỉ render text. Test chuỗi `<img onerror>` ở cả widget và Hộp thư (AC-03.6) |
-| Seed đăng xuất tài khoản demo mỗi giờ (tăng `token_version`) | Sự kiện kế tiếp hoặc lần xoay luồng trả `session-expired`, web mời đăng nhập lại (hành vi giống các trang khác) |
-| Nội dung tin lọt vào log / Sentry | Không log body. Test chuỗi đánh dấu (mục 2.8) |
+| Next tự host (`next start`, E2E) nén / gom buffer, `proxyTimeout` 30 giây                         | `Cache-Control: no-transform` (thư viện compression bỏ qua), heartbeat 20 giây < 30 giây. Test E2E chạy đúng bản build qua rewrite                                                                                      |
+| Hai tab cùng tạo cuộc                                                                             | Unique `open_customer_id` + 409 `CHAT_ALREADY_OPEN`. Có test song song                                                                                                                                                  |
+| Hai người gửi cùng lúc vào một cuộc gây deadlock                                                  | `FOR UPDATE` dòng cuộc trước khi chèn, `withDeadlockRetry`. Test `Promise.all` 10 tin, đủ 10 tin, không lỗi                                                                                                             |
+| Gửi lại sau mất mạng tạo tin trùng                                                                | `clientMsgId` + UNIQUE `(sender_id, client_msg_id)`, trả 200 tin cũ                                                                                                                                                     |
+| Mất tin khi nối lại (commit khác thứ tự `id`)                                                     | Bắt kịp theo `created_at − 5s`, web khử trùng theo `id`. Quá 200 tin thì `resync`                                                                                                                                       |
+| Nhân viên bị gỡ cụm vẫn nhận sự kiện                                                              | Lọc người nhận bằng SQL **mỗi sự kiện**. Luồng xoay 90 giây chạy lại `requireAuth`. Test                                                                                                                                |
+| Lộ chat của khách thật cho người dùng tài khoản demo nhân viên / Quản lý trên bản công khai       | TQ-1: viewer demo chỉ thấy cuộc của khách seed                                                                                                                                                                          |
+| SSE làm cạn rate limit chung theo IP                                                              | Trần IP riêng cho request có phiên (mục 2.2), luồng tính theo tài khoản                                                                                                                                                 |
+| Deploy lại treo vì `server.close` chờ luồng SSE                                                   | `hub.closeAll()` trước `server.close()`                                                                                                                                                                                 |
+| Nhiều instance làm hub không thấy nhau                                                            | Ghi rõ "chạy 1 instance" trong `docs/deploy.md`. Hướng Redis ở ADR-0017                                                                                                                                                 |
+| Múi giờ giờ trực (23:15 ngoài giờ, `24:00`)                                                       | Tính ở máy chủ bằng `toVietnamParts` + ADR-0004. Test các mốc 05:59 / 06:00 / 22:59 / 23:00 / `24:00` với `vi.setSystemTime`                                                                                            |
+| XSS qua tin nhắn                                                                                  | Chỉ render text. Test chuỗi `<img onerror>` ở cả widget và Hộp thư (AC-03.6)                                                                                                                                            |
+| Seed đăng xuất tài khoản demo mỗi giờ (tăng `token_version`)                                      | Sự kiện kế tiếp hoặc lần xoay luồng trả `session-expired`, web mời đăng nhập lại (hành vi giống các trang khác)                                                                                                         |
+| Nội dung tin lọt vào log / Sentry                                                                 | Không log body. Test chuỗi đánh dấu (mục 2.8)                                                                                                                                                                           |
 
 ## 6. Kế hoạch test
 
 **API (Vitest + Supertest, MySQL thật, `*.int.test.ts`):**
+
 - `chat.scope.int.test.ts`:
   - khách B gọi cuộc của A ở mọi route trả 404 cùng body;
   - nhân viên không được gán cụm trả 404; Quản lý thấy mọi cụm;
@@ -652,6 +674,7 @@ Tên model Prisma: `ChatConversation` (`@@map("chat_conversations")`) và `ChatM
     - `closeAll`.
 
 **Web (Vitest + Testing Library):**
+
 - `event-stream` (nối lại, backoff, "Đang kết nối lại…" sau 3 giây, tab ẩn);
 - `messages-reducer` (khử trùng, optimistic, thử lại cùng id);
 - composer (1000 ký tự, dán dài, rỗng);
@@ -661,6 +684,7 @@ Tên model Prisma: `ChatConversation` (`@@map("chat_conversations")`) và `ChatM
 - test bundle tầng 0 (không import tĩnh `live-chat`, watcher chỉ nạp khi `CUSTOMER`).
 
 **E2E Playwright (`web/e2e/live-chat.spec.ts`, 2 context):**
+
 1. Khách (`khach2@`, tự tạo cuộc) mở widget, bấm "Gặp nhân viên", chọn cụm, gửi tin. Nhân viên (`staff@`, đã gán cụm) ở `/staff` thấy huy hiệu "Hộp thư" ≤ 2 giây, mở cuộc, thấy tóm tắt, trả lời. Khách thấy tin và "Đã xem"; hai bên thấy "đang gõ…"; nhân viên kết thúc thì khách thấy dòng kết thúc.
 2. Ẩn danh: bấm "Gặp nhân viên" hiện mời đăng nhập, và **không có request `/api/chat/*`** (bắt bằng `page.on("request")`).
 3. Mobile 375px: Hộp thư là 2 màn, có nút quay lại.
@@ -672,6 +696,7 @@ Toàn bộ chạy qua `next start` + rewrite, nên đây cũng là test SSE khô
 ## 7. Danh sách task
 
 ### Backend
+
 - [ ] BE-1 Schema Prisma (4 enum, 2 model, index, comment bất biến) + migration `live_chat` + `prisma generate`.
 - [ ] BE-2 `chat.config.ts` (hằng số Q2/Q3/Q7/Q9/Q11) + `chat.schema.ts` + test schema (độ dài, ký tự điều khiển, `strict`).
 - [ ] BE-3 `chat.scope.ts` (khách / nhân viên / Quản lý / demo) + hàm giờ trực `isOnDuty(venue, now)` + test đơn vị (mốc giờ, `24:00`).
@@ -687,6 +712,7 @@ Toàn bộ chạy qua `next start` + rewrite, nên đây cũng là test SSE khô
 - [ ] BE-13 OpenAPI (`openapi.routes.ts`, `npm run openapi`), Postman thư mục Live chat, `docs/api/README.md` mục SSE, `docs/deploy.md` ghi "1 instance".
 
 ### Frontend
+
 - [ ] FE-1 `lib/realtime/event-stream.ts` + test.
 - [ ] FE-2 `features/live-chat/api.ts`, `errors.ts`, `messages-reducer.ts` + test.
 - [ ] FE-3 Composer, `MessageBubble` (chỉ text), "đang gõ", "đã xem", trạng thái gửi lỗi / thử lại + test.
@@ -712,6 +738,7 @@ Phương án B (dự phòng): trình duyệt nối thẳng Railway bằng vé ng
 ## 9. Câu hỏi mở
 
 **Phụ thuộc câu trả lời của BA (Q1–Q12):** thiết kế theo đề xuất. Nếu đổi:
+
 - Q2: "1 cuộc mỗi cụm" thì unique đổi thành `(open_customer_id, venue_id)`; widget cần chọn cuộc.
 - Q3: chỉ đổi hằng số.
 - Q4: trang ở `/account` dùng lại `GET /api/chat/conversations`.
@@ -723,6 +750,7 @@ Phương án B (dự phòng): trình duyệt nối thẳng Railway bằng vé ng
 - Q12 "Quản lý sẽ trả lời bạn": `GET start` thêm `venues[].hasStaff`.
 
 **Câu hỏi kỹ thuật cho chủ dự án:**
+
 - [ ] **TQ-1 – Tài khoản demo Nhân viên / Quản lý (bảo mật, đề xuất bắt buộc):** trên bản demo công khai ai cũng đăng nhập được `staff@` / `admin@`. Nếu Hộp thư hiện mọi cuộc, người lạ đọc được tin của khách **thật** đã tự đăng ký (BR-17 mới che SĐT). Đề xuất: viewer là demo (`loadDemoViewer`) thì Hộp thư và luồng SSE **chỉ** gồm cuộc của khách seed (`seedUserIds`). Cuộc của khách thật chỉ tài khoản Quản lý không phải demo thấy được. Đồng ý?
 - [ ] **TQ-2 – Figma:** Hộp thư không thuộc 5 màn hình chính, Figma Starter đã hết lượt MCP. Đề xuất bỏ bước Figma của chức năng này, frontend dựng theo mục 4. Đồng ý?
 - [ ] **TQ-3 – SSE trên Vercel:** chọn phương án A (qua rewrite, xoay 90 giây). Cần thử trên Vercel preview trước khi merge. Nếu proxy Vercel gom buffer thì chuyển phương án B: `POST /api/chat/stream-ticket` trả vé HMAC dùng một lần, hạn 60 giây; `EventSource` nối thẳng `https://<api>.up.railway.app/api/chat/stream?ticket=…`; CORS chỉ cho origin web, không cookie. Phương án B cần thêm biến `NEXT_PUBLIC_REALTIME_URL`; IP lấy từ `req.ip` (`TRUST_PROXY=1`) thay cho `x-client-ip`. Đồng ý thứ tự này?

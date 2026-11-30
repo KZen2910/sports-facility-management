@@ -22,8 +22,8 @@ let server: Server;
 let url: string;
 const open: StreamHandle[] = [];
 
-const stream = async (cookie?: string, headers: Record<string, string> = {}) => {
-  const s = await openStream(url, cookie, headers);
+const stream = async (cookie?: string, headers: Record<string, string> = {}, query = "") => {
+  const s = await openStream(url, cookie, headers, query);
   open.push(s);
   if (s.status === 200) await s.waitFor((e) => e.event === "ready");
   return s;
@@ -406,5 +406,43 @@ describe("live-chat SSE bắt kịp Last-Event-ID", () => {
       );
       s.close();
     }
+  });
+});
+
+describe("live-chat SSE query lastEventId (2026-11-30)", () => {
+  it("query hoạt động như header; header ưu tiên; query sai bị bỏ qua; không lọt phạm vi", async () => {
+    const { k, id } = await openConv();
+    const first = (await sendAs(k.cookie, id, "mốc q")).body.data.id as number;
+    await inboxSend(w.NVA.cookie, id, "bù q");
+    const later = (await sendAs(k.cookie, id, "mốc sau")).body.data.id as number;
+    const kb = await createCustomer();
+    await createConv(kb.cookie, w.B.id, { text: "tin Bình Minh q" });
+
+    const viaQuery = await stream(k.cookie, {}, `?lastEventId=${first}`);
+    expect(textsOf(viaQuery)).toEqual(expect.arrayContaining(["bù q", "mốc sau"]));
+    // header ưu tiên: mốc header = tin cuối, query = tin đầu → vẫn gửi bù theo cả hai cửa sổ 5s nên
+    // kiểm bằng mốc không tồn tại ở header → resync
+    const headerWins = await stream(
+      k.cookie,
+      { "Last-Event-ID": "2000000000" },
+      `?lastEventId=${first}`,
+    );
+    expect(
+      (headerWins.events.find((e) => e.event === "ready")?.data as { resume: string }).resume,
+    ).toBe("resync");
+    for (const bad of ["abc", "0", "-5", "1.5", "99999999999", "", "1&lastEventId=2"]) {
+      const s = await stream(k.cookie, {}, `?lastEventId=${bad}`);
+      expect(s.status, bad).toBe(200);
+      expect((s.events.find((e) => e.event === "ready")?.data as { resume: string }).resume).toBe(
+        "ok",
+      );
+      expect(s.events.filter(isMessage), bad).toHaveLength(0);
+      s.close();
+    }
+    // Không lọt phạm vi: NV-A không nhận tin cụm Bình Minh; khách khác không nhận tin của cuộc này
+    const nva = await stream(w.NVA.cookie, {}, `?lastEventId=${first}`);
+    expect(textsOf(nva)).not.toContain("tin Bình Minh q");
+    const other = await stream(kb.cookie, {}, `?lastEventId=${later}`);
+    expect(textsOf(other)).not.toContain("mốc sau");
   });
 });
