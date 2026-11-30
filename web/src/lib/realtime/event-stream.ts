@@ -207,8 +207,12 @@ export function createEventStream() {
     set({ status: everReady ? "reconnecting" : "connecting" });
     const fresh = freshOpen;
     freshOpen = false;
-    if (fresh) lastEventId = "";
-    const es = new EventSource(CHAT_STREAM_URL);
+    // EventSource mới không gửi được header Last-Event-ID: nối id tin cuối vào query để máy chủ gửi bù
+    const es = new EventSource(
+      lastEventId
+        ? `${CHAT_STREAM_URL}?lastEventId=${encodeURIComponent(lastEventId)}`
+        : CHAT_STREAM_URL,
+    );
     source = es;
     es.onopen = () => {
       backoffIndex = 0;
@@ -224,11 +228,11 @@ export function createEventStream() {
       } catch {
         // coi như ok
       }
-      const lostGap = interrupted && lastEventId === "";
+      const lostGap = (interrupted || fresh) && lastEventId === "";
       emit({
         type: "ready",
-        reconnected: everReady || interrupted,
-        resync: resume === "resync" || fresh || lostGap,
+        reconnected: everReady || interrupted || fresh,
+        resync: resume === "resync" || lostGap,
       });
       interrupted = false;
       everReady = true;

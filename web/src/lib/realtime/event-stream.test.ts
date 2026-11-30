@@ -213,6 +213,29 @@ describe("event-stream", () => {
     expect(events.at(-1)).toEqual({ type: "ready", reconnected: true, resync: true });
   });
 
+  it("luồng mới (backoff / tab hiện lại) nối ?lastEventId=<id tin cuối> và KHÔNG resync khi đã có id", async () => {
+    hoisted.apiFetch.mockResolvedValue({});
+    const stream = createEventStream();
+    const events: StreamEvent[] = [];
+    sub(stream)((event) => events.push(event), "customer");
+    latest().open();
+    latest().emit("ready", { resume: "ok" });
+    latest().emit(
+      "message",
+      { id: 9, conversationId: 1, kind: "TEXT", text: "x", venueId: 1 },
+      "9",
+    );
+    expect(latest().url).toBe(CHAT_STREAM_URL);
+    latest().fail(2);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(latest().url).toBe(`${CHAT_STREAM_URL}?lastEventId=9`);
+    latest().open();
+    latest().emit("ready", { resume: "ok" });
+    expect(events.at(-1)).toEqual({ type: "ready", reconnected: true, resync: false });
+    latest().emit("ready", { resume: "resync" });
+    expect(events.at(-1)).toMatchObject({ resync: true });
+  });
+
   it("TC-188: máy chủ từ chối + /unread trả 401 → hết phiên, không nối lại", async () => {
     hoisted.apiFetch.mockRejectedValue(new ApiError(401, "UNAUTHORIZED", "x"));
     const stream = createEventStream();
