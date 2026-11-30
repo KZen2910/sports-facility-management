@@ -18,6 +18,7 @@ import { ROLE_LABEL } from "@/lib/roles";
 import { THEME_OPTIONS, parseThemePreference } from "@/lib/theme";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { badgeText, useStaffUnread } from "@/features/live-chat/unread-store";
 import { useLogout } from "../hooks";
 import { menuItemsFor } from "../nav";
 import type { CurrentUser } from "../types";
@@ -28,6 +29,7 @@ import type { CurrentUser } from "../types";
 export function UserMenu({ user }: { user: CurrentUser }) {
   const logout = useLogout();
   const [theme, setTheme] = useThemePreference();
+  const inboxUnread = useStaffUnread();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -48,7 +50,15 @@ export function UserMenu({ user }: { user: CurrentUser }) {
         <DropdownMenuSeparator />
         {menuItemsFor(user.role).map((item) => (
           <DropdownMenuItem key={item.href} asChild>
-            <Link href={item.href}>{item.label}</Link>
+            <Link href={item.href}>
+              {item.label}
+              {item.href === "/staff/inbox" && inboxUnread > 0 ? (
+                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
+                  <span aria-hidden="true">{badgeText(inboxUnread)}</span>
+                  <span className="sr-only">{inboxUnread} cuộc chưa đọc</span>
+                </span>
+              ) : null}
+            </Link>
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />

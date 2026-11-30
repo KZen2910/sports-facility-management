@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { CalendarCheck, CalendarDays, ListChecks, Search, UserRound } from "lucide-react";
+import { CalendarCheck, CalendarDays, Inbox, ListChecks, Search, UserRound } from "lucide-react";
 import type { Role } from "@/lib/roles";
 
 // Mục của thanh điều hướng đáy (đợt 4, mục 4.1). Hàm thuần, không phụ thuộc React để test dễ.
@@ -13,6 +13,7 @@ const MY_BOOKINGS: BottomNavItem = {
   icon: CalendarDays,
 };
 const TODAY: BottomNavItem = { href: "/staff", label: "Lịch hôm nay", icon: CalendarCheck };
+const INBOX: BottomNavItem = { href: "/staff/inbox", label: "Hộp thư", icon: Inbox };
 const MY_TASKS: BottomNavItem = { href: "/staff/tasks", label: "Việc của tôi", icon: ListChecks };
 const ACCOUNT: BottomNavItem = { href: "/account", label: "Tài khoản", icon: UserRound };
 const LOGIN: BottomNavItem = { href: "/login", label: "Tài khoản", icon: UserRound };
@@ -46,7 +47,7 @@ export function bottomNavItemsFor(role: Role | null): BottomNavItem[] {
     case "ADMIN":
       return [];
     case "STAFF":
-      return [TODAY, MY_TASKS, ACCOUNT];
+      return [TODAY, INBOX, MY_TASKS, ACCOUNT];
     case "CUSTOMER":
       return [FIND_VENUES, MY_BOOKINGS, ACCOUNT];
     default:
