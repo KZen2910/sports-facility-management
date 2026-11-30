@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { usePathname } from "next/navigation";
 import { useMe } from "@/features/auth/hooks";
+import { clearChatHistoryUnlessOwner, historyOwner } from "../clear-history";
 import { fabBottomOffset, isChatVisible } from "../visibility";
 import { ChatLauncher } from "./chat-launcher";
 import { ChatSpacer } from "./chat-spacer";
@@ -33,7 +34,16 @@ export function ChatWidget() {
   const restoreFocus = useRef(true);
   const wasOpen = useRef(false);
 
-  // Sang trang ẩn widget (/staff/scan, /offline) thì đóng khung; quay lại khung vẫn đóng (Q7)
+  // Biết ai đang đăng nhập thì xoá lịch sử của chủ khác (đăng nhập / đổi tài khoản khi chưa mở khung).
+  const userId = me.data?.id;
+  const meSettled = !me.isPending;
+  useEffect(() => {
+    if (meSettled) clearChatHistoryUnlessOwner(historyOwner(userId));
+  }, [meSettled, userId]);
+
+  // Sang trang ẩn widget (/staff/scan, /offline) thì đóng khung; quay lại khung vẫn đóng (Q7).
+  // Chỉnh state ngay trong lúc render thay vì useEffect: effect chạy SAU khi vẽ nên một khung hình
+  // mang trạng thái mở cũ (khung nháy lên ở trang ẩn) rồi mới đóng.
   if (!visible && open) setOpen(false);
 
   const load = useCallback(() => {

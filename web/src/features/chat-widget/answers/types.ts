@@ -40,11 +40,16 @@ export type Intent = IntentContent & {
   keywords: readonly string[];
   /** sorry: "Gặp nhân viên" (linh vật xin lỗi). */
   mood: "happy" | "sorry";
+  /** "soon": tính năng chưa có (BotReply.kind = soon, linh vật xin lỗi). Mặc định "answer". */
+  kind?: "answer" | "soon";
   /** Câu trả lời riêng cho một vai trò. */
   variants?: Partial<Record<Audience, IntentContent>>;
 };
 
-export type BotReplyKind = "greeting" | "answer" | "fallback" | "soon";
+export const BOT_REPLY_KINDS = ["greeting", "answer", "fallback", "soon"] as const;
+export type BotReplyKind = (typeof BOT_REPLY_KINDS)[number];
+export const isBotReplyKind = (value: unknown): value is BotReplyKind =>
+  typeof value === "string" && (BOT_REPLY_KINDS as readonly string[]).includes(value);
 
 export type BotReply = {
   kind: BotReplyKind;

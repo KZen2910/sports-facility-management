@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HISTORY_STORAGE_KEY } from "../config";
 import { USERS } from "../chat-test-utils";
 import type { PanelProps } from "./chat-widget";
 
@@ -82,6 +83,26 @@ describe("ChatWidget", () => {
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "đóng giả" })).toBeTruthy());
     expect(hoisted.loadPanel).toHaveBeenCalledTimes(2);
+  });
+
+  it("T-1: biết người đang đăng nhập khác chủ lịch sử thì xoá, cùng chủ thì giữ", () => {
+    const seed = (owner: string) =>
+      sessionStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify({ v: 1, owner, messages: [] }));
+    seed("guest");
+    hoisted.me.value = { isPending: false, data: USERS.customer };
+    render(<ChatWidget />);
+    expect(sessionStorage.getItem(HISTORY_STORAGE_KEY)).toBeNull();
+    cleanup();
+    seed("u:5");
+    render(<ChatWidget />);
+    expect(sessionStorage.getItem(HISTORY_STORAGE_KEY)).not.toBeNull();
+    cleanup();
+    // đang chờ biết ai: chưa xoá gì
+    seed("guest");
+    hoisted.me.value = { isPending: true, data: null };
+    render(<ChatWidget />);
+    expect(sessionStorage.getItem(HISTORY_STORAGE_KEY)).not.toBeNull();
+    sessionStorage.clear();
   });
 
   it("khung chờ đóng được bằng nút Đóng và Esc", () => {

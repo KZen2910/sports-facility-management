@@ -194,6 +194,7 @@ export const INTENTS: readonly Intent[] = [
   {
     id: "talk-to-staff",
     label: "Gặp nhân viên",
+    kind: "soon",
     audiences: ALL,
     keywords: [
       "gặp nhân viên",

@@ -1,4 +1,4 @@
-import { isIntentId, type BotReplyKind } from "./answers/types";
+import { isBotReplyKind, isIntentId } from "./answers/types";
 import { defaultStorage, type HistoryStorage } from "./clear-history";
 import type { ChatMessage } from "./conversation";
 import {
@@ -14,14 +14,11 @@ import {
 
 export { clearChatHistory } from "./clear-history";
 
-/** Chủ của bản lưu: khách chưa đăng nhập hoặc một tài khoản. Đổi chủ thì lịch sử bị xoá. */
-export type HistoryOwner = "guest" | `u:${number}`;
-export const historyOwner = (userId: number | null | undefined): HistoryOwner =>
-  typeof userId === "number" ? `u:${userId}` : "guest";
+export { historyOwner, type HistoryOwner } from "./clear-history";
+import type { HistoryOwner } from "./clear-history";
 
 // Kiểm tra bằng tay thay cho Zod: Zod thêm ~30 KB gzip vào tầng 1 (ngân sách 25 KB), mà dạng dữ
 // liệu ở đây chỉ có hai loại tin. Trường thừa bị bỏ vì ta dựng lại object mới từ các trường đã kiểm.
-const KINDS: readonly string[] = ["greeting", "answer", "fallback", "soon"];
 
 function toMessage(value: unknown): ChatMessage | null {
   if (typeof value !== "object" || value === null) return null;
@@ -34,9 +31,9 @@ function toMessage(value: unknown): ChatMessage | null {
       : { id: v.id, from: "user", text: v.text };
   }
   if (v.from === "bot") {
-    if (typeof v.kind !== "string" || !KINDS.includes(v.kind)) return null;
+    if (!isBotReplyKind(v.kind)) return null;
     if (v.intentId !== null && !isIntentId(v.intentId)) return null;
-    return { id: v.id, from: "bot", kind: v.kind as BotReplyKind, intentId: v.intentId };
+    return { id: v.id, from: "bot", kind: v.kind, intentId: v.intentId };
   }
   return null;
 }

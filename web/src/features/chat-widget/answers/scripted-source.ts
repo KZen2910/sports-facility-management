@@ -13,8 +13,6 @@ import type {
 
 // Nguồn trả lời soạn sẵn (bước 15). Bước 17 / 24 thêm nguồn khác cùng interface AnswerSource.
 
-const SOON_INTENT: IntentId = "talk-to-staff";
-
 export const intentById = (id: IntentId): Intent | undefined =>
   INTENTS.find((intent) => intent.id === id);
 
@@ -50,7 +48,7 @@ export function describeBot(
   }
   const content = intent.variants?.[ctx.audience] ?? intent;
   return {
-    kind: intent.id === SOON_INTENT ? "soon" : "answer",
+    kind: intent.kind ?? "answer",
     intentId: intent.id,
     text: content.answer,
     links: content.links ?? [],

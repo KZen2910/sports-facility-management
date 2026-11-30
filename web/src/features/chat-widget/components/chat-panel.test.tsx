@@ -311,6 +311,15 @@ describe("hỏi và trả lời (TC-045, 053, 062, 084, 116, 125, 126, 167, 168)
     expect(document.querySelector("[data-typing='true']")).toBeNull();
   });
 
+  it("T-2: câu dài hơn 200 ký tự (bỏ qua maxLength của ô) bị cắt còn 200 khi gửi", async () => {
+    await openChat();
+    send("a".repeat(300));
+    const bubble = messages()
+      .getAllByRole("listitem")
+      .find((li) => li.getAttribute("data-from") === "user");
+    expect(bubble?.textContent).toBe("a".repeat(200));
+  });
+
   it("TC-068 / TC-081: gõ không dấu có khoảng trắng thừa ra đúng câu huỷ đơn", async () => {
     await openChat();
     send("   huy don truoc may tieng   ");

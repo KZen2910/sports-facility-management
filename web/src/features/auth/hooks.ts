@@ -40,6 +40,8 @@ export const isMeQueryKey = (queryKey: readonly unknown[]): boolean =>
 
 export function startSession(queryClient: QueryClient, user: CurrentUser) {
   queryClient.removeQueries({ predicate: (query) => !isMeQueryKey(query.queryKey) });
+  // Lịch sử chat của người trước (hoặc của khách) không được sang tài khoản mới trong cùng tab
+  clearChatHistory();
   queryClient.setQueryData(ME_QUERY_KEY, user);
 }
 

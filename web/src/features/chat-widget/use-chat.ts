@@ -10,7 +10,7 @@ import type {
   MenuEntry,
   Question,
 } from "./answers/types";
-import { THINK_MAX_MS, THINK_MIN_MS } from "./config";
+import { MAX_INPUT_LENGTH, THINK_MAX_MS, THINK_MIN_MS } from "./config";
 import {
   conversationReducer,
   initialConversation,
@@ -146,7 +146,11 @@ export function useChat(options: Options) {
     [ask],
   );
   const sendText = useCallback(
-    (raw: string) => ask({ type: "text", text: raw.trim() }, raw),
+    (raw: string) => {
+      // Ô nhập đã có maxLength; cắt lại ở đây để mọi đường gọi đều giữ giới hạn 200 ký tự (BR-08)
+      const text = raw.trim().slice(0, MAX_INPUT_LENGTH);
+      ask({ type: "text", text }, text);
+    },
     [ask],
   );
 

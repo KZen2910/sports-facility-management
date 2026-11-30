@@ -48,6 +48,9 @@ export function MessageBubble({
   return (
     <li className="flex flex-col items-start" data-from="bot">
       <div
+        // a11y: lúc đang chạy chữ bong bóng bị ẩn khỏi trình đọc màn hình; LiveAnnouncer đọc toàn văn
+        // một lần khi xong. Bấm chuột để hiện hết là tiện ích thêm, không phải đường duy nhất (người
+        // dùng bàn phím chỉ cần chờ, hoặc gửi câu mới).
         aria-hidden={typing ? true : undefined}
         onClick={typing ? onReveal : undefined}
         data-typing={typing ? "true" : undefined}
