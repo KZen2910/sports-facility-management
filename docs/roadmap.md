@@ -24,7 +24,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 13 | Trang tổng quan admin | Chức năng | `admin-dashboard` | 5 | Tổng quan admin | Xong (PR #44) |
 | 14 | Hoàn thiện và deploy | Hoàn thiện | `release` | 0–13 | Không | Đang làm (đã deploy; còn chuyển repo Public + CodeQL) |
 | 15 | Widget chat và linh vật Rái Cá | Chức năng | `chat-widget` | 14 | Widget chat, linh vật | Xong (PR #57) |
-| 16 | Test E2E (Playwright) và Storybook | Thiết lập | `e2e-tests` | 15 | Không | Chưa làm |
+| 16 | Test E2E (Playwright) và Storybook | Thiết lập | `e2e-tests` | 15 | Không | Xong (PR #58) |
 | 17 | Chat với nhân viên | Chức năng | `live-chat` | 15, 16 | Hộp thư nhân viên | Chưa làm |
 | 18 | Lưới giờ trống real-time | Chức năng | `realtime-slots` | 17 | Không | Chưa làm |
 | 19 | Hướng dẫn sử dụng từng bước | Chức năng | `guided-tours` | 15, 16 | Không | Chưa làm |
