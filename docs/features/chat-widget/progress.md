@@ -18,7 +18,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong | 2026-11-29: FE-1..FE-14; lint, tsc, 2816 test, build pass; 260 test mới; Lighthouse Mobile `/` 91, Bình Minh 95 (docs/lighthouse.md); chunk tầng 0 +2,8 KB, tầng 1 17,3 KB (+ phần dùng chung), tầng 2 244,5 KB |
 | 7 | QA – chạy test | Xong | 138 pass, 1 fail → BUG-CW-01 (khoá cuộn modal) đã sửa 44877b3; 45 TC thủ công chờ nghiệm thu |
 | 8 | Review code + bảo mật | Xong | Code: 2 Phải sửa (3D tắt khi đóng khung, test quá giờ) đã sửa, review lại Đạt. Bảo mật: không Nghiêm trọng/Cao/Trung bình; T-1, T-2 (Thấp) đã sửa. Web 2838 test, api typecheck + test pass (2026-11-30) |
-| 9 | Nghiệm thu | Chờ chủ dự án | |
+| 9 | Nghiệm thu | Đạt | Chủ dự án nghiệm thu 2026-11-30 |
 | 10 | Pull Request | Chưa làm | |
 
 ## Đồng bộ công cụ
