@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // Test hàm thuần chạy môi trường node. Test component cần DOM đặt "// @vitest-environment jsdom"
 // ở đầu file và dùng @testing-library/react (ví dụ features/booking/components/confirm-bar.test.tsx).
@@ -14,5 +14,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}"],
+    // e2e/ là test Playwright (chạy bằng "npm run e2e"), không phải test Vitest
+    exclude: [...configDefaults.exclude, "e2e/**"],
   },
 });
