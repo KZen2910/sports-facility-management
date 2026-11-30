@@ -19,7 +19,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 7 | QA – chạy test | Xong | 138 pass, 1 fail → BUG-CW-01 (khoá cuộn modal) đã sửa 44877b3; 45 TC thủ công chờ nghiệm thu |
 | 8 | Review code + bảo mật | Xong | Code: 2 Phải sửa (3D tắt khi đóng khung, test quá giờ) đã sửa, review lại Đạt. Bảo mật: không Nghiêm trọng/Cao/Trung bình; T-1, T-2 (Thấp) đã sửa. Web 2838 test, api typecheck + test pass (2026-11-30) |
 | 9 | Nghiệm thu | Đạt | Chủ dự án nghiệm thu 2026-11-30 |
-| 10 | Pull Request | Chưa làm | |
+| 10 | Pull Request | Xong | [#57](https://github.com/KZen2910/sports-facility-management/pull/57) |
 
 ## Đồng bộ công cụ
 
