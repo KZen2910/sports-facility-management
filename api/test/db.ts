@@ -50,6 +50,7 @@ export const drainNotifications = (): Promise<void> => drain();
 export const cleanupTestUsers = async () => {
   await drainNotifications();
   const where = { email: { startsWith: TEST_EMAIL_PREFIX } };
+  await prisma.chatConversation.deleteMany({ where: { customer: where } });
   await prisma.task.deleteMany({ where: { OR: [{ createdBy: where }, { assignee: where }] } });
   await prisma.booking.deleteMany({ where: { user: where } });
   await prisma.recurringBooking.deleteMany({ where: { user: where } });

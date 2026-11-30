@@ -13,7 +13,19 @@ import {
   toAdminBookingItem,
 } from "../admin-bookings/adminBookings.view";
 import { cancelUpcomingOfCustomerAsAdmin } from "../bookings/booking.cancel.service";
+import { closeChatsOfCustomer } from "../chat/chat.service";
+import { logger } from "../../lib/logger";
 import { notify } from "../notifications/notify";
+
+const closeChatsAfterDeactivation = async (customerId: number, now: Date): Promise<void> => {
+  try {
+    await closeChatsOfCustomer(customerId, now);
+  } catch (err) {
+    logger.warn(
+      `[chat] đóng chat khi ngừng khách thất bại: ${err instanceof Error ? err.name : "unknown"}`,
+    );
+  }
+};
 import { customerNotFound } from "./people.errors";
 import {
   type CustomerListQuery,
@@ -293,5 +305,8 @@ export const setCustomerStatus = async (
       });
     }
   }
+  // live-chat (design 2.8): ngừng khách → đóng cuộc chat đang mở, NGOÀI transaction ngừng (không
+  // thêm bảng vào thứ tự khoá đã duyệt). Lỗi không làm hỏng việc ngừng: job dọn dẹp đóng bù.
+  if (!body.isActive) await closeChatsAfterDeactivation(customerId, now);
   return { customer: await loadCustomerItem(customerId, adminId, now), cancelledCount };
 };

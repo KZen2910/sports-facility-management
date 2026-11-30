@@ -3,15 +3,23 @@ import "./instrument";
 import { env } from "./config/env";
 import { app } from "./app";
 import { logger } from "./lib/logger";
+import { hub } from "./lib/realtime/hub";
 import { prisma } from "./lib/prisma";
+import { startChatMaintenance } from "./modules/chat/chat.maintenance";
 
 const server = app.listen(env.PORT, () => {
   logger.info(`API chạy tại http://localhost:${env.PORT}/api/health`);
   if (env.apiDocsEnabled) logger.info(`Tài liệu API: http://localhost:${env.PORT}/api/docs`);
 });
 
-// Tắt gọn gàng: ngừng nhận request mới rồi đóng kết nối DB.
+// Job tự kết thúc cuộc chat 24 giờ, xoá 90 ngày (chat.maintenance.ts). Chạy trong API, chỉ 1 instance.
+const maintenance = startChatMaintenance();
+
+// Tắt gọn gàng: báo `rotate` cho mọi luồng SSE TRƯỚC server.close() (nếu không close chờ luồng tới
+// 90 giây), ngừng nhận request mới rồi đóng kết nối DB.
 const shutdown = () => {
+  maintenance.stop();
+  hub.closeAll();
   server.close(async () => {
     await prisma.$disconnect();
     process.exit(0);

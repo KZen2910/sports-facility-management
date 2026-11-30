@@ -28,7 +28,8 @@ import { adminSportRouter } from "./modules/sports/sport.routes";
 import { meRouter } from "./modules/me/me.routes";
 import { adminCustomerRouter, adminStaffRouter } from "./modules/people/people.routes";
 import { recurringRouter } from "./modules/recurring/recurring.routes";
-import { withStaffIpLimit } from "./modules/staff/staff.rateLimit";
+import { withSessionIpLimit } from "./modules/chat/chat.rateLimit";
+import { chatRouter, inboxRouter } from "./modules/chat/chat.routes";
 import { adminTaskRouter, staffTaskRouter } from "./modules/tasks/tasks.routes";
 import { staffRouter } from "./modules/staff/staff.routes";
 import { adminVenueRouter } from "./modules/venues/venue.routes";
@@ -52,10 +53,11 @@ app.use(cookieParser());
 
 // Giới hạn chung: 300 request / 15 phút / IP, trả JSON như các lỗi khác.
 // Route đăng nhập, đăng ký có giới hạn chặt hơn (modules/auth/auth.rateLimit.ts).
+// /api/chat và /api/staff/inbox có phiên hợp lệ: trần IP riêng 3000 (chat.rateLimit.ts).
 // /api/staff có phiên hợp lệ: trần IP riêng 1500 / 15 phút thay mức chung, cộng 300 / 15 phút /
 // tài khoản trong router (staff.rateLimit.ts, T1): nhân viên chung Wi-Fi tự làm mới lịch mỗi 60
 // giây không làm cạn lượt của nhau, mà nhiều tài khoản từ một IP vẫn bị chặn tổng.
-app.use("/api", withStaffIpLimit(globalLimiter));
+app.use("/api", withSessionIpLimit(globalLimiter));
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
@@ -75,6 +77,11 @@ app.use("/api/me", meRouter);
 // requireRole(STAFF, ADMIN) cho mọi đường dẫn con của /api/staff – gắn sau thì requireAuth chạy hai
 // lần và Quản lý lọt qua tầng đầu (design tasks 2.1). Tự hưởng trần IP riêng withStaffIpLimit.
 app.use("/api/staff/tasks", staffTaskRouter);
+// Chat với nhân viên (live-chat): khách /api/chat (kèm luồng SSE /api/chat/stream), nhân viên và
+// Quản lý /api/staff/inbox. Hộp thư gắn TRƯỚC staffRouter (cùng lý do với /api/staff/tasks).
+// Request có phiên hợp lệ dùng trần IP riêng 3000 / 15 phút (withSessionIpLimit).
+app.use("/api/chat", chatRouter);
+app.use("/api/staff/inbox", inboxRouter);
 // Lịch sân hôm nay và check-in (staff-schedule): STAFF và ADMIN; router tự chặn và no-store,
 // cụm được gán kiểm ở service (ADR-0011)
 app.use("/api/staff", staffRouter);
