@@ -57,6 +57,7 @@ model User {
   assignedTasks     Task[]             @relation("TaskAssignee")
   createdTasks      Task[]             @relation("TaskCreator")
   staffVenues       StaffVenue[]
+  chatConversations ChatConversation[]
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
 
@@ -68,21 +69,22 @@ model User {
 }
 
 model Venue {
-  id          Int          @id @default(autoincrement())
-  name        String       @db.VarChar(150)
-  slug        String       @unique @db.VarChar(191)
-  address     String       @db.VarChar(255)
-  description String?      @db.Text
-  openTime    String       @map("open_time") @db.Char(5) // "06:00" giờ Việt Nam
-  closeTime   String       @map("close_time") @db.Char(5) // "23:00" giờ Việt Nam, tối đa "24:00" (ADR-0004)
-  isActive    Boolean      @default(true) @map("is_active") // ngừng hoạt động thay vì xoá (ADR-0003)
+  id                Int                @id @default(autoincrement())
+  name              String             @db.VarChar(150)
+  slug              String             @unique @db.VarChar(191)
+  address           String             @db.VarChar(255)
+  description       String?            @db.Text
+  openTime          String             @map("open_time") @db.Char(5) // "06:00" giờ Việt Nam
+  closeTime         String             @map("close_time") @db.Char(5) // "23:00" giờ Việt Nam, tối đa "24:00" (ADR-0004)
+  isActive          Boolean            @default(true) @map("is_active") // ngừng hoạt động thay vì xoá (ADR-0003)
   // Ảnh từ thư viện cố định (src/lib/venueImages.ts), lưu key không lưu URL (ui-polish design-api)
-  coverImage  String?      @map("cover_image") @db.VarChar(40)
-  gallery     Json? // mảng tối đa 4 key, không trùng, không chứa coverImage
-  courts      Court[]
-  staff       StaffVenue[]
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
+  coverImage        String?            @map("cover_image") @db.VarChar(40)
+  gallery           Json? // mảng tối đa 4 key, không trùng, không chứa coverImage
+  courts            Court[]
+  staff             StaffVenue[]
+  chatConversations ChatConversation[]
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
 
   @@index([isActive, name])
   @@map("venues")
@@ -151,32 +153,32 @@ model RecurringBooking {
 }
 
 model Booking {
-  id          Int               @id @default(autoincrement())
-  user        User              @relation(fields: [userId], references: [id])
-  userId      Int               @map("user_id")
-  court       Court             @relation(fields: [courtId], references: [id])
-  courtId     Int               @map("court_id")
-  startAt     DateTime          @map("start_at") // UTC
-  endAt       DateTime          @map("end_at") // UTC
-  totalPrice  Decimal           @map("total_price") @db.Decimal(12, 0) // VND
-  status      BookingStatus     @default(PENDING)
-  cancelledAt DateTime?         @map("cancelled_at") // UTC, lúc huỷ (design my-account 3)
-  cancelledBy CancelActor?      @map("cancelled_by") // ai huỷ; enum, không khoá ngoại [TL-3]
+  id            Int               @id @default(autoincrement())
+  user          User              @relation(fields: [userId], references: [id])
+  userId        Int               @map("user_id")
+  court         Court             @relation(fields: [courtId], references: [id])
+  courtId       Int               @map("court_id")
+  startAt       DateTime          @map("start_at") // UTC
+  endAt         DateTime          @map("end_at") // UTC
+  totalPrice    Decimal           @map("total_price") @db.Decimal(12, 0) // VND
+  status        BookingStatus     @default(PENDING)
+  cancelledAt   DateTime?         @map("cancelled_at") // UTC, lúc huỷ (design my-account 3)
+  cancelledBy   CancelActor?      @map("cancelled_by") // ai huỷ; enum, không khoá ngoại [TL-3]
   // staff-schedule BR-07: lúc check-in (UTC) và id nhân viên / quản lý check-in. checkedInById là
   // cột Int thường, KHÔNG @relation → không khoá ngoại / index tới users (ADR-0009, ADR-0011, TL-3):
   // ghi cột khoá ngoại sẽ xin khoá S trên users trong lúc giữ khoá X dòng bookings.
-  checkedInAt   DateTime?     @map("checked_in_at")
-  checkedInById Int?          @map("checked_in_by_id")
+  checkedInAt   DateTime?         @map("checked_in_at")
+  checkedInById Int?              @map("checked_in_by_id")
   // admin-bookings BR-06, Q17: lý do Quản lý huỷ hộ (đã chuẩn hoá, một dòng) và id Quản lý huỷ.
   // Khách tự huỷ: cả hai NULL (TL-8). cancelledById là Int thường, KHÔNG @relation → không khoá
   // ngoại tới users (ADR-0009 bổ sung 2026-11-23), cùng lý do với checkedInById.
-  cancelReason  String?       @map("cancel_reason") @db.VarChar(300)
-  cancelledById Int?          @map("cancelled_by_id")
-  recurring   RecurringBooking? @relation(fields: [recurringId], references: [id])
-  recurringId Int?              @map("recurring_id")
-  tasks       Task[]
-  createdAt   DateTime          @default(now()) @map("created_at")
-  updatedAt   DateTime          @updatedAt @map("updated_at")
+  cancelReason  String?           @map("cancel_reason") @db.VarChar(300)
+  cancelledById Int?              @map("cancelled_by_id")
+  recurring     RecurringBooking? @relation(fields: [recurringId], references: [id])
+  recurringId   Int?              @map("recurring_id")
+  tasks         Task[]
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
 
   // Index RIÊNG cho khoá ngoại court_id (tạo trước index có status, migration 20261119083031): đổi
   // status (huỷ, check-in) không đụng index của khoá ngoại → không kiểm khoá ngoại, không xin khoá
@@ -253,4 +255,101 @@ model StaffVenue {
 
   @@id([userId, venueId])
   @@map("staff_venues")
+}
+
+// ----- Chat với nhân viên (live-chat, design 3, ADR-0017) -----
+
+enum ChatStatus {
+  OPEN
+  CLOSED
+}
+
+// Ai / vì sao cuộc chat kết thúc. INACTIVE: 24 giờ không có tin chữ mới; CUSTOMER_DEACTIVATED: khách bị ngừng
+enum ChatCloseReason {
+  CUSTOMER
+  STAFF
+  INACTIVE
+  CUSTOMER_DEACTIVATED
+}
+
+// Vai trò LÚC GỬI (không đổi khi người đó đổi vai trò sau này)
+enum ChatSenderRole {
+  CUSTOMER
+  STAFF
+  ADMIN
+  SYSTEM
+}
+
+enum ChatMessageKind {
+  TEXT
+  SUMMARY
+  SYSTEM
+}
+
+// Một cuộc chat giữa 1 khách và nhân viên của 1 cụm. BẤT BIẾN (test: chat.schema-db.int.test.ts):
+//   (a) chỉ modules/chat ghi hai bảng chat_conversations / chat_messages;
+//   (b) ghi tin luôn `SELECT ... FOR UPDATE` dòng cuộc TRƯỚC (chèn chat_messages xin khoá S dòng cha,
+//       chèn trước rồi UPDATE cuộc sẽ deadlock khi hai người gửi cùng lúc);
+//   (c) KHÔNG thêm khoá ngoại từ sender_id / closed_by_id / last_message_id (ADR-0009, ADR-0011: ghi
+//       không được xin khoá S trên users, và last_message_id sẽ tạo vòng khoá ngoại);
+//   (d) index có cột đầu là khoá ngoại (customer_id, venue_id) KHÔNG chứa cột đổi khi gửi / đóng cuộc
+//       (status, last_message_at...) – đã có index riêng (venue_id) cho khoá ngoại.
+// open_customer_id = customer_id khi OPEN, NULL khi CLOSED; UNIQUE giữ "mỗi khách 1 cuộc mở" mà không
+// khoá dòng users (MySQL cho nhiều NULL).
+model ChatConversation {
+  id                    Int              @id @default(autoincrement())
+  customer              User             @relation(fields: [customerId], references: [id])
+  customerId            Int              @map("customer_id")
+  venue                 Venue            @relation(fields: [venueId], references: [id])
+  venueId               Int              @map("venue_id")
+  status                ChatStatus       @default(OPEN)
+  openCustomerId        Int?             @unique @map("open_customer_id")
+  openedOffDuty         Boolean          @default(false) @map("opened_off_duty") // tạo ngoài giờ trực
+  // Tin cuối: Int thường, không khoá ngoại. lastMessageAt chỉ đổi khi có tin TEXT (đồng hồ 24 giờ)
+  lastMessageId         Int?             @map("last_message_id")
+  lastMessageAt         DateTime         @map("last_message_at") @db.DateTime(3)
+  lastCustomerMessageId Int?             @map("last_customer_message_id")
+  lastStaffMessageId    Int?             @map("last_staff_message_id")
+  // Mốc đã đọc theo BÊN (khách / phía nhân viên chung một mốc)
+  customerLastReadId    Int              @default(0) @map("customer_last_read_id")
+  staffLastReadId       Int              @default(0) @map("staff_last_read_id")
+  closedAt              DateTime?        @map("closed_at") @db.DateTime(3)
+  closeReason           ChatCloseReason? @map("close_reason")
+  closedById            Int?             @map("closed_by_id") // Int thường, không khoá ngoại (ADR-0009)
+  messages              ChatMessage[]
+  createdAt             DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  // Đếm 5 cuộc / 24 giờ, lịch sử 30 ngày; cũng là index của khoá ngoại customer_id
+  @@index([customerId, createdAt])
+  // Index RIÊNG cho khoá ngoại venue_id (tạo trước index có status): đổi status không đụng index của khoá ngoại
+  @@index([venueId])
+  // Hộp thư theo cụm
+  @@index([venueId, status, lastMessageAt])
+  // Quản lý xem mọi cụm, job tự kết thúc 24 giờ
+  @@index([status, lastMessageAt])
+  // Job xoá 90 ngày
+  @@index([status, closedAt])
+  @@map("chat_conversations")
+}
+
+// sender_id NULL khi là tin SYSTEM; không khoá ngoại. body của SYSTEM chứa mã (CLOSED_BY_CUSTOMER...).
+model ChatMessage {
+  id             Int              @id @default(autoincrement())
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId Int              @map("conversation_id")
+  senderId       Int?             @map("sender_id")
+  senderRole     ChatSenderRole   @map("sender_role")
+  kind           ChatMessageKind  @default(TEXT)
+  body           String           @db.VarChar(1024)
+  clientMsgId    String?          @map("client_msg_id") @db.Char(36)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  // Gửi lại cùng mã không tạo tin trùng
+  @@unique([senderId, clientMsgId])
+  // Phân trang tin và đếm chưa đọc
+  @@index([conversationId, id])
+  // Bắt kịp Last-Event-ID
+  @@index([createdAt])
+  @@map("chat_messages")
 }
