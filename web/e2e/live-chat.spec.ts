@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { ACCOUNTS } from "./env";
+import { closeOpenCustomerChat, ensureOpenCustomerChat } from "./support";
 
 // Chat với nhân viên (live-chat, roadmap bước 17): hai trình duyệt thật (khách và nhân viên) nói chuyện
 // qua luồng SSE đi qua rewrite /api/* của `next start`. Chạy trên cùng bản build như các spec khác, nên
@@ -62,6 +63,8 @@ test.describe.serial("khách ↔ nhân viên", () => {
 
   test.beforeAll(async ({ browser }, testInfo) => {
     const baseURL = testInfo.project.use.baseURL;
+    // Bắt đầu từ trạng thái "khách chưa có cuộc nào đang mở", dù DB còn cuộc của lần chạy trước
+    await closeOpenCustomerChat(baseURL, ACCOUNTS.customer.file);
     customerContext = await browser.newContext({ baseURL, storageState: ACCOUNTS.customer.file });
     staffContext = await browser.newContext({ baseURL, storageState: ACCOUNTS.staff.file });
     customer = await customerContext.newPage();
@@ -349,7 +352,12 @@ test.describe("Hộp thư: quyền và bố cục", () => {
   test.describe("nhân viên (màn hình lớn)", () => {
     test.use({ storageState: ACCOUNTS.staff.file });
 
-    test("TC-267 (≥ 1024px): danh sách và cuộc hiện cạnh nhau (2 cột)", async ({ page }) => {
+    test("TC-267 (≥ 1024px): danh sách và cuộc hiện cạnh nhau (2 cột)", async ({
+      page,
+      baseURL,
+    }) => {
+      // Tự tạo cuộc đang mở (không phụ thuộc seed hay thứ tự test)
+      await ensureOpenCustomerChat(baseURL, ACCOUNTS.customer.file);
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/staff/inbox");
       const list = page.getByRole("complementary", { name: "Danh sách cuộc trò chuyện" });

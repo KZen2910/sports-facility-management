@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { ACCOUNTS } from "./env";
-import { bookingCodeFromSuccess, openVenueFromSearch, pickFirstFreeSlot } from "./support";
+import {
+  bookingCodeFromSuccess,
+  ensureOpenCustomerChat,
+  openVenueFromSearch,
+  pickFirstFreeSlot,
+} from "./support";
 
 // Màn hình 375px (project "mobile"): trang không tràn ngang, đặt sân được bằng cảm ứng, widget chat dùng được.
 const noHorizontalScroll = () => document.documentElement.scrollWidth <= window.innerWidth;
@@ -49,7 +54,9 @@ test.describe("Hộp thư ở 375px", () => {
 
   test("danh sách → bấm một cuộc → chỉ còn nội dung cuộc, 'Về Hộp thư' quay lại danh sách", async ({
     page,
-  }) => {
+  }, testInfo) => {
+    // Tự tạo cuộc đang mở (không phụ thuộc seed hay thứ tự test)
+    await ensureOpenCustomerChat(testInfo.project.use.baseURL, ACCOUNTS.customer.file);
     await page.goto("/staff/inbox");
     await expect(page.getByRole("heading", { level: 1, name: "Hộp thư" })).toBeVisible();
     const list = page.getByRole("complementary", { name: "Danh sách cuộc trò chuyện" });

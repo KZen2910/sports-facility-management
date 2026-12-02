@@ -32,13 +32,15 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 ## Frontend (FE-1..FE-11), ghi chú bàn giao
 
 - **Còn lại trước PR:** thử SSE trên Vercel preview (FE-11, TQ-3): mở cuộc 5 phút (≥ 3 lần xoay), tin ≤ 2 giây, không trùng / mất tin; ghi kết quả vào mục này. Chạy `live-chat.spec.ts` trong CI (workflow E2E của bước 16, cần MySQL 8); bản chạy local đã dùng API dev ở cổng 5000 qua `next start` cổng 5602.
-- **Lệch / diễn giải so với thiết kế:**
-  1. `Last-Event-ID`: `EventSource` mới (mở lại sau khi tab ẩn > 60 giây, hoặc backoff sau lỗi) không gửi được header này, và trình duyệt chỉ nhớ id của sự kiện `message`. Nối lại mà chưa nhận tin nào có id thì máy chủ không gửi bù. Web báo `resync` trong các ca đó và tải lại tin / chi tiết qua REST. **Đã sửa tận gốc 2026-11-30:** API nhận `?lastEventId=` (441163d), web nối tham số này khi mở EventSource mới (0ab9f15); chỉ còn resync khi máy chủ báo `resume="resync"` hoặc chưa có id nào. Đã tìm ra khi chạy E2E thật: tin gửi trong khoảng ngắt 2 giây của lần xoay luồng đầu tiên sẽ mất nếu không làm vậy (có unit test).
+- **Lệch / diễn giải so với thiết kế (8 điểm):**
+  1. `Last-Event-ID`: `EventSource` mới không đặt được header này và trình duyệt chỉ nhớ id của sự kiện `message`. Đã sửa tận gốc: API nhận `?lastEventId=` (441163d) và `ready.lastEventId` (id tin mới nhất trong phạm vi, 11ab5ff). Web nối `?lastEventId=<mốc>` vào MỌI lần mở luồng; có mốc thì tự đóng và mở luồng mới sau 2 giây thay vì để trình duyệt nối lại bằng URL cũ; mốc lấy từ tin `message` cuối hoặc `ready.lastEventId`. Chỉ resync khi máy chủ báo `resume="resync"` hoặc chưa có mốc nào. Tìm ra khi chạy E2E thật (tin gửi trong khoảng ngắt 2 giây của lần xoay đầu bị mất).
   2. Gợi ý cụm từ `/booking/new`: URL đó chỉ có `courtId`, không có slug cụm, nên widget chỉ truyền `venueSlug` khi ở `/venues/[slug]`; ở trang khác máy chủ gợi ý theo đơn gần nhất (BR-04 mục 2).
   3. Nút "Kết thúc trò chuyện" dùng hộp xác nhận (`ConfirmDialog`) ở cả widget và Hộp thư.
   4. `BottomNav` của nhân viên thêm mục "Hộp thư" (4 mục thay vì 3, `grid-cols-4`); Quản lý không có thanh đáy nên chỉ có mục trong menu người dùng.
   5. Nút nổi: huy hiệu dùng token `bg-foreground text-background` (không có token đỏ đủ tương phản trong site).
   6. Khách có tin chưa đọc: mở khung thì vào thẳng chế độ nhân viên (không qua bot).
+  7. Hết phiên: `session-expired` đưa luồng về trạng thái `expired` (không nối lại); đăng nhập lại (`startSession` → `startChatSession`, tăng `sessionEpoch` ở `unread-store`) mở lại luồng và tải lại huy hiệu, không cần tải trang. Đăng xuất ở một tab: tab đó tải lại trang (đóng luồng), máy chủ đóng luồng các tab khác của cùng phiên bằng `session-expired` (T-3), nên không cần BroadcastChannel.
+  8. Lỗi do nơi nhận sự kiện ném ra không còn bị nuốt: `console.error` khi dev, Sentry khi có DSN.
 - **TC chưa tự động hoá ở web:** TC-260 (ngân sách chunk) chỉ có script `npm run size` + số ghi trong docs/lighthouse.md, chưa là test vì phụ thuộc `.next`; TC-272 (đổi mật khẩu ở phiên khác) và TC-275 (đăng xuất khi chat đang mở trên bản build) chưa có E2E; TC-271 có sẵn nhưng chỉ chạy khi `E2E_SLOW=1` (> 200 giây). TC-218 phần "read được gọi" phủ bằng `staff-chat.test.tsx`. TC-252 (AreaGate) phủ bằng E2E (khách vào `/staff/inbox`), chưa có test đơn vị mở rộng `area-gate` (Server Component async).
 
 ## Backend – ghi chú bàn giao
