@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong | FE-1..FE-11 (trừ thử SSE trên Vercel preview); 201 test web mới / sửa (web 210 file / 3044 test pass); E2E `live-chat.spec.ts` + Hộp thư 375px chạy được trên bản build local với API dev (15 pass, 1 bỏ qua), chưa chạy với MySQL E2E riêng: CI chạy; Lighthouse Mobile `/` 92, Bình Minh 91; chunk: tầng 0 +1,0 KB, watcher 2,3 KB, tầng 1 11,3 KB, tầng 1b 13,8 KB (docs/lighthouse.md) |
 | 7 | QA – chạy test | Xong | 2026-12-02: 271 Pass, 0 bug Cao / TB; còn thủ công + thử SSE Vercel preview (xem test-cases.md) |
 | 8 | Review code + bảo mật | Xong | Bảo mật: 0 Nghiêm trọng/Cao; TB-1, TB-2, T-1, T-3..T-6 đã sửa; T-2 (Origin check toàn API) để PR riêng. Code: mục nên sửa 2.1–2.11, 3.1–3.11 đã sửa (3f16dd3, 11ab5ff, 66bf654..8115d80); api 3370 test, web 3062 test |
-| 9 | Nghiệm thu | Chờ chủ dự án | Draft PR #60 chạy CI |
-| 10 | Pull Request | Chưa làm | |
+| 9 | Nghiệm thu | Đạt | 2026-12-02; chủ dự án đồng ý kiểm SSE trên production ngay sau merge (phương án B nếu lỗi) và sửa lỗ hổng cross-spawn / ws bằng PR riêng |
+| 10 | Pull Request | Xong | [#60](https://github.com/KZen2910/sports-facility-management/pull/60) |
 
 ## Đồng bộ công cụ
 
