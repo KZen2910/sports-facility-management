@@ -128,4 +128,8 @@ export const stream = async (req: Request, res: Response): Promise<void> => {
     event: "ready",
     data: { serverTime: new Date().toISOString(), resume, lastEventId: newest },
   });
+  // Đo trên production 2026-12-02: rewrite của Vercel giữ phần mở đầu (retry + tin gửi bù + ready)
+  // tới lần ghi kế tiếp (tin mới hoặc ping 20 giây) – các sự kiện sau đó tới ngay. Ghi thêm một
+  // comment ngay sau ready để phần mở đầu được đẩy đi luôn; client bỏ qua dòng comment.
+  res.write(": open\n\n");
 };

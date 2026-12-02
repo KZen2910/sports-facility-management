@@ -66,3 +66,18 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 17. (Review) Tài khoản demo dùng chung: khoá rate limit và nhóm luồng thêm IP; trần 20 luồng / IP; CUSTOMER ≤ 80% trần tiến trình; hạn mức khách 300 / 15 phút (nhân viên 900); đăng xuất đóng luồng của đúng phiên; job xoá sau 24 giờ cả cuộc của mọi khách seed; nhân viên bị gỡ cụm giữa lúc đọc phạm vi và lúc khoá không gửi được.
 18. (Review) `ready` kèm `lastEventId`; `markRead` chỉ phát `read` khi UPDATE đổi dòng; job dọn dẹp chạy 3 bước độc lập, mỗi cuộc có try / catch; tắt API chỉ chạy một lần và không nhận luồng mới khi đang tắt.
 19. (Review) `chat.service.ts` tách thành `chat.service.ts` (chi tiết, tin, đóng), `chat.send.service.ts` (gửi, đọc, typing), `chat.customer.service.ts` (start, tạo cuộc, lịch sử); `viewerOf` / `loadScoped` ở `chat.core.ts`.
+
+## Kiểm SSE trên production (2026-12-02, sau merge PR #60)
+
+Đo bằng curl / script Python từ máy local tới `https://sports-facility-management-nine.vercel.app` (qua rewrite Vercel) và so với gọi thẳng Railway:
+
+| | Qua Vercel | Thẳng Railway |
+| --- | --- | --- |
+| Header | `text/event-stream`, `no-store, no-transform`, không nén | như nhau |
+| Tin mới tới người nhận | ~0,8 giây sau khi gửi (cùng lúc POST trả về) | ~0,6 giây |
+| Ping 20 giây | đúng nhịp (20,6 s, 40,6 s) | đúng nhịp |
+| Xoay luồng | 100,9 s và 187,2 s (90 ± 10 s), nối lại `?lastEventId=` → `resume: ok` | – |
+| Phần mở đầu (`retry`, tin gửi bù, `ready`) | **bị giữ tới lần ghi kế tiếp** (tin mới hoặc ping, tối đa ~20 s) | tới ngay (0,5 s) |
+
+- Kết luận: phương án A dùng được, **không cần phương án B**. Lỗi duy nhất là phần mở đầu bị giữ → tin gửi bù sau mỗi lần xoay có thể tới trễ tới 20 giây. Sửa: ghi thêm comment `: open` ngay sau `ready` (PR `fix/sse-initial-flush`), đo lại sau deploy.
+- Ghi nhận thêm: lượt seed-cron đầu giờ tăng `token_version` của tài khoản demo → phiên demo đang mở nhận 401 (đúng thiết kế seed, có sẵn từ trước).
