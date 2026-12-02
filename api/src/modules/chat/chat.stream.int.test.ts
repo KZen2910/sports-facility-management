@@ -102,7 +102,7 @@ describe("live-chat SSE kết nối và header", () => {
     );
     expect((ready?.data as { resume: string }).resume).toBe("ok");
     expect(s.events.filter(isMessage)).toHaveLength(0);
-    // Comment ngay sau ready để proxy (Vercel rewrite) đẩy phần mở đầu đi ngay
+    // Comment ghi tách rời sau ready (OPEN_FLUSH_DELAY_MS) để proxy (Vercel rewrite) đẩy phần mở đầu đi ngay
     await expect
       .poll(() => s.raw(), { timeout: 2000 })
       .toMatch(/event: ready\n[^\n]*\n\n: open\n\n/);

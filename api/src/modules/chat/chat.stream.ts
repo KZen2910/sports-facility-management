@@ -16,6 +16,9 @@ import { toMessageDto } from "./chat.view";
 // GET /api/chat/stream – luồng SSE (design live-chat 2.3, ADR-0017). requireAuth + requireRole
 // (CUSTOMER, STAFF, ADMIN) đã chạy ở router: chưa đăng nhập thì 401 JSON và KHÔNG mở luồng.
 
+// Độ trễ ghi comment ": open" sau ready (xem cuối hàm stream): đủ để là một lần ghi tách rời
+export const OPEN_FLUSH_DELAY_MS = 250;
+
 export const STREAM_HEADERS = {
   "Content-Type": "text/event-stream; charset=utf-8",
   // no-transform: Next / proxy không nén và không gom buffer
@@ -128,8 +131,13 @@ export const stream = async (req: Request, res: Response): Promise<void> => {
     event: "ready",
     data: { serverTime: new Date().toISOString(), resume, lastEventId: newest },
   });
-  // Đo trên production 2026-12-02: rewrite của Vercel giữ phần mở đầu (retry + tin gửi bù + ready)
-  // tới lần ghi kế tiếp (tin mới hoặc ping 20 giây) – các sự kiện sau đó tới ngay. Ghi thêm một
-  // comment ngay sau ready để phần mở đầu được đẩy đi luôn; client bỏ qua dòng comment.
-  res.write(": open\n\n");
+  // Đo trên production 2026-12-02: rewrite của Vercel giữ phần mở đầu (tin gửi bù + ready) tới khi
+  // có một lần ghi TÁCH RỜI sau đó (tin mới hoặc ping 20 giây); ghi liền ngay sau ready (cùng nhịp)
+  // không đủ. Vì vậy ghi một comment sau OPEN_FLUSH_DELAY_MS để phần mở đầu được đẩy đi luôn; client
+  // SSE bỏ qua dòng comment.
+  const flush = setTimeout(() => {
+    if (!res.writableEnded && !res.destroyed) res.write(": open\n\n");
+  }, OPEN_FLUSH_DELAY_MS);
+  flush.unref();
+  res.on("close", () => clearTimeout(flush));
 };

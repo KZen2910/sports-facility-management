@@ -80,4 +80,5 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | Phần mở đầu (`retry`, tin gửi bù, `ready`) | **bị giữ tới lần ghi kế tiếp** (tin mới hoặc ping, tối đa ~20 s) | tới ngay (0,5 s) |
 
 - Kết luận: phương án A dùng được, **không cần phương án B**. Lỗi duy nhất là phần mở đầu bị giữ → tin gửi bù sau mỗi lần xoay có thể tới trễ tới 20 giây. Sửa: ghi thêm comment `: open` ngay sau `ready` (PR `fix/sse-initial-flush`), đo lại sau deploy.
+- Đo lại sau PR #61 (comment ghi liền ngay sau `ready`): **chưa hết** – `retry` tới ngay nhưng `ready` + `: open` vẫn bị giữ tới ping 20 giây; một sự kiện ghi tách rời sau đó (vd `typing` ở giây thứ 5) thì kéo cả phần đang giữ đi ngay. Kết luận: Vercel chỉ nhả phần đang giữ khi có một lần ghi **tách rời theo thời gian**. Sửa tiếp: ghi `: open` sau 250 ms (PR `fix/sse-open-flush-delay`).
 - Ghi nhận thêm: lượt seed-cron đầu giờ tăng `token_version` của tài khoản demo → phiên demo đang mở nhận 401 (đúng thiết kế seed, có sẵn từ trước).
