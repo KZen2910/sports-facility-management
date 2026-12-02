@@ -3,13 +3,13 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ChevronUp } from "lucide-react";
 import { SectionError } from "@/components/feedback/section-error";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useStreamStatus } from "@/lib/realtime/event-stream";
 import { cn } from "@/lib/utils";
 import { RECONNECTING_TEXT } from "../labels";
 import type { Conversation, ChatSide } from "../types";
 import { useThread } from "../use-thread";
 import { useTypingIndicator, useTypingSender } from "../use-typing";
+import { ChatSkeleton } from "./chat-skeleton";
 import { Composer } from "./composer";
 import { MessageBubble, PendingBubble } from "./message-bubble";
 
@@ -93,15 +93,11 @@ export function ThreadView({
 
   if (thread.status === "loading") {
     return (
-      <div
-        role="status"
-        aria-label="Đang tải tin nhắn"
-        className={cn("flex flex-1 flex-col gap-3 p-3", className)}
-      >
-        <Skeleton className="h-10 w-2/3" />
-        <Skeleton className="ml-auto h-10 w-1/2" />
-        <Skeleton className="h-14 w-3/4" />
-      </div>
+      <ChatSkeleton
+        label="Đang tải tin nhắn"
+        variant="bubbles"
+        className={cn("flex-1", className)}
+      />
     );
   }
   if (thread.status === "error") {

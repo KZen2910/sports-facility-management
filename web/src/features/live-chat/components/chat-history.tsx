@@ -3,12 +3,12 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
-import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/format";
 import { chatKeys, fetchHistory } from "../api";
 import { chatErrorMessage } from "../errors";
 import { closeReasonText, systemText } from "../labels";
 import type { HistoryItem } from "../types";
+import { ChatSkeleton } from "./chat-skeleton";
 
 // "Cuộc trò chuyện trước" (AC-04.3, BR-15): cuộc đã kết thúc trong 30 ngày, chỉ đọc. Đủ 4 trạng thái.
 
@@ -29,13 +29,7 @@ export function ChatHistory({ onOpen }: { onOpen: (id: number) => void }) {
   });
 
   if (query.isPending) {
-    return (
-      <div role="status" aria-label="Đang tải" className="flex flex-col gap-2 p-3">
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="h-14 w-full" />
-      </div>
-    );
+    return <ChatSkeleton label="Đang tải" variant="rows" />;
   }
   if (query.isError) {
     return (

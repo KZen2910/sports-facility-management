@@ -55,7 +55,9 @@ export function ChatWidget() {
       (module) => {
         if (!cancelled) stop = module.startUnreadWatcher();
       },
-      () => {},
+      () => {
+        // Không tải được watcher (mạng): chỉ mất huy hiệu tin chưa đọc, khung chat vẫn dùng được
+      },
     );
     return () => {
       cancelled = true;

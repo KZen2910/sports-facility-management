@@ -7,10 +7,10 @@ import { ArrowLeft, CalendarDays, Phone } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { SectionError } from "@/components/feedback/section-error";
-import { Skeleton } from "@/components/ui/skeleton";
 import { displayPhone, phoneHref } from "@/lib/format";
 import { chatKeys, closeConversation, useStaffDetail } from "../api";
 import { chatErrorMessage, errorCodeOf } from "../errors";
+import { ChatSkeleton } from "./chat-skeleton";
 import { ThreadView } from "./thread-view";
 
 // Một cuộc trò chuyện ở Hộp thư (design live-chat 4.2, AC-05.2..05.6): thẻ khách (họ tên, SĐT bấm gọi,
@@ -65,17 +65,7 @@ function Loaded({ id }: { id: number }) {
   });
 
   if (detail.isPending) {
-    return (
-      <div
-        role="status"
-        aria-label="Đang tải cuộc trò chuyện"
-        className="flex flex-1 flex-col gap-3 p-4"
-      >
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="h-10 w-2/3" />
-        <Skeleton className="ml-auto h-10 w-1/2" />
-      </div>
-    );
+    return <ChatSkeleton label="Đang tải cuộc trò chuyện" variant="card" className="flex-1 p-4" />;
   }
   if (detail.isError) {
     if (errorCodeOf(detail.error) === "CHAT_NOT_FOUND") {

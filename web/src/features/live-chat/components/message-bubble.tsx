@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { formatDate, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -30,7 +31,13 @@ type Props = {
   now?: Date;
 };
 
-export function MessageBubble({ message, side, venueName, seen = false, now }: Props) {
+export const MessageBubble = memo(function MessageBubble({
+  message,
+  side,
+  venueName,
+  seen = false,
+  now,
+}: Props) {
   if (message.kind === "SYSTEM") {
     return (
       <li data-kind="system" className="px-4 py-1 text-center text-xs text-muted-foreground">
@@ -97,7 +104,7 @@ export function MessageBubble({ message, side, venueName, seen = false, now }: P
       </p>
     </li>
   );
-}
+});
 
 type PendingProps = { pending: PendingMessage; onRetry: (clientMsgId: string) => void };
 

@@ -19,7 +19,9 @@ export function useTypingSender(side: ChatSide, conversationId: number, enabled:
     const now = Date.now();
     if (now - last.current < TYPING_SEND_INTERVAL_MS) return;
     last.current = now;
-    sendTyping(side, conversationId).catch(() => {});
+    sendTyping(side, conversationId).catch(() => {
+      // "Đang gõ" chỉ là tín hiệu tạm, không ghi DB: mất một lần không ảnh hưởng gì, không báo lỗi
+    });
   }, [side, conversationId, enabled]);
 }
 

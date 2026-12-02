@@ -56,7 +56,11 @@ export function StaffRealtimeProvider({ children }: { children: ReactNode }) {
       timer = setTimeout(() => {
         timer = null;
         void queryClient.invalidateQueries({ queryKey: chatKeys.inboxUnread() });
-        void queryClient.invalidateQueries({ queryKey: chatKeys.inboxAll() });
+        // Chỉ tải lại danh sách ĐANG HIỂN THỊ (trang / bộ lọc đang xem); các trang khác chỉ đánh dấu cũ
+        void queryClient.invalidateQueries({
+          queryKey: chatKeys.inboxAll(),
+          refetchType: "active",
+        });
       }, REFRESH_DEBOUNCE_MS);
     };
     const unsubscribe = eventStream.subscribe((event) => {

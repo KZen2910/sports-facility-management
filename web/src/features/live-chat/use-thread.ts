@@ -132,7 +132,9 @@ export function useThread({ side, conversation, active }: Options) {
           setReadUpTo((current) => Math.max(current, lastOtherId));
           if (side === "customer") setCustomerUnread(0);
         })
-        .catch(() => {});
+        .catch(() => {
+          // Đánh dấu đã đọc là phụ: lỗi thì lần render sau (tin mới / mở lại khung) tự thử lại, không báo người dùng
+        });
     }, READ_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [shouldRead, side, id, lastOtherId]);

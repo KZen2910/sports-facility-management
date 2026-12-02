@@ -7,7 +7,6 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { eventStream } from "@/lib/realtime/event-stream";
 import { chatKeys, closeConversation, fetchStart, useCustomerDetail } from "../api";
 import { chatErrorMessage, errorCodeOf, isSessionError } from "../errors";
@@ -15,6 +14,7 @@ import { DEMO_NOTICE_TEXT, dutyLine } from "../labels";
 import type { ChatMessage, Conversation } from "../types";
 import { setChatViewing, setCustomerUnread, setOpenConversationId } from "../unread-store";
 import { ChatHistory } from "./chat-history";
+import { ChatSkeleton } from "./chat-skeleton";
 import { StartStep } from "./start-step";
 import { ThreadView } from "./thread-view";
 
@@ -140,6 +140,7 @@ export default function StaffChat({ venueSlug, summary, onBack, onClose, loginHr
           className="flex items-center justify-between gap-2 bg-muted px-3 py-2 text-sm"
         >
           Phiên đăng nhập đã hết, vui lòng đăng nhập lại
+          {/* Cố ý dùng <a href> (tải lại hẳn trang) thay vì next/link: bỏ sạch trạng thái của phiên đã hết, mở lại luồng SSE */}
           <a href={loginHref} className="focus-ring shrink-0 font-medium text-primary underline">
             Đăng nhập
           </a>
@@ -153,11 +154,7 @@ export default function StaffChat({ venueSlug, summary, onBack, onClose, loginHr
       ) : view.name === "past" ? (
         <PastConversation id={view.id} />
       ) : start.isPending ? (
-        <div role="status" aria-label="Đang tải" className="flex flex-col gap-3 p-3">
-          <Skeleton className="h-6 w-2/3" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
+        <ChatSkeleton label="Đang tải" variant="form" />
       ) : start.isError ? (
         <div className="p-3">
           <SectionError
@@ -187,12 +184,7 @@ export default function StaffChat({ venueSlug, summary, onBack, onClose, loginHr
 function PastConversation({ id }: { id: number }) {
   const detail = useCustomerDetail(id);
   if (detail.isPending) {
-    return (
-      <div role="status" aria-label="Đang tải" className="flex flex-col gap-3 p-3">
-        <Skeleton className="h-10 w-2/3" />
-        <Skeleton className="h-10 w-1/2" />
-      </div>
-    );
+    return <ChatSkeleton label="Đang tải" variant="bubbles" />;
   }
   if (detail.isError) {
     return errorPane(detail.error, () => void detail.refetch());
@@ -248,13 +240,7 @@ function ConversationPane({ id, onNew }: { id: number; onNew: () => void }) {
   });
 
   if (detail.isPending) {
-    return (
-      <div role="status" aria-label="Đang tải" className="flex flex-col gap-3 p-3">
-        <Skeleton className="h-6 w-2/3" />
-        <Skeleton className="h-10 w-1/2" />
-        <Skeleton className="h-10 w-3/4" />
-      </div>
-    );
+    return <ChatSkeleton label="Đang tải" variant="form" />;
   }
   if (detail.isError) {
     return errorPane(

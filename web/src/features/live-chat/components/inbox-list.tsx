@@ -6,7 +6,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useStaffVenues } from "@/features/staff-schedule/api";
 import { cn } from "@/lib/utils";
 import { chatKeys, fetchInbox } from "../api";
@@ -14,6 +13,7 @@ import { chatErrorMessage } from "../errors";
 import { systemText } from "../labels";
 import type { InboxItem } from "../types";
 import { badgeText } from "../unread-store";
+import { ChatSkeleton } from "./chat-skeleton";
 import { messageTime } from "./message-bubble";
 
 // Danh sách cuộc trò chuyện của Hộp thư (design live-chat 4.2, AC-05.1, AC-06.2): sắp theo tin mới nhất,
@@ -142,11 +142,7 @@ export function InboxList({ selectedId }: { selectedId: number | null }) {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {query.isPending ? (
-          <div role="status" aria-label="Đang tải danh sách" className="flex flex-col gap-2 p-3">
-            {[0, 1, 2, 3].map((n) => (
-              <Skeleton key={n} className="h-16 w-full" />
-            ))}
-          </div>
+          <ChatSkeleton label="Đang tải danh sách" variant="rows" />
         ) : query.isError ? (
           <div className="p-3">
             <SectionError
