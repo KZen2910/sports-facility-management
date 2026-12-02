@@ -189,4 +189,29 @@ describe("live-chat demo viewer (TQ-1)", () => {
     expect(texts).not.toContain("KT nhắn");
     expect(texts).not.toContain("Tin của khách thật");
   });
+
+  it("live-chat bảo mật: viewer demo nối ?lastEventId= không nhận tin khách thật dù mốc nằm trước tin đó", async () => {
+    const real = await prisma.chatMessage.findFirstOrThrow({
+      where: { conversationId: convKt },
+      orderBy: { id: "asc" },
+    });
+    const seedFirst = await prisma.chatMessage.findFirstOrThrow({
+      where: { conversationId: convK2 },
+      orderBy: { id: "asc" },
+    });
+    for (const [cookie, mark] of [
+      [nv, real.id - 1],
+      [ql, real.id - 1],
+      [nv, seedFirst.id],
+    ] as const) {
+      const s = await openStream(url, cookie, {}, `?lastEventId=${mark}`);
+      open.push(s);
+      await s.waitFor((e) => e.event === "ready");
+      const texts = s.events
+        .filter((e) => e.event === "message")
+        .map((e) => (e.data as { text: string }).text);
+      expect(texts).not.toContain("Tin của khách thật");
+      expect(texts).not.toContain("KT nhắn");
+    }
+  });
 });

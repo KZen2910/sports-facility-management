@@ -187,7 +187,7 @@ test.describe.serial("khách ↔ nhân viên", () => {
 
     await expect(panel.getByRole("region", { name: "Cụm sân" })).toBeVisible();
     const venue = panel.getByRole("region", { name: "Cụm sân" });
-    if (!(await venue.getByText(VENUE_NAME).isVisible())) {
+    if (!(await venue.getByText(VENUE_NAME, { exact: true }).isVisible())) {
       await venue.getByRole("button", { name: "Đổi cụm" }).click();
       await venue.getByRole("radio", { name: new RegExp(VENUE_NAME) }).click();
     }

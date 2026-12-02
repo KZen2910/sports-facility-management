@@ -16,7 +16,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong | 292 TC; 12 câu QA trả lời 2026-11-30 (theo QA) |
 | 5 | Backend | Xong | BE-1..13; 152 test mới; api 195 file / 3348 test pass; 16 điểm diễn giải ghi trong báo cáo (DTO, resync, clientMsgId UUID v4, page clamp…) |
 | 6 | Frontend | Xong | FE-1..FE-11 (trừ thử SSE trên Vercel preview); 201 test web mới / sửa (web 210 file / 3044 test pass); E2E `live-chat.spec.ts` + Hộp thư 375px chạy được trên bản build local với API dev (15 pass, 1 bỏ qua), chưa chạy với MySQL E2E riêng: CI chạy; Lighthouse Mobile `/` 92, Bình Minh 91; chunk: tầng 0 +1,0 KB, watcher 2,3 KB, tầng 1 11,3 KB, tầng 1b 13,8 KB (docs/lighthouse.md) |
-| 7 | QA – chạy test | Đang làm | |
+| 7 | QA – chạy test | Xong | 2026-12-02: 271 Pass, 0 bug Cao / TB; còn thủ công + thử SSE Vercel preview (xem test-cases.md) |
 | 8 | Review code + bảo mật | Chưa làm | |
 | 9 | Nghiệm thu | Chưa làm | |
 | 10 | Pull Request | Chưa làm | |
