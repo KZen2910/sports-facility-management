@@ -13,6 +13,8 @@ import type {
   StartQuery,
 } from "./chat.schema";
 import type { ChatActor } from "./chat.scope";
+import * as customer from "./chat.customer.service";
+import * as writes from "./chat.send.service";
 import * as service from "./chat.service";
 
 // Controller chỉ đọc request và trả response; quyền / phạm vi kiểm trong service (ADR-0011).
@@ -27,18 +29,18 @@ const idOf = (req: Request) => (req.validated?.params as ChatIdParam).id;
 
 export const start = async (req: Request, res: Response) => {
   const { venueSlug } = req.validated?.query as StartQuery;
-  sendJson(res, await service.getStart(actorOf(req), venueSlug), NO_STORE);
+  sendJson(res, await customer.getStart(actorOf(req), venueSlug), NO_STORE);
 };
 
 export const create = async (req: Request, res: Response) => {
-  const data = await service.createConversation(actorOf(req), req.body as CreateConversationInput);
+  const data = await customer.createConversation(actorOf(req), req.body as CreateConversationInput);
   res.status(201);
   sendJson(res, { data }, NO_STORE);
 };
 
 export const history = async (req: Request, res: Response) => {
   const { cursor } = req.validated?.query as CustomerHistoryQuery;
-  sendJson(res, await service.listHistory(actorOf(req), cursor), NO_STORE);
+  sendJson(res, await customer.listHistory(actorOf(req), cursor), NO_STORE);
 };
 
 export const detail = async (req: Request, res: Response) => {
@@ -52,7 +54,7 @@ export const messages = async (req: Request, res: Response) => {
 
 // 201 tin mới; 200 khi gửi lại cùng clientMsgId (trả tin đã lưu)
 export const send = async (req: Request, res: Response) => {
-  const { data, created } = await service.sendMessage(
+  const { data, created } = await writes.sendMessage(
     actorOf(req),
     idOf(req),
     req.body as SendMessageInput,
@@ -62,12 +64,12 @@ export const send = async (req: Request, res: Response) => {
 };
 
 export const read = async (req: Request, res: Response) => {
-  await service.markRead(actorOf(req), idOf(req), (req.body as ReadInput).upToId);
+  await writes.markRead(actorOf(req), idOf(req), (req.body as ReadInput).upToId);
   res.status(204).end();
 };
 
 export const typing = async (req: Request, res: Response) => {
-  await service.sendTyping(actorOf(req), idOf(req));
+  await writes.sendTyping(actorOf(req), idOf(req));
   res.status(204).end();
 };
 
@@ -76,7 +78,7 @@ export const close = async (req: Request, res: Response) => {
 };
 
 export const unread = async (req: Request, res: Response) => {
-  sendJson(res, await service.getCustomerUnread(actorOf(req)), NO_STORE);
+  sendJson(res, await customer.getCustomerUnread(actorOf(req)), NO_STORE);
 };
 
 export const inboxList = async (req: Request, res: Response) => {

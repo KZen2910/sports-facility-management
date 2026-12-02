@@ -4,7 +4,7 @@ import { prisma } from "../../lib/prisma";
 import { CHAT_INBOX_PAGE_SIZE } from "./chat.config";
 import type { InboxQuery } from "./chat.schema";
 import { type ChatActor, conversationScopeWhere } from "./chat.scope";
-import { viewerOf } from "./chat.service";
+import { viewerOf } from "./chat.core";
 import { toLastMessage } from "./chat.view";
 
 // Hộp thư của nhân viên / Quản lý (design live-chat 2.2). Phạm vi: staff_venues (ADR-0011), Quản lý

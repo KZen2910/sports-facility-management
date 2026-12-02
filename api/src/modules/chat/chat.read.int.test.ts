@@ -14,7 +14,7 @@ import {
 import { createCustomer } from "../../../test/bookingFixtures";
 import { ensureTestDatabase } from "../../../test/db";
 import { cleanupVenueData } from "../../../test/venueFixtures";
-import { resetTypingThrottle } from "./chat.service";
+import { resetTypingThrottle } from "./chat.send.service";
 
 // live-chat: đã đọc, chưa đọc, typing, phân trang tin, lịch sử (TC-092..114, 129..131)
 let w: ChatWorld;

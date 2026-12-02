@@ -14,7 +14,7 @@ import { createCustomer } from "../../../test/bookingFixtures";
 import { ensureTestDatabase } from "../../../test/db";
 import { type StreamHandle, openStream, startServer, stopServer } from "../../../test/sse";
 import { cleanupVenueData } from "../../../test/venueFixtures";
-import { resetTypingThrottle } from "./chat.service";
+import { resetTypingThrottle } from "./chat.send.service";
 
 // live-chat: luồng SSE (TC-002, 003, 011, 013, 054, 101, 107..110, 125, 137, 146..175)
 let w: ChatWorld;

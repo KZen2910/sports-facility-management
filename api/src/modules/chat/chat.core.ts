@@ -1,16 +1,53 @@
 import { Prisma } from "../../generated/prisma/client";
-import type { ChatMessage } from "../../generated/prisma/client";
+import type { ChatConversation, ChatMessage } from "../../generated/prisma/client";
+import { Role } from "../../generated/prisma/enums";
 import type { ChatCloseReason, ChatStatus } from "../../generated/prisma/enums";
+import { NOT_DEMO, type DemoViewer } from "../../lib/demoViewer";
+import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { rawUtcDate } from "../../lib/rawSql";
 import { withDeadlockRetry } from "../../lib/transaction";
 import { CHAT_INACTIVE_HOURS, HOUR_MS } from "./chat.config";
+import { chatNotFound } from "./chat.errors";
 import { type ConvRef, publishChat } from "./chat.events";
+import { type ChatActor, conversationScopeWhere } from "./chat.scope";
 import { toMessageDto } from "./chat.view";
 
 // Phần dùng chung của service và job dọn dẹp: khoá dòng cuộc, đóng cuộc, phát sự kiện sau commit.
 
 type Tx = Prisma.TransactionClient;
+
+export const venueSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  openTime: true,
+  closeTime: true,
+  isActive: true,
+} as const;
+
+export type VenueRow = Prisma.VenueGetPayload<{ select: typeof venueSelect }>;
+export type ConversationWithVenue = ChatConversation & { venue: VenueRow };
+
+export const isCustomer = (actor: ChatActor): boolean => actor.role === Role.CUSTOMER;
+
+export const viewerOf = (actor: ChatActor): Promise<DemoViewer> =>
+  isCustomer(actor) ? Promise.resolve(NOT_DEMO) : loadDemoViewer(actor.userId);
+
+// Cuộc trong phạm vi của người gọi; không có → 404 (cùng body với "không tồn tại")
+export const loadScoped = async (
+  actor: ChatActor,
+  id: number,
+  viewer?: DemoViewer,
+): Promise<{ conv: ConversationWithVenue; viewer: DemoViewer }> => {
+  const v = viewer ?? (await viewerOf(actor));
+  const conv = await prisma.chatConversation.findFirst({
+    where: { id, ...conversationScopeWhere(actor, v) },
+    include: { venue: { select: venueSelect } },
+  });
+  if (!conv) throw chatNotFound();
+  return { conv, viewer: v };
+};
 
 export type LockedConversation = ConvRef & { status: ChatStatus; lastMessageAt: Date };
 
@@ -56,9 +93,11 @@ export type CloseSpec = {
   // Mã ghi vào tin SYSTEM: CLOSED_BY_CUSTOMER, CLOSED_BY_STAFF, CLOSED_INACTIVE, CUSTOMER_DEACTIVATED
   systemCode: string;
   closedById: number | null;
-  now: Date;
+  // Mốc thời gian: test truyền vào; thật thì để trống để đọc đồng hồ SAU khi đã khoá dòng cuộc
+  // (created_at / closed_at tăng theo thứ tự khoá, cùng thứ tự id – review code 2.2)
+  now?: Date;
   // Điều kiện kiểm LẠI sau khi đã khoá dòng (job: còn quá 24 giờ không, khách còn bị ngừng không)
-  guard?: (locked: LockedConversation) => boolean;
+  guard?: (locked: LockedConversation, at: Date) => boolean;
 };
 
 export type CloseResult =
@@ -75,7 +114,8 @@ export const closeInTx = async (
   spec: CloseSpec,
 ): Promise<CloseResult> => {
   if (locked.status !== "OPEN") return { kind: "not-open" };
-  if (spec.guard && !spec.guard(locked)) return { kind: "skipped" };
+  const at = spec.now ?? new Date();
+  if (spec.guard && !spec.guard(locked, at)) return { kind: "skipped" };
   const message = await tx.chatMessage.create({
     data: {
       conversationId: locked.id,
@@ -83,7 +123,7 @@ export const closeInTx = async (
       senderRole: "SYSTEM",
       kind: "SYSTEM",
       body: spec.systemCode,
-      createdAt: spec.now,
+      createdAt: at,
     },
   });
   const { count } = await tx.chatConversation.updateMany({
@@ -91,7 +131,7 @@ export const closeInTx = async (
     data: {
       status: "CLOSED",
       openCustomerId: null,
-      closedAt: spec.now,
+      closedAt: at,
       closeReason: spec.reason,
       closedById: spec.closedById,
       lastMessageId: message.id,
@@ -136,11 +176,11 @@ export const closeAndPublish = async (id: number, spec: CloseSpec): Promise<Clos
 };
 
 // 24 giờ không có tin chữ mới (BR-06): đóng lười khi có người chạm vào cuộc, không chờ job
-export const closeInactive = (id: number, now: Date): Promise<CloseResult> =>
+export const closeInactive = (id: number, now?: Date): Promise<CloseResult> =>
   closeAndPublish(id, {
     reason: "INACTIVE",
     systemCode: "CLOSED_INACTIVE",
     closedById: null,
     now,
-    guard: (locked) => isStale(locked.lastMessageAt, now),
+    guard: (locked, at) => isStale(locked.lastMessageAt, at),
   });
