@@ -10,6 +10,7 @@ describe("menuItemsFor (TC-217)", () => {
     expect(labels("CUSTOMER")).toEqual(["Đơn của tôi", "Hồ sơ"]);
     expect(labels("STAFF")).toEqual([
       "Lịch sân hôm nay",
+      "Hộp thư",
       "Quét mã check-in",
       "Việc của tôi",
       "Hồ sơ",
@@ -17,6 +18,7 @@ describe("menuItemsFor (TC-217)", () => {
     expect(labels("ADMIN")).toEqual([
       "Tổng quan",
       "Lịch sân hôm nay",
+      "Hộp thư",
       "Quét mã check-in",
       "Việc của tôi",
       "Hồ sơ",

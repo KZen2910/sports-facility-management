@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMe } from "@/features/auth/hooks";
+import { badgeText, useStaffUnread } from "@/features/live-chat/unread-store";
 import { cn } from "@/lib/utils";
 import {
   BOTTOM_NAV_SLOTS,
@@ -24,6 +25,7 @@ export function BottomNav() {
   const pathname = usePathname();
   const me = useMe();
   const role = me.data?.role ?? null;
+  const inboxUnread = useStaffUnread();
 
   if (!isBottomNavVisible(pathname, role)) return null;
 
@@ -50,7 +52,7 @@ export function BottomNav() {
             ))}
           </ul>
         ) : (
-          <ul className="grid h-14 grid-cols-3">
+          <ul className={cn("grid h-14", items.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
             {items.map((item) => {
               const isActive = item.href === active;
               const Icon = item.icon;
@@ -66,7 +68,15 @@ export function BottomNav() {
                         : "font-medium text-muted-foreground active:bg-muted",
                     )}
                   >
-                    <Icon className="size-5" aria-hidden="true" />
+                    <span className="relative">
+                      <Icon className="size-5" aria-hidden="true" />
+                      {item.href === "/staff/inbox" && inboxUnread > 0 ? (
+                        <span className="absolute -top-1.5 left-3 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.65rem] font-bold text-primary-foreground">
+                          <span aria-hidden="true">{badgeText(inboxUnread)}</span>
+                          <span className="sr-only">{inboxUnread} cuộc chưa đọc</span>
+                        </span>
+                      ) : null}
+                    </span>
                     <span className="max-w-full truncate">{item.label}</span>
                   </Link>
                 </li>

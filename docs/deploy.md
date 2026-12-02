@@ -93,6 +93,8 @@ Cả hai: **Source** Root Directory `/api`, Branch `main`; **Build** để mặc
 4. **Settings → Networking → Public Networking → Generate Domain**. Railway hỏi cổng: chọn cổng mà API đang nghe (Railway tự cấp biến `PORT`, API đọc biến này; **không** tự khai báo `PORT`). Kết quả ví dụ `https://sfm-api-production.up.railway.app` → đây là `API_URL` cho Vercel.
 5. Mở `https://<api>.up.railway.app/api/health` → `{"status":"ok"}`.
 
+**Chỉ chạy 1 replica API (live-chat, ADR-0017):** luồng SSE `GET /api/chat/stream`, hub phát sự kiện, ngưỡng "đang gõ" và mọi bộ đếm rate limit nằm trong bộ nhớ của MỘT tiến trình. Bật thêm replica thì tin nhắn chỉ tới người nối cùng replica. Giữ `numReplicas = 1` (mặc định Railway) cho tới khi chuyển hub sang Redis pub/sub (viết ADR mới). Job tự kết thúc cuộc chat 24 giờ / xoá 90 ngày chạy ngay trong API mỗi 10 phút (`chat.maintenance.ts`), không cần Cron riêng. Khi deploy lại, API gửi sự kiện `rotate` cho mọi luồng SSE trước khi tắt (SIGTERM) để trình duyệt tự nối lại.
+
 ### 4.3 Biến môi trường API (service `api`)
 
 | Biến | Ví dụ giá trị | Bắt buộc | Ghi chú |
@@ -306,7 +308,7 @@ Ghi kết quả vào bảng "Nhật ký deploy" cuối file.
 ## 12. Rủi ro còn lại (đã biết, chấp nhận cho bản demo)
 
 - **API gọi thẳng được ở `<api>.up.railway.app`** (checklist 2.12 mục đầu, chưa làm): Vercel phải gọi được API qua Internet nên tên miền Railway là công khai. Hiện API không từ chối request thiếu `x-internal-key`. Giảm thiểu: giới hạn theo IP dùng `req.ip` thật (`TRUST_PROXY=1`), `x-client-ip` giả bị bỏ qua khi thiếu khoá, cookie phiên chỉ thuộc tên miền Vercel nên trình duyệt không tự gửi sang Railway. Muốn chặn hẳn: thêm middleware từ chối request `/api/*` (trừ `/api/health`) không có khoá đúng – là thay đổi code, làm ở bản sau.
-- **Bộ đếm giới hạn đăng nhập nằm trong bộ nhớ**: mỗi lần API khởi động lại (deploy, crash) là reset. Chỉ chạy 1 bản sao API (mặc định Railway).
+- **Bộ đếm giới hạn đăng nhập nằm trong bộ nhớ**: mỗi lần API khởi động lại (deploy, crash) là reset. Chỉ chạy 1 bản sao API (mặc định Railway; bắt buộc với live-chat, xem mục 4.2).
 - **Tài khoản Quản lý demo dùng chung**: ai cũng thao tác được trong phạm vi tài khoản demo; dữ liệu về chuẩn sau tối đa 1 giờ nhờ cron.
 - **ADR-0008**: ghi ngày deploy đầu tiên vào bảng dưới; 7 ngày sau gỡ nhánh "thiếu `tv` = 0" trong `requireAuth` (database mới hoàn toàn thì không còn token cũ, gỡ được ngay).
 

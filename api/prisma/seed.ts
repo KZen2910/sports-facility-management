@@ -29,6 +29,7 @@ import {
   planStart,
   todaySlotProblem,
 } from "./seedBookings";
+import { seedChat } from "./seedChat";
 import { seedPolicy } from "./seedPolicy";
 import { seedVenueImagesFor } from "./seedVenueImages";
 import { taskSeedRows } from "./seedTasks";
@@ -748,6 +749,28 @@ async function main() {
   await prisma.task.deleteMany({ where: { createdById: { in: accounts.map((a) => a.id) } } });
   await prisma.taskBoard.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
 
+  // 1c. Chat với nhân viên (live-chat 2.7, BR-19): xoá mọi cuộc chat của tài khoản seed rồi tạo 1 cuộc
+  // mở (khach2@ ↔ Ánh Dương) + 1 cuộc đã kết thúc hôm qua (customer@). Cuộc của người dùng thật giữ.
+  // Cuộc chat không liên quan tới đơn nên làm ngay đây, trước phần làm mới đơn mẫu.
+  const anhDuong = await prisma.venue.findUnique({
+    where: { slug: "san-the-thao-anh-duong" },
+    select: { id: true },
+  });
+  if (anhDuong) {
+    await seedChat(prisma, {
+      seedUserIds: accounts.map((a) => a.id),
+      khach2Id: khach2.id,
+      customerId: customer.id,
+      staffId: staff.id,
+      venueId: anhDuong.id,
+    });
+  } else {
+    // Lần seed đầu: cụm chưa có; xoá chat cũ rồi tạo sau khi có cụm (bước 3c)
+    await prisma.chatConversation.deleteMany({
+      where: { customerId: { in: accounts.map((a) => a.id) } },
+    });
+  }
+
   // 2. Môn thể thao
   const sportNames = ["Bóng đá mini", "Pickleball", "Cầu lông"] as const;
   const sports = Object.fromEntries(
@@ -1030,6 +1053,21 @@ async function main() {
     }),
   });
 
+  // 5b. Chat mẫu cho lần seed đầu (cụm Ánh Dương vừa được tạo ở bước 3)
+  if (!anhDuong) {
+    const created = await prisma.venue.findUniqueOrThrow({
+      where: { slug: "san-the-thao-anh-duong" },
+      select: { id: true },
+    });
+    await seedChat(prisma, {
+      seedUserIds: accounts.map((a) => a.id),
+      khach2Id: khach2.id,
+      customerId: customer.id,
+      staffId: staff.id,
+      venueId: created.id,
+    });
+  }
+
   console.log("Đã seed dữ liệu mẫu.");
   console.log(
     policy.printPassword
@@ -1047,6 +1085,9 @@ async function main() {
     "  khach2@demo.local   – Khách hàng (đơn mẫu cho lưới giờ trống, lịch nhân viên hôm nay; chuỗi 4 tuần còn buổi tương lai để thử huỷ chuỗi)",
   );
   console.log("  staff2@demo.local   – Nhân viên (chỉ Nhà thi đấu Bình Minh; thử gán / gỡ cụm)");
+  console.log(
+    "  Hộp thư /staff/inbox: 1 cuộc chat đang mở của khach2@ (Ánh Dương) + 1 cuộc đã kết thúc của customer@",
+  );
   console.log(
     "  khach-ngung@demo.local – Khách hàng ĐANG NGỪNG hoạt động (đăng nhập báo tài khoản bị ngừng)",
   );

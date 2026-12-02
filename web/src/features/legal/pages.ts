@@ -39,7 +39,7 @@ export const LEGAL_PAGE_LIST: readonly LegalPage[] = [
 ];
 
 /** Ngày cập nhật nội dung gần nhất ("yyyy-MM-dd", ngày Việt Nam); đổi khi sửa nội dung trang. */
-export const LEGAL_UPDATED_AT = "2026-11-26";
+export const LEGAL_UPDATED_AT = "2026-11-30";
 
 /** Metadata của một trang pháp lý: title, description, canonical, Open Graph (có ảnh chung). */
 export function legalMetadata(page: LegalPage): Metadata {

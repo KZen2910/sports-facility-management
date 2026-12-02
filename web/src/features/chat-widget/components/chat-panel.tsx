@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
+import { authLink } from "@/features/auth/components/auth-link";
 import { useMe } from "@/features/auth/hooks";
+import { getChatState } from "@/features/live-chat/unread-store";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useResolvedTheme } from "@/components/theme/use-theme";
 import { cn } from "@/lib/utils";
 import { describeBot } from "../answers/scripted-source";
 import { MORE_PROMPT } from "../answers/script";
 import type { Audience } from "../answers/types";
+import type { ChatMessage } from "../conversation";
 import { DESKTOP_QUERY, MASCOT_NAME } from "../config";
 import { historyOwner } from "../history";
 import { useMascot } from "../mascot/use-mascot";
@@ -19,9 +24,10 @@ import { ChatHeader } from "./chat-header";
 import { ChatInput } from "./chat-input";
 import { LiveAnnouncer } from "./live-announcer";
 import { MessageList } from "./message-list";
-import { PANEL_BASE_CLASS, PANEL_ID, panelBottomClass } from "./panel-layout";
+import { ICON_BUTTON_CLASS, PANEL_BASE_CLASS, PANEL_ID, panelBottomClass } from "./panel-layout";
 import { PanelShell } from "./panel-shell";
 import { QuickReplies } from "./quick-replies";
+import { StaffChat } from "./staff-chat-loader";
 
 // Khung chat (TẦNG 1): Dialog của Radix (focus, Esc, aria-modal, khoá cuộn có sẵn). Dưới 640px là hộp
 // thoại modal toàn màn hình (giữ focus trong khung, trang sau không cuộn); từ 640px là khung nổi
@@ -30,12 +36,48 @@ import { QuickReplies } from "./quick-replies";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
+/** "/venues/nha-thi-dau-binh-minh" → slug của cụm đang xem (gợi ý cụm khi chat, BR-04). */
+const VENUE_PATH = /^\/venues\/([^/]+)\/?$/;
+export const venueSlugOf = (pathname: string | null): string | null => {
+  const slug = pathname ? VENUE_PATH.exec(pathname)?.[1] : null;
+  return slug ? decodeURIComponent(slug) : null;
+};
+
+/** Tối đa 5 câu người dùng đã hỏi Rái Cá, mới nhất cuối, mỗi câu ≤ 200 ký tự (BR-03, Q11). */
+export const summaryOf = (messages: readonly ChatMessage[]): string[] =>
+  messages
+    .flatMap((m) => (m.from === "user" ? [m.text.trim().slice(0, 200)] : []))
+    .filter((text) => text !== "")
+    .slice(-5);
+
 type Session = {
   audience: Audience;
   userName: string | null;
   /** key của ChatSession theo owner nên lịch sử khác chủ bị bỏ khi đổi tài khoản. */
   owner: ReturnType<typeof historyOwner>;
 };
+
+/** Khung chờ khi chunk chế độ nhân viên (tầng 1b) đang tải. */
+function StaffChatFallback({ onClose }: { onClose: () => void }) {
+  return (
+    <div role="status" aria-label="Đang tải" className="flex flex-1 flex-col">
+      <div className="flex justify-end bg-secondary px-2 py-2">
+        <button
+          type="button"
+          aria-label="Đóng trò chuyện"
+          onClick={onClose}
+          className={ICON_BUTTON_CLASS}
+        >
+          <X className="size-5" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="flex flex-col gap-3 p-3">
+        <div className="h-6 w-2/3 animate-pulse rounded bg-muted" />
+        <div className="h-16 w-full animate-pulse rounded bg-muted" />
+      </div>
+    </div>
+  );
+}
 
 export default function ChatPanel({ onClose, navRem }: PanelProps) {
   const me = useMe();
@@ -71,6 +113,18 @@ function ChatSession({
     onMascot: mascot.send,
   });
   const { state, ctx } = chat;
+  const pathname = usePathname();
+  // "bot" = Rái Cá trả lời soạn sẵn; "staff" = chat với nhân viên (khách đã đăng nhập). Khách đang có tin
+  // chưa đọc thì mở thẳng cuộc trò chuyện (huy hiệu trên nút nổi, AC-03.4).
+  const [mode, setMode] = useState<"bot" | "staff">(() =>
+    session.audience === "CUSTOMER" && getChatState().customerUnread > 0 ? "staff" : "bot",
+  );
+  const loginHref = authLink(
+    "/login",
+    typeof window === "undefined"
+      ? pathname
+      : `${window.location.pathname}${window.location.search}`,
+  );
 
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -133,33 +187,49 @@ function ChatSession({
           <DialogPrimitive.Title className="sr-only">
             Trò chuyện với {MASCOT_NAME}
           </DialogPrimitive.Title>
-          <ChatHeader
-            mascotState={mascot.state}
-            liveRef={mascot.liveRef}
-            reducedMotion={reducedMotion}
-            theme={theme}
-            onReset={chat.reset}
-            onClose={() => onClose()}
-          />
-          <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain p-3">
-            <MessageList
-              state={state}
-              ctx={ctx}
-              liveRef={mascot.liveRef}
-              onTypingDone={chat.finishTyping}
-              onReveal={chat.finishTyping}
-              onNavigate={isDesktop ? undefined : () => onClose({ restoreFocus: false })}
-            />
-            {state.phase === "ready" ? (
-              <QuickReplies
-                menu={chat.menu}
-                prompt={showMore ? MORE_PROMPT : undefined}
-                onChoose={chat.chooseIntent}
+          {mode === "staff" ? (
+            <Suspense fallback={<StaffChatFallback onClose={() => onClose()} />}>
+              <StaffChat
+                venueSlug={venueSlugOf(pathname)}
+                summary={summaryOf(state.messages)}
+                onBack={() => setMode("bot")}
+                onClose={() => onClose()}
+                loginHref={loginHref}
               />
-            ) : null}
-          </div>
-          <ChatInput ref={inputRef} onSend={chat.sendText} />
-          <LiveAnnouncer announcement={announcement} />
+            </Suspense>
+          ) : (
+            <>
+              <ChatHeader
+                mascotState={mascot.state}
+                liveRef={mascot.liveRef}
+                reducedMotion={reducedMotion}
+                theme={theme}
+                onReset={chat.reset}
+                onClose={() => onClose()}
+              />
+              <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain p-3">
+                <MessageList
+                  state={state}
+                  ctx={ctx}
+                  liveRef={mascot.liveRef}
+                  onTypingDone={chat.finishTyping}
+                  onReveal={chat.finishTyping}
+                  onNavigate={isDesktop ? undefined : () => onClose({ restoreFocus: false })}
+                  onHandoff={() => setMode("staff")}
+                  loginHref={loginHref}
+                />
+                {state.phase === "ready" ? (
+                  <QuickReplies
+                    menu={chat.menu}
+                    prompt={showMore ? MORE_PROMPT : undefined}
+                    onChoose={chat.chooseIntent}
+                  />
+                ) : null}
+              </div>
+              <ChatInput ref={inputRef} onSend={chat.sendText} />
+              <LiveAnnouncer announcement={announcement} />
+            </>
+          )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

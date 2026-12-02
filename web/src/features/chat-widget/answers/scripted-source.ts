@@ -52,6 +52,7 @@ export function describeBot(
     intentId: intent.id,
     text: content.answer,
     links: content.links ?? [],
+    ...(content.action ? { action: content.action } : {}),
   };
 }
 

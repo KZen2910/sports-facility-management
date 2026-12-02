@@ -46,9 +46,10 @@ describe("bottomNavItemsFor", () => {
     ]);
   });
 
-  it("nhân viên: Lịch hôm nay, Việc của tôi, Tài khoản", () => {
+  it("nhân viên: Lịch hôm nay, Hộp thư, Việc của tôi, Tài khoản", () => {
     expect(bottomNavItemsFor("STAFF").map((i) => i.href)).toEqual([
       "/staff",
+      "/staff/inbox",
       "/staff/tasks",
       "/account",
     ]);
@@ -109,10 +110,11 @@ describe("BottomNav", () => {
     expect(screen.getByRole("link", { name: "Tài khoản" }).getAttribute("href")).toBe("/login");
   });
 
-  it("nhân viên: Lịch hôm nay, Việc của tôi, Tài khoản", () => {
+  it("nhân viên: Lịch hôm nay, Hộp thư, Việc của tôi, Tài khoản", () => {
     setup("/staff/tasks", "STAFF");
     expect(linkNames().map(([name]) => name)).toEqual([
       "Lịch hôm nay",
+      "Hộp thư",
       "Việc của tôi",
       "Tài khoản",
     ]);
@@ -142,5 +144,24 @@ describe("BottomNav", () => {
     expect(within(nav).queryAllByRole("link")).toHaveLength(0);
     // khối đệm + thanh đáy đều có mặt để bố cục không nhảy
     expect(container.children).toHaveLength(2);
+  });
+});
+
+describe("BottomNav: huy hiệu Hộp thư (live-chat TC-253)", () => {
+  it("nhân viên có cuộc chưa đọc: mục Hộp thư hiện số cuộc, đọc được bằng trình đọc màn hình; về 0 thì ẩn", async () => {
+    const store = await import("@/features/live-chat/unread-store");
+    store.setStaffUnread(3);
+    setup("/staff", "STAFF");
+    const inbox = screen.getByRole("link", { name: /Hộp thư/ });
+    expect(inbox.textContent).toContain("3");
+    expect(inbox.textContent).toContain("3 cuộc chưa đọc");
+    expect(screen.getByRole("link", { name: /Việc của tôi/ }).textContent).not.toContain(
+      "cuộc chưa đọc",
+    );
+    cleanup();
+    store.setStaffUnread(0);
+    setup("/staff", "STAFF");
+    expect(screen.getByRole("link", { name: "Hộp thư" }).textContent).toBe("Hộp thư");
+    store.resetChatState();
   });
 });

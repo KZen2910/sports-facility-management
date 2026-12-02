@@ -17,7 +17,8 @@ Test đơn vị và test tích hợp (Vitest) nằm cạnh code, xem mục Test 
 | `staff-checkin.spec.ts` | Nhân viên mở đơn trên lịch sân hôm nay → check-in → đơn đổi sang "Đã nhận sân" |
 | `admin-kanban.spec.ts` | Quản lý kéo thẻ Kanban "Đang làm" → "Xong" bằng bàn phím (dnd-kit), tải lại vẫn ở cột mới |
 | `chat-widget.spec.ts` | Widget Rái Cá: mở, bấm mục menu, nhận câu trả lời, Esc đóng và trả focus |
-| `mobile.spec.ts` | Màn hình 375px: trang không tràn ngang, đặt sân bằng cảm ứng, widget chat |
+| `live-chat.spec.ts` | Chat với nhân viên (bước 17), 2 trình duyệt: khách gửi tin, nhân viên thấy `(n)` ở tiêu đề tab ngay, trả lời (đang gõ, đã xem), mất luồng SSE rồi nối lại không mất / trùng tin, kết thúc, XSS hiện nguyên văn, hai tab của khách; ẩn danh không có request `/api/chat/*`; chặn khách vào `/staff/inbox`; Hộp thư 2 cột. Test chạy giữ luồng > 200 giây (`E2E_SLOW=1`) mặc định bỏ qua |
+| `mobile.spec.ts` | Màn hình 375px: trang không tràn ngang, đặt sân bằng cảm ứng, widget chat, Hộp thư là 2 màn riêng có nút quay lại |
 
 Cấu hình: `web/playwright.config.ts` (3 project: `setup`, `chromium`, `mobile`). `e2e/support.ts` có hàm dùng chung (chọn ô trống đầu tiên của ngày, đọc mã đơn). Test **chọn ngày / giờ động** (ô "Trống" đầu tiên của ngày +9, +10, +11) nên chạy lại lúc nào cũng được.
 

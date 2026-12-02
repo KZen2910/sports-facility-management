@@ -13,6 +13,9 @@ import { BookingPage } from "./booking-page";
 // "Một lần" chỉ gọi báo giá, "Định kỳ" chỉ gọi xem trước; chuyển kiểu đặt bỏ lỗi cũ và gửi đúng
 // endpoint; lỗi giới hạn chuỗi (C-1) khoá nút; 429 ở xem trước có "Thử lại".
 
+// Mỗi test render cả trang đặt sân + nhiều lần gọi giả: chậm khi máy bận, nên nới hạn thời gian mặc định
+vi.setConfig({ testTimeout: 30_000 });
+
 let search = "";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({

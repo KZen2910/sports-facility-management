@@ -16,6 +16,16 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ usePathname: () => hoisted.pathname.value }));
 vi.mock("@/features/auth/hooks", () => ({ useMe: () => hoisted.me.value }));
+const watcher = vi.hoisted(() => ({
+  start: vi.fn(),
+  stop: vi.fn(),
+}));
+vi.mock("@/features/live-chat/unread-watcher", () => ({
+  startUnreadWatcher: () => {
+    watcher.start();
+    return watcher.stop;
+  },
+}));
 vi.mock("./panel-loader", () => ({
   loadPanel: hoisted.loadPanel,
   preloadPanel: () => {},
@@ -42,6 +52,47 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const launcher = () => screen.queryByRole("button", { name: "Mở trò chuyện với Rái Cá" });
+
+describe("ChatWidget: watcher tin chưa đọc (live-chat TC-243, BR-13)", () => {
+  beforeEach(() => {
+    watcher.start.mockClear();
+    watcher.stop.mockClear();
+  });
+
+  it.each([
+    ["người chưa đăng nhập", null],
+    ["nhân viên", USERS.staff],
+    ["Quản lý", USERS.admin],
+  ])("%s: KHÔNG nạp watcher, không gọi /api/chat/*", async (_name, user) => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    hoisted.me.value = { isPending: false, data: user };
+    render(<ChatWidget />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(watcher.start).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("đang hỏi người dùng (isPending): chưa nạp watcher", async () => {
+    hoisted.me.value = { isPending: true, data: undefined };
+    render(<ChatWidget />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(watcher.start).not.toHaveBeenCalled();
+  });
+
+  it("khách (CUSTOMER): nạp watcher đúng một lần, gỡ widget thì dừng watcher", async () => {
+    hoisted.me.value = { isPending: false, data: USERS.customer };
+    const view = render(<ChatWidget />);
+    await waitFor(() => expect(watcher.start).toHaveBeenCalledTimes(1));
+    view.unmount();
+    expect(watcher.stop).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("ChatWidget", () => {
   it.each(["/staff/scan", "/offline"])("TC-003: không có nút nổi và khối đệm ở %s", (path) => {

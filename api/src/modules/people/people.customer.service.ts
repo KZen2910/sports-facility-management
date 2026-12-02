@@ -3,6 +3,7 @@ import { Role } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import type { DemoViewer } from "../../lib/demoViewer";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
+import { logger } from "../../lib/logger";
 import { isTrue, rawUtcDate } from "../../lib/rawSql";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
@@ -13,7 +14,9 @@ import {
   toAdminBookingItem,
 } from "../admin-bookings/adminBookings.view";
 import { cancelUpcomingOfCustomerAsAdmin } from "../bookings/booking.cancel.service";
+import { closeChatsOfCustomer } from "../chat/chat.customer.service";
 import { notify } from "../notifications/notify";
+
 import { customerNotFound } from "./people.errors";
 import {
   type CustomerListQuery,
@@ -33,6 +36,16 @@ import {
   toCustomerDetailStats,
   toCustomerItem,
 } from "./people.view";
+
+const closeChatsAfterDeactivation = async (customerId: number, now: Date): Promise<void> => {
+  try {
+    await closeChatsOfCustomer(customerId, now);
+  } catch (err) {
+    logger.warn(
+      `[chat] đóng chat khi ngừng khách thất bại: ${err instanceof Error ? err.name : "unknown"}`,
+    );
+  }
+};
 
 // Khách hàng (people design 2.9–2.11). Số câu SQL cố định, không phụ thuộc số dòng (không N+1).
 // Mọi hàm nhận `now` (test cố định "bây giờ"); so UTC tới mili giây.
@@ -293,5 +306,8 @@ export const setCustomerStatus = async (
       });
     }
   }
+  // live-chat (design 2.8): ngừng khách → đóng cuộc chat đang mở, NGOÀI transaction ngừng (không
+  // thêm bảng vào thứ tự khoá đã duyệt). Lỗi không làm hỏng việc ngừng: job dọn dẹp đóng bù.
+  if (!body.isActive) await closeChatsAfterDeactivation(customerId, now);
   return { customer: await loadCustomerItem(customerId, adminId, now), cancelledCount };
 };

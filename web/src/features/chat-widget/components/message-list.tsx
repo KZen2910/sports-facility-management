@@ -13,13 +13,26 @@ type Props = {
   onTypingDone: () => void;
   onReveal: () => void;
   onNavigate?: () => void;
+  /** Bấm nút "Gặp nhân viên" dưới câu trả lời có hành động handoff. */
+  onHandoff?: () => void;
+  /** Đường dẫn nút "Đăng nhập" (giữ trang đang xem qua `next`). */
+  loginHref?: string;
 };
 
 /**
  * Danh sách tin: <ol aria-label="Tin nhắn"> KHÔNG có aria-live / role="log" (tin mới đọc qua
  * LiveAnnouncer một lần khi hiện đủ). Nội dung bot dựng lại từ script.ts theo loại + intentId.
  */
-export function MessageList({ state, ctx, liveRef, onTypingDone, onReveal, onNavigate }: Props) {
+export function MessageList({
+  state,
+  ctx,
+  liveRef,
+  onTypingDone,
+  onReveal,
+  onNavigate,
+  onHandoff,
+  loginHref,
+}: Props) {
   return (
     <ol aria-label="Tin nhắn" className="flex flex-col gap-3">
       {state.messages.map((message) => (
@@ -34,6 +47,8 @@ export function MessageList({ state, ctx, liveRef, onTypingDone, onReveal, onNav
           onTypingDone={onTypingDone}
           onReveal={onReveal}
           onNavigate={onNavigate}
+          onHandoff={onHandoff}
+          loginHref={loginHref}
         />
       ))}
       {state.phase === "thinking" ? (

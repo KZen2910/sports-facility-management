@@ -2,6 +2,30 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## live-chat (2026-11-30, branch `feature/live-chat`: chat với nhân viên, Hộp thư, luồng SSE)
+
+**Kết quả: đạt** (Mobile, bản build local, trung vị 3 lần; Performance / Accessibility / Best Practices / SEO). Đo bằng Lighthouse CLI `13.6.0` (`--headless=new --disable-gpu`, cấu hình Mobile mặc định), `next build` + `next start -p 5602` (`SITE_URL=http://localhost:5602`, `API_URL=http://localhost:5000`), người chưa đăng nhập.
+
+| Trang | Chế độ | Kết quả | Từng lần (Performance) |
+| --- | --- | --- | --- |
+| `/` | Mobile | **92** / 100 / 100 / 100 | 91, 93, 92 (LCP 3,2-3,4 s, TBT 32-61 ms, CLS 0) |
+| `/venues/nha-thi-dau-binh-minh` | Mobile | **91** / 100 / 100 / 100 | 96, 91, 91 (LCP 2,5-3,3 s, TBT 116-136 ms, CLS 0) |
+
+- Người chưa đăng nhập không gọi `/api/chat/*`, không mở EventSource (Playwright đo trên `/`: 0 request; E2E `live-chat.spec.ts` TC-265 canh điều này). Lighthouse đo ẩn danh nên chỉ tầng 0 ảnh hưởng điểm.
+
+### Kích thước chunk (gzip -9; `npm run size` = `scripts/chunk-sizes.mjs`, đo trên bản build + `next start`)
+
+| Tầng | Nội dung | Đo | Ngân sách (ADR-0016 / design live-chat 4.1) |
+| --- | --- | --- | --- |
+| 0 | Nút nổi + huy hiệu tin chưa đọc + `unread-store.ts` (kho nhỏ, chỉ import `react`) + thanh đáy nhân viên có huy hiệu "Hộp thư" | JS ban đầu của `/`: 229.712 → **230.722 B (+1,0 KB)**; Bình Minh: 235.080 → **236.076 B (+1,0 KB)** (mốc trước là số đo chat-widget ngày 2026-11-30) | ≤ 4 KB thêm: **đạt** |
+| 0 (tải sau) | `unread-watcher` + `api.ts` + `event-stream.ts` (chỉ khi `useMe` trả CUSTOMER, bằng `import()`) | **2,3 KB** (một chunk) | ≤ 3 KB: **đạt** |
+| 1 | Chunk khung chat (`chat-panel`, kịch bản bot, lịch sử, Rái Cá 2.5D) có thêm chế độ `mode`, `Suspense`, nút Gặp nhân viên / Đăng nhập | **11,3 KB** riêng; cộng chunk Radix Dialog 6,7 KB và icon dùng chung 10,6 KB = 28,6 KB nếu nguội hoàn toàn. Tầng 2 (3D) không đổi: 238,9 KB | ≤ 25 KB phần riêng: **đạt** |
+| 1b | Chế độ nhân viên của widget (`staff-chat`: bước bắt đầu, khung tin, ô nhập, lịch sử; kèm bản sao `api.ts` + `event-stream.ts` do Turbopack nhân bản) | **13,8 KB** (một chunk, chỉ tải khi khách đã đăng nhập bấm "Gặp nhân viên") | ≤ 20 KB: **đạt** |
+| – | Hộp thư `/staff/inbox` (danh sách 7,1 KB; trang một cuộc dùng chung chunk khung tin) | chỉ tải ở `/staff/*`, không ảnh hưởng trang công khai | không có ngân sách riêng |
+
+- Lưu ý đo: Turbopack nhân bản vài module nhỏ (`api.ts`, `event-stream.ts`) vào từng chunk động nên cột "Đo" của watcher và tầng 1b đã gồm bản sao riêng của chúng. Mốc "+1,0 KB" ở tầng 0 so với số đo của chat-widget cùng ngày, không phải build `main` mới; không dựng được worktree build song song vì Turbopack không đọc `node_modules` qua junction.
+- Kiểm tra ranh giới bằng mã nguồn (`chat-widget.bundle.test.ts`, TC-259): tầng 0 chỉ import tĩnh một file của `features/live-chat` (`unread-store.ts`); watcher chỉ qua `import()`; `staff-chat` chỉ qua `lazy()`.
+
 ## chat-widget (2026-11-29, branch `feature/chat-widget`: nút nổi Rái Cá, khung chat, linh vật 3D lazy)
 
 **Kết quả: đạt** (Mobile, bản build local, trung vị 5 lần; thứ tự Performance / Accessibility / Best Practices / SEO).

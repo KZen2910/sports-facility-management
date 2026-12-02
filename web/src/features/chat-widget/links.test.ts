@@ -6,8 +6,8 @@ describe("isAllowedHref (chat-widget TC-090, TC-091)", () => {
     expect(isAllowedHref(href)).toBe(true);
   });
 
-  it("có đúng 10 đường dẫn", () => {
-    expect(ALLOWED_HREFS).toHaveLength(10);
+  it("có đúng 11 đường dẫn", () => {
+    expect(ALLOWED_HREFS).toHaveLength(11);
   });
 
   it.each([

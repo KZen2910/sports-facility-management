@@ -76,3 +76,34 @@ describe("nội dung khớp quy tắc", () => {
     expect(text).toContain("không có thanh toán online");
   });
 });
+
+describe("Chính sách bảo mật: trò chuyện với nhân viên (live-chat TC-257, BR-20)", () => {
+  it("có mục 'Trò chuyện với nhân viên' đủ 3 ý: lưu 90 ngày, ai xem được, không gửi mật khẩu / thanh toán", () => {
+    const { container } = render(<PrivacyPage />);
+    const heading = screen.getByRole("heading", { name: /Trò chuyện với nhân viên/ });
+    const section = heading.closest("section") as HTMLElement;
+    expect(section).not.toBeNull();
+    const text = section.textContent ?? "";
+    expect(text).toContain("lưu 90 ngày");
+    expect(text).toMatch(/nhân viên của cụm sân bạn nhắn tới và Quản lý/);
+    expect(text).toMatch(/không gửi mật khẩu hoặc thông tin thanh toán/);
+    // Mục lục trỏ tới mục mới; trang vẫn đúng một h1 và là bài viết
+    const toc = screen.getByRole("navigation", { name: "Mục lục" });
+    const ids = within(toc)
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href"));
+    expect(ids).toContain(`#${section.id}`);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(container.querySelector("article")).not.toBeNull();
+  });
+
+  it("các tham chiếu 'mục N' vẫn đúng sau khi thêm mục mới", () => {
+    const { container } = render(<PrivacyPage />);
+    const headings = [...container.querySelectorAll("section h2")].map((h) => h.textContent ?? "");
+    const number = (title: string) => headings.findIndex((h) => h.includes(title)) + 1;
+    const text = container.textContent ?? "";
+    expect(text).toContain(`kênh liên hệ ở mục ${number("Liên hệ")}`);
+    expect(text).toContain(`(mục ${number("Trò chuyện với nhân viên")})`);
+    expect(text).toContain(`(mục ${number("Email giao dịch")})`);
+  });
+});

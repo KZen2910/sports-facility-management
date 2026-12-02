@@ -9,6 +9,7 @@ export const ALLOWED_HREFS = [
   "/chinh-sach-bao-mat#lien-he",
   "/staff/scan",
   "/staff/tasks",
+  "/staff/inbox",
   "/admin/pricing",
   "/admin/tasks",
 ] as const;

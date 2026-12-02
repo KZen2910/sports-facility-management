@@ -114,6 +114,7 @@ export const cleanupVenueData = async () => {
   await prisma.booking.deleteMany({
     where: { OR: [{ court: { venue: qaVenue } }, { court: { sport: qaSport } }] },
   });
+  await prisma.chatConversation.deleteMany({ where: { venue: qaVenue } });
   await cleanupTestUsers();
   await prisma.priceRule.deleteMany({ where: { court: { venue: qaVenue } } });
   await prisma.court.deleteMany({ where: { venue: qaVenue } });

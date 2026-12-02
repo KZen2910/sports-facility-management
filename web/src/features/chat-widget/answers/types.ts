@@ -25,10 +25,14 @@ export type IntentId = (typeof INTENT_IDS)[number];
 export const isIntentId = (value: unknown): value is IntentId =>
   typeof value === "string" && (INTENT_IDS as readonly string[]).includes(value);
 
+/** Hành động kèm câu trả lời (design live-chat 4.1): "handoff" = nút chuyển sang nhân viên; "login" = nút Đăng nhập. */
+export type BotAction = "handoff" | "login";
+
 export type IntentContent = {
   /** Nhiều đoạn cách nhau bằng xuống dòng; hiển thị dạng chữ. */
   answer: string;
   links?: ChatLinks;
+  action?: BotAction;
 };
 
 export type Intent = IntentContent & {
@@ -56,6 +60,7 @@ export type BotReply = {
   intentId: IntentId | null;
   text: string;
   links: readonly ChatLink[];
+  action?: BotAction;
 };
 
 export type AnswerContext = { audience: Audience; userName: string | null };

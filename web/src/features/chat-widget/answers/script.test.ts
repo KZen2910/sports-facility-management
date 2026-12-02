@@ -174,12 +174,18 @@ describe("nội dung khớp quy tắc đang chạy (TC-043..TC-052)", () => {
     expect(answer.toLowerCase()).not.toContain("github");
   });
 
-  it("Gặp nhân viên: câu sắp có kèm nút Liên hệ, linh vật xin lỗi", () => {
+  it("Gặp nhân viên (live-chat): khách có nút chuyển sang nhân viên, khách vãng lai mời đăng nhập, nhân viên trỏ Hộp thư", () => {
     const intent = get("talk-to-staff");
-    expect(intent.mood).toBe("sorry");
-    expect(intent.answer).toBe(
-      "Tính năng chat trực tiếp với nhân viên sắp có. Trong lúc chờ, bạn xem mục Liên hệ nhé.",
-    );
-    expect(intent.links?.[0].label).toBe("Liên hệ");
+    expect(intent.kind).toBeUndefined();
+    expect(intent.action).toBe("handoff");
+    expect(intent.variants?.guest?.answer).toBe("Bạn cần đăng nhập để chat với nhân viên sân");
+    expect(intent.variants?.guest?.action).toBe("login");
+    for (const role of ["STAFF", "ADMIN"] as const) {
+      const variant = intent.variants?.[role];
+      expect(variant?.answer).toBe(
+        "Bạn đang dùng tài khoản nhân viên. Tin nhắn của khách nằm ở Hộp thư",
+      );
+      expect(variant?.links?.[0].href).toBe("/staff/inbox");
+    }
   });
 });

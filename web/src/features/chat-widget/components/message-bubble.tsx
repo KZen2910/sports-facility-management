@@ -1,11 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import type { BotReply } from "../answers/types";
 import type { ChatMessage } from "../conversation";
 import type { MascotLive } from "../mascot/types";
 import { AnswerLinks } from "./answer-links";
 import { TypingText } from "./typing-text";
+
+const ACTION_CLASS =
+  "focus-ring mt-2 inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover";
 
 type Props = {
   message: ChatMessage;
@@ -18,6 +22,8 @@ type Props = {
   /** Bấm vào tin đang chạy chữ: hiện hết ngay. */
   onReveal: () => void;
   onNavigate?: () => void;
+  onHandoff?: () => void;
+  loginHref?: string;
 };
 
 /**
@@ -33,6 +39,8 @@ export function MessageBubble({
   onTypingDone,
   onReveal,
   onNavigate,
+  onHandoff,
+  loginHref,
 }: Props) {
   if (message.from === "user") {
     return (
@@ -64,6 +72,16 @@ export function MessageBubble({
         </p>
       </div>
       {!typing && reply ? <AnswerLinks links={reply.links} onNavigate={onNavigate} /> : null}
+      {!typing && reply?.action === "handoff" && onHandoff ? (
+        <button type="button" onClick={onHandoff} className={ACTION_CLASS}>
+          Gặp nhân viên
+        </button>
+      ) : null}
+      {!typing && reply?.action === "login" && loginHref ? (
+        <Link href={loginHref} prefetch={false} onClick={onNavigate} className={ACTION_CLASS}>
+          Đăng nhập
+        </Link>
+      ) : null}
     </li>
   );
 }

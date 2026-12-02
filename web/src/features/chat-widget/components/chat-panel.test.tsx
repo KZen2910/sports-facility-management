@@ -15,6 +15,28 @@ const hoisted = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ usePathname: () => hoisted.pathname.value }));
 vi.mock("@/features/auth/hooks", () => ({ useMe: () => hoisted.me.value }));
 
+// Chế độ nhân viên (tầng 1b) được thay bằng khung giả: test ở đây chỉ kiểm việc CHUYỂN chế độ
+vi.mock("./staff-chat-loader", async () => {
+  const { createElement } = await import("react");
+  return {
+    StaffChat: (props: {
+      venueSlug: string | null;
+      summary: string[];
+      onBack: () => void;
+      loginHref: string;
+    }) =>
+      createElement(
+        "div",
+        {
+          "data-testid": "staff-chat",
+          "data-slug": props.venueSlug ?? "",
+          "data-summary": JSON.stringify(props.summary),
+        },
+        createElement("button", { type: "button", onClick: props.onBack }, "Về Rái Cá giả"),
+      ),
+  };
+});
+
 import { ChatWidget } from "./chat-widget";
 
 // Các test chạy hẹn giờ giả theo từng bước nên chậm khi cả bộ test chạy song song
@@ -336,7 +358,7 @@ describe("hỏi và trả lời (TC-045, 053, 062, 084, 116, 125, 126, 167, 168)
     expect(menuNames()).toHaveLength(7);
   });
 
-  it("TC-055 / TC-056: Gặp nhân viên chỉ là chữ + nút Liên hệ, không có request mạng", async () => {
+  it("live-chat TC-222: Quản lý bấm Gặp nhân viên chỉ thấy chữ + nút Hộp thư, không có request mạng", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     const open = vi.spyOn(XMLHttpRequest.prototype, "open");
@@ -348,10 +370,14 @@ describe("hỏi và trả lời (TC-045, 053, 062, 084, 116, 125, 126, 167, 168)
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
     expect(
-      messages().getAllByText(
-        "Tính năng chat trực tiếp với nhân viên sắp có. Trong lúc chờ, bạn xem mục Liên hệ nhé.",
-      ).length,
+      messages().getAllByText("Bạn đang dùng tài khoản nhân viên. Tin nhắn của khách nằm ở Hộp thư")
+        .length,
     ).toBeGreaterThan(0);
+    expect(
+      messages()
+        .getAllByRole("link", { name: "Mở Hộp thư" })
+        .map((a) => a.getAttribute("href")),
+    ).toContain("/staff/inbox");
   });
 
   it("TC-085..088: mã HTML / Markdown / link gõ vào hiện nguyên chữ, không tạo phần tử", async () => {
@@ -513,13 +539,12 @@ describe("linh vật theo câu trả lời (TC-116)", () => {
     expect(mascot()).toBe("idle");
   });
 
-  it("Gặp nhân viên (sắp có): sorry", async () => {
+  it('Gặp nhân viên (khách vãng lai, mời đăng nhập): không còn xin lỗi vì "sắp có"', async () => {
     await openChat();
     ask("Gặp nhân viên");
-    const soon =
-      "Tính năng chat trực tiếp với nhân viên sắp có. Trong lúc chờ, bạn xem mục Liên hệ nhé.";
-    await tick(450 + (soon.length / 40) * 1000 + 200);
-    expect(mascot()).toBe("sorry");
+    const text = "Bạn cần đăng nhập để chat với nhân viên sân";
+    await tick(450 + (text.length / 40) * 1000 + 200);
+    expect(mascot()).not.toBe("sorry");
   });
 });
 
@@ -581,5 +606,110 @@ describe("đóng giữa chừng (TC-128)", () => {
     await tick(0);
     await tick(450 + 8000);
     expect(messages().getByText(/Địa chỉ và giờ mở cửa/)).toBeTruthy();
+  });
+});
+
+describe("Gặp nhân viên (live-chat TC-220, 221, 222, 240)", () => {
+  const fetchSpy = vi.fn();
+  const eventSource = vi.fn();
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    fetchSpy.mockReset();
+    eventSource.mockReset();
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("EventSource", eventSource);
+    window.history.pushState({}, "", "/");
+  });
+
+  it("TC-220: khách chưa đăng nhập → mời đăng nhập + nút Đăng nhập, không có request mạng, không EventSource, không ghi storage chat nhân viên", async () => {
+    window.history.pushState({}, "", "/venues");
+    await openChat();
+    ask("Gặp nhân viên");
+    const text = "Bạn cần đăng nhập để chat với nhân viên sân";
+    await tick(450 + (text.length / 40) * 1000 + 200);
+    expect(messages().getByText(text)).toBeTruthy();
+    const login = messages().getByRole("link", { name: "Đăng nhập" });
+    expect(login.getAttribute("href")).toBe("/login?next=%2Fvenues");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(eventSource).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("staff-chat")).toBeNull();
+    expect(sessionStorage.getItem(HISTORY_STORAGE_KEY)).not.toMatch(/conversationId|clientMsgId/);
+  });
+
+  it("TC-221: nút Đăng nhập giữ đường dẫn hiện tại kèm query, đã mã hoá (không do widget tạo ra đường dẫn ngoại lai)", async () => {
+    window.history.pushState({}, "", "/venues/abc?date=2026-12-01");
+    await openChat();
+    ask("Gặp nhân viên");
+    await tick(450 + 3000);
+    const href = messages().getByRole("link", { name: "Đăng nhập" }).getAttribute("href") ?? "";
+    expect(href).toBe("/login?next=%2Fvenues%2Fabc%3Fdate%3D2026-12-01");
+    expect(new URL(href, "http://localhost").searchParams.get("next")).toBe(
+      "/venues/abc?date=2026-12-01",
+    );
+    expect(href).not.toContain("//evil");
+  });
+
+  it.each([
+    ["nhân viên", USERS.staff],
+    ["Quản lý", USERS.admin],
+  ])(
+    "TC-222: %s → 'Bạn đang dùng tài khoản nhân viên…' + nút Mở Hộp thư, không mạng",
+    async (_n, user) => {
+      await openChat(user);
+      ask("Gặp nhân viên");
+      const text = "Bạn đang dùng tài khoản nhân viên. Tin nhắn của khách nằm ở Hộp thư";
+      await tick(450 + (text.length / 40) * 1000 + 200);
+      expect(messages().getByText(text)).toBeTruthy();
+      expect(messages().getByRole("link", { name: "Mở Hộp thư" }).getAttribute("href")).toBe(
+        "/staff/inbox",
+      );
+      expect(messages().queryByRole("button", { name: "Gặp nhân viên" })).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(eventSource).not.toHaveBeenCalled();
+    },
+  );
+
+  it("TC-240: khách → nút 'Gặp nhân viên' mở chế độ nhân viên (kèm cụm của trang và tóm tắt); 'Về Rái Cá' quay lại, lịch sử bot còn", async () => {
+    hoisted.pathname.value = "/venues/nha-thi-dau-binh-minh";
+    await openChat(USERS.customer);
+    expect(screen.queryByTestId("staff-chat")).toBeNull();
+    send("Cách đặt sân");
+    await tick(450 + 15000);
+    ask("Gặp nhân viên");
+    await tick(450 + 15000);
+    fireEvent.click(messages().getByRole("button", { name: "Gặp nhân viên" }));
+    for (let i = 0; i < 20 && !screen.queryByTestId("staff-chat"); i += 1) await tick(0);
+    const staff = screen.getByTestId("staff-chat");
+    expect(staff.getAttribute("data-slug")).toBe("nha-thi-dau-binh-minh");
+    expect(JSON.parse(staff.getAttribute("data-summary") ?? "[]")).toEqual([
+      "Cách đặt sân",
+      "Gặp nhân viên",
+    ]);
+    expect(screen.queryByLabelText("Nhập câu hỏi cho Rái Cá")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Về Rái Cá giả" }));
+    expect(screen.queryByTestId("staff-chat")).toBeNull();
+    expect(messages().getByText("Cách đặt sân")).toBeTruthy();
+    expect(input()).toBeTruthy();
+  });
+
+  it("khách đang có tin chưa đọc: mở khung thì vào thẳng chế độ nhân viên (huy hiệu về 0 khi đọc)", async () => {
+    const { setCustomerUnread, resetChatState } = await import("@/features/live-chat/unread-store");
+    setCustomerUnread(2);
+    hoisted.me.value = { isPending: false, data: USERS.customer };
+    render(<ChatWidget />);
+    fireEvent.click(screen.getByRole("button", { name: "Mở trò chuyện, 2 tin mới" }));
+    for (let i = 0; i < 20 && !screen.queryByTestId("staff-chat"); i += 1) await tick(0);
+    expect(screen.getByTestId("staff-chat")).toBeTruthy();
+    resetChatState();
+  });
+
+  it("bot không gọi API nào kể cả sau khi hỏi nhiều mục (khách vãng lai)", async () => {
+    await openChat();
+    for (const entry of menuNames().slice(0, 3)) {
+      ask(entry as string);
+      await tick(450 + 15000);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
