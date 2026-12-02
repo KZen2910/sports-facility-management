@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatLink } from "../answers/types";
 import { AnswerLinks } from "./answer-links";
 
-afterEach(cleanup);
+// Bấm <a href> trong jsdom sẽ gọi điều hướng thật ("Not implemented: navigation" trong log): chặn mặc định
+// ở cấp document, các test vẫn kiểm được onClick và href.
+const blockNavigation = (event: Event) => event.preventDefault();
+beforeEach(() => document.addEventListener("click", blockNavigation));
+afterEach(() => {
+  document.removeEventListener("click", blockNavigation);
+  cleanup();
+});
 
 describe("AnswerLinks (chat-widget TC-057, TC-060, TC-092)", () => {
   it("TC-057: link tới Đơn của tôi là <a href> nội bộ, không dựa vào dữ liệu đơn", () => {

@@ -33,5 +33,6 @@ describe("booking TC-127 – /booking noindex", () => {
   it("layout /booking có robots index: false", async () => {
     const { metadata } = await import("./booking/layout");
     expect(metadata.robots).toMatchObject({ index: false });
-  });
+    // import động nạp cả layout /booking (chậm, nhất là khi máy bận hoặc chạy cả bộ test song song)
+  }, 30_000);
 });
