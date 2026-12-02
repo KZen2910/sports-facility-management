@@ -54,6 +54,16 @@ class FakeEventSource {
   }
 }
 
+const FULL_MESSAGE = {
+  id: 5,
+  conversationId: 2,
+  venueId: 1,
+  kind: "TEXT",
+  text: "xin chào",
+  sender: { name: "Khách", role: "CUSTOMER" },
+  clientMsgId: null,
+  createdAt: "2026-12-01T03:00:00.000Z",
+};
 const latest = () => FakeEventSource.instances[FakeEventSource.instances.length - 1];
 const setVisibility = (state: "hidden" | "visible") => {
   Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
@@ -107,7 +117,10 @@ describe("event-stream", () => {
     const es = latest();
     es.open();
     es.emit("ready", { serverTime: "x", resume: "ok" });
-    es.emit("message", { id: 5, conversationId: 2, kind: "TEXT", text: "xin chào", venueId: 1 });
+    es.emit("message", FULL_MESSAGE);
+    es.emit("message", { ...FULL_MESSAGE, kind: "LA" });
+    es.emit("message", { ...FULL_MESSAGE, sender: { name: "x", role: "HACKER" } });
+    es.emit("message", { ...FULL_MESSAGE, venueId: "1" });
     es.emit("message", { id: "x" });
     es.emit("message", "không phải JSON");
     es.emit("read", { conversationId: 2, side: "staff", upToId: 5 });
@@ -188,18 +201,92 @@ describe("event-stream", () => {
     expect(events.at(-1)).toEqual({ type: "ready", reconnected: true, resync: true });
   });
 
-  it("nối lại khi đã nhận tin có id (máy chủ gửi bù theo Last-Event-ID) → không resync, chỉ reconnected", () => {
+  it("có mốc: bị ngắt thì tự đóng và mở luồng MỚI sau 2 giây kèm ?lastEventId (không để trình duyệt nối lại bằng URL cũ), không resync", () => {
     const stream = createEventStream();
     const events: StreamEvent[] = [];
     sub(stream)((event) => events.push(event), "customer");
     const es = latest();
     es.open();
     es.emit("ready", { resume: "ok" });
-    es.emit("message", { id: 7, conversationId: 1, kind: "TEXT", text: "x", venueId: 1 }, "7");
+    es.emit("message", FULL_MESSAGE, "5");
+    es.emit("rotate", {});
     es.fail(0);
-    es.open();
-    es.emit("ready", { resume: "ok" });
+    expect(es.closed).toBe(true);
+    vi.advanceTimersByTime(1999);
+    expect(FakeEventSource.instances).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(latest().url).toBe(`${CHAT_STREAM_URL}?lastEventId=5`);
+    latest().open();
+    latest().emit("ready", { resume: "ok" });
     expect(events.at(-1)).toEqual({ type: "ready", reconnected: true, resync: false });
+  });
+
+  it("chưa nhận tin nào: ready.lastEventId của máy chủ làm mốc → xoay luồng không resync", () => {
+    const stream = createEventStream();
+    const events: StreamEvent[] = [];
+    sub(stream)((event) => events.push(event), "customer");
+    latest().open();
+    latest().emit("ready", { resume: "ok", lastEventId: 41 });
+    latest().emit("rotate", {});
+    latest().fail(0);
+    vi.advanceTimersByTime(2000);
+    expect(latest().url).toBe(`${CHAT_STREAM_URL}?lastEventId=41`);
+    latest().open();
+    latest().emit("ready", { resume: "ok", lastEventId: 41 });
+    expect(events.at(-1)).toEqual({ type: "ready", reconnected: true, resync: false });
+  });
+
+  it("ready.lastEventId null (chưa có tin nào) và bị ngắt → vẫn resync như cũ", () => {
+    const stream = createEventStream();
+    const events: StreamEvent[] = [];
+    sub(stream)((event) => events.push(event), "customer");
+    latest().open();
+    latest().emit("ready", { resume: "ok", lastEventId: null });
+    latest().fail(0);
+    latest().open();
+    latest().emit("ready", { resume: "ok", lastEventId: null });
+    expect(events.at(-1)).toMatchObject({ resync: true });
+  });
+
+  it("hết phiên rồi đăng nhập lại (startChatSession) → mở lại luồng cho nơi còn đăng ký, không cần tải trang", async () => {
+    const { startChatSession } = await import("@/features/live-chat/unread-store");
+    const stream = createEventStream();
+    sub(stream)(() => {}, "customer");
+    latest().open();
+    latest().emit("session-expired", {});
+    expect(stream.getSnapshot().status).toBe("expired");
+    expect(FakeEventSource.instances).toHaveLength(1);
+    startChatSession();
+    expect(FakeEventSource.instances).toHaveLength(2);
+    expect(stream.getSnapshot().status).toBe("connecting");
+    // đang mở bình thường thì đăng nhập không làm đứt luồng
+    startChatSession();
+    expect(FakeEventSource.instances).toHaveLength(2);
+  });
+
+  it("nơi nhận ném lỗi được báo ra console (không nuốt)", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const stream = createEventStream();
+    sub(stream)(() => {
+      throw new Error("boom");
+    }, "customer");
+    latest().open();
+    latest().emit("read", { conversationId: 1, side: "staff", upToId: 3 });
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("closeReason lạ bị bỏ thành null", () => {
+    const stream = createEventStream();
+    const events: StreamEvent[] = [];
+    sub(stream)((event) => events.push(event), "customer");
+    latest().emit("conversation", {
+      conversationId: 1,
+      action: "closed",
+      status: "CLOSED",
+      closeReason: "BOGUS",
+    });
+    expect(events.at(-1)).toMatchObject({ closeReason: null });
   });
 
   it("lần nối đầu thất bại rồi mới nối được → ready báo reconnected + resync (tin trong khoảng đó có thể đã lỡ)", () => {

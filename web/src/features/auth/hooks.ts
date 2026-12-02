@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { clearChatHistory } from "@/features/chat-widget/clear-history";
+import { startChatSession } from "@/features/live-chat/unread-store";
 import { apiFetch, isApiError } from "@/lib/api";
 import type { LoginInput, RegisterInput } from "@/lib/validation/auth";
 import type { CurrentUser } from "./types";
@@ -42,6 +43,8 @@ export function startSession(queryClient: QueryClient, user: CurrentUser) {
   queryClient.removeQueries({ predicate: (query) => !isMeQueryKey(query.queryKey) });
   // Lịch sử chat của người trước (hoặc của khách) không được sang tài khoản mới trong cùng tab
   clearChatHistory();
+  // Số đếm chat của người trước bị xoá; luồng SSE đang ở trạng thái "hết phiên" thì mở lại (không cần tải trang)
+  startChatSession();
   queryClient.setQueryData(ME_QUERY_KEY, user);
 }
 

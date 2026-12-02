@@ -13,6 +13,8 @@ type State = {
   viewing: boolean;
   /** Số CUỘC có tin khách chưa đọc (nhân viên / Quản lý). */
   staffUnread: number;
+  /** Tăng mỗi lần đăng nhập / đăng ký (startSession): luồng SSE đã "hết phiên" được mở lại không cần tải trang. */
+  sessionEpoch: number;
 };
 
 const INITIAL: State = {
@@ -20,6 +22,7 @@ const INITIAL: State = {
   openConversationId: null,
   viewing: false,
   staffUnread: 0,
+  sessionEpoch: 0,
 };
 
 let state: State = INITIAL;
@@ -49,9 +52,14 @@ export const setOpenConversationId = (id: number | null) => patch({ openConversa
 export const setChatViewing = (viewing: boolean) => patch({ viewing });
 export const setStaffUnread = (count: number) =>
   patch({ staffUnread: Math.max(0, Math.floor(count)) });
+/** Gọi khi vừa đăng nhập: xoá số đếm của người trước và báo cho luồng SSE mở lại nếu đang ở trạng thái hết phiên. */
+export const startChatSession = () => {
+  state = { ...INITIAL, sessionEpoch: state.sessionEpoch + 1 };
+  listeners.forEach((listener) => listener());
+};
 /** Đăng xuất / đổi tài khoản: xoá mọi số đếm. */
 export const resetChatState = () => {
-  state = INITIAL;
+  state = { ...INITIAL, sessionEpoch: state.sessionEpoch };
   listeners.forEach((listener) => listener());
 };
 

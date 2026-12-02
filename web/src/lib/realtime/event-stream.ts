@@ -1,21 +1,39 @@
 import { useSyncExternalStore } from "react";
 import { apiFetch, isApiError } from "@/lib/api";
-import type { CloseReason, ConversationStatus, StreamMessage } from "@/features/live-chat/types";
+import type {
+  CloseReason,
+  ConversationStatus,
+  MessageKind,
+  SenderRole,
+  StreamMessage,
+} from "@/features/live-chat/types";
+import { getChatState, subscribeChatState } from "@/features/live-chat/unread-store";
 
 // Luồng SSE `GET /api/chat/stream` dùng chung trong một tab (design live-chat 2.3 / 4.3, ADR-0017):
 // MỘT EventSource cho widget, watcher tin chưa đọc và Hộp thư, đếm số nơi đăng ký; hết nơi đăng ký thì
 // đóng. Dùng EventSource gốc, đường dẫn tương đối cùng tên miền (cookie phiên đi kèm, qua rewrite).
 //
-// - Máy chủ xoay luồng sau ~90 giây (`rotate`): EventSource tự nối lại và gửi Last-Event-ID.
-// - `onerror` khi readyState = CONNECTING là trình duyệt đang tự nối lại; = CLOSED là máy chủ trả không
-//   phải 200: hỏi /unread để phân biệt hết phiên (401, không nối lại) với lỗi khác (nối lại, backoff).
+// Bắt kịp tin bỏ lỡ: mốc là id của tin `message` cuối nhận được (hoặc `ready.lastEventId` của máy chủ khi
+// chưa nhận tin nào). EventSource mới không đặt được header Last-Event-ID, nên MỌI lần mở luồng (lần đầu,
+// sau lỗi, sau xoay, tab hiện lại) nối `?lastEventId=<mốc>` vào URL và máy chủ gửi bù tin sau mốc đó.
+//
+// - Máy chủ xoay luồng sau ~90 giây (`rotate`) hoặc mất kết nối (`onerror`, readyState = CONNECTING): có
+//   mốc thì ta tự đóng và mở luồng mới sau 2 giây (kèm `?lastEventId`) thay vì để trình duyệt tự nối lại
+//   bằng URL cũ; chưa có mốc nào thì để trình duyệt tự nối lại.
+// - readyState = CLOSED (máy chủ trả không phải 200): hỏi /unread để phân biệt hết phiên (401, không nối
+//   lại) với lỗi khác (nối lại, backoff 2, 4, 8, 16, 30 giây).
 // - Mất kết nối quá 3 giây thì `offline = true` ("Đang kết nối lại…"). Tab ẩn quá 60 giây thì đóng luồng;
-//   hiện lại thì mở luồng MỚI. EventSource mới không gửi được Last-Event-ID (trình duyệt không cho đặt
-//   header), nên lần mở mới báo `resync` để nơi nhận tải lại qua REST thay vì dựa vào bắt kịp của máy chủ.
+//   hiện lại thì mở luồng mới.
+// - `ready.resync` chỉ true khi máy chủ báo `resume="resync"` (mốc không còn, quá 200 tin) hoặc luồng bị ngắt
+//   mà chưa có mốc nào: nơi nhận tải lại qua REST.
+// - Hết phiên (`session-expired`, 401 khi dò): trạng thái `expired`, không nối lại; đăng nhập lại
+//   (startSession) thì mở lại luồng (`sessionEpoch` ở unread-store).
 
 export const CHAT_STREAM_URL = "/api/chat/stream";
 export const OFFLINE_NOTICE_MS = 3000;
 export const HIDDEN_CLOSE_MS = 60_000;
+/** Khớp `retry: 2000` máy chủ gửi. */
+export const RECONNECT_MS = 2000;
 export const BACKOFF_MS = [2000, 4000, 8000, 16_000, 30_000] as const;
 
 export type StreamKind = "customer" | "staff";
@@ -40,6 +58,47 @@ export type StreamEvent =
 export type StreamHandler = (event: StreamEvent) => void;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const MESSAGE_KINDS: readonly string[] = ["TEXT", "SUMMARY", "SYSTEM"] satisfies MessageKind[];
+const SENDER_ROLES: readonly string[] = ["CUSTOMER", "STAFF", "ADMIN"] satisfies SenderRole[];
+const CLOSE_REASONS: readonly string[] = [
+  "CUSTOMER",
+  "STAFF",
+  "INACTIVE",
+  "CUSTOMER_DEACTIVATED",
+] satisfies CloseReason[];
+
+export const isCloseReason = (v: unknown): v is CloseReason =>
+  typeof v === "string" && CLOSE_REASONS.includes(v);
+
+/** Kiểm đủ trường của một tin SSE (API trả đúng DTO nhưng không tin dữ liệu ngoài). */
+export function isStreamMessage(v: unknown): v is StreamMessage {
+  if (!isObject(v)) return false;
+  if (
+    typeof v.id !== "number" ||
+    typeof v.conversationId !== "number" ||
+    typeof v.venueId !== "number" ||
+    typeof v.text !== "string" ||
+    typeof v.createdAt !== "string" ||
+    typeof v.kind !== "string" ||
+    !MESSAGE_KINDS.includes(v.kind)
+  ) {
+    return false;
+  }
+  if (v.systemCode !== undefined && typeof v.systemCode !== "string") return false;
+  if (v.clientMsgId !== null && v.clientMsgId !== undefined && typeof v.clientMsgId !== "string") {
+    return false;
+  }
+  const sender = v.sender;
+  if (sender === null) return true;
+  return (
+    isObject(sender) &&
+    typeof sender.name === "string" &&
+    typeof sender.role === "string" &&
+    SENDER_ROLES.includes(sender.role) &&
+    (sender.id === undefined || typeof sender.id === "number")
+  );
+}
+
 const isSide = (v: unknown): v is "customer" | "staff" => v === "customer" || v === "staff";
 
 function parse(type: string, raw: string): StreamEvent | null {
@@ -52,12 +111,7 @@ function parse(type: string, raw: string): StreamEvent | null {
   if (!isObject(data)) return null;
   switch (type) {
     case "message":
-      return typeof data.id === "number" &&
-        typeof data.conversationId === "number" &&
-        typeof data.text === "string" &&
-        typeof data.kind === "string"
-        ? { type: "message", message: data as unknown as StreamMessage }
-        : null;
+      return isStreamMessage(data) ? { type: "message", message: data } : null;
     case "read":
       return typeof data.conversationId === "number" &&
         isSide(data.side) &&
@@ -87,13 +141,24 @@ function parse(type: string, raw: string): StreamEvent | null {
             conversationId: data.conversationId,
             action: data.action,
             status: data.status,
-            closeReason: (typeof data.closeReason === "string"
-              ? data.closeReason
-              : null) as CloseReason | null,
+            closeReason: isCloseReason(data.closeReason) ? data.closeReason : null,
           }
         : null;
     default:
       return null;
+  }
+}
+
+function reportHandlerError(error: unknown): void {
+  if (process.env.NODE_ENV !== "production")
+    console.error("[event-stream] nơi nhận ném lỗi", error);
+  if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
+    void import("@sentry/nextjs").then(
+      ({ captureException }) => captureException(error),
+      () => {
+        // không tải được SDK: đã có console / log trình duyệt, không làm gì thêm
+      },
+    );
   }
 }
 
@@ -132,8 +197,9 @@ export function createEventStream() {
     for (const handler of [...handlers.keys()]) {
       try {
         handler(event);
-      } catch {
-        // Một nơi nhận lỗi không được làm hỏng nơi khác
+      } catch (error) {
+        // Một nơi nhận lỗi không được làm hỏng nơi khác, nhưng không nuốt lỗi: báo console (dev) / Sentry
+        reportHandlerError(error);
       }
     }
   };
@@ -198,6 +264,16 @@ export function createEventStream() {
     if (from.readyState === 2 /* CLOSED */) {
       closeSource();
       void probe();
+    } else if (lastEventId !== "") {
+      // Trình duyệt tự nối lại bằng URL cũ (không có mốc mới nhất): tự mở luồng mới kèm ?lastEventId
+      closeSource();
+      if (retryTimer === null) {
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          freshOpen = true;
+          open();
+        }, RECONNECT_MS);
+      }
     }
   };
 
@@ -222,11 +298,15 @@ export function createEventStream() {
     es.onerror = () => onError(es);
     es.addEventListener("ready", (event) => {
       let resume = "ok";
+      let newest: number | null = null;
       try {
         const data: unknown = JSON.parse((event as MessageEvent<string>).data);
-        if (isObject(data) && data.resume === "resync") resume = "resync";
+        if (isObject(data)) {
+          if (data.resume === "resync") resume = "resync";
+          if (typeof data.lastEventId === "number") newest = data.lastEventId;
+        }
       } catch {
-        // coi như ok
+        // dữ liệu ready sai dạng: coi như ok, không có mốc
       }
       const lostGap = (interrupted || fresh) && lastEventId === "";
       emit({
@@ -236,6 +316,8 @@ export function createEventStream() {
       });
       interrupted = false;
       everReady = true;
+      // Chưa nhận tin nào: lấy mốc của máy chủ để lần nối lại sau có ?lastEventId (không resync mỗi lần xoay)
+      if (lastEventId === "" && newest !== null) lastEventId = String(newest);
     });
     for (const name of ["message", "read", "typing", "conversation"] as const) {
       es.addEventListener(name, (event) => {
@@ -268,6 +350,24 @@ export function createEventStream() {
       open();
     }
   };
+
+  // Đăng nhập lại khi luồng đang "hết phiên": mở lại cho các nơi vẫn đang đăng ký, không cần tải trang
+  const reset = () => {
+    if (snapshot.status !== "expired") return;
+    snapshot = { status: "idle", offline: false };
+    everReady = false;
+    interrupted = false;
+    lastEventId = "";
+    listeners.forEach((listener) => listener());
+    open();
+  };
+  let seenEpoch = getChatState().sessionEpoch;
+  subscribeChatState(() => {
+    const epoch = getChatState().sessionEpoch;
+    if (epoch === seenEpoch) return;
+    seenEpoch = epoch;
+    reset();
+  });
 
   const teardown = () => {
     closeSource();
@@ -311,6 +411,8 @@ export function createEventStream() {
         listeners.delete(listener);
       };
     },
+    /** Mở lại luồng đã hết phiên (startSession gọi qua unread-store). */
+    reset,
     /** Số nơi đang đăng ký (dùng trong test). */
     size: () => handlers.size,
   };

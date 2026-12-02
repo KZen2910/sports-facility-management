@@ -58,7 +58,13 @@ export function startUnreadWatcher(): () => void {
     unsubscribeStream = null;
   };
 
+  let epoch = getChatState().sessionEpoch;
   const follow = () => {
+    // Vừa đăng nhập lại (startSession): số đếm đã bị xoá, tải lại từ máy chủ
+    if (getChatState().sessionEpoch !== epoch) {
+      epoch = getChatState().sessionEpoch;
+      sync();
+    }
     if (getChatState().openConversationId !== null) attach();
     else detach();
   };

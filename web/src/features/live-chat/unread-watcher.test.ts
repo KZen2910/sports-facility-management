@@ -6,6 +6,7 @@ import {
   resetChatState,
   setChatViewing,
   setOpenConversationId,
+  startChatSession,
 } from "./unread-store";
 import { startUnreadWatcher } from "./unread-watcher";
 
@@ -119,6 +120,19 @@ describe("startUnreadWatcher", () => {
     expect(getChatState().customerUnread).toBe(0);
     stop();
     stop = null;
+  });
+
+  it("đăng nhập lại (startChatSession) → tải lại /unread, số đếm cũ bị xoá", async () => {
+    mockApi(api, { "GET /api/chat/unread": { data: { conversationId: 10, count: 4 } } });
+    stop = startUnreadWatcher();
+    await flush();
+    expect(getChatState().customerUnread).toBe(4);
+    mockApi(api, { "GET /api/chat/unread": { data: { conversationId: null, count: 0 } } });
+    startChatSession();
+    expect(getChatState().customerUnread).toBe(0);
+    await flush();
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(FakeEventSource.last.closed).toBe(true);
   });
 
   it("dừng watcher: đóng luồng, xoá số đếm", async () => {
