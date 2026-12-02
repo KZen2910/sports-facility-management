@@ -490,7 +490,7 @@ export const ROUTES: readonly RouteDoc[] = [
     access: ["CUSTOMER", "STAFF", "ADMIN"],
     query: streamQuerySchema,
     success: ok(
-      "text/event-stream. retry: 2000; ready { serverTime, resume: ok | resync }; message = MessageDto + venueId; read { conversationId, side, upToId }; typing { conversationId, side, name }; conversation { conversationId, action, status, closeReason }",
+      "text/event-stream. retry: 2000; ready { serverTime, resume: ok | resync, lastEventId }; message = MessageDto + venueId; read { conversationId, side, upToId }; typing { conversationId, side, name }; conversation { conversationId, action, status, closeReason }",
     ),
     successContentType: "text/event-stream",
     errors: [BUSY],

@@ -204,7 +204,7 @@ curl -N -b cookies.txt "http://localhost:5000/api/chat/stream?lastEventId=123"
 | Sự kiện                          | Ý nghĩa                                                                                                                                        |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `retry: 2000`                    | Trình duyệt nối lại sau 2 giây                                                                                                                 |
-| `ready`                          | `{ serverTime, resume: "ok" \| "resync" }`; `resync` = web phải tải lại toàn bộ (mốc `Last-Event-ID` đã mất hoặc quá 200 tin)                  |
+| `ready`                          | `{ serverTime, resume: "ok" \| "resync", lastEventId }` (`lastEventId` = id tin mới nhất trong phạm vi bạn, hoặc `null`; client giữ làm mốc nối lại, cập nhật 2026-12-02); `resync` = web phải tải lại toàn bộ (mốc `Last-Event-ID` đã mất hoặc quá 200 tin)                  |
 | `message`                        | Tin mới (MessageDto + `venueId`); **chỉ sự kiện này có `id:`** (= id tin) để `Last-Event-ID` bắt kịp                                           |
 | `read`, `typing`, `conversation` | Đã xem, đang gõ, cuộc mới / đã kết thúc (sự kiện tạm, không bắt kịp; web tải lại sau khi nối lại)                                              |
 | `: ping`                         | Heartbeat mỗi 20 giây giữ kết nối qua proxy                                                                                                    |
@@ -213,7 +213,7 @@ curl -N -b cookies.txt "http://localhost:5000/api/chat/stream?lastEventId=123"
 
 `?lastEventId=<id>` có tác dụng như header `Last-Event-ID` (cập nhật 2026-11-30); có cả hai thì header ưu tiên; giá trị sai bị bỏ qua (không lỗi). Gửi bù theo phạm vi người xem, tối đa 200 tin, quá thì `resync`.
 
-Giới hạn: 5 luồng / tài khoản (luồng thứ 6 đóng luồng cũ nhất bằng `rotate`), 1.000 luồng / tiến trình (hết chỗ → `503 SERVER_BUSY`), 20 lần nối / phút / tài khoản. Chỉ chạy 1 instance API (xem `docs/deploy.md`).
+Giới hạn: 5 luồng / tài khoản (luồng thứ 6 đóng luồng cũ nhất bằng `rotate`; tài khoản demo dùng chung tính theo tài khoản + IP), 20 luồng / IP, 1.000 luồng / tiến trình trong đó khách tối đa 80% (hết chỗ hoặc API đang tắt → `503 SERVER_BUSY`); đăng xuất đóng các luồng của đúng phiên bằng `session-expired`; mốc `lastEventId` ngoài phạm vi của bạn → `resync`, 20 lần nối / phút / tài khoản. Chỉ chạy 1 instance API (xem `docs/deploy.md`).
 
 ## Email khi chạy dev (Mailpit)
 

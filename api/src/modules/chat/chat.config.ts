@@ -22,7 +22,8 @@ export const CHAT_CUSTOMER_SEND_PER_MIN = 10;
 export const CHAT_STAFF_SEND_PER_MIN = 30;
 export const CHAT_TYPING_PER_MIN = 30;
 export const CHAT_STREAM_PER_MIN = 20;
-export const CHAT_USER_PER_15_MIN = 900;
+export const CHAT_USER_PER_15_MIN = 900; // nhân viên / Quản lý
+export const CHAT_CUSTOMER_PER_15_MIN = 300; // khách hàng (T-5)
 export const CHAT_IP_PER_15_MIN = 3000;
 
 // "Đang gõ": bỏ qua nếu cùng người báo trong khoảng này

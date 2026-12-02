@@ -17,9 +17,13 @@ const maintenance = startChatMaintenance();
 
 // Tắt gọn gàng: báo `rotate` cho mọi luồng SSE TRƯỚC server.close() (nếu không close chờ luồng tới
 // 90 giây), ngừng nhận request mới rồi đóng kết nối DB.
+// Chỉ chạy một lần: SIGINT rồi SIGTERM liên tiếp không gọi server.close hai lần (review 3.1)
+let shuttingDown = false;
 const shutdown = () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   maintenance.stop();
-  hub.closeAll();
+  hub.shutdown();
   server.close(async () => {
     await prisma.$disconnect();
     process.exit(0);

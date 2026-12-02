@@ -5794,7 +5794,7 @@
         ],
         "responses": {
           "200": {
-            "description": "text/event-stream. retry: 2000; ready { serverTime, resume: ok | resync }; message = MessageDto + venueId; read { conversationId, side, upToId }; typing { conversationId, side, name }; conversation { conversationId, action, status, closeReason }",
+            "description": "text/event-stream. retry: 2000; ready { serverTime, resume: ok | resync, lastEventId }; message = MessageDto + venueId; read { conversationId, side, upToId }; typing { conversationId, side, name }; conversation { conversationId, action, status, closeReason }",
             "content": {
               "text/event-stream": {
                 "schema": {

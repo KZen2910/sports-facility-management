@@ -184,4 +184,67 @@ describe("hub", () => {
       'id: 5\nevent: message\ndata: {"text":"a\\nb"}\n\n',
     );
   });
+
+  it("live-chat TB-1: trần 5 luồng tính theo groupKey – cùng tài khoản khác IP không đá nhau", () => {
+    const hub = new Hub();
+    const a = Array.from({ length: 3 }, () => fakeSink());
+    const b = Array.from({ length: 3 }, () => fakeSink());
+    for (const s of a) hub.add(s, { ...id(1), groupKey: "user:1:ipA" });
+    for (const s of b) hub.add(s, { ...id(1), groupKey: "user:1:ipB" });
+    expect(hub.clientsOf(1)).toHaveLength(6);
+    for (const s of [...a, ...b]) expect(s.ended).toBe(false);
+    const extra = Array.from({ length: 3 }, () => fakeSink());
+    for (const s of extra) hub.add(s, { ...id(1), groupKey: "user:1:ipA" });
+    expect(a[0]?.ended).toBe(true);
+    expect(a[0]?.chunks.at(-1)).toContain("event: rotate");
+    for (const s of b) expect(s.ended).toBe(false);
+    hub.closeAll();
+  });
+
+  it("live-chat TB-2: trần luồng theo IP, CUSTOMER tối đa 80% trần tiến trình, STAFF vẫn vào được", () => {
+    const hub = new Hub();
+    hub.configure({ maxPerIp: 2, maxTotal: 10, customerShare: 0.5 });
+    const ip = (ipKey: string, role: "CUSTOMER" | "STAFF" = "CUSTOMER", userId = 1) => ({
+      userId,
+      role,
+      tokenVersion: 0,
+      ipKey,
+    });
+    hub.add(fakeSink(), ip("1.1.1.1", "CUSTOMER", 1));
+    hub.add(fakeSink(), ip("1.1.1.1", "CUSTOMER", 2));
+    expect(hub.canAdmit(ip("1.1.1.1"))).toBe(false); // đủ 2 luồng của IP
+    expect(hub.canAdmit(ip("2.2.2.2"))).toBe(true);
+    for (let u = 10; u < 13; u++) hub.add(fakeSink(), ip(`9.9.9.${u}`, "CUSTOMER", u));
+    expect(hub.canAdmit(ip("3.3.3.3", "CUSTOMER"))).toBe(false); // 5 khách = 50% của 10
+    expect(hub.canAdmit(ip("3.3.3.3", "STAFF"))).toBe(true); // phần còn lại dành cho nhân viên
+    hub.closeAll();
+  });
+
+  it("live-chat review 3.1: shutdown báo rotate rồi không nhận luồng mới", () => {
+    const hub = new Hub();
+    const s = fakeSink();
+    hub.add(s, id(1));
+    hub.shutdown();
+    expect(s.chunks.at(-1)).toContain("event: rotate");
+    expect(hub.isClosing).toBe(true);
+    expect(hub.canAdmit({ role: "CUSTOMER" })).toBe(false);
+    hub.resetOptions();
+    expect(hub.canAdmit({ role: "CUSTOMER" })).toBe(true);
+  });
+
+  it("live-chat T-3: closeSession đóng đúng các luồng của phiên, gửi session-expired", () => {
+    const hub = new Hub();
+    const mine = [fakeSink(), fakeSink()];
+    const other = fakeSink();
+    for (const s of mine) hub.add(s, { ...id(1), sessionKey: "phien-a" });
+    hub.add(other, { ...id(1), sessionKey: "phien-b" });
+    expect(hub.closeSession("phien-a")).toBe(2);
+    for (const s of mine) {
+      expect(s.chunks.at(-1)).toContain("event: session-expired");
+      expect(s.ended).toBe(true);
+    }
+    expect(other.ended).toBe(false);
+    expect(hub.closeSession("khong-co")).toBe(0);
+    hub.closeAll();
+  });
 });

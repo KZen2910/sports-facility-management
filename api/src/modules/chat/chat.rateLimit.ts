@@ -1,9 +1,11 @@
 import type { Request, RequestHandler } from "express";
 import { env } from "../../config/env";
 import { Role } from "../../generated/prisma/enums";
+import { accountKey, isSharedAccountCached } from "./chat.shared";
 import { createRateLimiter, clientKey } from "../../middlewares/rateLimit";
 import { isStaffSessionRequest, sessionUserId, staffIpLimiter } from "../staff/staff.rateLimit";
 import {
+  CHAT_CUSTOMER_PER_15_MIN,
   CHAT_CUSTOMER_SEND_PER_MIN,
   CHAT_IP_PER_15_MIN,
   CHAT_SEND_WINDOW_MS,
@@ -19,9 +21,12 @@ import {
 const TEST_LIMIT = 100_000;
 const limitOf = (value: number) => (env.NODE_ENV === "test" ? TEST_LIMIT : value);
 
+// Tài khoản demo dùng chung: khoá thêm IP để một người không dùng hết hạn mức của mọi người (TB-1)
 const keyOf = (prefix: string) => (req: Request) => {
   const id = req.user?.id ?? sessionUserId(req);
-  return id === null ? clientKey(req) : `chat:${prefix}:user:${id}`;
+  return id === null
+    ? clientKey(req)
+    : `chat:${prefix}:${accountKey(id, isSharedAccountCached(id), req)}`;
 };
 
 const MESSAGE = "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút";
@@ -29,6 +34,20 @@ const SEND_MESSAGE = "Bạn gửi nhanh quá, vui lòng đợi một chút";
 
 export const createChatLimiter = (limit = limitOf(CHAT_USER_PER_15_MIN)) =>
   createRateLimiter({ windowMs: 15 * 60_000, limit, message: MESSAGE, keyGenerator: keyOf("all") });
+
+// Khách hàng: 300 / 15 phút / tài khoản (T-5); nhân viên / Quản lý giữ chatLimiter 900. Đặt SAU
+// requireAuth (cần vai trò), bổ sung cho chatLimiter chạy trước requireAuth.
+export const createChatCustomerLimiter = (
+  limit = limitOf(CHAT_CUSTOMER_PER_15_MIN),
+): RequestHandler => {
+  const limiter = createRateLimiter({
+    windowMs: 15 * 60_000,
+    limit,
+    message: MESSAGE,
+    keyGenerator: keyOf("customer"),
+  });
+  return (req, res, next) => (req.user?.role === Role.CUSTOMER ? limiter(req, res, next) : next());
+};
 
 // Gửi tin: khách 10 / phút, nhân viên / Quản lý 30 / phút; tin đầu tạo cuộc chung bộ đếm
 export const createChatSendLimiter = (
@@ -71,6 +90,7 @@ export const createChatIpLimiter = (limit = limitOf(CHAT_IP_PER_15_MIN)) =>
   });
 
 export const chatLimiter = createChatLimiter();
+export const chatCustomerLimiter = createChatCustomerLimiter();
 export const chatSendLimiter = createChatSendLimiter();
 export const chatTypingLimiter = createChatTypingLimiter();
 export const chatStreamLimiter = createChatStreamLimiter();

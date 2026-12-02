@@ -14,7 +14,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-11-30 theo đề xuất; design.md + ADR-0017 (SSE cùng tên miền, hub trong tiến trình); TQ-1..5 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | TQ-2: Hộp thư không thuộc 5 màn hình chính; Figma Starter hết lượt MCP |
 | 4 | QA – viết test case | Xong | 292 TC; 12 câu QA trả lời 2026-11-30 (theo QA) |
-| 5 | Backend | Xong | BE-1..13; 152 test mới; api 195 file / 3348 test pass; 16 điểm diễn giải ghi trong báo cáo (DTO, resync, clientMsgId UUID v4, page clamp…) |
+| 5 | Backend | Xong (sửa theo review 2026-12-02) | BE-1..13; 152 test mới; api 195 file / 3348 test pass; 16 điểm diễn giải ghi trong báo cáo (DTO, resync, clientMsgId UUID v4, page clamp…) |
 | 6 | Frontend | Xong | FE-1..FE-11 (trừ thử SSE trên Vercel preview); 201 test web mới / sửa (web 210 file / 3044 test pass); E2E `live-chat.spec.ts` + Hộp thư 375px chạy được trên bản build local với API dev (15 pass, 1 bỏ qua), chưa chạy với MySQL E2E riêng: CI chạy; Lighthouse Mobile `/` 92, Bình Minh 91; chunk: tầng 0 +1,0 KB, watcher 2,3 KB, tầng 1 11,3 KB, tầng 1b 13,8 KB (docs/lighthouse.md) |
 | 7 | QA – chạy test | Xong | 2026-12-02: 271 Pass, 0 bug Cao / TB; còn thủ công + thử SSE Vercel preview (xem test-cases.md) |
 | 8 | Review code + bảo mật | Chưa làm | |
@@ -40,3 +40,27 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
   5. Nút nổi: huy hiệu dùng token `bg-foreground text-background` (không có token đỏ đủ tương phản trong site).
   6. Khách có tin chưa đọc: mở khung thì vào thẳng chế độ nhân viên (không qua bot).
 - **TC chưa tự động hoá ở web:** TC-260 (ngân sách chunk) chỉ có script `npm run size` + số ghi trong docs/lighthouse.md, chưa là test vì phụ thuộc `.next`; TC-272 (đổi mật khẩu ở phiên khác) và TC-275 (đăng xuất khi chat đang mở trên bản build) chưa có E2E; TC-271 có sẵn nhưng chỉ chạy khi `E2E_SLOW=1` (> 200 giây). TC-218 phần "read được gọi" phủ bằng `staff-chat.test.tsx`. TC-252 (AreaGate) phủ bằng E2E (khách vào `/staff/inbox`), chưa có test đơn vị mở rộng `area-gate` (Server Component async).
+
+## Backend – ghi chú bàn giao
+
+Điểm lệch / diễn giải so với thiết kế (BE-1..BE-13) và bổ sung sau review 2026-12-02:
+
+1. Hằng số SSE nằm ở `lib/realtime/hub.ts` (hub không import `modules/chat`); test đổi hạn mức qua `hub.configure({...})`, không có biến môi trường `CHAT_MAX_STREAMS`.
+2. Bắt kịp quá 200 tin: `ready.resume="resync"` và không gửi tin nào.
+3. `Last-Event-ID` sai định dạng / ngoài khoảng INT coi như không có; mốc hợp lệ nhưng không còn (hoặc ngoài phạm vi người xem) thì `resync`. Từ 2026-11-30: query `?lastEventId=` có tác dụng như header, header ưu tiên.
+4. `clientMsgId` chỉ nhận UUID v4 chữ thường (chặt hơn `z.uuid()`), vì CHAR(36) không phân biệt hoa thường. Mã đã dùng cho tin khác của chính người gửi → 400.
+5. Số chưa đọc chỉ đếm tin `TEXT` (khách: tin của STAFF / ADMIN; nhân viên: tin của khách, không tính `SUMMARY`); huy hiệu Hộp thư dùng `last_customer_message_id > staff_last_read_id`.
+6. `page` Hộp thư dùng `pageSchema` + `clampPage` chung: `page` sai hoặc > 1000 → 400, vượt số trang → trang cuối (khác TC-117 "200 rỗng").
+7. Tin SYSTEM đặt `last_message_id` nhưng không đổi `last_message_at` (đồng hồ 24 giờ chỉ do tin TEXT); lịch sử khách xem trước bằng tin chữ cuối.
+8. DTO thêm: `ConversationDto.demoNotice`, `GET start.demoNotice`, `customer.contactMasked` ở chi tiết Hộp thư, tin SYSTEM có `text:""` + `systemCode`; meta danh sách Hộp thư `{page,pageSize,total,totalPages}`, lịch sử `{nextCursor}`, tin `{hasMore,nextBefore}`.
+9. Lọc người nhận SSE lấy thêm `is_active` và `email` trong cùng 1 câu SQL (gửi `session-expired` cho tài khoản bị ngừng, xét viewer demo); người đang gõ không nhận lại `typing` của mình.
+10. Đóng cuộc phát 2 sự kiện: `message` (SYSTEM) và `conversation closed`.
+11. Đóng lười ở `start`, chi tiết, typing, close, gửi tin và tạo cuộc.
+12. Tạo cuộc không khoá dòng cuộc; request thua chạm unique `open_customer_id` và trả 409 `CHAT_ALREADY_OPEN`.
+13. `created_at` / `closed_at` đọc đồng hồ SAU khi khoá dòng cuộc (trừ khi test truyền `now`), nên thứ tự id và created_at khớp nhau.
+14. `withSessionIpLimit` thêm mới, `withStaffIpLimit` giữ; `/api/staff/inbox/*` có phiên dùng trần chat 3000 / IP.
+15. Seed lần đầu (chưa có cụm Ánh Dương) tạo chat sau bước tạo cụm.
+16. Seed `khach2@` có 1 tin chưa đọc cho `staff@` (huy hiệu Hộp thư = 1).
+17. (Review) Tài khoản demo dùng chung: khoá rate limit và nhóm luồng thêm IP; trần 20 luồng / IP; CUSTOMER ≤ 80% trần tiến trình; hạn mức khách 300 / 15 phút (nhân viên 900); đăng xuất đóng luồng của đúng phiên; job xoá sau 24 giờ cả cuộc của mọi khách seed; nhân viên bị gỡ cụm giữa lúc đọc phạm vi và lúc khoá không gửi được.
+18. (Review) `ready` kèm `lastEventId`; `markRead` chỉ phát `read` khi UPDATE đổi dòng; job dọn dẹp chạy 3 bước độc lập, mỗi cuộc có try / catch; tắt API chỉ chạy một lần và không nhận luồng mới khi đang tắt.
+19. (Review) `chat.service.ts` tách thành `chat.service.ts` (chi tiết, tin, đóng), `chat.send.service.ts` (gửi, đọc, typing), `chat.customer.service.ts` (start, tạo cuộc, lịch sử); `viewerOf` / `loadScoped` ở `chat.core.ts`.

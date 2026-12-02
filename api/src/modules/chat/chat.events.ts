@@ -66,7 +66,7 @@ const loadRecipients = (ids: number[], conv: ConvRef): Promise<RecipientRow[]> =
 const payloadFor = (
   event: ChatEvent,
   toCustomer: boolean,
-): { event: string; id?: number; data: unknown } | null => {
+): { event: string; id?: number; data: unknown } => {
   switch (event.type) {
     case "message": {
       const message = toCustomer ? forCustomer(event.message) : event.message;
@@ -144,12 +144,12 @@ const deliver = async (event: ChatEvent): Promise<void> => {
 
   const toCustomer = payloadFor(event, true);
   const toStaff = payloadFor(event, false);
-  if (toCustomer && customerIds.length > 0) {
+  if (customerIds.length > 0) {
     if (!(event.type === "typing" && customerIds.includes(event.senderId))) {
       hub.send(customerIds, toCustomer);
     }
   }
-  if (toStaff && staffIds.length > 0) hub.send(staffIds, toStaff);
+  if (staffIds.length > 0) hub.send(staffIds, toStaff);
 };
 
 const errorName = (err: unknown): string => (err instanceof Error ? err.name : "unknown");

@@ -68,3 +68,11 @@ Chọn **A + (i)**. Phương án **B** là dự phòng, chỉ dùng khi thử tr
   - Chạy nhiều instance: thay ruột `publishChat` bằng Redis pub/sub (mỗi instance lọc người nhận cho client của mình), rate limit dùng store Redis. Viết ADR mới thay thế phần (i).
   - Nếu proxy Vercel không ổn định: làm phương án B, có review bảo mật riêng cho vé.
 - ADR-0016: cập nhật mục Hệ quả ("Bước 17 thêm một `AnswerSource` mới") thành "chat nhân viên là chế độ riêng, xem ADR-0017" khi thiết kế được duyệt.
+
+## Cập nhật 2026-12-02 (review bảo mật live-chat)
+- **Tài khoản demo dùng chung (TB-1):** với tài khoản trong `DEMO_READONLY_EMAILS` hoặc `SEED_ACCOUNT_EMAILS` (chỉ khi chế độ demo bật), khoá đếm rate limit chat và nhóm tính trần 5 luồng gồm cả IP (`user:<id>:<clientKey>`). Một người thao tác nhiều không dùng hết hạn mức hay đá luồng của người khác.
+- **Trần luồng đồng thời (TB-2):** thêm 20 luồng / IP (`clientKey`); CUSTOMER tối đa 80% trần tiến trình (800 / 1000), phần còn lại dành cho STAFF / ADMIN. Vượt trần hoặc API đang tắt: 503 `SERVER_BUSY`. Hạn chế đã biết: nhiều người sau một NAT (Wi-Fi trường học) chung 20 luồng.
+- **Đăng xuất (T-3):** `POST /api/auth/logout` đóng các luồng SSE của đúng phiên đó (hub lưu mã băm SHA-256 của JWT, gửi `session-expired`). JWT không bị thu hồi phía máy chủ nên đây chỉ là đóng luồng.
+- **Hạn mức khách (T-5):** `chatLimiter` theo tài khoản: CUSTOMER 300 / 15 phút, STAFF / ADMIN 900 / 15 phút.
+- **Bắt kịp (T-1) và mốc:** mốc `Last-Event-ID` / `lastEventId` tìm theo phạm vi người xem (ngoài phạm vi → `resync`); sự kiện `ready` kèm `lastEventId` (id tin mới nhất trong phạm vi) để client luôn có mốc.
+- Origin check toàn API (T-2) nằm ngoài phạm vi chức năng này; ghi vào mô tả Pull Request.

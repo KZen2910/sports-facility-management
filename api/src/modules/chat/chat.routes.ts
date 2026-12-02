@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
 import * as controller from "./chat.controller";
 import {
+  chatCustomerLimiter as defaultCustomerLimiter,
   chatLimiter as defaultLimiter,
   chatSendLimiter as defaultSendLimiter,
   chatStreamLimiter as defaultStreamLimiter,
@@ -23,6 +24,7 @@ import {
   startQuerySchema,
   streamQuerySchema,
 } from "./chat.schema";
+import { markSharedAccount } from "./chat.shared";
 import { stream } from "./chat.stream";
 
 // /api/chat (khách) và /api/staff/inbox (nhân viên, Quản lý) – design live-chat 2.2. noStore ĐẦU
@@ -33,6 +35,7 @@ import { stream } from "./chat.stream";
 // dựng router với hạn mức nhỏ.
 export type ChatLimiters = {
   limiter?: RequestHandler;
+  customerLimiter?: RequestHandler;
   sendLimiter?: RequestHandler;
   typingLimiter?: RequestHandler;
   streamLimiter?: RequestHandler;
@@ -46,6 +49,7 @@ const unmatched: RequestHandler = (req, _res, next) => {
 
 export const createChatRouters = ({
   limiter = defaultLimiter,
+  customerLimiter = defaultCustomerLimiter,
   sendLimiter = defaultSendLimiter,
   typingLimiter = defaultTypingLimiter,
   streamLimiter = defaultStreamLimiter,
@@ -56,7 +60,7 @@ export const createChatRouters = ({
 
   // ----- /api/chat -----
   const chatRouter = Router();
-  chatRouter.use(noStore, limiter, requireAuth);
+  chatRouter.use(noStore, limiter, requireAuth, markSharedAccount, customerLimiter);
 
   chatRouter.get("/start", customerOnly, validate(startQuerySchema, "query"), controller.start);
   chatRouter.get("/unread", customerOnly, controller.unread);
@@ -121,7 +125,7 @@ export const createChatRouters = ({
 
   // ----- /api/staff/inbox -----
   const inboxRouter = Router();
-  inboxRouter.use(noStore, limiter, requireAuth, staffOnly);
+  inboxRouter.use(noStore, limiter, requireAuth, markSharedAccount, staffOnly);
 
   inboxRouter.get("/conversations", validate(inboxQuerySchema, "query"), controller.inboxList);
   inboxRouter.get("/unread", controller.inboxUnread);

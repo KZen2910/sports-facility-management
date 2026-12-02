@@ -4,6 +4,8 @@ import type { LoginInput, RegisterInput } from "./auth.schema";
 import * as authService from "./auth.service";
 import { clearAuthCookie, setAuthCookie } from "../../lib/authCookie";
 import { signAccessToken } from "./auth.token";
+import { hub } from "../../lib/realtime/hub";
+import { sessionKeyOf } from "../chat/chat.shared";
 
 // Controller chỉ đọc request, gọi service và đặt cookie / trả response.
 // req.body đã qua validate(schema) nên đúng kiểu và đã bỏ trường lạ.
@@ -22,7 +24,11 @@ export const login = async (req: Request, res: Response) => {
 };
 
 // Luôn thành công, kể cả khi không có phiên hoặc phiên đã hết hạn (AC-03.3).
-export const logout = (_req: Request, res: Response) => {
+export const logout = (req: Request, res: Response) => {
+  // Đóng các luồng SSE (live-chat) của đúng phiên này: JWT vẫn hợp lệ tới khi hết hạn nên không thể
+  // chỉ chờ requireAuth (T-3)
+  const sessionKey = sessionKeyOf(req);
+  if (sessionKey) hub.closeSession(sessionKey);
   clearAuthCookie(res);
   res.status(204).end();
 };

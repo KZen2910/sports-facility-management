@@ -9,7 +9,7 @@ describe("chat maintenance runner", () => {
     const read = (f: string) => readFileSync(path.resolve(__dirname, "../..", f), "utf8");
     expect(read("app.ts")).not.toContain("startChatMaintenance");
     expect(read("server.ts")).toContain("startChatMaintenance()");
-    expect(read("server.ts")).toContain("hub.closeAll()");
+    expect(read("server.ts")).toContain("hub.shutdown()");
   });
 
   it("live-chat TC-145: gọi 2 lần song song chỉ 1 lần thực thi; lỗi không làm dừng", async () => {

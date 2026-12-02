@@ -264,6 +264,7 @@ data: {}
 - Lùi 5 giây để phủ ca hai transaction commit khác thứ tự `id`.
 - Tin mốc không còn (đã xoá) hoặc vượt 200 tin thì gửi `ready.resume="resync"`; web invalidate mọi query chat.
 - **Cập nhật 2026-11-30:** client tự tạo lại `EventSource` (backoff riêng) nên không gửi được header. `GET /api/chat/stream` nhận thêm query `lastEventId` (Zod: chuỗi; số nguyên dương trong khoảng INT mới dùng, sai định dạng thì **bỏ qua** như header sai, không 400). Nếu có cả hai thì **header ưu tiên**. Cùng phạm vi người xem, cùng giới hạn 200 tin và `resync`.
+- **Cập nhật 2026-12-02 (review):** (1) mốc `Last-Event-ID` / `lastEventId` được tìm theo phạm vi người xem (`conversationScopeWhere`), không thấy → `ready.resume="resync"`; (2) `ready` kèm `lastEventId` = id tin mới nhất trong phạm vi người xem (hoặc `null`), để client luôn có mốc nối lại mà không phải resync mỗi lần xoay; (3) trần luồng: 5 / nhóm (tài khoản; tài khoản demo dùng chung thêm IP), 20 / IP, CUSTOMER tối đa 80% trần tiến trình, API đang tắt → 503; (4) đăng xuất đóng luồng của đúng phiên bằng `session-expired`. Xem ADR-0017.
 - Không có header thì không gửi tin cũ; web đã tải qua REST.
 
 **Giới hạn và dọn dẹp:**
@@ -602,7 +603,7 @@ Tên model Prisma: `ChatConversation` (`@@map("chat_conversations")`) và `ChatM
 - `web/src/features/live-chat/`:
   - `api.ts` (query key `["chat", …]`);
   - `messages-reducer.ts`: gộp tin theo `id`, thay tin optimistic theo `clientMsgId`, sắp theo `id`;
-  - `use-conversation.ts`, `use-typing.ts`;
+  - `use-thread.ts`, `use-typing.ts`;
   - `errors.ts`: map `error.code` sang câu tiếng Việt;
   - `unread-watcher.ts`;
   - `components/` (`staff-chat.tsx`, `start-step.tsx`, `message-bubble.tsx`, `composer.tsx`, `inbox-list.tsx`, `inbox-thread.tsx`).

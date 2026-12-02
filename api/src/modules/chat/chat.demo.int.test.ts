@@ -1,6 +1,7 @@
 import type { Server } from "node:http";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "../../lib/prisma";
+import { runChatMaintenance } from "./chat.maintenance";
 import { hub } from "../../lib/realtime/hub";
 import {
   type ChatWorld,
@@ -32,7 +33,11 @@ vi.mock("../../config/env", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../config/env")>();
   return {
     ...original,
-    env: { ...original.env, DEMO_READONLY_EMAILS: [DEMO_NV, DEMO_QL, DEMO_K1] },
+    env: {
+      ...original.env,
+      DEMO_READONLY_EMAILS: [DEMO_NV, DEMO_QL, DEMO_K1],
+      INTERNAL_API_KEY: "test-internal-key-chat",
+    },
   };
 });
 vi.mock("../../lib/seedAccounts", () => ({
@@ -213,5 +218,57 @@ describe("live-chat demo viewer (TQ-1)", () => {
       expect(texts).not.toContain("Tin của khách thật");
       expect(texts).not.toContain("KT nhắn");
     }
+  });
+
+  it("live-chat TB-1: tài khoản demo dùng chung – 6 luồng từ 2 IP không đá nhau; cùng IP vẫn bị trần 5", async () => {
+    const via = (ip: string) => ({ "x-internal-key": "test-internal-key-chat", "x-client-ip": ip });
+    const mine = () => hub.clientsOf(k1.user.id);
+    for (let i = 0; i < 3; i++) {
+      for (const ip of ["203.0.113.10", "203.0.113.11"]) {
+        const s = await openStream(url, k1.cookie, via(ip));
+        open.push(s);
+        await s.waitFor((e) => e.event === "ready");
+      }
+    }
+    expect(mine()).toHaveLength(6);
+    expect(open.some((s) => s.events.some((e) => e.event === "rotate"))).toBe(false);
+    // 3 luồng nữa từ IP đầu: nhóm của IP đó đầy 5 nên luồng cũ nhất CỦA IP ĐÓ bị đóng, IP kia không ảnh hưởng
+    for (let i = 0; i < 3; i++) {
+      const s = await openStream(url, k1.cookie, via("203.0.113.10"));
+      open.push(s);
+      await s.waitFor((e) => e.event === "ready");
+    }
+    const rotated = open.filter((s) => s.events.some((e) => e.event === "rotate"));
+    expect(rotated).toHaveLength(1);
+    expect(mine().filter((c) => c.ipKey === "203.0.113.11")).toHaveLength(3);
+    expect(mine().filter((c) => c.ipKey === "203.0.113.10")).toHaveLength(5);
+  });
+
+  it("live-chat T-4: job xoá sau 24 giờ cả cuộc của khách seed (không nằm trong DEMO_READONLY_EMAILS)", async () => {
+    const old = new Date(Date.now() - 30 * 3_600_000);
+    const seedConv = await prisma.chatConversation.create({
+      data: {
+        customerId: k2.user.id,
+        venueId: w.A.id,
+        status: "CLOSED",
+        closedAt: old,
+        closeReason: "STAFF",
+        lastMessageAt: old,
+      },
+    });
+    const realConv = await prisma.chatConversation.create({
+      data: {
+        customerId: kt.user.id,
+        venueId: w.A.id,
+        status: "CLOSED",
+        closedAt: old,
+        closeReason: "STAFF",
+        lastMessageAt: old,
+      },
+    });
+    const r = await runChatMaintenance(new Date());
+    expect(r.demoDeleted).toBeGreaterThanOrEqual(1);
+    expect(await prisma.chatConversation.findUnique({ where: { id: seedConv.id } })).toBeNull();
+    expect(await prisma.chatConversation.findUnique({ where: { id: realConv.id } })).not.toBeNull();
   });
 });
