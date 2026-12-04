@@ -6,6 +6,7 @@ import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Nút "Xác nhận đặt sân" và thanh dính đáy trên điện thoại (design booking 4.5, Figma confirm-bar).
 // Chống bấm 2 lần (AC-03.3, BR-12, ADR-0007): cờ useRef đặt ĐỒNG BỘ trước khi gọi mutate (isPending
@@ -69,6 +70,7 @@ export function ConfirmButton<B>({
   return (
     <Button
       type="button"
+      {...tourAttr("booking-confirm")}
       disabled={disabled}
       aria-busy={pending}
       onClick={() => {
@@ -112,6 +114,7 @@ export function MobileConfirmBar<B>({
   return (
     <div
       ref={barRef}
+      data-tour-avoid=""
       className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-2px_8px_rgba(0,0,0,0.08)] lg:hidden"
     >
       {alert}

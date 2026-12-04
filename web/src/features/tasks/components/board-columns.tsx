@@ -46,6 +46,8 @@ import { countOverdue } from "../due";
 import { DragTracker, type DragState } from "../drag-tracker";
 import { TaskActionsMenu, type TaskMenuAction } from "./task-actions-menu";
 import { SortableTaskCard, TaskCardOverlay, taskCardId } from "./task-card";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
+import type { TourTarget } from "@/features/guided-tours/targets";
 
 // 4 cột + kéo thả (design 4.1, 4.2, BR-14, TC-151, TC-162). Một DndContext → 4 SortableContext (mỗi
 // cột cũng là droppable để thả vào cột rỗng) → useSortable mỗi thẻ; DragOverlay vẽ thẻ đang kéo.
@@ -58,6 +60,12 @@ import { SortableTaskCard, TaskCardOverlay, taskCardId } from "./task-card";
 /** Cấu hình cảm biến (TC-151): chuột không trễ, chạm nhấn giữ 0,25 s, bàn phím theo thứ tự thẻ. */
 export const MOUSE_ACTIVATION = { distance: 5 } as const;
 export const TOUCH_ACTIVATION = { delay: 250, tolerance: 5 } as const;
+
+/** Cột mà bài hướng dẫn chỉ vào (kéo thẻ từ Đã giao sang Đang làm). */
+const COLUMN_TOUR: Partial<Record<TaskStatus, TourTarget>> = {
+  ASSIGNED: "kanban-col-assigned",
+  IN_PROGRESS: "kanban-col-in-progress",
+};
 
 export const columnSectionId = (status: TaskStatus) => `task-column-${status}`;
 const columnHeadingId = (status: TaskStatus) => `task-column-title-${status}`;
@@ -276,6 +284,7 @@ function ColumnsLayout({
       </nav>
       <div
         ref={scrollRef}
+        {...tourAttr("kanban-columns")}
         className="relative -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:snap-none lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:px-0"
       >
         {TASK_STATUSES.map((status) => (
@@ -341,6 +350,7 @@ function BoardColumn({
   return (
     <section
       id={columnSectionId(status)}
+      {...(COLUMN_TOUR[status] ? tourAttr(COLUMN_TOUR[status]) : {})}
       data-status={status}
       aria-labelledby={columnHeadingId(status)}
       className={cn(

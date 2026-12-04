@@ -4,6 +4,7 @@ import { formatPricePerHour } from "@/lib/format";
 import { NO_PRICE_LABEL, priceGroupLabel } from "../price-groups";
 import type { PublicCourt } from "../types";
 import { useCourtSelection } from "./court-selection";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Bảng giá theo sân con đang chọn (design venue-browse 4.4, AC-03.2, Q9). Render bảng của MỌI sân
 // (sân không chọn ẩn bằng thuộc tính hidden) để nội dung có sẵn trong HTML (AC-05.1).
@@ -20,6 +21,7 @@ export function PriceTable({ courts }: { courts: readonly PublicCourt[] }) {
       {courts.map((court) => (
         <section
           key={court.id}
+          {...tourAttr("venue-price-table")}
           aria-labelledby={`price-title-${court.id}`}
           hidden={court.id !== shownId}
           className="flex flex-col gap-3"

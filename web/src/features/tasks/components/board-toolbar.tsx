@@ -31,6 +31,7 @@ import {
 } from "../search-params";
 import { PAGE_TITLE } from "../constants";
 import type { Assignee } from "../types";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Thanh công cụ của /admin/tasks (design 4.1, ui-design): h1 "Công việc", "Làm mới", "Thêm việc", bộ
 // lọc (máy tính: 3 ô chọn; điện thoại: nút "Lọc · N" mở sheet), chip bộ lọc đang bật + "Xoá lọc",
@@ -109,13 +110,16 @@ function FilterFields({
   assignees,
   onChange,
   className,
+  tour = false,
 }: FilterProps & {
   idPrefix: string;
   onChange: (next: BoardFilters) => void;
   className?: string;
+  /** Bản máy tính (bài hướng dẫn chỉ vào đây; bản trong sheet không gắn). */
+  tour?: boolean;
 }) {
   return (
-    <div className={className}>
+    <div {...(tour ? tourAttr("kanban-filters") : {})} className={className}>
       <SelectField
         id={`${idPrefix}-venue`}
         label="Cụm sân"
@@ -193,6 +197,7 @@ export function BoardToolbar({
             </Button>
             <Button
               type="button"
+              {...tourAttr("kanban-add")}
               className={cn(TOUCH_TARGET, "hidden lg:inline-flex")}
               onClick={onAdd}
             >
@@ -232,6 +237,7 @@ export function BoardToolbar({
         <Button
           type="button"
           variant="outline"
+          {...tourAttr("kanban-filter-button")}
           className="h-11"
           aria-haspopup="dialog"
           onClick={() => openSheet(true)}
@@ -239,13 +245,14 @@ export function BoardToolbar({
           <SlidersHorizontal aria-hidden="true" />
           {count > 0 ? `Lọc · ${count}` : "Lọc"}
         </Button>
-        <Button type="button" className="h-11" onClick={onAdd}>
+        <Button type="button" {...tourAttr("kanban-add")} className="h-11" onClick={onAdd}>
           <Plus aria-hidden="true" />
           Thêm việc
         </Button>
       </div>
 
       <FilterFields
+        tour
         idPrefix="filter"
         filters={filters}
         venues={venues}

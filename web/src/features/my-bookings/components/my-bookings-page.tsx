@@ -25,6 +25,7 @@ import { HistoryLink } from "./history-link";
 import { MyBookingsHeading } from "./my-bookings-heading";
 import { MyBookingsSkeleton } from "./my-bookings-skeleton";
 import { Pagination } from "./pagination";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // /account/bookings phía trình duyệt (design my-account 4.1): h1, thanh 3 tab trên URL, "N đơn",
 // 4 trạng thái (skeleton / lỗi + Thử lại / rỗng theo tab / danh sách + phân trang), hộp huỷ đơn.
@@ -215,7 +216,11 @@ export function MyBookingsBody({
 /** Thanh tab: link thật, aria-current="page"; cuộn ngang TRONG hàng ở màn hình hẹp. */
 export function MyBookingsTabs({ current }: { current: MyBookingTab }) {
   return (
-    <nav aria-label="Loại đơn" className="-mx-4 overflow-x-auto px-4">
+    <nav
+      {...tourAttr("my-bookings-tabs")}
+      aria-label="Loại đơn"
+      className="-mx-4 overflow-x-auto px-4"
+    >
       <ul className="flex min-w-max border-b">
         {TABS.map(({ tab, label }) => {
           const active = tab === current;

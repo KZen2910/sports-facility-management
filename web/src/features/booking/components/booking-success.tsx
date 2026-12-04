@@ -15,6 +15,7 @@ import {
 import { bookingIcsEvent } from "../calendar-events";
 import type { Booking, BookingStatus } from "../types";
 import { SuccessActions } from "./success-actions";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Khối kết quả sau 201 (hoặc 409 ALREADY_BOOKED, tiêu đề "Bạn đã đặt khung giờ này rồi") – design
 // booking 4.5, Figma dat-san/thanh-cong. Dữ liệu lấy từ máy chủ. Focus chuyển vào tiêu đề.
@@ -56,6 +57,7 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
         </span>
         <h2
           id="booking-result-title"
+          {...tourAttr("booking-success")}
           ref={headingRef}
           tabIndex={-1}
           className="mt-2 text-xl leading-7 font-semibold focus-visible:outline-none"

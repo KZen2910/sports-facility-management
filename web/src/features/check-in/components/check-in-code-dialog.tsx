@@ -21,6 +21,7 @@ import { TOUCH_TARGET } from "@/lib/touch";
 import { fetchMyCheckInCode } from "../api";
 import { myCodeErrorMessage } from "../errors";
 import { qrDataUrl } from "../qr-image";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Hộp thoại "Mã check-in" của khách (design wave6 1.4): ảnh QR cỡ ≥ 240px NỀN TRẮNG kể cả giao diện
 // tối, mã chữ để đọc cho nhân viên khi camera hỏng, nút "Sao chép mã". Mã lấy khi mở hộp (không lưu
@@ -133,6 +134,7 @@ function CodeBody({
         {image ? (
           <Image
             src={image}
+            {...tourAttr("checkin-qr-image")}
             alt={`Mã QR check-in ${bookingId === null ? "" : formatBookingCode(bookingId)}`.trim()}
             width={QR_SIZE_PX}
             height={QR_SIZE_PX}
@@ -151,11 +153,11 @@ function CodeBody({
         )}
       </div>
 
-      <p className="text-sm text-muted-foreground">
+      <p {...tourAttr("checkin-code-expiry")} className="text-sm text-muted-foreground">
         Dùng được đến {formatTime(expiresAt)} {formatWeekdayDate(vnDateOf(expiresAt))}
       </p>
 
-      <div className="flex w-full flex-col gap-2">
+      <div {...tourAttr("checkin-text-code")} className="flex w-full flex-col gap-2">
         <p className="text-xs text-muted-foreground">Mã chữ (khi camera không quét được)</p>
         <code
           data-testid="check-in-code-text"

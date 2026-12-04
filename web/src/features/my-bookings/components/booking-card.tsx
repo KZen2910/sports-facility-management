@@ -15,6 +15,7 @@ import { sessionLine } from "../recurring";
 import type { MyBooking, MyBookingTab } from "../types";
 import { AdminCancelNote } from "./admin-cancel-note";
 import { BookingStatusBadge } from "./booking-status-badge";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Thẻ một đơn (design my-account 4.1, TC-115): mã, trạng thái, cụm (link khi còn hoạt động), sân,
 // ngày có thứ, giờ (nửa đêm "24:00"), tổng tiền, "Thanh toán tại sân" [Q7]; chân thẻ theo trạng thái.
@@ -102,6 +103,7 @@ export function BookingCard({
   return (
     <li>
       <article
+        {...tourAttr("my-booking-card")}
         aria-labelledby={titleId}
         className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
       >
@@ -196,6 +198,7 @@ export function BookingCard({
                 {showCode && (
                   <Button
                     type="button"
+                    {...tourAttr("my-booking-code")}
                     aria-label={`Mã check-in đơn ${formatBookingCode(booking.id)}`}
                     onClick={() => onShowCode?.(booking)}
                     className="h-11 flex-1 sm:flex-none"
@@ -208,6 +211,7 @@ export function BookingCard({
                   <Button
                     type="button"
                     variant="outline"
+                    {...tourAttr("my-booking-cancel")}
                     aria-label={`Huỷ đơn ${formatBookingCode(booking.id)}`}
                     onClick={() => onCancel(booking)}
                     className={CANCEL_BUTTON_CLASS}
@@ -219,6 +223,7 @@ export function BookingCard({
                   <Button
                     type="button"
                     variant="outline"
+                    {...tourAttr("my-booking-cancel-series")}
                     aria-label={`Huỷ cả chuỗi định kỳ #${seriesId}`}
                     onClick={() => onCancelSeries(seriesId)}
                     className={CANCEL_BUTTON_CLASS}

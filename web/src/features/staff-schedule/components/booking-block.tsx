@@ -5,6 +5,7 @@ import { BookingStatusBadge } from "@/features/my-bookings/components/booking-st
 import { cn } from "@/lib/utils";
 import { blockRows, checkInState } from "../schedule";
 import type { StaffBooking } from "../types";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Khối đơn trên lưới (design 4.2, BR-13): <button> phủ các ô của đơn (grid-row tính từ startTime /
 // endTime giờ VN), tên khách, giờ, nhãn trạng thái (chữ + icon), "Định kỳ k/n". Đơn ngắn nhất 60 phút
@@ -26,6 +27,7 @@ export function BookingBlock({ booking, courtName, gridStart, serverNow = null, 
   return (
     <button
       type="button"
+      {...tourAttr("staff-booking-block")}
       data-booking-id={booking.id}
       style={{ gridRow: `${row} / span ${span}`, gridColumn: 1 }}
       onClick={() => onOpen(booking.id)}

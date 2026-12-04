@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { dateChipLabel, dateOptionLabel } from "../dates";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Dải 14 ngày (design venue-browse 4.4, AC-04.4): radiogroup, mỗi nút role="radio" + aria-checked,
 // phím ← → (và Home / End) chuyển ngày. Cuộn ngang TRONG dải (không cuộn trang); nút đang chọn tự
@@ -46,6 +47,7 @@ export function DateStrip({ dates, today, value, onChange }: Props) {
     <div
       ref={listRef}
       role="radiogroup"
+      {...tourAttr("date-strip")}
       aria-label="Chọn ngày xem lịch sân"
       className="relative -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0"
     >

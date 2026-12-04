@@ -3,6 +3,7 @@
 import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sortByName } from "../nav";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 type Item = { id: number; name: string; isActive: boolean };
 
@@ -36,14 +37,16 @@ export function CourtPicker({
 }: CourtPickerProps) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <SelectField
-        id="pricing-venue"
-        label="Cụm sân"
-        value={venueId === undefined ? "" : String(venueId)}
-        onChange={(v) => onVenueChange(Number(v))}
-        options={toOptions(venues)}
-        placeholder="Chọn cụm sân"
-      />
+      <div {...tourAttr("pricing-venue-select")}>
+        <SelectField
+          id="pricing-venue"
+          label="Cụm sân"
+          value={venueId === undefined ? "" : String(venueId)}
+          onChange={(v) => onVenueChange(Number(v))}
+          options={toOptions(venues)}
+          placeholder="Chọn cụm sân"
+        />
+      </div>
       {courts === undefined ? (
         <div className="flex flex-col gap-2" role="status">
           <span className="sr-only">Đang tải danh sách sân con</span>
@@ -51,15 +54,17 @@ export function CourtPicker({
           <Skeleton className="h-11 w-full lg:h-9" />
         </div>
       ) : (
-        <SelectField
-          id="pricing-court"
-          label="Sân con"
-          value={courtId === undefined ? "" : String(courtId)}
-          onChange={(v) => onCourtChange(Number(v))}
-          options={toOptions(courts)}
-          placeholder="Chọn sân con"
-          disabled={courts.length === 0}
-        />
+        <div {...tourAttr("pricing-court-select")}>
+          <SelectField
+            id="pricing-court"
+            label="Sân con"
+            value={courtId === undefined ? "" : String(courtId)}
+            onChange={(v) => onCourtChange(Number(v))}
+            options={toOptions(courts)}
+            placeholder="Chọn sân con"
+            disabled={courts.length === 0}
+          />
+        </div>
       )}
     </div>
   );

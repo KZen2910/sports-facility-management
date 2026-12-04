@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { PREVIEW_RETRY_MESSAGE, isRetryableError, recurringErrorMessage } from "../errors";
 import type { PriceState } from "../price-state";
 import type { RecurringPreview as Preview, SessionAvailability } from "../types";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Thẻ "Các buổi" (design recurring-booking 4.2), thay thẻ Chi phí ở chế độ định kỳ. Giá và tình
 // trạng lấy từ máy chủ. Tình trạng luôn có chữ + icon, không chỉ dựa vào màu. Desktop: nút xác nhận
@@ -192,6 +193,7 @@ function Body({ state, weeks, oldTotal }: Omit<Props, "children">) {
 export function RecurringPreview({ children, ...props }: Props) {
   return (
     <section
+      {...tourAttr("booking-recurring-preview")}
       aria-labelledby="recurring-preview-title"
       className="flex flex-col gap-3 rounded-xl border bg-background p-4 lg:p-5"
     >

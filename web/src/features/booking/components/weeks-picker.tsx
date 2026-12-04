@@ -1,6 +1,7 @@
 "use client";
 
 import { RECURRING_WEEK_OPTIONS } from "../constants";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Ô "Số tuần" 2–12 (design recurring-booking 4.2): <select> gốc nên không nhập được giá trị sai
 // (AC-01.4), dùng tốt trên điện thoại. Dưới ô là tóm tắt lịch khi đã chọn giờ.
@@ -14,7 +15,7 @@ type Props = {
 
 export function WeeksPicker({ weeks, summary, onChange }: Props) {
   return (
-    <div className="flex flex-col gap-2">
+    <div {...tourAttr("booking-weeks")} className="flex flex-col gap-2">
       <label htmlFor="recurring-weeks" className="text-sm font-medium">
         Số tuần
       </label>

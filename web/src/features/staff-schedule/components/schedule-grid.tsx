@@ -12,6 +12,7 @@ import {
 } from "../schedule";
 import type { StaffSchedule } from "../types";
 import { BookingBlock } from "./booking-block";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Lưới sân × giờ (design 4.2, TL-11). Hàng = ô 30 phút từ gridStart tới gridEnd, cột = sân con.
 // Khung cuộn riêng (cả hai chiều): cột giờ dính trái, hàng tên sân dính trên; 375px thấy ~2 sân, cuộn
@@ -55,7 +56,7 @@ export function ScheduleGrid({ schedule, serverNow, onOpen }: Props) {
   }, [scrollKey, serverNow, gridStart, gridEnd]);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div {...tourAttr("staff-schedule-grid")} className="flex flex-col gap-2">
       <div
         ref={scrollerRef}
         data-testid="schedule-scroller"
