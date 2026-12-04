@@ -494,6 +494,15 @@ export const getVenueBySlug = async (slug: string): Promise<{ data: PublicVenue 
 
 // ----- GET /api/venues/:slug/availability (design 2.6) -----
 
+// Id cụm đang hoạt động theo slug, hoặc null: luồng SSE công khai của lưới (đúng 1 câu đọc)
+export const findActiveVenueId = async (slug: string): Promise<number | null> => {
+  const venue = await prisma.venue.findFirst({
+    where: { slug, isActive: true },
+    select: { id: true },
+  });
+  return venue?.id ?? null;
+};
+
 export type Availability = {
   date: string;
   slotMinutes: number;

@@ -366,7 +366,7 @@
                 }
               ]
             },
-            "description": "200 (no-store): { data: { date, slotMinutes: 30, openTime, closeTime, generatedAt, courts [{ id, name, sportId, cells [{ start, status: AVAILABLE | BOOKED | UNAVAILABLE | PAST }] }] } }. Không có thông tin người đặt. 400 khi date thiếu / ngoài khoảng; 404 VENUE_NOT_FOUND. Seed: Bình Minh ngày mai có Sân cầu lông 1 BOOKED 18:00–19:00, Sân cầu lông 2 UNAVAILABLE 11:00–12:30. Bộ đếm rate limit RIÊNG 1500 request / 15 phút / IP (không tính vào mức chung 300, nên xem lưới không làm cạn lượt của POST /api/bookings); vượt → 429 TOO_MANY_REQUESTS. Realtime-slots: web tải lại API này mỗi khi luồng .../availability/stream báo đổi."
+            "description": "200 (no-store): { data: { date, slotMinutes: 30, openTime, closeTime, generatedAt, courts [{ id, name, sportId, cells [{ start, status: AVAILABLE | BOOKED | UNAVAILABLE | PAST }] }] } }. Không có thông tin người đặt. 400 khi date thiếu / ngoài khoảng; 404 VENUE_NOT_FOUND. Seed: Bình Minh ngày mai có Sân cầu lông 1 BOOKED 18:00–19:00, Sân cầu lông 2 UNAVAILABLE 11:00–12:30. Quá 100 request lưới đang chạy cùng lúc trên cả API → 503 SERVER_BUSY (web tự về nhịp 60 giây). Bộ đếm rate limit RIÊNG 1500 request / 15 phút / IP (IPv6 gom /48) (không tính vào mức chung 300, nên xem lưới không làm cạn lượt của POST /api/bookings); vượt → 429 TOO_MANY_REQUESTS. Realtime-slots: web tải lại API này mỗi khi luồng .../availability/stream báo đổi."
           },
           "event": [
             {
@@ -375,7 +375,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Mã trạng thái hợp lệ', () => {",
-                  "  pm.expect([200, 400, 404]).to.include(pm.response.code);",
+                  "  pm.expect([200, 400, 404, 429, 503]).to.include(pm.response.code);",
                   "});",
                   "if (pm.response.code === 200) {",
                   "  pm.test('Cache-Control no-store', () => {",

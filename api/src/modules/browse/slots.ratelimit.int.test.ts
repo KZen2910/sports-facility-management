@@ -25,12 +25,14 @@ import {
   wipeWorldBookings,
   D,
 } from "../../../test/slotsFixtures";
-import { type StreamHandle, openStreamAt, stopServer } from "../../../test/sse";
+import { type StreamHandle, openStreamAt, startServer, stopServer } from "../../../test/sse";
+import { vietnamDateString } from "../../utils/time";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 import {
   SLOTS_GRID_LIMIT,
   SLOTS_STREAM_LIMIT,
   createSlotsGridLimiter,
+  availabilityGate,
   createSlotsStreamLimiter,
   withSlotsIpLimit,
 } from "./slots.rateLimit";
@@ -203,5 +205,39 @@ describe("realtime-slots rate limit riêng", () => {
   it("realtime-slots TC-F07: NODE_ENV=test nới hạn mức như các limiter khác", () => {
     expect(SLOTS_GRID_LIMIT.limit).toBeGreaterThanOrEqual(2000);
     expect(SLOTS_STREAM_LIMIT.limit).toBeGreaterThanOrEqual(100);
+  });
+
+  it("realtime-slots TB: hai địa chỉ IPv6 cùng /48 (khác /56) dùng chung một bộ đếm lưới", async () => {
+    const a = miniApp({
+      global: limiter(300),
+      grid: createSlotsGridLimiter(1),
+      stream: createSlotsStreamLimiter(60),
+      stubGrid: true,
+    });
+    const hit = (ip: string) =>
+      request(a).get("/api/venues/x/availability?date=2026-12-12").set("X-Forwarded-For", ip);
+    expect((await hit("2001:db8:1:100::1")).status).toBe(200);
+    expect((await hit("2001:db8:1:200::9")).status).toBe(429);
+    expect((await hit("2001:db8:2:100::1")).status).toBe(200);
+  });
+
+  it("realtime-slots TB: quá 100 request lưới đang chạy thì 503 SERVER_BUSY, xong thì trả hết chỗ", async () => {
+    const { server, url } = await startServer();
+    servers.push(server);
+    const tomorrow = vietnamDateString(new Date(Date.now() + 86_400_000)); // giờ thật, trong 14 ngày
+    const target = `${url}/api/venues/${w.venueA.slug}/availability?date=${tomorrow}`;
+    const results = await Promise.all(
+      Array.from({ length: 160 }, async () => {
+        const res = await fetch(target);
+        return { status: res.status, body: (await res.json()) as { error?: { code: string } } };
+      }),
+    );
+    const busy = results.filter((r) => r.status === 503);
+    expect(busy.length).toBeGreaterThan(0);
+    expect(busy.every((r) => r.body.error?.code === "SERVER_BUSY")).toBe(true);
+    expect(results.filter((r) => r.status === 200).length).toBeGreaterThanOrEqual(100);
+    expect(results.every((r) => r.status === 200 || r.status === 503)).toBe(true);
+    expect(availabilityGate.inflight()).toBe(0);
+    expect((await fetch(target)).status).toBe(200);
   });
 });

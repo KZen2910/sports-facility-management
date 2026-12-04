@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from "express";
 import { env } from "../../config/env";
-import { createRateLimiter } from "../../middlewares/rateLimit";
+import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
+import { serverBusy } from "../../lib/errors";
 
 // Bộ đếm riêng cho lưới giờ trống và luồng SSE của nó (design realtime-slots 2.3, TQ-1). Nếu lưới
 // đếm vào mức chung 300 / 15 phút / IP thì một IP chung Wi-Fi (vài tab tự làm mới) làm cạn lượt và
@@ -23,11 +24,46 @@ export const SLOTS_STREAM_LIMIT = {
   message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
 } as const;
 
+// Khoá đếm: IPv6 gom theo /48 (không phải /56 mặc định). Một dải /48 có 256 khoá /56 nên mỗi dải nhân
+// 256 × 1500 / 15 phút ≈ 427 request / giây > thông lượng ~290 request / giây của một tiến trình;
+// /48 là cấp cấp phát thường gặp cho một khách hàng nên chặn được việc nhân khoá (review bảo mật TB).
+export const SLOTS_IPV6_SUBNET = 48;
+export const slotsKey = (req: Request): string => clientKey(req, undefined, SLOTS_IPV6_SUBNET);
+
 export const createSlotsGridLimiter = (limit: number = SLOTS_GRID_LIMIT.limit) =>
-  createRateLimiter({ ...SLOTS_GRID_LIMIT, limit });
+  createRateLimiter({ ...SLOTS_GRID_LIMIT, limit, keyGenerator: slotsKey });
 
 export const createSlotsStreamLimiter = (limit: number = SLOTS_STREAM_LIMIT.limit) =>
-  createRateLimiter({ ...SLOTS_STREAM_LIMIT, limit });
+  createRateLimiter({ ...SLOTS_STREAM_LIMIT, limit, keyGenerator: slotsKey });
+
+// Trần TOÀN TIẾN TRÌNH cho GET /availability (review bảo mật TB): bộ đếm theo IP không ngăn nhiều IP
+// cùng đòi lưới. Quá AVAILABILITY_MAX_INFLIGHT request đang chạy → 503 SERVER_BUSY ngay (không vào
+// hàng chờ pool DB); web đã có fallback quay về tự làm mới mỗi 60 giây.
+export const AVAILABILITY_MAX_INFLIGHT = 100;
+
+export const createInflightGate = (max: number = AVAILABILITY_MAX_INFLIGHT) => {
+  let inflight = 0;
+  const handler: RequestHandler = (_req, res, next) => {
+    if (inflight >= max) {
+      next(serverBusy());
+      return;
+    }
+    inflight++;
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      inflight--;
+    };
+    // `close` luôn phát khi response xong hoặc client ngắt; `finish` để trả chỗ sớm nhất có thể
+    res.once("finish", release);
+    res.once("close", release);
+    next();
+  };
+  return Object.assign(handler, { inflight: () => inflight });
+};
+
+export const availabilityGate = createInflightGate();
 
 export const slotsGridLimiter = createSlotsGridLimiter();
 export const slotsStreamLimiter = createSlotsStreamLimiter();

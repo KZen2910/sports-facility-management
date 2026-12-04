@@ -214,7 +214,7 @@ export const ROUTES: readonly RouteDoc[] = [
     params: slugParamSchema,
     query: availabilityQuery,
     success: ok("Lưới sân × khung 30 phút"),
-    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }, BUSY],
   },
   {
     method: "get",

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   CLIENT_IP_HEADER,
   GLOBAL_USER_LIMIT,
+  INTERNAL_BADIP_LIMIT,
   INTERNAL_KEY_HEADER,
   INTERNAL_RENDER_KEY,
   INTERNAL_RENDER_LIMIT,
@@ -78,16 +79,55 @@ describe("rate limit theo IP người dùng do server Next chuyển tiếp (CAO-
     expect((await call(app, h("198.51.100.2"))).status).toBe(429);
   });
 
+  // T-4 (review bảo mật realtime-slots): khoá nội bộ đúng nhưng x-client-ip sai định dạng KHÔNG rơi về
+  // req.ip (IP của server Next, chung cho mọi người xem) mà dồn vào khoá riêng "internal-badip"
   it.each(["not-an-ip", "999.1.1.1", "1.1.1.1, 2.2.2.2", ""])(
-    "x-client-ip không hợp lệ (%j) → dùng req.ip",
+    "x-client-ip không hợp lệ (%j) → khoá internal-badip, không đụng bộ đếm req.ip",
     async (badIp) => {
       const app = appWith(INTERNAL_KEY);
       const bad = { [INTERNAL_KEY_HEADER]: INTERNAL_KEY, [CLIENT_IP_HEADER]: badIp };
       expect((await call(app, bad)).status).toBe(200);
-      // Lần 2 không kèm header nào: cùng req.ip nên đã hết lượt
-      expect((await call(app)).status).toBe(429);
+      // Lần 2 sai định dạng (giá trị khác cũng vậy): chung một khoá nên hết lượt
+      const other = { ...bad, [CLIENT_IP_HEADER]: "lai-sai" };
+      expect((await call(app, other)).status).toBe(429);
+      // Request không kèm header nào vẫn còn lượt: bộ đếm req.ip chưa bị dùng
+      expect((await call(app)).status).toBe(200);
     },
   );
+
+  it("internal-badip có hạn mức riêng thấp hơn mức thường", async () => {
+    const app = express();
+    app.set("trust proxy", 0);
+    app.get(
+      "/ok",
+      createRateLimiter({
+        windowMs: 60_000,
+        limit: 5,
+        message: "x",
+        internalApiKey: INTERNAL_KEY,
+        internalBadIpLimit: 2,
+      }),
+      (_q, s) => {
+        s.json({ ok: true });
+      },
+    );
+    const bad = { [INTERNAL_KEY_HEADER]: INTERNAL_KEY, [CLIENT_IP_HEADER]: "sai" };
+    const codes = [];
+    for (let i = 0; i < 3; i++) codes.push((await call(app, bad)).status);
+    expect(codes).toEqual([200, 200, 429]);
+    expect(INTERNAL_BADIP_LIMIT).toBeLessThan(300);
+  });
+
+  it("clientKey: IPv6 gom /56 mặc định, /48 khi được yêu cầu", () => {
+    const req = (ip: string) => ({ headers: {}, ip }) as unknown as Parameters<typeof clientKey>[0];
+    const a = "2001:db8:1:100::1";
+    const b = "2001:db8:1:200::1"; // cùng /48, khác /56
+    expect(clientKey(req(a), undefined, 56)).not.toBe(clientKey(req(b), undefined, 56));
+    expect(clientKey(req(a), undefined, 48)).toBe(clientKey(req(b), undefined, 48));
+    expect(clientKey(req("2001:db8:2:1::1"), undefined, 48)).not.toBe(
+      clientKey(req(a), undefined, 48),
+    );
+  });
 });
 
 // ADR-0006, design venue-browse 2.8 (TC-009): request render của server Next (trang ISR, sitemap)

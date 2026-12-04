@@ -66,7 +66,10 @@ const broadcastDates = (rows: BookingRow[]): void => {
 
 const broadcastVenues = (venueIds: Iterable<number>): void => {
   const frame = venueFrame();
-  for (const venueId of new Set(venueIds)) publicHub.broadcast(venueId, frame);
+  for (const venueId of new Set(venueIds)) {
+    if (publicHub.topicSize(venueId) === 0) continue;
+    publicHub.broadcast(venueId, frame);
+  }
 };
 
 // Tối đa MỘT câu đọc mỗi lần phát, không theo số người nghe

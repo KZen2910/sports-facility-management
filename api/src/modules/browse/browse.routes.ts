@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { courtIdParamSchema } from "../../lib/commonSchemas";
 import { noStore } from "../../lib/http";
-import { AppError } from "../../lib/errors";
+import { methodNotAllowed } from "../../lib/errors";
 import { validate } from "../../middlewares/validate";
 import * as controller from "./browse.controller";
 import { availabilityQuery, listVenuesQuery, slugParamSchema } from "./browse.schema";
+import { availabilityGate } from "./slots.rateLimit";
 import { slotsStream } from "./slots.stream";
 
 // Route tra cứu công khai (design venue-browse 2): chỉ GET, không requireAuth (BR-01), không đọc
@@ -25,6 +26,7 @@ publicVenueRouter.get("/", validate(listVenuesQuery, "query"), controller.listVe
 publicVenueRouter.get("/:slug", validate(slugParamSchema, "params"), controller.getVenue);
 publicVenueRouter.get(
   "/:slug/availability",
+  availabilityGate, // trần toàn tiến trình: quá 100 request đang chạy → 503 SERVER_BUSY
   validate(slugParamSchema, "params"),
   validate(availabilityQuery, "query"),
   controller.getAvailability,
@@ -33,7 +35,7 @@ publicVenueRouter.get(
 // mở luồng. Rate limit riêng ở app.ts (withSlotsIpLimit).
 publicVenueRouter.head("/:slug/availability/stream", (_req, res, next) => {
   res.set("Allow", "GET");
-  next(new AppError(405, "METHOD_NOT_ALLOWED", "Phương thức không được hỗ trợ"));
+  next(methodNotAllowed());
 });
 publicVenueRouter.get(
   "/:slug/availability/stream",
