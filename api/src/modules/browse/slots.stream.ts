@@ -8,8 +8,9 @@ import { slotsKey } from "./slots.rateLimit";
 
 // GET /api/venues/:slug/availability/stream – luồng SSE CÔNG KHAI của một cụm (design realtime-slots
 // 2.1, ADR-0017). Không đọc cookie, không requireAuth, không gửi bù (không Last-Event-ID); query
-// duy nhất được đọc là `tab` (dedupe theo tab, xem public-hub.ts). Chỉ báo "ngày D / cấu hình của cụm đã đổi"; web tải lại API lưới. Dữ liệu cá nhân không
-// bao giờ đi qua luồng này (xem slots.events.ts).
+// duy nhất được đọc là `tab` (dedupe theo tab, xem public-hub.ts). Chỉ báo "ngày D / cấu hình của
+// cụm đã đổi"; web tải lại API lưới. Dữ liệu cá nhân không bao giờ đi qua luồng này (xem
+// slots.events.ts).
 
 export const slotsStream = async (req: Request, res: Response): Promise<void> => {
   const { slug } = req.validated?.params as SlugParam;

@@ -15,8 +15,8 @@ import {
 // Client công khai KHÔNG có userId, vai trò hay phiên: không thể lọt vào `hub.send()` của chat, và
 // `broadcast` không thấy client chat. Chỉ chạy ĐÚNG MỘT tiến trình API (docs/deploy.md).
 
-// 500 luồng / tiến trình, 10 / IP (Q1). Không đá luồng cũ (nhiều người chung Wi-Fi sẽ đá nhau liên
-// tục): vượt trần thì route trả 503 SERVER_BUSY và web quay về tự làm mới mỗi 60 giây.
+// 500 luồng / tiến trình, 10 / IP (Q1). Không đá luồng cũ của người khác (nhiều người chung Wi-Fi sẽ đá nhau liên
+// tục); NGOẠI LỆ duy nhất: luồng mới cùng (IP, tab) thay luồng cũ của chính tab đó (bugfix 2026-12-04). Vượt trần thì route trả 503 SERVER_BUSY và web quay về tự làm mới mỗi 60 giây.
 export const PUBLIC_MAX_STREAMS = 500;
 export const PUBLIC_MAX_STREAMS_PER_IP = 10;
 

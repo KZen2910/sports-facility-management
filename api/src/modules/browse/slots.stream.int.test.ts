@@ -364,6 +364,8 @@ describe("realtime-slots luồng công khai: dedupe theo tab (bugfix 2026-12-04)
   });
 
   it("realtime-slots TC-E26: cùng tab nhưng IP khác (x-client-ip kèm khoá nội bộ) không đá nhau", async () => {
+    // `env` là đối tượng đã parse, kiểu chỉ đọc; clientKey đọc env.INTERNAL_API_KEY mỗi lần gọi nên test
+    // bật khoá nội bộ tạm thời (khôi phục ở finally) để giả lập hai IP qua x-client-ip.
     const mutableEnv = env as { INTERNAL_API_KEY?: string | undefined };
     const previous = mutableEnv.INTERNAL_API_KEY;
     mutableEnv.INTERNAL_API_KEY = "khoa-noi-bo-test";
@@ -415,8 +417,11 @@ describe("realtime-slots luồng công khai: dedupe theo tab (bugfix 2026-12-04)
     first.close();
     await sleep(200);
     expect(publicHub.size()).toBe(1);
-    expect(publicHub.canAdmit("127.0.0.1", TAB1)).toBe(true);
-    second.close();
+    // Hành vi: mở lại cùng tab vẫn 200 và vẫn chỉ 1 luồng (khoá tab chưa bị socket cũ xoá nhầm)
+    const third = await open(A(), {}, `?tab=${TAB1}`);
+    expect(third.status).toBe(200);
+    expect(publicHub.size()).toBe(1);
+    third.close();
     await vexpect(() => publicHub.size() === 0);
     expect((await open(A())).status).toBe(200);
   });
