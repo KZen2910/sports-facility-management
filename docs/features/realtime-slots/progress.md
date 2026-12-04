@@ -103,3 +103,7 @@ Cập nhật 2026-12-04 (Frontend). Không đổi `api/`, không thư viện m�
 **Không chạy được ở máy này:** E2E (`e2e/realtime-slots.spec.ts` đã viết, 3 test: M01/M02/M15/M16, M10/M11, M07/L09) vì không có `E2E_DATABASE_URL` an toàn; CI sẽ chạy. Chưa viết: M03..M06, M08, M09, M12..M14, M17, K25 (E2E).
 
 **Lighthouse / chunk:** xem `docs/lighthouse.md`, mục realtime-slots (venue 86 < 90, đo với API giả; chunk +3,1 KB, vượt ngân sách 3 KB khoảng 0,1 KB).
+
+**Nợ kỹ thuật (review Nên sửa 3, chốt 2026-12-04):** KHÔNG gộp `sse-client.ts` với `event-stream.ts` (chat) trong bước này. Hai máy trạng thái EventSource song song. Gộp ở một PR `refactor(web)` riêng; `event-stream.test.ts` giữ nguyên làm lưới an toàn. design.md 4.1 / FE-1 đã sửa cho khớp.
+
+**Sửa theo review (web):** giữ focus gom lên cấp lưới / bảng (`use-cell-focus.ts`), ô `SlotCell` / `TableCell` là component thuần `memo`; chỉ dựng bảng desktop HOẶC lưới mobile theo `matchMedia` (`use-media-query.ts`; phần này chỉ vẽ sau khi có dữ liệu từ API nên không có trong HTML server, skeleton giữ đủ hai dạng nên không CLS); `refetch-gate` nạp cùng chunk lười của luồng; tách `useBookingRealtime` và `useLostSelection` (một lần setState trong render từ hàm thuần `advanceTracker`); `now()` huỷ lần hẹn và lần bị dời vì 429 không tính vào cửa sổ; `EventSource.CLOSED`; `quotePrefixKey`; `hhmmToMinutes` ở `lib/format.ts`; QA BUG-3 (TC-K26 kiểm thật invalidate báo giá).

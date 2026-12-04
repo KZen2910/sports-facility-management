@@ -187,8 +187,8 @@ Tab xem ngày khác: 0 request. Đổi cấu hình: mọi tab của cụm tải 
 | Đặt sân (Figma đã có) | `/booking/new` | Client | lưới, stream, quote, preview | noindex như cũ |
 
 ### 4.1 Tách event-stream
-- `web/src/lib/realtime/sse-client.ts` (mới, **không import chat**): máy trạng thái EventSource dùng chung: đóng và tự mở lại (không để trình duyệt tự nối), backoff 2/4/8/16/30 giây, tab ẩn 60 giây, đếm nơi đăng ký, `pagehide` đóng / `pageshow` (persisted) mở lại để không chặn bfcache. Tham số: `getUrl`, danh sách sự kiện, hook khi bị từ chối, `jitterMs`.
-- `event-stream.ts` (chat) viết lại mỏng trên lõi, **giữ nguyên export và hành vi** (Last-Event-ID, probe `/unread`, `expired`, resync): `event-stream.test.ts` không sửa. Chat truyền `jitterMs = 0`. Nếu chênh hành vi khó giữ, ưu tiên không động chat (ghi lại ở progress).
+- `web/src/lib/realtime/sse-client.ts` (mới, **không import chat**): máy trạng thái EventSource dùng chung cho luồng công khai: đóng và tự mở lại (không để trình duyệt tự nối), backoff 2/4/8/16/30 giây, tab ẩn 60 giây, đếm nơi đăng ký, `pagehide` đóng / `pageshow` (persisted) mở lại để không chặn bfcache. Tham số: `getUrl`, danh sách sự kiện, `rotateEvent`, `jitterMs`.
+- `event-stream.ts` (chat) **không viết lại trên lõi này** (đã quyết khi làm FE-1, theo nhánh "chênh hành vi khó giữ thì ưu tiên không động chat"): chat có thêm Last-Event-ID, dò `/unread`, `expired`, resync mà lõi công khai không cần. Hậu quả: hai máy trạng thái EventSource song song (nợ kỹ thuật, ghi ở progress.md): gộp ở một PR `refactor(web)` riêng, lấy `event-stream.test.ts` (không sửa) làm lưới an toàn.
 - `web/src/features/browse/slots-stream.ts`: kho luồng theo slug trong một tab, nhiều nơi đăng ký dùng chung, nạp bằng `import()`. Nối lại sau xoay / lỗi = 2 giây + ngẫu nhiên 0–3 giây. Bị từ chối (`readyState` CLOSED, EventSource không cho biết mã): thử lại mỗi **60 giây** thay vì 30 giây, để tab quá trần không đập máy chủ.
 - `useSlotsRealtime({ slug, date, enabled })` trả `mode: "live" | "poll" | "pending"`.
 
@@ -281,7 +281,7 @@ erDiagram
 - [ ] **BE-7** Đo 100 / 500 GET lưới song song (script tạm, ghi số vào progress); quyết định single-flight.
 - [ ] **BE-8** OpenAPI, Postman, README API, `docs/deploy.md`; lint, typecheck, test.
 ### Frontend
-- [ ] **FE-1** `sse-client.ts`; chuyển `event-stream.ts` sang lõi; test cũ không sửa.
+- [x] **FE-1** `sse-client.ts` (lõi mới). Chuyển `event-stream.ts` sang lõi: **hoãn**, xem 4.1 và nợ kỹ thuật ở progress.md.
 - [ ] **FE-2** `createRefetchGate`, `slots-stream`, `useSlotsRealtime` + test.
 - [ ] **FE-3** `AvailabilitySection` / Body: làm mới ngầm, `GridFreshness`, lỗi ngầm, mở lười.
 - [ ] **FE-4** `useChangedCells`, nền nhấn, giữ focus, reduced motion.

@@ -1,5 +1,5 @@
 import type { Availability, CellStatus } from "@/features/browse/types";
-import { formatRangeFrom, minutesToHhmm } from "@/lib/format";
+import { hhmmToMinutes, formatRangeFrom, minutesToHhmm } from "@/lib/format";
 import { SLOT_MINUTES } from "./constants";
 
 // Giờ đang chọn bị mất do lưới đổi (design realtime-slots 4.3, BR-07). Hàm thuần.
@@ -9,7 +9,8 @@ import { SLOT_MINUTES } from "./constants";
 // đầu, giữ thời lượng, KHÔNG tự rút ngắn (Q2). Lần nạp đầu (không có lưới trước, vào từ link) chỉ báo khi
 // chính ô bắt đầu đã "Đã đặt" (AC-01.5); các giờ sai khác vẫn được chuẩn hoá im lặng như cũ.
 
-export type LostReason = "BOOKED" | "UNAVAILABLE" | "PAST";
+/** Lý do chính là trạng thái của ô không Trống đầu tiên trong khoảng đã chọn. */
+export type LostReason = Exclude<CellStatus, "AVAILABLE">;
 
 export type LostSelection = {
   courtId: number;
@@ -26,17 +27,6 @@ type Selection = {
   duration: number;
 };
 
-const REASON_OF: Record<Exclude<CellStatus, "AVAILABLE">, LostReason> = {
-  BOOKED: "BOOKED",
-  UNAVAILABLE: "UNAVAILABLE",
-  PAST: "PAST",
-};
-
-const toMinutes = (hhmm: string): number => {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-};
-
 /** Trạng thái từng ô 30 phút của khoảng chọn; ô không có trong lưới tính "Nghỉ"; sân biến mất → null. */
 function rangeStatuses(
   grid: Availability,
@@ -45,7 +35,7 @@ function rangeStatuses(
   const court = grid.courts.find((c) => c.id === sel.courtId);
   if (!court) return null;
   const byStart = new Map(court.cells.map((cell) => [cell.start, cell.status]));
-  const begin = toMinutes(sel.start);
+  const begin = hhmmToMinutes(sel.start);
   const out: CellStatus[] = [];
   for (let t = begin; t < begin + sel.duration; t += SLOT_MINUTES) {
     out.push(t >= 24 * 60 ? "UNAVAILABLE" : (byStart.get(minutesToHhmm(t)) ?? "UNAVAILABLE"));
@@ -94,7 +84,7 @@ export function detectLostSelection(
     date: full.date,
     start: full.start,
     duration: full.duration,
-    reason: REASON_OF[bad],
+    reason: bad,
   };
 }
 

@@ -2,6 +2,7 @@
 import { focusManager } from "@tanstack/react-query";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { quotePrefixKey } from "../api";
 import {
   ALREADY_BOOKED_409,
   BOOKING_201,
@@ -323,9 +324,10 @@ describe("realtime-slots BookingForm: giờ đang chọn bị mất", () => {
   });
 
   it("TC-K26: cấu hình cụm đổi (venue) làm ô 'Nghỉ' → bỏ giờ, 'không còn nhận đặt', tải lại báo giá / sân con", async () => {
-    await mount();
+    const { client } = await mount();
     const es = await openStream();
     const quotes = calls("/api/bookings/quote").length;
+    const invalidate = vi.spyOn(client, "invalidateQueries");
     const contexts = calls("/api/courts/5/booking-context").length;
     setCells(5, ["18:00", "18:30", "19:00"], "UNAVAILABLE");
     act(() => es.emit("slots", { scope: "venue" }));
@@ -333,12 +335,13 @@ describe("realtime-slots BookingForm: giờ đang chọn bị mất", () => {
     expect(lostText()).toBe("Khung giờ 18:00 – 19:30 không còn nhận đặt. Vui lòng chọn giờ khác");
     expect(selectedStart()).toBeNull();
     expect(calls("/api/courts/5/booking-context").length).toBeGreaterThan(contexts);
-    // Báo giá của lựa chọn cũ đã bị đánh dấu cũ (invalidate); lựa chọn mới sẽ gọi báo giá mới
-    expect(calls("/api/bookings/quote").length).toBeGreaterThanOrEqual(quotes);
+    // Báo giá đang hiện bị tải lại (invalidate từ sự kiện venue), không chỉ lưới
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: quotePrefixKey });
+    expect(calls("/api/bookings/quote").length).toBeGreaterThan(quotes);
   });
 
   it("TC-K27: sự kiện `dates` KHÔNG tải lại báo giá / sân con", async () => {
-    await mount();
+    const { client } = await mount();
     const es = await openStream();
     const quotes = calls("/api/bookings/quote").length;
     const contexts = calls("/api/courts/5/booking-context").length;
@@ -346,6 +349,12 @@ describe("realtime-slots BookingForm: giờ đang chọn bị mất", () => {
     emitDate(es);
     await settle(1100);
     expect(calls("/api/bookings/quote")).toHaveLength(quotes);
+    expect(
+      client
+        .getQueryCache()
+        .findAll({ queryKey: quotePrefixKey })
+        .some((q) => q.state.isInvalidated),
+    ).toBe(false);
     expect(calls("/api/courts/5/booking-context")).toHaveLength(contexts);
   });
 

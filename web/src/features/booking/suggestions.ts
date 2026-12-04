@@ -1,4 +1,5 @@
 import type { CourtCells } from "@/features/browse/types";
+import { hhmmToMinutes } from "@/lib/format";
 import { durationOptions, startOptions } from "./options";
 
 // Gợi ý giờ khi đặt một lần bị trùng (ui-polish đợt 3, mục 8). Hàm thuần: nhận lưới giờ trống mới
@@ -14,11 +15,6 @@ export type Attempt = { courtId: number; start: string; duration: number };
 
 export type Suggestion = { courtId: number; courtName: string; start: string };
 
-const toMinutes = (hhmm: string): number => {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-};
-
 type Candidate = Suggestion & { tier: 1 | 2 | 3; distance: number; order: number };
 
 export function suggestAlternatives(
@@ -30,7 +26,7 @@ export function suggestAlternatives(
   // Sân đã ngừng hoạt động / không còn trong lưới: không biết môn, không gợi ý
   if (!attempted) return [];
 
-  const wanted = toMinutes(attempt.start);
+  const wanted = hhmmToMinutes(attempt.start);
   const candidates: Candidate[] = [];
 
   courts.forEach((court, order) => {
@@ -41,7 +37,7 @@ export function suggestAlternatives(
         (d) => d.minutes === attempt.duration && d.selectable,
       );
       if (!fits) continue;
-      const distance = Math.abs(toMinutes(option.start) - wanted);
+      const distance = Math.abs(hhmmToMinutes(option.start) - wanted);
       const same = court.id === attempt.courtId;
       // Đúng sân + đúng giờ vừa bị trùng thì không thể còn trống, nhưng vẫn loại cho chắc
       if (same && distance === 0) continue;
@@ -61,7 +57,7 @@ export function suggestAlternatives(
     (a, b) =>
       a.tier - b.tier ||
       a.distance - b.distance ||
-      toMinutes(a.start) - toMinutes(b.start) ||
+      hhmmToMinutes(a.start) - hhmmToMinutes(b.start) ||
       a.order - b.order,
   );
   return candidates.slice(0, limit).map(({ courtId, courtName, start }) => ({

@@ -6,7 +6,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { availabilityKey } from "@/features/browse/api";
 import { isBrowseDate, vnToday } from "@/features/browse/dates";
 import { ApiError } from "@/lib/api";
-import { bookingContextKey, quoteKey, useCreateBooking } from "./api";
+import { bookingContextKey, quoteKey, quotePrefixKey, useCreateBooking } from "./api";
 import {
   alreadyBookedBooking,
   errorCode,
@@ -81,7 +81,7 @@ export const ERROR_ACTIONS: Readonly<Record<string, ErrorAction>> = {
   },
   // Tải lại báo giá: thẻ Chi phí hiện câu NO_PRICE_RULE từ báo giá mới
   NO_PRICE_RULE: ({ queryClient }) =>
-    void queryClient.invalidateQueries({ queryKey: ["booking", "quote"] }),
+    void queryClient.invalidateQueries({ queryKey: quotePrefixKey }),
   BOOKING_LIMIT_REACHED: ({ setLimitReached }) => setLimitReached(true),
 };
 

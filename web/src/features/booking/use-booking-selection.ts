@@ -6,7 +6,6 @@ import { useAvailability } from "@/features/browse/api";
 import { addDays } from "@/features/browse/dates";
 import type { Availability } from "@/features/browse/types";
 import { MAX_DAYS_AHEAD } from "./constants";
-import { detectLostSelection, type LostSelection } from "./detect-lost-selection";
 import {
   durationOptions,
   fitDuration,
@@ -15,6 +14,7 @@ import {
   type StartOption,
 } from "./options";
 import { bookingSearch } from "./search-params";
+import { useLostSelection } from "./use-lost-selection";
 import type { BookingContext, BookingSelection } from "./types";
 
 // Lựa chọn trên form đặt sân (sân, ngày, giờ, thời lượng) – design booking 4.1. Tách khỏi
@@ -70,13 +70,6 @@ export function deriveSelection(
   return { courts, court, options, shownOptions, start, durOptions, duration };
 }
 
-const selectionKey = (
-  courtId: number | null,
-  date: string,
-  start: string | null,
-  minutes: number,
-) => `${courtId}|${date}|${start}|${minutes}`;
-
 export function useBookingSelection(
   initial: BookingSelection,
   context: BookingContext,
@@ -100,34 +93,18 @@ export function useBookingSelection(
   const derived = deriveSelection(sel, context.courts, grid, availability.data, hold);
   const { start, duration } = derived;
 
-  // Giờ đang chọn bị mất do LƯỚI đổi (không phải do khách đổi lựa chọn): bỏ giờ, giữ thời lượng, báo
-  // (design realtime-slots 4.3). So với lưới ngay trước + lựa chọn ngay trước; điều chỉnh state trong
-  // render như phần chuẩn hoá bên dưới.
-  const [lost, setLost] = useState<LostSelection | null>(null);
-  const [seen, setSeen] = useState<{ grid: Availability | null; key: string }>({
-    grid: null,
-    key: "",
+  // Giờ mất do lưới đổi (không do khách đổi): bỏ giờ, giữ thời lượng, báo
+  const { lost, lostNow, clearLost } = useLostSelection({
+    grid,
+    sel,
+    date,
+    start,
+    duration,
+    hold,
   });
-  let lostNow: LostSelection | null = null;
-  const rawKey = selectionKey(sel.courtId, sel.date, sel.start, sel.duration);
-  if (grid !== null && grid === seen.grid && rawKey !== seen.key) {
-    // Khách đổi lựa chọn khi lưới chưa đổi: từ giờ so lưới mới với lựa chọn này
-    setSeen({ grid, key: rawKey });
-  }
-  if (grid !== null && grid !== seen.grid) {
-    const rawSel = { courtId: sel.courtId, date, start: sel.start, duration: sel.duration };
-    if (seen.grid === null) lostNow = detectLostSelection(null, grid, rawSel, hold);
-    else if (seen.key === rawKey) lostNow = detectLostSelection(seen.grid, grid, rawSel, hold);
-    setSeen({
-      grid,
-      key: lostNow
-        ? selectionKey(sel.courtId, date, null, sel.duration)
-        : selectionKey(sel.courtId, date, start, duration),
-    });
-    if (lostNow) setLost(lostNow);
-  }
 
-  // Chuẩn hoá theo lưới vừa tải (design 4.1): giờ không chọn được → bỏ; thời lượng không hợp với
+  // Mất giờ vì lưới đổi: bỏ giờ nhưng GIỮ thời lượng (không hạ xuống như khi khách tự đổi).
+  // Còn lại: chuẩn hoá theo lưới vừa tải (design 4.1): giờ không chọn được → bỏ; thời lượng không hợp với
   // giờ → hạ về mức lớn nhất còn hợp lệ; ngày ngoài 14 ngày → hôm nay. Điều chỉnh state ngay trong
   // render (mẫu "điều chỉnh state theo dữ liệu mới" của React), không lặp vì lần sau đã khớp.
   if (lostNow) {
@@ -156,7 +133,7 @@ export function useBookingSelection(
     gridReady: grid !== null,
     /** Giờ vừa mất do lưới đổi; null khi không có / khách đã đổi lựa chọn. */
     lost,
-    clearLost: () => setLost(null),
+    clearLost,
     ...derived,
   };
 }

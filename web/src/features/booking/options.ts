@@ -1,5 +1,5 @@
 import type { Cell, CellStatus } from "@/features/browse/types";
-import { minutesToHhmm } from "@/lib/format";
+import { hhmmToMinutes, minutesToHhmm } from "@/lib/format";
 import { DURATIONS, MIN_DURATION_MINUTES, SLOT_MINUTES } from "./constants";
 import type { InstantRange } from "./types";
 
@@ -15,11 +15,6 @@ export type SlotView =
 
 export type DurationOption = { minutes: number; selectable: boolean };
 
-const toMinutes = (hhmm: string): number => {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-};
-
 const REASON_OF: Record<Exclude<CellStatus, "AVAILABLE">, StartReason> = {
   PAST: "PAST",
   BOOKED: "BOOKED",
@@ -30,7 +25,7 @@ const byStart = (cells: readonly Cell[]) => new Map(cells.map((c) => [c.start, c
 
 /** Mọi ô 30 phút trong [start, start + minutes) có trong lưới và Trống. */
 function freeFor(statuses: Map<string, CellStatus>, start: string, minutes: number): boolean {
-  const begin = toMinutes(start);
+  const begin = hhmmToMinutes(start);
   for (let t = begin; t < begin + minutes; t += SLOT_MINUTES) {
     // Ô bắt đầu ≥ 24:00 không bao giờ có trong lưới (chạm giờ đóng cửa / qua nửa đêm)
     if (t >= 24 * 60 || statuses.get(minutesToHhmm(t)) !== "AVAILABLE") return false;
@@ -93,8 +88,8 @@ export function slotView(
 ): SlotView {
   if (selection) {
     if (option.start === selection.start) return "selected";
-    const t = toMinutes(option.start);
-    const begin = toMinutes(selection.start);
+    const t = hhmmToMinutes(option.start);
+    const begin = hhmmToMinutes(selection.start);
     if (t > begin && t < begin + selection.minutes) return "in-range";
   }
   if (option.selectable) return "available";

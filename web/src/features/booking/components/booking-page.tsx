@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CurrentUser } from "@/features/auth/types";
@@ -12,14 +11,13 @@ import { DateStrip } from "@/features/browse/components/date-strip";
 import { SectionError } from "@/components/feedback/section-error";
 import { GridFreshness } from "@/features/browse/components/grid-freshness";
 import { availabilityError } from "@/features/browse/errors";
-import { useSlotsRealtime } from "@/features/browse/use-slots-realtime";
 import { useToday } from "@/features/browse/use-today";
-import type { RealtimeMode, SlotsChange } from "@/features/browse/slots-stream";
+import type { RealtimeMode } from "@/features/browse/slots-stream";
 import { LEGAL_PAGES } from "@/features/legal/pages";
 import { isApiError } from "@/lib/api";
 import { getErrorMessage } from "@/lib/error-messages";
 import { formatWeekdayDate } from "@/lib/format";
-import { bookingContextKey, useBookingContext } from "../api";
+import { useBookingContext } from "../api";
 import { errorCode } from "../errors";
 import type { StartOption } from "../options";
 import { derivePriceState } from "../price-state";
@@ -30,8 +28,8 @@ import { useBookingQuote } from "../use-booking-quote";
 import { useBookingSelection } from "../use-booking-selection";
 import { suggestAlternatives, type Suggestion } from "../suggestions";
 import { useBookingSubmit } from "../use-booking-submit";
+import { useBookingRealtime } from "../use-booking-realtime";
 import { useRecurringBooking } from "../use-recurring-booking";
-import { useRecurringPreviewRefresh } from "../use-recurring-preview-refresh";
 import { BookingModePicker } from "./booking-mode-picker";
 import { BookingSkeleton, CourtNotFound } from "./booking-skeleton";
 import { BookingSteps, currentBookingStep, type BookingStep } from "./booking-steps";
@@ -108,7 +106,6 @@ type FormProps = {
 
 function BookingForm({ context, user, initial, today }: FormProps) {
   const { venue } = context;
-  const queryClient = useQueryClient();
   // Đang gửi đơn / chờ "Thử lại": lưới đổi cũng không được bỏ giờ đang chọn (realtime-slots 4.3)
   const [hold, setHold] = useState(false);
   const selection = useBookingSelection(initial, context, today, hold);
@@ -154,28 +151,16 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     setHold,
   });
 
-  // Real-time chỉ để hiển thị: lưới đổi thì làm mới ngầm, giờ mất thì báo; đặt sân vẫn do máy chủ quyết
-  // định (409). Đóng luồng ở màn thành công.
   const done = series.result !== null || booking.result !== null;
-  const seriesDates = series.state.kind === "ready" ? series.state.quote.sessions : null;
-  const previewRefresh = useRecurringPreviewRefresh({
-    active: isRecurring && !done,
-    sessionDates: seriesDates?.map((session) => session.date) ?? [],
-  });
-  const { mode: realtimeMode } = useSlotsRealtime({
+  const { mode: realtimeMode } = useBookingRealtime({
     slug: venue.slug,
+    contextCourtId: context.courtId,
     date,
-    loaded: selection.gridReady,
-    enabled: !done,
-    onSlots: (message: SlotsChange) => {
-      previewRefresh.onSlots(message);
-      if (message.scope === "venue") {
-        // Cấu hình cụm đổi (giá, sân, giờ mở cửa): báo giá, sân con của cụm cũng có thể đổi
-        void queryClient.invalidateQueries({ queryKey: ["booking", "quote"] });
-        void queryClient.invalidateQueries({ queryKey: bookingContextKey(context.courtId) });
-      }
-    },
-    onReady: previewRefresh.onReady,
+    gridReady: selection.gridReady,
+    done,
+    isRecurring,
+    sessionDates:
+      series.state.kind === "ready" ? series.state.quote.sessions.map((s) => s.date) : [],
   });
 
   const update = (patch: Partial<BookingSelection>) => {
