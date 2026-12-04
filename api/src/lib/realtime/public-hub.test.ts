@@ -249,4 +249,90 @@ describe("publicHub", () => {
     expect(sink.chunks).toEqual([]);
     hub.shutdown();
   });
+
+  describe("dedupe theo tab (bugfix 2026-12-04)", () => {
+    const TAB1 = "11111111-1111-4111-8111-111111111111";
+    const TAB2 = "22222222-2222-4222-8222-222222222222";
+
+    it("realtime-slots TC-D13: 11 luồng cùng IP cùng tab mở liên tiếp, không đóng socket: luồng sau đá luồng trước, hub chỉ giữ 1", () => {
+      const hub = new PublicHub();
+      const sinks: FakeSink[] = [];
+      for (let i = 0; i < 11; i++) {
+        expect(hub.canAdmit("a", TAB1)).toBe(true);
+        const sink = fakeSink();
+        sinks.push(sink);
+        hub.add(sink, { topic: 1, ipKey: "a", tab: TAB1 });
+      }
+      expect(hub.size()).toBe(1);
+      expect(hub.topicSize(1)).toBe(1);
+      expect(sinks.slice(0, 10).every((s) => s.ended)).toBe(true);
+      expect(sinks[10]?.ended).toBe(false);
+      hub.shutdown();
+    });
+
+    it("realtime-slots TC-D14: IP đã đủ 10 vẫn nhận luồng thay thế cùng tab, không tính thêm chỗ; tab lạ vẫn bị từ chối", () => {
+      const hub = new PublicHub();
+      const tabs = Array.from(
+        { length: PUBLIC_MAX_STREAMS_PER_IP },
+        (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      );
+      const sinks = tabs.map((tab) => {
+        const sink = fakeSink();
+        hub.add(sink, { topic: 1, ipKey: "a", tab });
+        return sink;
+      });
+      expect(hub.canAdmit("a", TAB1)).toBe(false);
+      expect(hub.canAdmit("a")).toBe(false);
+      const same = tabs[3];
+      expect(hub.canAdmit("a", same)).toBe(true);
+      hub.add(fakeSink(), { topic: 1, ipKey: "a", tab: same });
+      expect(hub.size()).toBe(10);
+      expect(sinks[3]?.ended).toBe(true);
+      expect(sinks.filter((s) => s.ended)).toHaveLength(1);
+      expect(hub.canAdmit("a", TAB1)).toBe(false);
+      hub.shutdown();
+    });
+
+    it("realtime-slots TC-D15: cùng tab nhưng IP khác không đá nhau; khoá gồm IP", () => {
+      const hub = new PublicHub();
+      const a = fakeSink();
+      const b = fakeSink();
+      hub.add(a, { topic: 1, ipKey: "a", tab: TAB1 });
+      hub.add(b, { topic: 1, ipKey: "b", tab: TAB1 });
+      expect(hub.size()).toBe(2);
+      expect(a.ended).toBe(false);
+      expect(b.ended).toBe(false);
+      hub.shutdown();
+    });
+
+    it("realtime-slots TC-D16: không có tab giữ hành vi cũ (không đá, tính chỗ); tab khác nhau không đá nhau", () => {
+      const hub = new PublicHub();
+      const sinks = [fakeSink(), fakeSink(), fakeSink()];
+      hub.add(sinks[0] as FakeSink, { topic: 1, ipKey: "a" });
+      hub.add(sinks[1] as FakeSink, { topic: 1, ipKey: "a" });
+      hub.add(sinks[2] as FakeSink, { topic: 1, ipKey: "a", tab: TAB1 });
+      hub.add(fakeSink(), { topic: 1, ipKey: "a", tab: TAB2 });
+      expect(hub.size()).toBe(4);
+      expect(sinks.every((s) => !s.ended)).toBe(true);
+      hub.shutdown();
+    });
+
+    it("realtime-slots TC-D17: luồng cũ bị đá đóng im lặng (không rotate); gỡ luồng thì khoá tab được trả, remove luồng cũ không gỡ nhầm luồng mới", () => {
+      const hub = new PublicHub();
+      const oldSink = fakeSink();
+      const old = hub.add(oldSink, { topic: 1, ipKey: "a", tab: TAB1 });
+      const fresh = hub.add(fakeSink(), { topic: 1, ipKey: "a", tab: TAB1 });
+      expect(oldSink.chunks.join("")).not.toContain("rotate");
+      expect(oldSink.ended).toBe(true);
+      hub.remove(old); // close của socket cũ tới muộn
+      expect(hub.size()).toBe(1);
+      const third = fakeSink();
+      hub.add(third, { topic: 1, ipKey: "a", tab: TAB1 });
+      expect(hub.size()).toBe(1);
+      hub.remove(fresh); // đã bị đá: không được xoá nhầm luồng thứ ba
+      expect(hub.size()).toBe(1);
+      expect(third.ended).toBe(false);
+      hub.shutdown();
+    });
+  });
 });
