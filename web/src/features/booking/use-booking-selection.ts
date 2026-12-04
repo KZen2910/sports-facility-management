@@ -6,6 +6,7 @@ import { useAvailability } from "@/features/browse/api";
 import { addDays } from "@/features/browse/dates";
 import type { Availability } from "@/features/browse/types";
 import { MAX_DAYS_AHEAD } from "./constants";
+import { detectLostSelection, type LostSelection } from "./detect-lost-selection";
 import {
   durationOptions,
   fitDuration,
@@ -46,6 +47,8 @@ export function deriveSelection(
   contextCourts: readonly Court[],
   grid: Availability | null,
   placeholder: Availability | undefined,
+  /** Đang gửi đơn / chờ "Thử lại": không bỏ giờ, không hạ thời lượng (realtime-slots 4.3). */
+  hold = false,
 ): DerivedSelection {
   const courts = grid
     ? contextCourts.filter((c) => grid.courts.some((g) => g.id === c.id))
@@ -60,17 +63,26 @@ export function deriveSelection(
   const startValid =
     grid !== null &&
     sel.start !== null &&
-    options.some((o) => o.start === sel.start && o.selectable);
+    (hold || options.some((o) => o.start === sel.start && o.selectable));
   const start = startValid ? sel.start : null;
   const durOptions = durationOptions(cells, start);
-  const duration = start !== null ? fitDuration(durOptions, sel.duration) : sel.duration;
+  const duration = start !== null && !hold ? fitDuration(durOptions, sel.duration) : sel.duration;
   return { courts, court, options, shownOptions, start, durOptions, duration };
 }
+
+const selectionKey = (
+  courtId: number | null,
+  date: string,
+  start: string | null,
+  minutes: number,
+) => `${courtId}|${date}|${start}|${minutes}`;
 
 export function useBookingSelection(
   initial: BookingSelection,
   context: BookingContext,
   today: string,
+  /** Đang gửi đơn hoặc chờ "Thử lại": giữ nguyên giờ đã chọn dù lưới đổi (AC-02.4, AC-02.5). */
+  hold = false,
 ) {
   const pathname = usePathname();
   const [sel, setSel] = useState<BookingSelection>(initial);
@@ -85,13 +97,45 @@ export function useBookingSelection(
   // Lưới giờ: dùng lại query của trang cụm sân
   const availability = useAvailability(context.venue.slug, date);
   const grid = availability.data && !availability.isPlaceholderData ? availability.data : null;
-  const derived = deriveSelection(sel, context.courts, grid, availability.data);
+  const derived = deriveSelection(sel, context.courts, grid, availability.data, hold);
   const { start, duration } = derived;
+
+  // Giờ đang chọn bị mất do LƯỚI đổi (không phải do khách đổi lựa chọn): bỏ giờ, giữ thời lượng, báo
+  // (design realtime-slots 4.3). So với lưới ngay trước + lựa chọn ngay trước; điều chỉnh state trong
+  // render như phần chuẩn hoá bên dưới.
+  const [lost, setLost] = useState<LostSelection | null>(null);
+  const [seen, setSeen] = useState<{ grid: Availability | null; key: string }>({
+    grid: null,
+    key: "",
+  });
+  let lostNow: LostSelection | null = null;
+  const rawKey = selectionKey(sel.courtId, sel.date, sel.start, sel.duration);
+  if (grid !== null && grid === seen.grid && rawKey !== seen.key) {
+    // Khách đổi lựa chọn khi lưới chưa đổi: từ giờ so lưới mới với lựa chọn này
+    setSeen({ grid, key: rawKey });
+  }
+  if (grid !== null && grid !== seen.grid) {
+    const rawSel = { courtId: sel.courtId, date, start: sel.start, duration: sel.duration };
+    if (seen.grid === null) lostNow = detectLostSelection(null, grid, rawSel, hold);
+    else if (seen.key === rawKey) lostNow = detectLostSelection(seen.grid, grid, rawSel, hold);
+    setSeen({
+      grid,
+      key: lostNow
+        ? selectionKey(sel.courtId, date, null, sel.duration)
+        : selectionKey(sel.courtId, date, start, duration),
+    });
+    if (lostNow) setLost(lostNow);
+  }
 
   // Chuẩn hoá theo lưới vừa tải (design 4.1): giờ không chọn được → bỏ; thời lượng không hợp với
   // giờ → hạ về mức lớn nhất còn hợp lệ; ngày ngoài 14 ngày → hôm nay. Điều chỉnh state ngay trong
   // render (mẫu "điều chỉnh state theo dữ liệu mới" của React), không lặp vì lần sau đã khớp.
-  if (grid !== null && (sel.start !== start || sel.duration !== duration || sel.date !== date)) {
+  if (lostNow) {
+    setSel({ ...sel, date, start: null });
+  } else if (
+    grid !== null &&
+    (sel.start !== start || sel.duration !== duration || sel.date !== date)
+  ) {
     setSel({ ...sel, date, start, duration });
   }
 
@@ -110,6 +154,9 @@ export function useBookingSelection(
     date,
     availability,
     gridReady: grid !== null,
+    /** Giờ vừa mất do lưới đổi; null khi không có / khách đã đổi lựa chọn. */
+    lost,
+    clearLost: () => setLost(null),
     ...derived,
   };
 }

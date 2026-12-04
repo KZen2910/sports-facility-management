@@ -130,6 +130,10 @@ const ONCE = "courtId=5&date=2026-11-17&start=18:00&duration=90";
 const RECURRING = `${ONCE}&mode=recurring&weeks=8`;
 
 /** Nút xác nhận có 2 bản (cuối thẻ ở desktop, thanh đáy ở mobile); jsdom không áp CSS ẩn. */
+// Vùng thông báo mất giờ (realtime-slots) luôn có trong DOM, lúc rỗng cũng là role="alert": chỉ đếm khối có chữ
+const filledAlerts = () =>
+  screen.queryAllByRole("alert").filter((el) => (el.textContent ?? "").trim() !== "");
+
 const confirmButtons = (name: RegExp) => screen.getAllByRole("button", { name });
 
 // Lần render đầu của trang (nạp component nặng) có thể quá 1 giây mặc định khi cả bộ test chạy song
@@ -211,12 +215,12 @@ describe("BookingPage (mức trang)", () => {
 
     // Một lần: lỗi máy chủ bận → khối báo lỗi
     fireEvent.click((await readyButtons(/^Xác nhận đặt sân$/))[0]);
-    await waitFor(() => expect(screen.getAllByRole("alert").length).toBeGreaterThan(0));
+    await waitFor(() => expect(filledAlerts().length).toBeGreaterThan(0));
     expect(calls("/api/bookings", "POST")).toHaveLength(1);
 
     // Định kỳ: lỗi của đặt một lần biến mất, gửi tới /api/recurring-bookings
     fireEvent.click(screen.getByRole("radio", { name: "Định kỳ hằng tuần" }));
-    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    expect(filledAlerts()).toHaveLength(0);
     fireEvent.click((await readyButtons(/^Xác nhận đặt 4 buổi$/))[0]);
     await waitFor(() =>
       expect(screen.getAllByText(/Có 1 buổi đã có người đặt/).length).toBeGreaterThan(0),
@@ -229,7 +233,7 @@ describe("BookingPage (mức trang)", () => {
     // Về Một lần: lỗi của đặt chuỗi biến mất
     fireEvent.click(screen.getByRole("radio", { name: "Một lần" }));
     expect(screen.queryByText(/Có 1 buổi đã có người đặt/)).toBeNull();
-    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    expect(filledAlerts()).toHaveLength(0);
   });
 
   it("đặt chuỗi 201 → màn kết quả", async () => {
@@ -249,7 +253,7 @@ describe("BookingPage (mức trang)", () => {
     for (const button of confirmButtons(/^Xác nhận đặt 8 buổi$/)) {
       expect((button as HTMLButtonElement).disabled).toBe(true);
     }
-    const alert = screen.getAllByRole("alert")[0];
+    const alert = filledAlerts()[0];
     expect(
       within(alert).getByRole("link", { name: "Xem đơn của tôi →" }).getAttribute("href"),
     ).toBe("/account/bookings");

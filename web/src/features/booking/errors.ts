@@ -254,6 +254,20 @@ export function isRetryableError(error: unknown): boolean {
   return error.status === 0 || error.status >= 500;
 }
 
+/**
+ * Lỗi "mơ hồ" của lúc gửi đơn: không biết máy chủ đã tạo đơn hay chưa (mất mạng, phản hồi không đọc
+ * được, máy chủ bận). Giữ lựa chọn và cho "Thử lại" (realtime-slots AC-02.5): gửi lại cùng dữ liệu sẽ
+ * nhận ALREADY_BOOKED nếu đơn đã tạo, không thể tạo đơn trùng.
+ */
+export const AMBIGUOUS_SUBMIT_CODES: ReadonlySet<string> = new Set([
+  NETWORK_ERROR,
+  INVALID_RESPONSE,
+  "SERVER_BUSY",
+]);
+
+export const isAmbiguousSubmitError = (error: unknown): boolean =>
+  isApiError(error) && AMBIGUOUS_SUBMIT_CODES.has(error.code);
+
 /** Kiểu khối báo lỗi (Figma dat-san/loi): vàng cho đổi giá, xám cho "đã đặt rồi", còn lại đỏ. */
 export type AlertTone = "destructive" | "warning" | "neutral";
 

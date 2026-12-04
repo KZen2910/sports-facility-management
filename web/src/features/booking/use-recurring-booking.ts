@@ -9,7 +9,13 @@ import { ApiError } from "@/lib/api";
 import { RECURRING_PREVIEW_KEY, useCreateRecurring, useRecurringPreview } from "./api";
 import type { ConfirmMode } from "./components/confirm-bar";
 import { useSubmitGuard } from "./components/confirm-bar";
-import { SERIES_LOCK_CODES, alreadyBookedRecurring, errorCode, isAuthError } from "./errors";
+import {
+  SERIES_LOCK_CODES,
+  alreadyBookedRecurring,
+  errorCode,
+  isAmbiguousSubmitError,
+  isAuthError,
+} from "./errors";
 import { toInstantRange } from "./options";
 import { derivePriceState, type PriceState } from "./price-state";
 import { recurringFormSchema } from "./schema";
@@ -26,6 +32,8 @@ import { SHARED_ERROR_ACTIONS, type FormActionContext } from "./use-booking-subm
 // Chế độ "Định kỳ hằng tuần" của trang đặt sân (design recurring-booking 4.2–4.4): xem trước chuỗi
 // và gửi đặt chuỗi. Khách chỉ gửi được khi xem trước đã khớp đúng lựa chọn hiện tại, là dữ liệu mới
 // (không đang tải lại) và không có buổi trùng; máy chủ vẫn kiểm lại mọi thứ dưới khoá.
+
+const noop = () => undefined;
 
 export type RecurringResult = { recurring: RecurringView; already: boolean };
 
@@ -49,6 +57,8 @@ type Args = {
   slug: string;
   contextCourtId: number;
   setSel: Dispatch<SetStateAction<BookingSelection>>;
+  /** Giữ nguyên lựa chọn khi lưới đổi, như đặt một lần (realtime-slots 4.3). */
+  setHold?: (hold: boolean) => void;
 };
 
 export function useRecurringBooking({
@@ -62,6 +72,7 @@ export function useRecurringBooking({
   slug,
   contextCourtId,
   setSel,
+  setHold = noop,
 }: Args) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -108,14 +119,23 @@ export function useRecurringBooking({
   const [oldTotal, setOldTotal] = useState<string | null>(null);
   const [limitReached, setLimitReached] = useState(false);
   const [result, setResult] = useState<RecurringResult | null>(null);
+  const [lastBody, setLastBody] = useState<CreateRecurringBody | null>(null);
 
-  const request: CreateRecurringBody | null =
+  const freshRequest: CreateRecurringBody | null =
     params && fresh && data && data.conflictCount === 0
       ? { ...params, expectedTotal: data.totalPrice }
       : null;
-  const mode: ConfirmMode = oldTotal !== null ? "price-changed" : "default";
+  // Lỗi mơ hồ: "Thử lại" gửi đúng yêu cầu cũ, kể cả khi xem trước giờ báo trùng (buổi của chính khách
+  // vừa được tạo) và bỏ qua conflictCount (AC-02.5)
+  const mode: ConfirmMode = isAmbiguousSubmitError(submitError)
+    ? "retry"
+    : oldTotal !== null
+      ? "price-changed"
+      : "default";
+  const request = mode === "retry" && lastBody ? lastBody : freshRequest;
 
   const handleError = (error: unknown, body: CreateRecurringBody) => {
+    if (!isAmbiguousSubmitError(error) && alreadyBookedRecurring(error) === null) setHold(false);
     if (isAuthError(error)) {
       const { pathname, search } = window.location;
       router.push(`/login?next=${encodeURIComponent(`${pathname}${search}`)}`);
@@ -135,7 +155,8 @@ export function useRecurringBooking({
   };
 
   const submit = useSubmitGuard<CreateRecurringBody>(mutation.isPending, (body) => {
-    // Lớp kiểm tra cuối ở trình duyệt (cùng quy tắc với API), như đặt một lần
+    // Lớp kiểm tra cuối ở trình duyệt (cùng quy tắc với API), như đặt một lần; "Thử lại" gửi lại đúng
+    // yêu cầu cũ nên bỏ qua
     const check = recurringFormSchema().safeParse({
       courtId: body.courtId,
       date,
@@ -143,12 +164,14 @@ export function useRecurringBooking({
       duration,
       weeks: body.weeks,
     });
-    if (!check.success) {
+    if (mode !== "retry" && !check.success) {
       const fallback = isBrowseDate(date) ? "BAD_REQUEST" : "OUT_OF_BOOKING_WINDOW";
       handleError(new ApiError(422, fallback, ""), body);
       return false;
     }
     setSubmitError(null);
+    setLastBody(body);
+    setHold(true);
     mutation.mutate(body, {
       onSuccess: (recurring) => {
         setOldTotal(null);
@@ -179,6 +202,8 @@ export function useRecurringBooking({
       mutation.reset();
       setResult(null);
       setSubmitError(null);
+      setLastBody(null);
+      setHold(false);
     },
   };
 }
