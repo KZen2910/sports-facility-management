@@ -41,6 +41,7 @@ import {
   recurringViewSelect,
   toRecurringView,
 } from "./recurring.view";
+import { publishSlots } from "../browse/slots.events";
 
 // Đặt sân định kỳ hằng tuần (design recurring-booking 2.3, 2.4; ADR-0001, ADR-0007, ADR-0010).
 // Mỗi hàm nhận `now` để test cố định "bây giờ". userId luôn lấy từ phiên (controller).
@@ -407,5 +408,7 @@ export const createRecurring = async (
   );
   // 1 email tổng hợp cho cả chuỗi (email BR-01 sự kiện 2, Q1): SAU commit, ngoài transaction
   notify({ kind: "SERIES_CONFIRMED", recurringId: view.id });
+  // Lưới giờ real-time (realtime-slots điểm 2): chỉ các buổi trong 14 ngày được báo
+  publishSlots({ kind: "series", recurringId: view.id });
   return view;
 };

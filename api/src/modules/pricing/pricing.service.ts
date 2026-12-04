@@ -14,6 +14,7 @@ import {
   toSlot,
 } from "./pricing.calc";
 import type { RuleInput } from "./pricing.schema";
+import { publishSlots } from "../browse/slots.events";
 
 // Bảng giá theo sân con (design 2.3–2.9, ADR-0005).
 // Quy tắc bất biến: mọi lệnh GHI price_rules nằm trong transaction đã khoá dòng courts của (các)
@@ -220,12 +221,12 @@ export const getPricing = (courtId: number): Promise<PricingTable> =>
 
 // --- PUT /api/admin/courts/:id/price-rules/days/:dayOfWeek (design 2.4) -----------------------
 
-export const saveDay = (
+export const saveDay = async (
   courtId: number,
   dayOfWeek: number,
   rules: RuleInput[],
-): Promise<DayPricing> =>
-  withDeadlockRetry(
+): Promise<DayPricing> => {
+  const saved = await withDeadlockRetry(
     () =>
       prisma.$transaction(async (tx) => {
         const hours = await lockCourtWithHours(tx, courtId);
@@ -263,15 +264,19 @@ export const saveDay = (
       }, LOCKING_TX_OPTIONS),
     { label: "pricing.saveDay" },
   );
+  // Lưới giờ real-time (realtime-slots điểm 8): giá đổi → ô "Nghỉ" / có giá đổi; SAU commit
+  publishSlots({ kind: "courts", courtIds: [courtId] });
+  return saved;
+};
 
 // --- POST /api/admin/courts/:id/price-rules/copy-days (design 2.5) ----------------------------
 
-export const copyDays = (
+export const copyDays = async (
   courtId: number,
   fromDay: number,
   toDays: number[],
-): Promise<PricingTable> =>
-  withDeadlockRetry(
+): Promise<PricingTable> => {
+  const table = await withDeadlockRetry(
     () =>
       prisma.$transaction(async (tx) => {
         const hours = await lockCourtWithHours(tx, courtId);
@@ -314,6 +319,9 @@ export const copyDays = (
       }, LOCKING_TX_OPTIONS),
     { label: "pricing.copyDays" },
   );
+  publishSlots({ kind: "courts", courtIds: [courtId] }); // realtime-slots điểm 9
+  return table;
+};
 
 // --- GET /api/admin/courts/:id/price-rules/copy-targets (design 2.6) --------------------------
 
@@ -434,7 +442,7 @@ export const copyToCourts = async (
   const draftRules = await readCourtRules(prisma, courtId);
   const draftData = buildCopyData(draftRules, targetCourtIds);
 
-  return withDeadlockRetry(
+  const result = await withDeadlockRetry(
     () =>
       prisma.$transaction(async (tx) => {
         // 1. Khoá courts (nguồn + đích, id tăng dần) – câu đầu tiên của transaction
@@ -492,6 +500,9 @@ export const copyToCourts = async (
       }, LOCKING_TX_OPTIONS),
     { label: "pricing.copyToCourts" },
   );
+  // realtime-slots điểm 10: mọi sân ĐÍCH (một lần phát cho cả lô, gom theo cụm ở publishSlots)
+  publishSlots({ kind: "courts", courtIds: targetCourtIds });
+  return result;
 };
 
 // --- Tính giá khi đặt sân (design 2.2, 2.9, BR-07; design booking 2.2) --------------------------

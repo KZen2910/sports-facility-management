@@ -5,6 +5,7 @@ import { type CancelActorInput, cancelRuleOf } from "../bookings/booking.cancel.
 import { notify } from "../notifications/notify";
 import { recurringNotFound } from "./recurring.mine.service";
 import { type RecurringView, recurringViewSelect, toRecurringView } from "./recurring.view";
+import { publishSlots } from "../browse/slots.events";
 
 // POST /api/me/recurring-bookings/:id/cancel – huỷ mọi buổi còn huỷ được của chuỗi (design
 // recurring-booking 2.7, Q8, ADR-0009, ADR-0010, TL-5).
@@ -81,6 +82,7 @@ export const cancelRecurring = async ({
   const { count: cancelledCount, candidateIds } = await cancelSeries(recurringId, actor, now);
   // 1 email tổng hợp (email BR-01 sự kiện 4): cancelSeries chỉ trả về khi count > 0
   notify({ kind: "SERIES_CANCELLED_BY_CUSTOMER", recurringId, candidateIds, cancelledAt: now });
+  publishSlots({ kind: "bookings", bookingIds: candidateIds }); // realtime-slots điểm 5
   const row = await prisma.recurringBooking.findFirst({
     where: { id: recurringId, userId },
     select: recurringViewSelect,
@@ -116,5 +118,6 @@ export const cancelRecurringAsAdmin = async ({
     cancelledAt: now,
     adminId,
   });
+  publishSlots({ kind: "bookings", bookingIds: candidateIds }); // realtime-slots điểm 6
   return { recurringId, cancelledCount };
 };

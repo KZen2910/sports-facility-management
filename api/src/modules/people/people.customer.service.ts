@@ -36,6 +36,7 @@ import {
   toCustomerDetailStats,
   toCustomerItem,
 } from "./people.view";
+import { publishSlots } from "../browse/slots.events";
 
 const closeChatsAfterDeactivation = async (customerId: number, now: Date): Promise<void> => {
   try {
@@ -304,6 +305,8 @@ export const setCustomerStatus = async (
         cancelledAt: now,
         adminId,
       });
+      // Lưới giờ real-time (realtime-slots điểm 7): đơn của khách bị huỷ hàng loạt, sau commit
+      publishSlots({ kind: "bookings", bookingIds: candidateIds });
     }
   }
   // live-chat (design 2.8): ngừng khách → đóng cuộc chat đang mở, NGOÀI transaction ngừng (không

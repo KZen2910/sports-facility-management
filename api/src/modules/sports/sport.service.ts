@@ -2,6 +2,7 @@ import { AppError, conflict } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
 import type { SportInput } from "./sport.schema";
+import { publishSlots } from "../browse/slots.events";
 
 export type SportItem = {
   id: number;
@@ -91,6 +92,8 @@ export const setSportStatus = async (id: number, isActive: boolean): Promise<Spo
       data: { isActive },
       select: sportSelect,
     });
+    // Lưới giờ real-time (realtime-slots điểm 16): mọi cụm có sân môn này; SAU câu UPDATE đã commit
+    publishSlots({ kind: "sport", sportId: id });
     return await toSportItem(sport);
   } catch (err) {
     if (isRecordNotFound(err)) throw sportNotFound();

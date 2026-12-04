@@ -5,6 +5,7 @@ import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
 import { type CourtItem, courtItemSelect, isBookable, toCourtItem } from "./court.policy";
 import type { CourtInput } from "./court.schema";
+import { publishSlots } from "../browse/slots.events";
 
 type Tx = Prisma.TransactionClient;
 
@@ -101,6 +102,8 @@ export const createCourt = async (venueId: number, input: CourtInput): Promise<C
         select: courtItemSelect,
       });
     }, LOCKING_TX_OPTIONS);
+    // Lưới giờ real-time (realtime-slots điểm 13): sân mới → mọi tab của cụm tải lại; SAU commit
+    publishSlots({ kind: "venue", venueId });
     return toCourtItem(court, { upcomingBookingCount: 0, hasBookings: false });
   } catch (err) {
     if (isUniqueViolation(err, COURT_NAME_INDEX)) throw courtNameTaken();
@@ -139,6 +142,7 @@ export const updateCourt = async (id: number, input: CourtInput): Promise<CourtI
     if (isUniqueViolation(err, COURT_NAME_INDEX)) throw courtNameTaken();
     throw err;
   }
+  publishSlots({ kind: "courts", courtIds: [id] }); // realtime-slots điểm 14
   return getCourtItem(id);
 };
 
@@ -166,6 +170,7 @@ export const setCourtStatus = async (id: number, isActive: boolean): Promise<Cou
     if (isRecordNotFound(err)) throw courtNotFound();
     throw err;
   }
+  publishSlots({ kind: "courts", courtIds: [id] }); // realtime-slots điểm 15
   const upcomingBookingCount = await prisma.booking.count({
     where: { courtId: id, ...upcomingBookingWhere() },
   });
