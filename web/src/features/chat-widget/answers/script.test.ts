@@ -16,7 +16,8 @@ import {
 import { ALLOWED_HREFS } from "../links";
 import { CANCEL_MIN_HOURS } from "../config";
 import { INTENTS } from "./script";
-import { intentById, menuFor } from "./scripted-source";
+import { describeBot, intentById, menuFor } from "./scripted-source";
+import { getTour } from "@/features/guided-tours/config";
 import type { Audience, ChatLinks, Intent, IntentId } from "./types";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -29,6 +30,7 @@ const COMMON = [
   "Mã QR check-in",
   "Giờ mở cửa và giá",
   "Liên hệ",
+  "Hướng dẫn sử dụng",
   "Gặp nhân viên",
 ];
 
@@ -39,12 +41,12 @@ const get = (id: IntentId): Intent => {
 };
 
 describe("menu theo vai trò (chat-widget TC-039, TC-040, TC-041)", () => {
-  it("khách và Khách hàng: đúng 7 mục BR-05 theo thứ tự", () => {
+  it("khách và Khách hàng: đúng 8 mục (7 mục BR-05 + Hướng dẫn sử dụng, guided-tours) theo thứ tự", () => {
     expect(labels("guest")).toEqual(COMMON);
     expect(labels("CUSTOMER")).toEqual(COMMON);
   });
 
-  it("Nhân viên: 2 mục riêng đứng trước rồi 7 mục chung", () => {
+  it("Nhân viên: 2 mục riêng đứng trước rồi 8 mục chung", () => {
     expect(labels("STAFF")).toEqual(["Quét mã QR check-in", "Việc của tôi", ...COMMON]);
   });
 
@@ -186,6 +188,64 @@ describe("nội dung khớp quy tắc đang chạy (TC-043..TC-052)", () => {
         "Bạn đang dùng tài khoản nhân viên. Tin nhắn của khách nằm ở Hộp thư",
       );
       expect(variant?.links?.[0].href).toBe("/staff/inbox");
+    }
+  });
+});
+
+// guided-tours AC-01.3, QT-4: intent "tours" và nút "Xem hướng dẫn từng bước"
+describe("hướng dẫn từng bước trong bot (guided-tours)", () => {
+  const all: Audience[] = ["guest", "CUSTOMER", "STAFF", "ADMIN"];
+
+  it("intent 'tours': mọi vai trò, hành động mở danh sách, không có liên kết", () => {
+    const tours = get("tours");
+    expect(tours.label).toBe("Hướng dẫn sử dụng");
+    expect(tours.audiences).toEqual(all);
+    expect(tours.action).toBe("tours");
+    expect(tours.links).toBeUndefined();
+  });
+
+  it("mỗi `tour` trỏ tới bài có thật và đúng vai trò (không nút cho bài không thuộc vai trò)", () => {
+    for (const intent of INTENTS) {
+      for (const audience of all) {
+        if (!intent.audiences.includes(audience)) continue;
+        const content = intent.variants?.[audience] ?? intent;
+        if (!content.tour) continue;
+        const tour = getTour(content.tour);
+        expect(tour, `${intent.id}/${audience}`).toBeDefined();
+        expect(tour?.audiences, `${intent.id}/${audience}`).toContain(audience);
+      }
+    }
+  });
+
+  it("đúng bài theo câu trả lời và vai trò", () => {
+    const tourOf = (id: IntentId, audience: Audience) =>
+      describeBot("answer", id, { audience, userName: null }).tour;
+    expect(tourOf("how-to-book", "guest")).toBe("browse-guest");
+    expect(tourOf("how-to-book", "CUSTOMER")).toBe("book-once");
+    expect(tourOf("how-to-book", "STAFF")).toBeUndefined();
+    expect(tourOf("recurring", "CUSTOMER")).toBe("book-recurring");
+    expect(tourOf("recurring", "guest")).toBeUndefined();
+    expect(tourOf("cancel-policy", "CUSTOMER")).toBe("cancel-booking");
+    expect(tourOf("check-in-qr", "CUSTOMER")).toBe("checkin-qr");
+    expect(tourOf("check-in-qr", "STAFF")).toBeUndefined();
+    expect(tourOf("staff-scan", "STAFF")).toBe("staff-scan");
+    expect(tourOf("staff-tasks", "STAFF")).toBe("staff-tasks");
+    expect(tourOf("admin-pricing", "ADMIN")).toBe("admin-pricing");
+    expect(tourOf("admin-kanban", "ADMIN")).toBe("admin-tasks");
+  });
+
+  it("nút bài là hành động: câu trả lời có bài vẫn tối đa 2 liên kết (QT-4)", () => {
+    const reply = describeBot("answer", "cancel-policy", { audience: "CUSTOMER", userName: null });
+    expect(reply.links).toHaveLength(2);
+    expect(reply.tour).toBe("cancel-booking");
+  });
+
+  it("variant của Khách giữ nguyên chữ và liên kết của câu gốc", () => {
+    for (const id of ["how-to-book", "recurring", "cancel-policy", "check-in-qr"] as const) {
+      const intent = get(id);
+      const variant = intent.variants?.CUSTOMER;
+      expect(variant?.answer, id).toBe(intent.answer);
+      expect(variant?.links, id).toEqual(intent.links);
     }
   });
 });

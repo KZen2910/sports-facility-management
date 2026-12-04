@@ -15,6 +15,7 @@ type Props = {
   onNavigate?: () => void;
   /** Bấm nút "Gặp nhân viên" dưới câu trả lời có hành động handoff. */
   onHandoff?: () => void;
+  onOpenTours?: () => void;
   /** Đường dẫn nút "Đăng nhập" (giữ trang đang xem qua `next`). */
   loginHref?: string;
 };
@@ -31,6 +32,7 @@ export function MessageList({
   onReveal,
   onNavigate,
   onHandoff,
+  onOpenTours,
   loginHref,
 }: Props) {
   return (
@@ -48,6 +50,7 @@ export function MessageList({
           onReveal={onReveal}
           onNavigate={onNavigate}
           onHandoff={onHandoff}
+          onOpenTours={onOpenTours}
           loginHref={loginHref}
         />
       ))}

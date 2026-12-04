@@ -53,6 +53,7 @@ export function describeBot(
     text: content.answer,
     links: content.links ?? [],
     ...(content.action ? { action: content.action } : {}),
+    ...(content.tour ? { tour: content.tour } : {}),
   };
 }
 

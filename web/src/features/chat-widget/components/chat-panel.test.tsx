@@ -5,6 +5,7 @@ import { MORE_PROMPT, FALLBACK_TEXT } from "../answers/script";
 import { INTENTS } from "../answers/script";
 import { HISTORY_STORAGE_KEY } from "../config";
 import { DESKTOP, REDUCED, USERS, stubMatchMedia } from "../chat-test-utils";
+import { getTourState, resetTourState } from "@/features/guided-tours/tour-store";
 
 // chat-widget: khung chat thật (tầng 1) dựng bằng ChatWidget + chunk thật. Mock: đường dẫn, useMe.
 
@@ -14,6 +15,12 @@ const hoisted = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => hoisted.pathname.value }));
 vi.mock("@/features/auth/hooks", () => ({ useMe: () => hoisted.me.value }));
+
+// Danh sách bài hướng dẫn (chunk lười của guided-tours) được thay bằng bản giả: test ở đây chỉ kiểm việc MỞ chế độ
+vi.mock("@/features/guided-tours/components/tour-list", async () => {
+  const { createElement } = await import("react");
+  return { default: () => createElement("p", { "data-testid": "tour-list" }, "danh sách bài giả") };
+});
 
 // Chế độ nhân viên (tầng 1b) được thay bằng khung giả: test ở đây chỉ kiểm việc CHUYỂN chế độ
 vi.mock("./staff-chat-loader", async () => {
@@ -100,7 +107,13 @@ async function openChat(user: unknown = null) {
   }
   return view;
 }
-const ask = (label: string) => fireEvent.click(screen.getByRole("button", { name: label }));
+// Chọn trong menu câu hỏi gợi ý (nút icon "Hướng dẫn sử dụng" ở đầu khung trùng tên với mục menu cùng tên)
+const ask = (label: string) =>
+  fireEvent.click(
+    within(screen.getByRole("list", { name: "Câu hỏi gợi ý" })).getByRole("button", {
+      name: label,
+    }),
+  );
 const send = (text: string) => {
   fireEvent.change(input(), { target: { value: text } });
   fireEvent.keyDown(input(), { key: "Enter" });
@@ -125,6 +138,7 @@ describe("mở khung, vai trò, focus (TC-015, 016, 019, 023, 036, 042, 166, 169
       "Mã QR check-in",
       "Giờ mở cửa và giá",
       "Liên hệ",
+      "Hướng dẫn sử dụng",
       "Gặp nhân viên",
     ]);
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
@@ -135,20 +149,20 @@ describe("mở khung, vai trò, focus (TC-015, 016, 019, 023, 036, 042, 166, 169
     expect(launcher().closest("[aria-hidden='true']")).toBeNull();
   });
 
-  it("đăng nhập: chào bằng tên; NV 9 mục, QL 9 mục, mục riêng đứng trước", async () => {
+  it("đăng nhập: chào bằng tên; NV 10 mục, QL 10 mục, mục riêng đứng trước", async () => {
     await openChat(USERS.customer);
     expect(messages().getByText(/^Chào Nguyễn Văn An, mình là Rái Cá!/)).toBeTruthy();
-    expect(menuNames()).toHaveLength(7);
+    expect(menuNames()).toHaveLength(8);
     cleanup();
     sessionStorage.clear();
     await openChat(USERS.staff);
     expect(menuNames().slice(0, 2)).toEqual(["Quét mã QR check-in", "Việc của tôi"]);
-    expect(menuNames()).toHaveLength(9);
+    expect(menuNames()).toHaveLength(10);
     cleanup();
     sessionStorage.clear();
     await openChat(USERS.admin);
     expect(menuNames().slice(0, 2)).toEqual(["Sửa bảng giá", "Giao việc trên Kanban"]);
-    expect(menuNames()).toHaveLength(9);
+    expect(menuNames()).toHaveLength(10);
   });
 
   it("TC-019: dưới 640px là modal: phần còn lại bị aria-hidden", async () => {
@@ -179,13 +193,15 @@ describe("mở khung, vai trò, focus (TC-015, 016, 019, 023, 036, 042, 166, 169
       (el) => !(el as HTMLButtonElement).disabled,
     );
     const names = focusables.map((el) => el.getAttribute("aria-label") ?? el.textContent ?? "");
-    expect(names.slice(0, 4)).toEqual([
+    // guided-tours AC-01.1: "Hướng dẫn sử dụng" đứng trước "Bắt đầu lại" (slot actions)
+    expect(names.slice(0, 5)).toEqual([
+      "Hướng dẫn sử dụng",
       "Bắt đầu lại",
       "Đóng trò chuyện",
       expect.stringContaining("Xem chính sách huỷ đơn"),
       expect.stringContaining("Mở Đơn của tôi"),
     ]);
-    expect(names[4]).toBe("Cách đặt sân");
+    expect(names[5]).toBe("Cách đặt sân");
     // nút Gửi bị khoá khi ô nhập rỗng nên không nằm trong thứ tự Tab
     expect(names.slice(-2)).toEqual(["Gặp nhân viên", ""]);
     expect(screen.getByRole("button", { name: "Gửi câu hỏi" })).toHaveProperty("disabled", true);
@@ -203,10 +219,10 @@ describe("mở khung, vai trò, focus (TC-015, 016, 019, 023, 036, 042, 166, 169
 
   it("TC-034: đăng xuất khi đang mở thì về menu khách", async () => {
     const view = await openChat(USERS.staff);
-    expect(menuNames()).toHaveLength(9);
+    expect(menuNames()).toHaveLength(10);
     hoisted.me.value = { isPending: false, data: null };
     view.rerender(<ChatWidget />);
-    expect(menuNames()).toHaveLength(7);
+    expect(menuNames()).toHaveLength(8);
     expect(screen.queryByRole("button", { name: "Việc của tôi" })).toBeNull();
   });
 });
@@ -293,7 +309,7 @@ describe("hỏi và trả lời (TC-045, 053, 062, 084, 116, 125, 126, 167, 168)
       "/chinh-sach-huy-don",
     );
     expect(screen.getByText(MORE_PROMPT)).toBeTruthy();
-    expect(menuNames()).toHaveLength(7);
+    expect(menuNames()).toHaveLength(8);
     expect(document.querySelector("[data-typing='true']")).toBeNull();
   });
 
@@ -355,7 +371,7 @@ describe("hỏi và trả lời (TC-045, 053, 062, 084, 116, 125, 126, 167, 168)
     send("thời tiết mai thế nào");
     await tick(450 + 4000);
     expect(messages().getByText(FALLBACK_TEXT)).toBeTruthy();
-    expect(menuNames()).toHaveLength(7);
+    expect(menuNames()).toHaveLength(8);
   });
 
   it("live-chat TC-222: Quản lý bấm Gặp nhân viên chỉ thấy chữ + nút Hộp thư, không có request mạng", async () => {
@@ -444,7 +460,7 @@ describe("lịch sử (TC-096, 102, 107, Q6)", () => {
     expect(messages().getAllByText(/Chào bạn, mình là Rái Cá/)).toHaveLength(1);
     expect(messages().getByText("Liên hệ")).toBeTruthy();
     expect(messages().getByText(/Địa chỉ và giờ mở cửa/)).toBeTruthy();
-    expect(menuNames()).toHaveLength(7);
+    expect(menuNames()).toHaveLength(8);
     // tin cũ không đọc lên lại
     expect((document.querySelector("[aria-live='polite']") as HTMLElement).textContent).toBe("");
   });
@@ -711,5 +727,50 @@ describe("Gặp nhân viên (live-chat TC-220, 221, 222, 240)", () => {
       await tick(450 + 15000);
     }
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  // guided-tours AC-01.1, AC-01.3, QT-4
+  const untilTourList = async () => {
+    for (let i = 0; i < 30 && !screen.queryByTestId("tour-list"); i += 1) await tick(0);
+  };
+  it("AC-01.1: nút icon 'Hướng dẫn sử dụng' ở đầu khung mở danh sách bài; 'Quay lại trò chuyện' về bot, lịch sử còn", async () => {
+    await openChat();
+    send("Cách đặt sân");
+    await tick(450 + 15000);
+    // nút icon ở đầu khung đứng trước mục menu cùng tên
+    fireEvent.click(screen.getAllByRole("button", { name: "Hướng dẫn sử dụng" })[0]);
+    await untilTourList();
+    expect(screen.getByTestId("tour-list")).toBeTruthy();
+    expect(screen.queryByLabelText("Nhập câu hỏi cho Rái Cá")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Quay lại trò chuyện" }));
+    expect(messages().getByText("Cách đặt sân")).toBeTruthy();
+  });
+
+  it("AC-01.3: mục menu 'Hướng dẫn sử dụng' → câu trả lời có nút mở danh sách", async () => {
+    await openChat();
+    ask("Hướng dẫn sử dụng");
+    await tick(450 + 15000);
+    fireEvent.click(screen.getByRole("button", { name: "Mở hướng dẫn sử dụng" }));
+    await untilTourList();
+    expect(screen.getByTestId("tour-list")).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("AC-01.3, QT-4: câu 'Cách đặt sân' của Khách có nút 'Xem hướng dẫn từng bước' → chạy bài, vẫn 1 liên kết", async () => {
+    resetTourState();
+    await openChat(USERS.customer);
+    ask("Cách đặt sân");
+    await tick(450 + 15000);
+    expect(messages().getAllByRole("link")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Xem hướng dẫn từng bước" }));
+    expect(getTourState().run?.tourId).toBe("book-once");
+    resetTourState();
+  });
+
+  it("nhân viên hỏi 'Cách đặt sân': không có nút bài Khách (BR-03)", async () => {
+    await openChat(USERS.staff);
+    ask("Cách đặt sân");
+    await tick(450 + 15000);
+    expect(screen.queryByRole("button", { name: "Xem hướng dẫn từng bước" })).toBeNull();
   });
 });

@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { X } from "lucide-react";
+import { BookOpen, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { authLink } from "@/features/auth/components/auth-link";
 import { useMe } from "@/features/auth/hooks";
@@ -28,6 +28,7 @@ import { ICON_BUTTON_CLASS, PANEL_BASE_CLASS, PANEL_ID, panelBottomClass } from 
 import { PanelShell } from "./panel-shell";
 import { QuickReplies } from "./quick-replies";
 import { StaffChat } from "./staff-chat-loader";
+import { ToursMode } from "./tours-mode";
 
 // Khung chat (TẦNG 1): Dialog của Radix (focus, Esc, aria-modal, khoá cuộn có sẵn). Dưới 640px là hộp
 // thoại modal toàn màn hình (giữ focus trong khung, trang sau không cuộn); từ 640px là khung nổi
@@ -114,9 +115,10 @@ function ChatSession({
   });
   const { state, ctx } = chat;
   const pathname = usePathname();
-  // "bot" = Rái Cá trả lời soạn sẵn; "staff" = chat với nhân viên (khách đã đăng nhập). Khách đang có tin
-  // chưa đọc thì mở thẳng cuộc trò chuyện (huy hiệu trên nút nổi, AC-03.4).
-  const [mode, setMode] = useState<"bot" | "staff">(() =>
+  // "bot" = Rái Cá trả lời soạn sẵn; "staff" = chat với nhân viên (khách đã đăng nhập); "tours" = danh
+  // sách hướng dẫn sử dụng (guided-tours). Khách đang có tin chưa đọc thì mở thẳng cuộc trò chuyện
+  // (huy hiệu trên nút nổi, AC-03.4).
+  const [mode, setMode] = useState<"bot" | "staff" | "tours">(() =>
     session.audience === "CUSTOMER" && getChatState().customerUnread > 0 ? "staff" : "bot",
   );
   const loginHref = authLink(
@@ -187,7 +189,13 @@ function ChatSession({
           <DialogPrimitive.Title className="sr-only">
             Trò chuyện với {MASCOT_NAME}
           </DialogPrimitive.Title>
-          {mode === "staff" ? (
+          {mode === "tours" ? (
+            <ToursMode
+              onBack={() => setMode("bot")}
+              onClose={() => onClose()}
+              loginHref={loginHref}
+            />
+          ) : mode === "staff" ? (
             <Suspense fallback={<StaffChatFallback onClose={() => onClose()} />}>
               <StaffChat
                 venueSlug={venueSlugOf(pathname)}
@@ -206,6 +214,16 @@ function ChatSession({
                 theme={theme}
                 onReset={chat.reset}
                 onClose={() => onClose()}
+                actions={
+                  <button
+                    type="button"
+                    aria-label="Hướng dẫn sử dụng"
+                    onClick={() => setMode("tours")}
+                    className={ICON_BUTTON_CLASS}
+                  >
+                    <BookOpen className="size-5" aria-hidden="true" />
+                  </button>
+                }
               />
               <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain p-3">
                 <MessageList
@@ -216,6 +234,7 @@ function ChatSession({
                   onReveal={chat.finishTyping}
                   onNavigate={isDesktop ? undefined : () => onClose({ restoreFocus: false })}
                   onHandoff={() => setMode("staff")}
+                  onOpenTours={() => setMode("tours")}
                   loginHref={loginHref}
                 />
                 {state.phase === "ready" ? (
