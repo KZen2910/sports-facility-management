@@ -2,6 +2,31 @@
 
 Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm sân `/venues/[slug]` đạt **≥ 90** ở cả 4 hạng mục Performance, Accessibility, Best Practices, SEO.
 
+## realtime-slots (2026-12-04, branch `feature/realtime-slots`: lưới giờ real-time qua SSE công khai)
+
+**Kết quả: CHƯA ĐẠT ở `/venues/nha-thi-dau-binh-minh` (Performance trung vị 86 < 90).** Theo yêu cầu, không hạ tiêu chí; dừng và chờ chủ dự án quyết định. Trang chủ trung vị 92.
+
+Mobile, bản `next build` + `next start -p 5630`, Lighthouse CLI `13.6.0` (`--headless=new --disable-gpu`), trung vị **3 lần**. **Khác các lần trước:** máy này không chạy được MySQL / API thật (không có Docker, MySQL đang tắt), nên API là **một máy chủ giả** (`API_URL=http://localhost:5100`, dữ liệu cố định: 1 cụm, 4 sân, ảnh `pickleball-1`; có cả luồng SSE giả gửi `ready`, `: open` sau 250 ms, `rotate` sau 90 giây). Số có thể lệch so với API thật; cần đo lại trên bản có API thật hoặc bản deploy.
+
+| Trang | Performance từng lần | Trung vị | Accessibility / Best Practices / SEO | LCP / TBT / CLS |
+| --- | --- | --- | --- | --- |
+| `/` | 83, 92, 93 | **92** | 100 / 100 / 100 | 3,2-4,7 s / 60-90 ms / 0 |
+| `/venues/nha-thi-dau-binh-minh` | 77, 89, 86 | **86** | 100 / 100 / 100 | 3,5-4,0 s / 110-180 ms / 0 |
+
+- Lần đầu của mỗi trang thấp nhất (83, 77): máy bận / chưa ấm cache; chưa đo bản `main` bằng cùng API giả nên **chưa kết luận được** phần do mã mới và phần do cách đo. Lần gần nhất có số của trang này là 91 (2026-11-30, API thật).
+- Luồng SSE chỉ mở sau `requestIdleCallback` (timeout 3 giây) và chỉ khi khối lưới đã vào khung nhìn + lưới tải xong, nên không nằm trong đường LCP; không có lỗi console trong lần đo (luồng giả luôn thành công).
+
+### Kích thước (gzip -9, `npm run size`)
+
+| Hạng mục | Trước | Sau | Ngân sách (design 4.5) |
+| --- | --- | --- | --- |
+| JS ban đầu `/` | 230.722 B | **230.653 B** (−0,1 KB) | không thêm |
+| JS ban đầu `/venues/nha-thi-dau-binh-minh` | 236.076 B | **237.819 B** (+1,7 KB) | ≤ 3 KB cả chunk lười |
+| Chunk lười `slots-stream` + `sse-client` (`import()` sau khi rảnh) | – | **1,4 KB** | |
+| Tổng thêm cho trang chi tiết cụm | | **≈ 3,1 KB** | **vượt ~0,1 KB** |
+
+- Chunk chat không đổi (tầng 1 11,3 KB; tầng 1b 14,1 KB), khách vãng lai không nạp mã chat (`slots-bundle.test.ts` canh ranh giới import).
+
 ## live-chat (2026-11-30, branch `feature/live-chat`: chat với nhân viên, Hộp thư, luồng SSE)
 
 **Kết quả: đạt** (Mobile, bản build local, trung vị 3 lần; Performance / Accessibility / Best Practices / SEO). Đo bằng Lighthouse CLI `13.6.0` (`--headless=new --disable-gpu`, cấu hình Mobile mặc định), `next build` + `next start -p 5602` (`SITE_URL=http://localhost:5602`, `API_URL=http://localhost:5000`), người chưa đăng nhập.

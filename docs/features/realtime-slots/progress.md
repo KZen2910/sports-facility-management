@@ -15,7 +15,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Roadmap ghi không cần Figma |
 | 4 | QA – viết test case | Xong | 221 TC; 2 câu hỏi trả lời 2026-12-04 (theo QA) |
 | 5 | Backend | Xong | BE-1..8; 93 test mới; api 208 file / 3463 test pass; BE-7: 500 tab trải 0–1 giây p95 0,85–0,98 giây (sát ngưỡng 1 giây), TQ-5 chưa làm, chờ chủ dự án |
-| 6 | Frontend | Đang làm | |
+| 6 | Frontend | Xong, có 2 điểm chờ quyết định | FE-1..FE-7 (E2E viết, chưa chạy); Lighthouse venue 86 < 90 (API giả), chunk +3,1 KB; xem mục Frontend bên dưới |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
@@ -84,3 +84,22 @@ Thông lượng một tiến trình khoảng 290 request lưới / giây (≈ 3,
 - TC-G06: chỉ kiểm không có dòng log `[slots]` / `warn` chứa IP hay slug; log truy cập pino-http (có URL) là hành vi cũ, giữ nguyên.
 - TC-F09, H05..H07, H11: là hồi quy, đã pass trong lượt `npm test` đầy đủ.
 - Không thuộc API (để FE / QA): G07, H08..H10, mục I, J, K, L, M, N.
+
+## Frontend – ghi chú bàn giao
+
+Cập nhật 2026-12-04 (Frontend). Không đổi `api/`, không thư viện mới, không đổi luồng chống đặt trùng.
+
+**Lệch so với design:**
+1. **FE-1:** `sse-client.ts` là lõi MỚI, độc lập; `event-stream.ts` (chat) **không viết lại** (theo câu "chênh hành vi khó giữ thì không động chat"): chat có Last-Event-ID, dò /unread, `expired`, resync, chưa có `pagehide`. Hậu quả: hai máy trạng thái EventSource song song (trùng khoảng 150 dòng); hợp nhất để sau nếu muốn.
+2. **429 của API lưới khi luồng mở (BR-05, thay 4.2 / TC-I16):** giữ lưới cũ, luồng mở, mọi lần làm mới sau (sự kiện, `ready`, nhịp 60 giây) không sớm hơn 60 giây (`RATE_LIMIT_BLOCK_MS`, `gate.block`). Thông báo mất giờ theo mẫu BR-07 (thay câu cũ ở TC-K26).
+3. Jitter 0–1 giây là hằng số `REFRESH_JITTER_MS` (`refetch-gate.ts`); nối lại 2 giây + 0–3 giây là `RECONNECT_JITTER_MS`.
+4. **Nhịp 60 giây (`poll`)** dùng `setInterval` + kiểm tab hiện (qua cùng `gate.now()` để tôn trọng chặn 429), không dùng `refetchInterval` của TanStack như design 4.2 (tránh vòng phụ thuộc hook ↔ query). Hành vi tương đương.
+5. `useSlotsRealtime` nhận `loaded` (hook tự "chốt" lần đầu) thay vì `enabled`, vì đổi ngày làm lưới tải lại, nếu dùng thẳng sẽ đóng rồi mở luồng khác (vi phạm BR-06); `enabled` là công tắc cứng (màn thành công).
+6. Gợi ý của 409 vẫn ẩn khi lưới đang tải lại (tránh gợi ý từ lưới cũ ngay sau 409); chỉ gợi ý của "giờ mất" bỏ điều kiện đó (K28).
+7. Vùng `role="alert"` luôn có trong DOM làm vài test cũ đếm `getAllByRole("alert")` phải đổi sang đếm vùng có chữ (`booking-page.test.tsx`, 3 chỗ). Không động test chat.
+8. TC-L07 (giảm chuyển động) kiểm ở `useChangedCells` (trả rỗng) + CSS (L08), không ở component, vì jsdom không áp CSS.
+9. Giữ focus khi ô đổi (4.4) dựa vào việc Chrome bắn `blur` đúng lúc gỡ phần tử (đo thật bằng Chromium: `isConnected` còn true lúc blur) nên dùng vi nhiệm vụ kiểm `isConnected`. Đã test trong jsdom; **chưa thử trong trình duyệt thật trên trang** (E2E chưa chạy) và chưa thử NVDA / VoiceOver (TC-N01).
+
+**Không chạy được ở máy này:** E2E (`e2e/realtime-slots.spec.ts` đã viết, 3 test: M01/M02/M15/M16, M10/M11, M07/L09) vì không có `E2E_DATABASE_URL` an toàn; CI sẽ chạy. Chưa viết: M03..M06, M08, M09, M12..M14, M17, K25 (E2E).
+
+**Lighthouse / chunk:** xem `docs/lighthouse.md`, mục realtime-slots (venue 86 < 90, đo với API giả; chunk +3,1 KB, vượt ngân sách 3 KB khoảng 0,1 KB).

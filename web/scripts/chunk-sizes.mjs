@@ -36,6 +36,9 @@ const markers = {
   ],
   "Watcher tin chưa đọc (tầng 0, tải sau khi biết là CUSTOMER)": ["/api/chat/unread"],
   "Luồng SSE dùng chung": ["/api/chat/stream"],
+  "Luồng lưới giờ công khai (realtime-slots, nạp bằng import() sau khi trang rảnh)": [
+    "/availability/stream",
+  ],
   "Hộp thư: danh sách": ["Chưa có tin nhắn nào từ khách"],
   "Hộp thư: một cuộc": ["Lịch sân hôm nay"],
   StaffRealtimeProvider: ["/api/staff/inbox/unread"],
