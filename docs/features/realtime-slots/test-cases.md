@@ -365,10 +365,10 @@
 | Hồi quy | chat, chống trùng, rate limit | TC-F09, H05..H11 |
 | Đo / production | BE-7, FE-8 | TC-N03..N08 |
 
-## Câu hỏi cho BA
+## Câu hỏi cho BA (đã trả lời hết 2026-12-04)
 
-1. **429 từ API lưới khi luồng đang mở.** BR-05 nói "gặp 429 thì chuyển sang nhịp 60 giây", nhưng design chỉ mô tả `poll` khi **luồng** bị từ chối; không nói rõ khi luồng vẫn `live` mà làm mới ngầm bị 429. *Cách hiểu đề xuất (test TC-I16 theo đây):* giữ lưới cũ, không báo lỗi, các lần làm mới tiếp theo (kể cả do sự kiện) không sớm hơn 60 giây kể từ lần 429; luồng vẫn giữ mở.
-2. **Câu thông báo chính xác khi "không còn nhận đặt" / "Giờ này đã qua".** AC-04.2 ghi "Khung giờ này không còn nhận đặt, vui lòng chọn giờ khác", còn AC-02.1 dùng mẫu có giờ ("Khung giờ 18:00 – 19:30 vừa được đặt. Vui lòng chọn giờ khác"). *Cách hiểu đề xuất (TC-K04, TC-K26):* mọi lý do dùng cùng mẫu `Khung giờ {HH:mm – HH:mm} {lý do}. Vui lòng chọn giờ khác`, riêng "đã qua" theo câu ở BR-07; test chỉ khớp phần lý do và có `role="alert"`, không khớp cứng toàn câu cho "không còn nhận đặt".
+1. **429 từ API lưới khi luồng đang mở.** BR-05 nói "gặp 429 thì chuyển sang nhịp 60 giây", nhưng design chỉ mô tả `poll` khi **luồng** bị từ chối; không nói rõ khi luồng vẫn `live` mà làm mới ngầm bị 429. *Cách hiểu đề xuất (test TC-I16 theo đây):* giữ lưới cũ, không báo lỗi, các lần làm mới tiếp theo (kể cả do sự kiện) không sớm hơn 60 giây kể từ lần 429; luồng vẫn giữ mở. → **Đã trả lời 2026-12-04:** theo QA (BR-05).
+2. **Câu thông báo chính xác khi "không còn nhận đặt" / "Giờ này đã qua".** AC-04.2 ghi "Khung giờ này không còn nhận đặt, vui lòng chọn giờ khác", còn AC-02.1 dùng mẫu có giờ ("Khung giờ 18:00 – 19:30 vừa được đặt. Vui lòng chọn giờ khác"). *Cách hiểu đề xuất (TC-K04, TC-K26):* mọi lý do dùng cùng mẫu `Khung giờ {HH:mm – HH:mm} {lý do}. Vui lòng chọn giờ khác`, riêng "đã qua" theo câu ở BR-07; test chỉ khớp phần lý do và có `role="alert"`, không khớp cứng toàn câu cho "không còn nhận đặt". → **Đã trả lời 2026-12-04:** theo QA (AC-02.1, AC-04.2, BR-07).
 
 ## Bug
 
