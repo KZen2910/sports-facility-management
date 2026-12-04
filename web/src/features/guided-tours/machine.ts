@@ -20,6 +20,8 @@ export type MachineState = {
   phase: Phase;
   /** Chỉ số bước hiện tại trong tour.steps. */
   index: number;
+  /** Số bước trước điểm xem tiếp, tính là ĐÃ HIỆN (không phải đã bỏ): bong bóng hiện "Bước 3/6" như danh sách. */
+  offset: number;
   /** Bước đã bỏ: trước điểm bắt đầu, hoặc optional không thấy. Không tính vào n. */
   skipped: readonly number[];
   /** Các bước đã hiện (gồm bước hiện tại khi đã hiện), để "Quay lại" chỉ lùi về bước đã hiện. */
@@ -62,7 +64,10 @@ const isLive = (phase: Phase) => phase !== "done" && phase !== "paused" && phase
 /** Số bước tính cho "Bước k/n": n bỏ các bước đã bỏ; k tính trên bước đã hiện. */
 export function progressOf(state: MachineState, tour: Tour): { k: number; n: number } {
   const n = Math.max(1, tour.steps.length - state.skipped.length);
-  const k = state.shown.includes(state.index) ? state.shown.length : state.shown.length + 1;
+  const shownCount = state.shown.includes(state.index)
+    ? state.shown.length
+    : state.shown.length + 1;
+  const k = state.offset + shownCount;
   return { k: Math.min(k, n), n };
 }
 
@@ -112,7 +117,10 @@ export function start(tour: Tour, resumeStepId: string | null, pathname: string)
     phase = "routing";
     effects.push({ type: "navigate", href: tour.startHref });
   }
-  const skipped = Array.from({ length: index }, (_, i) => i);
+  // Xem tiếp (from > 0): các bước trước đó đã hiện ở lần chạy trước → tính vào k, không trừ khỏi n.
+  // Bước bị bỏ vì khác trang (từ `from` tới `index`) mới là "đã bỏ".
+  const offset = from;
+  const skipped = Array.from({ length: Math.max(0, index - from) }, (_, i) => from + i);
   return {
     state: {
       phase,
@@ -123,6 +131,7 @@ export function start(tour: Tour, resumeStepId: string | null, pathname: string)
       hiddenFrom: null,
       celebrated: false,
       unsafeAt: null,
+      offset,
     },
     effects,
   };
@@ -219,7 +228,7 @@ export function reduce(state: MachineState, event: MachineEvent, tour: Tour): Re
     case "TARGET_FOUND": {
       if (state.phase !== "resolving") return stay(state);
       const shown = state.shown.includes(state.index) ? state.shown : [...state.shown, state.index];
-      const next = { ...state, phase: "showing" as const, shown };
+      const next = { ...state, phase: "showing" as const, shown, unsafeAt: null };
       return { state: next, effects: [savingDoing(next, tour)] };
     }
 

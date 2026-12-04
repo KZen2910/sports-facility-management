@@ -134,4 +134,15 @@ describe("TourBubble (AC-06.1, AC-06.2, BR-14)", () => {
     show({ quiet: true });
     expect(screen.getByRole("dialog", { hidden: true }).className).toContain("invisible");
   });
+
+  it("dòng 'Hãy tự bấm…' chỉ khi bước đang chỉ vào phần tử; ở câu 'không tìm thấy' thì không (và không describedby ma)", () => {
+    show({ canNext: false, resolution: "target" });
+    expect(screen.getByText(/Hãy tự bấm vào phần được chỉ/)).toBeTruthy();
+    cleanup();
+    show({ canNext: false, resolution: "missing" });
+    expect(screen.queryByText(/Hãy tự bấm vào phần được chỉ/)).toBeNull();
+    const next = screen.getByRole("button", { name: "Tiếp" });
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+    expect(next.getAttribute("aria-describedby")).toBeNull();
+  });
 });

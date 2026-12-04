@@ -350,21 +350,21 @@ describe("thoát, hộp thoại lạ, mất đích, mốc hoàn tất", () => {
   it("save 'doing' mang k/n của bong bóng (bước đã bỏ đã trừ khỏi n)", () => {
     let s = start(TOUR, "time", "/booking/new").state;
     const first = reduce(s, { type: "TARGET_FOUND" }, TOUR);
-    expect(first.effects).toEqual([{ type: "save", status: "doing", stepId: "time", k: 1, n: 3 }]);
+    expect(first.effects).toEqual([{ type: "save", status: "doing", stepId: "time", k: 4, n: 6 }]);
     s = first.state;
     const exit = reduce(s, { type: "EXIT" }, TOUR);
-    expect(exit.effects[0]).toEqual({ type: "save", status: "doing", stepId: "time", k: 1, n: 3 });
+    expect(exit.effects[0]).toEqual({ type: "save", status: "doing", stepId: "time", k: 4, n: 6 });
   });
 });
 
 describe("đếm bước k/n", () => {
   it("k tính trên bước đã hiện, n bớt bước đã bỏ", () => {
     let s = start(TOUR, "time", "/booking/new").state;
-    expect(progressOf(s, TOUR)).toEqual({ k: 1, n: 3 });
+    expect(progressOf(s, TOUR)).toEqual({ k: 4, n: 6 });
     s = found(s);
-    expect(progressOf(s, TOUR)).toEqual({ k: 1, n: 3 });
+    expect(progressOf(s, TOUR)).toEqual({ k: 4, n: 6 });
     s = reduce(s, { type: "NEXT" }, TOUR).state;
-    expect(progressOf(s, TOUR)).toEqual({ k: 2, n: 3 });
+    expect(progressOf(s, TOUR)).toEqual({ k: 5, n: 6 });
   });
 });
 
@@ -385,5 +385,35 @@ describe("hành vi không phụ thuộc thứ tự sự kiện thừa", () => {
     ]);
     expect(state.phase).toBe("done");
     expect(effects.filter((e) => e.type === "save" && e.status === "done")).toHaveLength(1);
+  });
+});
+
+describe("xem tiếp: k/n khớp danh sách; unsafeAt; (review lần 2)", () => {
+  it("xem tiếp từ bước 4/6: các bước trước tính là đã hiện → 'Bước 4/6', không phải 1/3", () => {
+    const initial = start(TOUR, "time", "/booking/new");
+    expect(initial.state.skipped).toEqual([]);
+    expect(progressOf(initial.state, TOUR)).toEqual({ k: 4, n: 6 });
+  });
+
+  it("bắt đầu mới ở trang cụm sân vẫn bỏ bước chọn cụm (k = 1, n = 5)", () => {
+    expect(progressOf(start(TOUR, null, "/venues/abc").state, TOUR)).toEqual({ k: 1, n: 5 });
+  });
+
+  it("QT-5: xem tiếp bước ở trang cần tham số mà người dùng ở trang khác → như bắt đầu mới (không offset)", () => {
+    const s = start(TOUR, "slot", "/booking/new").state;
+    expect(s.offset).toBe(0);
+    expect(s.skipped).toEqual([0, 1, 2]);
+    expect(progressOf(s, TOUR)).toEqual({ k: 1, n: 3 });
+  });
+
+  it("TARGET_FOUND sau HREF_UNSAFE xoá khoá 'Tiếp' (bước tìm lại được đích)", () => {
+    let s = found(start(TOUR, "slot", "/venues/abc").state);
+    s = reduce(s, { type: "HREF_UNSAFE" }, TOUR).state;
+    expect(s.unsafeAt).toBe(2);
+    s = reduce(s, { type: "BACK" }, TOUR).state; // về bước đã hiện gần nhất (nếu có) hoặc giữ nguyên
+    const resolving = { ...s, phase: "resolving" as const, index: 2 };
+    const again = reduce(resolving, { type: "TARGET_FOUND" }, TOUR).state;
+    expect(again.unsafeAt).toBeNull();
+    expect(canGoNext(again, TOUR)).toBe(true);
   });
 });

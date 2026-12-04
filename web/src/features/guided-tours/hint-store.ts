@@ -14,6 +14,8 @@ type Json = Record<string, unknown>;
 const isRecord = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+// Không cắt về MAX_OWNERS như progress.ts (không import progress để khỏi kéo config): kho có thể tạm vượt 5
+// chủ cho tới lần progress.ts ghi kế tiếp.
 function patchOwner(owner: string, change: (entry: Json) => void): boolean {
   const storage = safeLocalStorage();
   if (!canRemember(storage)) return false;

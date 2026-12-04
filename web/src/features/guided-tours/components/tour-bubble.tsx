@@ -125,7 +125,8 @@ export const TourBubble = forwardRef<HTMLDivElement, TourBubbleProps>(function T
           {missingTourLabel}
         </button>
       )}
-      {!final && !thinking && !canNext && (
+      {/* Chỉ khi đang chỉ vào phần tử (không phải câu "không tìm thấy" sau href không an toàn) */}
+      {!final && !thinking && !canNext && resolution === "target" && (
         <p id={blockedId} className="text-xs text-muted-foreground">
           Hãy tự bấm vào phần được chỉ để tiếp tục
         </p>
@@ -142,7 +143,7 @@ export const TourBubble = forwardRef<HTMLDivElement, TourBubbleProps>(function T
             // aria-disabled (không phải disabled) để nút vẫn nhận focus và lý do được đọc qua aria-describedby
             onClick={() => canNext && onNext()}
             aria-disabled={!canNext || undefined}
-            aria-describedby={!canNext ? blockedId : undefined}
+            aria-describedby={!canNext && resolution === "target" ? blockedId : undefined}
             className={cn(
               BUTTON,
               "bg-primary text-primary-foreground hover:bg-primary-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
