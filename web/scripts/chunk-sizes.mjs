@@ -42,6 +42,20 @@ const markers = {
   "Hộp thư: danh sách": ["Chưa có tin nhắn nào từ khách"],
   "Hộp thư: một cuộc": ["Lịch sân hôm nay"],
   StaffRealtimeProvider: ["/api/staff/inbox/unread"],
+  // Hướng dẫn từng bước (ADR-0018, guided-tours): tầng 0 (TourRoot + tour-store + hint-policy) nằm trong JS
+  // ban đầu nên đo bằng hiệu "JS ban đầu" trước / sau (≤ 1,5 KB); các mốc dưới đây là chunk lười.
+  "Hướng dẫn: danh sách bài + cấu hình + tiến độ (nạp khi mở 'Hướng dẫn sử dụng')": [
+    "Đăng nhập để xem thêm hướng dẫn",
+  ],
+  "Hướng dẫn: bộ chạy + bong bóng + floating-ui (nạp khi bấm mở bài)": [
+    "Rái Cá đang tìm phần này",
+    "Hướng dẫn: ",
+  ],
+  "Hướng dẫn: gợi ý lần đầu (nạp sau 1,5 giây, chỉ người đã đăng nhập đủ điều kiện)": [
+    "Lần đầu dùng?",
+  ],
+  "Hướng dẫn: cấu hình bài (tên bài đầu tiên)": ["Tìm sân và chọn giờ"],
+  "Hướng dẫn: TourRoot (tầng 0, chung chunk với layout)": ["Không mở được hướng dẫn, thử lại sau"],
 };
 
 for (const pathname of ["/", "/venues/nha-thi-dau-binh-minh"]) {
