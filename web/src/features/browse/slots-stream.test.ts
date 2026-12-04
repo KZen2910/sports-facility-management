@@ -24,6 +24,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const UUID_V4 = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+const tabOf = (url: string) => new URL(url, "http://x").searchParams.get("tab");
+
 const listen = (slug = "a") => {
   const events: SlotsStreamEvent[] = [];
   const off = subscribeSlots(slug, (event) => events.push(event));
@@ -32,9 +35,87 @@ const listen = (slug = "a") => {
 };
 
 describe("realtime-slots slots-stream", () => {
-  it("đường dẫn tương đối cùng tên miền, slug được mã hoá", () => {
-    expect(slotsStreamUrl("san-a")).toBe("/api/venues/san-a/availability/stream");
-    expect(slotsStreamUrl("a b")).toBe("/api/venues/a%20b/availability/stream");
+  it("đường dẫn tương đối cùng tên miền, slug được mã hoá, kèm ?tab=<uuid v4>", () => {
+    expect(slotsStreamUrl("san-a")).toMatch(
+      new RegExp(`^/api/venues/san-a/availability/stream[?]tab=${UUID_V4}$`),
+    );
+    expect(slotsStreamUrl("a b")).toMatch(
+      new RegExp(`^/api/venues/a%20b/availability/stream[?]tab=${UUID_V4}$`),
+    );
+  });
+
+  it("cùng một giá trị tab qua mọi lần nối lại, đổi slug và xoay luồng trong một lần tải trang", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const a = listen("a");
+    const b = listen("b");
+    FakeEventSource.instances[0].fail(0);
+    vi.advanceTimersByTime(60_000);
+    FakeEventSource.latest().open();
+    FakeEventSource.latest().emit("rotate");
+    vi.advanceTimersByTime(60_000);
+    const tabs = FakeEventSource.instances.map((es) => tabOf(es.url));
+    expect(FakeEventSource.instances.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(tabs).size).toBe(1);
+    expect(tabs[0]).toMatch(new RegExp(`^${UUID_V4}$`));
+    a.off();
+    b.off();
+  });
+
+  describe("giữ mã tab qua lần tải lại (sessionStorage chỉ cầm chuyển tiếp)", () => {
+    const KEY = "slots-stream-tab";
+    const pageLoad = async () => {
+      vi.resetModules();
+      return import("./slots-stream");
+    };
+    beforeEach(() => sessionStorage.clear());
+
+    it("hai tab mới hoàn toàn cho mã khác nhau", async () => {
+      const first = tabOf((await pageLoad()).slotsStreamUrl("a"));
+      sessionStorage.clear();
+      expect(tabOf((await pageLoad()).slotsStreamUrl("a"))).not.toBe(first);
+    });
+
+    it("tải lại (pagehide rồi nạp module) giữ mã; mã bị gỡ khỏi storage ngay khi nạp", async () => {
+      const page1 = await pageLoad();
+      const id = tabOf(page1.slotsStreamUrl("a"));
+      window.dispatchEvent(new Event("pagehide"));
+      expect(sessionStorage.getItem(KEY)).toBe(id);
+      const page2 = await pageLoad();
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+      expect(tabOf(page2.slotsStreamUrl("a"))).toBe(id);
+    });
+
+    it("nhân đôi tab (storage được chép khi trang đang sống, không có khoá) ra mã khác", async () => {
+      const id = tabOf((await pageLoad()).slotsStreamUrl("a"));
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+      expect(tabOf((await pageLoad()).slotsStreamUrl("a"))).not.toBe(id);
+    });
+
+    it("bfcache: pageshow (persisted) gỡ khoá để tab nhân đôi sau đó không lấy lại mã", async () => {
+      const page = await pageLoad();
+      const id = tabOf(page.slotsStreamUrl("a"));
+      window.dispatchEvent(new Event("pagehide"));
+      const show = new Event("pageshow") as PageTransitionEvent;
+      Object.defineProperty(show, "persisted", { value: true });
+      window.dispatchEvent(show);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+      expect(tabOf(page.slotsStreamUrl("a"))).toBe(id);
+    });
+
+    it("storage ném lỗi vẫn chạy bằng bộ nhớ", async () => {
+      const boom = () => {
+        throw new Error("blocked");
+      };
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(boom);
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(boom);
+      vi.spyOn(Storage.prototype, "removeItem").mockImplementation(boom);
+      const page = await pageLoad();
+      const id = tabOf(page.slotsStreamUrl("a"));
+      expect(id).toMatch(new RegExp(`^${UUID_V4}$`));
+      expect(() => window.dispatchEvent(new Event("pagehide"))).not.toThrow();
+      expect(tabOf(page.slotsStreamUrl("b"))).toBe(id);
+      vi.restoreAllMocks();
+    });
   });
 
   it("TC-I12: hai nơi đăng ký cùng slug chỉ 1 EventSource; huỷ đăng ký cuối thì đóng", () => {
@@ -49,17 +130,25 @@ describe("realtime-slots slots-stream", () => {
     expect(openStreamCount()).toBe(0);
   });
 
-  it("slug khác nhau thì luồng khác nhau", () => {
-    const a = listen("a");
-    const b = listen("b");
-    expect(FakeEventSource.instances.map((es) => es.url)).toEqual([
+  it("slug khác nhau thì luồng khác nhau (mỗi trang chỉ nghe một slug tại một thời điểm)", () => {
+    listen("a").off();
+    listen("b").off();
+    expect(FakeEventSource.instances.map((es) => es.url.split("?")[0])).toEqual([
       "/api/venues/a/availability/stream",
       "/api/venues/b/availability/stream",
     ]);
-    a.off();
-    b.off();
   });
 
+  it("cảnh báo khi dev nếu hai cụm được nghe cùng lúc (server dedupe theo IP + tab)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const a = listen("a");
+    expect(warn).not.toHaveBeenCalled();
+    const b = listen("b");
+    expect(warn).toHaveBeenCalledTimes(1);
+    a.off();
+    b.off();
+    warn.mockRestore();
+  });
   it("`ready` → mode live; `slots` được phân tích và chuyển đi", () => {
     const { events, off } = listen();
     expect(events).toEqual([{ type: "mode", mode: "pending" }]);

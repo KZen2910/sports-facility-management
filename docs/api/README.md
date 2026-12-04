@@ -201,15 +201,15 @@ curl -N -b cookies.txt -H "Last-Event-ID: 123" http://localhost:5000/api/chat/st
 curl -N -b cookies.txt "http://localhost:5000/api/chat/stream?lastEventId=123"
 ```
 
-| Sự kiện                          | Ý nghĩa                                                                                                                                        |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `retry: 2000`                    | Trình duyệt nối lại sau 2 giây                                                                                                                 |
-| `ready`                          | `{ serverTime, resume: "ok" \| "resync", lastEventId }` (`lastEventId` = id tin mới nhất trong phạm vi bạn, hoặc `null`; client giữ làm mốc nối lại, cập nhật 2026-12-02); `resync` = web phải tải lại toàn bộ (mốc `Last-Event-ID` đã mất hoặc quá 200 tin)                  |
-| `message`                        | Tin mới (MessageDto + `venueId`); **chỉ sự kiện này có `id:`** (= id tin) để `Last-Event-ID` bắt kịp                                           |
-| `read`, `typing`, `conversation` | Đã xem, đang gõ, cuộc mới / đã kết thúc (sự kiện tạm, không bắt kịp; web tải lại sau khi nối lại)                                              |
-| `: ping`                         | Heartbeat mỗi 20 giây giữ kết nối qua proxy                                                                                                    |
-| `rotate`                         | Máy chủ sắp đóng luồng (sau khoảng 90 giây ± 10, hoặc deploy lại, hoặc luồng thứ 6 của tài khoản): trình duyệt tự nối lại, quyền được kiểm lại |
-| `session-expired`                | Phiên hết hạn / tài khoản bị ngừng: đóng luồng, mời đăng nhập lại                                                                              |
+| Sự kiện                          | Ý nghĩa                                                                                                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `retry: 2000`                    | Trình duyệt nối lại sau 2 giây                                                                                                                                                                                                                               |
+| `ready`                          | `{ serverTime, resume: "ok" \| "resync", lastEventId }` (`lastEventId` = id tin mới nhất trong phạm vi bạn, hoặc `null`; client giữ làm mốc nối lại, cập nhật 2026-12-02); `resync` = web phải tải lại toàn bộ (mốc `Last-Event-ID` đã mất hoặc quá 200 tin) |
+| `message`                        | Tin mới (MessageDto + `venueId`); **chỉ sự kiện này có `id:`** (= id tin) để `Last-Event-ID` bắt kịp                                                                                                                                                         |
+| `read`, `typing`, `conversation` | Đã xem, đang gõ, cuộc mới / đã kết thúc (sự kiện tạm, không bắt kịp; web tải lại sau khi nối lại)                                                                                                                                                            |
+| `: ping`                         | Heartbeat mỗi 20 giây giữ kết nối qua proxy                                                                                                                                                                                                                  |
+| `rotate`                         | Máy chủ sắp đóng luồng (sau khoảng 90 giây ± 10, hoặc deploy lại, hoặc luồng thứ 6 của tài khoản): trình duyệt tự nối lại, quyền được kiểm lại                                                                                                               |
+| `session-expired`                | Phiên hết hạn / tài khoản bị ngừng: đóng luồng, mời đăng nhập lại                                                                                                                                                                                            |
 
 `?lastEventId=<id>` có tác dụng như header `Last-Event-ID` (cập nhật 2026-11-30); có cả hai thì header ưu tiên; giá trị sai bị bỏ qua (không lỗi). Gửi bù theo phạm vi người xem, tối đa 200 tin, quá thì `resync`.
 
@@ -224,18 +224,20 @@ curl -N http://localhost:5000/api/venues/san-pickleball-anh-duong/availability/s
 # ở cửa sổ khác: đặt hoặc huỷ một đơn ở cụm đó (Postman, thư mục "Tra cứu") rồi xem khung `slots`
 ```
 
-| Sự kiện                | Ý nghĩa                                                                                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `retry: 2000`          | Trình duyệt nối lại sau 2 giây                                                                                                                                  |
-| `ready` `{}`           | Đã đăng ký xong; web làm mới lưới một lần                                                                                                                       |
-| `: open`               | Comment sau 250 ms để Vercel đẩy phần mở đầu đi (như chat)                                                                                                      |
-| `slots` `dates`        | `{"scope":"dates","dates":["2026-12-12"]}`: đơn đổi (đặt, huỷ, huỷ chuỗi, ngừng khách kèm huỷ). Ngày giờ VN, tăng dần, chỉ hôm nay tới +13 ngày; rỗng thì không phát |
-| `slots` `venue`        | `{"scope":"venue"}`: cấu hình cụm đổi (giờ mở cửa, bảng giá, sân con, ngừng / mở cụm, sân hoặc môn)                                                              |
-| `: ping`, `rotate` `{}` | Heartbeat 20 giây; máy chủ đóng sau 90 ± 10 giây (rewrite Vercel tối đa 120 giây), web nối lại và làm mới                                                       |
+| Sự kiện                 | Ý nghĩa                                                                                                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `retry: 2000`           | Trình duyệt nối lại sau 2 giây                                                                                                                                       |
+| `ready` `{}`            | Đã đăng ký xong; web làm mới lưới một lần                                                                                                                            |
+| `: open`                | Comment sau 250 ms để Vercel đẩy phần mở đầu đi (như chat)                                                                                                           |
+| `slots` `dates`         | `{"scope":"dates","dates":["2026-12-12"]}`: đơn đổi (đặt, huỷ, huỷ chuỗi, ngừng khách kèm huỷ). Ngày giờ VN, tăng dần, chỉ hôm nay tới +13 ngày; rỗng thì không phát |
+| `slots` `venue`         | `{"scope":"venue"}`: cấu hình cụm đổi (giờ mở cửa, bảng giá, sân con, ngừng / mở cụm, sân hoặc môn)                                                                  |
+| `: ping`, `rotate` `{}` | Heartbeat 20 giây; máy chủ đóng sau 90 ± 10 giây (rewrite Vercel tối đa 120 giây), web nối lại và làm mới                                                            |
 
 Không có `id:`, không `Last-Event-ID`, không gửi bù; sự kiện **không chứa** tên, giờ, sân, giá hay mã đơn. Lỗi (JSON, `no-store`): `400 BAD_REQUEST` (slug sai), `404 VENUE_NOT_FOUND` (không có / ngừng), `405` (HEAD), `429 TOO_MANY_REQUESTS`, `503 SERVER_BUSY`.
 
-Giới hạn: 500 luồng / tiến trình, 10 luồng / IP (không đá luồng cũ; vượt thì `503`, web quay về tự làm mới mỗi 60 giây); bộ đếm rate limit **riêng**, IPv6 gom theo /48 (không tính vào mức chung 300 / 15 phút nên xem lưới không chặn đặt sân): luồng 60 lần mở / phút / IP, lưới `GET .../availability` 1500 / 15 phút / IP. Thêm trần toàn tiến trình cho `GET .../availability`: quá 100 request đang chạy → `503 SERVER_BUSY`. Chỉ chạy 1 instance API (xem `docs/deploy.md`); seed và cron là tiến trình khác nên không phát sự kiện (web tự đúng sau lần xoay kế tiếp, tối đa khoảng 105 giây; chế độ poll 60 giây).
+Query tuỳ chọn `?tab=<uuid v4 chữ thường>` (cập nhật 2026-12-04): mã do mỗi tab tự sinh: web giữ trong bộ nhớ trang (nối lại, chuyển SPA) và qua lần tải lại bằng `sessionStorage` đọc-xong-xoá + ghi ở `pagehide` (nhân đôi tab vẫn ra mã khác). Bất biến: mỗi trang chỉ nghe một cụm; khoá dedupe (IP, tab) không gồm cụm, cố ý để dọn luồng ma khi chuyển SPA A→B. `tab` nằm trong URL nên có thể lộ ở log Vercel / Railway (mã ngẫu nhiên, chấp nhận). Server đóng luồng cũ **im lặng** (không gửi `rotate`: luồng ma không đọc gì) của cùng (IP, tab) khi có luồng mới, và luồng mới **không tính thêm chỗ** (kể cả khi IP đã đủ 10 hoặc tiến trình đủ 500); tab trùng của IP khác không đá nhau. Thiếu hoặc sai định dạng thì bỏ qua như không có (không `400`), giữ hành vi cũ. Lý do: Vercel không báo API khi trình duyệt đóng luồng nên luồng "ma" giữ chỗ tới lần xoay (~90 giây), mở / đóng 12 lần từ một IP đã bị `503`.
+
+Giới hạn: 500 luồng / tiến trình, 10 luồng / IP (luồng không có `tab` không đá luồng cũ; vượt thì `503`, web quay về tự làm mới mỗi 60 giây); bộ đếm rate limit **riêng**, IPv6 gom theo /48 (không tính vào mức chung 300 / 15 phút nên xem lưới không chặn đặt sân): luồng 60 lần mở / phút / IP, lưới `GET .../availability` 1500 / 15 phút / IP. Thêm trần toàn tiến trình cho `GET .../availability`: quá 100 request đang chạy → `503 SERVER_BUSY`. Chỉ chạy 1 instance API (xem `docs/deploy.md`); seed và cron là tiến trình khác nên không phát sự kiện (web tự đúng sau lần xoay kế tiếp, tối đa khoảng 105 giây; chế độ poll 60 giây).
 
 ## Email khi chạy dev (Mailpit)
 

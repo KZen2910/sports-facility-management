@@ -1263,7 +1263,7 @@
     "/api/venues/{slug}/availability/stream": {
       "get": {
         "tags": ["Tra cứu"],
-        "summary": "Luồng SSE công khai: báo lưới giờ của cụm đã đổi (realtime-slots). Không đọc cookie, không gửi bù (không Last-Event-ID). Sự kiện: ready, slots, rotate; ': open' sau 250 ms, ': ping' mỗi 20 giây; máy chủ đóng sau khoảng 90 giây (rotate). Tối đa 500 luồng, 10 luồng mỗi IP; HEAD trả 405",
+        "summary": "Luồng SSE công khai: báo lưới giờ của cụm đã đổi (realtime-slots). Không đọc cookie, không gửi bù (không Last-Event-ID); query tuỳ chọn tab = UUID v4 của tab: luồng mới thay luồng cũ cùng (IP, tab). Sự kiện: ready, slots, rotate; ': open' sau 250 ms, ': ping' mỗi 20 giây; máy chủ đóng sau khoảng 90 giây (rotate). Tối đa 500 luồng, 10 luồng mỗi IP; HEAD trả 405",
         "description": "Công khai, không cần đăng nhập.",
         "operationId": "getApiVenuesSlugAvailabilityStream",
         "security": [],
@@ -1277,6 +1277,16 @@
               "minLength": 3,
               "maxLength": 100,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "tab",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Mã của tab trình duyệt (UUID v4 chữ thường, web tự sinh, giữ trong bộ nhớ trang). Có thì luồng mới của cùng (IP, tab) thay luồng cũ: server đóng luồng cũ không gửi rotate và không tính thêm chỗ, kể cả khi IP đã đủ 10 luồng. Sai định dạng hoặc thiếu: bỏ qua, không lỗi (hành vi cũ)",
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
             }
           }
         ],

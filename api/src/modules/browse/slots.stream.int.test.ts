@@ -3,6 +3,7 @@ import express from "express";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
+import { env } from "../../config/env";
 import { Role } from "../../generated/prisma/enums";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
@@ -327,6 +328,102 @@ describe("realtime-slots luồng công khai: trần và song song", () => {
     } finally {
       own.server.closeAllConnections();
     }
+  });
+});
+
+describe("realtime-slots luồng công khai: dedupe theo tab (bugfix 2026-12-04)", () => {
+  const TAB1 = "11111111-1111-4111-8111-111111111111";
+  const TAB2 = "22222222-2222-4222-8222-222222222222";
+
+  it("realtime-slots TC-E24: 11 lần mở cùng tab, không đóng socket: đều 200, hub chỉ giữ 1 luồng của cặp (IP, tab)", async () => {
+    const all: StreamHandle[] = [];
+    for (let i = 0; i < 11; i++) {
+      const s = await open(A(), {}, `?tab=${TAB1}`);
+      expect(s.status).toBe(200);
+      all.push(s);
+    }
+    expect(publicHub.size()).toBe(1);
+    expect(publicHub.topicSize(w.venueA.id)).toBe(1);
+    // Luồng cũ bị server đóng im lặng, luồng cuối còn sống
+    await all[0]?.waitEnd();
+    expect(all[0]?.events.some((e) => e.event === "rotate")).toBe(false);
+    expect(all[10]?.events.some((e) => e.event === "ready")).toBe(true);
+  });
+
+  it("realtime-slots TC-E25: IP đã đủ 10 luồng vẫn mở được luồng thay thế cùng tab; tab mới thì 503", async () => {
+    const mine = await open(A(), {}, `?tab=${TAB1}`);
+    expect(mine.status).toBe(200);
+    for (let i = 0; i < 9; i++) expect((await open(A())).status).toBe(200);
+    expect(publicHub.size()).toBe(10);
+    const again = await open(A(), {}, `?tab=${TAB1}`);
+    expect(again.status).toBe(200);
+    expect(publicHub.size()).toBe(10);
+    await mine.waitEnd();
+    expect((await open(A(), {}, `?tab=${TAB2}`)).status).toBe(503);
+    expect((await open(A())).status).toBe(503);
+  });
+
+  it("realtime-slots TC-E26: cùng tab nhưng IP khác (x-client-ip kèm khoá nội bộ) không đá nhau", async () => {
+    // `env` là đối tượng đã parse, kiểu chỉ đọc; clientKey đọc env.INTERNAL_API_KEY mỗi lần gọi nên test
+    // bật khoá nội bộ tạm thời (khôi phục ở finally) để giả lập hai IP qua x-client-ip.
+    const mutableEnv = env as { INTERNAL_API_KEY?: string | undefined };
+    const previous = mutableEnv.INTERNAL_API_KEY;
+    mutableEnv.INTERNAL_API_KEY = "khoa-noi-bo-test";
+    try {
+      const as = (ip: string) => ({ "x-internal-key": "khoa-noi-bo-test", "x-client-ip": ip });
+      const a = await open(A(), as("203.0.113.1"), `?tab=${TAB1}`);
+      const b = await open(A(), as("203.0.113.2"), `?tab=${TAB1}`);
+      expect(a.status).toBe(200);
+      expect(b.status).toBe(200);
+      await sleep(200);
+      expect(publicHub.size()).toBe(2);
+      expect(a.events.some((e) => e.event === "ready")).toBe(true);
+    } finally {
+      mutableEnv.INTERNAL_API_KEY = previous;
+    }
+  });
+
+  it("realtime-slots TC-E27: không có tab giữ hành vi cũ: 10 luồng, luồng 11 bị 503, không ai bị đá", async () => {
+    const all: StreamHandle[] = [];
+    for (let i = 0; i < 10; i++) all.push(await open(A()));
+    expect((await open(A())).status).toBe(503);
+    expect(publicHub.size()).toBe(10);
+    await sleep(100);
+    expect(all.every((s) => s.events.every((e) => e.event !== "rotate"))).toBe(true);
+  });
+
+  it("realtime-slots TC-E28: tab sai định dạng (chữ hoa, không phải v4, rỗng, lặp) bị bỏ qua như không có tab, vẫn 200 và không dedupe", async () => {
+    const bad = [
+      TAB1.toUpperCase(),
+      "11111111-1111-1111-8111-111111111111",
+      "abc",
+      "",
+      `${TAB1}&tab=${TAB2}`,
+    ];
+    for (const t of bad) expect((await open(A(), {}, `?tab=${t}`)).status).toBe(200);
+    expect(publicHub.size()).toBe(bad.length);
+    // Hai lần mở cùng tab sai không đá nhau
+    expect((await open(A(), {}, "?tab=abc")).status).toBe(200);
+    expect(publicHub.size()).toBe(bad.length + 1);
+  });
+
+  it("realtime-slots TC-E29: luồng bị đá trả chỗ đúng; đóng socket muộn của luồng cũ không làm mất chỗ luồng mới", async () => {
+    publicHub.configure({ maxPerIp: 1 });
+    const first = await open(A(), {}, `?tab=${TAB1}`);
+    await first.waitFor((e) => e.event === "ready");
+    const second = await open(A(), {}, `?tab=${TAB1}`);
+    expect(second.status).toBe(200);
+    await first.waitEnd();
+    first.close();
+    await sleep(200);
+    expect(publicHub.size()).toBe(1);
+    // Hành vi: mở lại cùng tab vẫn 200 và vẫn chỉ 1 luồng (khoá tab chưa bị socket cũ xoá nhầm)
+    const third = await open(A(), {}, `?tab=${TAB1}`);
+    expect(third.status).toBe(200);
+    expect(publicHub.size()).toBe(1);
+    third.close();
+    await vexpect(() => publicHub.size() === 0);
+    expect((await open(A())).status).toBe(200);
   });
 });
 
