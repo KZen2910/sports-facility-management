@@ -1081,7 +1081,7 @@
     "/api/venues/{slug}/availability": {
       "get": {
         "tags": ["Tra cứu"],
-        "summary": "Lưới khung giờ trống theo ngày",
+        "summary": "Lưới khung giờ trống theo ngày (không đổi request / response; no-store; bộ đếm rate limit riêng 1500 / 15 phút / IP, không tính vào mức chung)",
         "description": "Công khai, không cần đăng nhập.",
         "operationId": "getApiVenuesSlugAvailability",
         "security": [],
@@ -1219,6 +1219,180 @@
                             "code": {
                               "type": "string",
                               "enum": ["INTERNAL_ERROR"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/venues/{slug}/availability/stream": {
+      "get": {
+        "tags": ["Tra cứu"],
+        "summary": "Luồng SSE công khai: báo lưới giờ của cụm đã đổi (realtime-slots). Không đọc cookie, không gửi bù (không Last-Event-ID). Sự kiện: ready, slots, rotate; ': open' sau 250 ms, ': ping' mỗi 20 giây; máy chủ đóng sau khoảng 90 giây (rotate). Tối đa 500 luồng, 10 luồng mỗi IP; HEAD trả 405",
+        "description": "Công khai, không cần đăng nhập.",
+        "operationId": "getApiVenuesSlugAvailabilityStream",
+        "security": [],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 100,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/event-stream. retry: 2000; ready {}; slots { \"scope\": \"dates\", \"dates\": [\"2026-12-12\"] } (ngày giờ VN, chỉ trong hôm nay tới +13 ngày, tăng dần) hoặc { \"scope\": \"venue\" } (cấu hình cụm đổi); rotate {}. Không chứa dữ liệu cá nhân hay giờ / sân. Web nhận xong tự tải lại GET /availability",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ. Mã lỗi: BAD_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["BAD_REQUEST"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy. Mã lỗi: VENUE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["VENUE_NOT_FOUND"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quá nhiều request. Mã lỗi: TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["TOO_MANY_REQUESTS"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống. Mã lỗi: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["INTERNAL_ERROR"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hệ thống đang bận, thử lại sau. Mã lỗi: SERVER_BUSY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["SERVER_BUSY"]
                             }
                           }
                         }

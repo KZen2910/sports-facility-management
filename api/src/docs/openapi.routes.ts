@@ -208,12 +208,27 @@ export const ROUTES: readonly RouteDoc[] = [
     method: "get",
     path: "/api/venues/{slug}/availability",
     tag: "Tra cứu",
-    summary: "Lưới khung giờ trống theo ngày",
+    summary:
+      "Lưới khung giờ trống theo ngày (không đổi request / response; no-store; bộ đếm rate limit riêng 1500 / 15 phút / IP, không tính vào mức chung)",
     access: "public",
     params: slugParamSchema,
     query: availabilityQuery,
     success: ok("Lưới sân × khung 30 phút"),
     errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
+  },
+  {
+    method: "get",
+    path: "/api/venues/{slug}/availability/stream",
+    tag: "Tra cứu",
+    summary:
+      "Luồng SSE công khai: báo lưới giờ của cụm đã đổi (realtime-slots). Không đọc cookie, không gửi bù (không Last-Event-ID). Sự kiện: ready, slots, rotate; ': open' sau 250 ms, ': ping' mỗi 20 giây; máy chủ đóng sau khoảng 90 giây (rotate). Tối đa 500 luồng, 10 luồng mỗi IP; HEAD trả 405",
+    access: "public",
+    params: slugParamSchema,
+    success: ok(
+      'text/event-stream. retry: 2000; ready {}; slots { "scope": "dates", "dates": ["2026-12-12"] } (ngày giờ VN, chỉ trong hôm nay tới +13 ngày, tăng dần) hoặc { "scope": "venue" } (cấu hình cụm đổi); rotate {}. Không chứa dữ liệu cá nhân hay giờ / sân. Web nhận xong tự tải lại GET /availability',
+    ),
+    successContentType: "text/event-stream",
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }, BUSY],
   },
   {
     method: "get",

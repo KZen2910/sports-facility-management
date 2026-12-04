@@ -38,3 +38,49 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **Thời gian:**
 - **Đã xong:**
 - **Còn lại:**
+
+## Backend – ghi chú bàn giao
+
+Cập nhật 2026-12-04 (Backend). Phần `api/` của BE-1..BE-8 đã xong; chưa đụng `web/`, `requirements.md`, `test-cases.md`. Không migration, không thư viện mới, không biến môi trường mới.
+
+**Kết quả lệnh** (`cd api`): `npm run lint` pass; `npm run typecheck` pass; `npm test`: 208 file, 3463 test pass, 0 fail (512 giây). Thêm 93 test mới ở 12 file `slots.*` / `public-hub.test.ts` / `slots.openapi.test.ts`. `hub.test.ts`, `chat.stream.int.test.ts`, mọi test chat và test đặt trùng song song cũ pass, không sửa.
+
+**Commit:** BE-1 `sse.ts` (tách, hub re-export) · BE-2 `PublicHub` + `server.ts` · BE-4/5/6 `publishSlots` + 16 điểm phát + test quét AST · BE-3 route stream + 2 limiter · BE-8 OpenAPI, Postman, README API, `docs/deploy.md`, ghi chú ở `venue-browse`.
+
+**16 điểm phát** (tất cả sau commit, ngoài `$transaction` / `withDeadlockRetry`, test quét `slots.coverage.test.ts` kiểm cả hai): 1 `booking.service.ts · createBooking` · 2 `recurring.service.ts · createRecurring` · 3 `booking.cancel.service.ts · cancelBooking` · 4 `· cancelBookingAsAdmin` · 5 `recurring.cancel.service.ts · cancelRecurring` · 6 `· cancelRecurringAsAdmin` · 7 `people.customer.service.ts · setCustomerStatus` · 8 `pricing.service.ts · saveDay` · 9 `· copyDays` · 10 `· copyToCourts` · 11 `venue.service.ts · updateVenue` · 12 `· setVenueStatus` · 13 `court.service.ts · createCourt` · 14 `· updateCourt` · 15 `· setCourtStatus` · 16 `sport.service.ts · setSportStatus`.
+
+**Số đo BE-7** (script tạm, đã xoá; máy dev Windows 11, 16 luồng CPU, Node 24.13, MySQL test cục bộ `*_test` do `npm test` dùng, pool API mặc định 10, `NODE_ENV=test` nên rate limit nới; API và client chạy hai tiến trình riêng; cụm 4 sân, 8 đơn, giờ mở 06:00–23:00; mỗi dòng là 3 lượt, `GET /availability`, toàn bộ 200, không lỗi):
+
+| N request song song | Trải đều | p50 | p95 | max |
+| --- | --- | --- | --- | --- |
+| 20 | 0 | 52–96 ms | 57–100 ms | 102 ms |
+| 100 | 0 | 250–610 ms | 320–660 ms | 665 ms |
+| 100 | 0–1 giây | 10–11 ms | 18–23 ms | 31 ms |
+| 500 | 0 (cùng lúc, xấu nhất) | 1,4–1,7 giây | 1,6–1,9 giây | 1,9 giây |
+| 500 | 0–1 giây (đúng thiết kế) | 0,77–0,88 giây | **0,85–0,98 giây** | 0,98 giây |
+| 500 | 0–3 giây | 8–9 ms | 16–20 ms | 38 ms |
+
+Thông lượng một tiến trình khoảng 290 request lưới / giây (≈ 3,4 ms mỗi lần, 2 câu đọc). Kết luận cho TQ-5: quy mô thật (N ≤ 20) p95 dưới 0,1 giây; ở trần 500 tab trải 0–1 giây p95 sát ngưỡng 1 giây (0,85–0,98), chỉ vượt khi cả 500 tab đòi cùng lúc (1,6–1,9 giây). **Chưa làm single-flight** (theo lệnh: chỉ báo). Đề xuất PM: không cần ở bản 1; nếu muốn chắc ở trần 500 thì quyết định riêng (kèm số đo này). Con số trên máy dev, DB cục bộ, không đo production; Railway có độ trễ DB khác. Đo xong đã dọn dữ liệu (`cleanupVenueData`) và tắt server.
+
+**Chỗ lệch / lựa chọn so với design (không đổi API):**
+1. HEAD trả `405` với mã lỗi `METHOD_NOT_ALLOWED` (design chỉ ghi 405) và header `Allow: GET`.
+2. `PublicHub.broadcast(topic, frame)` nhận khung đã dựng sẵn (chuỗi), đúng ý "dựng một lần"; `sendTo(client, event)` dùng cho `ready`.
+3. `sse.ts` có thêm `writeFrame`, `startTimers` / `stopTimers`, `scheduleOpenFlush`. Trong `chat.stream.ts` `retry: 2000` nay ghi trước `hub.add` (cùng nhịp đồng bộ, không đổi hành vi quan sát được; test chat không sửa vẫn pass).
+4. Slug hoa: `slugParamSchema` không đổi chữ thường nên `A_B`, `Anh-Duong` đều 400 `BAD_REQUEST`, đúng như API lưới (TC-E22 chỉ đòi nhất quán).
+5. `setCourtStatus` phát ngay sau câu UPDATE, trước câu đếm đơn sắp tới (đếm chỉ để trả response).
+6. `publishSlots` bỏ qua `bookingIds` rỗng. `courts` / `venue` / `sport` không đọc DB (trừ `courts` và `sport` đọc 1 câu `courts`); `bookings` / `series` đọc 1 câu `bookings` kèm `court.venueId`.
+7. Test hỗ trợ: `test/sse.ts` thêm `openStreamAt` (additive, `openStream` giữ nguyên chữ ký); thêm `test/slotsFixtures.ts`, `test/slotsCoverageScan.ts`.
+8. Postman: request mới "Lưới giờ trống – luồng SSE (real-time)" trong thư mục Tra cứu; luồng mở tới khi `rotate`, không chạy trong Collection Runner (ghi trong mô tả). Test của request kiểm mã và header.
+9. Cập nhật câu "không real-time" ở `venue-browse` (design.md 2 chỗ, requirements.md AC-04.8) bằng ghi chú cập nhật.
+
+**TC phía API chưa cover trọn (lý do):**
+- TC-F01: dùng route lưới giả (trả 200 ngay) để gọi 400 lần, không chạy 400 lần xuống DB; logic đếm là của `withSlotsIpLimit`, không phụ thuộc route.
+- TC-F07: kiểm hằng số nới ở `NODE_ENV=test` (≥ 2000 / ≥ 100), không gọi thật 2000 lần.
+- TC-F08: dùng limiter cửa sổ 400 ms (cùng `createRateLimiter`), không dựng đồng hồ giả.
+- TC-E10: "IP khác được" kiểm bằng `publicHub.canAdmit` và test đơn vị `clientKey` (TC-D04), vì khoá nội bộ `INTERNAL_API_KEY` của môi trường test không biết trước.
+- TC-B09: kiểm check-in và đổi hồ sơ không phát; "đổi ghi chú đơn", "tạo / đổi công việc" chỉ được bảo đảm bởi `slots.coverage` (các hàm này không ghi vào 6 bảng) chứ chưa có test int riêng.
+- TC-B21: chạy thêm test chuỗi song song có người nghe; hai test song song gốc của `booking` / `recurring` pass không sửa nhưng không chạy lại trong điều kiện có người nghe.
+- TC-E15: kiểm trả chỗ kênh và IP, không kiểm trực tiếp việc xoá timer (đã có ở TC-D11, đơn vị).
+- TC-G06: chỉ kiểm không có dòng log `[slots]` / `warn` chứa IP hay slug; log truy cập pino-http (có URL) là hành vi cũ, giữ nguyên.
+- TC-F09, H05..H07, H11: là hồi quy, đã pass trong lượt `npm test` đầy đủ.
+- Không thuộc API (để FE / QA): G07, H08..H10, mục I, J, K, L, M, N.

@@ -47,7 +47,7 @@
 - **AC-04.5** Given bấm ô Trống `18:00` của Sân 1 ngày `12/11/2026` Then chuyển tới `/booking/new?courtId=<id>&date=2026-11-12&start=18:00` (BR-13). Chưa đăng nhập vẫn chuyển; trang đặt sân (bước 5) tự yêu cầu đăng nhập.
 - **AC-04.6** (375px) Trên điện thoại: chọn sân con bằng tab / ô chọn, ô giờ xếp lưới 4 cột, không cuộn ngang cả trang; máy tính: bảng sân con × giờ, cuộn ngang trong khung bảng nếu cần, cột tên sân cố định (BR-14). Tự cuộn (chỉ máy tính, Q-QA-04): khi xem hôm nay (kể cả chọn lại "Hôm nay" từ ngày khác) bảng tự cuộn tới ô đầu tiên không phải "Đã qua"; trước giờ mở cửa → đầu bảng; sau giờ đóng cửa → cuối bảng; ngày khác bắt đầu từ giờ mở cửa. Điện thoại không tự cuộn.
 - **AC-04.7** (tải / lỗi / rỗng) Đang tải → skeleton lưới; lỗi → "Không tải được lịch sân" kèm nút "Thử lại" (phần thông tin cụm vẫn hiển thị); ngày mà mọi ô đều không phải Trống → vẫn hiện lưới kèm dòng "Ngày này đã hết giờ trống, hãy chọn ngày khác".
-- **AC-04.8** (dữ liệu tươi) Lưới lấy dữ liệu mới mỗi lần mở trang / đổi ngày / quay lại tab (không dùng bản ISR cũ, Q10). Nếu người khác vừa đặt ô đó, bước 5 báo trùng giờ – lưới không đảm bảo real-time (Socket.io là bản 2).
+- **AC-04.8** (dữ liệu tươi) Lưới lấy dữ liệu mới mỗi lần mở trang / đổi ngày / quay lại tab (không dùng bản ISR cũ, Q10). Nếu người khác vừa đặt ô đó, bước 5 báo trùng giờ – lưới không đảm bảo real-time (Socket.io là bản 2; cập nhật 2026-12-04: bước 18 `realtime-slots` tự làm mới lưới bằng SSE).
 
 ### US-05: Trang cụm sân tìm được trên Google và chia sẻ có ảnh xem trước
 **Là** Khách hàng, **tôi muốn** tìm thấy trang cụm sân trên Google và chia sẻ link qua Facebook / Zalo có tiêu đề, mô tả, ảnh **để** dễ rủ bạn cùng chơi.

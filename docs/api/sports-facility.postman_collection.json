@@ -366,7 +366,7 @@
                 }
               ]
             },
-            "description": "200 (no-store): { data: { date, slotMinutes: 30, openTime, closeTime, generatedAt, courts [{ id, name, sportId, cells [{ start, status: AVAILABLE | BOOKED | UNAVAILABLE | PAST }] }] } }. Không có thông tin người đặt. 400 khi date thiếu / ngoài khoảng; 404 VENUE_NOT_FOUND. Seed: Bình Minh ngày mai có Sân cầu lông 1 BOOKED 18:00–19:00, Sân cầu lông 2 UNAVAILABLE 11:00–12:30."
+            "description": "200 (no-store): { data: { date, slotMinutes: 30, openTime, closeTime, generatedAt, courts [{ id, name, sportId, cells [{ start, status: AVAILABLE | BOOKED | UNAVAILABLE | PAST }] }] } }. Không có thông tin người đặt. 400 khi date thiếu / ngoài khoảng; 404 VENUE_NOT_FOUND. Seed: Bình Minh ngày mai có Sân cầu lông 1 BOOKED 18:00–19:00, Sân cầu lông 2 UNAVAILABLE 11:00–12:30. Bộ đếm rate limit RIÊNG 1500 request / 15 phút / IP (không tính vào mức chung 300, nên xem lưới không làm cạn lượt của POST /api/bookings); vượt → 429 TOO_MANY_REQUESTS. Realtime-slots: web tải lại API này mỗi khi luồng .../availability/stream báo đổi."
           },
           "event": [
             {
@@ -385,6 +385,51 @@
                   "    for (const c of pm.response.json().data.courts) {",
                   "      for (const cell of c.cells) pm.expect(Object.keys(cell).sort()).to.eql(['start', 'status']);",
                   "    }",
+                  "  });",
+                  "} else {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } } và không cache', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lưới giờ trống – luồng SSE (real-time)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/venues/{{slug}}/availability/stream",
+              "host": ["{{baseUrl}}"],
+              "path": ["venues", "{{slug}}", "availability", "stream"]
+            },
+            "description": "Công khai, KHÔNG đọc cookie, không gửi bù (bỏ qua Last-Event-ID và query). 200 text/event-stream (no-store, no-transform): `retry: 2000` → `event: ready` `data: {}` → comment `: open` sau 250 ms → `: ping` mỗi 20 giây → `event: rotate` rồi máy chủ đóng sau 90 ± 10 giây. Sự kiện `slots`: `{\"scope\":\"dates\",\"dates\":[\"2026-12-12\"]}` (ngày giờ VN, chỉ hôm nay → +13 ngày, tăng dần) khi đơn đổi, hoặc `{\"scope\":\"venue\"}` khi cấu hình cụm đổi (giờ mở cửa, bảng giá, sân, môn); không có tên, giờ, sân, giá. Thử: mở request này, rồi đặt / huỷ một đơn ở cụm đó bằng request khác và xem khung `slots` xuất hiện. Lỗi (JSON, no-store): 400 BAD_REQUEST (slug sai); 404 VENUE_NOT_FOUND; 405 (HEAD); 429 TOO_MANY_REQUESTS (60 lần mở / phút / IP); 503 SERVER_BUSY (đủ 500 luồng, đủ 10 luồng / IP, hoặc API đang tắt). Luồng mở mãi tới khi rotate: dùng nút Cancel của Postman khi thử, đừng chạy trong Collection Runner."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 404, 429, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Là text/event-stream, không cache, không nén', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/event-stream');",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store, no-transform');",
+                  "    pm.expect(pm.response.headers.get('Content-Encoding')).to.eql(undefined);",
                   "  });",
                   "} else {",
                   "  pm.test('Lỗi có dạng { error: { code, message } } và không cache', () => {",
