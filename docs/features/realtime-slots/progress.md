@@ -16,9 +16,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong | 221 TC; 2 câu hỏi trả lời 2026-12-04 (theo QA) |
 | 5 | Backend | Xong | BE-1..8; 93 test mới; api 208 file / 3463 test pass; BE-7: 500 tab trải 0–1 giây p95 0,85–0,98 giây (sát ngưỡng 1 giây), TQ-5 chưa làm, chờ chủ dự án |
 | 6 | Frontend | Xong, có 2 điểm chờ quyết định | FE-1..FE-7 (E2E viết, chưa chạy); Lighthouse venue 86 < 90 (API giả), chunk +3,1 KB; xem mục Frontend bên dưới |
-| 7 | QA – chạy test | Đang làm | |
-| 8 | Review code + bảo mật | | |
-| 9 | Nghiệm thu | | |
+| 7 | QA – chạy test | Xong | 194/221 Pass (c25befa), E2E realtime-slots 7/7 trên DB _e2e; 1 Fail J15 (chunk +0,1 KB) đã xử lý bằng nạp lười |
+| 8 | Review code + bảo mật | Xong | Bảo mật 0 Nghiêm trọng/Cao; TB (IPv6 /48 + trần lưới toàn tiến trình) và T-2, T-4 đã sửa. Code: hiệu năng lưới, test quét AST, service, tách hook đã sửa. Kiểm cuối 2026-12-04: api 209 file / 3478 test pass; web 3208/3210, 2 test quá giờ khi chạy cả bộ (auth/server, booking-page) chạy riêng 2 lần đều pass |
+| 9 | Nghiệm thu | Chờ chủ dự án | Lighthouse local dừng theo yêu cầu; đo trên production sau merge |
 | 10 | Pull Request | | link PR |
 
 ## Đồng bộ công cụ

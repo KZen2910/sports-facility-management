@@ -4,7 +4,7 @@ Yêu cầu (docs/plan.md 6.3, bước 14): trang chủ `/` và chi tiết cụm 
 
 ## realtime-slots (2026-12-04, branch `feature/realtime-slots`: lưới giờ real-time qua SSE công khai)
 
-**Kết quả: CHƯA ĐẠT ở `/venues/nha-thi-dau-binh-minh` (Performance trung vị 86 < 90).** Theo yêu cầu, không hạ tiêu chí; dừng và chờ chủ dự án quyết định. Trang chủ trung vị 92.
+**Kết quả: chưa kết luận được trên máy.** Lần đo đầu: `/venues/nha-thi-dau-binh-minh` trung vị 86, `/` 92 (bảng dưới). Đo A/B sau đó (main vs branch, cùng API giả) cho kết quả hai nhóm (nhóm "100 điểm" là phép đo không hợp lệ, trang không dựng đủ); chỉ so các lần trang dựng đầy đủ: main 85–90, branch 89–93, tức **không thấy hồi quy do mã mới**. Sau đó đã tối ưu lưới (ô là component thuần `memo`, giữ focus ở cấp lưới, chỉ dựng một bố cục theo `matchMedia`, nạp lười refetch-gate – commit `6c03992`). **Đo local lần 2 bị dừng theo yêu cầu chủ dự án (2026-12-04)** vì tốn thời gian và nhiễu; **đo trên production ngay sau khi merge** để chốt ≥ 90.
 
 Mobile, bản `next build` + `next start -p 5630`, Lighthouse CLI `13.6.0` (`--headless=new --disable-gpu`), trung vị **3 lần**. **Khác các lần trước:** máy này không chạy được MySQL / API thật (không có Docker, MySQL đang tắt), nên API là **một máy chủ giả** (`API_URL=http://localhost:5100`, dữ liệu cố định: 1 cụm, 4 sân, ảnh `pickleball-1`; có cả luồng SSE giả gửi `ready`, `: open` sau 250 ms, `rotate` sau 90 giây). Số có thể lệch so với API thật; cần đo lại trên bản có API thật hoặc bản deploy.
 
