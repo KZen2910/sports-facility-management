@@ -26,8 +26,14 @@ export const RECONNECT_JITTER_MS = 3000;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// Mã tab: tạo MỘT lần mỗi lần tải trang, giữ trong bộ nhớ module (không storage: nhân đôi tab sẽ đá nhau).
+// Máy chủ dùng (IP, tab) để đóng luồng cũ của cùng tab khi mở lại, vì Vercel không báo khi trình duyệt
+// đóng luồng. Mọi lần nối lại / đổi ngày / xoay luồng trong trang dùng cùng giá trị.
+let tabId: string | null = null;
+const getTabId = () => (tabId ??= crypto.randomUUID());
+
 export const slotsStreamUrl = (slug: string) =>
-  `/api/venues/${encodeURIComponent(slug)}/availability/stream`;
+  `/api/venues/${encodeURIComponent(slug)}/availability/stream?tab=${getTabId()}`;
 
 /** Dữ liệu của một khung `slots`. Sai dạng → `venue` (tải lại, vẫn qua bộ gộp), không tin dữ liệu ngoài. */
 export function parseSlotsData(raw: string): SlotsChange {

@@ -24,6 +24,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const UUID_V4 = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+const tabOf = (url: string) => new URL(url, "http://x").searchParams.get("tab");
+
 const listen = (slug = "a") => {
   const events: SlotsStreamEvent[] = [];
   const off = subscribeSlots(slug, (event) => events.push(event));
@@ -32,9 +35,36 @@ const listen = (slug = "a") => {
 };
 
 describe("realtime-slots slots-stream", () => {
-  it("đường dẫn tương đối cùng tên miền, slug được mã hoá", () => {
-    expect(slotsStreamUrl("san-a")).toBe("/api/venues/san-a/availability/stream");
-    expect(slotsStreamUrl("a b")).toBe("/api/venues/a%20b/availability/stream");
+  it("đường dẫn tương đối cùng tên miền, slug được mã hoá, kèm ?tab=<uuid v4>", () => {
+    expect(slotsStreamUrl("san-a")).toMatch(
+      new RegExp(`^/api/venues/san-a/availability/stream[?]tab=${UUID_V4}$`),
+    );
+    expect(slotsStreamUrl("a b")).toMatch(
+      new RegExp(`^/api/venues/a%20b/availability/stream[?]tab=${UUID_V4}$`),
+    );
+  });
+
+  it("cùng một giá trị tab qua mọi lần nối lại, đổi slug và xoay luồng trong một lần tải trang", () => {
+    const a = listen("a");
+    const b = listen("b");
+    FakeEventSource.instances[0].fail(0);
+    vi.advanceTimersByTime(60_000);
+    FakeEventSource.latest().open();
+    FakeEventSource.latest().emit("rotate");
+    vi.advanceTimersByTime(60_000);
+    const tabs = FakeEventSource.instances.map((es) => tabOf(es.url));
+    expect(FakeEventSource.instances.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(tabs).size).toBe(1);
+    expect(tabs[0]).toMatch(new RegExp(`^${UUID_V4}$`));
+    a.off();
+    b.off();
+  });
+
+  it("hai lần tải trang (nạp lại module) cho giá trị tab khác nhau", async () => {
+    const first = tabOf(slotsStreamUrl("a"));
+    vi.resetModules();
+    const fresh = await import("./slots-stream");
+    expect(tabOf(fresh.slotsStreamUrl("a"))).not.toBe(first);
   });
 
   it("TC-I12: hai nơi đăng ký cùng slug chỉ 1 EventSource; huỷ đăng ký cuối thì đóng", () => {
@@ -52,7 +82,7 @@ describe("realtime-slots slots-stream", () => {
   it("slug khác nhau thì luồng khác nhau", () => {
     const a = listen("a");
     const b = listen("b");
-    expect(FakeEventSource.instances.map((es) => es.url)).toEqual([
+    expect(FakeEventSource.instances.map((es) => es.url.split("?")[0])).toEqual([
       "/api/venues/a/availability/stream",
       "/api/venues/b/availability/stream",
     ]);
