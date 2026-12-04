@@ -1,8 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { autoScrollTarget } from "../grid";
+import { useCellFocus } from "../use-cell-focus";
 import { cellKey } from "../use-changed-cells";
 import type { CourtCells } from "../types";
 import { TableCell } from "./slot-cell";
@@ -38,6 +39,15 @@ export function CourtTable({
   changed,
 }: Props) {
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const { scopeProps, announceLabel } = useCellFocus(courts);
+  const scopeRef = scopeProps.ref;
+  const setScroller = useCallback(
+    (node: HTMLDivElement | null) => {
+      scrollerRef.current = node;
+      scopeRef(node);
+    },
+    [scopeRef],
+  );
   const scrolledDate = useRef<string | null>(null);
   const header = useMemo(() => courts[0]?.cells ?? [], [courts]);
 
@@ -62,7 +72,12 @@ export function CourtTable({
   return (
     // relative: chữ sr-only (position absolute) trong ô phải nằm trong khung cuộn, nếu không sẽ kéo
     // rộng cả trang
-    <div ref={scrollerRef} className="relative overflow-x-auto rounded-xl border">
+    <div
+      ref={setScroller}
+      onFocus={scopeProps.onFocus}
+      onBlur={scopeProps.onBlur}
+      className="relative overflow-x-auto rounded-xl border"
+    >
       <table className="border-separate border-spacing-1 text-sm">
         <caption className="sr-only">Lịch sân theo giờ, mỗi ô 30 phút</caption>
         <thead>
@@ -125,6 +140,7 @@ export function CourtTable({
                       courtName={court.name}
                       date={date}
                       changed={changed?.has(cellKey(court.id, cell.start))}
+                      announce={announceLabel(court.id, cell.start)}
                     />
                   </td>
                 ))}

@@ -58,7 +58,13 @@ describe("realtime-slots ranh giới tải (TC-J15)", () => {
     expect(files).toContain("features/browse/use-slots-realtime.ts");
     expect(files).not.toContain("features/browse/slots-stream.ts");
     expect(files).not.toContain("lib/realtime/sse-client.ts");
+    // Bộ gộp làm mới đi cùng chunk lười của luồng, không nằm trong JS ban đầu
+    expect(files).not.toContain("lib/realtime/refetch-gate.ts");
     expect(files.filter((f) => CHAT.test(f))).toEqual([]);
+  });
+
+  it("slots-stream mang theo bộ gộp làm mới (cùng chunk nạp lười)", () => {
+    expect(closure(browse("slots-stream.ts"))).toContain("lib/realtime/refetch-gate.ts");
   });
 
   it("mã luồng chỉ được nạp bằng import() sau khi trang rảnh", () => {

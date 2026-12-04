@@ -96,6 +96,7 @@ export function AvailabilitySection({
   const sportName = (sportId: number) =>
     venueCourts.find((c) => c.sport.id === sportId)?.sport.name ?? "";
 
+  // Gán qua biến có kiểu rộng: kiểu của TanStack coi `error` và `isPlaceholderData` loại trừ nhau (never)
   const error: unknown = query.error;
   const showingOld: boolean = query.isPlaceholderData;
   const refreshError = error && showingOld ? availabilityError(error).message : null;

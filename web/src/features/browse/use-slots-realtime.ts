@@ -3,13 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api";
-import {
-  createRefetchGate,
-  RATE_LIMIT_BLOCK_MS,
-  type RefetchGate,
-} from "@/lib/realtime/refetch-gate";
+import type { RefetchGate } from "@/lib/realtime/refetch-gate";
 import { availabilityKey } from "./api";
-import type { RealtimeMode, SlotsChange, SlotsStreamEvent } from "./slots-stream";
+import type { RealtimeMode, SlotsChange } from "./slots-stream";
 
 // Làm mới NGẦM lưới giờ theo luồng SSE công khai (design realtime-slots 4.2, BR-05, BR-06).
 // - Mở luồng khi `enabled` (lưới đã tải xong) VÀ `inView` (khối lưới từng vào khung nhìn) VÀ trang rảnh
@@ -87,57 +83,63 @@ export function useSlotsRealtime({
 
   useEffect(() => {
     if (!active) return;
-    const gate = createRefetchGate({
-      run: () =>
-        void queryClient.refetchQueries({
-          queryKey: availabilityKey(slug, latest.current.date),
-          type: "active",
-        }),
-    });
-    gateRef.current = gate;
-
-    // 429 của API lưới: giữ lưới cũ, lùi nhịp 60 giây (không báo lỗi)
-    const unwatch = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type !== "updated" || event.action.type !== "error") return;
-      const [scope, kind, key] = event.query.queryKey;
-      if (scope === "public" && kind === "availability" && key === slug) {
-        if (isRateLimited(event.action.error)) gate.block(RATE_LIMIT_BLOCK_MS);
-      }
-    });
-
     let cancelled = false;
-    let unsubscribe: (() => void) | null = null;
-    const handle = (event: SlotsStreamEvent) => {
-      if (event.type === "mode") {
-        setStreamMode(event.mode);
-      } else if (event.type === "ready") {
-        latest.current.onReady?.();
-        gate.now();
-      } else {
-        latest.current.onSlots?.(event);
-        if (event.scope === "venue" || event.dates.includes(latest.current.date)) gate.trigger();
-      }
-    };
+    let teardown: (() => void) | null = null;
 
-    // Không có EventSource: poll ngay (mode bên dưới), không cần nạp mã luồng
-    const cancelIdle = supported
-      ? whenIdle(() => {
-          void import("./slots-stream").then((stream) => {
-            if (!cancelled) unsubscribe = stream.subscribeSlots(slug, handle);
-          });
-        })
-      : () => undefined;
+    // Mọi thứ của real-time (luồng, bộ gộp, theo dõi 429) nằm trong chunk nạp lười: trang công khai không
+    // trả JS này trước khi trang rảnh. Trong lúc chưa nạp, `gateRef` là null và các nơi dùng bỏ qua.
+    const cancelIdle = whenIdle(() => {
+      void import("./slots-stream").then((stream) => {
+        if (cancelled) return;
+        const gate = stream.createRefetchGate({
+          run: () =>
+            void queryClient.refetchQueries({
+              queryKey: availabilityKey(slug, latest.current.date),
+              type: "active",
+            }),
+        });
+        gateRef.current = gate;
+
+        // 429 của API lưới: giữ lưới cũ, lùi nhịp 60 giây (không báo lỗi). Làm mới do TanStack tự gọi khi
+        // quay lại tab (refetchOnWindowFocus) KHÔNG đi qua bộ gộp: khách vừa quay lại cần số liệu mới nhất
+        // và đó là một request, nếu lại 429 thì lần 429 đó gia hạn mức chặn.
+        const unwatch = queryClient.getQueryCache().subscribe((event) => {
+          if (event.type !== "updated" || event.action.type !== "error") return;
+          const [scope, kind, key] = event.query.queryKey;
+          if (scope === "public" && kind === "availability" && key === slug) {
+            if (isRateLimited(event.action.error)) gate.block(stream.RATE_LIMIT_BLOCK_MS);
+          }
+        });
+
+        const unsubscribe = stream.subscribeSlots(slug, (event) => {
+          if (event.type === "mode") {
+            setStreamMode(event.mode);
+          } else if (event.type === "ready") {
+            latest.current.onReady?.();
+            gate.now();
+          } else {
+            latest.current.onSlots?.(event);
+            if (event.scope === "venue" || event.dates.includes(latest.current.date)) {
+              gate.trigger();
+            }
+          }
+        });
+        teardown = () => {
+          unsubscribe();
+          unwatch();
+          gate.dispose();
+          gateRef.current = null;
+        };
+      });
+    });
 
     return () => {
       cancelled = true;
       cancelIdle();
-      unsubscribe?.();
-      unwatch();
-      gate.dispose();
-      gateRef.current = null;
+      teardown?.();
       setStreamMode("pending");
     };
-  }, [active, supported, slug, queryClient]);
+  }, [active, slug, queryClient]);
 
   const mode: RealtimeMode = !active ? "pending" : supported ? streamMode : "poll";
 

@@ -2,6 +2,7 @@
 
 import { useRef, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
+import { useCellFocus } from "../use-cell-focus";
 import { cellKey } from "../use-changed-cells";
 import type { CourtCells } from "../types";
 import { RADIO_KEY_STEP } from "./date-strip";
@@ -74,8 +75,9 @@ export function CourtGrid({
   date: string;
   changed?: ReadonlySet<string>;
 }) {
+  const { scopeProps, announceLabel } = useCellFocus([court]);
   return (
-    <ul aria-label={`Giờ của ${court.name}`} className="grid grid-cols-4 gap-2">
+    <ul aria-label={`Giờ của ${court.name}`} className="grid grid-cols-4 gap-2" {...scopeProps}>
       {court.cells.map((cell) => (
         <li key={cell.start} className="grid">
           <SlotCell
@@ -84,6 +86,7 @@ export function CourtGrid({
             courtName={court.name}
             date={date}
             changed={changed?.has(cellKey(court.id, cell.start))}
+            announce={announceLabel(court.id, cell.start)}
           />
         </li>
       ))}

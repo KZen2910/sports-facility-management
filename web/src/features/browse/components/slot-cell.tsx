@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { memo } from "react";
 import { Ban, Check, History, Lock, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bookingHref, CELL_LABEL, cellSrSuffix } from "../grid";
 import type { Cell, CellStatus } from "../types";
+import { cellKey } from "../use-changed-cells";
 
 // Ô giờ 4 trạng thái (design venue-browse 4.4, ui-design.md "Bốn trạng thái ô giờ"): màu + chữ +
 // biểu tượng, không chỉ dựa vào màu. Chỉ ô Trống là link (nhận focus); ô khác là span thường (không
@@ -81,23 +82,8 @@ type CellProps = {
   date: string;
   /** Ô vừa đổi trạng thái sau làm mới ngầm: nhấn 2 giây (CSS, tắt khi giảm chuyển động). */
   changed?: boolean;
-};
-
-// Ô đang giữ focus mà đổi trạng thái thì phần tử bị thay (link ↔ span) và focus rơi về <body>. Giữ focus
-// ở đúng ô và đọc MỘT lần (design realtime-slots 4.4, AC-01.7): ô mới là span role="group" tabIndex=-1
-// (hoặc link) có aria-label "18:00, vừa được đặt"; hết focus thì về dạng thường.
-type Announce = "booked" | "freed" | "closed" | "past";
-const ANNOUNCE_TEXT: Record<Announce, string> = {
-  booked: "vừa được đặt",
-  freed: "vừa trống",
-  closed: "không còn nhận đặt",
-  past: "đã qua",
-};
-const ANNOUNCE_OF: Record<CellStatus, Announce> = {
-  AVAILABLE: "freed",
-  BOOKED: "booked",
-  UNAVAILABLE: "closed",
-  PAST: "past",
+  /** Ô vừa bị thay phần tử khi đang giữ focus: nhãn đọc một lần (use-cell-focus.ts). */
+  announce?: string;
 };
 
 function StatusLabel({ status }: { status: CellStatus }) {
@@ -123,6 +109,7 @@ function CellShell({
   className,
   showsTime,
   changed = false,
+  announce,
   children,
 }: CellProps & { className: string; showsTime: boolean; children: React.ReactNode }) {
   // Tên đọc = chữ hiển thị + phần sr-only (", Sân 1" …), không dùng aria-label: tên phải bắt đầu
@@ -133,41 +120,10 @@ function CellShell({
       <span className="sr-only">{cellSrSuffix(courtName, cell, showsTime)}</span>
     </>
   );
-  const classes = cn(className, STATUS_STYLE[cell.status].className);
-
-  const element = useRef<HTMLElement | null>(null);
-  const setElement = useCallback((node: HTMLElement | null) => {
-    element.current = node;
-  }, []);
-  const [focused, setFocused] = useState(false);
-  const [announce, setAnnounce] = useState<Announce | null>(null);
-  const [prevStatus, setPrevStatus] = useState(cell.status);
-  // Đổi trạng thái khi đang giữ focus → báo; điều chỉnh state trong render (mẫu của React)
-  if (prevStatus !== cell.status) {
-    setPrevStatus(cell.status);
-    setAnnounce(focused ? ANNOUNCE_OF[cell.status] : null);
-  }
-  useLayoutEffect(() => {
-    if (announce !== null) element.current?.focus({ preventScroll: true });
-  }, [announce]);
-
-  const onBlur = (event: React.FocusEvent<HTMLElement>) => {
-    // Chrome bắn blur NGAY KHI phần tử đang focus bị gỡ khỏi DOM: lúc đó vi nhiệm vụ chạy thì phần tử đã
-    // rời DOM, ta giữ cờ để lớp layout effect chuyển focus sang phần tử mới. Blur thật thì còn trong DOM.
-    const target = event.currentTarget;
-    queueMicrotask(() => {
-      if (!target.isConnected) return;
-      setFocused(false);
-      setAnnounce(null);
-    });
-  };
-  const label = announce !== null ? `${cell.start}, ${ANNOUNCE_TEXT[announce]}` : undefined;
   const shared = {
-    ref: setElement,
-    className: classes,
+    className: cn(className, STATUS_STYLE[cell.status].className),
+    "data-key": cellKey(courtId, cell.start),
     "data-slot-changed": changed ? "true" : undefined,
-    onFocus: () => setFocused(true),
-    onBlur,
   };
 
   if (cell.status === "AVAILABLE") {
@@ -176,21 +132,35 @@ function CellShell({
         {...shared}
         href={bookingHref(courtId, date, cell.start)}
         prefetch={false}
-        aria-label={label}
+        aria-label={announce}
       >
         {content}
       </Link>
     );
   }
   return (
-    <span {...shared} {...(label ? { role: "group", tabIndex: -1, "aria-label": label } : {})}>
+    <span
+      {...shared}
+      {...(announce ? { role: "group", tabIndex: -1, "aria-label": announce } : {})}
+    >
       {content}
     </span>
   );
 }
 
+// Ô là component thuần: chỉ vẽ lại khi trạng thái, giờ, nhấn hoặc nhãn đọc đổi. Làm mới ngầm trả lưới mới
+// nhưng TanStack giữ nguyên tham chiếu `cell` chưa đổi, nên phần lớn ô bỏ qua việc vẽ lại.
+const sameCell = (a: CellProps, b: CellProps) =>
+  a.cell.status === b.cell.status &&
+  a.cell.start === b.cell.start &&
+  a.changed === b.changed &&
+  a.announce === b.announce &&
+  a.date === b.date &&
+  a.courtId === b.courtId &&
+  a.courtName === b.courtName;
+
 /** Ô của lưới mobile: giờ + biểu tượng + nhãn, cao 52px (≥ 44px). */
-export function SlotCell(props: CellProps) {
+export const SlotCell = memo(function SlotCell(props: CellProps) {
   return (
     <CellShell
       {...props}
@@ -203,10 +173,10 @@ export function SlotCell(props: CellProps) {
       <StatusLabel status={props.cell.status} />
     </CellShell>
   );
-}
+}, sameCell);
 
 /** Ô của bảng desktop: không ghi giờ (giờ ở hàng tiêu đề), 76 × 44px. */
-export function TableCell(props: CellProps) {
+export const TableCell = memo(function TableCell(props: CellProps) {
   return (
     <CellShell
       {...props}
@@ -216,4 +186,4 @@ export function TableCell(props: CellProps) {
       <StatusLabel status={props.cell.status} />
     </CellShell>
   );
-}
+}, sameCell);

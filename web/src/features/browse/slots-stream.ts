@@ -1,3 +1,6 @@
+// Bộ gộp làm mới đi cùng chunk này (nạp lười) thay vì nằm trong JS ban đầu của trang công khai:
+// use-slots-realtime.ts chỉ tạo nó sau khi nạp mã luồng (ngân sách chunk, design 4.5).
+export { createRefetchGate, RATE_LIMIT_BLOCK_MS } from "@/lib/realtime/refetch-gate";
 import { createSseClient, type SseClient, type SseStatus } from "@/lib/realtime/sse-client";
 
 // Kho luồng SSE công khai của lưới giờ, theo slug trong một tab (design realtime-slots 4.1). Nhiều nơi
