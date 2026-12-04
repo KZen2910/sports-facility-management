@@ -4,6 +4,7 @@ import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
 import { hub, type StreamClient } from "../../lib/realtime/hub";
+import { openSse, scheduleOpenFlush } from "../../lib/realtime/sse";
 import { MAX_INT_ID } from "../../lib/commonSchemas";
 import { CHAT_CATCH_UP_LIMIT, CHAT_CATCH_UP_SKEW_MS } from "./chat.config";
 import { clientKey } from "../../middlewares/rateLimit";
@@ -15,17 +16,6 @@ import { toMessageDto } from "./chat.view";
 
 // GET /api/chat/stream – luồng SSE (design live-chat 2.3, ADR-0017). requireAuth + requireRole
 // (CUSTOMER, STAFF, ADMIN) đã chạy ở router: chưa đăng nhập thì 401 JSON và KHÔNG mở luồng.
-
-// Độ trễ ghi comment ": open" sau ready (xem cuối hàm stream): đủ để là một lần ghi tách rời
-export const OPEN_FLUSH_DELAY_MS = 250;
-
-export const STREAM_HEADERS = {
-  "Content-Type": "text/event-stream; charset=utf-8",
-  // no-transform: Next / proxy không nén và không gom buffer
-  "Cache-Control": "no-store, no-transform",
-  "X-Accel-Buffering": "no",
-  Connection: "keep-alive",
-} as const;
 
 // Last-Event-ID hợp lệ = số nguyên dương trong khoảng INT; còn lại coi như không có header
 export const parseLastEventId = (value: string | undefined): number | null => {
@@ -95,14 +85,11 @@ export const stream = async (req: Request, res: Response): Promise<void> => {
   };
   if (!hub.canAdmit(identity)) throw serverBusy();
 
-  res.status(200).set(STREAM_HEADERS);
-  res.flushHeaders();
-  req.socket.setNoDelay(true);
+  openSse(req, res);
 
   const client = hub.add(res, identity);
   // Gỡ client + xoá timer khi trình duyệt đóng / mất kết nối
   res.on("close", () => hub.remove(client));
-  res.write("retry: 2000\n\n");
 
   let resume: Resume = "ok";
   // Header ưu tiên; header sai / thiếu thì dùng query lastEventId (client tự nối lại EventSource)
@@ -131,13 +118,6 @@ export const stream = async (req: Request, res: Response): Promise<void> => {
     event: "ready",
     data: { serverTime: new Date().toISOString(), resume, lastEventId: newest },
   });
-  // Đo trên production 2026-12-02: rewrite của Vercel giữ phần mở đầu (tin gửi bù + ready) tới khi
-  // có một lần ghi TÁCH RỜI sau đó (tin mới hoặc ping 20 giây); ghi liền ngay sau ready (cùng nhịp)
-  // không đủ. Vì vậy ghi một comment sau OPEN_FLUSH_DELAY_MS để phần mở đầu được đẩy đi luôn; client
-  // SSE bỏ qua dòng comment.
-  const flush = setTimeout(() => {
-    if (!res.writableEnded && !res.destroyed) res.write(": open\n\n");
-  }, OPEN_FLUSH_DELAY_MS);
-  flush.unref();
-  res.on("close", () => clearTimeout(flush));
+  // Comment ": open" tách rời sau ready để rewrite của Vercel đẩy phần mở đầu đi (xem lib/realtime/sse.ts)
+  scheduleOpenFlush(res);
 };

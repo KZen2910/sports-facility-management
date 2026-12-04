@@ -1,31 +1,36 @@
 import type { Role } from "../../generated/prisma/enums";
+import {
+  HEARTBEAT_MS,
+  MAX_BUFFERED_BYTES,
+  ROTATE_JITTER_MS,
+  ROTATE_MS,
+  type SseEvent,
+  type SseSink,
+  type SseTiming,
+  formatEvent,
+  rotateDelayMs,
+  startTimers,
+  stopTimers,
+  writeFrame,
+} from "./sse";
+
+// Phần dùng chung (khung, hằng số, kiểu) nằm ở sse.ts; re-export để mọi import cũ vẫn chạy
+export {
+  HEARTBEAT_MS,
+  MAX_BUFFERED_BYTES,
+  ROTATE_JITTER_MS,
+  ROTATE_MS,
+  formatEvent,
+  rotateDelayMs,
+  type SseEvent,
+  type SseSink,
+};
 
 // Hub phát sự kiện SSE trong tiến trình (design live-chat 2.4, ADR-0017). KHÔNG biết gì về chat: chỉ
 // giữ các luồng đang mở theo tài khoản, gửi sự kiện, heartbeat, xoay luồng và dọn dẹp. Bước 18 (lưới
 // giờ real-time) dùng lại bằng cách thêm kênh công khai. Chỉ chạy ĐÚNG MỘT tiến trình API: hub,
 // ngưỡng "đang gõ" và rate limit đều nằm trong bộ nhớ (docs/deploy.md).
 
-// Phần của `res` mà hub dùng; Response của Express thoả mãn, test dùng đối tượng giả
-export interface SseSink {
-  write(chunk: string): boolean;
-  end(): void;
-  destroy(): void;
-  readonly writableLength: number;
-  readonly writableEnded: boolean;
-  readonly destroyed: boolean;
-}
-
-export type SseEvent = {
-  event: string;
-  data?: unknown;
-  // Chỉ sự kiện bền (tin nhắn) có id: trình duyệt chỉ nhớ Last-Event-ID của dữ liệu đã lưu
-  id?: number;
-};
-
-export const HEARTBEAT_MS = 20_000;
-export const ROTATE_MS = 90_000;
-export const ROTATE_JITTER_MS = 10_000;
-export const MAX_BUFFERED_BYTES = 64 * 1024;
 export const MAX_STREAMS_PER_USER = 5;
 // 1000 luồng / tiến trình (CHAT_MAX_STREAMS trong design): vượt mức thì route trả 503 SERVER_BUSY
 export const MAX_STREAMS = 1000;
@@ -34,16 +39,11 @@ export const MAX_STREAMS_PER_IP = 20;
 // CUSTOMER tối đa 80% trần tiến trình; phần còn lại dành cho STAFF / ADMIN (TB-2)
 export const CUSTOMER_STREAM_SHARE = 0.8;
 
-export type HubOptions = {
-  heartbeatMs: number;
-  rotateMs: number;
-  rotateJitterMs: number;
+export type HubOptions = SseTiming & {
   maxPerUser: number;
   maxTotal: number;
   maxPerIp: number;
   customerShare: number;
-  maxBufferedBytes: number;
-  random: () => number;
 };
 
 export const DEFAULT_HUB_OPTIONS: HubOptions = {
@@ -57,14 +57,6 @@ export const DEFAULT_HUB_OPTIONS: HubOptions = {
   maxBufferedBytes: MAX_BUFFERED_BYTES,
   random: Math.random,
 };
-
-// Khung SSE của một sự kiện: `id:` (nếu có), `event:`, `data:` một dòng JSON, dòng trống kết thúc
-export const formatEvent = ({ event, data, id }: SseEvent): string =>
-  `${id === undefined ? "" : `id: ${id}\n`}event: ${event}\ndata: ${JSON.stringify(data ?? {})}\n\n`;
-
-// Thời gian tới lần xoay: rotateMs ± jitter (các tab không nối lại cùng một lúc)
-export const rotateDelayMs = (opts: HubOptions): number =>
-  Math.max(0, Math.round(opts.rotateMs + (opts.random() * 2 - 1) * opts.rotateJitterMs));
 
 export type StreamIdentity = {
   userId: number;
@@ -166,20 +158,19 @@ export class Hub {
     this.byUser.set(identity.userId, set);
     this.count++;
 
-    client.heartbeat = setInterval(() => this.write(client, ": ping\n\n"), this.opts.heartbeatMs);
-    client.heartbeat.unref();
-    client.rotate = setTimeout(
+    const timers = startTimers(
+      this.opts,
+      () => this.write(client, ": ping\n\n"),
       () => this.close(client, { event: "rotate" }),
-      rotateDelayMs(this.opts),
     );
-    client.rotate.unref();
+    client.heartbeat = timers.heartbeat;
+    client.rotate = timers.rotate;
     return client;
   }
 
   // Gỡ luồng và xoá timer. Gọi nhiều lần / với luồng không có trong hub đều không lỗi.
   remove(client: StreamClient): void {
-    if (client.heartbeat) clearInterval(client.heartbeat);
-    if (client.rotate) clearTimeout(client.rotate);
+    stopTimers(client);
     client.heartbeat = undefined;
     client.rotate = undefined;
     const set = this.byUser.get(client.userId);
@@ -226,19 +217,9 @@ export class Hub {
   }
 
   private write(client: StreamClient, frame: string): void {
-    const { sink } = client;
-    if (sink.writableEnded || sink.destroyed) {
-      this.remove(client);
-      return;
-    }
-    try {
-      sink.write(frame);
-    } catch {
-      this.drop(client);
-      return;
-    }
-    // Client chậm: buffer chờ quá ngưỡng thì ngắt, không để bộ nhớ phình ra
-    if (sink.writableLength > this.opts.maxBufferedBytes) this.drop(client);
+    const result = writeFrame(client.sink, frame, this.opts.maxBufferedBytes);
+    if (result === "closed") this.remove(client);
+    else if (result === "dropped") this.drop(client);
   }
 
   private drop(client: StreamClient): void {
