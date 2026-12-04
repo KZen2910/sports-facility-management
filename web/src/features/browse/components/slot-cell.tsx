@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Ban, Check, History, Lock, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bookingHref, CELL_LABEL, cellSrSuffix } from "../grid";
@@ -71,7 +74,31 @@ export function SlotLegend() {
   );
 }
 
-type CellProps = { cell: Cell; courtId: number; courtName: string; date: string };
+type CellProps = {
+  cell: Cell;
+  courtId: number;
+  courtName: string;
+  date: string;
+  /** Ô vừa đổi trạng thái sau làm mới ngầm: nhấn 2 giây (CSS, tắt khi giảm chuyển động). */
+  changed?: boolean;
+};
+
+// Ô đang giữ focus mà đổi trạng thái thì phần tử bị thay (link ↔ span) và focus rơi về <body>. Giữ focus
+// ở đúng ô và đọc MỘT lần (design realtime-slots 4.4, AC-01.7): ô mới là span role="group" tabIndex=-1
+// (hoặc link) có aria-label "18:00, vừa được đặt"; hết focus thì về dạng thường.
+type Announce = "booked" | "freed" | "closed" | "past";
+const ANNOUNCE_TEXT: Record<Announce, string> = {
+  booked: "vừa được đặt",
+  freed: "vừa trống",
+  closed: "không còn nhận đặt",
+  past: "đã qua",
+};
+const ANNOUNCE_OF: Record<CellStatus, Announce> = {
+  AVAILABLE: "freed",
+  BOOKED: "booked",
+  UNAVAILABLE: "closed",
+  PAST: "past",
+};
 
 function StatusLabel({ status }: { status: CellStatus }) {
   const { label, icon: Icon, iconClassName } = STATUS_STYLE[status];
@@ -95,6 +122,7 @@ function CellShell({
   date,
   className,
   showsTime,
+  changed = false,
   children,
 }: CellProps & { className: string; showsTime: boolean; children: React.ReactNode }) {
   // Tên đọc = chữ hiển thị + phần sr-only (", Sân 1" …), không dùng aria-label: tên phải bắt đầu
@@ -106,14 +134,59 @@ function CellShell({
     </>
   );
   const classes = cn(className, STATUS_STYLE[cell.status].className);
+
+  const element = useRef<HTMLElement | null>(null);
+  const setElement = useCallback((node: HTMLElement | null) => {
+    element.current = node;
+  }, []);
+  const [focused, setFocused] = useState(false);
+  const [announce, setAnnounce] = useState<Announce | null>(null);
+  const [prevStatus, setPrevStatus] = useState(cell.status);
+  // Đổi trạng thái khi đang giữ focus → báo; điều chỉnh state trong render (mẫu của React)
+  if (prevStatus !== cell.status) {
+    setPrevStatus(cell.status);
+    setAnnounce(focused ? ANNOUNCE_OF[cell.status] : null);
+  }
+  useLayoutEffect(() => {
+    if (announce !== null) element.current?.focus({ preventScroll: true });
+  }, [announce]);
+
+  const onBlur = (event: React.FocusEvent<HTMLElement>) => {
+    // Chrome bắn blur NGAY KHI phần tử đang focus bị gỡ khỏi DOM: lúc đó vi nhiệm vụ chạy thì phần tử đã
+    // rời DOM, ta giữ cờ để lớp layout effect chuyển focus sang phần tử mới. Blur thật thì còn trong DOM.
+    const target = event.currentTarget;
+    queueMicrotask(() => {
+      if (!target.isConnected) return;
+      setFocused(false);
+      setAnnounce(null);
+    });
+  };
+  const label = announce !== null ? `${cell.start}, ${ANNOUNCE_TEXT[announce]}` : undefined;
+  const shared = {
+    ref: setElement,
+    className: classes,
+    "data-slot-changed": changed ? "true" : undefined,
+    onFocus: () => setFocused(true),
+    onBlur,
+  };
+
   if (cell.status === "AVAILABLE") {
     return (
-      <Link href={bookingHref(courtId, date, cell.start)} prefetch={false} className={classes}>
+      <Link
+        {...shared}
+        href={bookingHref(courtId, date, cell.start)}
+        prefetch={false}
+        aria-label={label}
+      >
         {content}
       </Link>
     );
   }
-  return <span className={classes}>{content}</span>;
+  return (
+    <span {...shared} {...(label ? { role: "group", tabIndex: -1, "aria-label": label } : {})}>
+      {content}
+    </span>
+  );
 }
 
 /** Ô của lưới mobile: giờ + biểu tượng + nhãn, cao 52px (≥ 44px). */

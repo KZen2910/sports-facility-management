@@ -2,10 +2,14 @@
 
 import { Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isApiError } from "@/lib/api";
 import { useAvailability } from "../api";
 import { availabilityError } from "../errors";
 import type { PublicCourt } from "../types";
+import { useChangedCells } from "../use-changed-cells";
 import { useDateRecovery } from "../use-date-recovery";
+import { useInViewOnce } from "../use-in-view-once";
+import { useSlotsRealtime } from "../use-slots-realtime";
 import { AvailabilityBody } from "./availability-body";
 import { useCourtSelection } from "./court-selection";
 import { DateStrip } from "./date-strip";
@@ -13,7 +17,9 @@ import { SectionError } from "@/components/feedback/section-error";
 
 // "Lịch sân" (design venue-browse 4.4, US-04): dải 14 ngày + lưới giờ của mọi sân con hiển thị.
 // Client component: đọc ?date= bằng useSearchParams nên trang đặt nó trong <Suspense> (giữ ISR).
-// Lưới gọi API tươi (useAvailability). Ngày đang xem + phục hồi lỗi ngày: useDateRecovery. Phần lưới /
+// Làm mới ngầm (realtime-slots): sau khi lưới tải xong, khối từng vào khung nhìn và trang rảnh, mở luồng
+// SSE công khai; có thay đổi thì tải lại lưới KHÔNG skeleton / vòng quay / mờ. Lỗi làm mới ngầm giữ lưới
+// cũ, trừ 404 cụm ngừng (hiện khối lỗi). Lưới gọi API tươi (useAvailability). Ngày đang xem + phục hồi lỗi ngày: useDateRecovery. Phần lưới /
 // bảng: AvailabilityBody (mobile: chọn sân con + lưới 4 cột – court-grid.tsx; desktop: bảng).
 
 const HEADING_ID = "schedule-title";
@@ -75,14 +81,29 @@ export function AvailabilitySection({
   const { selectedId, select } = useCourtSelection();
   const query = useAvailability(slug, date);
   const recovering = recover(query.error);
+  const { ref: sectionRef, seen } = useInViewOnce<HTMLElement>();
+  const { mode } = useSlotsRealtime({
+    slug,
+    date,
+    loaded: query.isSuccess && !query.isPlaceholderData,
+    inView: seen,
+  });
+  const changed = useChangedCells(query.isPlaceholderData ? undefined : query.data);
+  // Làm mới ngầm lỗi (cùng ngày, còn lưới cũ): im lặng, thử lại ở nhịp sau; riêng 404 cụm ngừng thì hiện
+  // khối lỗi (AC-03.5). Đổi ngày mà lỗi (lưới cũ chỉ là placeholder) vẫn báo như trước.
+  const venueGone = isApiError(query.error) && query.error.code === "VENUE_NOT_FOUND";
 
   const sportName = (sportId: number) =>
     venueCourts.find((c) => c.sport.id === sportId)?.sport.name ?? "";
 
+  const error: unknown = query.error;
+  const showingOld: boolean = query.isPlaceholderData;
+  const refreshError = error && showingOld ? availabilityError(error).message : null;
+
   let body: React.ReactNode;
   if (query.isPending || recovering) {
     body = <AvailabilitySkeleton withHeading={false} />;
-  } else if (query.isError && !query.data) {
+  } else if (query.isError && (!query.data || venueGone)) {
     const { title, message, retry } = availabilityError(query.error);
     body = (
       <SectionError title={title} message={message} retry={retry} onRetry={() => query.refetch()} />
@@ -94,7 +115,9 @@ export function AvailabilitySection({
         date={date}
         isToday={isToday}
         showingOld={query.isPlaceholderData}
-        refreshError={query.isError ? availabilityError(query.error).message : null}
+        refreshError={refreshError}
+        mode={mode}
+        changed={changed}
         sportName={sportName}
         selectedId={selectedId}
         onSelect={select}
@@ -103,8 +126,9 @@ export function AvailabilitySection({
   }
 
   return (
-    <section aria-labelledby={HEADING_ID} className="flex flex-col gap-4">
-      <Heading busy={query.isFetching && !query.isPending} />
+    <section ref={sectionRef} aria-labelledby={HEADING_ID} className="flex flex-col gap-4">
+      {/* Chỉ đọc "Đang tải" khi ĐỔI NGÀY (đang hiện lưới cũ chờ lưới mới), không khi làm mới ngầm */}
+      <Heading busy={query.isFetching && query.isPlaceholderData} />
       <DateStrip dates={dates} today={today} value={date} onChange={changeDate} />
       {body}
     </section>

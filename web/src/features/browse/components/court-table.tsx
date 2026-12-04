@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { autoScrollTarget } from "../grid";
+import { cellKey } from "../use-changed-cells";
 import type { CourtCells } from "../types";
 import { TableCell } from "./slot-cell";
 
@@ -20,6 +21,8 @@ type Props = {
   ready: boolean;
   selectedId: number | null;
   onSelect: (id: number) => void;
+  /** Ô vừa đổi trạng thái (khoá `courtId|start`), nhấn 2 giây. */
+  changed?: ReadonlySet<string>;
 };
 
 const DESKTOP = "(min-width: 1024px)";
@@ -32,6 +35,7 @@ export function CourtTable({
   ready,
   selectedId,
   onSelect,
+  changed,
 }: Props) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const scrolledDate = useRef<string | null>(null);
@@ -115,7 +119,13 @@ export function CourtTable({
                 </th>
                 {court.cells.map((cell) => (
                   <td key={cell.start} className="p-0">
-                    <TableCell cell={cell} courtId={court.id} courtName={court.name} date={date} />
+                    <TableCell
+                      cell={cell}
+                      courtId={court.id}
+                      courtName={court.name}
+                      date={date}
+                      changed={changed?.has(cellKey(court.id, cell.start))}
+                    />
                   </td>
                 ))}
               </tr>
