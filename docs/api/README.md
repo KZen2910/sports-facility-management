@@ -235,7 +235,9 @@ curl -N http://localhost:5000/api/venues/san-pickleball-anh-duong/availability/s
 
 Không có `id:`, không `Last-Event-ID`, không gửi bù; sự kiện **không chứa** tên, giờ, sân, giá hay mã đơn. Lỗi (JSON, `no-store`): `400 BAD_REQUEST` (slug sai), `404 VENUE_NOT_FOUND` (không có / ngừng), `405` (HEAD), `429 TOO_MANY_REQUESTS`, `503 SERVER_BUSY`.
 
-Giới hạn: 500 luồng / tiến trình, 10 luồng / IP (không đá luồng cũ; vượt thì `503`, web quay về tự làm mới mỗi 60 giây); bộ đếm rate limit **riêng**, IPv6 gom theo /48 (không tính vào mức chung 300 / 15 phút nên xem lưới không chặn đặt sân): luồng 60 lần mở / phút / IP, lưới `GET .../availability` 1500 / 15 phút / IP. Thêm trần toàn tiến trình cho `GET .../availability`: quá 100 request đang chạy → `503 SERVER_BUSY`. Chỉ chạy 1 instance API (xem `docs/deploy.md`); seed và cron là tiến trình khác nên không phát sự kiện (web tự đúng sau lần xoay kế tiếp, tối đa khoảng 105 giây; chế độ poll 60 giây).
+Query tuỳ chọn `?tab=<uuid v4 chữ thường>` (cập nhật 2026-12-04): mã do mỗi tab tự sinh (giữ trong bộ nhớ trang). Server đóng luồng cũ **im lặng** (không gửi `rotate`) của cùng (IP, tab) khi có luồng mới, và luồng mới **không tính thêm chỗ** (kể cả khi IP đã đủ 10); tab trùng của IP khác không đá nhau. Thiếu hoặc sai định dạng thì bỏ qua như không có (không `400`), giữ hành vi cũ. Lý do: Vercel không báo API khi trình duyệt đóng luồng nên luồng "ma" giữ chỗ tới lần xoay (~90 giây), mở / đóng 12 lần từ một IP đã bị `503`.
+
+Giới hạn: 500 luồng / tiến trình, 10 luồng / IP (luồng không có `tab` không đá luồng cũ; vượt thì `503`, web quay về tự làm mới mỗi 60 giây); bộ đếm rate limit **riêng**, IPv6 gom theo /48 (không tính vào mức chung 300 / 15 phút nên xem lưới không chặn đặt sân): luồng 60 lần mở / phút / IP, lưới `GET .../availability` 1500 / 15 phút / IP. Thêm trần toàn tiến trình cho `GET .../availability`: quá 100 request đang chạy → `503 SERVER_BUSY`. Chỉ chạy 1 instance API (xem `docs/deploy.md`); seed và cron là tiến trình khác nên không phát sự kiện (web tự đúng sau lần xoay kế tiếp, tối đa khoảng 105 giây; chế độ poll 60 giây).
 
 ## Email khi chạy dev (Mailpit)
 

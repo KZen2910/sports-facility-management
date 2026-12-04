@@ -113,6 +113,11 @@
 | TC-D10 | BR-06, SIGTERM | Unit | `shutdown()` với 3 sink | Cả 3 nhận `rotate` rồi đóng; timer bị xoá; `canAdmit` = false sau shutdown (cho 503) | `public-hub.test.ts` | Pass |
 | TC-D11 | BR-06 | Unit | Đóng sink: spy `clearInterval` / `clearTimeout`; ghi sau khi đóng | Heartbeat và timer xoay bị xoá; không `write` sau khi đóng | `public-hub.test.ts` | Pass |
 | TC-D12 | BR-08 | Unit | `configure({ max: 3, perIp: 2 })` cho test | Trần theo cấu hình; chat (`hub`) không bị đổi theo | `public-hub.test.ts` | Pass |
+| TC-D13 | Bugfix 2026-12-04 | Unit | 11 lần `add` cùng (ipKey, tab), không `remove` sink nào | `canAdmit` luôn true; `size` = 1; 10 sink cũ bị đóng (`end`), sink cuối còn mở | `public-hub.test.ts` | Pass |
+| TC-D14 | Bugfix 2026-12-04 | Unit | IP đủ 10 luồng (10 tab khác nhau); `add` thêm luồng cùng tab với một luồng cũ | `canAdmit(ip, tabĐangCó)` = true, `canAdmit(ip, tabLạ)` và `canAdmit(ip)` = false; sau `add` vẫn `size` = 10, đúng 1 sink cũ bị đóng (đá luồng cũ trả chỗ đúng) | `public-hub.test.ts` | Pass |
+| TC-D15 | Bugfix 2026-12-04 | Unit | Cùng `tab`, hai `ipKey` khác nhau | Không đá nhau (khoá gồm IP); `size` = 2 | `public-hub.test.ts` | Pass |
+| TC-D16 | Bugfix 2026-12-04 | Unit | Không có `tab` (hành vi cũ); hai `tab` khác nhau cùng IP | Không luồng nào bị đóng, mỗi luồng tính một chỗ | `public-hub.test.ts` | Pass |
+| TC-D17 | Bugfix 2026-12-04 | Unit | Luồng cũ bị đá: nội dung, rồi `remove` luồng cũ (socket đóng muộn) và `remove` luồng đã bị đá lần nữa | Luồng cũ đóng im lặng (không `rotate`); `remove` muộn không gỡ nhầm khoá / chỗ của luồng mới | `public-hub.test.ts` | Pass |
 
 ### E. Luồng SSE công khai `GET /api/venues/:slug/availability/stream` (US-03, US-04, BR-04..BR-08)
 
@@ -141,6 +146,12 @@
 | TC-E21 | BR-06, SIGTERM | SSE | Mô phỏng tắt (gọi trình tự shutdown của `server.ts`) khi 3 luồng công khai + 2 luồng chat đang mở | Cả hai hub gửi `rotate` **trước** `server.close()`; `server.close` xong < 2 giây | `slots.stream.int.test.ts` | Pass |
 | TC-E22 | Design 2.1 | SSE | Slug viết hoa / có `/` cuối: `.../Anh-Duong/availability/stream/` | Theo quy tắc slug hiện có của API lưới (nhất quán với `GET /availability`); không 500 | `slots.stream.int.test.ts` | Pass |
 | TC-E23 | AC-04.2 (API lưới) | Int | Sau mỗi thao tác cấu hình (TC-A09, TC-A13, TC-A15): `GET /availability?date=12/…` | Ô hết giá → `UNAVAILABLE` ("Nghỉ"); sân ngừng biến khỏi lưới; cụm ngừng → 404 `VENUE_NOT_FOUND`; header vẫn `no-store`; request / response lưới không đổi so với trước | `slots.grid.int.test.ts` | Pass |
+| TC-E24 | Bugfix 2026-12-04 | SSE | Mở 11 lần `?tab=<uuid v4>` cùng IP, không đóng socket nào | Cả 11 lần 200; `publicHub.size()` = 1 và `topicSize` = 1; luồng đầu bị server đóng không có `rotate`; luồng cuối có `ready` | `slots.stream.int.test.ts` | Pass |
+| TC-E25 | Bugfix 2026-12-04 | SSE | IP đã giữ 10 luồng (1 luồng có `tab`); mở lại cùng `tab`; rồi mở `tab` lạ và không `tab` | Mở lại cùng tab: 200, `size` vẫn 10, luồng cũ bị đóng; tab lạ và không tab: 503 `SERVER_BUSY` | `slots.stream.int.test.ts` | Pass |
+| TC-E26 | Bugfix 2026-12-04 | SSE | Cùng `tab`, hai IP khác nhau (khoá nội bộ + `x-client-ip`) | Cả hai 200, `size` = 2, không ai bị đá | `slots.stream.int.test.ts` | Pass |
+| TC-E27 | Bugfix 2026-12-04 | SSE | Không có `tab`: 10 luồng, luồng 11 | Hành vi cũ: 10 × 200, luồng 11 là 503; không luồng nào nhận `rotate` | `slots.stream.int.test.ts` | Pass |
+| TC-E28 | Bugfix 2026-12-04 | SSE | `tab` chữ hoa, không phải v4, `abc`, rỗng, lặp hai lần | Bỏ qua như không có `tab`: 200 (không 400), mỗi luồng tính một chỗ, không đá nhau | `slots.stream.int.test.ts` | Pass |
+| TC-E29 | Bugfix 2026-12-04 | SSE | `maxPerIp` = 1; mở `tab` A, mở lại `tab` A; socket cũ đóng muộn; rồi đóng luồng mới | Luồng mới 200; socket cũ đóng muộn không làm mất chỗ luồng mới; đóng luồng mới trả hết chỗ, mở lại được | `slots.stream.int.test.ts` | Pass |
 
 ### F. Rate limit: bộ đếm riêng, không chặn đặt sân (BR-05, TQ-1)
 

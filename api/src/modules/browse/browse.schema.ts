@@ -130,6 +130,15 @@ export const streamTabSchema = z
   .string()
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 
+// Chỉ để sinh OpenAPI; route KHÔNG dùng validate() cho query này (xem trên)
+export const streamQuery = z.object({
+  tab: streamTabSchema
+    .optional()
+    .describe(
+      "Mã của tab trình duyệt (UUID v4 chữ thường, web tự sinh, giữ trong bộ nhớ trang). Có thì luồng mới của cùng (IP, tab) thay luồng cũ: server đóng luồng cũ không gửi rotate và không tính thêm chỗ, kể cả khi IP đã đủ 10 luồng. Sai định dạng hoặc thiếu: bỏ qua, không lỗi (hành vi cũ)",
+    ),
+});
+
 export type ListVenuesQuery = z.infer<typeof listVenuesQuery>;
 export type SlugParam = z.infer<typeof slugParamSchema>;
 export type AvailabilityQuery = z.infer<typeof availabilityQuery>;

@@ -28,7 +28,7 @@ Mở một luồng SSE **công khai theo cụm**, chỉ báo "ngày D của cụ
 API lưới `GET /api/venues/:slug/availability?date=` **không đổi** request / response, vẫn `no-store`; chỉ đổi bộ đếm rate limit (2.3).
 
 ### 2.1 `GET /api/venues/:slug/availability/stream`
-- **Zod:** `validate(slugParamSchema, "params")` dùng lại. Không có query, không body, không `Last-Event-ID` (không gửi bù). `HEAD` → 405, vì Express cho GET nhận HEAD và sẽ mở luồng.
+- **Zod:** `validate(slugParamSchema, "params")` dùng lại. Query duy nhất là `tab` tuỳ chọn (cập nhật 2026-12-04, mục 8): UUID v4 chữ thường, đọc bằng `streamTabSchema.safeParse`, **không** qua `validate()`; sai / thiếu / lặp thì bỏ qua như không có. Không body, không `Last-Event-ID` (không gửi bù). `HEAD` → 405, vì Express cho GET nhận HEAD và sẽ mở luồng.
 - **200:** `text/event-stream`, `STREAM_HEADERS` như chat. Trình tự: `retry: 2000` → `ready` → comment `: open` sau **250 ms** (bắt buộc, đo production: Vercel giữ phần mở đầu tới lần ghi tách rời) → `: ping` mỗi 20 giây → `rotate` và đóng sau 90 ± 10 giây (rewrite Vercel tối đa 120 giây).
 - **Sự kiện** (toàn bộ, không trường nào khác):
 
@@ -297,7 +297,7 @@ erDiagram
 | Phát trước commit | Quy tắc gọi + test quét + test rollback |
 | Lỡ sự kiện lúc đứt | `ready` luôn làm mới; request đang bay bị huỷ khi có sự kiện |
 | Hỏng chat khi tách lõi | Test cũ không sửa; BE-1 / FE-1 là commit riêng, hoàn tác được |
-| Vercel giữ luồng ma sau khi tab đóng | Đo FE-8; dự phòng: nâng trần IP 20, hoặc `?tab=<uuid>` trong bộ nhớ (không `sessionStorage`: nhân đôi tab sẽ đá nhau) |
+| Vercel giữ luồng ma sau khi tab đóng | Đo production 2026-12-04: Vercel không báo API khi trình duyệt đóng, mở / đóng 12 lần từ một IP → từ lần 10 `503`, 40–60 giây sau mới mở lại. **Đã chọn `?tab=<uuid>`** (web giữ trong bộ nhớ trang, không `sessionStorage`: nhân đôi tab sẽ đá nhau). Server (`PublicHub`): khoá `ipKey\|tab`; luồng mới cùng khoá thì đóng luồng cũ **im lặng** (không `rotate`: tab sống thật bị đá mà nhận `rotate` sẽ nối lại ngay và hai tab trùng mã đá nhau vô hạn; đóng im lặng để trình duyệt đi đường lỗi có lùi nhịp / quay về 60 giây; luồng ma không đọc nên không cần báo) rồi nhận luồng mới, **không tính thêm chỗ** kể cả khi IP đủ 10 (`canAdmit(ip, tab)` = true khi khoá đang có luồng). `tab` sai định dạng thì **bỏ qua, không 400** (client lỗi vẫn được phục vụ như cũ); khoá luôn gồm IP nên tab trùng của IP khác không đá được người khác; trần 500 / tiến trình và 10 / IP cho luồng không `tab` giữ nguyên. Test TC-D13..D17, TC-E24..E29 |
 | Wi-Fi chung > 10 tab | Tự về 60 giây; đặt sân không bị 429 vì bộ đếm riêng |
 | Bộ nhớ / CPU | 500 luồng + buffer 64 KB, tối đa ~32 MB buffer; BE-7 |
 | Múi giờ | Ngày tính bằng `vietnamDateString`; đơn không qua nửa đêm nên dùng `start_at` |

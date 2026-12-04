@@ -335,7 +335,7 @@ describe("realtime-slots luồng công khai: dedupe theo tab (bugfix 2026-12-04)
   const TAB1 = "11111111-1111-4111-8111-111111111111";
   const TAB2 = "22222222-2222-4222-8222-222222222222";
 
-  it("realtime-slots TC-E23: 11 lần mở cùng tab, không đóng socket: đều 200, hub chỉ giữ 1 luồng của cặp (IP, tab)", async () => {
+  it("realtime-slots TC-E24: 11 lần mở cùng tab, không đóng socket: đều 200, hub chỉ giữ 1 luồng của cặp (IP, tab)", async () => {
     const all: StreamHandle[] = [];
     for (let i = 0; i < 11; i++) {
       const s = await open(A(), {}, `?tab=${TAB1}`);
@@ -350,7 +350,7 @@ describe("realtime-slots luồng công khai: dedupe theo tab (bugfix 2026-12-04)
     expect(all[10]?.events.some((e) => e.event === "ready")).toBe(true);
   });
 
-  it("realtime-slots TC-E24: IP đã đủ 10 luồng vẫn mở được luồng thay thế cùng tab; tab mới thì 503", async () => {
+  it("realtime-slots TC-E25: IP đã đủ 10 luồng vẫn mở được luồng thay thế cùng tab; tab mới thì 503", async () => {
     const mine = await open(A(), {}, `?tab=${TAB1}`);
     expect(mine.status).toBe(200);
     for (let i = 0; i < 9; i++) expect((await open(A())).status).toBe(200);
@@ -363,7 +363,7 @@ describe("realtime-slots luồng công khai: dedupe theo tab (bugfix 2026-12-04)
     expect((await open(A())).status).toBe(503);
   });
 
-  it("realtime-slots TC-E25: cùng tab nhưng IP khác (x-client-ip kèm khoá nội bộ) không đá nhau", async () => {
+  it("realtime-slots TC-E26: cùng tab nhưng IP khác (x-client-ip kèm khoá nội bộ) không đá nhau", async () => {
     const mutableEnv = env as { INTERNAL_API_KEY?: string | undefined };
     const previous = mutableEnv.INTERNAL_API_KEY;
     mutableEnv.INTERNAL_API_KEY = "khoa-noi-bo-test";
@@ -381,7 +381,7 @@ describe("realtime-slots luồng công khai: dedupe theo tab (bugfix 2026-12-04)
     }
   });
 
-  it("realtime-slots TC-E26: không có tab giữ hành vi cũ: 10 luồng, luồng 11 bị 503, không ai bị đá", async () => {
+  it("realtime-slots TC-E27: không có tab giữ hành vi cũ: 10 luồng, luồng 11 bị 503, không ai bị đá", async () => {
     const all: StreamHandle[] = [];
     for (let i = 0; i < 10; i++) all.push(await open(A()));
     expect((await open(A())).status).toBe(503);
@@ -390,7 +390,7 @@ describe("realtime-slots luồng công khai: dedupe theo tab (bugfix 2026-12-04)
     expect(all.every((s) => s.events.every((e) => e.event !== "rotate"))).toBe(true);
   });
 
-  it("realtime-slots TC-E27: tab sai định dạng (chữ hoa, không phải v4, rỗng, lặp) bị bỏ qua như không có tab, vẫn 200 và không dedupe", async () => {
+  it("realtime-slots TC-E28: tab sai định dạng (chữ hoa, không phải v4, rỗng, lặp) bị bỏ qua như không có tab, vẫn 200 và không dedupe", async () => {
     const bad = [
       TAB1.toUpperCase(),
       "11111111-1111-1111-8111-111111111111",
@@ -405,7 +405,7 @@ describe("realtime-slots luồng công khai: dedupe theo tab (bugfix 2026-12-04)
     expect(publicHub.size()).toBe(bad.length + 1);
   });
 
-  it("realtime-slots TC-E28: luồng bị đá trả chỗ đúng; đóng socket muộn của luồng cũ không làm mất chỗ luồng mới", async () => {
+  it("realtime-slots TC-E29: luồng bị đá trả chỗ đúng; đóng socket muộn của luồng cũ không làm mất chỗ luồng mới", async () => {
     publicHub.configure({ maxPerIp: 1 });
     const first = await open(A(), {}, `?tab=${TAB1}`);
     await first.waitFor((e) => e.event === "ready");
