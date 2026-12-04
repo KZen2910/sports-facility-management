@@ -104,6 +104,31 @@ describe("realtime-slots đặt trùng song song", () => {
     for (const s of sinks) expect(s.chunks).toEqual([`event: slots\ndata: ${DATES(D)}\n\n`]);
   });
 
+  it("realtime-slots TC-K15: gửi lại cùng body ('Thử lại' sau khi mất phản hồi) → ALREADY_BOOKED, DB 1 đơn, đúng 1 sự kiện", async () => {
+    const ka = await newCustomer("Khách thử lại");
+    const onA = await listen(url, w.venueA.slug, opened);
+    const body = slotBody(w.a1.id, D, "20:00", "21:00");
+    const first = await postBookingBody(ka.cookie, body); // phản hồi lần 1 "bị mất" ở phía khách
+    expect(first.status).toBe(201);
+    const retry = await postBookingBody(ka.cookie, body);
+    expect(retry.status).toBe(409);
+    expect(retry.body.error.code).toBe("ALREADY_BOOKED");
+    expect(await prisma.booking.count({ where: { courtId: w.a1.id, userId: ka.user.id } })).toBe(1);
+    expect(await frames(onA)).toEqual([DATES(D)]);
+  });
+
+  it("realtime-slots TC-K15: 'Thử lại' song song với lần gửi gốc (cùng khách) vẫn chỉ 1 đơn, không lỗi 5xx", async () => {
+    const ka = await newCustomer("Khách gửi đôi");
+    const body = slotBody(w.a2.id, D, "20:00", "21:00");
+    const results = await Promise.all([
+      postBookingBody(ka.cookie, body),
+      postBookingBody(ka.cookie, body),
+    ]);
+    expect(results.some((r) => r.status >= 500)).toBe(false);
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    expect(await prisma.booking.count({ where: { courtId: w.a2.id, userId: ka.user.id } })).toBe(1);
+  });
+
   it("realtime-slots TC-B21: đặt chuỗi trùng song song khi có người nghe vẫn chỉ 1 chuỗi, 1 sự kiện", async () => {
     const onA = await listen(url, w.venueA.slug, opened);
     const customers = await Promise.all(Array.from({ length: 3 }, () => newCustomer()));

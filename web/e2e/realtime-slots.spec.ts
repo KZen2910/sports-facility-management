@@ -1,11 +1,12 @@
 import { expect, request, test, type APIRequestContext, type Page } from "@playwright/test";
+import { DEMO_PASSWORD } from "./env";
 import { vnDate } from "./support";
 
 // Lưới giờ trống real-time (realtime-slots, roadmap bước 18), 2 trình duyệt: A là khách vãng lai xem
 // lưới; B (customer@, cookie phiên đã lưu bởi auth.setup) đặt / huỷ qua API. Chạy trên bản build thật
 // như các spec khác. Ngày chọn động (+10) và ô Trống đầu tiên, nên chạy lại lúc nào cũng được.
 
-const SLUG = "san-pickleball-anh-duong";
+const SLUG = "san-the-thao-anh-duong";
 const DAYS = 10;
 const THREE_SECONDS = 3000;
 const SETTLED_MS = 13_000; // 3 giây + cửa sổ gộp 10 giây (BR-05)
@@ -58,12 +59,16 @@ async function openGrid(page: Page) {
   });
 }
 
-const cell = (page: Page, start: string) =>
-  page
-    .getByRole("list", { name: /^Giờ của / })
-    .first()
-    .getByText(start, { exact: true })
-    .locator("xpath=ancestor::li");
+// Máy tính: ô là `cell` của bảng "Lịch sân theo giờ" (tên "Đã đặt , Sân bóng 1, 06:00"); mobile: `li` trong
+// danh sách "Giờ của <sân>". Cùng lúc chỉ một bố cục hiển thị.
+const cell = (page: Page, courtName: string, start: string) =>
+  page.getByRole("cell", { name: new RegExp(`${courtName}, ${start}$`) }).or(
+    page
+      .getByRole("list", { name: /^Giờ của / })
+      .first()
+      .getByText(start, { exact: true })
+      .locator("xpath=ancestor::li"),
+  );
 
 test.describe.serial("lưới real-time", () => {
   test("TC-M01/M02/M15/M16: B đặt rồi huỷ, ô của A đổi không reload, không tải mã chat, không lỗi console", async ({
@@ -90,14 +95,18 @@ test.describe.serial("lưới real-time", () => {
 
     const bookingId = await book(bApi, free.courtId, free.start);
     const t0 = Date.now();
-    await expect(cell(a, free.start)).toContainText("Đã đặt", { timeout: THREE_SECONDS });
+    await expect(cell(a, free.courtName, free.start)).toContainText("Đã đặt", {
+      timeout: THREE_SECONDS,
+    });
     expect(Date.now() - t0).toBeLessThanOrEqual(THREE_SECONDS + 500);
     expect(loads).toBe(1);
     expect(await a.evaluate(() => window.scrollY)).toBe(scrollY);
 
-    const cancel = await bApi.post(`/api/bookings/${bookingId}/cancel`, { data: {} });
+    const cancel = await bApi.post(`/api/me/bookings/${bookingId}/cancel`, { data: {} });
     expect(cancel.status()).toBe(200);
-    await expect(cell(a, free.start)).toContainText("Trống", { timeout: SETTLED_MS });
+    await expect(cell(a, free.courtName, free.start)).toContainText("Trống", {
+      timeout: SETTLED_MS,
+    });
 
     expect(scripts.some((url) => /chat/i.test(url) && !/chat-widget/.test(url))).toBe(false);
     expect(errors).toEqual([]);
@@ -111,9 +120,16 @@ test.describe.serial("lưới real-time", () => {
     const context = await browser.newContext();
     const a = await context.newPage();
     await a.clock.install();
-    await a.route("**/availability/stream", (route) => route.abort());
+    let streamTries = 0;
+    await a.route("**/availability/stream", (route) => {
+      streamTries += 1;
+      return route.abort();
+    });
     await a.goto(`/venues/${SLUG}?date=${vnDate(DAYS)}`);
     await expect(a.getByRole("heading", { level: 1 })).toBeVisible();
+    // Đồng hồ giả: phải đợi luồng ĐÃ được mở (và bị chặn) rồi mới tua, nếu không các timer chưa được đặt
+    for (let i = 0; i < 20 && streamTries === 0; i += 1) await a.clock.runFor(500);
+    expect(streamTries).toBeGreaterThan(0);
     await a.clock.fastForward(15_000);
     await expect(a.getByTestId("grid-freshness")).toContainText("Lịch tự làm mới mỗi phút");
     await expect(a.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
@@ -124,18 +140,37 @@ test.describe.serial("lưới real-time", () => {
     await context.close();
   });
 
+  test("TC-M06: đổi ngày không mở thêm luồng (1 EventSource) và ngày khác tải đúng", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const a = await context.newPage();
+    let streams = 0;
+    a.on("request", (r) => /\/availability\/stream/.test(r.url()) && (streams += 1));
+    await openGrid(a);
+    const days = a.getByRole("radiogroup", { name: "Chọn ngày xem lịch sân" }).getByRole("radio");
+    await days.nth(DAYS + 1).click();
+    await expect(days.nth(DAYS + 1)).toBeChecked();
+    await a.waitForTimeout(1500);
+    await days.nth(DAYS - 1).click();
+    await expect(days.nth(DAYS - 1)).toBeChecked();
+    await a.waitForTimeout(1500);
+    expect(streams).toBe(1);
+    await context.close();
+  });
+
   test("TC-M07/L09: A ở /booking/new (375px) bị mất giờ → alert + gợi ý, chọn gợi ý rồi đặt được", async ({
     browser,
     baseURL,
   }) => {
     const bApi = await request.newContext({ baseURL, storageState: "e2e/.auth/customer.json" });
     const free = await firstFreeHour(bApi);
-    const context = await browser
-      .newContext({
-        storageState: "e2e/.auth/customer2.json",
-        viewport: { width: 375, height: 667 },
-      })
-      .catch(() => browser.newContext({ viewport: { width: 375, height: 667 } }));
+    // A là khách thứ hai (khach2@): đăng nhập qua API trong chính context (cookie phiên nằm ở context)
+    const context = await browser.newContext({ viewport: { width: 375, height: 667 } });
+    const login = await context.request.post(`${baseURL}/api/auth/login`, {
+      data: { email: "khach2@demo.local", password: DEMO_PASSWORD },
+    });
+    expect(login.status()).toBe(200);
     const a = await context.newPage();
     await a.goto(
       `/booking/new?courtId=${free.courtId}&date=${vnDate(DAYS)}&start=${free.start}&duration=60`,
@@ -148,8 +183,18 @@ test.describe.serial("lưới real-time", () => {
     expect(await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
       true,
     );
-    await expect(a.getByRole("region", { name: "Giờ trống gần nhất" })).toBeVisible();
-    await bApi.post(`/api/bookings/${bookingId}/cancel`, { data: {} });
+    const suggestions = a.getByRole("region", { name: "Giờ trống gần nhất" });
+    await expect(suggestions).toBeVisible();
+    // L09: vùng bấm gợi ý >= 44px; thông báo không đẩy trang rộng ra
+    const pick = suggestions.getByRole("button").first();
+    const box = await pick.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    // M07: chọn gợi ý (KHÔNG tự gửi đơn) rồi xác nhận thì đặt thành công
+    await pick.click();
+    await expect(a.getByTestId("lost-notice")).not.toContainText("vừa được đặt");
+    await a.getByRole("button", { name: "Xác nhận đặt sân" }).click();
+    await expect(a.getByRole("heading", { name: "Đặt sân thành công" })).toBeVisible();
+    await bApi.post(`/api/me/bookings/${bookingId}/cancel`, { data: {} });
     await context.close();
     await bApi.dispose();
   });
