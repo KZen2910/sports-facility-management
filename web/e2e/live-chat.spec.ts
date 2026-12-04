@@ -276,14 +276,18 @@ test.describe("người chưa đăng nhập (TC-265)", () => {
       if (/\/api\/(chat|staff\/inbox)(\/|\?|$)/.test(request.url()))
         chatRequests.push(request.url());
     });
+    // Chỉ đếm luồng CHAT: từ bước 18 (realtime-slots) trang cụm sân mở thêm luồng công khai
+    // /api/venues/:slug/availability/stream cho cả người chưa đăng nhập – luồng đó là đúng thiết kế.
     let eventSources = 0;
     await page.addInitScript(() => {
       const Original = window.EventSource;
       window.EventSource = class extends Original {
         constructor(url: string | URL, init?: EventSourceInit) {
           super(url, init);
-          (window as unknown as { __sse?: number }).__sse =
-            ((window as unknown as { __sse?: number }).__sse ?? 0) + 1;
+          if (/\/api\/(chat|staff\/inbox)(\/|\?|$)/.test(String(url))) {
+            (window as unknown as { __sse?: number }).__sse =
+              ((window as unknown as { __sse?: number }).__sse ?? 0) + 1;
+          }
         }
       };
     });

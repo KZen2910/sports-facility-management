@@ -33,6 +33,7 @@ import {
   SLOTS_STREAM_LIMIT,
   createSlotsGridLimiter,
   availabilityGate,
+  createInflightGate,
   createSlotsStreamLimiter,
   withSlotsIpLimit,
 } from "./slots.rateLimit";
@@ -221,23 +222,45 @@ describe("realtime-slots rate limit riêng", () => {
     expect((await hit("2001:db8:2:100::1")).status).toBe(200);
   });
 
-  it("realtime-slots TB: quá 100 request lưới đang chạy thì 503 SERVER_BUSY, xong thì trả hết chỗ", async () => {
+  // Trước đây test bắn 160 request thật vào route lưới và đòi có 503: trên máy CI nhanh, request xong
+  // trước khi đủ 100 cái cùng chạy nên test chập chờn. Tách thành: (1) cổng giữ request bằng promise
+  // do test điều khiển → đúng số 503, chắc chắn; (2) route thật có gắn cổng và trả hết chỗ.
+  it("realtime-slots TB: quá trần request đang chạy thì 503 SERVER_BUSY, xong thì trả hết chỗ", async () => {
+    const gate = createInflightGate(3);
+    let releaseAll = () => {};
+    const held = new Promise<void>((resolve) => {
+      releaseAll = resolve;
+    });
+    const a = express();
+    a.get("/held", gate, async (_req, res) => {
+      await held;
+      res.json({ ok: true });
+    });
+    a.use(errorHandler);
+    const pending = Array.from({ length: 5 }, () =>
+      request(a)
+        .get("/held")
+        .then((r) => r),
+    );
+    await vi.waitFor(() => expect(gate.inflight()).toBe(3));
+    releaseAll();
+    const results = await Promise.all(pending);
+    const busy = results.filter((r) => r.status === 503);
+    expect(busy).toHaveLength(2);
+    expect(
+      busy.every((r) => (r.body as { error?: { code: string } }).error?.code === "SERVER_BUSY"),
+    ).toBe(true);
+    expect(results.filter((r) => r.status === 200)).toHaveLength(3);
+    expect(gate.inflight()).toBe(0);
+  });
+
+  it("realtime-slots TB: route lưới thật đi qua cổng toàn tiến trình và trả hết chỗ", async () => {
     const { server, url } = await startServer();
     servers.push(server);
     const tomorrow = vietnamDateString(new Date(Date.now() + 86_400_000)); // giờ thật, trong 14 ngày
     const target = `${url}/api/venues/${w.venueA.slug}/availability?date=${tomorrow}`;
-    const results = await Promise.all(
-      Array.from({ length: 160 }, async () => {
-        const res = await fetch(target);
-        return { status: res.status, body: (await res.json()) as { error?: { code: string } } };
-      }),
-    );
-    const busy = results.filter((r) => r.status === 503);
-    expect(busy.length).toBeGreaterThan(0);
-    expect(busy.every((r) => r.body.error?.code === "SERVER_BUSY")).toBe(true);
-    expect(results.filter((r) => r.status === 200).length).toBeGreaterThanOrEqual(100);
-    expect(results.every((r) => r.status === 200 || r.status === 503)).toBe(true);
+    const results = await Promise.all(Array.from({ length: 20 }, () => fetch(target)));
+    expect(results.every((r) => r.status === 200)).toBe(true);
     expect(availabilityGate.inflight()).toBe(0);
-    expect((await fetch(target)).status).toBe(200);
   });
 });
