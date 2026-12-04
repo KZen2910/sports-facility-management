@@ -13,9 +13,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Xong | 6 story, 39 AC, 14 BR, Q1–Q8 |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-05 theo đề xuất; design.md + ADR-0018; 13 task FE, không BE; QT-1..7 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Roadmap ghi không cần Figma; Figma Starter hết lượt |
-| 4 | QA – viết test case | Xong | 203 TC; 4 câu hỏi chờ chủ dự án |
+| 4 | QA – viết test case | Xong | 203 TC; 4 câu hỏi trả lời 2026-12-05 (theo QA) |
 | 5 | Backend | BỎ QUA | Không có API / DB mới (Q1: localStorage) |
-| 6 | Frontend | | |
+| 6 | Frontend | Đang làm | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
