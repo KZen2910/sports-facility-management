@@ -5,7 +5,7 @@ import { pinoHttp } from "pino-http";
 
 // Log mỗi request một dòng khi response xong (pino-http): method, đường dẫn, mã trạng thái, thời gian.
 // - Không log body (có thể có mật khẩu): serializer chuẩn của pino-http không đọc body.
-// - Header cookie / authorization / x-internal-key bị che bằng redact của logger; response chỉ ghi
+// - Header cookie / authorization / x-internal-key / x-client-ip / x-forwarded-for bị che bằng redact của logger; response chỉ ghi
 //   mã trạng thái (không header, nên không có set-cookie).
 // - Đường dẫn bỏ query string (có thể chứa từ khoá tìm kiếm, email lọc khách hàng...).
 // - 5xx → error, 4xx → warn, còn lại → info. /api/health không log (CI, máy giám sát gọi liên tục).
@@ -16,9 +16,14 @@ const pathOnly = (url: string | undefined): string => (url ?? "").split("?")[0] 
 const fullPath = (req: IncomingMessage): string =>
   pathOnly((req as IncomingMessage & { originalUrl?: string }).originalUrl ?? req.url);
 
-export const httpLogLevel = (_req: IncomingMessage, res: ServerResponse, err?: Error) => {
+// Luồng SSE công khai của lưới giờ: mỗi lần mở / xoay (~90 giây) sinh một dòng 200 cho mỗi tab, ghi
+// info sẽ ngập log và cho thấy ai đang xem cụm nào (T-2): hạ xuống debug; lỗi vẫn warn / error.
+const PUBLIC_STREAM_PATH = /^\/api\/venues\/[^/]+\/availability\/stream\/?$/i;
+
+export const httpLogLevel = (req: IncomingMessage, res: ServerResponse, err?: Error) => {
   if (err || res.statusCode >= 500) return "error" as const;
   if (res.statusCode >= 400) return "warn" as const;
+  if (res.statusCode < 300 && PUBLIC_STREAM_PATH.test(fullPath(req))) return "debug" as const;
   return "info" as const;
 };
 

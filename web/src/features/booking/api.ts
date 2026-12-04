@@ -41,8 +41,11 @@ export function useBookingContext(courtId: number | null) {
 
 export type QuoteParams = InstantRange & { courtId: number };
 
+/** Mọi báo giá (dùng để invalidate khi bảng giá đổi, realtime-slots scope venue). */
+export const quotePrefixKey = ["booking", "quote"] as const;
+
 export const quoteKey = (p: QuoteParams) =>
-  ["booking", "quote", p.courtId, p.startAt, p.endAt] as const;
+  [...quotePrefixKey, p.courtId, p.startAt, p.endAt] as const;
 
 /** Chờ khách ngừng bấm (đổi thời lượng / giờ liên tục) rồi mới gọi báo giá (gợi ý 12). */
 export const QUOTE_DEBOUNCE_MS = 200;
@@ -74,7 +77,7 @@ export function useQuote(input: QuoteParams | null) {
   const settled = useDebouncedKey(paramsKey(input), QUOTE_DEBOUNCE_MS);
   const params = settled === null ? null : parseParamsKey(settled);
   return useQuery({
-    queryKey: params ? quoteKey(params) : ["booking", "quote", "none"],
+    queryKey: params ? quoteKey(params) : [...quotePrefixKey, "none"],
     queryFn: async ({ signal }): Promise<Quote> => {
       if (!params) throw new Error("unreachable");
       const query = new URLSearchParams({

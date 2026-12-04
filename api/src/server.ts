@@ -4,6 +4,7 @@ import { env } from "./config/env";
 import { app } from "./app";
 import { logger } from "./lib/logger";
 import { hub } from "./lib/realtime/hub";
+import { publicHub } from "./lib/realtime/public-hub";
 import { prisma } from "./lib/prisma";
 import { startChatMaintenance } from "./modules/chat/chat.maintenance";
 
@@ -24,6 +25,7 @@ const shutdown = () => {
   shuttingDown = true;
   maintenance.stop();
   hub.shutdown();
+  publicHub.shutdown();
   server.close(async () => {
     await prisma.$disconnect();
     process.exit(0);

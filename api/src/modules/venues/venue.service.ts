@@ -13,6 +13,7 @@ import type { CourtItem } from "../courts/court.policy";
 import { listCourtItems, upcomingBookingWhere } from "../courts/court.service";
 import { countOutsideHours } from "./venue.hours";
 import type { CreateVenueInput, ListVenuesQuery, UpdateVenueInput } from "./venue.schema";
+import { publishSlots } from "../browse/slots.events";
 
 const SLUG_INDEX = "venues_slug_key";
 
@@ -201,6 +202,8 @@ export const updateVenue = async (id: number, input: UpdateVenueInput): Promise<
     if (isUniqueViolation(err, SLUG_INDEX)) throw slugTaken();
     throw err;
   }
+  // Lưới giờ real-time (realtime-slots điểm 11): giờ mở cửa / tên đổi → mọi tab của cụm tải lại; SAU commit
+  publishSlots({ kind: "venue", venueId: id });
   return getVenue(id);
 };
 
@@ -216,5 +219,6 @@ export const setVenueStatus = async (id: number, isActive: boolean): Promise<Ven
     if (isRecordNotFound(err)) throw venueNotFound();
     throw err;
   }
+  publishSlots({ kind: "venue", venueId: id }); // realtime-slots điểm 12
   return { id, isActive, upcomingBookingCount: await countVenueUpcoming(id) };
 };

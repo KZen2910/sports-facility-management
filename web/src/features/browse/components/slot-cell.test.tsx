@@ -47,3 +47,21 @@ describe("TC-164 ô giờ", () => {
     expect(norm(cell.textContent ?? "")).toBe(expected);
   });
 });
+
+// realtime-slots TC-J13: ô vừa đổi có thuộc tính nhấn. (TC-L01..L04, giữ focus, nằm ở court-grid.test.tsx:
+// logic giữ focus đã gom lên cấp lưới / bảng, ô là component thuần.)
+describe("realtime-slots ô thuần", () => {
+  const cell = (status: Cell["status"]): Cell => ({ start: "18:00", status });
+
+  it("TC-J13: ô vừa đổi có thuộc tính nhấn (CSS lo hiệu ứng); trạng thái vẫn có chữ", () => {
+    const { container } = render(<SlotCell cell={cell("BOOKED")} {...props} changed />);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.getAttribute("data-slot-changed")).toBe("true");
+    expect(el.textContent).toContain("Đã đặt");
+    cleanup();
+    const plain = render(<SlotCell cell={cell("BOOKED")} {...props} />);
+    expect(
+      (plain.container.firstElementChild as HTMLElement).hasAttribute("data-slot-changed"),
+    ).toBe(false);
+  });
+});

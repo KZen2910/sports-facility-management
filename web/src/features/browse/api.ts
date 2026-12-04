@@ -26,6 +26,7 @@ export function useAvailability(slug: string, date: string) {
     },
     staleTime: 0,
     refetchOnMount: "always",
+    // Tự tải lại khi quay lại tab, KHÔNG qua bộ gộp của real-time (use-slots-realtime.ts nêu lý do)
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
   });

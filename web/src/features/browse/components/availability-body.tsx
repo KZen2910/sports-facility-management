@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { hasNoAvailable } from "../grid";
+import type { RealtimeMode } from "../slots-stream";
 import type { Availability } from "../types";
 import { CourtGrid, CourtPicker } from "./court-grid";
+import { DESKTOP_QUERY, useMediaQuery } from "../use-media-query";
 import { CourtTable } from "./court-table";
+import { GridFreshness } from "./grid-freshness";
 import { SlotLegend } from "./slot-cell";
 
 // Phần dưới dải ngày của "Lịch sân" khi đã có dữ liệu (design venue-browse 4.4): rỗng (cụm không
@@ -24,6 +26,10 @@ type Props = {
   sportName: (sportId: number) => string;
   selectedId: number | null;
   onSelect: (id: number) => void;
+  /** Real-time đang ở chế độ nào (dòng dưới lưới). */
+  mode?: RealtimeMode;
+  /** Ô vừa đổi trạng thái sau làm mới ngầm. */
+  changed?: ReadonlySet<string>;
 };
 
 export function AvailabilityBody({
@@ -35,7 +41,13 @@ export function AvailabilityBody({
   sportName,
   selectedId,
   onSelect,
+  mode = "pending",
+  changed,
 }: Props) {
+  // Chỉ dựng MỘT trong hai bố cục (trước đây dựng cả hai và ẩn bằng CSS: gấp đôi số ô). Phần này chỉ vẽ
+  // sau khi có dữ liệu từ API nên không có trong HTML server; skeleton vẫn có đủ hai dạng nên đổi sang
+  // thật không làm nhảy bố cục.
+  const desktop = useMediaQuery(DESKTOP_QUERY);
   if (data.courts.length === 0) {
     return (
       <EmptyState
@@ -59,39 +71,40 @@ export function AvailabilityBody({
           {refreshError}
         </p>
       )}
-      {/* Mobile: chọn sân con + lưới 4 cột */}
-      <div className="flex flex-col gap-4 lg:hidden">
-        <CourtPicker
-          courts={data.courts}
-          sportName={sportName}
-          selectedId={current.id}
-          onSelect={onSelect}
-        />
-        <SlotLegend />
-        <CourtGrid court={current} date={date} />
-      </div>
-      {/* Desktop: bảng sân × giờ */}
-      <div className="hidden flex-col gap-3 lg:flex">
-        <SlotLegend />
-        <CourtTable
-          courts={data.courts}
-          sportName={sportName}
-          date={date}
-          isToday={isToday}
-          ready={!showingOld}
-          selectedId={current.id}
-          onSelect={onSelect}
-        />
-      </div>
+      {desktop ? (
+        // Desktop: bảng sân × giờ
+        <div className="flex flex-col gap-3">
+          <SlotLegend />
+          <CourtTable
+            courts={data.courts}
+            sportName={sportName}
+            date={date}
+            isToday={isToday}
+            ready={!showingOld}
+            selectedId={current.id}
+            onSelect={onSelect}
+            changed={changed}
+          />
+        </div>
+      ) : (
+        // Mobile: chọn sân con + lưới 4 cột
+        <div className="flex flex-col gap-4">
+          <CourtPicker
+            courts={data.courts}
+            sportName={sportName}
+            selectedId={current.id}
+            onSelect={onSelect}
+          />
+          <SlotLegend />
+          <CourtGrid court={current} date={date} changed={changed} />
+        </div>
+      )}
       {hasNoAvailable(data.courts) && (
         <p className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">
           Ngày này đã hết giờ trống, hãy chọn ngày khác
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
-        Lịch cập nhật lúc {formatTime(data.generatedAt)}. Ô vừa có người đặt sẽ được báo khi xác
-        nhận.
-      </p>
+      <GridFreshness mode={mode} generatedAt={data.generatedAt} />
     </div>
   );
 }

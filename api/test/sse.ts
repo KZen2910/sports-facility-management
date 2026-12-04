@@ -65,14 +65,25 @@ const parseBlock = (block: string, events: SseEvent[], comments: string[]) => {
   events.push({ event, id, data: parsed, at: Date.now() });
 };
 
-export const openStream = async (
+export const openStream = (
   url: string,
   cookie?: string,
   headers: Record<string, string> = {},
   query = "",
+): Promise<StreamHandle> => openStreamAt(url, "/api/chat/stream", cookie, headers, query);
+
+// Mở một luồng SSE ở đường dẫn tuỳ ý (luồng công khai của lưới giờ: realtime-slots)
+export const openStreamAt = async (
+  url: string,
+  path: string,
+  cookie?: string,
+  headers: Record<string, string> = {},
+  query = "",
+  method = "GET",
 ): Promise<StreamHandle> => {
   const controller = new AbortController();
-  const res = await fetch(`${url}/api/chat/stream${query}`, {
+  const res = await fetch(`${url}${path}${query}`, {
+    method,
     headers: { ...(cookie ? { Cookie: cookie } : {}), ...headers },
     signal: controller.signal,
   });

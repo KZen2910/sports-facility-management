@@ -215,6 +215,28 @@ curl -N -b cookies.txt "http://localhost:5000/api/chat/stream?lastEventId=123"
 
 Giới hạn: 5 luồng / tài khoản (luồng thứ 6 đóng luồng cũ nhất bằng `rotate`; tài khoản demo dùng chung tính theo tài khoản + IP), 20 luồng / IP, 1.000 luồng / tiến trình trong đó khách tối đa 80% (hết chỗ hoặc API đang tắt → `503 SERVER_BUSY`); đăng xuất đóng các luồng của đúng phiên bằng `session-expired`; mốc `lastEventId` ngoài phạm vi của bạn → `resync`, 20 lần nối / phút / tài khoản. Chỉ chạy 1 instance API (xem `docs/deploy.md`).
 
+### Luồng công khai của lưới giờ trống (realtime-slots, bước 18)
+
+`GET /api/venues/:slug/availability/stream` – **công khai, không đọc cookie**, tách hẳn khỏi luồng chat (hub riêng, bộ đếm riêng). Báo "lưới của cụm này đã đổi"; web nhận xong tự tải lại `GET /api/venues/:slug/availability` (API lưới không đổi). Thử:
+
+```bash
+curl -N http://localhost:5000/api/venues/san-pickleball-anh-duong/availability/stream
+# ở cửa sổ khác: đặt hoặc huỷ một đơn ở cụm đó (Postman, thư mục "Tra cứu") rồi xem khung `slots`
+```
+
+| Sự kiện                | Ý nghĩa                                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `retry: 2000`          | Trình duyệt nối lại sau 2 giây                                                                                                                                  |
+| `ready` `{}`           | Đã đăng ký xong; web làm mới lưới một lần                                                                                                                       |
+| `: open`               | Comment sau 250 ms để Vercel đẩy phần mở đầu đi (như chat)                                                                                                      |
+| `slots` `dates`        | `{"scope":"dates","dates":["2026-12-12"]}`: đơn đổi (đặt, huỷ, huỷ chuỗi, ngừng khách kèm huỷ). Ngày giờ VN, tăng dần, chỉ hôm nay tới +13 ngày; rỗng thì không phát |
+| `slots` `venue`        | `{"scope":"venue"}`: cấu hình cụm đổi (giờ mở cửa, bảng giá, sân con, ngừng / mở cụm, sân hoặc môn)                                                              |
+| `: ping`, `rotate` `{}` | Heartbeat 20 giây; máy chủ đóng sau 90 ± 10 giây (rewrite Vercel tối đa 120 giây), web nối lại và làm mới                                                       |
+
+Không có `id:`, không `Last-Event-ID`, không gửi bù; sự kiện **không chứa** tên, giờ, sân, giá hay mã đơn. Lỗi (JSON, `no-store`): `400 BAD_REQUEST` (slug sai), `404 VENUE_NOT_FOUND` (không có / ngừng), `405` (HEAD), `429 TOO_MANY_REQUESTS`, `503 SERVER_BUSY`.
+
+Giới hạn: 500 luồng / tiến trình, 10 luồng / IP (không đá luồng cũ; vượt thì `503`, web quay về tự làm mới mỗi 60 giây); bộ đếm rate limit **riêng**, IPv6 gom theo /48 (không tính vào mức chung 300 / 15 phút nên xem lưới không chặn đặt sân): luồng 60 lần mở / phút / IP, lưới `GET .../availability` 1500 / 15 phút / IP. Thêm trần toàn tiến trình cho `GET .../availability`: quá 100 request đang chạy → `503 SERVER_BUSY`. Chỉ chạy 1 instance API (xem `docs/deploy.md`); seed và cron là tiến trình khác nên không phát sự kiện (web tự đúng sau lần xoay kế tiếp, tối đa khoảng 105 giây; chế độ poll 60 giây).
+
 ## Email khi chạy dev (Mailpit)
 
 Bước 12 (`docs/features/email/`): API gửi email sau khi **đặt sân, đặt chuỗi, khách huỷ đơn / chuỗi, Quản lý huỷ hộ đơn / chuỗi, ngừng khách kèm huỷ** – 7 sự kiện, mỗi thao tác tối đa 1 thư, gửi **sau commit** và **không chờ** (response đặt / huỷ không đổi). Không có endpoint mới: dùng các request đặt / huỷ có sẵn trong collection rồi xem thư ở Mailpit.

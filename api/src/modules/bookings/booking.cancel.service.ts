@@ -13,6 +13,7 @@ import {
 } from "./booking.cancel.rules";
 import { bookingNotFound } from "./booking.errors";
 import { type MyBookingView, myBookingSelect, toMyBookingViews } from "./booking.mine.service";
+import { publishSlots } from "../browse/slots.events";
 
 // Huỷ đơn (design my-account 2.3, admin-bookings 2.5, ADR-0009 kể cả đoạn bổ sung 2026-11-23).
 // Khách tự huỷ (bước 6) và Quản lý huỷ hộ (bước 9) dùng CHUNG một lõi, khác nhau ở bảng chính sách
@@ -132,6 +133,8 @@ export const cancelBooking = async ({
   // Email (email BR-01 sự kiện 3): cancelOne chỉ trả về khi câu UPDATE autocommit đổi đúng 1 dòng;
   // yêu cầu huỷ thua (0 dòng) đã ném lỗi ở trên → không email (AC-03.4)
   notify({ kind: "BOOKING_CANCELLED_BY_CUSTOMER", bookingId });
+  // Lưới giờ real-time (realtime-slots điểm 3): chỉ khi huỷ được, sau câu UPDATE đã commit
+  publishSlots({ kind: "bookings", bookingIds: [bookingId] });
   const row = await prisma.booking.findFirst({
     where: { id: bookingId, userId },
     select: myBookingSelect,
@@ -159,6 +162,7 @@ export const cancelBookingAsAdmin = async ({
   await cancelOne(bookingId, { kind: "ADMIN", userId: adminId, reason }, now);
   // Email báo khách (email BR-01 sự kiện 5): sau câu UPDATE đã commit, chỉ khi đổi được 1 dòng
   notify({ kind: "BOOKING_CANCELLED_BY_ADMIN", bookingId });
+  publishSlots({ kind: "bookings", bookingIds: [bookingId] }); // realtime-slots điểm 4
 };
 
 // people BR-14 (design 2.11, ADR-0012): Quản lý ngừng tài khoản khách KÈM huỷ mọi đơn sắp tới. Chạy

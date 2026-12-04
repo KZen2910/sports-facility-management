@@ -37,7 +37,7 @@ flowchart LR
 Hệ quả:
 - **Không** tạo biến kiểu `NEXT_PUBLIC_API_URL` trỏ sang Railway; trình duyệt luôn gọi đường dẫn tương đối `/api/...`.
 - `ALLOWED_ORIGINS` (CORS) của API gần như không được dùng (trình duyệt thấy cùng origin), nhưng vẫn đặt bằng origin web để chỉ trang của dự án được gọi API từ trình duyệt nếu sau này có lời gọi khác origin.
-- `INTERNAL_API_KEY` phải **giống hệt** ở API và web: mọi request qua Vercel tới API đều đến từ IP máy chủ Vercel; Next gửi kèm `x-internal-key` + `x-client-ip` (IP người dùng) và API chỉ tin `x-client-ip` khi khoá đúng. Sai khoá → mọi người dùng bị đếm chung một IP → giới hạn đăng nhập chặn nhầm cả hệ thống.
+- `INTERNAL_API_KEY` phải **giống hệt** ở API và web: mọi request qua Vercel tới API đều đến từ IP máy chủ Vercel; Next gửi kèm `x-internal-key` + `x-client-ip` (IP người dùng) và API chỉ tin `x-client-ip` khi khoá đúng. Sai khoá → mọi người dùng bị đếm chung một IP → giới hạn đăng nhập chặn nhầm cả hệ thống. Khoá đúng nhưng `x-client-ip` có mà sai định dạng (lỗi web / proxy) → API đếm vào khoá riêng `internal-badip` (60 / 15 phút cho bộ đếm chung) chứ không dồn vào IP của server Next; thấy nhiều `429` kèm lỗi định dạng IP thì kiểm tra phía web. Log truy cập không ghi `x-client-ip`, `x-forwarded-for`; dòng 200 của luồng lưới giờ ở mức debug.
 - **`TRUST_PROXY=1`**: trước API chỉ có **một** lớp proxy của Railway (nó nối IP kết nối vào `X-Forwarded-For`). Với `1`, `req.ip` = IP vừa kết nối tới Railway: máy chủ Vercel (request qua web – IP người dùng lấy từ `x-client-ip` có khoá) hoặc chính người gọi thẳng API. Đặt `2` trở lên thì người gọi thẳng `<api>.up.railway.app` tự ghi `X-Forwarded-For` giả để lách giới hạn theo IP; đặt `0` thì mọi request gọi thẳng chung IP proxy Railway.
 
 ## 2. Cấu hình có sẵn trong repo
@@ -94,6 +94,8 @@ Cả hai: **Source** Root Directory `/api`, Branch `main`; **Build** để mặc
 5. Mở `https://<api>.up.railway.app/api/health` → `{"status":"ok"}`.
 
 **Chỉ chạy 1 replica API (live-chat, ADR-0017):** luồng SSE `GET /api/chat/stream`, hub phát sự kiện, ngưỡng "đang gõ" và mọi bộ đếm rate limit nằm trong bộ nhớ của MỘT tiến trình. Bật thêm replica thì tin nhắn chỉ tới người nối cùng replica. Giữ `numReplicas = 1` (mặc định Railway) cho tới khi chuyển hub sang Redis pub/sub (viết ADR mới). Job tự kết thúc cuộc chat 24 giờ / xoá 90 ngày chạy ngay trong API mỗi 10 phút (`chat.maintenance.ts`), không cần Cron riêng. Khi deploy lại, API gửi sự kiện `rotate` cho mọi luồng SSE trước khi tắt (SIGTERM) để trình duyệt tự nối lại.
+
+**Lưới giờ trống real-time (realtime-slots, ADR-0017):** luồng công khai `GET /api/venues/:slug/availability/stream` dùng hub riêng `publicHub` (tối đa 500 luồng, 10 luồng / IP, không biến môi trường mới, không migration) cũng nằm trong bộ nhớ của MỘT tiến trình, nên vẫn giữ 1 replica. `server.ts` gọi `publicHub.shutdown()` cạnh `hub.shutdown()` trước `server.close()`. Sự kiện chỉ phát từ request của API: **seed và cron là tiến trình khác nên không phát**; người đang xem tự đúng ở lần làm mới sau xoay luồng (≤ khoảng 105 giây), chế độ poll tối đa 60 giây. Seed tạo lại dữ liệu làm đổi id cụm: luồng cũ nghe kênh id cũ tới lần xoay (≤ 100 giây) rồi nối lại tự đúng. Bộ đếm rate limit riêng của lưới (1500 / 15 phút / IP) và của luồng (60 / phút / IP) cũng nằm trong bộ nhớ.
 
 ### 4.3 Biến môi trường API (service `api`)
 

@@ -34,6 +34,10 @@ export const sessionExpired = () =>
 
 // Hệ thống đang bận (design pricing 2.10, 2.12): hết lượt thử lại deadlock, chờ khoá dòng quá lâu
 // (MySQL 1205) hoặc transaction quá thời gian (Prisma P2028). Client thử lại sau.
+// HEAD / phương thức không hỗ trợ ở route chỉ cho GET (luồng SSE công khai của lưới giờ)
+export const methodNotAllowed = () =>
+  new AppError(405, "METHOD_NOT_ALLOWED", "Phương thức không được hỗ trợ");
+
 export const serverBusy = () =>
   new AppError(503, "SERVER_BUSY", "Hệ thống đang bận, vui lòng thử lại");
 

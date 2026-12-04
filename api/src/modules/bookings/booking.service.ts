@@ -17,6 +17,7 @@ import {
   type CreateBookingInput,
   UPCOMING_BOOKING_LIMIT,
 } from "./booking.schema";
+import { publishSlots } from "../browse/slots.events";
 
 // Đặt sân một lần (design booking 2.3, ADR-0001, ADR-0005, ADR-0007) và báo giá (2.4).
 // Mỗi hàm nhận `now` để test cố định "bây giờ".
@@ -289,6 +290,8 @@ export const createBooking = async (
   // Email xác nhận (email BR-01 sự kiện 1, ADR-0014): SAU commit – ngoài callback $transaction và
   // sau withDeadlockRetry (deadlock thử lại không ra 2 email; 409 / 422 ném trước dòng này).
   notify({ kind: "BOOKING_CONFIRMED", bookingId: view.id });
+  // Lưới giờ real-time (realtime-slots điểm 1): cũng SAU commit, không ném lỗi
+  publishSlots({ kind: "bookings", bookingIds: [view.id] });
   return view;
 };
 

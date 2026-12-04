@@ -9,9 +9,12 @@ import type { CurrentUser } from "@/features/auth/types";
 import type { useAvailability } from "@/features/browse/api";
 import { DateStrip } from "@/features/browse/components/date-strip";
 import { SectionError } from "@/components/feedback/section-error";
+import { GridFreshness } from "@/features/browse/components/grid-freshness";
 import { availabilityError } from "@/features/browse/errors";
 import { useToday } from "@/features/browse/use-today";
+import type { RealtimeMode } from "@/features/browse/slots-stream";
 import { LEGAL_PAGES } from "@/features/legal/pages";
+import { isApiError } from "@/lib/api";
 import { getErrorMessage } from "@/lib/error-messages";
 import { formatWeekdayDate } from "@/lib/format";
 import { useBookingContext } from "../api";
@@ -25,11 +28,13 @@ import { useBookingQuote } from "../use-booking-quote";
 import { useBookingSelection } from "../use-booking-selection";
 import { suggestAlternatives, type Suggestion } from "../suggestions";
 import { useBookingSubmit } from "../use-booking-submit";
+import { useBookingRealtime } from "../use-booking-realtime";
 import { useRecurringBooking } from "../use-recurring-booking";
 import { BookingModePicker } from "./booking-mode-picker";
 import { BookingSkeleton, CourtNotFound } from "./booking-skeleton";
 import { BookingSteps, currentBookingStep, type BookingStep } from "./booking-steps";
 import { ConflictSuggestions } from "./conflict-suggestions";
+import { LostNotice } from "./lost-notice";
 import { BookingSuccess } from "./booking-success";
 import { SummaryBar, SummaryCard, type SummaryProps } from "./booking-summary";
 import { CourtPicker } from "./court-picker";
@@ -101,7 +106,9 @@ type FormProps = {
 
 function BookingForm({ context, user, initial, today }: FormProps) {
   const { venue } = context;
-  const selection = useBookingSelection(initial, context, today);
+  // Đang gửi đơn / chờ "Thử lại": lưới đổi cũng không được bỏ giờ đang chọn (realtime-slots 4.3)
+  const [hold, setHold] = useState(false);
+  const selection = useBookingSelection(initial, context, today, hold);
   const { court, date, start, duration, setSel } = selection;
   const { mode: bookingMode, weeks } = selection.sel;
   const isRecurring = bookingMode === "recurring";
@@ -127,6 +134,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     setSel,
     quotedRequest:
       quoteReady && params && quoteData ? { ...params, expectedPrice: quoteData.totalPrice } : null,
+    setHold,
   });
 
   const series = useRecurringBooking({
@@ -140,11 +148,26 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     slug: venue.slug,
     contextCourtId: context.courtId,
     setSel,
+    setHold,
+  });
+
+  const done = series.result !== null || booking.result !== null;
+  const { mode: realtimeMode } = useBookingRealtime({
+    slug: venue.slug,
+    contextCourtId: context.courtId,
+    date,
+    gridReady: selection.gridReady,
+    done,
+    isRecurring,
+    sessionDates:
+      series.state.kind === "ready" ? series.state.quote.sessions.map((s) => s.date) : [],
   });
 
   const update = (patch: Partial<BookingSelection>) => {
     booking.clearFeedback();
     series.clearFeedback();
+    selection.clearLost();
+    setHold(false);
     setSel((s) => ({ ...s, ...patch }));
   };
 
@@ -190,6 +213,19 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     suggestions = [];
   }
   const noSuggestions = conflict !== null && suggestions !== null && suggestions.length === 0;
+
+  // Giờ mất do lưới đổi (không phải do bấm xác nhận): dùng lại gợi ý. Chỉ ẩn khi chưa có lưới của đúng
+  // ngày, KHÔNG ẩn khi đang làm mới ngầm (tránh nháy). 409 ưu tiên: một ô thông báo duy nhất.
+  const lost = conflict === null ? selection.lost : null;
+  const lostGrid = selection.availability.data;
+  const lostSuggestions: Suggestion[] | null =
+    lost && lostGrid && lostGrid.date === lost.date && !selection.availability.isPlaceholderData
+      ? suggestAlternatives(lostGrid.courts, lost)
+      : null;
+  const lostLink =
+    lost && lostSuggestions !== null && lostSuggestions.length === 0
+      ? `/venues/${venue.slug}?date=${date}`
+      : null;
 
   const priceState = derivePriceState({
     hasCourt: court !== null,
@@ -254,8 +290,22 @@ function BookingForm({ context, user, initial, today }: FormProps) {
               options={selection.shownOptions}
               selection={start !== null ? { start, minutes: duration } : null}
               onSelect={(next) => update({ start: next })}
+              mode={realtimeMode}
             />
           </Step>
+
+          <LostNotice lost={lost} scheduleLink={lostLink} />
+
+          {lost && (
+            <ConflictSuggestions
+              suggestions={lostSuggestions}
+              duration={lost.duration}
+              attemptedCourtId={lost.courtId}
+              onPick={(pick) =>
+                update({ courtId: pick.courtId, start: pick.start, duration: lost.duration })
+              }
+            />
+          )}
 
           {conflict && (
             <ConflictSuggestions
@@ -377,6 +427,7 @@ type StartSectionProps = {
   options: StartOption[];
   selection: { start: string; minutes: number } | null;
   onSelect: (start: string) => void;
+  mode: RealtimeMode;
 };
 
 function StartSection({
@@ -386,6 +437,7 @@ function StartSection({
   options,
   selection,
   onSelect,
+  mode,
 }: StartSectionProps) {
   if (!hasCourt) {
     return <p className="text-sm text-muted-foreground">Chọn sân con để xem giờ trống.</p>;
@@ -403,8 +455,13 @@ function StartSection({
       </div>
     );
   }
-  if (availability.isError && !availability.data) {
-    const { title, message, retry } = availabilityError(availability.error);
+  // Làm mới ngầm lỗi (cùng ngày, còn lưới cũ): im lặng, giữ lưới. Riêng 404 cụm ngừng thì hiện khối
+  // lỗi; đổi ngày mà lỗi (lưới cũ chỉ là placeholder) vẫn báo như trước.
+  const error: unknown = availability.error;
+  const showingOld: boolean = availability.isPlaceholderData;
+  const venueGone = isApiError(error) && error.code === "VENUE_NOT_FOUND";
+  if (error && (!availability.data || venueGone)) {
+    const { title, message, retry } = availabilityError(error);
     return (
       <SectionError
         title={title}
@@ -418,9 +475,9 @@ function StartSection({
   return (
     <div className="flex flex-col gap-3">
       <StartLegend />
-      {availability.isError && (
+      {Boolean(error) && showingOld && (
         <p role="alert" className="text-sm text-destructive">
-          {availabilityError(availability.error).message}
+          {availabilityError(error).message}
         </p>
       )}
       {noneFree && (
@@ -435,6 +492,9 @@ function StartSection({
         onSelect={onSelect}
         dimmed={!gridReady}
       />
+      {availability.data && (
+        <GridFreshness mode={mode} generatedAt={availability.data.generatedAt} />
+      )}
     </div>
   );
 }

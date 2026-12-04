@@ -1,8 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { memo } from "react";
 import { Ban, Check, History, Lock, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bookingHref, CELL_LABEL, cellSrSuffix } from "../grid";
 import type { Cell, CellStatus } from "../types";
+import { cellKey } from "../use-changed-cells";
 
 // Ô giờ 4 trạng thái (design venue-browse 4.4, ui-design.md "Bốn trạng thái ô giờ"): màu + chữ +
 // biểu tượng, không chỉ dựa vào màu. Chỉ ô Trống là link (nhận focus); ô khác là span thường (không
@@ -71,7 +75,16 @@ export function SlotLegend() {
   );
 }
 
-type CellProps = { cell: Cell; courtId: number; courtName: string; date: string };
+type CellProps = {
+  cell: Cell;
+  courtId: number;
+  courtName: string;
+  date: string;
+  /** Ô vừa đổi trạng thái sau làm mới ngầm: nhấn 2 giây (CSS, tắt khi giảm chuyển động). */
+  changed?: boolean;
+  /** Ô vừa bị thay phần tử khi đang giữ focus: nhãn đọc một lần (use-cell-focus.ts). */
+  announce?: string;
+};
 
 function StatusLabel({ status }: { status: CellStatus }) {
   const { label, icon: Icon, iconClassName } = STATUS_STYLE[status];
@@ -95,6 +108,8 @@ function CellShell({
   date,
   className,
   showsTime,
+  changed = false,
+  announce,
   children,
 }: CellProps & { className: string; showsTime: boolean; children: React.ReactNode }) {
   // Tên đọc = chữ hiển thị + phần sr-only (", Sân 1" …), không dùng aria-label: tên phải bắt đầu
@@ -105,19 +120,47 @@ function CellShell({
       <span className="sr-only">{cellSrSuffix(courtName, cell, showsTime)}</span>
     </>
   );
-  const classes = cn(className, STATUS_STYLE[cell.status].className);
+  const shared = {
+    className: cn(className, STATUS_STYLE[cell.status].className),
+    "data-key": cellKey(courtId, cell.start),
+    "data-slot-changed": changed ? "true" : undefined,
+  };
+
   if (cell.status === "AVAILABLE") {
     return (
-      <Link href={bookingHref(courtId, date, cell.start)} prefetch={false} className={classes}>
+      <Link
+        {...shared}
+        href={bookingHref(courtId, date, cell.start)}
+        prefetch={false}
+        aria-label={announce}
+      >
         {content}
       </Link>
     );
   }
-  return <span className={classes}>{content}</span>;
+  return (
+    <span
+      {...shared}
+      {...(announce ? { role: "group", tabIndex: -1, "aria-label": announce } : {})}
+    >
+      {content}
+    </span>
+  );
 }
 
+// Ô là component thuần: chỉ vẽ lại khi trạng thái, giờ, nhấn hoặc nhãn đọc đổi. Làm mới ngầm trả lưới mới
+// nhưng TanStack giữ nguyên tham chiếu `cell` chưa đổi, nên phần lớn ô bỏ qua việc vẽ lại.
+const sameCell = (a: CellProps, b: CellProps) =>
+  a.cell.status === b.cell.status &&
+  a.cell.start === b.cell.start &&
+  a.changed === b.changed &&
+  a.announce === b.announce &&
+  a.date === b.date &&
+  a.courtId === b.courtId &&
+  a.courtName === b.courtName;
+
 /** Ô của lưới mobile: giờ + biểu tượng + nhãn, cao 52px (≥ 44px). */
-export function SlotCell(props: CellProps) {
+export const SlotCell = memo(function SlotCell(props: CellProps) {
   return (
     <CellShell
       {...props}
@@ -130,10 +173,10 @@ export function SlotCell(props: CellProps) {
       <StatusLabel status={props.cell.status} />
     </CellShell>
   );
-}
+}, sameCell);
 
 /** Ô của bảng desktop: không ghi giờ (giờ ở hàng tiêu đề), 76 × 44px. */
-export function TableCell(props: CellProps) {
+export const TableCell = memo(function TableCell(props: CellProps) {
   return (
     <CellShell
       {...props}
@@ -143,4 +186,4 @@ export function TableCell(props: CellProps) {
       <StatusLabel status={props.cell.status} />
     </CellShell>
   );
-}
+}, sameCell);

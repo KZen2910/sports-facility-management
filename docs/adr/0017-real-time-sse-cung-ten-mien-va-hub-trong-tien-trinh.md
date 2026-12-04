@@ -76,3 +76,10 @@ Chọn **A + (i)**. Phương án **B** là dự phòng, chỉ dùng khi thử tr
 - **Hạn mức khách (T-5):** `chatLimiter` theo tài khoản: CUSTOMER 300 / 15 phút, STAFF / ADMIN 900 / 15 phút.
 - **Bắt kịp (T-1) và mốc:** mốc `Last-Event-ID` / `lastEventId` tìm theo phạm vi người xem (ngoài phạm vi → `resync`); sự kiện `ready` kèm `lastEventId` (id tin mới nhất trong phạm vi) để client luôn có mốc.
 - Origin check toàn API (T-2) nằm ngoài phạm vi chức năng này; ghi vào mô tả Pull Request.
+
+## Cập nhật 2026-12-04 (chấp nhận) (bước 18 realtime-slots)
+- Kênh công khai **không** nằm chung đối tượng với hub chat như câu "Bước 18 thêm kênh công khai vào cùng hub" ở trên: dùng `publicHub` riêng (`lib/realtime/public-hub.ts`), chung phần SSE cấp thấp (`lib/realtime/sse.ts`). Client công khai không có tài khoản; trần riêng 500 / tiến trình, 10 / IP. Chat giữ 1000 / 20 / 80 %, nên khách vãng lai không chiếm chỗ của nhân viên.
+- Sự kiện chỉ báo "cụm + ngày đổi" hoặc "cụm đổi cấu hình", phát sau commit bằng `publishSlots()`, ≤ 1 câu đọc mỗi lần phát, 0 khi không ai nghe. Web tải lại API lưới.
+- Luồng công khai và API lưới có bộ đếm IP riêng (60 / phút, 1500 / 15 phút), không trừ vào mức chung 300 để việc xem lưới không chặn đặt sân.
+- **Bổ sung sau review bảo mật (2026-12-04):** (1) khoá đếm của lưới, luồng và trần IP của `publicHub` gom IPv6 theo **/48** thay vì /56: một dải /48 có 256 khoá /56, mỗi khoá 1500 / 15 phút ≈ 427 request / giây, vượt thông lượng ~290 request / giây của một tiến trình. (2) Trần **toàn tiến trình** cho `GET /availability`: tối đa 100 request đang chạy, vượt thì `503 SERVER_BUSY` ngay (web đã có fallback 60 giây); bộ đếm theo IP không ngăn được nhiều IP cùng đòi lưới. (3) Khoá nội bộ đúng nhưng `x-client-ip` sai định dạng → khoá riêng `internal-badip` (60 / 15 phút), không rơi về `req.ip`. (4) Log truy cập che `x-client-ip`, `x-forwarded-for`; dòng 200 của luồng công khai ở mức debug.
+- Giữ giới hạn 1 instance, xoay 90 ± 10 giây, cờ mở đầu 250 ms. Chi tiết: `docs/features/realtime-slots/design.md`.

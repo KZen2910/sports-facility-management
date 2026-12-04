@@ -342,3 +342,27 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   --success-text: #006b24;
   --error-text: #b00000;
 }
+
+/*
+ * Ô giờ vừa đổi trạng thái sau làm mới ngầm (realtime-slots, AC-01.6): nhấn 2 giây rồi mờ dần. Chỉ
+ * outline và bóng TRONG (không width / height / padding / margin / border-width) nên không đổi bố
+ * cục (CLS = 0). Tắt hẳn khi giảm chuyển động; trạng thái vẫn có chữ ở ô.
+ */
+@keyframes slot-changed {
+  from {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 999px color-mix(in oklab, var(--color-primary) 22%, transparent);
+  }
+  to {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 999px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot-changed="true"] {
+    animation: slot-changed 2s ease-out both;
+  }
+}

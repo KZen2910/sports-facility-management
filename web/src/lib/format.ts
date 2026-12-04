@@ -211,6 +211,12 @@ export function minutesToHhmm(minutes: number): string {
   return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
 }
 
+/** "HH:mm" → phút trong ngày ("24:00" → 1440). Chuỗi đã được kiểm định dạng ở nơi gọi. */
+export function hhmmToMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /**

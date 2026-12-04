@@ -33,13 +33,23 @@ const singleHeader = (req: Request, name: string): string | undefined => {
 // Không trùng được với khoá IP (chuỗi IP không có chữ "-").
 export const INTERNAL_RENDER_KEY = "internal-render";
 
+// Khoá nội bộ ĐÚNG nhưng x-client-ip có mà sai định dạng (T-4, realtime-slots): không rơi về req.ip
+// (là IP của server Next, dùng chung cho mọi người xem) mà dồn vào một khoá riêng, hạn mức thấp.
+// Không trùng được với khoá IP (không có dấu ":" hay "." như IP; chữ "-" như INTERNAL_RENDER_KEY).
+export const INTERNAL_BADIP_KEY = "internal-badip";
+export const INTERNAL_BADIP_LIMIT = 60;
+
 // Khoá đếm rate limit cho một request. IPv6 gom theo subnet /56 (mặc định của express-rate-limit v8).
 // - khoá nội bộ đúng + x-client-ip hợp lệ → IP người dùng
 // - khoá nội bộ đúng + không có header x-client-ip → "internal-render"
-// - còn lại (khoá sai / thiếu, API chưa cấu hình khoá, x-client-ip sai) → req.ip
+// - khoá nội bộ đúng + x-client-ip sai định dạng → "internal-badip" (hạn mức thấp, T-4)
+// - còn lại (khoá sai / thiếu, API chưa cấu hình khoá) → req.ip
+// `ipv6Subnet`: độ dài tiền tố IPv6 gom chung một khoá (mặc định /56; lưới giờ trống dùng /48 để một
+// dải /48 = 256 khoá /56 không nhân hạn mức, review bảo mật TB của realtime-slots).
 export const clientKey = (
   req: Request,
   internalApiKey: string | undefined = env.INTERNAL_API_KEY,
+  ipv6Subnet = 56,
 ): string => {
   if (internalApiKey) {
     const key = singleHeader(req, INTERNAL_KEY_HEADER);
@@ -47,10 +57,11 @@ export const clientKey = (
     if (key !== undefined && sameSecret(key, internalApiKey)) {
       if (rawClientIp === undefined) return INTERNAL_RENDER_KEY;
       const clientIp = typeof rawClientIp === "string" ? rawClientIp.trim() : "";
-      if (clientIp && isIP(clientIp) !== 0) return ipKeyGenerator(clientIp);
+      if (clientIp && isIP(clientIp) !== 0) return ipKeyGenerator(clientIp, ipv6Subnet);
+      return INTERNAL_BADIP_KEY;
     }
   }
-  return ipKeyGenerator(req.ip ?? "");
+  return ipKeyGenerator(req.ip ?? "", ipv6Subnet);
 };
 
 type RateLimiterOptions = {
@@ -63,6 +74,8 @@ type RateLimiterOptions = {
   internalApiKey?: string | undefined;
   // Hạn mức cho khoá "internal-render" (request render của server Next); mặc định bằng `limit`
   internalRenderLimit?: number;
+  // Hạn mức cho khoá "internal-badip" (x-client-ip sai định dạng); mặc định bằng `limit`
+  internalBadIpLimit?: number;
   // Khoá đếm riêng (ví dụ `user:<id>` cho đặt sân – design booking 2.3). Mặc định theo IP
   // (clientKey). Khi truyền keyGenerator, mọi khoá dùng chung hạn mức `limit`.
   keyGenerator?: (req: Request) => string;
@@ -80,6 +93,7 @@ export const createRateLimiter = ({
   skipSuccessfulRequests = false,
   internalApiKey = env.INTERNAL_API_KEY,
   internalRenderLimit = limit,
+  internalBadIpLimit = limit,
   keyGenerator,
   requestWasSuccessful,
 }: RateLimiterOptions): RequestHandler =>
@@ -87,8 +101,11 @@ export const createRateLimiter = ({
     windowMs,
     limit: keyGenerator
       ? limit
-      : (req) =>
-          clientKey(req, internalApiKey) === INTERNAL_RENDER_KEY ? internalRenderLimit : limit,
+      : (req) => {
+          const key = clientKey(req, internalApiKey);
+          if (key === INTERNAL_RENDER_KEY) return internalRenderLimit;
+          return key === INTERNAL_BADIP_KEY ? internalBadIpLimit : limit;
+        },
     skipSuccessfulRequests,
     // Không truyền khoá khi không có: giữ mặc định của thư viện cho limiter cũ (TC-074)
     ...(requestWasSuccessful ? { requestWasSuccessful } : {}),
@@ -113,6 +130,7 @@ export const GLOBAL_LIMIT = {
   windowMs: 15 * 60_000,
   limit: env.NODE_ENV === "test" ? 100_000 : GLOBAL_USER_LIMIT,
   internalRenderLimit: env.NODE_ENV === "test" ? 100_000 : INTERNAL_RENDER_LIMIT,
+  internalBadIpLimit: env.NODE_ENV === "test" ? 100_000 : INTERNAL_BADIP_LIMIT,
   message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
 } as const;
 

@@ -6,8 +6,14 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { availabilityKey } from "@/features/browse/api";
 import { isBrowseDate, vnToday } from "@/features/browse/dates";
 import { ApiError } from "@/lib/api";
-import { bookingContextKey, quoteKey, useCreateBooking } from "./api";
-import { alreadyBookedBooking, errorCode, isAuthError, priceChangedDetails } from "./errors";
+import { bookingContextKey, quoteKey, quotePrefixKey, useCreateBooking } from "./api";
+import {
+  alreadyBookedBooking,
+  errorCode,
+  isAmbiguousSubmitError,
+  isAuthError,
+  priceChangedDetails,
+} from "./errors";
 import { bookingFormSchema } from "./schema";
 import type { Booking, BookingSelection, CreateBookingBody, Quote } from "./types";
 import type { ConfirmMode } from "./components/confirm-bar";
@@ -15,6 +21,8 @@ import { useSubmitGuard } from "./components/confirm-bar";
 
 // Gửi đơn đặt sân và phản ứng với từng mã lỗi (design booking 4.5, bảng mã lỗi 2.3). Tách khỏi
 // BookingForm (review Nên sửa 4): mỗi mã lỗi một hành động trong bảng ERROR_ACTIONS.
+
+const noop = () => undefined;
 
 export type BookingResult = { booking: Booking; already: boolean };
 
@@ -73,7 +81,7 @@ export const ERROR_ACTIONS: Readonly<Record<string, ErrorAction>> = {
   },
   // Tải lại báo giá: thẻ Chi phí hiện câu NO_PRICE_RULE từ báo giá mới
   NO_PRICE_RULE: ({ queryClient }) =>
-    void queryClient.invalidateQueries({ queryKey: ["booking", "quote"] }),
+    void queryClient.invalidateQueries({ queryKey: quotePrefixKey }),
   BOOKING_LIMIT_REACHED: ({ setLimitReached }) => setLimitReached(true),
 };
 
@@ -86,6 +94,11 @@ type Args = {
   setSel: Dispatch<SetStateAction<BookingSelection>>;
   /** Dữ liệu gửi đi khi báo giá đã khớp lựa chọn; null → chưa gửi được. */
   quotedRequest: CreateBookingBody | null;
+  /**
+   * Giữ nguyên lựa chọn khi lưới đổi (realtime-slots 4.3): true từ lúc gửi; còn true khi thành công,
+   * ALREADY_BOOKED và lỗi mơ hồ (chờ "Thử lại"); false với mọi lỗi khác.
+   */
+  setHold?: (hold: boolean) => void;
 };
 
 export function useBookingSubmit({
@@ -96,6 +109,7 @@ export function useBookingSubmit({
   contextCourtId,
   setSel,
   quotedRequest,
+  setHold = noop,
 }: Args) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -108,13 +122,17 @@ export function useBookingSubmit({
   const [result, setResult] = useState<BookingResult | null>(null);
   const [conflict, setConflict] = useState<ConflictAttempt | null>(null);
 
-  const code = errorCode(submitError);
-  const mode: ConfirmMode =
-    code === "SERVER_BUSY" ? "retry" : oldTotal !== null ? "price-changed" : "default";
-  // SERVER_BUSY: gửi lại đúng dữ liệu cũ
+  const mode: ConfirmMode = isAmbiguousSubmitError(submitError)
+    ? "retry"
+    : oldTotal !== null
+      ? "price-changed"
+      : "default";
+  // Lỗi mơ hồ (máy chủ bận, mạng, phản hồi hỏng): gửi lại đúng dữ liệu cũ
   const request = mode === "retry" && lastBody ? lastBody : quotedRequest;
 
   const handleError = (error: unknown, body: CreateBookingBody) => {
+    // Chỉ lỗi mơ hồ giữ lựa chọn (chờ "Thử lại"); ALREADY_BOOKED sang màn kết quả nên cũng giữ
+    if (!isAmbiguousSubmitError(error) && alreadyBookedBooking(error) === null) setHold(false);
     if (isAuthError(error)) {
       const { pathname, search } = window.location;
       router.push(`/login?next=${encodeURIComponent(`${pathname}${search}`)}`);
@@ -160,6 +178,8 @@ export function useBookingSubmit({
     setSubmitError(null);
     setConflict(null);
     setLastBody(body);
+    // Cùng hàm xử lý gửi, TRƯỚC mutate: cập nhật lưới tới ngay sau đó không đổi lựa chọn (AC-02.4)
+    setHold(true);
     mutation.mutate(body, {
       onSuccess: (booking) => {
         setOldTotal(null);
@@ -192,6 +212,7 @@ export function useBookingSubmit({
       setResult(null);
       setLastBody(null);
       setConflict(null);
+      setHold(false);
     },
   };
 }

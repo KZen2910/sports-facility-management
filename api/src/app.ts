@@ -22,6 +22,7 @@ import {
   publicVenueRouter,
   sitemapRouter,
 } from "./modules/browse/browse.routes";
+import { withSlotsIpLimit } from "./modules/browse/slots.rateLimit";
 import { adminCourtRouter } from "./modules/courts/court.routes";
 import { adminPricingRouter } from "./modules/pricing/pricing.routes";
 import { adminSportRouter } from "./modules/sports/sport.routes";
@@ -57,7 +58,10 @@ app.use(cookieParser());
 // /api/staff có phiên hợp lệ: trần IP riêng 1500 / 15 phút thay mức chung, cộng 300 / 15 phút /
 // tài khoản trong router (staff.rateLimit.ts, T1): nhân viên chung Wi-Fi tự làm mới lịch mỗi 60
 // giây không làm cạn lượt của nhau, mà nhiều tài khoản từ một IP vẫn bị chặn tổng.
-app.use("/api", withSessionIpLimit(globalLimiter));
+// Lưới giờ trống và luồng SSE của nó (GET /api/venues/:slug/availability[/stream]) có bộ đếm riêng,
+// KHÔNG tính vào mức chung (slots.rateLimit.ts, design realtime-slots 2.3): xem lưới không làm cạn lượt
+// của POST /api/bookings cùng IP. Đường dẫn khác giữ nguyên các nhánh bên trong.
+app.use("/api", withSlotsIpLimit(withSessionIpLimit(globalLimiter)));
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });

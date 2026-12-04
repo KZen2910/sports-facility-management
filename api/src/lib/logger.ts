@@ -32,11 +32,16 @@ export const REDACT_PATHS: readonly string[] = [
   "req.headers.cookie",
   "req.headers.authorization",
   'req.headers["x-internal-key"]',
+  // IP người dùng do server Next chuyển tiếp / proxy thêm (T-2, realtime-slots): không ghi vào log
+  'req.headers["x-client-ip"]',
+  'req.headers["x-forwarded-for"]',
   'res.headers["set-cookie"]',
   // Object header truyền thẳng vào log
   "headers.cookie",
   "headers.authorization",
   'headers["x-internal-key"]',
+  'headers["x-client-ip"]',
+  'headers["x-forwarded-for"]',
   'headers["set-cookie"]',
   ...SENSITIVE_KEYS,
   ...SENSITIVE_KEYS.map((key) => `*.${key}`),
