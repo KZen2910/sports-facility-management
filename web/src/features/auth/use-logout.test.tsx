@@ -54,4 +54,19 @@ describe("useLogout xoá lịch sử chat", () => {
     act(() => result.current.mutate());
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
   });
+
+  it("guided-tours: xoá cờ gợi ý trong phiên (đăng nhập lại được gợi ý lại, tối đa 2 lần) nhưng giữ tiến độ bài", async () => {
+    sessionStorage.setItem("sfc-tour-hinted", "u:1");
+    localStorage.setItem("sfc-tours:v1", JSON.stringify({ v: 1, owners: {} }));
+    let hintAtAssign: string | null = "chưa gọi";
+    assign.mockImplementation(() => {
+      hintAtAssign = sessionStorage.getItem("sfc-tour-hinted");
+    });
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    act(() => result.current.mutate());
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+    expect(hintAtAssign).toBeNull();
+    // Đăng xuất không xoá tiến độ (BR-05)
+    expect(localStorage.getItem("sfc-tours:v1")).not.toBeNull();
+  });
 });
