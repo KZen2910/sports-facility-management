@@ -549,11 +549,7 @@ export const TOURS = [
   },
 ] as const satisfies readonly Tour[];
 
-export const PRIMARY_TOUR: Record<Role, TourId> = {
-  CUSTOMER: "book-once",
-  STAFF: "staff-checkin",
-  ADMIN: "admin-pricing",
-};
+export { PRIMARY_TOUR } from "./primary-tours";
 
 export const getTour = (id: string): Tour | undefined =>
   (TOURS as readonly Tour[]).find((tour) => tour.id === id);

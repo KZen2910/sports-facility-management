@@ -5,8 +5,8 @@ import { fabBottomOffset } from "@/features/chat-widget/visibility";
 import { ACTIVE_SKIN } from "@/features/chat-widget/mascot/active-skin";
 import type { MascotLive } from "@/features/chat-widget/mascot/types";
 import { usePathname } from "next/navigation";
-import { PRIMARY_TOUR } from "../config";
-import { countHint, setNoHint } from "../progress";
+import { countHint, setNoHint } from "../hint-store";
+import { PRIMARY_TOUR } from "../primary-tours";
 import { startTour } from "../tour-store";
 import type { HintProps } from "./tour-root";
 
@@ -28,9 +28,14 @@ export default function TourHint({ owner, role, onClose, announce }: HintProps) 
     typeof window !== "undefined" &&
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
-  // Đếm một lần gợi ý và báo cho trình đọc màn hình (một lần)
+  // Đếm một lần gợi ý và báo cho trình đọc màn hình (một lần). Ref chặn đếm đôi khi StrictMode chạy
+  // effect hai lần (dev).
+  const counted = useRef(false);
   useEffect(() => {
-    countHint(owner);
+    if (!counted.current) {
+      counted.current = true;
+      countHint(owner);
+    }
     announce(HINT_ANNOUNCE);
     return () => announce("");
   }, [owner, announce]);

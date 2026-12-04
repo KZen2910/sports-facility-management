@@ -1,8 +1,10 @@
 // Đo kích thước (gzip -9) các chunk của widget chat theo ADR-0016 / ADR-0017 (docs/lighthouse.md).
 // Cách dùng: `next build`, `next start -p <cổng>` rồi `node scripts/chunk-sizes.mjs http://localhost:<cổng>`.
 // - JS ban đầu của một trang: các <script src> trong HTML trả về (khách chưa đăng nhập).
-// - Tầng 1 / 1b / watcher / luồng SSE: tìm trong .next/static/chunks theo chuỗi chữ đặc trưng (chuỗi
-//   literal không bị minify đổi tên) và tính cả các chunk dùng chung mà chunk đó kéo theo.
+// - Tầng 1 / 1b / watcher / luồng SSE / hướng dẫn: tìm trong .next/static/chunks theo chuỗi chữ đặc trưng
+//   (chuỗi literal không bị minify đổi tên). Chỉ tính các chunk CHỨA chuỗi đó, KHÔNG cộng chunk dùng chung
+//   mà nó import; ngược lại Turbopack nhân bản module nhỏ (config, SVG linh vật…) vào từng chunk động nên
+//   mỗi con số đã "tính cả phần lặp" và tổng các chunk lười lớn hơn số byte thật chỉ tải một lần.
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";

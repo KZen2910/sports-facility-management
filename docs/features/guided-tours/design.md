@@ -129,9 +129,11 @@ web/src/features/guided-tours/
 | Phần | Nội dung | Khi nào tải | Ngân sách gzip (phần riêng) |
 | --- | --- | --- | --- |
 | Tầng 0 | `tour-store`, `tour-root`, `hint-policy` | JS ban đầu mọi trang | **≤ 1,5 KB** |
-| Danh sách | `tour-list` + `config` + `progress` | `import()` khi bấm nút "Hướng dẫn sử dụng" / mục menu bot | ≤ 6 KB |
-| Bộ chạy | `tour-runner`, `tour-layer`, `machine`, `dom/*`, `placement`, `@floating-ui/dom` (~6 KB) | `import()` khi `run ≠ null` | ≤ 22 KB (≤ 16 KB không tính floating-ui) |
-| Gợi ý | `tour-hint` | Đã đăng nhập, đủ điều kiện gợi ý, sau 1,5 giây | ≤ 3 KB |
+| Danh sách | `tour-list` + `config` + `progress` | `import()` khi bấm nút "Hướng dẫn sử dụng" / mục menu bot | ≤ 6 KB (đo **4,9 KB**) |
+| Bộ chạy | `tour-runner`, `tour-layer`, `machine`, `dom/*`, `placement`, `@floating-ui/dom` (~6 KB) | `import()` khi `run ≠ null` | ≤ 22 KB (≤ 16 KB không tính floating-ui); đo **26,2 KB**, vượt vì tính cả phần lặp |
+| Gợi ý | `tour-hint` + `hint-store` + `primary-tours` (không kéo `config` / `progress`) | Đã đăng nhập, đủ điều kiện gợi ý, sau 1,5 giây | ≤ 3 KB; đo **4,9 KB**, vượt vì tính cả phần lặp (SVG Rái Cá 2.5D) |
+
+**Số đo (2026-12-06, gzip, "tính cả phần lặp"):** Turbopack nhân bản module nhỏ vào từng chunk động nên `config` nằm cả ở chunk danh sách và chunk bộ chạy, SVG Rái Cá 2.5D nằm cả ở chunk khung chat, bộ chạy và gợi ý; mỗi số trên gồm phần lặp, còn byte tải thật chỉ một lần cho mỗi chunk. Các chunk này chỉ tải khi người dùng bấm mở bài / danh sách hoặc khi đủ điều kiện gợi ý. Tầng 0 (JS ban đầu, so với build `main` đo cùng cách): `/` +1.164 B, `/venues/nha-thi-dau-binh-minh` +1.308 B, đều ≤ 1,5 KB.
 
 - `OtterFlat` (2.5D) nằm ở chunk tầng 1 của chat; bộ chạy / gợi ý import `ACTIVE_SKIN.Flat` nên Next tách thành chunk dùng chung, không nhân đôi. Không bao giờ tải 3D trong bài (Q3).
 - Trang công khai khi chưa đăng nhập: chỉ thêm tầng 0 và thuộc tính `data-tour` trong HTML. Lighthouse không bấm nút nên không chạm chunk lười. `config.ts` không được import từ tầng 0 (test quét).
@@ -245,6 +247,7 @@ stateDiagram-v2
 **Bong bóng** dùng `@floating-ui/dom` 1.8.0: `computePosition(target, bubble, { strategy: "fixed", placement, middleware: [offset(12), flip(), shift({ padding }), size({ apply: maxHeight 40vh mobile }), arrow({ element }), hide()] })`, cập nhật bằng `autoUpdate(target, bubble, update)` (cuộn mọi tổ tiên, ResizeObserver, layout shift) + listener `visualViewport` `resize`/`scroll` (bàn phím ảo). Một callback `update` ghi luôn vị trí vùng sáng và Rái Cá bằng `style.transform` – không render React mỗi khung hình. `padding` đáy = BottomNav (`isBottomNavVisible`) + `--sfc-bottom-bar` (thanh xác nhận) trừ khi đích nằm trong thanh đó.
 
 - **Vì sao floating-ui, không tự viết:** đã có trong cây phụ thuộc (`radix-ui` → `@radix-ui/react-popper` → `@floating-ui/react-dom` 2.1.9 → `@floating-ui/dom` **1.8.0**), ghim đúng bản này nên không nhân đôi mã khi trang quản trị đã tải Select / DropdownMenu. Phần khó tự viết đúng: theo dõi mọi tổ tiên cuộn (cột Kanban cuộn ngang, tab ngày cuộn ngang), containing block bị `transform` (bong bóng trong Sheet), lật / đẩy khi sát mép. Chi phí ~6 KB gzip, chỉ trong chunk bộ chạy. Không dùng `@floating-ui/react` (thêm ~10 KB hook không cần).
+- **Đích quá lớn** (cao hơn khoảng 1/3 màn hình, ví dụ lưới giờ trên điện thoại): không có chỗ cho bong bóng ở hai phía đích mà không tràn màn hình, nên bong bóng neo mép phía có nhiều chỗ hơn và **đè lên đích** (không mũi tên); đây là ngoại lệ có chủ ý của AC-06.4 "bong bóng và đích không chồng nhau". E2E chỉ kiểm không chồng nhau khi đích ≤ 1/3 chiều cao màn hình.
 - **Đích ra khỏi màn hình** (`hide().referenceHidden`, AC-05.5): bong bóng **neo mép** (trên hoặc dưới theo hướng đích) với mũi tên ↑/↓ và chữ "Phần cần xem ở phía trên/dưới"; vùng sáng ẩn.
 - **Né vùng quan trọng** (BR-11, AC-05.4): mỗi lần `update` lấy hình chữ nhật của `[data-tour-avoid]` (khung camera quét, thanh xác nhận), `[role="alert"]` hiển thị và `[data-sonner-toast]`; bong bóng đè lên → đổi `placement` sang phía kia, vẫn đè → neo mép đối diện.
 

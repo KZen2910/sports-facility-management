@@ -20,3 +20,4 @@ Chọn phương án 3. Tầng 0 (JS ban đầu) chỉ có một kho trạng thá
 - Thêm phụ thuộc trực tiếp `@floating-ui/dom` (ghim `1.8.0`, trùng bản `radix-ui` đang kéo theo nên không nhân đôi). Nâng `radix-ui` phải kiểm lại bản này.
 - Linh vật trong bài dùng bản 2.5D (`ACTIVE_SKIN.Flat`, ADR-0016) điều khiển trạng thái trực tiếp; đổi linh vật vẫn chỉ sửa `active-skin.ts`.
 - Mọi thay đổi bộ chạy phải đo lại chunk (`npm run size`) và Lighthouse `/`, `/venues/[slug]` như ADR-0016.
+- Cập nhật 2026-12-06 (sau review): chunk gợi ý không kéo `config.ts` (`PRIMARY_TOUR` tách ra `primary-tours.ts`, `countHint` / `setNoHint` ghi trên JSON thô ở `hint-store.ts`), giảm 10,3 → 4,9 KB. Số đo chunk lười là "tính cả phần lặp" (Turbopack nhân bản `config` và SVG Rái Cá vào từng chunk): danh sách 4,9 KB, bộ chạy 26,2 KB, gợi ý 4,9 KB; tầng 0 +1,16 KB (`/`) và +1,31 KB (`/venues/[slug]`).

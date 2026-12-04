@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readOwner } from "../progress";
@@ -104,5 +105,14 @@ describe("TourHint (AC-02.1..02.4)", () => {
     const { announce } = show();
     cleanup();
     expect(announce).toHaveBeenLastCalledWith("");
+  });
+
+  it("StrictMode chạy effect hai lần vẫn chỉ đếm 1 lần gợi ý", () => {
+    render(
+      <StrictMode>
+        <TourHint owner={OWNER} role="CUSTOMER" onClose={vi.fn()} announce={vi.fn()} />
+      </StrictMode>,
+    );
+    expect(readOwner(OWNER).hints).toBe(1);
   });
 });
