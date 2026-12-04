@@ -105,7 +105,31 @@ const seedCheckInBooking = async (prisma: Db): Promise<void> => {
     console.log(`[e2e] Đã tạo đơn check-in trên "${court.name}"`);
     return;
   }
-  throw new Error("Không còn sân trống ở Sao Mai để tạo đơn check-in cho E2E");
+  // Buổi tối (17:00–21:00 giờ VN) seed rải đơn mẫu trang tổng quan dày đặc nên mọi sân Sao Mai có thể
+  // đều bận → trước đây E2E chạy vào giờ này luôn lỗi. Database chắc chắn là *_e2e (kiểm ở đầu
+  // script), nên giải phóng sân đầu tiên bằng cách huỷ các đơn đè lên khung check-in rồi tạo đơn.
+  const court = courts[0];
+  if (!court) throw new Error("Sao Mai không có sân đang hoạt động để tạo đơn check-in cho E2E");
+  const freed = await prisma.booking.updateMany({
+    where: {
+      courtId: court.id,
+      status: { not: BookingStatus.CANCELLED },
+      startAt: { lt: endAt },
+      endAt: { gt: startAt },
+    },
+    data: { status: BookingStatus.CANCELLED, cancelledAt: new Date() },
+  });
+  await prisma.booking.create({
+    data: {
+      userId: customer.id,
+      courtId: court.id,
+      startAt,
+      endAt,
+      totalPrice: 100000,
+      status: BookingStatus.CONFIRMED,
+    },
+  });
+  console.log(`[e2e] Đã huỷ ${freed.count} đơn đè giờ và tạo đơn check-in trên "${court.name}"`);
 };
 
 main().catch((error: unknown) => {
