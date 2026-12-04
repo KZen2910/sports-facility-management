@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Roadmap ghi không cần Figma; Figma Starter hết lượt |
 | 4 | QA – viết test case | Xong | 203 TC; 4 câu hỏi trả lời 2026-12-05 (theo QA) |
 | 5 | Backend | BỎ QUA | Không có API / DB mới (Q1: localStorage) |
-| 6 | Frontend | Đang làm | |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong | FE-1..13, 8 commit; web 248 file / 3457 test; tầng 0 +1,14 KB (/), +1,28 KB (Bình Minh); E2E viết, chưa chạy (để QA trên DB _e2e / CI) |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
