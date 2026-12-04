@@ -1,3 +1,6 @@
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Express } from "express";
 import { Role } from "../src/generated/prisma/enums";
 import { prisma } from "../src/lib/prisma";
 import { publicHub } from "../src/lib/realtime/public-hub";
@@ -92,11 +95,22 @@ export const noFrames = async (s: StreamHandle, settle = 400): Promise<void> => 
 };
 
 export const vexpect = async (pred: () => boolean, ms = 3000): Promise<void> => {
-  const start = Date.now();
+  // performance.now: Date bị giả (đóng băng) trong test
+  const start = performance.now();
   while (!pred()) {
-    if (Date.now() - start > ms) throw new Error("hết giờ chờ điều kiện");
+    if (performance.now() - start > ms) throw new Error("hết giờ chờ điều kiện");
     await sleep(10);
   }
 };
 
 export const hubIdle = (): Promise<void> => vexpect(() => publicHub.size() === 0);
+
+// Dựng máy chủ thật từ một app Express riêng (test limiter nhỏ): trả server và url
+export const startExpress = async (
+  expressApp: Express,
+): Promise<{ server: Server; url: string }> => {
+  const server = expressApp.listen(0);
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const { port } = server.address() as AddressInfo;
+  return { server, url: `http://127.0.0.1:${port}` };
+};
