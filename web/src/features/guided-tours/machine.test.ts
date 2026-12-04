@@ -140,7 +140,9 @@ describe("tìm đích → hiện bước", () => {
     const initial = start(TOUR, null, "/venues");
     const result = reduce(initial.state, { type: "TARGET_FOUND" }, TOUR);
     expect(result.state.phase).toBe("showing");
-    expect(result.effects).toEqual([{ type: "save", status: "doing", stepId: "venue" }]);
+    expect(result.effects).toEqual([
+      expect.objectContaining({ type: "save", status: "doing", stepId: "venue", k: 1, n: 6 }),
+    ]);
   });
 
   it("TARGET_MISSING: bước bắt buộc có missingText → missingShown", () => {
@@ -267,7 +269,7 @@ describe("đổi trang (BR-09, AC-05.3, AC-04.7)", () => {
     const result = reduce(s, { type: "PATH_CHANGED", pathname: "/account/bookings" }, TOUR);
     expect(result.state.phase).toBe("paused");
     expect(result.effects).toEqual([
-      { type: "save", status: "doing", stepId: "time" },
+      expect.objectContaining({ type: "save", status: "doing", stepId: "time" }),
       { type: "finish", reason: "paused", celebrate: false },
     ]);
   });
@@ -300,7 +302,7 @@ describe("thoát, hộp thoại lạ, mất đích, mốc hoàn tất", () => {
     const result = reduce(s, { type: "EXIT" }, TOUR);
     expect(result.state.phase).toBe("exited");
     expect(result.effects).toEqual([
-      { type: "save", status: "doing", stepId: "confirm" },
+      expect.objectContaining({ type: "save", status: "doing", stepId: "confirm" }),
       { type: "finish", reason: "exit", celebrate: false },
     ]);
   });
@@ -334,11 +336,24 @@ describe("thoát, hộp thoại lạ, mất đích, mốc hoàn tất", () => {
     ]);
   });
 
-  it("HREF_UNSAFE: coi như phần tử không thấy (câu thay thế), không đổi trang", () => {
+  it("HREF_UNSAFE: coi như phần tử không thấy (câu thay thế), không đổi trang, 'Tiếp' bị khoá ở bước đó", () => {
     const s = found(start(TOUR, "slot", "/venues/abc").state);
+    expect(canGoNext(s, TOUR)).toBe(true);
     const result = reduce(s, { type: "HREF_UNSAFE" }, TOUR);
     expect(result.state.phase).toBe("missingShown");
     expect(result.effects).toEqual([]);
+    expect(canGoNext(result.state, TOUR)).toBe(false);
+    // bấm Tiếp lần nữa cũng không đi đâu (không navigate)
+    expect(reduce(result.state, { type: "NEXT" }, TOUR).effects).toEqual([]);
+  });
+
+  it("save 'doing' mang k/n của bong bóng (bước đã bỏ đã trừ khỏi n)", () => {
+    let s = start(TOUR, "time", "/booking/new").state;
+    const first = reduce(s, { type: "TARGET_FOUND" }, TOUR);
+    expect(first.effects).toEqual([{ type: "save", status: "doing", stepId: "time", k: 1, n: 3 }]);
+    s = first.state;
+    const exit = reduce(s, { type: "EXIT" }, TOUR);
+    expect(exit.effects[0]).toEqual({ type: "save", status: "doing", stepId: "time", k: 1, n: 3 });
   });
 });
 

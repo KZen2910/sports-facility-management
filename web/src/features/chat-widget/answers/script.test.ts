@@ -15,7 +15,7 @@ import {
 } from "@/features/booking/constants";
 import { ALLOWED_HREFS } from "../links";
 import { CANCEL_MIN_HOURS } from "../config";
-import { INTENTS } from "./script";
+import { INTENTS, withCustomerTour } from "./script";
 import { describeBot, intentById, menuFor } from "./scripted-source";
 import { getTour } from "@/features/guided-tours/config";
 import type { Audience, ChatLinks, Intent, IntentId } from "./types";
@@ -247,5 +247,28 @@ describe("hướng dẫn từng bước trong bot (guided-tours)", () => {
       expect(variant?.answer, id).toBe(intent.answer);
       expect(variant?.links, id).toEqual(intent.links);
     }
+  });
+
+  it("withCustomerTour giữ variant Khách có sẵn (chữ, liên kết), chỉ thêm bài", () => {
+    const base: Intent = {
+      id: "how-to-book",
+      label: "x",
+      audiences: ["CUSTOMER"],
+      keywords: [],
+      mood: "happy",
+      answer: "gốc",
+      variants: {
+        CUSTOMER: { answer: "riêng của khách", links: [{ label: "L", href: "/venues" }] },
+      },
+    };
+    const wrapped = withCustomerTour(base, "book-once");
+    expect(wrapped.variants?.CUSTOMER).toEqual({
+      answer: "riêng của khách",
+      links: [{ label: "L", href: "/venues" }],
+      tour: "book-once",
+    });
+    // không có variant Khách: lấy câu gốc
+    const plain = withCustomerTour({ ...base, variants: undefined, links: undefined }, "book-once");
+    expect(plain.variants?.CUSTOMER).toMatchObject({ answer: "gốc", tour: "book-once" });
   });
 });

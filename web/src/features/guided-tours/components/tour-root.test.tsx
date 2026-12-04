@@ -59,15 +59,15 @@ describe("gợi ý lần đầu", () => {
     expect(sessionStorage.getItem(HINT_SESSION_KEY)).toBe("u:8");
   });
 
-  it("AC-02.6: chưa đăng nhập → không bao giờ tải gì, không có vùng live", async () => {
+  it("AC-02.6: chưa đăng nhập → không bao giờ tải gì, vùng live rỗng", async () => {
     hoisted.me.value = { isPending: false, data: null };
     const { container } = render(<TourRoot />);
     await wait(5000);
     expect(screen.queryByTestId("hint")).toBeNull();
-    expect(container.querySelector("[aria-live]")).toBeNull();
+    expect(container.querySelector("[aria-live]")?.textContent).toBe("");
   });
 
-  it("có vùng aria-live polite sẵn cho người đã đăng nhập", () => {
+  it("vùng aria-live polite có sẵn từ đầu (kể cả khi chưa đăng nhập)", () => {
     const { container } = render(<TourRoot />);
     expect(container.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
   });

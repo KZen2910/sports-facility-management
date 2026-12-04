@@ -53,12 +53,16 @@ const STAFF_INBOX_CONTENT = {
  * Khách đã đăng nhập (CUSTOMER) có thêm nút "Xem hướng dẫn từng bước" trỏ bài `tour`; vai trò khác
  * giữ nội dung gốc (không có nút, vì bài không thuộc vai trò đó, guided-tours BR-03).
  */
-function withCustomerTour(intent: Intent, tour: TourId): Intent {
+export function withCustomerTour(intent: Intent, tour: TourId): Intent {
   return {
     ...intent,
     variants: {
       ...intent.variants,
-      CUSTOMER: intent.variants?.CUSTOMER ?? { answer: intent.answer, links: intent.links, tour },
+      // Giữ variant Khách có sẵn (nếu có), chỉ thêm bài
+      CUSTOMER: {
+        ...(intent.variants?.CUSTOMER ?? { answer: intent.answer, links: intent.links }),
+        tour,
+      },
     },
   };
 }

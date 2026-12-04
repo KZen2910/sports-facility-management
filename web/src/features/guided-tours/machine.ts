@@ -1,5 +1,5 @@
 import type { Tour, TourStep } from "./config";
-import { matchRoute } from "./routes";
+import { matchRoute, type TourHref } from "./routes";
 import type { TourTarget } from "./targets";
 
 // Máy trạng thái THUẦN của bộ chạy (design 4.5): reduce(state, event, tour) → { state, effects }.
@@ -27,15 +27,17 @@ export type MachineState = {
   pathname: string;
   /** Phase trước khi bị ẩn bởi hộp thoại lạ. */
   hiddenFrom: "showing" | "missingShown" | "resolving" | null;
+  /** Bước đã thử "Tiếp" nhưng href lấy từ phần tử không an toàn: "Tiếp" bị khoá ở bước đó. */
+  unsafeAt: number | null;
   /** Lời chúc cuối bài ("Bạn làm được rồi!") khi tự hoàn tất bằng mốc doneWhen. */
   celebrated: boolean;
 };
 
 export type Effect =
-  | { type: "navigate"; href: string }
+  | { type: "navigate"; href: TourHref }
   | { type: "navigate-from"; target: TourTarget }
   | { type: "history-back" }
-  | { type: "save"; status: "doing" | "done"; stepId: string | null }
+  | { type: "save"; status: "doing" | "done"; stepId: string | null; k?: number; n?: number }
   | { type: "finish"; reason: "done" | "exit" | "paused"; celebrate: boolean };
 
 export type MachineEvent =
@@ -69,6 +71,7 @@ export const stepOf = (state: MachineState, tour: Tour): TourStep => tour.steps[
 /** Bước kế có đi được từ trang này không (bước chờ bấm ở /venues không có `next` thì phải chờ người dùng bấm). */
 export function canGoNext(state: MachineState, tour: Tour): boolean {
   if (state.phase !== "showing" && state.phase !== "missingShown") return false;
+  if (state.unsafeAt === state.index) return false;
   const step = tour.steps[state.index];
   const nextStep = tour.steps[state.index + 1];
   if (!nextStep) return true;
@@ -80,10 +83,12 @@ const withSkipped = (state: MachineState, indexes: readonly number[]): readonly 
   ...new Set([...state.skipped, ...indexes]),
 ];
 
+// Lưu kèm "bước k/n" đúng như bong bóng (đã trừ bước bỏ), để danh sách hiện cùng số (BR-06)
 const savingDoing = (state: MachineState, tour: Tour): Effect => ({
   type: "save",
   status: "doing",
   stepId: tour.steps[state.index]?.id ?? null,
+  ...progressOf(state, tour),
 });
 
 /** Bắt đầu / xem tiếp (design 4.5 "Bắt đầu / xem tiếp", QT-1, QT-5). */
@@ -117,6 +122,7 @@ export function start(tour: Tour, resumeStepId: string | null, pathname: string)
       pathname,
       hiddenFrom: null,
       celebrated: false,
+      unsafeAt: null,
     },
     effects,
   };
@@ -228,7 +234,7 @@ export function reduce(state: MachineState, event: MachineEvent, tour: Tour): Re
     case "HREF_UNSAFE": {
       // "Tiếp" cần href lấy từ phần tử nhưng không an toàn: coi như phần tử không thấy
       if (state.phase !== "showing") return stay(state);
-      return { state: { ...state, phase: "missingShown" }, effects: [] };
+      return { state: { ...state, phase: "missingShown", unsafeAt: state.index }, effects: [] };
     }
 
     case "TARGET_LOST": {
@@ -258,6 +264,7 @@ export function reduce(state: MachineState, event: MachineEvent, tour: Tour): Re
       if (state.phase !== "showing" && state.phase !== "missingShown") return stay(state);
       const isLast = state.index === tour.steps.length - 1;
       if (isLast) return event.type === "NEXT" ? finishDone(state, false) : stay(state);
+      if (event.type === "NEXT" && !canGoNext(state, tour)) return stay(state);
       if (event.type === "NEXT" && step.next) {
         const nav: Effect =
           "href" in step.next
@@ -265,7 +272,6 @@ export function reduce(state: MachineState, event: MachineEvent, tour: Tour): Re
             : { type: "navigate-from", target: step.next.hrefFrom };
         return advance(state, tour, { nav });
       }
-      if (event.type === "NEXT" && !canGoNext(state, tour)) return stay(state);
       return advance(state, tour);
     }
 

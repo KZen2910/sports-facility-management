@@ -1,6 +1,5 @@
 import { getTour, type Tour } from "./config";
 import {
-  MAX_HINTS,
   TOURS_STORAGE_KEY,
   TOURS_STORAGE_VERSION,
   canRemember,
@@ -13,7 +12,14 @@ import {
 
 export const MAX_OWNERS = 5;
 
-export type StoredTour = { s: "doing" | "done"; step?: string; ver: number };
+/** `k` / `n`: "bước k/n" đúng như bong bóng lúc lưu (đã trừ bước bỏ), để danh sách hiện cùng số. */
+export type StoredTour = {
+  s: "doing" | "done";
+  step?: string;
+  ver: number;
+  k?: number;
+  n?: number;
+};
 export type OwnerData = {
   t: Record<string, StoredTour>;
   hints: number;
@@ -51,7 +57,16 @@ function parseOwner(value: unknown): OwnerData | null {
       // Bước không còn trong bài → bỏ phần đó
       if (typeof step !== "string" || !tour.steps.some((candidate) => candidate.id === step))
         continue;
-      t[tourId] = { s, step, ver: raw.ver };
+      const k = raw.k;
+      const n = raw.n;
+      const valid =
+        Number.isInteger(k) &&
+        Number.isInteger(n) &&
+        (k as number) >= 1 &&
+        (k as number) <= (n as number);
+      t[tourId] = valid
+        ? { s, step, ver: raw.ver, k: k as number, n: n as number }
+        : { s, step, ver: raw.ver };
     } else {
       t[tourId] = { s, ver: raw.ver };
     }
@@ -95,7 +110,13 @@ export function statusOf(data: OwnerData, tour: Tour): TourStatus {
   if (entry.ver !== tour.version || !entry.step) return { kind: "new" };
   const index = tour.steps.findIndex((step) => step.id === entry.step);
   if (index < 0) return { kind: "new" };
-  return { kind: "doing", stepId: entry.step, stepNumber: index + 1, total: tour.steps.length };
+  const counted = entry.k !== undefined && entry.n !== undefined && entry.n <= tour.steps.length;
+  return {
+    kind: "doing",
+    stepId: entry.step,
+    stepNumber: counted ? (entry.k as number) : index + 1,
+    total: counted ? (entry.n as number) : tour.steps.length,
+  };
 }
 
 /** Ghi kho, giữ tối đa MAX_OWNERS chủ (bỏ chủ có `at` cũ nhất). Trả false khi không ghi được. */
@@ -134,12 +155,13 @@ export const saveDoing = (
   owner: string,
   tour: Tour,
   stepId: string,
+  position?: { k: number; n: number },
   storage?: Storage | null,
 ): boolean =>
   update(
     owner,
     (data) => {
-      data.t[tour.id] = { s: "doing", step: stepId, ver: tour.version };
+      data.t[tour.id] = { s: "doing", step: stepId, ver: tour.version, ...position };
     },
     storage,
   );
@@ -149,26 +171,6 @@ export const saveDone = (owner: string, tour: Tour, storage?: Storage | null): b
     owner,
     (data) => {
       data.t[tour.id] = { s: "done", ver: tour.version };
-    },
-    storage,
-  );
-
-/** Đếm một lần gợi ý đã hiện (tối đa MAX_HINTS). */
-export const countHint = (owner: string, storage?: Storage | null): boolean =>
-  update(
-    owner,
-    (data) => {
-      data.hints = Math.min(MAX_HINTS, data.hints + 1);
-    },
-    storage,
-  );
-
-/** "Không hiện lại": không bao giờ tự gợi ý nữa. */
-export const setNoHint = (owner: string, storage?: Storage | null): boolean =>
-  update(
-    owner,
-    (data) => {
-      data.noHint = true;
     },
     storage,
   );

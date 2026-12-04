@@ -87,7 +87,17 @@ describe("TourBubble (AC-06.1, AC-06.2, BR-14)", () => {
     expect([onBack, onNext, onExit].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
     cleanup();
     show({ canNext: false });
-    expect((screen.getByRole("button", { name: "Tiếp" }) as HTMLButtonElement).disabled).toBe(true);
+    // aria-disabled (không phải disabled): vẫn focus được, có lý do qua aria-describedby, bấm không làm gì
+    const next = screen.getByRole("button", { name: "Tiếp" });
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+    expect((next as HTMLButtonElement).disabled).toBe(false);
+    const reason = document.getElementById(next.getAttribute("aria-describedby") ?? "");
+    expect(reason?.textContent).toContain("Hãy tự bấm");
+    const calls = vi.fn();
+    cleanup();
+    show({ canNext: false, onNext: calls });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp" }));
+    expect(calls).not.toHaveBeenCalled();
   });
 
   it("đang tìm phần tử: chỉ có Thoát, không đếm bước", () => {

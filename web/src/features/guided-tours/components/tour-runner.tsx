@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { isBottomNavVisible } from "@/components/layout/bottom-nav-items";
@@ -23,7 +23,7 @@ import {
   type MachineState,
 } from "../machine";
 import { saveDoing, saveDone, tourOwner } from "../progress";
-import { isSafeBookingHref, type TourHref } from "../routes";
+import { isSafeBookingHref } from "../routes";
 import { endTour, startTour, type TourRun } from "../tour-store";
 import { TourLayer } from "./tour-layer";
 import type { RunnerProps } from "./tour-root";
@@ -123,6 +123,16 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
 
   const step = tour.steps[snap.index];
 
+  // Mũi tên minh hoạ (Kanban): hai cột đang hiện. Giữ tham chiếu ổn định để tour-layer không dựng lại effect
+  // mỗi lần render; targetEl đổi (làm mới ngầm) thì tìm lại.
+  const arrowPair = useMemo(() => {
+    if (snap.phase !== "showing" || !step.arrow) return null;
+    const from = findTarget(step.arrow.from);
+    const to = findTarget(step.arrow.to);
+    return from && to ? { from, to } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap.phase, step, targetEl]);
+
   // --- Thực thi effect của máy trạng thái ---
   const complete = useCallback(
     (reason: "done" | "exit" | "paused") => {
@@ -130,8 +140,11 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
       finished.current = true;
       endTour();
       if (reason === "paused") return; // người dùng đã sang trang khác: không kéo focus
-      // Trả focus (AC-03.8): phần tử lúc bắt đầu → nút nổi Rái Cá → #main
+      // Trả focus (AC-03.8): phần tử lúc bắt đầu → nút nổi Rái Cá → #main. Chỉ khi focus còn ở lớp hướng
+      // dẫn (hoặc đã rơi về body khi lớp bị gỡ): trang đã tự đặt focus (vd h2 "Đặt sân thành công") thì giữ.
       requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (active && active !== document.body && !active.closest("[data-tour-layer]")) return;
         const back = run.returnFocus;
         if (back && back.isConnected && isVisibleElement(back)) return back.focus();
         const launcher = document.querySelector<HTMLElement>('button[aria-controls="chat-panel"]');
@@ -147,7 +160,7 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
       switch (effect.type) {
         case "navigate":
           // Chỉ TourHref (union literal trong config) được đi tới
-          router.push(effect.href as TourHref, { scroll: false });
+          router.push(effect.href, { scroll: false });
           break;
         case "navigate-from": {
           const source = findTarget(effect.target);
@@ -160,7 +173,13 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
           break;
         case "save":
           if (effect.status === "done") saveDone(owner, tour);
-          else if (effect.stepId) saveDoing(owner, tour, effect.stepId);
+          else if (effect.stepId) {
+            const position =
+              effect.k !== undefined && effect.n !== undefined
+                ? { k: effect.k, n: effect.n }
+                : undefined;
+            saveDoing(owner, tour, effect.stepId, position);
+          }
           break;
         case "finish":
           if (effect.reason === "done") {
@@ -204,13 +223,22 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
     dispatch({ type: "PATH_CHANGED", pathname });
   }, [pathname, dispatch]);
 
+  // Hàm trả scroll-margin tạm đã đặt lên đích (scroll.ts), gọi khi rời bước / gỡ bộ chạy
+  const scrollRestore = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      scrollRestore.current?.();
+      scrollRestore.current = null;
+    },
+    [],
+  );
+
   // --- Tìm phần tử đích, cuộn tới (resolving) ---
   const resolvingKey = snap.phase === "resolving" ? snap.index : -1;
   useEffect(() => {
     if (resolvingKey < 0) return;
     const current = tour.steps[resolvingKey];
     const controller = new AbortController();
-    let restoreScroll: (() => void) | null = null;
     if (!current.target) {
       // Bước giữa màn hình: không có gì để chờ (trì hoãn một nhịp, không setState đồng bộ trong effect)
       queueMicrotask(() => {
@@ -229,15 +257,18 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
       }
       const element = result.target.element;
       const header = stickyHeaderHeight();
-      restoreScroll = await scrollToTarget(
+      scrollRestore.current?.(); // trả scroll-margin của bước trước (nếu có) trước khi đặt mới
+      const restore = await scrollToTarget(
         element,
         { reducedMotion, mobile: window.innerWidth < 640, headerHeight: header },
         controller.signal,
       );
       if (controller.signal.aborted) {
-        restoreScroll();
+        restore();
+        scrollRestore.current = null;
         return;
       }
+      scrollRestore.current = restore;
       setTargetEl(element);
       dispatch({ type: "TARGET_FOUND" });
     });
@@ -256,7 +287,13 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
     const previous = targetEl.getAttribute("aria-describedby");
     targetEl.setAttribute("aria-describedby", previous ? `${previous} ${descId}` : descId);
     const hadTabindex = targetEl.hasAttribute("tabindex");
-    const onClick = () => dispatch({ type: "USER_CLICKED" });
+    const onClick = (event: MouseEvent) => {
+      // Bấm có phím bổ trợ / nút phụ thường mở tab mới hoặc menu: không phải "đi tiếp" trong trang này
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      dispatch({ type: "USER_CLICKED" });
+    };
     if (current.kind === "await-click") {
       targetEl.addEventListener("click", onClick, { capture: true, passive: true });
     }
@@ -265,7 +302,10 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         if (targetEl.isConnected && isVisibleElement(targetEl)) return;
-        if (current.inDialog) return dispatch({ type: "TARGET_LOST" });
+        if (current.inDialog) {
+          setTargetEl(null);
+          return dispatch({ type: "TARGET_LOST" });
+        }
         // Trang vẽ lại (làm mới ngầm, đổi cỡ màn hình): tìm lại đích của chính bước này
         const again = resolveTarget(current);
         if (again) setTargetEl(again.element);
@@ -284,17 +324,6 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
       }
     };
   }, [showing, targetEl, snap.index, tour, descId, dispatch]);
-
-  // --- Gỡ scroll-margin tạm khi rời bước ---
-  useEffect(
-    () => () => {
-      if (targetEl) {
-        targetEl.style.removeProperty("scroll-margin-top");
-        targetEl.style.removeProperty("scroll-margin-bottom");
-      }
-    },
-    [targetEl],
-  );
 
   // --- Mốc hoàn tất thật (AC-05.4): người dùng tự bấm "Xác nhận đặt" và đặt thành công ---
   const live = snap.phase !== "done" && snap.phase !== "paused" && snap.phase !== "exited";
@@ -415,10 +444,6 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
   }
   const quiet = resolving ? !thinkingVisible : snap.phase === "routing";
   const missingTour = missingShown && step.missingTour ? getTour(step.missingTour) : undefined;
-  const arrowPair =
-    snap.phase === "showing" && step.arrow
-      ? { from: findTarget(step.arrow.from), to: findTarget(step.arrow.to) }
-      : null;
 
   const container: HTMLElement =
     (step.inDialog && targetEl?.closest<HTMLElement>('[role="dialog"]')) || document.body;
@@ -437,9 +462,7 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
       reducedMotion={reducedMotion}
       bottomInset={bottomInset}
       topInset={topInset}
-      arrowPair={
-        arrowPair?.from && arrowPair.to ? { from: arrowPair.from, to: arrowPair.to } : null
-      }
+      arrowPair={arrowPair}
       stepKey={`${tour.id}:${snap.index}:${resolution}`}
       quiet={quiet && !celebrating}
       bubble={{

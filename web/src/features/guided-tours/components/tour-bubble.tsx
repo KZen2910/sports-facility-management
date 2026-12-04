@@ -65,6 +65,7 @@ export const TourBubble = forwardRef<HTMLDivElement, TourBubbleProps>(function T
   ref,
 ) {
   const thinking = resolution === "thinking" || final;
+  const blockedId = `${descId}-blocked`;
   return (
     <div
       ref={ref}
@@ -124,6 +125,11 @@ export const TourBubble = forwardRef<HTMLDivElement, TourBubbleProps>(function T
           {missingTourLabel}
         </button>
       )}
+      {!final && !thinking && !canNext && (
+        <p id={blockedId} className="text-xs text-muted-foreground">
+          Hãy tự bấm vào phần được chỉ để tiếp tục
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-1">
         {!thinking && canBack && (
           <button type="button" onClick={onBack} className={cn(BUTTON, "border")}>
@@ -133,11 +139,13 @@ export const TourBubble = forwardRef<HTMLDivElement, TourBubbleProps>(function T
         {!thinking && (
           <button
             type="button"
-            onClick={onNext}
-            disabled={!canNext}
+            // aria-disabled (không phải disabled) để nút vẫn nhận focus và lý do được đọc qua aria-describedby
+            onClick={() => canNext && onNext()}
+            aria-disabled={!canNext || undefined}
+            aria-describedby={!canNext ? blockedId : undefined}
             className={cn(
               BUTTON,
-              "bg-primary text-primary-foreground hover:bg-primary-hover disabled:opacity-50",
+              "bg-primary text-primary-foreground hover:bg-primary-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
             )}
           >
             {isLast ? "Xong" : "Tiếp"}

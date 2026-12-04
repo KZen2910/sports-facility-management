@@ -90,11 +90,10 @@ export function TourRoot() {
 
   return (
     <>
-      {owner && (
-        <div role="status" aria-live="polite" className="sr-only">
-          {live}
-        </div>
-      )}
+      {/* Luôn có sẵn từ đầu: vùng aria-live phải tồn tại trước khi đổi chữ thì trình đọc mới đọc */}
+      <div role="status" aria-live="polite" className="sr-only">
+        {live}
+      </div>
       {run && Runner ? <Runner key={run.nonce} run={run} announce={setLive} /> : null}
       {Hint && owner && role && !running ? (
         <Hint owner={owner} role={role} onClose={() => setHint(null)} announce={setLive} />

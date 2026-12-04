@@ -260,6 +260,63 @@ describe("kết thúc, tiến độ, focus", () => {
   });
 });
 
+describe("focus khi kết thúc và bấm có phím bổ trợ", () => {
+  it("trang đã tự đặt focus (vd tiêu đề 'Đặt sân thành công'): kết thúc bài KHÔNG kéo focus đi", async () => {
+    hoisted.pathname.value = "/booking/new";
+    body(
+      `<main id="${MAIN_CONTENT_ID}"><button data-tour="booking-confirm">Xác nhận đặt sân</button></main><button id="opener">x</button>`,
+    );
+    mount("book-once", "confirm");
+    await waitBubble("confirm");
+    act(() => {
+      document.querySelector("main")!.innerHTML =
+        `<h2 data-tour="booking-success" tabindex="-1" id="ok">Đặt sân thành công</h2>`;
+      document.getElementById("ok")!.focus();
+    });
+    await waitFor(() => expect(screen.getByText("Bạn làm được rồi!")).toBeTruthy());
+    click("Đóng");
+    await waitFor(() => expect(getTourState().run).toBeNull());
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    expect(document.activeElement?.id).toBe("ok");
+  });
+
+  it("bấm đích với Ctrl / Meta / Shift / nút giữa: không tính là 'đi tiếp'", async () => {
+    body(VENUE_PAGE);
+    mount("book-once", "pick-slot");
+    await waitBubble("pick-slot");
+    const slot = document.getElementById("slot")!;
+    slot.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(slot, { ctrlKey: true });
+    fireEvent.click(slot, { metaKey: true });
+    fireEvent.click(slot, { shiftKey: true });
+    fireEvent(slot, new MouseEvent("click", { bubbles: true, button: 1 }));
+    expect(bubble().getAttribute("data-step-id")).toBe("pick-slot");
+    fireEvent.click(slot);
+    await waitFor(() => expect(bubble().getAttribute("data-step-id")).not.toBe("pick-slot"));
+  });
+
+  it("lưu 'Đang dở' kèm k/n của bong bóng: danh sách hiện đúng số (bước chọn cụm đã bỏ)", async () => {
+    body(VENUE_PAGE);
+    mount();
+    await waitBubble("pick-date");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(getTourState().run).toBeNull());
+    expect(readOwner("u:4").t["book-once"]).toMatchObject({ step: "pick-date", k: 1, n: 6 });
+  });
+
+  it("'Tiếp' bị khoá sau khi href không an toàn (aria-disabled), bấm lần nữa không đổi trang", async () => {
+    body(VENUE_PAGE);
+    document.querySelector("[data-tour-href]")!.setAttribute("data-tour-href", "//evil.com");
+    mount("book-once", "pick-slot");
+    await waitBubble("pick-slot");
+    click("Tiếp");
+    await waitFor(() => expect(bubble().getAttribute("data-resolution")).toBe("missing"));
+    expect(screen.getByRole("button", { name: "Tiếp" }).getAttribute("aria-disabled")).toBe("true");
+    click("Tiếp");
+    expect(hoisted.push).not.toHaveBeenCalled();
+  });
+});
+
 describe("vai trò (AC-01.4)", () => {
   it("bài của vai trò khác: kết thúc im lặng, không báo lỗi, không vẽ gì", async () => {
     hoisted.me.value = { isPending: false, data: STAFF };

@@ -4,12 +4,10 @@ import { TOURS, getTour, type Tour } from "./config";
 import { TOURS_STORAGE_KEY } from "./hint-policy";
 import {
   MAX_OWNERS,
-  countHint,
   readOwner,
   readStore,
   saveDoing,
   saveDone,
-  setNoHint,
   statusOf,
   tourOwner,
 } from "./progress";
@@ -79,7 +77,7 @@ describe("đọc: dữ liệu hỏng coi như chưa có", () => {
       },
     } as unknown as Storage;
     expect(readStore(broken).owners).toEqual({});
-    expect(saveDoing(OWNER, tour, "date", broken)).toBe(false);
+    expect(saveDoing(OWNER, tour, "date", undefined, broken)).toBe(false);
     expect(saveDone(OWNER, tour, broken)).toBe(false);
   });
 
@@ -99,6 +97,44 @@ describe("ghi và trạng thái hiển thị", () => {
     });
   });
 
+  it("lưu kèm k/n đúng như bong bóng: danh sách hiện cùng số (bước đã bỏ đã trừ)", () => {
+    saveDoing(OWNER, tour, "start-time", { k: 2, n: 4 });
+    expect(statusOf(readOwner(OWNER), tour)).toEqual({
+      kind: "doing",
+      stepId: "start-time",
+      stepNumber: 2,
+      total: 4,
+    });
+  });
+
+  it("k/n sai (k > n, n quá số bước, không phải số) bị bỏ, quay về vị trí trong bài", () => {
+    for (const bad of [
+      { k: 5, n: 3 },
+      { k: 1, n: 99 },
+      { k: 0, n: 3 },
+      { k: "a", n: 3 },
+    ]) {
+      localStorage.setItem(
+        TOURS_STORAGE_KEY,
+        JSON.stringify({
+          v: 1,
+          owners: {
+            [OWNER]: {
+              t: { "book-once": { s: "doing", step: "start-time", ver: 1, ...bad } },
+              hints: 0,
+              noHint: false,
+              at: 1,
+            },
+          },
+        }),
+      );
+      expect(statusOf(readOwner(OWNER), tour)).toMatchObject({
+        stepNumber: 4,
+        total: tour.steps.length,
+      });
+    }
+  });
+
   it("done → 'Đã xem'; ghi đè doing", () => {
     saveDoing(OWNER, tour, "date");
     saveDone(OWNER, tour);
@@ -111,15 +147,6 @@ describe("ghi và trạng thái hiển thị", () => {
     expect(statusOf(readOwner(OWNER), bumped)).toEqual({ kind: "new" });
     saveDone(OWNER, tour);
     expect(statusOf(readOwner(OWNER), bumped)).toEqual({ kind: "done" });
-  });
-
-  it("countHint tối đa 2, setNoHint đặt cờ", () => {
-    countHint(OWNER);
-    countHint(OWNER);
-    countHint(OWNER);
-    expect(readOwner(OWNER).hints).toBe(2);
-    setNoHint(OWNER);
-    expect(readOwner(OWNER).noHint).toBe(true);
   });
 
   it("chỉ lưu mã bài, mã bước, số đếm (không dữ liệu cá nhân)", () => {

@@ -61,8 +61,14 @@ async function expectEscSavesProgress(page: Page, tour: Tour): Promise<void> {
   await expect(bubble).toBeVisible();
   await expect(bubble).not.toHaveAttribute("data-resolution", "thinking");
   const stepId = await bubble.getAttribute("data-step-id");
-  const index = tour.steps.findIndex((step) => step.id === stepId);
-  expect(index, `bước ${stepId} thuộc ${tour.id}`).toBeGreaterThanOrEqual(0);
+  expect(
+    tour.steps.some((step) => step.id === stepId),
+    `bước ${stepId} thuộc ${tour.id}`,
+  ).toBe(true);
+  // Danh sách phải hiện ĐÚNG "bước k/n" như bong bóng (n đã trừ bước bỏ), không phải vị trí trong cấu hình
+  const position = /Bước (\d+)\/(\d+)/.exec((await bubble.textContent()) ?? "");
+  expect(position, "bong bóng có 'Bước k/n'").not.toBeNull();
+  const [, k, n] = position ?? [];
   await expect(bubble).toBeFocused();
 
   await page.keyboard.press("Escape");
@@ -72,7 +78,7 @@ async function expectEscSavesProgress(page: Page, tour: Tour): Promise<void> {
 
   const panel = await openTourList(page);
   await expect(panel.getByRole("button", { name: new RegExp(`^${tour.title}`) })).toContainText(
-    `Đang dở – bước ${index + 1}/${tour.steps.length}`,
+    `Đang dở – bước ${k}/${n}`,
   );
   expect(writes(), `${tour.id}: request ghi`).toEqual([]);
 }
@@ -128,6 +134,13 @@ test.describe("bài của khách hàng", () => {
     try {
       const slot = await findFreeHour(api);
       if (slot) booking = { id: await bookHour(api, slot), slot };
+    } catch (error) {
+      // Không đặt được (hết ô, giới hạn đơn sắp tới, 409…): không làm đổ cả nhóm; các test cần đơn tự bỏ qua
+      booking = null;
+      test.info().annotations.push({
+        type: "không tạo được đơn",
+        description: error instanceof Error ? error.message.slice(0, 200) : String(error),
+      });
     } finally {
       await api.dispose();
     }

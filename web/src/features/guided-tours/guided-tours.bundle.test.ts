@@ -62,7 +62,7 @@ describe("mục 4.11: không làm thay người dùng (BR-02)", () => {
     const runner = code(read("components/tour-runner.tsx"));
     expect(runner.match(/router\.push\(/g)).toHaveLength(2);
     // một chỗ đi tới TourHref (union literal), một chỗ đi tới href đã qua isSafeBookingHref
-    expect(runner).toContain("effect.href as TourHref");
+    expect(runner).toContain("router.push(effect.href,");
     expect(runner).toContain("isSafeBookingHref(href)");
   });
 
