@@ -35,7 +35,10 @@ export type PublishCall = {
   file: string;
   fn: string;
   insideTransaction: boolean;
+  // Lời gọi nằm SAU mọi lời gọi $transaction / withDeadlockRetry trong cùng hàm (theo vị trí mã)
+  afterTransactions: boolean;
 };
+export type CallSite = { file: string; fn: string; callee: string };
 
 const listSources = (dir: string): string[] => {
   const out: string[] = [];
@@ -51,22 +54,64 @@ const listSources = (dir: string): string[] => {
   return out;
 };
 
-// Tên hàm có tên gần nhất bao quanh node (function, method, hoặc biến gán arrow / function)
-const enclosingName = (node: ts.Node): string => {
+// Hàm có tên gần nhất bao quanh node (function, method, hoặc biến gán arrow / function)
+const enclosingFn = (node: ts.Node): { name: string; node: ts.Node } | undefined => {
   for (let cur: ts.Node | undefined = node.parent; cur; cur = cur.parent) {
     if ((ts.isFunctionDeclaration(cur) || ts.isMethodDeclaration(cur)) && cur.name) {
-      return cur.name.getText();
+      return { name: cur.name.getText(), node: cur };
     }
     if (
       ts.isVariableDeclaration(cur) &&
       cur.initializer &&
       (ts.isArrowFunction(cur.initializer) || ts.isFunctionExpression(cur.initializer))
     ) {
-      return cur.name.getText();
+      return { name: cur.name.getText(), node: cur };
     }
   }
-  return "<module>";
+  return undefined;
 };
+const enclosingName = (node: ts.Node): string => enclosingFn(node)?.name ?? "<module>";
+
+// Mọi lời gọi $transaction / withDeadlockRetry trong thân hàm: điểm cuối của chúng phải đứng trước
+// lời gọi publishSlots
+const lastTransactionEnd = (fn: ts.Node): number => {
+  let end = -1;
+  const visit = (n: ts.Node): void => {
+    if (ts.isCallExpression(n)) {
+      const name = calleeName(n);
+      if (name === "$transaction" || name === "withDeadlockRetry") end = Math.max(end, n.getEnd());
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(fn);
+  return end;
+};
+
+// Quan hệ lồng của Prisma (data: { bookings: { create: ... } }) ghi vào bảng khác mà không qua
+// <model>.<method>: quét thêm các khoá quan hệ này (giới hạn: chỉ thấy dạng literal, không thấy khi
+// object lồng được dựng ở chỗ khác rồi truyền vào)
+const RELATION_KEYS = new Set([
+  "bookings",
+  "courts",
+  "priceRules",
+  "recurringBookings",
+  "booking",
+  "court",
+  "venue",
+  "sport",
+  "priceRule",
+  "recurringBooking",
+]);
+const NESTED_WRITE_KEYS = new Set([
+  "create",
+  "createMany",
+  "connectOrCreate",
+  "update",
+  "updateMany",
+  "upsert",
+  "delete",
+  "deleteMany",
+]);
 
 const calleeName = (call: ts.CallExpression): string => {
   const expr = call.expression;
@@ -91,11 +136,16 @@ const insideTransactionCallback = (node: ts.Node): boolean => {
   return false;
 };
 
-export type ScanResult = { writes: WriteSite[]; publishes: PublishCall[] };
+export type ScanResult = { writes: WriteSite[]; publishes: PublishCall[]; calls: CallSite[] };
 
-export const scanSources = (root: string): ScanResult => {
+// `trackCalls`: tên hàm cần biết ai gọi (helper được miễn phát) → ScanResult.calls
+export const scanSources = (
+  root: string,
+  trackCalls: ReadonlySet<string> = new Set(),
+): ScanResult => {
   const writes: WriteSite[] = [];
   const publishes: PublishCall[] = [];
+  const calls: CallSite[] = [];
   for (const path of listSources(root)) {
     const file = relative(root, path).split(sep).join("/");
     const source = ts.createSourceFile(
@@ -125,11 +175,31 @@ export const scanSources = (root: string): ScanResult => {
           expr.text === "publishSlots" &&
           file !== "modules/browse/slots.events.ts"
         ) {
+          const fn = enclosingFn(node);
           publishes.push({
             file,
-            fn: enclosingName(node),
+            fn: fn?.name ?? "<module>",
             insideTransaction: insideTransactionCallback(node),
+            afterTransactions: fn ? lastTransactionEnd(fn.node) <= node.getStart() : false,
           });
+        }
+        const callee = calleeName(node);
+        if (trackCalls.has(callee)) calls.push({ file, fn: enclosingName(node), callee });
+      }
+      // Ghi lồng qua quan hệ: data: { bookings: { create: ... } }
+      if (
+        ts.isPropertyAssignment(node) &&
+        RELATION_KEYS.has(node.name.getText()) &&
+        ts.isObjectLiteralExpression(node.initializer)
+      ) {
+        for (const prop of node.initializer.properties) {
+          if (prop.name && NESTED_WRITE_KEYS.has(prop.name.getText())) {
+            writes.push({
+              file,
+              fn: enclosingName(node),
+              what: `nested:${node.name.getText()}.${prop.name.getText()}`,
+            });
+          }
         }
       }
       // SQL thô: mọi chuỗi / template có INSERT INTO | UPDATE | DELETE FROM <bảng>
@@ -149,5 +219,5 @@ export const scanSources = (root: string): ScanResult => {
     };
     visit(source);
   }
-  return { writes, publishes };
+  return { writes, publishes, calls };
 };
