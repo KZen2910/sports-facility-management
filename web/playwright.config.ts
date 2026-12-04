@@ -69,7 +69,8 @@ export default defineConfig({
     },
     {
       name: "mobile",
-      testMatch: /mobile\.spec\.ts/,
+      // guided-tours.spec.ts chạy ở cả 2 project (chromium = máy tính, mobile = 375px): mỗi bài 2 lần (BR-13)
+      testMatch: /(mobile|guided-tours)\.spec\.ts/,
       // Pixel 5 dùng Chromium; viewport thu về 375px (iPhone SE) theo quy tắc ưu tiên mobile của dự án
       use: { ...devices["Pixel 5"], viewport: { width: 375, height: 667 } },
       dependencies: ["setup"],

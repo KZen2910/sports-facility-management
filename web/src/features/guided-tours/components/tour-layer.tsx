@@ -216,6 +216,20 @@ export function TourLayer({
             }
           }
           if (mine !== seq) return;
+          // Đích quá lớn (lưới giờ trên điện thoại cao gần cả màn hình): không có chỗ cho bong bóng ở
+          // hai phía → neo mép phía có nhiều chỗ hơn, đè lên đích (không thể tránh), không tràn ngoài màn hình
+          const topInViewport = result.y + origin.top;
+          const doesNotFit =
+            topInViewport < pad.top - 1 ||
+            topInViewport + height > viewport.height - pad.bottom + 1;
+          if (doesNotFit) {
+            const side: EdgeSide = space.bottom >= space.top ? "bottom" : "top";
+            result = {
+              ...result,
+              x: (viewport.width - width) / 2 - origin.left,
+              y: (side === "top" ? pad.top : viewport.height - height - pad.bottom) - origin.top,
+            };
+          }
           if (result.middlewareData.hide?.referenceHidden) {
             nextEdge = targetRect.top < viewport.height / 2 ? "above" : "below";
             targetRect = null;
@@ -227,11 +241,13 @@ export function TourLayer({
             bubbleTop = result.y;
             showSpot = true;
             const data = result.middlewareData.arrow;
-            arrowStyle = {
-              side: result.placement.startsWith("top") ? "top" : "bottom",
-              x: data?.x ?? null,
-              y: data?.y ?? null,
-            };
+            arrowStyle = doesNotFit
+              ? null
+              : {
+                  side: result.placement.startsWith("top") ? "top" : "bottom",
+                  x: data?.x ?? null,
+                  y: data?.y ?? null,
+                };
           }
         }
       } else {

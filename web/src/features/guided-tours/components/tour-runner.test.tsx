@@ -100,6 +100,8 @@ const waitBubble = (stepId: string) =>
     expect(dialog.getAttribute("data-step-id")).toBe(stepId);
     // đã tìm xong phần tử (không còn ở trạng thái "đang nghĩ")
     expect(dialog.getAttribute("data-resolution")).not.toBe("thinking");
+    // focus chuyển vào bong bóng (effect chạy sau khi vẽ)
+    expect(document.activeElement).toBe(dialog);
   });
 
 describe("hiện bước", () => {
@@ -110,7 +112,7 @@ describe("hiện bước", () => {
     const dialog = bubble();
     expect(dialog.textContent).toContain("Bước 1/6");
     expect(dialog.getAttribute("data-resolution")).toBe("target");
-    expect(document.activeElement).toBe(dialog);
+    await waitFor(() => expect(document.activeElement).toBe(dialog));
     const strip = document.getElementById("strip")!;
     expect(strip.getAttribute("aria-describedby")).toBe(dialog.getAttribute("aria-describedby"));
     expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
