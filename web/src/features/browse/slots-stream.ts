@@ -1,6 +1,7 @@
 // Bộ gộp làm mới đi cùng chunk này (nạp lười) thay vì nằm trong JS ban đầu của trang công khai:
 // use-slots-realtime.ts chỉ tạo nó sau khi nạp mã luồng (ngân sách chunk, design 4.5).
 export { createRefetchGate, RATE_LIMIT_BLOCK_MS } from "@/lib/realtime/refetch-gate";
+import { newUuid } from "@/lib/uuid";
 import { createSseClient, type SseClient, type SseStatus } from "@/lib/realtime/sse-client";
 
 // Kho luồng SSE công khai của lưới giờ, theo slug trong một tab (design realtime-slots 4.1). Nhiều nơi
@@ -24,16 +25,51 @@ export const READY_TIMEOUT_MS = 10_000;
 /** Nối lại sau xoay / lỗi: 2 giây (RECONNECT_MS) + ngẫu nhiên 0..3 giây, để các tab không nối cùng lúc. */
 export const RECONNECT_JITTER_MS = 3000;
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Mã tab: tạo MỘT lần mỗi lần tải trang, giữ trong bộ nhớ module (không storage: nhân đôi tab sẽ đá nhau).
-// Máy chủ dùng (IP, tab) để đóng luồng cũ của cùng tab khi mở lại, vì Vercel không báo khi trình duyệt
-// đóng luồng. Mọi lần nối lại / đổi ngày / xoay luồng trong trang dùng cùng giá trị.
-let tabId: string | null = null;
-const getTabId = () => (tabId ??= crypto.randomUUID());
+// Mã tab: một giá trị cho cả trang, giữ trong bộ nhớ module. Máy chủ dedupe luồng theo (IP, tab) vì Vercel
+// không báo khi trình duyệt đóng luồng: cùng (IP, tab) mở lại thì luồng cũ bị đóng, không tính thêm chỗ.
+// - Tải lại trang giữ mã: `pagehide` ghi vào sessionStorage, lần nạp sau đọc rồi XOÁ ngay. Nhân đôi tab
+//   chép storage khi trang gốc đang sống (không có khoá) nên ra mã khác, hai tab không đá nhau.
+// - bfcache: `pageshow` (persisted) xoá khoá, vì trang còn sống và giữ mã trong bộ nhớ.
+// - Storage bị chặn (ném lỗi): chỉ dùng bộ nhớ.
+// BẤT BIẾN: mỗi trang chỉ nghe MỘT slug tại một thời điểm. Server dedupe theo (IP, tab), không theo cụm,
+// nên khi chuyển trang SPA A -> B luồng của A (kể cả luồng ma) bị dọn. Nghe hai cụm cùng lúc sẽ đá nhau.
+const TAB_KEY = "slots-stream-tab";
+
+function readStoredTab(): string | null {
+  try {
+    const stored = sessionStorage.getItem(TAB_KEY);
+    sessionStorage.removeItem(TAB_KEY);
+    return stored && UUID_RE.test(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+const tabId: string = readStoredTab() ?? newUuid();
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    try {
+      sessionStorage.setItem(TAB_KEY, tabId);
+    } catch {
+      // storage bị chặn: bỏ qua
+    }
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    try {
+      sessionStorage.removeItem(TAB_KEY);
+    } catch {
+      // storage bị chặn: bỏ qua
+    }
+  });
+}
 
 export const slotsStreamUrl = (slug: string) =>
-  `/api/venues/${encodeURIComponent(slug)}/availability/stream?tab=${getTabId()}`;
+  `/api/venues/${encodeURIComponent(slug)}/availability/stream?tab=${tabId}`;
 
 /** Dữ liệu của một khung `slots`. Sai dạng → `venue` (tải lại, vẫn qua bộ gộp), không tin dữ liệu ngoài. */
 export function parseSlotsData(raw: string): SlotsChange {
@@ -141,6 +177,11 @@ export function subscribeSlots(slug: string, handler: SlotsHandler): () => void 
     entries.set(slug, entry);
   }
   const current = entry;
+  if (process.env.NODE_ENV !== "production" && entries.size > 1) {
+    console.warn(
+      "slots-stream: đang nghe nhiều cụm cùng lúc; máy chủ dedupe theo (IP, tab) nên các luồng sẽ đá nhau",
+    );
+  }
   current.handlers.add(handler);
   handler({ type: "mode", mode: current.mode });
   return () => {

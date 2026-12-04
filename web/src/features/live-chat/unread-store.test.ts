@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { newClientMsgId } from "./client-id";
+import { newUuid } from "@/lib/uuid";
 import {
   badgeText,
   bumpCustomerUnread,
@@ -55,13 +55,13 @@ describe("unread-store (TC-217)", () => {
   });
 });
 
-describe("newClientMsgId", () => {
+describe("newUuid", () => {
   const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
   it("là UUID v4 chữ thường, mỗi lần một giá trị", () => {
-    const a = newClientMsgId();
+    const a = newUuid();
     expect(a).toMatch(V4);
-    expect(newClientMsgId()).not.toBe(a);
+    expect(newUuid()).not.toBe(a);
   });
 
   it("không có crypto.randomUUID (ngoài bối cảnh an toàn) vẫn dựng được UUID v4 hợp lệ", () => {
@@ -71,6 +71,6 @@ describe("newClientMsgId", () => {
         return bytes;
       },
     });
-    expect(newClientMsgId()).toMatch(V4);
+    expect(newUuid()).toMatch(V4);
   });
 });
