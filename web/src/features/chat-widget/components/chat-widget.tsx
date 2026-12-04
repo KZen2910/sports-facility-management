@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { usePathname } from "next/navigation";
 import { useMe } from "@/features/auth/hooks";
+import { setChatOpen, useTourActive } from "@/features/guided-tours/tour-store";
 import { useCustomerUnread } from "@/features/live-chat/unread-store";
 import { clearChatHistoryUnlessOwner, historyOwner } from "../clear-history";
 import { fabBottomOffset, isChatVisible } from "../visibility";
@@ -34,6 +35,8 @@ export function ChatWidget() {
   const launcherRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(true);
   const wasOpen = useRef(false);
+  // Bài hướng dẫn đang chạy: đóng khung (không trả focus) và ẩn nút nổi (guided-tours BR-09)
+  const tourActive = useTourActive();
 
   // Biết ai đang đăng nhập thì xoá lịch sử của chủ khác (đăng nhập / đổi tài khoản khi chưa mở khung).
   const userId = me.data?.id;
@@ -69,6 +72,14 @@ export function ChatWidget() {
   // Chỉnh state ngay trong lúc render thay vì useEffect: effect chạy SAU khi vẽ nên một khung hình
   // mang trạng thái mở cũ (khung nháy lên ở trang ẩn) rồi mới đóng.
   if (!visible && open) setOpen(false);
+  if (tourActive && open) setOpen(false);
+  useEffect(() => {
+    if (tourActive) restoreFocus.current = false;
+  }, [tourActive]);
+  // Cho gợi ý lần đầu biết khung chat đang mở (không gợi ý đè lên khung)
+  useEffect(() => {
+    setChatOpen(open);
+  }, [open]);
 
   const load = useCallback(() => {
     setPanel((current) => (current.status === "ready" ? current : { status: "loading" }));
@@ -113,6 +124,7 @@ export function ChatWidget() {
         onToggle={handleToggle}
         unread={isCustomer ? unread : 0}
         onPreload={preloadPanel}
+        hidden={tourActive}
       />
       {open && panel.status === "ready" ? (
         <panel.Panel onClose={handleClose} navRem={navRem} />

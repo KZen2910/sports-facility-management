@@ -9,6 +9,7 @@ import { RegisterServiceWorker } from "@/components/pwa/register-service-worker"
 import { QueryProvider } from "@/components/providers/query-provider";
 import { LazyToaster } from "@/components/ui/lazy-toaster";
 import { ChatWidget } from "@/features/chat-widget/components/chat-widget";
+import { TourRoot } from "@/features/guided-tours/components/tour-root";
 import { getSiteUrl, siteConfig } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -98,6 +99,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <BottomNav />
           {/* Nút nổi Rái Cá (tầng 0, vài KB); khung chat và linh vật 3D chỉ tải khi người dùng mở */}
           <ChatWidget />
+          {/* Bài hướng dẫn từng bước (tầng 0 ≤ 1,5 KB; bộ chạy và gợi ý nạp lười khi cần, ADR-0018) */}
+          <TourRoot />
           {/* top-center ở mọi cỡ màn hình: không bị thanh đáy (BottomNav) hay thanh xác nhận che */}
           <LazyToaster richColors position="top-center" />
           <RegisterServiceWorker />

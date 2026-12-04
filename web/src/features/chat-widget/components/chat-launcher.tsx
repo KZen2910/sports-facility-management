@@ -15,6 +15,8 @@ type Props = {
   onPreload: () => void;
   /** Số tin nhân viên chưa đọc (khách đã đăng nhập, live-chat AC-03.4); 0 = không hiện huy hiệu. */
   unread?: number;
+  /** Đang có bài hướng dẫn chạy: ẩn nút nổi (giữ nguyên chỗ trong cây, guided-tours BR-09). */
+  hidden?: boolean;
 };
 
 /**
@@ -24,13 +26,14 @@ type Props = {
  * Huy hiệu tin chưa đọc: ≥ 10 hiện "9+", nhưng aria-label luôn đọc số thật.
  */
 export const ChatLauncher = forwardRef<HTMLButtonElement, Props>(function ChatLauncher(
-  { open, navRem, onToggle, onPreload, unread = 0 },
+  { open, navRem, onToggle, onPreload, unread = 0, hidden = false },
   ref,
 ) {
   return (
     <button
       ref={ref}
       type="button"
+      hidden={hidden}
       aria-label={unread > 0 ? `Mở trò chuyện, ${unread} tin mới` : "Mở trò chuyện với Rái Cá"}
       aria-expanded={open}
       aria-controls={PANEL_ID}

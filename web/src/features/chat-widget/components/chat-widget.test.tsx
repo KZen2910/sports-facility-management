@@ -2,6 +2,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  endTour,
+  getTourState,
+  resetTourState,
+  startTour,
+} from "@/features/guided-tours/tour-store";
 import { HISTORY_STORAGE_KEY } from "../config";
 import { USERS } from "../chat-test-utils";
 import type { PanelProps } from "./chat-widget";
@@ -203,5 +209,47 @@ describe("ChatWidget", () => {
     view.rerender(<ChatWidget />);
     expect(launcher()?.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+// guided-tours BR-09: bài đang chạy thì khung chat đóng và nút nổi ẩn; xong bài thì nút nổi hiện lại.
+describe("ChatWidget: bài hướng dẫn đang chạy (guided-tours BR-09)", () => {
+  afterEach(() => act(() => resetTourState()));
+
+  it("startTour: khung đóng (không trả focus), nút nổi ẩn nhưng vẫn giữ chỗ; endTour: hiện lại", async () => {
+    render(<ChatWidget />);
+    fireEvent.click(launcher() as HTMLElement);
+    await screen.findByRole("dialog");
+    act(() => startTour("book-once"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(launcher()).toBeNull(); // ẩn khỏi cây truy cập
+    const hiddenLauncher = document.querySelector<HTMLElement>(
+      'button[aria-controls="chat-panel"]',
+    )!;
+    expect(hiddenLauncher.hasAttribute("hidden")).toBe(true);
+    expect(document.activeElement).not.toBe(hiddenLauncher);
+    act(() => endTour());
+    expect(launcher()).not.toBeNull();
+    expect(launcher()?.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("báo trạng thái mở / đóng khung cho tour-store (gợi ý lần đầu không đè lên khung)", async () => {
+    render(<ChatWidget />);
+    expect(getTourState().chatOpen).toBe(false);
+    fireEvent.click(launcher() as HTMLElement);
+    await screen.findByRole("dialog");
+    expect(getTourState().chatOpen).toBe(true);
+    fireEvent.click(launcher() as HTMLElement);
+    expect(getTourState().chatOpen).toBe(false);
+  });
+
+  it("trang ẩn widget (/staff/scan): vẫn chạy bài được, không có nút nổi (BR-10)", () => {
+    hoisted.pathname.value = "/staff/scan";
+    hoisted.me.value = { isPending: false, data: USERS.staff };
+    render(<ChatWidget />);
+    expect(launcher()).toBeNull();
+    act(() => startTour("staff-scan"));
+    expect(getTourState().run?.tourId).toBe("staff-scan");
   });
 });
