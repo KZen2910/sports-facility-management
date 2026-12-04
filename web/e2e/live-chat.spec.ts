@@ -111,7 +111,7 @@ test.describe.serial("khách ↔ nhân viên", () => {
     await expect(panel.getByText("Đã xem")).toBeVisible({ timeout: REALTIME_MS });
 
     // Khách gõ → nhân viên thấy "<tên> đang gõ…"
-    const customerBox = panel.getByRole("textbox", { name: "Nhập tin nhắn" });
+    const customerBox = panel.getByRole("textbox", { name: /Nhập tin nhắn|Để lại lời nhắn/ });
     await customerBox.fill("đang soạn tin");
     await expect(staff.getByText(/đang gõ…/)).toBeVisible({ timeout: REALTIME_MS });
     await customerBox.fill("");
@@ -130,7 +130,7 @@ test.describe.serial("khách ↔ nhân viên", () => {
 
   test("TC-273: tin chứa HTML hiện nguyên văn ở cả hai phía, không chạy script", async () => {
     const payload = "<img src=x onerror=alert(1)>";
-    const box = panel.getByRole("textbox", { name: "Nhập tin nhắn" });
+    const box = panel.getByRole("textbox", { name: /Nhập tin nhắn|Để lại lời nhắn/ });
     await box.fill(payload);
     await box.press("Enter");
     await expect(panel.getByRole("list", { name: "Tin nhắn" })).toContainText(payload);
@@ -185,7 +185,9 @@ test.describe.serial("khách ↔ nhân viên", () => {
     await expect(messages).toContainText("Nhân viên đã kết thúc trò chuyện", {
       timeout: REALTIME_MS,
     });
-    await expect(panel.getByRole("textbox", { name: "Nhập tin nhắn" })).toHaveCount(0);
+    await expect(panel.getByRole("textbox", { name: /Nhập tin nhắn|Để lại lời nhắn/ })).toHaveCount(
+      0,
+    );
     await panel.getByRole("button", { name: "Bắt đầu cuộc mới" }).click();
 
     await expect(panel.getByRole("region", { name: "Cụm sân" })).toBeVisible();
@@ -225,7 +227,7 @@ test.describe.serial("khách ↔ nhân viên", () => {
     await expect(panel.getByRole("button", { name: "Bắt đầu cuộc mới" })).toBeVisible();
 
     // Tab 2 gửi tin vào cuộc đã kết thúc (có thể đã nhận sự kiện đóng; khi ô nhập còn thì máy chủ từ chối)
-    const box = secondPanel.getByRole("textbox", { name: "Nhập tin nhắn" });
+    const box = secondPanel.getByRole("textbox", { name: /Nhập tin nhắn|Để lại lời nhắn/ });
     if (await box.isVisible()) {
       await box.fill("tin vào cuộc đã đóng");
       await box.press("Enter");

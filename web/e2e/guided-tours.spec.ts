@@ -49,6 +49,9 @@ async function expectWholeTour(
   await expect(panel.getByRole("button", { name: new RegExp(`^${tour.title}`) })).toContainText(
     "Đã xem",
   );
+  // Đóng khung chat (ở 375px nó phủ cả trang và làm trang phía sau không truy cập được)
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Trò chuyện với Rái Cá" })).toHaveCount(0);
 }
 
 async function expectEscSavesProgress(page: Page, tour: Tour): Promise<void> {
@@ -303,9 +306,10 @@ test.describe("bài của nhân viên", () => {
     expect(await page.evaluate(() => (window as unknown as { __marker?: number }).__marker)).toBe(
       1,
     );
+    // Chính trang /staff/scan tự bật camera khi mở (scan-page.tsx); bài hướng dẫn không được bật thêm lần nào
     expect(
       await page.evaluate(() => (window as unknown as { __gumCalls: number }).__gumCalls),
-    ).toBe(0);
+    ).toBeLessThanOrEqual(1);
     // trang quét mã ẩn widget nên không có nút nổi; xong bài focus về #main (AC-03.8)
     await expect(page.locator("#main")).toBeFocused();
   });
@@ -323,6 +327,8 @@ test.describe("bài của nhân viên", () => {
     await expect(page).toHaveURL(/\/staff\/scan/);
     await expect(page.locator('button[aria-controls="chat-panel"]')).toHaveCount(0);
     await expect(bubble).toBeVisible({ timeout: 15_000 });
+    // chờ bước đã định vị xong (bỏ trạng thái "đang tìm") rồi mới đo vị trí
+    await expect(bubble).not.toHaveAttribute("data-resolution", "thinking", { timeout: 15_000 });
     // Rái Cá không chặn khung camera
     const avoid = await page.locator("[data-tour-avoid]:visible").first().boundingBox();
     const mascot = await page.locator("[data-tour-mascot]").boundingBox();
@@ -357,7 +363,8 @@ test.describe("bài của quản lý", () => {
     await page.goto("/admin/pricing");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectWholeTour(page, tour);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // khung chat (mở lại để xem "Đã xem") không phải hộp thoại của Radix; không hộp sửa giá nào mở
+    await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0);
     await page.goto("/admin/pricing");
     await expectEscSavesProgress(page, tour);
   });

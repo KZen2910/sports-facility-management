@@ -77,6 +77,8 @@ export async function expectStep(
     return resolution;
   }
   if (resolution === "center") {
+    // Bước optional cuối bị bỏ → bài kết thúc ngay, lời kết ("Đóng") giữ data-step-id của bước vừa bỏ
+    if (await bubble.getByRole("button", { name: "Đóng", exact: true }).count()) return resolution;
     expect(step.target, `${step.id} có đích nhưng bong bóng ở giữa màn hình`).toBeNull();
     await expect(bubble).toContainText(step.text);
     return resolution;
@@ -147,6 +149,8 @@ export async function walkTour(
     if (seen.includes(step.id)) throw new Error(`Bước ${step.id} hiện hai lần`);
     await expectStep(page, step);
     seen.push(step.id);
+    // bước optional cuối bị bỏ: lời kết hiện ngay, không còn nút Tiếp / Xong
+    if (await bubble.getByRole("button", { name: "Đóng", exact: true }).count()) break;
     const done = bubble.getByRole("button", { name: "Xong", exact: true });
     if (await done.count()) {
       await done.click();
@@ -171,7 +175,7 @@ export type FreeHour = { slug: string; date: string; courtId: number; start: str
 
 /** Danh sách slug cụm sân đang nhận đặt (công khai). */
 export async function venueSlugs(api: APIRequestContext): Promise<string[]> {
-  const res = await api.get("/api/venues?pageSize=50");
+  const res = await api.get("/api/venues?pageSize=12");
   expect(res.status(), "GET /api/venues").toBe(200);
   const { data } = (await res.json()) as { data: Array<{ slug: string }> };
   return data.map((venue) => venue.slug);
