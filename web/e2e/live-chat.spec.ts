@@ -14,6 +14,9 @@ const FIRST_MESSAGE = "Cho mình hỏi sân tối nay còn trống không?";
 const REPLY = "Chào bạn, bên mình còn sân lúc 19h";
 const LAUNCHER = /^Mở trò chuyện/;
 const REALTIME_MS = 6000;
+// Ô nhập đổi nhãn theo giờ trực của cụm: "Nhập tin nhắn" trong giờ, "Để lại lời nhắn" ngoài giờ
+// (06:00–23:00). CI chạy lúc nào cũng được nên chấp nhận cả hai.
+const MESSAGE_BOX = /^(Nhập tin nhắn|Để lại lời nhắn)$/;
 
 const unreadInTitle = async (page: Page): Promise<number> =>
   Number(/^\((\d+)\)/.exec(await page.title())?.[1] ?? 0);
@@ -111,13 +114,13 @@ test.describe.serial("khách ↔ nhân viên", () => {
     await expect(panel.getByText("Đã xem")).toBeVisible({ timeout: REALTIME_MS });
 
     // Khách gõ → nhân viên thấy "<tên> đang gõ…"
-    const customerBox = panel.getByRole("textbox", { name: "Nhập tin nhắn" });
+    const customerBox = panel.getByRole("textbox", { name: MESSAGE_BOX });
     await customerBox.fill("đang soạn tin");
     await expect(staff.getByText(/đang gõ…/)).toBeVisible({ timeout: REALTIME_MS });
     await customerBox.fill("");
 
     // Nhân viên gõ → khách thấy "Nhân viên đang gõ…", rồi gửi
-    const staffBox = staff.getByRole("textbox", { name: "Nhập tin nhắn" });
+    const staffBox = staff.getByRole("textbox", { name: MESSAGE_BOX });
     await staffBox.fill(REPLY);
     await expect(panel.getByText("Nhân viên đang gõ…")).toBeVisible({ timeout: REALTIME_MS });
     await staffBox.press("Enter");
@@ -130,7 +133,7 @@ test.describe.serial("khách ↔ nhân viên", () => {
 
   test("TC-273: tin chứa HTML hiện nguyên văn ở cả hai phía, không chạy script", async () => {
     const payload = "<img src=x onerror=alert(1)>";
-    const box = panel.getByRole("textbox", { name: "Nhập tin nhắn" });
+    const box = panel.getByRole("textbox", { name: MESSAGE_BOX });
     await box.fill(payload);
     await box.press("Enter");
     await expect(panel.getByRole("list", { name: "Tin nhắn" })).toContainText(payload);
@@ -160,7 +163,7 @@ test.describe.serial("khách ↔ nhân viên", () => {
     await expect(messages).toContainText(REPLY);
     await expect(panel.getByText("Đang kết nối lại…")).toBeVisible({ timeout: 15_000 });
 
-    const staffBox = staff.getByRole("textbox", { name: "Nhập tin nhắn" });
+    const staffBox = staff.getByRole("textbox", { name: MESSAGE_BOX });
     for (const text of ["tin lúc mất luồng 1", "tin lúc mất luồng 2"]) {
       await staffBox.fill(text);
       await staffBox.press("Enter");
@@ -179,13 +182,13 @@ test.describe.serial("khách ↔ nhân viên", () => {
     test.setTimeout(60_000);
     await staff.getByRole("button", { name: "Kết thúc trò chuyện" }).click();
     await staff.getByRole("alertdialog").getByRole("button", { name: "Kết thúc" }).click();
-    await expect(staff.getByLabel("Nhập tin nhắn")).toHaveCount(0);
+    await expect(staff.getByLabel(MESSAGE_BOX)).toHaveCount(0);
 
     const messages = panel.getByRole("list", { name: "Tin nhắn" });
     await expect(messages).toContainText("Nhân viên đã kết thúc trò chuyện", {
       timeout: REALTIME_MS,
     });
-    await expect(panel.getByRole("textbox", { name: "Nhập tin nhắn" })).toHaveCount(0);
+    await expect(panel.getByRole("textbox", { name: MESSAGE_BOX })).toHaveCount(0);
     await panel.getByRole("button", { name: "Bắt đầu cuộc mới" }).click();
 
     await expect(panel.getByRole("region", { name: "Cụm sân" })).toBeVisible();
@@ -225,7 +228,7 @@ test.describe.serial("khách ↔ nhân viên", () => {
     await expect(panel.getByRole("button", { name: "Bắt đầu cuộc mới" })).toBeVisible();
 
     // Tab 2 gửi tin vào cuộc đã kết thúc (có thể đã nhận sự kiện đóng; khi ô nhập còn thì máy chủ từ chối)
-    const box = secondPanel.getByRole("textbox", { name: "Nhập tin nhắn" });
+    const box = secondPanel.getByRole("textbox", { name: MESSAGE_BOX });
     if (await box.isVisible()) {
       await box.fill("tin vào cuộc đã đóng");
       await box.press("Enter");
@@ -255,7 +258,7 @@ test.describe.serial("khách ↔ nhân viên", () => {
     await staff.getByRole("link", { name: /mở luồng dài/ }).click();
 
     await customer.waitForTimeout(210_000);
-    const staffBox = staff.getByRole("textbox", { name: "Nhập tin nhắn" });
+    const staffBox = staff.getByRole("textbox", { name: MESSAGE_BOX });
     await staffBox.fill("sau ba lần xoay luồng");
     await staffBox.press("Enter");
     await expect(panel.getByRole("list", { name: "Tin nhắn" })).toContainText(
