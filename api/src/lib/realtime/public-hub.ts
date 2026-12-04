@@ -15,8 +15,8 @@ import {
 // Client công khai KHÔNG có userId, vai trò hay phiên: không thể lọt vào `hub.send()` của chat, và
 // `broadcast` không thấy client chat. Chỉ chạy ĐÚNG MỘT tiến trình API (docs/deploy.md).
 
-// 500 luồng / tiến trình, 10 / IP (Q1). Không đá luồng cũ (nhiều người chung Wi-Fi sẽ đá nhau liên
-// tục): vượt trần thì route trả 503 SERVER_BUSY và web quay về tự làm mới mỗi 60 giây.
+// 500 luồng / tiến trình, 10 / IP (Q1). Không đá luồng cũ của người khác (nhiều người chung Wi-Fi sẽ đá nhau liên
+// tục); NGOẠI LỆ duy nhất: luồng mới cùng (IP, tab) thay luồng cũ của chính tab đó (bugfix 2026-12-04). Vượt trần thì route trả 503 SERVER_BUSY và web quay về tự làm mới mỗi 60 giây.
 export const PUBLIC_MAX_STREAMS = 500;
 export const PUBLIC_MAX_STREAMS_PER_IP = 10;
 
@@ -40,9 +40,17 @@ export type PublicClient = {
   rotate: NodeJS.Timeout | undefined;
 };
 
+// ipKey có thể chứa ký tự bất kỳ nhưng không chứa "|" (IPv4 / IPv6 / khoá nội bộ); tab là UUID
+const tabKey = (ipKey: string, tab: string): string => `${ipKey}|${tab}`;
+
 export class PublicHub {
   private readonly byTopic = new Map<number, Set<PublicClient>>();
   private readonly byIp = new Map<string, number>();
+  // Dedupe theo tab: khoá "ipKey|tab" → luồng đang giữ. Tách khỏi PublicClient để hình dạng client
+  // (TC-D06: không có userId / vai trò / phiên) không đổi; tab luôn nằm trong khoá cùng IP nên tab trùng
+  // của IP khác không đá được luồng người khác.
+  private readonly byTab = new Map<string, PublicClient>();
+  private readonly tabOf = new WeakMap<PublicClient, string>();
   private count = 0;
   private closing = false;
   private opts: PublicHubOptions = { ...DEFAULT_PUBLIC_HUB_OPTIONS };
@@ -73,16 +81,31 @@ export class PublicHub {
     return this.closing;
   }
 
-  // Có nhận thêm luồng này không (false → 503 SERVER_BUSY): đang tắt, đủ trần tiến trình, hoặc IP đủ trần
-  canAdmit(ipKey: string): boolean {
-    if (this.closing || this.count >= this.opts.maxTotal) return false;
+  // Có nhận thêm luồng này không (false → 503 SERVER_BUSY): đang tắt, đủ trần tiến trình, hoặc IP đủ trần.
+  // Có `tab` đang giữ một luồng của cùng IP: luồng mới THAY luồng cũ (add sẽ đóng luồng cũ) nên không
+  // tốn thêm chỗ, được nhận cả khi IP đã đủ trần; chỉ khi đang tắt thì vẫn từ chối.
+  canAdmit(ipKey: string, tab?: string): boolean {
+    if (this.closing) return false;
+    if (tab !== undefined && this.byTab.has(tabKey(ipKey, tab))) return true;
+    if (this.count >= this.opts.maxTotal) return false;
     return (this.byIp.get(ipKey) ?? 0) < this.opts.maxPerIp;
   }
 
   // Thêm luồng. Người gọi PHẢI kiểm `canAdmit` ngay trước, không có `await` ở giữa (không vượt trần
-  // khi nhiều request song song).
-  add(sink: SseSink, { topic, ipKey }: { topic: number; ipKey: string }): PublicClient {
+  // khi nhiều request song song). Có `tab` (UUID đã validate) và cặp (ipKey, tab) đang có luồng cũ:
+  // đóng luồng cũ IM LẶNG (không gửi `rotate`, xem ADR-0017) rồi mới thêm luồng mới.
+  add(
+    sink: SseSink,
+    { topic, ipKey, tab }: { topic: number; ipKey: string; tab?: string | undefined },
+  ): PublicClient {
     const client: PublicClient = { topic, ipKey, sink, heartbeat: undefined, rotate: undefined };
+    if (tab !== undefined) {
+      const key = tabKey(ipKey, tab);
+      const previous = this.byTab.get(key);
+      if (previous) this.close(previous);
+      this.byTab.set(key, client);
+      this.tabOf.set(client, key);
+    }
     const set = this.byTopic.get(topic) ?? new Set<PublicClient>();
     set.add(client);
     this.byTopic.set(topic, set);
@@ -104,6 +127,12 @@ export class PublicHub {
     stopTimers(client);
     client.heartbeat = undefined;
     client.rotate = undefined;
+    const key = this.tabOf.get(client);
+    if (key !== undefined) {
+      this.tabOf.delete(client);
+      // Chỉ gỡ khoá khi nó còn trỏ tới CHÍNH luồng này (luồng cũ bị đá đóng muộn không xoá khoá của luồng mới)
+      if (this.byTab.get(key) === client) this.byTab.delete(key);
+    }
     const set = this.byTopic.get(client.topic);
     if (!set?.delete(client)) return;
     this.count--;

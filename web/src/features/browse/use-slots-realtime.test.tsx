@@ -104,7 +104,9 @@ describe("realtime-slots useSlotsRealtime", () => {
     // (d) rảnh → mở đúng một luồng
     await settle(1);
     expect(FakeEventSource.instances).toHaveLength(1);
-    expect(FakeEventSource.latest().url).toBe("/api/venues/a/availability/stream");
+    expect(FakeEventSource.latest().url).toMatch(
+      /^\/api\/venues\/a\/availability\/stream\?tab=[0-9a-f-]{36}$/,
+    );
   });
 
   it("TC-I19: có requestIdleCallback thì dùng với timeout 3 giây", async () => {

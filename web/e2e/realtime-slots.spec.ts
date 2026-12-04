@@ -121,7 +121,8 @@ test.describe.serial("lưới real-time", () => {
     const a = await context.newPage();
     await a.clock.install();
     let streamTries = 0;
-    await a.route("**/availability/stream", (route) => {
+    // URL luồng có ?tab=… (fix luồng ma) nên glob "**/availability/stream" không còn khớp
+    await a.route(/\/availability\/stream(\?|$)/, (route) => {
       streamTries += 1;
       return route.abort();
     });

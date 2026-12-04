@@ -4,7 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { eventStream } from "@/lib/realtime/event-stream";
 import { chatKeys, fetchMessages, markRead, sendMessage } from "./api";
-import { newClientMsgId } from "./client-id";
+import { newUuid } from "@/lib/uuid";
 import { chatErrorMessage, errorCodeOf, isRetryable } from "./errors";
 import { initialThread, seenMessageId, threadReducer } from "./messages-reducer";
 import { setCustomerUnread } from "./unread-store";
@@ -146,7 +146,7 @@ export function useThread({ side, conversation, active }: Options) {
 
   const send = useCallback(
     async (text: string, retryId?: string): Promise<SendOutcome> => {
-      const clientMsgId = retryId ?? newClientMsgId();
+      const clientMsgId = retryId ?? newUuid();
       if (retryId) dispatch({ type: "SEND_RETRY", clientMsgId });
       else {
         dispatch({ type: "SEND_START", clientMsgId, text, createdAt: new Date().toISOString() });

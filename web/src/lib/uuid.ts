@@ -1,9 +1,9 @@
 /**
- * Mã tin phía máy khách (`clientMsgId`): UUID v4 chữ thường, API kiểm bằng z.uuid() và dùng để gửi lại
+ * UUID v4 chữ thường dùng chung (chat: `clientMsgId`; luồng lưới: mã tab): UUID v4 chữ thường, API kiểm bằng z.uuid() và dùng để gửi lại
  * không tạo tin trùng (BR-11). `crypto.randomUUID` chỉ có trong bối cảnh an toàn (https / localhost);
  * ngoài đó dựng từ getRandomValues.
  */
-export function newClientMsgId(): string {
+export function newUuid(): string {
   const c = globalThis.crypto;
   if (typeof c?.randomUUID === "function") return c.randomUUID().toLowerCase();
   const bytes = new Uint8Array(16);

@@ -21,7 +21,8 @@ describe("OpenAPI – luồng lưới giờ real-time", () => {
     expect(JSON.stringify(stream.responses["404"])).toContain("VENUE_NOT_FOUND");
     expect(JSON.stringify(stream.responses["429"])).toContain("TOO_MANY_REQUESTS");
     expect(JSON.stringify(stream.responses["503"])).toContain("SERVER_BUSY");
-    expect(stream.parameters?.map((p) => p.name)).toEqual(["slug"]);
+    // `tab` tuỳ chọn thêm 2026-12-04 (dedupe theo tab); query cũ khác vẫn không có
+    expect(stream.parameters?.map((p) => p.name)).toEqual(["slug", "tab"]);
   });
 
   it("realtime-slots: docs/api/openapi.json khớp với tài liệu sinh từ mã (đã chạy npm run openapi)", () => {

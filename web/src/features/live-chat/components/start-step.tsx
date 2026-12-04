@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { Check, MapPin } from "lucide-react";
 import { isApiError } from "@/lib/api";
 import { createConversation } from "../api";
-import { newClientMsgId } from "../client-id";
+import { newUuid } from "@/lib/uuid";
 import { chatErrorMessage } from "../errors";
 import { DEMO_NOTICE_TEXT, SUMMARY_LABEL, dutyLine } from "../labels";
 import type { ChatMessage, Conversation, StartData } from "../types";
@@ -39,7 +39,7 @@ export function StartStep({ data, summary, onCreated, onOpenExisting, onStale }:
       const result = await createConversation({
         venueId: venue.id,
         text,
-        clientMsgId: newClientMsgId(),
+        clientMsgId: newUuid(),
         ...(includeSummary && summary.length > 0 ? { summary: [...summary] } : {}),
       });
       onCreated(result.conversation, result.messages);
