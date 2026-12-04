@@ -2,6 +2,9 @@
 type Listener = (event: { data: string; lastEventId: string }) => void;
 
 export class FakeEventSource {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSED = 2;
   static instances: FakeEventSource[] = [];
   static reset() {
     FakeEventSource.instances = [];
@@ -23,7 +26,7 @@ export class FakeEventSource {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
   close() {
-    this.readyState = 2;
+    this.readyState = FakeEventSource.CLOSED;
     this.closed = true;
   }
   open() {

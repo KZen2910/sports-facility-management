@@ -94,7 +94,7 @@ export function createSseClient(options: SseClientOptions) {
     es.onerror = () => {
       if (es !== source) return;
       // Đọc readyState TRƯỚC khi đóng (close() đặt CLOSED): CLOSED = máy chủ từ chối (không phải 200)
-      const rejected = es.readyState === 2;
+      const rejected = es.readyState === EventSource.CLOSED;
       closeSource();
       if (rejected) {
         status("rejected");

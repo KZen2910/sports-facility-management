@@ -133,6 +133,38 @@ describe("realtime-slots createRefetchGate", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it("`now()` huỷ lần gộp đang hẹn (lần làm mới này đã gồm thay đổi đó): không chạy thừa", () => {
+    const { run, gate } = make(() => 0.5);
+    gate.trigger(); // hẹn sau 500 ms
+    gate.now();
+    expect(run).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(60_000);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("`now()` bị dời vì chặn 429 KHÔNG tính vào cửa sổ gộp: sự kiện sau đó vẫn chạy sau 0–1 giây", () => {
+    const { run, gate } = make(() => 0);
+    gate.block(RATE_LIMIT_BLOCK_MS);
+    gate.now();
+    vi.advanceTimersByTime(RATE_LIMIT_BLOCK_MS);
+    expect(run).toHaveBeenCalledTimes(1);
+    gate.trigger();
+    vi.advanceTimersByTime(0);
+    expect(run).toHaveBeenCalledTimes(2); // không phải chờ thêm 10 giây
+  });
+
+  it("chặn 429 kéo dài thêm thì lần `now()` đã hẹn cũng dời theo", () => {
+    const { run, gate } = make(() => 0);
+    gate.block(30_000);
+    gate.now();
+    vi.advanceTimersByTime(20_000);
+    gate.block(RATE_LIMIT_BLOCK_MS);
+    vi.advanceTimersByTime(30_000);
+    expect(run).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(30_000);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it("dispose: không chạy nữa", () => {
     const { run, gate } = make();
     gate.trigger();

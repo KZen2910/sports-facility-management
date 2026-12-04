@@ -49,17 +49,40 @@ export function createRefetchGate({
     timer = setTimeout(fire, earliest - now + random() * jitterMs);
   };
 
+  // Lần `now()` bị dời vì đang chặn 429. Tách khỏi `timer` để KHÔNG tính vào cửa sổ gộp: lần này không
+  // phải do sự kiện, nên sự kiện đến sau vẫn chạy sau 0–1 giây thay vì chờ thêm 10 giây.
+  let deferred: ReturnType<typeof setTimeout> | null = null;
+  const armDeferred = () => {
+    if (deferred !== null) clearTimeout(deferred);
+    deferred = setTimeout(
+      () => {
+        deferred = null;
+        if (!disposed) run();
+      },
+      Math.max(0, blockedUntil - Date.now()) + random() * jitterMs,
+    );
+  };
+  const cancelAll = () => {
+    cancel();
+    if (deferred !== null) clearTimeout(deferred);
+    deferred = null;
+  };
+
   return {
     /** Có sự kiện đổi: chạy sau 0–1 giây, hoặc gộp về cuối cửa sổ nếu vừa chạy. */
     trigger,
-    /** Làm mới ngay, không tính vào cửa sổ gộp (trừ khi đang bị chặn 429: dời tới hết chặn). */
+    /**
+     * Làm mới ngay, không tính vào cửa sổ gộp. Lần làm mới này đã gồm mọi thay đổi đang chờ gộp nên huỷ
+     * lần hẹn đó. Đang bị chặn 429 thì dời tới hết chặn.
+     */
     now() {
       if (disposed) return;
-      const wait = blockedUntil - Date.now();
-      if (wait > 0) {
-        if (timer === null) timer = setTimeout(fire, wait + random() * jitterMs);
+      if (blockedUntil > Date.now()) {
+        // Nếu đã có lần gộp hẹn tới hết chặn thì lần đó đủ, không hẹn thêm
+        if (timer === null) armDeferred();
         return;
       }
+      cancelAll();
       run();
     },
     block(ms: number) {
@@ -69,15 +92,16 @@ export function createRefetchGate({
         cancel();
         trigger();
       }
+      if (deferred !== null) armDeferred();
     },
     /** Đổi ngày: bỏ lần đã hẹn của ngày cũ. Giữ mức chặn 429 (là của IP, không phải của ngày). */
     reset() {
-      cancel();
+      cancelAll();
       lastRunAt = Number.NEGATIVE_INFINITY;
     },
     dispose() {
       disposed = true;
-      cancel();
+      cancelAll();
     },
   };
 }
