@@ -447,7 +447,9 @@ test.describe("lỗi và gián đoạn (mock GET /api/admin/exports/bookings)", 
     ).toBeVisible();
 
     await page.unroute(EXPORT_API);
-    const toast = page.locator("[data-sonner-toast]").filter({ hasText: generic }).last();
+    // Toast đang ở trên cùng (sonner xếp chồng: toast cũ nằm sau, không bấm được)
+    const toast = page.locator('[data-sonner-toast][data-front="true"]');
+    await expect(toast).toContainText(/Không kết nối được|Không xuất được file/);
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       toast.getByRole("button", { name: "Thử lại" }).click(),
@@ -526,7 +528,8 @@ test.describe("lỗi và gián đoạn (mock GET /api/admin/exports/bookings)", 
       .click();
     await expect(page).toHaveURL(/\/admin\/tasks$/);
     await failed;
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    // Không dùng getByRole("alert"): Next.js tự chèn route announcer (role="alert") khi điều hướng
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     await expect(page.getByText("Đã tải file Excel")).toHaveCount(0);
     expect(downloads).toEqual([]);
   });
@@ -581,7 +584,11 @@ test.describe("quyền", () => {
     expect(forbidden.headers()["content-type"]).toContain("application/json");
     await customer.close();
 
-    const guest = await request.newContext({ baseURL: E2E_WEB_URL });
+    // storageState rỗng: request.newContext trong test kế thừa `use.storageState` (phiên Quản lý)
+    const guest = await request.newContext({
+      baseURL: E2E_WEB_URL,
+      storageState: { cookies: [], origins: [] },
+    });
     expect((await guest.get(path)).status()).toBe(401);
     await guest.dispose();
   });
