@@ -1,5 +1,5 @@
 import { Prisma } from "../../generated/prisma/client";
-import { demoUserScope } from "../../lib/demoViewer";
+import { type DemoViewer, demoUserScope } from "../../lib/demoViewer";
 import { unprocessable, venueNotFound } from "../../lib/errors";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { prisma } from "../../lib/prisma";
@@ -124,7 +124,143 @@ type Prepared = {
   where: Prisma.BookingWhereInput;
   count: number;
   fileName: string;
-  isDemo: boolean;
+  viewer: DemoViewer;
+};
+
+// Bước 1–3, TRƯỚC byte đầu: cụm (404), đếm (422), 5 sheet tổng hợp. Mọi lỗi ở đây vẫn trả JSON.
+const prepareSummary = async (
+  tx: Tx,
+  query: ExportQuery,
+  userId: number,
+  now: Date,
+  signal: AbortSignal,
+  options: ExportOptions,
+  stats: ExportStats,
+): Promise<Prepared> => {
+  // Một lần, đầu transaction: demo bật → chỉ đơn của tài khoản seed ở MỌI sheet (Q5, design 2.8).
+  // DEMO_READONLY_EMAILS rỗng → NOT_DEMO, không chạy câu SQL nào.
+  const viewer = await loadDemoViewer(userId, undefined, undefined, tx);
+  const scope = demoUserScope(viewer);
+
+  // 1) Cụm: không tồn tại → 404 (khác danh sách đơn); lấy sân con, tên và slug trong MỘT câu
+  const venue =
+    query.venueId === undefined
+      ? null
+      : await tx.venue.findUnique({
+          where: { id: query.venueId },
+          select: { id: true, name: true, slug: true, courts: { select: { id: true } } },
+        });
+  if (query.venueId !== undefined && !venue) throw venueNotFound();
+  const courtIds = venue ? venue.courts.map((c) => c.id) : null;
+
+  // 2) Đếm trước byte đầu (mở snapshot): bộ lọc đúng của danh sách đơn + phạm vi demo
+  const base = await buildBookingWhere(query, now, viewer, tx, courtIds ?? undefined);
+  const where: Prisma.BookingWhereInput =
+    scope === null ? base.where : { AND: [base.where, { userId: { in: [...scope] } }] };
+  const count = scope !== null && scope.length === 0 ? 0 : await tx.booking.count({ where });
+  stats.counted = count;
+  if (count > options.maxRows) throw unprocessable("EXPORT_TOO_LARGE", EXPORT_MESSAGES.tooLarge);
+  throwIfAborted(signal);
+
+  // 3) Tổng hợp (sheet 2–5) bằng đúng hàm của admin-dashboard
+  const agg = await loadAggregates(tx, query, courtIds, scope);
+  const occupancy = await computeOccupancy(
+    { from: query.from, to: query.to, venueId: query.venueId, userIds: scope },
+    tx,
+  );
+
+  // Cụm: đang hoạt động (kể cả 0 ₫) + cụm ngừng có đơn; có venueId thì đúng cụm đó
+  const venues = await tx.venue.findMany({
+    where:
+      query.venueId !== undefined
+        ? { id: query.venueId }
+        : { OR: [{ isActive: true }, { id: { in: [...agg.byVenue.keys()] } }] },
+    select: { id: true, name: true, isActive: true },
+  });
+  const venueRows: VenueRevenue[] = venues.map((v) => ({
+    name: v.name,
+    isActive: v.isActive,
+    ...(agg.byVenue.get(v.id) ?? ZERO),
+  }));
+  // Môn: có đơn trong khoảng + môn đang hoạt động có sân con trong phạm vi (0 ₫) – TL-8
+  const sports = await tx.sport.findMany({
+    where: {
+      OR: [
+        { id: { in: [...agg.bySport.keys()] } },
+        {
+          isActive: true,
+          courts: { some: query.venueId === undefined ? {} : { venueId: query.venueId } },
+        },
+      ],
+    },
+    select: { id: true, name: true },
+  });
+  const sportRows: SportRevenue[] = sports.map((s) => ({
+    name: s.name,
+    ...(agg.bySport.get(s.id) ?? ZERO),
+  }));
+  const byDay = new Map<string, AmountCount>(
+    agg.daily.map((r) => [
+      String(r.day),
+      { amount: rawDecimal(r.amount), count: rawCount(r.count) },
+    ]),
+  );
+
+  return {
+    sheets: [
+      infoSheet({ query, venueName: venue?.name ?? null, count, now, isDemo: viewer.isDemo }),
+      dailySheet(query.from, query.to, byDay),
+      venueSheet(venueRows),
+      sportSheet(sportRows),
+      occupancySheet(occupancy),
+    ],
+    where,
+    count,
+    fileName: exportFileName(query.from, query.to, venue?.slug),
+    viewer,
+  };
+};
+
+// Bước 5: sheet "Danh sách đơn" theo lô, con trỏ (start_at, id), chờ `drain` giữa các lô
+const streamBookingList = async (
+  tx: Tx,
+  out: XlsxWriter,
+  prepared: Prepared,
+  dir: "asc" | "desc",
+  signal: AbortSignal,
+  options: ExportOptions,
+  stats: ExportStats,
+): Promise<void> => {
+  const { viewer, count } = prepared;
+  const head = bookingListSheetHead();
+  const list = out.addSheet(head.columns, head.name);
+  let cursor: Cursor | null = null;
+  for (let batch = 0; count > 0; batch++) {
+    throwIfAborted(signal);
+    await options.hooks?.beforeBatch?.(batch);
+    const rows: Prisma.BookingGetPayload<{ select: typeof exportBookingSelect }>[] =
+      await tx.booking.findMany({
+        where: { AND: [prepared.where, afterCursor(cursor, dir)] },
+        orderBy: [{ startAt: dir }, { id: dir }],
+        take: options.batchSize,
+        select: exportBookingSelect,
+      });
+    if (rows.length === 0) break;
+    // Tên người huỷ của lô: MỘT câu IN, không N+1. Người xuất là demo: chỉ ghi "Quản lý", không tên.
+    const names = viewer.isDemo
+      ? new Map<number, string>()
+      : await loadUserNames(
+          rows.flatMap((r) => (r.cancelledById === null ? [] : [r.cancelledById])),
+          tx,
+        );
+    for (const row of rows) list.addRow({ cells: bookingRowCells(row, { viewer, names }) });
+    stats.written += rows.length;
+    const last = rows[rows.length - 1];
+    if (last) cursor = { startAt: last.startAt, id: last.id };
+    await out.drained(signal);
+    if (rows.length < options.batchSize) break;
+  }
+  list.commit();
 };
 
 export const exportBookings = async (
@@ -136,134 +272,24 @@ export const exportBookings = async (
   options: ExportOptions = DEFAULT_EXPORT_OPTIONS,
   stats: ExportStats = { counted: 0, written: 0 },
 ): Promise<void> => {
-  // Một lần, đầu service: demo bật → chỉ đơn của tài khoản seed ở MỌI sheet (Q5, design 2.8).
-  // DEMO_READONLY_EMAILS rỗng → NOT_DEMO, không chạy câu SQL nào.
-  const viewer = await loadDemoViewer(userId);
-  const scope = demoUserScope(viewer);
-  const dir = toDirection(query.sort);
-
+  throwIfAborted(signal); // client đã đi trước khi tới đây: không mở transaction
   const writer = await prisma.$transaction(async (tx): Promise<XlsxWriter> => {
     throwIfAborted(signal);
-
-    // 1) Cụm: không tồn tại → 404 (khác danh sách đơn); lấy sân con, tên và slug trong một câu
-    const venue =
-      query.venueId === undefined
-        ? null
-        : await tx.venue.findUnique({
-            where: { id: query.venueId },
-            select: { id: true, name: true, slug: true, courts: { select: { id: true } } },
-          });
-    if (query.venueId !== undefined && !venue) throw venueNotFound();
-    const courtIds = venue ? venue.courts.map((c) => c.id) : null;
-
-    // 2) Đếm trước byte đầu (mở snapshot): bộ lọc đúng của danh sách đơn + phạm vi demo
-    const base = await buildBookingWhere(query, now, viewer, tx);
-    const where: Prisma.BookingWhereInput =
-      scope === null ? base.where : { AND: [base.where, { userId: { in: [...scope] } }] };
-    const count = scope !== null && scope.length === 0 ? 0 : await tx.booking.count({ where });
-    stats.counted = count;
-    if (count > options.maxRows) throw unprocessable("EXPORT_TOO_LARGE", EXPORT_MESSAGES.tooLarge);
-    throwIfAborted(signal);
-
-    // 3) Tổng hợp (sheet 2–5) bằng đúng hàm của admin-dashboard
-    const agg = await loadAggregates(tx, query, courtIds, scope);
-    const occupancy = await computeOccupancy(
-      { from: query.from, to: query.to, venueId: query.venueId, userIds: scope },
-      tx,
-    );
-
-    // Cụm: đang hoạt động (kể cả 0 ₫) + cụm ngừng có đơn; có venueId thì đúng cụm đó
-    const venues = await tx.venue.findMany({
-      where:
-        query.venueId !== undefined
-          ? { id: query.venueId }
-          : { OR: [{ isActive: true }, { id: { in: [...agg.byVenue.keys()] } }] },
-      select: { id: true, name: true, isActive: true },
-    });
-    const venueRows: VenueRevenue[] = venues.map((v) => ({
-      name: v.name,
-      isActive: v.isActive,
-      ...(agg.byVenue.get(v.id) ?? ZERO),
-    }));
-    // Môn: có đơn trong khoảng + môn đang hoạt động có sân con trong phạm vi (0 ₫) – TL-8
-    const sports = await tx.sport.findMany({
-      where: {
-        OR: [
-          { id: { in: [...agg.bySport.keys()] } },
-          {
-            isActive: true,
-            courts: { some: query.venueId === undefined ? {} : { venueId: query.venueId } },
-          },
-        ],
-      },
-      select: { id: true, name: true },
-    });
-    const sportRows: SportRevenue[] = sports.map((s) => ({
-      name: s.name,
-      ...(agg.bySport.get(s.id) ?? ZERO),
-    }));
-    const byDay = new Map<string, AmountCount>(
-      agg.daily.map((r) => [
-        String(r.day),
-        { amount: rawDecimal(r.amount), count: rawCount(r.count) },
-      ]),
-    );
-
-    const prepared: Prepared = {
-      sheets: [
-        infoSheet({ query, venueName: venue?.name ?? null, count, now, isDemo: viewer.isDemo }),
-        dailySheet(query.from, query.to, byDay),
-        venueSheet(venueRows),
-        sportSheet(sportRows),
-        occupancySheet(occupancy),
-      ],
-      where,
-      count,
-      fileName: exportFileName(query.from, query.to, venue?.slug),
-      isDemo: viewer.isDemo,
-    };
+    const prepared = await prepareSummary(tx, query, userId, now, signal, options, stats);
     await options.hooks?.beforeStart?.();
     throwIfAborted(signal);
 
-    // 4) BYTE ĐẦU TIÊN: từ đây lỗi không còn trả JSON được (controller phá socket)
+    // BYTE ĐẦU TIÊN: từ đây lỗi không còn trả JSON được (controller phá socket)
     const out = sink.start(prepared.fileName);
     for (const sheet of prepared.sheets) writeSheet(out, sheet);
     await out.drained(signal);
 
-    // 5) Danh sách đơn theo lô, con trỏ (start_at, id)
-    const head = bookingListSheetHead();
-    const list = out.addSheet(head.columns, head.name);
-    let cursor: Cursor | null = null;
-    for (let batch = 0; count > 0; batch++) {
-      throwIfAborted(signal);
-      await options.hooks?.beforeBatch?.(batch);
-      const rows: Prisma.BookingGetPayload<{ select: typeof exportBookingSelect }>[] =
-        await tx.booking.findMany({
-          where: { AND: [prepared.where, afterCursor(cursor, dir)] },
-          orderBy: [{ startAt: dir }, { id: dir }],
-          take: options.batchSize,
-          select: exportBookingSelect,
-        });
-      if (rows.length === 0) break;
-      // Tên người huỷ của lô: MỘT câu IN, không N+1. Người xuất là demo: chỉ ghi "Quản lý", không tên.
-      const names = prepared.isDemo
-        ? new Map<number, string>()
-        : await loadUserNames(
-            rows.flatMap((r) => (r.cancelledById === null ? [] : [r.cancelledById])),
-            tx,
-          );
-      for (const row of rows) list.addRow({ cells: bookingRowCells(row, { viewer, names }) });
-      stats.written += rows.length;
-      const last = rows[rows.length - 1];
-      if (last) cursor = { startAt: last.startAt, id: last.id };
-      await out.drained(signal);
-      if (rows.length < options.batchSize) break;
-    }
-    list.commit();
+    await streamBookingList(tx, out, prepared, toDirection(query.sort), signal, options, stats);
     await options.hooks?.beforeFinish?.();
     return out;
   }, EXPORT_TX_OPTIONS);
 
-  // Transaction đã kết thúc (kết nối trả về pool); kết thúc zip rồi chờ đích nhận xong
-  await writer.finish();
+  // Transaction đã kết thúc (kết nối trả về pool); kết thúc zip rồi chờ đích nhận xong, vẫn chịu hạn
+  // của `signal` (client không đọc / quá 60 giây → bị cắt)
+  await writer.finish(signal);
 };

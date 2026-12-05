@@ -79,6 +79,8 @@ export const buildBookingWhere = async (
   now: Date,
   viewer: DemoViewer,
   db: Pick<PrismaClient, "court"> = prisma,
+  // Nơi gọi đã biết id sân của cụm (xuất Excel đã đọc cụm + sân con): bỏ câu đọc sân thứ hai
+  knownVenueCourtIds?: readonly number[],
 ): Promise<{ where: Prisma.BookingWhereInput; range: { from: string; to: string } | null }> => {
   if (query.id !== undefined) return { where: { id: query.id }, range: null };
 
@@ -102,11 +104,12 @@ export const buildBookingWhere = async (
   // range trên index (court_id, start_at, …). Cụm không tồn tại / không sân / sân không thuộc cụm
   // → IN () rỗng → không có đơn (200, không 404).
   if (query.venueId !== undefined) {
-    const courts = await db.court.findMany({
-      where: { venueId: query.venueId },
-      select: { id: true },
-    });
-    const ids = courts.map((c) => c.id);
+    const ids =
+      knownVenueCourtIds !== undefined
+        ? [...knownVenueCourtIds]
+        : (
+            await db.court.findMany({ where: { venueId: query.venueId }, select: { id: true } })
+          ).map((c) => c.id);
     const { courtId } = query;
     where.courtId = { in: courtId === undefined ? ids : ids.filter((x) => x === courtId) };
   }

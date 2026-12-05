@@ -1,5 +1,6 @@
 import { env } from "../config/env";
 import { type DemoViewer, NOT_DEMO, emailSet, isDemoAccount } from "./demoViewer";
+import type { PrismaClient } from "../generated/prisma/client";
 import { prisma } from "./prisma";
 import { SEED_ACCOUNT_EMAILS } from "./seedAccounts";
 
@@ -10,11 +11,12 @@ export const loadDemoViewer = async (
   viewerId: number,
   demoEmails: readonly string[] = env.DEMO_READONLY_EMAILS,
   seedEmails: readonly string[] = SEED_ACCOUNT_EMAILS,
+  db: Pick<PrismaClient, "user"> = prisma, // prisma thường hoặc client của transaction (xuất Excel)
 ): Promise<DemoViewer> => {
   const demo = emailSet(demoEmails);
   if (demo.size === 0) return NOT_DEMO;
   const seed = emailSet(seedEmails);
-  const users = await prisma.user.findMany({
+  const users = await db.user.findMany({
     where: { OR: [{ id: viewerId }, { email: { in: [...seed] } }] },
     select: { id: true, email: true, role: true },
   });
