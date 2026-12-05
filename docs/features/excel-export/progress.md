@@ -19,7 +19,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 7 | QA – chạy test | Xong | 0 bug; 213 Pass, 22 E2E chờ CI, 14 thủ công (TC-O01..O14 + axe M18); sửa flaky TC-K02 (đo sau gc: +6 MB), thêm TC-I16, TC-M14 |
 | 8 | Review code + bảo mật | Xong | Code: Đồng ý, 7 Nên sửa; bảo mật: 2 TB (khoá kẹt khi client ngắt sớm, finish treo) + 2 Thấp – đã sửa hết (lý do huỷ ẩn với demo; T-2 E2E_RELAX chấp nhận); design 2.2/2.8 + ADR-0019 cập nhật; api 3746 pass / 2 skip, web 3664 pass |
 | 9 | Nghiệm thu | Đạt | 2026-12-05 chủ dự án nghiệm thu đạt; mục production (demo, proxy, điện thoại thật) kiểm sau merge |
-| 10 | Pull Request | | link PR |
+| 10 | Pull Request | Mở | [#74](https://github.com/KZen2910/sports-facility-management/pull/74) |
 
 ## Đồng bộ công cụ
 
