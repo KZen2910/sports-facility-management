@@ -46,8 +46,10 @@ export type XlsxWriter = {
   // Chờ bộ đệm đích vơi (backpressure). Ném ExportAborted khi signal bị huỷ, ném lỗi đã ghi nhớ
   // khi zip / đích đã hỏng.
   drained(signal: AbortSignal): Promise<void>;
-  // Kết thúc zip (ghi central directory) và chờ đích nhận xong
-  finish(): Promise<void>;
+  // Kết thúc zip (ghi central directory) và chờ đích nhận xong. Đua với: đích đóng / lỗi và signal
+  // bị huỷ (client ngắt, quá hạn 60 giây); thua thì phá zip + đích rồi ném ExportAborted / lỗi đã ghi
+  // nhớ, nên không bao giờ treo khi client không đọc.
+  finish(signal: AbortSignal): Promise<void>;
   // Phá dở dang: KHÔNG kết thúc zip
   abort(): void;
 };
@@ -55,6 +57,18 @@ export type XlsxWriter = {
 type ArchiverLike = {
   on(event: "error" | "warning", cb: (err: Error) => void): unknown;
   abort(): void;
+};
+
+// `wb.zip` là thuộc tính nội bộ của exceljs (không có trong kiểu công khai). Kiểm lúc chạy để khi nâng
+// phiên bản exceljs mà thuộc tính này đổi, lỗi báo rõ ngay thay vì "Cannot read properties of undefined".
+export const assertArchiver = (zip: unknown): ArchiverLike => {
+  const candidate = zip as { on?: unknown; abort?: unknown } | null | undefined;
+  if (typeof candidate?.on !== "function" || typeof candidate.abort !== "function") {
+    throw new Error(
+      "exceljs không còn lộ `WorkbookWriter.zip` kiểu archiver (cần on() và abort()); xem ADR-0019 trước khi nâng exceljs",
+    );
+  }
+  return zip as ArchiverLike;
 };
 
 // Cột A..Z, AA..: autoFilter "A1:T1"
@@ -85,7 +99,7 @@ export const createXlsxWriter = (out: Writable, now: Date = new Date()): XlsxWri
   };
   // Đích hỏng (client ngắt, socket lỗi) cũng không được thành lỗi chưa bắt
   out.on("error", fail);
-  const zip = (wb as unknown as { zip: ArchiverLike }).zip;
+  const zip = assertArchiver((wb as unknown as { zip?: unknown }).zip);
   zip.on("error", (err) => {
     fail(err);
     out.destroy(err);
@@ -101,6 +115,17 @@ export const createXlsxWriter = (out: Writable, now: Date = new Date()): XlsxWri
     // richText → t="inlineStr" + <is><r><t>…</t></r></is> (ô chữ đúng chuẩn OOXML)
     if (cell.kind === "text") return { richText: [{ text: cell.value }] };
     return cell.value;
+  };
+
+  const abortAll = () => {
+    if (aborted) return;
+    aborted = true;
+    try {
+      zip.abort();
+    } catch {
+      // archiver có thể đã ngừng; vẫn phải phá đích
+    }
+    out.destroy();
   };
 
   return {
@@ -161,22 +186,41 @@ export const createXlsxWriter = (out: Writable, now: Date = new Date()): XlsxWri
       });
     },
 
-    async finish() {
+    finish(signal) {
       assertAlive();
-      await wb.commit();
-      assertAlive();
+      return new Promise<void>((resolve, reject) => {
+        const cleanup = () => {
+          out.off("close", onClose);
+          out.off("error", onError);
+          signal.removeEventListener("abort", onAbort);
+        };
+        const lose = (err: Error) => {
+          cleanup();
+          abortAll(); // phá zip + đích: không để archiver ghi tiếp vào đích không ai đọc
+          reject(err);
+        };
+        const onAbort = () => lose(new ExportAborted(abortReasonOf(signal)));
+        const onError = (err: Error) => lose(failure ?? err);
+        // Đích đóng khi đã ghi xong là bình thường (res 'close' sau 'finish'); chưa xong là bị ngắt
+        const onClose = () => {
+          if (!out.writableFinished) lose(failure ?? new ExportAborted("CLIENT_CLOSED"));
+        };
+        if (signal.aborted) return onAbort();
+        out.once("close", onClose);
+        out.once("error", onError);
+        signal.addEventListener("abort", onAbort, { once: true });
+        wb.commit().then(
+          () => {
+            cleanup();
+            if (failure) reject(failure);
+            else resolve();
+          },
+          (err: unknown) => lose(err instanceof Error ? err : new Error(String(err))),
+        );
+      });
     },
 
-    abort() {
-      if (aborted) return;
-      aborted = true;
-      try {
-        zip.abort();
-      } catch {
-        // archiver có thể đã ngừng; vẫn phải phá đích
-      }
-      out.destroy();
-    },
+    abort: abortAll,
   };
 };
 

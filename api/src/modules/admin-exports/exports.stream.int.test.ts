@@ -16,6 +16,7 @@ import {
   listen,
   queryString,
   rawGet,
+  makeGate,
   sleep,
   waitFor,
 } from "../../../test/exportFixtures";
@@ -184,6 +185,65 @@ describe("excel-export TC-I13/I14: lỗi sau byte đầu", () => {
       await close();
     }
     expect((await getExport(w.QL.cookie, Q())).status).toBe(200);
+  });
+});
+
+describe("excel-export TC-I12b: client ngắt đúng lúc chuẩn bị kết thúc zip", () => {
+  it("huỷ ở beforeFinish → finish() ném ngay, đúng 1 dòng log CLIENT_CLOSED, khoá nhả", async () => {
+    const lock = createExportLock();
+    const atFinish = makeGate();
+    const proceed = makeGate();
+    const { port, close } = await listen(
+      exportApp({
+        lock,
+        hooks: {
+          beforeFinish: async () => {
+            atFinish.open();
+            await proceed.wait();
+          },
+        },
+      }),
+    );
+    const logs = captureLogs();
+    try {
+      const request = rawGet(port, PATH(), w.QL.cookie);
+      await atFinish.wait();
+      request.req.destroy();
+      await request.done;
+      await sleep(50); // `close` của response đã chạy, tín hiệu huỷ đã bật
+      proceed.open();
+      await waitFor(() => lock.size === 0);
+      await waitFor(() => lastLog(logs).length >= 1);
+      await sleep(100);
+      expect(lastLog(logs)).toHaveLength(1);
+      expect(lastLog(logs)[0]).toMatchObject({ result: "CLIENT_CLOSED" });
+    } finally {
+      proceed.open();
+      logs.stop();
+      await close();
+    }
+  });
+});
+
+describe("excel-export TC-I15b: hạn cứng có hiệu lực cả ở giai đoạn kết thúc zip", () => {
+  it("quá hạn trong lúc chuẩn bị kết thúc → TIMEOUT, kết nối bị cắt, khoá nhả", async () => {
+    const lock = createExportLock();
+    const { port, close } = await listen(
+      exportApp({ lock, timeoutMs: 300, hooks: { beforeFinish: () => sleep(600) } }),
+    );
+    const logs = captureLogs();
+    try {
+      const r = await rawGet(port, PATH(), w.QL.cookie).done;
+      expect(r.broken).toBe(true);
+      await waitFor(() => lock.size === 0);
+      await waitFor(() => lastLog(logs).length >= 1);
+      expect(lastLog(logs)).toHaveLength(1);
+      expect(lastLog(logs)[0]).toMatchObject({ result: "TIMEOUT" });
+      await expect(unzipParts(r.bytes)).rejects.toThrow();
+    } finally {
+      logs.stop();
+      await close();
+    }
   });
 });
 

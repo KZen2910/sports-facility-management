@@ -19,7 +19,7 @@ import {
   textCell,
 } from "./exports.view";
 import { Prisma } from "../../generated/prisma/client";
-import { ExportAborted, createXlsxWriter, writeSheet } from "./xlsxWriter";
+import { ExportAborted, assertArchiver, createXlsxWriter, writeSheet } from "./xlsxWriter";
 
 // excel-export TC-C01..C12 (unit): ghi file vào bộ nhớ rồi đọc lại bằng XML thô và exceljs reader.
 
@@ -70,7 +70,7 @@ const writeWorkbook = async (sheets: SheetData[] = sampleSheets()) => {
   const writer = createXlsxWriter(sink, NOW);
   const done = new Promise<void>((resolve) => sink.on("finish", resolve));
   for (const s of sheets) writeSheet(writer, s);
-  await writer.finish();
+  await writer.finish(new AbortController().signal);
   await done;
   return bytes();
 };
@@ -267,7 +267,7 @@ describe("excel-export TC-C10/C11: lỗi giữa chừng", () => {
       try {
         sheet.addRow({ cells: [textCell("b")] });
         sheet.commit();
-        await writer.finish();
+        await writer.finish(new AbortController().signal);
       } catch {
         rejected = true;
       }
@@ -333,4 +333,56 @@ describe("excel-export TC-C12: drained (backpressure)", () => {
     await expect(writer.drained(ac.signal)).rejects.toMatchObject({ reason: "CLIENT_CLOSED" });
     writer.abort();
   });
+});
+
+describe("excel-export finish(signal): không treo khi đích không nhận", () => {
+  // Đích không bao giờ đọc (highWaterMark nhỏ, không resume): zip không thể ghi xong
+  const stuckWriter = () => {
+    const out = new PassThrough({ highWaterMark: 16 });
+    const writer = createXlsxWriter(out, NOW);
+    const sheet = writer.addSheet([{ header: "A", width: 10 }], "Danh sách đơn");
+    for (let i = 0; i < 500; i++) sheet.addRow({ cells: [textCell(`dòng ${i} `.repeat(30))] });
+    sheet.commit();
+    return { out, writer };
+  };
+
+  it("signal hết hạn → ném ExportAborted(TIMEOUT), phá đích, gỡ listener", async () => {
+    const { out, writer } = stuckWriter();
+    const ac = new AbortController();
+    setTimeout(() => ac.abort("TIMEOUT"), 100);
+    const t0 = Date.now();
+    await expect(writer.finish(ac.signal)).rejects.toMatchObject({
+      name: "ExportAborted",
+      reason: "TIMEOUT",
+    });
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(out.destroyed).toBe(true);
+  });
+
+  it("đích đóng khi chưa ghi xong → ném ExportAborted(CLIENT_CLOSED)", async () => {
+    const { out, writer } = stuckWriter();
+    setTimeout(() => out.destroy(), 50);
+    await expect(writer.finish(new AbortController().signal)).rejects.toBeInstanceOf(ExportAborted);
+  });
+
+  it("signal đã huỷ từ trước → ném ngay", async () => {
+    const { writer } = stuckWriter();
+    await expect(writer.finish(AbortSignal.abort("CLIENT_CLOSED"))).rejects.toMatchObject({
+      reason: "CLIENT_CLOSED",
+    });
+  });
+});
+
+describe("excel-export assertArchiver: exceljs đổi thuộc tính nội bộ", () => {
+  it("chấp nhận đối tượng có on() và abort()", () => {
+    const zip = { on: () => zip, abort: () => {} };
+    expect(assertArchiver(zip)).toBe(zip);
+  });
+
+  it.each([undefined, null, {}, { on: () => {} }, { abort: () => {} }, "zip"])(
+    "%j → lỗi rõ ràng, không phải TypeError khó hiểu",
+    (bad) => {
+      expect(() => assertArchiver(bad)).toThrowError(/WorkbookWriter\.zip/);
+    },
+  );
 });
