@@ -27,7 +27,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 16 | Test E2E (Playwright) và Storybook | Thiết lập | `e2e-tests` | 15 | Không | Xong (PR #58) |
 | 17 | Chat với nhân viên | Chức năng | `live-chat` | 15, 16 | Hộp thư nhân viên | Xong (PR #60) |
 | 18 | Lưới giờ trống real-time | Chức năng | `realtime-slots` | 17 | Không | Xong (PR #68) |
-| 19 | Hướng dẫn sử dụng từng bước | Chức năng | `guided-tours` | 15, 16 | Không | Chưa làm |
+| 19 | Hướng dẫn sử dụng từng bước | Chức năng | `guided-tours` | 15, 16 | Không | Xong (PR #70) |
 | 20 | Xuất báo cáo Excel | Chức năng | `excel-export` | 14 | Không | Chưa làm |
 | 21 | Nhập dữ liệu từ Excel | Chức năng | `excel-import` | 20 | Nhập Excel (xem trước) | Chưa làm |
 | 22 | Lịch tổng kéo thả dời giờ đơn | Chức năng | `admin-calendar-dnd` | 16 | Không | Chưa làm |

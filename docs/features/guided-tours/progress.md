@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong | FE-1..13, 8 commit; web 248 file / 3457 test; tầng 0 +1,14 KB (/), +1,28 KB (Bình Minh); E2E viết, chưa chạy (để QA trên DB _e2e / CI) |
 | 7 | QA – chạy test | Xong | web 3470 test; E2E guided-tours 38/38 trên DB _e2e sau khi sửa 6 lỗi spec (07318c9); 20/41 TC E2E chưa tự động |
 | 8 | Review code + bảo mật | Xong | Code: Phải sửa (cướp focus sau doneWhen) đã sửa, review lại Đạt; bảo mật không chạy riêng (chỉ web, không dữ liệu / quyền). CI #70 đủ 6 job xanh sau khi thêm E2E_RELAX_RATE_LIMIT (khoá DB _e2e) |
-| 9 | Nghiệm thu | Chờ chủ dự án | |
-| 10 | Pull Request | | link PR |
+| 9 | Nghiệm thu | Đạt | 2026-12-05 |
+| 10 | Pull Request | Xong | [#70](https://github.com/KZen2910/sports-facility-management/pull/70) |
 
 ## Đồng bộ công cụ
 
