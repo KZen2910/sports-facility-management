@@ -7,6 +7,7 @@
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
+import { databaseNameOf, isE2eDatabaseUrl } from "../src/config/databaseName";
 import { BookingStatus, Role } from "../src/generated/prisma/enums";
 import { MINUTE_MS } from "../src/utils/time";
 
@@ -15,18 +16,9 @@ const E2E_CHECKIN_CUSTOMER = {
   name: "Khách Kiểm Thử E2E",
 } as const;
 
-const databaseName = (url: string | undefined): string => {
-  if (!url) return "";
-  try {
-    return new URL(url).pathname.replace(/^\//, "");
-  } catch {
-    return "";
-  }
-};
-
 const assertE2eDatabase = (url: string | undefined): void => {
-  const name = databaseName(url);
-  if (!name.endsWith("_e2e")) {
+  const name = databaseNameOf(url);
+  if (!isE2eDatabaseUrl(url)) {
     throw new Error(
       `Database cho test E2E phải có tên kết thúc bằng "_e2e" (đang là "${name || "không có"}"). ` +
         "Đặt DATABASE_URL (hoặc E2E_DATABASE_URL khi chạy `npm run e2e` ở web) trỏ tới database riêng.",

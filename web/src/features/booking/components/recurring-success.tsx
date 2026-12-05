@@ -9,6 +9,7 @@ import { formatBookingCode, formatRecurrence, formatVnd, formatWeekdayDate } fro
 import { recurringIcsEvents } from "../calendar-events";
 import type { RecurringView } from "../types";
 import { SuccessActions } from "./success-actions";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Kết quả sau 201 hoặc 409 ALREADY_BOOKED (design recurring-booking 4.2, cùng kiểu khối thành công
 // của đặt một lần). Dữ liệu lấy từ máy chủ. Focus chuyển vào tiêu đề.
@@ -38,6 +39,7 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
         </span>
         <h2
           id="recurring-result-title"
+          {...tourAttr("booking-success")}
           ref={headingRef}
           tabIndex={-1}
           className="mt-2 text-xl leading-7 font-semibold focus-visible:outline-none"

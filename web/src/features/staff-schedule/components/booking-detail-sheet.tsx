@@ -17,6 +17,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatBookingCode, formatDateString, formatTime, formatVnd } from "@/lib/format";
 import { checkInState } from "../schedule";
 import type { StaffBooking } from "../types";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Bảng chi tiết đơn (design 4.2, AC-03.1..03.3, AC-05.1): mã đơn, sân, giờ + ngày, họ tên, số điện
 // thoại (link tel:), tổng tiền, trạng thái, định kỳ, người / lúc check-in. KHÔNG có email (BR-04).
@@ -157,6 +158,7 @@ function CheckInAction({
       <Button
         ref={buttonRef}
         type="button"
+        {...tourAttr("staff-checkin-button")}
         className="h-12 w-full text-base"
         disabled={early}
         aria-describedby={early ? CHECK_IN_HINT_ID : undefined}

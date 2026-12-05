@@ -26,6 +26,9 @@ const apiEnv = {
   ALLOWED_ORIGINS: E2E_WEB_URL,
   TRUST_PROXY: "0",
   LOG_LEVEL: "error",
+  // Mọi test đi từ một IP nên vượt mức chung 300 / 15 phút. Nhân hạn mức luồng web thường (không đụng
+  // limiter đăng nhập); API từ chối khởi động nếu database không phải *_e2e (docs/testing.md).
+  E2E_RELAX_RATE_LIMIT: "1",
   // Ghi rõ rỗng để dotenv (api/.env của máy dev) không bơm giá trị vào: không gửi email thật, không
   // báo Sentry, không chặn thao tác của tài khoản demo
   SMTP_HOST: "",
@@ -69,7 +72,8 @@ export default defineConfig({
     },
     {
       name: "mobile",
-      testMatch: /mobile\.spec\.ts/,
+      // guided-tours.spec.ts chạy ở cả 2 project (chromium = máy tính, mobile = 375px): mỗi bài 2 lần (BR-13)
+      testMatch: /(mobile|guided-tours)\.spec\.ts/,
       // Pixel 5 dùng Chromium; viewport thu về 375px (iPhone SE) theo quy tắc ưu tiên mobile của dự án
       use: { ...devices["Pixel 5"], viewport: { width: 375, height: 667 } },
       dependencies: ["setup"],

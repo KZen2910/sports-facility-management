@@ -15,6 +15,7 @@ import {
 import { TOUCH_TARGET } from "@/lib/touch";
 import { QUOTE_RETRY_MESSAGE, bookingErrorMessage, isRetryableError } from "../errors";
 import type { PriceState } from "../price-state";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Thẻ "Chi phí" (design booking 4.5, Figma price-summary): giá luôn lấy từ máy chủ (BR-07). Lỗi báo
 // giá chia 2 nhóm [Q-QA-08]: mạng / 5xx / 429 → "Không lấy được giá…" + "Thử lại"; lỗi nghiệp vụ →
@@ -116,6 +117,7 @@ function Body({ state, date, courtLabel, oldTotal }: Omit<Props, "children">) {
 export function PriceSummary({ children, ...props }: Props) {
   return (
     <section
+      {...tourAttr("booking-price-summary")}
       aria-labelledby="price-summary-title"
       className="flex flex-col gap-3 rounded-xl border bg-background p-4 lg:p-5"
     >

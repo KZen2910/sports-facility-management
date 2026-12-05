@@ -3,6 +3,7 @@ import { isIP } from "node:net";
 import type { Request, RequestHandler, Response } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { env } from "../config/env";
+import { relaxedLimit } from "../config/rateLimitRelax";
 
 // Giới hạn số request theo IP. Vượt giới hạn → 429 cùng định dạng lỗi chung
 // { error: { code: "TOO_MANY_REQUESTS", message } }.
@@ -128,8 +129,8 @@ export const INTERNAL_RENDER_LIMIT = 3000;
 // (nới khi NODE_ENV=test).
 export const GLOBAL_LIMIT = {
   windowMs: 15 * 60_000,
-  limit: env.NODE_ENV === "test" ? 100_000 : GLOBAL_USER_LIMIT,
-  internalRenderLimit: env.NODE_ENV === "test" ? 100_000 : INTERNAL_RENDER_LIMIT,
+  limit: env.NODE_ENV === "test" ? 100_000 : relaxedLimit(GLOBAL_USER_LIMIT),
+  internalRenderLimit: env.NODE_ENV === "test" ? 100_000 : relaxedLimit(INTERNAL_RENDER_LIMIT),
   internalBadIpLimit: env.NODE_ENV === "test" ? 100_000 : INTERNAL_BADIP_LIMIT,
   message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
 } as const;

@@ -136,6 +136,8 @@ SENTRY_DSN=
 SENTRY_ENVIRONMENT=demo
 ```
 
+> **Không bao giờ đặt `E2E_RELAX_RATE_LIMIT` trên Railway.** Biến này chỉ dành cho test E2E (nhân hạn mức rate limit lên 50 lần). Có khoá an toàn: đặt nhầm thì API không khởi động (`Biến môi trường không hợp lệ: - E2E_RELAX_RATE_LIMIT ...`) vì database thật không có tên kết thúc `_e2e`. Gặp lỗi này thì xoá biến.
+
 ### 4.4 Migration
 Không cần làm tay: mỗi lần deploy, Railway chạy `npx prisma migrate deploy` (pre-deploy) **trước** khi chuyển sang bản mới; migration lỗi thì bản cũ vẫn chạy. Xem log ở tab **Deployments → View logs → Pre-deploy**.
 

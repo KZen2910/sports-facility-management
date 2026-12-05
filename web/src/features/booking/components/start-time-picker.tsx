@@ -6,6 +6,7 @@ import { STATUS_STYLE } from "@/features/browse/components/slot-cell";
 import { cn } from "@/lib/utils";
 import type { SlotView, StartOption } from "../options";
 import { slotView } from "../options";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Ô giờ bắt đầu 7 trạng thái (design booking 4.5, ui-design.md "Trạng thái ô giờ bắt đầu"): màu +
 // chữ + biểu tượng, không chỉ dựa vào màu. Dùng chung màu của SlotCell (browse) cho Trống / Đã đặt /
@@ -123,6 +124,7 @@ export function StartTimePicker({ options, selection, onSelect, dimmed = false }
     <div
       ref={listRef}
       role="radiogroup"
+      {...tourAttr("booking-start-time")}
       aria-label="Chọn giờ bắt đầu"
       className={cn(
         "grid grid-cols-4 gap-2 transition-opacity lg:grid-cols-8",

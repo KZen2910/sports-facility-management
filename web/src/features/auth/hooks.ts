@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { clearChatHistory } from "@/features/chat-widget/clear-history";
+import { clearHintedThisSession } from "@/features/guided-tours/hint-policy";
 import { startChatSession } from "@/features/live-chat/unread-store";
 import { apiFetch, isApiError } from "@/lib/api";
 import type { LoginInput, RegisterInput } from "@/lib/validation/auth";
@@ -99,6 +100,8 @@ export function useLogout() {
       queryClient.clear();
       // Lịch sử chat nằm trong sessionStorage (còn sau khi tải lại trang): xoá để người sau không thấy
       clearChatHistory();
+      // Gợi ý hướng dẫn lần đầu tính theo phiên: đăng nhập lại thì được gợi ý lại (tối đa 2 lần, Q2)
+      clearHintedThisSession();
       // Cố ý tải lại hẳn trang (không dùng router.push) để xoá cả Router Cache của Next.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/login");

@@ -20,7 +20,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+    // data-tour-state: bài hướng dẫn biết trang đang rỗng thì không chờ đích (BR-10)
+    <div
+      data-tour-state="empty"
+      className="flex flex-col items-center gap-3 px-4 py-10 text-center"
+    >
       <EmptyIllustrationSvg name={illustration} />
       <p className="font-medium">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}

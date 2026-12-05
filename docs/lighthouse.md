@@ -273,3 +273,16 @@ Chi tiết Mobile (khoảng giá trị qua các lần đo):
 
 - **`--disable-gpu`:** khi máy đang bận, Chrome headless bật GPU trên Windows có lúc treo luồng chính 400–500 ms mà không dùng CPU (trace: task `RunTask` có `tdur` = 0). Lighthouse nhân 4 lần thời gian này khi giả lập CPU chậm, nên TBT nhảy 1–3 giây và Performance chỉ còn 70–80 với mọi bản build đã thử (kể cả bản bỏ Sentry, bản bỏ `inlineCss`) và cả trang chi tiết vốn đạt 92 lúc máy rảnh; dao động theo tải máy, không theo code. Tắt GPU thì kết quả ổn định như bảng trên.
 - Điểm trên máy local chỉ để tham khảo; điểm thật trên bản deploy (Vercel + API Railway / Render) có thể khác do mạng, CDN, vị trí máy chủ và thời gian API trả lời. Khi deploy xong nên đo lại bằng PageSpeed Insights hoặc Chrome DevTools (chế độ Mobile, cửa sổ ẩn danh) và cập nhật bảng này.
+
+## Hướng dẫn từng bước (bước 19, ADR-0018): kích thước chunk
+
+Đo ngày 2026-12-06 bằng `npm run size` trên bản build `next start` với API giả (không đo Lighthouse trên máy, đo trên production sau merge). Số gzip, **tính cả phần lặp** (Turbopack nhân bản `config` / SVG Rái Cá vào từng chunk động).
+
+| Phần | Nội dung | Đo | Ngân sách thiết kế |
+| --- | --- | --- | --- |
+| 0 | `TourRoot`, `tour-store`, `hint-policy`, phần sửa nút nổi / `useLogout`, thuộc tính `data-tour` | JS ban đầu `/`: 230.672 → **231.836 B (+1.164 B)**; Bình Minh: 238.096 → **239.404 B (+1.308 B)** (so với build `main` HEAD `44e82f3`, cùng cách đo) | ≤ 1,5 KB: **đạt** |
+| Danh sách | `tour-list` + `config` + `progress` | **4,9 KB** | ≤ 6 KB: đạt |
+| Bộ chạy | runner, layer, bong bóng, máy trạng thái, `dom/*`, `@floating-ui/dom` | **26,2 KB** | ≤ 22 KB: vượt vì tính cả phần lặp (config, SVG) |
+| Gợi ý lần đầu | `tour-hint` + `hint-store` + `primary-tours` (10,3 → **4,9 KB** sau khi bỏ `config` khỏi chunk) | **4,9 KB** | ≤ 3 KB: vượt vì tính cả phần lặp (SVG Rái Cá) |
+
+Trang công khai khi chưa đăng nhập chỉ thêm tầng 0; các chunk lười không tải trước khi người dùng mở bài (E2E `guided-tours.spec.ts` canh).

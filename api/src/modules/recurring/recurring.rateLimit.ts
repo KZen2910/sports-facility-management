@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import { env } from "../../config/env";
+import { relaxedLimit } from "../../config/rateLimitRelax";
 import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
 
 // Rate limit riêng cho GET /api/recurring-bookings/preview (review bảo mật T-1, design 2.3):
@@ -16,7 +17,7 @@ export const RECURRING_PREVIEW_USER_LIMIT = 120;
 
 export const RECURRING_PREVIEW_LIMIT = {
   windowMs: 15 * 60_000,
-  limit: env.NODE_ENV === "test" ? TEST_LIMIT : RECURRING_PREVIEW_USER_LIMIT,
+  limit: env.NODE_ENV === "test" ? TEST_LIMIT : relaxedLimit(RECURRING_PREVIEW_USER_LIMIT),
   message: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
 } as const;
 

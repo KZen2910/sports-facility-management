@@ -11,6 +11,7 @@ import { gapWarning } from "../coverage";
 import { dayLabel, type DayOfWeek } from "../days";
 import { PRICE_SOURCE_EMPTY_MESSAGES } from "../errors";
 import type { DayPricing } from "../types";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 type DayCardProps = {
   day: DayPricing & { dayOfWeek: DayOfWeek };
@@ -68,12 +69,18 @@ export function DayCard({ day, onEdit, onCopy, className }: DayCardProps) {
       )}
 
       <div className="mt-auto flex flex-col gap-2 pt-1">
-        <Button variant="outline" className={cn(TOUCH_TARGET, "w-full")} onClick={onEdit}>
+        <Button
+          variant="outline"
+          {...tourAttr("pricing-day-edit")}
+          className={cn(TOUCH_TARGET, "w-full")}
+          onClick={onEdit}
+        >
           <Pencil aria-hidden="true" />
           Sửa<span className="sr-only"> {label}</span>
         </Button>
         <Button
           variant="ghost"
+          {...tourAttr("pricing-day-copy")}
           className={cn(TOUCH_TARGET, "w-full")}
           onClick={onCopy}
           disabled={empty}

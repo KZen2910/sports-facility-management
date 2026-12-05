@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 import type { StaffVenue } from "../types";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Chọn cụm (design 4.1, AC-02.1): ≥ 2 cụm → <select> gốc có label "Cụm sân" (cao 44px), cụm ngừng
 // ghi "(Ngừng hoạt động)"; đúng 1 cụm → chỉ hiện tên.
@@ -20,14 +21,14 @@ export function VenuePicker({ venues, current, onChange }: Props) {
   const id = useId();
   if (venues.length <= 1) {
     return (
-      <p className="text-sm">
+      <p {...tourAttr("staff-venue-picker")} className="text-sm">
         <span className="text-muted-foreground">Cụm sân: </span>
         <span className="font-medium">{venueOptionLabel(current)}</span>
       </p>
     );
   }
   return (
-    <div className="flex w-full flex-col gap-1.5 sm:max-w-sm">
+    <div {...tourAttr("staff-venue-picker")} className="flex w-full flex-col gap-1.5 sm:max-w-sm">
       <label htmlFor={id} className="text-sm font-medium">
         Cụm sân
       </label>

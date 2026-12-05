@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { findCustomerBookings, type CustomerHit } from "../customer-search";
 import { checkInState } from "../schedule";
 import type { StaffSchedule } from "../types";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Ô tìm khách của /staff (design wave5 4.1, 4.2): lọc ngay trên lịch hôm nay đã tải, kết quả là danh
 // sách đơn khớp phía trên lưới (giờ, sân, tên, trạng thái, nút Check-in nếu trong cửa sổ check-in).
@@ -38,7 +39,12 @@ export function CustomerSearch({ schedule, serverNow, onOpen, onCheckIn }: Props
   };
 
   return (
-    <div className="flex flex-col gap-3" role="search" aria-label="Tìm khách hôm nay">
+    <div
+      {...tourAttr("staff-customer-search")}
+      className="flex flex-col gap-3"
+      role="search"
+      aria-label="Tìm khách hôm nay"
+    >
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={inputId}>Tìm theo tên hoặc số điện thoại</Label>
         <div className="relative max-w-md">

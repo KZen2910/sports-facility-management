@@ -28,6 +28,7 @@ import { ScanResultCard } from "./scan-result-card";
 // cụm được gán). Camera tắt khi rời trang / ẩn tab / đã đọc được mã (useCodeScanner).
 
 import { SCAN_PAGE_TITLE } from "../constants";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 /** Câu hướng dẫn theo trạng thái camera (chỉ các trạng thái không quét được). */
 export const CAMERA_MESSAGES: Partial<Record<CameraStatus, { title: string; hint: string }>> = {
@@ -173,12 +174,20 @@ export function ScanPage() {
       </div>
 
       {/* Camera luôn có trong DOM (videoRef phải sẵn khi bật); chỉ hiện khi đang ở bước quét */}
-      <section aria-label="Camera quét mã" className={scanning ? "flex flex-col gap-3" : "hidden"}>
+      <section
+        aria-label="Camera quét mã"
+        data-tour-avoid=""
+        className={scanning ? "flex flex-col gap-3" : "hidden"}
+      >
         <CameraPanel scanner={scanner} visible={scanning} />
       </section>
 
       {(scanning || phase.kind === "error") && (
-        <section aria-labelledby="manual-title" className="flex flex-col gap-3 border-t pt-4">
+        <section
+          {...tourAttr("scan-manual-code")}
+          aria-labelledby="manual-title"
+          className="flex flex-col gap-3 border-t pt-4"
+        >
           <h2 id="manual-title" className="type-h2">
             Nhập mã tay
           </h2>
@@ -271,7 +280,12 @@ function CameraPanel({
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center">
           <ScanLine className="size-8 text-muted-foreground" aria-hidden="true" />
           <p className="font-medium">Camera đang tắt</p>
-          <Button type="button" className={TOUCH_TARGET} onClick={() => void start()}>
+          <Button
+            type="button"
+            {...tourAttr("scan-camera-start")}
+            className={TOUCH_TARGET}
+            onClick={() => void start()}
+          >
             Bật camera
           </Button>
         </div>

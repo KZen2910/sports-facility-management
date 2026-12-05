@@ -18,7 +18,40 @@ const eslintConfig = defineConfig([
   // sang nơi khác, nó vào JS ban đầu của mọi trang và làm tụt điểm Lighthouse.
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/features/chat-widget/mascot/otter/three/**"],
+    ignores: [
+      "src/features/chat-widget/mascot/otter/three/**",
+      "src/features/guided-tours/components/tour-*.{ts,tsx}",
+      "src/features/guided-tours/layout/**",
+      "src/features/guided-tours/dom/**",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["three", "three/*", "@react-three/*"],
+              message:
+                "Chỉ import three / @react-three/* trong features/chat-widget/mascot/otter/three/ (ADR-0016).",
+            },
+            {
+              group: ["@floating-ui/dom"],
+              message:
+                "Chỉ import @floating-ui/dom trong components/tour-*, layout/ và dom/ của features/guided-tours (ADR-0018).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // @floating-ui/dom chỉ trong chunk bộ chạy của bài hướng dẫn (ADR-0018): lọt sang nơi khác thì vào JS
+  // ban đầu. Khối này chỉ nhắc lại quy tắc của three cho các file được phép dùng floating-ui (ghi đè khối trên).
+  {
+    files: [
+      "src/features/guided-tours/components/tour-*.{ts,tsx}",
+      "src/features/guided-tours/layout/**/*.{ts,tsx}",
+      "src/features/guided-tours/dom/**/*.{ts,tsx}",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",

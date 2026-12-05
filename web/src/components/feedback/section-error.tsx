@@ -23,6 +23,7 @@ export function SectionError({
   return (
     <div
       role="alert"
+      data-tour-state="error"
       className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-10 text-center"
     >
       <TriangleAlert className="size-8 text-destructive" aria-hidden="true" />

@@ -26,6 +26,7 @@ import { AttachmentLine } from "./task-bits";
 import { DueLine } from "./task-card";
 import { DESCRIPTION_HIDDEN_MESSAGE } from "./task-form";
 import { useTaskWriteOutcome } from "./use-task-write-outcome";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // /staff/tasks (design 4.3, US-05, AC-05.*): 3 nhóm Đã giao / Đang làm / Xong (7 ngày), mỗi việc có
 // nút chính (Bắt đầu / Hoàn thành) và "Hoàn tác" (một bước, BR-02). Bấm → khoá nút tới khi có kết
@@ -141,7 +142,12 @@ export function MyTasksPage() {
             status === "DONE" ? Math.max(data.data.doneTotal, list.length) : list.length;
           const hidden = total - list.length;
           return (
-            <section key={status} aria-labelledby={headingId} className="flex flex-col gap-3">
+            <section
+              key={status}
+              {...tourAttr("my-task-group")}
+              aria-labelledby={headingId}
+              className="flex flex-col gap-3"
+            >
               <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold">
                 {GROUP_TITLES[status]}
                 <span className="rounded-full border px-2 text-xs leading-5 font-medium text-muted-foreground">
@@ -245,6 +251,13 @@ function MyTaskItem({
           <Button
             key={action.to}
             type="button"
+            {...tourAttr(
+              action.undo
+                ? "my-task-undo"
+                : action.to === "DONE"
+                  ? "my-task-done"
+                  : "my-task-start",
+            )}
             variant={action.undo ? "outline" : "default"}
             className="h-11 min-w-28"
             disabled={disabled}

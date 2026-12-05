@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { bookingHref, CELL_LABEL, cellSrSuffix } from "../grid";
 import type { Cell, CellStatus } from "../types";
 import { cellKey } from "../use-changed-cells";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Ô giờ 4 trạng thái (design venue-browse 4.4, ui-design.md "Bốn trạng thái ô giờ"): màu + chữ +
 // biểu tượng, không chỉ dựa vào màu. Chỉ ô Trống là link (nhận focus); ô khác là span thường (không
@@ -130,6 +131,7 @@ function CellShell({
     return (
       <Link
         {...shared}
+        {...tourAttr("venue-slot-available")}
         href={bookingHref(courtId, date, cell.start)}
         prefetch={false}
         aria-label={announce}

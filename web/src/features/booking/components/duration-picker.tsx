@@ -5,6 +5,7 @@ import { Clock } from "lucide-react";
 import { formatDuration, formatRangeFrom } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { DurationOption } from "../options";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Thời lượng 1 giờ … 4 giờ (design booking 4.5, Figma DurationOption): lựa chọn không hợp lệ bị khoá
 // (nền muted, viền nét đứt, chữ gạch ngang, aria-disabled). Dưới cùng là "Giờ chơi: 18:00 – 19:00"
@@ -44,6 +45,7 @@ export function DurationPicker({ options, value, start, onChange }: Props) {
       <div
         ref={listRef}
         role="radiogroup"
+        {...tourAttr("booking-duration")}
         aria-label="Chọn thời lượng"
         className="grid grid-cols-4 gap-2 lg:grid-cols-7"
       >

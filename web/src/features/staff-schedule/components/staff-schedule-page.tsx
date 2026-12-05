@@ -25,6 +25,7 @@ import { ScheduleGrid } from "./schedule-grid";
 import { ScheduleSkeleton } from "./schedule-skeleton";
 import { ScheduleSummary } from "./schedule-summary";
 import { VenuePicker } from "./venue-picker";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // /staff phía trình duyệt (design staff-schedule 4.1–4.4): chọn cụm theo ?venue (useVenueSelection),
 // lịch hôm nay của cụm (polling 60 giây), bảng chi tiết đơn + hộp check-in (useBookingSheet). Quyền
@@ -73,7 +74,7 @@ export function StaffSchedulePage() {
       title={pageHeading(schedule?.date)}
       actions={
         <Button asChild className={TOUCH_TARGET}>
-          <Link href="/staff/scan">
+          <Link href="/staff/scan" {...tourAttr("staff-scan-link")}>
             <ScanLine aria-hidden="true" />
             Quét mã
           </Link>

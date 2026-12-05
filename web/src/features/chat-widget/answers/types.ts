@@ -1,4 +1,5 @@
 import type { Role } from "@/lib/roles";
+import type { TourId } from "@/features/guided-tours/config";
 import type { AllowedHref } from "../links";
 
 /** Người đang hỏi: khách chưa đăng nhập hoặc một vai trò (BR-05). Chỉ quyết định menu, không phải bảo mật. */
@@ -18,6 +19,7 @@ export const INTENT_IDS = [
   "check-in-qr",
   "hours-price",
   "contact",
+  "tours",
   "talk-to-staff",
 ] as const;
 export type IntentId = (typeof INTENT_IDS)[number];
@@ -25,14 +27,19 @@ export type IntentId = (typeof INTENT_IDS)[number];
 export const isIntentId = (value: unknown): value is IntentId =>
   typeof value === "string" && (INTENT_IDS as readonly string[]).includes(value);
 
-/** Hành động kèm câu trả lời (design live-chat 4.1): "handoff" = nút chuyển sang nhân viên; "login" = nút Đăng nhập. */
-export type BotAction = "handoff" | "login";
+/**
+ * Hành động kèm câu trả lời (design live-chat 4.1): "handoff" = nút chuyển sang nhân viên; "login" = nút
+ * Đăng nhập; "tours" = mở danh sách hướng dẫn trong khung chat (guided-tours AC-01.3).
+ */
+export type BotAction = "handoff" | "login" | "tours";
 
 export type IntentContent = {
   /** Nhiều đoạn cách nhau bằng xuống dòng; hiển thị dạng chữ. */
   answer: string;
   links?: ChatLinks;
   action?: BotAction;
+  /** Bài hướng dẫn liên quan: nút "Xem hướng dẫn từng bước" (là hành động, không tính vào 2 nút liên kết, QT-4). */
+  tour?: TourId;
 };
 
 export type Intent = IntentContent & {
@@ -61,6 +68,7 @@ export type BotReply = {
   text: string;
   links: readonly ChatLink[];
   action?: BotAction;
+  tour?: TourId;
 };
 
 export type AnswerContext = { audience: Audience; userName: string | null };

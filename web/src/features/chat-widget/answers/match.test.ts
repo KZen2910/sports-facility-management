@@ -94,6 +94,6 @@ describe("matchIntent (chat-widget TC-066..TC-077)", () => {
         );
       }
     }
-    expect(INTENTS.length).toBe(11);
+    expect(INTENTS.length).toBe(12);
   });
 });

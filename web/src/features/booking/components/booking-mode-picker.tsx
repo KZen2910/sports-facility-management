@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import type { BookingMode } from "../types";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // "Kiểu đặt" (design recurring-booking 4.2, BR-15): radio gốc của trình duyệt nên có sẵn phím mũi
 // tên, Tab và nhãn cho trình đọc màn hình; ô radio ẩn, nhãn là chip cao 44px như chọn thời lượng.
@@ -25,7 +26,11 @@ export function BookingModePicker({ value, onChange }: Props) {
         {OPTIONS.map((option) => {
           const checked = option.value === value;
           return (
-            <label key={option.value} className="relative block cursor-pointer">
+            <label
+              key={option.value}
+              {...(option.value === "recurring" ? tourAttr("booking-mode-recurring") : {})}
+              className="relative block cursor-pointer"
+            >
               <input
                 type="radio"
                 name="booking-mode"

@@ -11,6 +11,7 @@ import { DESKTOP_QUERY, useMediaQuery } from "../use-media-query";
 import { CourtTable } from "./court-table";
 import { GridFreshness } from "./grid-freshness";
 import { SlotLegend } from "./slot-cell";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Phần dưới dải ngày của "Lịch sân" khi đã có dữ liệu (design venue-browse 4.4): rỗng (cụm không
 // còn sân nhận đặt) hoặc lưới mobile / bảng desktop. Đang tải và lỗi do AvailabilitySection xử lý.
@@ -71,36 +72,44 @@ export function AvailabilityBody({
           {refreshError}
         </p>
       )}
-      {desktop ? (
-        // Desktop: bảng sân × giờ
-        <div className="flex flex-col gap-3">
-          <SlotLegend />
-          <CourtTable
-            courts={data.courts}
-            sportName={sportName}
-            date={date}
-            isToday={isToday}
-            ready={!showingOld}
-            selectedId={current.id}
-            onSelect={onSelect}
-            changed={changed}
-          />
-        </div>
-      ) : (
-        // Mobile: chọn sân con + lưới 4 cột
-        <div className="flex flex-col gap-4">
-          <CourtPicker
-            courts={data.courts}
-            sportName={sportName}
-            selectedId={current.id}
-            onSelect={onSelect}
-          />
-          <SlotLegend />
-          <CourtGrid court={current} date={date} changed={changed} />
-        </div>
-      )}
+      {/* Bài hướng dẫn chỉ vào cả khối lưới; data-tour-href là đường dẫn đặt sân của sân + ngày đang chọn
+          (bài chỉ dùng khi khớp isSafeBookingHref) */}
+      <div
+        {...tourAttr("venue-slot-grid")}
+        data-tour-href={`/booking/new?courtId=${current.id}&date=${date}`}
+        className="flex flex-col gap-4"
+      >
+        {desktop ? (
+          // Desktop: bảng sân × giờ
+          <div className="flex flex-col gap-3">
+            <SlotLegend />
+            <CourtTable
+              courts={data.courts}
+              sportName={sportName}
+              date={date}
+              isToday={isToday}
+              ready={!showingOld}
+              selectedId={current.id}
+              onSelect={onSelect}
+              changed={changed}
+            />
+          </div>
+        ) : (
+          // Mobile: chọn sân con + lưới 4 cột
+          <div className="flex flex-col gap-4">
+            <CourtPicker
+              courts={data.courts}
+              sportName={sportName}
+              selectedId={current.id}
+              onSelect={onSelect}
+            />
+            <SlotLegend />
+            <CourtGrid court={current} date={date} changed={changed} />
+          </div>
+        )}
+      </div>
       {hasNoAvailable(data.courts) && (
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">
+        <p data-tour-state="empty" className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">
           Ngày này đã hết giờ trống, hãy chọn ngày khác
         </p>
       )}

@@ -4,6 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DAY_ORDER, dayLabel, dayShortLabel, type DayOfWeek } from "../days";
 import type { DayPricing } from "../types";
 import { DayCard } from "./day-card";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 type WeekViewProps = {
   days: DayPricing[];
@@ -37,7 +38,7 @@ export function WeekView({ days, day, onDayChange, onEdit, onCopy }: WeekViewPro
         }}
         className="gap-3 lg:hidden"
       >
-        <div className="-mx-4 overflow-x-auto px-4">
+        <div {...tourAttr("pricing-days")} className="-mx-4 overflow-x-auto px-4">
           <TabsList
             aria-label="Ngày trong tuần"
             className="w-full min-w-max group-data-horizontal/tabs:h-auto"
@@ -70,7 +71,7 @@ export function WeekView({ days, day, onDayChange, onEdit, onCopy }: WeekViewPro
         ))}
       </Tabs>
 
-      <div className="hidden gap-4 lg:grid lg:grid-cols-4">
+      <div {...tourAttr("pricing-days")} className="hidden gap-4 lg:grid lg:grid-cols-4">
         {ordered.map((d) => (
           <DayCard
             key={d.dayOfWeek}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isE2eDatabaseUrl } from "./databaseName";
 
 // Quy tắc biến môi trường. Tách khỏi env.ts (nơi đọc process.env và dừng app) để test được.
 
@@ -206,8 +207,26 @@ const envSchema = z
     // Phiên bản (vd. mã commit). Railway có sẵn RAILWAY_GIT_COMMIT_SHA, dùng khi không đặt.
     SENTRY_RELEASE: optionalText(),
     RAILWAY_GIT_COMMIT_SHA: optionalText(),
+    // Chỉ cho test E2E: nhân hạn mức rate limit luồng web thường (rateLimitRelax.ts). Khoá an toàn:
+    // bật mà database không kết thúc bằng "_e2e" thì API không khởi động. Không đặt → false.
+    E2E_RELAX_RATE_LIMIT: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["1", "true"], { error: 'E2E_RELAX_RATE_LIMIT chỉ nhận "1" hoặc "true"' })
+        .transform(() => true)
+        .optional(),
+    ),
   })
   .superRefine((v, ctx) => {
+    if (v.E2E_RELAX_RATE_LIMIT === true && !isE2eDatabaseUrl(v.DATABASE_URL)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["E2E_RELAX_RATE_LIMIT"],
+        message:
+          'E2E_RELAX_RATE_LIMIT chỉ được bật khi tên database (trong DATABASE_URL) kết thúc bằng "_e2e"; ' +
+          "không đặt biến này ở môi trường thật",
+      });
+    }
     // Mọi môi trường: cặp tài khoản SMTP đủ cả hai hoặc không có (không in giá trị)
     if ((v.SMTP_USER === undefined) !== (v.SMTP_PASS === undefined)) {
       ctx.addIssue({
@@ -316,6 +335,7 @@ const envSchema = z
     apiDocsEnabled: v.API_DOCS_ENABLED ?? v.NODE_ENV !== "production",
     SENTRY_ENVIRONMENT: v.SENTRY_ENVIRONMENT ?? v.NODE_ENV,
     SENTRY_RELEASE: v.SENTRY_RELEASE ?? v.RAILWAY_GIT_COMMIT_SHA,
+    E2E_RELAX_RATE_LIMIT: v.E2E_RELAX_RATE_LIMIT ?? false,
   }));
 
 export type Env = z.infer<typeof envSchema> & { allowedOrigins: string[] };

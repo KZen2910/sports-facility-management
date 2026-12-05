@@ -8,6 +8,7 @@ import { VENUE_PRIORITY_IMAGE_QUALITY, venueImage, venueImageSrc } from "@/lib/v
 import { sportImage } from "../sport-image";
 import { SportIllustration } from "./sport-illustration";
 import type { PublicVenueCard } from "../types";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Thẻ cụm sân dùng chung cho trang chủ và /venues (design venue-browse 4.2; bố cục mới theo
 // ui-polish design-direction mục 4): ảnh bìa 16:10 → tên (Barlow Condensed) → địa chỉ, giờ mở cửa →
@@ -87,7 +88,10 @@ export function VenueCardMedia({
 export function VenueCard({ venue, date, layout = "home", priority = false }: VenueCardProps) {
   const href = date ? `/venues/${venue.slug}?date=${date}` : `/venues/${venue.slug}`;
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color,transform] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none">
+    <article
+      {...tourAttr("venue-card")}
+      className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color,transform] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none"
+    >
       <VenueCardMedia
         sportName={venue.sports[0]?.name}
         coverImage={venue.coverImage}

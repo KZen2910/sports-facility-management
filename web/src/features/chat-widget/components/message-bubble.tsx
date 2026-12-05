@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { startTour } from "@/features/guided-tours/tour-store";
 import { cn } from "@/lib/utils";
 import type { BotReply } from "../answers/types";
 import type { ChatMessage } from "../conversation";
@@ -23,6 +24,8 @@ type Props = {
   onReveal: () => void;
   onNavigate?: () => void;
   onHandoff?: () => void;
+  /** Mở danh sách hướng dẫn trong khung chat (intent "tours"). */
+  onOpenTours?: () => void;
   loginHref?: string;
 };
 
@@ -40,6 +43,7 @@ export function MessageBubble({
   onReveal,
   onNavigate,
   onHandoff,
+  onOpenTours,
   loginHref,
 }: Props) {
   if (message.from === "user") {
@@ -75,6 +79,17 @@ export function MessageBubble({
       {!typing && reply?.action === "handoff" && onHandoff ? (
         <button type="button" onClick={onHandoff} className={ACTION_CLASS}>
           Gặp nhân viên
+        </button>
+      ) : null}
+      {!typing && reply?.action === "tours" && onOpenTours ? (
+        <button type="button" onClick={onOpenTours} className={ACTION_CLASS}>
+          Mở hướng dẫn sử dụng
+        </button>
+      ) : null}
+      {!typing && reply?.tour ? (
+        // Là hành động, không phải liên kết: không tính vào 2 nút liên kết (QT-4). Bấm = chạy bài.
+        <button type="button" onClick={() => startTour(reply.tour!)} className={ACTION_CLASS}>
+          Xem hướng dẫn từng bước
         </button>
       ) : null}
       {!typing && reply?.action === "login" && loginHref ? (
