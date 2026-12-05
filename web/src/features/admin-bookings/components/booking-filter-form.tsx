@@ -5,6 +5,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { RotateCcw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { BOOKING_STATUS } from "@/features/my-bookings/status";
@@ -121,7 +122,7 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
         )}
       >
         {!byCustomer && (
-          <>
+          <div className="col-span-2 grid grid-cols-2 gap-4" {...tourAttr("bookings-date-range")}>
             <DateField
               id={fid("from")}
               label="Từ ngày"
@@ -136,7 +137,7 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
               className={dimmed}
               {...register("to")}
             />
-          </>
+          </div>
         )}
         <Field className={cn(layout === "sheet" && "col-span-2", dimmed)}>
           <FieldLabel htmlFor={fid("venue")}>Cụm sân</FieldLabel>
