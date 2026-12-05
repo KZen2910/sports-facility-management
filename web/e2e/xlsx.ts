@@ -4,8 +4,10 @@ import path from "node:path";
 
 // Đọc lại file .xlsx đã tải trong E2E (excel-export M01..M15). Dùng exceljs và jszip có sẵn trong
 // api/node_modules (API đã ghim exceljs 4.4.0) nên web không phải thêm thư viện; load bằng
-// createRequire vì không nằm trong node_modules của web. Playwright luôn chạy ở thư mục web/.
-const apiRequire = createRequire(path.resolve(process.cwd(), "..", "api", "package.json"));
+// createRequire vì không nằm trong node_modules của web. Đường dẫn tính từ vị trí file này
+// (web/e2e → ../../api), không phụ thuộc thư mục chạy; web không khai báo "type": "module" nên
+// Playwright nạp file này dạng CommonJS và có __dirname.
+const apiRequire = createRequire(path.resolve(__dirname, "..", "..", "api", "package.json"));
 
 export type XlsxCell = { value: unknown; type: number; numFmt?: string };
 export type XlsxRow = { getCell(column: number): XlsxCell };

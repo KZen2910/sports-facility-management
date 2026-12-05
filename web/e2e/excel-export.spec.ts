@@ -519,7 +519,12 @@ test.describe("lỗi và gián đoạn (mock GET /api/admin/exports/bookings)", 
     });
     await exportButton(page).click();
     await expect.poll(() => held).toBe(true);
-    await page.goto("/admin/tasks");
+    // Điều hướng phía client (không tải lại trang): chỉ cleanup của hook mới huỷ được request
+    await page
+      .getByRole("navigation", { name: "Menu quản trị" })
+      .getByRole("link", { name: "Công việc" })
+      .click();
+    await expect(page).toHaveURL(/\/admin\/tasks$/);
     await failed;
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByText("Đã tải file Excel")).toHaveCount(0);

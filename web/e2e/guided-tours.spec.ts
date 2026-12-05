@@ -415,16 +415,22 @@ test.describe("bài của quản lý", () => {
     await openTour(page, tour.title);
     const bubble = bubbleOf(page);
     await expect(bubble).toBeVisible();
-    // đi tới bước "Xuất Excel" chỉ bằng Tiếp
-    for (let i = 0; i < 6; i += 1) {
-      if ((await bubble.getAttribute("data-step-id")) === "export") break;
-      await bubble.getByRole("button", { name: "Tiếp" }).click();
-    }
+    // đi tới bước "Xuất Excel" chỉ bằng Tiếp: range → filters → export
+    await expect(bubble).toHaveAttribute("data-step-id", "range");
+    await bubble.getByRole("button", { name: "Tiếp" }).click();
+    await expect(bubble).toHaveAttribute("data-step-id", "filters");
+    await bubble.getByRole("button", { name: "Tiếp" }).click();
     await expect(bubble).toHaveAttribute("data-step-id", "export");
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Xuất Excel" }).click();
-    expect((await download).suggestedFilename()).toMatch(/.xlsx$/);
+    expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
     await expect(bubble).toContainText("Bạn làm được rồi!");
+    // Hoàn thành thì danh sách bài ghi "Đã xem"
+    const panel = await openTourList(page);
+    await expect(panel.getByRole("button", { name: new RegExp(`^${tour.title}`) })).toContainText(
+      "Đã xem",
+    );
+    await page.keyboard.press("Escape");
   });
 });
 
