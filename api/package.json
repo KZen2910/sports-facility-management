@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:unit": "vitest run --exclude \"**/*.int.test.ts\"",
     "test:int": "vitest run int.test",
+    "test:export-load": "node scripts/export-load.mjs",
     "test:db:prepare": "tsx scripts/test-db-prepare.ts",
     "openapi": "tsx scripts/export-openapi.ts",
     "test:watch": "vitest",
