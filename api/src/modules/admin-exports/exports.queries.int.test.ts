@@ -27,7 +27,10 @@ import { createExportLock } from "./exports.lock";
 
 // excel-export TC-E06, TC-E10, TC-G09 (không IN ()), TC-G11 (không thêm câu user_id IN), TC-I02, TC-I12,
 // TC-K03 (EXPLAIN): đếm và đọc các câu SQL thật bằng client có log "query" (như dashboard.perf).
-const { queries } = vi.hoisted(() => ({ queries: [] as string[] }));
+const { queries, logged } = vi.hoisted(() => ({
+  queries: [] as string[],
+  logged: [] as Array<{ query: string; params: string }>,
+}));
 
 vi.mock("../../lib/prisma", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../lib/prisma")>();
@@ -40,6 +43,7 @@ vi.mock("../../lib/prisma", async (importOriginal) => {
   });
   client.$on("query", (e: Prisma.QueryEvent) => {
     queries.push(e.query);
+    logged.push({ query: e.query, params: e.params });
   });
   await original.prisma.$disconnect();
   return { ...original, prisma: client };
@@ -72,6 +76,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW_EXPORT);
   queries.length = 0;
+  logged.length = 0;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -204,6 +209,63 @@ describe("excel-export TC-I12: client ngắt → dừng đọc lô, nhả khoá,
   });
 });
 
+// EXPLAIN chính câu SQL Prisma đã sinh khi xuất (lấy từ log "query" + tham số), không phải bản viết tay
+describe("excel-export TC-K03a: EXPLAIN câu SQL thật của lần xuất", () => {
+  type Plan = { table: string | null; type: string | null };
+  const explainLogged = async (q: { query: string; params: string }) => {
+    const params = (JSON.parse(q.params) as unknown[]).map((p) =>
+      typeof p === "string" && /^\d{4}-\d{2}-\d{2}T.*Z$/.test(p)
+        ? p.replace("T", " ").replace("Z", "")
+        : p,
+    );
+    return prisma.$queryRawUnsafe<Plan[]>(`EXPLAIN ${q.query}`, ...params);
+  };
+  const onBookings = (q: string) =>
+    /from\s+(`[^`]+`\.)?`?bookings`?\s/i.test(q.replace(/\s+/g, " ") + " ");
+
+  // Bảng quá nhỏ thì MySQL chọn quét toàn bảng dù có index: thêm đơn nhiễu NGOÀI khoảng ngày (2027)
+  // của một cụm khác để khoảng ngày xuất chỉ chiếm phần nhỏ của bảng (kế hoạch giống thật)
+  beforeAll(async () => {
+    const other = await createVenue({ name: `QA SQL nhiễu ${uid()}` });
+    const court = await createCourt(other.id, w.sport.id, { name: "Sân nhiễu" });
+    await insertBookings(
+      Array.from({ length: 6_000 }, (_, k) =>
+        bookingRow({
+          userId: w.KA.user.id,
+          courtId: court.id,
+          date: `2027-${String(1 + (Math.floor(k / 448) % 12)).padStart(2, "0")}-${String(1 + (Math.floor(k / 16) % 28)).padStart(2, "0")}`,
+          time: `${String(6 + (k % 16)).padStart(2, "0")}:00`,
+          status: BookingStatus.CONFIRMED,
+        }),
+      ),
+    );
+    await prisma.$executeRawUnsafe("ANALYZE TABLE bookings");
+  }, 60_000);
+
+  it.each(["start_asc", "start_desc"])(
+    "sort %s: câu đếm và câu lô không type=ALL trên bookings",
+    async (sort) => {
+      logged.length = 0;
+      expect((await getExport(w.QL.cookie, { ...Q(), sort })).status).toBe(200);
+      const mine = logged.filter(
+        (q) => /^select/i.test(q.query.trim()) && onBookings(q.query) && /`start_at`/.test(q.query),
+      );
+      const count = mine.find((q) => /count\(/i.test(q.query));
+      const batch = mine.find((q) => /order by/i.test(q.query) && /limit/i.test(q.query));
+      expect(count, "không thấy câu đếm").toBeDefined();
+      expect(batch, "không thấy câu lô").toBeDefined();
+      for (const q of [count, batch]) {
+        if (!q) continue;
+        const plan = await explainLogged(q);
+        for (const row of plan.filter((r) => r.table !== null && !r.table.startsWith("<"))) {
+          expect(row.type, `${row.table}: ${q.query.slice(0, 80)}`).not.toBe("ALL");
+        }
+      }
+    },
+  );
+});
+
+// Bản viết tay (mô phỏng đủ biến thể mà một lần xuất không sinh ra: demo user_id IN, cả hai chiều)
 describe("excel-export TC-K03: EXPLAIN câu lô và câu đếm không quét toàn bảng", () => {
   const explain = async (sql: string, ...params: unknown[]) =>
     prisma.$queryRawUnsafe<
