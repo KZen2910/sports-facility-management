@@ -1,4 +1,6 @@
 import { appendFileSync } from "node:fs";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app } from "../../app";
 import { BookingStatus } from "../../generated/prisma/enums";
@@ -9,12 +11,14 @@ import { ensureTestDatabase } from "../../../test/db";
 import {
   type ExportWorld,
   bookingRow,
+  exportApp,
   exportWorld,
   getExport,
   insertBookings,
   listen,
   queryString,
   rawGet,
+  sleep,
 } from "../../../test/exportFixtures";
 import {
   cleanupVenueData,
@@ -43,6 +47,13 @@ const COURTS = 50;
 const FROM = "2026-09-01";
 const TO = "2026-11-30"; // 91 ngày
 const MB = 1024 * 1024;
+
+// gc() không phụ thuộc cờ --expose-gc của tiến trình: bật cờ V8 lúc chạy rồi lấy hàm gc từ một context mới.
+// Lý do (TC-K02): heapUsed thô gồm cả rác chưa thu gom (Vitest, Prisma, buffer của client test) nên đo
+// 50–54 MB và dao động theo lần chạy, sát ngưỡng 60 MB. Thu gom trước mốc và ở mỗi lần lấy mẫu thì đo
+// đúng phần bộ nhớ SỐNG do việc xuất giữ lại, ổn định giữa các lần chạy.
+setFlagsFromString("--expose-gc");
+const forceGc = runInNewContext("gc") as () => void;
 
 let w: ExportWorld;
 const courtIds: number[] = [];
@@ -79,12 +90,14 @@ const path = () => `/api/admin/exports/bookings${queryString({ ...Q, venueId })}
 const measure = async (kind: "heapUsed" | "rss", intervalMs: number) => {
   const { port, close } = await listen(app);
   try {
-    const base = process.memoryUsage()[kind];
+    // heapUsed: thu gom rồi mới lấy mốc và mỗi mẫu → đo bộ nhớ sống (xem ghi chú ở đầu file)
+    const sample = () => {
+      if (kind === "heapUsed") forceGc();
+      return process.memoryUsage()[kind];
+    };
+    const base = sample();
     let peak = base;
-    const timer = setInterval(
-      () => (peak = Math.max(peak, process.memoryUsage()[kind])),
-      intervalMs,
-    );
+    const timer = setInterval(() => (peak = Math.max(peak, sample())), intervalMs);
     const t0 = performance.now();
     let first = 0;
     const r = await rawGet(port, path(), w.QL.cookie, {
@@ -94,7 +107,7 @@ const measure = async (kind: "heapUsed" | "rss", intervalMs: number) => {
     }).done;
     const total = performance.now() - t0;
     clearInterval(timer);
-    peak = Math.max(peak, process.memoryUsage()[kind]);
+    peak = Math.max(peak, sample());
     return { r, first, total, peakDelta: peak - base };
   } finally {
     await close();
@@ -136,6 +149,37 @@ describe("excel-export TC-K01/K02/K08: 10.000 đơn (CI)", () => {
     const ids = [...xml.matchAll(/<c r="A\d+"[^>]*><v>(\d+)<\/v>/g)].map((x) => x[1]);
     expect(ids).toHaveLength(10_000);
     expect(new Set(ids).size).toBe(10_000);
+  }, 60_000);
+});
+
+describe("excel-export TC-I16: client đọc chậm (backpressure)", () => {
+  it("client không đọc → số lô đọc từ DB dừng lại (không đọc hết 10.000 dòng); đọc tiếp thì file vẫn đủ", async () => {
+    const BATCH = 50;
+    const TOTAL_BATCHES = 10_000 / BATCH; // 200
+    let batches = 0;
+    const { port, close } = await listen(
+      exportApp({ batchSize: BATCH, hooks: { beforeBatch: () => void batches++ } }),
+    );
+    try {
+      // paused: client giữ socket mở nhưng không đọc → bộ đệm socket đầy → drain chặn việc ghi tiếp
+      const req = rawGet(port, path(), w.QL.cookie, { paused: true });
+      const res = await req.response;
+      await sleep(1500);
+      const stalledAt = batches;
+      await sleep(700);
+      log(`[perf] TC-I16: dừng ở lô ${stalledAt}/${TOTAL_BATCHES}, sau 700 ms: ${batches}`);
+      expect(batches).toBe(stalledAt); // đã đứng yên: không đọc DB thêm khi chưa ai nhận
+      expect(stalledAt).toBeLessThan(TOTAL_BATCHES); // và chưa đọc hết 10.000 dòng
+      res.resume();
+      const r = await req.done;
+      expect(r.broken).toBe(false);
+      // 200 lô đầy + 1 lần đọc trống để biết hết dữ liệu (10.000 chia hết cho lô)
+      expect(batches).toBe(TOTAL_BATCHES + 1);
+      const xml = (await unzipParts(r.bytes))["xl/worksheets/sheet6.xml"] ?? "";
+      expect(xml.match(/<row /g)).toHaveLength(10_001);
+    } finally {
+      await close();
+    }
   }, 60_000);
 });
 
