@@ -90,6 +90,12 @@ const busyReason = (err: unknown): string | undefined => {
 
 // Middleware xử lý lỗi tập trung: phải có đủ 4 tham số để Express nhận ra.
 export const errorHandler = (err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  // Lưới an toàn (excel-export 2.5 bước 6): đã gửi header (luồng file đang chạy dở) thì không còn
+  // ghi được JSON; phá socket để client không nhận một phản hồi trông như đủ.
+  if (res.headersSent) {
+    res.destroy();
+    return;
+  }
   if (err instanceof AppError) {
     // Phiên hỏng hoặc tài khoản không còn: luôn xoá cookie, dù lỗi ném từ requireAuth hay service.
     if (err.code === "SESSION_EXPIRED") clearAuthCookie(res);

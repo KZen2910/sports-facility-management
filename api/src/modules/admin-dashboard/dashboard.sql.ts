@@ -1,4 +1,4 @@
-import { Prisma } from "../../generated/prisma/client";
+import { Prisma, type PrismaClient } from "../../generated/prisma/client";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES, REVENUE_STATUSES } from "../../lib/bookingStatus";
 import { prisma } from "../../lib/prisma";
@@ -14,6 +14,10 @@ import type { PeriodKey } from "./dashboard.periods";
 
 export type UtcRange = { gte: Date; lt: Date };
 
+// Client chạy câu raw: prisma thường hoặc client của $transaction (file xuất Excel đọc mọi câu trong
+// MỘT transaction snapshot – ADR-0019). Mặc định prisma nên trang tổng quan không đổi.
+export type DbClient = Pick<PrismaClient, "$queryRaw">;
+
 // Đọc giá trị từ câu raw: SUM(DECIMAL) có thể về chuỗi / Decimal / số; COUNT là BIGINT
 export const rawDecimal = (v: unknown): Prisma.Decimal =>
   new Prisma.Decimal(v === null || v === undefined ? "0" : String(v));
@@ -22,6 +26,16 @@ export const rawCount = (v: unknown): number => Number(v ?? 0);
 // `AND b.court_id IN (…)` khi lọc cụm (mọi sân con của cụm, kể cả sân ngừng – BR-03, Q-QA-02)
 const courtFilter = (courtIds: readonly number[] | null) =>
   courtIds ? Prisma.sql`AND b.court_id IN (${Prisma.join(courtIds)})` : Prisma.empty;
+
+// `AND b.user_id IN (…)` khi chỉ tính đơn của một nhóm khách (file xuất của Quản lý demo chỉ tính khách
+// seed – excel-export Q5). null = không lọc (trang tổng quan luôn truyền null). Mảng rỗng → không đơn
+// nào (`1 = 0`), không bao giờ sinh `IN ()`.
+const userFilter = (userIds: readonly number[] | null) => {
+  if (userIds === null) return Prisma.empty;
+  return userIds.length === 0
+    ? Prisma.sql`AND 1 = 0`
+    : Prisma.sql`AND b.user_id IN (${Prisma.join(userIds)})`;
+};
 
 // ----- Doanh thu: MỘT câu cho 6 kỳ (design 2.3) -----
 
@@ -71,23 +85,66 @@ export const revenueTotals = async (
 
 // ----- Doanh thu theo ngày (series, ui-polish đợt 2): MỘT câu GROUP BY ngày VN -----
 
-export type DailyRevenueRow = { day: unknown; amount: unknown };
+export type DailyRevenueRow = { day: unknown; amount: unknown; count: unknown };
 
 // Ngày chơi VN = DATE(start_at + 7 giờ) (VN UTC+7, không giờ mùa hè). Điều kiện lọc vẫn là khoảng
 // start_at trần (dùng index); phép + INTERVAL chỉ nằm ở SELECT / GROUP BY. DATE_FORMAT trả chuỗi nên
-// không phụ thuộc cách driver đọc kiểu DATE.
+// không phụ thuộc cách driver đọc kiểu DATE. `count` dùng cho file xuất Excel (trang tổng quan bỏ qua).
 export const dailyRevenue = (
   range: UtcRange,
   courtIds: readonly number[] | null,
-): Promise<DailyRevenueRow[]> => prisma.$queryRaw<DailyRevenueRow[]>`
+  db: DbClient = prisma,
+  userIds: readonly number[] | null = null,
+): Promise<DailyRevenueRow[]> => db.$queryRaw<DailyRevenueRow[]>`
     SELECT DATE_FORMAT(b.start_at + INTERVAL 7 HOUR, '%Y-%m-%d') AS day,
-           COALESCE(SUM(b.total_price), 0) AS amount
+           COALESCE(SUM(b.total_price), 0) AS amount,
+           COUNT(*) AS count
     FROM bookings b
     WHERE b.start_at >= ${range.gte} AND b.start_at < ${range.lt}
       AND b.status IN (${Prisma.join(REVENUE_STATUSES)})
       ${courtFilter(courtIds)}
+      ${userFilter(userIds)}
     GROUP BY day
     ORDER BY day`;
+
+// ----- Doanh thu theo cụm / theo môn (file xuất Excel, excel-export 2.6): cùng điều kiện với
+// dailyRevenue (REVENUE_STATUSES + khoảng start_at + courtFilter + userFilter), nên tổng khớp -----
+
+export type GroupRevenueRow = { id: unknown; amount: unknown; count: unknown };
+
+export const revenueByVenue = (
+  range: UtcRange,
+  courtIds: readonly number[] | null,
+  db: DbClient = prisma,
+  userIds: readonly number[] | null = null,
+): Promise<GroupRevenueRow[]> => db.$queryRaw<GroupRevenueRow[]>`
+    SELECT c.venue_id AS id,
+           COALESCE(SUM(b.total_price), 0) AS amount,
+           COUNT(*) AS count
+    FROM bookings b
+    JOIN courts c ON c.id = b.court_id
+    WHERE b.start_at >= ${range.gte} AND b.start_at < ${range.lt}
+      AND b.status IN (${Prisma.join(REVENUE_STATUSES)})
+      ${courtFilter(courtIds)}
+      ${userFilter(userIds)}
+    GROUP BY c.venue_id`;
+
+export const revenueBySport = (
+  range: UtcRange,
+  courtIds: readonly number[] | null,
+  db: DbClient = prisma,
+  userIds: readonly number[] | null = null,
+): Promise<GroupRevenueRow[]> => db.$queryRaw<GroupRevenueRow[]>`
+    SELECT c.sport_id AS id,
+           COALESCE(SUM(b.total_price), 0) AS amount,
+           COUNT(*) AS count
+    FROM bookings b
+    JOIN courts c ON c.id = b.court_id
+    WHERE b.start_at >= ${range.gte} AND b.start_at < ${range.lt}
+      AND b.status IN (${Prisma.join(REVENUE_STATUSES)})
+      ${courtFilter(courtIds)}
+      ${userFilter(userIds)}
+    GROUP BY c.sport_id`;
 
 // ----- Hôm nay: 4 số trong MỘT câu, mỗi truy vấn con đi một index (design 2.4) -----
 
@@ -129,7 +186,9 @@ export const bookedMinutesByHour = (
   axisStart: number,
   axisEnd: number,
   activeCourtIds: readonly number[],
-): Promise<BookedHourRow[]> => prisma.$queryRaw<BookedHourRow[]>`
+  db: DbClient = prisma,
+  userIds: readonly number[] | null = null,
+): Promise<BookedHourRow[]> => db.$queryRaw<BookedHourRow[]>`
     WITH RECURSIVE hours (h) AS (
       SELECT CAST(${axisStart} AS SIGNED)
       UNION ALL
@@ -153,6 +212,7 @@ export const bookedMinutesByHour = (
         WHERE b.start_at >= ${range.gte} AND b.start_at < ${range.lt}
           AND b.status IN (${Prisma.join(HOLDING_STATUSES)})
           AND b.court_id IN (${Prisma.join(activeCourtIds)})
+          ${userFilter(userIds)}
       ) x
     )
     SELECT hours.h AS hour,

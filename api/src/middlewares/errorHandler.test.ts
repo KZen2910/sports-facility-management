@@ -195,3 +195,54 @@ describe("errorHandler – báo Sentry (bước 14)", () => {
     expect(reported).toEqual([]);
   });
 });
+
+// excel-export TC-I17: đã gửi header (luồng file đang chạy dở) thì không ghi được JSON nữa → phá socket
+describe("errorHandler – đã gửi header (headersSent)", () => {
+  it("destroy response, không res.json, không báo Sentry; client nhận kết nối bị ngắt", async () => {
+    const reported: unknown[] = [];
+    setErrorReporter((e) => reported.push(e));
+    const app = express();
+    let destroyed = 0;
+    app.get("/half", (_req, res, next) => {
+      res.once("close", () => destroyed++);
+      res.status(200);
+      res.setHeader("Content-Type", "application/octet-stream");
+      res.write("PK\u0003\u0004 một phần");
+      setImmediate(() => next(new Error("mất kết nối DB giữa chừng")));
+    });
+    app.use(errorHandler);
+    const server = app.listen(0);
+    try {
+      const { port } = server.address() as { port: number };
+      const outcome = await new Promise<string>((resolve) => {
+        fetch(`http://127.0.0.1:${port}/half`)
+          .then(async (res) => {
+            try {
+              await res.arrayBuffer();
+              resolve("đọc đủ");
+            } catch {
+              resolve("bị ngắt");
+            }
+          })
+          .catch(() => resolve("bị ngắt"));
+      });
+      expect(outcome).toBe("bị ngắt");
+      await new Promise((r) => setTimeout(r, 30));
+      expect(destroyed).toBe(1);
+      expect(reported).toEqual([]);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("lỗi bình thường chưa gửi header vẫn trả JSON", async () => {
+    const app = express();
+    app.get("/x", () => {
+      throw new AppError(404, "NOT_FOUND", "không có");
+    });
+    app.use(errorHandler);
+    const res = await request(app).get("/x");
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
+  });
+});
