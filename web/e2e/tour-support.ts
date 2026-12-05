@@ -173,6 +173,11 @@ type Cell = { start: string; status: string };
 type Grid = { courts: Array<{ id: number; name: string; cells: Cell[] }> };
 export type FreeHour = { slug: string; date: string; courtId: number; start: string };
 
+const minutesOf = (hhmm: string): number => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+};
+
 /** Danh sách slug cụm sân đang nhận đặt (công khai). */
 export async function venueSlugs(api: APIRequestContext): Promise<string[]> {
   const res = await api.get("/api/venues?pageSize=12");
@@ -200,9 +205,14 @@ export async function findFreeHour(
         for (let i = 0; i < court.cells.length - 1; i += 1) {
           const [a, b] = [court.cells[i], court.cells[i + 1]];
           if (a.status !== "AVAILABLE" || b.status !== "AVAILABLE") continue;
+          // Khung 1 giờ: bỏ mọi khung ĐÈ GIỜ lên khung đã dùng (không chỉ trùng giờ bắt đầu), nếu
+          // không ô 30 phút kế tiếp sẽ bị chọn và đặt nhận 409 BOOKING_CONFLICT
           const taken = options.skip?.some(
             (s) =>
-              s.slug === slug && s.date === date && s.courtId === court.id && s.start === a.start,
+              s.slug === slug &&
+              s.date === date &&
+              s.courtId === court.id &&
+              Math.abs(minutesOf(s.start) - minutesOf(a.start)) < 60,
           );
           if (!taken) return { slug, date, courtId: court.id, start: a.start };
         }
