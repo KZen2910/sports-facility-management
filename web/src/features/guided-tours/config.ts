@@ -8,6 +8,7 @@ import {
   SLOT_MINUTES,
 } from "@/features/booking/constants";
 import { CANCEL_MIN_HOURS } from "@/features/chat-widget/config";
+import { EXPORT_SHEET_COUNT, MAX_EXPORT_DAYS } from "@/features/excel-export/constants";
 import type { Role } from "@/lib/roles";
 import type { RoutePattern, TourHref } from "./routes";
 import type { TourTarget } from "./targets";
@@ -28,7 +29,8 @@ export type TourId =
   | "staff-scan"
   | "staff-tasks"
   | "admin-pricing"
-  | "admin-tasks";
+  | "admin-tasks"
+  | "admin-export";
 
 export type TourAudience = "guest" | Role;
 
@@ -544,6 +546,47 @@ export const TOURS = [
         alt: "kanban-filter-button",
         kind: "show",
         text: "Lọc việc theo cụm sân, người làm hoặc hạn.",
+      },
+    ],
+  },
+  {
+    id: "admin-export",
+    title: "Xuất báo cáo Excel",
+    audiences: ["ADMIN"],
+    version: 1,
+    minutes: 2,
+    startHref: "/admin/bookings",
+    doneWhen: "bookings-export-done",
+    steps: [
+      {
+        id: "range",
+        path: "/admin/bookings",
+        target: "bookings-date-range",
+        alt: "bookings-filter-button",
+        kind: "show",
+        text: `Chọn Từ ngày – Đến ngày. File gồm đúng các đơn trong khoảng này, tối đa ${MAX_EXPORT_DAYS} ngày.`,
+      },
+      {
+        id: "filters",
+        path: "/admin/bookings",
+        target: "bookings-filters",
+        alt: "bookings-filter-button",
+        kind: "show",
+        text: "Lọc thêm cụm sân, trạng thái hoặc tên khách nếu cần.",
+      },
+      {
+        id: "export",
+        path: "/admin/bookings",
+        target: "bookings-export",
+        kind: "show",
+        text: "Bấm để tải file theo bộ lọc này. Rái Cá không bấm thay bạn.",
+      },
+      {
+        id: "sheets",
+        path: "/admin/bookings",
+        target: null,
+        kind: "show",
+        text: `File có ${EXPORT_SHEET_COUNT} sheet: thông tin, doanh thu theo ngày / cụm / môn, lấp đầy và danh sách đơn. Số khớp trang Tổng quan.`,
       },
     ],
   },

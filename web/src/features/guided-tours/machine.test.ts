@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Tour } from "./config";
+import { TOURS, type Tour } from "./config";
 import {
   canGoNext,
   progressOf,
@@ -415,5 +415,39 @@ describe("xem tiếp: k/n khớp danh sách; unsafeAt; (review lần 2)", () => 
     const again = reduce(resolving, { type: "TARGET_FOUND" }, TOUR).state;
     expect(again.unsafeAt).toBeNull();
     expect(canGoNext(again, TOUR)).toBe(true);
+  });
+});
+
+// excel-export TC-N08 (AC-06.2): bài "Xuất báo cáo Excel" chạy được cả khi mọi đích có mặt lẫn khi
+// không đích nào có mặt (không kẹt, câu thay thế ≤ 160 ký tự).
+describe("bài admin-export (TC-N08)", () => {
+  const exportTour = (TOURS as readonly Tour[]).find((t) => t.id === "admin-export") as Tour;
+
+  it("(a) mọi đích tìm thấy: k chạy 1..4 rồi kết thúc 'done'", () => {
+    let s = start(exportTour, null, "/admin/bookings").state;
+    const seen: number[] = [];
+    for (let i = 0; i < exportTour.steps.length; i += 1) {
+      s = reduce(s, { type: "TARGET_FOUND" }, exportTour).state;
+      expect(s.phase).toBe("showing");
+      seen.push(progressOf(s, exportTour).k);
+      s = reduce(s, { type: "NEXT" }, exportTour).state;
+    }
+    expect(seen).toEqual([1, 2, 3, 4]);
+    expect(s.phase).toBe("done");
+  });
+
+  it("(b) không đích nào thấy: bước nào cũng có câu thay thế hoặc là bước giữa màn hình, không kẹt", () => {
+    let s = start(exportTour, null, "/admin/bookings").state;
+    for (let i = 0; i < exportTour.steps.length; i += 1) {
+      const step = exportTour.steps[i];
+      if (step.target === null) {
+        s = reduce(s, { type: "TARGET_FOUND" }, exportTour).state;
+      } else {
+        s = reduce(s, { type: "TARGET_MISSING" }, exportTour).state;
+        expect(s.phase).toBe("missingShown");
+      }
+      s = reduce(s, { type: "NEXT" }, exportTour).state;
+    }
+    expect(s.phase).toBe("done");
   });
 });

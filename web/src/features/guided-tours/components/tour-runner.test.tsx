@@ -523,3 +523,78 @@ describe("dọn dẹp", () => {
     endTour();
   });
 });
+
+// excel-export TC-N09..N12 (AC-06.2, AC-06.3, BR-10): bài "Xuất báo cáo Excel" chỉ chỉ chỗ, không bấm hộ.
+describe("bài 'Xuất báo cáo Excel'", () => {
+  const ADMIN = { id: 6, role: "ADMIN", name: "C", email: "c@x", phone: null };
+  const page = (extra = "", disabled = "") => `
+    <main id="${MAIN_CONTENT_ID}" tabindex="-1">
+      <div data-tour="bookings-filters"><div data-tour="bookings-date-range"></div></div>
+      <button data-tour="bookings-export" id="exp" ${disabled}>Xuất Excel</button>
+      <div id="slot">${extra}</div>
+    </main>
+    <button id="opener">mở bài</button>`;
+
+  beforeEach(() => {
+    hoisted.pathname.value = "/admin/bookings";
+    hoisted.me.value = { isPending: false, data: ADMIN };
+  });
+
+  it("TC-N09 bước 3: bấm nút Xuất Excel → bài không tự sang bước kế; handler của trang chạy 1 lần", async () => {
+    body(page());
+    mount("admin-export", "export");
+    await waitBubble("export");
+    const handler = vi.fn();
+    document.getElementById("exp")!.addEventListener("click", handler);
+    fireEvent.click(document.getElementById("exp")!);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(bubble().getAttribute("data-step-id")).toBe("export");
+    expect(bubble().textContent).toContain("Rái Cá không bấm thay bạn");
+  });
+
+  it("TC-N10 dòng 'Đã tải file Excel' xuất hiện sau khi bắt đầu → 'Bạn làm được rồi!', 'Đã xem'", async () => {
+    body(page());
+    mount("admin-export", "export");
+    await waitBubble("export");
+    act(() => {
+      document.getElementById("slot")!.innerHTML =
+        `<p data-tour="bookings-export-done">Đã tải file Excel lúc 10:00</p>`;
+    });
+    await waitFor(() => expect(screen.getByText("Bạn làm được rồi!")).toBeTruthy());
+    expect(readOwner("u:6").t["admin-export"]).toMatchObject({ s: "done" });
+  });
+
+  it("TC-N11 dòng cũ đã có sẵn lúc bắt đầu bài → bài KHÔNG kết thúc ngay, vẫn hiện bước", async () => {
+    body(page(`<p data-tour="bookings-export-done">Đã tải file Excel lúc 09:00</p>`));
+    mount("admin-export", "range");
+    await waitBubble("range");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    expect(screen.queryByText("Bạn làm được rồi!")).toBeNull();
+    expect(bubble().textContent).toContain("Bước 1/");
+    // xuất lần nữa: dòng cũ biến mất rồi xuất hiện lại → mới tính là xong
+    await act(async () => {
+      document.getElementById("slot")!.innerHTML = "";
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    act(() => {
+      document.getElementById("slot")!.innerHTML =
+        `<p data-tour="bookings-export-done">Đã tải file Excel lúc 09:05</p>`;
+    });
+    await waitFor(() => expect(screen.getByText("Bạn làm được rồi!")).toBeTruthy());
+  });
+
+  it("TC-N12 nút đang khoá (lọc theo mã đơn): bước 3 vẫn hiện, đích là nút, bài không kẹt", async () => {
+    body(page("", "disabled"));
+    mount("admin-export", "export");
+    await waitBubble("export");
+    expect(bubble().getAttribute("data-resolution")).toBe("target");
+    expect(document.getElementById("exp")!.getAttribute("aria-describedby")).toBe(
+      bubble().getAttribute("aria-describedby"),
+    );
+    click("Tiếp");
+    await waitBubble("sheets");
+    expect(bubble().textContent).toContain("6 sheet");
+  });
+});
