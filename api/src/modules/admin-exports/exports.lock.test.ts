@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import type { NextFunction, Request, Response } from "express";
 import { describe, expect, it, vi } from "vitest";
 import { AppError } from "../../lib/errors";
-import { MAX_CONCURRENT_EXPORTS, createExportLock } from "./exports.lock";
+import { MAX_CONCURRENT_EXPORTS, createExportLock, takeExportLock } from "./exports.lock";
 
 // excel-export TC-D01..D04 (unit): khoá "đang tạo file" (1 / tài khoản, trần 2 toàn hệ thống).
 
@@ -88,6 +88,34 @@ describe("excel-export TC-D02: khoá luôn được nhả khi response đóng", 
       expect(lock.size).toBe(0);
     },
   );
+
+  it("controller đã nhận quyền sở hữu: `close` KHÔNG nhả; chỉ hàm release (finally) nhả, đúng một lần", () => {
+    const lock = createExportLock();
+    const res = fakeRes();
+    run(lock, 1, res);
+    const release = takeExportLock(res);
+    res.emit("close"); // client ngắt, việc xuất còn đang chạy
+    expect(lock.size).toBe(1);
+    release();
+    expect(lock.size).toBe(0);
+    release();
+    expect(lock.size).toBe(0);
+  });
+
+  it("takeExportLock với response không qua middleware → hàm rỗng", () => {
+    expect(() => takeExportLock(fakeRes())()).not.toThrow();
+  });
+
+  it("socket đã đóng trước khi tới middleware khoá → không lấy khoá, không gọi next", () => {
+    const lock = createExportLock();
+    const res = Object.assign(fakeRes(), { destroyed: true });
+    const next = run(lock, 1, res);
+    expect(lock.size).toBe(0);
+    expect(next).not.toHaveBeenCalled();
+    const res2 = Object.assign(fakeRes(), { socket: { destroyed: true } });
+    expect(run(lock, 1, res2)).not.toHaveBeenCalled();
+    expect(lock.size).toBe(0);
+  });
 
   it("bị từ chối thì chuyển lỗi cho errorHandler, không giữ khoá", () => {
     const lock = createExportLock(1);

@@ -1,6 +1,6 @@
 import http from "node:http";
 import cookieParser from "cookie-parser";
-import express from "express";
+import express, { type RequestHandler } from "express";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { BookingStatus } from "../../generated/prisma/enums";
@@ -148,12 +148,13 @@ describe("excel-export TC-I04/I05: rate limit theo tài khoản, mọi kết qu�
   });
 
   it("TC-I05: hết cửa sổ thì xuất lại được; tài khoản khác không bị ảnh hưởng", async () => {
-    const small = exportApp({ limiter: createExportLimiter(2, 400) });
+    const small = exportApp({ limiter: createExportLimiter(2, 300) });
     for (let k = 0; k < 2; k++)
       expect((await getExport(w.QL.cookie, Q(w.E.id), small)).status).toBe(200);
     expect((await getExport(w.QL.cookie, Q(w.E.id), small)).status).toBe(429);
     expect((await getExport(w.QL2.cookie, Q(w.E.id), small)).status).toBe(200);
-    await sleep(450);
+    // cửa sổ 300 ms; chờ gấp đôi (CI chậm) rồi thử lại tới khi limiter nhả
+    await sleep(600);
     expect((await getExport(w.QL.cookie, Q(w.E.id), small)).status).toBe(200);
   });
 
@@ -194,7 +195,8 @@ describe("excel-export TC-I06/I07/I08: 1 file đang tạo / tài khoản", () =>
       await waitFor(() => lock.size === 0);
       expect((await getExport(w.QL.cookie, Q(v5.id), held)).status).toBe(200);
 
-      // bị huỷ giữa chừng cũng nhả khoá
+      // bị huỷ giữa chừng: khoá GIỮ tới khi việc xuất thật sự dừng (handler còn đang chờ ở hook,
+      // transaction chưa trả kết nối), rồi mới nhả
       const gate2 = makeGate();
       const held2 = exportApp({ lock, hooks: { beforeBatch: () => gate2.wait() } });
       const s2 = await listen(held2);
@@ -203,10 +205,46 @@ describe("excel-export TC-I06/I07/I08: 1 file đang tạo / tài khoản", () =>
       expect(lock.size).toBe(1);
       third.req.destroy();
       await third.done;
-      await waitFor(() => lock.size === 0);
+      await sleep(100); // đủ để `close` của response đã chạy
+      expect(lock.size).toBe(1);
+      expect((await getExport(w.QL.cookie, Q(v5.id), held2)).status).toBe(429);
       gate2.open();
+      await waitFor(() => lock.size === 0);
       await s2.close();
       expect((await getExport(w.QL.cookie, Q(v5.id), held)).status).toBe(200);
+    } finally {
+      gate.open();
+      await close();
+    }
+  });
+
+  it("TC-I06b: client huỷ trong lúc chờ ở middleware chậm (sau requireAuth) → không giữ khoá; request mới vẫn 200", async () => {
+    const gate = makeGate();
+    const lock = createExportLock();
+    let reached = 0;
+    // Limiter chạy SAU requireAuth và TRƯỚC khoá: giả chậm để client kịp huỷ ở giữa
+    const slowLimiter: RequestHandler = async (_req, _res, next) => {
+      reached++;
+      await gate.wait();
+      next();
+    };
+    const calls: string[] = [];
+    const { port, close } = await listen(
+      exportApp({ lock, limiter: slowLimiter, hooks: { beforeStart: () => void calls.push("x") } }),
+    );
+    try {
+      const doomed = rawGet(port, `/api/admin/exports/bookings${QS(v5.id)}`, w.QL.cookie);
+      await waitFor(() => reached === 1);
+      doomed.req.destroy();
+      await doomed.done;
+      await sleep(50);
+      gate.open();
+      await sleep(150); // để middleware khoá chạy với socket đã đóng
+      expect(lock.size).toBe(0);
+      expect(calls).toEqual([]); // không đụng DB
+      const ok = await rawGet(port, `/api/admin/exports/bookings${QS(v5.id)}`, w.QL.cookie).done;
+      expect(ok.status).toBe(200);
+      await waitFor(() => lock.size === 0);
     } finally {
       gate.open();
       await close();
