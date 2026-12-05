@@ -501,6 +501,30 @@ test.describe("lỗi và gián đoạn (mock GET /api/admin/exports/bookings)", 
     await expect(button).toBeEnabled();
     expect(calls).toHaveLength(1);
   });
+
+  test("TC-M14 rời trang khi đang tạo file: request bị huỷ, không toast lỗi, không download", async ({
+    page,
+  }) => {
+    const downloads = await setup(page);
+    let held = false;
+    await page.route(EXPORT_API, async (route) => {
+      held = true;
+      // Giữ phản hồi 5 giây (không trả): trang rời đi trước đó
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      await route.abort().catch(() => undefined);
+    });
+    const failed = page.waitForEvent("requestfailed", {
+      predicate: (request) => EXPORT_API.test(request.url()),
+      timeout: 4000,
+    });
+    await exportButton(page).click();
+    await expect.poll(() => held).toBe(true);
+    await page.goto("/admin/tasks");
+    await failed;
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByText("Đã tải file Excel")).toHaveCount(0);
+    expect(downloads).toEqual([]);
+  });
 });
 
 test.describe("hết phiên", () => {
