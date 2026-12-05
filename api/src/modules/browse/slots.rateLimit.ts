@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from "express";
 import { env } from "../../config/env";
+import { relaxedLimit } from "../../config/rateLimitRelax";
 import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
 import { serverBusy } from "../../lib/errors";
 
@@ -14,13 +15,13 @@ export const SLOTS_STREAM_LIMIT_VALUE = 60;
 
 export const SLOTS_GRID_LIMIT = {
   windowMs: 15 * 60_000,
-  limit: env.NODE_ENV === "test" ? TEST_LIMIT : SLOTS_GRID_LIMIT_VALUE,
+  limit: env.NODE_ENV === "test" ? TEST_LIMIT : relaxedLimit(SLOTS_GRID_LIMIT_VALUE),
   message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
 } as const;
 
 export const SLOTS_STREAM_LIMIT = {
   windowMs: 60_000,
-  limit: env.NODE_ENV === "test" ? TEST_LIMIT : SLOTS_STREAM_LIMIT_VALUE,
+  limit: env.NODE_ENV === "test" ? TEST_LIMIT : relaxedLimit(SLOTS_STREAM_LIMIT_VALUE),
   message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
 } as const;
 

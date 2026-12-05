@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from "express";
 import { env } from "../../config/env";
+import { relaxedLimit } from "../../config/rateLimitRelax";
 import { ACCESS_TOKEN_COOKIE } from "../../lib/authCookie";
 import { claimsFromToken } from "../../middlewares/auth";
 import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
@@ -32,19 +33,19 @@ export const STAFF_IP_LIMIT_VALUE = 1500;
 
 export const STAFF_IP_LIMIT = {
   windowMs: 15 * 60_000,
-  limit: env.NODE_ENV === "test" ? 100_000 : STAFF_IP_LIMIT_VALUE,
+  limit: env.NODE_ENV === "test" ? 100_000 : relaxedLimit(STAFF_IP_LIMIT_VALUE),
   message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
 } as const;
 
 export const STAFF_LIMIT = {
   windowMs: 15 * 60_000,
-  limit: env.NODE_ENV === "test" ? TEST_LIMIT : STAFF_USER_LIMIT,
+  limit: env.NODE_ENV === "test" ? TEST_LIMIT : relaxedLimit(STAFF_USER_LIMIT),
   message: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
 } as const;
 
 export const STAFF_CHECKIN_LIMIT = {
   windowMs: 60_000,
-  limit: env.NODE_ENV === "test" ? TEST_LIMIT : STAFF_CHECKIN_USER_LIMIT,
+  limit: env.NODE_ENV === "test" ? TEST_LIMIT : relaxedLimit(STAFF_CHECKIN_USER_LIMIT),
   message: "Bạn check-in quá nhanh, vui lòng thử lại sau ít phút",
 } as const;
 

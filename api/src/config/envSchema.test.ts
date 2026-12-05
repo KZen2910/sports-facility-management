@@ -443,3 +443,43 @@ describe("parseEnv – CHECKIN_QR_SECRET (ADR-0015)", () => {
     expect(r.ok && r.env.CHECKIN_QR_SECRET).toBe(QR_SECRET);
   });
 });
+
+describe("parseEnv – E2E_RELAX_RATE_LIMIT (khoá an toàn)", () => {
+  const e2eUrl = "mysql://u:secretpw@localhost:3306/sfm_e2e";
+
+  it("không đặt → false", () => {
+    const r = parseEnv({ ...base, NODE_ENV: "development" });
+    expect(r.ok && r.env.E2E_RELAX_RATE_LIMIT).toBe(false);
+  });
+
+  it('bật ("1" hoặc "true") + database *_e2e → ok, true', () => {
+    for (const on of ["1", "true"]) {
+      const r = parseEnv({
+        ...production,
+        DATABASE_URL: e2eUrl,
+        E2E_RELAX_RATE_LIMIT: on,
+      });
+      expect(r.ok && r.env.E2E_RELAX_RATE_LIMIT).toBe(true);
+    }
+  });
+
+  it("bật + database khác → lỗi, nêu tên biến, không in URL / mật khẩu", () => {
+    const errors = errorsOf({ ...production, E2E_RELAX_RATE_LIMIT: "1" });
+    expect(errors.some((e) => e.startsWith("E2E_RELAX_RATE_LIMIT"))).toBe(true);
+    expect(errors.join(" ")).not.toContain("localhost:3306");
+    const withPw = errorsOf({
+      ...production,
+      DATABASE_URL: "mysql://u:secretpw@localhost:3306/sfm",
+      E2E_RELAX_RATE_LIMIT: "true",
+    });
+    expect(withPw.join(" ")).not.toContain("secretpw");
+  });
+
+  it("giá trị lạ → lỗi; chuỗi rỗng coi như không đặt", () => {
+    expect(
+      errorsOf({ ...base, NODE_ENV: "development", E2E_RELAX_RATE_LIMIT: "yes" }).length,
+    ).toBeGreaterThan(0);
+    const r = parseEnv({ ...base, NODE_ENV: "development", E2E_RELAX_RATE_LIMIT: "" });
+    expect(r.ok && r.env.E2E_RELAX_RATE_LIMIT).toBe(false);
+  });
+});

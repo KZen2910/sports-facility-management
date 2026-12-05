@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import { env } from "../../config/env";
+import { relaxedLimit } from "../../config/rateLimitRelax";
 import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
 
 // Rate limit riêng cho POST /api/bookings (design booking 2.3, Q6, TL-8): 20 request / 15 phút /
@@ -13,7 +14,7 @@ export const BOOKING_USER_LIMIT = 20;
 
 export const BOOKING_LIMIT = {
   windowMs: 15 * 60_000,
-  limit: env.NODE_ENV === "test" ? TEST_LIMIT : BOOKING_USER_LIMIT,
+  limit: env.NODE_ENV === "test" ? TEST_LIMIT : relaxedLimit(BOOKING_USER_LIMIT),
   message: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
 } as const;
 

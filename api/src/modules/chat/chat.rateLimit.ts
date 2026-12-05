@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from "express";
 import { env } from "../../config/env";
+import { relaxedLimit } from "../../config/rateLimitRelax";
 import { Role } from "../../generated/prisma/enums";
 import { accountKey, isSharedAccountCached } from "./chat.shared";
 import { createRateLimiter, clientKey } from "../../middlewares/rateLimit";
@@ -19,7 +20,7 @@ import {
 // như staff.rateLimit.ts), cửa sổ cố định, lưu trong bộ nhớ (chỉ 1 instance API). NODE_ENV=test nới
 // hạn mức; test 429 dựng router với limiter nhỏ.
 const TEST_LIMIT = 100_000;
-const limitOf = (value: number) => (env.NODE_ENV === "test" ? TEST_LIMIT : value);
+const limitOf = (value: number) => (env.NODE_ENV === "test" ? TEST_LIMIT : relaxedLimit(value));
 
 // Tài khoản demo dùng chung: khoá thêm IP để một người không dùng hết hạn mức của mọi người (TB-1)
 const keyOf = (prefix: string) => (req: Request) => {
