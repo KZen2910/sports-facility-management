@@ -52,6 +52,7 @@ export const EXPORT_TX_OPTIONS = {
 export type ExportHooks = {
   beforeStart?: () => void | Promise<void>; // sau khi đã đếm + tổng hợp, trước byte đầu
   beforeBatch?: (index: number) => void | Promise<void>; // đầu mỗi lô của sheet "Danh sách đơn"
+  beforeFinish?: () => void | Promise<void>; // sau lô cuối, trước khi kết thúc zip
 };
 
 export type ExportOptions = { maxRows: number; batchSize: number; hooks?: ExportHooks };
@@ -259,6 +260,7 @@ export const exportBookings = async (
       if (rows.length < options.batchSize) break;
     }
     list.commit();
+    await options.hooks?.beforeFinish?.();
     return out;
   }, EXPORT_TX_OPTIONS);
 

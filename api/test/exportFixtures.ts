@@ -1,3 +1,5 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import cookieParser from "cookie-parser";
 import express from "express";
 import type { Test } from "supertest";
@@ -132,4 +134,118 @@ export const spreadBookings = (
     }
   }
   return rows;
+};
+
+// ----- Client HTTP thô cho test luồng (supertest gom hết thân nên không thấy "bị ngắt giữa chừng") -----
+
+export type RawResult = {
+  status: number;
+  headers: http.IncomingHttpHeaders;
+  bytes: Buffer;
+  // true khi kết nối bị ngắt trước khi thân kết thúc (res 'aborted' / lỗi ECONNRESET)
+  broken: boolean;
+  error?: string;
+};
+
+export const listen = (target: express.Express) =>
+  new Promise<{ port: number; close: () => Promise<void> }>((resolve) => {
+    const server = target.listen(0, () => {
+      resolve({
+        port: (server.address() as AddressInfo).port,
+        close: () =>
+          new Promise<void>((done) => {
+            server.closeAllConnections();
+            server.close(() => done());
+          }),
+      });
+    });
+  });
+
+type RawOptions = {
+  agent?: http.Agent;
+  // gọi khi nhận mỗi chunk; trả về true để NGẮT kết nối (client huỷ)
+  onChunk?: (total: number, res: http.IncomingMessage) => boolean | void;
+  // không đọc thân (giữ stream đang mở) cho tới khi gọi .resume()
+  paused?: boolean;
+};
+
+export type RawRequest = {
+  done: Promise<RawResult>;
+  req: http.ClientRequest;
+  response: Promise<http.IncomingMessage>;
+};
+
+export const rawGet = (
+  port: number,
+  path: string,
+  cookie: string,
+  options: RawOptions = {},
+): RawRequest => {
+  let resolveResponse: (r: http.IncomingMessage) => void = () => {};
+  const response = new Promise<http.IncomingMessage>((r) => (resolveResponse = r));
+  let req!: http.ClientRequest;
+  const done = new Promise<RawResult>((resolve) => {
+    const chunks: Buffer[] = [];
+    let status = 0;
+    let headers: http.IncomingHttpHeaders = {};
+    let finished = false;
+    const finish = (broken: boolean, error?: string) => {
+      if (finished) return;
+      finished = true;
+      resolve({
+        status,
+        headers,
+        bytes: Buffer.concat(chunks),
+        broken,
+        ...(error ? { error } : {}),
+      });
+    };
+    req = http.get(
+      {
+        host: "127.0.0.1",
+        port,
+        path,
+        headers: { Cookie: cookie },
+        ...(options.agent ? { agent: options.agent } : {}),
+      },
+      (res) => {
+        status = res.statusCode ?? 0;
+        headers = res.headers;
+        resolveResponse(res);
+        let total = 0;
+        if (options.paused) res.pause();
+        res.on("data", (c: Buffer) => {
+          chunks.push(c);
+          total += c.length;
+          if (options.onChunk?.(total, res)) req.destroy();
+        });
+        res.on("end", () => finish(!res.complete));
+        res.on("aborted", () => finish(true, "aborted"));
+        res.on("error", (e) => finish(true, (e as NodeJS.ErrnoException).code ?? e.message));
+        res.on("close", () => finish(!res.complete));
+      },
+    );
+    req.on("error", (e) => finish(true, (e as NodeJS.ErrnoException).code ?? e.message));
+  });
+  return { done, req, response };
+};
+
+export const queryString = (q: Record<string, string | number>) =>
+  "?" + new URLSearchParams(Object.entries(q).map(([k, v]) => [k, String(v)])).toString();
+
+export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+// Cổng chặn: hook `await gate.wait()` cho tới khi test gọi gate.open()
+export const makeGate = () => {
+  let open!: () => void;
+  const promise = new Promise<void>((r) => (open = r));
+  return { wait: () => promise, open };
+};
+
+export const waitFor = async (cond: () => boolean, ms = 3000): Promise<void> => {
+  const t0 = Date.now();
+  while (!cond()) {
+    if (Date.now() - t0 > ms) throw new Error("waitFor: quá thời gian");
+    await sleep(10);
+  }
 };
