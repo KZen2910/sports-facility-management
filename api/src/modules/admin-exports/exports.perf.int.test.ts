@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app } from "../../app";
 import { BookingStatus } from "../../generated/prisma/enums";
@@ -28,8 +29,14 @@ import { exportLock } from "./exports.lock";
 // excel-export TC-K01..K09 (Hiệu năng). Bản CI: 10.000 đơn. Bản đo đủ: RUN_EXPORT_LOAD=1 (npm run
 // test:export-load) thêm 5 lần đo và 50.000 đơn. In số đo: DEBUG_PERF=1.
 const LOAD = process.env["RUN_EXPORT_LOAD"] === "1";
+// Vitest ẩn console của test đạt: ghi số đo ra file để script test:export-load in lại
+const report = (...a: unknown[]) => {
+  const out = process.env["EXPORT_PERF_OUT"];
+  if (out) appendFileSync(out, `${a.join(" ")}${String.fromCharCode(10)}`);
+  else console.error(a.join(" "));
+};
 const log = (...a: unknown[]) => {
-  if (process.env["DEBUG_PERF"]) console.log(...a);
+  if (process.env["DEBUG_PERF"]) report(...a);
 };
 
 const COURTS = 50;
@@ -169,7 +176,7 @@ describe.runIf(LOAD)("excel-export TC-K04..K08: đo đủ (RUN_EXPORT_LOAD=1)", 
     const times: number[] = [];
     for (let i = 0; i < 5; i++) times.push((await measure("heapUsed", 100)).total);
     const median = [...times].sort((a, b) => a - b)[2] as number;
-    console.log(
+    report(
       `[perf] TC-K04 10.000 đơn: ${times.map(Math.round).join(", ")} ms; trung vị ${Math.round(median)} ms`,
     );
     expect(median).toBeLessThanOrEqual(10_000);
@@ -207,7 +214,7 @@ describe.runIf(LOAD)("excel-export TC-K04..K08: đo đủ (RUN_EXPORT_LOAD=1)", 
       const r = await exporting;
       clearInterval(timer);
       const total = performance.now() - t0;
-      console.log(
+      report(
         `[perf] TC-K05/K08 50.000 đơn: ${Math.round(total)} ms, byte đầu ${Math.round(first)} ms, rss +${Math.round((peak - base) / MB)} MB`,
       );
       expect(r.status).toBe(200);
