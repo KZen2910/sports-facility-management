@@ -4,7 +4,7 @@ import { MAX_EXPORT_DAYS } from "./constants";
 import { EXPORT_PERIOD_KEYS } from "./periods";
 
 // Kiểm khoảng ngày của hộp xuất (design excel-export 2.3, 4.2, AC-02.4): CÙNG giới hạn và câu lỗi
-// với exportQuerySchema của API (validation.parity.test.ts nạp schema API chạy cùng bộ ca).
+// với exportQuerySchema của API (validation.test.ts (TC-L29) nạp schema API chạy cùng bộ ca).
 
 export const EXPORT_FORM_MESSAGES = {
   dateRequired: "Chọn khoảng ngày cần xuất",

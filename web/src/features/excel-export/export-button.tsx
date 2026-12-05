@@ -11,7 +11,7 @@ import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import type { ExportFilters } from "./download";
 import { exportErrorMessage } from "./errors";
-import { useExcelExport } from "./use-excel-export";
+import type { useExcelExport } from "./use-excel-export";
 
 // Nút "Xuất Excel" của /admin/bookings (design excel-export 4.2, AC-01.x). `filters` = bộ lọc đang áp
 // dụng của danh sách (khoảng ngày lấy từ meta của danh sách); null = chưa có dữ liệu để xuất → nút
@@ -26,14 +26,15 @@ export const EXPORT_BLOCKED_HINT = "Bỏ lọc theo mã đơn / chuỗi để xu
 export const EXPORT_LIVE_RUNNING = "Đang tạo file Excel";
 
 type Props = {
+  /** Một instance `useExcelExport` do trang giữ: đổi bố cục (nút render ở nơi khác) không huỷ việc xuất. */
+  exporter: ReturnType<typeof useExcelExport>;
   filters: ExportFilters | null;
   blockedHint?: string | null;
   className?: string;
 };
 
-export function ExportButton({ filters, blockedHint = null, className }: Props) {
+export function ExportButton({ exporter, filters, blockedHint = null, className }: Props) {
   const hintId = useId();
-  const exporter = useExcelExport();
   const { status, running, doneAt } = exporter;
   const locked = filters === null;
 

@@ -17,6 +17,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ExportButton, EXPORT_BLOCKED_HINT } from "@/features/excel-export/export-button";
+import { useExcelExport } from "@/features/excel-export/use-excel-export";
 import type { ExportFilters } from "@/features/excel-export/download";
 import { tourAttr } from "@/features/guided-tours/tour-attr";
 import { Pagination } from "@/features/my-bookings/components/pagination";
@@ -74,6 +75,9 @@ export function AdminBookingsPage() {
   const bookingParam = readBookingId(searchParams);
   const wide = useMediaQuery("(min-width: 1024px)");
 
+  // Một instance cho cả hai chỗ đặt nút (điện thoại / máy tính): đổi bố cục qua 1024px khi đang
+  // xuất không huỷ file; hook chỉ huỷ khi rời trang.
+  const exporter = useExcelExport();
   const query = useAdminBookings(params);
   const { data, error, isError, isPending, isPlaceholderData, refetch } = query;
   const authRedirect = useAuthRedirect(isError ? error : null);
@@ -113,6 +117,7 @@ export function AdminBookingsPage() {
   );
   const exportButton = (
     <ExportButton
+      exporter={exporter}
       filters={exportFilters}
       blockedHint={exportBlocked ? EXPORT_BLOCKED_HINT : null}
     />
@@ -130,9 +135,7 @@ export function AdminBookingsPage() {
       <PageHeader headingRef={headingRef} title={PAGE_TITLE} />
 
       {wide ? (
-        <div {...tourAttr("bookings-filters")}>
-          <BookingFilterForm key={formKey} layout="inline" {...formProps} />
-        </div>
+        <BookingFilterForm key={formKey} layout="inline" {...formProps} />
       ) : (
         <>
           <div className="flex flex-wrap items-start gap-2">

@@ -16,15 +16,14 @@ import { fallbackFileName } from "./filename";
 
 export const EXPORT_CLIENT_TIMEOUT_MS = 90_000;
 
-export type ExportStatus = "idle" | "running" | "done" | "error";
+export type ExportPhase = "idle" | "running" | "done" | "error";
 export type StartResult = { kind: "done" | "busy" | "aborted" } | { kind: "error"; error: unknown };
 
 export function useExcelExport() {
   const router = useRouter();
-  const [status, setStatus] = useState<ExportStatus>("idle");
+  const [status, setStatus] = useState<ExportPhase>("idle");
   const [error, setError] = useState<unknown>(null);
   const [doneAt, setDoneAt] = useState<Date | null>(null);
-  const [bytes, setBytes] = useState(0);
   const runningRef = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
@@ -43,51 +42,44 @@ export function useExcelExport() {
     if (forbidden) router.refresh();
   }, [forbidden, router]);
 
-  const start = useCallback(
-    async (filters: ExportFilters, venueSlug?: string): Promise<StartResult> => {
-      if (runningRef.current) return { kind: "busy" };
-      runningRef.current = true;
-      const controller = new AbortController();
-      controllerRef.current = controller;
-      let timedOut = false;
-      const timer = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, EXPORT_CLIENT_TIMEOUT_MS);
-      setStatus("running");
-      setError(null);
-      setBytes(0);
-      try {
-        const file = await fetchXlsx(buildExportUrl(filters), {
-          signal: controller.signal,
-          fallbackName: fallbackFileName(filters.from, filters.to, venueSlug),
-          onBytes: (total) => {
-            if (mountedRef.current) setBytes(total);
-          },
-        });
-        saveBlob(file);
-        if (mountedRef.current) {
-          setDoneAt(new Date());
-          setStatus("done");
-        }
-        return { kind: "done" };
-      } catch (cause) {
-        const aborted = cause instanceof DOMException && cause.name === "AbortError";
-        if (aborted && !timedOut) return { kind: "aborted" }; // rời trang: im lặng
-        const failure = aborted ? new ApiError(0, NETWORK_ERROR, "Quá thời gian chờ") : cause;
-        if (mountedRef.current) {
-          setError(failure);
-          setStatus("error");
-        }
-        return { kind: "error", error: failure };
-      } finally {
-        clearTimeout(timer);
-        runningRef.current = false;
-        controllerRef.current = null;
+  const start = useCallback(async (filters: ExportFilters): Promise<StartResult> => {
+    if (runningRef.current) return { kind: "busy" };
+    runningRef.current = true;
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, EXPORT_CLIENT_TIMEOUT_MS);
+    setStatus("running");
+    setError(null);
+    try {
+      const file = await fetchXlsx(buildExportUrl(filters), {
+        signal: controller.signal,
+        fallbackName: fallbackFileName(filters.from, filters.to),
+      });
+      saveBlob(file);
+      if (mountedRef.current) {
+        setDoneAt(new Date());
+        setStatus("done");
       }
-    },
-    [],
-  );
+      return { kind: "done" };
+    } catch (cause) {
+      const aborted = cause instanceof DOMException && cause.name === "AbortError";
+      if (aborted && !timedOut) return { kind: "aborted" }; // rời trang: im lặng
+      const failure = aborted ? new ApiError(0, NETWORK_ERROR, "Quá thời gian chờ") : cause;
+      if (mountedRef.current) {
+        setError(failure);
+        setStatus("error");
+      }
+      return { kind: "error", error: failure };
+    } finally {
+      clearTimeout(timer);
+      runningRef.current = false;
+      controllerRef.current = null;
+    }
+  }, []);
 
   const reset = useCallback(() => {
     if (runningRef.current) return;
@@ -100,7 +92,6 @@ export function useExcelExport() {
     running: status === "running",
     error: status === "error" ? error : null,
     doneAt,
-    bytes,
     /** Đang chuyển trang đăng nhập / chờ AreaGate: nơi dùng không hiện thêm lỗi. */
     sessionIssue: authRedirect || forbidden,
     start,

@@ -139,85 +139,94 @@ export function BookingFilterForm({ params, onApply, onClear, layout }: Props) {
             />
           </div>
         )}
-        <Field className={cn(layout === "sheet" && "col-span-2", dimmed)}>
-          <FieldLabel htmlFor={fid("venue")}>Cụm sân</FieldLabel>
-          <Controller
-            control={control}
-            name="venueId"
-            render={({ field }) => (
-              <select
-                id={fid("venue")}
-                className={SELECT_CLASS}
-                value={field.value}
-                onBlur={field.onBlur}
-                onChange={(event) => {
-                  field.onChange(event.target.value);
-                  // Đổi cụm → xoá sân (sân con thuộc cụm cũ)
-                  setValue("courtId", "");
-                }}
-              >
-                <option value="">Tất cả cụm</option>
-                {venues.data?.data.map((v) => (
-                  <option key={v.id} value={String(v.id)}>
-                    {v.isActive ? v.name : `${v.name} (Ngừng hoạt động)`}
-                  </option>
-                ))}
-                {/* Cụm trên URL chưa có trong danh sách (đang tải) vẫn giữ giá trị */}
-                {field.value && !venues.data?.data.some((v) => String(v.id) === field.value) && (
-                  <option value={field.value}>Cụm #{field.value}</option>
-                )}
-              </select>
-            )}
-          />
-        </Field>
-        <Field
-          data-invalid={!!errors.courtId}
-          className={cn(layout === "sheet" && "col-span-2", dimmed)}
-        >
-          <FieldLabel htmlFor={fid("court")}>Sân</FieldLabel>
-          <select
-            id={fid("court")}
-            className={SELECT_CLASS}
-            disabled={!venueId}
-            aria-describedby={!venueId ? `${fid("court")}-desc` : undefined}
-            {...register("courtId")}
-          >
-            <option value="">Tất cả sân</option>
-            {courts.map((c) => (
-              <option key={c.id} value={String(c.id)}>
-                {c.isActive ? `${c.name} – ${c.sport.name}` : `${c.name} (Ngừng hoạt động)`}
-              </option>
-            ))}
-            {courtId && !courts.some((c) => String(c.id) === courtId) && (
-              <option value={courtId}>Sân #{courtId}</option>
-            )}
-          </select>
-          {!venueId && (
-            <FieldDescription id={`${fid("court")}-desc`}>Chọn cụm sân trước</FieldDescription>
+        {/* Khối cụm / trạng thái / khách: đích của bước "Lọc thêm" trong bài hướng dẫn xuất Excel */}
+        <div
+          className={cn(
+            "grid gap-4",
+            layout === "inline" ? "col-span-4 grid-cols-4" : "col-span-2 grid-cols-2",
           )}
-          <FieldError errors={[errors.courtId]} />
-        </Field>
-        <Field className={cn(layout === "sheet" && "col-span-2", dimmed)}>
-          <FieldLabel htmlFor={fid("status")}>Trạng thái</FieldLabel>
-          <select id={fid("status")} className={SELECT_CLASS} {...register("status")}>
-            <option value="">Tất cả trạng thái</option>
-            {BOOKING_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {BOOKING_STATUS[s].label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <TextInput
-          id={fid("q")}
-          label="Khách"
-          description="Họ tên, email hoặc số điện thoại"
-          error={errors.q?.message}
-          className={cn(layout === "sheet" && "col-span-2", dimmed)}
-          type="search"
-          autoComplete="off"
-          {...register("q")}
-        />
+          {...tourAttr("bookings-filters")}
+        >
+          <Field className={cn(layout === "sheet" && "col-span-2", dimmed)}>
+            <FieldLabel htmlFor={fid("venue")}>Cụm sân</FieldLabel>
+            <Controller
+              control={control}
+              name="venueId"
+              render={({ field }) => (
+                <select
+                  id={fid("venue")}
+                  className={SELECT_CLASS}
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  onChange={(event) => {
+                    field.onChange(event.target.value);
+                    // Đổi cụm → xoá sân (sân con thuộc cụm cũ)
+                    setValue("courtId", "");
+                  }}
+                >
+                  <option value="">Tất cả cụm</option>
+                  {venues.data?.data.map((v) => (
+                    <option key={v.id} value={String(v.id)}>
+                      {v.isActive ? v.name : `${v.name} (Ngừng hoạt động)`}
+                    </option>
+                  ))}
+                  {/* Cụm trên URL chưa có trong danh sách (đang tải) vẫn giữ giá trị */}
+                  {field.value && !venues.data?.data.some((v) => String(v.id) === field.value) && (
+                    <option value={field.value}>Cụm #{field.value}</option>
+                  )}
+                </select>
+              )}
+            />
+          </Field>
+          <Field
+            data-invalid={!!errors.courtId}
+            className={cn(layout === "sheet" && "col-span-2", dimmed)}
+          >
+            <FieldLabel htmlFor={fid("court")}>Sân</FieldLabel>
+            <select
+              id={fid("court")}
+              className={SELECT_CLASS}
+              disabled={!venueId}
+              aria-describedby={!venueId ? `${fid("court")}-desc` : undefined}
+              {...register("courtId")}
+            >
+              <option value="">Tất cả sân</option>
+              {courts.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {c.isActive ? `${c.name} – ${c.sport.name}` : `${c.name} (Ngừng hoạt động)`}
+                </option>
+              ))}
+              {courtId && !courts.some((c) => String(c.id) === courtId) && (
+                <option value={courtId}>Sân #{courtId}</option>
+              )}
+            </select>
+            {!venueId && (
+              <FieldDescription id={`${fid("court")}-desc`}>Chọn cụm sân trước</FieldDescription>
+            )}
+            <FieldError errors={[errors.courtId]} />
+          </Field>
+          <Field className={cn(layout === "sheet" && "col-span-2", dimmed)}>
+            <FieldLabel htmlFor={fid("status")}>Trạng thái</FieldLabel>
+            <select id={fid("status")} className={SELECT_CLASS} {...register("status")}>
+              <option value="">Tất cả trạng thái</option>
+              {BOOKING_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {BOOKING_STATUS[s].label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <TextInput
+            id={fid("q")}
+            label="Khách"
+            description="Họ tên, email hoặc số điện thoại"
+            error={errors.q?.message}
+            className={cn(layout === "sheet" && "col-span-2", dimmed)}
+            type="search"
+            autoComplete="off"
+            {...register("q")}
+          />
+        </div>
         <TextInput
           id={fid("id")}
           label="Mã đơn"

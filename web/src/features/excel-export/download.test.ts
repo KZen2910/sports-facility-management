@@ -6,7 +6,6 @@ import {
   REVOKE_DELAY_MS,
   XLSX_MIME,
   buildExportUrl,
-  downloadXlsx,
   endsWithZipEnd,
   fetchXlsx,
   saveBlob,
@@ -102,7 +101,7 @@ describe("TC-L02 / L06 lỗi JSON và phản hồi lạ", () => {
   ];
   it.each(cases)("%i %s → ApiError đúng mã, không tạo blob", async (status, code) => {
     fetchMock.mockResolvedValue(apiError(status, code));
-    const error = await downloadXlsx(FILTERS).catch((e: unknown) => e);
+    const error = await fetchXlsx(buildExportUrl(FILTERS), opts).catch((e: unknown) => e);
     expect(isApiError(error) && error.code).toBe(code);
     expect(isApiError(error) && error.status).toBe(status);
     expect(create).not.toHaveBeenCalled();
@@ -112,7 +111,7 @@ describe("TC-L02 / L06 lỗi JSON và phản hồi lạ", () => {
     fetchMock.mockResolvedValue(
       new Response("<html>lỗi</html>", { status: 500, headers: { "Content-Type": "text/html" } }),
     );
-    const error = await downloadXlsx(FILTERS).catch((e: unknown) => e);
+    const error = await fetchXlsx(buildExportUrl(FILTERS), opts).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe(INVALID_RESPONSE);
     expect(create).not.toHaveBeenCalled();
@@ -122,7 +121,7 @@ describe("TC-L02 / L06 lỗi JSON và phản hồi lạ", () => {
     fetchMock.mockResolvedValue(
       new Response("<html></html>", { status: 200, headers: { "Content-Type": "text/html" } }),
     );
-    const error = await downloadXlsx(FILTERS).catch((e: unknown) => e);
+    const error = await fetchXlsx(buildExportUrl(FILTERS), opts).catch((e: unknown) => e);
     expect((error as ApiError).code).toBe(INVALID_RESPONSE);
     expect(create).not.toHaveBeenCalled();
   });
@@ -134,7 +133,7 @@ describe("TC-L02 / L06 lỗi JSON và phản hồi lạ", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    const error = await downloadXlsx(FILTERS).catch((e: unknown) => e);
+    const error = await fetchXlsx(buildExportUrl(FILTERS), opts).catch((e: unknown) => e);
     expect((error as ApiError).code).toBe("SERVER_BUSY");
   });
 });
@@ -142,7 +141,7 @@ describe("TC-L02 / L06 lỗi JSON và phản hồi lạ", () => {
 describe("TC-L03 lỗi mạng", () => {
   it("fetch reject → NETWORK_ERROR", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-    const error = await downloadXlsx(FILTERS).catch((e: unknown) => e);
+    const error = await fetchXlsx(buildExportUrl(FILTERS), opts).catch((e: unknown) => e);
     expect((error as ApiError).code).toBe(NETWORK_ERROR);
   });
 });
@@ -150,7 +149,7 @@ describe("TC-L03 lỗi mạng", () => {
 describe("TC-L04 stream đứt giữa chừng", () => {
   it("reader ném lỗi sau 2 chunk → EXPORT_INTERRUPTED, không tạo blob / link", async () => {
     fetchMock.mockResolvedValue(xlsx([new Uint8Array(30), new Uint8Array(30), ...zip()], {}, 2));
-    const error = await downloadXlsx(FILTERS).catch((e: unknown) => e);
+    const error = await fetchXlsx(buildExportUrl(FILTERS), opts).catch((e: unknown) => e);
     expect((error as ApiError).code).toBe(EXPORT_INTERRUPTED);
     expect(create).not.toHaveBeenCalled();
   });
@@ -166,7 +165,7 @@ describe("TC-L05 kiểm phần kết thúc của file zip", () => {
     ["EOCD nằm giữa nhưng 22 byte cuối là rác", withEocdInMiddle],
   ])("%s → EXPORT_INTERRUPTED", async (_, chunks) => {
     fetchMock.mockResolvedValue(xlsx(chunks));
-    const error = await downloadXlsx(FILTERS).catch((e: unknown) => e);
+    const error = await fetchXlsx(buildExportUrl(FILTERS), opts).catch((e: unknown) => e);
     expect((error as ApiError).code).toBe(EXPORT_INTERRUPTED);
     expect(create).not.toHaveBeenCalled();
   });

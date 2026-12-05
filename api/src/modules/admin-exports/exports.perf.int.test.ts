@@ -11,14 +11,13 @@ import { ensureTestDatabase } from "../../../test/db";
 import {
   type ExportWorld,
   bookingRow,
-  exportApp,
   exportWorld,
   getExport,
   insertBookings,
   listen,
   queryString,
   rawGet,
-  sleep,
+  waitFor,
 } from "../../../test/exportFixtures";
 import {
   cleanupVenueData,
@@ -29,6 +28,10 @@ import {
 } from "../../../test/venueFixtures";
 import { unzipParts } from "../../../test/xlsx";
 import { exportLock } from "./exports.lock";
+import type { ExportQuery } from "./exports.schema";
+import { DEFAULT_EXPORT_OPTIONS, exportBookings } from "./exports.service";
+import { SHEET_NAMES } from "./exports.view";
+import type { XlsxSink, XlsxWriter } from "./xlsxWriter";
 
 // excel-export TC-K01..K09 (Hiệu năng). Bản CI: 10.000 đơn. Bản đo đủ: RUN_EXPORT_LOAD=1 (npm run
 // test:export-load) thêm 5 lần đo và 50.000 đơn. In số đo: DEBUG_PERF=1.
@@ -49,6 +52,8 @@ const TO = "2026-11-30"; // 91 ngày
 const MB = 1024 * 1024;
 
 // gc() không phụ thuộc cờ --expose-gc của tiến trình: bật cờ V8 lúc chạy rồi lấy hàm gc từ một context mới.
+// LƯU Ý: cờ V8 áp cho CẢ worker (mọi test file chạy sau trong cùng worker), không riêng file này; vì vậy
+// lượt đo THỜI GIAN (TC-K01) tách riêng, không gọi gc, để không bị chi phí thu gom cưỡng bức làm chậm.
 // Lý do (TC-K02): heapUsed thô gồm cả rác chưa thu gom (Vitest, Prisma, buffer của client test) nên đo
 // 50–54 MB và dao động theo lần chạy, sát ngưỡng 60 MB. Thu gom trước mốc và ở mỗi lần lấy mẫu thì đo
 // đúng phần bộ nhớ SỐNG do việc xuất giữ lại, ổn định giữa các lần chạy.
@@ -87,12 +92,13 @@ const Q = { from: FROM, to: TO, venueId: 0 };
 const path = () => `/api/admin/exports/bookings${queryString({ ...Q, venueId })}`;
 
 // Xuất một lần qua HTTP thật: thời gian tới byte đầu, tổng thời gian, đỉnh heap / rss
-const measure = async (kind: "heapUsed" | "rss", intervalMs: number) => {
+// `withGc`: chỉ lượt đo bộ nhớ (TC-K02) mới thu gom cưỡng bức; lượt đo thời gian thì không
+const measure = async (kind: "heapUsed" | "rss", intervalMs: number, withGc = false) => {
   const { port, close } = await listen(app);
   try {
     // heapUsed: thu gom rồi mới lấy mốc và mỗi mẫu → đo bộ nhớ sống (xem ghi chú ở đầu file)
     const sample = () => {
-      if (kind === "heapUsed") forceGc();
+      if (withGc) forceGc();
       return process.memoryUsage()[kind];
     };
     const base = sample();
@@ -133,53 +139,95 @@ afterAll(async () => {
   }
 }, 120_000);
 
-describe("excel-export TC-K01/K02/K08: 10.000 đơn (CI)", () => {
-  it("dưới 10 giây, đủ dòng, heap tăng < 60 MB, byte đầu < 5 giây", async () => {
-    const m = await measure("heapUsed", 100);
+const assertFile = async (bytes: Buffer) => {
+  const xml = (await unzipParts(bytes))["xl/worksheets/sheet6.xml"] ?? "";
+  expect(xml.match(/<row /g)).toHaveLength(10_001);
+  const ids = [...xml.matchAll(/<c r="A\d+"[^>]*><v>(\d+)<\/v>/g)].map((x) => x[1]);
+  expect(ids).toHaveLength(10_000);
+  expect(new Set(ids).size).toBe(10_000);
+};
+
+describe("excel-export TC-K01/K08: 10.000 đơn (CI) – lượt đo thời gian, không gc", () => {
+  it("dưới 10 giây, đủ dòng, byte đầu < 5 giây", async () => {
+    const m = await measure("heapUsed", 1_000);
     expect(m.r.status).toBe(200);
     expect(m.r.broken).toBe(false);
     log(
-      `[perf] 10.000 đơn: ${Math.round(m.total)} ms, byte đầu ${Math.round(m.first)} ms, heap +${Math.round(m.peakDelta / MB)} MB, ${Math.round(m.r.bytes.length / 1024)} KB`,
+      `[perf] K01 10.000 đơn: ${Math.round(m.total)} ms, byte đầu ${Math.round(m.first)} ms, ${Math.round(m.r.bytes.length / 1024)} KB`,
     );
     expect(m.total).toBeLessThan(10_000);
     expect(m.first).toBeLessThan(5_000);
-    expect(m.peakDelta).toBeLessThan(60 * MB);
-    const xml = (await unzipParts(m.r.bytes))["xl/worksheets/sheet6.xml"] ?? "";
-    expect(xml.match(/<row /g)).toHaveLength(10_001);
-    const ids = [...xml.matchAll(/<c r="A\d+"[^>]*><v>(\d+)<\/v>/g)].map((x) => x[1]);
-    expect(ids).toHaveLength(10_000);
-    expect(new Set(ids).size).toBe(10_000);
+    await assertFile(m.r.bytes);
   }, 60_000);
 });
 
-describe("excel-export TC-I16: client đọc chậm (backpressure)", () => {
-  it("client không đọc → số lô đọc từ DB dừng lại (không đọc hết 10.000 dòng); đọc tiếp thì file vẫn đủ", async () => {
+describe("excel-export TC-K02: 10.000 đơn (CI) – lượt đo bộ nhớ, có gc", () => {
+  it("bộ nhớ sống tăng < 60 MB", async () => {
+    const m = await measure("heapUsed", 100, true);
+    expect(m.r.status).toBe(200);
+    expect(m.r.broken).toBe(false);
+    log(`[perf] K02 heap sống +${Math.round(m.peakDelta / MB)} MB`);
+    expect(m.peakDelta).toBeLessThan(60 * MB);
+  }, 60_000);
+});
+
+// Sink giả: `drained` do test điều khiển (không phụ thuộc kích thước bộ đệm TCP của máy chạy test)
+const stallingSink = () => {
+  const state = { rows: 0, drainCalls: 0, stalled: true, stalls: [] as Array<() => void> };
+  const writer: XlsxWriter = {
+    addSheet: (_columns, name) => ({
+      addRow: () => {
+        if (name === SHEET_NAMES[5]) state.rows++;
+      },
+      commit: () => {},
+    }),
+    // Lần đầu (sau 5 sheet tổng hợp) qua ngay; các lần sau (sau mỗi lô) đứng chờ tới khi test nhả
+    drained: () => {
+      state.drainCalls++;
+      if (state.drainCalls === 1 || !state.stalled) return Promise.resolve();
+      return new Promise<void>((resolve) => state.stalls.push(resolve));
+    },
+    finish: () => Promise.resolve(),
+    abort: () => {},
+  };
+  const sink: XlsxSink = { start: () => writer, started: false, abort: () => {} };
+  return { sink, state };
+};
+
+describe("excel-export TC-I16: đích chưa drain → dừng đọc lô (backpressure)", () => {
+  it("đếm lô đứng yên khi chưa drain, chạy tiếp và đủ 10.000 dòng khi drain", async () => {
     const BATCH = 50;
     const TOTAL_BATCHES = 10_000 / BATCH; // 200
     let batches = 0;
-    const { port, close } = await listen(
-      exportApp({ batchSize: BATCH, hooks: { beforeBatch: () => void batches++ } }),
+    const { sink, state } = stallingSink();
+    const run = exportBookings(
+      { from: FROM, to: TO, venueId, sort: "start_asc" } as ExportQuery,
+      w.QL.user.id,
+      new Date(),
+      sink,
+      new AbortController().signal,
+      { ...DEFAULT_EXPORT_OPTIONS, batchSize: BATCH, hooks: { beforeBatch: () => void batches++ } },
     );
-    try {
-      // paused: client giữ socket mở nhưng không đọc → bộ đệm socket đầy → drain chặn việc ghi tiếp
-      const req = rawGet(port, path(), w.QL.cookie, { paused: true });
-      const res = await req.response;
-      await sleep(1500);
-      const stalledAt = batches;
-      await sleep(700);
-      log(`[perf] TC-I16: dừng ở lô ${stalledAt}/${TOTAL_BATCHES}, sau 700 ms: ${batches}`);
-      expect(batches).toBe(stalledAt); // đã đứng yên: không đọc DB thêm khi chưa ai nhận
-      expect(stalledAt).toBeLessThan(TOTAL_BATCHES); // và chưa đọc hết 10.000 dòng
-      res.resume();
-      const r = await req.done;
-      expect(r.broken).toBe(false);
-      // 200 lô đầy + 1 lần đọc trống để biết hết dữ liệu (10.000 chia hết cho lô)
-      expect(batches).toBe(TOTAL_BATCHES + 1);
-      const xml = (await unzipParts(r.bytes))["xl/worksheets/sheet6.xml"] ?? "";
-      expect(xml.match(/<row /g)).toHaveLength(10_001);
-    } finally {
-      await close();
+    // Lô đầu đã đọc và ghi, rồi đứng chờ drain; vòng lặp bị chặn trên một promise do test giữ nên
+    // mọi lần lấy mẫu sau đó phải thấy đúng 1 lô (không có "sleep đủ lâu" nào quyết định kết quả)
+    await waitFor(() => state.stalls.length === 1);
+    for (let k = 0; k < 20; k++) {
+      await new Promise((r) => setImmediate(r));
+      expect(batches).toBe(1);
+      expect(state.rows).toBe(BATCH);
     }
+    // Nhả từng lần: mỗi lần drain chỉ cho đọc thêm đúng một lô
+    for (let k = 2; k <= 4; k++) {
+      state.stalls.shift()?.();
+      await waitFor(() => state.stalls.length === 1);
+      expect(batches).toBe(k);
+    }
+    state.stalled = false;
+    for (const release of state.stalls.splice(0)) release();
+    await run;
+    // 200 lô đầy + 1 lần đọc trống để biết hết dữ liệu (10.000 chia hết cho lô)
+    expect(batches).toBe(TOTAL_BATCHES + 1);
+    expect(state.rows).toBe(10_000);
   }, 60_000);
 });
 

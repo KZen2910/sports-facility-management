@@ -1,5 +1,5 @@
 // Hằng số của chức năng xuất Excel, không phụ thuộc thư viện nào (bài hướng dẫn nạp file này).
-// Chép đúng từ API (api/src/modules/admin-exports); constants.parity.test.ts so lại từng giá trị.
+// Chép đúng từ API (api/src/modules/admin-exports); validation.test.ts (TC-L29) và periods.test.ts so lại giới hạn và kỳ với API.
 
 /** Số ngày tối đa một file (tính cả hai đầu). */
 export const MAX_EXPORT_DAYS = 92;

@@ -1,5 +1,5 @@
 import { INVALID_RESPONSE, NETWORK_ERROR, ApiError, isErrorBody, readJson } from "@/lib/api";
-import { fallbackFileName, resolveFileName } from "./filename";
+import { resolveFileName } from "./filename";
 
 // Tải file .xlsx bằng fetch + đọc stream + Blob (design excel-export 4.1), không dùng link trực tiếp:
 // cookie phiên httpOnly tự đi kèm, lỗi JSON 4xx / 5xx trước byte đầu đọc được thành câu tiếng Việt, và
@@ -150,17 +150,4 @@ export function saveBlob({ blob, fileName }: DownloadedFile): void {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(href), REVOKE_DELAY_MS);
-}
-
-/** Tải rồi lưu file. Trả tên file đã lưu. */
-export async function downloadXlsx(
-  filters: ExportFilters,
-  options: Omit<DownloadOptions, "fallbackName"> & { fallbackName?: string } = {},
-): Promise<string> {
-  const file = await fetchXlsx(buildExportUrl(filters), {
-    ...options,
-    fallbackName: options.fallbackName ?? fallbackFileName(filters.from, filters.to),
-  });
-  saveBlob(file);
-  return file.fileName;
 }

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ExportButton, EXPORT_BLOCKED_HINT } from "./export-button";
+import { ExportButton as Button, EXPORT_BLOCKED_HINT } from "./export-button";
+import { useExcelExport } from "./use-excel-export";
 import { deferredFetch, errorResponse, xlsxResponse } from "./test-support";
 
 // excel-export TC-L14, L16..L19 (AC-01.3, AC-01.4): nút Xuất Excel và 4 trạng thái.
@@ -17,6 +19,11 @@ vi.mock("@/lib/toast", () => ({
     error: (...args: unknown[]) => toastError(...args),
   },
 }));
+
+// Trang giữ hook; ở đây dùng khung giữ hook cho nút
+function ExportButton(props: Omit<ComponentProps<typeof Button>, "exporter">) {
+  return <Button exporter={useExcelExport()} {...props} />;
+}
 
 const FILTERS = { from: "2026-11-01", to: "2026-11-30", venueId: 2, sort: "start_asc" } as const;
 const button = () =>
