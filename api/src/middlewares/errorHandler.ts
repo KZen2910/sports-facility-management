@@ -90,6 +90,28 @@ const busyReason = (err: unknown): string | undefined => {
 
 // Middleware xử lý lỗi tập trung: phải có đủ 4 tham số để Express nhận ra.
 export const errorHandler = (err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  // Lưới an toàn (excel-export 2.5 bước 6): đã gửi header (luồng file đang chạy dở) thì không còn
+  // ghi được JSON; phá socket để client không nhận một phản hồi trông như đủ.
+  // Vẫn là lỗi không lường trước: ghi log (tên / mã lỗi, method, đường dẫn – KHÔNG message gốc) và
+  // báo Sentry như nhánh dưới, để không mất dấu lỗi chỉ vì response đã bắt đầu.
+  if (res.headersSent) {
+    const code =
+      typeof err === "object" && err !== null && "code" in err && typeof err.code === "string"
+        ? err.code
+        : undefined;
+    logger.warn(
+      {
+        errorName: err instanceof Error ? err.name : typeof err,
+        ...(code === undefined ? {} : { errorCode: code }),
+        method: req.method,
+        path: req.path,
+      },
+      "Lỗi sau khi đã gửi header, phá kết nối",
+    );
+    reportError(isPrismaError(err) ? sanitizedPrismaError(err) : err);
+    res.destroy();
+    return;
+  }
   if (err instanceof AppError) {
     // Phiên hỏng hoặc tài khoản không còn: luôn xoá cookie, dù lỗi ném từ requireAuth hay service.
     if (err.code === "SESSION_EXPIRED") clearAuthCookie(res);

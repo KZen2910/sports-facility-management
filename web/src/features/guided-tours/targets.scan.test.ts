@@ -47,9 +47,9 @@ const usedTargets = (): Set<string> => {
 };
 
 describe("targets.scan (đọc mã nguồn)", () => {
-  it("danh sách có 44 tên, không trùng", () => {
-    expect(TOUR_TARGETS).toHaveLength(44);
-    expect(new Set(TOUR_TARGETS).size).toBe(44);
+  it("danh sách có 49 tên, không trùng", () => {
+    expect(TOUR_TARGETS).toHaveLength(49);
+    expect(new Set(TOUR_TARGETS).size).toBe(49);
   });
 
   it("mọi tên trong TOUR_TARGETS được gắn bằng tourAttr trong web/src (ngoài guided-tours và test)", () => {

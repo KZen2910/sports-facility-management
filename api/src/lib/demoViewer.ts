@@ -48,3 +48,10 @@ export const isDemoAccount = (
 // phải tài khoản seed.
 export const hidesContactOf = (viewer: DemoViewer, userId: number): boolean =>
   viewer.isDemo && !viewer.seedUserIds.has(userId);
+
+// Phạm vi đơn người xem này được XUẤT ra file (excel-export Q5, design 2.8): Quản lý demo chỉ được
+// xuất đơn của tài khoản seed → mảng id (mọi câu đọc của file thêm `user_id IN (…)`); người xem thường
+// → null (không lọc). Một định nghĩa duy nhất cho đếm, tổng hợp và danh sách. Mảng có thể rỗng
+// (chế độ demo bật nhưng chưa seed): nơi gọi bỏ qua câu đọc, không sinh `IN ()`.
+export const demoUserScope = (viewer: DemoViewer): readonly number[] | null =>
+  viewer.isDemo ? [...viewer.seedUserIds] : null;

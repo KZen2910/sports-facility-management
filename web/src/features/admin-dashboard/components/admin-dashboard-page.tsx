@@ -62,6 +62,7 @@ export function AdminDashboardPage() {
         updatedText={state.updatedText}
         refreshing={state.fetching}
         onRefresh={state.refresh}
+        serverTime={revenue.data?.meta.serverTime}
       />
       <div className="grid gap-4 lg:grid-cols-3 lg:items-stretch lg:gap-x-4 lg:gap-y-6">
         <div className="lg:col-span-3">

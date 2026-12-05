@@ -422,3 +422,29 @@ describe("TC-142 phiên hết / không có quyền", () => {
     await waitFor(() => expect(nav.refresh).toHaveBeenCalled());
   });
 });
+
+// excel-export TC-L34 (AC-02.1, Q1): nút "Xuất Excel" ở thanh công cụ, sau "Làm mới"; không phụ thuộc
+// dữ liệu của các khối (bật cả khi một khối đang tải / lỗi).
+describe("excel-export: nút Xuất Excel ở /admin", () => {
+  it("nằm sau 'Làm mới' trong thanh công cụ và bật ngay khi khối còn đang tải", () => {
+    setup();
+    const refresh = screen.getByRole("button", { name: "Làm mới số liệu" });
+    const exportBtn = screen.getByRole("button", { name: "Xuất Excel" }) as HTMLButtonElement;
+    expect(exportBtn.disabled).toBe(false);
+    expect(refresh.parentElement).toBe(exportBtn.parentElement);
+    expect(
+      refresh.compareDocumentPosition(exportBtn) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("một khối lỗi: nút vẫn bật; mở hộp chọn sẵn cụm theo URL", async () => {
+    handlers.revenue = () => apiError(500, "INTERNAL_ERROR");
+    setup("venueId=2");
+    await loaded();
+    const exportBtn = screen.getByRole("button", { name: "Xuất Excel" }) as HTMLButtonElement;
+    expect(exportBtn.disabled).toBe(false);
+    fireEvent.click(exportBtn);
+    const dialog = await screen.findByRole("dialog", { name: "Xuất báo cáo Excel" });
+    expect((within(dialog).getByLabelText("Cụm sân") as HTMLSelectElement).value).toBe("2");
+  });
+});

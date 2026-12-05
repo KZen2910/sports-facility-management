@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { xlsxResponse } from "@/features/excel-export/test-support";
 import { detailResponse, item, listResponse } from "../fixtures";
 import { AdminBookingsPage } from "./admin-bookings-page";
 
@@ -391,5 +392,154 @@ describe("wave5 bảng đơn: sắp xếp theo cột, chip bộ lọc", () => {
     setup();
     await screen.findByRole("button", { name: /#000123/ });
     expect(screen.queryByRole("group", { name: "Bộ lọc đang áp dụng" })).toBeNull();
+  });
+});
+
+// excel-export TC-L20..L22 (AC-01.1, AC-01.4, BR-12): nút "Xuất Excel" dùng đúng bộ lọc đang áp dụng.
+describe("excel-export: nút Xuất Excel", () => {
+  const exportBtn = () => screen.getByRole("button", { name: /Xuất Excel|Đang tạo file/ });
+  const isDisabled = () => (exportBtn() as HTMLButtonElement).disabled;
+  const exportCalls = () => requests.filter((u) => u.startsWith("/api/admin/exports"));
+
+  beforeEach(() => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  });
+
+  const serveWithExport = (list: Handler) =>
+    serve((url) => (url.startsWith("/api/admin/exports") ? xlsxResponse() : list(url)));
+
+  it("TC-L20 đang tải lần đầu và lỗi: khoá; rỗng và có dữ liệu: bật (Q10)", async () => {
+    serveWithExport(() => json(200, listResponse()));
+    setup();
+    expect(isDisabled()).toBe(true);
+    await screen.findByRole("button", { name: /#000123/ });
+    expect(isDisabled()).toBe(false);
+    cleanup();
+
+    serveWithExport(() => json(500, { error: { code: "INTERNAL_ERROR", message: "x" } }));
+    setup();
+    await screen.findByText("Không tải được danh sách đơn");
+    expect(isDisabled()).toBe(true);
+    cleanup();
+
+    serveWithExport(() => json(200, listResponse([], { total: 0 })));
+    setup();
+    await screen.findByText("Không có đơn nào phù hợp bộ lọc");
+    expect(isDisabled()).toBe(false);
+  });
+
+  it("TC-L21 không có from / to trên URL: dùng meta.from / meta.to; gửi sort, status, q, courtId, venueId; không page, id", async () => {
+    serveWithExport(() =>
+      json(200, listResponse([item()], { from: "2026-11-20", to: "2026-11-26" })),
+    );
+    setup("venueId=2&courtId=5&status=PENDING&q=An&sort=start_desc&page=1");
+    await screen.findByRole("button", { name: /#000123/ });
+    fireEvent.click(exportBtn());
+    await waitFor(() => expect(exportCalls()).toHaveLength(1));
+    const params = new URL(exportCalls()[0], "http://x").searchParams;
+    expect(Object.fromEntries(params)).toEqual({
+      from: "2026-11-20",
+      to: "2026-11-26",
+      venueId: "2",
+      courtId: "5",
+      status: "PENDING",
+      q: "An",
+      sort: "start_desc",
+    });
+  });
+
+  it.each(["id=7", "recurringId=12", "customerId=12"])(
+    "TC-L19/M05 URL có %s: nút khoá kèm gợi ý, bấm không gọi API xuất",
+    async (query) => {
+      serveWithExport(() => json(200, listResponse([item()], { from: null, to: null })));
+      setup(query);
+      await screen.findByRole("button", { name: /#000123/ });
+      expect(isDisabled()).toBe(true);
+      const hint = screen.getByText("Bỏ lọc theo mã đơn / chuỗi để xuất Excel");
+      expect(exportBtn().getAttribute("aria-describedby")).toBe(hint.id);
+      fireEvent.click(exportBtn());
+      expect(exportCalls()).toHaveLength(0);
+    },
+  );
+
+  it("TC-L22 điện thoại: nút nằm ngay sau nút 'Bộ lọc' trong cùng nhóm", async () => {
+    serveWithExport(() => json(200, listResponse()));
+    setup();
+    await screen.findByRole("button", { name: /#000123/ });
+    const filter = screen.getByRole("button", { name: /^Bộ lọc/ });
+    expect(filter.getAttribute("data-tour")).toBe("bookings-filter-button");
+    const group = filter.parentElement as HTMLElement;
+    expect(group.contains(exportBtn())).toBe(true);
+    expect(filter.nextElementSibling?.contains(exportBtn())).toBe(true);
+  });
+
+  it("máy tính: nút nằm trong thanh công cụ cạnh Mật độ; khối lọc có data-tour bookings-filters", async () => {
+    serveWithExport(() => json(200, listResponse()));
+    setup("", true);
+    await screen.findByRole("table");
+    const filters = document.querySelector('[data-tour="bookings-filters"]');
+    expect(filters?.closest("form")).not.toBeNull();
+    // Bước 2 chỉ tô cụm / trạng thái / khách: không chứa ô ngày
+    expect(filters?.querySelector("select")).not.toBeNull();
+    expect(filters?.querySelector('[data-tour="bookings-date-range"]')).toBeNull();
+    expect(filters?.contains(screen.getByLabelText("Khách"))).toBe(true);
+    expect(document.querySelector('[data-tour="bookings-date-range"]')).not.toBeNull();
+    expect(exportBtn().getAttribute("data-tour")).toBe("bookings-export");
+  });
+
+  it("TC-M16 đổi bố cục qua 1024px khi đang xuất: không huỷ request, nút mới vẫn 'Đang tạo file…', xong thì tải file", async () => {
+    const listeners = new Set<() => void>();
+    let wide = false;
+    vi.stubGlobal(
+      "matchMedia",
+      (query: string) =>
+        ({
+          get matches() {
+            return wide && query.includes("min-width");
+          },
+          addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+          removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+        }) as unknown as MediaQueryList,
+    );
+    let release: (r: Response) => void = () => undefined;
+    let exportSignal: AbortSignal | null | undefined;
+    fetchMock.mockImplementation(((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith("/api/admin/exports")) {
+        exportSignal = init?.signal;
+        requests.push(url);
+        return new Promise<Response>((resolve) => {
+          release = resolve;
+        });
+      }
+      requests.push(url);
+      if (url.startsWith("/api/admin/venues?")) return Promise.resolve(json(200, VENUES));
+      return Promise.resolve(json(200, listResponse()));
+    }) as typeof fetch);
+    search = new URLSearchParams();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <AdminBookingsPage />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("button", { name: /#000123/ });
+    fireEvent.click(exportBtn());
+    await waitFor(() => expect(exportBtn().textContent).toBe("Đang tạo file…"));
+
+    wide = true;
+    act(() => listeners.forEach((fn) => fn()));
+    await screen.findByRole("table");
+    expect(screen.getAllByRole("button", { name: /Xuất Excel|Đang tạo file/ })).toHaveLength(1);
+    expect(exportBtn().textContent).toBe("Đang tạo file…");
+    expect((exportBtn() as HTMLButtonElement).disabled).toBe(true);
+    expect(exportSignal?.aborted).toBe(false);
+    expect(exportCalls()).toHaveLength(1);
+
+    await act(async () => release(xlsxResponse()));
+    await waitFor(() => expect(exportBtn().textContent).toBe("Xuất Excel"));
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+    expect(exportCalls()).toHaveLength(1);
   });
 });

@@ -42,7 +42,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const isAdminDate = (d: string): boolean =>
   DATE_PATTERN.test(d) && isRealDateString(d) && d >= MIN_DATE && d <= MAX_DATE;
 
-const dateString = z
+export const dateString = z
   .string({ error: ADMIN_BOOKINGS_MESSAGES.dateInvalid })
   .refine(isAdminDate, ADMIN_BOOKINGS_MESSAGES.dateInvalid);
 
@@ -61,26 +61,27 @@ export const MAX_PAGE = MAX_LIST_PAGE;
 // pageSchema / searchSchema dùng chung với people (lib/commonSchemas, people BE-4): cùng quy tắc, cùng
 // câu thông báo như trước khi chuyển.
 
-// GET /api/admin/bookings – query
-export const adminBookingsQuerySchema = z
-  .object({
-    from: dateString.optional(), // thiếu → hôm nay VN (service, theo `now`)
-    to: dateString.optional(), // thiếu → from + 6; có to mà thiếu from → from = to − 6 (Q-QA-02)
-    venueId: positiveIntId.optional(),
-    courtId: positiveIntId.optional(), // có courtId mà thiếu venueId → 400 (TL-12)
-    status: z.enum(BookingStatus, { error: ADMIN_BOOKINGS_MESSAGES.statusInvalid }).optional(),
-    q: searchSchema.optional(),
-    id: positiveIntId.optional(), // "Mã đơn" [Q8] – tên `id`, không phải `bookingId` (TL-1)
-    recurringId: positiveIntId.optional(),
-    // people Q8: mọi đơn của một khách, bỏ khoảng ngày; đi cùng recurringId → AND (Q-QA-04)
-    customerId: positiveIntId.optional(),
-    sort: z
-      .enum(ADMIN_BOOKING_SORTS, { error: ADMIN_BOOKINGS_MESSAGES.sortInvalid })
-      .default("start_asc"),
-    page: pageSchema,
-  })
-  // Chạy cả khi có id / recurringId (Q-QA-01). Chỉ có một đầu → khoảng luôn 7 ngày, không cần kiểm.
-  .superRefine((v, ctx) => {
+export const sortSchema = z
+  .enum(ADMIN_BOOKING_SORTS, { error: ADMIN_BOOKINGS_MESSAGES.sortInvalid })
+  .default("start_asc");
+
+// Bộ lọc dùng chung của danh sách đơn và file xuất Excel (excel-export 2.3): cùng validator, cùng quy
+// tắc. Sửa ở đây là sửa cho cả hai.
+export const bookingFilterShape = {
+  venueId: positiveIntId.optional(),
+  courtId: positiveIntId.optional(), // có courtId mà thiếu venueId → 400 (TL-12)
+  status: z.enum(BookingStatus, { error: ADMIN_BOOKINGS_MESSAGES.statusInvalid }).optional(),
+  q: searchSchema.optional(),
+};
+
+// Kiểm chéo: to ≥ from, tối đa MAX_RANGE_DAYS ngày (câu `rangeMessage` khác nhau giữa "xem" và "xuất"),
+// courtId cần venueId. Chỉ có một đầu → khoảng luôn 7 ngày, không cần kiểm.
+export const refineBookingFilters =
+  (rangeMessage: string) =>
+  (
+    v: { from?: string | undefined; to?: string | undefined; venueId?: number; courtId?: number },
+    ctx: z.RefinementCtx,
+  ) => {
     if (v.from !== undefined && v.to !== undefined) {
       if (v.to < v.from) {
         ctx.addIssue({
@@ -89,11 +90,7 @@ export const adminBookingsQuerySchema = z
           message: ADMIN_BOOKINGS_MESSAGES.toBeforeFrom,
         });
       } else if (rangeDays(v.from, v.to) > MAX_RANGE_DAYS) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["to"],
-          message: ADMIN_BOOKINGS_MESSAGES.rangeTooLong,
-        });
+        ctx.addIssue({ code: "custom", path: ["to"], message: rangeMessage });
       }
     }
     if (v.courtId !== undefined && v.venueId === undefined) {
@@ -103,7 +100,23 @@ export const adminBookingsQuerySchema = z
         message: ADMIN_BOOKINGS_MESSAGES.courtWithoutVenue,
       });
     }
-  });
+  };
+
+// GET /api/admin/bookings – query
+export const adminBookingsQuerySchema = z
+  .object({
+    from: dateString.optional(), // thiếu → hôm nay VN (service, theo `now`)
+    to: dateString.optional(), // thiếu → from + 6; có to mà thiếu from → from = to − 6 (Q-QA-02)
+    ...bookingFilterShape,
+    id: positiveIntId.optional(), // "Mã đơn" [Q8] – tên `id`, không phải `bookingId` (TL-1)
+    recurringId: positiveIntId.optional(),
+    // people Q8: mọi đơn của một khách, bỏ khoảng ngày; đi cùng recurringId → AND (Q-QA-04)
+    customerId: positiveIntId.optional(),
+    sort: sortSchema,
+    page: pageSchema,
+  })
+  // Chạy cả khi có id / recurringId (Q-QA-01)
+  .superRefine(refineBookingFilters(ADMIN_BOOKINGS_MESSAGES.rangeTooLong));
 
 // Lý do huỷ BR-06: reasonSchema và các hằng nằm ở lib/commonSchemas.ts (dùng chung với people –
 // review code 2026-11-24); export lại cho nơi gọi cũ và web parity.

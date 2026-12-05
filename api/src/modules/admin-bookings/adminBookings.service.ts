@@ -1,4 +1,4 @@
-import type { Prisma } from "../../generated/prisma/client";
+import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 import { Role } from "../../generated/prisma/enums";
 import { type DemoViewer, hidesContactOf } from "../../lib/demoViewer";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
@@ -68,10 +68,19 @@ const loadFilterCustomer = async (
 
 // Bước 1–3: điều kiện lọc theo thứ tự ưu tiên id > recurringId / customerId > khoảng ngày [Q8]. Query đã qua
 // validate (tham số sai đã bị 400 kể cả khi có id / recurringId – Q-QA-01).
-const buildWhere = async (
-  query: AdminBookingsQuery,
+// `db`: prisma thường hoặc client transaction (file xuất Excel gọi cùng hàm này – excel-export 2.7).
+export type BookingFilterInput = Pick<
+  AdminBookingsQuery,
+  "from" | "to" | "venueId" | "courtId" | "status" | "q" | "id" | "recurringId" | "customerId"
+>;
+
+export const buildBookingWhere = async (
+  query: BookingFilterInput,
   now: Date,
   viewer: DemoViewer,
+  db: Pick<PrismaClient, "court"> = prisma,
+  // Nơi gọi đã biết id sân của cụm (xuất Excel đã đọc cụm + sân con): bỏ câu đọc sân thứ hai
+  knownVenueCourtIds?: readonly number[],
 ): Promise<{ where: Prisma.BookingWhereInput; range: { from: string; to: string } | null }> => {
   if (query.id !== undefined) return { where: { id: query.id }, range: null };
 
@@ -95,11 +104,12 @@ const buildWhere = async (
   // range trên index (court_id, start_at, …). Cụm không tồn tại / không sân / sân không thuộc cụm
   // → IN () rỗng → không có đơn (200, không 404).
   if (query.venueId !== undefined) {
-    const courts = await prisma.court.findMany({
-      where: { venueId: query.venueId },
-      select: { id: true },
-    });
-    const ids = courts.map((c) => c.id);
+    const ids =
+      knownVenueCourtIds !== undefined
+        ? [...knownVenueCourtIds]
+        : (
+            await db.court.findMany({ where: { venueId: query.venueId }, select: { id: true } })
+          ).map((c) => c.id);
     const { courtId } = query;
     where.courtId = { in: courtId === undefined ? ids : ids.filter((x) => x === courtId) };
   }
@@ -134,7 +144,7 @@ export const listAdminBookings = async (
   now: Date = new Date(),
 ): Promise<AdminBookingsResult> => {
   const viewer = await loadDemoViewer(viewerId);
-  const { where, range } = await buildWhere(query, now, viewer);
+  const { where, range } = await buildBookingWhere(query, now, viewer);
   const dir = query.sort === "start_desc" ? "desc" : "asc";
   const pageSize = ADMIN_PAGE_SIZE;
   // Bước 4: đếm và lấy trang song song. KHÔNG kẹp trang (BR-04, TL-4): trang vượt → data rỗng.

@@ -63,6 +63,7 @@ describe("OpenAPI – tài liệu hợp lệ", () => {
       ["/api/admin/courts/{id}/price-rules/days/{dayOfWeek}", "put"],
       ["/api/admin/bookings/{id}/cancel", "post"],
       ["/api/admin/calendar", "get"],
+      ["/api/admin/exports/bookings", "get"],
       ["/api/admin/dashboard/revenue", "get"],
       ["/api/admin/staff", "post"],
       ["/api/admin/customers/{id}/status", "patch"],

@@ -102,6 +102,8 @@ const errorResponse = (status: number, codes: string[]) => ({
   },
 });
 
+const XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
 const successResponse = (route: RouteDoc) =>
   route.success.status === 204
     ? { description: route.success.description }
@@ -110,7 +112,9 @@ const successResponse = (route: RouteDoc) =>
         content:
           route.successContentType === "text/event-stream"
             ? { "text/event-stream": { schema: { type: "string" } } }
-            : { "application/json": { schema: { $ref: "#/components/schemas/DataResponse" } } },
+            : route.successContentType === XLSX_CONTENT_TYPE
+              ? { [XLSX_CONTENT_TYPE]: { schema: { type: "string", format: "binary" } } }
+              : { "application/json": { schema: { $ref: "#/components/schemas/DataResponse" } } },
       };
 
 const accessText = (route: RouteDoc): string => {

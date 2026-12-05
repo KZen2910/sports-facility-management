@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:unit": "vitest run --exclude \"**/*.int.test.ts\"",
     "test:int": "vitest run int.test",
+    "test:export-load": "node scripts/export-load.mjs",
     "test:db:prepare": "tsx scripts/test-db-prepare.ts",
     "openapi": "tsx scripts/export-openapi.ts",
     "test:watch": "vitest",
@@ -37,6 +38,7 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^17.2.0",
+    "exceljs": "4.4.0",
     "express": "^5.1.0",
     "express-rate-limit": "^8.1.0",
     "helmet": "^8.1.0",
@@ -72,6 +74,9 @@
     "node": ">=20.19"
   },
   "overrides": {
-    "effect": "3.22.5"
+    "effect": "3.22.5",
+    "exceljs": {
+      "uuid": "11.1.1"
+    }
   }
 }

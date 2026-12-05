@@ -10,6 +10,7 @@ export type RoutePattern =
   | "/staff/scan"
   | "/staff/tasks"
   | "/admin/pricing"
+  | "/admin/bookings"
   | "/admin/tasks";
 
 /** Đường dẫn tĩnh bài được tự mở. */
@@ -20,6 +21,7 @@ export type TourHref =
   | "/staff/scan"
   | "/staff/tasks"
   | "/admin/pricing"
+  | "/admin/bookings"
   | "/admin/tasks";
 
 const cleanPath = (pathname: string): string =>

@@ -55,12 +55,18 @@ export const TOUR_TARGETS = [
   "kanban-columns",
   "kanban-col-assigned",
   "kanban-col-in-progress",
+  // /admin/bookings (xuất Excel)
+  "bookings-date-range",
+  "bookings-filters",
+  "bookings-filter-button",
+  "bookings-export",
+  "bookings-export-done",
 ] as const;
 
 export type TourTarget = (typeof TOUR_TARGETS)[number];
 
 /**
- * Phần tử GHI dữ liệu (hoặc bật camera): chỉ được chỉ (kind "show"), không bao giờ là "await-click"
+ * Phần tử GHI dữ liệu, bật camera hoặc gửi request nặng (xuất Excel): chỉ được chỉ (kind "show"), không bao giờ là "await-click"
  * (BR-02; config.test.ts canh). `pricing-day-edit`, `my-booking-code`, `staff-booking-block` chỉ mở hộp
  * thoại nên không nằm ở đây.
  */
@@ -74,4 +80,5 @@ export const WRITE_TARGETS: readonly TourTarget[] = [
   "my-task-done",
   "my-task-undo",
   "scan-camera-start",
+  "bookings-export",
 ];

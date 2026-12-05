@@ -134,3 +134,22 @@ describe("getErrorMessage", () => {
     expect(getErrorMessage(new Error("ECONNREFUSED 127.0.0.1"))).toBe(DEFAULT_ERROR_MESSAGE);
   });
 });
+
+// excel-export TC-L37: readJson / isErrorBody export ra để download.ts dùng lại, hành vi giữ nguyên.
+describe("readJson / isErrorBody (export dùng chung)", () => {
+  it("readJson: JSON hợp lệ, thân rỗng, thân không phải JSON", async () => {
+    const { readJson } = await import("./api");
+    expect(await readJson(jsonResponse(200, { a: 1 }))).toEqual({ a: 1 });
+    expect(await readJson(new Response(""))).toBeUndefined();
+    expect(await readJson(new Response("<html>"))).toBeUndefined();
+  });
+
+  it("isErrorBody: chỉ nhận { error: { code, message } }", async () => {
+    const { isErrorBody } = await import("./api");
+    expect(isErrorBody({ error: { code: "X", message: "m" } })).toBe(true);
+    expect(isErrorBody({ error: { code: "X" } })).toBe(false);
+    expect(isErrorBody({ error: "x" })).toBe(false);
+    expect(isErrorBody(null)).toBe(false);
+    expect(isErrorBody(undefined)).toBe(false);
+  });
+});

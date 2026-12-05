@@ -16,6 +16,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { ExportButton, EXPORT_BLOCKED_HINT } from "@/features/excel-export/export-button";
+import { useExcelExport } from "@/features/excel-export/use-excel-export";
+import type { ExportFilters } from "@/features/excel-export/download";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 import { Pagination } from "@/features/my-bookings/components/pagination";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -71,6 +75,9 @@ export function AdminBookingsPage() {
   const bookingParam = readBookingId(searchParams);
   const wide = useMediaQuery("(min-width: 1024px)");
 
+  // Một instance cho cả hai chỗ đặt nút (điện thoại / máy tính): đổi bố cục qua 1024px khi đang
+  // xuất không huỷ file; hook chỉ huỷ khi rời trang.
+  const exporter = useExcelExport();
   const query = useAdminBookings(params);
   const { data, error, isError, isPending, isPlaceholderData, refetch } = query;
   const authRedirect = useAuthRedirect(isError ? error : null);
@@ -99,6 +106,22 @@ export function AdminBookingsPage() {
     courtName: chipVenue.data?.courts.find((c) => c.id === params.courtId)?.name,
   });
   const filterCount = activeFilterCount(params);
+  // Nút Xuất Excel dùng đúng bộ lọc đang áp dụng; khoảng ngày lấy từ meta của danh sách (đã điền mặc
+  // định). Lọc theo mã đơn / chuỗi / khách không có khoảng ngày → khoá kèm gợi ý (design 4.2, TL-2).
+  const exportBlocked =
+    params.id !== undefined || params.recurringId !== undefined || params.customerId !== undefined;
+  const exportFilters = exportFiltersOf(
+    params,
+    isPlaceholderData ? undefined : data,
+    exportBlocked,
+  );
+  const exportButton = (
+    <ExportButton
+      exporter={exporter}
+      filters={exportFilters}
+      blockedHint={exportBlocked ? EXPORT_BLOCKED_HINT : null}
+    />
+  );
   // Form dựng lại khi bộ lọc trên URL đổi (Back / Forward, "Bỏ lọc chuỗi") để ô hiện đúng giá trị
   const formKey = adminBookingsHref({ ...params, sort: "start_asc", page: 1 });
   const formProps = {
@@ -115,22 +138,26 @@ export function AdminBookingsPage() {
         <BookingFilterForm key={formKey} layout="inline" {...formProps} />
       ) : (
         <>
-          <Button
-            type="button"
-            variant="outline"
-            className={cn(TOUCH_TARGET, "w-fit")}
-            aria-haspopup="dialog"
-            onClick={() => setFiltersOpen(true)}
-          >
-            <Filter aria-hidden="true" />
-            Bộ lọc
-            {filterCount > 0 && (
-              <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">
-                <span className="sr-only">, đang bật </span>
-                {filterCount}
-              </span>
-            )}
-          </Button>
+          <div className="flex flex-wrap items-start gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className={cn(TOUCH_TARGET, "w-fit")}
+              aria-haspopup="dialog"
+              onClick={() => setFiltersOpen(true)}
+              {...tourAttr("bookings-filter-button")}
+            >
+              <Filter aria-hidden="true" />
+              Bộ lọc
+              {filterCount > 0 && (
+                <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">
+                  <span className="sr-only">, đang bật </span>
+                  {filterCount}
+                </span>
+              )}
+            </Button>
+            {exportButton}
+          </div>
           <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
             <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto">
               <SheetHeader className="pr-14">
@@ -199,7 +226,10 @@ export function AdminBookingsPage() {
         </p>
         {wide ? (
           // Từ 1024px bảng có tiêu đề cột bấm để sắp (wave5 2.2) nên bỏ ô chọn trùng
-          <DensityToggle />
+          <div className="flex items-start gap-3">
+            {exportButton}
+            <DensityToggle />
+          </div>
         ) : (
           <div className="flex items-center gap-2">
             <label htmlFor={sortId} className="text-sm font-medium">
@@ -257,6 +287,27 @@ export function customerChipLabel(
   return customer && customer.id === customerId
     ? `Khách: ${customer.name}`
     : `Khách #${customerId}`;
+}
+
+/**
+ * Bộ lọc gửi cho file xuất: khoảng ngày của danh sách đang hiện (meta.from / meta.to) cộng cụm, sân,
+ * trạng thái, khách, sắp xếp; KHÔNG gửi page, id, recurringId, customerId. null khi chưa có dữ liệu
+ * hoặc đang lọc theo mã / chuỗi / khách.
+ */
+export function exportFiltersOf(
+  params: AdminBookingsParams,
+  data: AdminBookingsResponse | undefined,
+  blocked: boolean,
+): ExportFilters | null {
+  if (blocked || !data || !data.meta.from || !data.meta.to) return null;
+  const filters: ExportFilters = { from: data.meta.from, to: data.meta.to, sort: params.sort };
+  if (params.venueId !== undefined) {
+    filters.venueId = params.venueId;
+    if (params.courtId !== undefined) filters.courtId = params.courtId;
+  }
+  if (params.status !== undefined) filters.status = params.status;
+  if (params.q !== undefined) filters.q = params.q;
+  return filters;
 }
 
 /** "57 đơn · 23/11/2026 – 29/11/2026" (khoảng ngày đã áp); lọc theo mã / chuỗi → "57 đơn". */

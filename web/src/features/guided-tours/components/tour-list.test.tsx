@@ -47,6 +47,17 @@ describe("TourList (US-01)", () => {
     renderList();
     expect(screen.getByText("Sửa bảng giá")).toBeTruthy();
     expect(screen.queryByText("Check-in khách")).toBeNull();
+    // excel-export TC-N07: Quản lý thấy 3 bài, gồm "Xuất báo cáo Excel"; vai trò khác không thấy
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText("Xuất báo cáo Excel")).toBeTruthy();
+    cleanup();
+    hoisted.me.value = USER("STAFF");
+    renderList();
+    expect(screen.queryByText("Xuất báo cáo Excel")).toBeNull();
+    cleanup();
+    hoisted.me.value = { data: null };
+    renderList();
+    expect(screen.queryByText("Xuất báo cáo Excel")).toBeNull();
   });
 
   it("AC-01.5: khách chưa đăng nhập 1 bài + dòng 'Đăng nhập để xem thêm hướng dẫn' + nút Đăng nhập", () => {

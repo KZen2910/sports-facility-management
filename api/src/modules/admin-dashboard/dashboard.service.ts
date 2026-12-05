@@ -1,4 +1,4 @@
-import { Prisma } from "../../generated/prisma/client";
+import { Prisma, type PrismaClient } from "../../generated/prisma/client";
 import { BookingStatus, TaskStatus } from "../../generated/prisma/enums";
 import { venueNotFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
@@ -19,6 +19,7 @@ import {
   hourAxis,
 } from "./dashboard.calc";
 import {
+  dateList,
   type PeriodKey,
   type RevenuePeriod,
   occupancyRange,
@@ -30,6 +31,7 @@ import {
 import type { OccupancyQuery, VenueQuery } from "./dashboard.schema";
 import {
   type DailyRevenueRow,
+  type DbClient,
   type RevenueRow,
   bookedMinutesByHour,
   dailyRevenue,
@@ -48,9 +50,13 @@ const metaOf = (now: Date): Meta["meta"] => ({ serverTime: now.toISOString() });
 
 // Mọi sân con của cụm (kể cả sân / cụm ngừng – BR-03, Q-QA-02); cụm không tồn tại → 404.
 // Không có venueId → null (mọi cụm, không lọc).
-const courtIdsOfVenue = async (venueId: number | undefined): Promise<number[] | null> => {
+// `db`: prisma thường hoặc client của transaction (file xuất Excel dùng chung hàm này).
+export const courtIdsOfVenue = async (
+  venueId: number | undefined,
+  db: Pick<PrismaClient, "venue"> = prisma,
+): Promise<number[] | null> => {
   if (venueId === undefined) return null;
-  const venue = await prisma.venue.findUnique({
+  const venue = await db.venue.findUnique({
     where: { id: venueId },
     select: { id: true, courts: { select: { id: true } } },
   });
@@ -261,20 +267,25 @@ export type DashboardOccupancy = {
   total: OccupancyTotal;
 };
 
-export const getOccupancy = async (
-  { venueId, range }: OccupancyQuery,
-  now: Date = new Date(),
-): Promise<{ data: DashboardOccupancy } & Meta> => {
-  // Kiểm cụm tồn tại trước (404), kể cả cụm ngừng (→ hasActiveCourts false – BR-08)
-  if (venueId !== undefined) {
-    const exists = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true } });
-    if (!exists) throw venueNotFound();
-  }
-  const { from, to } = occupancyRange(vietnamDateString(now), range);
+// Phần tính chung của trang tổng quan và file xuất Excel (excel-export 2.7): KHÔNG kiểm cụm tồn tại
+// (nơi gọi tự kiểm). `userIds` ≠ null: phút đã đặt chỉ cộng đơn của các khách đó, sức chứa không đổi
+// (file của Quản lý demo – excel-export Q5); mảng rỗng → 0 phút đã đặt, không chạy câu SQL.
+export type OccupancyCore = Omit<DashboardOccupancy, "range">;
+
+export const computeOccupancy = async (
+  {
+    from,
+    to,
+    venueId,
+    userIds = null,
+  }: { from: string; to: string; venueId?: number | undefined; userIds?: readonly number[] | null },
+  db: DbClient & Pick<PrismaClient, "venue"> = prisma,
+): Promise<OccupancyCore> => {
+  const days = dateList(from, to).length;
 
   // Cụm đang hoạt động + sân con đang hoạt động, giờ mở cửa hiện tại (cả tử và mẫu – Q6)
   const venues = (
-    await prisma.venue.findMany({
+    await db.venue.findMany({
       where: { isActive: true, ...(venueId !== undefined ? { id: venueId } : {}) },
       select: {
         id: true,
@@ -286,17 +297,14 @@ export const getOccupancy = async (
   ).filter((v) => v.courts.length > 0);
   const activeCourtIds = venues.flatMap((v) => v.courts.map((c) => c.id));
 
-  const base = { range, from, to, activeCourtCount: activeCourtIds.length };
+  const base = { from, to, activeCourtCount: activeCourtIds.length };
   if (activeCourtIds.length === 0) {
     return {
-      data: {
-        ...base,
-        hasActiveCourts: false,
-        hasBookings: false,
-        hours: [],
-        total: { bookedMinutes: 0, capacityMinutes: 0, rate: null },
-      },
-      meta: metaOf(now),
+      ...base,
+      hasActiveCourts: false,
+      hasBookings: false,
+      hours: [],
+      total: { bookedMinutes: 0, capacityMinutes: 0, rate: null },
     };
   }
 
@@ -306,26 +314,42 @@ export const getOccupancy = async (
     activeCourts: v.courts.length,
   }));
   const axis = hourAxis(occVenues);
-  const capacity = capacityByHour(occVenues, range);
-  const rows = await bookedMinutesByHour(
-    vnDateRange(from, to),
-    axis[0] ?? 0,
-    (axis[axis.length - 1] ?? 0) + 1,
-    activeCourtIds,
-  );
+  const capacity = capacityByHour(occVenues, days);
+  const rows =
+    userIds !== null && userIds.length === 0
+      ? []
+      : await bookedMinutesByHour(
+          vnDateRange(from, to),
+          axis[0] ?? 0,
+          (axis[axis.length - 1] ?? 0) + 1,
+          activeCourtIds,
+          db,
+          userIds,
+        );
   const booked = new Map(rows.map((r) => [rawCount(r.hour), rawCount(r.booked_minutes)]));
   const { hours, total } = buildOccupancy(axis, capacity, booked);
 
   return {
-    data: {
-      ...base,
-      hasActiveCourts: true,
-      hasBookings: hours.some((h) => h.bookedMinutes > 0),
-      hours,
-      total,
-    },
-    meta: metaOf(now),
+    ...base,
+    hasActiveCourts: true,
+    hasBookings: hours.some((h) => h.bookedMinutes > 0),
+    hours,
+    total,
   };
+};
+
+export const getOccupancy = async (
+  { venueId, range }: OccupancyQuery,
+  now: Date = new Date(),
+): Promise<{ data: DashboardOccupancy } & Meta> => {
+  // Kiểm cụm tồn tại trước (404), kể cả cụm ngừng (→ hasActiveCourts false – BR-08)
+  if (venueId !== undefined) {
+    const exists = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true } });
+    if (!exists) throw venueNotFound();
+  }
+  const { from, to } = occupancyRange(vietnamDateString(now), range);
+  const core = await computeOccupancy({ from, to, venueId });
+  return { data: { range, ...core }, meta: metaOf(now) };
 };
 
 // ----- GET /api/admin/dashboard/overdue-tasks (US-05) -----

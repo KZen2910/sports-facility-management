@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ExportDialog } from "@/features/excel-export/export-dialog";
 import type { VenueListItem } from "@/features/venues/types";
 import { VENUE_LIST_ERROR } from "../errors";
 import { rangeLabel } from "../format";
@@ -66,6 +67,8 @@ type Props = {
   updatedText: string | null;
   refreshing: boolean;
   onRefresh: () => void;
+  /** meta.serverTime của khối doanh thu: "hôm nay" cho hộp xuất Excel. */
+  serverTime?: string;
 };
 
 export function DashboardHeader({
@@ -79,6 +82,7 @@ export function DashboardHeader({
   updatedText,
   refreshing,
   onRefresh,
+  serverTime,
 }: Props) {
   const selectId = useId();
   const rangeId = useId();
@@ -152,17 +156,20 @@ export function DashboardHeader({
             <Skeleton className="h-4 w-35 lg:ml-auto" data-testid="updated-skeleton" />
           )}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="size-11 sm:w-auto sm:px-4"
-          aria-label="Làm mới số liệu"
-          disabled={refreshing}
-          onClick={onRefresh}
-        >
-          <RotateCcw aria-hidden="true" />
-          <span className="hidden sm:inline">Làm mới</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="size-11 sm:w-auto sm:px-4"
+            aria-label="Làm mới số liệu"
+            disabled={refreshing}
+            onClick={onRefresh}
+          >
+            <RotateCcw aria-hidden="true" />
+            <span className="hidden sm:inline">Làm mới</span>
+          </Button>
+          <ExportDialog venues={venues} venueId={venueId} serverTime={serverTime} />
+        </div>
       </div>
     </div>
   );
