@@ -13,8 +13,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Xong | 6 story, 29 AC, 12 BR, Q1–Q11 |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-05 (Q5 đổi: demo chỉ xuất dữ liệu seed; TL-9 a); design.md + ADR-0019 (exceljs 4.4.0 stream, transaction snapshot); TL-1..10 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Roadmap ghi không cần Figma |
-| 4 | QA – viết test case | Xong | 249 TC; 4 câu hỏi chờ chủ dự án |
-| 5 | Backend | | |
+| 4 | QA – viết test case | Xong | 249 TC; 4 câu hỏi đã trả lời 2026-12-05 (theo QA), requirements cập nhật |
+| 5 | Backend | Đang làm | BE-1..11 |
 | 6 | Frontend | | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
@@ -27,7 +27,7 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 
 | Tài liệu | Dịch vụ | Trạng thái | Link | Ghi chú |
 | --- | --- | --- | --- | --- |
-| Giao diện | Figma | ĐÃ VẼ / CHƯA VẼ / BỎ QUA | | |
+| Giao diện | Figma | BỎ QUA | | Roadmap không cần Figma |
 | requirements.md | Google Docs | KHÔNG DÙNG | | |
 | design.md | Google Docs | KHÔNG DÙNG | | |
 
