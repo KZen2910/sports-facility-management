@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingStatus } from "../../generated/prisma/enums";
 import type { Prisma } from "../../generated/prisma/client";
+import { captureLogs } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { createCustomer } from "../../../test/bookingFixtures";
 import { ensureTestDatabase } from "../../../test/db";
@@ -181,7 +182,7 @@ describe("excel-export TC-I12: client ngắt → dừng đọc lô, nhả khoá,
       },
     });
     const { port, close } = await listen(app);
-    const logs = (await import("../../lib/logger")).captureLogs();
+    const logs = captureLogs();
     try {
       const request = rawGet(port, `/api/admin/exports/bookings${QS()}`, w.QL.cookie, {
         onChunk: () => true,
