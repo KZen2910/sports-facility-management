@@ -17,6 +17,9 @@ Chọn phương án 3. Kèm các ràng buộc sau:
 - Mọi chuỗi ghi dạng `inlineStr` (`richText`), không bao giờ là chuỗi thô (`t="str"`) hay công thức, để chống formula injection.
 - Mỗi tài khoản chỉ 1 file đang tạo, toàn hệ thống tối đa 2 file, timeout 60 giây, để bảo vệ pool 10 kết nối.
 - Web tải bằng `fetch` + `Blob` và kiểm chữ ký kết thúc zip (EOCD) trước khi lưu.
+- Khoá 1 file / tài khoản và trần 2 file chỉ nhả khi việc xuất thật sự kết thúc (controller nhả trong `finally`), không nhả ngay khi client ngắt, để trần 2 thực sự giới hạn số transaction đang giữ kết nối. Request đóng trước khi tới khoá thì không lấy khoá (cập nhật sau review 2026-12-05).
+- Hạn 60 giây áp cho cả giai đoạn đóng file: `finish(signal)` đua `wb.commit()` với `close` / lỗi của response và tín hiệu huỷ; thua thì phá kết nối. Nhờ vậy client đọc nhỏ giọt phần cuối file không giữ khoá vô hạn.
+- `xlsxWriter.ts` dùng trường nội bộ `WorkbookWriter.zip` (archiver) để bắt lỗi và huỷ; có kiểm lúc chạy (`assertArchiver`) để nâng exceljs mà trường này đổi thì hỏng ngay ở test.
 
 ### Lỗ hổng gián tiếp được chấp nhận (TL-9, chốt 2026-12-05)
 Đo ngày 2026-12-05: thêm `exceljs@4.4.0` + override `uuid@11.1.1` → `npm audit` có thêm **6 moderate**, đều gián tiếp, không có bản sửa tương thích:

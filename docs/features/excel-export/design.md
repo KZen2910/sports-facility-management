@@ -30,7 +30,7 @@ Không thêm API cho hộp `/admin`: web đổi kỳ ra `from`–`to` rồi gọ
 | Kích thước | 23 MB (có bản trình duyệt `dist/`, API không dùng); thêm khoảng 46 MB vào `node_modules` | 7,5 MB | 1,8 MB |
 
 - Đã chạy thử trên máy (Node 24, `exceljs@4.4.0`, `useSharedStrings: false`): 50.000 dòng × 6 cột tạo trong **1,2 giây**, heap tăng **17 MB**, file 1,5 MB. 10.000 dòng: 0,27 giây.
-- **Ghim chính xác** `"exceljs": "4.4.0"` (không `^`) ở `api/package.json`. Đây là bản ổn định mới nhất; bản 4.4.0 phát hành 10/2023, metadata npm cập nhật 12/2024. Web thêm cùng bản vào `devDependencies`, **chỉ dùng cho E2E** đọc lại file (không nằm trong bundle).
+- **Ghim chính xác** `"exceljs": "4.4.0"` (không `^`) ở `api/package.json`. Đây là bản ổn định mới nhất; bản 4.4.0 phát hành 10/2023, metadata npm cập nhật 12/2024. E2E của web đọc lại file bằng `exceljs` / `jszip` nạp từ `api/node_modules` (`web/e2e/xlsx.ts`, `createRequire` theo `__dirname`) thay vì thêm devDependency cho web (đổi khi làm FE-6; CI job e2e cài api trước web nên chạy được). Không nằm trong bundle.
 - Chỉ **một file** import `exceljs`: `api/src/modules/admin-exports/xlsxWriter.ts`. Muốn đổi thư viện thì chỉ sửa file này.
 
 #### 2.1.1 Kết quả `npm audit` và cách xử lý
@@ -49,6 +49,7 @@ noStore → requireAuth → requireRole(ADMIN) → exportLimiter (10 / 15 phút 
 - Kiểm vai trò **trước** limiter và validate (BR-01): khách và nhân viên nhận 403, không tốn lượt của ai và không thấy schema.
 - `exportLimiter = createRateLimiter({ windowMs: 15 phút, limit: relaxedLimit(10), keyGenerator: req => "excel-export:user:<id>", message: "Bạn xuất file quá nhiều lần, vui lòng thử lại sau 15 phút" })`. Đếm mọi kết quả (200 / 4xx). `NODE_ENV=test` → 1000; test 429 dựng router với limiter nhỏ (`createAdminExportRouter({ limiter, maxRows })`, giống `createAdminBookingRouters`). **Có nới theo `E2E_RELAX_RATE_LIMIT` (×50)**, vì đây là limiter chống tốn tài nguyên chứ không phải chốt bảo mật như đăng nhập hay huỷ hộ. Cập nhật danh sách trong chú thích của `config/rateLimitRelax.ts` (TL-6). Vẫn tính chung mức 300 / 15 phút / IP.
 - `exportLock`: `Set<number>` trong bộ nhớ của tiến trình (bản 1 chạy một tiến trình, giống các limiter). Nếu đã có id → 429 `EXPORT_IN_PROGRESS`. Nếu chưa → `add`, rồi `res.once("close", () => set.delete(id))`. Sự kiện `close` luôn chạy (200, 4xx, lỗi, client ngắt) nên khoá không bị kẹt. Thêm trần **2 file đang tạo trên toàn hệ thống** → 503 `SERVER_BUSY` (TL-3, bảo vệ pool 10 kết nối).
+  - **Cập nhật sau review (2026-12-05):** khoá phải giữ tới khi việc xuất **thật sự kết thúc**, không phải khi client ngắt (nếu nhả lúc `close` thì transaction vẫn đang giữ kết nối, bấm xuất – huỷ – bấm lại sẽ vượt trần 2). Vòng đời mới: middleware lấy khoá và nghe `close`; controller gọi `takeExportLock(res)` ngay đầu để nhận quyền sở hữu, rồi nhả trong `finally` sau khi `exportBookings` settle (luôn settle nhờ hạn 60 giây). `close` chỉ nhả khi controller chưa nhận (request bị chặn trước controller, ví dụ 400 validate). Socket đã đóng trước khi tới middleware khoá (client ngắt trong lúc `requireAuth` / limiter đang `await`) → không lấy khoá, không gọi `next` (trước đây trường hợp này làm khoá kẹt tới khi khởi động lại API). Dùng sự kiện `close` của Node thay vì gói `on-finished` (chỉ là phụ thuộc gián tiếp).
 - Không demo guard: đây là thao tác đọc. Quản lý demo được xuất nhưng chỉ dữ liệu đơn của tài khoản seed (Q5 chốt, mục 2.8).
 
 ### 2.3 Schema Zod (`exports.schema.ts`), dùng lại bộ lọc admin-bookings
@@ -216,6 +217,8 @@ Mỗi sheet bảng: dòng 1 in đậm, `views: [{ state: "frozen", ySplit: 1 }]`
 - `scope` rỗng (demo bật nhưng chưa seed) → bỏ qua câu đếm / tổng hợp / lô, trả file đủ 6 sheet với 0 đơn (không sinh `IN ()` sai cú pháp).
 - **Hệ quả (đã chấp nhận):** số trong file của tài khoản demo có thể khác trang Tổng quan (trang Tổng quan vẫn tính mọi đơn cho Quản lý demo – admin-dashboard Q11). AC-02.2 / AC-02.3 và test đối chiếu số liệu chỉ chạy với Quản lý **không** phải demo.
 - Cột "Số điện thoại" / "Email" của khách seed hiện đủ (đó là dữ liệu mẫu). `hidesContactOf` vẫn được gọi nhưng không còn dòng nào bị che.
+- **Cột "Lý do huỷ" (cập nhật sau review bảo mật 2026-12-05):** đơn do Quản lý huỷ mà người huỷ không phải tài khoản seed (kể cả `cancelledById` null) → ô để trống trong file của tài khoản demo, vì lý do đó do Quản lý thật nhập. Đơn do khách huỷ hoặc do tài khoản seed huỷ giữ nguyên.
+- `loadDemoViewer(..., db)` nhận client transaction và chạy trong transaction đọc.
 
 ## 3. Database
 
@@ -463,7 +466,7 @@ Trạng thái của nút xuất (dùng chung cho 2 chỗ):
 - [ ] FE-3 Gắn nút vào `/admin/bookings` (dùng `meta.from/to`, khoá khi có `id` / `recurringId` / `customerId` hoặc chưa có dữ liệu, cạnh "Bộ lọc" ở 375px)
 - [ ] FE-4 `periods.ts` + `validation.ts` (parity với API) + `export-dialog.tsx` + gắn nút ở đầu `/admin` + test
 - [ ] FE-5 Bài hướng dẫn: `targets.ts`, `routes.ts`, `config.ts`, `data-tour` cho 5 phần tử
-- [ ] FE-6 Thêm `exceljs@4.4.0` vào `devDependencies` của web; E2E `excel-export.spec.ts` + bài mới trong `guided-tours.spec.ts`
+- [ ] FE-6 E2E đọc file bằng `exceljs` nạp từ `api/node_modules` (không thêm devDependency web, xem 2.1); `excel-export.spec.ts` + bài mới trong `guided-tours.spec.ts`
 - [ ] FE-7 `npm run lint`, `typecheck`, `test`, `build`, `npm run size` (chunk bài hướng dẫn không tăng quá mức ADR-0018)
 
 ## 9. Câu hỏi kỹ thuật (đã chốt 2026-12-05 theo đề xuất)
