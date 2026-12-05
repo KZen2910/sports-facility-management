@@ -9,6 +9,7 @@ import {
   calendarQuerySchema,
   cancelBodySchema,
 } from "../modules/admin-bookings/adminBookings.schema";
+import { exportQuerySchema } from "../modules/admin-exports/exports.schema";
 import {
   occupancyQuerySchema,
   venueQuerySchema,
@@ -101,7 +102,10 @@ export type RouteDoc = {
   body?: ZodType;
   success: { status: 200 | 201 | 204; description: string };
   // Mặc định application/json; luồng SSE là text/event-stream
-  successContentType?: "application/json" | "text/event-stream";
+  successContentType?:
+    | "application/json"
+    | "text/event-stream"
+    | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   errors?: readonly ErrorDoc[];
 };
 
@@ -977,6 +981,25 @@ export const ROUTES: readonly RouteDoc[] = [
     query: calendarQuerySchema,
     success: ok("Lịch tuần"),
     errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
+  },
+
+  {
+    method: "get",
+    path: "/api/admin/exports/bookings",
+    tag: "Quản trị – đơn",
+    summary: "Xuất báo cáo Excel (.xlsx, 6 sheet) theo bộ lọc đơn",
+    access: ADMIN,
+    query: exportQuerySchema,
+    success: ok(
+      "File .xlsx tải về (Content-Disposition: attachment; Cache-Control: no-store), phát trực tiếp theo lô. 6 sheet: Thông tin, Doanh thu theo ngày / cụm / môn, Lấp đầy theo khung giờ, Danh sách đơn. Khoảng ngày tối đa 92 ngày, tối đa 50.000 đơn. Tài khoản demo chỉ xuất dữ liệu mẫu. Lỗi sau khi đã gửi byte đầu: kết nối bị ngắt (file không mở được), không có JSON lỗi.",
+    ),
+    successContentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    errors: [
+      { status: 404, codes: ["VENUE_NOT_FOUND"] },
+      { status: 422, codes: ["EXPORT_TOO_LARGE"] },
+      { status: 429, codes: ["EXPORT_IN_PROGRESS"] },
+      BUSY,
+    ],
   },
 
   // ----- Quản trị: tổng quan -----
