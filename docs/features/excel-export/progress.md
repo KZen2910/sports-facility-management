@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-05 (Q5 đổi: demo chỉ xuất dữ liệu seed; TL-9 a); design.md + ADR-0019 (exceljs 4.4.0 stream, transaction snapshot); TL-1..10 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Roadmap ghi không cần Figma |
 | 4 | QA – viết test case | Xong | 249 TC; 4 câu hỏi đã trả lời 2026-12-05 (theo QA), requirements cập nhật |
-| 5 | Backend | Đang làm | BE-1..11 |
-| 6 | Frontend | | |
+| 5 | Backend | Xong | BE-1..11, 9 commit; api 3725 test pass (2 skip = 50k khi RUN_EXPORT_LOAD); 10k ≈ 2,3 s, 50k 11,9 s (byte đầu 3,3 s); audit đúng 6 moderate ADR-0019 (+1 low minimatch có sẵn); rủi ro: ngưỡng heap TC-K02 < 60 MB đo 50–54 MB |
+| 6 | Frontend | Đang làm | FE-1..7 |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
