@@ -25,7 +25,7 @@ export const isApiError = (error: unknown): error is ApiError => error instanceo
 
 type ErrorBody = { error: { code: string; message: string; details?: unknown } };
 
-function isErrorBody(body: unknown): body is ErrorBody {
+export function isErrorBody(body: unknown): body is ErrorBody {
   if (typeof body !== "object" || body === null || !("error" in body)) return false;
   const { error } = body;
   return (
@@ -45,7 +45,7 @@ export type ApiFetchOptions = Omit<RequestInit, "body"> & {
   body?: RequestInit["body"];
 };
 
-async function readJson(response: Response): Promise<unknown> {
+export async function readJson(response: Response): Promise<unknown> {
   const text = await response.text();
   if (text === "") return undefined;
   try {
