@@ -390,6 +390,42 @@ test.describe("bài của quản lý", () => {
     await page.goto("/admin/tasks");
     await expectEscSavesProgress(page, tour);
   });
+
+  test("Xuất báo cáo Excel: chạy hết bằng Tiếp, không tải file, không gọi API xuất", async ({
+    page,
+  }) => {
+    const tour = tourOf("admin-export");
+    const exportRequests: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/api/admin/exports")) exportRequests.push(request.url());
+    });
+    await page.goto("/admin/bookings");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectWholeTour(page, tour);
+    expect(exportRequests, "bài hướng dẫn không được tự gọi API xuất").toEqual([]);
+    await page.goto("/admin/bookings");
+    await expectEscSavesProgress(page, tour);
+    expect(exportRequests).toEqual([]);
+  });
+
+  test("Xuất báo cáo Excel: tự bấm Xuất Excel thì bài hoàn thành", async ({ page }) => {
+    const tour = tourOf("admin-export");
+    await page.goto("/admin/bookings");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await openTour(page, tour.title);
+    const bubble = bubbleOf(page);
+    await expect(bubble).toBeVisible();
+    // đi tới bước "Xuất Excel" chỉ bằng Tiếp
+    for (let i = 0; i < 6; i += 1) {
+      if ((await bubble.getAttribute("data-step-id")) === "export") break;
+      await bubble.getByRole("button", { name: "Tiếp" }).click();
+    }
+    await expect(bubble).toHaveAttribute("data-step-id", "export");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Xuất Excel" }).click();
+    expect((await download).suggestedFilename()).toMatch(/.xlsx$/);
+    await expect(bubble).toContainText("Bạn làm được rồi!");
+  });
 });
 
 test.describe("vai trò", () => {
