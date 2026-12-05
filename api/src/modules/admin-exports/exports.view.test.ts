@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, CancelActor } from "../../generated/prisma/enums";
 import { BOOKING_STATUS_LABEL } from "../../lib/bookingStatus";
-import type { DemoViewer } from "../../lib/demoViewer";
+import { type DemoViewer, NOT_DEMO } from "../../lib/demoViewer";
 import type { OccupancyCore } from "../admin-dashboard/dashboard.service";
 import {
   BOOKING_LIST_COLUMNS,
@@ -256,6 +256,24 @@ describe("excel-export TC-B12..B15: cột của danh sách đơn", () => {
     expect(cancelledByText(null, undefined, false)).toBeNull();
     // người xuất là demo: chỉ "Quản lý", không kèm tên (chủ dự án chốt)
     expect(cancelledByText(CancelActor.ADMIN, "Nguyễn Văn Quản", true)).toBe("Quản lý");
+  });
+
+  it("T-1: người xuất là demo chỉ thấy lý do huỷ của khách hoặc của tài khoản seed", () => {
+    const viewer: DemoViewer = { isDemo: true, seedUserIds: new Set([1]) };
+    const reason = (over: Partial<ExportBookingRow>, v: DemoViewer = viewer) =>
+      text(
+        bookingRowCells(row({ status: BookingStatus.CANCELLED, cancelReason: "Lý do", ...over }), {
+          viewer: v,
+        })[19]!,
+      );
+    // Quản lý thật huỷ (id 99 không phải seed) → trống; Quản lý đã xoá (id null) → trống
+    expect(reason({ cancelledBy: CancelActor.ADMIN, cancelledById: 99 })).toBeNull();
+    expect(reason({ cancelledBy: CancelActor.ADMIN, cancelledById: null })).toBeNull();
+    // tài khoản seed huỷ, hoặc khách huỷ → giữ lý do
+    expect(reason({ cancelledBy: CancelActor.ADMIN, cancelledById: 1 })).toBe("Lý do");
+    expect(reason({ cancelledBy: CancelActor.CUSTOMER, cancelledById: 99 })).toBe("Lý do");
+    // người xuất không phải demo: luôn thấy
+    expect(reason({ cancelledBy: CancelActor.ADMIN, cancelledById: 99 }, NOT_DEMO)).toBe("Lý do");
   });
 
   it("ô trống là null, không '—' hay chuỗi rỗng", () => {

@@ -365,6 +365,14 @@ export const cancelledByText = (
   return name === undefined || hideName ? "Quản lý" : `Quản lý ${name}`;
 };
 
+// "Lý do huỷ" do Quản lý thật nhập có thể chứa thông tin riêng: người xuất là demo chỉ thấy lý do của
+// đơn do KHÁCH huỷ hoặc do tài khoản seed huỷ; Quản lý khác (hoặc đã xoá) → để trống (bảo mật T-1).
+export const cancelReasonText = (row: ExportBookingRow, viewer: DemoViewer): string | null => {
+  if (!viewer.isDemo || row.cancelledBy !== CancelActor.ADMIN) return row.cancelReason;
+  const bySeed = row.cancelledById !== null && viewer.seedUserIds.has(row.cancelledById);
+  return bySeed ? row.cancelReason : null;
+};
+
 export const recurringText = (recurring: { id: number; index: number; weeks: number } | null) =>
   recurring ? `Chuỗi #${recurring.id} · Buổi ${recurring.index}/${recurring.weeks}` : null;
 
@@ -401,7 +409,7 @@ export const bookingRowCells = (
     dateTimeCell(row.checkedInAt),
     dateTimeCell(row.cancelledAt),
     textCell(cancelledByText(row.cancelledBy, cancelledName, viewer.isDemo)),
-    textCell(row.cancelReason),
+    textCell(cancelReasonText(row, viewer)),
   ];
 };
 
