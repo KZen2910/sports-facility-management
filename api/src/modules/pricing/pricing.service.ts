@@ -8,12 +8,24 @@ import {
   calcPriceDetail,
   findGaps,
   formatRange,
+  hoursText,
   isWithinHours,
   type PriceDetail,
   type Slot,
   toSlot,
+  withinHoursMessage,
 } from "./pricing.calc";
 import type { RuleInput } from "./pricing.schema";
+import {
+  type Hours,
+  type LockedCourt,
+  type RuleRowInput,
+  type Tx,
+  createRules,
+  deleteRulesByPk,
+  lockCourtsById,
+  lockVenuesById,
+} from "./pricing.write";
 import { publishSlots } from "../browse/slots.events";
 
 // Bảng giá theo sân con (design 2.3–2.9, ADR-0005).
@@ -22,13 +34,9 @@ import { publishSlots } from "../browse/slots.events";
 // Xoá price_rules luôn theo KHOÁ CHÍNH (đọc id rồi DELETE ... WHERE id IN), không theo
 // (court_id, day_of_week), để không lấy gap lock lan sang khe của sân khác.
 
-type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
-// Chia nhỏ lệnh ghi lớn (sao chép 50 sân × 7 ngày × 48 khung = 16.800 dòng): 2.000 dòng × 5 cột
-// = 10.000 tham số mỗi câu, xa giới hạn 65.535 placeholder của MySQL, gói tin vừa phải.
-const WRITE_CHUNK = 2_000;
 // Mọi transaction ghi dùng LOCKING_TX_OPTIONS (lib/prisma.ts): timeout 12 giây > chờ khoá tối đa
 // LOCK_WAIT_TIMEOUT_SECONDS (5 giây).
 
@@ -44,10 +52,6 @@ const sportMismatch = () =>
   unprocessable("SPORT_MISMATCH", "Chỉ sao chép được sang sân con cùng môn");
 export const noPriceRule = () =>
   unprocessable("NO_PRICE_RULE", "Sân chưa có giá cho khung giờ này");
-
-const hoursText = (open: string, close: string) => `${open} – ${close}`;
-const withinHoursMessage = (open: string, close: string) =>
-  `Khung giờ phải nằm trong giờ mở cửa ${hoursText(open, close)}`;
 
 // --- Kiểu trả về ----------------------------------------------------------------------------
 
@@ -88,7 +92,6 @@ type RuleRow = {
   endTime: string;
   pricePerHour: Prisma.Decimal;
 };
-type Hours = { openTime: string; closeTime: string };
 
 const ruleSelect = {
   id: true,
@@ -144,39 +147,6 @@ const lockCourtWithHours = async (tx: Tx, courtId: number): Promise<Hours> => {
   const row = rows[0];
   if (!row) throw courtNotFound();
   return row;
-};
-
-// Đọc id (đọc thường, an toàn vì đã giữ khoá dòng sân) rồi xoá đúng các dòng đó.
-const deleteRulesByPk = async (tx: Tx, where: Prisma.PriceRuleWhereInput) => {
-  const ids = (await tx.priceRule.findMany({ where, select: { id: true } })).map((r) => r.id);
-  for (let i = 0; i < ids.length; i += WRITE_CHUNK) {
-    await tx.priceRule.deleteMany({ where: { id: { in: ids.slice(i, i + WRITE_CHUNK) } } });
-  }
-};
-
-// INSERT nhiều dòng bằng câu SQL có tham số (Prisma.sql, không ghép chuỗi): với 16.800 dòng,
-// `createMany` qua driver adapter mất khoảng 2,4 giây giữ khoá, câu INSERT thô khoảng 0,5 giây
-// (đo bằng pricing.load.int.test.ts). Dữ liệu đã qua Zod / dựng từ bảng giá nguồn.
-type RuleRowInput = {
-  courtId: number;
-  dayOfWeek: number;
-  startTime: string;
-  endTime: string;
-  pricePerHour: Prisma.Decimal;
-};
-
-const createRules = async (tx: Tx, data: RuleRowInput[]) => {
-  for (let i = 0; i < data.length; i += WRITE_CHUNK) {
-    const values = data
-      .slice(i, i + WRITE_CHUNK)
-      .map(
-        (r) =>
-          Prisma.sql`(${r.courtId}, ${r.dayOfWeek}, ${r.startTime}, ${r.endTime}, ${r.pricePerHour})`,
-      );
-    await tx.$executeRaw`
-      INSERT INTO price_rules (court_id, day_of_week, start_time, end_time, price_per_hour)
-      VALUES ${Prisma.join(values)}`;
-  }
 };
 
 // --- GET /api/admin/courts/:id/price-rules (design 2.3) ---------------------------------------
@@ -363,43 +333,6 @@ export const listCopyTargets = async (courtId: number): Promise<CopyTarget[]> =>
 };
 
 // --- POST /api/admin/courts/:id/price-rules/copy-courts (design 2.7) --------------------------
-
-// $queryRaw trả cột INT dạng number hoặc bigint tuỳ driver: đổi sang number ngay sau truy vấn,
-// phần còn lại của hàm chỉ làm việc với number.
-type RawId = number | bigint;
-const toId = (value: RawId): number => Number(value);
-
-type LockedCourt = { id: number; name: string; venueId: number; sportId: number };
-type LockedVenue = Hours & { id: number; name: string };
-
-// Khoá sân nguồn + mọi sân đích trong MỘT câu, theo id tăng dần, không JOIN (design 2.12)
-const lockCourtsById = async (tx: Tx, ids: number[]): Promise<Map<number, LockedCourt>> => {
-  const rows = await tx.$queryRaw<{ id: RawId; name: string; venueId: RawId; sportId: RawId }[]>`
-    SELECT id, name, venue_id AS venueId, sport_id AS sportId
-    FROM courts
-    WHERE id IN (${Prisma.join(ids)})
-    ORDER BY id
-    FOR UPDATE`;
-  return new Map(
-    rows.map((c) => [
-      toId(c.id),
-      { id: toId(c.id), name: c.name, venueId: toId(c.venueId), sportId: toId(c.sportId) },
-    ]),
-  );
-};
-
-// Khoá các cụm (FOR SHARE) theo id tăng dần, SAU khi đã khoá mọi dòng courts
-const lockVenuesById = async (tx: Tx, ids: number[]): Promise<Map<number, LockedVenue>> => {
-  const rows = await tx.$queryRaw<
-    { id: RawId; name: string; openTime: string; closeTime: string }[]
-  >`
-    SELECT id, name, open_time AS openTime, close_time AS closeTime
-    FROM venues
-    WHERE id IN (${Prisma.join(ids)})
-    ORDER BY id
-    FOR SHARE`;
-  return new Map(rows.map((v) => [toId(v.id), { ...v, id: toId(v.id) }]));
-};
 
 const readCourtRules = (db: Db, courtId: number): Promise<RuleRow[]> =>
   db.priceRule.findMany({ where: { courtId }, select: ruleSelect, orderBy: ruleOrder });

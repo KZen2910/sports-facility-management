@@ -84,7 +84,7 @@ const WRITE_SITES: Site[] = [
   { file: "modules/courts/court.service.ts", fn: "updateCourt", publishPoint: 14 },
   { file: "modules/courts/court.service.ts", fn: "setCourtStatus", publishPoint: 15 },
   {
-    file: "modules/pricing/pricing.service.ts",
+    file: "modules/pricing/pricing.write.ts",
     fn: "deleteRulesByPk",
     exempt: "helper trong transaction của saveDay / copyDays / copyToCourts (điểm 8, 9, 10)",
     callers: [
@@ -94,7 +94,7 @@ const WRITE_SITES: Site[] = [
     ],
   },
   {
-    file: "modules/pricing/pricing.service.ts",
+    file: "modules/pricing/pricing.write.ts",
     fn: "createRules",
     exempt: "helper trong transaction của saveDay / copyDays / copyToCourts (điểm 8, 9, 10)",
     callers: [

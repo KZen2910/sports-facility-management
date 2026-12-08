@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { Prisma } from "../../generated/prisma/client";
-import { minutesToHhmm } from "../../utils/time";
+import { minutesToHhmm, overlaps } from "../../utils/time";
 import {
   calcPriceDetail,
   calcPriceFromRules,
+  findAllOverlaps,
   findGaps,
   findOverlap,
   formatRange,
+  hoursText,
   isWithinHours,
   priceBreakdown,
   type PricedSlot,
   toSlot,
+  withinHoursMessage,
 } from "./pricing.calc";
 
 // Hàm thuần của bảng giá (design 2.2): TC-044, TC-045, TC-070..TC-078.
@@ -354,5 +357,80 @@ describe("findOverlap (TC-045, BR-04)", () => {
     expect(
       findOverlap([slot("10:00", "11:00"), slot("06:00", "20:00"), slot("08:00", "09:00")]),
     ).toEqual({ index: 2, otherIndex: 1 });
+  });
+});
+
+// excel-import TC-N02: findAllOverlaps (mọi cặp chồng nhau) và câu giờ mở cửa dùng chung
+describe("excel-import TC-N02: findAllOverlaps", () => {
+  const brute = (rules: { start: number; end: number }[]): [number, number][] => {
+    const out: [number, number][] = [];
+    for (let i = 0; i < rules.length; i++) {
+      for (let j = i + 1; j < rules.length; j++) {
+        const a = rules[i];
+        const b = rules[j];
+        if (a && b && overlaps(a.start, a.end, b.start, b.end)) out.push([i, j]);
+      }
+    }
+    return out;
+  };
+
+  it("kề nhau không tính; hai khung giống hệt là chồng; khung dài chứa khung ngắn", () => {
+    expect(findAllOverlaps([])).toEqual([]);
+    expect(
+      findAllOverlaps([
+        { start: 360, end: 1020 },
+        { start: 1020, end: 1380 },
+      ]),
+    ).toEqual([]);
+    expect(
+      findAllOverlaps([
+        { start: 360, end: 600 },
+        { start: 360, end: 600 },
+      ]),
+    ).toEqual([[0, 1]]);
+    expect(
+      findAllOverlaps([
+        { start: 360, end: 1380 },
+        { start: 600, end: 660 },
+      ]),
+    ).toEqual([[0, 1]]);
+  });
+
+  it("3 khung chồng đôi một → đủ 3 cặp, không dừng ở cặp đầu", () => {
+    expect(
+      findAllOverlaps([
+        { start: 360, end: 720 },
+        { start: 600, end: 900 },
+        { start: 660, end: 780 },
+      ]),
+    ).toEqual([
+      [0, 1],
+      [0, 2],
+      [1, 2],
+    ]);
+  });
+
+  it("200 mảng ngẫu nhiên (seed cố định) cho đúng tập cặp của phép vét cạn", () => {
+    let seed = 20261208;
+    const next = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed;
+    };
+    for (let round = 0; round < 200; round++) {
+      const n = next() % 12;
+      const rules = Array.from({ length: n }, () => {
+        const start = (next() % 47) * 30;
+        const end = Math.min(1440, start + (1 + (next() % 8)) * 30);
+        return { start, end };
+      });
+      expect(findAllOverlaps(rules)).toEqual(brute(rules));
+    }
+  });
+
+  it("withinHoursMessage / hoursText giữ nguyên câu cũ", () => {
+    expect(hoursText("06:00", "23:00")).toBe("06:00 – 23:00");
+    expect(withinHoursMessage("06:00", "23:00")).toBe(
+      "Khung giờ phải nằm trong giờ mở cửa 06:00 – 23:00",
+    );
   });
 });

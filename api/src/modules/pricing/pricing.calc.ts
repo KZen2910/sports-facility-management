@@ -139,3 +139,28 @@ export const findOverlap = (rules: Slot[]): { index: number; otherIndex: number 
   }
   return null;
 };
+
+// BR-04 mở rộng cho nhập Excel (design excel-import 3.6): MỌI cặp khung chồng nhau, không chỉ cặp đầu.
+// Trả các cặp [i, j] (i < j, chỉ số theo mảng gốc), sắp theo i rồi j. Quét theo giờ bắt đầu và chỉ so
+// với các khung còn "đang mở" (kết thúc sau giờ bắt đầu của khung hiện tại), dùng `overlaps` nên
+// khung kề nhau không tính là chồng và hai khung giống hệt nhau là chồng.
+export const findAllOverlaps = (rules: Slot[]): [number, number][] => {
+  const order = rules.map((r, i) => ({ ...r, i })).sort((a, b) => byStart(a, b) || a.i - b.i);
+  const pairs: [number, number][] = [];
+  let active: (Slot & { i: number })[] = [];
+  for (const cur of order) {
+    active = active.filter((a) => a.end > cur.start);
+    for (const other of active) {
+      if (overlaps(cur.start, cur.end, other.start, other.end)) {
+        pairs.push(cur.i < other.i ? [cur.i, other.i] : [other.i, cur.i]);
+      }
+    }
+    active.push(cur);
+  }
+  return pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+};
+
+// "06:00 – 23:00" và câu lỗi giờ mở cửa dùng chung cho sửa tay (pricing.service.ts) và nhập Excel.
+export const hoursText = (open: string, close: string): string => `${open} – ${close}`;
+export const withinHoursMessage = (open: string, close: string): string =>
+  `Khung giờ phải nằm trong giờ mở cửa ${hoursText(open, close)}`;
