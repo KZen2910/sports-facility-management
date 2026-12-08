@@ -29,7 +29,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 18 | Lưới giờ trống real-time | Chức năng | `realtime-slots` | 17 | Không | Xong (PR #68) |
 | 19 | Hướng dẫn sử dụng từng bước | Chức năng | `guided-tours` | 15, 16 | Không | Xong (PR #70) |
 | 20 | Xuất báo cáo Excel | Chức năng | `excel-export` | 14 | Không | Xong (PR #74) |
-| 21 | Nhập dữ liệu từ Excel | Chức năng | `excel-import` | 20 | Nhập Excel (xem trước) | Chưa làm |
+| 21 | Nhập dữ liệu từ Excel | Chức năng | `excel-import` | 20 | Nhập Excel (xem trước) | Xong (PR #76) |
 | 22 | Lịch tổng kéo thả dời giờ đơn | Chức năng | `admin-calendar-dnd` | 16 | Không | Chưa làm |
 | 23 | Ctrl+K, hoàn tác, chuyển trang mượt | Chức năng | `ux-power` | 16 | Không | Chưa làm |
 | 24 | Trợ lý AI trong widget | Chức năng | `ai-assistant` | 15, 17 | Không | Chưa làm |
