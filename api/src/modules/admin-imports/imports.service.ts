@@ -26,7 +26,13 @@ type Db = Tx | typeof prisma;
 // Ảnh chụp dữ liệu của cụm cho buildPlan / file mẫu. Dùng đọc thường (không khoá): xem trước không
 // ghi gì; xác nhận gọi lại hàm này TRONG transaction sau khi đã khoá (snapshot sau khoá). null khi
 // không có cụm.
-export const loadVenueState = async (db: Db, venueId: number): Promise<VenueState | null> => {
+// `withUpcoming = false` bỏ truy vấn đếm đơn sắp tới (chỉ phục vụ cảnh báo, không nằm trong planKey):
+// xác nhận không cần, đỡ một truy vấn trong transaction đang giữ khoá.
+export const loadVenueState = async (
+  db: Db,
+  venueId: number,
+  withUpcoming = true,
+): Promise<VenueState | null> => {
   const venue = await db.venue.findUnique({
     where: { id: venueId },
     select: { id: true, name: true, slug: true, openTime: true, closeTime: true, isActive: true },
@@ -60,11 +66,13 @@ export const loadVenueState = async (db: Db, venueId: number): Promise<VenueStat
             },
             orderBy: { id: "asc" },
           }),
-          db.booking.groupBy({
-            by: ["courtId"],
-            where: { courtId: { in: courtIds }, ...upcomingBookingWhere() },
-            _count: { _all: true },
-          }),
+          withUpcoming
+            ? db.booking.groupBy({
+                by: ["courtId"],
+                where: { courtId: { in: courtIds }, ...upcomingBookingWhere() },
+                _count: { _all: true },
+              })
+            : [],
         ]);
   return {
     venue,
@@ -243,7 +251,7 @@ export const confirmImport = async (
           if (!venues.has(venueId)) throw venueNotFound();
           await lockSportsById(tx, entry.newSportIds);
 
-          const state = await loadVenueState(tx, venueId);
+          const state = await loadVenueState(tx, venueId, false);
           if (!state) throw venueNotFound();
           const plan = buildPlan(entry.parsed, state);
           if (plan.errors.length > 0 || plan.planKey !== entry.planKey) throw importStale();
