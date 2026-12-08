@@ -144,6 +144,8 @@ export type MakeOptions = {
   contentTypesExtra?: string;
   strictNamespace?: boolean;
   relTargets?: Record<string, string>;
+  // Chú thích của zip (đệm file cho đủ số byte mong muốn mà vẫn là zip hợp lệ)
+  comment?: string;
 };
 
 export const makeXlsx = (options: MakeOptions): Uint8Array => {
@@ -229,13 +231,15 @@ export const makeXlsx = (options: MakeOptions): Uint8Array => {
   for (const name of options.omit ?? []) delete parts[name];
 
   const entries: ZipSpec[] = Object.entries(parts).map(([name, data]) => ({ name, data }));
-  return buildZip([...entries, ...(options.extra ?? [])]);
+  return buildZip([...entries, ...(options.extra ?? [])], {
+    ...(options.comment === undefined ? {} : { comment: options.comment }),
+  });
 };
 
 // File mẫu nhỏ: hai sheet đúng tiêu đề, dòng dữ liệu từ dòng 2
 export type FileSpec = {
-  courts?: CellSpec[][] | undefined;
-  prices?: CellSpec[][] | undefined;
+  courts?: RowSpec[] | undefined;
+  prices?: RowSpec[] | undefined;
   guide?: boolean;
 } & Partial<Omit<MakeOptions, "sheets">>;
 
@@ -269,3 +273,21 @@ export const bombSheetFile = (megabytes: number): Uint8Array => {
 };
 
 export const textOf = (s: string): Uint8Array => new TextEncoder().encode(s);
+
+// File xlsx hợp lệ dài ĐÚNG `bytes` byte: đệm bằng một entry thừa (docProps/pad.bin, lưu không nén). Không
+// dùng chú thích zip vì Excel không ghi chú thích dài và bộ đọc chỉ tìm EOCD trong 64 KB cuối.
+export const paddedFile = (bytes: number, spec: FileSpec = {}): Uint8Array => {
+  const build = (pad: number): Uint8Array =>
+    makeFile({
+      ...spec,
+      extra: [
+        ...(spec.extra ?? []),
+        { name: "docProps/pad.bin", data: new Uint8Array(pad), method: "store" },
+      ],
+    });
+  const overhead = build(0).length;
+  if (overhead > bytes) throw new Error("File gốc đã dài hơn số byte yêu cầu");
+  const out = build(bytes - overhead);
+  if (out.length !== bytes) throw new Error(`Đệm sai: ${out.length} ≠ ${bytes}`);
+  return out;
+};
