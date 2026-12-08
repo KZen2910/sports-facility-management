@@ -39,3 +39,7 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **Đã xong:** Section `excel-import` (node 99:4933) trên Page `tasks`; frame Thành phần (99:4934): 9 icon, ImportBadge, UploadZone, FilterGroup, RowErrorItem, WarningLine, DayRow, RuleRow, ConfirmBar; 16 frame `nhap-excel/<trạng thái>/<mobile|desktop>`: chua-chon-file, dang-doc, loi-file, loi-dong, san-sang, hop-thoai-xac-nhan, thanh-cong, demo (link trong ui-design.md). Đã chụp kiểm tra Thành phần, loi-dong mobile + desktop
 - **Xử lý:** 2026-12-08 chủ dự án chọn bỏ qua (tool-errors mục 3, phương án 3); frontend đối chiếu frame bằng mắt khi có lượt.
 - **Còn lại (đã bỏ qua):** (1) chụp kiểm tra frame 5–8 (san-sang, hop-thoai-xac-nhan, thanh-cong, demo) và sửa nếu lệch; (2) nới khung Section 99:4933 vừa nội dung (~12 100 × 4 700); (3) chủ dự án quyết câu phụ trong hộp thoại (ui-design.md "Việc còn lại" mục 3). Không vẽ lại frame đã có
+
+### Giới hạn đã biết
+- Cột "Trước" của thẻ sân là dữ liệu lúc mở thẻ (tải khi bấm), không phải lúc xem trước; nếu người khác sửa giữa chừng, bước xác nhận vẫn bắt bằng 409 IMPORT_STALE.
+- Ô chọn cụm ở `/admin/import` (khi chưa có `venueId`) chỉ liệt kê 50 cụm đầu; cụm khác vào qua nút "Nhập từ Excel" ở Bảng giá hoặc trang cụm sân.

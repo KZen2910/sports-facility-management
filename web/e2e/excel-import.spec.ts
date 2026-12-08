@@ -20,7 +20,7 @@ import {
   type ImportVenue,
 } from "./import-support";
 import { vnDate } from "./support";
-import { apiAs, bookHour } from "./tour-support";
+import { apiAs, bookHour, cancelBooking } from "./tour-support";
 import { cellText, readWorkbook } from "./xlsx";
 
 // Nhập sân con và bảng giá từ Excel (excel-import, roadmap bước 21). Chạy ở cả 2 project (máy tính và
@@ -53,6 +53,8 @@ test.beforeEach(async () => {
   venue = await createImportVenue(admin);
 });
 test.afterEach(async () => {
+  // Dọn: ngừng hoạt động cụm vừa dựng để không lẫn vào danh sách công khai / admin của spec khác
+  await admin.patch(`/api/admin/venues/${venue.id}/status`, { data: { isActive: false } });
   await admin.dispose();
 });
 
@@ -110,8 +112,11 @@ async function editedOneCell(page: Page, info: TestInfo): Promise<string> {
   });
 }
 
-async function confirmImport(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Xác nhận nhập" }).click();
+async function confirmImport(page: Page, options: { demo?: boolean } = {}): Promise<void> {
+  // Chế độ demo: nút có aria-disabled="true" (không disabled) nên Playwright chờ vô hạn nếu không force
+  await page
+    .getByRole("button", { name: "Xác nhận nhập" })
+    .click(options.demo ? { force: true } : undefined);
   await page.getByRole("alertdialog").getByRole("button", { name: "Xác nhận nhập" }).click();
 }
 
@@ -206,7 +211,7 @@ test("TC-L03 Quản lý demo (mô phỏng): bấm xác nhận → toast 403, d�
     "aria-disabled",
     "true",
   );
-  await confirmImport(page);
+  await confirmImport(page, { demo: true });
   await expect(frontToast(page)).toContainText(
     "Tài khoản demo chỉ xem trước được, không nhập dữ liệu",
   );
@@ -336,7 +341,7 @@ test("TC-L08 dữ liệu đổi giữa lúc xem trước và xác nhận → câ
   await chooseFile(page, await editedOneCell(page, info));
   await expect(page.getByRole("button", { name: "Xác nhận nhập" })).toBeEnabled();
   await addCourt(admin, venue.id, "Sân 3");
-  await confirmImport(page);
+  await confirmImport(page, { demo: true });
   await expect(frontToast(page)).toContainText(
     "Dữ liệu đã thay đổi từ lúc xem trước, vui lòng tải lại file để xem trước lần nữa",
   );
@@ -633,8 +638,9 @@ test("TC-L17 cảnh báo đơn sắp tới: số đơn lấy lại từ dữ li�
   page,
 }, info) => {
   const customer = await apiAs(E2E_WEB_URL, ACCOUNTS.customer.file);
+  let bookingId: number | null = null;
   try {
-    const bookingId = await bookHour(customer, {
+    bookingId = await bookHour(customer, {
       slug: venue.slug,
       date: vnDate(3),
       courtId: venue.courts[0].id,
@@ -659,6 +665,7 @@ test("TC-L17 cảnh báo đơn sắp tới: số đơn lấy lại từ dữ li�
     expect(booking.id).toBe(bookingId);
     expect(Number(booking.totalPrice)).toBe(BASE_RULES[0].pricePerHour);
   } finally {
+    if (bookingId !== null) await cancelBooking(customer, bookingId);
     await customer.dispose();
   }
 });
@@ -717,7 +724,7 @@ test("TC-L20 hai tab cùng tài khoản: tab xem trước sau thay bản trướ
   await fileInput(tabB).setInputFiles(file);
   await expect(tabB.getByRole("button", { name: "Xác nhận nhập" })).toBeEnabled();
 
-  await confirmImport(page);
+  await confirmImport(page, { demo: true });
   await expect(frontToast(page)).toContainText("Bản xem trước đã hết hạn, vui lòng tải lại file");
 
   await tabB.getByRole("button", { name: "Xác nhận nhập" }).click();

@@ -59,7 +59,7 @@ export async function createImportVenue(admin: APIRequestContext): Promise<Impor
   if (!sport) throw new Error("Không có môn nào đang hoạt động");
 
   const suffix = Math.random().toString(36).slice(2, 8);
-  const name = `E2E Nhập ${suffix}`;
+  const name = `zz E2E Nhập ${suffix}`;
   const slug = `e2e-import-${suffix}`;
   const created = await admin.post("/api/admin/venues", {
     data: {

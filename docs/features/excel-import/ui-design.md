@@ -38,7 +38,7 @@ Một màn hình `/admin/import?venueId=<id>`, 8 trạng thái, mỗi trạng th
 - **Bộ lọc "Chỉ cảnh báo":** chỉ giữ các thẻ sân có `WarningLine`. Nếu không có cảnh báo nào thì hiện `BlockEmpty` "Không có cảnh báo".
 
 ## Luồng tương tác
-1. Từ `/admin/pricing` (thanh công cụ; ở 375px nằm trong menu "…") hoặc `/admin/venues/[id]` (cạnh "Thêm sân con"), bấm "Nhập từ Excel" → `/admin/import?venueId=<id>` (frame 1).
+1. Từ `/admin/pricing` (thanh công cụ; ở 375px thiết kế ghi nằm trong menu "…"; code giữ nút riêng dưới tiêu đề, lệch có chủ đích: chỉ có 1 nút nên không cần menu, `PageHeader` xuống dòng gọn, không vỡ bố cục) hoặc `/admin/venues/[id]` (cạnh "Thêm sân con"), bấm "Nhập từ Excel" → `/admin/import?venueId=<id>` (frame 1).
 2. "Tải file mẫu" → tải `mau-nhap_<slug>.xlsx` (dùng `fetchXlsx` + `saveBlob`). Lỗi → `Toast` "Không tải được file mẫu, vui lòng thử lại" + "Thử lại".
 3. "Chọn file" hoặc kéo thả vào `UploadZone` → kiểm sớm đuôi `.xlsx` và ≤ 1 MB → frame 2 → kết quả là frame 3, 4, 5, hoặc "không có thay đổi". Chọn file khác lúc đang đọc hoặc khi đã có xem trước thì huỷ request cũ và bỏ bản xem trước cũ.
 4. Bộ lọc `FilterGroup` (`role="radiogroup"`): Tất cả / Chỉ dòng lỗi / Chỉ cảnh báo. Chỉ lọc ở client.
