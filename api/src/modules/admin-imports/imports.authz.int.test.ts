@@ -2,7 +2,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { app } from "../../app";
 import { Role } from "../../generated/prisma/enums";
-import { createDemoReadonlyGuard } from "../../lib/demoGuard";
+import { createDemoCheck, createDemoReadonlyGuard } from "../../lib/demoGuard";
 import { prisma } from "../../lib/prisma";
 import { ensureTestDatabase } from "../../../test/db";
 import {
@@ -133,8 +133,34 @@ describe("excel-import TC-F07..F10: tài khoản demo", () => {
         "Tài khoản demo chỉ xem trước được, không nhập dữ liệu",
         [],
       ),
+      isDemo: createDemoCheck([email], []),
       ...extra,
     });
+
+  it("readOnly: demo → true (cả khi file có lỗi dòng), Quản lý thường → false", async () => {
+    const demo = await createUserWithCookie(Role.ADMIN);
+    const small = demoApp(demo.user.email);
+    const okRes = await previewReq(demo.cookie, w.venue.id, file(), small);
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.data.readOnly).toBe(true);
+    expect(typeof okRes.body.data.previewId).toBe("string");
+
+    const badFile = makeFile({ courts: [["Sân 3", "Tenis"]], prices: [] });
+    const bad = await previewReq(demo.cookie, w.venue.id, badFile, small);
+    expect(bad.status).toBe(200);
+    expect(bad.body.data.previewId).toBeNull();
+    expect(bad.body.data.readOnly).toBe(true);
+
+    // Quản lý thường (cùng app có cấu hình demo cho email khác) → false, cả khi có lỗi dòng
+    const normal = await previewReq(w.QL.cookie, w.venue.id, file(), small);
+    expect(normal.body.data.readOnly).toBe(false);
+    const normalBad = await previewReq(w.QL.cookie, w.venue.id, badFile, small);
+    expect(normalBad.body.data.previewId).toBeNull();
+    expect(normalBad.body.data.readOnly).toBe(false);
+    // Chế độ demo tắt (mặc định, danh sách rỗng) → false
+    const off = await previewReq(w.QL.cookie, w.venue.id, file());
+    expect(off.body.data.readOnly).toBe(false);
+  });
 
   it("demo: template và preview được; confirm 403 DEMO_ACCOUNT_READONLY, bản xem trước vẫn READY", async () => {
     const demo = await createUserWithCookie(Role.ADMIN);

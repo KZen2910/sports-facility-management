@@ -1,7 +1,7 @@
 import express, { type ErrorRequestHandler, type RequestHandler, Router } from "express";
 import { env } from "../../config/env";
 import { Role } from "../../generated/prisma/enums";
-import { createDemoReadonlyGuard } from "../../lib/demoGuard";
+import { createDemoCheck, createDemoReadonlyGuard } from "../../lib/demoGuard";
 import { noStore } from "../../lib/http";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
@@ -96,6 +96,8 @@ export type ImportRouterOptions = {
   store?: PreviewStore;
   timeoutMs?: number;
   demoGuard?: RequestHandler;
+  // Cờ `readOnly` của xem trước: cùng hàm kiểm với demoGuard mặc định (createDemoCheck)
+  isDemo?: (userId: number) => Promise<boolean>;
 };
 
 export const createAdminImportRouter = ({
@@ -104,9 +106,10 @@ export const createAdminImportRouter = ({
   store = previewStore,
   timeoutMs = DEFAULT_PREVIEW_OPTIONS.timeoutMs,
   demoGuard = createDemoReadonlyGuard(env.DEMO_READONLY_EMAILS, IMPORT_MESSAGES.demoReadonly),
+  isDemo = createDemoCheck(env.DEMO_READONLY_EMAILS),
 }: ImportRouterOptions = {}) => {
   const deps = { ...DEFAULT_DEPS, store };
-  const preview: PreviewRouteOptions = { timeoutMs, deps };
+  const preview: PreviewRouteOptions = { timeoutMs, deps, isDemo };
   const router = Router();
   router.use(noStore, requireAuth, requireRole(Role.ADMIN));
   router.get("/venues/:venueId/template", validate(venueParamSchema, "params"), templateHandler);

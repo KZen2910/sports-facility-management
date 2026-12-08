@@ -20,18 +20,32 @@ export const createDemoReadonlyGuard = (
   message?: string,
   seedEmails: readonly string[] = SEED_ACCOUNT_EMAILS,
 ): RequestHandler => {
-  const demo = emailSet(emails);
-  if (demo.size === 0) return (_req, _res, next) => next();
-  const seed = emailSet(seedEmails);
+  const isDemo = createDemoCheck(emails, seedEmails);
 
   return async (req, _res, next) => {
     if (!req.user) throw unauthorized();
+    if (await isDemo(req.user.id)) throw demoAccountReadonly(message);
+    next();
+  };
+};
+
+// Hàm kiểm dùng chung "người gọi có phải tài khoản demo không" (cùng điều kiện isDemoAccount với guard
+// ở trên). Danh sách rỗng → luôn false, KHÔNG chạy câu SQL nào. Dùng cho guard và cho cờ `readOnly`
+// của xem trước excel-import. Không có người dùng trong DB → sessionExpired (như guard).
+export const createDemoCheck = (
+  emails: readonly string[],
+  seedEmails: readonly string[] = SEED_ACCOUNT_EMAILS,
+): ((userId: number) => Promise<boolean>) => {
+  const demo = emailSet(emails);
+  if (demo.size === 0) return async () => false;
+  const seed = emailSet(seedEmails);
+
+  return async (userId) => {
     const user = await prisma.user.findUnique({
-      where: { id: req.user.id },
+      where: { id: userId },
       select: { email: true, role: true },
     });
     if (!user) throw sessionExpired();
-    if (isDemoAccount(user, demo, seed)) throw demoAccountReadonly(message);
-    next();
+    return isDemoAccount(user, demo, seed);
   };
 };

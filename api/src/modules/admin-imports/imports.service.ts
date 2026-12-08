@@ -123,6 +123,9 @@ export type PreviewData = {
   warnings: Plan["warnings"];
 };
 
+// Response 200 của xem trước = PreviewData + readOnly (controller thêm: người gọi là tài khoản demo)
+export type PreviewResponse = PreviewData & { readOnly: boolean };
+
 export type PreviewOutcome = { data: PreviewData; result: PreviewResult; stats: PreviewStats };
 
 export type ImportDeps = { store: PreviewStore; read: typeof readXlsx };

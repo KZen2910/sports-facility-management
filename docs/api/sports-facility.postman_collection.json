@@ -3770,7 +3770,7 @@
               "file": {}
             },
             "url": "{{baseUrl}}/admin/imports/venues/{{importVenueId}}/preview",
-            "description": "Body là byte của file .xlsx (tab Body → binary → chọn file), Content-Type application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, tối đa 1 MB. KHÔNG ghi dữ liệu. 200 { data: { previewId | null, expiresAt, venue, summary, courts, errors, errorsTruncated, warnings } }: lỗi dòng vẫn là 200 với previewId = null. Lỗi cấp file: 413 IMPORT_FILE_TOO_LARGE, 415 IMPORT_NOT_XLSX, 422 IMPORT_UNREADABLE / IMPORT_TEMPLATE_MISMATCH / IMPORT_TOO_MANY_ROWS / IMPORT_EMPTY; 429 IMPORT_IN_PROGRESS (đang đọc file khác) hoặc TOO_MANY_REQUESTS (20 lần / 15 phút); 503 SERVER_BUSY; 404 VENUE_NOT_FOUND. Không chọn file → 415."
+            "description": "Body là byte của file .xlsx (tab Body → binary → chọn file), Content-Type application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, tối đa 1 MB. KHÔNG ghi dữ liệu. 200 { data: { previewId | null, expiresAt, venue, summary, courts, errors, errorsTruncated, warnings, readOnly } }: readOnly = true khi tài khoản là demo (xác nhận sẽ bị 403 DEMO_ACCOUNT_READONLY), có cả khi lỗi dòng; lỗi dòng vẫn là 200 với previewId = null. Lỗi cấp file: 413 IMPORT_FILE_TOO_LARGE, 415 IMPORT_NOT_XLSX, 422 IMPORT_UNREADABLE / IMPORT_TEMPLATE_MISMATCH / IMPORT_TOO_MANY_ROWS / IMPORT_EMPTY; 429 IMPORT_IN_PROGRESS (đang đọc file khác) hoặc TOO_MANY_REQUESTS (20 lần / 15 phút); 503 SERVER_BUSY; 404 VENUE_NOT_FOUND. Không chọn file → 415."
           },
           "event": [
             {
@@ -3787,6 +3787,7 @@
                   "    pm.expect(data).to.have.property('summary');",
                   "    pm.expect(data.courts).to.be.an('array');",
                   "  });",
+                  "  pm.test('Có cờ readOnly (boolean)', () => pm.expect(data.readOnly).to.be.a('boolean'));",
                   "  pm.collectionVariables.set('previewId', data.previewId || '');",
                   "} else {",
                   "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",

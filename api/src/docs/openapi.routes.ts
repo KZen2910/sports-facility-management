@@ -1031,7 +1031,7 @@ export const ROUTES: readonly RouteDoc[] = [
         "Byte của file .xlsx, Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, tối đa 1 MB. Không dùng multipart.",
     },
     success: ok(
-      "{ data: { previewId | null, expiresAt | null, venue, summary, courts, errors, errorsTruncated, warnings } }. Lỗi dòng vẫn trả 200 (previewId null, errors liệt kê tới 500 lỗi). previewId dùng một lần, hết hạn sau 30 phút, mỗi tài khoản giữ bản mới nhất. Quản lý demo xem trước được. 20 lần / 15 phút / tài khoản chung với xác nhận; 1 file đọc cùng lúc / tài khoản, 2 trên toàn hệ thống.",
+      "{ data: { previewId | null, expiresAt | null, venue, summary, courts, errors, errorsTruncated, warnings, readOnly } }. readOnly = true khi người gọi là tài khoản demo (cùng điều kiện với 403 DEMO_ACCOUNT_READONLY của xác nhận), có cả khi file có lỗi dòng. Lỗi dòng vẫn trả 200 (previewId null, errors liệt kê tới 500 lỗi). previewId dùng một lần, hết hạn sau 30 phút, mỗi tài khoản giữ bản mới nhất. Quản lý demo xem trước được. 20 lần / 15 phút / tài khoản chung với xác nhận; 1 file đọc cùng lúc / tài khoản, 2 trên toàn hệ thống.",
     ),
     errors: [
       { status: 404, codes: ["VENUE_NOT_FOUND"] },

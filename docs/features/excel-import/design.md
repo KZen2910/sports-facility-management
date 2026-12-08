@@ -130,10 +130,12 @@ Next rewrites `/api/*` → API: 1 MB nằm dưới giới hạn body mặc đị
   errorsTruncated: number,           // số lỗi không trả (giữ 500 lỗi đầu, BR-05)
   warnings: Array<{ courtName: string, dayOfWeek: number | null,
                     code: "PRICE_GAP" | "DAY_EMPTIED" | "COURT_INACTIVE" | "VENUE_INACTIVE" | "UPCOMING_BOOKINGS",
-                    message: string }>
+                    message: string }>,
+  readOnly: boolean                  // true khi người gọi là tài khoản demo; có cả khi previewId = null
 } }
 ```
 
+  - `readOnly`: thêm 2026-12-08 sau khi FE phát hiện thiếu. `true` khi người gọi là tài khoản demo, tính bằng cùng hàm kiểm `createDemoCheck` với `demoReadonly` của confirm (`isDemoAccount` + `DEMO_READONLY_EMAILS`); web dùng cờ này để hiện "Bản demo: chỉ xem trước". Không đổi confirm (vẫn 403 `DEMO_ACCOUNT_READONLY`).
   - `pricePerHour` là chuỗi Decimal (như pricing TL-9). `courts` sắp theo tên (`Intl.Collator vi numeric`); thứ tự này không cần khớp với file.
   - `errorCount` = số **dòng** có lỗi (khớp câu "Có N dòng lỗi"). `errors` liệt kê từng lỗi (một dòng có thể có nhiều lỗi).
 
@@ -413,7 +415,7 @@ Bố cục 375px trước. Máy tính ≥ 1024px: cột trái là bước 1–2,
 | Sẵn sàng | Thẻ tóm tắt "Thêm 1 sân con · Thay bảng giá của 2 sân con (28 khung giá) · 1 sân con giữ nguyên". Mỗi sân một thẻ (`preview-court-card.tsx`): nhãn Mới / Thay / Không đổi, "thay 21 khung bằng 14 khung", cảnh báo vàng. Bấm mở xem 7 ngày (dùng lại cách hiển thị ngày của `week-view` pricing, chỉ đọc; `24:00` hiện đúng, tiền `formatVnd`) |
 
   - Bộ lọc "Tất cả / Chỉ dòng lỗi / Chỉ cảnh báo" (nhóm nút `role="radiogroup"`).
-  - Thanh dưới cố định (`confirm-bar.tsx`): "Xác nhận nhập" + "Chọn file khác", cao ≥ 44px, chừa `safe-area-inset-bottom`. Quản lý demo thấy thêm chú thích "Bản demo: chỉ xem trước" (`aria-describedby`) `[Q4]`.
+  - Thanh dưới cố định (`confirm-bar.tsx`): "Xác nhận nhập" + "Chọn file khác", cao ≥ 44px, chừa `safe-area-inset-bottom`. Quản lý demo thấy thêm chú thích "Bản demo: chỉ xem trước" (`aria-describedby`) `[Q4]`; `readOnly` từ response preview, thêm 2026-12-08 sau khi FE phát hiện thiếu (`/api/auth/me` không có cờ demo).
   - Hết hạn: hiện đếm lùi ở thanh dưới khi còn ≤ 5 phút ("Bản xem trước hết hạn lúc HH:mm").
 - **Xác nhận:** `AlertDialog` "Thêm 1 sân con và thay bảng giá của 2 sân con? Đơn đã đặt giữ nguyên giá." → `useMutation`, nút khoá + `aria-busy` (single-flight bằng ref).
   - Thành công → khung xanh "Đã nhập: 1 sân con mới, bảng giá của 2 sân con" + link "Xem bảng giá" (`/admin/pricing?venueId=`); `invalidateQueries` khoá `venues` / `pricing` / `courts`.

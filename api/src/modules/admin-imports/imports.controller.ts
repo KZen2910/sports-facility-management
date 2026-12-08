@@ -1,4 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
+import { env } from "../../config/env";
+import { createDemoCheck } from "../../lib/demoGuard";
 import { AppError, unauthorized } from "../../lib/errors";
 import { logger } from "../../lib/logger";
 import { isLockWaitTimeout, isTransactionTimeout } from "../../lib/prismaErrors";
@@ -11,6 +13,7 @@ import type { ConfirmInput } from "./imports.schema";
 import {
   type ConfirmData,
   type ImportDeps,
+  type PreviewResponse,
   type PreviewStats,
   DEFAULT_DEPS,
   confirmImport,
@@ -134,10 +137,15 @@ export const templateHandler: RequestHandler = async (req, res, next) => {
 
 // ----- POST /venues/:venueId/preview -----
 
-export type PreviewRouteOptions = { timeoutMs: number; deps: ImportDeps };
+export type PreviewRouteOptions = {
+  timeoutMs: number;
+  deps: ImportDeps;
+  isDemo: (userId: number) => Promise<boolean>;
+};
 export const DEFAULT_PREVIEW_OPTIONS: PreviewRouteOptions = {
   timeoutMs: IMPORT_LIMITS.readTimeoutMs,
   deps: DEFAULT_DEPS,
+  isDemo: createDemoCheck(env.DEMO_READONLY_EMAILS),
 };
 
 const runPreview = async (
@@ -185,7 +193,10 @@ const runPreview = async (
     );
     result = outcome.result;
     Object.assign(stats, outcome.stats);
-    res.status(200).json({ data: outcome.data });
+    // readOnly: tài khoản demo (cùng hàm kiểm với guard của confirm); có cả khi file có lỗi dòng
+    const readOnly = await options.isDemo(userId);
+    const data: PreviewResponse = { ...outcome.data, readOnly };
+    res.status(200).json({ data });
   } catch (err) {
     result = resultOf(err);
     const closed = err instanceof ImportFileError && err.reason === "CLIENT_CLOSED";
