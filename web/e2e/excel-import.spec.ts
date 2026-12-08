@@ -286,8 +286,12 @@ test("TC-L04 file sai: đuôi, quá lớn, hỏng, rỗng [V]", async ({ page },
   ).toBeVisible();
 
   const empty = await editWorkbook(template, info.outputPath("rong.xlsx"), ({ courts, prices }) => {
-    courts.spliceRows(2, courts.rowCount - 1);
-    prices.spliceRows(2, prices.rowCount - 1);
+    // Xoá giá trị từng ô thay vì spliceRows: exceljs không xoá dòng trên sheet có data validation
+    for (const sheet of [courts, prices]) {
+      for (let r = 2; r <= sheet.rowCount; r += 1) {
+        for (let c = 1; c <= 6; c += 1) sheet.getRow(r).getCell(c).value = null;
+      }
+    }
   });
   await chooseFile(page, empty);
   await expect(message("File không có dữ liệu để nhập")).toBeVisible();

@@ -16,7 +16,6 @@ export type EditSheet = {
   rowCount: number;
   getRow(index: number): Row;
   addRow(values: unknown[]): unknown;
-  spliceRows(start: number, count: number): void;
 };
 type EditWorkbook = {
   worksheets: EditSheet[];
