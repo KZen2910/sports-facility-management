@@ -137,7 +137,7 @@ describe("excel-import TC-F07..F10: tài khoản demo", () => {
       ...extra,
     });
 
-  it("readOnly: demo → true (cả khi file có lỗi dòng), Quản lý thường → false", async () => {
+  it("TC-F15: readOnly: demo → true (cả khi file có lỗi dòng), Quản lý thường → false", async () => {
     const demo = await createUserWithCookie(Role.ADMIN);
     const small = demoApp(demo.user.email);
     const okRes = await previewReq(demo.cookie, w.venue.id, file(), small);

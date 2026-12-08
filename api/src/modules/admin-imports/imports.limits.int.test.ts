@@ -11,6 +11,7 @@ import {
   fOk,
   importApp,
   importWorld,
+  previewId,
   previewReq,
   resetVenue,
   templateReq,
@@ -84,6 +85,30 @@ describe("excel-import TC-J01..J03: rate limit theo tài khoản", () => {
     expect((await confirmReq(w.QL.cookie, { previewId: "A".repeat(22) }, small)).status).toBe(410);
     const sixth = await previewReq(w.QL.cookie, w.venue.id, file(), small);
     expect(sixth.status).toBe(429);
+  });
+
+  it("TC-J02: lỗi 409 (IMPORT_STALE) cũng tiêu lượt; lượt thứ 6 → 429", async () => {
+    const small = importApp({ limiter: createImportLimiter(5) });
+    // bản xem trước lấy qua app mặc định (không tính vào limiter của `small`)
+    const id = await previewId(w.QL.cookie, w.venue.id, file());
+    await prisma.court.create({ data: { venueId: w.venue.id, name: "Sân 3", sportId: w.pick.id } });
+    const big = Buffer.alloc(2 * MIB, 3);
+    expect((await previewReq(w.QL.cookie, w.venue.id, big, small)).status).toBe(413);
+    expect((await previewReq(w.QL.cookie, w.venue.id, big, small)).status).toBe(413);
+    const wrong = await request(small)
+      .post(`/api/admin/imports/venues/${w.venue.id}/preview`)
+      .set("Cookie", w.QL.cookie)
+      .set("Content-Type", "text/csv")
+      .send("a");
+    expect(wrong.status).toBe(415);
+    expect(
+      (await previewReq(w.QL.cookie, w.venue.id, Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), small))
+        .status,
+    ).toBe(422);
+    const stale = await confirmReq(w.QL.cookie, { previewId: id }, small);
+    expect(stale.status).toBe(409);
+    expect(stale.body.error.code).toBe("IMPORT_STALE");
+    expect((await previewReq(w.QL.cookie, w.venue.id, file(), small)).status).toBe(429);
   });
 
   it("TC-J03: limiter thật 20 lượt: lượt 21 là 429", async () => {

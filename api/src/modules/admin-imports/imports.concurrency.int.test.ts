@@ -106,6 +106,41 @@ describe("excel-import TC-I03, I04: đặt sân song song", () => {
     expect(getDeadlockRetryCount()).toBe(0);
   });
 
+  it("TC-I03: đơn đặt TRONG lúc giữ khoá giữ giá cũ (200.000), đơn đặt sau confirm nhận giá mới (180.000)", async () => {
+    const id = await idOf();
+    const holder = await hold(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM courts WHERE id = ${w.venue.c1.id} FOR UPDATE`;
+      await tx.booking.create({
+        data: {
+          userId: w.KH.user.id,
+          courtId: w.venue.c1.id,
+          startAt: at(2, 8),
+          endAt: at(2, 9, 0),
+          totalPrice: 200_000,
+          status: "CONFIRMED",
+        },
+      });
+    });
+    const pending = fire(confirmReq(w.QL.cookie, { previewId: id }));
+    let waits = 0;
+    try {
+      waits = await waitForLockWaits(1);
+    } finally {
+      await holder.release();
+    }
+    expect(waits).toBeGreaterThanOrEqual(1);
+    const res = await pending;
+    expect(res.status).toBe(200);
+    const after = await postBooking(w.KH.cookie, w.venue.c1.id, at(3, 8), at(3, 9, 0));
+    expect(after.status, JSON.stringify(after.body)).toBe(201);
+    const rows = await prisma.booking.findMany({
+      where: { courtId: w.venue.c1.id },
+      orderBy: { startAt: "asc" },
+    });
+    expect(rows.map((x) => x.totalPrice.toString())).toEqual(["200000", "180000"]);
+    expect(getDeadlockRetryCount()).toBe(0);
+  });
+
   it("TC-I04: confirm ∥ 5 đặt sân vào Sân 1 × 5 vòng: mỗi đơn đúng giá cũ HOẶC mới, không 500", async () => {
     for (let round = 0; round < 5; round++) {
       await prisma.booking.deleteMany({ where: { court: { venueId: w.venue.id } } });
