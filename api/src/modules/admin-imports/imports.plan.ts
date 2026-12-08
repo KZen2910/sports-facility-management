@@ -194,7 +194,6 @@ const pushTo = <K, V>(map: Map<K, V[]>, key: K, value: V): void => {
 };
 
 const dayLabel = (d: number): string => DAY_LABELS[d] ?? "";
-const rangeText = (g: Slot): string => `${minutesToHhmm(g.start)} – ${minutesToHhmm(g.end)}`;
 
 const sameRuleSet = (a: PlannedRule[], b: StateRule[]): boolean => {
   if (a.length !== b.length) return false;
