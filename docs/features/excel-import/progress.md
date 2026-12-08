@@ -2,7 +2,7 @@
 
 - **Slug:** `excel-import`
 - **Branch:** `feature/excel-import`
-- **Cập nhật lần cuối:** 2026-12-06
+- **Cập nhật lần cuối:** 2026-12-08
 
 PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
 
@@ -17,8 +17,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong | BE-1..11; api 4062 test pass / 2 skip; xem trước F-MAX ≈ 60 ms, xác nhận ≈ 100 ms; fflate + saxes không thêm lỗ hổng; audit có 2 high MỚI của exceljs/unzipper (GHSA-2756-j7rr-9464, có sẵn trên main) chờ chủ dự án quyết |
 | 6 | Frontend | Xong | web 3790 test, lint, typecheck, build pass; 20 E2E (×2 project) chưa chạy – chạy ở CI; thêm `readOnly` ở response preview (thiếu trong design, BE 638c6af); Figma chưa đối chiếu bằng mắt (hết lượt) |
 | 7 | QA – chạy test | Xong | 256 TC: 222 Pass, 0 Fail, 21 E2E chờ CI, 13 thủ công; api 4072 pass / 2 skip, web 3790 pass; bug B1 (Thấp, có sẵn từ bước 20): exports.filters.int.test để lại khách canary trong DB test |
-| 8 | Review code + bảo mật | Đang làm | |
-| 9 | Nghiệm thu | | |
+| 8 | Review code + bảo mật | Xong | Review code: 2 phải sửa (E2E L03 treo, L17 không huỷ đơn) + nên sửa; bảo mật: C-1 High ReDoS ô số, TB-1, TB-2, T-1..T-4 – đã sửa hết (api 7 commit, web 3 commit). Hết hạn chờ body trả 422 IMPORT_UNREADABLE (design không có 408). api 4094 pass / 2 skip, 1 lần TC-J11 vượt 202 ms khi chạy cả bộ (chạy riêng 3/3 pass); web 3792 pass; B1 đã sửa |
+| 9 | Nghiệm thu | Đang làm | Chờ chủ dự án |
 | 10 | Pull Request | | link PR |
 
 ## Đồng bộ công cụ
