@@ -12,7 +12,7 @@ import {
   xlsxFile,
 } from "../test-support";
 
-// excel-import TC-K10..K12, K16, K21, K23, K26, K27, K28 (trang đầy đủ).
+// excel-import TC-K10..K12, K16, K21, K23, K26, K27, K28, K31 (trang đầy đủ).
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -248,7 +248,7 @@ describe("TC-K21 / K23 xác nhận và thành công", () => {
     expect(confirmImport).toHaveBeenCalledTimes(1);
   });
 
-  it("readOnly: true → chế độ demo ngay khi xem trước, bấm vẫn mở hộp thoại rồi gửi và nhận toast 403", async () => {
+  it("TC-K31: readOnly: true → chế độ demo ngay khi xem trước, bấm vẫn mở hộp thoại rồi gửi và nhận toast 403", async () => {
     renderPage();
     await pickFile({ ...PREVIEW_OK, readOnly: true });
     expect(screen.getAllByText("Bản demo: chỉ xem trước")).toHaveLength(2);
@@ -270,7 +270,7 @@ describe("TC-K21 / K23 xác nhận và thành công", () => {
     );
   });
 
-  it("readOnly: true cả khi có lỗi dòng", async () => {
+  it("TC-K31: readOnly: true cả khi có lỗi dòng", async () => {
     renderPage();
     await pickFile({ ...PREVIEW_ERRORS, readOnly: true });
     expect(screen.getAllByText("Bản demo: chỉ xem trước").length).toBeGreaterThan(0);

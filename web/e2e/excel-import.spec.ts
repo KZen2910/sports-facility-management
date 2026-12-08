@@ -59,7 +59,8 @@ test.afterEach(async () => {
 // ---------- Hàm dùng chung ----------
 
 const main = (page: Page) => page.getByRole("main");
-const fileInput = (page: Page) => page.getByLabel("Chọn file");
+// exact: true – nếu không, getByLabel khớp cả <section aria-labelledby> của heading "2. Chọn file đã sửa" (strict mode).
+const fileInput = (page: Page) => page.getByLabel("Chọn file", { exact: true });
 const frontToast = (page: Page) => page.locator('[data-sonner-toast][data-front="true"]');
 
 async function openImport(page: Page): Promise<void> {
@@ -633,7 +634,7 @@ test("TC-L17 cảnh báo đơn sắp tới: số đơn lấy lại từ dữ li�
 }, info) => {
   const customer = await apiAs(E2E_WEB_URL, ACCOUNTS.customer.file);
   try {
-    await bookHour(customer, {
+    const bookingId = await bookHour(customer, {
       slug: venue.slug,
       date: vnDate(3),
       courtId: venue.courts[0].id,
@@ -650,6 +651,13 @@ test("TC-L17 cảnh báo đơn sắp tới: số đơn lấy lại từ dữ li�
     ).toBeVisible();
     await confirmImport(page);
     await expect(main(page).getByText("Đã nhập: bảng giá của 1 sân con")).toBeVisible();
+    // Sau nhập, đơn đã đặt giữ nguyên totalPrice cũ (giá 10:00 trước khi tăng 10.000 ₫)
+    const found = await admin.get(`/api/admin/bookings?id=${bookingId}`);
+    expect(found.status(), "GET /api/admin/bookings?id=").toBe(200);
+    const [booking] = ((await found.json()) as { data: Array<{ id: number; totalPrice: string }> })
+      .data;
+    expect(booking.id).toBe(bookingId);
+    expect(Number(booking.totalPrice)).toBe(BASE_RULES[0].pricePerHour);
   } finally {
     await customer.dispose();
   }
