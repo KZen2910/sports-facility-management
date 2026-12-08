@@ -38,6 +38,7 @@ Chọn **phương án 5**. Ràng buộc:
 - Không bao giờ tính công thức: chỉ đọc `<v>` (kết quả Excel đã lưu).
 
 ## Hệ quả
+- Advisory high `unzipper` GHSA-2756-j7rr-9464 (2026-12-08) không chạm đường đọc này: xem mục "Xem lại 2026-12-08" của ADR-0019.
 - Không thêm lỗ hổng nào vào `npm audit`. 6 moderate của exceljs giữ nguyên lý do chấp nhận (chỉ đường ghi).
 - **ADR-0019** cập nhật dòng "Xem lại khi (3)": "Đã xem lại 2026-12-06: không dùng exceljs để đọc, xem ADR-0020". Mục "Hệ quả" của ADR-0019 ("Bước 21 dùng cùng thư viện để đọc file") không còn đúng, sửa cùng lúc.
 - Bộ đọc chỉ hiểu phần OOXML ta cần. File lạ (Strict OOXML, tiền tố namespace `x:`, không có thuộc tính `r`) phải có test; gặp kiểu không hiểu thì báo "Không đọc được file", không đoán.
