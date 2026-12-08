@@ -134,7 +134,6 @@ function ImportContent({ venueId }: { venueId: number }) {
   const [discard, setDiscard] = useState<Discard>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [filter, setFilter] = useState<ImportFilter>("all");
 
   const previewReady = state.kind === "preview" && state.outcome === "ready";
   useUnsavedChangesGuard(previewReady);
@@ -282,33 +281,11 @@ function ImportContent({ venueId }: { venueId: number }) {
       ) : (
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[25rem_1fr] lg:items-start">
           <div className="flex flex-col gap-4">
-            <section
-              aria-labelledby="import-step-1"
-              className="flex flex-col gap-3 rounded-xl border p-4 lg:p-6"
-            >
-              <h2 id="import-step-1" className="text-base font-semibold">
-                1. Tải file mẫu
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                File mẫu có sẵn sân con và bảng giá hiện tại của cụm. Sửa trong Excel rồi chọn lại ở
-                bước 2.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 w-full lg:w-fit"
-                disabled={locked || downloading}
-                aria-busy={downloading}
-                onClick={() => void downloadTemplate()}
-              >
-                {downloading ? (
-                  <Loader2 className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Download aria-hidden="true" />
-                )}
-                Tải file mẫu
-              </Button>
-            </section>
+            <TemplateStep
+              disabled={locked || downloading}
+              downloading={downloading}
+              onDownload={() => void downloadTemplate()}
+            />
             <section
               aria-labelledby="import-step-2"
               className="flex flex-col gap-3 rounded-xl border p-4 lg:p-6"
@@ -326,58 +303,164 @@ function ImportContent({ venueId }: { venueId: number }) {
               />
             </section>
           </div>
-
-          <section
-            aria-labelledby="import-step-3"
-            className="flex flex-col gap-4 rounded-xl border p-4 lg:p-6"
-          >
-            <h2 id="import-step-3" className="text-base font-semibold">
-              3. Xem trước thay đổi
-            </h2>
-            <PreviewArea
-              state={state}
-              demo={importer.demo}
-              filter={filter}
-              onFilter={setFilter}
-              venueCourts={data?.courts ?? []}
-              onPickOther={() => inputRef.current?.click()}
-            />
-            {state.kind === "done" && (
-              <div
-                role="status"
-                className="flex flex-col gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-100"
-              >
-                <p className="flex items-center gap-2 font-medium">
-                  <CircleCheck className="size-5 shrink-0" aria-hidden="true" />
-                  {doneTitle(state.result)}
-                </p>
-                <p className="text-sm">{doneDetail(state.result)}</p>
-                <Button asChild className="h-11 w-fit">
-                  <Link href={pricingPath(venueId)}>Xem bảng giá</Link>
-                </Button>
-              </div>
-            )}
-            {barMode && (
-              <ConfirmBar
-                mode={barMode}
-                expiresAt={state.kind === "preview" ? state.data.expiresAt : null}
-                lockedNote={
-                  state.kind === "preview" && state.outcome === "noChange"
-                    ? NO_CHANGE_MESSAGE
-                    : undefined
-                }
-                onConfirm={() => setConfirmOpen(true)}
-                onPickOther={pickOther}
-              />
-            )}
-          </section>
+          <ResultPanel
+            state={state}
+            demo={importer.demo}
+            venueId={venueId}
+            venueCourts={data?.courts ?? []}
+            barMode={barMode}
+            onConfirm={() => setConfirmOpen(true)}
+            onPickOther={pickOther}
+            onChooseFile={() => inputRef.current?.click()}
+          />
         </div>
       )}
+      <ImportDialogs
+        state={state}
+        confirmOpen={confirmOpen}
+        onConfirmOpenChange={setConfirmOpen}
+        onConfirm={() => {
+          void importer.confirm();
+          setConfirmOpen(false);
+        }}
+        discardOpen={discard !== null}
+        onDiscardOpenChange={(open) => !open && setDiscard(null)}
+        onDiscard={runDiscard}
+      />
+    </>
+  );
+}
 
+function TemplateStep({
+  disabled,
+  downloading,
+  onDownload,
+}: {
+  disabled: boolean;
+  downloading: boolean;
+  onDownload: () => void;
+}) {
+  return (
+    <section
+      aria-labelledby="import-step-1"
+      className="flex flex-col gap-3 rounded-xl border p-4 lg:p-6"
+    >
+      <h2 id="import-step-1" className="text-base font-semibold">
+        1. Tải file mẫu
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        File mẫu có sẵn sân con và bảng giá hiện tại của cụm. Sửa trong Excel rồi chọn lại ở bước 2.
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        className="h-11 w-full lg:w-fit"
+        disabled={disabled}
+        aria-busy={downloading}
+        onClick={onDownload}
+      >
+        {downloading ? (
+          <Loader2 className="animate-spin" aria-hidden="true" />
+        ) : (
+          <Download aria-hidden="true" />
+        )}
+        Tải file mẫu
+      </Button>
+    </section>
+  );
+}
+
+/** Bước 3: vùng xem trước, khung "Đã nhập" và thanh xác nhận. */
+function ResultPanel({
+  state,
+  demo,
+  venueId,
+  venueCourts,
+  barMode,
+  onConfirm,
+  onPickOther,
+  onChooseFile,
+}: {
+  state: ImportState;
+  demo: boolean;
+  venueId: number;
+  venueCourts: readonly { id: number; name: string }[];
+  barMode: ConfirmBarMode | null;
+  onConfirm: () => void;
+  onPickOther: () => void;
+  onChooseFile: () => void;
+}) {
+  const [filter, setFilter] = useState<ImportFilter>("all");
+  return (
+    <section
+      aria-labelledby="import-step-3"
+      className="flex flex-col gap-4 rounded-xl border p-4 lg:p-6"
+    >
+      <h2 id="import-step-3" className="text-base font-semibold">
+        3. Xem trước thay đổi
+      </h2>
+      <PreviewArea
+        state={state}
+        demo={demo}
+        filter={filter}
+        onFilter={setFilter}
+        venueCourts={venueCourts}
+        onPickOther={onChooseFile}
+      />
+      {state.kind === "done" && (
+        <div
+          role="status"
+          className="flex flex-col gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-100"
+        >
+          <p className="flex items-center gap-2 font-medium">
+            <CircleCheck className="size-5 shrink-0" aria-hidden="true" />
+            {doneTitle(state.result)}
+          </p>
+          <p className="text-sm">{doneDetail(state.result)}</p>
+          <Button asChild className="h-11 w-fit">
+            <Link href={pricingPath(venueId)}>Xem bảng giá</Link>
+          </Button>
+        </div>
+      )}
+      {barMode && (
+        <ConfirmBar
+          mode={barMode}
+          expiresAt={state.kind === "preview" ? state.data.expiresAt : null}
+          lockedNote={
+            state.kind === "preview" && state.outcome === "noChange" ? NO_CHANGE_MESSAGE : undefined
+          }
+          onConfirm={onConfirm}
+          onPickOther={onPickOther}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Hộp thoại xác nhận nhập và hộp thoại "Bỏ bản xem trước?". */
+function ImportDialogs({
+  state,
+  confirmOpen,
+  onConfirmOpenChange,
+  onConfirm,
+  discardOpen,
+  onDiscardOpenChange,
+  onDiscard,
+}: {
+  state: ImportState;
+  confirmOpen: boolean;
+  onConfirmOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+  discardOpen: boolean;
+  onDiscardOpenChange: (open: boolean) => void;
+  onDiscard: () => void;
+}) {
+  return (
+    <>
       {(state.kind === "preview" || state.kind === "confirming") && state.data.previewId && (
         <ConfirmDialog
           open={confirmOpen && (state.kind === "confirming" || state.outcome === "ready")}
-          onOpenChange={setConfirmOpen}
+          onOpenChange={onConfirmOpenChange}
           title={confirmTitle(state.data.summary)}
           description={
             <>
@@ -387,20 +470,17 @@ function ImportContent({ venueId }: { venueId: number }) {
           }
           confirmLabel="Xác nhận nhập"
           pending={state.kind === "confirming"}
-          onConfirm={() => {
-            void importer.confirm();
-            setConfirmOpen(false);
-          }}
+          onConfirm={onConfirm}
         />
       )}
       <ConfirmDialog
-        open={discard !== null}
-        onOpenChange={(open) => !open && setDiscard(null)}
+        open={discardOpen}
+        onOpenChange={onDiscardOpenChange}
         title="Bạn chưa xác nhận nhập. Bỏ bản xem trước?"
         description={<p>Dữ liệu trong file chưa được ghi vào hệ thống.</p>}
         confirmLabel="Bỏ"
         cancelLabel="Giữ lại"
-        onConfirm={runDiscard}
+        onConfirm={onDiscard}
       />
     </>
   );
