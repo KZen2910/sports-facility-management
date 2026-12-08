@@ -77,10 +77,13 @@ export const parseDay = (cell: RawCell | null | undefined): CellResult<number> =
 // ----- Số -----
 
 // Chuỗi số thập phân / khoa học do Excel ghi (3E5, 0.75, 300000.0); không nhận hex, NaN, Infinity
-const NUMBER_PATTERN = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+// Phần nguyên viết `\d+(?:\.\d*)?` (KHÔNG phải `\d+\.?\d*`: hai nhóm số liền nhau gây backtrack bậc 2, ReDoS).
+const NUMBER_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+// Số Excel ghi tối đa ~25 ký tự; dài hơn là không hợp lệ, chặn TRƯỚC khi chạy regex
+export const MAX_NUMBER_CHARS = 40;
 
 const toDecimal = (text: string): Prisma.Decimal | null => {
-  if (!NUMBER_PATTERN.test(text)) return null;
+  if (text.length > MAX_NUMBER_CHARS || !NUMBER_PATTERN.test(text)) return null;
   try {
     const d = new Prisma.Decimal(text);
     return d.isFinite() ? d : null;

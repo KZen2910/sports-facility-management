@@ -225,3 +225,22 @@ describe.each(["UTC", "America/New_York", "Asia/Tokyo", "Asia/Ho_Chi_Minh"])(
     });
   },
 );
+
+describe("excel-import TC-A19: chuỗi số độc hại không gây ReDoS (C-1)", () => {
+  it("2.000 ô số độc hại (999 chữ số + 'x') được xử lý < 200 ms và báo lỗi như số không hợp lệ", () => {
+    const evil = n(`${"1".repeat(999)}x`);
+    const began = performance.now();
+    for (let i = 0; i < 2000; i++) {
+      expect(parsePrice(evil).ok).toBe(false);
+      parseTime(evil, "start");
+    }
+    expect(performance.now() - began).toBeLessThan(200);
+    expect(msg(parsePrice(evil))).toBe(PRICE_RANGE);
+  });
+
+  it("chuỗi số dài hơn 40 ký tự bị từ chối kể cả khi đúng cú pháp; 40 ký tự trở xuống vẫn xét như cũ", () => {
+    expect(msg(parsePrice(n("1".repeat(41))))).toBe(PRICE_RANGE);
+    expect(msg(parsePrice(n(`300000.${"0".repeat(33)}`)))).toBe("ok");
+    expect(msg(parsePrice(n(`300000.${"0".repeat(34)}`)))).toBe(PRICE_RANGE);
+  });
+});

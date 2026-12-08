@@ -83,6 +83,15 @@ export const IMPORT_MESSAGES = {
 
 // Câu lỗi dòng của riêng nhập Excel (câu dùng chung với pricing / courts lấy từ PRICING_MESSAGES,
 // COURT_MESSAGES, withinHoursMessage, SPORT_INACTIVE_MESSAGE)
+// Liệt kê tối đa MAX_LISTED_ROWS dòng trong một thông báo, phần còn lại ghi "và X dòng khác" (giữ
+// phản hồi nhỏ khi file có rất nhiều dòng liên quan nhau)
+export const MAX_LISTED_ROWS = 5;
+export const listRows = (rows: number[]): string => {
+  const shown = rows.slice(0, MAX_LISTED_ROWS).join(", ");
+  const more = rows.length - MAX_LISTED_ROWS;
+  return more > 0 ? `${shown} và ${more} dòng khác` : shown;
+};
+
 export const ROW_MESSAGES = {
   cellInvalidType: "Ô có kiểu dữ liệu không hợp lệ",
   cellFormulaError: "Ô có lỗi công thức (#N/A…), vui lòng sửa trong Excel",
@@ -91,7 +100,7 @@ export const ROW_MESSAGES = {
   priceNotNumber: "Giá phải là ô số",
   dayInvalid: "Thứ phải là Thứ 2 … Thứ 7 hoặc Chủ nhật",
   exampleRow: "Dòng ví dụ, vui lòng xoá trước khi nhập",
-  duplicateCourt: (rows: number[]) => `Tên sân con bị trùng với dòng ${rows.join(", ")}`,
+  duplicateCourt: (rows: number[]) => `Tên sân con bị trùng với dòng ${listRows(rows)}`,
   courtOtherSport: (sportName: string) =>
     `Sân con đã có với môn ${sportName}; đổi môn ở trang Cụm sân`,
   courtNearDuplicate: (name: string) =>
@@ -99,7 +108,7 @@ export const ROW_MESSAGES = {
   sportNotFound: (name: string) => `Không tìm thấy môn '${name}'`,
   courtNotFound: (name: string) =>
     `Không tìm thấy sân con '${name}' trong cụm hoặc trong sheet Sân con`,
-  overlap: (rows: number[]) => `Khung giờ bị chồng với dòng ${rows.join(", ")}`,
+  overlap: (rows: number[]) => `Khung giờ bị chồng với dòng ${listRows(rows)}`,
 } as const;
 
 // ----- Lỗi cấp file -----
