@@ -61,6 +61,8 @@ export type PreviewData = {
   /** Số LỖI không được trả (API giữ 500 lỗi đầu). */
   errorsTruncated: number;
   warnings: PlanWarning[];
+  /** true: tài khoản demo, chỉ xem trước được (xác nhận sẽ bị 403). Có cả khi lỗi dòng / previewId null. */
+  readOnly: boolean;
 };
 
 /** POST /api/admin/imports/confirm → data. */

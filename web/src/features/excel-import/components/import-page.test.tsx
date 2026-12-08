@@ -248,6 +248,34 @@ describe("TC-K21 / K23 xác nhận và thành công", () => {
     expect(confirmImport).toHaveBeenCalledTimes(1);
   });
 
+  it("readOnly: true → chế độ demo ngay khi xem trước, bấm vẫn mở hộp thoại rồi gửi và nhận toast 403", async () => {
+    renderPage();
+    await pickFile({ ...PREVIEW_OK, readOnly: true });
+    expect(screen.getAllByText("Bản demo: chỉ xem trước")).toHaveLength(2);
+    expect(screen.getByText("Tài khoản demo chỉ xem trước được, không nhập dữ liệu")).toBeTruthy();
+    const button = screen.getByRole("button", { name: /Xác nhận nhập/ }) as HTMLButtonElement;
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-describedby")).toBeTruthy();
+    confirmImport.mockRejectedValueOnce(new ApiError(403, "DEMO_ACCOUNT_READONLY", "x"));
+    fireEvent.click(button);
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Xác nhận nhập" }),
+    );
+    await waitFor(() => expect(confirmImport).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Tài khoản demo chỉ xem trước được, không nhập dữ liệu",
+      ),
+    );
+  });
+
+  it("readOnly: true cả khi có lỗi dòng", async () => {
+    renderPage();
+    await pickFile({ ...PREVIEW_ERRORS, readOnly: true });
+    expect(screen.getAllByText("Bản demo: chỉ xem trước").length).toBeGreaterThan(0);
+  });
+
   it("QA-9: demo (sau 403) nút aria-disabled, vẫn bấm được → toast câu 403", async () => {
     renderPage();
     await pickFile(PREVIEW_OK);

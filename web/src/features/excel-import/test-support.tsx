@@ -99,6 +99,7 @@ export const PREVIEW_OK: PreviewData = {
   courts: [COURT_1, COURT_2, COURT_3],
   errors: [],
   errorsTruncated: 0,
+  readOnly: false,
   warnings: [
     {
       courtName: "Sân 1",

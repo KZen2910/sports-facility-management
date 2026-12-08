@@ -186,6 +186,12 @@ test("TC-L03 Quản lý demo (mô phỏng): bấm xác nhận → toast 403, d�
   page,
 }, info) => {
   await openImport(page);
+  // Xem trước thật nhưng đổi cờ readOnly (API trả true cho tài khoản demo): giao diện vào chế độ demo ngay
+  await page.route(IMPORT_API_PREVIEW, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: Record<string, unknown> };
+    await route.fulfill({ response, json: { ...body, data: { ...body.data, readOnly: true } } });
+  });
   await page.route(IMPORT_API_CONFIRM, (route) =>
     route.fulfill({
       status: 403,
@@ -194,7 +200,11 @@ test("TC-L03 Quản lý demo (mô phỏng): bấm xác nhận → toast 403, d�
     }),
   );
   await chooseFile(page, await editedOneCell(page, info));
-  await expect(page.getByRole("button", { name: "Xác nhận nhập" })).toBeEnabled();
+  await expect(main(page).getByText("Bản demo: chỉ xem trước").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Xác nhận nhập/ })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
   await confirmImport(page);
   await expect(frontToast(page)).toContainText(
     "Tài khoản demo chỉ xem trước được, không nhập dữ liệu",

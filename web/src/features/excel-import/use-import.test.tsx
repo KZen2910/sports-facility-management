@@ -213,6 +213,13 @@ describe("xác nhận", () => {
     expect(hook.result.current.state.kind).toBe("preview");
   });
 
+  it("preview readOnly: true → demo ngay, không cần chờ 403", async () => {
+    const hook = await readyHook({ ...PREVIEW_OK, readOnly: true });
+    expect(hook.result.current.demo).toBe(true);
+    const normal = await readyHook();
+    expect(normal.result.current.demo).toBe(false);
+  });
+
   it("403 FORBIDDEN → router.refresh()", async () => {
     const hook = await readyHook();
     confirmImport.mockRejectedValueOnce(err(403, "FORBIDDEN"));

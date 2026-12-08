@@ -112,6 +112,7 @@ export function useImport(venueId: number | null) {
       try {
         const data = await uploadPreview(venueId, file, controller.signal);
         if (seq !== seqRef.current || !mountedRef.current) return;
+        if (data.readOnly) setDemo(true);
         put({ kind: "preview", fileName: file.name, data, outcome: outcomeOf(data) });
       } catch (error) {
         if (seq !== seqRef.current || !mountedRef.current) return;
