@@ -12,7 +12,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | --- | --- | --- | --- |
 | 1 | BA – yêu cầu (bản gọn) | Xong | 5 story, BR-01..11, Q1–Q11 |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-06 theo đề xuất (Q1–Q11, TL-1..12); design.md + ADR-0020 nháp (fflate + saxes đọc trong bộ nhớ); TL-1..12 |
-| 3 | Figma – chỉ màn hình chính | DỪNG – hết lượt (đã vẽ 16/16 frame, chờ duyệt) | Section `excel-import` trên Page `tasks` (gói Starter 3 Page, làm như admin-dashboard): frame Thành phần + 8 trạng thái × (375, 1280). Còn: chụp kiểm tra frame 5–8, nới Section, quyết câu phụ hộp thoại. Link trong ui-design.md |
+| 3 | Figma – chỉ màn hình chính | Đã duyệt | 2026-12-08 chủ dự án chọn (3) bỏ qua phần chụp kiểm tra còn lại, duyệt theo đề xuất: giữ Section trên Page `tasks`, giữ câu phụ hộp thoại và các chữ designer viết thêm, màu badge / cảnh báo dùng màu Tailwind (FE thêm vào token), Trước/Sau 2 cột. | Section `excel-import` trên Page `tasks` (gói Starter 3 Page, làm như admin-dashboard): frame Thành phần + 8 trạng thái × (375, 1280). Còn: chụp kiểm tra frame 5–8, nới Section, quyết câu phụ hộp thoại. Link trong ui-design.md |
 | 4 | QA – viết test case | | |
 | 5 | Backend | | |
 | 6 | Frontend | | |
@@ -37,4 +37,5 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **Thông báo lỗi:** `You've reached the Figma MCP tool call limit on the Starter plan. Upgrade your plan for more tool calls: https://www.figma.com/files/team/.../all-projects?upgrade=mcp_rate_limit_paywall`
 - **Thời gian:** 2026-12-08
 - **Đã xong:** Section `excel-import` (node 99:4933) trên Page `tasks`; frame Thành phần (99:4934): 9 icon, ImportBadge, UploadZone, FilterGroup, RowErrorItem, WarningLine, DayRow, RuleRow, ConfirmBar; 16 frame `nhap-excel/<trạng thái>/<mobile|desktop>`: chua-chon-file, dang-doc, loi-file, loi-dong, san-sang, hop-thoai-xac-nhan, thanh-cong, demo (link trong ui-design.md). Đã chụp kiểm tra Thành phần, loi-dong mobile + desktop
-- **Còn lại:** (1) chụp kiểm tra frame 5–8 (san-sang, hop-thoai-xac-nhan, thanh-cong, demo) và sửa nếu lệch; (2) nới khung Section 99:4933 vừa nội dung (~12 100 × 4 700); (3) chủ dự án quyết câu phụ trong hộp thoại (ui-design.md "Việc còn lại" mục 3). Không vẽ lại frame đã có
+- **Xử lý:** 2026-12-08 chủ dự án chọn bỏ qua (tool-errors mục 3, phương án 3); frontend đối chiếu frame bằng mắt khi có lượt.
+- **Còn lại (đã bỏ qua):** (1) chụp kiểm tra frame 5–8 (san-sang, hop-thoai-xac-nhan, thanh-cong, demo) và sửa nếu lệch; (2) nới khung Section 99:4933 vừa nội dung (~12 100 × 4 700); (3) chủ dự án quyết câu phụ trong hộp thoại (ui-design.md "Việc còn lại" mục 3). Không vẽ lại frame đã có
