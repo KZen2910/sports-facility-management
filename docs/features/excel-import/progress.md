@@ -16,8 +16,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong | 254 TC; 14 câu hỏi đã trả lời 2026-12-08 (theo QA), requirements cập nhật |
 | 5 | Backend | Xong | BE-1..11; api 4062 test pass / 2 skip; xem trước F-MAX ≈ 60 ms, xác nhận ≈ 100 ms; fflate + saxes không thêm lỗ hổng; audit có 2 high MỚI của exceljs/unzipper (GHSA-2756-j7rr-9464, có sẵn trên main) chờ chủ dự án quyết |
 | 6 | Frontend | Xong | web 3790 test, lint, typecheck, build pass; 20 E2E (×2 project) chưa chạy – chạy ở CI; thêm `readOnly` ở response preview (thiếu trong design, BE 638c6af); Figma chưa đối chiếu bằng mắt (hết lượt) |
-| 7 | QA – chạy test | Đang làm | |
-| 8 | Review code + bảo mật | | |
+| 7 | QA – chạy test | Xong | 256 TC: 222 Pass, 0 Fail, 21 E2E chờ CI, 13 thủ công; api 4072 pass / 2 skip, web 3790 pass; bug B1 (Thấp, có sẵn từ bước 20): exports.filters.int.test để lại khách canary trong DB test |
+| 8 | Review code + bảo mật | Đang làm | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
