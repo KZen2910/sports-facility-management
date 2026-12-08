@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import {
   AlertDialog,
@@ -52,9 +52,27 @@ export function ConfirmDialog({
   children,
   onCloseAutoFocus,
 }: ConfirmDialogProps) {
+  // Hộp thoại điều khiển bằng `open` không có AlertDialogTrigger nên Radix không biết trả focus về đâu
+  // (triggerRef rỗng, focus rơi về <body>). Ghi lại phần tử được focus cuối cùng khi hộp đang đóng.
+  const openerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (open) return;
+    const remember = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement) openerRef.current = event.target;
+    };
+    document.addEventListener("focusin", remember);
+    return () => document.removeEventListener("focusin", remember);
+  }, [open]);
+
+  const restoreFocus = (event: Event) => {
+    if (onCloseAutoFocus) return onCloseAutoFocus(event);
+    event.preventDefault();
+    if (openerRef.current?.isConnected) openerRef.current.focus();
+  };
+
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
-      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
+      <AlertDialogContent onCloseAutoFocus={restoreFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription asChild>
