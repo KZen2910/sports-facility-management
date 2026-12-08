@@ -202,6 +202,45 @@ describe("xác nhận", () => {
     await waitFor(() => expect(hook.result.current.state.kind).toBe("done"));
   });
 
+  it("lỗi mạng rồi Thử lại nhận 410 → báo không chắc đã nhập chưa, invalidate, về idle", async () => {
+    const client = makeClient();
+    const spy = vi.spyOn(client, "invalidateQueries");
+    uploadPreview.mockResolvedValueOnce(PREVIEW_OK);
+    const hook = renderHook(() => useImport(7), { wrapper: withClient(client) });
+    await act(async () => hook.result.current.selectFile(xlsxFile()));
+    confirmImport.mockRejectedValueOnce(err(0, "NETWORK_ERROR"));
+    await act(async () => hook.result.current.confirm());
+    expect(hook.result.current.state.kind).toBe("preview");
+    spy.mockClear();
+    toastError.mockClear();
+
+    confirmImport.mockRejectedValueOnce(err(410, "IMPORT_PREVIEW_EXPIRED"));
+    await act(async () => hook.result.current.confirm());
+    const [text, options] = toastError.mock.calls[0] as [string, { action: { label: string } }];
+    expect(text).toContain("Không chắc lần nhập trước đã thành công hay chưa");
+    expect(options.action.label).toBe("Xem bảng giá");
+    expect(hook.result.current.state.kind).toBe("idle");
+    const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        '["admin","venues"]',
+        '["admin","venue"]',
+        '["admin","sports"]',
+        '["admin","pricing"]',
+      ]),
+    );
+  });
+
+  it("503 SERVER_BUSY rồi 410 → vẫn câu hết hạn thường (server chưa ghi)", async () => {
+    const hook = await readyHook();
+    confirmImport.mockRejectedValueOnce(err(503, "SERVER_BUSY"));
+    await act(async () => hook.result.current.confirm());
+    toastError.mockClear();
+    confirmImport.mockRejectedValueOnce(err(410, "IMPORT_PREVIEW_EXPIRED"));
+    await act(async () => hook.result.current.confirm());
+    expect(toastError).toHaveBeenCalledWith("Bản xem trước đã hết hạn, vui lòng tải lại file");
+  });
+
   it("demo 403: toast câu demo, đánh dấu demo, giữ xem trước", async () => {
     const hook = await readyHook();
     confirmImport.mockRejectedValueOnce(err(403, "DEMO_ACCOUNT_READONLY"));

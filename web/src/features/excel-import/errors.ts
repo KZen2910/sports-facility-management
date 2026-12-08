@@ -26,6 +26,9 @@ export const IMPORT_MESSAGES = {
   venueNotFound: "Không tìm thấy cụm sân",
 } as const;
 
+/** 410 / 409 đến từ lần "Thử lại" sau lỗi mạng: lần nhập trước có thể đã ghi xong ở server. */
+export const IMPORT_UNCERTAIN_MESSAGE =
+  "Không chắc lần nhập trước đã thành công hay chưa. Hãy kiểm tra bảng giá và danh sách sân trước khi nhập lại.";
 export const IMPORT_FALLBACK_MESSAGE = "Không nhập được, vui lòng thử lại";
 export const TEMPLATE_FALLBACK_MESSAGE = "Không tải được file mẫu, vui lòng thử lại";
 export const VENUE_LOAD_ERROR = "Không tải được cụm sân";
@@ -71,6 +74,16 @@ export const isForbiddenImport = (error: unknown): boolean =>
 
 export const isDemoReadonly = (error: unknown): boolean =>
   isApiError(error) && error.code === DEMO_ACCOUNT_READONLY;
+
+/**
+ * Lỗi mà server có thể đã ghi xong trước khi trả lời hỏng (mạng, trả lời lạ, 5xx trừ SERVER_BUSY là
+ * từ chối trước khi ghi). Lần "Thử lại" sau đó nhận 410 / 409 thì không biết dữ liệu đã nhập hay chưa.
+ */
+export function isOutcomeUncertain(error: unknown): boolean {
+  if (!isApiError(error)) return true;
+  if (error.code === "SERVER_BUSY") return false;
+  return error.status >= 500 || error.code === NETWORK_ERROR || error.code === INVALID_RESPONSE;
+}
 
 /** Lỗi hạ tầng (503, 500, mạng, trả lời lạ): cho bấm "Thử lại", bản xem trước còn nguyên. */
 export function isRetryable(error: unknown): boolean {

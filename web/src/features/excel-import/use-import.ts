@@ -11,12 +11,15 @@ import { confirmImport, uploadPreview } from "./api";
 import { checkFile } from "./file-check";
 import {
   IMPORT_MESSAGES,
+  IMPORT_UNCERTAIN_MESSAGE,
   importErrorMessage,
   isDemoReadonly,
   isDiscardError,
   isForbiddenImport,
+  isOutcomeUncertain,
   isRetryable,
 } from "./errors";
+import { pricingPath } from "./constants";
 import type { ConfirmResult, PreviewData, PreviewOutcome } from "./types";
 
 // Máy trạng thái của màn "Nhập từ Excel" (design excel-import 5.1):
@@ -57,6 +60,8 @@ export function useImport(venueId: number | null) {
   const seqRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
   const confirmingRef = useRef(false);
+  // Lần xác nhận trước hỏng kiểu không rõ server đã ghi chưa (mạng, 5xx): xem `isOutcomeUncertain`
+  const uncertainRef = useRef(false);
   const mountedRef = useRef(true);
   const retryRef = useRef<() => Promise<void>>(async () => undefined);
 
@@ -105,6 +110,7 @@ export function useImport(venueId: number | null) {
         put({ kind: "fileError", fileName: file.name, message: check.message });
         return;
       }
+      uncertainRef.current = false;
       const seq = seqRef.current;
       const controller = new AbortController();
       controllerRef.current = controller;
@@ -136,22 +142,36 @@ export function useImport(venueId: number | null) {
     const previewId = current.data.previewId;
     if (previewId === null) return;
     confirmingRef.current = true;
+    const wasUncertain = uncertainRef.current;
     put({ kind: "confirming", fileName: current.fileName, data: current.data });
-    try {
-      const result = await confirmImport(previewId);
-      if (!mountedRef.current) return;
-      put({ kind: "done", result });
+    const invalidateAll = () => {
       void queryClient.invalidateQueries({ queryKey: adminKeys.venues() });
       void queryClient.invalidateQueries({ queryKey: adminKeys.venueDetails() });
       void queryClient.invalidateQueries({ queryKey: adminKeys.sports() });
       void queryClient.invalidateQueries({ queryKey: pricingKeys.all });
+    };
+    try {
+      const result = await confirmImport(previewId);
+      uncertainRef.current = false;
+      if (!mountedRef.current) return;
+      put({ kind: "done", result });
+      invalidateAll();
     } catch (error) {
       if (!mountedRef.current) return;
       const message = importErrorMessage(error, "confirm");
-      if (isDiscardError(error)) {
+      if (isDiscardError(error) && wasUncertain) {
+        // Thử lại sau lỗi mạng mà bản xem trước đã bị dùng / hết hạn: dữ liệu có thể đã vào DB
+        uncertainRef.current = false;
+        toast.error(IMPORT_UNCERTAIN_MESSAGE, {
+          action: { label: "Xem bảng giá", onClick: () => router.push(pricingPath(venueId ?? 0)) },
+        });
+        put(IDLE);
+        invalidateAll();
+      } else if (isDiscardError(error)) {
         toast.error(message);
         put(IDLE);
       } else {
+        uncertainRef.current = isOutcomeUncertain(error);
         // Bản xem trước còn dùng được (API trả về trạng thái sẵn sàng) → giữ nguyên
         put(current);
         if (isDemoReadonly(error)) setDemo(true);
@@ -167,7 +187,7 @@ export function useImport(venueId: number | null) {
     } finally {
       confirmingRef.current = false;
     }
-  }, [put, queryClient, router]);
+  }, [put, queryClient, router, venueId]);
 
   useEffect(() => {
     retryRef.current = confirm;
