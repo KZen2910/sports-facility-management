@@ -1,6 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { AppError, serverBusy, unauthorized } from "../../lib/errors";
 import { logger } from "../../lib/logger";
+import { isLockWaitTimeout, isTransactionTimeout } from "../../lib/prismaErrors";
 import { XLSX_MIME } from "../admin-exports/xlsxWriter";
 import { contentDisposition } from "../admin-exports/exports.view";
 import { isResponseClosed } from "../../lib/inFlightLock";
@@ -53,6 +54,8 @@ const FILE_RESULT: Record<string, ImportResult> = {
 const resultOf = (err: unknown): ImportResult => {
   if (err instanceof ImportFileError && err.reason === "TIMEOUT") return "TIMEOUT";
   if (err instanceof AppError) return FILE_RESULT[err.code] ?? "ERROR";
+  // Hết hạn chờ khoá (1205) / transaction (P2028): errorHandler trả 503 SERVER_BUSY
+  if (isTransactionTimeout(err) || isLockWaitTimeout(err)) return "BUSY";
   return "ERROR";
 };
 
@@ -92,6 +95,23 @@ const logImport = (f: LogFields) => {
 const userIdOf = (req: Request): number => {
   if (!req.user) throw unauthorized();
   return req.user.id;
+};
+
+// Xem trước bị chặn TRƯỚC controller (sai Content-Type, quá 1 MB, khoá đọc đầy): vẫn ghi đúng một dòng
+// log để theo dõi được; chỉ có số đếm, không có nội dung.
+export const logPreviewRejected = (req: Request, result: ImportResult): void => {
+  if (!req.user) return;
+  const params = req.validated?.params as { venueId?: number } | undefined;
+  const length = Number(req.headers["content-length"]);
+  logImport({
+    phase: "preview",
+    userId: req.user.id,
+    venueId: params?.venueId ?? null,
+    bytes: Number.isFinite(length) ? length : null,
+    stats: {},
+    began: performance.now(),
+    result,
+  });
 };
 
 // ----- GET /venues/:venueId/template -----
@@ -217,7 +237,7 @@ export const createConfirmHandler =
       data = await confirmImport(userId, previewId, deps);
       res.status(200).json({ data });
     } catch (err) {
-      result = err instanceof AppError && err.code === serverBusy().code ? "BUSY" : resultOf(err);
+      result = resultOf(err);
       next(err);
     } finally {
       logImport({

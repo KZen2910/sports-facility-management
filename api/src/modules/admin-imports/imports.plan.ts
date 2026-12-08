@@ -566,7 +566,7 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
   // Cảnh báo của cụm trước, rồi theo tên sân, ngày, loại
   warnings.sort(
     (a, b) =>
-      Number(b.code === "VENUE_INACTIVE") - Number(a.code === "VENUE_INACTIVE") ||
+      (b.code === "VENUE_INACTIVE" ? 1 : 0) - (a.code === "VENUE_INACTIVE" ? 1 : 0) ||
       compareNames(a.courtName, b.courtName) ||
       (a.dayOfWeek ?? -1) - (b.dayOfWeek ?? -1) ||
       WARNING_RANK[a.code] - WARNING_RANK[b.code],

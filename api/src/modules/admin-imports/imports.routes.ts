@@ -11,6 +11,7 @@ import {
   type PreviewRouteOptions,
   createConfirmHandler,
   createPreviewHandler,
+  logPreviewRejected,
   templateHandler,
 } from "./imports.controller";
 import { type ImportLock, importLock as defaultLock } from "./imports.lock";
@@ -32,12 +33,16 @@ const rawParser = express.raw({ type: XLSX_MIME, limit: IMPORT_LIMITS.maxFileByt
 // Nhận body xlsx thô (≤ 1 MB, không ghi đĩa). Sai Content-Type → 415 mà KHÔNG đọc body; quá cỡ → 413
 // (body-parser kiểm Content-Length trước khi đọc, và đếm byte khi chunked).
 export const readXlsxBody: RequestHandler = (req, res, next) => {
-  if (!req.is(XLSX_MIME)) return next(new ImportFileError("IMPORT_NOT_XLSX"));
+  if (!req.is(XLSX_MIME)) {
+    logPreviewRejected(req, "NOT_XLSX");
+    return next(new ImportFileError("IMPORT_NOT_XLSX"));
+  }
   rawParser(req, res, (err?: unknown) => {
     if (err === undefined || err === null) return next();
     const status = typeof err === "object" && "status" in err ? err.status : undefined;
     const type = typeof err === "object" && "type" in err ? err.type : undefined;
     if (status === 413 || type === "entity.too.large") {
+      logPreviewRejected(req, "TOO_LARGE");
       return next(new ImportFileError("IMPORT_FILE_TOO_LARGE"));
     }
     next(err);
@@ -68,6 +73,23 @@ export const drainThenFail: ErrorRequestHandler = (err, req, _res, next) => {
   req.resume();
 };
 
+// Khoá đọc đầy (429 IMPORT_IN_PROGRESS / 503 SERVER_BUSY) cũng ghi một dòng log BUSY. Lúc này tham số
+// đường dẫn chưa qua validate nên venueId lấy thẳng từ params nếu là số.
+const busyLogged =
+  (guard: RequestHandler): RequestHandler =>
+  (req, res, next) =>
+    guard(req, res, (err?: unknown) => {
+      if (err !== undefined && err !== null) {
+        const raw = Number(req.params["venueId"]);
+        req.validated = {
+          ...req.validated,
+          params: { venueId: Number.isInteger(raw) ? raw : null },
+        };
+        logPreviewRejected(req, "BUSY");
+      }
+      next(err);
+    });
+
 export type ImportRouterOptions = {
   limiter?: RequestHandler;
   lock?: ImportLock;
@@ -91,7 +113,7 @@ export const createAdminImportRouter = ({
   router.post(
     "/venues/:venueId/preview",
     limiter,
-    lock.middleware,
+    busyLogged(lock.middleware),
     validate(venueParamSchema, "params"),
     readXlsxBody,
     createPreviewHandler(preview),

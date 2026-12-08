@@ -35,11 +35,11 @@ Chọn phương án 3. Kèm các ràng buộc sau:
 
 Đã thử và loại: override `archiver@7.0.1` làm hỏng exceljs (`INPUTSTEAMBUFFERREQUIRED`). `uuid <11.1.1` (GHSA-w5hq-g745-h8pq) đã xử lý bằng override.
 
-**Xem lại khi:** (1) có advisory mức **high / critical** trong các gói trên, hoặc advisory mới chạm `append` / ghi zip; (2) exceljs ra bản mới (5.x hoặc 4.4.x mới hơn) – thử nâng, bỏ override; (3) bước 21 dùng `exceljs` để **đọc** file người dùng tải lên (đường `unzipper` / giải nén trở thành đường đi của dữ liệu ngoài) – phải đánh giá lại trước khi làm; (4) mỗi lần Dependabot mở PR cho các gói này. Ghi danh sách này vào mô tả PR bước 20.
+**Xem lại khi:** (1) có advisory mức **high / critical** trong các gói trên, hoặc advisory mới chạm `append` / ghi zip; (2) exceljs ra bản mới (5.x hoặc 4.4.x mới hơn) – thử nâng, bỏ override; (3) ~~bước 21 dùng `exceljs` để **đọc** file người dùng tải lên~~ – **Đã xem lại 2026-12-06 → ADR-0020**: bước 21 đọc xlsx bằng `fflate` + `saxes` (không dùng `exceljs` reader, không qua `unzipper`); `exceljs` vẫn chỉ để GHI; (4) mỗi lần Dependabot mở PR cho các gói này. Ghi danh sách này vào mô tả PR bước 20.
 
 ## Hệ quả
 - Muốn có file xuất mới thì dùng lại `xlsxWriter.ts` + cùng khung controller (đếm trước, stream sau, `destroy` khi lỗi).
-- Bước 21 dùng cùng thư viện để đọc file (`exceljs` reader). Cần kiểm lại `npm audit` và giới hạn kích thước file tải lên ở bước đó.
+- Bước 21 (nhập Excel) **không** dùng `exceljs` để đọc: đã chọn `fflate` + `saxes` để đọc file tải lên (ADR-0020); `exceljs` chỉ dùng để ghi.
 - Hàm SQL của admin-dashboard nhận thêm tham số `db` (client thường hoặc client transaction). Sửa công thức doanh thu / lấp đầy là sửa cho cả trang tổng quan lẫn file xuất.
 - Chạy nhiều tiến trình API (sau này) thì khoá "1 file / tài khoản" và trần 2 file phải chuyển sang nơi lưu chung (Redis), giống các rate limit hiện đang lưu trong bộ nhớ.
 - Nâng `exceljs` (hoặc override `archiver`) phải chạy lại test đọc XML (không `<f>`, không `t="str"`) và test bộ nhớ 50.000 đơn.

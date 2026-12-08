@@ -139,6 +139,15 @@ const operationOf = (route: RouteDoc) => {
     // Công khai: security rỗng ghi đè security chung (cookie)
     security: route.access === "public" ? [] : [{ cookieAuth: [] }],
     ...(parameters.length > 0 ? { parameters } : {}),
+    ...(route.binaryBody
+      ? {
+          requestBody: {
+            required: true,
+            description: route.binaryBody.description,
+            content: { [XLSX_CONTENT_TYPE]: { schema: { type: "string", format: "binary" } } },
+          },
+        }
+      : {}),
     ...(route.body
       ? {
           requestBody: {
