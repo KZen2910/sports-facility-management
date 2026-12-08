@@ -159,16 +159,16 @@ export const createXlsxWriter = (out: Writable, now: Date = new Date()): XlsxWri
         ...(c.numFmt === undefined ? {} : { style: { numFmt: c.numFmt } }),
       }));
       ws.autoFilter = `A1:${lastColumn}1`;
-      // Danh sách chọn: exceljs nhận từng ô một, rồi gộp thành vùng khi ghi (sqref)
+      // Danh sách chọn: ghi MỘT vùng (B2:B51) cho mỗi cột. KHÔNG thêm từng ô: bộ gộp vùng của exceljs
+      // sắp địa chỉ theo chuỗi ("B10" < "B2") nên sinh các sqref chồng nhau, Excel có thể báo file hỏng.
       const validations = dataValidationsOf(ws);
       for (const v of dataValidations) {
-        for (let row = v.fromRow; row <= v.toRow; row++) {
-          validations.add(`${columnLetter(v.column)}${row}`, {
-            type: "list",
-            allowBlank: true,
-            formulae: [v.formula],
-          });
-        }
+        const col = columnLetter(v.column);
+        validations.add(`${col}${v.fromRow}:${col}${v.toRow}`, {
+          type: "list",
+          allowBlank: true,
+          formulae: [v.formula],
+        });
       }
 
       const write = (row: SheetRow, bold: boolean) => {
