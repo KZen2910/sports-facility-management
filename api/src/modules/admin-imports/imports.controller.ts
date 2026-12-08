@@ -8,6 +8,7 @@ import { XLSX_MIME } from "../admin-exports/xlsxWriter";
 import { contentDisposition } from "../admin-exports/exports.view";
 import { isResponseClosed } from "../../lib/inFlightLock";
 import { IMPORT_LIMITS, ImportFileError } from "./imports.messages";
+import { remainingMs } from "./imports.deadline";
 import { takeImportLock } from "./imports.lock";
 import type { ConfirmInput } from "./imports.schema";
 import {
@@ -165,9 +166,10 @@ const runPreview = async (
   const file = Buffer.isBuffer(body) ? body : Buffer.alloc(0);
   const began = performance.now();
 
-  // Hạn cứng cho TOÀN request (đọc file + truy vấn); client ngắt thì dừng ngay
+  // Hạn cứng tính từ lúc lấy khoá đọc (middleware startDeadline; thời gian chờ body đã bị trừ) cho
+  // phần đọc file + truy vấn; client ngắt thì dừng ngay
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort("TIMEOUT"), options.timeoutMs);
+  const timer = setTimeout(() => abort.abort("TIMEOUT"), remainingMs(req, options.timeoutMs));
   res.once("close", () => {
     clearTimeout(timer);
     if (!res.writableFinished) abort.abort("CLIENT_CLOSED");
@@ -219,8 +221,9 @@ const runPreview = async (
 export const createPreviewHandler =
   (options: PreviewRouteOptions = DEFAULT_PREVIEW_OPTIONS): RequestHandler =>
   async (req, res, next) => {
-    // Nhận quyền sở hữu khoá NGAY (cùng tick với middleware khoá): từ đây khoá chỉ nhả ở `finally`,
-    // sau khi việc đọc đã settle, dù client ngắt sớm.
+    // Nhận quyền sở hữu khoá NGAY khi controller chạy (giữa middleware khoá và đây còn validate và
+    // express.raw): từ đây khoá chỉ nhả ở `finally`, sau khi việc đọc đã settle, dù client ngắt sớm.
+    // Nếu client ngắt trước đó, listener `close` của middleware khoá đã nhả khoá (chưa có ai sở hữu).
     const releaseLock = takeImportLock(res);
     try {
       await runPreview(req, res, next, options);
