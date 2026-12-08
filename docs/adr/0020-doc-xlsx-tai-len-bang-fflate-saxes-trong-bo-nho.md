@@ -32,12 +32,13 @@ Bước 21 nhận file `.xlsx` do Quản lý tải lên (sân con + bảng giá 
 ## Quyết định
 Chọn **phương án 5**. Ràng buộc:
 - Ghim chính xác `"fflate": "0.8.3"`, `"saxes": "6.0.0"` trong `api/package.json`. Chỉ một file import hai gói này: `api/src/modules/admin-imports/xlsxReader.ts`. exceljs **chỉ dùng để ghi** (file xuất, file mẫu) như ADR-0019.
-- Nhận file bằng `express.raw({ type: XLSX_MIME, limit: "1mb" })` gắn riêng cho route xem trước, **sau** `requireAuth` → `requireRole(ADMIN)` → limiter. Không thêm thư viện multipart; không ghi file ra đĩa; không giữ file sau request.
+- Nhận file bằng `express.raw({ type: XLSX_MIME, limit: "1mb", inflate: false })` (body có `Content-Encoding` → 415) gắn riêng cho route xem trước, **sau** `requireAuth` → `requireRole(ADMIN)` → limiter. Không thêm thư viện multipart; không ghi file ra đĩa; không giữ file sau request.
 - Kiểm theo thứ tự, dừng ở lỗi đầu: 4 byte đầu (`PK\x03\x04`; `D0 CF 11 E0` = có mật khẩu / `.xls`) → tối đa 200 entry → tên entry không có `..`, `\`, không bắt đầu bằng `/` → không có `vbaProject.bin`, `xl/externalLinks/` → chỉ giải nén `[Content_Types].xml`, `xl/workbook.xml`, `xl/_rels/workbook.xml.rels`, `xl/sharedStrings.xml`, `xl/worksheets/sheetN.xml`; đẩy vào `fflate.Unzip` từng khúc 4 KB, tổng byte giải nén > 20 MB thì `terminate()` → UTF-8 `fatal` → `saxes` gặp `doctype` thì dừng → tối đa 10 sheet, 60.000 ô, 1.000 ký tự / ô dữ liệu.
-- Phân tích XML theo khúc 256 KB, nhả event loop (`setImmediate`) giữa các khúc, kiểm hạn 10 giây giữa các khúc. Mỗi tài khoản 1 lần đọc, toàn hệ thống 2 lần đọc cùng lúc.
+- Phân tích XML theo khúc 256 KB, nhả event loop (`setImmediate`) giữa các khúc, kiểm hạn 10 giây giữa các khúc. Hạn tính từ lúc lấy khoá đọc (kể cả thời gian chờ body); body chậm quá hạn → 422 rồi `req.destroy()`. Chỉ sheet có đường dẫn `xl/worksheets/*.xml` mới được đọc; `<row r>` phải tăng ngặt. Mỗi tài khoản 1 lần đọc, toàn hệ thống 2 lần đọc cùng lúc.
 - Không bao giờ tính công thức: chỉ đọc `<v>` (kết quả Excel đã lưu).
 
 ## Hệ quả
+- **Giả định dung lượng kho xem trước:** kho giữ tối đa 50 bản (mỗi tài khoản một bản, bản mới thay bản cũ) và mỗi bản giữ nguyên kế hoạch đã đọc (file F-MAX: 50 sân + 2.000 khung ≈ 10.000 ô; đo RSS khi đọc +6 – 12 MB). Trần bộ nhớ ước tính ≈ 50 × (vài MB) = vài trăm MB nếu 50 quản lý cùng giữ bản lớn nhất trong 30 phút. Chấp nhận cho bản 1 (ít quản lý, xoá sau 30 phút hoặc khi dùng); nếu có nhiều quản lý thì giảm trần hoặc lưu gọn (chỉ lưu `planKey` và dựng lại từ file).
 - Advisory high `unzipper` GHSA-2756-j7rr-9464 (2026-12-08) không chạm đường đọc này: xem mục "Xem lại 2026-12-08" của ADR-0019.
 - Không thêm lỗ hổng nào vào `npm audit`. 6 moderate của exceljs giữ nguyên lý do chấp nhận (chỉ đường ghi).
 - **ADR-0019** cập nhật dòng "Xem lại khi (3)": "Đã xem lại 2026-12-06: không dùng exceljs để đọc, xem ADR-0020". Mục "Hệ quả" của ADR-0019 ("Bước 21 dùng cùng thư viện để đọc file") không còn đúng, sửa cùng lúc.

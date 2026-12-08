@@ -79,6 +79,7 @@ Mọi TC nhóm A chạy **lặp với `TZ`** = `UTC`, `America/New_York`, `Asia/
 | TC-A16 | AC-03.2 (tên, môn) | Unit | Tên sân trống; 1 ký tự; đúng 50; 51 ký tự; 50 ký tự có dấu NFD (NFC còn 50); chỉ khoảng trắng; ô môn trống | Trống → "Vui lòng nhập tên sân con"; 51 → "Tên sân con tối đa 50 ký tự"; 50 hợp lệ (đếm sau NFC); môn trống → lỗi dòng theo Câu hỏi 11 | `imports.cells.test.ts` | Pass |
 | TC-A17 | design 3.6 (kiểu chữ) | Unit | Shared string có rich text (nhiều `<r><t>`), có `<rPh>`; `inlineStr`; `t="s"` chỉ số vượt bảng | Ghép mọi `<t>`, bỏ `<rPh>`; chỉ số vượt → lỗi dòng "Ô có kiểu dữ liệu không hợp lệ" (không ném 500) | `imports.cells.test.ts` | Pass |
 | TC-A18 | design 3.6 (`n` / không `t`) | Unit | Ô không `t`, `<v>300000</v>`; ô `t="n"`; ô `<v></v>`; ô số nằm ở cột tên | Giữ **chuỗi số gốc** (không `parseFloat`); `<v>` rỗng = ô trống; số ở cột tên → chữ "300000" (hợp lệ nếu qua kiểm tên), ở cột "Thứ" → lỗi "Thứ phải là…" | `imports.cells.test.ts` | Pass |
+| TC-A19 | C-1 (ReDoS) | Unit | 2.000 ô số `"1"×999 + "x"`; chuỗi số 41 ký tự đúng cú pháp; 40 ký tự | Tổng < 200 ms, báo lỗi như số không hợp lệ; > 40 ký tự bị từ chối, ≤ 40 xét như cũ | `imports.cells.test.ts` | Pass |
 
 ### B. Đọc file và file độc (`xlsxReader.ts`) (Unit; BR-02, AC-02.3, AC-05.3, ADR-0020)
 
@@ -115,6 +116,8 @@ Mỗi TC kiểm đúng `code` (và HTTP status) ở cột "Kết quả mong đ�
 | TC-B27 | design 3.6 (tương thích) | Unit | Strict OOXML (namespace `purl.oclc.org`); tiền tố `x:c`; ô không có `r`; dòng không có `r`; dòng ẩn `hidden="1"`; ô cuối dòng thiếu | Đọc đúng; dòng ẩn **vẫn đọc**; vị trí ô theo thứ tự khi thiếu `r`; số dòng báo lỗi là số dòng Excel | `imports.reader.test.ts` | Pass |
 | TC-B28 | BR-02 (không ghi đĩa) | Unit | Đọc mọi file độc của B02..B26 (và file hợp lệ) với spy `fs`, `os.tmpdir()` đếm file trước / sau, cwd đếm file trước / sau | Không có file nào được tạo / ghi; không có `tmp` / `unzipper` / `fstream` được nạp | `imports.reader.test.ts` | Pass |
 | TC-B29 | BR-10 (nhả vòng lặp) | Unit | Đọc F-MAX; chạy `setInterval(…, 10)` ghi độ trễ lớn nhất | Trễ lớn nhất < 100 ms (phân tích theo khúc 256 KB, `setImmediate` giữa các khúc); đọc xong < 500 ms | `imports.reader.test.ts` | Pass |
+| TC-B30 | T-2 (đường dẫn sheet) | Unit | `Target` = `sharedStrings.xml`, `worksheets/sub/sheet2.xml`, `worksheets/sheet2.txt`, `workbook.xml`; `Target` có `..` nhưng về đúng `xl/worksheets/` | 4 ca đầu 422 `IMPORT_TEMPLATE_MISMATCH`; ca cuối đọc được | `imports.reader.test.ts` | Pass |
+| TC-B31 | review 8 (`<row r>` tăng ngặt) | Unit | `r` trùng (3, 3), lùi (4, 3), bằng dòng tiêu đề (1); `r` cách quãng tăng dần (2, 5, 9) | 3 ca đầu 422 `IMPORT_UNREADABLE`; ca cuối đọc được | `imports.reader.test.ts` | Pass |
 
 ### C. Kiểm dòng, kế hoạch, cảnh báo (`imports.plan.ts`) (Unit; BR-04..BR-07, AC-02.1, AC-02.2, AC-03.x)
 
@@ -155,6 +158,8 @@ Trạng thái DB giả (không DB): V7 như "Dữ liệu dùng chung"; hàm thu�
 | TC-C31 | BR-05 (ngày → số) | Unit | 7 dòng mỗi thứ | Ghi `dayOfWeek` 1..6 và 0 (Chủ nhật), khớp pricing BR-02 | `imports.plan.test.ts` | Pass |
 | TC-C32 | design 3.5 (`planKey`) | Unit | Cùng đầu vào hai lần; đổi cảnh báo (thêm đơn, sân ngừng, cụm ngừng); đổi giờ mở cửa; thêm sân con; đổi môn của sân; đổi 1 khung của sân **bị thay**; đổi 1 khung của sân **không bị thay** | Cùng đầu vào → cùng khoá; đổi chỉ cảnh báo → **không đổi**; giờ mở cửa / thêm sân / đổi môn / đổi khung sân bị thay → **đổi**; đổi khung sân không bị thay → không đổi | `imports.plan.test.ts` | Pass |
 | TC-C33 | BR-10 (hiệu năng thuần) | Unit | F-MAX (50 sân, 2.000 khung) | `buildPlan` < 200 ms; bộ nhớ không phình (không đệ quy sâu); kết quả đúng | `imports.plan.test.ts` | Pass |
+| TC-C34 | TB-1 (giới hạn thông báo) | Unit | 12 khung cùng giờ cùng (sân, thứ) | 12 lỗi; mỗi thông báo liệt kê 5 dòng + "và 6 dòng khác" (< 80 ký tự) | `imports.plan.test.ts` | Pass |
+| TC-C35 | TB-1 (nhóm quá 48 khung) | Unit | 2.000 khung cùng giờ cùng (sân, thứ) | Chỉ lỗi `rulesMax` trên 2.000 dòng, không có lỗi chồng; < 300 ms; JSON kế hoạch < 100 KB | `imports.plan.test.ts` | Pass |
 
 ### D. File mẫu (`imports.template.ts`) (Unit; BR-03, AC-01.x)
 
@@ -298,6 +303,12 @@ Mọi TC kết thúc bằng `getDeadlockRetryCount() === 0`, trừ TC-I11 (cố 
 | TC-J16 | design 4 | Unit (tĩnh) | `git diff main -- api/prisma` | Rỗng: không đổi schema, không migration | – | Pass (ghi chú 4) |
 | TC-J17 | design 8 | Unit | `openapi.test.ts`; `npm run openapi`; Postman | Có 3 path; body preview `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` `format: binary`; template trả binary; có lỗi 400 / 401 / 403 / 404 / 409 / 410 / 413 / 415 / 422 / 429 / 503; `docs/api/openapi.json` đã cập nhật (`git diff` sau chạy lại rỗng); Postman có thư mục "Admin – Nhập Excel" (confirm dùng `{{previewId}}`) | `openapi.test.ts` | Pass |
 | TC-J18 | design 3.9, TL-7 | Unit | `rateLimitRelax.test.ts` + chú thích `config/rateLimitRelax.ts` | Có limiter nhập Excel trong danh sách nới; limiter đăng nhập / đăng ký / huỷ hộ / xuất Excel **không** đổi | `rateLimitRelax.test.ts` | Pass |
+| TC-J19 | BR-10, TB-2 (hạn gồm cả chờ body) | Int | `timeoutMs` 400 ms; gửi body chunked chậm (1 khúc / 100 ms, không kết thúc) | 422 `IMPORT_UNREADABLE`, `Connection: close`, trả lời < 1,5 s; khoá nhả (`lock.size` = 0); xem trước tiếp theo 200 | `imports.body.int.test.ts` | Pass |
+| TC-J20 | review 4 (`drainThenFail`) | Int | Khách (403) gửi body chunked chậm, `Connection: close` | Nhận đủ JSON 403 sau ~2 s (DRAIN_MS), không ECONNRESET | `imports.body.int.test.ts` | Pass |
+| TC-J21 | review 4 | Int | Khách (403), body ngắn kết thúc sau ~100 ms | Nhận đủ JSON 403 ngay (< 1 s), không chờ đủ DRAIN_MS | `imports.body.int.test.ts` | Pass |
+| TC-J22 | T-3 | Int | Chưa đăng nhập (401), body chunked chậm | 401 trả ngay (< DRAIN_MS − 0,5 s), không rút body | `imports.body.int.test.ts` | Pass |
+| TC-J23 | review 9 (`inflate: false`) | Int | `Content-Encoding: gzip` + body gzip | 415 `IMPORT_NOT_XLSX`; không có bản xem trước | `imports.body.int.test.ts` | Pass |
+| TC-J24 | review 4 | Unit | `drainThenFail` với request giả (fake timers) | `next` đúng một lần ở cả 3 đường (xong / hết 2 s / ngắt); không còn timer, listener; 401 (không `user`) → `next` ngay | `imports.drain.test.ts` | Pass |
 
 ### K. Giao diện web (Component; BR-11, AC-01.5, AC-02.4, AC-02.5, AC-03.1, AC-04.x, AC-05.2)
 
@@ -462,7 +473,7 @@ Test viết theo cách hiểu đề xuất cho tới khi BA / chủ dự án tr�
 
 ## Số TC theo loại
 
-Tổng **256** TC (254 viết ban đầu + TC-F15, TC-K31 thêm 2026-12-08 cho `readOnly`): Unit 108, Unit (tĩnh) 6, Int 74, Hiệu năng 3, Component 31, E2E 21 (20 ở nhóm L + TC-N08), Thủ công 13. Theo nhóm: A 18, B 29, C 33, D 11, E 10, F 15, G 16, H 20, I 14, J 18, K 31, L 20, M 13, N 8. Theo hướng kiểm: thành công (luồng chính, AC-01.1, 02.1, 04.1..04.2) khoảng 40; lỗi / từ chối (lỗi dòng, lỗi cấp file, 4xx / 5xx) khoảng 110; biên (1 MB, 20 MB, 50 / 2.000, 48 khung, 30 phút, giờ `24:00`, 1.000 / 1.001 ký tự) khoảng 40; bảo mật và song song (file độc, quyền, demo, log, khoá, deadlock) khoảng 64.
+Tổng **267** TC (254 viết ban đầu + TC-F15, TC-K31 thêm 2026-12-08 cho `readOnly` + 11 TC sau review: TC-A19, B30, B31, C34, C35, J19..J24; bảng phân loại bên dưới chưa cập nhật số theo loại): Unit 108, Unit (tĩnh) 6, Int 74, Hiệu năng 3, Component 31, E2E 21 (20 ở nhóm L + TC-N08), Thủ công 13. Theo nhóm: A 19, B 31, C 35, D 11, E 10, F 15, G 16, H 20, I 14, J 24, K 31, L 20, M 13, N 8. Theo hướng kiểm: thành công (luồng chính, AC-01.1, 02.1, 04.1..04.2) khoảng 40; lỗi / từ chối (lỗi dòng, lỗi cấp file, 4xx / 5xx) khoảng 110; biên (1 MB, 20 MB, 50 / 2.000, 48 khung, 30 phút, giờ `24:00`, 1.000 / 1.001 ký tự) khoảng 40; bảo mật và song song (file độc, quyền, demo, log, khoá, deadlock) khoảng 64.
 
 ## Bug và kết quả lệnh
 

@@ -64,8 +64,8 @@ Các file trong module: `imports.routes.ts`, `imports.controller.ts`, `imports.s
 ```
 router.use(noStore, requireAuth, requireRole(ADMIN))
 GET  /venues/:venueId/template  → validate(venueParamSchema, "params") → controller.template
-POST /venues/:venueId/preview   → importLimiter → importLock → validate(params)
-                                  → readXlsxBody (express.raw 1 MB) → controller.preview
+POST /venues/:venueId/preview   → importLimiter → importLock → startDeadline(10 s) → validate(params)
+                                  → readXlsxBody (express.raw 1 MB, inflate: false) → controller.preview
 POST /confirm                   → demoReadonly → importLimiter → validate(confirmSchema) → controller.confirm
 ```
 
@@ -74,6 +74,9 @@ POST /confirm                   → demoReadonly → importLimiter → validate(
 - `importLock`: tối đa **1** lần đọc đang chạy cho mỗi tài khoản → 429 `IMPORT_IN_PROGRESS`; tối đa **2** trên toàn hệ thống → 503 `SERVER_BUSY` (TL-8). Dựng theo mẫu `exports.lock.ts` (nhả trong `finally` của controller, request đóng trước khi tới khoá thì không lấy khoá).
 - `demoReadonly = createDemoReadonlyGuard(env.DEMO_READONLY_EMAILS, "Tài khoản demo chỉ xem trước được, không nhập dữ liệu")`. Chỉ gắn cho `/confirm`, **trước** limiter / validate `[Q4]`. `[Q4 → cho demo nhập]` thì bỏ guard. `[Q4 → chỉ nhập vào cụm seed]` thì guard đổi thành kiểm `venueId` trong service.
 - `readXlsxBody` = `express.raw({ type: XLSX_MIME, limit: "1mb" })` bọc thêm phần đổi lỗi: lỗi 413 của body-parser (đã kiểm `Content-Length` trước khi đọc, và đếm byte khi chunked) → 413 `IMPORT_FILE_TOO_LARGE`. `Content-Type` khác `XLSX_MIME` → body không được đọc → 415 `IMPORT_NOT_XLSX`. Body không bao giờ ghi ra đĩa.
+- **Hạn 10 giây tính từ lúc lấy khoá đọc** (middleware `startDeadline`, `imports.deadline.ts`), không phải từ lúc controller chạy: thời gian chờ body nằm trong hạn, controller chỉ nhận phần còn lại. Body chưa xong khi hết hạn (client gửi chậm giữ khoá) → trả 422 `IMPORT_UNREADABLE` (log `result: TIMEOUT`), `Connection: close`, rồi `req.destroy()`; khoá nhả khi response đóng. Không thêm mã lỗi mới.
+- `express.raw` đặt `inflate: false`: body có `Content-Encoding` (gzip, deflate, br) → 415 `IMPORT_NOT_XLSX`, không giải nén (xlsx vốn đã là zip; nén thêm chỉ để qua mặt trần 1 MB).
+- `drainThenFail` (rút nốt body trong tối đa 2 giây trước khi trả 403 / 415 / 413 / 429...) chỉ chạy với request đã đăng nhập; 401 trả ngay.
 
 ### 3.2 Upload: gửi file thô, không dùng multipart (TL-1)
 
@@ -179,9 +182,9 @@ Next rewrites `/api/*` → API: 1 MB nằm dưới giới hạn body mặc đị
 | Có `xl/vbaProject.bin` hoặc content type `macroEnabled` / `template` | 415 `IMPORT_NOT_XLSX` |
 | Có `xl/externalLinks/` | 422 `IMPORT_TEMPLATE_MISMATCH` |
 | Chỉ giải nén 5 loại entry (mục 2); tổng byte giải nén thật > 20 MB | 413 `IMPORT_FILE_TOO_LARGE` |
-| Zip hỏng, UTF-8 sai, XML sai, có `DOCTYPE`, shared string > 32.767 ký tự, quá 10 giây | 422 `IMPORT_UNREADABLE` |
+| Zip hỏng, UTF-8 sai, XML sai, có `DOCTYPE`, shared string > 32.767 ký tự, `<row r>` không tăng ngặt (trùng / lùi), quá 10 giây (kể cả chờ body) | 422 `IMPORT_UNREADABLE` |
 | `workbook.xml` > 10 sheet | 413 `IMPORT_FILE_TOO_LARGE` |
-| Thiếu sheet "Sân con" **và** "Bảng giá" (so tên sau NFC); `Target` của rels ra ngoài `xl/`; tiêu đề dòng 1 sai (so sau NFC + trim, không phân biệt hoa thường; bỏ qua cột sau E) | 422 `IMPORT_TEMPLATE_MISMATCH` |
+| Thiếu sheet "Sân con" **và** "Bảng giá" (so tên sau NFC); `Target` của rels ra ngoài `xl/` hoặc đường dẫn sheet không khớp `^xl/worksheets/[^/]+\.xml$`; tiêu đề dòng 1 sai (so sau NFC + trim, không phân biệt hoa thường; bỏ qua cột sau E) | 422 `IMPORT_TEMPLATE_MISMATCH` |
 | > 50 dòng sân con hoặc > 2.000 dòng giá **có dữ liệu**; > 60.000 thẻ `<c>` mỗi sheet (dừng sớm) | 422 `IMPORT_TOO_MANY_ROWS` |
 | Hai sheet không có dòng dữ liệu nào | 422 `IMPORT_EMPTY` |
 
@@ -217,7 +220,7 @@ Next rewrites `/api/*` → API: 1 MB nằm dưới giới hạn body mặc đị
 - **Sheet "Bảng giá":**
   - "Sân con" phải là sân trong DB (khớp `nameKey`) hoặc tên ở sheet "Sân con" (kể cả dòng đang lỗi, để không báo lỗi dây chuyền). Không thì "Không tìm thấy sân con 'Sân 9' trong cụm hoặc trong sheet Sân con";
   - từng dòng kiểm như trên;
-  - rồi theo (sân, thứ): > 48 khung → `rulesMax` trên mọi dòng của ngày đó; chồng nhau → **mọi cặp**, mỗi dòng nêu dòng kia ("Khung giờ bị chồng với dòng 9"). Dùng hàm mới `findAllOverlaps(slots)` trong `pricing.calc.ts` (quét theo giờ bắt đầu, dùng `overlaps`). Khung ngoài giờ mở cửa → `withinHoursMessage(open, close)` (chuyển từ `pricing.service.ts` sang `pricing.calc.ts` để dùng chung).
+  - rồi theo (sân, thứ): > 48 khung → `rulesMax` trên mọi dòng của ngày đó; chồng nhau → **mọi cặp**, mỗi dòng nêu dòng kia ("Khung giờ bị chồng với dòng 9"); **mỗi thông báo liệt kê tối đa 5 dòng**, phần còn lại ghi "và X dòng khác"; nhóm (sân, thứ) > 48 khung chỉ báo `rulesMax`, **không kiểm cặp** (số cặp tăng bậc 2, từng gây ~1,4 s và phản hồi ~5,5 MB). Số ô dạng số dài hơn 40 ký tự bị coi là không hợp lệ trước khi chạy regex (chống ReDoS). Dùng hàm mới `findAllOverlaps(slots)` trong `pricing.calc.ts` (quét theo giờ bắt đầu, dùng `overlaps`). Khung ngoài giờ mở cửa → `withinHoursMessage(open, close)` (chuyển từ `pricing.service.ts` sang `pricing.calc.ts` để dùng chung).
 - **Quyết định theo sân (BR-07 `[Q3]`):**
   - sân có ≥ 1 dòng giá → bảng giá mới = đúng các dòng đó cho cả 7 ngày. Nếu **trùng hệt** bảng giá hiện tại (cùng tập (ngày, giờ, giá)) thì là `UNCHANGED`, không ghi (TL-4); khác thì là `REPLACE`;
   - sân mới → `NEW` (có thể có 0 khung);
