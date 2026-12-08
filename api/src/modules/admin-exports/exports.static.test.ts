@@ -39,6 +39,33 @@ describe("TC-C13: chỉ một file import exceljs", () => {
   });
 });
 
+describe("ADR-0019 (xem lại 2026-12-08): exceljs chỉ để ghi, không đụng unzipper", () => {
+  const sources = walk(SRC)
+    .filter((f) => !f.endsWith(".test.ts"))
+    .map((f) => ({
+      file: path.relative(SRC, f).replaceAll("\\", "/"),
+      code: stripComments(readFileSync(f, "utf8")),
+    }));
+
+  it("không file nào trong api/src import unzipper", () => {
+    const users = sources.filter((s) => /["']unzipper["']/.test(s.code)).map((s) => s.file);
+    expect(users).toEqual([]);
+  });
+
+  it("chỉ xlsxWriter.ts import exceljs", () => {
+    const users = sources
+      .filter((s) => /from\s+["']exceljs["']|require\(\s*["']exceljs["']\s*\)/.test(s.code))
+      .map((s) => s.file);
+    expect(users).toEqual(["modules/admin-exports/xlsxWriter.ts"]);
+  });
+
+  it("không có lời gọi đọc của exceljs (xlsx.read, xlsx.load, readFile, WorkbookReader)", () => {
+    const reading = /\bxlsx\s*\.\s*(read|load|readFile)\b|\breadFile\b|\bWorkbookReader\b/;
+    const bad = sources.filter((s) => reading.test(s.code)).map((s) => s.file);
+    expect(bad).toEqual([]);
+  });
+});
+
 describe("TC-C14: ghim phiên bản exceljs, override uuid", () => {
   const pkg = JSON.parse(readFileSync(path.join(API, "package.json"), "utf8")) as {
     dependencies: Record<string, string>;
