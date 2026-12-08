@@ -120,8 +120,27 @@ async function confirmImport(page: Page, options: { demo?: boolean } = {}): Prom
   await page.getByRole("alertdialog").getByRole("button", { name: "Xác nhận nhập" }).click();
 }
 
-const previewResponse = (page: Page) =>
-  page.waitForResponse((r) => IMPORT_API_PREVIEW.test(r.url()) && r.request().method() === "POST");
+/**
+ * Lấy `expiresAt` của bản xem trước. Đọc body ngay trong route handler (route.fetch) vì đọc qua
+ * waitForResponse sau khi trang đã xử lý thêm request khác dễ gặp "Request content was evicted from
+ * inspector cache". Gọi TRƯỚC khi chọn file; await kết quả sau đó.
+ */
+function captureExpiresAt(page: Page): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    void page.route(IMPORT_API_PREVIEW, async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      try {
+        const response = await route.fetch();
+        const body = (await response.json()) as { data?: { expiresAt?: string } };
+        await route.fulfill({ response, json: body });
+        if (body.data?.expiresAt) resolve(body.data.expiresAt);
+        else reject(new Error("Phản hồi xem trước không có expiresAt"));
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+  });
+}
 
 // ---------- TC-L01 .. L06 ----------
 
@@ -232,9 +251,11 @@ test("TC-L04 file sai: đuôi, quá lớn, hỏng, rỗng [V]", async ({ page },
   await openImport(page);
   const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   const message = (text: string) => main(page).getByText(text, { exact: false });
+  // Gợi ý "Chỉ nhận file .xlsx theo mẫu · tối đa 1 MB" luôn hiện dưới ô chọn file: dùng exact để chỉ khớp thông báo lỗi
+  const notXlsx = main(page).getByText("Chỉ nhận file .xlsx theo mẫu", { exact: true });
 
   await chooseFile(page, { name: "csv.xlsx", mimeType: mime, buffer: Buffer.from("a,b\n1,2\n") });
-  await expect(message("Chỉ nhận file .xlsx theo mẫu")).toBeVisible();
+  await expect(notXlsx).toBeVisible();
   await expect(page.getByRole("button", { name: "Xác nhận nhập" })).toHaveCount(0);
 
   let called = 0;
@@ -250,7 +271,7 @@ test("TC-L04 file sai: đuôi, quá lớn, hỏng, rỗng [V]", async ({ page },
     mimeType: "application/vnd.ms-excel",
     buffer: Buffer.from("x"),
   });
-  await expect(message("Chỉ nhận file .xlsx theo mẫu")).toBeVisible();
+  await expect(notXlsx).toBeVisible();
   expect(called, "kiểm sớm không gọi API").toBe(0);
 
   const template = await downloadTemplate(page, info);
@@ -320,10 +341,9 @@ test("TC-L07 hết hạn: còn ≤ 5 phút đổi màu amber, qua 30 phút → c
   await page.clock.install({ time: new Date() });
   await openImport(page);
   const file = await editedOneCell(page, info);
-  const responded = previewResponse(page);
+  const expiresAt = captureExpiresAt(page);
   await chooseFile(page, file);
-  const { data } = (await (await responded).json()) as { data: { expiresAt: string } };
-  const note = main(page).getByText(`Bản xem trước hết hạn lúc ${vnClock(data.expiresAt)}`);
+  const note = main(page).getByText(`Bản xem trước hết hạn lúc ${vnClock(await expiresAt)}`);
   await expect(note).toBeVisible();
   await expect(note).not.toHaveClass(/amber/);
   await page.clock.fastForward(26 * 60_000);
@@ -407,7 +427,8 @@ test("TC-L10 rời trang: hỏi 'Bỏ bản xem trước?', Giữ lại ở lạ
   await openImport(page);
   await chooseFile(page, await editedOneCell(page, info));
   await expect(page.getByRole("button", { name: "Xác nhận nhập" })).toBeEnabled();
-  const back = main(page).getByRole("link", { name: "Bảng giá" });
+  // Sidebar "Menu quản trị" (nằm trong main ở desktop) cũng có link "Bảng giá": chọn link quay lại theo href có venueId
+  const back = main(page).locator(`a[href$="/admin/pricing?venueId=${venue.id}"]`);
   await back.click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Bạn chưa xác nhận nhập. Bỏ bản xem trước?");
@@ -700,11 +721,10 @@ for (const timezoneId of ["America/New_York", "Asia/Ho_Chi_Minh"]) {
     test("'hết hạn lúc' luôn là giờ VN của expiresAt", async ({ page }, info) => {
       await openImport(page);
       const file = await editedOneCell(page, info);
-      const responded = previewResponse(page);
+      const expiresAt = captureExpiresAt(page);
       await chooseFile(page, file);
-      const { data } = (await (await responded).json()) as { data: { expiresAt: string } };
       await expect(
-        main(page).getByText(`Bản xem trước hết hạn lúc ${vnClock(data.expiresAt)}`),
+        main(page).getByText(`Bản xem trước hết hạn lúc ${vnClock(await expiresAt)}`),
       ).toBeVisible();
     });
   });
