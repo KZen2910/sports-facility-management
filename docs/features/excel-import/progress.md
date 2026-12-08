@@ -13,7 +13,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Xong | 5 story, BR-01..11, Q1–Q11 |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-06 theo đề xuất (Q1–Q11, TL-1..12); design.md + ADR-0020 nháp (fflate + saxes đọc trong bộ nhớ); TL-1..12 |
 | 3 | Figma – chỉ màn hình chính | Đã duyệt | 2026-12-08 chủ dự án chọn (3) bỏ qua phần chụp kiểm tra còn lại, duyệt theo đề xuất: giữ Section trên Page `tasks`, giữ câu phụ hộp thoại và các chữ designer viết thêm, màu badge / cảnh báo dùng màu Tailwind (FE thêm vào token), Trước/Sau 2 cột. | Section `excel-import` trên Page `tasks` (gói Starter 3 Page, làm như admin-dashboard): frame Thành phần + 8 trạng thái × (375, 1280). Còn: chụp kiểm tra frame 5–8, nới Section, quyết câu phụ hộp thoại. Link trong ui-design.md |
-| 4 | QA – viết test case | | |
+| 4 | QA – viết test case | Xong | 254 TC; 14 câu hỏi chờ chủ dự án |
 | 5 | Backend | | |
 | 6 | Frontend | | |
 | 7 | QA – chạy test | | |
