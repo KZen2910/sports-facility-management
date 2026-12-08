@@ -213,20 +213,25 @@ const slotOf = (r: { startTime: string; endTime: string }): Slot => ({
   end: hhmmToMinutes(r.endTime),
 });
 
-export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
-  const errors = new ErrorBag();
-  const { venue } = state;
-  const open = hhmmToMinutes(venue.openTime);
-  const close = hhmmToMinutes(venue.closeTime);
+// ----- Bước 1: sheet "Sân con" -----
 
-  // ---- Tra cứu dữ liệu trong DB ----
-  const dbByName = new Map(state.courts.map((c) => [nameKey(c.name), c]));
-  const dbByFold = new Map(state.courts.map((c) => [foldKey(c.name), c]));
-  const sportByName = new Map(state.sports.map((s) => [nameKey(s.name), s]));
-  const sportById = new Map(state.sports.map((s) => [s.id, s]));
+type Lookups = {
+  dbByName: Map<string, VenueState["courts"][number]>;
+  dbByFold: Map<string, VenueState["courts"][number]>;
+  sportByName: Map<string, VenueState["sports"][number]>;
+  sportById: Map<number, VenueState["sports"][number]>;
+};
 
-  // ---- Sheet "Sân con" ----
-  const courtLines: CourtLine[] = parsed.courtRows.map((r) => {
+const makeLookups = (state: VenueState): Lookups => ({
+  dbByName: new Map(state.courts.map((c) => [nameKey(c.name), c])),
+  dbByFold: new Map(state.courts.map((c) => [foldKey(c.name), c])),
+  sportByName: new Map(state.sports.map((s) => [nameKey(s.name), s])),
+  sportById: new Map(state.sports.map((s) => [s.id, s])),
+});
+
+// Diễn giải từng dòng sheet "Sân con" (ô lỗi ghi vào `errors`, giá trị lỗi thành null)
+const readCourtSheet = (parsed: ParsedFile, errors: ErrorBag): CourtLine[] =>
+  parsed.courtRows.map((r) => {
     const name = parseCourtName(cellOf(r, 0));
     const sport = parseSportName(cellOf(r, 1));
     if (!name.ok) errors.add(SHEET_COURTS, r.row, 0, name.message);
@@ -238,7 +243,9 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
     };
   });
 
-  // Hai dòng cùng tên (sau NFC, trim, không phân biệt hoa thường / dấu) → cả hai báo trùng
+// Hai dòng cùng tên (sau NFC, trim, không phân biệt hoa thường / dấu) → cả hai báo trùng.
+// Trả về tập số dòng bị trùng.
+const markDuplicateCourts = (courtLines: CourtLine[], errors: ErrorBag): Set<number> => {
   const linesByFold = new Map<string, CourtLine[]>();
   for (const line of courtLines) {
     if (line.name === null) continue;
@@ -253,22 +260,20 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
       errors.add(SHEET_COURTS, line.row, 0, ROW_MESSAGES.duplicateCourt(others));
     }
   }
+  return duplicated;
+};
 
-  // Sân mới sẽ tạo: khoá nameKey → { name, sportId }
-  const newCourts = new Map<string, { name: string; sportId: number; row: number }>();
-  // Mọi tên sân biết được (DB + sheet "Sân con", kể cả dòng đang lỗi) để dòng giá không báo lỗi dây chuyền
-  const knownFold = new Map<string, string>(); // foldKey → tên hiển thị
-  const knownKey = new Set<string>(); // nameKey
-  for (const c of state.courts) {
-    knownFold.set(foldKey(c.name), c.name);
-    knownKey.add(nameKey(c.name));
-  }
-  for (const line of courtLines) {
-    if (line.name === null) continue;
-    knownFold.set(foldKey(line.name), knownFold.get(foldKey(line.name)) ?? line.name);
-    knownKey.add(nameKey(line.name));
-  }
+type NewCourt = { name: string; sportId: number; row: number };
 
+// Sân sẽ tạo (khoá nameKey), kiểm môn, tên gần trùng, dòng ví dụ
+const decideNewCourts = (
+  courtLines: CourtLine[],
+  duplicated: Set<number>,
+  lookups: Lookups,
+  errors: ErrorBag,
+): Map<string, NewCourt> => {
+  const { dbByName, dbByFold, sportByName, sportById } = lookups;
+  const newCourts = new Map<string, NewCourt>();
   for (const line of courtLines) {
     if (line.name === null || duplicated.has(line.row)) continue;
     const key = nameKey(line.name);
@@ -303,9 +308,31 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
     }
     newCourts.set(key, { name: line.name, sportId: sport.id, row: line.row });
   }
+  return newCourts;
+};
 
-  // ---- Sheet "Bảng giá" ----
-  const priceLines: PriceLine[] = parsed.priceRows.map((r) => {
+// ----- Bước 2: sheet "Bảng giá" -----
+
+type KnownNames = { fold: Map<string, string>; key: Set<string> };
+
+// Mọi tên sân biết được (DB + sheet "Sân con", kể cả dòng đang lỗi) để dòng giá không báo lỗi dây chuyền
+const collectKnownNames = (state: VenueState, courtLines: CourtLine[]): KnownNames => {
+  const fold = new Map<string, string>(); // foldKey → tên hiển thị
+  const key = new Set<string>(); // nameKey
+  for (const c of state.courts) {
+    fold.set(foldKey(c.name), c.name);
+    key.add(nameKey(c.name));
+  }
+  for (const line of courtLines) {
+    if (line.name === null) continue;
+    fold.set(foldKey(line.name), fold.get(foldKey(line.name)) ?? line.name);
+    key.add(nameKey(line.name));
+  }
+  return { fold, key };
+};
+
+const readPriceSheet = (parsed: ParsedFile, known: KnownNames, errors: ErrorBag): PriceLine[] =>
+  parsed.priceRows.map((r) => {
     const courtCell = parseCourtName(cellOf(r, 0));
     const day = parseDay(cellOf(r, 1));
     const start = parseTime(cellOf(r, 2), "start");
@@ -315,8 +342,8 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
     if (!courtCell.ok) errors.add(SHEET_PRICES, r.row, 0, courtCell.message);
     else if (nameKey(courtCell.value) === EXAMPLE_KEY) {
       errors.add(SHEET_PRICES, r.row, 0, ROW_MESSAGES.exampleRow);
-    } else if (!knownKey.has(nameKey(courtCell.value))) {
-      const near = knownFold.get(foldKey(courtCell.value));
+    } else if (!known.key.has(nameKey(courtCell.value))) {
+      const near = known.fold.get(foldKey(courtCell.value));
       errors.add(
         SHEET_PRICES,
         r.row,
@@ -340,9 +367,19 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
     };
   });
 
-  // Giờ kết thúc sau giờ bắt đầu; khung trong giờ mở cửa hiện tại của cụm (BR-03, BR-10)
-  const validSlot = (l: PriceLine): l is PriceLine & { start: string; end: string } =>
-    l.start !== null && l.end !== null && hhmmToMinutes(l.end) > hhmmToMinutes(l.start);
+type SlotLine = PriceLine & { start: string; end: string };
+
+const validSlot = (l: PriceLine): l is SlotLine =>
+  l.start !== null && l.end !== null && hhmmToMinutes(l.end) > hhmmToMinutes(l.start);
+
+// Giờ kết thúc sau giờ bắt đầu; khung trong giờ mở cửa hiện tại của cụm (BR-03, BR-10)
+const checkSlots = (
+  priceLines: PriceLine[],
+  venue: VenueState["venue"],
+  errors: ErrorBag,
+): void => {
+  const open = hhmmToMinutes(venue.openTime);
+  const close = hhmmToMinutes(venue.closeTime);
   for (const line of priceLines) {
     if (line.start === null || line.end === null) continue;
     if (!validSlot(line)) {
@@ -359,9 +396,13 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
       );
     }
   }
+};
 
-  // Theo (sân, thứ): tối đa 48 khung, không chồng nhau (báo MỌI cặp, cả hai dòng)
-  const groups = new Map<string, (PriceLine & { start: string; end: string })[]>();
+// Theo (sân, thứ): tối đa 48 khung, không chồng nhau (báo MỌI cặp, cả hai dòng). Nhóm vượt 48 khung
+// chỉ báo lỗi số lượng, KHÔNG kiểm cặp (số cặp tăng bậc 2 theo số khung, file lớn gây tốn CPU và
+// phản hồi phình to).
+const checkOverlaps = (priceLines: PriceLine[], errors: ErrorBag): void => {
+  const groups = new Map<string, SlotLine[]>();
   for (const line of priceLines) {
     if (line.courtText === null || line.day === null || !validSlot(line)) continue;
     pushTo(groups, `${nameKey(line.courtText)}|${line.day}`, line);
@@ -369,6 +410,7 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
   for (const group of groups.values()) {
     if (group.length > MAX_RULES_PER_DAY) {
       for (const line of group) errors.add(SHEET_PRICES, line.row, 2, PRICING_MESSAGES.rulesMax);
+      continue;
     }
     const slots = group.map((l) => slotOf({ startTime: l.start, endTime: l.end }));
     const overlapRows = new Map<number, number[]>();
@@ -388,16 +430,16 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
       );
     }
   }
+};
 
-  // ---- Kết quả lỗi ----
+// Plan khi file có lỗi dòng: chỉ lỗi (đã cắt ở maxErrors), không có việc cần ghi
+const planWithErrors = (errors: ErrorBag): Plan => {
   const sortedErrors = errors.sorted();
   const errorCount = new Set(sortedErrors.map((e) => `${e.sheet}|${e.row}`)).size;
   const kept = sortedErrors.slice(0, IMPORT_LIMITS.maxErrors);
-  const errorsTruncated = sortedErrors.length - kept.length;
-
-  const empty: Plan = {
+  return {
     errors: kept,
-    errorsTruncated,
+    errorsTruncated: sortedErrors.length - kept.length,
     warnings: [],
     courts: [],
     summary: {
@@ -411,9 +453,13 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
     planKey: "",
     hasChanges: false,
   };
-  if (sortedErrors.length > 0) return empty;
+};
 
-  // ---- Quyết định theo sân (BR-07) ----
+// ----- Bước 3: quyết định theo sân (BR-07) -----
+
+const ALL_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
+
+const groupRulesByCourt = (priceLines: PriceLine[]): Map<string, PlannedRule[]> => {
   const rulesByCourt = new Map<string, PlannedRule[]>();
   for (const line of priceLines) {
     if (line.courtText === null || line.day === null || line.price === null) continue;
@@ -425,48 +471,56 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
       pricePerHour: line.price,
     });
   }
+  return rulesByCourt;
+};
 
-  const dbRulesByCourt = new Map<number, StateRule[]>();
-  for (const r of state.rules) pushTo(dbRulesByCourt, r.courtId, r);
+const dayViews = (rules: PlannedRule[], open: number, close: number): PlanDay[] =>
+  ALL_DAYS.map((dayOfWeek) => {
+    const dayRules = rules.filter((r) => r.dayOfWeek === dayOfWeek).sort(byRuleOrder);
+    return {
+      dayOfWeek,
+      rules: dayRules.map((r) => ({
+        startTime: r.startTime,
+        endTime: r.endTime,
+        pricePerHour: r.pricePerHour.toString(),
+      })),
+      gaps: findGaps(dayRules.map(slotOf), open, close).map((g) => ({
+        startTime: minutesToHhmm(g.start),
+        endTime: minutesToHhmm(g.end),
+      })),
+    };
+  });
 
-  const warnings: PlanWarning[] = [];
+type DecideInput = {
+  state: VenueState;
+  lookups: Lookups;
+  newCourts: Map<string, NewCourt>;
+  rulesByCourt: Map<string, PlannedRule[]>;
+  dbRulesByCourt: Map<number, StateRule[]>;
+  open: number;
+  close: number;
+};
+
+// Sân đã có trong DB: có khung trong file và khác bản cũ → REPLACE, ngược lại UNCHANGED
+const decideExistingCourts = (input: DecideInput, warnings: PlanWarning[]): PlannedCourt[] => {
+  const { state, lookups, rulesByCourt, dbRulesByCourt, open, close } = input;
   const planned: PlannedCourt[] = [];
-
-  const dayViews = (rules: PlannedRule[]): PlanDay[] =>
-    [1, 2, 3, 4, 5, 6, 0].map((dayOfWeek) => {
-      const dayRules = rules.filter((r) => r.dayOfWeek === dayOfWeek).sort(byRuleOrder);
-      return {
-        dayOfWeek,
-        rules: dayRules.map((r) => ({
-          startTime: r.startTime,
-          endTime: r.endTime,
-          pricePerHour: r.pricePerHour.toString(),
-        })),
-        gaps: findGaps(dayRules.map(slotOf), open, close).map((g) => ({
-          startTime: minutesToHhmm(g.start),
-          endTime: minutesToHhmm(g.end),
-        })),
-      };
-    });
-
   for (const court of state.courts) {
-    const key = nameKey(court.name);
     const before = dbRulesByCourt.get(court.id) ?? [];
-    const fileRules = [...(rulesByCourt.get(key) ?? [])].sort(byRuleOrder);
-    const sportName = sportById.get(court.sportId)?.name ?? "";
+    const fileRules = [...(rulesByCourt.get(nameKey(court.name)) ?? [])].sort(byRuleOrder);
     const upcoming = state.upcomingBookings.get(court.id) ?? 0;
     const replace = fileRules.length > 0 && !sameRuleSet(fileRules, before);
     planned.push({
       courtId: court.id,
       name: court.name,
       sportId: court.sportId,
-      sportName,
+      sportName: lookups.sportById.get(court.sportId)?.name ?? "",
       isActive: court.isActive,
       status: replace ? "REPLACE" : "UNCHANGED",
       ruleCountBefore: before.length,
       ruleCountAfter: replace ? fileRules.length : before.length,
       upcomingBookingCount: upcoming,
-      days: replace ? dayViews(fileRules) : [],
+      days: replace ? dayViews(fileRules, open, close) : [],
       rules: replace ? fileRules : [],
     });
     if (!replace) continue;
@@ -487,7 +541,7 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
       });
     }
     // Ngày đang có khung mà bản mới không còn khung nào
-    for (const dayOfWeek of [1, 2, 3, 4, 5, 6, 0]) {
+    for (const dayOfWeek of ALL_DAYS) {
       const had = before.some((r) => r.dayOfWeek === dayOfWeek);
       const has = fileRules.some((r) => r.dayOfWeek === dayOfWeek);
       if (had && !has) {
@@ -500,20 +554,25 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
       }
     }
   }
+  return planned;
+};
 
+const planNewCourts = (input: DecideInput, warnings: PlanWarning[]): PlannedCourt[] => {
+  const { lookups, newCourts, rulesByCourt, open, close } = input;
+  const planned: PlannedCourt[] = [];
   for (const created of newCourts.values()) {
     const fileRules = [...(rulesByCourt.get(nameKey(created.name)) ?? [])].sort(byRuleOrder);
     planned.push({
       courtId: null,
       name: created.name,
       sportId: created.sportId,
-      sportName: sportById.get(created.sportId)?.name ?? "",
+      sportName: lookups.sportById.get(created.sportId)?.name ?? "",
       isActive: true,
       status: "NEW",
       ruleCountBefore: 0,
       ruleCountAfter: fileRules.length,
       upcomingBookingCount: 0,
-      days: dayViews(fileRules),
+      days: dayViews(fileRules, open, close),
       rules: fileRules,
     });
     if (fileRules.length === 0) {
@@ -525,8 +584,17 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
       });
     }
   }
+  return planned;
+};
 
-  // Khoảng chưa có giá trong giờ mở cửa hiện tại, từng ngày của sân NEW (có khung) / REPLACE
+// ----- Bước 4: cảnh báo -----
+
+// Khoảng chưa có giá trong giờ mở cửa hiện tại, từng ngày của sân NEW (có khung) / REPLACE
+const addGapWarnings = (
+  planned: PlannedCourt[],
+  dbRulesByCourt: Map<number, StateRule[]>,
+  warnings: PlanWarning[],
+): void => {
   for (const court of planned) {
     if (court.status === "UNCHANGED" || court.ruleCountAfter === 0) continue;
     const before = court.courtId === null ? [] : (dbRulesByCourt.get(court.courtId) ?? []);
@@ -544,8 +612,36 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
       });
     }
   }
+};
 
-  const hasChanges = planned.some((c) => c.status !== "UNCHANGED");
+const WARNING_RANK: Record<WarningCode, number> = {
+  VENUE_INACTIVE: 0,
+  COURT_INACTIVE: 1,
+  UPCOMING_BOOKINGS: 2,
+  DAY_EMPTIED: 3,
+  PRICE_GAP: 4,
+};
+
+// Cảnh báo của cụm trước, rồi theo tên sân, ngày, loại
+const sortWarnings = (warnings: PlanWarning[]): void => {
+  warnings.sort(
+    (a, b) =>
+      (b.code === "VENUE_INACTIVE" ? 1 : 0) - (a.code === "VENUE_INACTIVE" ? 1 : 0) ||
+      compareNames(a.courtName, b.courtName) ||
+      (a.dayOfWeek ?? -1) - (b.dayOfWeek ?? -1) ||
+      WARNING_RANK[a.code] - WARNING_RANK[b.code],
+  );
+};
+
+// Toàn bộ cảnh báo của kế hoạch (đã sắp xếp); `warnings` đã có cảnh báo theo sân từ bước 3
+const buildWarnings = (
+  planned: PlannedCourt[],
+  warnings: PlanWarning[],
+  dbRulesByCourt: Map<number, StateRule[]>,
+  venue: VenueState["venue"],
+  hasChanges: boolean,
+): PlanWarning[] => {
+  addGapWarnings(planned, dbRulesByCourt, warnings);
   if (!venue.isActive && hasChanges) {
     warnings.push({
       courtName: "",
@@ -554,41 +650,62 @@ export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
       message: "Cụm sân đang ngừng hoạt động, các sân con chưa nhận đơn",
     });
   }
+  sortWarnings(warnings);
+  return warnings;
+};
 
-  const WARNING_RANK: Record<WarningCode, number> = {
-    VENUE_INACTIVE: 0,
-    COURT_INACTIVE: 1,
-    UPCOMING_BOOKINGS: 2,
-    DAY_EMPTIED: 3,
-    PRICE_GAP: 4,
-  };
-  // Cảnh báo của cụm trước, rồi theo tên sân, ngày, loại
-  warnings.sort(
-    (a, b) =>
-      (b.code === "VENUE_INACTIVE" ? 1 : 0) - (a.code === "VENUE_INACTIVE" ? 1 : 0) ||
-      compareNames(a.courtName, b.courtName) ||
-      (a.dayOfWeek ?? -1) - (b.dayOfWeek ?? -1) ||
-      WARNING_RANK[a.code] - WARNING_RANK[b.code],
-  );
-  planned.sort((a, b) => compareNames(a.name, b.name));
-
+const summarize = (planned: PlannedCourt[], warningCount: number): PlanSummary => {
   const changed = planned.filter((c) => c.status !== "UNCHANGED");
-  const summary: PlanSummary = {
+  return {
     courtsCreated: planned.filter((c) => c.status === "NEW").length,
     // Sân cũ bị thay + sân mới có ≥ 1 khung (QA-2)
     courtsReplaced: changed.filter((c) => c.status === "REPLACE" || c.ruleCountAfter > 0).length,
     rulesWritten: changed.reduce((n, c) => n + c.ruleCountAfter, 0),
     courtsUnchanged: planned.filter((c) => c.status === "UNCHANGED").length,
     errorCount: 0,
-    warningCount: warnings.length,
+    warningCount,
   };
+};
+
+export const buildPlan = (parsed: ParsedFile, state: VenueState): Plan => {
+  const errors = new ErrorBag();
+  const { venue } = state;
+  const open = hhmmToMinutes(venue.openTime);
+  const close = hhmmToMinutes(venue.closeTime);
+  const lookups = makeLookups(state);
+
+  const courtLines = readCourtSheet(parsed, errors);
+  const duplicated = markDuplicateCourts(courtLines, errors);
+  const newCourts = decideNewCourts(courtLines, duplicated, lookups, errors);
+
+  const priceLines = readPriceSheet(parsed, collectKnownNames(state, courtLines), errors);
+  checkSlots(priceLines, venue, errors);
+  checkOverlaps(priceLines, errors);
+  if (errors.size > 0) return planWithErrors(errors);
+
+  const dbRulesByCourt = new Map<number, StateRule[]>();
+  for (const r of state.rules) pushTo(dbRulesByCourt, r.courtId, r);
+  const input: DecideInput = {
+    state,
+    lookups,
+    newCourts,
+    rulesByCourt: groupRulesByCourt(priceLines),
+    dbRulesByCourt,
+    open,
+    close,
+  };
+  const warnings: PlanWarning[] = [];
+  const planned = [...decideExistingCourts(input, warnings), ...planNewCourts(input, warnings)];
+  const hasChanges = planned.some((c) => c.status !== "UNCHANGED");
+  buildWarnings(planned, warnings, dbRulesByCourt, venue, hasChanges);
+  planned.sort((a, b) => compareNames(a.name, b.name));
 
   return {
     errors: [],
     errorsTruncated: 0,
     warnings,
     courts: planned,
-    summary,
+    summary: summarize(planned, warnings.length),
     planKey: computePlanKey(state, planned),
     hasChanges,
   };

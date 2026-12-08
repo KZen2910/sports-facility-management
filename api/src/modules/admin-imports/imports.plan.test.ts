@@ -736,3 +736,33 @@ describe("excel-import TC-C33: hiệu năng buildPlan", () => {
     expect(ms).toBeLessThan(200);
   });
 });
+
+describe("excel-import TC-C34, C35: giới hạn thông báo chồng khung (TB-1)", () => {
+  const one = (rows: RawRow[]) => buildPlan(file([], rows), v7());
+
+  it("TC-C34: nhóm ≤ 48 khung chồng nhau → mỗi thông báo liệt kê tối đa 5 dòng + 'và X dòng khác'", () => {
+    // 12 khung cùng giờ: mỗi dòng chồng với 11 dòng còn lại
+    const rows = Array.from({ length: 12 }, (_, i) =>
+      priceRow(2 + i, "Sân 1", "Thứ 2", "06:00", "12:00"),
+    );
+    const plan = one(rows);
+    expect(plan.errors).toHaveLength(12);
+    expect(plan.errors[0]?.message).toBe(
+      "Khung giờ bị chồng với dòng 3, 4, 5, 6, 7 và 6 dòng khác",
+    );
+    expect(Math.max(...plan.errors.map((e) => e.message.length))).toBeLessThan(80);
+  });
+
+  it("TC-C35: nhóm > 48 khung chỉ báo lỗi số lượng, không kiểm cặp; 2.000 khung cùng giờ < 300 ms", () => {
+    const rows = Array.from({ length: 2000 }, (_, i) =>
+      priceRow(2 + i, "Sân 1", "Thứ 2", "06:00", "12:00"),
+    );
+    const began = performance.now();
+    const plan = one(rows);
+    const ms = performance.now() - began;
+    expect(ms).toBeLessThan(300);
+    expect(plan.errors.every((e) => e.message === "Mỗi ngày tối đa 48 khung giá")).toBe(true);
+    expect(plan.summary.errorCount).toBe(2000);
+    expect(JSON.stringify(plan).length).toBeLessThan(100_000);
+  });
+});
