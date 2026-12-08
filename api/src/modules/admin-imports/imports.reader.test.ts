@@ -435,6 +435,43 @@ describe("excel-import TC-B15, B20: liên kết ngoài và quan hệ", () => {
   });
 });
 
+describe("excel-import TC-B30: đường dẫn sheet phải là xl/worksheets/*.xml (T-2)", () => {
+  it.each([
+    "sharedStrings.xml",
+    "worksheets/sub/sheet2.xml",
+    "worksheets/sheet2.txt",
+    "workbook.xml",
+  ])("Target %s → 422 IMPORT_TEMPLATE_MISMATCH", async (target) => {
+    expect(await codeOf(okFile({ relTargets: { rId2: target } }))).toBe("IMPORT_TEMPLATE_MISMATCH");
+  });
+
+  it("Target tương đối worksheets/sheet2.xml và có '..' vẫn về đúng xl/worksheets/ thì đọc được", async () => {
+    const file = okFile({
+      relTargets: { rId2: "worksheets/../worksheets/sheet2.xml", rId3: "worksheets/sheet3.xml" },
+    });
+    expect(await codeOf(file)).toBe("ok");
+  });
+});
+
+describe("excel-import TC-B31: r của <row> phải tăng ngặt (review 8)", () => {
+  it.each([
+    ["trùng", [3, 3]],
+    ["lùi", [4, 3]],
+    ["bằng dòng tiêu đề", [1]],
+  ] as const)("dòng %s → 422 IMPORT_UNREADABLE", async (_label, rs) => {
+    const courts = rs.map((r) => ({ r, cells: [`Sân ${r}`, "Pickleball"] }));
+    expect(await outcome(makeFile({ courts }))).toEqual({
+      code: "IMPORT_UNREADABLE",
+      status: 422,
+    });
+  });
+
+  it("dòng cách quãng nhưng tăng dần vẫn đọc được", async () => {
+    const courts = [2, 5, 9].map((r) => ({ r, cells: [`Sân ${r}`, "Pickleball"] }));
+    expect(await codeOf(makeFile({ courts }))).toBe("ok");
+  });
+});
+
 describe("excel-import TC-B16, B17, B18: sheet", () => {
   const sheets = (n: number) =>
     Array.from({ length: n }, (_, i) => ({ name: `S${i + 4}`, rows: [] as [] }));

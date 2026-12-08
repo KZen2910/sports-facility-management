@@ -338,6 +338,9 @@ const resolveTarget = (target: string): string => {
   return path;
 };
 
+// Chỉ nhận sheet nằm ở xl/worksheets/*.xml (không đọc entry lạ như sharedStrings, workbook... làm sheet)
+const WORKSHEET_PATH = /^xl\/worksheets\/[^/]+\.xml$/;
+
 const readRelationships = async (
   parts: Uint8Array[],
   ctx: Context,
@@ -406,6 +409,14 @@ const columnOf = (ref: string): number | null => {
 };
 
 const MAX_EXCEL_ROW = 1_048_576;
+
+// Số dòng của thẻ <row>: phải là số 1..1.048.576 và TĂNG NGẶT so với dòng trước (Excel luôn ghi theo
+// thứ tự); trùng / lùi → file lạ. Thiếu `r` thì lấy dòng kế tiếp.
+const nextRowNumber = (r: string | undefined, previous: number): number => {
+  const n = r === undefined ? previous + 1 : /^\d+$/.test(r) ? Number(r) : 0;
+  if (n < 1 || n > MAX_EXCEL_ROW || n <= previous) throw unreadable();
+  return n;
+};
 
 type SheetResult = { header: (string | null)[]; rows: RawRow[] };
 
@@ -482,10 +493,7 @@ const readSheet = async (
       parser.on("opentag", (tag) => {
         const name = localName(tag.name);
         if (name === "row") {
-          const r = tag.attributes["r"];
-          const n = r === undefined ? rowNumber + 1 : /^\d+$/.test(r) ? Number(r) : 0;
-          if (n < 1 || n > MAX_EXCEL_ROW) throw unreadable();
-          rowNumber = n;
+          rowNumber = nextRowNumber(tag.attributes["r"], rowNumber);
           cells = Array.from({ length: columns }, () => null);
           nextCol = 0;
         } else if (name === "c") {
@@ -614,7 +622,7 @@ export const readXlsx = async (
   const pathOf = (ref: SheetRef | undefined): string | null => {
     if (!ref) return null;
     const target = rels.get(ref.relId);
-    if (target === undefined) throw mismatch();
+    if (target === undefined || !WORKSHEET_PATH.test(target)) throw mismatch();
     return target;
   };
   const courtsPath = pathOf(courtsRef);
