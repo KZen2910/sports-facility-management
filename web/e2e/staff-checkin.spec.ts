@@ -93,7 +93,8 @@ test.describe("nhân viên check-in", () => {
       .getByRole("button", { name: "Check-in", exact: true })
       .click();
 
-    await expect(page.getByText(/^Đã check-in đơn #\d+/)).toBeVisible();
+    // Câu "Đã check-in đơn #…" có cả trên toast và trong nút Hoàn tác của bảng chi tiết (TB-2) → đọc toast
+    await expect(frontToast(page)).toContainText(/Đã check-in đơn #\d+/);
     // Bảng chi tiết vẫn mở và đã đổi sang "Đã nhận sân"; đóng bằng Esc thì khối trên lịch cũng đổi
     await expect(page.getByRole("dialog")).toContainText("Đã nhận sân lúc");
     // Check-in lạc quan: bảng đã đổi sang "Đã nhận sân" ngay khi bấm xác nhận, trước khi hộp xác nhận
