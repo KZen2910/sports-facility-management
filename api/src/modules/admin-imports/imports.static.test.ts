@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -132,19 +131,14 @@ describe("excel-import TC-J15: route chỉ ADMIN, thứ tự middleware đúng",
   });
 });
 
-describe("excel-import TC-J16: không đổi schema, không migration", () => {
-  it("git diff main -- api/prisma rỗng", () => {
-    let diff = "";
-    try {
-      diff = execFileSync("git", ["diff", "--stat", "main", "--", "api/prisma"], {
-        cwd: ROOT,
-        encoding: "utf8",
-      });
-    } catch {
-      // không có git hoặc nhánh main (CI shallow): bỏ qua, kiểm bằng thư mục migration bên dưới
-      return;
-    }
-    expect(diff.trim()).toBe("");
+describe("excel-import TC-J16: nhập Excel không đổi schema, không migration", () => {
+  // Trước đây kiểm `git diff main -- api/prisma` rỗng; điều đó sai trên mọi nhánh sau này có migration
+  // riêng (admin-calendar-dnd: booking_moves). Giữ ý đích: không có migration nào của nhập Excel.
+  it("không có migration nào mang tên nhập / Excel; schema không có model của nhập Excel", () => {
+    const migrations = readdirSync(path.join(ROOT, "api", "prisma", "migrations"));
+    expect(migrations.filter((m) => /import|excel/i.test(m))).toEqual([]);
+    const schema = read(path.join(ROOT, "api", "prisma", "schema.prisma"));
+    expect(schema).not.toMatch(/^model\s+\w*(Import|Excel)\w*\s*\{/im);
   });
 });
 
