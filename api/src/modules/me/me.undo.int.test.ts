@@ -15,7 +15,7 @@ import {
   plus,
   vn,
 } from "../../../test/moveFixtures";
-import { createRecurringRow } from "../../../test/recurringFixtures";
+import { cancelSeries, createRecurringRow } from "../../../test/recurringFixtures";
 import {
   codeOf,
   eventKinds,
@@ -251,6 +251,38 @@ describe("TC-018b: thứ tự lỗi 409 trước 422 hạn mức", () => {
     const res = await undo(d.id, eventId);
     expect(res.status).toBe(409);
     expect(codeOf(res)).toBe("BOOKING_CONFLICT");
+  });
+});
+
+describe("L-3: hoàn tác một buổi không hồi sinh chuỗi vừa huỷ", () => {
+  it("huỷ buổi 1 → huỷ cả chuỗi → hoàn tác buổi 1: 422 UNDO_NOT_AVAILABLE, chuỗi vẫn huỷ", async () => {
+    const { ids } = await createRecurringRow({
+      userId: w.KA.user.id,
+      courtId: w.A1.id,
+      date: "2026-12-09",
+      start: "18:00",
+      minutes: 60,
+      weeks: 3,
+    });
+    const eventId = await cancelOk(ids[0]!);
+    vi.setSystemTime(plus(N0, 5_000));
+    expect((await cancelSeries(w.KA.cookie, (await rowOf(ids[1]!)).recurringId!)).status).toBe(200);
+    const res = await undo(ids[0]!, eventId);
+    expect(res.status).toBe(422);
+    expect(codeOf(res)).toBe("UNDO_NOT_AVAILABLE");
+    for (const id of ids) expect((await rowOf(id)).status).toBe("CANCELLED");
+    expect(await eventKinds(ids[0]!)).toEqual(["CANCEL"]);
+  });
+});
+
+describe("L-2: giờ kiểm hạn và createdAt lấy sau khi giữ khoá", () => {
+  it("UNCANCEL.createdAt = đồng hồ lúc hoàn tác, không phải lúc nhận request", async () => {
+    const d = await mkD123(w);
+    const eventId = await cancelOk(d.id);
+    vi.setSystemTime(plus(N0, 12_000));
+    expect((await undo(d.id, eventId)).status).toBe(200);
+    const events = await eventsOf(d.id);
+    expect(events[1]!.createdAt.getTime()).toBe(plus(N0, 12_000).getTime());
   });
 });
 

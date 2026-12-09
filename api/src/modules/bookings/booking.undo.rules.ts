@@ -1,4 +1,5 @@
-import type { BookingStatus, BookingStatusEventKind, Role } from "../../generated/prisma/enums";
+import { Role } from "../../generated/prisma/enums";
+import type { BookingStatus, BookingStatusEventKind } from "../../generated/prisma/enums";
 import { conflict, unprocessable } from "../../lib/errors";
 
 // Hằng và quy tắc thuần của hoàn tác (design ux-power 2.1, ADR-0021 cho dời đơn, ADR-0022 cho huỷ /
@@ -16,6 +17,12 @@ export const undoNotAvailable = () =>
 // Khác `undoConflict` của dời đơn ("khung giờ cũ"): ở đây là khung giờ của chính đơn vừa huỷ
 export const undoCancelConflict = () =>
   conflict("BOOKING_CONFLICT", "Không hoàn tác được: khung giờ này vừa có người đặt");
+
+// Vai trò ghi vào lịch sử theo người làm (một nguồn cho huỷ và hoàn tác)
+export const ROLE_OF: Record<"ADMIN" | "CUSTOMER", Role> = {
+  ADMIN: Role.ADMIN,
+  CUSTOMER: Role.CUSTOMER,
+};
 
 // Hạn hiển thị toast: createdAt + 15 giây. Web đếm theo `meta.serverTime`, không theo đồng hồ máy.
 export const undoUntilOf = (createdAt: Date): Date => new Date(createdAt.getTime() + UNDO_UI_MS);

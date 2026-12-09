@@ -36,8 +36,8 @@ export type StatusEventItem = {
   id: number;
   kind: BookingStatusEventKind;
   at: string;
-  // Chỉ tên và vai trò, KHÔNG id. Tài khoản không còn → null
-  actor: { name: string; role: Role } | null;
+  // Chỉ tên và vai trò, KHÔNG id. Luôn có `role` (lưu ở dòng lịch sử); tài khoản không còn → name null
+  actor: { name: string | null; role: Role };
   fromStatus: BookingStatus;
   toStatus: BookingStatus;
   reason: string | null;
@@ -55,7 +55,7 @@ export const toStatusEventItems = (
         id: e.id,
         kind: e.kind,
         at: e.createdAt.toISOString(),
-        actor: name === undefined ? null : { name, role: e.actorRole },
+        actor: { name: name ?? null, role: e.actorRole },
         fromStatus: e.fromStatus,
         toStatus: e.toStatus,
         reason: e.reason,

@@ -54,9 +54,8 @@ export const undoCancelMyBooking = async (req: Request, res: Response) => {
   const user = currentUser(req);
   const { id } = req.validated?.params as BookingIdParam;
   const { eventId } = req.body as UndoEventBody;
-  const now = new Date();
-  const view = await undoCancelAsCustomer({ bookingId: id, eventId, userId: user.id, now });
-  res.json({ data: view, meta: { serverTime: now.toISOString() } });
+  const view = await undoCancelAsCustomer({ bookingId: id, eventId, userId: user.id });
+  res.json({ data: view, meta: { serverTime: new Date().toISOString() } });
 };
 
 // GET /api/me/bookings/:id/check-in-code – mã QR check-in của đơn của chính mình (ADR-0015)

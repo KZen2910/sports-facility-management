@@ -467,7 +467,7 @@ describe("TC-098, TC-101, TC-102: GET chi tiết và tương thích response", (
     expect(res.body.meta.serverTime).toMatch(/Z$/);
   });
 
-  it("TC-102: người làm không còn tên → actor = null, không lỗi 500", async () => {
+  it("TC-102 / T-3: người làm không còn tên → actor { name: null, role }, không lỗi 500", async () => {
     const d = await mkD123(w);
     await prisma.bookingStatusEvent.create({
       data: {
@@ -482,6 +482,6 @@ describe("TC-098, TC-101, TC-102: GET chi tiết và tương thích response", (
     });
     const res = await getDetail(w.QL.cookie, d.id);
     expect(res.status).toBe(200);
-    expect(res.body.data.statusEvents[0].actor).toBeNull();
+    expect(res.body.data.statusEvents[0].actor).toEqual({ name: null, role: "STAFF" });
   });
 });

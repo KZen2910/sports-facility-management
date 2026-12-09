@@ -299,13 +299,19 @@ export const undoCancelAsAdmin = async (
   bookingId: number,
   adminId: number,
   eventId: number,
-  now: Date = new Date(),
+  clock?: Date,
 ): Promise<{ data: AdminBookingDetail; meta: Meta }> => {
   const event = await loadCancelEventForUndo(bookingId, eventId);
   const viewer = await loadDemoViewer(adminId);
   if (viewer.isDemo) assertDemoMayCancel(viewer, event.booking.userId);
-  await undoCancel({ bookingId, event, actor: { kind: "ADMIN", userId: adminId }, now });
-  return getAdminBooking(bookingId, adminId, now);
+  // Giờ kiểm hạn 30 giây do lõi đọc SAU khi giữ khoá (L-2); `clock` chỉ để test ép giờ
+  await undoCancel({
+    bookingId,
+    event,
+    actor: { kind: "ADMIN", userId: adminId },
+    ...(clock ? { clock } : {}),
+  });
+  return getAdminBooking(bookingId, adminId, clock ?? new Date());
 };
 
 // ----- POST /api/admin/recurring-bookings/:id/cancel (2.6, US-04) -----

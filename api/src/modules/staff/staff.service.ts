@@ -231,7 +231,7 @@ export const undoCheckInForStaff = async (
   actor: StaffActor,
   bookingId: number,
   eventId: number,
-  now: Date = new Date(),
+  clock?: Date,
 ): Promise<{ data: StaffBookingItem; meta: Meta }> => {
   const event = await loadCheckInEventForUndo(bookingId, eventId, bookingScopeWhere(actor));
   const viewer = await loadDemoViewer(actor.userId);
@@ -240,7 +240,7 @@ export const undoCheckInForStaff = async (
     bookingId,
     event,
     actor: { userId: actor.userId, role: actor.role },
-    now,
+    ...(clock ? { clock } : {}),
   });
-  return { data: await readStaffItem(bookingId, viewer), meta: metaOf(now) };
+  return { data: await readStaffItem(bookingId, viewer), meta: metaOf(clock ?? new Date()) };
 };

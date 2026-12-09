@@ -47,7 +47,7 @@ export const undoCancel = async (req: Request, res: Response) => {
   const adminId = adminIdOf(req);
   const { id } = req.validated?.params as IdParam;
   const { eventId } = req.body as UndoEventBody;
-  sendJson(res, await service.undoCancelAsAdmin(id, adminId, eventId, new Date()), NO_STORE);
+  sendJson(res, await service.undoCancelAsAdmin(id, adminId, eventId), NO_STORE);
 };
 
 // POST /api/admin/recurring-bookings/:id/cancel

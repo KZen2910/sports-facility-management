@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { BookingStatus, BookingStatusEventKind, Role } from "../../generated/prisma/enums";
+import type { Role } from "../../generated/prisma/enums";
+import { BookingStatus, BookingStatusEventKind } from "../../generated/prisma/enums";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { AppError, sessionExpired } from "../../lib/errors";
 import { logger } from "../../lib/logger";
@@ -14,7 +15,12 @@ import { findHoldingInRange } from "./booking.overlap";
 import { UPCOMING_BOOKING_LIMIT } from "./booking.schema";
 import { type MyBookingView, myBookingSelect, toMyBookingViews } from "./booking.mine.service";
 import { limitReached } from "./booking.service";
-import { canUndoStatusEvent, undoCancelConflict, undoNotAvailable } from "./booking.undo.rules";
+import {
+  ROLE_OF,
+  canUndoStatusEvent,
+  undoCancelConflict,
+  undoNotAvailable,
+} from "./booking.undo.rules";
 
 // Lõi hoàn tác huỷ đơn (design ux-power 2.5, ADR-0022). Module admin-bookings / me chỉ gọi (như lõi
 // huỷ nằm ở bookings). KHÔNG giữ gì trong bộ nhớ: mọi điều kiện đọc từ booking_status_events dưới khoá,
@@ -26,11 +32,6 @@ import { canUndoStatusEvent, undoCancelConflict, undoNotAvailable } from "./book
 // mở cửa, bảng giá (giống TL-3 bước 22): trả đơn về đúng trạng thái 30 giây trước, giá giữ nguyên.
 
 export type UndoCancelActor = { kind: "ADMIN" | "CUSTOMER"; userId: number };
-
-const ROLE_OF: Record<UndoCancelActor["kind"], Role> = {
-  ADMIN: Role.ADMIN,
-  CUSTOMER: Role.CUSTOMER,
-};
 
 // Dòng CANCEL của đơn (không phải loại khác, không phải của đơn khác) → 404; chỉ bookingId + eventId +
 // kind. Kèm chủ đơn và sân để chọn khoá. Đọc thường, NGOÀI transaction (court_id không đổi với đơn đã
@@ -56,6 +57,7 @@ export type CancelEventForUndo = Awaited<ReturnType<typeof loadCancelEventForUnd
 
 // Log kết quả lỗi: chỉ mã lỗi, mã đơn và mã sự kiện, KHÔNG tên, liên hệ, lý do, body (design 2.11)
 const logFailure = async <T>(
+  label: "booking.cancelUndo" | "booking.checkInUndo",
   bookingId: number,
   eventId: number,
   run: () => Promise<T>,
@@ -64,9 +66,58 @@ const logFailure = async <T>(
     return await run();
   } catch (err) {
     const code = err instanceof AppError ? err.code : "ERROR";
-    logger.info(`[booking.cancelUndo] result=${code} bookingId=${bookingId} eventId=${eventId}`);
+    logger.info(`[${label}] result=${code} bookingId=${bookingId} eventId=${eventId}`);
     throw err;
   }
+};
+
+// Câu đọc thường đầu tiên của hoàn tác, chạy SAU mọi khoá: dòng sự kiện MỚI NHẤT và trạng thái đơn
+// (dùng chung cho hoàn tác huỷ và hoàn tác check-in).
+const readUndoSnapshot = async (tx: Prisma.TransactionClient, bookingId: number) => {
+  const latest = await tx.bookingStatusEvent.findFirst({
+    where: { bookingId },
+    orderBy: { id: "desc" },
+    select: { id: true },
+  });
+  const current = await tx.booking.findUniqueOrThrow({
+    where: { id: bookingId },
+    select: {
+      status: true,
+      courtId: true,
+      startAt: true,
+      endAt: true,
+      cancelledAt: true,
+      checkedInById: true,
+      checkedInAt: true,
+      recurringId: true,
+    },
+  });
+  return { latestId: latest?.id ?? null, current };
+};
+
+// L-3: hoàn tác huỷ một buổi KHÔNG được "hồi sinh" chuỗi vừa bị huỷ cả chuỗi. Huỷ chuỗi không ghi
+// lịch sử nên dòng CANCEL của buổi X vẫn là mới nhất. Chặn khi chuỗi không còn buổi nào giữ chỗ VÀ có
+// buổi khác bị huỷ SAU lúc X bị huỷ (chuỗi đã chết từ trước khi X bị huỷ thì vẫn hoàn tác được).
+const assertSeriesNotRevived = async (
+  tx: Prisma.TransactionClient,
+  bookingId: number,
+  recurringId: number | null,
+  cancelledAt: Date,
+): Promise<void> => {
+  if (recurringId === null) return;
+  const holding = await tx.booking.count({
+    where: { recurringId, id: { not: bookingId }, status: { in: HOLDING_STATUSES } },
+  });
+  if (holding > 0) return;
+  const laterCancelled = await tx.booking.count({
+    where: {
+      recurringId,
+      id: { not: bookingId },
+      status: BookingStatus.CANCELLED,
+      cancelledAt: { gt: cancelledAt },
+    },
+  });
+  if (laterCancelled > 0) throw undoNotAvailable();
 };
 
 // Khoá khách (cùng câu với lockActiveCustomer của booking.service). Khách: ngừng / không còn → 401
@@ -123,16 +174,17 @@ export const undoCancel = async ({
   bookingId,
   event,
   actor,
-  now = new Date(),
+  clock,
 }: {
   bookingId: number;
   event: CancelEventForUndo;
   actor: UndoCancelActor;
-  now?: Date;
+  // Chỉ test: ép giờ. Mặc định đọc đồng hồ SAU khi giữ khoá (L-2)
+  clock?: Date;
 }): Promise<void> => {
   const { userId: ownerId, courtId } = event.booking;
 
-  await logFailure(bookingId, event.id, () =>
+  await logFailure("booking.cancelUndo", bookingId, event.id, () =>
     withDeadlockRetry(
       () =>
         prisma.$transaction(async (tx) => {
@@ -142,27 +194,12 @@ export const undoCancel = async ({
           await tx.$queryRaw`SELECT id FROM bookings WHERE id = ${bookingId} FOR UPDATE`;
 
           // Câu đọc thường đầu tiên: snapshot SAU mọi khoá
-          const latest = await tx.bookingStatusEvent.findFirst({
-            where: { bookingId },
-            orderBy: { id: "desc" },
-            select: { id: true },
-          });
-          const current = await tx.booking.findUniqueOrThrow({
-            where: { id: bookingId },
-            select: {
-              status: true,
-              courtId: true,
-              startAt: true,
-              endAt: true,
-              cancelledAt: true,
-              checkedInById: true,
-              checkedInAt: true,
-              recurringId: true,
-            },
-          });
+          const { latestId, current } = await readUndoSnapshot(tx, bookingId);
+          // L-2: lấy giờ SAU khi giữ khoá (chờ khoá có thể lâu) để kiểm hạn 30 giây cho đúng
+          const now = clock ?? new Date();
           const available = canUndoStatusEvent({
             event,
-            latestId: latest?.id ?? null,
+            latestId,
             actorId: actor.userId,
             actorRole: ROLE_OF[actor.kind],
             booking: current,
@@ -171,6 +208,7 @@ export const undoCancel = async ({
             expectedKind: "CANCEL",
           });
           if (!available) throw undoNotAvailable();
+          await assertSeriesNotRevived(tx, bookingId, current.recurringId, event.createdAt);
 
           // Khung giờ của đơn vừa huỷ đã có đơn chưa huỷ khác? (đơn này đang CANCELLED nên không tự trùng)
           const clashes = await findHoldingInRange(tx, courtId, current.startAt, current.endAt);
@@ -226,16 +264,22 @@ export const undoCancelAsCustomer = async ({
   bookingId,
   eventId,
   userId,
-  now = new Date(),
+  clock,
 }: {
   bookingId: number;
   eventId: number;
   userId: number;
-  now?: Date;
+  clock?: Date;
 }): Promise<MyBookingView> => {
   const event = await loadCancelEventForUndo(bookingId, eventId);
   if (event.booking.userId !== userId) throw bookingNotFound();
-  await undoCancel({ bookingId, event, actor: { kind: "CUSTOMER", userId }, now });
+  await undoCancel({
+    bookingId,
+    event,
+    actor: { kind: "CUSTOMER", userId },
+    ...(clock ? { clock } : {}),
+  });
+  const now = clock ?? new Date();
   const row = await prisma.booking.findFirst({
     where: { id: bookingId, userId },
     select: myBookingSelect,
@@ -277,37 +321,25 @@ export const undoCheckIn = async ({
   bookingId,
   event,
   actor,
-  now = new Date(),
+  clock,
 }: {
   bookingId: number;
   event: CheckInEventForUndo;
   actor: { userId: number; role: Role };
-  now?: Date;
+  // Chỉ test: ép giờ. Mặc định đọc đồng hồ SAU khi giữ khoá (L-2)
+  clock?: Date;
 }): Promise<void> => {
-  try {
-    await withDeadlockRetry(
+  await logFailure("booking.checkInUndo", bookingId, event.id, () =>
+    withDeadlockRetry(
       () =>
         prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT id FROM bookings WHERE id = ${bookingId} FOR UPDATE`;
-          const latest = await tx.bookingStatusEvent.findFirst({
-            where: { bookingId },
-            orderBy: { id: "desc" },
-            select: { id: true },
-          });
-          const current = await tx.booking.findUniqueOrThrow({
-            where: { id: bookingId },
-            select: {
-              status: true,
-              courtId: true,
-              startAt: true,
-              cancelledAt: true,
-              checkedInById: true,
-              checkedInAt: true,
-            },
-          });
+          const { latestId, current } = await readUndoSnapshot(tx, bookingId);
+          // L-2: lấy giờ SAU khi giữ khoá
+          const now = clock ?? new Date();
           const available = canUndoStatusEvent({
             event,
-            latestId: latest?.id ?? null,
+            latestId,
             actorId: actor.userId,
             actorRole: actor.role,
             booking: current,
@@ -338,11 +370,7 @@ export const undoCheckIn = async ({
           });
         }, LOCKING_TX_OPTIONS),
       { label: "booking.checkInUndo" },
-    );
-  } catch (err) {
-    const code = err instanceof AppError ? err.code : "ERROR";
-    logger.info(`[booking.checkInUndo] result=${code} bookingId=${bookingId} eventId=${event.id}`);
-    throw err;
-  }
+    ),
+  );
   logger.info(`[booking.checkInUndo] result=ok bookingId=${bookingId} eventId=${event.id}`);
 };
