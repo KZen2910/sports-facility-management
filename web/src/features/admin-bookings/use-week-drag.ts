@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { vnDateOf } from "@/features/browse/dates";
@@ -12,6 +12,7 @@ import {
   cellId,
   findBlock,
   moveBlock,
+  moveToastText,
   parseCellId,
   parseDraggableId,
   priceDiffers,
@@ -96,6 +97,25 @@ export function useWeekDrag({ calendar, calendarKey, now }: Args) {
     [calendar, now],
   );
 
+  // Đóng hộp xác nhận (nếu còn mở) khi rời trang: promise đang chờ trả "không đồng ý"
+  useEffect(
+    () => () => {
+      resolveRef.current?.(false);
+      resolveRef.current = null;
+    },
+    [],
+  );
+
+  /** Mở hộp xác nhận đổi giá; trả true khi quản trị bấm đồng ý. */
+  const askConfirm = useCallback(
+    (info: DropConfirm) =>
+      new Promise<boolean>((resolve) => {
+        resolveRef.current = resolve;
+        setConfirm(info);
+      }),
+    [],
+  );
+
   const run = useCallback(
     async (current: AdminCalendar, bookingId: number, courtId: number, date: string) => {
       const found = findBlock(current, bookingId);
@@ -108,14 +128,26 @@ export function useWeekDrag({ calendar, calendarKey, now }: Args) {
 
       inFlight.current.add(bookingId);
       setPending(bookingId, true);
-      const snapshot = queryClient.getQueryData<AdminCalendarResponse>(calendarKey);
-      const restore = () => {
-        if (snapshot) queryClient.setQueryData(calendarKey, snapshot);
-      };
       // 1. Lạc quan
       queryClient.setQueryData<AdminCalendarResponse>(calendarKey, (old) =>
         old ? { ...old, data: moveBlock(old.data, bookingId, { courtId, startAt, endAt }) } : old,
       );
+      // Khôi phục đúng khối này (không đụng phần còn lại của tuần, kể cả khi lịch vừa được tải lại):
+      // chỉ trả về khi khối vẫn đang nằm ở ô lạc quan.
+      const restore = () =>
+        queryClient.setQueryData<AdminCalendarResponse>(calendarKey, (old) => {
+          if (!old) return old;
+          const now = findBlock(old.data, bookingId);
+          if (!now || now.court.id !== courtId || now.booking.startAt !== startAt) return old;
+          return {
+            ...old,
+            data: moveBlock(old.data, bookingId, {
+              courtId: fromCourt.id,
+              startAt: booking.startAt,
+              endAt: booking.endAt,
+            }),
+          };
+        });
       const fail = (message: string) => {
         restore();
         toast.error(message);
@@ -129,7 +161,8 @@ export function useWeekDrag({ calendar, calendarKey, now }: Args) {
         const slot = options.data.courts
           .find((c) => c.id === courtId)
           ?.slots.find((s) => s.startAt === startAt);
-        if (!slot || slot.status === "BUSY") {
+        if (!slot) return fail(moveMessageForCode("COURT_UNAVAILABLE"));
+        if (slot.status === "BUSY") {
           fail(moveMessageForCode("BOOKING_CONFLICT"));
           void refreshAdminBookings(queryClient);
           return;
@@ -139,17 +172,14 @@ export function useWeekDrag({ calendar, calendarKey, now }: Args) {
 
         // 3. Giá khác → hỏi xác nhận
         if (priceDiffers(slot.totalPrice, booking.totalPrice)) {
-          const ok = await new Promise<boolean>((resolve) => {
-            resolveRef.current = resolve;
-            setConfirm({
-              bookingId,
-              fromCourt: fromCourt.name,
-              toCourt: target.name,
-              fromWhen: whenText(booking.startAt, booking.endAt),
-              toWhen: whenText(startAt, endAt),
-              oldPrice: booking.totalPrice,
-              newPrice: slot.totalPrice ?? booking.totalPrice,
-            });
+          const ok = await askConfirm({
+            bookingId,
+            fromCourt: fromCourt.name,
+            toCourt: target.name,
+            fromWhen: whenText(booking.startAt, booking.endAt),
+            toWhen: whenText(startAt, endAt),
+            oldPrice: booking.totalPrice,
+            newPrice: slot.totalPrice,
           });
           if (!ok) {
             restore();
@@ -166,8 +196,14 @@ export function useWeekDrag({ calendar, calendarKey, now }: Args) {
           expected: { courtId: fromCourt.id, startAt: booking.startAt, status: booking.status },
         });
         showMoved(response);
+        const moved = response.data.booking;
         setLiveText(
-          `Đã dời đơn sang ${response.data.booking.court.name}, ${vnDateOf(response.data.booking.startAt)}`,
+          moveToastText({
+            bookingId: moved.id,
+            courtName: moved.court.name,
+            startAt: moved.startAt,
+            endAt: moved.endAt,
+          }),
         );
       } catch (error) {
         // BOOKING_CHANGED / BOOKING_CONFLICT: useMoveBooking đã tải lại lịch
@@ -177,7 +213,7 @@ export function useWeekDrag({ calendar, calendarKey, now }: Args) {
         setPending(bookingId, false);
       }
     },
-    [calendarKey, move, queryClient, showMoved],
+    [askConfirm, calendarKey, move, queryClient, showMoved],
   );
 
   const onDragEnd = useCallback(

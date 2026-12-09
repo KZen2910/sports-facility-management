@@ -1,3 +1,4 @@
+import { MOVE_WINDOW_DAYS } from "./move";
 import { isAuthError } from "@/features/my-bookings/errors";
 import { TOO_MANY_REQUESTS, isApiError } from "@/lib/api";
 import { getErrorMessage, type ErrorMessages } from "@/lib/error-messages";
@@ -138,7 +139,7 @@ const MOVE_MESSAGES: ErrorMessages = {
   SPORT_MISMATCH: "Chỉ dời được sang sân cùng môn",
   COURT_UNAVAILABLE: "Sân này đang tạm ngừng nhận đặt, vui lòng chọn sân khác",
   PAST_TIME: "Không thể dời sang khung giờ đã qua",
-  OUT_OF_MOVE_WINDOW: "Chỉ dời được tới tối đa 84 ngày từ hôm nay",
+  OUT_OF_MOVE_WINDOW: `Chỉ dời được tới tối đa ${MOVE_WINDOW_DAYS} ngày từ hôm nay`,
   NO_PRICE_RULE: MOVE_NO_PRICE_MESSAGE,
   UNDO_NOT_AVAILABLE: "Không thể hoàn tác thao tác này nữa",
   NOT_FOUND: BOOKING_NOT_FOUND_MESSAGE,

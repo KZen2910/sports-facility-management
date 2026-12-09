@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BOOKING_STATUSES } from "@/features/admin-bookings/types";
+import { MOVE_WINDOW_DAYS } from "@/features/admin-bookings/move";
 import { addDays, isRealDate } from "@/features/browse/dates";
 
 // Kiểm tra dữ liệu của /admin/bookings, /admin/calendar (design admin-bookings 2.1, 4.1, 4.3). Chép
@@ -165,16 +166,16 @@ export type CancelReasonFormOutput = z.output<typeof cancelReasonFormSchema>;
 export const MOVE_FORM_MESSAGES = {
   dateInvalid: "Ngày không hợp lệ",
   datePast: "Chỉ dời được từ hôm nay trở đi",
-  dateTooFar: "Chỉ dời được tới tối đa 84 ngày từ hôm nay",
+  dateTooFar: `Chỉ dời được tới tối đa ${MOVE_WINDOW_DAYS} ngày từ hôm nay`,
   courtRequired: "Chọn sân",
   startRequired: "Chọn giờ bắt đầu",
 } as const;
 
 /**
- * Form hộp "Dời đơn": ngày trong [hôm nay, hôm nay + 84] (`today` = ngày VN theo giờ máy chủ; null
+ * Form hộp "Dời đơn": ngày trong [hôm nay, hôm nay + MOVE_WINDOW_DAYS] (`today` = ngày VN theo giờ máy chủ; null
  * khi chưa biết thì để API kiểm), sân và giờ bắt đầu phải chọn. Máy chủ vẫn kiểm lại đủ BR-08.
  */
-export const makeMoveFormSchema = (today: string | null, windowDays = 84) =>
+export const makeMoveFormSchema = (today: string | null, windowDays = MOVE_WINDOW_DAYS) =>
   z.object({
     date: z.string().superRefine((value, ctx) => {
       if (!isAdminDate(value)) {
