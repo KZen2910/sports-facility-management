@@ -47,14 +47,19 @@ function moveLine(m: MoveHistoryItem): string {
 }
 
 const ROLE_LABEL = { CUSTOMER: "Khách", STAFF: "Nhân viên", ADMIN: "Quản lý" } as const;
+/** Khi không còn tên (tài khoản đã xoá): gọi theo vai trò, viết thường ("bởi khách hàng"). */
+const ROLE_ONLY = { CUSTOMER: "khách hàng", STAFF: "nhân viên", ADMIN: "quản lý" } as const;
 
-/** "Quản lý An" / "Nhân viên B" / "Khách"; tài khoản đã xoá → chỉ vai trò (khách luôn "Khách"). */
+/**
+ * "Quản lý An" / "Nhân viên B" / "Khách"; không tên → theo vai trò ("khách hàng", "nhân viên", "quản
+ * lý"). Không có `actor` (dữ liệu cũ) → "" (bỏ vế "bởi …"), KHÔNG đoán vai trò.
+ */
 function actorText(event: StatusEventItem): string {
-  const role = event.actor?.role;
-  if (role === "CUSTOMER") return "Khách";
-  if (!event.actor)
-    return event.kind === "CHECK_IN" || event.kind === "UNDO_CHECK_IN" ? "" : "Quản lý";
-  return `${ROLE_LABEL[event.actor.role]} ${event.actor.name}`;
+  const actor = event.actor;
+  if (!actor) return "";
+  if (actor.role === "CUSTOMER" && actor.name) return "Khách";
+  if (!actor.name) return ROLE_ONLY[actor.role];
+  return `${ROLE_LABEL[actor.role]} ${actor.name}`;
 }
 
 const EVENT_HEAD: Readonly<Record<StatusEventItem["kind"], string>> = {

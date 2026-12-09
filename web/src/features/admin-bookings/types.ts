@@ -90,7 +90,8 @@ export type StatusEventItem = {
   id: number;
   kind: StatusEventKind;
   at: string;
-  actor: { name: string; role: "CUSTOMER" | "STAFF" | "ADMIN" } | null;
+  /** Luôn có (BR-08, T-3); `name` null khi tài khoản đã xoá. `null` chỉ là dữ liệu cũ, chấp nhận để an toàn. */
+  actor: { name: string | null; role: "CUSTOMER" | "STAFF" | "ADMIN" } | null;
   fromStatus: BookingStatus;
   toStatus: BookingStatus;
   reason: string | null;

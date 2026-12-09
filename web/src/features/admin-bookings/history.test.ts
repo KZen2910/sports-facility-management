@@ -234,7 +234,30 @@ describe("TC-103 lịch sử trạng thái trộn với lịch sử dời", () =
     expect(lines[3]).toMatch(/^Hoàn tác huỷ lúc 10:05/);
   });
 
-  it("actor = null (tài khoản đã xoá) hiển thị an toàn, không 'null' / 'undefined'", () => {
+  it("T-3: tài khoản đã xoá (tên null) → gọi theo vai trò, không đoán 'Quản lý'", () => {
+    const lines = historyLines(
+      detail({
+        statusEvents: [
+          event(1, "CANCEL", "2026-12-09T03:05:00.000Z", {
+            actor: { name: null, role: "CUSTOMER" },
+          }),
+          event(2, "CHECK_IN", "2026-12-09T03:06:00.000Z", {
+            actor: { name: null, role: "STAFF" },
+          }),
+          event(3, "UNDO_CHECK_IN", "2026-12-09T03:06:20.000Z", {
+            actor: { name: null, role: "ADMIN" },
+          }),
+        ],
+      }),
+    );
+    expect(lines.slice(1)).toEqual([
+      "Huỷ lúc 10:05 09/12/2026 bởi khách hàng",
+      "Nhận sân lúc 10:06 09/12/2026 bởi nhân viên",
+      "Hoàn tác check-in lúc 10:06 09/12/2026 bởi quản lý",
+    ]);
+  });
+
+  it("dữ liệu cũ actor = null vẫn hiển thị an toàn: bỏ vế 'bởi', không đoán vai trò", () => {
     const lines = historyLines(
       detail({
         statusEvents: [
@@ -243,9 +266,9 @@ describe("TC-103 lịch sử trạng thái trộn với lịch sử dời", () =
         ],
       }),
     );
-    expect(lines[1]).toBe("Huỷ lúc 10:05 09/12/2026 bởi Quản lý");
+    expect(lines[1]).toBe("Huỷ lúc 10:05 09/12/2026");
     expect(lines[2]).toBe("Nhận sân lúc 10:06 09/12/2026");
-    expect(lines.join("\n")).not.toMatch(/null|undefined/);
+    expect(lines.join(" | ")).not.toMatch(/null|undefined/);
   });
 });
 
