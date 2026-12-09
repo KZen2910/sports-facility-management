@@ -1,7 +1,7 @@
 # ADR-0021: Dời đơn – bảng lịch sử `booking_moves`, hoàn tác không trạng thái và email trễ quyết định từ DB
 
 - **Ngày:** 2026-12-09
-- **Trạng thái:** Đề xuất (nháp, duyệt cùng `docs/features/admin-calendar-dnd/design.md`)
+- **Trạng thái:** Đã chấp nhận (2026-12-09, duyệt cùng `docs/features/admin-calendar-dnd/design.md`)
 
 ## Bối cảnh
 Bước 22 cho Quản lý dời đơn sang sân / ngày / giờ khác trên `/admin/calendar` (requirements `admin-calendar-dnd`). Bốn yêu cầu kéo theo quyết định kiến trúc:

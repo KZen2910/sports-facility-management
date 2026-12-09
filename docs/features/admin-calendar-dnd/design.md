@@ -1,7 +1,7 @@
 # Thiết kế: Lịch tổng – kéo thả dời giờ / dời sân đơn
 
-- **Slug:** `admin-calendar-dnd` · **Trạng thái:** Nháp (chờ duyệt cùng [requirements.md](requirements.md); Q1–Q15 đang theo đề xuất mặc định)
-- **Liên quan:** [ADR-0021](../../adr/0021-doi-don-lich-su-booking-moves-va-hoan-tac-khong-trang-thai.md) (nháp), ADR-0001, 0005, 0007, 0009, 0012, 0014, 0015, 0017; design `admin-bookings`, `booking`, `email`, `realtime-slots`
+- **Slug:** `admin-calendar-dnd` · **Trạng thái:** Đã duyệt 2026-12-09 cùng [requirements.md](requirements.md) – Q1–Q15 và TL-1..TL-9 theo đề xuất
+- **Liên quan:** [ADR-0021](../../adr/0021-doi-don-lich-su-booking-moves-va-hoan-tac-khong-trang-thai.md) (đã chấp nhận), ADR-0001, 0005, 0007, 0009, 0012, 0014, 0015, 0017; design `admin-bookings`, `booking`, `email`, `realtime-slots`
 - **Figma:** không (`/admin/calendar` không thuộc 5 màn hình chính; roadmap bước 22: không cần Figma)
 
 ## 1. Tóm tắt giải pháp
