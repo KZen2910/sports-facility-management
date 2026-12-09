@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../../lib/prisma";
 import { ensureTestDatabase } from "../../../test/db";
-import { postCancel } from "../../../test/adminBookingFixtures";
+import { postCancel, postCancelSeries } from "../../../test/adminBookingFixtures";
 import { deleteBookings } from "../../../test/bookingCleanup";
 import {
   type LogSpies,
@@ -13,6 +13,7 @@ import {
 } from "../../../test/emailFixtures";
 import { cancelMine } from "../../../test/meFixtures";
 import { type MoveWorld, N0, mkD123, moveWorld, plus } from "../../../test/moveFixtures";
+import { createRecurringRow } from "../../../test/recurringFixtures";
 import { postCheckIn } from "../../../test/staffFixtures";
 import { postMeUndoCancel, postUndoCancel, postUndoCheckIn } from "../../../test/undoFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
@@ -242,5 +243,25 @@ describe("TC-085, TC-086: mailer lỗi không ảnh hưởng; log không lộ d�
     expect(text).not.toContain("Nguyễn Văn An");
     expect(text).not.toContain("0901234567");
     expect(emailLogLines(logs).some((l) => l.includes("result=sent"))).toBe(true);
+  });
+});
+
+describe("TC-082: huỷ chuỗi vẫn gửi ngay (không trễ 45 giây)", () => {
+  it("Quản lý huỷ phần còn lại của chuỗi → không có hẹn giờ, 1 thư tới khách ngay", async () => {
+    const { series } = await createRecurringRow({
+      userId: w.KA.user.id,
+      courtId: w.A1.id,
+      date: "2026-12-09",
+      start: "18:00",
+      minutes: 60,
+      weeks: 3,
+    });
+    const res = await postCancelSeries(w.QL.cookie, series.id, { reason: REASON });
+    expect(res.status).toBe(200);
+    expect(pending.size).toBe(0);
+    await drain();
+    expect(outbox()).toHaveLength(1);
+    expect(outbox()[0]?.to).toBe(w.KA.user.email);
+    await prisma.recurringBooking.deleteMany({ where: { courtId: w.A1.id } });
   });
 });
