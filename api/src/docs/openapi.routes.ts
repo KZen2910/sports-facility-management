@@ -9,6 +9,11 @@ import {
   calendarQuerySchema,
   cancelBodySchema,
 } from "../modules/admin-bookings/adminBookings.schema";
+import {
+  moveBodySchema as moveBookingBodySchema,
+  moveOptionsQuerySchema,
+  undoBodySchema,
+} from "../modules/admin-bookings/adminMove.schema";
 import { exportQuerySchema } from "../modules/admin-exports/exports.schema";
 import { confirmSchema, venueParamSchema } from "../modules/admin-imports/imports.schema";
 import {
@@ -957,6 +962,69 @@ export const ROUTES: readonly RouteDoc[] = [
       { status: 404, codes: ["NOT_FOUND"] },
       { status: 409, codes: ["BOOKING_ALREADY_CANCELLED"] },
       { status: 422, codes: ["BOOKING_NOT_CANCELLABLE"] },
+    ],
+  },
+  // admin-calendar-dnd: dời đơn, hoàn tác, xem lựa chọn dời (ADR-0021)
+  {
+    method: "get",
+    path: "/api/admin/bookings/{id}/move-options",
+    tag: "Quản trị – đơn",
+    summary: "Giờ trống và giá mới để dời đơn (sân cùng cụm, cùng môn)",
+    access: ADMIN,
+    params: commonIdParam,
+    query: moveOptionsQuerySchema,
+    success: ok("Sân, giờ bắt đầu mốc 30 phút, tình trạng và giá"),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["NOT_FOUND"] },
+      { status: 422, codes: ["BOOKING_NOT_MOVABLE", "OUT_OF_MOVE_WINDOW"] },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/admin/bookings/{id}/move",
+    tag: "Quản trị – đơn",
+    summary: "Dời đơn sang sân / ngày / giờ khác (giữ thời lượng, tính lại giá)",
+    access: ADMIN,
+    params: commonIdParam,
+    body: moveBookingBodySchema,
+    success: ok("Đơn sau khi dời và { id, undoUntil } của lần dời"),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["NOT_FOUND"] },
+      { status: 409, codes: ["BOOKING_CHANGED", "BOOKING_CONFLICT", "PRICE_CHANGED"] },
+      {
+        status: 422,
+        codes: [
+          "BOOKING_NOT_MOVABLE",
+          "NO_CHANGE",
+          "COURT_NOT_IN_VENUE",
+          "SPORT_MISMATCH",
+          "COURT_UNAVAILABLE",
+          "PAST_TIME",
+          "OUT_OF_MOVE_WINDOW",
+          "OUTSIDE_OPENING_HOURS",
+          "NO_PRICE_RULE",
+        ],
+      },
+      BUSY,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/admin/bookings/{id}/move/undo",
+    tag: "Quản trị – đơn",
+    summary: "Hoàn tác lần dời gần nhất (trong 30 giây, đúng người dời)",
+    access: ADMIN,
+    params: commonIdParam,
+    body: undoBodySchema,
+    success: ok("Đơn sau khi hoàn tác (giá cũ)"),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["NOT_FOUND"] },
+      { status: 409, codes: ["BOOKING_CONFLICT"] },
+      { status: 422, codes: ["UNDO_NOT_AVAILABLE"] },
+      BUSY,
     ],
   },
   {

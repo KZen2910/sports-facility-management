@@ -4834,6 +4834,713 @@
       ]
     },
     {
+      "name": "Quản lý – Dời đơn trên lịch",
+      "description": "Bước 22: dời đơn sang sân / ngày / giờ khác, xem lựa chọn dời, hoàn tác trong 30 giây. Chạy tuần tự (lưu biến dm*). Cần `npm run db:seed`.",
+      "item": [
+        {
+          "name": "Đăng nhập Quản lý",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "admin@demo.local (Quản lý). Dời đơn chỉ dành cho Quản lý.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tìm đơn dời được → lưu dmBookingId, dmCourtId, dmStartAt, dmStatus, dmDate",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings?q=customer@demo.local&status=CONFIRMED&from={{date}}&to={{dmTo}}",
+            "description": "Chọn đơn CONFIRMED của customer@demo.local bắt đầu sau ít nhất 1 ngày để dời (đơn chưa bắt đầu mới dời được). Lưu mã đơn, sân, giờ bắt đầu, trạng thái và ngày VN."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date(Date.now() + 7 * 3600 * 1000 + 13 * 24 * 3600 * 1000);",
+                  "pm.collectionVariables.set('dmTo', d.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const items = pm.response.json().data;",
+                  "const soon = Date.now() + 24 * 3600 * 1000;",
+                  "const b = items.find((it) => new Date(it.startAt).getTime() > soon);",
+                  "pm.collectionVariables.set('dmBookingId', b ? String(b.id) : '');",
+                  "pm.collectionVariables.set('dmCourtId', b ? String(b.court.id) : '');",
+                  "pm.collectionVariables.set('dmStartAt', b ? b.startAt : '');",
+                  "pm.collectionVariables.set('dmStatus', b ? b.status : '');",
+                  "pm.collectionVariables.set('dmDate', b ? b.date : '');",
+                  "pm.test('Có đơn để dời', () => { pm.expect(b, 'chạy lại npm run db:seed nếu thiếu').to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem lựa chọn dời → lưu đích dmTargetCourtId, dmTargetStartAt, dmTargetPrice",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move-options?date={{dmDate}}",
+            "description": "Sân cùng cụm, cùng môn, đang hoạt động; các giờ bắt đầu theo mốc 30 phút với tình trạng FREE / BUSY / PAST / CURRENT và giá mới. Chỉ để gợi ý: POST kiểm lại dưới khoá. Lưu một giờ FREE có giá làm đích."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có sân, giờ mốc 30 phút, không lộ đơn khác', () => {",
+                  "  pm.expect(d.slotMinutes).to.eql(30);",
+                  "  pm.expect(d.courts).to.be.an('array');",
+                  "  for (const c of d.courts) for (const s of c.slots) pm.expect(Object.keys(s).sort()).to.eql(['startAt', 'status', 'totalPrice']);",
+                  "});",
+                  "let pick = null;",
+                  "for (const c of d.courts) for (const s of c.slots) { if (!pick && s.status === 'FREE' && s.totalPrice !== null) pick = { court: c.id, slot: s }; }",
+                  "pm.collectionVariables.set('dmTargetCourtId', pick ? String(pick.court) : '');",
+                  "pm.collectionVariables.set('dmTargetStartAt', pick ? pick.slot.startAt : '');",
+                  "pm.collectionVariables.set('dmTargetPrice', pick ? pick.slot.totalPrice : '');",
+                  "pm.test('Có giờ trống để dời', () => { pm.expect(pick).to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem lựa chọn dời – ngày sai → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move-options?date=10/12/2026",
+            "description": "Ngày phải dạng yyyy-MM-dd và có thật."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dời đơn → lưu dmMoveId",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move",
+            "description": "Dời một đơn sang sân / ngày / giờ khác (cùng cụm, cùng môn, giữ thời lượng). Body: `courtId` đích, `startAt` (ISO có múi giờ, mốc 30 phút giờ VN), `expectedPrice` (giá đã thấy) và `expected` (sân, giờ, trạng thái đã thấy). Giá tính lại ở máy chủ. Trả đơn (chi tiết) và `move` { id, undoUntil }.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{dmTargetCourtId}},\n  \"startAt\": \"{{dmTargetStartAt}}\",\n  \"expectedPrice\": \"{{dmTargetPrice}}\",\n  \"expected\": {\n    \"courtId\": {{dmCourtId}},\n    \"startAt\": \"{{dmStartAt}}\",\n    \"status\": \"{{dmStatus}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Đơn ở đích mới, có move.id và undoUntil', () => {",
+                  "  pm.expect(String(body.data.booking.court.id)).to.eql(pm.collectionVariables.get('dmTargetCourtId'));",
+                  "  pm.expect(body.data.booking.startAt).to.eql(new Date(pm.collectionVariables.get('dmTargetStartAt')).toISOString());",
+                  "  pm.expect(body.data.booking.moves.length).to.be.at.least(1);",
+                  "  pm.expect(new Date(body.data.move.undoUntil) - new Date(body.meta.serverTime)).to.eql(15000);",
+                  "});",
+                  "pm.collectionVariables.set('dmMoveId', String(body.data.move.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dời – giá kỳ vọng sai → 409 PRICE_CHANGED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move",
+            "description": "Giá khác `expectedPrice` → 409 kèm `details.totalPrice` và `breakdown`; đơn không đổi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{dmCourtId}},\n  \"startAt\": \"{{dmStartAt}}\",\n  \"expectedPrice\": \"1\",\n  \"expected\": {\n    \"courtId\": {{dmTargetCourtId}},\n    \"startAt\": \"{{dmTargetStartAt}}\",\n    \"status\": \"{{dmStatus}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = PRICE_CHANGED', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('PRICE_CHANGED');",
+                  "});",
+                  "pm.test('details có totalPrice', () => {",
+                  "  pm.expect(pm.response.json().error.details.totalPrice).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dời – đích trùng chỗ hiện tại → 422 NO_CHANGE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move",
+            "description": "Đơn đang ở đích rồi (sau khi dời) → 422 NO_CHANGE, không ghi lịch sử.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{dmTargetCourtId}},\n  \"startAt\": \"{{dmTargetStartAt}}\",\n  \"expectedPrice\": \"{{dmTargetPrice}}\",\n  \"expected\": {\n    \"courtId\": {{dmTargetCourtId}},\n    \"startAt\": \"{{dmTargetStartAt}}\",\n    \"status\": \"{{dmStatus}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = NO_CHANGE', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NO_CHANGE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dời – startAt sai mốc 30 phút → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move",
+            "description": "startAt phải có múi giờ và phút giờ VN chia hết 30 (18:15 → 400).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{dmTargetCourtId}},\n  \"startAt\": \"2030-01-01T18:15:00+07:00\",\n  \"expectedPrice\": \"{{dmTargetPrice}}\",\n  \"expected\": {\n    \"courtId\": {{dmTargetCourtId}},\n    \"startAt\": \"{{dmTargetStartAt}}\",\n    \"status\": \"{{dmStatus}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác lần dời vừa rồi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move/undo",
+            "description": "Trong 30 giây (giao diện nhắc 15 giây), đúng Quản lý vừa dời, chỉ lần dời gần nhất. Trả đúng sân, giờ và GIÁ CŨ. Không trả `move` (không làm lại).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moveId\": {{dmMoveId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Đơn về chỗ cũ, không có move', () => {",
+                  "  pm.expect(String(d.booking.court.id)).to.eql(pm.collectionVariables.get('dmCourtId'));",
+                  "  pm.expect(d.booking.startAt).to.eql(new Date(pm.collectionVariables.get('dmStartAt')).toISOString());",
+                  "  pm.expect(d.move).to.eql(undefined);",
+                  "  pm.expect(d.booking.moves.map((m) => m.kind)).to.include('UNDO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác lại → 422 UNDO_NOT_AVAILABLE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move/undo",
+            "description": "Lần dời đã hoàn tác không còn là lần gần nhất → 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moveId\": {{dmMoveId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = UNDO_NOT_AVAILABLE', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('UNDO_NOT_AVAILABLE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác – moveId sai → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move/undo",
+            "description": "moveId phải là số nguyên dương.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moveId\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dời – đơn không tồn tại → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/2147483647/move",
+            "description": "Đơn không tồn tại → 404 NOT_FOUND.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": 1,\n  \"startAt\": \"2030-01-01T18:00:00+07:00\",\n  \"expectedPrice\": \"0\",\n  \"expected\": {\n    \"courtId\": 1,\n    \"startAt\": \"2030-01-01T11:00:00.000Z\",\n    \"status\": \"CONFIRMED\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập khách",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "customer@demo.local (Khách hàng).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách dời đơn → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move",
+            "description": "Khách hàng (kể cả chủ đơn) không có quyền dời đơn.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": {{dmTargetCourtId}},\n  \"startAt\": \"{{dmTargetStartAt}}\",\n  \"expectedPrice\": \"{{dmTargetPrice}}\",\n  \"expected\": {\n    \"courtId\": {{dmCourtId}},\n    \"startAt\": \"{{dmStartAt}}\",\n    \"status\": \"{{dmStatus}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách xem lựa chọn dời → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings/{{dmBookingId}}/move-options?date={{dmDate}}",
+            "description": "Chỉ Quản lý."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('dmBookingId')) {",
+                  "  console.log('Bỏ qua: không có đơn dời được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Quản lý – Nhân viên, khách hàng",
       "description": "Quản lý nhân viên, khách hàng (people, bước 10). Chạy ngay sau `npm run db:seed`, từ trên xuống. Id lấy động (peopleStaffId, peopleCustomerId, peopleTempCustomerId); thao tác ghi chỉ nhắm tài khoản vừa tạo, không đụng tài khoản seed. Giới hạn ghi 30 / 15 phút / tài khoản Quản lý (thư mục dùng 14 lượt, đếm cả lỗi) – chạm 429 thì khởi động lại API.",
       "item": [
