@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import { env } from "../../config/env";
+import { relaxedLimit } from "../../config/rateLimitRelax";
 import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
 
 // Giới hạn thử đổi mật khẩu (design my-account 2.5 [Q13], TL-11): 5 lần SAI mật khẩu hiện tại
@@ -39,11 +40,13 @@ export const passwordLimiter = createPasswordLimiter();
 // Khách huỷ đơn (review bảo mật M-1, ux-power PR-1): 20 lần / 15 phút / TÀI KHOẢN, MỘT bộ đếm chung
 // cho POST /me/bookings/:id/cancel và /cancel/undo (huỷ → hoàn tác → huỷ… không lặp vô hạn, và không
 // bắt 20 email huỷ / 15 phút vào hàng đợi hẹn giờ). Đặt SAU requireRole, TRƯỚC validate; đếm mọi kết quả.
+// Limiter chống lạm dụng tài nguyên (không phải chốt đăng nhập) → nới theo E2E_RELAX_RATE_LIMIT như
+// checkInLimiter: mọi test E2E dùng chung một tài khoản khách và huỷ đơn khi dọn dẹp.
 export const CUSTOMER_CANCEL_USER_LIMIT = 20;
 
 export const CUSTOMER_CANCEL_LIMIT = {
   windowMs: 15 * 60_000,
-  limit: env.NODE_ENV === "test" ? TEST_LIMIT : CUSTOMER_CANCEL_USER_LIMIT,
+  limit: env.NODE_ENV === "test" ? TEST_LIMIT : relaxedLimit(CUSTOMER_CANCEL_USER_LIMIT),
   message: "Bạn huỷ đơn quá nhiều lần, vui lòng thử lại sau 15 phút",
 } as const;
 
