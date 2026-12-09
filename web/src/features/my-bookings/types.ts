@@ -38,6 +38,11 @@ export type MyBooking = {
   venue: { id: number; slug: string; name: string; address: string; isActive: boolean };
   /** null với đơn một lần. */
   recurring: MyBookingRecurring | null;
+  /**
+   * Chỗ ban đầu khi sân đã dời đơn này (admin-calendar-dnd 2.9); null / thiếu khi chưa dời hoặc đã
+   * hoàn tác về chỗ cũ. Giờ, sân, giá của đơn luôn là giá trị MỚI.
+   */
+  rescheduledFrom?: { courtName: string; startAt: string; endAt: string } | null;
 };
 
 export type MyBookingsMeta = {

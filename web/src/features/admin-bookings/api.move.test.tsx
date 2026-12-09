@@ -38,9 +38,10 @@ const VARIABLES = {
   expected: { courtId: 5, startAt: "2026-11-28T11:00:00.000Z", status: "CONFIRMED" as const },
 };
 
-const invalidatedAdminBookings = (spy: ReturnType<typeof vi.spyOn>) =>
+const invalidatedAdminBookings = (spy: { mock: { calls: ReadonlyArray<readonly unknown[]> } }) =>
   spy.mock.calls.some(
-    ([f]) => JSON.stringify((f as { queryKey?: unknown })?.queryKey) === '["admin-bookings"]',
+    ([f]) =>
+      JSON.stringify((f as { queryKey?: unknown } | undefined)?.queryKey) === '["admin-bookings"]',
   );
 
 describe("TC-136 useMoveBooking", () => {

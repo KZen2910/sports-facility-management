@@ -3,6 +3,7 @@
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { useRef } from "react";
 import Link from "next/link";
+import type { QueryKey } from "@tanstack/react-query";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,7 @@ export function AdminCalendarPage() {
           today={state.today}
           day={state.day}
           serverNow={state.serverNow}
+          calendarKey={state.calendarKey}
           onSelectDay={nav.selectDay}
           onOpen={nav.openBooking}
         />
@@ -114,6 +116,7 @@ type BodyProps = {
   today: string | null;
   day: string | null;
   serverNow: number | null;
+  calendarKey: QueryKey;
   onSelectDay: (day: string) => void;
   onOpen: (bookingId: number) => void;
 };
@@ -128,6 +131,7 @@ function CalendarBody({
   today,
   day,
   serverNow,
+  calendarKey,
   onSelectDay,
   onOpen,
 }: BodyProps) {
@@ -164,7 +168,13 @@ function CalendarBody({
       <>
         {summary}
         {emptyWeek}
-        <WeekTable calendar={calendar} today={today} onOpen={onOpen} />
+        <WeekTable
+          calendar={calendar}
+          today={today}
+          onOpen={onOpen}
+          calendarKey={calendarKey}
+          now={serverNow}
+        />
       </>
     );
   }

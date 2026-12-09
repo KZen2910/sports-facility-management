@@ -328,3 +328,44 @@ describe("BookingCard – buổi của chuỗi định kỳ", () => {
     expect(screen.queryByRole("button", { name: /chuỗi/ })).toBeNull();
   });
 });
+
+// admin-calendar-dnd TC-162 (AC-04.2): ghi chú "Sân đã đổi lịch đơn này (trước: …)" theo giờ VN.
+describe("TC-162 ghi chú đổi lịch", () => {
+  const FROM = {
+    courtName: "Sân 1",
+    startAt: "2026-12-09T11:00:00.000Z", // 18:00 VN 09/12
+    endAt: "2026-12-09T12:30:00.000Z",
+  };
+
+  it("có rescheduledFrom → dòng ghi chú với sân, ngày dd/MM/yyyy, giờ VN", () => {
+    renderCard({ rescheduledFrom: FROM });
+    expect(
+      screen.getByText("Sân đã đổi lịch đơn này (trước: Sân 1 · 09/12/2026 18:00 – 19:30)"),
+    ).toBeTruthy();
+  });
+
+  it("đúng giờ VN khi máy chạy TZ khác (17:30Z = 00:30 VN hôm sau)", () => {
+    const original = process.env.TZ;
+    try {
+      process.env.TZ = "America/Los_Angeles";
+      renderCard({
+        rescheduledFrom: {
+          courtName: "Sân 3",
+          startAt: "2026-12-09T17:30:00.000Z",
+          endAt: "2026-12-09T19:00:00.000Z",
+        },
+      });
+      expect(
+        screen.getByText("Sân đã đổi lịch đơn này (trước: Sân 3 · 10/12/2026 00:30 – 02:00)"),
+      ).toBeTruthy();
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
+  });
+
+  it.each([null, undefined])("rescheduledFrom = %s → không có dòng ghi chú", (value) => {
+    renderCard({ rescheduledFrom: value });
+    expect(screen.queryByText(/Sân đã đổi lịch đơn này/)).toBeNull();
+  });
+});
