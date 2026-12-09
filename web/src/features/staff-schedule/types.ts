@@ -1,3 +1,4 @@
+import type { UndoInfo } from "@/features/booking-status/types";
 import type { BookingStatus } from "@/features/my-bookings/types";
 
 // Dữ liệu của /api/staff/* (design staff-schedule 2.3–2.5). Tiền là chuỗi Decimal ("270000"); thời
@@ -59,4 +60,8 @@ export type StaffSchedule = {
 
 export type StaffScheduleResponse = { data: StaffSchedule; meta: ServerMeta };
 
-export type CheckInResponse = { data: StaffBooking; meta: ServerMeta };
+/** Check-in: đơn + `undo` để hiện toast "Hoàn tác" (ux-power 2.6). */
+export type CheckInResponse = { data: StaffBooking & { undo: UndoInfo }; meta: ServerMeta };
+
+/** Hoàn tác check-in: đơn về "Đã xác nhận", không có `undo` mới (ux-power 2.7). */
+export type UndoCheckInResponse = { data: StaffBooking; meta: ServerMeta };

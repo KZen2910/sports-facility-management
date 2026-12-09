@@ -154,11 +154,14 @@ describe("ScanPage – xác minh mã tay và check-in", () => {
   it("mã đúng → POST verify { code } → thẻ đơn → Check-in → POST check-in → Đã nhận sân", async () => {
     fetchMock.mockResolvedValueOnce(json(200, verified())).mockResolvedValueOnce(
       json(200, {
-        data: booking({
-          status: "CHECKED_IN",
-          checkedInAt: "2026-11-19T10:46:00.000Z",
-          checkedInBy: { name: "Nhân viên Demo" },
-        }),
+        data: {
+          ...booking({
+            status: "CHECKED_IN",
+            checkedInAt: "2026-11-19T10:46:00.000Z",
+            checkedInBy: { name: "Nhân viên Demo" },
+          }),
+          undo: { eventId: 5, undoUntil: "2026-11-19T10:45:15.000Z" },
+        },
         meta: { serverTime: SERVER_TIME },
       }),
     );
@@ -179,7 +182,7 @@ describe("ScanPage – xác minh mã tay và check-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check-in" }));
     await screen.findByText(/Đã nhận sân lúc 17:46 – bởi Nhân viên Demo/);
     expect(String(fetchMock.mock.calls[1][0])).toBe("/api/staff/bookings/101/check-in");
-    expect(toastSuccess).toHaveBeenCalledWith("Đã check-in đơn #000101");
+    expect(toastSuccess).toHaveBeenCalledWith("Đã check-in đơn #000101 – Nguyễn Văn An");
 
     fireEvent.click(screen.getByRole("button", { name: "Quét tiếp" }));
     expect(await screen.findByText("Nhập mã tay")).toBeTruthy();

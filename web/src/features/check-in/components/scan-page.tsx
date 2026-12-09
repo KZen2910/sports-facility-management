@@ -3,17 +3,18 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { CameraOff, ChevronLeft, Loader2, RotateCcw, ScanLine, TriangleAlert } from "lucide-react";
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { STAFF_KEY, checkInBooking } from "@/features/staff-schedule/api";
+import { applyPendingToOne, type PendingStatusMap } from "@/features/booking-status/pending";
+import { usePendingStatus } from "@/features/booking-status/use-pending-status";
+import { useCheckIn } from "@/features/staff-schedule/api";
+import { useCheckedInToast } from "@/features/staff-schedule/use-checked-in-toast";
 import { checkInErrorOutcome, isForbidden } from "@/features/staff-schedule/errors";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useServerNow } from "@/features/my-bookings/use-server-now";
-import { formatBookingCode } from "@/lib/format";
-import { toast } from "@/lib/toast";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { verifyCheckInCode } from "../api";
 import { isFinalCodeError, verifyErrorMessage } from "../errors";
@@ -58,12 +59,14 @@ type Phase =
 
 export function ScanPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const [phase, setPhase] = useState<Phase>({ kind: "scan" });
   const [checkInError, setCheckInError] = useState<string | null>(null);
 
   const verify = useMutation({ mutationFn: (code: string) => verifyCheckInCode(code) });
-  const checkIn = useMutation({ mutationFn: (id: number) => checkInBooking(id) });
+  // Check-in có lớp phủ lạc quan + toast "Hoàn tác" (ux-power): dùng chung với /staff
+  const checkIn = useCheckIn();
+  const showCheckedIn = useCheckedInToast();
+  const pendingStatus = usePendingStatus();
   useAuthRedirect(verify.error ?? checkIn.error);
 
   const handleCode = (code: string) => {
@@ -108,32 +111,50 @@ export function ScanPage() {
 
   const submitCheckIn = (booking: VerifiedBooking) => {
     setCheckInError(null);
-    checkIn.mutate(booking.id, {
-      onSuccess: ({ data }) => {
-        // Giữ court / venue của kết quả xác minh, lấy trạng thái mới từ check-in
-        setPhase((current) =>
-          current.kind === "result"
-            ? {
-                ...current,
-                booking: { ...booking, ...data, court: booking.court, venue: booking.venue },
-              }
-            : current,
-        );
-        toast.success(`Đã check-in đơn ${formatBookingCode(data.id)}`);
-        void queryClient.invalidateQueries({ queryKey: [...STAFF_KEY, "schedule"] });
+    checkIn.mutate(
+      { bookingId: booking.id },
+      {
+        onSuccess: (response) => {
+          const { data } = response;
+          // Giữ court / venue của kết quả xác minh, lấy trạng thái mới từ check-in
+          setPhase((current) =>
+            current.kind === "result"
+              ? {
+                  ...current,
+                  booking: { ...booking, ...data, court: booking.court, venue: booking.venue },
+                }
+              : current,
+          );
+          // Hoàn tác thành công: thẻ về "Đã xác nhận" (nếu vẫn đang xem đơn đó)
+          showCheckedIn(response, (undone) =>
+            setPhase((current) =>
+              current.kind === "result" && current.booking.id === undone.id
+                ? {
+                    ...current,
+                    booking: {
+                      ...current.booking,
+                      ...undone,
+                      court: current.booking.court,
+                      venue: current.booking.venue,
+                    },
+                  }
+                : current,
+            ),
+          );
+        },
+        onError: (error) => {
+          const outcome = checkInErrorOutcome(error);
+          if (outcome.kind === "login") return;
+          if (outcome.kind === "forbidden") {
+            router.refresh();
+            return;
+          }
+          // Lỗi tạm thời hay đơn đã đổi (đã nhận sân, huỷ, chưa tới giờ): giữ câu trong thẻ; "Quét tiếp"
+          // lấy lại trạng thái đúng.
+          setCheckInError(outcome.message);
+        },
       },
-      onError: (error) => {
-        const outcome = checkInErrorOutcome(error);
-        if (outcome.kind === "login") return;
-        if (outcome.kind === "forbidden") {
-          router.refresh();
-          return;
-        }
-        // Lỗi tạm thời hay đơn đã đổi (đã nhận sân, huỷ, chưa tới giờ): giữ câu trong thẻ; "Quét tiếp"
-        // lấy lại trạng thái đúng.
-        setCheckInError(outcome.message);
-      },
-    });
+    );
   };
 
   const scanning = phase.kind === "scan";
@@ -157,6 +178,7 @@ export function ScanPage() {
         {phase.kind === "result" && (
           <ResultState
             phase={phase}
+            pendingStatus={pendingStatus}
             pending={checkIn.isPending}
             error={checkInError}
             onCheckIn={() => submitCheckIn(phase.booking)}
@@ -308,12 +330,15 @@ function VerifyingState() {
 
 function ResultState({
   phase,
+  pendingStatus,
   pending,
   error,
   onCheckIn,
   onScanAgain,
 }: {
   phase: Extract<Phase, { kind: "result" }>;
+  /** Đơn đang chờ đổi trạng thái: phủ lên thẻ ngay lúc bấm (lỗi thì tự về như cũ). */
+  pendingStatus: PendingStatusMap;
   pending: boolean;
   error: string | null;
   onCheckIn: () => void;
@@ -323,7 +348,7 @@ function ResultState({
   return (
     <>
       <ScanResultCard
-        booking={phase.booking}
+        booking={applyPendingToOne(phase.booking, pendingStatus) ?? phase.booking}
         serverNow={serverNow}
         pending={pending}
         error={error}

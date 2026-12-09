@@ -11,6 +11,7 @@ import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { formatBookingCode, formatVnd } from "@/lib/format";
 import { STAFF_VENUES_KEY, staffScheduleKey, useCheckIn } from "../api";
 import { checkInErrorOutcome } from "../errors";
+import { useCheckedInToast } from "../use-checked-in-toast";
 import type { StaffBooking } from "../types";
 
 // Hộp xác nhận check-in (design 4.2, 4.4; AC-04.1, AC-04.4). "Check-in đơn #101 – Nguyễn Văn An,
@@ -45,6 +46,7 @@ export function CheckInDialog({
   const router = useRouter();
   const queryClient = useQueryClient();
   const mutation = useCheckIn(slug);
+  const showCheckedIn = useCheckedInToast(slug);
   const [error, setError] = useState<string | null>(null);
 
   // 401 → /login?next=<trang đang mở>
@@ -59,34 +61,37 @@ export function CheckInDialog({
 
   const submit = useSubmitGuard<StaffBooking>(pending, (target) => {
     setError(null);
-    mutation.mutate(target.id, {
-      onSuccess: ({ data }) => {
-        close();
-        toast.success(`Đã check-in đơn ${formatBookingCode(data.id)}`);
-      },
-      onError: (err) => {
-        const outcome = checkInErrorOutcome(err);
-        if (outcome.kind === "login") return; // useAuthRedirect chuyển trang
-        if (outcome.kind === "forbidden") {
+    mutation.mutate(
+      { bookingId: target.id },
+      {
+        onSuccess: (response) => {
           close();
-          router.refresh();
-          return;
-        }
-        if (outcome.kind === "inline") {
-          setError(outcome.message);
-          return;
-        }
-        close();
-        if (outcome.closeSheet) onCloseSheet();
-        toast.error(outcome.message);
-        if (outcome.refetch) {
-          void queryClient.invalidateQueries({ queryKey: staffScheduleKey(slug) });
-        }
-        if (outcome.refetchVenues) {
-          void queryClient.invalidateQueries({ queryKey: STAFF_VENUES_KEY });
-        }
+          showCheckedIn(response);
+        },
+        onError: (err) => {
+          const outcome = checkInErrorOutcome(err);
+          if (outcome.kind === "login") return; // useAuthRedirect chuyển trang
+          if (outcome.kind === "forbidden") {
+            close();
+            router.refresh();
+            return;
+          }
+          if (outcome.kind === "inline") {
+            setError(outcome.message);
+            return;
+          }
+          close();
+          if (outcome.closeSheet) onCloseSheet();
+          toast.error(outcome.message);
+          if (outcome.refetch) {
+            void queryClient.invalidateQueries({ queryKey: staffScheduleKey(slug) });
+          }
+          if (outcome.refetchVenues) {
+            void queryClient.invalidateQueries({ queryKey: STAFF_VENUES_KEY });
+          }
+        },
       },
-    });
+    );
     return true;
   });
 
