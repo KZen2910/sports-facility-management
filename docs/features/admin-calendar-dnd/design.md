@@ -197,15 +197,19 @@ Dời / hoàn tác gọi `publishSlots({ kind: "venueDates", venueId, startAts: 
 ### 2.7 Email "Đơn #id đã đổi lịch" – gửi trễ (BR-12, Q6)
 
 - Sự kiện mới trong `notifications/events.ts`: `{ kind: "BOOKING_RESCHEDULED"; bookingId: number; moveId: number }`; `refOf` → `booking:<id>`; `BY_ADMIN = true` (không tính hạn mức chống lạm dụng của khách, như huỷ hộ).
-- `notify.ts` thêm `notifyAfter(event, delayMs)`: `setTimeout(() => notify(event), delayMs).unref()`; đồng bộ, không ném lỗi; tối đa `MAX_DELAYED = 500` hẹn giờ đang chờ (đầy → log `skipped reason=queue_full`). Test dùng fake timers + `drain()` có sẵn.
+- `notify.ts` thêm `notifyAfter(event, delayMs, { owner })`: hẹn `setTimeout(...).unref()` qua `notifications/delayed.ts`; đồng bộ, không ném lỗi.
+  - **Gộp theo đơn:** khoá hẹn là `<kind>:booking:<id>`; hẹn mới của cùng đơn **huỷ hẹn cũ** (loader vốn bỏ thư của dòng đã bị thay, và gom mọi dòng chưa xử lý, nên hẹn sau thay được hẹn trước).
+  - **Hạn mức:** tối đa `MAX_DELAYED = 500` hẹn cho cả tiến trình và `MAX_DELAYED_PER_OWNER = 60` cho mỗi Quản lý (một tài khoản không làm đầy hàng đợi của người khác). Đầy → `logger.warn` dòng `skipped reason=queue_full | owner_limit`, không ném lỗi. Hẹn thay thế không tính thêm vào hạn mức.
+  - Test dùng fake timers + `drain()` có sẵn.
 - `RESCHEDULE_EMAIL_DELAY_MS = 45_000` = hạn hoàn tác máy chủ 30 s + 15 s cho transaction hoàn tác cuối cùng kịp commit (timeout tx 12 s).
 - `loadEmailData` cho `BOOKING_RESCHEDULED` (**quyết định gửi hay bỏ nằm ở đây, đọc DB**): đọc đơn + tối đa 20 dòng `booking_moves` mới nhất của đơn.
   - Dòng mới nhất ≠ `moveId` → `skipped reason=superseded` (việc của dòng sau sẽ lo).
   - Đơn không còn `PENDING`/`CONFIRMED` → `skipped reason=not_found` (đã huỷ thì có thư huỷ riêng).
-  - **Nhóm** = các dòng liên tiếp kết thúc ở dòng mới nhất mà dòng sau tạo trong vòng `UNDO_SERVER_MS` sau dòng trước (dòng có khoảng cách lớn hơn đã được gửi thư ở lần trước). "Ban đầu" = `from_*` của dòng đầu nhóm, "cuối" = trạng thái hiện tại của đơn.
+  - **Nhóm** = mọi dòng của đơn **chưa đánh dấu** `booking_moves.notified_at` (các dòng sau dòng đã xử lý email gần nhất). Không đo khoảng cách thời gian giữa các dòng: hai lần dời cách nhau 35 giây (quá hạn hoàn tác 30 giây nhưng chưa tới 45 giây gửi thư) vẫn là MỘT thư với "lịch cũ" là chỗ ban đầu. "Ban đầu" = `from_*` của dòng đầu nhóm, "cuối" = trạng thái hiện tại của đơn.
+  - **Đánh dấu đã xử lý:** khi quyết định gửi (hoặc bỏ vì `unchanged`), loader chạy `UPDATE booking_moves SET notified_at = NOW() WHERE booking_id = ? AND id <= moveId AND notified_at IS NULL`. Chỉ tiến trình nào đánh dấu được ≥ 1 dòng mới được gửi; tiến trình đến sau thấy 0 dòng → `skipped reason=superseded`. Nhờ vậy không gửi trùng kể cả khi chạy nhiều tiến trình. Nếu SMTP lỗi, các dòng vẫn đã đánh dấu (email là thông báo best-effort, ADR-0014).
   - Ban đầu = cuối (sân, giờ, giá) → `skipped reason=unchanged` (hoàn tác về như cũ – AC-03.1).
   - Còn lại → thư: lịch cũ → lịch mới, giá cũ → giá mới (khi khác), "Nếu không phù hợp, vui lòng liên hệ sân", nút "Xem đơn của tôi", **kèm mã QR mới** (`checkInQr.targetsOf` thêm `BOOKING_RESCHEDULED`). Không tên khách, escape HTML, không gửi `*.demo.local` ở production (recipientGuard có sẵn).
-- Thêm `superseded`, `unchanged` vào `SkipReason` của `log.ts`.
+- Thêm `superseded`, `unchanged`, `owner_limit` vào `SkipReason` của `log.ts`; `queue_full` và `owner_limit` ghi mức `warn`.
 
 ### 2.8 Trả lời câu hỏi của BA
 
@@ -235,7 +239,8 @@ Dời / hoàn tác gọi `publishSlots({ kind: "venueDates", venueId, startAts: 
 ## 3. Database
 
 - **Bảng mới `booking_moves`** (model `BookingMove`), **enum mới** `BookingMoveKind { MOVE, UNDO }`. Không sửa cột nào của bảng cũ; `Booking` chỉ thêm quan hệ ngược `moves BookingMove[]`.
-- Chỉ `booking_id` có khoá ngoại (tới `bookings`). `actor_id`, `from_court_id`, `to_court_id` là **INT thường, không `@relation`** – cùng lý do với `checked_in_by_id`, `cancelled_by_id` (ADR-0009, ADR-0012): `INSERT` có khoá ngoại tới `users` sẽ xin khoá S `users` khi đang giữ X `bookings`, đảo thứ tự khoá (BR-11). Hai cột sân không cần khoá ngoại vì sân không bao giờ bị xoá (ADR-0003); tên sân đọc bằng câu `IN`.
+- Chỉ `booking_id` có khoá ngoại (tới `bookings`), **`ON DELETE RESTRICT`** (mặc định). **Bất biến: ứng dụng không bao giờ xoá đơn, và lịch sử dời không biến mất theo đơn.** Chỗ nào dọn dữ liệu (test, seed, e2e) phải xoá `booking_moves` của các đơn đó trước rồi mới xoá đơn (`deleteBookings` trong `api/prisma/seedCleanup.ts`).
+- Cột `notified_at DATETIME(3) NULL`: dấu "dòng này đã được xử lý cho email đổi lịch" (2.7). `actor_id`, `from_court_id`, `to_court_id` là **INT thường, không `@relation`** – cùng lý do với `checked_in_by_id`, `cancelled_by_id` (ADR-0009, ADR-0012): `INSERT` có khoá ngoại tới `users` sẽ xin khoá S `users` khi đang giữ X `bookings`, đảo thứ tự khoá (BR-11). Hai cột sân không cần khoá ngoại vì sân không bao giờ bị xoá (ADR-0003); tên sân đọc bằng câu `IN`.
 - Index: `@@index([bookingId, id])` (khoá ngoại + "dòng mới nhất của đơn" + lịch sử theo thứ tự). Không cần index nào khác (mọi truy vấn đi theo `booking_id`).
 - `created_at` `DATETIME(3)` (so 30 giây tới mili giây). Tiền `Decimal(12, 0)`.
 - Tên migration: `booking_moves`.
@@ -261,6 +266,7 @@ model BookingMove {
   toEndAt     DateTime        @map("to_end_at")
   toPrice     Decimal         @map("to_price") @db.Decimal(12, 0)
   createdAt   DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  notifiedAt  DateTime?       @map("notified_at") @db.DateTime(3) // email đổi lịch đã xử lý (2.7)
 
   @@index([bookingId, id])
   @@map("booking_moves")
@@ -413,7 +419,7 @@ Seed: không bắt buộc; nên thêm 1 dòng `MOVE` cho một đơn tương lai
 
 ## 7. Quyết định kiến trúc
 
-- [ADR-0021](../../adr/0021-doi-don-lich-su-booking-moves-va-hoan-tac-khong-trang-thai.md) (**nháp**): bảng `booking_moves` làm lịch sử + nguồn hoàn tác không trạng thái + quyết định email trễ đọc từ DB; khoá hai sân một câu id tăng dần.
+- [ADR-0021](../../adr/0021-doi-don-lich-su-booking-moves-va-hoan-tac-khong-trang-thai.md) (**đã chấp nhận**): bảng `booking_moves` làm lịch sử + nguồn hoàn tác không trạng thái + quyết định email trễ đọc từ DB; khoá hai sân một câu id tăng dần.
 - Áp dụng, không đổi: ADR-0001 (khoá dòng sân), 0005 (thứ tự khoá, giá theo phút), 0007 (giá kỳ vọng), 0009 (cột người thực hiện không khoá ngoại), 0012 (bất biến index khoá ngoại), 0014 (email sau commit), 0015 (QR ký HMAC), 0017 (hub trong tiến trình).
 
 ## 8. Câu hỏi của Tech Lead
