@@ -16,7 +16,10 @@ export type SkipReason =
   | "global_limit"
   | "invalid_recipient"
   | "queue_full"
-  | "not_found";
+  | "not_found"
+  // Email đổi lịch (admin-calendar-dnd 2.7): đã có lần dời mới hơn / đã hoàn tác về như ban đầu
+  | "superseded"
+  | "unchanged";
 
 // Lý do kèm theo dòng failed: timeout_unknown = hết 10 giây phía mình, thư có thể đã được giao nên
 // không thử lại (at-most-once, BUG-01)

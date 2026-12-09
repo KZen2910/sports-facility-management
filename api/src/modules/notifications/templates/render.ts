@@ -24,7 +24,7 @@ import type {
   SessionInfo,
 } from "./types";
 
-// Bảy hàm dựng email (design email 3.1, 3.2; requirements BR-06, BR-07, BR-08).
+// Tám hàm dựng email (design email 3.1, 3.2; requirements BR-06, BR-07, BR-08).
 // - TIÊU ĐỀ chỉ gồm chữ cố định + số (mã đơn, số buổi, ngày): không tên khách / cụm / lý do → không
 //   chèn được header (BR-07, BR-09).
 // - Link = WEB_URL (đã bỏ "/" cuối ở envSchema) + đường dẫn cố định; không tham số, không token.
@@ -316,6 +316,37 @@ export const renderCustomerBookingsCancelled = (
   );
 };
 
+// ----- 8. Quản lý dời đơn (gửi trễ, theo trạng thái cuối) -----
+// Không tên khách. Giá chỉ hiện khi khác. Kèm mã QR MỚI (mã cũ hết hạn theo giờ kết thúc cũ).
+export const renderBookingRescheduled = (
+  data: Extract<EmailData, { kind: "BOOKING_RESCHEDULED" }>,
+  ctx: RenderContext,
+): RenderedEmail => {
+  const { booking, before } = data;
+  const oldPrice = new Prisma.Decimal(before.totalPrice.toString());
+  const newPrice = new Prisma.Decimal(booking.totalPrice.toString());
+  const rows: Array<[string, string]> = [
+    ["Mã đơn", `#${booking.id}`],
+    ["Cụm sân", clean(booking.venueName)],
+    ["Địa chỉ", clean(booking.venueAddress)],
+    ["Lịch cũ", `${clean(before.courtName)} – ${formatSlot(before.startAt, before.endAt)}`],
+    ["Lịch mới", `${clean(booking.courtName)} – ${formatSlot(booking.startAt, booking.endAt)}`],
+    ...(oldPrice.equals(newPrice)
+      ? []
+      : [["Giá", `${formatVnd(oldPrice)} → ${formatVnd(newPrice)}`] as [string, string]]),
+  ];
+  return renderContent(
+    content(`Đơn #${booking.id} đã đổi lịch`, "Đơn đặt sân đã đổi lịch", [
+      { type: "p", text: "Sân đã đổi lịch cho đơn đặt sân của bạn." },
+      { type: "info", rows },
+      ...qrBlock(ctx, (id) => (id === booking.id ? `Đơn #${booking.id}` : null)),
+      { type: "p", text: "Nếu không phù hợp, vui lòng liên hệ sân." },
+      contactLine(booking),
+      ...linksBlock([myBookingsLink(ctx)]),
+    ]),
+  );
+};
+
 export const renderEmail = (data: EmailData, ctx: RenderContext): RenderedEmail => {
   switch (data.kind) {
     case "BOOKING_CONFIRMED":
@@ -332,5 +363,7 @@ export const renderEmail = (data: EmailData, ctx: RenderContext): RenderedEmail 
       return renderSeriesCancelledByAdmin(data, ctx);
     case "CUSTOMER_BOOKINGS_CANCELLED":
       return renderCustomerBookingsCancelled(data);
+    case "BOOKING_RESCHEDULED":
+      return renderBookingRescheduled(data, ctx);
   }
 };

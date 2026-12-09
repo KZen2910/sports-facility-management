@@ -2,6 +2,14 @@ import type { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, CancelActor } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import type { EmailKind, NotificationEvent } from "./events";
+import type { SkipReason } from "./log";
+import {
+  type MoveRecord,
+  rescheduleGroup,
+  sameSpotFull,
+  toSpotOf,
+} from "../bookings/booking.move.view";
+import { MOVABLE_STATUSES } from "../bookings/booking.move.rules";
 import type {
   BookingInfo,
   EmailData,
@@ -190,7 +198,9 @@ export const keptWithin24h = (
 
 type EventOf<K extends EmailKind> = Extract<NotificationEvent, { kind: K }>;
 type DataOf<K extends EmailKind> = Extract<EmailData, { kind: K }>;
-type Loader<K extends EmailKind> = (event: EventOf<K>) => Promise<DataOf<K> | null>;
+// Bỏ qua có lý do riêng (thay cho `null` = not_found): email đổi lịch quyết định gửi / bỏ ở đây
+export type SkipResult = { skip: SkipReason };
+type Loader<K extends EmailKind> = (event: EventOf<K>) => Promise<DataOf<K> | SkipResult | null>;
 
 const loadBookingConfirmed: Loader<"BOOKING_CONFIRMED"> = async (event) => {
   const row = await loadBooking(event.bookingId);
@@ -300,6 +310,54 @@ const loadCustomerBookingsCancelled: Loader<"CUSTOMER_BOOKINGS_CANCELLED"> = asy
   };
 };
 
+// Số dòng lịch sử đọc để tìm nhóm lần dời (đủ cho nhóm trong cửa sổ hoàn tác)
+const RESCHEDULE_HISTORY_LIMIT = 20;
+
+// Email "đã đổi lịch" (design admin-calendar-dnd 2.7): hẹn giờ chỉ là nhắc kiểm tra; QUYẾT ĐỊNH gửi
+// hay bỏ nằm ở đây, đọc từ DB – nên đúng cả khi chạy nhiều tiến trình.
+//   dòng mới nhất ≠ moveId → superseded (dòng sau lo); đơn không còn PENDING / CONFIRMED → not_found;
+//   ban đầu của nhóm = hiện tại → unchanged (đã hoàn tác về như cũ).
+const loadBookingRescheduled: Loader<"BOOKING_RESCHEDULED"> = async (event) => {
+  const [row, newest] = await Promise.all([
+    loadBooking(event.bookingId),
+    prisma.bookingMove.findMany({
+      where: { bookingId: event.bookingId },
+      orderBy: { id: "desc" },
+      take: RESCHEDULE_HISTORY_LIMIT,
+    }),
+  ]);
+  if (!row) return null;
+  const moves: MoveRecord[] = newest.reverse();
+  if (moves[moves.length - 1]?.id !== event.moveId) return { skip: "superseded" };
+  const status = await prisma.booking.findUnique({
+    where: { id: event.bookingId },
+    select: { status: true },
+  });
+  if (!status || !MOVABLE_STATUSES.includes(status.status)) return null;
+  const group = rescheduleGroup(moves);
+  if (!group) return null;
+  const last = moves[moves.length - 1];
+  if (!last) return null;
+  // "Cuối" = trạng thái hiện tại của đơn (dòng cuối của lịch sử đã ghi đúng chỗ đó)
+  const current = toSpotOf(last);
+  if (sameSpotFull(group.before, current)) return { skip: "unchanged" };
+  const beforeCourt = await prisma.court.findUnique({
+    where: { id: group.before.courtId },
+    select: { name: true },
+  });
+  return {
+    kind: event.kind,
+    recipient: recipientOf(row.user),
+    booking: toBookingInfo(row),
+    before: {
+      courtName: beforeCourt?.name ?? "",
+      startAt: group.before.startAt,
+      endAt: group.before.endAt,
+      totalPrice: group.before.price,
+    },
+  };
+};
+
 // Bảng ánh xạ có kiểu: thiếu / thừa một EmailKind là lỗi biên dịch (thêm sự kiện mới phải thêm hàm)
 const LOADERS: { [K in EmailKind]: Loader<K> } = {
   BOOKING_CONFIRMED: loadBookingConfirmed,
@@ -309,11 +367,12 @@ const LOADERS: { [K in EmailKind]: Loader<K> } = {
   BOOKING_CANCELLED_BY_ADMIN: loadBookingCancelledByAdmin,
   SERIES_CANCELLED_BY_ADMIN: loadSeriesCancelledByAdmin,
   CUSTOMER_BOOKINGS_CANCELLED: loadCustomerBookingsCancelled,
+  BOOKING_RESCHEDULED: loadBookingRescheduled,
 };
 
 // Gọi đúng hàm nạp theo kind. TypeScript không nối được kiểu event ↔ loader qua chỉ số tổng quát
 // nên ép một lần ở đây; bảng LOADERS ở trên đã bảo đảm mỗi kind có hàm đúng kiểu.
 const loaderOf = <K extends EmailKind>(kind: K): Loader<K> => LOADERS[kind] as Loader<K>;
 
-export const loadEmailData = (event: NotificationEvent): Promise<EmailData | null> =>
+export const loadEmailData = (event: NotificationEvent): Promise<EmailData | SkipResult | null> =>
   loaderOf(event.kind)(event);

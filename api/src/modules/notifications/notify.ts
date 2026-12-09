@@ -1,7 +1,8 @@
+import { scheduleDelayed } from "./delayed";
 import { enqueue } from "./dispatcher";
 import { type NotificationEvent, refOf } from "./events";
 import { logger } from "../../lib/logger";
-import { errorCodeOf } from "./log";
+import { errorCodeOf, logEmail } from "./log";
 
 export type { NotificationEvent } from "./events";
 
@@ -26,5 +27,21 @@ export const notify = (event: NotificationEvent): void => {
     } catch {
       // bỏ qua
     }
+  }
+};
+
+// Như notify nhưng hẹn giờ (design admin-calendar-dnd 2.7): email "đã đổi lịch" gửi ~45 giây sau lần
+// dời để gộp nhiều lần dời / không gửi khi đã hoàn tác. Hẹn giờ chỉ là "nhắc kiểm tra": quyết định
+// gửi hay bỏ đọc từ DB lúc chạy (email.load.ts). Đồng bộ, không ném lỗi; tối đa MAX_DELAYED hẹn giờ
+// đang chờ (đầy → log `skipped reason=queue_full`). Mất hẹn giờ khi API khởi động lại: chấp nhận
+// như ADR-0014.
+export const notifyAfter = (event: NotificationEvent, delayMs: number): void => {
+  try {
+    const scheduled = scheduleDelayed(() => notify(event), delayMs);
+    if (!scheduled) {
+      logEmail({ kind: event.kind, ref: refOf(event), result: "skipped", reason: "queue_full" });
+    }
+  } catch {
+    // Không bao giờ để lỗi email làm hỏng thao tác dời (BR-04)
   }
 };

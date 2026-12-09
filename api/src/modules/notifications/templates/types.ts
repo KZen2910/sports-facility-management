@@ -90,4 +90,12 @@ export type EmailData =
       recipient: Recipient;
       bookings: BookingInfo[];
       reason: string;
+    }
+  | {
+      // Đơn đã đổi lịch (admin-calendar-dnd 2.7): `before` = chỗ ban đầu của nhóm lần dời,
+      // `booking` = trạng thái hiện tại của đơn
+      kind: "BOOKING_RESCHEDULED";
+      recipient: Recipient;
+      booking: BookingInfo;
+      before: { courtName: string; startAt: Date; endAt: Date; totalPrice: Money };
     };

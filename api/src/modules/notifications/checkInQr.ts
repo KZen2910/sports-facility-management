@@ -17,9 +17,13 @@ export type QrPart = { entries: QrEntry[]; attachments: MailAttachment[] };
 
 type Target = { bookingId: number; endAt: Date };
 
-// Đơn cần mã: chỉ hai email xác nhận (đặt một lần; từng buổi của chuỗi, đã sắp theo startAt)
+// Đơn cần mã: hai email xác nhận (đặt một lần; từng buổi của chuỗi, đã sắp theo startAt) và email đổi lịch
 const targetsOf = (data: EmailData): Target[] => {
   if (data.kind === "BOOKING_CONFIRMED") {
+    return [{ bookingId: data.booking.id, endAt: data.booking.endAt }];
+  }
+  // Đổi lịch: mã MỚI theo endAt mới (mã trong email xác nhận hết hạn theo endAt cũ – Q15, TL-5)
+  if (data.kind === "BOOKING_RESCHEDULED") {
     return [{ bookingId: data.booking.id, endAt: data.booking.endAt }];
   }
   if (data.kind === "SERIES_CONFIRMED") {
