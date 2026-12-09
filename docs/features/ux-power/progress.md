@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-09 theo đề xuất (Q1–Q11, TL-1..12); design.md + ADR-0022 nháp (0ad9794); TL-1..12; 3 PR: BE 10/4/0, FE 7/4/1 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | Roadmap: không cần Figma |
 | 4 | QA – viết test case | Xong | 209 TC (PR-1 137, PR-2 57, PR-3 15), 202471b; QA-1..6 theo QA (2026-12-09) |
-| 5 | Backend | Đang làm (PR-1) | |
-| 6 | Frontend | | |
+| 5 | Backend | PR-1 xong | BE-1..10; migration booking_status_events; api 4453 pass / 2 skip (TC-020 sửa sau, chạy riêng pass); test bắt buộc hoàn tác huỷ ∥ đặt mới ×20 pass |
+| 6 | Frontend | Đang làm (PR-1) | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
