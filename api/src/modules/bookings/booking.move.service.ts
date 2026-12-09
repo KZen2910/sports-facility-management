@@ -108,124 +108,181 @@ const logFailure = async <T>(
 
 // --- POST /api/admin/bookings/:id/move -----------------------------------------------------------
 
-// Thứ tự kiểm (BR-08): đơn → khoá → BOOKING_CHANGED → BOOKING_NOT_MOVABLE → NO_CHANGE → đích sai →
-// BOOKING_CONFLICT → NO_PRICE_RULE → PRICE_CHANGED → ghi. Chờ khoá quá 5 giây → 1205 → 503
-// SERVER_BUSY (errorHandler); deadlock → withDeadlockRetry thử lại cả transaction.
+type BookingState = Prisma.BookingGetPayload<{ select: typeof bookingStateSelect }>;
+
+type MoveContext = {
+  courts: Map<number, LockedCourt>;
+  target: LockedCourt;
+  venue: { active: boolean; openTime: string; closeTime: string };
+  sportActive: boolean;
+  current: BookingState;
+};
+
+// CÂU 1–5 của transaction, ĐÚNG THỨ TỰ KHOÁ: sân cũ + sân đích (một câu, id tăng dần, PHẢI là câu đầu
+// tiên) → cụm, môn của sân đích FOR SHARE (Quản lý không ngừng cụm / đổi giờ mở cửa giữa lúc kiểm và
+// lúc ghi) → dòng đơn FOR UPDATE (theo khoá chính, không gap lock) → đọc trạng thái đơn. Câu đọc
+// thường đầu tiên (snapshot) chỉ được chạy SAU mọi khoá nên thấy bản mới nhất đã commit.
+const lockMoveContext = async (
+  tx: Prisma.TransactionClient,
+  { bookingId, courtId, expected }: Pick<MoveInput, "bookingId" | "courtId" | "expected">,
+): Promise<MoveContext> => {
+  const courts = await lockCourts(tx, [expected.courtId, courtId]);
+  const target = courts.get(courtId);
+  if (!target) throw bookingNotFound(); // sân đích không tồn tại → 404
+
+  const venueRows = await tx.$queryRaw<{ active: unknown; openTime: string; closeTime: string }[]>`
+    SELECT is_active AS active, open_time AS openTime, close_time AS closeTime
+    FROM venues WHERE id = ${target.venueId} FOR SHARE`;
+  const sportRows = await tx.$queryRaw<{ active: unknown }[]>`
+    SELECT is_active AS active FROM sports WHERE id = ${target.sportId} FOR SHARE`;
+  const venue = venueRows[0];
+  const sport = sportRows[0];
+  if (!venue || !sport) throw bookingNotFound();
+
+  await lockBookingRow(tx, bookingId);
+  const current = await tx.booking.findUniqueOrThrow({
+    where: { id: bookingId },
+    select: bookingStateSelect,
+  });
+  return {
+    courts,
+    target,
+    venue: { active: isTrue(venue.active), openTime: venue.openTime, closeTime: venue.closeTime },
+    sportActive: isTrue(sport.active),
+    current,
+  };
+};
+
+// Các bước kiểm theo ĐÚNG thứ tự BR-08, mỗi bước dừng ở lỗi đầu tiên: trạng thái web đã thấy ≠ DB →
+// BOOKING_CHANGED → BOOKING_NOT_MOVABLE → NO_CHANGE → đích sai (assertMoveTarget) → BOOKING_CONFLICT →
+// NO_PRICE_RULE → PRICE_CHANGED. Trả giờ kết thúc mới và giá mới để ghi.
+const assertMoveAllowed = async (
+  tx: Prisma.TransactionClient,
+  ctx: MoveContext,
+  input: MoveInput,
+  now: Date,
+): Promise<{ endAt: Date; totalPrice: Prisma.Decimal }> => {
+  const { bookingId, courtId, startAt, expectedPrice, expected } = input;
+  const { courts, target, venue, sportActive, current } = ctx;
+
+  if (
+    current.courtId !== expected.courtId ||
+    current.startAt.getTime() !== expected.startAt.getTime() ||
+    current.status !== expected.status
+  ) {
+    throw bookingChanged();
+  }
+  if (!isMovable(current, now)) throw bookingNotMovable();
+  if (sameSpot({ courtId, startAt }, current)) throw noChange();
+
+  // Đích hợp lệ; thời lượng lấy từ dòng đã khoá (BR-09)
+  const endAt = new Date(startAt.getTime() + (current.endAt.getTime() - current.startAt.getTime()));
+  const oldCourt = courts.get(current.courtId);
+  if (!oldCourt) throw bookingChanged();
+  assertMoveTarget({
+    oldCourt,
+    target: {
+      venueId: target.venueId,
+      sportId: target.sportId,
+      courtActive: target.active,
+      venueActive: venue.active,
+      sportActive,
+      openTime: venue.openTime,
+      closeTime: venue.closeTime,
+    },
+    startAt,
+    endAt,
+    now,
+  });
+
+  // Trùng đơn chưa huỷ khác trên sân đích (bỏ qua chính đơn này, BR-05)
+  const clashes = (await findHoldingInRange(tx, courtId, startAt, endAt)).filter(
+    (b) => b.id !== bookingId,
+  );
+  if (clashes.length > 0) throw bookingConflict();
+
+  // Giá tính lại theo phút (ADR-0005); thiếu giá → NO_PRICE_RULE; lệch giá kỳ vọng → PRICE_CHANGED
+  // kèm giá mới (so bằng Decimal)
+  const { totalPrice, breakdown } = await quoteBookingPriceDetail(tx, courtId, startAt, endAt);
+  if (!new Prisma.Decimal(expectedPrice).equals(totalPrice)) {
+    throw priceChanged(totalPrice.toString(), toBreakdownView(breakdown));
+  }
+  return { endAt, totalPrice };
+};
+
+// Ghi đơn + lịch sử (created_at = now: hoàn tác đo 30 giây từ đây)
+const writeMove = async (
+  tx: Prisma.TransactionClient,
+  {
+    current,
+    courtId,
+    startAt,
+    endAt,
+    totalPrice,
+    adminId,
+    now,
+  }: {
+    current: BookingState;
+    courtId: number;
+    startAt: Date;
+    endAt: Date;
+    totalPrice: Prisma.Decimal;
+    adminId: number;
+    now: Date;
+  },
+): Promise<{ id: number; createdAt: Date }> => {
+  await tx.booking.update({
+    where: { id: current.id },
+    data: { courtId, startAt, endAt, totalPrice },
+  });
+  return tx.bookingMove.create({
+    data: {
+      bookingId: current.id,
+      kind: BookingMoveKind.MOVE,
+      actorId: adminId,
+      fromCourtId: current.courtId,
+      fromStartAt: current.startAt,
+      fromEndAt: current.endAt,
+      fromPrice: current.totalPrice,
+      toCourtId: courtId,
+      toStartAt: startAt,
+      toEndAt: endAt,
+      toPrice: totalPrice,
+      createdAt: now,
+    },
+    select: { id: true, createdAt: true },
+  });
+};
+
+// Chờ khoá quá 5 giây → 1205 → 503 SERVER_BUSY (errorHandler); deadlock → withDeadlockRetry thử lại cả
+// transaction. Thứ tự đọc trong callback: lockMoveContext (khoá) → assertMoveAllowed (BR-08) → writeMove.
 export const moveBooking = async (
   input: MoveInput,
   adminId: number,
   now: Date = new Date(),
 ): Promise<MoveResult> => {
-  const { bookingId, courtId, startAt, expectedPrice, expected } = input;
+  const { bookingId, courtId, startAt } = input;
 
   const done = await logFailure("booking.move", bookingId, () =>
     withDeadlockRetry(
       () =>
         prisma.$transaction(async (tx) => {
-          // CÂU 1 – KHOÁ SÂN CŨ + SÂN ĐÍCH, PHẢI LÀ CÂU ĐẦU TIÊN của transaction
-          const courts = await lockCourts(tx, [expected.courtId, courtId]);
-          const target = courts.get(courtId);
-          if (!target) throw bookingNotFound(); // sân đích không tồn tại → 404
-
-          // CÂU 2–3 – cụm, môn của sân đích FOR SHARE: Quản lý không ngừng cụm / đổi giờ mở cửa giữa
-          // lúc kiểm và lúc ghi
-          const venueRows = await tx.$queryRaw<
-            { active: unknown; openTime: string; closeTime: string }[]
-          >`
-          SELECT is_active AS active, open_time AS openTime, close_time AS closeTime
-          FROM venues WHERE id = ${target.venueId} FOR SHARE`;
-          const sportRows = await tx.$queryRaw<{ active: unknown }[]>`
-          SELECT is_active AS active FROM sports WHERE id = ${target.sportId} FOR SHARE`;
-          const venue = venueRows[0];
-          const sport = sportRows[0];
-          if (!venue || !sport) throw bookingNotFound();
-
-          // CÂU 4 – khoá đơn theo khoá chính (1 dòng, không gap lock)
-          await lockBookingRow(tx, bookingId);
-          // Câu đọc thường đầu tiên (snapshot tạo SAU mọi khoá → thấy bản mới nhất đã commit)
-          const current = await tx.booking.findUniqueOrThrow({
-            where: { id: bookingId },
-            select: bookingStateSelect,
-          });
-
-          // 5 – trạng thái web đã thấy ≠ DB → BOOKING_CHANGED; rồi không dời được; rồi đích = chỗ cũ
-          if (
-            current.courtId !== expected.courtId ||
-            current.startAt.getTime() !== expected.startAt.getTime() ||
-            current.status !== expected.status
-          ) {
-            throw bookingChanged();
-          }
-          if (!isMovable(current, now)) throw bookingNotMovable();
-          if (sameSpot({ courtId, startAt }, current)) throw noChange();
-
-          // 6 – đích hợp lệ; thời lượng lấy từ dòng đã khoá (BR-09)
-          const endAt = new Date(
-            startAt.getTime() + (current.endAt.getTime() - current.startAt.getTime()),
-          );
-          const oldCourt = courts.get(current.courtId);
-          if (!oldCourt) throw bookingChanged();
-          assertMoveTarget({
-            oldCourt,
-            target: {
-              venueId: target.venueId,
-              sportId: target.sportId,
-              courtActive: target.active,
-              venueActive: isTrue(venue.active),
-              sportActive: isTrue(sport.active),
-              openTime: venue.openTime,
-              closeTime: venue.closeTime,
-            },
-            startAt,
-            endAt,
-            now,
-          });
-
-          // 7 – trùng đơn chưa huỷ khác trên sân đích (bỏ qua chính đơn này, BR-05)
-          const clashes = (await findHoldingInRange(tx, courtId, startAt, endAt)).filter(
-            (b) => b.id !== bookingId,
-          );
-          if (clashes.length > 0) throw bookingConflict();
-
-          // 8–9 – giá tính lại theo phút (ADR-0005); thiếu giá → NO_PRICE_RULE; lệch giá kỳ vọng →
-          // PRICE_CHANGED kèm giá mới (so bằng Decimal)
-          const { totalPrice, breakdown } = await quoteBookingPriceDetail(
-            tx,
+          const ctx = await lockMoveContext(tx, input);
+          const { endAt, totalPrice } = await assertMoveAllowed(tx, ctx, input, now);
+          const move = await writeMove(tx, {
+            current: ctx.current,
             courtId,
             startAt,
             endAt,
-          );
-          if (!new Prisma.Decimal(expectedPrice).equals(totalPrice)) {
-            throw priceChanged(totalPrice.toString(), toBreakdownView(breakdown));
-          }
-
-          // 10–11 – ghi đơn + lịch sử (created_at = now: hoàn tác đo 30 giây từ đây)
-          await tx.booking.update({
-            where: { id: bookingId },
-            data: { courtId, startAt, endAt, totalPrice },
-          });
-          const move = await tx.bookingMove.create({
-            data: {
-              bookingId,
-              kind: BookingMoveKind.MOVE,
-              actorId: adminId,
-              fromCourtId: current.courtId,
-              fromStartAt: current.startAt,
-              fromEndAt: current.endAt,
-              fromPrice: current.totalPrice,
-              toCourtId: courtId,
-              toStartAt: startAt,
-              toEndAt: endAt,
-              toPrice: totalPrice,
-              createdAt: now,
-            },
-            select: { id: true, createdAt: true },
+            totalPrice,
+            adminId,
+            now,
           });
           return {
             moveId: move.id,
             createdAt: move.createdAt,
-            venueId: target.venueId,
-            from: current.startAt,
+            venueId: ctx.target.venueId,
+            from: ctx.current.startAt,
           };
         }, LOCKING_TX_OPTIONS),
       { label: "booking.move" },
@@ -237,6 +294,7 @@ export const moveBooking = async (
   notifyAfter(
     { kind: "BOOKING_RESCHEDULED", bookingId, moveId: done.moveId },
     RESCHEDULE_EMAIL_DELAY_MS,
+    { owner: adminId },
   );
   logger.info(`[booking.move] result=ok bookingId=${bookingId} moveId=${done.moveId}`);
   return { moveId: done.moveId, createdAt: done.createdAt };
@@ -327,21 +385,29 @@ export const undoMove = async (
             },
             select: { id: true, createdAt: true },
           });
-          const venueId = courts.get(move.fromCourtId)?.venueId ?? 0;
+          // Sân cũ luôn có (đã khoá ở trên); thiếu thì bỏ phát sự kiện thay vì phát nhầm cụm 0
+          const venueId = courts.get(move.fromCourtId)?.venueId;
           return { moveId: undo.id, createdAt: undo.createdAt, venueId, was: current.startAt };
         }, LOCKING_TX_OPTIONS),
       { label: "booking.moveUndo" },
     ),
   );
 
-  publishSlots({
-    kind: "venueDates",
-    venueId: done.venueId,
-    startAts: [done.was, move.fromStartAt],
-  });
+  if (done.venueId === undefined) {
+    logger.warn(`[booking.moveUndo] slots_not_published bookingId=${bookingId} reason=no_venue`);
+  } else {
+    publishSlots({
+      kind: "venueDates",
+      venueId: done.venueId,
+      startAts: [done.was, move.fromStartAt],
+    });
+  }
   notifyAfter(
     { kind: "BOOKING_RESCHEDULED", bookingId, moveId: done.moveId },
     RESCHEDULE_EMAIL_DELAY_MS,
+    {
+      owner: adminId,
+    },
   );
   logger.info(`[booking.moveUndo] result=ok bookingId=${bookingId} moveId=${done.moveId}`);
   return { moveId: done.moveId, createdAt: done.createdAt };

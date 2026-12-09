@@ -8,6 +8,8 @@ import {
   isOnMoveStep,
   isWithinMoveWindow,
   sameSpot,
+  slotStartsFor,
+  slotStatus,
 } from "./booking.move.rules";
 
 // admin-calendar-dnd TC-041..TC-045: quy tắc thuần của dời đơn, không cần MySQL.
@@ -158,5 +160,58 @@ describe("TC-045: sameSpot, isOnMoveStep", () => {
     expect(isOnMoveStep(vn("2026-12-10", "18:15"))).toBe(false);
     expect(isOnMoveStep(new Date(vn("2026-12-10", "18:00").getTime() + 1000))).toBe(false);
     expect(isOnMoveStep(new Date(vn("2026-12-10", "18:00").getTime() + 1))).toBe(false);
+  });
+});
+
+describe("TC-190: slotStartsFor (bước 30 phút trong giờ mở cửa)", () => {
+  it("06:00–22:00, đơn 90 phút → 06:00 … 20:30 (30 mốc)", () => {
+    const s = slotStartsFor("06:00", "22:00", 90);
+    expect(s[0]).toBe(360);
+    expect(s[s.length - 1]).toBe(20 * 60 + 30);
+    expect(s).toHaveLength(30);
+  });
+  it("giờ mở không chia hết 30 phút → làm tròn lên bước", () => {
+    expect(slotStartsFor("06:10", "08:00", 60)).toEqual([390, 420]);
+  });
+  it("đơn dài hơn khoảng mở cửa → rỗng; kết thúc đúng giờ đóng vẫn được", () => {
+    expect(slotStartsFor("06:00", "07:00", 90)).toEqual([]);
+    expect(slotStartsFor("06:00", "07:30", 90)).toEqual([360]);
+  });
+});
+
+describe("TC-191: slotStatus (CURRENT > PAST > BUSY > FREE)", () => {
+  const current = { courtId: 1, startAt: vn("2026-12-09", "18:00") };
+  const mk = (
+    courtId: number,
+    time: string,
+    others: Array<[string, string]> = [],
+    now = vn("2026-12-09", "10:00"),
+  ) =>
+    slotStatus({
+      courtId,
+      startAt: vn("2026-12-09", time),
+      endAt: new Date(vn("2026-12-09", time).getTime() + 90 * 60_000),
+      current,
+      others: others.map(([a, b]) => ({
+        startAt: vn("2026-12-09", a),
+        endAt: vn("2026-12-09", b),
+      })),
+      now,
+    });
+  it("đúng sân và giờ hiện tại → CURRENT (kể cả khi trùng đơn khác)", () => {
+    expect(mk(1, "18:00", [["18:00", "19:30"]])).toBe("CURRENT");
+  });
+  it("cùng giờ nhưng sân khác → không phải CURRENT", () => {
+    expect(mk(2, "18:00")).toBe("FREE");
+  });
+  it("giờ bắt đầu <= bây giờ → PAST (kể cả bằng đúng bây giờ)", () => {
+    expect(mk(2, "10:00")).toBe("PAST");
+    expect(mk(2, "09:00")).toBe("PAST");
+    expect(mk(2, "10:30")).toBe("FREE");
+  });
+  it("trùng đơn khác → BUSY; sát nhau (start = otherEnd) → FREE", () => {
+    expect(mk(2, "18:00", [["19:00", "20:30"]])).toBe("BUSY");
+    expect(mk(2, "18:00", [["19:30", "21:00"]])).toBe("FREE");
+    expect(mk(2, "18:00", [["16:30", "18:00"]])).toBe("FREE");
   });
 });

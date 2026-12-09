@@ -85,7 +85,12 @@ const WRITE_SITES: Site[] = [
     ],
   },
   { file: "modules/admin-imports/imports.service.ts", fn: "confirmImport", publishPoint: 17 },
-  { file: "modules/bookings/booking.move.service.ts", fn: "moveBooking", publishPoint: 18 },
+  {
+    file: "modules/bookings/booking.move.service.ts",
+    fn: "writeMove",
+    exempt: "ghi đơn + lịch sử trong transaction của moveBooking; điểm 18 phát sau commit",
+    callers: ["modules/bookings/booking.move.service.ts::moveBooking"],
+  },
   { file: "modules/bookings/booking.move.service.ts", fn: "undoMove", publishPoint: 19 },
   { file: "modules/courts/court.service.ts", fn: "createCourt", publishPoint: 13 },
   { file: "modules/courts/court.service.ts", fn: "updateCourt", publishPoint: 14 },

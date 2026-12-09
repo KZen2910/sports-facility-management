@@ -3,6 +3,8 @@ import { conflict, unprocessable } from "../../lib/errors";
 import {
   MINUTE_MS,
   addDaysToDateString,
+  hhmmToMinutes,
+  overlaps,
   toVietnamParts,
   vietnamDateString,
 } from "../../utils/time";
@@ -102,4 +104,51 @@ export const assertMoveTarget = ({
   if (startAt.getTime() <= now.getTime()) throw pastTime();
   if (!isWithinMoveWindow(startAt, now)) throw outOfMoveWindow();
   assertWithinOpeningHours(startAt, endAt, target.openTime, target.closeTime);
+};
+
+// --- Lưới lựa chọn dời (GET move-options) ----------------------------------------------------------
+
+export type MoveSlotStatus = "FREE" | "BUSY" | "PAST" | "CURRENT";
+
+// Phút trong ngày VN của mọi giờ bắt đầu có thể chọn: bước 30 phút, từ giờ mở cửa (làm tròn lên bước)
+// sao cho đơn (dài `durationMinutes`) kết thúc không quá giờ đóng cửa
+export const slotStartsFor = (
+  openTime: string,
+  closeTime: string,
+  durationMinutes: number,
+): number[] => {
+  const close = hhmmToMinutes(closeTime);
+  const starts: number[] = [];
+  for (
+    let s = Math.ceil(hhmmToMinutes(openTime) / MOVE_STEP_MINUTES) * MOVE_STEP_MINUTES;
+    s + durationMinutes <= close;
+    s += MOVE_STEP_MINUTES
+  ) {
+    starts.push(s);
+  }
+  return starts;
+};
+
+// Tình trạng một ô (sân, giờ bắt đầu) khi dời đơn `current`: CURRENT = đúng chỗ hiện tại; PAST = giờ
+// bắt đầu không còn ở tương lai; BUSY = trùng đơn khác (`others` đã bỏ chính đơn đang dời); còn lại FREE.
+// Chỉ để GỢI Ý; POST /move kiểm lại dưới khoá.
+export const slotStatus = ({
+  courtId,
+  startAt,
+  endAt,
+  current,
+  others,
+  now,
+}: {
+  courtId: number;
+  startAt: Date;
+  endAt: Date;
+  current: { courtId: number; startAt: Date };
+  others: ReadonlyArray<{ startAt: Date; endAt: Date }>;
+  now: Date;
+}): MoveSlotStatus => {
+  if (sameSpot({ courtId, startAt }, current)) return "CURRENT";
+  if (startAt.getTime() <= now.getTime()) return "PAST";
+  if (others.some((b) => overlaps(startAt, endAt, b.startAt, b.endAt))) return "BUSY";
+  return "FREE";
 };

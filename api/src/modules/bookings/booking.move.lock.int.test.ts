@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Prisma } from "../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
@@ -46,7 +47,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   vi.useRealTimers();
-  await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+  await deleteBookings({ where: { courtId: { in: courtIds() } } });
 });
 afterAll(async () => {
   try {
@@ -71,6 +72,32 @@ describe("TC-083: booking_moves chỉ có khoá ngoại tới bookings", () => {
       ORDER BY INDEX_NAME, SEQ_IN_INDEX`;
     const cols = idx.filter((i) => i.name === idx[0]?.name).map((i) => i.col);
     expect(cols).toEqual(["booking_id", "id"]);
+  });
+});
+
+describe("TC-192: lịch sử dời không biến mất theo đơn (ON DELETE RESTRICT, ADR-0021)", () => {
+  it("quy tắc xoá của FK booking_id là RESTRICT; có cột notified_at; xoá đơn đã dời bị từ chối", async () => {
+    const rules = await prisma.$queryRaw<{ del: string }[]>`
+      SELECT DELETE_RULE AS del FROM information_schema.REFERENTIAL_CONSTRAINTS
+      WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'booking_moves'`;
+    expect(rules.map((r) => r.del)).toEqual(["RESTRICT"]);
+    const cols = await prisma.$queryRaw<{ name: string }[]>`
+      SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'booking_moves' AND COLUMN_NAME = 'notified_at'`;
+    expect(cols).toHaveLength(1);
+
+    const d = await mkD123(w);
+    const res = await postMove(
+      w.QL.cookie,
+      d.id,
+      moveBody(d, { courtId: w.A2.id, date: "2026-12-10", time: "18:00" }),
+    );
+    expect(res.status).toBe(200);
+    await expect(prisma.booking.delete({ where: { id: d.id } })).rejects.toThrow();
+    expect(await prisma.bookingMove.count({ where: { bookingId: d.id } })).toBe(1);
+    // Dọn dữ liệu đúng cách: xoá lịch sử trước (deleteBookings)
+    await deleteBookings({ where: { id: d.id } });
+    expect(await prisma.bookingMove.count({ where: { bookingId: d.id } })).toBe(0);
   });
 });
 

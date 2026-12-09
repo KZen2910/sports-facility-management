@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { positiveIntId } from "../../lib/commonSchemas";
-import { BOOKING_MESSAGES, slotFields } from "../bookings/booking.schema";
+import { BOOKING_MESSAGES, EXPECTED_PRICE_REGEX, slotFields } from "../bookings/booking.schema";
 import { isOnMoveStep } from "../bookings/booking.move.rules";
 import { dateString } from "./adminBookings.schema";
 
@@ -22,7 +22,7 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
 // Cùng quy tắc `expectedPrice` của booking.schema: chuỗi số nguyên, không số 0 ở đầu, ≤ 12 chữ số
 export const expectedPriceSchema = z
   .string({ error: MOVE_MESSAGES.priceInvalid })
-  .regex(/^(0|[1-9]\d{0,11})$/, MOVE_MESSAGES.priceInvalid);
+  .regex(EXPECTED_PRICE_REGEX, MOVE_MESSAGES.priceInvalid);
 
 // POST /api/admin/bookings/:id/move
 export const moveBodySchema = z.preprocess(

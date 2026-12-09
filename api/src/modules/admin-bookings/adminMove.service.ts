@@ -9,8 +9,6 @@ import {
   addDaysToDateString,
   dayOfWeekOfDateString,
   diffMinutes,
-  hhmmToMinutes,
-  overlaps,
   vietnamDateString,
   vietnamDayStartUtc,
   vnDateRange,
@@ -22,8 +20,11 @@ import {
   MOVE_WINDOW_DAYS,
   UNDO_UI_MS,
   bookingNotMovable,
+  type MoveSlotStatus,
   isMovable,
   outOfMoveWindow,
+  slotStartsFor,
+  slotStatus,
 } from "../bookings/booking.move.rules";
 import { loadMoveForUndo, moveBooking, undoMove } from "../bookings/booking.move.service";
 import { calcPriceDetail, toSlot } from "../pricing/pricing.calc";
@@ -103,9 +104,10 @@ export const undoAsAdmin = async (
   body: UndoBody,
   now: Date = new Date(),
 ): Promise<{ data: { booking: AdminBookingDetail }; meta: Meta }> => {
-  // 404 (dòng MOVE của đúng đơn) trước, rồi 403 demo
-  const move = await loadMoveForUndo(bookingId, body.moveId);
+  // 404 (không có đơn) và 403 demo TRƯỚC khi tra moveId: người dùng demo không dò được moveId nào tồn
+  // tại (nhận 403 cho mọi moveId của đơn không phải của seed), rồi mới 404 (dòng MOVE của đúng đơn)
   await assertMayMoveOwnerOf(bookingId, adminId);
+  const move = await loadMoveForUndo(bookingId, body.moveId);
   await undoMove(move, adminId, now);
   const { data } = await getAdminBooking(bookingId, adminId, now);
   return { data: { booking: data }, meta: metaOf(now) };
@@ -113,7 +115,7 @@ export const undoAsAdmin = async (
 
 // ----- GET /api/admin/bookings/:id/move-options -----
 
-export type MoveSlotStatus = "FREE" | "BUSY" | "PAST" | "CURRENT";
+export type { MoveSlotStatus };
 
 export type MoveOptions = {
   booking: {
@@ -176,8 +178,6 @@ export const getMoveOptions = async (
 
   const { venue, sport } = booking.court;
   const duration = diffMinutes(booking.startAt, booking.endAt);
-  const open = hhmmToMinutes(venue.openTime);
-  const close = hhmmToMinutes(venue.closeTime);
 
   // (2) courtId lọc thêm: sân khác cụm / khác môn / ngừng → không có trong kết quả (Q-QA-3)
   const courts =
@@ -226,14 +226,7 @@ export const getMoveOptions = async (
     }),
   ]);
 
-  const starts: number[] = [];
-  for (
-    let s = Math.ceil(open / MOVE_STEP_MINUTES) * MOVE_STEP_MINUTES;
-    s + duration <= close;
-    s += MOVE_STEP_MINUTES
-  ) {
-    starts.push(s);
-  }
+  const starts = slotStartsFor(venue.openTime, venue.closeTime, duration);
 
   return {
     data: {
@@ -247,14 +240,14 @@ export const getMoveOptions = async (
           slots: starts.map((s) => {
             const startAt = new Date(dayStart.getTime() + s * MINUTE_MS);
             const endAt = new Date(startAt.getTime() + duration * MINUTE_MS);
-            let status: MoveSlotStatus = "FREE";
-            if (court.id === booking.courtId && startAt.getTime() === booking.startAt.getTime()) {
-              status = "CURRENT";
-            } else if (startAt.getTime() <= now.getTime()) {
-              status = "PAST";
-            } else if (others.some((b) => overlaps(startAt, endAt, b.startAt, b.endAt))) {
-              status = "BUSY";
-            }
+            const status = slotStatus({
+              courtId: court.id,
+              startAt,
+              endAt,
+              current: booking,
+              others,
+              now,
+            });
             const price = calcPriceDetail(slotRules, s, s + duration)?.totalPrice ?? null;
             return {
               startAt: startAt.toISOString(),

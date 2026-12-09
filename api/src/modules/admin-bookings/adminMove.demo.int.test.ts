@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Role } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
@@ -59,7 +60,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   vi.useRealTimers();
-  await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+  await deleteBookings({ where: { courtId: { in: courtIds() } } });
 });
 afterAll(async () => {
   try {
@@ -104,6 +105,19 @@ describe("TC-076: đơn của khách ngoài tài khoản seed → 403 DEMO_ACCOU
     expect(undo.body.error.code).toBe("DEMO_ACCOUNT_READONLY");
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: d.id } })).courtId).toBe(w.A2.id);
     expect(before.courtId).toBe(w.A1.id);
+  });
+});
+
+describe("TC-189: demo không dò được moveId (bảo mật T-1)", () => {
+  it("undo đơn khách ngoài seed: moveId có thật và moveId không tồn tại đều 403 (không phân biệt được); đơn không tồn tại → 404", async () => {
+    const d = await mkFor(w.KA.user.id);
+    const real = await postMove(w.QL.cookie, d.id, moveBody(d, to(w.A2.id, "2026-12-10", "18:00")));
+    const ok = await postUndo(demo, d.id, { moveId: real.body.data.move.id });
+    const missing = await postUndo(demo, d.id, { moveId: 2_000_000_000 });
+    expect(ok.status).toBe(403);
+    expect(missing.status).toBe(403);
+    expect(missing.body.error).toEqual(ok.body.error);
+    expect((await postUndo(demo, 2_000_000_000, { moveId: 1 })).status).toBe(404);
   });
 });
 
