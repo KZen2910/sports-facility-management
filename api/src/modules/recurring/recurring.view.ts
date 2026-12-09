@@ -26,6 +26,7 @@ export const recurringViewSelect = {
   bookings: {
     select: {
       id: true,
+      courtId: true, // chỉ để tìm chỗ ban đầu của buổi đã dời (TL-6), không đưa ra view
       startAt: true,
       endAt: true,
       totalPrice: true,
@@ -70,13 +71,18 @@ export type RecurringView = {
 
 // `cancellable`, `cancelDeadline` từng buổi tính bằng CÙNG cancelPolicy với huỷ một buổi và câu
 // UPDATE huỷ chuỗi (so tới mili giây), để giao diện và máy chủ không lệch nhau.
-export const toRecurringView = (row: RecurringRow, now: Date): RecurringView => {
+export const toRecurringView = (
+  row: RecurringRow,
+  now: Date,
+  // id buổi → ngày bắt đầu ban đầu của buổi đã dời (TL-6, loadOriginStarts)
+  originStarts: ReadonlyMap<number, Date> = new Map(),
+): RecurringView => {
   const startDate = fromDbDate(row.startDate);
   const sessions = row.bookings.map((b): RecurringSessionView => {
     const { cancellable, cancelDeadline } = cancelPolicy(b, now);
     return {
       id: b.id,
-      index: sessionIndex(startDate, b.startAt),
+      index: sessionIndex(startDate, originStarts.get(b.id) ?? b.startAt),
       startAt: b.startAt,
       endAt: b.endAt,
       totalPrice: b.totalPrice.toString(),
@@ -105,3 +111,12 @@ export const toRecurringView = (row: RecurringRow, now: Date): RecurringView => 
     cancellableCount: sessions.filter((s) => s.cancellable).length,
   };
 };
+
+// Đầu vào của loadOriginStarts cho các buổi của một chuỗi
+export const originInputsOf = (row: RecurringRow) =>
+  row.bookings.map((b) => ({
+    id: b.id,
+    courtId: b.courtId,
+    startAt: b.startAt,
+    isRecurring: true,
+  }));

@@ -52,3 +52,19 @@ export const loadOrigins = async (
     [...spots].map(([id, spot]) => [id, { spot, courtName: names.get(spot.courtId) ?? "" }]),
   );
 };
+
+// Ngày bắt đầu BAN ĐẦU (giờ chưa dời) của các đơn thuộc chuỗi định kỳ đã bị dời, để "Buổi k/n" tính theo
+// ngày gốc (TL-6) ở mọi màn hình liệt kê buổi. Chỉ đọc lịch sử của đơn định kỳ: không có đơn nào →
+// 0 câu SQL; có → 1 câu `booking_moves`. Đơn chưa dời / đã về chỗ cũ không có trong Map.
+export const loadOriginStarts = async (
+  rows: ReadonlyArray<{ id: number; courtId: number; startAt: Date; isRecurring: boolean }>,
+): Promise<Map<number, Date>> => {
+  const series = rows.filter((r) => r.isRecurring);
+  const moves = await loadMovesByBooking(series.map((r) => r.id));
+  const starts = new Map<number, Date>();
+  for (const row of series) {
+    const origin = originOf(moves.get(row.id) ?? [], row);
+    if (origin) starts.set(row.id, origin.startAt);
+  }
+  return starts;
+};

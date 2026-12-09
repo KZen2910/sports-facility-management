@@ -138,6 +138,8 @@ const customerOf = (
 export const toAdminBookingItem = (
   row: AdminBookingRow,
   viewer: DemoViewer = NOT_DEMO,
+  // id đơn → ngày bắt đầu ban đầu của đơn định kỳ đã dời (TL-6, loadOriginStarts)
+  originStarts: ReadonlyMap<number, Date> = new Map(),
 ): AdminBookingItem => ({
   id: row.id,
   date: vietnamDateString(row.startAt),
@@ -159,8 +161,11 @@ export const toAdminBookingItem = (
   recurring: row.recurring
     ? {
         id: row.recurring.id,
-        // "Buổi k/n" theo ngày VN, không đổi khi buổi trước bị huỷ
-        index: sessionIndex(fromDbDate(row.recurring.startDate), row.startAt),
+        // "Buổi k/n" theo ngày VN, không đổi khi buổi trước bị huỷ; theo ngày GỐC khi đã dời (TL-6)
+        index: sessionIndex(
+          fromDbDate(row.recurring.startDate),
+          originStarts.get(row.id) ?? row.startAt,
+        ),
         weeks: row.recurring.weeks,
       }
     : null,

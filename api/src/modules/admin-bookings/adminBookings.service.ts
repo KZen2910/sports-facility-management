@@ -10,6 +10,7 @@ import { CANCELLABLE_STATUSES } from "../bookings/booking.cancel.rules";
 import { cancelBookingAsAdmin } from "../bookings/booking.cancel.service";
 import { isMovable } from "../bookings/booking.move.rules";
 import { loadCourtNames, loadMovesByBooking } from "../bookings/booking.move.read";
+import { loadOriginStarts } from "../bookings/booking.move.read";
 import { originOf, toMoveHistory } from "../bookings/booking.move.view";
 import { bookingNotFound } from "../bookings/booking.errors";
 import { cancelRecurringAsAdmin } from "../recurring/recurring.cancel.service";
@@ -164,8 +165,17 @@ export const listAdminBookings = async (
     }),
     loadFilterCustomer(query),
   ]);
+  // "Buổi k/n" theo ngày gốc của buổi đã dời (TL-6): +1 câu booking_moves, chỉ khi trang có đơn định kỳ
+  const originStarts = await loadOriginStarts(
+    rows.map((r) => ({
+      id: r.id,
+      courtId: r.court.id,
+      startAt: r.startAt,
+      isRecurring: r.recurring !== null,
+    })),
+  );
   return {
-    data: rows.map((row) => toAdminBookingItem(row, viewer)),
+    data: rows.map((row) => toAdminBookingItem(row, viewer, originStarts)),
     meta: {
       page: query.page,
       pageSize,

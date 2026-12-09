@@ -1,6 +1,12 @@
 import { notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
-import { type RecurringView, recurringViewSelect, toRecurringView } from "./recurring.view";
+import { loadOriginStarts } from "../bookings/booking.move.read";
+import {
+  type RecurringView,
+  originInputsOf,
+  recurringViewSelect,
+  toRecurringView,
+} from "./recurring.view";
 
 // GET /api/me/recurring-bookings/:id (design recurring-booking 2.6, TL-3): một chuỗi của CHÍNH
 // khách kèm mọi buổi và buổi nào còn huỷ được (hộp "Huỷ cả chuỗi").
@@ -20,5 +26,5 @@ export const getMyRecurring = async (
     select: recurringViewSelect,
   });
   if (!row) throw recurringNotFound();
-  return toRecurringView(row, now);
+  return toRecurringView(row, now, await loadOriginStarts(originInputsOf(row)));
 };

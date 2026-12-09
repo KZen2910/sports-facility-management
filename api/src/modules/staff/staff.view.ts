@@ -92,12 +92,22 @@ export const checkerIdsOf = (rows: readonly StaffBookingRow[]): number[] => [
   ...new Set(rows.flatMap((r) => (r.checkedInById === null ? [] : [r.checkedInById]))),
 ];
 
+// Đầu vào của loadOriginStarts (TL-6: "Buổi k/n" theo ngày gốc của buổi định kỳ đã dời)
+export const originInputOf = (row: StaffBookingRow) => ({
+  id: row.id,
+  courtId: row.courtId,
+  startAt: row.startAt,
+  isRecurring: row.recurring !== null,
+});
+
 // `checkerNames`: id → tên của tài khoản còn tồn tại. Id mồ côi (tài khoản đã xoá, cột không khoá
 // ngoại – TL-3) → checkedInBy null.
 export const toStaffBookingItem = (
   row: StaffBookingRow,
   checkerNames: ReadonlyMap<number, string>,
   viewer: DemoViewer = NOT_DEMO,
+  // id đơn → ngày bắt đầu ban đầu của đơn định kỳ đã dời (TL-6, loadOriginStarts)
+  originStarts: ReadonlyMap<number, Date> = new Map(),
 ): StaffBookingItem => {
   const { start, end } = vnMinutes(row);
   const masked = hidesContactOf(viewer, row.userId);
@@ -118,7 +128,10 @@ export const toStaffBookingItem = (
     },
     recurring: row.recurring
       ? {
-          index: sessionIndex(fromDbDate(row.recurring.startDate), row.startAt),
+          index: sessionIndex(
+            fromDbDate(row.recurring.startDate),
+            originStarts.get(row.id) ?? row.startAt,
+          ),
           weeks: row.recurring.weeks,
         }
       : null,
@@ -152,11 +165,12 @@ export const buildCourts = (
   rows: readonly StaffBookingRow[],
   checkerNames: ReadonlyMap<number, string>,
   viewer: DemoViewer = NOT_DEMO,
+  originStarts: ReadonlyMap<number, Date> = new Map(),
 ): StaffCourtSchedule[] => {
   const byCourt = new Map<number, StaffBookingItem[]>();
   for (const row of rows) {
     const list = byCourt.get(row.courtId) ?? [];
-    list.push(toStaffBookingItem(row, checkerNames, viewer));
+    list.push(toStaffBookingItem(row, checkerNames, viewer, originStarts));
     byCourt.set(row.courtId, list);
   }
   return courts

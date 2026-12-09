@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
@@ -47,7 +48,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   vi.useRealTimers();
-  await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+  await deleteBookings({ where: { courtId: { in: courtIds() } } });
   await prisma.recurringBooking.deleteMany({ where: { courtId: { in: courtIds() } } });
 });
 afterAll(async () => {
@@ -142,5 +143,66 @@ describe("TC-127: mã QR ở Đơn của tôi theo lịch mới", () => {
     expect(
       verifyCheckInCode(res.body.data.code, env.CHECKIN_QR_SECRET, vn("2026-12-10", "18:30")).ok,
     ).toBe(true);
+  });
+});
+
+// TL-6 ở mọi màn hình liệt kê buổi: chuỗi 4 tuần Thứ Hai 18:00 từ 07/12 (hôm nay, N0 = 10:00 VN);
+// buổi 2 (14/12) được Quản lý dời về HÔM NAY sang Sân 2 18:00. Không tính theo ngày gốc thì buổi này
+// bị tính là "Buổi 1/4" (cùng ngày với buổi đầu).
+describe("TC-193: 'Buổi k/n' theo ngày gốc ở danh sách admin, lịch nhân viên và chuỗi định kỳ", () => {
+  const seedMovedSession = async () => {
+    const { series, ids } = await mkSeries({
+      userId: w.KA.user.id,
+      courtId: w.A1.id,
+      date: "2026-12-07",
+      start: "18:00",
+      weeks: 4,
+    });
+    const b = await prisma.booking.findUniqueOrThrow({ where: { id: ids[1]! } });
+    const res = await postMove(
+      w.QL.cookie,
+      b.id,
+      moveBody(b, to(w.A2.id, "2026-12-07", "18:00"), "300000"),
+    );
+    expect(res.status).toBe(200);
+    return { series, ids, movedId: b.id };
+  };
+
+  it("/api/admin/bookings: buổi đã dời vẫn là Buổi 2/4", async () => {
+    const { movedId } = await seedMovedSession();
+    const res = await request(app)
+      .get("/api/admin/bookings")
+      .set("Cookie", w.QL.cookie)
+      .query({ customerId: w.KA.user.id, from: "2026-12-07", to: "2026-12-07" });
+    expect(res.status).toBe(200);
+    const items = res.body.data as Array<{ id: number; recurring: { index: number } | null }>;
+    expect(items.find((x) => x.id === movedId)?.recurring?.index).toBe(2);
+    // buổi 1 (chưa dời) vẫn là 1
+    expect(items.filter((x) => x.recurring?.index === 1)).toHaveLength(1);
+  });
+
+  it("/api/staff/venues/:slug/schedule: buổi đã dời vẫn là Buổi 2/4", async () => {
+    const { movedId } = await seedMovedSession();
+    const res = await request(app)
+      .get(`/api/staff/venues/${w.A.slug}/schedule`)
+      .set("Cookie", w.NV.cookie);
+    expect(res.status).toBe(200);
+    const bookings = (
+      res.body.data.courts as Array<{
+        bookings: Array<{ id: number; recurring: { index: number } | null }>;
+      }>
+    ).flatMap((c) => c.bookings);
+    expect(bookings.find((x) => x.id === movedId)?.recurring?.index).toBe(2);
+  });
+
+  it("/api/me/recurring-bookings/:id: buổi đã dời giữ số buổi 2 và thứ tự", async () => {
+    const { series, movedId } = await seedMovedSession();
+    const res = await request(app)
+      .get(`/api/me/recurring-bookings/${series.id}`)
+      .set("Cookie", w.KA.cookie);
+    expect(res.status).toBe(200);
+    const sessions = res.body.data.sessions as Array<{ id: number; index: number }>;
+    expect(sessions.find((x) => x.id === movedId)?.index).toBe(2);
+    expect(sessions.map((x) => x.index).sort()).toEqual([1, 2, 3, 4]);
   });
 });
