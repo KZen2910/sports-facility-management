@@ -344,6 +344,15 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 /*
+ * Toast có nút "Hoàn tác" (ux-power): khi bảng chi tiết (Radix Sheet / Dialog modal) đang mở, Radix đặt
+ * `pointer-events: none` lên <body> và toast (nằm ngoài hộp) thừa hưởng nên không bấm được. Mỗi toast
+ * bật lại; toast đang ẩn (`data-visible=false`) vẫn `none` nhờ selector cụ thể hơn của sonner.
+ */
+html [data-sonner-toast] {
+  pointer-events: auto;
+}
+
+/*
  * Ô giờ vừa đổi trạng thái sau làm mới ngầm (realtime-slots, AC-01.6): nhấn 2 giây rồi mờ dần. Chỉ
  * outline và bóng TRONG (không width / height / padding / margin / border-width) nên không đổi bố
  * cục (CLS = 0). Tắt hẳn khi giảm chuyển động; trạng thái vẫn có chữ ở ô.

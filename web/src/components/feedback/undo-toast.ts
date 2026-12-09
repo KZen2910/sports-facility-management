@@ -64,3 +64,13 @@ export function showUndoToast({ message, undoUntil, serverTime, onUndo }: UndoTo
   });
   return id;
 }
+
+/**
+ * Cho `onInteractOutside` / `onPointerDownOutside` của hộp thoại Radix (Sheet, Dialog): bấm vào toast
+ * (nút "Hoàn tác") KHÔNG đóng bảng chi tiết đang mở. Toast nằm ngoài hộp nên Radix coi là "bấm ra
+ * ngoài"; bảng chi tiết phải còn mở để người dùng thấy đơn đổi trạng thái (huỷ / check-in rồi hoàn tác).
+ */
+export function keepOpenOnToastClick(event: Event) {
+  const target = event.target;
+  if (target instanceof Element && target.closest("[data-sonner-toaster]")) event.preventDefault();
+}

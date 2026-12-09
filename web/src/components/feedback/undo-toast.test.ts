@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // admin-calendar-dnd TC-133 (hạn hiển thị theo serverTime) và TC-134 (khoá nút khi gửi, hết hạn thì
@@ -12,6 +15,7 @@ import {
   UNDO_LABEL,
   UNDO_MAX_MS,
   UNDO_PENDING_LABEL,
+  keepOpenOnToastClick,
   showUndoToast,
   undoDurationMs,
 } from "./undo-toast";
@@ -111,5 +115,56 @@ describe("TC-134 nút Hoàn tác", () => {
     show(() => Promise.reject(new Error("boom")));
     click(lastOptions());
     await vi.waitFor(() => expect(sonner.toast.dismiss).toHaveBeenCalledWith("toast-1"));
+  });
+});
+
+// ux-power TC-120 (BR-12): tối đa 3 toast cùng lúc; Toaster ở layout gốc nên toast không mất khi
+// chuyển trang trong khu vực. Kiểm tĩnh cấu hình (sonner thật tự xếp chồng, không cần dựng trình duyệt).
+describe("TC-120 cấu hình Toaster", () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), "src", path), "utf8");
+
+  it("visibleToasts={3} trong Toaster dùng chung", () => {
+    expect(read("components/ui/sonner.tsx")).toMatch(/visibleToasts=\{3\}/);
+  });
+
+  it("Toaster nằm ở layout gốc (toast giữ khi chuyển trang)", () => {
+    expect(read("app/layout.tsx")).toContain("<LazyToaster");
+  });
+
+  it("huỷ liên tiếp: mỗi toast có id riêng và hạn riêng (sonner xếp chồng, chỉ hiện 3)", () => {
+    for (let i = 0; i < 4; i++) {
+      sonner.toast.success.mockReturnValueOnce(`toast-${i}`);
+      showUndoToast({
+        message: `Đã huỷ đơn #00012${i}`,
+        undoUntil: "2026-12-09T10:00:15.000Z",
+        serverTime: "2026-12-09T10:00:00.000Z",
+        onUndo: vi.fn(),
+      });
+    }
+    const durations = sonner.toast.success.mock.calls.map(([, o]) => (o as Options).duration);
+    expect(durations).toEqual([15_000, 15_000, 15_000, 15_000]);
+  });
+});
+
+// ux-power: bấm toast "Hoàn tác" không được đóng bảng chi tiết (Radix coi toast là "bấm ra ngoài").
+describe("keepOpenOnToastClick", () => {
+  it("chặn đóng khi mục tiêu nằm trong vùng toast; mục tiêu khác thì để Radix đóng như thường", () => {
+    const toaster = document.createElement("section");
+    toaster.setAttribute("data-sonner-toaster", "");
+    const inToast = document.createElement("button");
+    toaster.appendChild(inToast);
+    const elsewhere = document.createElement("div");
+    document.body.append(toaster, elsewhere);
+    for (const el of [inToast, elsewhere]) el.addEventListener("pointerdown", keepOpenOnToastClick);
+
+    const fromToast = new Event("pointerdown", { cancelable: true });
+    inToast.dispatchEvent(fromToast);
+    expect(fromToast.defaultPrevented).toBe(true);
+
+    const fromElsewhere = new Event("pointerdown", { cancelable: true });
+    elsewhere.dispatchEvent(fromElsewhere);
+    expect(fromElsewhere.defaultPrevented).toBe(false);
+    toaster.remove();
+    elsewhere.remove();
   });
 });
