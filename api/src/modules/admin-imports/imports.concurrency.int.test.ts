@@ -213,9 +213,13 @@ describe("excel-import TC-I05..I09: thao tác quản trị song song", () => {
       const fromFile = monday.map((x) => x.pricePerHour).join() === "180000,280000";
       const fromPut = monday.map((x) => x.pricePerHour).join() === "111000";
       expect(fromFile || fromPut, JSON.stringify(monday)).toBe(true);
-      // Ngày khác: nếu file thắng thì có 14 khung, nếu chỉ có PUT thì còn nguyên 21 - 3 + 1
+      // Tổng khung theo thứ tự thực hiện:
+      // - nhập rồi PUT (PUT ghi đè thứ Hai 2 khung của file bằng 1 khung): 14 - 2 + 1 = 13
+      // - PUT rồi nhập 409 (kế hoạch đã cũ): bảng cũ 21 khung, thứ Hai 3 → 1: 21 - 3 + 1 = 19
+      // - nhập 200 và thứ Hai vẫn là của file (không có PUT nào ghi sau): 14
       const total = (await rulesOf([w.venue.c1.id])).length;
-      expect([14, 21 - 3 + 1]).toContain(total);
+      const expected = conf.status === 409 ? [21 - 3 + 1] : fromPut ? [14 - 2 + 1] : [14];
+      expect(expected, `${conf.status} ${JSON.stringify(monday)}`).toContain(total);
     }
     expect(getDeadlockRetryCount()).toBe(0);
   });
