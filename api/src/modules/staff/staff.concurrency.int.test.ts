@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import type request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError } from "../../lib/errors";
@@ -333,7 +334,7 @@ describe("TC-064: check-in ‖ đặt sân khác trên cùng sân (ca 5)", () =>
       expectNo5xx([checkIn, booking]);
       expect(checkIn.status).toBe(200);
       expect(booking.status).toBe(201);
-      await prisma.booking.delete({ where: { id: booking.body.data.id } });
+      await deleteBookings({ where: { id: booking.body.data.id } });
     }
   });
 });

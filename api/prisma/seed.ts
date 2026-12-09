@@ -3,7 +3,7 @@
 import { deleteBookings } from "./seedCleanup";
 import bcrypt from "bcryptjs";
 import { Prisma } from "../src/generated/prisma/client";
-import { BookingStatus, CancelActor } from "../src/generated/prisma/enums";
+import { BookingMoveKind, BookingStatus, CancelActor } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { SEED_ACCOUNT_EMAILS } from "../src/lib/seedAccounts";
@@ -541,6 +541,37 @@ async function seedCustomerBookings(
     data.push(soon);
   }
   await prisma.booking.createMany({ data });
+  await seedSampleMove(userId, adminId, football1, vnTime(3, 19));
+}
+
+// Một dòng lịch sử dời mẫu (admin-calendar-dnd): đơn "+3 ngày 19:00" của khách được coi là đã được
+// Quản lý dời từ 17:00 sang 19:00 cùng sân, cách đây 2 ngày (quá hạn hoàn tác) – để bảng chi tiết đơn
+// ở /admin/bookings và "Đơn của tôi" có lịch sử khi demo. Không thay đổi giờ / giá của đơn.
+async function seedSampleMove(userId: number, adminId: number, courtId: number, startAt: Date) {
+  const booking = await prisma.booking.findFirst({
+    where: { userId, courtId, startAt, moves: { none: {} } },
+    select: { id: true, endAt: true, totalPrice: true },
+  });
+  if (!booking) return;
+  const HOUR_MS = 3_600_000;
+  await prisma.bookingMove.create({
+    data: {
+      bookingId: booking.id,
+      kind: BookingMoveKind.MOVE,
+      actorId: adminId,
+      fromCourtId: courtId,
+      fromStartAt: new Date(startAt.getTime() - 2 * HOUR_MS),
+      fromEndAt: new Date(booking.endAt.getTime() - 2 * HOUR_MS),
+      fromPrice: booking.totalPrice,
+      toCourtId: courtId,
+      toStartAt: startAt,
+      toEndAt: booking.endAt,
+      toPrice: booking.totalPrice,
+      createdAt: new Date(Date.now() - 2 * 24 * HOUR_MS),
+      // Đã "gửi thư" từ lâu: lịch sử mẫu không kích hoạt email
+      notifiedAt: new Date(Date.now() - 2 * 24 * HOUR_MS),
+    },
+  });
 }
 
 // Chuỗi định kỳ mẫu của customer@demo.local (recurring-booking TL-10): 1 chuỗi 4 tuần ĐANG HOẠT

@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
@@ -46,7 +47,7 @@ beforeEach(async () => {
   previewStore.reset();
   vi.mocked(publishSlots).mockClear();
   await resetVenue(w.venue, w.pick.id);
-  await prisma.booking.deleteMany({ where: { court: { venueId: w.venue.id } } });
+  await deleteBookings({ where: { court: { venueId: w.venue.id } } });
   await prisma.sport.updateMany({ where: { id: w.pick.id }, data: { isActive: true } });
 });
 afterAll(async () => {

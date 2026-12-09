@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingStatus, TaskStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
@@ -445,7 +446,7 @@ describe("tasks TC-011: dữ liệu cho nhãn sau khi gắn", () => {
     } finally {
       await prisma.user.update({ where: { id: w.NV4.user.id }, data: { isActive: true } });
       await wipeTasks();
-      await prisma.booking.delete({ where: { id: booking.id } });
+      await deleteBookings({ where: { id: booking.id } });
       await prisma.court.deleteMany({ where: { id: { in: [court.id, courtA.id] } } });
       await prisma.venue.delete({ where: { id: venue.id } });
     }

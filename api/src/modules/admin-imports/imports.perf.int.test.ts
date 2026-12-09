@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { app } from "../../app";
@@ -27,7 +28,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   previewStore.reset();
-  await prisma.booking.deleteMany({ where: { court: { venueId: w.venue.id } } });
+  await deleteBookings({ where: { court: { venueId: w.venue.id } } });
   await resetVenue(w.venue, w.pick.id);
 });
 afterAll(async () => {

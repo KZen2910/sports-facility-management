@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, TaskStatus } from "../../generated/prisma/enums";
@@ -38,7 +39,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   await prisma.task.deleteMany({ where: { booking: { courtId: { in: courtIds() } } } });
-  await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+  await deleteBookings({ where: { courtId: { in: courtIds() } } });
   await prisma.recurringBooking.deleteMany({ where: { courtId: { in: courtIds() } } });
 });
 afterAll(async () => {
@@ -157,7 +158,7 @@ describe("TC-006: giá theo phút qua nhiều khung (ADR-0005)", () => {
     );
     expect(res.status).toBe(200);
     expect(res.body.data.booking.totalPrice).toBe("350000");
-    await prisma.booking.deleteMany({ where: { courtId: court.id } });
+    await deleteBookings({ where: { courtId: court.id } });
   });
 });
 
@@ -552,8 +553,8 @@ describe("TC-022..TC-029: đích sai", () => {
         const res = await expectFails(d, body, 422, "OUTSIDE_OPENING_HOURS");
         expect(res.body.error.message).toContain("06:00 – 22:00");
       }
-      await prisma.booking.deleteMany({ where: { courtId: w.A2.id } });
-      await prisma.booking.deleteMany({ where: { id: d.id } });
+      await deleteBookings({ where: { courtId: w.A2.id } });
+      await deleteBookings({ where: { id: d.id } });
     }
     // 24:00: đơn kết thúc đúng 24:00 → 200; vượt nửa đêm → 422
     await prisma.venue.update({ where: { id: w.A.id }, data: { closeTime: "24:00" } });

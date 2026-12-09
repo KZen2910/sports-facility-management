@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
@@ -36,7 +37,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+  await deleteBookings({ where: { courtId: { in: courtIds() } } });
 });
 afterAll(async () => {
   try {

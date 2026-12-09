@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import type { Server } from "node:http";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../../lib/prisma";
@@ -43,7 +44,7 @@ afterEach(async () => {
   publicHub.shutdown();
   publicHub.resetOptions();
   await hubIdle();
-  await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+  await deleteBookings({ where: { courtId: { in: courtIds() } } });
 });
 afterAll(async () => {
   try {

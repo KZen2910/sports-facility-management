@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
@@ -35,7 +36,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+  await deleteBookings({ where: { courtId: { in: courtIds() } } });
   await prisma.recurringBooking.deleteMany({ where: { courtId: { in: courtIds() } } });
 });
 afterAll(async () => {
@@ -106,7 +107,7 @@ describe("TC-121: movable", () => {
       const d = await mkD123(w, { status, startAt: vn(date, time) });
       const res = await getDetail(w.QL.cookie, d.id);
       expect(res.body.data.movable).toBe(expected);
-      await prisma.booking.deleteMany({ where: { id: d.id } });
+      await deleteBookings({ where: { id: d.id } });
     }
   });
 });

@@ -1,3 +1,4 @@
+import { deleteBookings } from "./bookingCleanup";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "../src/generated/prisma/client";
 import { BookingStatus, Role } from "../src/generated/prisma/enums";
@@ -111,7 +112,7 @@ export const cleanupVenueData = async () => {
   const qaVenue = { slug: { startsWith: "qa-" } };
   const qaSport = { name: { startsWith: "QA " } };
   await drainNotifications(); // email TC-105: việc nền xong trước khi xoá đơn
-  await prisma.booking.deleteMany({
+  await deleteBookings({
     where: { OR: [{ court: { venue: qaVenue } }, { court: { sport: qaSport } }] },
   });
   await prisma.chatConversation.deleteMany({ where: { venue: qaVenue } });

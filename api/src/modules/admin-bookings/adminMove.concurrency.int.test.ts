@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
@@ -50,7 +51,7 @@ afterEach(async () => {
   vi.useRealTimers();
   await expectNoOverlap(courtIds());
   expect(getDeadlockRetryCount()).toBe(0);
-  await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+  await deleteBookings({ where: { courtId: { in: courtIds() } } });
   await prisma.recurringBooking.deleteMany({ where: { courtId: { in: courtIds() } } });
 });
 afterAll(async () => {
@@ -84,7 +85,7 @@ describe("TC-085, TC-086: hai / nhiều đơn khác nhau dời vào cùng một 
       expect(statuses(res)).toEqual([200, 409]);
       expect(res.map(codeOf).filter(Boolean)).toEqual(["BOOKING_CONFLICT"]);
       expect(await countHolding(w.A2.id, vn("2026-12-10", "18:00"))).toBe(1);
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
     }
   });
 
@@ -126,7 +127,7 @@ describe("TC-087, TC-088: dời chéo hai sân", () => {
       ]);
       expect(statuses(res)).toEqual([200, 200]);
       expect(getDeadlockRetryCount()).toBe(0);
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
     }
   });
 
@@ -156,7 +157,7 @@ describe("TC-087, TC-088: dời chéo hai sân", () => {
       expect((await prisma.booking.findUniqueOrThrow({ where: { id: b.id } })).courtId).toBe(
         w.A2.id,
       );
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
     }
   });
 });
@@ -182,7 +183,7 @@ describe("TC-089: dời ∥ khách đặt sân đúng khung đó", () => {
       expect(lost).toHaveLength(1);
       expect(codeOf(lost[0]!)).toBe("BOOKING_CONFLICT");
       expect(await countHolding(w.A2.id, vn("2026-12-10", "18:00"))).toBe(1);
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
     }
   });
 });
@@ -198,7 +199,7 @@ describe("TC-090: hai Quản lý cùng dời một đơn", () => {
       expect(statuses(res)).toEqual([200, 409]);
       expect(res.map(codeOf).filter(Boolean)).toEqual(["BOOKING_CHANGED"]);
       expect(await prisma.bookingMove.count({ where: { bookingId: d.id, kind: "MOVE" } })).toBe(1);
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
     }
   });
 });
@@ -221,7 +222,7 @@ describe("TC-091, TC-092: dời ∥ huỷ / check-in cùng đơn", () => {
         expect(codeOf(move)).toBe("BOOKING_CHANGED");
         expect(row.courtId).toBe(w.A1.id);
       }
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
     }
   });
 
@@ -243,7 +244,7 @@ describe("TC-091, TC-092: dời ∥ huỷ / check-in cùng đơn", () => {
         expect(row.courtId).toBe(w.A2.id);
         expect(checkIn.status).toBeGreaterThanOrEqual(409); // chưa tới giờ check-in ở chỗ mới
       }
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
     }
   });
 });
@@ -272,7 +273,7 @@ describe("TC-093..TC-095: hoàn tác đồng thời", () => {
       const lost = res.filter((x) => x.status === 409);
       expect(lost).toHaveLength(1);
       expect(codeOf(lost[0]!)).toBe("BOOKING_CONFLICT");
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
     }
   });
 
@@ -292,7 +293,7 @@ describe("TC-093..TC-095: hoàn tác đồng thời", () => {
       expect(statuses(res)).toEqual([200, 422]);
       expect(res.map(codeOf).filter(Boolean)).toEqual(["UNDO_NOT_AVAILABLE"]);
       expect(await prisma.bookingMove.count({ where: { bookingId: d.id, kind: "UNDO" } })).toBe(1);
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
     }
   });
 
@@ -322,7 +323,7 @@ describe("TC-093..TC-095: hoàn tác đồng thời", () => {
         expect(codeOf(undo)).toBe("UNDO_NOT_AVAILABLE");
         expect(row.courtId).toBe(w.A5.id);
       }
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
     }
   });
 });
@@ -349,7 +350,7 @@ describe("TC-096: dời ∥ đặt chuỗi định kỳ có một buổi trùng 
         expect(rec.status).toBe(201);
         expect(sessions).toBe(2);
       }
-      await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+      await deleteBookings({ where: { courtId: { in: courtIds() } } });
       await prisma.recurringBooking.deleteMany({ where: { courtId: { in: courtIds() } } });
     }
   });

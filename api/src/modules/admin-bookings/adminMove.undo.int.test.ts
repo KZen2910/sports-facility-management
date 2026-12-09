@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
@@ -34,7 +35,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   vi.useRealTimers();
-  await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+  await deleteBookings({ where: { courtId: { in: courtIds() } } });
 });
 afterAll(async () => {
   try {
@@ -188,7 +189,7 @@ describe("TC-062..TC-066: không còn hoàn tác được", () => {
       const row = await prisma.booking.findUniqueOrThrow({ where: { id: d.id } });
       expect(row.status).toBe(status);
       expect(row.courtId).toBe(w.A2.id);
-      await prisma.booking.deleteMany({ where: { id: d.id } });
+      await deleteBookings({ where: { id: d.id } });
     }
   });
 
@@ -200,7 +201,7 @@ describe("TC-062..TC-066: không còn hoàn tác được", () => {
     expect(codeOf(await postUndo(w.QL.cookie, d.id, { moveId }))).toBe("UNDO_NOT_AVAILABLE");
 
     vi.setSystemTime(N0);
-    await prisma.booking.deleteMany({ where: { id: d.id } });
+    await deleteBookings({ where: { id: d.id } });
     const d2 = await mkD123(w, { startAt: vn("2026-12-09", "09:00"), price: 300_000 });
     const m2 = await doMove(d2);
     await prisma.booking.update({ where: { id: d2.id }, data: { totalPrice: 123_000 } });

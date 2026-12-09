@@ -13,6 +13,7 @@ CREATE TABLE `booking_moves` (
     `to_end_at` DATETIME(3) NOT NULL,
     `to_price` DECIMAL(12, 0) NOT NULL,
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `notified_at` DATETIME(3) NULL,
 
     INDEX `booking_moves_booking_id_id_idx`(`booking_id`, `id`),
     PRIMARY KEY (`id`)

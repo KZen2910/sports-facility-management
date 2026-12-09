@@ -1,3 +1,4 @@
+import { deleteBookings } from "./bookingCleanup";
 import request from "supertest";
 import { app } from "../src/app";
 import { Prisma } from "../src/generated/prisma/client";
@@ -236,7 +237,7 @@ export const mkD123 = (w: AdminWorld, over: Partial<MkBooking> = {}) =>
 export const wipeQaBookings = async () => {
   const qa = { court: { venue: { slug: { startsWith: "qa-" } } } };
   await drainNotifications(); // email TC-105
-  await prisma.booking.deleteMany({ where: qa });
+  await deleteBookings({ where: qa });
   await prisma.recurringBooking.deleteMany({ where: qa });
 };
 

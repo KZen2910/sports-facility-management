@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
@@ -41,7 +42,7 @@ beforeEach(() => {
 // Mỗi ca dựng đơn riêng; giữ đơn mặc định của X
 afterEach(async () => {
   await drainNotifications(); // email TC-105: việc email nền xong trước khi xoá đơn
-  await prisma.booking.deleteMany({
+  await deleteBookings({
     where: { courtId: { in: courtIds }, id: { not: w.xBooking.id } },
   });
   await prisma.recurringBooking.deleteMany({ where: { courtId: { in: courtIds } } });
