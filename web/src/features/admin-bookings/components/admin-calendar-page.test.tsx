@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { calendarResponse } from "../fixtures";
+import { calBooking, calCourt, calendarResponse } from "../fixtures";
 import { AdminCalendarPage } from "./admin-calendar-page";
 
 // admin-bookings TC-110 (bắt buộc): không cụm, cụm không sân, tuần trống, lỗi, tải, 1280px bảng
@@ -304,6 +304,37 @@ describe("TC-147 < 1024px không kéo thả", () => {
       "",
       "/admin/calendar?venueId=2&week=2026-11-23&day=2026-11-23&bookingId=201",
     );
+  });
+
+  it("375px: đơn đã dời có nhãn 'Đã dời' ở lưới ngày (BR-02), đơn chưa dời thì không", async () => {
+    serve(TWO_VENUES, () =>
+      json(
+        200,
+        calendarResponse({
+          courts: [
+            calCourt({}, [
+              calBooking({
+                id: 201,
+                startAt: "2026-11-23T11:00:00.000Z",
+                endAt: "2026-11-23T12:30:00.000Z",
+                moved: true,
+              }),
+              calBooking({
+                id: 203,
+                startAt: "2026-11-23T13:00:00.000Z",
+                endAt: "2026-11-23T14:30:00.000Z",
+              }),
+            ]),
+          ],
+        }),
+      ),
+    );
+    setup("venueId=2&week=2026-11-23", false);
+    await screen.findByTestId("day-strip");
+    const moved = document.querySelector<HTMLElement>('[data-booking-id="201"]')!;
+    const other = document.querySelector<HTMLElement>('[data-booking-id="203"]')!;
+    expect(within(moved).getByTestId("booking-extra-label").textContent).toBe("Đã dời");
+    expect(within(other).queryByTestId("booking-extra-label")).toBeNull();
   });
 
   it("≥ 1024px: có DndContext, khối canMove có tay kéo, khối canMove=false thì không", async () => {

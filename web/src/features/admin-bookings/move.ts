@@ -20,6 +20,8 @@ import type {
 
 /** Dời được tới tối đa 84 ngày từ hôm nay (Q4, giống MOVE_WINDOW_DAYS của API). */
 export const MOVE_WINDOW_DAYS = 84;
+/** Nhãn của đơn đang ở khác chỗ ban đầu (BR-02): bảng tuần và lưới ngày dưới 1024px dùng chung. */
+export const MOVED_LABEL = "Đã dời";
 /** Mốc giờ bắt đầu khi dời (phút). */
 export const MOVE_STEP_MINUTES = 30;
 

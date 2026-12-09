@@ -20,7 +20,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatBookingCode } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { dayColumnLabel } from "../calendar";
-import { cellId, draggableId, findBlock, priceChangeText } from "../move";
+import { MOVED_LABEL, cellId, draggableId, findBlock, priceChangeText } from "../move";
 import {
   MOVE_ROLE_DESCRIPTION,
   MOVE_SR_INSTRUCTIONS,
@@ -111,7 +111,7 @@ function BlockBody({ booking, moving }: { booking: CalendarBooking; moving: bool
           )}
           {booking.moved && (
             <span className="rounded-full border border-zinc-400 px-1.5 text-[11px] text-zinc-800 dark:border-zinc-500 dark:text-zinc-100">
-              Đã dời
+              {MOVED_LABEL}
             </span>
           )}
         </span>

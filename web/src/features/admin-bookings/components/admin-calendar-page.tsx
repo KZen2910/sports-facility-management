@@ -13,6 +13,7 @@ import { ScheduleSkeleton } from "@/features/staff-schedule/components/schedule-
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { toDaySchedule, weekDays } from "../calendar";
+import { MOVED_LABEL } from "../move";
 import { CALENDAR_LOAD_ERROR_TITLE, readErrorMessage } from "../errors";
 import type { AdminCalendar } from "../types";
 import { useCalendarUrlState } from "../use-calendar-url-state";
@@ -178,6 +179,10 @@ function CalendarBody({
       </>
     );
   }
+  const schedule = toDaySchedule(calendar, day);
+  const movedIds = new Set(
+    calendar.courts.flatMap((court) => court.bookings.filter((b) => b.moved).map((b) => b.id)),
+  );
   return (
     <>
       {summary}
@@ -189,10 +194,12 @@ function CalendarBody({
         onSelect={onSelectDay}
       />
       <ScheduleGrid
-        schedule={toDaySchedule(calendar, day)}
+        schedule={schedule}
         // Vạch giờ hiện tại chỉ khi ngày đang xem là hôm nay
         serverNow={day === today ? serverNow : null}
         onOpen={onOpen}
+        // Nhãn "Đã dời" ở mọi cỡ màn hình (BR-02, design 4.4): lưới ngày dùng chung với /staff
+        extraLabel={(booking) => (movedIds.has(booking.id) ? MOVED_LABEL : null)}
       />
     </>
   );
