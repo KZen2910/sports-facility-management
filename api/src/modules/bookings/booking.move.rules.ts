@@ -10,6 +10,12 @@ import {
 } from "../../utils/time";
 import { CANCELLABLE_STATUSES } from "./booking.cancel.rules";
 import { assertWithinOpeningHours, pastTime } from "./booking.rules";
+import {
+  RESCHEDULE_EMAIL_DELAY_MS,
+  UNDO_SERVER_MS,
+  UNDO_UI_MS,
+  undoNotAvailable,
+} from "./booking.undo.rules";
 
 // Quy tắc thuần của dời đơn (design admin-calendar-dnd 2.1, BR-01, BR-03, BR-04, BR-08). Không đọc
 // DB, không phụ thuộc TZ của máy chạy: mọi phép tính ngày / phút đi qua utils/time (giờ VN = UTC+7).
@@ -18,9 +24,8 @@ import { assertWithinOpeningHours, pastTime } from "./booking.rules";
 export const MOVABLE_STATUSES: BookingStatus[] = CANCELLABLE_STATUSES;
 export const MOVE_STEP_MINUTES = 30;
 export const MOVE_WINDOW_DAYS = 84; // 12 tuần, khớp chuỗi định kỳ dài nhất (Q4)
-export const UNDO_UI_MS = 15_000; // toast "Hoàn tác" trên giao diện (Q5)
-export const UNDO_SERVER_MS = 30_000; // máy chủ nhận hoàn tác tới 30 giây (bù mạng chậm)
-export const RESCHEDULE_EMAIL_DELAY_MS = 45_000; // 30 giây hạn hoàn tác + 15 giây chờ commit (TL-4)
+// Hằng và lỗi hoàn tác nay nằm ở booking.undo.rules.ts (ux-power 2.1); re-export để bước 22 không đổi
+export { RESCHEDULE_EMAIL_DELAY_MS, UNDO_SERVER_MS, UNDO_UI_MS, undoNotAvailable };
 
 // --- Lỗi nghiệp vụ (bảng mã lỗi design 2.2) -----------------------------------------------------
 
@@ -45,8 +50,6 @@ export const outOfMoveWindow = () =>
 // Cùng mã / câu với courtUnavailable của booking.service (file đó import prisma nên không import ở đây)
 export const courtUnavailable = () =>
   unprocessable("COURT_UNAVAILABLE", "Sân này đang tạm ngừng nhận đặt, vui lòng chọn sân khác");
-export const undoNotAvailable = () =>
-  unprocessable("UNDO_NOT_AVAILABLE", "Không thể hoàn tác thao tác này nữa");
 
 // --- Hàm thuần ------------------------------------------------------------------------------------
 
