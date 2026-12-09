@@ -447,8 +447,12 @@ test.describe("kéo thả trên bảng tuần (1280px)", () => {
       // Mở lại, chọn sân B bằng bàn phím rồi xác nhận
       await page.keyboard.press("Enter");
       await expect(dialog.getByLabel("Ngày", { exact: true })).toBeFocused();
-      await page.keyboard.press("Tab");
+      // Ô ngày của Chromium có 3 phần (ngày / tháng / năm): Tab đi qua từng phần rồi mới sang ô Sân
       const court = dialog.getByRole("combobox", { name: "Sân" });
+      for (let i = 0; i < 6; i += 1) {
+        await page.keyboard.press("Tab");
+        if (await court.evaluate((el) => el === document.activeElement)) break;
+      }
       await expect(court).toBeFocused();
       await page.keyboard.press("Enter");
       const optionB = page.getByRole("option", { name: f.courtB.name, exact: true });
