@@ -25,6 +25,16 @@ const json = (status: number, body: unknown) =>
 const apiError = (status: number, code: string) =>
   json(status, { error: { code, message: "server" } });
 
+/** 200 của huỷ một đơn: chi tiết đã huỷ + `undo` (ux-power 2.3). */
+const cancelOk = () =>
+  json(200, {
+    data: {
+      ...detail({ status: "CANCELLED" }),
+      undo: { eventId: 77, undoUntil: "2026-11-23T02:00:15.000Z" },
+    },
+    meta: { serverTime: "2026-11-23T02:00:00.000Z" },
+  });
+
 const fetchMock = vi.fn<typeof fetch>();
 let client: QueryClient;
 
@@ -98,7 +108,7 @@ describe("TC-109 hộp huỷ đơn", () => {
   });
 
   it("xuống dòng gửi đi thành một dòng; 200 → toast, đóng, invalidate admin-bookings", async () => {
-    fetchMock.mockResolvedValue(json(200, { data: detail({ status: "CANCELLED" }), meta: {} }));
+    fetchMock.mockResolvedValue(cancelOk());
     setup(<BookingHarness />);
     fireEvent.change(reason(), { target: { value: "Sân 1\n\nhỏng   lưới " } });
     fireEvent.click(confirm());
@@ -124,7 +134,7 @@ describe("TC-109 hộp huỷ đơn", () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(state()).toBe("open");
     await act(async () => {
-      resolve(json(200, { data: detail({ status: "CANCELLED" }), meta: {} }));
+      resolve(cancelOk());
     });
     await waitFor(() => expect(state()).toBe("closed"));
     expect(posts()).toHaveLength(1);

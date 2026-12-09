@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useIsMutating } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
+import { keepOpenOnToastClick } from "@/components/feedback/undo-toast";
 import { EmailContact, PhoneContact } from "@/components/contact/customer-contact";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
@@ -18,6 +19,9 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BOOKING_STATUS_KEY } from "@/features/booking-status/keys";
+import { applyPendingToDetail } from "@/features/booking-status/pending";
+import { usePendingStatus } from "@/features/booking-status/use-pending-status";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useServerNow } from "@/features/my-bookings/use-server-now";
@@ -73,11 +77,15 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const seriesButtonRef = useRef<HTMLButtonElement>(null);
   // Đang gửi huỷ / dời: Esc không đóng hộp giữa chừng
-  const cancelCount = useIsMutating({ mutationKey: ADMIN_CANCEL_MUTATION_KEY });
+  const cancelCount =
+    useIsMutating({ mutationKey: ADMIN_CANCEL_MUTATION_KEY }) +
+    useIsMutating({ mutationKey: BOOKING_STATUS_KEY });
   const moveCount = useIsMutating({ mutationKey: ADMIN_MOVE_MUTATION_KEY });
   const cancelling = cancelCount + moveCount > 0;
 
-  const booking = query.data?.data ?? null;
+  // Lớp phủ lạc quan: đơn đang huỷ / hoàn tác hiện trạng thái mới ngay, lỗi thì tự về như cũ (BR-11)
+  const pending = usePendingStatus();
+  const booking = query.data ? applyPendingToDetail(query.data.data, pending) : null;
   const series = booking?.recurring ?? null;
   const cancelShown = cancelOpen && booking !== null;
   const seriesShown = seriesOpen && series !== null;
@@ -146,6 +154,8 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
           tabIndex={-1}
           side={wide ? "right" : "bottom"}
           className="max-h-[85dvh] overflow-y-auto focus-visible:outline-none data-[side=right]:max-h-none data-[side=right]:sm:max-w-md"
+          // Bấm "Hoàn tác" trên toast không đóng bảng (toast nằm ngoài hộp)
+          onInteractOutside={keepOpenOnToastClick}
           onEscapeKeyDown={(event) => {
             // Esc tới lớp của bảng trong lúc hộp mở: Radix đánh dấu sự kiện nên lớp của hộp sẽ bỏ
             // qua – tự đóng hộp ở đây (trừ khi đang gửi, như ConfirmDialog), bảng giữ nguyên.

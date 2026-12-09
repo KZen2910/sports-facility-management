@@ -1,5 +1,6 @@
 import type { BookingStatus } from "@/features/my-bookings/types";
 import type { StaffBooking, StaffCourt, StaffSchedule } from "@/features/staff-schedule/types";
+import type { UndoInfo } from "@/features/booking-status/types";
 
 // Dữ liệu của /api/admin/bookings, /api/admin/recurring-bookings, /api/admin/calendar (design
 // admin-bookings 2.3–2.7). Tiền là chuỗi Decimal ("450000"); thời điểm ISO UTC; `date` là ngày VN
@@ -65,6 +66,8 @@ export type AdminBookingDetail = Omit<AdminBookingItem, "customer" | "recurring"
   movable: boolean;
   /** Lịch sử dời / hoàn tác theo thứ tự thời gian; đơn chưa dời → []. */
   moves: MoveHistoryItem[];
+  /** Lịch sử huỷ / hoàn tác huỷ / check-in / hoàn tác check-in theo `id` tăng dần (ux-power 2.9). */
+  statusEvents: StatusEventItem[];
   recurring: {
     id: number;
     index: number;
@@ -79,6 +82,25 @@ export type AdminBookingDetail = Omit<AdminBookingItem, "customer" | "recurring"
 };
 
 export type AdminBookingDetailResponse = { data: AdminBookingDetail; meta: ServerMeta };
+
+/** Một dòng lịch sử trạng thái (ux-power 2.9, BR-16). `actor` chỉ có tên + vai trò; tài khoản đã xoá → null. */
+export type StatusEventKind = "CANCEL" | "UNCANCEL" | "CHECK_IN" | "UNDO_CHECK_IN";
+
+export type StatusEventItem = {
+  id: number;
+  kind: StatusEventKind;
+  at: string;
+  actor: { name: string; role: "CUSTOMER" | "STAFF" | "ADMIN" } | null;
+  fromStatus: BookingStatus;
+  toStatus: BookingStatus;
+  reason: string | null;
+};
+
+/** Huỷ một đơn: chi tiết đơn + `undo` để hiện toast "Hoàn tác" (ux-power 2.3). */
+export type CancelBookingResponse = {
+  data: AdminBookingDetail & { undo: UndoInfo };
+  meta: ServerMeta;
+};
 
 export type CancelSeriesResponse = {
   data: { recurringId: number; cancelledCount: number };

@@ -1,14 +1,15 @@
 "use client";
 
-import { toast } from "@/lib/toast";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { formatBookingCode, formatWeekdayDate } from "@/lib/format";
 import { useCancelBooking } from "../api";
+import { useCancelledToast } from "../use-cancelled-toast";
 import type { AdminBookingDetail } from "../types";
 import { CancelReasonDialog } from "./cancel-reason-dialog";
 
 // Huỷ hộ một đơn (design 4.3, US-03): "Huỷ đơn #123 của Nguyễn Văn An?", sân + giờ, ô lý do.
-// Thành công → toast "Đã huỷ đơn #123"; danh sách, chi tiết, lịch tải lại (api.ts).
+// Thành công → toast "Đã huỷ đơn #000123" kèm "Hoàn tác" (15 giây); danh sách, chi tiết, lịch đã đổi
+// ngay từ lúc bấm (lớp phủ lạc quan, booking-status) và tải lại ở api.ts.
 
 type Props = {
   booking: AdminBookingDetail | null;
@@ -22,6 +23,7 @@ export const bookingSummary = (b: AdminBookingDetail): string =>
 
 export function CancelBookingDialog({ booking, open, onOpenChange, onCloseAutoFocus }: Props) {
   const mutation = useCancelBooking();
+  const showCancelled = useCancelledToast();
   useAuthRedirect(mutation.error);
   return (
     <CancelReasonDialog
@@ -38,12 +40,14 @@ export function CancelBookingDialog({ booking, open, onOpenChange, onCloseAutoFo
       onCloseAutoFocus={onCloseAutoFocus}
       submit={(reason, { onSuccess, onError }) => {
         if (!booking) return;
+        // Trạng thái TRƯỚC khi huỷ (chụp lúc bấm): hoàn tác khôi phục đúng "Chờ xác nhận" / "Đã xác nhận"
+        const restoreStatus = booking.status;
         mutation.mutate(
-          { id: booking.id, reason },
+          { bookingId: booking.id, reason },
           {
-            onSuccess: () => {
+            onSuccess: (response) => {
               onSuccess();
-              toast.success(`Đã huỷ đơn ${formatBookingCode(booking.id)}`);
+              showCancelled(response, restoreStatus);
             },
             onError,
           },

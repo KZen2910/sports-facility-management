@@ -20,6 +20,8 @@ import { ExportButton, EXPORT_BLOCKED_HINT } from "@/features/excel-export/expor
 import { useExcelExport } from "@/features/excel-export/use-excel-export";
 import type { ExportFilters } from "@/features/excel-export/download";
 import { tourAttr } from "@/features/guided-tours/tour-attr";
+import { applyPendingStatus, type PendingStatusMap } from "@/features/booking-status/pending";
+import { usePendingStatus } from "@/features/booking-status/use-pending-status";
 import { Pagination } from "@/features/my-bookings/components/pagination";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -79,6 +81,7 @@ export function AdminBookingsPage() {
   // xuất không huỷ file; hook chỉ huỷ khi rời trang.
   const exporter = useExcelExport();
   const query = useAdminBookings(params);
+  const pending = usePendingStatus();
   const { data, error, isError, isPending, isPlaceholderData, refetch } = query;
   const authRedirect = useAuthRedirect(isError ? error : null);
   const forbidden = isForbidden(isError ? error : null);
@@ -261,6 +264,7 @@ export function AdminBookingsPage() {
         data={data}
         error={error}
         isPlaceholderData={isPlaceholderData}
+        pending={pending}
         onRetry={() => void refetch()}
         onClear={clearFilters}
         onOpen={(id) => replaceUrl(adminBookingsHref(params, id))}
@@ -324,6 +328,8 @@ type BodyProps = {
   data: AdminBookingsResponse | undefined;
   error: unknown;
   isPlaceholderData: boolean;
+  /** Đơn đang chờ đổi trạng thái (lớp phủ lạc quan). */
+  pending: PendingStatusMap;
   onRetry: () => void;
   onClear: () => void;
   onOpen: (id: number) => void;
@@ -337,6 +343,7 @@ function ListBody({
   data,
   error,
   isPlaceholderData,
+  pending,
   onRetry,
   onClear,
   onOpen,
@@ -393,7 +400,7 @@ function ListBody({
       className={cn("flex flex-col gap-6 transition-opacity", isPlaceholderData && "opacity-60")}
     >
       <BookingList
-        bookings={data.data}
+        bookings={applyPendingStatus(data.data, pending)}
         wide={wide}
         onOpen={onOpen}
         sort={params.sort}

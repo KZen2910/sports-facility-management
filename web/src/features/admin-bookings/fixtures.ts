@@ -72,6 +72,7 @@ export const detail = (overrides: Partial<AdminBookingDetail> = {}): AdminBookin
   cancellable: true,
   movable: true,
   moves: [],
+  statusEvents: [],
   recurring: {
     id: 12,
     index: 3,

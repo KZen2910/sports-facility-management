@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
+import { applyPendingToCalendar } from "@/features/booking-status/pending";
+import { usePendingStatus } from "@/features/booking-status/use-pending-status";
 import { addDays, vnDateOf } from "@/features/browse/dates";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useServerNow } from "@/features/my-bookings/use-server-now";
@@ -53,7 +55,13 @@ export function useCalendarUrlState({ wide }: { wide: boolean }) {
   // --- Tuần, ngày ---
   const week = weekParam && isAdminDate(weekParam) ? weekStartOf(weekParam) : null;
   const calQuery = useAdminCalendar(venueId, week);
-  const calendar = calQuery.data?.data;
+  // Lớp phủ lạc quan: đơn đang huỷ ẩn khỏi lưới ngay, lỗi thì hiện lại (design ux-power 4.1)
+  const pending = usePendingStatus();
+  const rawCalendar = calQuery.data?.data;
+  const calendar = useMemo(
+    () => (rawCalendar ? applyPendingToCalendar(rawCalendar, pending) : undefined),
+    [rawCalendar, pending],
+  );
   const serverNow = useServerNow(calQuery.data?.meta.serverTime, calQuery.dataUpdatedAt);
   const today = serverNow !== null ? vnDateOf(new Date(serverNow)) : null;
   const weekStart = calendar?.weekStart ?? week;

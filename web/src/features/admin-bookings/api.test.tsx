@@ -107,7 +107,9 @@ describe("TC-107 huỷ → invalidate", () => {
     const spy = vi.spyOn(client, "invalidateQueries");
     const { result } = renderHook(() => useCancelBooking(), { wrapper });
     await act(async () => {
-      await result.current.mutateAsync({ id: 123, reason: "Sân hỏng" }).catch(() => undefined);
+      await result.current
+        .mutateAsync({ bookingId: 123, reason: "Sân hỏng" })
+        .catch(() => undefined);
     });
     const called = spy.mock.calls.some(
       ([f]) => JSON.stringify(f?.queryKey) === '["admin-bookings"]',
