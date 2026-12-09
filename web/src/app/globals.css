@@ -346,9 +346,10 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 /*
  * Toast có nút "Hoàn tác" (ux-power): khi bảng chi tiết (Radix Sheet / Dialog modal) đang mở, Radix đặt
  * `pointer-events: none` lên <body> và toast (nằm ngoài hộp) thừa hưởng nên không bấm được. Mỗi toast
- * bật lại; toast đang ẩn (`data-visible=false`) vẫn `none` nhờ selector cụ thể hơn của sonner.
+ * bật lại; toast đang ẩn (`data-visible=false`) vẫn `none` nhờ selector cụ thể hơn của sonner. Chỉ toast
+ * hoàn tác (class `undo-toast`, UNDO_TOAST_CLASS) được bật; toast khác giữ nguyên hành vi mặc định.
  */
-html [data-sonner-toast] {
+html [data-sonner-toast].undo-toast {
   pointer-events: auto;
 }
 

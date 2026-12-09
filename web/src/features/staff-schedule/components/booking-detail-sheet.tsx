@@ -12,6 +12,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { InlineUndo } from "@/components/feedback/inline-undo";
 import { keepOpenOnToastClick } from "@/components/feedback/undo-toast";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -112,6 +113,8 @@ export function BookingDetailSheet({
                 </Row>
               )}
             </dl>
+            {/* Hoàn tác check-in ngay trong bảng: toast bị aria-hidden và Tab không tới được (TB-2) */}
+            <InlineUndo bookingId={booking.id} />
             <SheetFooter>
               <CheckInAction
                 booking={booking}

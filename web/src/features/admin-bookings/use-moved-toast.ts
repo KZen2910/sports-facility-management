@@ -28,6 +28,7 @@ export function useMovedToast() {
         }),
         undoUntil: move.undoUntil,
         serverTime: response.meta.serverTime,
+        bookingId: booking.id,
         onUndo: async () => {
           try {
             await mutateAsync({ id: booking.id, moveId: move.id });

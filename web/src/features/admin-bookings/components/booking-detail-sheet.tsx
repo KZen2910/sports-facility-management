@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useIsMutating } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
+import { InlineUndo } from "@/components/feedback/inline-undo";
 import { keepOpenOnToastClick } from "@/components/feedback/undo-toast";
 import { EmailContact, PhoneContact } from "@/components/contact/customer-contact";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -19,7 +20,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BOOKING_STATUS_KEY } from "@/features/booking-status/keys";
+import { BOOKING_STATUS_KEY, targetsId } from "@/features/booking-status/keys";
 import { applyPendingToDetail } from "@/features/booking-status/pending";
 import { usePendingStatus } from "@/features/booking-status/use-pending-status";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
@@ -76,11 +77,23 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
   const serverNow = useServerNow(query.data?.meta.serverTime, query.dataUpdatedAt);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const seriesButtonRef = useRef<HTMLButtonElement>(null);
-  // Đang gửi huỷ / dời: Esc không đóng hộp giữa chừng
+  // Đang gửi huỷ / dời CỦA ĐƠN NÀY: Esc không đóng hộp giữa chừng. Mutation của đơn khác (hoàn tác
+  // huỷ một đơn khác từ toast) không chặn Esc (T-4); lọc theo `variables` của mutation đang chờ.
+  const openId = bookingParam === null ? null : id;
+  const seriesId = query.data?.data.recurring?.id ?? null;
   const cancelCount =
-    useIsMutating({ mutationKey: ADMIN_CANCEL_MUTATION_KEY }) +
-    useIsMutating({ mutationKey: BOOKING_STATUS_KEY });
-  const moveCount = useIsMutating({ mutationKey: ADMIN_MOVE_MUTATION_KEY });
+    useIsMutating({
+      mutationKey: ADMIN_CANCEL_MUTATION_KEY,
+      predicate: targetsId("id", seriesId),
+    }) +
+    useIsMutating({
+      mutationKey: BOOKING_STATUS_KEY,
+      predicate: targetsId("bookingId", openId),
+    });
+  const moveCount = useIsMutating({
+    mutationKey: ADMIN_MOVE_MUTATION_KEY,
+    predicate: targetsId("id", openId),
+  });
   const cancelling = cancelCount + moveCount > 0;
 
   // Lớp phủ lạc quan: đơn đang huỷ / hoàn tác hiện trạng thái mới ngay, lỗi thì tự về như cũ (BR-11)
@@ -187,6 +200,8 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
             </SheetDescription>
           </SheetHeader>
           <div className="px-4">{body}</div>
+          {/* Hoàn tác huỷ / dời ngay trong bảng: toast bị aria-hidden và Tab không tới được (TB-2) */}
+          {id !== null && <InlineUndo bookingId={id} />}
           {(showCancel || showSeries || showMove) && (
             <SheetFooter className="sm:flex-row sm:flex-wrap">
               {showMove && (

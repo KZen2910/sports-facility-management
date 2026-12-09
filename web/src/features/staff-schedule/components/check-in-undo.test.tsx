@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetUndoOffers } from "@/components/feedback/undo-offers";
 import { SERVER_TIME, booking, court, schedule } from "../fixtures";
 import type { BookingStatus } from "../types";
 import { StaffSchedulePage } from "./staff-schedule-page";
@@ -116,6 +117,7 @@ async function checkIn() {
 }
 
 beforeEach(() => {
+  resetUndoOffers();
   [fetchMock, push, refresh, ...Object.values(sonner.toast)].forEach((f) => f.mockReset());
   sonner.toast.success.mockReturnValue("toast-1");
   server = { status: "CONFIRMED" };
@@ -176,6 +178,32 @@ describe("TC-123 hoàn tác check-in", () => {
       ([m]) => m === "Đã hoàn tác check-in đơn #000101",
     );
     expect(done?.[1]).toBeUndefined();
+  });
+});
+
+// ux-power TB-2: toast bị aria-hidden khi bảng modal mở, Tab không ra khỏi bảng → nút "Hoàn tác" ngay
+// TRONG bảng (role=status / aria-live=polite), dùng chung mutation với toast.
+describe("TB-2 nút Hoàn tác trong bảng chi tiết", () => {
+  it("bảng còn mở sau check-in: có nút Hoàn tác trong vùng thông báo; bấm → một request, nút biến mất", async () => {
+    setup();
+    await screen.findByText("1 đơn · Đã nhận sân 0/1");
+    await checkIn();
+    await act(async () => release());
+    await waitFor(() => expect(lastUndoToast()).toBeDefined());
+
+    const sheet = await screen.findByRole("dialog");
+    const region = sheet.querySelector('[role="status"][aria-live="polite"]');
+    expect(region?.textContent).toContain("Đã check-in đơn #000101");
+    const button = await screen.findByRole("button", { name: "Hoàn tác" });
+    expect(region?.contains(button)).toBe(true);
+
+    fireEvent.click(button);
+    lastUndoToast()[1].action?.onClick({ preventDefault: () => {} } as Event);
+    await waitFor(() =>
+      expect(sonner.toast.success).toHaveBeenCalledWith("Đã hoàn tác check-in đơn #000101"),
+    );
+    expect(posts().filter(([url]) => String(url).endsWith("/check-in/undo"))).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Hoàn tác" })).toBeNull());
   });
 });
 

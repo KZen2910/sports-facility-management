@@ -23,6 +23,7 @@ export function useCheckedInToast(slug?: string) {
         message: checkedInText(data.id, data.customer.name),
         undoUntil: data.undo.undoUntil,
         serverTime: meta.serverTime,
+        bookingId: data.id,
         onUndo: async () => {
           try {
             const undone = await mutateAsync({ bookingId: data.id, eventId: data.undo.eventId });

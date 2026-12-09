@@ -23,6 +23,7 @@ export function useCancelledToast() {
         message: cancelledText(data.id),
         undoUntil: data.undo.undoUntil,
         serverTime: meta.serverTime,
+        bookingId: data.id,
         onUndo: async () => {
           try {
             await mutateAsync({

@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetUndoOffers } from "@/components/feedback/undo-offers";
 import { detail, item, listResponse } from "../fixtures";
 import type { BookingStatus } from "../types";
 import { AdminBookingsPage } from "./admin-bookings-page";
@@ -103,6 +104,7 @@ const lastUndoToast = () => {
 const clickUndo = () => lastUndoToast()[1].action?.onClick({ preventDefault: () => {} } as Event);
 
 beforeEach(() => {
+  resetUndoOffers();
   [fetchMock, push, refresh, ...Object.values(sonner.toast)].forEach((f) => f.mockReset());
   sonner.toast.success.mockReturnValue("toast-1");
   server = { status: "CONFIRMED" };
@@ -166,6 +168,39 @@ describe("TC-114 hoàn tác từ toast", () => {
 
     // Bấm đúp (toast cũ vẫn trong tay): chỉ một request hoàn tác
     expect(undoPosts).toHaveLength(1);
+  });
+});
+
+// ux-power TB-2: toast bị aria-hidden khi bảng modal mở và Tab không ra khỏi bảng → nút "Hoàn tác"
+// nằm ngay TRONG bảng (vùng role=status), dùng chung mutation và hạn với toast.
+describe("TB-2 nút Hoàn tác trong bảng chi tiết", () => {
+  const status = () => screen.getByRole("dialog").querySelector('[role="status"][aria-live]');
+
+  it("sau khi huỷ: nút trong bảng; bấm chạy ĐÚNG MỘT lần hoàn tác, đơn về 'Đã xác nhận', nút biến mất", async () => {
+    setup();
+    await waitFor(() => expect(cardText()).toContain("Đã xác nhận"));
+    // Chưa huỷ: vùng thông báo có sẵn nhưng rỗng
+    expect(status()?.textContent).toBe("");
+    await openCancelDialog();
+    fireEvent.click(confirm());
+    await act(async () => release());
+    await waitFor(() => expect(lastUndoToast()).toBeDefined());
+
+    const region = status();
+    expect(region?.getAttribute("aria-live")).toBe("polite");
+    expect(region?.textContent).toContain("Đã huỷ đơn #000123");
+    const button = await screen.findByRole("button", { name: "Hoàn tác" });
+    expect(region?.contains(button)).toBe(true);
+
+    fireEvent.click(button);
+    clickUndo(); // bấm thêm trên toast: dùng chung cờ, không gửi lần hai
+    await waitFor(() =>
+      expect(sonner.toast.success).toHaveBeenCalledWith("Đã hoàn tác huỷ đơn #000123"),
+    );
+    expect(posts().filter(([url]) => String(url).endsWith("/cancel/undo"))).toHaveLength(1);
+    await waitFor(() => expect(cardText()).toContain("Đã xác nhận"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Hoàn tác" })).toBeNull());
+    expect(sonner.toast.dismiss).toHaveBeenCalledWith("toast-1");
   });
 });
 
