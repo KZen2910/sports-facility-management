@@ -1,10 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client";
-import {
-  BookingStatus,
-  BookingStatusEventKind,
-  CancelActor,
-  Role,
-} from "../../generated/prisma/enums";
+import { BookingStatus, BookingStatusEventKind, CancelActor } from "../../generated/prisma/enums";
 import { logger } from "../../lib/logger";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
@@ -19,7 +14,7 @@ import {
 } from "./booking.cancel.rules";
 import { bookingNotFound } from "./booking.errors";
 import { type MyBookingView, myBookingSelect, toMyBookingViews } from "./booking.mine.service";
-import { UNDO_EMAIL_DELAY_MS } from "./booking.undo.rules";
+import { ROLE_OF, UNDO_EMAIL_DELAY_MS } from "./booking.undo.rules";
 import { publishSlots } from "../browse/slots.events";
 
 // Huỷ đơn (design my-account 2.3, admin-bookings 2.5, ADR-0009; ux-power 2.3, ADR-0022).
@@ -104,8 +99,6 @@ export const cancelRuleOf = (actor: CancelActorInput, now: Date): CancelRule => 
 
 export type CancelResult = { eventId: number; createdAt: Date };
 
-const ROLE_OF: Record<CancelActorKind, Role> = { CUSTOMER: Role.CUSTOMER, ADMIN: Role.ADMIN };
-
 // Lõi huỷ một đơn: khoá dòng đơn, kiểm tra, UPDATE có điều kiện, ghi lịch sử. Lỗi → rollback, không
 // ghi gì (kể cả lịch sử). Không trả dữ liệu đơn trong lỗi.
 const cancelOne = async (
@@ -178,7 +171,7 @@ export const cancelBooking = async ({
   notifyAfter(
     { kind: "BOOKING_CANCELLED_BY_CUSTOMER", bookingId, statusEventId: undo.eventId },
     UNDO_EMAIL_DELAY_MS,
-    { owner: userId, onFull: "sendNow" },
+    { owner: userId, fromCustomer: true, onFull: "sendNow" },
   );
   // Lưới giờ real-time (realtime-slots điểm 3): chỉ khi huỷ được, sau câu UPDATE đã commit
   publishSlots({ kind: "bookings", bookingIds: [bookingId] });

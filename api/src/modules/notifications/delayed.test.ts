@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { logger } from "../../lib/logger";
 import {
   MAX_DELAYED,
+  MAX_DELAYED_CUSTOMER,
   MAX_DELAYED_PER_OWNER,
   clearDelayed,
   delayedCount,
@@ -115,6 +116,43 @@ describe("TB-1: gộp theo đơn và hạn mức theo Quản lý", () => {
       expect(scheduleDelayed(() => undefined, 1000, { key: "b:x", owner: 7 })).toBe("owner_limit");
       vi.advanceTimersByTime(1000);
       expect(scheduleDelayed(() => undefined, 1000, { key: "b:x", owner: 7 })).toBe("scheduled");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("L-1: hẹn do khách tối đa MAX_DELAYED_CUSTOMER; hẹn của Quản lý vẫn còn chỗ", () => {
+    for (let i = 0; i < MAX_DELAYED_CUSTOMER; i++) {
+      expect(
+        scheduleDelayed(() => undefined, 60_000, {
+          key: `c:${i}`,
+          owner: 1000 + i,
+          fromCustomer: true,
+        }),
+      ).toBe("scheduled");
+    }
+    expect(
+      scheduleDelayed(() => undefined, 60_000, { key: "c:x", owner: 5, fromCustomer: true }),
+    ).toBe("customer_limit");
+    // Quản lý vẫn hẹn được tới trần chung
+    for (let i = 0; i < MAX_DELAYED - MAX_DELAYED_CUSTOMER; i++) {
+      expect(scheduleDelayed(() => undefined, 60_000, { key: `a:${i}`, owner: 1 + (i % 50) })).toBe(
+        "scheduled",
+      );
+    }
+    expect(delayedCount()).toBe(MAX_DELAYED);
+  });
+
+  it("L-1: hẹn khách chạy xong thì trả chỗ", () => {
+    vi.useFakeTimers();
+    try {
+      for (let i = 0; i < MAX_DELAYED_CUSTOMER; i++) {
+        scheduleDelayed(() => undefined, 1000, { key: `c:${i}`, fromCustomer: true });
+      }
+      vi.advanceTimersByTime(1000);
+      expect(scheduleDelayed(() => undefined, 1000, { key: "c:y", fromCustomer: true })).toBe(
+        "scheduled",
+      );
     } finally {
       vi.useRealTimers();
     }

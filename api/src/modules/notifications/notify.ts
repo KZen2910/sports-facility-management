@@ -40,14 +40,15 @@ export const notifyAfter = (
   event: NotificationEvent,
   delayMs: number,
   // owner: tài khoản gây ra việc (hạn mức riêng). onFull (TL-5, ux-power): hàng đợi đầy
-  // (`queue_full` / `owner_limit`) thì "skip" (mặc định, như email đổi lịch: bỏ thư) hay "sendNow"
+  // (`queue_full` / `owner_limit` / `customer_limit`; fromCustomer: hẹn do khách gây ra, có trần chung riêng) thì "skip" (mặc định, như email đổi lịch: bỏ thư) hay "sendNow"
   // (gửi ngay – thư huỷ luôn phải tới khách) kèm log warn.
-  opts: { owner?: number; onFull?: "skip" | "sendNow" } = {},
+  opts: { owner?: number; fromCustomer?: boolean; onFull?: "skip" | "sendNow" } = {},
 ): void => {
   try {
     const result = scheduleDelayed(() => notify(event), delayMs, {
       key: `${event.kind}:${refOf(event)}`,
       ...(opts.owner === undefined ? {} : { owner: opts.owner }),
+      ...(opts.fromCustomer ? { fromCustomer: true } : {}),
     });
     if (result !== "scheduled") {
       if (opts.onFull === "sendNow") {
