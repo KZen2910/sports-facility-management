@@ -64,7 +64,7 @@ Không đổi: huỷ chuỗi (`/api/admin/recurring-bookings/:id/cancel`, `/api/
 | 422 | `UNDO_NOT_AVAILABLE` | quá 30 s; không phải người thao tác; không phải sự kiện mới nhất; đơn đã đổi trạng thái; đơn đã bắt đầu (hoàn tác huỷ); Quản lý hoàn tác cho khách đã bị ngừng (TL-4) | Không thể hoàn tác thao tác này nữa |
 | 422 | `BOOKING_LIMIT_REACHED` | khách hoàn tác đơn lẻ, đã có 10 đơn sắp tới | Bạn đã có 10 đơn sắp tới, không thể hoàn tác |
 | 422 | `RECURRING_LIMIT_REACHED` | khách hoàn tác buổi của chuỗi đang "không hoạt động", đã có 3 chuỗi hoạt động | Bạn đã có 3 lịch định kỳ đang hoạt động, không thể hoàn tác |
-| 422 | `RECURRING_VENUE_LIMIT_REACHED` | như trên, đã có chuỗi hoạt động ở cùng cụm (TL-3) | câu có sẵn của recurring |
+| 422 | `RECURRING_VENUE_LIMIT_REACHED` | như trên, đã có chuỗi hoạt động ở cùng cụm (TL-3) | câu riêng của hoàn tác ("không thể hoàn tác …"), như hai mã hạn mức trên |
 | 429 | `TOO_MANY_REQUESTS` | vượt limiter của thao tác gốc (BR-17) | câu có sẵn |
 | 503 | `SERVER_BUSY` | chờ khoá > 5 s (1205) / deadlock hết 3 lần | Không hoàn tác được, vui lòng thử lại |
 
@@ -179,8 +179,9 @@ sequenceDiagram
 - `cancelBooking` / `cancelBookingAsAdmin`: `notifyAfter(event, UNDO_EMAIL_DELAY_MS, { owner: actorId, onFull: "sendNow" })`. Khoá hẹn `<kind>:booking:<id>` có sẵn: huỷ → hoàn tác → huỷ lại thì hẹn sau thay hẹn trước.
 - **`notifyAfter` thêm tuỳ chọn `onFull: "sendNow"`** (TL-5): hàng đợi đầy (`queue_full` / `owner_limit`) → `notify(event)` ngay và log `warn` – khách luôn được báo huỷ; email đổi lịch của bước 22 giữ hành vi cũ (bỏ thư).
 - Loader của hai sự kiện (khi có `statusEventId`):
-  1. đọc đơn + dòng lịch sử mới nhất; dòng mới nhất ≠ `statusEventId` → `skipped reason=superseded`;
-  2. đơn không còn `CANCELLED` → `skipped reason=undone` (**SkipReason mới**);
+  1. đọc đơn + dòng lịch sử mới nhất; đơn không còn `CANCELLED` → `skipped reason=undone` (**SkipReason mới**);
+  2. dòng mới nhất ≠ `statusEventId` → `skipped reason=superseded`;
+  _(Sửa 2026-12-09 theo code: kiểm `undone` trước `superseded`; theo thứ tự cũ, sau hoàn tác dòng mới nhất là `UNCANCEL` nên `undone` không bao giờ xảy ra. Quyết định gửi / bỏ không đổi, chỉ khác nhãn log.)_
   3. giành quyền: `UPDATE booking_status_events SET notified_at = NOW(3) WHERE id = ? AND notified_at IS NULL` → 0 dòng → `superseded` (không gửi trùng khi nhiều tiến trình);
   4. gửi thư **như hiện có** (không đổi template).
 - Huỷ chuỗi, ngừng khách: vẫn `notify` ngay. Khởi động lại API trong 45 s → mất thư (chấp nhận như ADR-0014 / 0021).
@@ -368,7 +369,7 @@ Không trang nào cần SEO mới (đều `noindex`). **Không màn hình nào t
 - `onUndo` gọi mutation hoàn tác (cũng có lớp phủ): thành công → toast "Đã hoàn tác huỷ đơn #000123" / "Đã hoàn tác check-in đơn #000123"; lỗi → toast lỗi, invalidate (đơn giữ trạng thái sau thao tác).
 - `showUndoToast` **dùng nguyên** của bước 22. Kiểm `LazyToaster` có `visibleToasts={3}` (BR-12); Toaster ở layout gốc nên toast giữ khi chuyển trang.
 - Mã hiển thị dùng `formatBookingCode` (`#000123`) như bước 22 (4.5).
-- Lịch sử: `features/admin-bookings/history.ts` thêm các dòng "Huỷ lúc 10:05 09/12/2026 bởi Quản lý … – Lý do: …", "Hoàn tác huỷ lúc …", "Check-in lúc … bởi …", "Hoàn tác check-in lúc …", trộn theo thời gian với dòng dời. Ngày / giờ qua `lib/format.ts`.
+- Lịch sử: `features/admin-bookings/history.ts` thêm các dòng "Huỷ lúc 10:05 09/12/2026 bởi Quản lý … – Lý do: …", "Hoàn tác huỷ lúc …", "Nhận sân lúc … bởi …", "Hoàn tác check-in lúc …", trộn theo thời gian với dòng dời. Ngày / giờ qua `lib/format.ts`.
 - Hiệu ứng đổi trạng thái của thẻ / khối dùng `motion-safe:` (BR-18).
 
 ### 4.2 Khung "Tìm nhanh" (PR-2) – `web/src/features/quick-search/`
@@ -476,7 +477,7 @@ Khách hàng không có `QuickSearchRoot` → `Ctrl+K` không bị chặn (AC-02
 
 ## 7. Quyết định kiến trúc
 
-- [ADR-0022](../../adr/0022-lich-su-trang-thai-don-va-hoan-tac-huy-check-in.md) (**đề xuất**): bảng `booking_status_events`; huỷ một đơn và check-in thành transaction ngắn chỉ khoá dòng đơn; hoàn tác không trạng thái; mở lại staff-schedule Q6.
+- [ADR-0022](../../adr/0022-lich-su-trang-thai-don-va-hoan-tac-huy-check-in.md) (**đã chấp nhận**): bảng `booking_status_events`; huỷ một đơn và check-in thành transaction ngắn chỉ khoá dòng đơn; hoàn tác không trạng thái; mở lại staff-schedule Q6.
 - Áp dụng, không đổi: ADR-0001 (khoá dòng sân), 0007 (khoá khách khi đếm hạn mức), 0010 (hạn mức chuỗi), 0011 (Nhân viên theo cụm, đọc DB mỗi request), 0012 (bất biến index khoá ngoại, khoá khách khi ngừng), 0014 (email sau commit), 0017 (hub real-time), 0021 (mẫu hoàn tác + email trễ).
 - Không cần ADR cho `cmdk` và View Transitions (chỉ frontend, dễ gỡ).
 
