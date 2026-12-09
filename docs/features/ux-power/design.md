@@ -234,7 +234,7 @@ Nhân viên nhận `customers`, `staff` = `null` (không phải mảng rỗng �
 | Thao tác | Limiter | Demo | Log |
 | --- | --- | --- | --- |
 | Hoàn tác huỷ hộ | `cancelLimiter` chung với huỷ (30 / 15 phút / tài khoản) | chỉ đơn seed (403) | `[booking.cancelUndo]` mã đơn + mã sự kiện + kết quả |
-| Hoàn tác khách huỷ | mức chung IP (như huỷ) | khách demo: như huỷ hiện tại (không chặn) | như trên |
+| Hoàn tác khách huỷ | `customerCancelLimiter` chung với khách huỷ (20 / 15 phút / tài khoản; thêm sau review bảo mật M-1) | khách demo: như huỷ hiện tại (không chặn) | như trên |
 | Hoàn tác check-in | `checkInLimiter` chung (60 / phút) + `staffLimiter` | `assertDemoMayCheckIn` | `[booking.checkInUndo]` |
 | Tìm nhanh | 60 / phút / tài khoản | che PII ở máy chủ | không chứa `q` |
 
@@ -371,6 +371,13 @@ Không trang nào cần SEO mới (đều `noindex`). **Không màn hình nào t
 - Mã hiển thị dùng `formatBookingCode` (`#000123`) như bước 22 (4.5).
 - Lịch sử: `features/admin-bookings/history.ts` thêm các dòng "Huỷ lúc 10:05 09/12/2026 bởi Quản lý … – Lý do: …", "Hoàn tác huỷ lúc …", "Nhận sân lúc … bởi …", "Hoàn tác check-in lúc …", trộn theo thời gian với dòng dời. Ngày / giờ qua `lib/format.ts`.
 - Hiệu ứng đổi trạng thái của thẻ / khối dùng `motion-safe:` (BR-18).
+
+**Bổ sung sau review PR-1 (2026-12-09):**
+- Thành công → ghi kết quả máy chủ vào cache **đồng bộ** trong `onSuccess` rồi mới hết `pending` (không nháy), sau đó tải lại nền. Lỗi thì không đụng cache.
+- "Đơn của tôi": hoàn tác huỷ mang `snapshot` thẻ trong biến mutation → thẻ và tổng quay lại tab "Sắp tới" ngay.
+- Sheet chi tiết (admin, staff) đang mở: hiện thêm nút "Hoàn tác" trong Sheet (`components/feedback/inline-undo.tsx`, vùng `aria-live`), dùng chung hạn với toast, để bàn phím và trình đọc màn hình dùng được (Radix modal ẩn Toaster). Chỉ toast hoàn tác (`.undo-toast`) bấm được khi Sheet mở.
+- Danh sách admin đang lọc trạng thái: đơn đổi sang trạng thái khác bộ lọc bị ẩn ngay, tổng trừ theo.
+- **Hạn chế đã biết:** hoàn tác huỷ trên lịch tuần `/admin/calendar` và chèn lại vào tab khác "Đã huỷ" ở `/admin/bookings` chỉ hiện sau khi tải lại (API không trả dữ liệu đơn đã huỷ cho các màn này).
 
 ### 4.2 Khung "Tìm nhanh" (PR-2) – `web/src/features/quick-search/`
 
