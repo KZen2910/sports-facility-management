@@ -38,7 +38,7 @@ const limitReached = () =>
 const alreadyBooked = (booking: BookingView) =>
   new AppError(409, "ALREADY_BOOKED", "Bạn đã đặt khung giờ này rồi", { booking });
 // `details` là dữ liệu công khai (bảng giá); web tự ghép câu có giá mới [Q-QA-10]
-const priceChanged = (totalPrice: string, breakdown: BreakdownView[]) =>
+export const priceChanged = (totalPrice: string, breakdown: BreakdownView[]) =>
   new AppError(409, "PRICE_CHANGED", "Giá sân vừa thay đổi, vui lòng xác nhận lại", {
     totalPrice,
     breakdown,
