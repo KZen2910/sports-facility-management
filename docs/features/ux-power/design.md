@@ -1,7 +1,7 @@
 # Thiết kế: Ctrl+K, hoàn tác, chuyển trang mượt
 
-- **Slug:** `ux-power` · **Trạng thái:** Nháp (chờ duyệt cùng [requirements.md](requirements.md); đang theo mọi đề xuất Q1–Q11)
-- **Liên quan:** [ADR-0022](../../adr/0022-lich-su-trang-thai-don-va-hoan-tac-huy-check-in.md) (đề xuất, mới), ADR-0001, 0007, 0009, 0010, 0011, 0012, 0014, 0017, 0021; design `admin-bookings`, `my-account`, `staff-schedule`, `recurring-booking`, `email`, `realtime-slots`, `admin-calendar-dnd`
+- **Slug:** `ux-power` · **Trạng thái:** Đã duyệt 2026-12-09 cùng [requirements.md](requirements.md) – Q1–Q11 và TL-1..TL-12 theo đề xuất
+- **Liên quan:** [ADR-0022](../../adr/0022-lich-su-trang-thai-don-va-hoan-tac-huy-check-in.md) (đã chấp nhận), ADR-0001, 0007, 0009, 0010, 0011, 0012, 0014, 0017, 0021; design `admin-bookings`, `my-account`, `staff-schedule`, `recurring-booking`, `email`, `realtime-slots`, `admin-calendar-dnd`
 - **Figma:** không (roadmap bước 23; không màn hình nào thuộc 5 màn hình chính)
 - **Mở lại quyết định cũ:** staff-schedule **Q6** ("không hoàn tác check-in ở bản 1") và mẫu "check-in / huỷ = một câu UPDATE autocommit" của ADR-0009 – xem 2.3, 2.6 và ADR-0022.
 

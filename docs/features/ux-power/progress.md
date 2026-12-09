@@ -11,9 +11,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | # | Bước | Trạng thái | Ghi chú |
 | --- | --- | --- | --- |
 | 1 | BA – yêu cầu (bản gọn) | Xong | 6 story, BR-01..20, Q1–Q11 (8fbaedf) |
-| 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Chờ duyệt | design.md + ADR-0022 nháp (0ad9794); TL-1..12; 3 PR: BE 10/4/0, FE 7/4/1 |
-| 3 | Figma – chỉ màn hình chính | | Roadmap: không cần Figma |
-| 4 | QA – viết test case | | |
+| 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-09 theo đề xuất (Q1–Q11, TL-1..12); design.md + ADR-0022 nháp (0ad9794); TL-1..12; 3 PR: BE 10/4/0, FE 7/4/1 |
+| 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | Roadmap: không cần Figma |
+| 4 | QA – viết test case | Đang làm | |
 | 5 | Backend | | |
 | 6 | Frontend | | |
 | 7 | QA – chạy test | | |

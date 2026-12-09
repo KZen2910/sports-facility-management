@@ -1,7 +1,7 @@
 # ADR-0022: Lịch sử trạng thái đơn `booking_status_events`, hoàn tác huỷ / check-in không trạng thái
 
 - **Ngày:** 2026-12-09
-- **Trạng thái:** Đề xuất (chờ duyệt cùng `docs/features/ux-power/design.md`)
+- **Trạng thái:** Đã chấp nhận (2026-12-09, duyệt cùng `docs/features/ux-power/design.md`)
 
 ## Bối cảnh
 Bước 23 (`ux-power`) cho hoàn tác trong 30 giây ở ba thao tác: Quản lý huỷ hộ một đơn, khách tự huỷ một đơn, check-in (requirements BR-12, BR-13). Điều này **mở lại** staff-schedule Q6 ("không hoàn tác check-in ở bản 1") và chạm mẫu của ADR-0009 ("huỷ / check-in = một câu UPDATE có điều kiện, autocommit").
