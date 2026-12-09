@@ -9,11 +9,13 @@ import { publishSlots } from "../browse/slots.events";
 
 type Tx = Prisma.TransactionClient;
 
-const COURT_NAME_INDEX = "courts_venue_id_name_key";
+export const COURT_NAME_INDEX = "courts_venue_id_name_key";
 
 const courtNameTaken = () => conflict("COURT_NAME_TAKEN", "Tên sân con đã có trong cụm sân này");
 const invalidSport = () => unprocessable("INVALID_SPORT", "Môn không hợp lệ, vui lòng chọn lại");
-const sportInactive = () => unprocessable("SPORT_INACTIVE", "Môn này đang ngừng hoạt động");
+// Dùng chung với nhập Excel (design excel-import 3.9): cùng câu cho sửa tay và nhập file
+export const SPORT_INACTIVE_MESSAGE = "Môn này đang ngừng hoạt động";
+const sportInactive = () => unprocessable("SPORT_INACTIVE", SPORT_INACTIVE_MESSAGE);
 const courtHasBookings = () =>
   conflict("COURT_HAS_BOOKINGS", "Sân con đã có đơn đặt, không đổi được môn. Hãy tạo sân con mới");
 

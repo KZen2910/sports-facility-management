@@ -3724,6 +3724,162 @@
       ]
     },
     {
+      "name": "Admin – Nhập Excel",
+      "description": "Nhập sân con và bảng giá của MỘT cụm từ file .xlsx (excel-import, bước 21). Luồng: tải file mẫu → sửa trong Excel → xem trước (không ghi) → xác nhận. Cần đăng nhập ADMIN (chạy 'Xác thực' trước). Đặt biến importVenueId = id cụm. Xem trước: chọn file ở tab Body (binary); xem trước tự lưu previewId vào biến cùng tên để xác nhận. Tài khoản demo xem trước được nhưng xác nhận bị chặn (403 DEMO_ACCOUNT_READONLY).",
+      "item": [
+        {
+          "name": "Admin – Tải file mẫu nhập Excel",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/imports/venues/{{importVenueId}}/template",
+            "description": "File .xlsx 3 sheet (Hướng dẫn, Sân con, Bảng giá) điền sẵn dữ liệu của cụm. Bấm **Send and Download** để lưu file. 404 VENUE_NOT_FOUND khi cụm không có; 400 khi id sai. Chỉ ADMIN (kể cả tài khoản demo)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 401, 403, 404]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Là file xlsx đính kèm', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml.sheet');",
+                  "    pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin – Xem trước nhập Excel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              }
+            ],
+            "body": {
+              "mode": "file",
+              "file": {}
+            },
+            "url": "{{baseUrl}}/admin/imports/venues/{{importVenueId}}/preview",
+            "description": "Body là byte của file .xlsx (tab Body → binary → chọn file), Content-Type application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, tối đa 1 MB. KHÔNG ghi dữ liệu. 200 { data: { previewId | null, expiresAt, venue, summary, courts, errors, errorsTruncated, warnings, readOnly } }: readOnly = true khi tài khoản là demo (xác nhận sẽ bị 403 DEMO_ACCOUNT_READONLY), có cả khi lỗi dòng; lỗi dòng vẫn là 200 với previewId = null. Lỗi cấp file: 413 IMPORT_FILE_TOO_LARGE, 415 IMPORT_NOT_XLSX, 422 IMPORT_UNREADABLE / IMPORT_TEMPLATE_MISMATCH / IMPORT_TOO_MANY_ROWS / IMPORT_EMPTY; 429 IMPORT_IN_PROGRESS (đang đọc file khác) hoặc TOO_MANY_REQUESTS (20 lần / 15 phút); 503 SERVER_BUSY; 404 VENUE_NOT_FOUND. Không chọn file → 415."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 401, 403, 404, 413, 415, 422, 429, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('Có tóm tắt và danh sách sân', () => {",
+                  "    pm.expect(data).to.have.property('summary');",
+                  "    pm.expect(data.courts).to.be.an('array');",
+                  "  });",
+                  "  pm.test('Có cờ readOnly (boolean)', () => pm.expect(data.readOnly).to.be.a('boolean'));",
+                  "  pm.collectionVariables.set('previewId', data.previewId || '');",
+                  "} else {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin – Xác nhận nhập Excel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"previewId\": \"{{previewId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/imports/confirm",
+            "description": "Body CHỈ có `previewId` (22 ký tự, lấy từ bước xem trước; mỗi bản dùng một lần, hết hạn sau 30 phút). 200 { data: { venueId, courtsCreated, courtsReplaced, rulesWritten } }. 409 IMPORT_STALE (dữ liệu đổi từ lúc xem trước) hoặc IMPORT_IN_PROGRESS (đang ghi); 410 IMPORT_PREVIEW_EXPIRED; 403 DEMO_ACCOUNT_READONLY (tài khoản demo); 503 SERVER_BUSY; 400 khi previewId sai định dạng hoặc có trường lạ."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 401, 403, 409, 410, 429, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Có số liệu đã ghi', () => {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data).to.have.property('courtsCreated');",
+                  "    pm.expect(data).to.have.property('courtsReplaced');",
+                  "    pm.expect(data).to.have.property('rulesWritten');",
+                  "  });",
+                  "  pm.collectionVariables.set('previewId', '');",
+                  "} else {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "410 – bản xem trước đã hết hạn",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"previewId\":\"AAAAAAAAAAAAAAAAAAAAAA\"}"
+                },
+                "url": "{{baseUrl}}/admin/imports/confirm"
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"IMPORT_PREVIEW_EXPIRED\",\n    \"message\": \"Bản xem trước đã hết hạn, vui lòng tải lại file\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Quản lý – Đơn đặt sân",
       "description": "Quản lý xem / lọc / huỷ hộ đơn, huỷ chuỗi, lịch tuần (admin-bookings, bước 9). Chạy ngay sau `npm run db:seed` (trong 08:00 – 19:00 giờ VN), từ trên xuống; id lấy động từ response, không có dữ liệu phù hợp thì request bị bỏ qua kèm ghi chú. Huỷ hộ làm đổi dữ liệu: chạy lại thư mục cần seed lại.",
       "item": [
@@ -8632,6 +8788,14 @@
     {
       "key": "to",
       "value": "2026-12-31"
+    },
+    {
+      "key": "importVenueId",
+      "value": "1"
+    },
+    {
+      "key": "previewId",
+      "value": ""
     }
   ]
 }

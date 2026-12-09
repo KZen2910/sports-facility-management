@@ -35,11 +35,31 @@ Chọn phương án 3. Kèm các ràng buộc sau:
 
 Đã thử và loại: override `archiver@7.0.1` làm hỏng exceljs (`INPUTSTEAMBUFFERREQUIRED`). `uuid <11.1.1` (GHSA-w5hq-g745-h8pq) đã xử lý bằng override.
 
-**Xem lại khi:** (1) có advisory mức **high / critical** trong các gói trên, hoặc advisory mới chạm `append` / ghi zip; (2) exceljs ra bản mới (5.x hoặc 4.4.x mới hơn) – thử nâng, bỏ override; (3) bước 21 dùng `exceljs` để **đọc** file người dùng tải lên (đường `unzipper` / giải nén trở thành đường đi của dữ liệu ngoài) – phải đánh giá lại trước khi làm; (4) mỗi lần Dependabot mở PR cho các gói này. Ghi danh sách này vào mô tả PR bước 20.
+**Xem lại khi:** (1) có advisory mức **high / critical** trong các gói trên, hoặc advisory mới chạm `append` / ghi zip; (2) exceljs ra bản mới (5.x hoặc 4.4.x mới hơn) – thử nâng, bỏ override; (3) ~~bước 21 dùng `exceljs` để **đọc** file người dùng tải lên~~ – **Đã xem lại 2026-12-06 → ADR-0020**: bước 21 đọc xlsx bằng `fflate` + `saxes` (không dùng `exceljs` reader, không qua `unzipper`); `exceljs` vẫn chỉ để GHI; (4) mỗi lần Dependabot mở PR cho các gói này. Ghi danh sách này vào mô tả PR bước 20.
+
+## Xem lại 2026-12-08 (advisory high)
+`npm audit --omit=dev` ngày 2026-12-08 báo **8 lỗ hổng: 1 low, 5 moderate, 2 high** (so với 6 moderate lúc đo 2026-12-05). Hai mục high mới là advisory công bố sau ADR này, có sẵn trên `main`, không do bước 21:
+
+| Gói | Mức | Advisory | Ghi chú |
+| --- | --- | --- | --- |
+| `unzipper@<=0.12.3` | **high** | GHSA-2756-j7rr-9464 (Zip Slip: ghi file tuỳ ý do kiểm tra tiền tố đường dẫn anh em bị vượt qua) | Phụ thuộc của exceljs |
+| `exceljs@4.4.0` | **high** (do kéo theo `unzipper`) | qua `unzipper` và `archiver` | Gói trực tiếp |
+| `glob`, `archiver`, `archiver-utils`, `zip-stream`, `rimraf` | moderate | GHSA-c6wh-w8c3-cv3g, như bảng TL-9 | Không đổi |
+| `minimatch` | moderate | GHSA-3924-r96c-gp9w (Proto key bypass trong cache của matcher) | Chỉ kéo theo qua `glob`, không có đầu vào người dùng |
+
+Con số 1 low + 5 moderate + 2 high thay cho "6 moderate" ở mục TL-9 phía trên (danh sách gói moderate đã thay đổi theo thời điểm đo; các lý do không khai thác được ở bảng TL-9 vẫn đúng).
+
+**Vì sao không khai thác được:** Zip Slip chỉ xảy ra khi **giải nén ra đĩa** một file zip do kẻ tấn công kiểm soát. API không làm việc đó:
+- `api/src` chỉ dùng `stream.xlsx.WorkbookWriter` trong `admin-exports/xlsxWriter.ts` để **ghi**. Không có `xlsx.read`, `xlsx.load`, `readFile`, `WorkbookReader`, và không có import `unzipper`.
+- File người dùng tải lên được đọc bằng `fflate` + `saxes` trong bộ nhớ (ADR-0020), từ chối entry có `../`, không ghi file ra đĩa.
+- Chỉ helper test (`api/test/*`) dùng exceljs để đọc lại file do chính test sinh ra; không chạy ở production và không nhận đầu vào ngoài.
+- Test tĩnh `api/src/modules/admin-exports/exports.static.test.ts` (nhóm "exceljs chỉ để ghi") giữ các điều kiện trên: fail nếu có file nào ngoài `xlsxWriter.ts` import `exceljs`, bất kỳ file nào import `unzipper`, hoặc có lời gọi đọc của exceljs.
+
+**Quyết định (chủ dự án chọn, 2026-12-08):** chấp nhận rủi ro, không ép nâng `exceljs` (`npm audit fix --force` kéo về exceljs 1.7.0, hỏng API). Theo dõi Dependabot. **Xem lại khi:** có bản exceljs không phụ thuộc `unzipper` lỗi, hoặc có chỗ nào cần đọc file bằng exceljs (khi đó phải thay bằng cách đọc khác hoặc nâng bản đã vá trước).
 
 ## Hệ quả
 - Muốn có file xuất mới thì dùng lại `xlsxWriter.ts` + cùng khung controller (đếm trước, stream sau, `destroy` khi lỗi).
-- Bước 21 dùng cùng thư viện để đọc file (`exceljs` reader). Cần kiểm lại `npm audit` và giới hạn kích thước file tải lên ở bước đó.
+- Bước 21 (nhập Excel) **không** dùng `exceljs` để đọc: đã chọn `fflate` + `saxes` để đọc file tải lên (ADR-0020); `exceljs` chỉ dùng để ghi.
 - Hàm SQL của admin-dashboard nhận thêm tham số `db` (client thường hoặc client transaction). Sửa công thức doanh thu / lấp đầy là sửa cho cả trang tổng quan lẫn file xuất.
 - Chạy nhiều tiến trình API (sau này) thì khoá "1 file / tài khoản" và trần 2 file phải chuyển sang nơi lưu chung (Redis), giống các rate limit hiện đang lưu trong bộ nhớ.
 - Nâng `exceljs` (hoặc override `archiver`) phải chạy lại test đọc XML (không `<f>`, không `t="str"`) và test bộ nhớ 50.000 đơn.

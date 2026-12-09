@@ -9,6 +9,7 @@ import { ErrorState } from "@/components/layout/error-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ImportLink } from "@/features/excel-import/components/import-link";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { formatOpeningHours } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
@@ -35,13 +36,17 @@ export function PricingPage() {
   const navigate = (next: Partial<PricingUrlState>) =>
     router.replace(`${pathname}${pricingSearch({ ...state, ...next })}`, { scroll: false });
 
+  // Chọn cụm / sân con ở đây để nút "Nhập từ Excel" trỏ đúng cụm đang xem
+  const selection = useCourtSelection(state, navigate);
+
   return (
     <div className={`flex w-full flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
       <PageHeader
         title="Bảng giá"
         description="Giá mỗi giờ theo sân con, ngày trong tuần và khung giờ."
+        actions={<ImportLink venueId={selection.venueId} />}
       />
-      <PricingContent state={state} navigate={navigate} />
+      <PricingContent state={state} navigate={navigate} selection={selection} />
     </div>
   );
 }
@@ -49,11 +54,12 @@ export function PricingPage() {
 type ContentProps = {
   state: PricingUrlState;
   navigate: (next: Partial<PricingUrlState>) => void;
+  selection: ReturnType<typeof useCourtSelection>;
 };
 
-function PricingContent({ state, navigate }: ContentProps) {
+function PricingContent({ state, navigate, selection }: ContentProps) {
   const { venues, venue, venueId, venueNotFound, pickerVenues, courts, pickedCourtId, courtId } =
-    useCourtSelection(state, navigate);
+    selection;
 
   if (venues.isPending) return <PageSkeleton />;
   if (venues.isError) {

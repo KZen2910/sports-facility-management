@@ -64,6 +64,9 @@ describe("OpenAPI – tài liệu hợp lệ", () => {
       ["/api/admin/bookings/{id}/cancel", "post"],
       ["/api/admin/calendar", "get"],
       ["/api/admin/exports/bookings", "get"],
+      ["/api/admin/imports/venues/{venueId}/template", "get"],
+      ["/api/admin/imports/venues/{venueId}/preview", "post"],
+      ["/api/admin/imports/confirm", "post"],
       ["/api/admin/dashboard/revenue", "get"],
       ["/api/admin/staff", "post"],
       ["/api/admin/customers/{id}/status", "patch"],
@@ -191,6 +194,42 @@ describe("Swagger UI – /api/docs", () => {
       const res = await request(prod).get(url);
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe("NOT_FOUND");
+    }
+  });
+});
+
+describe("excel-import TC-J17: tài liệu API của nhập Excel", () => {
+  const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const doc2 = buildOpenApiDocument(ROUTES, pkg.version);
+  const op = (p: string, method: string) =>
+    doc2.paths[p]?.[method] as Operation & {
+      requestBody?: { content: Record<string, { schema: unknown }> };
+      responses: Record<string, { content?: Record<string, { schema: unknown }> }>;
+    };
+
+  it("có 3 đường dẫn, body preview là nhị phân xlsx, template trả nhị phân", () => {
+    const preview = op("/api/admin/imports/venues/{venueId}/preview", "post");
+    expect(preview.requestBody?.content[XLSX]?.schema).toEqual({
+      type: "string",
+      format: "binary",
+    });
+    expect(preview.requestBody?.content["application/json"]).toBeUndefined();
+    const template = op("/api/admin/imports/venues/{venueId}/template", "get");
+    expect(template.responses["200"]?.content?.[XLSX]?.schema).toEqual({
+      type: "string",
+      format: "binary",
+    });
+    expect(
+      op("/api/admin/imports/confirm", "post").requestBody?.content["application/json"],
+    ).toBeDefined();
+  });
+
+  it("có đủ mã lỗi 400 / 401 / 403 / 404 / 409 / 410 / 413 / 415 / 422 / 429 / 503", () => {
+    const statuses = new Set<number>();
+    for (const r of ROUTES.filter((x) => x.path.startsWith("/api/admin/imports")))
+      for (const s of errorsOf(r).keys()) statuses.add(s);
+    for (const s of [400, 401, 403, 404, 409, 410, 413, 415, 422, 429, 503]) {
+      expect(statuses.has(s), String(s)).toBe(true);
     }
   });
 });

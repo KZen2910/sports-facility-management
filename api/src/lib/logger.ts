@@ -36,6 +36,9 @@ export const REDACT_PATHS: readonly string[] = [
   'req.headers["x-client-ip"]',
   'req.headers["x-forwarded-for"]',
   'res.headers["set-cookie"]',
+  // Tên file tải lên (nhập Excel, AC-05.5): web không gửi, nhưng client lạ có thể gửi kèm header
+  'req.headers["content-disposition"]',
+  'req.headers["x-file-name"]',
   // Object header truyền thẳng vào log
   "headers.cookie",
   "headers.authorization",
@@ -43,6 +46,8 @@ export const REDACT_PATHS: readonly string[] = [
   'headers["x-client-ip"]',
   'headers["x-forwarded-for"]',
   'headers["set-cookie"]',
+  'headers["content-disposition"]',
+  'headers["x-file-name"]',
   ...SENSITIVE_KEYS,
   ...SENSITIVE_KEYS.map((key) => `*.${key}`),
 ];

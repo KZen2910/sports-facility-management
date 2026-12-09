@@ -38,6 +38,7 @@ const PUBLISH_POINTS: Record<number, { file: string; fn: string }> = {
   14: { file: "modules/courts/court.service.ts", fn: "updateCourt" },
   15: { file: "modules/courts/court.service.ts", fn: "setCourtStatus" },
   16: { file: "modules/sports/sport.service.ts", fn: "setSportStatus" },
+  17: { file: "modules/admin-imports/imports.service.ts", fn: "confirmImport" },
 };
 
 // Mọi hàm có lệnh ghi: hoặc là điểm phát, hoặc được miễn kèm lý do
@@ -80,27 +81,32 @@ const WRITE_SITES: Site[] = [
       "modules/recurring/recurring.cancel.service.ts::cancelRecurringAsAdmin",
     ],
   },
+  { file: "modules/admin-imports/imports.service.ts", fn: "confirmImport", publishPoint: 17 },
   { file: "modules/courts/court.service.ts", fn: "createCourt", publishPoint: 13 },
   { file: "modules/courts/court.service.ts", fn: "updateCourt", publishPoint: 14 },
   { file: "modules/courts/court.service.ts", fn: "setCourtStatus", publishPoint: 15 },
   {
-    file: "modules/pricing/pricing.service.ts",
+    file: "modules/pricing/pricing.write.ts",
     fn: "deleteRulesByPk",
-    exempt: "helper trong transaction của saveDay / copyDays / copyToCourts (điểm 8, 9, 10)",
+    exempt:
+      "helper trong transaction của saveDay / copyDays / copyToCourts (điểm 8, 9, 10) và confirmImport của nhập Excel (điểm 17)",
     callers: [
       "modules/pricing/pricing.service.ts::saveDay",
       "modules/pricing/pricing.service.ts::copyDays",
       "modules/pricing/pricing.service.ts::copyToCourts",
+      "modules/admin-imports/imports.service.ts::confirmImport",
     ],
   },
   {
-    file: "modules/pricing/pricing.service.ts",
+    file: "modules/pricing/pricing.write.ts",
     fn: "createRules",
-    exempt: "helper trong transaction của saveDay / copyDays / copyToCourts (điểm 8, 9, 10)",
+    exempt:
+      "helper trong transaction của saveDay / copyDays / copyToCourts (điểm 8, 9, 10) và confirmImport của nhập Excel (điểm 17)",
     callers: [
       "modules/pricing/pricing.service.ts::saveDay",
       "modules/pricing/pricing.service.ts::copyDays",
       "modules/pricing/pricing.service.ts::copyToCourts",
+      "modules/admin-imports/imports.service.ts::confirmImport",
     ],
   },
   {
@@ -274,13 +280,13 @@ describe("slots.coverage: không quên phát sự kiện lưới giờ", () => {
     ]);
   });
 
-  it("realtime-slots TC-C06: đủ 16 điểm phát, mỗi hàm đúng 1 lời gọi, không lời gọi ngoài bảng", () => {
-    expect(Object.keys(PUBLISH_POINTS)).toHaveLength(16);
+  it("realtime-slots TC-C06: đủ 17 điểm phát, mỗi hàm đúng 1 lời gọi, không lời gọi ngoài bảng", () => {
+    expect(Object.keys(PUBLISH_POINTS)).toHaveLength(17);
     for (const [n, point] of Object.entries(PUBLISH_POINTS)) {
       const calls = scan.publishes.filter((p) => keyOf(p) === keyOf(point));
       expect(calls, `điểm ${n} ${keyOf(point)}`).toHaveLength(1);
     }
-    expect(scan.publishes).toHaveLength(16);
+    expect(scan.publishes).toHaveLength(17);
   });
 
   it("giới hạn đã biết: chỉ quét ghi lồng dạng literal và lời gọi helper theo tên", () => {

@@ -169,7 +169,8 @@ describe("publicHub", () => {
     expect(HEARTBEAT_MS).toBe(20_000);
     expect(DEFAULT_PUBLIC_HUB_OPTIONS.heartbeatMs).toBe(20_000);
     const hub = new PublicHub();
-    hub.configure({ heartbeatMs: 50, rotateMs: 10_000 });
+    // rotateJitterMs: 0 – mặc định ±10 giây có thể làm luồng xoay (đóng) trước khi đủ 3 nhịp ping
+    hub.configure({ heartbeatMs: 50, rotateMs: 10_000, rotateJitterMs: 0 });
     const sink = fakeSink();
     hub.add(sink, { topic: 1, ipKey: "a" });
     vi.advanceTimersByTime(300);

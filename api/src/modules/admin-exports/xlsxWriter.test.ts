@@ -19,7 +19,13 @@ import {
   textCell,
 } from "./exports.view";
 import { Prisma } from "../../generated/prisma/client";
-import { ExportAborted, assertArchiver, createXlsxWriter, writeSheet } from "./xlsxWriter";
+import {
+  ExportAborted,
+  assertArchiver,
+  createXlsxWriter,
+  writeSheet,
+  writeXlsxToBuffer,
+} from "./xlsxWriter";
 
 // excel-export TC-C01..C12 (unit): ghi file vào bộ nhớ rồi đọc lại bằng XML thô và exceljs reader.
 
@@ -385,4 +391,43 @@ describe("excel-export assertArchiver: exceljs đổi thuộc tính nội bộ",
       expect(() => assertArchiver(bad)).toThrowError(/WorkbookWriter\.zip/);
     },
   );
+});
+
+// excel-import: mở rộng bộ ghi cho file mẫu (danh sách chọn, định dạng cột, ghi ra bộ đệm)
+describe("excel-import: xlsxWriter mở rộng", () => {
+  const build = (data: SheetData) => writeXlsxToBuffer((writer) => writeSheet(writer, data), NOW);
+
+  it("dataValidations: một vùng cho mỗi cột, không có sqref chồng nhau (kể cả > 9 dòng)", async () => {
+    const buf = await build({
+      name: "S",
+      columns: [{ header: "A", width: 10 }],
+      rows: [],
+      dataValidations: [{ column: 1, fromRow: 2, toRow: 51, formula: '"x,y"' }],
+    });
+    const xml = (await unzipParts(buf))["xl/worksheets/sheet1.xml"] ?? "";
+    expect(xml.match(/<dataValidation /g)).toHaveLength(1);
+    expect(xml).toContain('sqref="A2:A51"');
+    expect(xml).toContain("<formula1>&quot;x,y&quot;</formula1>");
+  });
+
+  it("numFmt của cột áp cho ô chữ", async () => {
+    const buf = await build({
+      name: "S",
+      columns: [{ header: "Giờ", width: 10, numFmt: "@" }],
+      rows: [{ cells: [textCell("24:00")] }],
+    });
+    const parts = await unzipParts(buf);
+    expect(parts["xl/styles.xml"]).toContain('numFmtId="49"');
+    expect(parts["xl/worksheets/sheet1.xml"]).toContain('t="inlineStr"');
+  });
+
+  it("writeXlsxToBuffer trả file zip hoàn chỉnh; lỗi trong build được ném ra", async () => {
+    const buf = await build({ name: "S", columns: [{ header: "A", width: 5 }], rows: [] });
+    expect(hasZipEnd(buf)).toBe(true);
+    await expect(
+      writeXlsxToBuffer(() => {
+        throw new Error("hỏng");
+      }),
+    ).rejects.toThrow("hỏng");
+  });
 });

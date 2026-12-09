@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Info, Pencil, Plus, Power, PowerOff } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { ImportLink } from "@/features/excel-import/components/import-link";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/error-messages";
 import { useSetCourtStatus } from "../api";
@@ -73,12 +74,15 @@ export function CourtList({ venue, refresh, refreshing }: CourtListProps) {
               : "Mỗi sân con thuộc một môn và được đặt riêng."}
           </p>
         </div>
-        {courts.length > 0 && (
-          <Button className={TOUCH_BUTTON} onClick={() => setForm({})}>
-            <Plus aria-hidden="true" />
-            Thêm sân con
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <ImportLink venueId={venue.id} className={TOUCH_BUTTON} />
+          {courts.length > 0 && (
+            <Button className={TOUCH_BUTTON} onClick={() => setForm({})}>
+              <Plus aria-hidden="true" />
+              Thêm sân con
+            </Button>
+          )}
+        </div>
       </div>
 
       {courts.length === 0 ? (

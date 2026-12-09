@@ -63,6 +63,18 @@ const withEmail = async (role: Role, email: string, name: string, phone: string 
   return { user, cookie: cookieFor(user) };
 };
 
+// Khách "thật" có email canary-real-* KHÔNG mang tiền tố test- nên cleanupVenueData không xoá được;
+// để lại thì bảng users phình dần và index tìm khách bị bỏ qua (TC-118 của people.query). Xoá cả
+// dữ liệu phụ thuộc, cả đầu lẫn cuối file (dọn luôn phần còn sót của lần chạy hỏng).
+const cleanupCanaryUsers = async () => {
+  const where = { email: { startsWith: "canary-real-" } };
+  await prisma.chatConversation.deleteMany({ where: { customer: where } });
+  await prisma.task.deleteMany({ where: { OR: [{ createdBy: where }, { assignee: where }] } });
+  await prisma.booking.deleteMany({ where: { user: where } });
+  await prisma.recurringBooking.deleteMany({ where: { user: where } });
+  await prisma.user.deleteMany({ where });
+};
+
 const demoOn = () => {
   state.demoEmails.splice(0, state.demoEmails.length, DEMO_ADMIN);
   state.seedEmails.splice(0, state.seedEmails.length, ...seedUsers.map((u) => u.email), SEED_ADMIN);
@@ -98,6 +110,7 @@ const Q = () => ({ from: D1, to: D31, venueId: venue.id });
 
 beforeAll(async () => {
   await ensureTestDatabase();
+  await cleanupCanaryUsers();
   await cleanupVenueData();
   w = await exportWorld();
   const v = await createVenue({ name: `QA Demo ${r()}`, openTime: "06:00", closeTime: "22:00" });
@@ -179,6 +192,7 @@ afterAll(async () => {
   demoOff();
   try {
     await cleanupVenueData();
+    await cleanupCanaryUsers();
   } finally {
     await prisma.$disconnect();
   }

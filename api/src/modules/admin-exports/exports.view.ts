@@ -34,8 +34,18 @@ export type Cell =
   | { kind: "date"; value: Date; format: string };
 
 export type SheetRow = { cells: readonly Cell[]; bold?: boolean };
-export type ColumnSpec = { header: string; width: number };
-export type SheetData = { name: string; columns: readonly ColumnSpec[]; rows: readonly SheetRow[] };
+// `numFmt`: định dạng ô của cả cột (ví dụ "@" = ô chữ, để gõ "24:00" không bị đổi thành giờ); áp cho ô
+// chữ của cột và cho ô người dùng gõ thêm sau này (file mẫu nhập Excel, design excel-import 3.3)
+export type ColumnSpec = { header: string; width: number; numFmt?: string };
+// Danh sách chọn (data validation kiểu list) cho các ô của MỘT cột, từ dòng `fromRow` tới `toRow`;
+// `formula` là chuỗi danh sách cố định ("\"A,B\"") hoặc vùng ô ("'Hướng dẫn'!$F$2:$F$9")
+export type ListValidation = { column: number; fromRow: number; toRow: number; formula: string };
+export type SheetData = {
+  name: string;
+  columns: readonly ColumnSpec[];
+  rows: readonly SheetRow[];
+  dataValidations?: readonly ListValidation[];
+};
 
 // Ký tự cấm trong XML 1.0 (điều khiển trừ Tab / LF / CR, U+FFFE, U+FFFF) và nửa cặp surrogate lẻ
 // U+FFFE, U+FFFF dựng bằng mã (không gõ thẳng vào mã nguồn)

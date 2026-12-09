@@ -1,9 +1,10 @@
-import type { Writable } from "node:stream";
+import { Writable } from "node:stream";
 import { stream } from "exceljs";
 import type { Response } from "express";
 import {
   type Cell,
   type ColumnSpec,
+  type ListValidation,
   type SheetData,
   type SheetRow,
   contentDisposition,
@@ -42,7 +43,11 @@ export type SheetWriter = {
 };
 
 export type XlsxWriter = {
-  addSheet(columns: readonly ColumnSpec[], name: string): SheetWriter;
+  addSheet(
+    columns: readonly ColumnSpec[],
+    name: string,
+    dataValidations?: readonly ListValidation[],
+  ): SheetWriter;
   // Chờ bộ đệm đích vơi (backpressure). Ném ExportAborted khi signal bị huỷ, ném lỗi đã ghi nhớ
   // khi zip / đích đã hỏng.
   drained(signal: AbortSignal): Promise<void>;
@@ -80,6 +85,19 @@ const columnLetter = (n: number): string => {
 };
 
 const BOLD = { bold: true } as const;
+
+// `dataValidations` của WorksheetWriter có thật (exceljs ghi ở bước commit) nhưng không có trong kiểu
+// công khai. Kiểm lúc chạy để khi nâng exceljs mà thuộc tính này đổi, lỗi báo rõ (cùng cách assertArchiver).
+type ValidationsLike = { add(address: string, validation: unknown): unknown };
+const dataValidationsOf = (ws: unknown): ValidationsLike => {
+  const candidate = (ws as { dataValidations?: Partial<ValidationsLike> } | null)?.dataValidations;
+  if (typeof candidate?.add !== "function") {
+    throw new Error(
+      "exceljs không còn lộ `WorksheetWriter.dataValidations.add`; xem ADR-0019 trước khi nâng exceljs",
+    );
+  }
+  return candidate as ValidationsLike;
+};
 
 export const createXlsxWriter = (out: Writable, now: Date = new Date()): XlsxWriter => {
   const wb = new stream.xlsx.WorkbookWriter({
@@ -129,15 +147,29 @@ export const createXlsxWriter = (out: Writable, now: Date = new Date()): XlsxWri
   };
 
   return {
-    addSheet(columns, name) {
+    addSheet(columns, name, dataValidations = []) {
       assertAlive();
       const lastColumn = columnLetter(columns.length);
       const ws = wb.addWorksheet(name, {
         views: [{ state: "frozen", ySplit: 1 }],
         properties: { defaultRowHeight: 15 },
       });
-      ws.columns = columns.map((c) => ({ width: c.width }));
+      ws.columns = columns.map((c) => ({
+        width: c.width,
+        ...(c.numFmt === undefined ? {} : { style: { numFmt: c.numFmt } }),
+      }));
       ws.autoFilter = `A1:${lastColumn}1`;
+      // Danh sách chọn: ghi MỘT vùng (B2:B51) cho mỗi cột. KHÔNG thêm từng ô: bộ gộp vùng của exceljs
+      // sắp địa chỉ theo chuỗi ("B10" < "B2") nên sinh các sqref chồng nhau, Excel có thể báo file hỏng.
+      const validations = dataValidationsOf(ws);
+      for (const v of dataValidations) {
+        const col = columnLetter(v.column);
+        validations.add(`${col}${v.fromRow}:${col}${v.toRow}`, {
+          type: "list",
+          allowBlank: true,
+          formulae: [v.formula],
+        });
+      }
 
       const write = (row: SheetRow, bold: boolean) => {
         assertAlive();
@@ -146,6 +178,10 @@ export const createXlsxWriter = (out: Writable, now: Date = new Date()): XlsxWri
           if (cell === null) return;
           const target = r.getCell(i + 1);
           if (cell.kind !== "text") target.numFmt = cell.format;
+          else {
+            const fmt = columns[i]?.numFmt;
+            if (fmt !== undefined) target.numFmt = fmt;
+          }
           if (bold) target.font = BOLD;
         });
         r.commit();
@@ -226,9 +262,35 @@ export const createXlsxWriter = (out: Writable, now: Date = new Date()): XlsxWri
 
 // Ghi sheet nhỏ trọn gói (sheet 1–5)
 export const writeSheet = (writer: XlsxWriter, data: SheetData): void => {
-  const sheet = writer.addSheet(data.columns, data.name);
+  const sheet = writer.addSheet(data.columns, data.name, data.dataValidations);
   for (const row of data.rows) sheet.addRow(row);
   sheet.commit();
+};
+
+// ----- Đích là bộ đệm (file nhỏ, ví dụ file mẫu nhập Excel – design excel-import 3.3) -----
+
+// Ghi cả file vào bộ nhớ rồi trả Buffer: lỗi nào cũng ném ra TRƯỚC khi có byte nào gửi cho client nên
+// vẫn trả JSON như mọi API, không cần phá socket. Chỉ dùng cho file vài chục KB.
+export const writeXlsxToBuffer = async (
+  build: (writer: XlsxWriter) => void,
+  now: Date = new Date(),
+): Promise<Buffer> => {
+  const chunks: Buffer[] = [];
+  const out = new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      chunks.push(chunk);
+      callback();
+    },
+  });
+  const writer = createXlsxWriter(out, now);
+  try {
+    build(writer);
+    await writer.finish(new AbortController().signal);
+  } catch (err) {
+    writer.abort();
+    throw err;
+  }
+  return Buffer.concat(chunks);
 };
 
 // ----- Đích là response HTTP -----

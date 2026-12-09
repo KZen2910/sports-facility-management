@@ -10,6 +10,7 @@ import {
   cancelBodySchema,
 } from "../modules/admin-bookings/adminBookings.schema";
 import { exportQuerySchema } from "../modules/admin-exports/exports.schema";
+import { confirmSchema, venueParamSchema } from "../modules/admin-imports/imports.schema";
 import {
   occupancyQuerySchema,
   venueQuerySchema,
@@ -100,6 +101,8 @@ export type RouteDoc = {
   params?: ZodType;
   query?: ZodType;
   body?: ZodType;
+  // Body là file nhị phân thô (không phải JSON): Content-Type = XLSX, schema { type: string, format: binary }
+  binaryBody?: { description: string };
   success: { status: 200 | 201 | 204; description: string };
   // Mặc định application/json; luồng SSE là text/event-stream
   successContentType?:
@@ -998,6 +1001,70 @@ export const ROUTES: readonly RouteDoc[] = [
       { status: 404, codes: ["VENUE_NOT_FOUND"] },
       { status: 422, codes: ["EXPORT_TOO_LARGE"] },
       { status: 429, codes: ["EXPORT_IN_PROGRESS"] },
+      BUSY,
+    ],
+  },
+
+  // ----- Quản trị: nhập Excel -----
+  {
+    method: "get",
+    path: "/api/admin/imports/venues/{venueId}/template",
+    tag: "Quản trị – nhập Excel",
+    summary: "Tải file mẫu nhập sân con và bảng giá (điền sẵn dữ liệu của cụm)",
+    access: ADMIN,
+    params: venueParamSchema,
+    success: ok(
+      "File .xlsx (mau-nhap_<slug>.xlsx; Content-Disposition: attachment; Cache-Control: no-store, no-transform) gồm 3 sheet: Hướng dẫn, Sân con, Bảng giá. Cụm chưa có sân con có thêm một dòng ví dụ cần xoá trước khi nhập. Tài khoản demo tải được.",
+    ),
+    successContentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
+  },
+  {
+    method: "post",
+    path: "/api/admin/imports/venues/{venueId}/preview",
+    tag: "Quản trị – nhập Excel",
+    summary: "Xem trước nhập Excel (KHÔNG ghi dữ liệu)",
+    access: ADMIN,
+    params: venueParamSchema,
+    binaryBody: {
+      description:
+        "Byte của file .xlsx, Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, tối đa 1 MB. Không dùng multipart.",
+    },
+    success: ok(
+      "{ data: { previewId | null, expiresAt | null, venue, summary, courts, errors, errorsTruncated, warnings, readOnly } }. readOnly = true khi người gọi là tài khoản demo (cùng điều kiện với 403 DEMO_ACCOUNT_READONLY của xác nhận), có cả khi file có lỗi dòng. Lỗi dòng vẫn trả 200 (previewId null, errors liệt kê tới 500 lỗi). previewId dùng một lần, hết hạn sau 30 phút, mỗi tài khoản giữ bản mới nhất. Quản lý demo xem trước được. 20 lần / 15 phút / tài khoản chung với xác nhận; 1 file đọc cùng lúc / tài khoản, 2 trên toàn hệ thống.",
+    ),
+    errors: [
+      { status: 404, codes: ["VENUE_NOT_FOUND"] },
+      { status: 413, codes: ["IMPORT_FILE_TOO_LARGE"] },
+      { status: 415, codes: ["IMPORT_NOT_XLSX"] },
+      {
+        status: 422,
+        codes: [
+          "IMPORT_UNREADABLE",
+          "IMPORT_TEMPLATE_MISMATCH",
+          "IMPORT_TOO_MANY_ROWS",
+          "IMPORT_EMPTY",
+        ],
+      },
+      { status: 429, codes: ["IMPORT_IN_PROGRESS"] },
+      BUSY,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/admin/imports/confirm",
+    tag: "Quản trị – nhập Excel",
+    summary: "Xác nhận nhập từ bản xem trước (ghi trong một transaction)",
+    access: ADMIN,
+    body: confirmSchema,
+    success: ok(
+      "{ data: { venueId, courtsCreated, courtsReplaced, rulesWritten } }. Bản xem trước chỉ dùng được một lần; dữ liệu đổi sau lúc xem trước → 409 IMPORT_STALE (không ghi gì). Tài khoản demo bị chặn.",
+    ),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["VENUE_NOT_FOUND"] },
+      { status: 409, codes: ["IMPORT_STALE", "IMPORT_IN_PROGRESS"] },
+      { status: 410, codes: ["IMPORT_PREVIEW_EXPIRED"] },
       BUSY,
     ],
   },

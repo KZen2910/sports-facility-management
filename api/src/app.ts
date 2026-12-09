@@ -14,6 +14,7 @@ import {
   adminRecurringRouter,
 } from "./modules/admin-bookings/adminBookings.routes";
 import { adminExportRouter } from "./modules/admin-exports/exports.routes";
+import { adminImportRouter } from "./modules/admin-imports/imports.routes";
 import { adminDashboardRouter } from "./modules/admin-dashboard/dashboard.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { bookingRouter } from "./modules/bookings/booking.routes";
@@ -106,6 +107,9 @@ app.use("/api/admin/dashboard", adminDashboardRouter);
 // Xuất báo cáo Excel (excel-export): 1 API chỉ đọc trả file .xlsx dạng stream, router tự chặn ADMIN,
 // no-store, rate limit 10 / 15 phút / tài khoản + khoá 1 file đang tạo / tài khoản (ADR-0019)
 app.use("/api/admin/exports", adminExportRouter);
+// Nhập sân con và bảng giá từ Excel (excel-import): template, xem trước (không ghi), xác nhận (1 transaction);
+// router tự chặn ADMIN, no-store, 20 lần / 15 phút / tài khoản, khoá đọc 1 / tài khoản và 2 toàn hệ thống (ADR-0020)
+app.use("/api/admin/imports", adminImportRouter);
 // Nhân viên, khách hàng (people): 2 router, mỗi router tự chặn ADMIN và no-store; route ghi chặn
 // Quản lý demo và có bộ đếm ghi chung 30 / 15 phút / tài khoản. Không phải /api/staff (lịch nhân viên).
 app.use("/api/admin/staff", adminStaffRouter);
