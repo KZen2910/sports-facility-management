@@ -156,3 +156,8 @@ Mỗi câu kèm **đề xuất mặc định** (đã dùng trong mục 1–3); c
 - [x] **Q13 – Kéo thả bằng bàn phím?** Đề xuất: **không bắt buộc**; hộp "Dời đơn" là đường thay thế đầy đủ cho bàn phím và trình đọc màn hình. Phương án khác: bật `KeyboardSensor` của dnd-kit (Space nhấc, mũi tên di chuyển, Space thả) kèm thông báo `aria-live`.
 - [x] **Q14 – Rate limit dời đơn?** Đề xuất: **60 lần / 15 phút / tài khoản**, chung dời và hoàn tác, đếm riêng với bộ đếm huỷ hộ (30 / 15 phút). Demo chỉ dời đơn của 4 tài khoản seed.
 - [x] **Q15 – Mã QR check-in trong email cũ?** Đề xuất: không thu hồi; mã ký theo mã đơn nên vẫn trỏ đúng đơn, cửa sổ check-in lấy theo giờ mới trong DB; email "đã đổi lịch" không kèm mã QR mới (khách mở "Đơn của tôi"). Tech Lead xác nhận hạn `exp` cũ không làm hỏng check-in khi dời sang giờ muộn hơn (nếu hỏng: email đổi lịch kèm mã mới).
+
+### Cập nhật 2026-12-09 theo câu hỏi QA (chủ dự án chọn "theo QA")
+- [x] **Q-QA-1:** limiter dời / hoàn tác chạy trước `validate`, nên request 400 cũng tính vào hạn 60 lần / 15 phút (giống `cancelLimiter`).
+- [x] **Q-QA-2:** 422 `NO_CHANGE` hiện câu "Đơn đã ở đúng sân và giờ này".
+- [x] **Q-QA-3:** `GET move-options?courtId=` với sân khác cụm, khác môn hoặc đang ngừng → 200 `courts: []`, không trả 4xx.
