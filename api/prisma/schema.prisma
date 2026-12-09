@@ -177,6 +177,7 @@ model Booking {
   recurring     RecurringBooking? @relation(fields: [recurringId], references: [id])
   recurringId   Int?              @map("recurring_id")
   tasks         Task[]
+  moves         BookingMove[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
 
@@ -352,4 +353,34 @@ model ChatMessage {
   // Bắt kịp Last-Event-ID
   @@index([createdAt])
   @@map("chat_messages")
+}
+
+// admin-calendar-dnd (ADR-0021): lịch sử dời đơn của Quản lý, đồng thời là nơi lưu trạng thái hoàn tác
+// (không giữ gì trong bộ nhớ) và nguồn quyết định email "đã đổi lịch". Chỉ booking_id có khoá ngoại.
+// actor_id, from_court_id, to_court_id là INT thường, KHÔNG @relation: INSERT có khoá ngoại tới users
+// sẽ xin khoá S users khi đang giữ X bookings → đảo thứ tự khoá (ADR-0009, ADR-0012).
+// onDelete: Cascade: ứng dụng không bao giờ xoá đơn; chỉ để dọn dữ liệu test / seed (xoá đơn kéo theo lịch sử).
+enum BookingMoveKind {
+  MOVE
+  UNDO
+}
+
+model BookingMove {
+  id          Int             @id @default(autoincrement())
+  booking     Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId   Int             @map("booking_id")
+  kind        BookingMoveKind
+  actorId     Int             @map("actor_id")
+  fromCourtId Int             @map("from_court_id")
+  fromStartAt DateTime        @map("from_start_at") // UTC
+  fromEndAt   DateTime        @map("from_end_at")
+  fromPrice   Decimal         @map("from_price") @db.Decimal(12, 0)
+  toCourtId   Int             @map("to_court_id")
+  toStartAt   DateTime        @map("to_start_at")
+  toEndAt     DateTime        @map("to_end_at")
+  toPrice     Decimal         @map("to_price") @db.Decimal(12, 0)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([bookingId, id])
+  @@map("booking_moves")
 }
