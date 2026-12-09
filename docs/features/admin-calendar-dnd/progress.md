@@ -15,7 +15,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | Roadmap: không cần Figma (/admin/calendar không thuộc 5 màn hình chính) |
 | 4 | QA – viết test case | Xong | 183 TC (50 unit, 113 integration, 10 E2E, 10 thủ công), b5c8f77; Q-QA-1..3 theo QA (2026-12-09) |
 | 5 | Backend | Xong | BE-1..13; api 4290 pass / 2 skip (TC-J16 sửa sau, chạy riêng pass); migration booking_moves (+ cascade FK booking_id – lệch design, phục vụ dọn test); TC-001..127 trừ TC-104 |
-| 6 | Frontend | Đang làm | |
+| 6 | Frontend | Xong (chờ kiểm tay FE-9) | FE-1..8; web 3944 test pass (282 file), lint + tsc + build pass; E2E `web/e2e/admin-calendar-dnd.spec.ts` chỉ chạy được trên CI; chưa kiểm tay 375 / 1024 / 1440px, NVDA (FE-9, TC-174..176) |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
