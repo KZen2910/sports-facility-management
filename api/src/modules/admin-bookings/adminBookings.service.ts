@@ -8,6 +8,9 @@ import { loadUserNames } from "../../lib/userNames";
 import { vietnamDateString, vnDateRange } from "../../utils/time";
 import { CANCELLABLE_STATUSES } from "../bookings/booking.cancel.rules";
 import { cancelBookingAsAdmin } from "../bookings/booking.cancel.service";
+import { isMovable } from "../bookings/booking.move.rules";
+import { loadCourtNames, loadMovesByBooking } from "../bookings/booking.move.read";
+import { originOf, toMoveHistory } from "../bookings/booking.move.view";
 import { bookingNotFound } from "../bookings/booking.errors";
 import { cancelRecurringAsAdmin } from "../recurring/recurring.cancel.service";
 import {
@@ -18,6 +21,7 @@ import {
 import {
   type AdminBookingDetail,
   type AdminBookingItem,
+  type MoveExtra,
   type SeriesCancellable,
   adminBookingDetailSelect,
   adminBookingSelect,
@@ -199,12 +203,25 @@ export const getAdminBooking = async (
 ): Promise<{ data: AdminBookingDetail; meta: Meta }> => {
   const row = await prisma.booking.findUnique({ where: { id }, select: adminBookingDetailSelect });
   if (!row) throw bookingNotFound();
-  const [names, series, viewer] = await Promise.all([
-    loadUserNames(personIdsOf(row)),
+  // Lịch sử dời (admin-calendar-dnd 2.9): +1 câu booking_moves; tên sân / tên Quản lý chỉ khi có dòng
+  const movesByBooking = await loadMovesByBooking([id]);
+  const moves = movesByBooking.get(id) ?? [];
+  const [names, series, viewer, courtNames] = await Promise.all([
+    loadUserNames([...personIdsOf(row), ...moves.map((m) => m.actorId)]),
     row.recurring ? loadSeriesCancellable(row.recurring.id, now) : Promise.resolve(null),
     loadDemoViewer(viewerId),
+    loadCourtNames(moves.flatMap((m) => [m.fromCourtId, m.toCourtId])),
   ]);
-  return { data: toAdminBookingDetail(row, names, series, now, viewer), meta: metaOf(now) };
+  const origin = originOf(moves, { courtId: row.court.id, startAt: row.startAt });
+  const move: MoveExtra = {
+    movable: isMovable(row, now) && !hidesContactOf(viewer, row.userId),
+    moves: toMoveHistory(moves, names, courtNames),
+    originStartAt: origin?.startAt ?? null,
+  };
+  return {
+    data: toAdminBookingDetail(row, names, series, now, viewer, move),
+    meta: metaOf(now),
+  };
 };
 
 // ----- POST /api/admin/bookings/:id/cancel (2.5, US-03) -----

@@ -8,6 +8,8 @@ import type {
   IdParam,
 } from "./adminBookings.schema";
 import * as service from "./adminBookings.service";
+import * as moveService from "./adminMove.service";
+import type { MoveBody, MoveOptionsQuery, UndoBody } from "./adminMove.schema";
 import { getAdminCalendar } from "./adminCalendar.service";
 
 // Controller chỉ đọc request (đã qua requireAuth + requireRole(ADMIN) + validate) và trả response.
@@ -51,4 +53,33 @@ export const cancelSeries = async (req: Request, res: Response) => {
 export const calendar = async (req: Request, res: Response) => {
   const query = req.validated?.query as CalendarQuery;
   sendJson(res, await getAdminCalendar(query, adminIdOf(req), new Date()), NO_STORE);
+};
+
+// GET /api/admin/bookings/:id/move-options
+export const moveOptions = async (req: Request, res: Response) => {
+  const { id } = req.validated?.params as IdParam;
+  const query = req.validated?.query as MoveOptionsQuery;
+  sendJson(res, await moveService.getMoveOptions(id, query, adminIdOf(req), new Date()), NO_STORE);
+};
+
+// POST /api/admin/bookings/:id/move – người dời LUÔN là req.user; body đã qua moveBodySchema
+export const move = async (req: Request, res: Response) => {
+  const adminId = adminIdOf(req);
+  const { id } = req.validated?.params as IdParam;
+  sendJson(
+    res,
+    await moveService.moveAsAdmin(id, adminId, req.body as MoveBody, new Date()),
+    NO_STORE,
+  );
+};
+
+// POST /api/admin/bookings/:id/move/undo
+export const undoMove = async (req: Request, res: Response) => {
+  const adminId = adminIdOf(req);
+  const { id } = req.validated?.params as IdParam;
+  sendJson(
+    res,
+    await moveService.undoAsAdmin(id, adminId, req.body as UndoBody, new Date()),
+    NO_STORE,
+  );
 };

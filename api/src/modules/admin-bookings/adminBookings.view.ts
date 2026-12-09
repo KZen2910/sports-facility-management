@@ -15,6 +15,7 @@ import {
   vietnamDayStartUtc,
 } from "../../utils/time";
 import { adminCancelPolicy } from "../bookings/booking.cancel.rules";
+import type { MoveHistoryItem } from "../bookings/booking.move.view";
 
 // Hàm thuần của admin-bookings (design 2.2). Không đọc DB, không phụ thuộc TZ của máy chạy: mọi
 // phép tính ngày đi qua các hàm ngày VN của utils/time (chỉ Date.UTC / getUTC*).
@@ -205,6 +206,10 @@ export type AdminBookingDetail = Omit<AdminBookingItem, "customer" | "recurring"
   cancelReason: string | null;
   cancelledByUser: { name: string } | null;
   cancellable: boolean;
+  // admin-calendar-dnd 2.9: nút "Dời đơn" chỉ hiện khi movable (đơn dời được VÀ người xem được phép:
+  // Quản lý demo chỉ dời đơn của tài khoản seed); lịch sử dời theo thứ tự thời gian
+  movable: boolean;
+  moves: MoveHistoryItem[];
   recurring: {
     id: number;
     index: number;
@@ -229,12 +234,22 @@ const named = (id: number | null, names: ReadonlyMap<number, string>): { name: s
   return name === undefined ? null : { name };
 };
 
+// Phần thêm của dời đơn: `movable`, lịch sử, và ngày VN GỐC của buổi đã dời (TL-6: "Buổi k/n" tính
+// theo ngày gốc, không đổi khi dời sang tuần khác)
+export type MoveExtra = {
+  movable: boolean;
+  moves: MoveHistoryItem[];
+  originStartAt: Date | null;
+};
+const NO_MOVE_EXTRA: MoveExtra = { movable: false, moves: [], originStartAt: null };
+
 export const toAdminBookingDetail = (
   row: AdminBookingDetailRow,
   names: ReadonlyMap<number, string>,
   series: SeriesCancellable | null,
   now: Date,
   viewer: DemoViewer = NOT_DEMO,
+  move: MoveExtra = NO_MOVE_EXTRA,
 ): AdminBookingDetail => {
   const item = toAdminBookingItem(row, viewer);
   const r = row.recurring;
@@ -251,10 +266,13 @@ export const toAdminBookingDetail = (
     cancelReason: row.cancelReason,
     cancelledByUser: named(row.cancelledById, names),
     cancellable: adminCancelPolicy(row, now),
+    movable: move.movable,
+    moves: move.moves,
     recurring:
       r && item.recurring
         ? {
             ...item.recurring,
+            index: sessionIndex(fromDbDate(r.startDate), move.originStartAt ?? row.startAt),
             dayOfWeek: r.dayOfWeek,
             startTime: r.startTime,
             endTime: r.endTime,

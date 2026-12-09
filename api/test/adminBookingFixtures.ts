@@ -293,4 +293,6 @@ export const DETAIL_KEYS = [
   "cancelledByUser",
   "checkedInAt",
   "checkedInBy",
+  "movable",
+  "moves",
 ].sort();

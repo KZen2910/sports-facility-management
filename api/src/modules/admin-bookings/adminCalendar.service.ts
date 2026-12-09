@@ -4,9 +4,19 @@ import { venueNotFound } from "../../lib/errors";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
-import { vietnamDateString, minutesToHhmm, weekStartOf } from "../../utils/time";
+import {
+  fromDbDate,
+  minutesToHhmm,
+  sessionIndex,
+  vietnamDateString,
+  weekStartOf,
+} from "../../utils/time";
+import { isMovable } from "../bookings/booking.move.rules";
+import { loadOrigins } from "../bookings/booking.move.read";
+import { hidesContactOf } from "../../lib/demoViewer";
 import { SLOT_MINUTES } from "../browse/browse.calc";
 import {
+  type StaffBookingItem,
   type StaffBookingRow,
   type StaffCourtSchedule,
   buildCourts,
@@ -22,6 +32,13 @@ import { weekRange } from "./adminBookings.view";
 // staffBookingSelect, buildCourts, gridBounds, summarize, checkerIdsOf (hàm thuần) của lịch nhân viên
 // (item là StaffBookingItem nguyên vẹn – TL-10); tên người check-in lấy qua lib/userNames, không
 // import service của module staff. Chỉ đọc, không khoá; số câu cố định.
+
+// Khối đơn của lịch tổng = khối của lịch nhân viên (không đổi kiểu đó) + 2 cờ của dời đơn
+// (admin-calendar-dnd 2.9): canMove (kéo được), moved (đang ở khác chỗ ban đầu)
+export type AdminCalendarBooking = StaffBookingItem & { canMove: boolean; moved: boolean };
+export type AdminCalendarCourt = Omit<StaffCourtSchedule, "bookings"> & {
+  bookings: AdminCalendarBooking[];
+};
 
 export type AdminCalendar = {
   weekStart: string;
@@ -39,7 +56,7 @@ export type AdminCalendar = {
   gridEnd: string;
   // totalAmount: Σ giá đơn chưa huỷ (chuỗi Decimal) – "tạm tính", không phải doanh thu [Q16]
   summary: { total: number; checkedIn: number; totalAmount: string };
-  courts: StaffCourtSchedule[];
+  courts: AdminCalendarCourt[];
 };
 
 export const getAdminCalendar = async (
@@ -96,6 +113,31 @@ export const getAdminCalendar = async (
   ]);
 
   // 5 – sân đang hoạt động + sân ngừng có đơn trong tuần (BR-10); lưới gộp mọi đơn của tuần
+  // 4b – chỗ ban đầu của các đơn đã dời (+1 câu booking_moves, +1 câu tên sân khi có đơn đã dời)
+  const origins = await loadOrigins(rows);
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const courts: AdminCalendarCourt[] = buildCourts(venue.courts, rows, checkerNames, viewer).map(
+    (court) => ({
+      ...court,
+      bookings: court.bookings.map((item) => {
+        const row = rowById.get(item.id);
+        const origin = origins.get(item.id);
+        return {
+          ...item,
+          // "Buổi k/n" theo ngày gốc (TL-6)
+          recurring:
+            item.recurring && row?.recurring && origin
+              ? {
+                  ...item.recurring,
+                  index: sessionIndex(fromDbDate(row.recurring.startDate), origin.spot.startAt),
+                }
+              : item.recurring,
+          canMove: row ? isMovable(row, now) && !hidesContactOf(viewer, row.userId) : false,
+          moved: origin !== undefined,
+        };
+      }),
+    }),
+  );
   const grid = gridBounds(venue.openTime, venue.closeTime, rows);
   const totalAmount = rows.reduce((sum, r) => sum.add(r.totalPrice), new Prisma.Decimal(0));
   return {
@@ -114,7 +156,7 @@ export const getAdminCalendar = async (
       gridStart: minutesToHhmm(grid.start),
       gridEnd: minutesToHhmm(grid.end),
       summary: { ...summarize(rows), totalAmount: totalAmount.toString() },
-      courts: buildCourts(venue.courts, rows, checkerNames, viewer),
+      courts,
     },
     meta: { serverTime: now.toISOString() },
   };

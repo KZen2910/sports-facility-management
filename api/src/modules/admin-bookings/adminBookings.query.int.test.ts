@@ -461,7 +461,7 @@ describe("TC-079: chi tiết và lịch – số câu cố định", () => {
       emptyQ.rest.length,
     );
     expect(bigQ.rest.length).toBe(smallQ.rest.length + 1);
-    expect(bigQ.rest.length).toBeLessThanOrEqual(7);
+    expect(bigQ.rest.length).toBeLessThanOrEqual(8); // 7 + 1 câu booking_moves (admin-calendar-dnd 2.9)
     expect(emptyQ.rest.some((q) => selectsFrom(q.sql, "bookings"))).toBe(false);
     for (const q of bigQ.rest) {
       expect(columnsOf(q.sql)).not.toMatch(/`email`|`password_hash`/i);

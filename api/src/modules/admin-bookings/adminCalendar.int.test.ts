@@ -95,7 +95,8 @@ describe("TC-050: tuần 23/11 cụm A", () => {
     expect(statuses).not.toContain("CANCELLED");
     expect(data.summary).toEqual({ total: 5, checkedIn: 1, totalAmount: "1300000" });
     for (const c of courtsOf(res)) {
-      for (const b of c.bookings) expect(Object.keys(b).sort()).toEqual(STAFF_ITEM_KEYS);
+      for (const b of c.bookings)
+        expect(Object.keys(b).sort()).toEqual([...STAFF_ITEM_KEYS, "canMove", "moved"].sort());
     }
     expect(JSON.stringify(res.body)).not.toContain(w.KA.user.email);
     expect(res.body.meta).toEqual({ serverTime: N0.toISOString() });
