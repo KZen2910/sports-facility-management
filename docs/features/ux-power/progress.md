@@ -18,7 +18,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | PR-1 xong | FE-1..7 (d436966..b3a2ac0); web 4024 pass / 291 file, lint + build sạch; sửa thêm: toast bấm được khi Sheet mở, bấm toast không đóng Sheet; E2E TC-092, 130..132 chờ CI |
 | 7 | QA – chạy test | PR-1 xong | api 4453 pass / 2 skip (TC-J11 perf chập chờn khi máy tải, chạy riêng pass); web 4024 pass; 127 TC Đạt, 4 E2E chờ CI, 6 thủ công (5012a8e) |
 | 8 | Review code + bảo mật | PR-1 xong | Code: Đồng ý, TB-1..3, T-1..7. Bảo mật: không Cao, M-1, L-1..4. Đã sửa: BE ab3372d, ee692a0, 6d0e6b5 (api 4460 pass / 2 skip); FE ba966e3, 315a5a1, 33bf531 (web 4047 pass, build sạch). Còn lại: lịch tuần hoàn tác huỷ chờ tải lại (hạn chế đã biết) |
-| 9 | Nghiệm thu | Chờ chủ dự án (PR-1) | |
+| 9 | Nghiệm thu | PR-1 đạt (2026-12-10) | |
 | 10 | Pull Request | | link PR |
 
 ## Đồng bộ công cụ
