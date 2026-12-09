@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { booking, court } from "@/features/staff-schedule/fixtures";
+import { calBooking as booking, calCourt } from "./fixtures";
 import {
   calendarHref,
   dayColumnLabel,
@@ -85,10 +85,7 @@ describe("TC-102 toDaySchedule", () => {
       startTime: "00:00",
       endTime: "01:00",
     });
-    const day = toDaySchedule(
-      calendar([court({ bookings: [lateSunday, mondayNext] })]),
-      "2026-11-29",
-    );
+    const day = toDaySchedule(calendar([calCourt({}, [lateSunday, mondayNext])]), "2026-11-29");
     expect(day.date).toBe("2026-11-29");
     expect(day.courts[0].bookings.map((b) => b.id)).toEqual([1]);
     expect(day.gridStart).toBe("06:00");

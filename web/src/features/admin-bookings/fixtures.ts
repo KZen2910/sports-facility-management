@@ -4,7 +4,12 @@ import type {
   AdminBookingItem,
   AdminBookingsResponse,
   AdminCalendar,
+  AdminCalendarBooking,
+  AdminCalendarCourt,
   AdminCalendarResponse,
+  MoveOptions,
+  MoveOptionsResponse,
+  MoveResponse,
 } from "./types";
 import { booking as staffBooking, court as staffCourt } from "@/features/staff-schedule/fixtures";
 
@@ -65,6 +70,8 @@ export const detail = (overrides: Partial<AdminBookingDetail> = {}): AdminBookin
   cancelReason: null,
   cancelledByUser: null,
   cancellable: true,
+  movable: true,
+  moves: [],
   recurring: {
     id: 12,
     index: 3,
@@ -84,6 +91,21 @@ export const detailResponse = (overrides: Partial<AdminBookingDetail> = {}) => (
   meta: { serverTime: SERVER_TIME },
 });
 
+/** Khối đơn của lịch tổng: đơn nhân viên + cờ dời đơn (mặc định kéo được, chưa dời). */
+export const calBooking = (
+  overrides: Partial<AdminCalendarBooking> = {},
+): AdminCalendarBooking => ({
+  ...staffBooking(),
+  canMove: true,
+  moved: false,
+  ...overrides,
+});
+
+export const calCourt = (
+  overrides: Partial<AdminCalendarCourt> = {},
+  bookings: AdminCalendarBooking[] = [calBooking()],
+): AdminCalendarCourt => ({ ...staffCourt(), ...overrides, bookings });
+
 export const calendar = (overrides: Partial<AdminCalendar> = {}): AdminCalendar => ({
   weekStart: "2026-11-23",
   days: weekDays("2026-11-23"),
@@ -100,22 +122,21 @@ export const calendar = (overrides: Partial<AdminCalendar> = {}): AdminCalendar 
   gridEnd: "23:00",
   summary: { total: 41, checkedIn: 12, totalAmount: "15300000" },
   courts: [
-    staffCourt({
-      bookings: [
-        staffBooking({
-          id: 201,
-          startAt: "2026-11-23T11:00:00.000Z",
-          endAt: "2026-11-23T12:30:00.000Z",
-        }),
-        staffBooking({
-          id: 202,
-          startAt: "2026-11-25T11:00:00.000Z",
-          endAt: "2026-11-25T12:30:00.000Z",
-          status: "CHECKED_IN",
-        }),
-      ],
-    }),
-    staffCourt({ id: 6, name: "Sân 2", isActive: false, bookings: [] }),
+    calCourt({}, [
+      calBooking({
+        id: 201,
+        startAt: "2026-11-23T11:00:00.000Z",
+        endAt: "2026-11-23T12:30:00.000Z",
+      }),
+      calBooking({
+        id: 202,
+        startAt: "2026-11-25T11:00:00.000Z",
+        endAt: "2026-11-25T12:30:00.000Z",
+        status: "CHECKED_IN",
+        canMove: false,
+      }),
+    ]),
+    calCourt({ id: 6, name: "Sân 2", isActive: false }, []),
   ],
   ...overrides,
 });
@@ -124,3 +145,68 @@ export const calendarResponse = (
   overrides: Partial<AdminCalendar> = {},
   serverTime = SERVER_TIME,
 ): AdminCalendarResponse => ({ data: calendar(overrides), meta: { serverTime } });
+
+// --- Dời đơn: đơn #123 18:00 – 19:30 Thứ Bảy 28/11/2026 (11:00Z) giá 450.000 ₫ ở Sân 1 (id 5) ---
+
+const slot = (
+  startAt: string,
+  status: MoveOptions["courts"][number]["slots"][number]["status"],
+  totalPrice: string | null,
+) => ({ startAt, status, totalPrice });
+
+/** Ngày 2026-11-29 (Chủ nhật): Sân 1 (id 5) và Sân 2 (id 6) cùng môn, mỗi sân 3 giờ. */
+export const moveOptions = (overrides: Partial<MoveOptions> = {}): MoveOptions => ({
+  booking: {
+    id: 123,
+    courtId: 5,
+    startAt: "2026-11-28T11:00:00.000Z",
+    endAt: "2026-11-28T12:30:00.000Z",
+    durationMinutes: 90,
+    totalPrice: "450000",
+  },
+  date: "2026-11-29",
+  openTime: "06:00",
+  closeTime: "23:00",
+  slotMinutes: 30,
+  courts: [
+    {
+      id: 5,
+      name: "Sân 1",
+      slots: [
+        slot("2026-11-29T10:30:00.000Z", "FREE", "450000"), // 17:30
+        slot("2026-11-29T11:00:00.000Z", "BUSY", "450000"), // 18:00
+        slot("2026-11-29T11:30:00.000Z", "FREE", null), // 18:30
+      ],
+    },
+    {
+      id: 6,
+      name: "Sân 2",
+      slots: [
+        slot("2026-11-29T10:30:00.000Z", "FREE", "450000"),
+        slot("2026-11-29T11:00:00.000Z", "FREE", "495000"), // 18:00, giá khác
+        slot("2026-11-29T11:30:00.000Z", "FREE", "495000"),
+      ],
+    },
+  ],
+  ...overrides,
+});
+
+export const moveOptionsResponse = (overrides: Partial<MoveOptions> = {}): MoveOptionsResponse => ({
+  data: moveOptions(overrides),
+  meta: { serverTime: SERVER_TIME },
+});
+
+/** 200 của POST /move: đơn ở Sân 2 (id 6) 18:00 ngày 29/11, hoàn tác được tới `undoUntil`. */
+export const moveResponse = (undoUntil = "2026-11-23T02:00:15.000Z"): MoveResponse => ({
+  data: {
+    booking: detail({
+      court: { id: 6, name: "Sân 2", isActive: true },
+      date: "2026-11-29",
+      startAt: "2026-11-29T11:00:00.000Z",
+      endAt: "2026-11-29T12:30:00.000Z",
+      totalPrice: "495000",
+    }),
+    move: { id: 77, undoUntil },
+  },
+  meta: { serverTime: SERVER_TIME },
+});

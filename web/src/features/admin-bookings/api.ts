@@ -9,13 +9,18 @@ import {
 } from "@tanstack/react-query";
 import { STAFF_KEY } from "@/features/staff-schedule/api";
 import { apiFetch } from "@/lib/api";
-import { isStaleCancelError } from "./errors";
+import { isStaleCancelError, isStaleMoveError } from "./errors";
 import { adminBookingsQuery, type AdminBookingsParams } from "./search-params";
 import type {
   AdminBookingDetailResponse,
   AdminBookingsResponse,
   AdminCalendarResponse,
   CancelSeriesResponse,
+  MoveOptionsResponse,
+  MoveResponse,
+  MoveVariables,
+  UndoMoveResponse,
+  UndoMoveVariables,
 } from "./types";
 
 // Dữ liệu của /admin/bookings, /admin/calendar (design 4.4). Mọi key bắt đầu bằng "admin-bookings"
@@ -81,15 +86,18 @@ export function useAdminCalendar(venueId: number | null, week: string | null) {
 }
 
 /**
- * Sau khi huỷ (thành công, hoặc đơn đã đổi: 404 / 409 / 422): tải lại danh sách, chi tiết, lịch
+ * Sau khi huỷ hoặc dời (thành công, hoặc đơn đã đổi: 404 / 409 / 422): tải lại danh sách, chi tiết, lịch
  * tổng, lịch nhân viên và lưới giờ trống công khai (đã có trong bộ nhớ).
  */
-export const refreshAfterCancel = (queryClient: QueryClient) =>
+export const refreshAdminBookings = (queryClient: QueryClient) =>
   Promise.all([
     queryClient.invalidateQueries({ queryKey: ADMIN_BOOKINGS_KEY }),
     queryClient.invalidateQueries({ queryKey: STAFF_KEY }),
     queryClient.invalidateQueries({ queryKey: ["public", "availability"] }),
   ]);
+
+/** Tên cũ (huỷ đơn, ngừng khách) – cùng việc với `refreshAdminBookings`. */
+export const refreshAfterCancel = refreshAdminBookings;
 
 type CancelVariables = { id: number; reason: string };
 
@@ -125,3 +133,82 @@ function useCancelMutation<T>(mutationFn: (v: CancelVariables) => Promise<T>) {
 
 export const useCancelBooking = () => useCancelMutation(cancelAdminBooking);
 export const useCancelSeries = () => useCancelMutation(cancelAdminSeries);
+
+// --- Dời đơn (design admin-calendar-dnd 4.1) ---------------------------------------------------
+
+export const moveOptionsKey = (id: number, date: string, courtId?: number) =>
+  [...ADMIN_BOOKINGS_KEY, "move-options", id, date, courtId ?? null] as const;
+
+export const fetchMoveOptions = (
+  id: number,
+  date: string,
+  courtId?: number,
+  signal?: AbortSignal,
+) => {
+  const query = new URLSearchParams({ date });
+  if (courtId !== undefined) query.set("courtId", String(courtId));
+  return apiFetch<MoveOptionsResponse>(`/api/admin/bookings/${id}/move-options?${query}`, {
+    signal,
+    cache: "no-store",
+  });
+};
+
+/** Dùng cho `queryClient.fetchQuery` khi thả khối (giá ở đúng giờ đó), luôn lấy mới. */
+export const moveOptionsQueryOptions = (id: number, date: string, courtId?: number) => ({
+  queryKey: moveOptionsKey(id, date, courtId),
+  queryFn: ({ signal }: { signal: AbortSignal }) => fetchMoveOptions(id, date, courtId, signal),
+  staleTime: 0,
+});
+
+/** Giờ trống + giá mới theo sân / ngày; `id` hoặc `date` null → không gọi API. */
+export function useMoveOptions(id: number | null, date: string | null, courtId?: number) {
+  return useQuery({
+    queryKey: moveOptionsKey(id ?? 0, date ?? "", courtId),
+    queryFn: ({ signal }) => fetchMoveOptions(id ?? 0, date ?? "", courtId, signal),
+    enabled: id !== null && date !== null,
+    staleTime: 0,
+    // Lỗi 4xx (đơn không dời được, ngoài cửa sổ) không tự thử lại; nút "Thử lại" do người dùng bấm
+    retry: false,
+  });
+}
+
+export const moveAdminBooking = ({ id, ...body }: MoveVariables) =>
+  apiFetch<MoveResponse>(`/api/admin/bookings/${id}/move`, { method: "POST", json: body });
+
+export const undoAdminMove = ({ id, moveId }: UndoMoveVariables) =>
+  apiFetch<UndoMoveResponse>(`/api/admin/bookings/${id}/move/undo`, {
+    method: "POST",
+    json: { moveId },
+  });
+
+/** Khoá chung của dời / hoàn tác: bảng chi tiết biết đang gửi (useIsMutating). */
+export const ADMIN_MOVE_MUTATION_KEY = [...ADMIN_BOOKINGS_KEY, "move"] as const;
+
+export function useMoveBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ADMIN_MOVE_MUTATION_KEY,
+    mutationFn: moveAdminBooking,
+    onSuccess: () => {
+      void refreshAdminBookings(queryClient);
+    },
+    onError: (error) => {
+      // BOOKING_CHANGED / BOOKING_CONFLICT: lịch trên màn hình đã cũ → tải lại. Lỗi tạm thời thì không
+      if (isStaleMoveError(error)) void refreshAdminBookings(queryClient);
+    },
+  });
+}
+
+export function useUndoMove() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ADMIN_MOVE_MUTATION_KEY,
+    mutationFn: undoAdminMove,
+    onSuccess: () => {
+      void refreshAdminBookings(queryClient);
+    },
+    onError: (error) => {
+      if (isStaleMoveError(error)) void refreshAdminBookings(queryClient);
+    },
+  });
+}

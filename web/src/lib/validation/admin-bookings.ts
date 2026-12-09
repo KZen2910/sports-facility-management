@@ -159,3 +159,34 @@ export const cancelReasonFormSchema = z.object({ reason: reasonSchema });
 export type CancelReasonFormValues = z.input<typeof cancelReasonFormSchema>;
 /** Giá trị handleSubmit nhận (zodResolver trả kết quả đã parse): `reason` đã chuẩn hoá. */
 export type CancelReasonFormOutput = z.output<typeof cancelReasonFormSchema>;
+
+// --- Dời đơn (admin-calendar-dnd 4.3) -----------------------------------------------------------
+
+export const MOVE_FORM_MESSAGES = {
+  dateInvalid: "Ngày không hợp lệ",
+  datePast: "Chỉ dời được từ hôm nay trở đi",
+  dateTooFar: "Chỉ dời được tới tối đa 84 ngày từ hôm nay",
+  courtRequired: "Chọn sân",
+  startRequired: "Chọn giờ bắt đầu",
+} as const;
+
+/**
+ * Form hộp "Dời đơn": ngày trong [hôm nay, hôm nay + 84] (`today` = ngày VN theo giờ máy chủ; null
+ * khi chưa biết thì để API kiểm), sân và giờ bắt đầu phải chọn. Máy chủ vẫn kiểm lại đủ BR-08.
+ */
+export const makeMoveFormSchema = (today: string | null, windowDays = 84) =>
+  z.object({
+    date: z.string().superRefine((value, ctx) => {
+      if (!isAdminDate(value)) {
+        ctx.addIssue({ code: "custom", message: MOVE_FORM_MESSAGES.dateInvalid });
+      } else if (today !== null && value < today) {
+        ctx.addIssue({ code: "custom", message: MOVE_FORM_MESSAGES.datePast });
+      } else if (today !== null && value > addDays(today, windowDays)) {
+        ctx.addIssue({ code: "custom", message: MOVE_FORM_MESSAGES.dateTooFar });
+      }
+    }),
+    courtId: z.string().min(1, MOVE_FORM_MESSAGES.courtRequired),
+    startAt: z.string().min(1, MOVE_FORM_MESSAGES.startRequired),
+  });
+
+export type MoveFormValues = z.input<ReturnType<typeof makeMoveFormSchema>>;

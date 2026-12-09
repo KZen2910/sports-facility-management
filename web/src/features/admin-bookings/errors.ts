@@ -1,6 +1,7 @@
 import { isAuthError } from "@/features/my-bookings/errors";
 import { TOO_MANY_REQUESTS, isApiError } from "@/lib/api";
 import { getErrorMessage, type ErrorMessages } from "@/lib/error-messages";
+import { formatVnd } from "@/lib/format";
 import { parseFieldErrors } from "@/lib/form-errors";
 
 // Thông báo của /admin/bookings, /admin/calendar theo error.code (design admin-bookings 4.4). Không
@@ -118,3 +119,87 @@ export function cancelErrorOutcome(error: unknown, target: CancelTarget): Cancel
   }
   return { kind: "inline", message: CANCEL_FALLBACK_MESSAGE };
 }
+
+// --- Dời đơn, hoàn tác (design admin-calendar-dnd 2.2, requirements "Thông báo theo mã lỗi") -----
+
+export const MOVE_FALLBACK_MESSAGE = "Không dời được đơn, vui lòng thử lại";
+export const UNDO_CONFLICT_MESSAGE = "Không hoàn tác được: khung giờ cũ vừa có người đặt";
+export const MOVE_CONFLICT_MESSAGE = "Khung giờ mới đã có đơn khác, vui lòng chọn giờ khác";
+export const MOVE_NO_PRICE_MESSAGE = "Sân chưa có giá cho khung giờ này";
+export const MOVE_RATE_LIMIT_MESSAGE = "Bạn dời đơn quá nhiều lần, vui lòng thử lại sau 15 phút";
+export const DEMO_MOVE_MESSAGE = "Tài khoản demo không được dời đơn này";
+
+const MOVE_MESSAGES: ErrorMessages = {
+  BOOKING_CONFLICT: MOVE_CONFLICT_MESSAGE,
+  BOOKING_CHANGED: "Đơn vừa được thay đổi, lịch đã được tải lại",
+  BOOKING_NOT_MOVABLE: "Đơn này không thể dời",
+  NO_CHANGE: "Đơn đã ở đúng sân và giờ này",
+  COURT_NOT_IN_VENUE: "Chỉ dời được sang sân trong cùng cụm",
+  SPORT_MISMATCH: "Chỉ dời được sang sân cùng môn",
+  COURT_UNAVAILABLE: "Sân này đang tạm ngừng nhận đặt, vui lòng chọn sân khác",
+  PAST_TIME: "Không thể dời sang khung giờ đã qua",
+  OUT_OF_MOVE_WINDOW: "Chỉ dời được tới tối đa 84 ngày từ hôm nay",
+  NO_PRICE_RULE: MOVE_NO_PRICE_MESSAGE,
+  UNDO_NOT_AVAILABLE: "Không thể hoàn tác thao tác này nữa",
+  NOT_FOUND: BOOKING_NOT_FOUND_MESSAGE,
+  DEMO_ACCOUNT_READONLY: DEMO_MOVE_MESSAGE,
+  [TOO_MANY_REQUESTS]: MOVE_RATE_LIMIT_MESSAGE,
+  // Mạng, 500, 503, mã lạ: một câu chung (không lộ mã HTTP)
+  SERVER_BUSY: MOVE_FALLBACK_MESSAGE,
+  INTERNAL_ERROR: MOVE_FALLBACK_MESSAGE,
+  NETWORK_ERROR: MOVE_FALLBACK_MESSAGE,
+  INVALID_RESPONSE: MOVE_FALLBACK_MESSAGE,
+  BAD_REQUEST: MOVE_FALLBACK_MESSAGE,
+};
+
+/** Câu theo mã lỗi khi web tự phát hiện (không qua API): BOOKING_CONFLICT, NO_PRICE_RULE, PAST_TIME... */
+export const moveMessageForCode = (code: string): string =>
+  MOVE_MESSAGES[code] ?? MOVE_FALLBACK_MESSAGE;
+
+/** Giá mới trong `details.totalPrice` của 409 PRICE_CHANGED; sai dạng → null. */
+export function priceChangedTotal(error: unknown): string | null {
+  if (!isApiError(error) || error.code !== "PRICE_CHANGED") return null;
+  const details = error.details;
+  if (typeof details !== "object" || details === null || !("totalPrice" in details)) return null;
+  const { totalPrice } = details;
+  return typeof totalPrice === "string" && /^\d+$/.test(totalPrice) ? totalPrice : null;
+}
+
+/**
+ * Câu cho lỗi của dời đơn (`mode: "move"`) hoặc hoàn tác (`"undo"`; chỉ BOOKING_CONFLICT khác câu).
+ * Không câu nào chứa mã HTTP hay tên mã.
+ */
+export function moveErrorMessage(error: unknown, mode: "move" | "undo" = "move"): string {
+  if (!isApiError(error)) return MOVE_FALLBACK_MESSAGE;
+  if (error.code === "BOOKING_CONFLICT" && mode === "undo") return UNDO_CONFLICT_MESSAGE;
+  if (error.code === "PRICE_CHANGED") {
+    const total = priceChangedTotal(error);
+    return total === null
+      ? "Giá đã thay đổi, vui lòng xác nhận lại"
+      : `Giá đã thay đổi thành ${formatVnd(total)}, vui lòng xác nhận lại`;
+  }
+  // Câu có giờ mở cửa thật của cụm do API ghép
+  if (error.code === "OUTSIDE_OPENING_HOURS") {
+    return error.message.trim() !== ""
+      ? error.message
+      : "Khung giờ này nằm ngoài giờ mở cửa của sân";
+  }
+  const own = MOVE_MESSAGES[error.code];
+  if (own) return own;
+  if (["UNAUTHORIZED", "SESSION_EXPIRED", "FORBIDDEN"].includes(error.code)) {
+    return getErrorMessage(error);
+  }
+  return MOVE_FALLBACK_MESSAGE;
+}
+
+/** Mã lỗi cho biết đơn / lịch đã khác so với màn hình: tải lại lịch, chi tiết, danh sách. */
+const STALE_MOVE_CODES: readonly string[] = [
+  "BOOKING_CHANGED",
+  "BOOKING_CONFLICT",
+  "BOOKING_NOT_MOVABLE",
+  "NOT_FOUND",
+  "UNDO_NOT_AVAILABLE",
+];
+
+export const isStaleMoveError = (error: unknown): boolean =>
+  isApiError(error) && STALE_MOVE_CODES.includes(error.code);

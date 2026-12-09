@@ -1,5 +1,5 @@
 import type { BookingStatus } from "@/features/my-bookings/types";
-import type { StaffCourt, StaffSchedule } from "@/features/staff-schedule/types";
+import type { StaffBooking, StaffCourt, StaffSchedule } from "@/features/staff-schedule/types";
 
 // Dữ liệu của /api/admin/bookings, /api/admin/recurring-bookings, /api/admin/calendar (design
 // admin-bookings 2.3–2.7). Tiền là chuỗi Decimal ("450000"); thời điểm ISO UTC; `date` là ngày VN
@@ -61,6 +61,10 @@ export type AdminBookingDetail = Omit<AdminBookingItem, "customer" | "recurring"
   cancelledByUser: { name: string } | null;
   /** Gợi ý cho giao diện (máy chủ vẫn quyết định khi huỷ). */
   cancellable: boolean;
+  /** Dời đơn (admin-calendar-dnd 2.9): nút "Dời đơn" chỉ hiện khi true (máy chủ vẫn kiểm lại). */
+  movable: boolean;
+  /** Lịch sử dời / hoàn tác theo thứ tự thời gian; đơn chưa dời → []. */
+  moves: MoveHistoryItem[];
   recurring: {
     id: number;
     index: number;
@@ -81,7 +85,32 @@ export type CancelSeriesResponse = {
   meta: ServerMeta;
 };
 
-/** Lịch tuần một cụm: sân con dùng nguyên StaffCourt (TL-10) để dùng lại ScheduleGrid. */
+/** Một lần dời / hoàn tác trong chi tiết đơn (admin-calendar-dnd 2.9). Tiền là chuỗi Decimal. */
+export type MoveSpot = { courtName: string; startAt: string; endAt: string; totalPrice: string };
+
+export type MoveHistoryItem = {
+  id: number;
+  kind: "MOVE" | "UNDO";
+  at: string;
+  /** Chỉ tên Quản lý; tài khoản đã xoá → null. */
+  actor: { name: string } | null;
+  from: MoveSpot;
+  to: MoveSpot;
+};
+
+/** Khối đơn trong lịch tổng = đơn của lịch nhân viên + 2 cờ của dời đơn (admin-calendar-dnd 2.9). */
+export type AdminCalendarBooking = StaffBooking & {
+  /** Kéo / dời được (máy chủ đã tính cả quyền demo). */
+  canMove: boolean;
+  /** Đang ở khác chỗ ban đầu → nhãn "Đã dời". */
+  moved: boolean;
+};
+
+export type AdminCalendarCourt = Omit<StaffCourt, "bookings"> & {
+  bookings: AdminCalendarBooking[];
+};
+
+/** Lịch tuần một cụm: sân con dùng gần nguyên StaffCourt (TL-10) để dùng lại ScheduleGrid. */
 export type AdminCalendar = Pick<
   StaffSchedule,
   "venue" | "slotMinutes" | "gridStart" | "gridEnd"
@@ -89,7 +118,53 @@ export type AdminCalendar = Pick<
   weekStart: string;
   days: string[];
   summary: { total: number; checkedIn: number; totalAmount: string };
-  courts: StaffCourt[];
+  courts: AdminCalendarCourt[];
 };
 
 export type AdminCalendarResponse = { data: AdminCalendar; meta: ServerMeta };
+
+// --- Dời đơn (admin-calendar-dnd 2.3–2.5) ----------------------------------------------------
+
+/** FREE trống · BUSY trùng đơn khác · PAST đã qua · CURRENT đúng chỗ hiện tại của đơn. */
+export type MoveSlotStatus = "FREE" | "BUSY" | "PAST" | "CURRENT";
+
+export type MoveSlot = { startAt: string; status: MoveSlotStatus; totalPrice: string | null };
+
+export type MoveOptions = {
+  booking: {
+    id: number;
+    courtId: number;
+    startAt: string;
+    endAt: string;
+    durationMinutes: number;
+    totalPrice: string;
+  };
+  /** Ngày VN "yyyy-MM-dd". */
+  date: string;
+  openTime: string;
+  closeTime: string;
+  slotMinutes: number;
+  courts: Array<{ id: number; name: string; slots: MoveSlot[] }>;
+};
+
+export type MoveOptionsResponse = { data: MoveOptions; meta: ServerMeta };
+
+/** Trạng thái web đã thấy (BR-08): máy chủ so lại sau khi khoá dòng. */
+export type MoveExpected = { courtId: number; startAt: string; status: BookingStatus };
+
+export type MoveVariables = {
+  id: number;
+  courtId: number;
+  startAt: string;
+  expectedPrice: string;
+  expected: MoveExpected;
+};
+
+export type MoveResponse = {
+  data: { booking: AdminBookingDetail; move: { id: number; undoUntil: string } };
+  meta: ServerMeta;
+};
+
+export type UndoMoveVariables = { id: number; moveId: number };
+
+export type UndoMoveResponse = { data: { booking: AdminBookingDetail }; meta: ServerMeta };
