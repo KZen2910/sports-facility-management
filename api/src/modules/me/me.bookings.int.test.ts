@@ -655,7 +655,8 @@ describe("POST /api/me/bookings/:id/cancel", () => {
     });
     expect(res.status).toBe(200);
     expect(res.get("Cache-Control")).toBe("no-store");
-    expect(Object.keys(res.body.data).sort()).toEqual(ITEM_KEYS);
+    // ux-power 2.3: chỉ THÊM `undo` (tương thích ngược)
+    expect(Object.keys(res.body.data).sort()).toEqual([...ITEM_KEYS, "undo"].sort());
     expect(res.body.data).toMatchObject({
       id: r1.id,
       status: "CANCELLED",
@@ -1117,7 +1118,7 @@ describe("admin-bookings TC-091: khách tự huỷ không ghi lý do / người 
     });
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({ cancelledBy: "CUSTOMER", cancelReason: null });
-    expect(Object.keys(res.body.data).sort()).toEqual(ITEM_KEYS);
+    expect(Object.keys(res.body.data).sort()).toEqual([...ITEM_KEYS, "undo"].sort());
     const row = await prisma.booking.findUniqueOrThrow({ where: { id: far.id } });
     expect(row).toMatchObject({ cancelledBy: "CUSTOMER", cancelReason: null, cancelledById: null });
 

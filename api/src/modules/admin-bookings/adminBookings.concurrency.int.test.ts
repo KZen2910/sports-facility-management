@@ -185,7 +185,7 @@ describe("TC-066: Quản lý huỷ ‖ nhân viên check-in (ca 2, service, now 
     settle(
       checkInBooking({
         bookingId: id,
-        actor: { userId: w.NV.user.id },
+        actor: { userId: w.NV.user.id, role: Role.STAFF },
         courtScope: nvScope(),
         now: plus(start, -10 * MINUTE),
       }),
@@ -377,7 +377,7 @@ describe("TC-068: huỷ chuỗi ‖ khách huỷ một buổi / cả chuỗi / n
         settle(
           checkInBooking({
             bookingId: ids[0]!,
-            actor: { userId: w.NV.user.id },
+            actor: { userId: w.NV.user.id, role: Role.STAFF },
             courtScope: bookingScopeWhere({ userId: w.NV.user.id, role: Role.STAFF }),
             now,
           }),

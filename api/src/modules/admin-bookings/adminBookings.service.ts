@@ -11,6 +11,13 @@ import { cancelBookingAsAdmin } from "../bookings/booking.cancel.service";
 import { isMovable } from "../bookings/booking.move.rules";
 import { loadCourtNames, loadMovesByBooking } from "../bookings/booking.move.read";
 import { loadOriginStarts } from "../bookings/booking.move.read";
+import {
+  type UndoInfo,
+  loadStatusEvents,
+  toStatusEventItems,
+  undoInfoOf,
+} from "../bookings/booking.undo.read";
+import { loadCancelEventForUndo, undoCancel } from "../bookings/booking.undo.service";
 import { originOf, toMoveHistory } from "../bookings/booking.move.view";
 import { bookingNotFound } from "../bookings/booking.errors";
 import { cancelRecurringAsAdmin } from "../recurring/recurring.cancel.service";
@@ -214,10 +221,18 @@ export const getAdminBooking = async (
   const row = await prisma.booking.findUnique({ where: { id }, select: adminBookingDetailSelect });
   if (!row) throw bookingNotFound();
   // Lịch sử dời (admin-calendar-dnd 2.9): +1 câu booking_moves; tên sân / tên Quản lý chỉ khi có dòng
-  const movesByBooking = await loadMovesByBooking([id]);
+  // + lịch sử trạng thái (ux-power 2.9): +1 câu booking_status_events, tên người làm gộp vào câu tên
+  const [movesByBooking, events] = await Promise.all([
+    loadMovesByBooking([id]),
+    loadStatusEvents(id),
+  ]);
   const moves = movesByBooking.get(id) ?? [];
   const [names, series, viewer, courtNames] = await Promise.all([
-    loadUserNames([...personIdsOf(row), ...moves.map((m) => m.actorId)]),
+    loadUserNames([
+      ...personIdsOf(row),
+      ...moves.map((m) => m.actorId),
+      ...events.map((e) => e.actorId),
+    ]),
     row.recurring ? loadSeriesCancellable(row.recurring.id, now) : Promise.resolve(null),
     loadDemoViewer(viewerId),
     loadCourtNames(moves.flatMap((m) => [m.fromCourtId, m.toCourtId])),
@@ -229,7 +244,15 @@ export const getAdminBooking = async (
     originStartAt: origin?.startAt ?? null,
   };
   return {
-    data: toAdminBookingDetail(row, names, series, now, viewer, move),
+    data: toAdminBookingDetail(
+      row,
+      names,
+      series,
+      now,
+      viewer,
+      move,
+      toStatusEventItems(events, names),
+    ),
     meta: metaOf(now),
   };
 };
@@ -253,7 +276,7 @@ export const cancelAsAdmin = async (
   adminId: number,
   reason: string,
   now: Date = new Date(),
-): Promise<{ data: AdminBookingDetail; meta: Meta }> => {
+): Promise<{ data: AdminBookingDetail & { undo: UndoInfo }; meta: Meta }> => {
   const viewer = await loadDemoViewer(adminId);
   if (viewer.isDemo) {
     const owner = await prisma.booking.findUnique({
@@ -262,7 +285,26 @@ export const cancelAsAdmin = async (
     });
     if (owner) assertDemoMayCancel(viewer, owner.userId);
   }
-  await cancelBookingAsAdmin({ bookingId, adminId, reason, now });
+  const done = await cancelBookingAsAdmin({ bookingId, adminId, reason, now });
+  const { data, meta } = await getAdminBooking(bookingId, adminId, now);
+  // ux-power 2.3: `undo` để web hiện toast "Hoàn tác" (đếm theo meta.serverTime)
+  return { data: { ...data, undo: undoInfoOf(done) }, meta };
+};
+
+// ----- POST /api/admin/bookings/:id/cancel/undo (ux-power 2.4, US-03) -----
+
+// Thứ tự: 404 (không có đơn / eventId sai) → 403 demo → 422 / 409 / hạn mức trong lõi. Demo kiểm TRƯỚC
+// khi lõi chạy: người dùng demo không dò được eventId nào hoàn tác được (403 cho mọi đơn không seed).
+export const undoCancelAsAdmin = async (
+  bookingId: number,
+  adminId: number,
+  eventId: number,
+  now: Date = new Date(),
+): Promise<{ data: AdminBookingDetail; meta: Meta }> => {
+  const event = await loadCancelEventForUndo(bookingId, eventId);
+  const viewer = await loadDemoViewer(adminId);
+  if (viewer.isDemo) assertDemoMayCancel(viewer, event.booking.userId);
+  await undoCancel({ bookingId, event, actor: { kind: "ADMIN", userId: adminId }, now });
   return getAdminBooking(bookingId, adminId, now);
 };
 

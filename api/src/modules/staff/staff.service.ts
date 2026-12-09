@@ -9,6 +9,8 @@ import { minutesToHhmm } from "../../utils/time";
 import { bookingNotFound } from "../bookings/booking.errors";
 import { loadOriginStarts } from "../bookings/booking.move.read";
 import { checkInBooking } from "../bookings/booking.checkin.service";
+import { type UndoInfo, undoInfoOf } from "../bookings/booking.undo.read";
+import { loadCheckInEventForUndo, undoCheckIn } from "../bookings/booking.undo.service";
 import { SLOT_MINUTES } from "../browse/browse.calc";
 import { type StaffActor, bookingScopeWhere, venueScopeWhere } from "./staff.scope";
 import {
@@ -193,16 +195,22 @@ export const checkInForStaff = async (
   actor: StaffActor,
   bookingId: number,
   now: Date = new Date(),
-): Promise<{ data: StaffBookingItem; meta: Meta }> => {
+): Promise<{ data: StaffBookingItem & { undo: UndoInfo }; meta: Meta }> => {
   const viewer = await loadDemoViewer(actor.userId);
   await assertDemoMayCheckIn(actor, bookingId, viewer);
-  await checkInBooking({
+  const done = await checkInBooking({
     bookingId,
-    actor: { userId: actor.userId },
+    actor: { userId: actor.userId, role: actor.role },
     courtScope: bookingScopeWhere(actor),
     now,
   });
-  // Đọc lại theo khoá chính (cùng select với lịch)
+  const item = await readStaffItem(bookingId, viewer);
+  // ux-power 2.6: `undo` để web hiện toast "Hoàn tác" (đếm theo meta.serverTime)
+  return { data: { ...item, undo: undoInfoOf(done) }, meta: metaOf(now) };
+};
+
+// Đọc lại theo khoá chính (cùng select với lịch)
+const readStaffItem = async (bookingId: number, viewer: DemoViewer): Promise<StaffBookingItem> => {
   const row = await prisma.booking.findUnique({
     where: { id: bookingId },
     select: staffBookingSelect,
@@ -213,6 +221,26 @@ export const checkInForStaff = async (
     loadCheckerNames([row]),
     loadOriginStarts([originInputOf(row)]),
   ]);
-  const item = toStaffBookingItem(row, names, viewer, originStarts);
-  return { data: item, meta: metaOf(now) };
+  return toStaffBookingItem(row, names, viewer, originStarts);
+};
+
+// ----- POST /api/staff/bookings/:id/check-in/undo (ux-power 2.7, US-04) -----
+
+// Thứ tự: 404 (không có sự kiện CHECK_IN của đơn / đơn ngoài cụm được gán) → 403 demo → 422 trong lõi
+export const undoCheckInForStaff = async (
+  actor: StaffActor,
+  bookingId: number,
+  eventId: number,
+  now: Date = new Date(),
+): Promise<{ data: StaffBookingItem; meta: Meta }> => {
+  const event = await loadCheckInEventForUndo(bookingId, eventId, bookingScopeWhere(actor));
+  const viewer = await loadDemoViewer(actor.userId);
+  await assertDemoMayCheckIn(actor, bookingId, viewer);
+  await undoCheckIn({
+    bookingId,
+    event,
+    actor: { userId: actor.userId, role: actor.role },
+    now,
+  });
+  return { data: await readStaffItem(bookingId, viewer), meta: metaOf(now) };
 };

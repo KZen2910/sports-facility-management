@@ -39,8 +39,10 @@ export const notify = (event: NotificationEvent): void => {
 export const notifyAfter = (
   event: NotificationEvent,
   delayMs: number,
-  // key: gộp hẹn (mặc định theo loại + đơn / chuỗi); owner: tài khoản gây ra việc (hạn mức riêng)
-  opts: { owner?: number } = {},
+  // owner: tài khoản gây ra việc (hạn mức riêng). onFull (TL-5, ux-power): hàng đợi đầy
+  // (`queue_full` / `owner_limit`) thì "skip" (mặc định, như email đổi lịch: bỏ thư) hay "sendNow"
+  // (gửi ngay – thư huỷ luôn phải tới khách) kèm log warn.
+  opts: { owner?: number; onFull?: "skip" | "sendNow" } = {},
 ): void => {
   try {
     const result = scheduleDelayed(() => notify(event), delayMs, {
@@ -48,7 +50,14 @@ export const notifyAfter = (
       ...(opts.owner === undefined ? {} : { owner: opts.owner }),
     });
     if (result !== "scheduled") {
-      logEmail({ kind: event.kind, ref: refOf(event), result: "skipped", reason: result });
+      if (opts.onFull === "sendNow") {
+        logger.warn(
+          `[email] kind=${event.kind} ref=${refOf(event)} hàng đợi hẹn giờ đầy (${result}), gửi ngay`,
+        );
+        notify(event);
+      } else {
+        logEmail({ kind: event.kind, ref: refOf(event), result: "skipped", reason: result });
+      }
     }
   } catch (err) {
     // Không bao giờ để lỗi email làm hỏng thao tác dời (BR-04) – kể cả khi chính việc ghi log lỗi

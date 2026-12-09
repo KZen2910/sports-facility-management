@@ -144,6 +144,7 @@ const DETAIL_KEYS = [
   "checkedInBy",
   "movable",
   "moves",
+  "statusEvents",
 ].sort();
 
 const NOW = new Date("2026-11-23T02:00:00.000Z");

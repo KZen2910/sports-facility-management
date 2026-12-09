@@ -141,22 +141,28 @@ describe("TC-006: danh sách cụm – một câu SQL", () => {
   });
 });
 
-describe("TC-051: check-in là MỘT câu UPDATE theo khoá chính, không JOIN / subquery", () => {
-  it("NV thành công: SELECT quyền (staff_venues, không khoá) → UPDATE → đọc lại; EXPLAIN PRIMARY", async () => {
+describe("TC-051: check-in là transaction ngắn chỉ khoá một dòng đơn, UPDATE theo khoá chính, không JOIN / subquery (ux-power 2.6)", () => {
+  it("NV thành công: SELECT quyền (staff_venues, không khoá) → khoá 1 dòng bookings → UPDATE → INSERT lịch sử → đọc lại; EXPLAIN PRIMARY", async () => {
     const d = await mkD101(w);
     const { res, auth, rest } = await capture(() => postCheckIn(w.NV.cookie, d.id));
     expect(res.status).toBe(200);
     expect(selectsFrom(auth, "users")).toBe(true);
     const sqls = rest.map((q) => q.sql);
-    // (1) câu đọc quyền
+    // (1) câu đọc quyền, không khoá
     expect(selectsFrom(sqls[0]!, "bookings")).toBe(true);
     expect(sqls[0]).toMatch(/`staff_venues`/);
     expect(sqls[0]).toMatch(/`user_id`/);
-    // (2) đúng một câu ghi, ngay sau câu đọc quyền
-    const writes = sqls.filter((q) => !/^select\b/i.test(q));
-    expect(writes).toHaveLength(1);
-    const update = sqls[1]!;
-    expect(update).toBe(writes[0]);
+    expect(sqls[0]).not.toMatch(/FOR UPDATE|FOR SHARE/i);
+    // (2) transaction: khoá đúng MỘT dòng bookings theo khoá chính (Prisma không ghi BEGIN / COMMIT)
+    expect(sqls[1]).toMatch(/^select id from bookings where id = \? for update$/i);
+    const insertAt = sqls.findIndex((q) => /^insert into/i.test(q));
+    expect(insertAt).toBeGreaterThan(1);
+    const tx = sqls.slice(1, insertAt + 1);
+    expect(tx.filter((q) => /FOR UPDATE|FOR SHARE|LOCK IN SHARE MODE/i.test(q))).toHaveLength(1);
+    expect(tx.join("\n")).not.toMatch(/`courts`|`users`|`venues`|`sports`|`staff_venues`/i);
+    const writes = tx.filter((q) => !/^select/i.test(q));
+    expect(writes).toHaveLength(2);
+    const update = writes[0]!;
     expect(updates(update, "bookings")).toBe(true);
     const where = update.split(/\bwhere\b/i)[1] ?? "";
     expect(where).toMatch(/`id` = \?/);
@@ -165,33 +171,34 @@ describe("TC-051: check-in là MỘT câu UPDATE theo khoá chính, không JOIN 
     expect(where).toMatch(/`start_at` <= \?/);
     expect(where).toMatch(/`end_at` > \?/);
     expect(update).not.toMatch(/\bJOIN\b|\(\s*SELECT\b|`courts`|`staff_venues`|`venues`|`users`/i);
-    // (3) chỉ còn SELECT đọc lại
-    expect(selectsFrom(sqls[2]!, "bookings")).toBe(true);
-    for (const q of sqls.slice(2)) expect(q).toMatch(/^select\b/i);
-    const all = sqls.join("\n");
-    expect(all).not.toMatch(/FOR UPDATE|FOR SHARE|LOCK IN SHARE MODE/i);
-    expect(all).not.toMatch(/\bBEGIN\b|START TRANSACTION|\bCOMMIT\b/i);
+    expect(writes[1]).toMatch(/^insert into (?:`[^`]+`\.)?`booking_status_events`/i);
+    // (3) sau transaction chỉ còn SELECT đọc lại
+    for (const q of sqls.slice(insertAt + 1)) expect(q).toMatch(/^(select|--)/i);
 
-    const plan = await explain(update, rest[1]!.params);
+    const updateAt = rest.findIndex((q) => q.sql === update);
+    const plan = await explain(update, rest[updateAt]!.params);
     expect(plan).toHaveLength(1);
     expect(plan[0]?.["key"]).toBe("PRIMARY");
     expect(Number(plan[0]?.["rows"])).toBe(1);
     debugSql("[TC-051] EXPLAIN UPDATE:", JSON.stringify(plan[0], noBigInt));
   });
 
-  it("lỗi: SELECT → UPDATE (0 dòng) → SELECT status, start_at, end_at", async () => {
+  it("lỗi: SELECT quyền → khoá → đọc phân loại → rollback (không UPDATE, không INSERT)", async () => {
     const d = await mkD101(w, { status: BookingStatus.CHECKED_IN });
     const { res, rest } = await capture(() => postCheckIn(w.NV.cookie, d.id));
     expect(res.status).toBe(409);
     const sqls = rest.map((q) => q.sql);
-    expect(sqls).toHaveLength(3);
     expect(selectsFrom(sqls[0]!, "bookings")).toBe(true);
-    expect(updates(sqls[1]!, "bookings")).toBe(true);
-    expect(selectsFrom(sqls[2]!, "bookings")).toBe(true);
-    expect(sqls[2]).toMatch(/`status`/);
-    expect(sqls[2]).toMatch(/`start_at`/);
-    expect(sqls[2]).toMatch(/`end_at`/);
-    expect(sqls[2]).not.toMatch(/`user_id`|`total_price`/);
+    expect(sqls[1]).toMatch(/^select id from bookings where id = \? for update$/i);
+    // câu phân loại 0 dòng: UPDATE có điều kiện chạy rồi đọc status, start_at, end_at (cùng khoá)
+    expect(updates(sqls[2]!, "bookings")).toBe(true);
+    expect(selectsFrom(sqls[3]!, "bookings")).toBe(true);
+    expect(sqls[3]).toMatch(/`status`/);
+    expect(sqls[3]).toMatch(/`start_at`/);
+    expect(sqls[3]).toMatch(/`end_at`/);
+    expect(sqls[3]).not.toMatch(/`user_id`|`total_price`/);
+    expect(sqls.join("\n")).not.toMatch(/^insert /im);
+    expect(sqls.at(-1)).toMatch(/^-- Implicit .*ROLLBACK/);
   });
 
   it("QL: câu đọc quyền không nhắc staff_venues / courts", async () => {
@@ -202,7 +209,6 @@ describe("TC-051: check-in là MỘT câu UPDATE theo khoá chính, không JOIN 
     expect(rest[0]!.sql).not.toMatch(/`staff_venues`|`courts`/);
   });
 });
-
 // Lệch design 2.3 ("≤ 4 câu"): Prisma 7 (không bật relationJoins) nạp mỗi quan hệ lồng bằng một câu
 // IN theo lô: venues, courts, sports, bookings, users (khách), recurring_bookings = 6 câu, + 1 câu tên
 // người check-in. Số câu CỐ ĐỊNH, không phụ thuộc số sân / đơn (không N+1), mỗi bảng đọc đúng 1 lần.

@@ -263,7 +263,8 @@ const assertNoConflict = async (
 //   8d ≥ 5 chuỗi TẠO trong 24 giờ qua (kể cả đã huỷ)   → RECURRING_DAILY_LIMIT_REACHED
 // 8b trước 8c: giữ kết quả đã chốt ở QA (TC-027, TC-039, TC-083). 8d cuối: chỉ chặn vòng "đặt rồi
 // huỷ" lặp lại; khách bình thường không bao giờ chạm tới.
-const assertSeriesLimits = async (
+// 8b + 8c tách riêng để hoàn tác huỷ buổi của chuỗi (ux-power 2.5 bước 7) dùng lại; KHÔNG gồm 8d.
+export const assertActiveSeriesLimits = async (
   tx: Tx,
   userId: number,
   venueId: number,
@@ -278,6 +279,15 @@ const assertSeriesLimits = async (
     where: { userId, court: { venueId }, bookings: active },
   });
   if (inVenue >= VENUE_ACTIVE_RECURRING_LIMIT) throw venueLimitReached(); // 8c
+};
+
+const assertSeriesLimits = async (
+  tx: Tx,
+  userId: number,
+  venueId: number,
+  now: Date,
+): Promise<void> => {
+  await assertActiveSeriesLimits(tx, userId, venueId, now); // 8b, 8c
 
   // 8d – index (user_id, created_at). created_at do insertSeries ghi = `now`, cùng đồng hồ với cửa sổ.
   const since = new Date(now.getTime() - DAILY_RECURRING_WINDOW_HOURS * 60 * MINUTE_MS);

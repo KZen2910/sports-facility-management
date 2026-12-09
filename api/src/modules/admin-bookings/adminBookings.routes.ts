@@ -3,6 +3,7 @@ import { Role } from "../../generated/prisma/enums";
 import { noStore } from "../../lib/http";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
+import { undoEventBodySchema } from "../bookings/booking.undo.schema";
 import * as controller from "./adminBookings.controller";
 import { adminCancelLimiter as defaultCancelLimiter } from "./adminBookings.rateLimit";
 import { adminMoveLimiter as defaultMoveLimiter } from "./adminMove.rateLimit";
@@ -44,6 +45,14 @@ export const createAdminBookingRouters = ({
     validate(idParamSchema, "params"),
     validate(cancelBodySchema),
     controller.cancel,
+  );
+  // Hoàn tác huỷ hộ (ux-power): CHUNG bộ đếm cancelLimiter với huỷ (BR-17), TRƯỚC validate
+  bookings.post(
+    "/:id/cancel/undo",
+    cancelLimiter,
+    validate(idParamSchema, "params"),
+    validate(undoEventBodySchema),
+    controller.undoCancel,
   );
   // Dời đơn (admin-calendar-dnd): move + undo CHUNG một moveLimiter, trước validate (Q-QA-1);
   // move-options chỉ chịu limiter chung 300 / 15 phút / IP

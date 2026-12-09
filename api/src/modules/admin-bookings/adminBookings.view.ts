@@ -16,6 +16,7 @@ import {
 } from "../../utils/time";
 import { adminCancelPolicy } from "../bookings/booking.cancel.rules";
 import type { MoveHistoryItem } from "../bookings/booking.move.view";
+import type { StatusEventItem } from "../bookings/booking.undo.read";
 
 // Hàm thuần của admin-bookings (design 2.2). Không đọc DB, không phụ thuộc TZ của máy chạy: mọi
 // phép tính ngày đi qua các hàm ngày VN của utils/time (chỉ Date.UTC / getUTC*).
@@ -215,6 +216,8 @@ export type AdminBookingDetail = Omit<AdminBookingItem, "customer" | "recurring"
   // Quản lý demo chỉ dời đơn của tài khoản seed); lịch sử dời theo thứ tự thời gian
   movable: boolean;
   moves: MoveHistoryItem[];
+  // ux-power 2.9: lịch sử huỷ / hoàn tác huỷ / check-in / hoàn tác check-in, theo id tăng dần
+  statusEvents: StatusEventItem[];
   recurring: {
     id: number;
     index: number;
@@ -255,6 +258,7 @@ export const toAdminBookingDetail = (
   now: Date,
   viewer: DemoViewer = NOT_DEMO,
   move: MoveExtra = NO_MOVE_EXTRA,
+  statusEvents: StatusEventItem[] = [],
 ): AdminBookingDetail => {
   const item = toAdminBookingItem(row, viewer);
   const r = row.recurring;
@@ -273,6 +277,7 @@ export const toAdminBookingDetail = (
     cancellable: adminCancelPolicy(row, now),
     movable: move.movable,
     moves: move.moves,
+    statusEvents,
     recurring:
       r && item.recurring
         ? {

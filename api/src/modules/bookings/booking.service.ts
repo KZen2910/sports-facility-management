@@ -29,7 +29,7 @@ export const courtUnavailable = () =>
   unprocessable("COURT_UNAVAILABLE", "Sân này đang tạm ngừng nhận đặt, vui lòng chọn sân khác");
 const bookingConflict = () =>
   conflict("BOOKING_CONFLICT", "Khung giờ này đã có người đặt, vui lòng chọn giờ khác");
-const limitReached = () =>
+export const limitReached = () =>
   unprocessable(
     "BOOKING_LIMIT_REACHED",
     `Bạn đã có ${UPCOMING_BOOKING_LIMIT} đơn sắp tới, hãy huỷ bớt hoặc chờ sau khi chơi`,

@@ -8,14 +8,16 @@
 export type NotificationEvent =
   | { kind: "BOOKING_CONFIRMED"; bookingId: number }
   | { kind: "SERIES_CONFIRMED"; recurringId: number }
-  | { kind: "BOOKING_CANCELLED_BY_CUSTOMER"; bookingId: number }
+  // statusEventId (ux-power 2.8): dòng CANCEL của booking_status_events; có → gửi TRỄ và loader chỉ gửi
+  // khi đó vẫn là dòng mới nhất và đơn còn CANCELLED. Thiếu = đường cũ, gửi như trước.
+  | { kind: "BOOKING_CANCELLED_BY_CUSTOMER"; bookingId: number; statusEventId?: number }
   | {
       kind: "SERIES_CANCELLED_BY_CUSTOMER";
       recurringId: number;
       candidateIds: number[];
       cancelledAt: Date;
     }
-  | { kind: "BOOKING_CANCELLED_BY_ADMIN"; bookingId: number }
+  | { kind: "BOOKING_CANCELLED_BY_ADMIN"; bookingId: number; statusEventId?: number }
   | {
       kind: "SERIES_CANCELLED_BY_ADMIN";
       recurringId: number;

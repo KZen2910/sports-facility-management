@@ -191,8 +191,8 @@ describe("TC-075: migration admin_booking_cancel – 2 cột, không khoá ngo�
 });
 
 // ---------------------------------------------------------------------------------------------
-describe("TC-076: huỷ hộ là MỘT UPDATE theo khoá chính", () => {
-  it("thành công: UPDATE (không JOIN / subquery / user_id) rồi chỉ SELECT; EXPLAIN PRIMARY rows 1", async () => {
+describe("TC-076: huỷ hộ là MỘT transaction ngắn chỉ khoá đúng dòng đơn (ux-power 2.3)", () => {
+  it("thành công: khoá 1 dòng bookings → đọc → UPDATE theo PK → INSERT lịch sử; EXPLAIN PRIMARY rows 1", async () => {
     const d = await mkD123(w);
     const { res, auth, rest } = await capture(() =>
       postCancel(w.QL.cookie, d.id, { reason: REASON }),
@@ -200,9 +200,19 @@ describe("TC-076: huỷ hộ là MỘT UPDATE theo khoá chính", () => {
     expect(res.status).toBe(200);
     expect(selectsFrom(auth, "users")).toBe(true);
     const sqls = rest.map((q) => q.sql);
-    const update = sqls[0]!;
+    // Prisma không ghi BEGIN / COMMIT vào log query; transaction kết thúc ở câu INSERT lịch sử
+    const insertAt = sqls.findIndex((q) => /^insert into/i.test(q));
+    expect(insertAt).toBeGreaterThan(0);
+    const tx = sqls.slice(0, insertAt + 1);
+    // khoá đúng MỘT dòng bookings theo khoá chính, câu đầu tiên của transaction
+    expect(tx[0]).toMatch(/^select id from bookings where id = \? for update$/i);
+    expect(tx.filter((q) => /FOR UPDATE|FOR SHARE|LOCK IN SHARE MODE/i.test(q))).toHaveLength(1);
+    // đúng một UPDATE bookings (điều kiện cũ giữ nguyên) và một INSERT lịch sử
+    const writes = tx.filter((q) => !/^select\b/i.test(q));
+    expect(writes).toHaveLength(2);
+    const update = writes[0]!;
     expect(updates(update, "bookings")).toBe(true);
-    expect(sqls.filter((q) => !/^select\b/i.test(q))).toEqual([update]);
+    expect(writes[1]).toMatch(/^insert into (?:`[^`]+`\.)?`booking_status_events`/i);
     const where = update.split(/\bwhere\b/i)[1] ?? "";
     expect(where).toMatch(/`id` = \?/);
     expect(where).toMatch(/`status` IN \(\?,\s*\?\)/);
@@ -211,30 +221,35 @@ describe("TC-076: huỷ hộ là MỘT UPDATE theo khoá chính", () => {
     expect(update).not.toMatch(/\bJOIN\b|\(\s*SELECT\b|`courts`|`users`|`venues`/i);
     expect(update).toMatch(/`cancel_reason`/);
     expect(update).toMatch(/`cancelled_by_id`/);
-    const all = sqls.join("\n");
-    expect(all).not.toMatch(/FOR UPDATE|FOR SHARE|LOCK IN SHARE MODE/i);
-    expect(all).not.toMatch(/\bBEGIN\b|START TRANSACTION|\bCOMMIT\b/i);
-    debugSql("[TC-076] câu sau UPDATE:", sqls.length - 1, "\n" + sqls.join("\n"));
+    // không chạm courts / users / venues / sports trong transaction (thứ tự khoá không đảo)
+    expect(tx.join("\n")).not.toMatch(/`courts`|`users`|`venues`|`sports`/i);
+    // sau COMMIT chỉ đọc lại
+    for (const q of sqls.slice(insertAt + 1)) expect(q).toMatch(/^(select|--)/i);
+    debugSql("[TC-076] câu SQL:", "\n" + sqls.join("\n"));
 
-    // EXPLAIN trên một đơn mới (đơn d đã huỷ: điều kiện vẫn dùng PRIMARY)
-    const plan = await explain(update, rest[0]!.params);
+    const updateAt = rest.findIndex((q) => q.sql === update);
+    const plan = await explain(update, rest[updateAt]!.params);
     debugSql("[TC-076] EXPLAIN UPDATE:", JSON.stringify(plan, noBigInt));
     expect(plan).toHaveLength(1);
     expect(plan[0]?.["key"]).toBe("PRIMARY");
     expect(Number(plan[0]?.["rows"])).toBe(1);
   });
 
-  it("lỗi 409: UPDATE (0 dòng) + đúng 1 SELECT status, start_at", async () => {
+  it("lỗi 409: khoá → đọc → rollback, không UPDATE, không INSERT lịch sử", async () => {
     const d = await mkD123(w, { status: BookingStatus.CANCELLED });
     const { res, rest } = await capture(() => postCancel(w.QL.cookie, d.id, { reason: REASON }));
     expect(res.status).toBe(409);
     const sqls = rest.map((q) => q.sql);
-    expect(sqls).toHaveLength(2);
-    expect(updates(sqls[0]!, "bookings")).toBe(true);
-    expect(selectsFrom(sqls[1]!, "bookings")).toBe(true);
-    expect(columnsOf(sqls[1]!)).toMatch(/`status`/);
-    expect(columnsOf(sqls[1]!)).toMatch(/`start_at`/);
-    expect(columnsOf(sqls[1]!)).not.toMatch(/`user_id`|`total_price`|`cancel_reason`/);
+    // Prisma ghi ROLLBACK ngầm của driver dạng chú thích "-- Implicit ROLLBACK"
+    expect(sqls.at(-1)).toMatch(/^-- Implicit .*ROLLBACK/);
+    const tx = sqls.slice(0, -1);
+    expect(tx).toHaveLength(2);
+    expect(tx[0]).toMatch(/for update$/i);
+    expect(selectsFrom(tx[1]!, "bookings")).toBe(true);
+    expect(columnsOf(tx[1]!)).toMatch(/`status`/);
+    expect(columnsOf(tx[1]!)).toMatch(/`start_at`/);
+    expect(columnsOf(tx[1]!)).not.toMatch(/`user_id`|`total_price`|`cancel_reason`/);
+    expect(sqls.join("\n")).not.toMatch(/^update |^insert /im);
   });
 });
 

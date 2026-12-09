@@ -1,8 +1,14 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { BookingStatus, CancelActor } from "../../generated/prisma/enums";
+import {
+  BookingStatus,
+  BookingStatusEventKind,
+  CancelActor,
+  Role,
+} from "../../generated/prisma/enums";
 import { logger } from "../../lib/logger";
-import { prisma } from "../../lib/prisma";
-import { notify } from "../notifications/notify";
+import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
+import { withDeadlockRetry } from "../../lib/transaction";
+import { notifyAfter } from "../notifications/notify";
 import {
   CANCELLABLE_STATUSES,
   CANCEL_NOTICE_MS,
@@ -13,25 +19,25 @@ import {
 } from "./booking.cancel.rules";
 import { bookingNotFound } from "./booking.errors";
 import { type MyBookingView, myBookingSelect, toMyBookingViews } from "./booking.mine.service";
+import { UNDO_EMAIL_DELAY_MS } from "./booking.undo.rules";
 import { publishSlots } from "../browse/slots.events";
 
-// Huỷ đơn (design my-account 2.3, admin-bookings 2.5, ADR-0009 kể cả đoạn bổ sung 2026-11-23).
+// Huỷ đơn (design my-account 2.3, admin-bookings 2.5, ADR-0009; ux-power 2.3, ADR-0022).
 // Khách tự huỷ (bước 6) và Quản lý huỷ hộ (bước 9) dùng CHUNG một lõi, khác nhau ở bảng chính sách
 // theo người huỷ (cancelRuleOf).
 //
-// MỘT câu UPDATE có điều kiện, autocommit, KHÔNG transaction, KHÔNG khoá sân / khách:
-//   khách:    UPDATE bookings SET status='CANCELLED', cancelled_at=?, cancelled_by='CUSTOMER', updated_at=?
-//             WHERE id=? AND user_id=? AND status IN ('PENDING','CONFIRMED') AND start_at >= now + 24h
-//   Quản lý:  UPDATE bookings SET status='CANCELLED', cancelled_at=?, cancelled_by='ADMIN',
-//                                 cancel_reason=?, cancelled_by_id=?, updated_at=?
-//             WHERE id=? AND status IN ('PENDING','CONFIRMED') AND start_at > now
-// InnoDB khoá X đúng 1 dòng theo khoá chính rồi đánh giá lại điều kiện trên bản mới nhất đã commit:
-// 2 yêu cầu huỷ song song → yêu cầu sau chờ khoá dòng, thấy CANCELLED → 0 dòng (BR-09). Huỷ chỉ
-// GIẢI PHÓNG chỗ / hạn mức nên không cần khoá sân hay khách: đặt sân song song chỉ có thể thấy
-// đơn cũ (409 / 422, thử lại được), không bao giờ đặt trùng hay vượt 10 đơn.
-// Thứ tự khoá toàn hệ thống: courts → venues / sports → users → dòng bookings (theo khoá chính).
-// Huỷ chỉ giữ một khoá dòng bookings và không xin khoá nào khác; cancelled_by là enum,
-// cancelled_by_id là INT thường – không khoá ngoại nào nên không lấy khoá S trên users [TL-3, Q17].
+// Từ bước 23 (hoàn tác huỷ) lõi là MỘT TRANSACTION NGẮN chỉ khoá đúng dòng đơn, vì cần biết trạng
+// thái TRƯỚC khi huỷ (PENDING / CONFIRMED) và ghi dòng lịch sử CÙNG lần đổi trạng thái:
+//   1. SELECT id FROM bookings WHERE id=? FOR UPDATE            (khoá X một dòng, theo khoá chính)
+//   2. đọc đơn (đã khoá) → không có / của người khác → 404; không huỷ được → phân loại lỗi (BR-07)
+//   3. UPDATE bookings SET status='CANCELLED', cancelled_at=now, … WHERE id=? AND <cancellable>
+//   4. INSERT booking_status_events (kind=CANCEL, from_status=trạng thái cũ, …, created_at=now)
+// Hai yêu cầu huỷ song song xếp hàng ở câu 1; yêu cầu sau thấy CANCELLED → 409 như cũ (BR-09).
+// Huỷ chỉ GIẢI PHÓNG chỗ / hạn mức nên không cần khoá sân hay khách. Thứ tự khoá toàn hệ thống:
+// courts → venues / sports → users → dòng bookings (theo khoá chính). Transaction này chỉ giữ MỘT
+// khoá X dòng bookings; INSERT lịch sử có khoá ngoại booking_id xin khoá S đúng dòng đã giữ X;
+// actor_id, cancelled_by_id là INT thường (không khoá ngoại) nên không chạm users [TL-3, Q17].
+// Huỷ chuỗi và ngừng khách kèm huỷ (cancelUpcomingOfCustomerAsAdmin) KHÔNG đổi, không ghi lịch sử (TL-2).
 //
 // KHÔNG lọc / join isActive của sân, cụm [Q-QA-06, admin-bookings BR-05]: huỷ đơn ở cụm / sân
 // ngừng hoạt động vẫn được.
@@ -96,26 +102,62 @@ export const cancelRuleOf = (actor: CancelActorInput, now: Date): CancelRule => 
   }
 };
 
-// Lõi huỷ một đơn: câu UPDATE có điều kiện; 0 dòng → đọc lại SAU câu UPDATE (thấy trạng thái mới
-// nhất) và ném lỗi theo BR-07. Không trả dữ liệu đơn trong lỗi.
-const cancelOne = async (bookingId: number, actor: CancelActorInput, now: Date): Promise<void> => {
-  const rule = cancelRuleOf(actor, now);
-  const { count } = await prisma.booking.updateMany({
-    where: { id: bookingId, ...rule.scope, ...rule.cancellable },
-    data: { status: BookingStatus.CANCELLED, cancelledAt: now, ...rule.data },
-  });
-  if (count === 1) return;
+export type CancelResult = { eventId: number; createdAt: Date };
 
-  const current = await prisma.booking.findFirst({
-    where: { id: bookingId, ...rule.scope },
-    select: { status: true, startAt: true },
-  });
-  const failure = classifyCancelFailure(current, now, rule.noticeMs);
-  if (failure.unclassified) {
-    // Chỉ mã đơn, không dữ liệu cá nhân (không log lý do huỷ)
-    logger.warn(`[booking.cancel] không phân loại được lý do huỷ thất bại, bookingId=${bookingId}`);
-  }
-  throw failure.error;
+const ROLE_OF: Record<CancelActorKind, Role> = { CUSTOMER: Role.CUSTOMER, ADMIN: Role.ADMIN };
+
+// Lõi huỷ một đơn: khoá dòng đơn, kiểm tra, UPDATE có điều kiện, ghi lịch sử. Lỗi → rollback, không
+// ghi gì (kể cả lịch sử). Không trả dữ liệu đơn trong lỗi.
+const cancelOne = async (
+  bookingId: number,
+  actor: CancelActorInput,
+  now: Date,
+): Promise<CancelResult> => {
+  const rule = cancelRuleOf(actor, now);
+  return withDeadlockRetry(
+    () =>
+      prisma.$transaction(async (tx) => {
+        // 1 – khoá dòng đơn (chờ khoá > 5 s → 1205 → 503 SERVER_BUSY ở errorHandler)
+        await tx.$queryRaw`SELECT id FROM bookings WHERE id = ${bookingId} FOR UPDATE`;
+        // 2 – đọc SAU khoá (thấy bản mới nhất đã commit); đơn của người khác = không tồn tại (Q8)
+        const current = await tx.booking.findFirst({
+          where: { id: bookingId, ...rule.scope },
+          select: { status: true, startAt: true },
+        });
+        if (!current || !rule.canCancel(current)) {
+          const failure = classifyCancelFailure(current, now, rule.noticeMs);
+          if (failure.unclassified) {
+            // Chỉ mã đơn, không dữ liệu cá nhân (không log lý do huỷ)
+            logger.warn(
+              `[booking.cancel] không phân loại được lý do huỷ thất bại, bookingId=${bookingId}`,
+            );
+          }
+          throw failure.error;
+        }
+        // 3 – giữ điều kiện cũ trong câu UPDATE (phòng thủ chiều sâu)
+        const { count } = await tx.booking.updateMany({
+          where: { id: bookingId, ...rule.scope, ...rule.cancellable },
+          data: { status: BookingStatus.CANCELLED, cancelledAt: now, ...rule.data },
+        });
+        if (count !== 1) throw classifyCancelFailure(null, now, rule.noticeMs).error;
+        // 4 – lịch sử: created_at = cancelled_at = now (hoàn tác đo 30 giây và so khớp từ đây)
+        const event = await tx.bookingStatusEvent.create({
+          data: {
+            bookingId,
+            kind: BookingStatusEventKind.CANCEL,
+            actorId: actor.userId,
+            actorRole: ROLE_OF[actor.kind],
+            fromStatus: current.status,
+            toStatus: BookingStatus.CANCELLED,
+            reason: actor.kind === "ADMIN" ? actor.reason : null,
+            createdAt: now,
+          },
+          select: { id: true, createdAt: true },
+        });
+        return { eventId: event.id, createdAt: event.createdAt };
+      }, LOCKING_TX_OPTIONS),
+    { label: "booking.cancel" },
+  );
 };
 
 // POST /api/me/bookings/:id/cancel – khách tự huỷ. Chữ ký và hành vi giữ nguyên từ bước 6.
@@ -127,12 +169,17 @@ export const cancelBooking = async ({
   bookingId: number;
   actor: Extract<CancelActorInput, { kind: "CUSTOMER" }>;
   now?: Date;
-}): Promise<MyBookingView> => {
+}): Promise<{ view: MyBookingView; undo: CancelResult }> => {
   const { userId } = actor;
-  await cancelOne(bookingId, actor, now);
-  // Email (email BR-01 sự kiện 3): cancelOne chỉ trả về khi câu UPDATE autocommit đổi đúng 1 dòng;
-  // yêu cầu huỷ thua (0 dòng) đã ném lỗi ở trên → không email (AC-03.4)
-  notify({ kind: "BOOKING_CANCELLED_BY_CUSTOMER", bookingId });
+  const undo = await cancelOne(bookingId, actor, now);
+  // Email (email BR-01 sự kiện 3, ux-power BR-14): gửi TRỄ 45 giây để khách còn hoàn tác; loader đọc
+  // DB lúc chạy và bỏ thư nếu đã hoàn tác. Hàng đợi đầy → gửi ngay (TL-5, khách luôn được báo huỷ).
+  // cancelOne chỉ trả về khi giao dịch huỷ đã commit; yêu cầu huỷ thua đã ném lỗi → không email (AC-03.4)
+  notifyAfter(
+    { kind: "BOOKING_CANCELLED_BY_CUSTOMER", bookingId, statusEventId: undo.eventId },
+    UNDO_EMAIL_DELAY_MS,
+    { owner: userId, onFull: "sendNow" },
+  );
   // Lưới giờ real-time (realtime-slots điểm 3): chỉ khi huỷ được, sau câu UPDATE đã commit
   publishSlots({ kind: "bookings", bookingIds: [bookingId] });
   const row = await prisma.booking.findFirst({
@@ -143,11 +190,11 @@ export const cancelBooking = async ({
   if (!row) throw bookingNotFound();
   const [view] = await toMyBookingViews([row], userId, now);
   if (!view) throw bookingNotFound();
-  return view;
+  return { view, undo };
 };
 
-// POST /api/admin/bookings/:id/cancel – Quản lý huỷ hộ (admin-bookings 2.5). Trả void: module
-// admin-bookings tự đọc lại chi tiết (bookings không import admin-bookings).
+// POST /api/admin/bookings/:id/cancel – Quản lý huỷ hộ (admin-bookings 2.5). Trả mã lịch sử để web
+// hoàn tác; module admin-bookings tự đọc lại chi tiết (bookings không import admin-bookings).
 export const cancelBookingAsAdmin = async ({
   bookingId,
   adminId,
@@ -158,11 +205,16 @@ export const cancelBookingAsAdmin = async ({
   adminId: number;
   reason: string;
   now?: Date;
-}): Promise<void> => {
-  await cancelOne(bookingId, { kind: "ADMIN", userId: adminId, reason }, now);
-  // Email báo khách (email BR-01 sự kiện 5): sau câu UPDATE đã commit, chỉ khi đổi được 1 dòng
-  notify({ kind: "BOOKING_CANCELLED_BY_ADMIN", bookingId });
+}): Promise<CancelResult> => {
+  const undo = await cancelOne(bookingId, { kind: "ADMIN", userId: adminId, reason }, now);
+  // Email báo khách (email BR-01 sự kiện 5, ux-power BR-14): sau commit, gửi trễ 45 giây
+  notifyAfter(
+    { kind: "BOOKING_CANCELLED_BY_ADMIN", bookingId, statusEventId: undo.eventId },
+    UNDO_EMAIL_DELAY_MS,
+    { owner: adminId, onFull: "sendNow" },
+  );
   publishSlots({ kind: "bookings", bookingIds: [bookingId] }); // realtime-slots điểm 4
+  return undo;
 };
 
 // people BR-14 (design 2.11, ADR-0012): Quản lý ngừng tài khoản khách KÈM huỷ mọi đơn sắp tới. Chạy

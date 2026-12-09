@@ -25,6 +25,17 @@ import { cleanupVenueData, uid } from "../../../test/venueFixtures";
 import { setRecipientGuardForTest } from "./dispatcher";
 import { createRecipientGuard } from "./recipientGuard";
 
+// ux-power BR-14: email huỷ một đơn gửi TRỄ 45 giây (notifyAfter → scheduleDelayed). File này kiểm nội
+// dung / số thư / hạn mức sau khi huỷ nên cho hẹn giờ chạy NGAY; việc gửi trễ có test riêng ở
+// notifications.undo.int.test.ts.
+vi.mock("./delayed", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./delayed")>()),
+  scheduleDelayed: (run: () => void) => {
+    run();
+    return "scheduled";
+  },
+}));
+
 // email TC-044, TC-076, TC-077 (tích hợp): kiểm người nhận – địa chỉ sai dạng, demo.local khi
 // production, hạn mức 20 email / người nhận / 24 giờ, 10 / tài khoản, tổng; thư do Quản lý gây ra
 // không bị chặn (TC-080b). Thao tác đặt / huỷ luôn thành công.

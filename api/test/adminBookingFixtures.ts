@@ -296,4 +296,5 @@ export const DETAIL_KEYS = [
   "checkedInBy",
   "movable",
   "moves",
+  "statusEvents",
 ].sort();

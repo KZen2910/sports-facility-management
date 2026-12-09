@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { unauthorized } from "../../lib/errors";
 import { NO_STORE, sendJson } from "../../lib/http";
+import type { UndoEventBody } from "../bookings/booking.undo.schema";
 import type { VerifyCheckInCodeInput } from "../check-in-codes/checkInCode.schema";
 import { verifyCodeForStaff } from "../check-in-codes/checkInCode.service";
 import type { StaffActor } from "./staff.scope";
@@ -30,6 +31,13 @@ export const getSchedule = async (req: Request, res: Response) => {
 export const checkIn = async (req: Request, res: Response) => {
   const { id } = req.validated?.params as CheckInParam;
   sendJson(res, await staffService.checkInForStaff(actorOf(req), id), NO_STORE);
+};
+
+// POST /api/staff/bookings/:id/check-in/undo – body chỉ nhận `eventId`; người hoàn tác là req.user
+export const undoCheckIn = async (req: Request, res: Response) => {
+  const { id } = req.validated?.params as CheckInParam;
+  const { eventId } = req.body as UndoEventBody;
+  sendJson(res, await staffService.undoCheckInForStaff(actorOf(req), id, eventId), NO_STORE);
 };
 
 // POST /api/staff/check-in-codes/verify – body { code }; chỉ đọc, không đổi dữ liệu (ADR-0015)

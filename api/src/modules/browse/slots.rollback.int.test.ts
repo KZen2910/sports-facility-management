@@ -2,7 +2,7 @@ import type { Server } from "node:http";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
-import { BookingStatus } from "../../generated/prisma/enums";
+import { BookingStatus, Role } from "../../generated/prisma/enums";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { publicHub } from "../../lib/realtime/public-hub";
@@ -256,7 +256,7 @@ describe("realtime-slots không phát khi không có thay đổi", () => {
     const onA = await listen(url, A(), opened);
     await checkInBooking({
       bookingId: now.id,
-      actor: { userId: w.admin.id },
+      actor: { userId: w.admin.id, role: Role.ADMIN },
       courtScope: {},
       now: new Date(SLOTS_NOW.getTime() + 60_000),
     });

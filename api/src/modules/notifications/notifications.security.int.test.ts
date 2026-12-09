@@ -24,6 +24,17 @@ import { cancelSeries as mrc } from "../../../test/recurringFixtures";
 import { cleanupVenueData, createCourt, createVenue } from "../../../test/venueFixtures";
 import { notify } from "./notify";
 
+// ux-power BR-14: email huỷ một đơn gửi TRỄ 45 giây (notifyAfter → scheduleDelayed). File này kiểm nội
+// dung / số thư / hạn mức sau khi huỷ nên cho hẹn giờ chạy NGAY; việc gửi trễ có test riêng ở
+// notifications.undo.int.test.ts.
+vi.mock("./delayed", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./delayed")>()),
+  scheduleDelayed: (run: () => void) => {
+    run();
+    return "scheduled";
+  },
+}));
+
 // email TC-017, TC-028, TC-040, TC-041, TC-043, TC-045 (tích hợp): người nhận chỉ từ DB, không lộ
 // dữ liệu người khác, escape HTML, không chèn header được (BR-05, BR-08, BR-09).
 

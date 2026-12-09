@@ -105,7 +105,7 @@ describe("email TC-015 – thao tác không gửi email (BR-02)", () => {
   });
 });
 
-describe("email design 2.3 – notify() chỉ được gọi ở đúng 7 điểm sau commit", () => {
+describe("email design 2.3 – notify() / notifyAfter() chỉ được gọi ở đúng các điểm sau commit", () => {
   const root = path.resolve(__dirname, "..");
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
@@ -114,7 +114,7 @@ describe("email design 2.3 – notify() chỉ được gọi ở đúng 7 điể
       return name.endsWith(".ts") && !name.endsWith(".test.ts") ? [full] : [];
     });
 
-  it("đúng 7 lời gọi notify({ kind: … }) ở các service đã thiết kế", () => {
+  it("đúng 5 lời gọi notify({ kind: … }) (gửi ngay) và 2 + 2 notifyAfter (huỷ một đơn, đổi lịch)", () => {
     const calls = files(root)
       .filter((f) => !f.includes(`${path.sep}notifications${path.sep}`))
       .flatMap((f) =>
@@ -127,11 +127,26 @@ describe("email design 2.3 – notify() chỉ được gọi ở đúng 7 điể
       [
         "bookings/booking.service.ts BOOKING_CONFIRMED",
         "recurring/recurring.service.ts SERIES_CONFIRMED",
-        "bookings/booking.cancel.service.ts BOOKING_CANCELLED_BY_CUSTOMER",
         "recurring/recurring.cancel.service.ts SERIES_CANCELLED_BY_CUSTOMER",
-        "bookings/booking.cancel.service.ts BOOKING_CANCELLED_BY_ADMIN",
         "recurring/recurring.cancel.service.ts SERIES_CANCELLED_BY_ADMIN",
         "people/people.customer.service.ts CUSTOMER_BOOKINGS_CANCELLED",
+      ].sort(),
+    );
+    // Gửi trễ (ux-power BR-14: huỷ một đơn, 45 giây; admin-calendar-dnd: đổi lịch, 45 giây)
+    const delayed = files(root)
+      .filter((f) => !f.includes(`${path.sep}notifications${path.sep}`))
+      .flatMap((f) =>
+        [...readFileSync(f, "utf8").matchAll(/\bnotifyAfter\(\s*\{\s*kind: "([A-Z_]+)"/g)].map(
+          (m) => `${path.relative(root, f).replaceAll("\\", "/")} ${m[1]}`,
+        ),
+      )
+      .sort();
+    expect(delayed).toEqual(
+      [
+        "bookings/booking.cancel.service.ts BOOKING_CANCELLED_BY_CUSTOMER",
+        "bookings/booking.cancel.service.ts BOOKING_CANCELLED_BY_ADMIN",
+        "bookings/booking.move.service.ts BOOKING_RESCHEDULED",
+        "bookings/booking.move.service.ts BOOKING_RESCHEDULED",
       ].sort(),
     );
   });

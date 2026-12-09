@@ -92,7 +92,8 @@ describe("TC-030: thành công trong 24 giờ, trường lạ bị bỏ, ngườ
     });
     expect(res.status).toBe(200);
     expect(res.get("Cache-Control")).toBe("no-store");
-    expect(Object.keys(res.body.data).sort()).toEqual(DETAIL_KEYS);
+    // ux-power 2.3: chỉ THÊM `undo` (tương thích ngược)
+    expect(Object.keys(res.body.data).sort()).toEqual([...DETAIL_KEYS, "undo"].sort());
     expect(res.body.data).toMatchObject({
       id: d.id,
       status: "CANCELLED",

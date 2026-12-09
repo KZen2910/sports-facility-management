@@ -214,9 +214,38 @@ const loadBookingConfirmed: Loader<"BOOKING_CONFIRMED"> = async (event) => {
   };
 };
 
+// Email huỷ gửi trễ (ux-power 2.8): quyết định gửi hay bỏ đọc từ DB lúc hẹn giờ chạy.
+//   đơn không còn CANCELLED → undone (đã hoàn tác); dòng lịch sử mới nhất ≠ statusEventId →
+//   superseded (huỷ lại sau đó, dòng sau lo); giành quyền bằng UPDATE notified_at (0 dòng → superseded: tiến trình khác đã gửi).
+// Không có statusEventId (đường cũ) → không đọc lịch sử, gửi như trước.
+const checkCancelEvent = async (
+  bookingId: number,
+  statusEventId: number | undefined,
+  status: BookingStatus,
+): Promise<SkipResult | null> => {
+  if (statusEventId === undefined) return null;
+  // Đã hoàn tác thì dòng mới nhất là UNCANCEL (≠ statusEventId): xét trạng thái TRƯỚC để lý do đúng là
+  // `undone`, không bị che bởi `superseded`
+  if (status !== BookingStatus.CANCELLED) return { skip: "undone" };
+  const newest = await prisma.bookingStatusEvent.findFirst({
+    where: { bookingId },
+    orderBy: { id: "desc" },
+    select: { id: true },
+  });
+  if (newest?.id !== statusEventId) return { skip: "superseded" };
+  const { count } = await prisma.bookingStatusEvent.updateMany({
+    where: { id: statusEventId, notifiedAt: null },
+    data: { notifiedAt: new Date() },
+  });
+  return count === 1 ? null : { skip: "superseded" };
+};
+
 const loadBookingCancelledByCustomer: Loader<"BOOKING_CANCELLED_BY_CUSTOMER"> = async (event) => {
   const row = await loadBooking(event.bookingId);
-  if (!row?.cancelledAt) return null;
+  if (!row) return null;
+  const skip = await checkCancelEvent(event.bookingId, event.statusEventId, row.status);
+  if (skip) return skip;
+  if (!row.cancelledAt) return null;
   return {
     kind: event.kind,
     recipient: recipientOf(row.user),
@@ -229,6 +258,8 @@ const loadBookingCancelledByCustomer: Loader<"BOOKING_CANCELLED_BY_CUSTOMER"> = 
 const loadBookingCancelledByAdmin: Loader<"BOOKING_CANCELLED_BY_ADMIN"> = async (event) => {
   const row = await loadBooking(event.bookingId);
   if (!row) return null;
+  const skip = await checkCancelEvent(event.bookingId, event.statusEventId, row.status);
+  if (skip) return skip;
   return {
     kind: event.kind,
     recipient: recipientOf(row.user),

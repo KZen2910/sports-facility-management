@@ -4,6 +4,7 @@ import { Role } from "../../generated/prisma/enums";
 import { noStore } from "../../lib/http";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
+import { undoEventBodySchema } from "../bookings/booking.undo.schema";
 import * as controller from "./me.controller";
 import { createDemoReadonlyGuard } from "./me.demo";
 import { passwordLimiter as defaultPasswordLimiter } from "./me.rateLimit";
@@ -41,6 +42,14 @@ export const createMeRouter = ({
     requireRole(Role.CUSTOMER),
     validate(bookingIdParamSchema, "params"),
     controller.cancelMyBooking,
+  );
+  // Hoàn tác huỷ (ux-power, TL-6): chỉ limiter chung theo IP như huỷ, không limiter riêng
+  router.post(
+    "/bookings/:id/cancel/undo",
+    requireRole(Role.CUSTOMER),
+    validate(bookingIdParamSchema, "params"),
+    validate(undoEventBodySchema),
+    controller.undoCancelMyBooking,
   );
   router.get(
     "/bookings/:id/check-in-code",

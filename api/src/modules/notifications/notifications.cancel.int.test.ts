@@ -31,6 +31,17 @@ import { cleanupVenueData } from "../../../test/venueFixtures";
 import { drain } from "./dispatcher";
 import { notify } from "./notify";
 
+// ux-power BR-14: email huỷ một đơn gửi TRỄ 45 giây (notifyAfter → scheduleDelayed). File này kiểm nội
+// dung / số thư / hạn mức sau khi huỷ nên cho hẹn giờ chạy NGAY; việc gửi trễ có test riêng ở
+// notifications.undo.int.test.ts.
+vi.mock("./delayed", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./delayed")>()),
+  scheduleDelayed: (run: () => void) => {
+    run();
+    return "scheduled";
+  },
+}));
+
 // email TC-005..TC-011, TC-014, TC-016, TC-031, TC-032, TC-055 (tích hợp): sự kiện 3–6.
 
 let w: EmailWorld;
@@ -391,7 +402,8 @@ describe("email TC-055 – response không đổi (test cũ các module giữ ng
   it("MC / AC / ARC giữ dạng response như trước bước 12", async () => {
     const d = await mkD1();
     const mine = await cancelMine(w.KA.cookie, d.id);
-    expect(Object.keys(mine.body)).toEqual(["data"]);
+    // ux-power 2.3: thêm `meta` (serverTime) và `data.undo`; các khoá cũ giữ nguyên
+    expect(Object.keys(mine.body).sort()).toEqual(["data", "meta"]);
     expect(mine.body.data.status).toBe("CANCELLED");
     const d2 = await mkD1();
     const admin = await postCancel(w.QL.cookie, d2.id, { reason: REASON });

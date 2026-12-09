@@ -69,7 +69,8 @@ describe("TC-030: thành công lúc 17:45 (AC-04.1, BR-07)", () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe("no-store");
-    expect(Object.keys(res.body.data).sort()).toEqual(ITEM_KEYS);
+    // ux-power 2.6: chỉ THÊM `undo` (tương thích ngược)
+    expect(Object.keys(res.body.data).sort()).toEqual([...ITEM_KEYS, "undo"].sort());
     expect(res.body.data).toMatchObject({
       id: d.id,
       status: "CHECKED_IN",
