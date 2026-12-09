@@ -25,6 +25,7 @@ const rec = (
   toEndAt: new Date(day(to.date).getTime() + 90 * 60_000),
   toPrice: to.price ?? "300000",
   createdAt: at(seconds),
+  notifiedAt: null,
 });
 
 const S1 = { courtId: 1, date: "2026-12-09" };
@@ -57,23 +58,31 @@ describe("TC-046: originOf", () => {
 });
 
 describe("TC-047: rescheduleGroup", () => {
+  const sent = (m: MoveRecord): MoveRecord => ({ ...m, notifiedAt: at(60) });
   it("không có dòng → null", () => {
     expect(rescheduleGroup([])).toBeNull();
   });
-  it("2 dòng cách 20 giây → 1 nhóm, before = from của dòng đầu", () => {
+  it("chưa dòng nào được xử lý → cả lịch sử là một nhóm, before = from của dòng đầu", () => {
     const g = rescheduleGroup([rec("MOVE", S1, S2, 0), rec("MOVE", S2, S3, 20)]);
     expect(g?.rows).toHaveLength(2);
     expect(g?.before.courtId).toBe(1);
   });
-  it("cách 31 giây → 2 nhóm (nhóm trước đã gửi thư)", () => {
-    const g = rescheduleGroup([rec("MOVE", S1, S2, 0), rec("MOVE", S2, S3, 31)]);
+  it("cách 35 giây (giữa hạn hoàn tác 30 s và hạn gửi thư 45 s) vẫn một nhóm, lịch cũ = ban đầu", () => {
+    const g = rescheduleGroup([rec("MOVE", S1, S2, 0), rec("MOVE", S2, S3, 35)]);
+    expect(g?.rows).toHaveLength(2);
+    expect(g?.before.courtId).toBe(1);
+  });
+  it("cách rất xa nhưng chưa xử lý → vẫn một nhóm (không đo theo thời gian)", () => {
+    const g = rescheduleGroup([rec("MOVE", S1, S2, 0), rec("MOVE", S2, S3, 3600)]);
+    expect(g?.rows).toHaveLength(2);
+  });
+  it("dòng đã xử lý (notifiedAt) cắt nhóm: chỉ các dòng sau nó, before = chỗ sau lần gửi", () => {
+    const g = rescheduleGroup([sent(rec("MOVE", S1, S2, 0)), rec("MOVE", S2, S3, 5)]);
     expect(g?.rows).toHaveLength(1);
     expect(g?.before.courtId).toBe(2);
   });
-  it("đúng 30 giây vẫn cùng nhóm", () => {
-    expect(rescheduleGroup([rec("MOVE", S1, S2, 0), rec("MOVE", S2, S3, 30)])?.rows).toHaveLength(
-      2,
-    );
+  it("mọi dòng đã xử lý → null", () => {
+    expect(rescheduleGroup([sent(rec("MOVE", S1, S2, 0))])).toBeNull();
   });
   it("dời + hoàn tác trong nhóm → ban đầu = cuối", () => {
     const g = rescheduleGroup([rec("MOVE", S1, S2, 0), rec("UNDO", S2, S1, 4)]);

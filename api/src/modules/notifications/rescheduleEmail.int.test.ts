@@ -25,6 +25,7 @@ import {
   postUndo,
   vn,
 } from "../../../test/moveFixtures";
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 import { checkInCodeFor } from "../check-in-codes/checkInCode.service";
 import { verifyCheckInCode } from "../check-in-codes/checkInCode";
@@ -44,7 +45,7 @@ vi.mock("./delayed", async (importOriginal) => {
     ...original,
     scheduleDelayed: (run: () => void, ms: number) => {
       pending.push({ run, ms });
-      return true;
+      return "scheduled";
     },
   };
 });
@@ -84,7 +85,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.useRealTimers();
   await drain();
-  await prisma.booking.deleteMany({ where: { courtId: { in: courtIds() } } });
+  await deleteBookings({ where: { courtId: { in: courtIds() } } });
 });
 afterAll(async () => {
   vi.restoreAllMocks();
@@ -255,6 +256,52 @@ describe("TC-108, TC-109, TC-110, TC-117: gộp, hoàn tác, tách nhóm", () =>
     const second = textOf(outbox()[1]!.html);
     expect(second).toMatch(/Lịch cũ[^]*Sân 2[^<]*10\/12\/2026/);
     expect(second).toMatch(/Lịch mới[^]*Sân 5[^<]*11\/12\/2026/);
+  });
+});
+
+describe("TC-188: dời lần 2 cách lần 1 khoảng 35 giây (giữa hạn hoàn tác 30 s và hạn gửi thư 45 s)", () => {
+  it('đúng 1 thư, "Lịch cũ" là chỗ ban đầu (không phải chỗ sau lần dời 1)', async () => {
+    const d = await mkD123(w);
+    await move(d, to(w.A2.id, "2026-12-10", "18:00"));
+    vi.setSystemTime(plus(N0, 35_000));
+    await postMove(
+      w.QL.cookie,
+      d.id,
+      moveBody(
+        { courtId: w.A2.id, startAt: vn("2026-12-10", "18:00"), status: BookingStatus.CONFIRMED },
+        to(w.A5.id, "2026-12-11", "18:00"),
+      ),
+    );
+    await elapse();
+    expect(outbox()).toHaveLength(1);
+    const html = textOf(outbox()[0]!.html);
+    expect(html).toMatch(/Lịch cũ[^]*Sân 1[^<]*09\/12\/2026/);
+    expect(html).toMatch(/Lịch mới[^]*Sân 5[^<]*11\/12\/2026/);
+    // Cả hai dòng lịch sử đã được đánh dấu: lần dời sau không gom lại chúng
+    const rows = await prisma.bookingMove.findMany({ where: { bookingId: d.id } });
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.notifiedAt !== null)).toBe(true);
+  });
+
+  it("chỉ hẹn giờ của dòng đầu chạy (hẹn của dòng sau bị thay trong bộ nhớ) → vẫn đúng 1 thư từ ban đầu", async () => {
+    const d = await mkD123(w);
+    await move(d, to(w.A2.id, "2026-12-10", "18:00"));
+    vi.setSystemTime(plus(N0, 35_000));
+    await postMove(
+      w.QL.cookie,
+      d.id,
+      moveBody(
+        { courtId: w.A2.id, startAt: vn("2026-12-10", "18:00"), status: BookingStatus.CONFIRMED },
+        to(w.A5.id, "2026-12-11", "18:00"),
+      ),
+    );
+    await elapse([1]); // hẹn của dòng mới nhất
+    expect(outbox()).toHaveLength(1);
+    expect(textOf(outbox()[0]!.html)).toMatch(/Lịch cũ[^]*Sân 1[^<]*09\/12\/2026/);
+    // Hẹn của dòng đầu chạy muộn: không còn gì để gửi (đã đánh dấu) → vẫn 1 thư
+    pending.push({ run: () => undefined, ms: 0 });
+    await drain();
+    expect(outbox()).toHaveLength(1);
   });
 });
 

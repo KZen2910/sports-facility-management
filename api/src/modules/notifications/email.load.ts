@@ -74,6 +74,7 @@ const loadBooking = (bookingId: number) =>
     where: { id: bookingId },
     select: {
       ...bookingSelect,
+      status: true,
       createdAt: true,
       cancelledAt: true,
       cancelReason: true,
@@ -313,10 +314,20 @@ const loadCustomerBookingsCancelled: Loader<"CUSTOMER_BOOKINGS_CANCELLED"> = asy
 // Số dòng lịch sử đọc để tìm nhóm lần dời (đủ cho nhóm trong cửa sổ hoàn tác)
 const RESCHEDULE_HISTORY_LIMIT = 20;
 
+// Đánh dấu các dòng chưa xử lý của đơn (id ≤ moveId) là đã xử lý email. true = có dòng được đánh dấu
+// (người gọi giành được quyền gửi).
+const claimMoves = async (bookingId: number, moveId: number): Promise<boolean> => {
+  const { count } = await prisma.bookingMove.updateMany({
+    where: { bookingId, id: { lte: moveId }, notifiedAt: null },
+    data: { notifiedAt: new Date() },
+  });
+  return count > 0;
+};
+
 // Email "đã đổi lịch" (design admin-calendar-dnd 2.7): hẹn giờ chỉ là nhắc kiểm tra; QUYẾT ĐỊNH gửi
 // hay bỏ nằm ở đây, đọc từ DB – nên đúng cả khi chạy nhiều tiến trình.
 //   dòng mới nhất ≠ moveId → superseded (dòng sau lo); đơn không còn PENDING / CONFIRMED → not_found;
-//   ban đầu của nhóm = hiện tại → unchanged (đã hoàn tác về như cũ).
+//   nhóm = mọi dòng chưa đánh dấu `notified_at`; ban đầu của nhóm = hiện tại → unchanged (đã hoàn tác về như cũ).
 const loadBookingRescheduled: Loader<"BOOKING_RESCHEDULED"> = async (event) => {
   const [row, newest] = await Promise.all([
     loadBooking(event.bookingId),
@@ -329,22 +340,25 @@ const loadBookingRescheduled: Loader<"BOOKING_RESCHEDULED"> = async (event) => {
   if (!row) return null;
   const moves: MoveRecord[] = newest.reverse();
   if (moves[moves.length - 1]?.id !== event.moveId) return { skip: "superseded" };
-  const status = await prisma.booking.findUnique({
-    where: { id: event.bookingId },
-    select: { status: true },
-  });
-  if (!status || !MOVABLE_STATUSES.includes(status.status)) return null;
+  if (!MOVABLE_STATUSES.includes(row.status)) return null;
   const group = rescheduleGroup(moves);
   if (!group) return null;
   const last = moves[moves.length - 1];
   if (!last) return null;
   // "Cuối" = trạng thái hiện tại của đơn (dòng cuối của lịch sử đã ghi đúng chỗ đó)
   const current = toSpotOf(last);
-  if (sameSpotFull(group.before, current)) return { skip: "unchanged" };
+  if (sameSpotFull(group.before, current)) {
+    // Hoàn tác về như cũ: không gửi, nhưng vẫn đánh dấu đã xử lý để lần dời sau tính "lịch cũ" từ đây
+    await claimMoves(event.bookingId, event.moveId);
+    return { skip: "unchanged" };
+  }
   const beforeCourt = await prisma.court.findUnique({
     where: { id: group.before.courtId },
     select: { name: true },
   });
+  // Giành quyền gửi: chỉ MỘT tiến trình đánh dấu được các dòng này; tiến trình đến sau (hẹn giờ của
+  // dòng cũ chạy ở nơi khác) thấy 0 dòng → bỏ. Nhờ vậy không gửi trùng khi chạy nhiều tiến trình.
+  if (!(await claimMoves(event.bookingId, event.moveId))) return { skip: "superseded" };
   return {
     kind: event.kind,
     recipient: recipientOf(row.user),
