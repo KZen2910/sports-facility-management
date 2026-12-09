@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | Roadmap: không cần Figma |
 | 4 | QA – viết test case | Xong | 209 TC (PR-1 137, PR-2 57, PR-3 15), 202471b; QA-1..6 theo QA (2026-12-09) |
 | 5 | Backend | PR-1 xong | BE-1..10; migration booking_status_events; api 4453 pass / 2 skip (TC-020 sửa sau, chạy riêng pass); test bắt buộc hoàn tác huỷ ∥ đặt mới ×20 pass |
-| 6 | Frontend | Đang làm (PR-1) | |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | PR-1 xong | FE-1..7 (d436966..b3a2ac0); web 4024 pass / 291 file, lint + build sạch; sửa thêm: toast bấm được khi Sheet mở, bấm toast không đóng Sheet; E2E TC-092, 130..132 chờ CI |
+| 7 | QA – chạy test | Đang làm (PR-1) | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |

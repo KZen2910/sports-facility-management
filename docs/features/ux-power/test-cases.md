@@ -2,7 +2,7 @@
 
 - **Slug:** `ux-power`
 - **Yêu cầu:** [requirements.md](requirements.md) · **Thiết kế:** [design.md](design.md) · **ADR:** [ADR-0022](../../adr/0022-lich-su-trang-thai-don-va-hoan-tac-huy-check-in.md)
-- **Lần chạy gần nhất:** chưa chạy (viết test case 2026-12-09, trước khi có code)
+- **Lần chạy gần nhất:** 2026-12-09, PR-1: API lint+typecheck OK, vitest 4453 pass, 2 skip (TC-J11 perf flaky khi máy tải, chạy lại riêng pass); web lint, tsc, vitest 4024 pass, build OK; E2E chờ CI
 
 ## Quy ước
 
@@ -150,7 +150,7 @@
 | TC-089 | PR-1 | Integration | BR-15 | Hoàn tác huỷ thành công | Phát đúng 1 lần, sau commit, đúng `bookingIds` | `B/booking.undo.realtime.int.test.ts` | Đạt – tự động (2026-12-09) |
 | TC-090 | PR-1 | Integration | BR-15 | Hoàn tác lỗi (404, 409, 422) | **Không** phát | `B/booking.undo.realtime.int.test.ts` | Đạt – tự động (2026-12-09) |
 | TC-091 | PR-1 | Integration | BR-15 | Check-in và hoàn tác check-in | **Không** phát (đơn vẫn giữ chỗ) | `B/booking.undo.realtime.int.test.ts` | Đạt – tự động (2026-12-09) |
-| TC-092 | PR-1 | E2E | BR-15 | Hai trình duyệt: A xem lưới giờ cụm Sao Mai; B huỷ hộ rồi hoàn tác #123 | Ô 18:00 sân 1 của A: trống rồi bị giữ lại, không cần tải lại trang | `E/realtime-slots.spec.ts` | Chưa chạy |
+| TC-092 | PR-1 | E2E | BR-15 | Hai trình duyệt: A xem lưới giờ cụm Sao Mai; B huỷ hộ rồi hoàn tác #123 | Ô 18:00 sân 1 của A: trống rồi bị giữ lại, không cần tải lại trang | `E/realtime-slots.spec.ts` | Chờ CI (E2E Playwright, đã kiểm lint/type) |
 
 ### 9. Quyền, demo, rate limit, log (PR-1)
 
@@ -171,7 +171,7 @@
 | TC-100 | PR-1 | Integration | 2.9, PII | `GET /api/me/bookings`, `GET /api/staff/schedule` | **Không** có `statusEvents`, không lộ `reason` / người huỷ cho khách và Nhân viên | `M/me.query.int.test.ts` | Đạt – tự động (2026-12-09) |
 | TC-101 | PR-1 | Integration | TL-12 | So response huỷ / check-in với snapshot cũ | Các trường cũ giữ nguyên, chỉ **thêm** `undo` và `meta.serverTime` (tương thích ngược); `undoUntil`, `serverTime` là ISO UTC | `A/adminBookings.undo.int.test.ts` | Đạt – tự động (2026-12-09) |
 | TC-102 | PR-1 | Integration | 2.9 | Sự kiện có `actor_id` của user đã không còn tên (không tìm thấy) | `actor` = `null`, không lỗi 500 | `A/adminBookings.undo.int.test.ts` | Đạt – tự động (2026-12-09) |
-| TC-103 | PR-1 | Component | BR-16, 4.1 | `history.ts` trộn `statusEvents` + `moves`: huỷ, hoàn tác huỷ, check-in, hoàn tác check-in, dời | Sắp theo thời gian (bằng nhau thì theo `id`); dòng "Huỷ lúc 10:05 09/12/2026 bởi Quản lý … – Lý do: …"; `actor=null` → hiển thị an toàn | `WA/history.test.ts` | Chưa chạy |
+| TC-103 | PR-1 | Component | BR-16, 4.1 | `history.ts` trộn `statusEvents` + `moves`: huỷ, hoàn tác huỷ, check-in, hoàn tác check-in, dời | Sắp theo thời gian (bằng nhau thì theo `id`); dòng "Huỷ lúc 10:05 09/12/2026 bởi Quản lý … – Lý do: …"; `actor=null` → hiển thị an toàn | `WA/history.test.ts` | Đạt – tự động (2026-12-09) |
 | TC-104 | PR-1 | Thủ công | TL-12 | Cập nhật collection Postman `docs/api/`: 3 request hoàn tác (+ ví dụ `eventId`) | Chạy được với `admin@demo.local`, `staff@demo.local`, tài khoản khách demo (xem `docs/api/README.md`) | Thủ công | Thủ công – chờ nghiệm thu |
 
 ### 11. Múi giờ Việt Nam
@@ -180,37 +180,37 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | TC-105 | PR-1 | Integration | BR-13, ADR (UTC) | Chạy nhóm 1–4 với `TZ=UTC` và `TZ=Asia/Ho_Chi_Minh` | Kết quả giống nhau; 30 s so trên `DATETIME(3)` UTC | `B/booking.undo.cancel.int.test.ts` | Đạt – tự động (2026-12-09) |
 | TC-106 | PR-1 | Integration | BR-13 | Đơn `00:30` sáng giờ VN (`17:30Z` hôm trước); hoàn tác khi `now` ngay trước / sau giờ bắt đầu | So `start_at > now` đúng trên UTC (trước: 200, sau: 422) | `B/booking.undo.cancel.int.test.ts` | Đạt – tự động (2026-12-09) |
-| TC-107 | PR-1 | Component | BR-20 | Lịch sử đơn render khi `TZ` của trình duyệt là `America/New_York` | Giờ / ngày vẫn theo Asia/Ho_Chi_Minh (`10:05 09/12/2026`) qua `lib/format.ts` | `WA/history.test.ts` | Chưa chạy |
-| TC-108 | PR-1 | Component | BR-12 | Đồng hồ máy lệch +10 phút so với `meta.serverTime` | Toast vẫn đếm 15 s theo `undoUntil − serverTime`, không theo đồng hồ máy | `WB/use-undo-duration.test.tsx` | Chưa chạy |
+| TC-107 | PR-1 | Component | BR-20 | Lịch sử đơn render khi `TZ` của trình duyệt là `America/New_York` | Giờ / ngày vẫn theo Asia/Ho_Chi_Minh (`10:05 09/12/2026`) qua `lib/format.ts` | `WA/history.test.ts` | Đạt – tự động (2026-12-09) |
+| TC-108 | PR-1 | Component | BR-12 | Đồng hồ máy lệch +10 phút so với `meta.serverTime` | Toast vẫn đếm 15 s theo `undoUntil − serverTime`, không theo đồng hồ máy | `WB/use-undo-duration.test.tsx` | Đạt – tự động (2026-12-09) |
 
 ### 12. Giao diện PR-1 – cập nhật lạc quan, hoàn tác (Component)
 
 | Mã | PR | Loại | Tiêu chí | Bước thực hiện | Kết quả mong đợi | File test | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| TC-109 | PR-1 | Unit | BR-11, 4.1 | `applyPendingStatus`: huỷ đang chờ; hoàn tác đang chờ; check-in đang chờ; hoàn tác check-in đang chờ; nhiều đơn; đơn không có trong `pending` | Trạng thái hiển thị đúng từng loại; đơn khác không đổi; không sửa mảng gốc | `WB/apply-pending-status.test.ts` | Chưa chạy |
-| TC-110 | PR-1 | Unit | BR-11 | Mutation lỗi → hết `pending` | Lớp phủ biến mất, về đúng trạng thái trước (không cần snapshot) | `WB/apply-pending-status.test.ts` | Chưa chạy |
-| TC-111 | PR-1 | Unit | AC-04.5, BR-11 | Dữ liệu làm mới (refetch) đến lúc mutation còn `pending` | Lớp phủ áp **trên** dữ liệu mới, không bị ghi đè | `WB/apply-pending-status.test.ts` | Chưa chạy |
-| TC-112 | PR-1 | Unit | BR-11 | Áp lớp phủ lên: danh sách, chi tiết, lịch tuần (khối `CANCELLED` bị lọc), tóm tắt "Đã nhận sân x/y", tab + tổng số "Đơn của tôi" | Mọi chỗ đang hiện đơn đổi cùng lúc, số liệu x/y và tổng đúng | `WB/apply-pending-status.test.ts` | Chưa chạy |
-| TC-113 | PR-1 | Component | AC-03.1, BR-11 | `/admin/bookings`: nhập lý do, bấm "Huỷ đơn", MSW trả chậm 2 s | Dòng đổi ngay sang "Đã huỷ" (mờ) **trước** khi có response; nút khoá; xong → toast "Đã huỷ đơn #000123" + nút "Hoàn tác"; dữ liệu đồng bộ lại | `WA/components/cancel-undo.test.tsx` | Chưa chạy |
-| TC-114 | PR-1 | Component | AC-03.2 | Bấm "Hoàn tác" trong toast | Gọi `POST …/cancel/undo` đúng `eventId`; đơn về "Đã xác nhận"; toast "Đã hoàn tác huỷ đơn #000123"; bấm đúp chỉ gửi 1 request | `WA/components/cancel-undo.test.tsx` | Chưa chạy |
-| TC-115 | PR-1 | Component | AC-03.3 | Huỷ trả: 409 `BOOKING_ALREADY_CANCELLED`, 422 `BOOKING_NOT_CANCELLABLE`, 403 `DEMO_ACCOUNT_READONLY`, 429, 500, mất mạng, hết thời gian chờ | Đơn **về trạng thái cũ** ở mọi chỗ; toast tiếng Việt theo `error.code`, **không** hiện mã HTTP; 409 / 422 thì tải lại đơn; không có toast "Hoàn tác" | `WA/components/cancel-undo.test.tsx` | Chưa chạy |
-| TC-116 | PR-1 | Component | AC-03.4 | Hoàn tác trả 409 `BOOKING_CONFLICT` | Toast "Không hoàn tác được: khung giờ này vừa có người đặt"; đơn vẫn "Đã huỷ"; tải lại dữ liệu | `WA/components/cancel-undo.test.tsx` | Chưa chạy |
-| TC-117 | PR-1 | Component | AC-03.5 | Hoàn tác trả 422 `UNDO_NOT_AVAILABLE`; 503 `SERVER_BUSY`; 401 `SESSION_EXPIRED` | Toast "Không thể hoàn tác thao tác này nữa" / "Không hoàn tác được, vui lòng thử lại"; 401 chuyển `/login`; đơn giữ trạng thái sau thao tác | `WA/errors.test.ts` | Chưa chạy |
-| TC-118 | PR-1 | Component | AC-03.6 | "Huỷ phần còn lại của chuỗi" | Vẫn có hộp xác nhận; **không** có toast "Hoàn tác"; không cập nhật lạc quan sai | `WA/components/cancel-undo.test.tsx` | Chưa chạy |
-| TC-119 | PR-1 | Component | AC-03.1 | `/admin/calendar`: huỷ đơn; rồi huỷ lỗi | Khối đơn ẩn ngay khỏi lưới tuần; lỗi → khối hiện lại | `WA/components/calendar-cancel-undo.test.tsx` | Chưa chạy |
-| TC-120 | PR-1 | Component | BR-12 | Toast hoàn tác: 4 thao tác huỷ liên tiếp; chuyển trang trong cùng khu vực; chờ 15 s | Tối đa 3 toast cùng lúc (`visibleToasts={3}`); toast giữ khi chuyển trang; đóng sau 15 s theo `undoUntil − serverTime` | `web/src/components/feedback/undo-toast.test.ts` | Chưa chạy |
-| TC-121 | PR-1 | Component | AC-04.1 | `/staff`: bấm "Check-in" đơn #000123 (MSW trễ) | Khối đổi ngay sang "Đã nhận sân", "Đã nhận sân x/y" tăng 1; xong → toast "Đã check-in đơn #000123 – Nguyễn Văn An" + "Hoàn tác" | `WS/components/check-in-undo.test.tsx` | Chưa chạy |
-| TC-122 | PR-1 | Component | AC-04.1 | `/staff/scan`: quét QR thành công | Màn kết quả có toast "Hoàn tác" tương tự | `WC/components/scan-undo.test.tsx` | Chưa chạy |
-| TC-123 | PR-1 | Component | AC-04.2 | Bấm "Hoàn tác" check-in | Khối về "Đã xác nhận", x/y giảm 1, toast "Đã hoàn tác check-in đơn #000123"; check-in lại được | `WS/components/check-in-undo.test.tsx` | Chưa chạy |
-| TC-124 | PR-1 | Component | AC-04.3, AC-04.4 | Check-in trả 409 `BOOKING_ALREADY_CHECKED_IN` / `BOOKING_ALREADY_CANCELLED`, 422 `CHECK_IN_TOO_EARLY` / `CHECK_IN_TOO_LATE`, 404; hoàn tác trả 422 `UNDO_NOT_AVAILABLE` / 404 | Check-in lỗi: khối về cũ, toast theo mã, lưới tải lại; hoàn tác lỗi: khối giữ "Đã nhận sân" | `WS/components/check-in-undo.test.tsx` | Chưa chạy |
-| TC-125 | PR-1 | Component | AC-04.5 | Fake timers: yêu cầu check-in đang chờ, qua 60 s để lưới tự làm mới (dữ liệu mới chưa có check-in) | Khối **vẫn** "Đã nhận sân" trong lúc chờ (không bị ghi đè); xong thì theo dữ liệu máy chủ | `WS/components/check-in-undo.test.tsx` | Chưa chạy |
-| TC-126 | PR-1 | Component | AC-05.1 | `/account/bookings`: xác nhận "Huỷ đơn" | Thẻ rời tab "Sắp tới" ngay, tổng số giảm; toast "Đã huỷ đơn #000123" + "Hoàn tác" | `WM/components/cancel-undo.test.tsx` | Chưa chạy |
-| TC-127 | PR-1 | Component | AC-05.2 | Bấm "Hoàn tác" | Thẻ về tab "Sắp tới", tổng số khôi phục | `WM/components/cancel-undo.test.tsx` | Chưa chạy |
-| TC-128 | PR-1 | Component | AC-05.3, AC-05.4 | Hoàn tác trả 422 `BOOKING_LIMIT_REACHED` / `RECURRING_LIMIT_REACHED` / `RECURRING_VENUE_LIMIT_REACHED`; 409; huỷ trả 422 `CANCEL_DEADLINE_PASSED` | Toast đúng câu tiếng Việt (bảng 2.2); thẻ về đúng chỗ; huỷ lỗi → thẻ về như cũ; "Huỷ cả chuỗi" không có hoàn tác | `WM/errors.test.ts` | Chưa chạy |
-| TC-129 | PR-1 | Static | BR-18 | Hiệu ứng đổi trạng thái thẻ / khối | Dùng `motion-safe:` (tôn trọng `prefers-reduced-motion`) | `web/src/app/motion.test.ts` | Chưa chạy |
-| TC-130 | PR-1 | E2E | AC-03.1, AC-03.2 | Admin huỷ hộ #123 rồi bấm Hoàn tác (375px và desktop) | Đơn về "Đã xác nhận"; lịch sử chi tiết có dòng "Huỷ" và "Hoàn tác huỷ" | `E/ux-undo.spec.ts` | Chưa chạy |
-| TC-131 | PR-1 | E2E | AC-04.1, AC-04.2 | Staff check-in rồi hoàn tác | Khối đổi và khôi phục; x/y đúng | `E/staff-checkin.spec.ts` | Chưa chạy |
-| TC-132 | PR-1 | E2E | AC-05.1, AC-05.2 | Khách huỷ rồi hoàn tác | Thẻ rời và quay lại tab "Sắp tới" | `E/ux-undo.spec.ts` | Chưa chạy |
+| TC-109 | PR-1 | Unit | BR-11, 4.1 | `applyPendingStatus`: huỷ đang chờ; hoàn tác đang chờ; check-in đang chờ; hoàn tác check-in đang chờ; nhiều đơn; đơn không có trong `pending` | Trạng thái hiển thị đúng từng loại; đơn khác không đổi; không sửa mảng gốc | `WB/apply-pending-status.test.ts` | Đạt – tự động (2026-12-09) |
+| TC-110 | PR-1 | Unit | BR-11 | Mutation lỗi → hết `pending` | Lớp phủ biến mất, về đúng trạng thái trước (không cần snapshot) | `WB/apply-pending-status.test.ts` | Đạt – tự động (2026-12-09) |
+| TC-111 | PR-1 | Unit | AC-04.5, BR-11 | Dữ liệu làm mới (refetch) đến lúc mutation còn `pending` | Lớp phủ áp **trên** dữ liệu mới, không bị ghi đè | `WB/apply-pending-status.test.ts` | Đạt – tự động (2026-12-09) |
+| TC-112 | PR-1 | Unit | BR-11 | Áp lớp phủ lên: danh sách, chi tiết, lịch tuần (khối `CANCELLED` bị lọc), tóm tắt "Đã nhận sân x/y", tab + tổng số "Đơn của tôi" | Mọi chỗ đang hiện đơn đổi cùng lúc, số liệu x/y và tổng đúng | `WB/apply-pending-status.test.ts` | Đạt – tự động (2026-12-09) |
+| TC-113 | PR-1 | Component | AC-03.1, BR-11 | `/admin/bookings`: nhập lý do, bấm "Huỷ đơn", MSW trả chậm 2 s | Dòng đổi ngay sang "Đã huỷ" (mờ) **trước** khi có response; nút khoá; xong → toast "Đã huỷ đơn #000123" + nút "Hoàn tác"; dữ liệu đồng bộ lại | `WA/components/cancel-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-114 | PR-1 | Component | AC-03.2 | Bấm "Hoàn tác" trong toast | Gọi `POST …/cancel/undo` đúng `eventId`; đơn về "Đã xác nhận"; toast "Đã hoàn tác huỷ đơn #000123"; bấm đúp chỉ gửi 1 request | `WA/components/cancel-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-115 | PR-1 | Component | AC-03.3 | Huỷ trả: 409 `BOOKING_ALREADY_CANCELLED`, 422 `BOOKING_NOT_CANCELLABLE`, 403 `DEMO_ACCOUNT_READONLY`, 429, 500, mất mạng, hết thời gian chờ | Đơn **về trạng thái cũ** ở mọi chỗ; toast tiếng Việt theo `error.code`, **không** hiện mã HTTP; 409 / 422 thì tải lại đơn; không có toast "Hoàn tác" | `WA/components/cancel-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-116 | PR-1 | Component | AC-03.4 | Hoàn tác trả 409 `BOOKING_CONFLICT` | Toast "Không hoàn tác được: khung giờ này vừa có người đặt"; đơn vẫn "Đã huỷ"; tải lại dữ liệu | `WA/components/cancel-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-117 | PR-1 | Component | AC-03.5 | Hoàn tác trả 422 `UNDO_NOT_AVAILABLE`; 503 `SERVER_BUSY`; 401 `SESSION_EXPIRED` | Toast "Không thể hoàn tác thao tác này nữa" / "Không hoàn tác được, vui lòng thử lại"; 401 chuyển `/login`; đơn giữ trạng thái sau thao tác | `WA/errors.test.ts` | Đạt – tự động (2026-12-09) |
+| TC-118 | PR-1 | Component | AC-03.6 | "Huỷ phần còn lại của chuỗi" | Vẫn có hộp xác nhận; **không** có toast "Hoàn tác"; không cập nhật lạc quan sai | `WA/components/cancel-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-119 | PR-1 | Component | AC-03.1 | `/admin/calendar`: huỷ đơn; rồi huỷ lỗi | Khối đơn ẩn ngay khỏi lưới tuần; lỗi → khối hiện lại | `WA/components/calendar-cancel-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-120 | PR-1 | Component | BR-12 | Toast hoàn tác: 4 thao tác huỷ liên tiếp; chuyển trang trong cùng khu vực; chờ 15 s | Tối đa 3 toast cùng lúc (`visibleToasts={3}`); toast giữ khi chuyển trang; đóng sau 15 s theo `undoUntil − serverTime` | `web/src/components/feedback/undo-toast.test.ts` | Đạt – tự động (2026-12-09) |
+| TC-121 | PR-1 | Component | AC-04.1 | `/staff`: bấm "Check-in" đơn #000123 (MSW trễ) | Khối đổi ngay sang "Đã nhận sân", "Đã nhận sân x/y" tăng 1; xong → toast "Đã check-in đơn #000123 – Nguyễn Văn An" + "Hoàn tác" | `WS/components/check-in-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-122 | PR-1 | Component | AC-04.1 | `/staff/scan`: quét QR thành công | Màn kết quả có toast "Hoàn tác" tương tự | `WC/components/scan-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-123 | PR-1 | Component | AC-04.2 | Bấm "Hoàn tác" check-in | Khối về "Đã xác nhận", x/y giảm 1, toast "Đã hoàn tác check-in đơn #000123"; check-in lại được | `WS/components/check-in-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-124 | PR-1 | Component | AC-04.3, AC-04.4 | Check-in trả 409 `BOOKING_ALREADY_CHECKED_IN` / `BOOKING_ALREADY_CANCELLED`, 422 `CHECK_IN_TOO_EARLY` / `CHECK_IN_TOO_LATE`, 404; hoàn tác trả 422 `UNDO_NOT_AVAILABLE` / 404 | Check-in lỗi: khối về cũ, toast theo mã, lưới tải lại; hoàn tác lỗi: khối giữ "Đã nhận sân" | `WS/components/check-in-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-125 | PR-1 | Component | AC-04.5 | Fake timers: yêu cầu check-in đang chờ, qua 60 s để lưới tự làm mới (dữ liệu mới chưa có check-in) | Khối **vẫn** "Đã nhận sân" trong lúc chờ (không bị ghi đè); xong thì theo dữ liệu máy chủ | `WS/components/check-in-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-126 | PR-1 | Component | AC-05.1 | `/account/bookings`: xác nhận "Huỷ đơn" | Thẻ rời tab "Sắp tới" ngay, tổng số giảm; toast "Đã huỷ đơn #000123" + "Hoàn tác" | `WM/components/cancel-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-127 | PR-1 | Component | AC-05.2 | Bấm "Hoàn tác" | Thẻ về tab "Sắp tới", tổng số khôi phục | `WM/components/cancel-undo.test.tsx` | Đạt – tự động (2026-12-09) |
+| TC-128 | PR-1 | Component | AC-05.3, AC-05.4 | Hoàn tác trả 422 `BOOKING_LIMIT_REACHED` / `RECURRING_LIMIT_REACHED` / `RECURRING_VENUE_LIMIT_REACHED`; 409; huỷ trả 422 `CANCEL_DEADLINE_PASSED` | Toast đúng câu tiếng Việt (bảng 2.2); thẻ về đúng chỗ; huỷ lỗi → thẻ về như cũ; "Huỷ cả chuỗi" không có hoàn tác | `WM/errors.test.ts` | Đạt – tự động (2026-12-09) |
+| TC-129 | PR-1 | Static | BR-18 | Hiệu ứng đổi trạng thái thẻ / khối | Dùng `motion-safe:` (tôn trọng `prefers-reduced-motion`) | `web/src/app/motion.test.ts` | Đạt – tự động (2026-12-09) |
+| TC-130 | PR-1 | E2E | AC-03.1, AC-03.2 | Admin huỷ hộ #123 rồi bấm Hoàn tác (375px và desktop) | Đơn về "Đã xác nhận"; lịch sử chi tiết có dòng "Huỷ" và "Hoàn tác huỷ" | `E/ux-undo.spec.ts` | Chờ CI (E2E Playwright, đã kiểm lint/type) |
+| TC-131 | PR-1 | E2E | AC-04.1, AC-04.2 | Staff check-in rồi hoàn tác | Khối đổi và khôi phục; x/y đúng | `E/staff-checkin.spec.ts` | Chờ CI (E2E Playwright, đã kiểm lint/type) |
+| TC-132 | PR-1 | E2E | AC-05.1, AC-05.2 | Khách huỷ rồi hoàn tác | Thẻ rời và quay lại tab "Sắp tới" | `E/ux-undo.spec.ts` | Chờ CI (E2E Playwright, đã kiểm lint/type) |
 
 ### 13. Quick-search API (PR-2) – tham số, phân tích, phạm vi
 
