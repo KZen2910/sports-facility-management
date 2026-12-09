@@ -6,6 +6,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { formatBookingCode } from "../src/lib/format";
 import { ACCOUNTS, E2E_WEB_URL } from "./env";
 import { vnDate } from "./support";
 
@@ -75,7 +76,8 @@ async function createFixture(
     try {
       for (const id of created) {
         const res = await customer.post(`/api/me/bookings/${id}/cancel`, { data: {} });
-        expect([200, 409, 422]).toContain(res.status());
+        // expect.soft: ghi nhận lỗi dọn dẹp nhưng không ném, để không che lỗi gốc của test
+        expect.soft([200, 409, 422], `huỷ đơn ${id} khi dọn dẹp`).toContain(res.status());
       }
     } finally {
       await customer.dispose();
@@ -104,6 +106,16 @@ async function createFixture(
 
           const startAt = atVn(date, start);
           const endAt = new Date(Date.parse(startAt) + 3_600_000).toISOString();
+          // Hai sân phải cùng giá ở khung này: TC-164 kỳ vọng kéo sang sân khác KHÔNG hỏi xác nhận giá
+          const priceOf = async (courtId: number) =>
+            (
+              await json<{ totalPrice: string }>(
+                await customer.get(
+                  `/api/bookings/quote?courtId=${courtId}&startAt=${startAt}&endAt=${endAt}`,
+                ),
+              )
+            ).totalPrice;
+          if ((await priceOf(a.id)) !== (await priceOf(b.id))) continue;
           const book = async (courtId: number) => {
             const quote = await customer.get(
               `/api/bookings/quote?courtId=${courtId}&startAt=${startAt}&endAt=${endAt}`,
@@ -140,7 +152,7 @@ async function createFixture(
         }
       }
     }
-    throw new Error("Không có hai sân cùng môn còn trống 1 giờ để thử");
+    throw new Error("Không có hai sân cùng môn, cùng giá, còn trống 1 giờ để thử");
   } catch (error) {
     await cleanup();
     throw error;
@@ -269,17 +281,25 @@ test.describe("kéo thả trên bảng tuần (1280px)", () => {
   }) => {
     const f = await createFixture(baseURL, admin);
     try {
-      const target = atVn(f.saturday, f.start);
-      const options = await json<MoveOptions>(
-        await admin.get(
-          `/api/admin/bookings/${f.bookingId}/move-options?date=${f.saturday}&courtId=${f.courtB.id}`,
-        ),
-      );
-      const slot = options.courts[0]?.slots.find((s) => s.startAt === target);
-      test.skip(
-        slot?.status !== "FREE" || !slot.totalPrice || slot.totalPrice === f.price,
-        "Khung Thứ Bảy không trống hoặc giá cuối tuần bằng giá ngày thường",
-      );
+      // Tìm khung Thứ Bảy / Chủ Nhật cùng giờ, còn trống và có giá khác giá hiện tại
+      let found: { date: string; court: Court; price: string } | null = null;
+      for (const date of [f.saturday, addDate(f.saturday, 1)]) {
+        for (const court of [f.courtB, f.courtA]) {
+          const options = await json<MoveOptions>(
+            await admin.get(
+              `/api/admin/bookings/${f.bookingId}/move-options?date=${date}&courtId=${court.id}`,
+            ),
+          );
+          const slot = options.courts[0]?.slots.find((x) => x.startAt === atVn(date, f.start));
+          if (slot?.status === "FREE" && slot.totalPrice && slot.totalPrice !== f.price) {
+            found = { date, court, price: slot.totalPrice };
+            break;
+          }
+        }
+        if (found) break;
+      }
+      expect(found, "phải có khung cuối tuần còn trống và giá khác ngày thường").not.toBeNull();
+      const weekend = found!;
 
       const moves: string[] = [];
       page.on("request", (r) => {
@@ -289,7 +309,7 @@ test.describe("kéo thả trên bảng tuần (1280px)", () => {
       });
       await openCalendar(page, f.calendarUrl, f.bookingId);
 
-      await dragTo(page, blockOf(page, f.bookingId), cellOf(page, f.courtB.id, f.saturday));
+      await dragTo(page, blockOf(page, f.bookingId), cellOf(page, weekend.court.id, weekend.date));
       const dialog = page.getByRole("alertdialog", { name: /^Dời đơn #\d+\?$/ });
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText("Giá:");
@@ -301,15 +321,15 @@ test.describe("kéo thả trên bảng tuần (1280px)", () => {
       ).toBeVisible();
       expect(moves).toEqual([]);
 
-      await dragTo(page, blockOf(page, f.bookingId), cellOf(page, f.courtB.id, f.saturday));
+      await dragTo(page, blockOf(page, f.bookingId), cellOf(page, weekend.court.id, weekend.date));
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Dời đơn", exact: true }).click();
       await expect(frontToast(page)).toContainText(/Đã dời đơn #\d+ sang /);
       await expect(
-        cellOf(page, f.courtB.id, f.saturday).locator(`[data-booking-id="${f.bookingId}"]`),
+        cellOf(page, weekend.court.id, weekend.date).locator(`[data-booking-id="${f.bookingId}"]`),
       ).toBeVisible();
       expect(moves).toHaveLength(1);
-      expect((await bookingNow(admin, f.bookingId)).totalPrice).toBe(slot?.totalPrice);
+      expect((await bookingNow(admin, f.bookingId)).totalPrice).toBe(weekend.price);
     } finally {
       await f.cleanup();
     }
@@ -346,7 +366,7 @@ test.describe("kéo thả trên bảng tuần (1280px)", () => {
     );
     expect(list.status()).toBe(200);
     const [started] = await json<Array<{ id: number; date: string; venue: { id: number } }>>(list);
-    test.skip(!started, "Không có đơn đang diễn ra do e2e-prepare tạo");
+    expect(started, "e2e-prepare phải tạo đơn đang diễn ra").toBeDefined();
 
     const week = weekStartOf(started.date);
     await openCalendar(
@@ -431,7 +451,12 @@ test.describe("kéo thả trên bảng tuần (1280px)", () => {
       const court = dialog.getByRole("combobox", { name: "Sân" });
       await expect(court).toBeFocused();
       await page.keyboard.press("Enter");
-      await page.getByRole("option", { name: f.courtB.name, exact: true }).focus();
+      const optionB = page.getByRole("option", { name: f.courtB.name, exact: true });
+      for (let i = 0; i < 10; i += 1) {
+        if (await optionB.evaluate((el) => el === document.activeElement)) break;
+        await page.keyboard.press("ArrowDown");
+      }
+      await expect(optionB).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(court).toContainText(f.courtB.name);
 
@@ -469,6 +494,7 @@ test.describe("kéo thả trên bảng tuần (1280px)", () => {
         await customerPage.goto("/account/bookings");
         const card = customerPage
           .getByRole("article")
+          .filter({ hasText: formatBookingCode(f.bookingId) })
           .filter({ hasText: f.courtB.name })
           .filter({
             hasText: /Sân đã đổi lịch đơn này \(trước: /,
