@@ -10,6 +10,10 @@ import {
 import type { RecurringView } from "@/features/booking/types";
 import { availabilityKey, venueAvailabilityKey } from "@/features/browse/api";
 import { vnDateOf } from "@/features/browse/dates";
+import { applyPendingToMyBookings } from "@/features/booking-status/pending";
+import { isStaleUndoError } from "@/features/booking-status/errors";
+import type { UndoCancelVariables, UndoInfo } from "@/features/booking-status/types";
+import { useStatusMutation } from "@/features/booking-status/use-status-mutation";
 import { apiFetch } from "@/lib/api";
 import type { MyBooking, MyBookingTab, MyBookingsResponse } from "./types";
 
@@ -43,42 +47,70 @@ export function useMyBookings(tab: MyBookingTab, page: number) {
 }
 
 /**
- * Sau khi huỷ: thẻ đổi thành "Đã huỷ" ngay trong cache, rồi tải lại cả 3 tab và lưới giờ trống của
- * đúng ngày VN của giờ bắt đầu (trang cụm sân, trang đặt sân thấy ô trống, BR-08).
+ * Sau khi huỷ / hoàn tác huỷ: ghi trạng thái máy chủ vừa trả vào cache (đơn rời tab "Sắp tới" hay tab
+ * "Đã huỷ", tổng số theo), rồi tải lại cả 3 tab và lưới giờ trống của đúng ngày VN của giờ bắt đầu
+ * (trang cụm sân, trang đặt sân thấy ô trống, BR-08).
  */
 export function applyCancelled(queryClient: QueryClient, booking: MyBooking) {
+  const map = new Map([[booking.id, booking.status]]);
   // Bỏ qua cache của chuỗi (cùng tiền tố, dữ liệu khác dạng); nó được tải lại khi mở hộp
   queryClient.setQueriesData<MyBookingsResponse>(
     { queryKey: MY_BOOKINGS_KEY, predicate: (query) => query.queryKey[1] !== "recurring" },
-    (old) =>
-      old
-        ? { ...old, data: old.data.map((item) => (item.id === booking.id ? booking : item)) }
-        : old,
+    (old) => {
+      if (!old) return old;
+      const moved = applyPendingToMyBookings(old, old.meta.tab, map);
+      return {
+        ...moved,
+        data: moved.data.map((item) => (item.id === booking.id ? booking : item)),
+      };
+    },
   );
-  return Promise.all([
-    queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY }),
-    queryClient.invalidateQueries({
-      queryKey: availabilityKey(booking.venue.slug, vnDateOf(booking.startAt)),
-    }),
-  ]);
-}
-
-export async function cancelMyBooking(id: number): Promise<MyBooking> {
-  const body = await apiFetch<{ data: MyBooking }>(`/api/me/bookings/${id}/cancel`, {
-    method: "POST",
+  void queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY });
+  void queryClient.invalidateQueries({
+    queryKey: availabilityKey(booking.venue.slug, vnDateOf(booking.startAt)),
   });
-  return body.data;
 }
 
-export function useCancelBooking() {
-  const queryClient = useQueryClient();
-  return useMutation({
+/** Huỷ một đơn: trả `undo` để hiện toast "Hoàn tác" và `meta.serverTime` để đếm hạn (ux-power 2.3). */
+export type CancelMyBookingResponse = {
+  data: MyBooking & { undo: UndoInfo };
+  meta: { serverTime: string };
+};
+
+export type MyBookingResponse = { data: MyBooking; meta: { serverTime: string } };
+
+export const cancelMyBooking = ({ bookingId }: { bookingId: number }) =>
+  apiFetch<CancelMyBookingResponse>(`/api/me/bookings/${bookingId}/cancel`, { method: "POST" });
+
+/** Hoàn tác huỷ của khách: body chỉ có `eventId` (ux-power 2.4). */
+export const undoMyCancel = ({ bookingId, eventId }: UndoCancelVariables) =>
+  apiFetch<MyBookingResponse>(`/api/me/bookings/${bookingId}/cancel/undo`, {
+    method: "POST",
+    json: { eventId },
+  });
+
+/**
+ * Huỷ một đơn có lớp phủ lạc quan (khoá ["booking-status","cancel"]): thẻ rời tab "Sắp tới", tổng số
+ * giảm ngay; lỗi → thẻ về chỗ cũ. Mutation chờ tải lại xong rồi mới hết `pending` (không nháy).
+ */
+export const useCancelBooking = () =>
+  useStatusMutation({
+    action: "cancel",
     mutationFn: cancelMyBooking,
-    onSuccess: (booking) => {
-      void applyCancelled(queryClient, booking);
+    onApplied: (queryClient, { data }) => applyCancelled(queryClient, data),
+  });
+
+/** Hoàn tác huỷ của khách (≤ 30 giây): thẻ về tab "Sắp tới". Lỗi 404 / 409 / 422 tải lại danh sách. */
+export const useUndoCancel = () =>
+  useStatusMutation({
+    action: "cancel-undo",
+    mutationFn: undoMyCancel,
+    onApplied: (queryClient, { data }) => applyCancelled(queryClient, data),
+    onFailed: (queryClient, error) => {
+      if (isStaleUndoError(error))
+        void queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY });
     },
   });
-}
 
 // --- Chuỗi định kỳ (design recurring-booking 4.3, 4.5) ------------------------------------------
 

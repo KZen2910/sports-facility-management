@@ -66,7 +66,7 @@ describe("myBookingsKey", () => {
 });
 
 describe("applyCancelled", () => {
-  it("đổi thẻ trong cache, invalidate cả 3 tab và lưới đúng ngày VN", async () => {
+  it("đơn rời tab Sắp tới trong cache, invalidate cả 3 tab và lưới đúng ngày VN", async () => {
     const qc = new QueryClient();
     qc.setQueryData(myBookingsKey("upcoming", 1), list([booking(), booking({ id: 7 })]));
     const spy = vi.spyOn(qc, "invalidateQueries");
@@ -80,7 +80,9 @@ describe("applyCancelled", () => {
     await applyCancelled(qc, cancelled);
 
     const data = qc.getQueryData<MyBookingsResponse>(myBookingsKey("upcoming", 1));
-    expect(data?.data.map((b) => b.status)).toEqual(["CANCELLED", "CONFIRMED"]);
+    // Đơn vừa huỷ rời tab "Sắp tới" ngay (kết quả máy chủ ghi vào cache), tổng số giảm 1
+    expect(data?.data.map((b) => b.id)).toEqual([7]);
+    expect(data?.meta.total).toBe(1);
     expect(spy).toHaveBeenCalledWith({ queryKey: ["my-bookings"] });
     expect(spy).toHaveBeenCalledWith({ queryKey: availabilityKey("sao-mai", "2026-11-14") });
   });
