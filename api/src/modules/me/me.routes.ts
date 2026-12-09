@@ -7,7 +7,10 @@ import { validate } from "../../middlewares/validate";
 import { undoEventBodySchema } from "../bookings/booking.undo.schema";
 import * as controller from "./me.controller";
 import { createDemoReadonlyGuard } from "./me.demo";
-import { passwordLimiter as defaultPasswordLimiter } from "./me.rateLimit";
+import {
+  customerCancelLimiter as defaultCancelLimiter,
+  passwordLimiter as defaultPasswordLimiter,
+} from "./me.rateLimit";
 import {
   bookingIdParamSchema,
   changePasswordSchema,
@@ -20,8 +23,13 @@ import {
 // Nhận limiter và danh sách email demo làm tham số để test dựng router riêng (TC-070..TC-073, M1).
 export const createMeRouter = ({
   passwordLimiter = defaultPasswordLimiter,
+  cancelLimiter = defaultCancelLimiter,
   demoReadonlyEmails = env.DEMO_READONLY_EMAILS,
-}: { passwordLimiter?: RequestHandler; demoReadonlyEmails?: readonly string[] } = {}) => {
+}: {
+  passwordLimiter?: RequestHandler;
+  cancelLimiter?: RequestHandler;
+  demoReadonlyEmails?: readonly string[];
+} = {}) => {
   const router = Router();
   const demoReadonly = createDemoReadonlyGuard(demoReadonlyEmails);
 
@@ -40,13 +48,15 @@ export const createMeRouter = ({
   router.post(
     "/bookings/:id/cancel",
     requireRole(Role.CUSTOMER),
+    cancelLimiter,
     validate(bookingIdParamSchema, "params"),
     controller.cancelMyBooking,
   );
-  // Hoàn tác huỷ (ux-power, TL-6): chỉ limiter chung theo IP như huỷ, không limiter riêng
+  // Hoàn tác huỷ (ux-power, TL-6): CHUNG bộ đếm cancelLimiter với huỷ (20 / 15 phút / tài khoản, M-1)
   router.post(
     "/bookings/:id/cancel/undo",
     requireRole(Role.CUSTOMER),
+    cancelLimiter,
     validate(bookingIdParamSchema, "params"),
     validate(undoEventBodySchema),
     controller.undoCancelMyBooking,

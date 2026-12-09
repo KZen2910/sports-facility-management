@@ -35,3 +35,22 @@ export const createPasswordLimiter = (limit: number = PASSWORD_LIMIT.limit) =>
   });
 
 export const passwordLimiter = createPasswordLimiter();
+
+// Khách huỷ đơn (review bảo mật M-1, ux-power PR-1): 20 lần / 15 phút / TÀI KHOẢN, MỘT bộ đếm chung
+// cho POST /me/bookings/:id/cancel và /cancel/undo (huỷ → hoàn tác → huỷ… không lặp vô hạn, và không
+// bắt 20 email huỷ / 15 phút vào hàng đợi hẹn giờ). Đặt SAU requireRole, TRƯỚC validate; đếm mọi kết quả.
+export const CUSTOMER_CANCEL_USER_LIMIT = 20;
+
+export const CUSTOMER_CANCEL_LIMIT = {
+  windowMs: 15 * 60_000,
+  limit: env.NODE_ENV === "test" ? TEST_LIMIT : CUSTOMER_CANCEL_USER_LIMIT,
+  message: "Bạn huỷ đơn quá nhiều lần, vui lòng thử lại sau 15 phút",
+} as const;
+
+export const customerCancelRateKey = (req: Request): string =>
+  req.user ? `customer-cancel:user:${req.user.id}` : clientKey(req);
+
+export const createCustomerCancelLimiter = (limit: number = CUSTOMER_CANCEL_LIMIT.limit) =>
+  createRateLimiter({ ...CUSTOMER_CANCEL_LIMIT, limit, keyGenerator: customerCancelRateKey });
+
+export const customerCancelLimiter = createCustomerCancelLimiter();
