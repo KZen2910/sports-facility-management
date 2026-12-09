@@ -178,6 +178,7 @@ model Booking {
   recurringId   Int?              @map("recurring_id")
   tasks         Task[]
   moves         BookingMove[]
+  statusEvents  BookingStatusEvent[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
 
@@ -386,4 +387,31 @@ model BookingMove {
 
   @@index([bookingId, id])
   @@map("booking_moves")
+}
+
+// ux-power (ADR-0022): lịch sử huỷ / hoàn tác huỷ / check-in / hoàn tác check-in của MỘT đơn, đồng thời
+// là nơi lưu trạng thái hoàn tác (không giữ gì trong bộ nhớ) và nguồn quyết định email huỷ gửi trễ.
+// actor_id INT thường, KHÔNG @relation (ADR-0009, 0012). booking_id RESTRICT: không xoá đơn.
+enum BookingStatusEventKind {
+  CANCEL
+  UNCANCEL
+  CHECK_IN
+  UNDO_CHECK_IN
+}
+
+model BookingStatusEvent {
+  id         Int                    @id @default(autoincrement())
+  booking    Booking                @relation(fields: [bookingId], references: [id])
+  bookingId  Int                    @map("booking_id")
+  kind       BookingStatusEventKind
+  actorId    Int                    @map("actor_id")
+  actorRole  Role                   @map("actor_role")
+  fromStatus BookingStatus          @map("from_status")
+  toStatus   BookingStatus          @map("to_status")
+  reason     String?                @db.VarChar(300) // lý do huỷ hộ (đã chuẩn hoá); NULL khi khách huỷ / check-in
+  createdAt  DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+  notifiedAt DateTime?              @map("notified_at") @db.DateTime(3) // email huỷ đã xử lý (2.8)
+
+  @@index([bookingId, id])
+  @@map("booking_status_events")
 }
