@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong (chờ kiểm tay FE-9) | FE-1..8; web 3944 test pass (282 file), lint + tsc + build pass; E2E `web/e2e/admin-calendar-dnd.spec.ts` chỉ chạy được trên CI; chưa kiểm tay 375 / 1024 / 1440px, NVDA (FE-9, TC-174..176) |
 | 7 | QA – chạy test | Xong | 183 TC: 162 Pass, 0 Fail, 11 E2E chờ CI, 10 thủ công; api 4291 pass / 2 skip; web 3943 pass + tour-runner fail ngẫu nhiên (chạy riêng pass, ngoài phạm vi) |
 | 8 | Review code + bảo mật | Xong | Review code: 2 phải sửa (email "Lịch cũ" khi dời 2 lần cách 35 s, test tour-runner chập chờn) + nên sửa; bảo mật: 0 Cao, TB-1 hàng đợi email trễ, T-1..T-4 – đã sửa (bỏ migration cascade, giữ RESTRICT, thêm notified_at). DB test reset 2026-12-09. api 4311 pass / 2 skip, web 3946 pass |
-| 9 | Nghiệm thu | Đang làm | Chờ chủ dự án |
-| 10 | Pull Request | | link PR |
+| 9 | Nghiệm thu | Đạt | 2026-12-09 chủ dự án nghiệm thu |
+| 10 | Pull Request | Mở (nháp, chờ CI) | [#77](https://github.com/KZen2910/sports-facility-management/pull/77) |
 
 ## Đồng bộ công cụ
 

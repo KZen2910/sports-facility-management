@@ -19,7 +19,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 7 | QA – chạy test | Xong | 256 TC: 222 Pass, 0 Fail, 21 E2E chờ CI, 13 thủ công; api 4072 pass / 2 skip, web 3790 pass; bug B1 (Thấp, có sẵn từ bước 20): exports.filters.int.test để lại khách canary trong DB test |
 | 8 | Review code + bảo mật | Xong | Review code: 2 phải sửa (E2E L03 treo, L17 không huỷ đơn) + nên sửa; bảo mật: C-1 High ReDoS ô số, TB-1, TB-2, T-1..T-4 – đã sửa hết (api 7 commit, web 3 commit). Hết hạn chờ body trả 422 IMPORT_UNREADABLE (design không có 408). api 4094 pass / 2 skip, 1 lần TC-J11 vượt 202 ms khi chạy cả bộ (chạy riêng 3/3 pass); web 3792 pass; B1 đã sửa |
 | 9 | Nghiệm thu | Đạt | 2026-12-08 chủ dự án nghiệm thu |
-| 10 | Pull Request | Mở (CI xanh, chờ merge) | [#76](https://github.com/KZen2910/sports-facility-management/pull/76) |
+| 10 | Pull Request | Đã merge | [#76](https://github.com/KZen2910/sports-facility-management/pull/76) |
 
 ## Đồng bộ công cụ
 
