@@ -96,7 +96,12 @@ test.describe("nhân viên check-in", () => {
     await expect(page.getByText(/^Đã check-in đơn #\d+/)).toBeVisible();
     // Bảng chi tiết vẫn mở và đã đổi sang "Đã nhận sân"; đóng bằng Esc thì khối trên lịch cũng đổi
     await expect(page.getByRole("dialog")).toContainText("Đã nhận sân lúc");
+    // Check-in lạc quan: bảng đã đổi sang "Đã nhận sân" ngay khi bấm xác nhận, trước khi hộp xác nhận
+    // đóng xong. Hộp đang chạy hiệu ứng đóng vẫn là lớp trên cùng của Radix và nuốt phím Esc (bảng
+    // chi tiết không đóng) nên phải đợi hộp xác nhận biến mất rồi mới bấm Esc.
+    await expect(page.getByRole("alertdialog")).toBeHidden();
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
     await expect(block).toContainText("Đã nhận sân");
   });
 });
