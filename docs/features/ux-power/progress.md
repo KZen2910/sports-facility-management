@@ -1,0 +1,40 @@
+# Tiến độ: Ctrl+K, hoàn tác, chuyển trang mượt
+
+- **Slug:** `ux-power`
+- **Branch:** `feature/ux-power`
+- **Cập nhật lần cuối:** 2026-12-09
+
+PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
+
+## Các bước
+
+| # | Bước | Trạng thái | Ghi chú |
+| --- | --- | --- | --- |
+| 1 | BA – yêu cầu (bản gọn) | Xong | 6 story, BR-01..20, Q1–Q11 (8fbaedf) |
+| 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Chờ duyệt | design.md + ADR-0022 nháp (0ad9794); TL-1..12; 3 PR: BE 10/4/0, FE 7/4/1 |
+| 3 | Figma – chỉ màn hình chính | | Roadmap: không cần Figma |
+| 4 | QA – viết test case | | |
+| 5 | Backend | | |
+| 6 | Frontend | | |
+| 7 | QA – chạy test | | |
+| 8 | Review code + bảo mật | | |
+| 9 | Nghiệm thu | | |
+| 10 | Pull Request | | link PR |
+
+## Đồng bộ công cụ
+
+Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔNG DÙNG`.
+
+| Tài liệu | Dịch vụ | Trạng thái | Link | Ghi chú |
+| --- | --- | --- | --- | --- |
+| Giao diện | Figma | ĐÃ VẼ / CHƯA VẼ / BỎ QUA | | |
+| requirements.md | Google Docs | KHÔNG DÙNG | | |
+| design.md | Google Docs | KHÔNG DÙNG | | |
+
+### Lần dừng gần nhất
+- **Dịch vụ:**
+- **Loại lỗi:** hết lượt / hết phiên / chưa kết nối
+- **Thông báo lỗi:**
+- **Thời gian:**
+- **Đã xong:**
+- **Còn lại:**
