@@ -1,5 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Page } from "@playwright/test";
-import { DEMO_PASSWORD } from "./env";
+import { ACCOUNTS, DEMO_PASSWORD } from "./env";
 import { vnDate } from "./support";
 
 // Lưới giờ trống real-time (realtime-slots, roadmap bước 18), 2 trình duyệt: A là khách vãng lai xem
@@ -198,5 +198,58 @@ test.describe.serial("lưới real-time", () => {
     await bApi.post(`/api/me/bookings/${bookingId}/cancel`, { data: {} });
     await context.close();
     await bApi.dispose();
+  });
+
+  // ux-power TC-092 (BR-15): Quản lý huỷ hộ rồi hoàn tác một đơn → ô của A (khách vãng lai) đổi
+  // "Đã đặt" → "Trống" → "Đã đặt" không cần tải lại trang. Hoàn tác phải nằm trong 30 giây của máy chủ.
+  test("TC-092: Quản lý huỷ hộ rồi hoàn tác, ô của A đổi không reload", async ({
+    browser,
+    baseURL,
+  }) => {
+    const bApi = await request.newContext({ baseURL, storageState: ACCOUNTS.customer.file });
+    const adminApi = await request.newContext({ baseURL, storageState: ACCOUNTS.admin.file });
+    const context = await browser.newContext();
+    let bookingId: number | null = null;
+    try {
+      const free = await firstFreeHour(bApi);
+      const a = await context.newPage();
+      let loads = 0;
+      a.on("load", () => (loads += 1));
+      await openGrid(a);
+      const picker = a.getByRole("radiogroup", { name: "Chọn sân con" });
+      if (await picker.isVisible())
+        await picker.getByRole("radio", { name: new RegExp(free.courtName) }).click();
+
+      bookingId = await book(bApi, free.courtId, free.start);
+      await expect(cell(a, free.courtName, free.start)).toContainText("Đã đặt", {
+        timeout: SETTLED_MS,
+      });
+
+      const cancel = await adminApi.post(`/api/admin/bookings/${bookingId}/cancel`, {
+        data: { reason: "E2E: huỷ hộ rồi hoàn tác" },
+      });
+      expect(cancel.status(), "POST cancel").toBe(200);
+      const { data } = (await cancel.json()) as { data: { undo: { eventId: number } } };
+      await expect(cell(a, free.courtName, free.start)).toContainText("Trống", {
+        timeout: SETTLED_MS,
+      });
+
+      const undo = await adminApi.post(`/api/admin/bookings/${bookingId}/cancel/undo`, {
+        data: { eventId: data.undo.eventId },
+      });
+      expect(undo.status(), "POST cancel/undo").toBe(200);
+      await expect(cell(a, free.courtName, free.start)).toContainText("Đã đặt", {
+        timeout: SETTLED_MS,
+      });
+      expect(loads).toBe(1);
+    } finally {
+      if (bookingId !== null) {
+        const res = await bApi.post(`/api/me/bookings/${bookingId}/cancel`, { data: {} });
+        expect.soft([200, 409, 422], "huỷ đơn khi dọn dẹp").toContain(res.status());
+      }
+      await context.close();
+      await bApi.dispose();
+      await adminApi.dispose();
+    }
   });
 });
