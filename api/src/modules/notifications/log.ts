@@ -16,6 +16,8 @@ export type SkipReason =
   | "global_limit"
   | "invalid_recipient"
   | "queue_full"
+  // Một Quản lý đã có quá nhiều email trễ đang chờ (delayed.ts MAX_DELAYED_PER_OWNER)
+  | "owner_limit"
   | "not_found"
   // Email đổi lịch (admin-calendar-dnd 2.7): đã có lần dời mới hơn / đã hoàn tác về như ban đầu
   | "superseded"
@@ -64,6 +66,8 @@ const LIMIT_REASONS: ReadonlySet<SkipReason> = new Set([
   "recipient_limit",
   "account_limit",
   "global_limit",
+  "queue_full",
+  "owner_limit",
 ]);
 
 // sent / skipped → info; failed và skipped do hạn mức → warn

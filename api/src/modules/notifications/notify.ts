@@ -33,15 +33,31 @@ export const notify = (event: NotificationEvent): void => {
 // Như notify nhưng hẹn giờ (design admin-calendar-dnd 2.7): email "đã đổi lịch" gửi ~45 giây sau lần
 // dời để gộp nhiều lần dời / không gửi khi đã hoàn tác. Hẹn giờ chỉ là "nhắc kiểm tra": quyết định
 // gửi hay bỏ đọc từ DB lúc chạy (email.load.ts). Đồng bộ, không ném lỗi; tối đa MAX_DELAYED hẹn giờ
-// đang chờ (đầy → log `skipped reason=queue_full`). Mất hẹn giờ khi API khởi động lại: chấp nhận
+// đang chờ cho cả tiến trình và MAX_DELAYED_PER_OWNER cho mỗi Quản lý; hẹn mới cùng đơn thay hẹn cũ;
+// đầy → log warn `skipped reason=queue_full | owner_limit`. Mất hẹn giờ khi API khởi động lại: chấp nhận
 // như ADR-0014.
-export const notifyAfter = (event: NotificationEvent, delayMs: number): void => {
+export const notifyAfter = (
+  event: NotificationEvent,
+  delayMs: number,
+  // key: gộp hẹn (mặc định theo loại + đơn / chuỗi); owner: tài khoản gây ra việc (hạn mức riêng)
+  opts: { owner?: number } = {},
+): void => {
   try {
-    const scheduled = scheduleDelayed(() => notify(event), delayMs);
-    if (!scheduled) {
-      logEmail({ kind: event.kind, ref: refOf(event), result: "skipped", reason: "queue_full" });
+    const result = scheduleDelayed(() => notify(event), delayMs, {
+      key: `${event.kind}:${refOf(event)}`,
+      ...(opts.owner === undefined ? {} : { owner: opts.owner }),
+    });
+    if (result !== "scheduled") {
+      logEmail({ kind: event.kind, ref: refOf(event), result: "skipped", reason: result });
     }
-  } catch {
-    // Không bao giờ để lỗi email làm hỏng thao tác dời (BR-04)
+  } catch (err) {
+    // Không bao giờ để lỗi email làm hỏng thao tác dời (BR-04) – kể cả khi chính việc ghi log lỗi
+    try {
+      logger.warn(
+        `[email] kind=${event.kind} ref=${refOf(event)} result=failed attempts=0 error=${errorCodeOf(err)} to=-`,
+      );
+    } catch {
+      // bỏ qua
+    }
   }
 };
