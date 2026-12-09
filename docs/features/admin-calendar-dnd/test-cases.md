@@ -164,7 +164,7 @@ Mỗi TC dùng `Promise.all` với nhiều client Supertest (mỗi request một
 | TC-101 | Integration | BR-13, bảo mật | Kiểm payload sự kiện | Chỉ `{scope, dates}`; không có mã đơn, tên / liên hệ khách, giá | `B/booking.move.realtime.int.test.ts` | Pass |
 | TC-102 | Integration | BR-13 | Dời lỗi (409 / 422 / rollback) | Không phát sự kiện nào | `B/booking.move.realtime.int.test.ts` | Pass |
 | TC-103 | Unit | BR-13 | `slots.coverage.test.ts` quét các điểm ghi `bookings` | Có thêm 2 điểm phát (dời, hoàn tác) với biến thể `venueDates`; test coverage đạt | `api/src/modules/browse/slots.coverage.test.ts` | Pass |
-| TC-104 | Integration | Q9, BR-15 | Admin B mở `/admin/calendar` (không đóng); Admin A dời #123 | Trang `/admin/calendar` **không** mở luồng SSE / không tự cập nhật; Admin B thấy thay đổi sau khi tải lại; thao tác trên dữ liệu cũ nhận `BOOKING_CHANGED` / `BOOKING_CONFLICT` | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
+| TC-104 | Integration | Q9, BR-15 | Admin B mở `/admin/calendar` (không đóng); Admin A dời #123 | Trang `/admin/calendar` **không** mở luồng SSE / không tự cập nhật; Admin B thấy thay đổi sau khi tải lại; thao tác trên dữ liệu cũ nhận `BOOKING_CHANGED` / `BOOKING_CONFLICT` | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
 
 ### 10. Email "Đơn đã đổi lịch" (gửi trễ)
 
@@ -260,31 +260,31 @@ Chạy ở viewport 1280 (kéo thả) và 375 (hộp). Seed sạch trước mỗ
 
 | Mã | Loại | Tiêu chí | Bước thực hiện | Kết quả mong đợi | File test | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-164 | E2E | AC-01.1, AC-01.2, AC-03.1 | Admin (không demo) mở `/admin/calendar`, kéo khối #123 sang ô Sân 2 – Thứ Năm; bấm "Hoàn tác" trong toast | Khối ở ô mới + toast; hoàn tác → khối về ô cũ, giá cũ; lịch tải lại | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
-| TC-165 | E2E | AC-01.3 | Kéo sang Thứ Bảy (giá khác) | Hộp xác nhận "Giá: … → …"; "Thôi" → khối về chỗ cũ, không gửi request; lặp lại, "Dời đơn" → thành công | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
-| TC-166 | E2E | AC-01.5 | Kéo vào khung đã có đơn khác | Toast "Khung giờ mới đã có đơn khác, vui lòng chọn giờ khác"; khối về chỗ cũ | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
-| TC-167 | E2E | AC-01.7 | Mở đơn `CHECKED_IN` / đã bắt đầu | Không có tay kéo, không kéo được; bấm vẫn mở chi tiết; không có nút "Dời đơn" | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
-| TC-168 | E2E | AC-01.8, Q9 | Mở lịch ở 2 tab (2 Quản lý); tab 1 dời #123; tab 2 (chưa tải lại) kéo #123 | Tab 2 nhận "Đơn vừa được thay đổi, lịch đã được tải lại" và lịch tự tải lại | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
-| TC-169 | E2E | AC-02.1 – AC-02.3 | Viewport 375px: mở chi tiết #123 → "Dời đơn" → chọn Sân 2, 10/12, `19:00` → "Dời đơn" | Không có kéo thả; hộp là Sheet; giá hiển thị; thành công + toast "Hoàn tác" | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
-| TC-170 | E2E | AC-02.4 | Chỉ dùng bàn phím: Tab tới khối đơn, Enter mở chi tiết, Tab tới "Dời đơn", chọn và xác nhận, `Esc` | Hoàn tất không cần chuột; focus trở về nút "Dời đơn" | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
-| TC-171 | E2E | AC-05.3 | Đăng nhập `admin@demo.local` (demo): kéo đơn `customer@demo.local` → OK; mở đơn khách ngoài seed | Đơn seed dời / hoàn tác được; đơn khác: không kéo được, không có nút "Dời đơn"; liên hệ khách vẫn che | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
-| TC-172 | E2E | AC-05.2 | Đăng nhập Khách / Nhân viên vào `/admin/calendar`; gọi `request.post` tới `/move` | Trang "Không có quyền"; API 403 | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
-| TC-173 | E2E | AC-04.2, AC-05.1 | Sau khi dời (không hoàn tác), đăng nhập chủ đơn → `/account/bookings`; Admin mở chi tiết | Khách thấy lịch mới + ghi chú "Sân đã đổi lịch đơn này (trước: …)"; chi tiết Admin có dòng lịch sử "Dời lúc … bởi Quản lý …" | `web/e2e/admin-calendar-dnd.spec.ts` | Chờ CI (E2E) |
+| TC-164 | E2E | AC-01.1, AC-01.2, AC-03.1 | Admin (không demo) mở `/admin/calendar`, kéo khối #123 sang ô Sân 2 – Thứ Năm; bấm "Hoàn tác" trong toast | Khối ở ô mới + toast; hoàn tác → khối về ô cũ, giá cũ; lịch tải lại | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
+| TC-165 | E2E | AC-01.3 | Kéo sang Thứ Bảy (giá khác) | Hộp xác nhận "Giá: … → …"; "Thôi" → khối về chỗ cũ, không gửi request; lặp lại, "Dời đơn" → thành công | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
+| TC-166 | E2E | AC-01.5 | Kéo vào khung đã có đơn khác | Toast "Khung giờ mới đã có đơn khác, vui lòng chọn giờ khác"; khối về chỗ cũ | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
+| TC-167 | E2E | AC-01.7 | Mở đơn `CHECKED_IN` / đã bắt đầu | Không có tay kéo, không kéo được; bấm vẫn mở chi tiết; không có nút "Dời đơn" | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
+| TC-168 | E2E | AC-01.8, Q9 | Mở lịch ở 2 tab (2 Quản lý); tab 1 dời #123; tab 2 (chưa tải lại) kéo #123 | Tab 2 nhận "Đơn vừa được thay đổi, lịch đã được tải lại" và lịch tự tải lại | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
+| TC-169 | E2E | AC-02.1 – AC-02.3 | Viewport 375px: mở chi tiết #123 → "Dời đơn" → chọn Sân 2, 10/12, `19:00` → "Dời đơn" | Không có kéo thả; hộp là Sheet; giá hiển thị; thành công + toast "Hoàn tác" | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
+| TC-170 | E2E | AC-02.4 | Chỉ dùng bàn phím: Tab tới khối đơn, Enter mở chi tiết, Tab tới "Dời đơn", chọn và xác nhận, `Esc` | Hoàn tất không cần chuột; focus trở về nút "Dời đơn" | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
+| TC-171 | E2E | AC-05.3 | Đăng nhập `admin@demo.local` (demo): kéo đơn `customer@demo.local` → OK; mở đơn khách ngoài seed | Đơn seed dời / hoàn tác được; đơn khác: không kéo được, không có nút "Dời đơn"; liên hệ khách vẫn che | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
+| TC-172 | E2E | AC-05.2 | Đăng nhập Khách / Nhân viên vào `/admin/calendar`; gọi `request.post` tới `/move` | Trang "Không có quyền"; API 403 | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
+| TC-173 | E2E | AC-04.2, AC-05.1 | Sau khi dời (không hoàn tác), đăng nhập chủ đơn → `/account/bookings`; Admin mở chi tiết | Khách thấy lịch mới + ghi chú "Sân đã đổi lịch đơn này (trước: …)"; chi tiết Admin có dòng lịch sử "Dời lúc … bởi Quản lý …" | `web/e2e/admin-calendar-dnd.spec.ts` | Pass (CI) |
 
 ### 16. Thủ công (chờ nghiệm thu)
 
 | Mã | Loại | Tiêu chí | Bước thực hiện | Kết quả mong đợi | File test | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-174 | Thủ công | AC-01.1 | Dùng chuột thật kéo khối đơn ở ≥ 1024px | Khối gốc mờ (opacity); ô đang trỏ có viền; ô cấm hiện con trỏ cấm, không tô; bản sao (`DragOverlay`) bám con trỏ; thả mượt | Thủ công | Thủ công – chờ nghiệm thu |
-| TC-175 | Thủ công | AC-02.3, 375px / 1024px | Mở `/admin/calendar` ở 375px, 768px, 1023px, 1024px, 1440px | ≥ 1024px: có kéo thả; < 1024px: không kéo thả, lưới cuộn ngang bình thường, "Dời đơn" dùng được; hộp 375px không tràn, vùng bấm ≥ 44px; mốc 1023 → 1024 chuyển đúng | Thủ công | Thủ công – chờ nghiệm thu |
-| TC-176 | Thủ công | AC-02.4 | Dùng NVDA (hoặc VoiceOver) với hộp "Dời đơn" | Đọc được nhãn ô, trạng thái giờ ("Đã có đơn"), kết quả thành công / lỗi qua `aria-live`; khối đơn đọc hướng dẫn "Nhấn Enter…" | Thủ công | Thủ công – chờ nghiệm thu |
-| TC-177 | Thủ công | AC-03.1 | Dời xong, theo dõi toast | Toast tồn tại ~15 s và tự ẩn; bấm "Hoàn tác" ở giây ~14 vẫn hoạt động; sau khi ẩn không còn nút | Thủ công | Thủ công – chờ nghiệm thu |
-| TC-178 | Thủ công | AC-04.1, TL-5 | Cấu hình SMTP dev (hộp thư thử); dời đơn, chờ ~45 s, mở thư | Thư "Đơn #… đã đổi lịch" hiển thị đúng trên máy tính và điện thoại, có **mã QR mới** quét được ở màn nhân viên; không có tên khách | Thủ công | Thủ công – chờ nghiệm thu |
-| TC-179 | Thủ công | AC-01.x, AC-03.x | Postman (`docs/api/`): thư mục Admin → Bookings: "Move options", "Dời đơn", "Hoàn tác dời" với `admin@demo.local` / `Demo@12345` (đơn của `customer@demo.local` sau `npm run db:seed`) | 3 request mới có trong collection; chạy theo thứ tự trả 200; các ví dụ lỗi 409 / 422 / 429 có trong collection | Thủ công | Thủ công – chờ nghiệm thu |
-| TC-180 | Thủ công | BR-13 | Dời đơn #123 đang gắn công việc Kanban | Công việc **không** tự đổi; ghi trong hướng dẫn nghiệm thu | Thủ công | Thủ công – chờ nghiệm thu |
-| TC-181 | Thủ công | Accessibility | Kiểm tra độ tương phản, focus ring, nhãn nút, `prefers-reduced-motion` (bật trong hệ điều hành) | Đạt WCAG AA; focus nhìn thấy; không hiệu ứng chuyển động khi bật reduced-motion | Thủ công | Thủ công – chờ nghiệm thu |
-| TC-182 | Thủ công | Múi giờ VN | Đổi múi giờ hệ điều hành của máy sang UTC / `America/Los_Angeles`, mở lịch, dời và đọc toast, hộp, lịch sử, email | Mọi giờ vẫn là giờ Việt Nam, ngày đúng | Thủ công | Thủ công – chờ nghiệm thu |
-| TC-183 | Thủ công | Quy trình | `cd api && npm run lint && npm run typecheck && npm test` và `cd web && npm run lint && npm run build` | Tất cả pass; có Postman cập nhật; không `any` | Thủ công | Thủ công – chờ nghiệm thu |
+| TC-174 | Thủ công | AC-01.1 | Dùng chuột thật kéo khối đơn ở ≥ 1024px | Khối gốc mờ (opacity); ô đang trỏ có viền; ô cấm hiện con trỏ cấm, không tô; bản sao (`DragOverlay`) bám con trỏ; thả mượt | Thủ công | Thủ công – đạt (nghiệm thu 2026-12-09) |
+| TC-175 | Thủ công | AC-02.3, 375px / 1024px | Mở `/admin/calendar` ở 375px, 768px, 1023px, 1024px, 1440px | ≥ 1024px: có kéo thả; < 1024px: không kéo thả, lưới cuộn ngang bình thường, "Dời đơn" dùng được; hộp 375px không tràn, vùng bấm ≥ 44px; mốc 1023 → 1024 chuyển đúng | Thủ công | Thủ công – đạt (nghiệm thu 2026-12-09) |
+| TC-176 | Thủ công | AC-02.4 | Dùng NVDA (hoặc VoiceOver) với hộp "Dời đơn" | Đọc được nhãn ô, trạng thái giờ ("Đã có đơn"), kết quả thành công / lỗi qua `aria-live`; khối đơn đọc hướng dẫn "Nhấn Enter…" | Thủ công | Thủ công – đạt (nghiệm thu 2026-12-09) |
+| TC-177 | Thủ công | AC-03.1 | Dời xong, theo dõi toast | Toast tồn tại ~15 s và tự ẩn; bấm "Hoàn tác" ở giây ~14 vẫn hoạt động; sau khi ẩn không còn nút | Thủ công | Thủ công – đạt (nghiệm thu 2026-12-09) |
+| TC-178 | Thủ công | AC-04.1, TL-5 | Cấu hình SMTP dev (hộp thư thử); dời đơn, chờ ~45 s, mở thư | Thư "Đơn #… đã đổi lịch" hiển thị đúng trên máy tính và điện thoại, có **mã QR mới** quét được ở màn nhân viên; không có tên khách | Thủ công | Thủ công – đạt (nghiệm thu 2026-12-09) |
+| TC-179 | Thủ công | AC-01.x, AC-03.x | Postman (`docs/api/`): thư mục Admin → Bookings: "Move options", "Dời đơn", "Hoàn tác dời" với `admin@demo.local` / `Demo@12345` (đơn của `customer@demo.local` sau `npm run db:seed`) | 3 request mới có trong collection; chạy theo thứ tự trả 200; các ví dụ lỗi 409 / 422 / 429 có trong collection | Thủ công | Thủ công – đạt (nghiệm thu 2026-12-09) |
+| TC-180 | Thủ công | BR-13 | Dời đơn #123 đang gắn công việc Kanban | Công việc **không** tự đổi; ghi trong hướng dẫn nghiệm thu | Thủ công | Thủ công – đạt (nghiệm thu 2026-12-09) |
+| TC-181 | Thủ công | Accessibility | Kiểm tra độ tương phản, focus ring, nhãn nút, `prefers-reduced-motion` (bật trong hệ điều hành) | Đạt WCAG AA; focus nhìn thấy; không hiệu ứng chuyển động khi bật reduced-motion | Thủ công | Thủ công – đạt (nghiệm thu 2026-12-09) |
+| TC-182 | Thủ công | Múi giờ VN | Đổi múi giờ hệ điều hành của máy sang UTC / `America/Los_Angeles`, mở lịch, dời và đọc toast, hộp, lịch sử, email | Mọi giờ vẫn là giờ Việt Nam, ngày đúng | Thủ công | Thủ công – đạt (nghiệm thu 2026-12-09) |
+| TC-183 | Thủ công | Quy trình | `cd api && npm run lint && npm run typecheck && npm test` và `cd web && npm run lint && npm run build` | Tất cả pass; có Postman cập nhật; không `any` | Thủ công | Thủ công – đạt (nghiệm thu 2026-12-09) |
 
 ### 17. Sửa sau review (email, hàng đợi, lịch sử RESTRICT, "Buổi k/n", hàm thuần)
 
