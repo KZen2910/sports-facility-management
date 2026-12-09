@@ -294,12 +294,12 @@ Chạy ở viewport 1280 (kéo thả) và 375 (hộp). Seed sạch trước mỗ
 | TC-185 | Unit | TB-1 | Dời lại cùng một đơn 180 lần với cùng Quản lý | `delayedCount` = 1, không chạm hạn mức Quản lý | `notifications/delayed.test.ts` | Pass |
 | TC-186 | Unit | TB-1 | Một Quản lý hẹn 61 đơn khác nhau; Quản lý khác hẹn 1 | Hẹn 61 bị bỏ, `logger.warn` có `reason=owner_limit`, không ném lỗi; Quản lý khác vẫn hẹn được | `notifications/delayed.test.ts` | Pass |
 | TC-187 | Unit | TB-1 | Hẹn chạy xong rồi hẹn lại | Trả chỗ cho Quản lý (hẹn mới `scheduled`) | `notifications/delayed.test.ts` | Pass |
-| TC-188 | Integration | AC-04.1, BR-12 | Dời #123 lúc t=0 rồi dời lần 2 lúc t=35 s (giữa hạn hoàn tác 30 s và hạn gửi thư 45 s); chạy hết hẹn giờ; chạy riêng hẹn của dòng sau | Đúng **1** thư, "Lịch cũ" = chỗ ban đầu (Sân 1, 09/12), "Lịch mới" = Sân 5; cả 2 dòng `notified_at` khác null; hẹn của dòng đầu chạy muộn không gửi thêm | `N/rescheduleEmail.int.test.ts` | Viết xong, chưa chạy (chờ reset DB test) |
-| TC-189 | Integration | Bảo mật T-1 | Quản lý demo hoàn tác đơn khách ngoài seed với moveId có thật và moveId không tồn tại; đơn không tồn tại | Hai trường hợp đầu cùng 403 `DEMO_ACCOUNT_READONLY` (không dò được moveId); đơn không tồn tại → 404 | `admin-bookings/adminMove.demo.int.test.ts` | Viết xong, chưa chạy (chờ reset DB test) |
+| TC-188 | Integration | AC-04.1, BR-12 | Dời #123 lúc t=0 rồi dời lần 2 lúc t=35 s (giữa hạn hoàn tác 30 s và hạn gửi thư 45 s); chạy hết hẹn giờ; chạy riêng hẹn của dòng sau | Đúng **1** thư, "Lịch cũ" = chỗ ban đầu (Sân 1, 09/12), "Lịch mới" = Sân 5; cả 2 dòng `notified_at` khác null; hẹn của dòng đầu chạy muộn không gửi thêm | `N/rescheduleEmail.int.test.ts` | Pass |
+| TC-189 | Integration | Bảo mật T-1 | Quản lý demo hoàn tác đơn khách ngoài seed với moveId có thật và moveId không tồn tại; đơn không tồn tại | Hai trường hợp đầu cùng 403 `DEMO_ACCOUNT_READONLY` (không dò được moveId); đơn không tồn tại → 404 | `admin-bookings/adminMove.demo.int.test.ts` | Pass |
 | TC-190 | Unit | Hàm thuần | `slotStartsFor` với 06:00–22:00 (đơn 90 phút), giờ mở 06:10, đơn dài hơn giờ mở | 30 mốc 06:00…20:30; làm tròn lên bước 30; rỗng khi không vừa | `bookings/booking.move.rules.test.ts` | Pass |
 | TC-191 | Unit | Hàm thuần | `slotStatus`: đúng chỗ hiện tại, cùng giờ sân khác, giờ <= bây giờ, trùng đơn khác, sát nhau | CURRENT > PAST > BUSY > FREE; sát nhau (start = otherEnd) là FREE | `bookings/booking.move.rules.test.ts` | Pass |
-| TC-192 | Integration | ADR-0021 | Đọc `information_schema` của `booking_moves`; xoá đơn đã dời bằng `prisma.booking.delete`; rồi `deleteBookings` | DELETE_RULE = RESTRICT; có cột `notified_at`; xoá trực tiếp bị từ chối, lịch sử còn nguyên; `deleteBookings` xoá cả hai | `bookings/booking.move.lock.int.test.ts` | Viết xong, chưa chạy (chờ reset DB test) |
-| TC-193 | Integration | TL-6 | Chuỗi 4 tuần, buổi 2 (14/12) dời về hôm nay sang Sân 2; đọc `/api/admin/bookings`, `/api/staff/venues/:slug/schedule`, `/api/me/recurring-bookings/:id` | Buổi đó vẫn "Buổi 2/4" ở cả 3 nơi (không phải 1/4); các số buổi của chuỗi là 1, 2, 3, 4 | `bookings/booking.move.me.int.test.ts` | Viết xong, chưa chạy (chờ reset DB test) |
+| TC-192 | Integration | ADR-0021 | Đọc `information_schema` của `booking_moves`; xoá đơn đã dời bằng `prisma.booking.delete`; rồi `deleteBookings` | DELETE_RULE = RESTRICT; có cột `notified_at`; xoá trực tiếp bị từ chối, lịch sử còn nguyên; `deleteBookings` xoá cả hai | `bookings/booking.move.lock.int.test.ts` | Pass |
+| TC-193 | Integration | TL-6 | Chuỗi 4 tuần, buổi 2 (14/12) dời về hôm nay sang Sân 2; đọc `/api/admin/bookings`, `/api/staff/venues/:slug/schedule`, `/api/me/recurring-bookings/:id` | Buổi đó vẫn "Buổi 2/4" ở cả 3 nơi (không phải 1/4); các số buổi của chuỗi là 1, 2, 3, 4 | `bookings/booking.move.me.int.test.ts` | Pass |
 | TC-194 | Unit | BR-12 | `rescheduleGroup` với dòng đã đánh dấu `notifiedAt`, cách 35 giây, cách rất xa | Nhóm = các dòng sau dòng đã xử lý gần nhất; không đo thời gian; không còn dòng → null | `bookings/booking.move.view.test.ts` | Pass |
 
 ## Bảng truy vết: tiêu chí chấp nhận → test case
@@ -351,18 +351,18 @@ Không có bug mới. Ghi chú:
 
 ## Kết quả lệnh
 
-Chạy ngày 2026-12-09 (MySQL 3307, không Docker):
+Chạy lại ngày 2026-12-09 sau khi sửa review và reset DB test (MySQL 3307, không Docker):
 
 ```
 api:  npm run lint          -> pass (0 lỗi)
 api:  npm run typecheck     -> pass (tsc + tsconfig.test.json)
-api:  npm test              -> 261 file pass; 4291 test pass, 2 skip, 0 fail (686 s)
+api:  npm test              -> 4309 pass, 2 skip, 2 fail (TC-078, TC-052 đếm câu SQL chưa tính câu booking_moves của TL-6) -> sửa test, chạy lại 2 file: 15/15 pass
 web:  npm run lint          -> pass
 web:  npx tsc --noEmit      -> pass
-web:  npx vitest run        -> 281/282 file; 3943/3944 pass; 1 fail ngẫu nhiên ngoài phạm vi (tour-runner), chạy riêng 35/35 pass
+web:  npx vitest run        -> 282 file; 3946/3946 pass (tour-runner đã hết chập chờn: 16 lượt song song pass)
 web:  SITE_URL=http://localhost:3000 npm run build -> pass
 Đồng thời bắt buộc (adminMove.concurrency.int.test.ts, TC-085..TC-097), chạy 3 lần liên tiếp -> 13/13 pass cả 3 lần
-Migration (số liệu TRƯỚC khi sửa review, đã lỗi thời): migration cascade `20261209031015_booking_moves_cascade` đã bị bỏ, `20261209030355_booking_moves` thêm cột `notified_at`; DB test cần dựng lại, xem mục 17
+Migration: DB test reset (chủ dự án đồng ý), 13 migration áp sạch; `20261209030355_booking_moves` có `notified_at`, FK RESTRICT; migration cascade đã bỏ
 docs/api/openapi.json, sports-facility.postman_collection.json, sfm-local.postman_environment.json -> JSON hợp lệ; openapi có 3 đường dẫn move-options / move / move/undo; Postman có thư mục "Quản lý – Dời đơn trên lịch" (14 request)
 ```
 
