@@ -354,6 +354,14 @@ Seed: không bắt buộc; nên thêm 1 dòng `MOVE` cho một đơn tương lai
 - Khối đơn có `moved` → nhãn chữ "Đã dời" (cạnh nhãn "Định kỳ k/n" nếu có).
 - `/account/bookings`: thẻ đơn có `rescheduledFrom` → dòng "Sân đã đổi lịch đơn này (trước: Sân 1 · 09/12/2026 18:00 – 19:30)". Mã QR lấy từ API có sẵn nên tự đúng lịch mới.
 
+### 4.5 Điểm lệch đã chấp nhận (frontend, sau review)
+
+- **Mã đơn `#000123`:** toast, hộp xác nhận và hộp "Dời đơn" dùng `formatBookingCode` (`#` + 6 chữ số) thay cho `#123` trong ví dụ ở trên; thống nhất với phần còn lại của giao diện.
+- **`canDropOn` chặn sân đang ngừng:** ô của sân `isActive = false` bị cấm thả ngay ở `onDragStart` (ngoài các điều kiện cùng môn, ngày trong [hôm nay, +84], giờ mới sau bây giờ, khác ô cũ). Nếu `move-options` không trả khung đích (sân ngừng giữa chừng) thì báo `COURT_UNAVAILABLE`, không báo "trùng giờ".
+- **Toast hoàn tác 15 giây:** nút "Hoàn tác" biến mất theo hạn (`undoUntil`), tức là giới hạn thời gian theo WCAG 2.2.1 (Timing Adjustable). Chấp nhận cho bản 1 vì dời đơn có đường lui khác: Quản lý dời lại bằng hộp "Dời đơn" bất kỳ lúc nào; việc hoàn tác chỉ là lối tắt.
+- **Khôi phục khi lỗi:** chỉ trả đúng khối đang dời về chỗ cũ (`moveBlock` đảo ngược, chỉ khi khối còn ở ô lạc quan), không ghi đè cả tuần bằng bản chụp; hộp xác nhận đang chờ mà rời trang thì coi như "Thôi".
+- **Nhãn "Đã dời" ở mọi cỡ màn hình (BR-02):** bảng tuần và lưới ngày < 1024px (`ScheduleGrid` / `BookingBlock` nhận `extraLabel`, `/staff` không đổi).
+
 ## 5. Rủi ro và cách xử lý
 
 | Rủi ro | Cách xử lý |
