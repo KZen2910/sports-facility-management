@@ -130,3 +130,11 @@ flowchart TD
 - [x] **Q9 – Thời hạn hoàn tác.** Đề xuất: **15 giây trên giao diện, 30 giây ở máy chủ** cho mọi thao tác, giống bước 22 (`UNDO_MAX_MS`). Toast có thời hạn là giới hạn thời gian theo WCAG 2.2.1: chấp nhận vì hoàn tác chỉ là lối tắt – check-in nhầm thì Quản lý / Nhân viên vẫn báo được, huỷ nhầm thì khách đặt lại. Phương án khác: check-in cho 60 giây (nhân viên bận tay ở quầy).
 - [x] **Q10 – Có bỏ hộp xác nhận khi đã có hoàn tác?** Đề xuất: **giữ** hộp xác nhận huỷ (Quản lý cần nhập lý do; khách cần thấy hạn huỷ) và **giữ** hộp xác nhận check-in hiện có. Phương án khác: check-in một chạm không xác nhận (nhanh hơn ở quầy) vì đã có hoàn tác.
 - [x] **Q11 – Chia nhỏ phạm vi.** Đề xuất: giữ một slug `ux-power` nhưng làm và mở **3 Pull Request nối tiếp**: (1) cập nhật lạc quan + hoàn tác huỷ / check-in (có backend, rủi ro nhất: khoá, email trễ, lịch sử); (2) Ctrl+K + API tìm nhanh; (3) View Transitions (chỉ frontend, nhỏ). Mỗi phần nghiệm thu riêng. Phương án khác: tách thành 3 bước lộ trình (23a / 23b / 23c) có progress riêng; hoặc một PR duy nhất (khó review).
+
+### Cập nhật 2026-12-09 theo câu hỏi QA (chủ dự án chọn "theo QA")
+- [x] **QA-1:** Nhân viên demo tìm theo SĐT / email chỉ khớp khách seed (như Quản lý demo); liên hệ hiển thị đã che.
+- [x] **QA-2:** "< 300 ms" của quick-search = trung vị 20 lần đo trên MySQL cục bộ với seed + 5.000 khách giả; trên CI chỉ cảnh báo, không fail.
+- [x] **QA-3:** "≤ 250 ms" của View Transitions kiểm tĩnh `max(old, new) ≤ 250 ms` trong CSS; cảm nhận nghiệm thu bằng mắt.
+- [x] **QA-4:** Mã đơn hiển thị `#000123` (`formatBookingCode`), theo design.
+- [x] **QA-5:** Không đo Lighthouse ở máy; chủ dự án đo trên production sau deploy, 3 lần lấy trung vị, chỉ coi là lỗi khi trung vị < 90.
+- [x] **QA-6:** Mã đơn vượt INT → tìm như chữ thường, kết quả rỗng hợp lệ, không 500.
