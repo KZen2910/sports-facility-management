@@ -19,6 +19,7 @@
     "test:int": "vitest run int.test",
     "test:export-load": "node scripts/export-load.mjs",
     "test:db:prepare": "tsx scripts/test-db-prepare.ts",
+    "test:db:reset": "tsx scripts/test-db-reset.ts",
     "openapi": "tsx scripts/export-openapi.ts",
     "test:watch": "vitest",
     "prisma:generate": "prisma generate",

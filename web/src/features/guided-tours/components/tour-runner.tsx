@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { isBottomNavVisible } from "@/components/layout/bottom-nav-items";
@@ -342,7 +342,8 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
 
   // --- Hộp thoại lạ: ẩn lớp hướng dẫn (design 4.7) ---
   const targetRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
+  // useLayoutEffect: ref phải khớp đích ngay khi commit, trước khi người dùng kịp nhấn Tab
+  useLayoutEffect(() => {
     targetRef.current = targetEl;
   }, [targetEl]);
   useEffect(() => {
