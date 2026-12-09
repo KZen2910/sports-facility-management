@@ -15,9 +15,11 @@ export type StatusAction = (typeof STATUS_ACTIONS)[number];
 export type StatusVariables = { bookingId: number };
 
 /** Hoàn tác huỷ cần biết trạng thái trước khi huỷ để lớp phủ hiện đúng ("Chờ xác nhận" / "Đã xác nhận"). */
-export type UndoCancelVariables = StatusVariables & {
+export type UndoCancelVariables<Snapshot = undefined> = StatusVariables & {
   eventId: number;
   restoreStatus: BookingStatus;
+  /** Ảnh chụp thẻ trước khi huỷ: lớp phủ chèn lại thẻ ngay lúc bấm Hoàn tác (không chờ tải lại). */
+  snapshot?: Snapshot;
 };
 export type UndoCheckInVariables = StatusVariables & { eventId: number };
 

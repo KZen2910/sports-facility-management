@@ -71,14 +71,14 @@ export function CancelBookingDialog({
     if (!booking || lockRef.current) return;
     lockRef.current = true;
     setError(null);
-    // Trạng thái TRƯỚC khi huỷ: hoàn tác khôi phục đúng "Chờ xác nhận" / "Đã xác nhận"
-    const restoreStatus = booking.status;
+    // Thẻ TRƯỚC khi huỷ: hoàn tác khôi phục đúng "Chờ xác nhận" / "Đã xác nhận" và chèn lại thẻ ngay
+    const before = booking;
     mutation.mutate(
       { bookingId: booking.id },
       {
         onSuccess: (response) => {
           close(true);
-          showCancelled(response, restoreStatus);
+          showCancelled(response, before);
         },
         onError: (err) => {
           const outcome = cancelErrorOutcome(err);

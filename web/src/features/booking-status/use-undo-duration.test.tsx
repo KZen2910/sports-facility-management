@@ -66,7 +66,7 @@ describe("TC-108 hạn toast theo giờ máy chủ", () => {
         data: { id: 123, status: "CANCELLED", undo: UNDO } as never,
         meta: { serverTime: SERVER_TIME },
       },
-      "CONFIRMED",
+      { id: 123, status: "CONFIRMED" } as never,
     );
     expect(lastOptions().duration).toBe(15_000);
   });

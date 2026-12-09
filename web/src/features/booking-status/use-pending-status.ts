@@ -2,7 +2,13 @@
 
 import { useMutationState } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { buildPendingMap, type PendingEntry, type PendingStatusMap } from "./pending";
+import type { MyBooking } from "@/features/my-bookings/types";
+import {
+  buildPendingMap,
+  buildPendingRestores,
+  type PendingEntry,
+  type PendingStatusMap,
+} from "./pending";
 import { BOOKING_STATUS_KEY } from "./keys";
 import { STATUS_ACTIONS, type BookingStatus, type StatusAction } from "./types";
 
@@ -31,15 +37,12 @@ export function toPendingEntry(
     action,
     bookingId,
     restoreStatus: isStatus(restore) ? restore : undefined,
+    snapshot: "snapshot" in variables ? variables.snapshot : undefined,
     submittedAt,
   };
 }
 
-/**
- * Các đơn đang chờ đổi trạng thái (huỷ, hoàn tác huỷ, check-in, hoàn tác check-in) của MỌI nơi trong
- * trang. Mọi chỗ đang hiện đơn gọi hook này và phủ lên dữ liệu của mình (design 4.1).
- */
-export function usePendingStatus(): PendingStatusMap {
+function usePendingEntries(): readonly PendingEntry[] {
   const entries = useMutationState({
     filters: { mutationKey: BOOKING_STATUS_KEY, status: "pending" },
     select: (mutation) =>
@@ -49,13 +52,28 @@ export function usePendingStatus(): PendingStatusMap {
         mutation.state.submittedAt,
       ),
   });
-  // useMutationState trả mảng mới mỗi lần render; khoá theo nội dung để bản đồ ổn định
+  // useMutationState trả mảng mới mỗi lần render; khoá theo nội dung để kết quả ổn định
   const signature = entries
     .map((e) => (e ? `${e.bookingId}:${e.action}:${e.restoreStatus ?? ""}:${e.submittedAt}` : ""))
     .join("|");
   return useMemo(
-    () => buildPendingMap(entries.filter((e): e is PendingEntry => e !== null)),
+    () => entries.filter((e): e is PendingEntry => e !== null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- signature đại diện cho entries
     [signature],
   );
+}
+
+/**
+ * Các đơn đang chờ đổi trạng thái (huỷ, hoàn tác huỷ, check-in, hoàn tác check-in) của MỌI nơi trong
+ * trang. Mọi chỗ đang hiện đơn gọi hook này và phủ lên dữ liệu của mình (design 4.1).
+ */
+export function usePendingStatus(): PendingStatusMap {
+  const entries = usePendingEntries();
+  return useMemo(() => buildPendingMap(entries), [entries]);
+}
+
+/** Thẻ "Đơn của tôi" đã chụp của các hoàn tác huỷ đang chờ (để chèn lại thẻ ngay, TB-1). */
+export function usePendingRestores(): readonly MyBooking[] {
+  const entries = usePendingEntries();
+  return useMemo(() => buildPendingRestores(entries), [entries]);
 }

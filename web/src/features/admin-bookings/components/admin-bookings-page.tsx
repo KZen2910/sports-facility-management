@@ -1,7 +1,7 @@
 "use client";
 
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Filter, Repeat, UserRound, X } from "lucide-react";
 import { ActiveFilterChips } from "@/components/filters/active-filter-chips";
@@ -20,7 +20,7 @@ import { ExportButton, EXPORT_BLOCKED_HINT } from "@/features/excel-export/expor
 import { useExcelExport } from "@/features/excel-export/use-excel-export";
 import type { ExportFilters } from "@/features/excel-export/download";
 import { tourAttr } from "@/features/guided-tours/tour-attr";
-import { applyPendingStatus, type PendingStatusMap } from "@/features/booking-status/pending";
+import { applyPendingToAdminList } from "@/features/booking-status/pending";
 import { usePendingStatus } from "@/features/booking-status/use-pending-status";
 import { Pagination } from "@/features/my-bookings/components/pagination";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
@@ -82,7 +82,13 @@ export function AdminBookingsPage() {
   const exporter = useExcelExport();
   const query = useAdminBookings(params);
   const pending = usePendingStatus();
-  const { data, error, isError, isPending, isPlaceholderData, refetch } = query;
+  const { data: rawData, error, isError, isPending, isPlaceholderData, refetch } = query;
+  // Lớp phủ lạc quan: đơn đang huỷ / hoàn tác đổi trạng thái; khi lọc theo trạng thái, đơn không còn
+  // khớp bộ lọc bị ẩn và tổng số trừ theo (T-5). Lỗi thì lớp phủ biến mất, đơn hiện lại.
+  const data = useMemo(
+    () => (rawData ? applyPendingToAdminList(rawData, params.status, pending) : undefined),
+    [rawData, params.status, pending],
+  );
   const authRedirect = useAuthRedirect(isError ? error : null);
   const forbidden = isForbidden(isError ? error : null);
   useEffect(() => {
@@ -264,7 +270,6 @@ export function AdminBookingsPage() {
         data={data}
         error={error}
         isPlaceholderData={isPlaceholderData}
-        pending={pending}
         onRetry={() => void refetch()}
         onClear={clearFilters}
         onOpen={(id) => replaceUrl(adminBookingsHref(params, id))}
@@ -328,8 +333,6 @@ type BodyProps = {
   data: AdminBookingsResponse | undefined;
   error: unknown;
   isPlaceholderData: boolean;
-  /** Đơn đang chờ đổi trạng thái (lớp phủ lạc quan). */
-  pending: PendingStatusMap;
   onRetry: () => void;
   onClear: () => void;
   onOpen: (id: number) => void;
@@ -343,7 +346,6 @@ function ListBody({
   data,
   error,
   isPlaceholderData,
-  pending,
   onRetry,
   onClear,
   onOpen,
@@ -400,7 +402,7 @@ function ListBody({
       className={cn("flex flex-col gap-6 transition-opacity", isPlaceholderData && "opacity-60")}
     >
       <BookingList
-        bookings={applyPendingStatus(data.data, pending)}
+        bookings={data.data}
         wide={wide}
         onOpen={onOpen}
         sort={params.sort}

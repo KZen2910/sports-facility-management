@@ -46,6 +46,9 @@ const fetchMock = vi.fn<typeof fetch>();
 let server: Map<number, BookingStatus>;
 let cancelGate: Promise<void>;
 let release: () => void;
+// Cổng của POST hoàn tác: mặc định mở sẵn; TC-127 đóng lại để kiểm trạng thái LÚC mutation còn chờ
+let undoGate: Promise<void>;
+let releaseUndo: () => void;
 let cancelOutcome: (id: number) => Response;
 let undoOutcome: (id: number) => Response;
 const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
@@ -78,6 +81,7 @@ function serve() {
       return response;
     }
     if (init?.method === "POST" && url.endsWith("/cancel/undo")) {
+      await undoGate;
       const response = undoOutcome(id);
       if (response.ok) server.set(id, "CONFIRMED");
       return response;
@@ -131,6 +135,8 @@ beforeEach(() => {
     [124, "CONFIRMED"],
   ]);
   cancelGate = new Promise<void>((resolve) => (release = resolve));
+  undoGate = Promise.resolve();
+  releaseUndo = () => undefined;
   cancelOutcome = () =>
     json(200, {
       data: { ...card(123, "CANCELLED"), undo: UNDO },
@@ -180,6 +186,48 @@ describe("TC-127 khách hoàn tác", () => {
     expect(JSON.parse(String(undoPost?.[1]?.body))).toEqual({ eventId: 77 });
     await waitFor(() => expect(total()).toBe("2 đơn"));
     expect(hasCard(123)).toBe(true);
+  });
+
+  it("TB-1: thẻ và tổng quay lại NGAY lúc bấm Hoàn tác, trước khi máy chủ trả lời; đúng thứ tự", async () => {
+    undoGate = new Promise<void>((resolve) => (releaseUndo = resolve));
+    setup();
+    await cancelFirst();
+    await act(async () => release());
+    await waitFor(() => expect(undoToast()).toBeDefined());
+    await waitFor(() => expect(total()).toBe("1 đơn"));
+    expect(hasCard(123)).toBe(false);
+
+    undoToast()[1].action?.onClick({ preventDefault: () => {} } as Event);
+    // Mutation còn chờ: POST đã đi nhưng chưa có response; toast "Đã hoàn tác" CHƯA hiện
+    await waitFor(() => expect(hasCard(123)).toBe(true));
+    expect(total()).toBe("2 đơn");
+    expect(sonner.toast.success).not.toHaveBeenCalledWith("Đã hoàn tác huỷ đơn #000123");
+    // Cùng giờ bắt đầu: thẻ #123 đứng trước #124 (mã đơn tăng dần, như API)
+    const cards = Array.from(document.querySelectorAll("li article")).map((el) => el.textContent);
+    expect(cards[0]).toContain("#000123");
+    expect(cards[1]).toContain("#000124");
+
+    await act(async () => releaseUndo());
+    await waitFor(() =>
+      expect(sonner.toast.success).toHaveBeenCalledWith("Đã hoàn tác huỷ đơn #000123"),
+    );
+    expect(hasCard(123)).toBe(true);
+    expect(total()).toBe("2 đơn");
+  });
+
+  it("TB-1: hoàn tác lỗi 409 → thẻ rời lại tab 'Sắp tới', tổng về 1", async () => {
+    undoGate = new Promise<void>((resolve) => (releaseUndo = resolve));
+    undoOutcome = () => apiError(409, "BOOKING_CONFLICT");
+    setup();
+    await cancelFirst();
+    await act(async () => release());
+    await waitFor(() => expect(undoToast()).toBeDefined());
+    undoToast()[1].action?.onClick({ preventDefault: () => {} } as Event);
+    await waitFor(() => expect(hasCard(123)).toBe(true));
+    await act(async () => releaseUndo());
+    await waitFor(() => expect(sonner.toast.error).toHaveBeenCalled());
+    await waitFor(() => expect(hasCard(123)).toBe(false));
+    expect(total()).toBe("1 đơn");
   });
 });
 

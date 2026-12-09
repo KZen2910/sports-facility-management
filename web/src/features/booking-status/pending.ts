@@ -19,6 +19,8 @@ export type PendingEntry = {
   bookingId: number;
   /** Chỉ có với `cancel-undo`: trạng thái trước khi huỷ. */
   restoreStatus?: BookingStatus;
+  /** Chỉ có với `cancel-undo`: ảnh chụp thẻ trước khi huỷ (dạng tuỳ nơi gọi), để lớp phủ chèn lại thẻ. */
+  snapshot?: unknown;
   /** `state.submittedAt` của mutation: cùng một đơn có hai mutation chờ thì cái gửi sau thắng. */
   submittedAt: number;
 };
@@ -167,14 +169,54 @@ export function applyPendingToCalendar(
   };
 }
 
+/** Thẻ "Đơn của tôi" có đủ trường để lớp phủ dùng (sắp xếp, hiện); khác dạng thì bỏ qua. */
+export function isMyBookingCard(value: unknown): value is MyBooking {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Partial<Record<keyof MyBooking, unknown>>;
+  return (
+    typeof v.id === "number" &&
+    typeof v.startAt === "string" &&
+    typeof v.venue === "object" &&
+    v.venue !== null &&
+    typeof v.court === "object" &&
+    v.court !== null
+  );
+}
+
+/** Thẻ đã chụp của các hoàn tác huỷ đang chờ (`cancel-undo` có `snapshot` hợp lệ); cùng đơn: gửi sau thắng. */
+export function buildPendingRestores(entries: readonly PendingEntry[]): MyBooking[] {
+  const byId = new Map<number, MyBooking>();
+  [...entries]
+    .sort((a, b) => a.submittedAt - b.submittedAt)
+    .forEach((entry) => {
+      if (entry.action === "cancel-undo" && isMyBookingCard(entry.snapshot)) {
+        byId.set(entry.bookingId, entry.snapshot);
+      } else {
+        byId.delete(entry.bookingId);
+      }
+    });
+  return [...byId.values()];
+}
+
+/** Thứ tự tab "Sắp tới": giờ bắt đầu tăng dần, cùng giờ thì mã đơn tăng dần (như API). */
+const upcomingBefore = (a: MyBooking, b: MyBooking): boolean => {
+  const diff = Date.parse(a.startAt) - Date.parse(b.startAt);
+  return diff !== 0 ? diff < 0 : a.id < b.id;
+};
+
 /**
  * "Đơn của tôi": đơn đang huỷ rời tab "Sắp tới" ngay, đơn đang hoàn tác huỷ rời tab "Đã huỷ"; tổng số
- * của tab trừ theo số thẻ đã rời. Tab "Đã qua" không đổi.
+ * của tab đổi theo số thẻ đã rời / vào. Tab "Đã qua" không đổi.
+ *
+ * `restores` = ảnh chụp thẻ của các hoàn tác huỷ đang chờ: ở tab "Sắp tới" thẻ được chèn lại đúng thứ
+ * tự và tổng cộng lại NGAY (trên mạng chậm, toast "Đã hoàn tác" không hiện trước thẻ). Thẻ thuộc trang
+ * khác (trước / sau trang đang xem) chỉ làm tổng tăng.
  */
 export function applyPendingToMyBookings(
   response: MyBookingsResponse,
   tab: MyBookingTab,
   pending: PendingStatusMap,
+  restores: readonly MyBooking[] = [],
 ): MyBookingsResponse {
   if (pending.size === 0 || tab === "past") return response;
   const keep = (booking: MyBooking): boolean => {
@@ -183,10 +225,39 @@ export function applyPendingToMyBookings(
     return tab === "upcoming" ? status !== "CANCELLED" : status === "CANCELLED";
   };
   const data = response.data.filter(keep);
+  let total = response.meta.total - (response.data.length - data.length);
+  if (tab === "upcoming") {
+    const { page, pageSize, totalPages } = response.meta;
+    for (const snapshot of restores) {
+      const status = pending.get(snapshot.id);
+      if (status === undefined || status === "CANCELLED") continue;
+      if (response.data.some((item) => item.id === snapshot.id)) continue;
+      total += 1;
+      const card: MyBooking = { ...snapshot, status };
+      let index = data.findIndex((item) => upcomingBefore(card, item));
+      if (index === -1) index = data.length;
+      if (index === 0 && data.length > 0 && page > 1) continue; // thuộc trang trước
+      if (index === data.length && data.length >= pageSize && page < totalPages) continue; // trang sau
+      data.splice(index, 0, card);
+      if (data.length > pageSize) data.pop();
+    }
+  }
+  if (total === response.meta.total && data.length === response.data.length) return response;
+  return { data, meta: { ...response.meta, total: Math.max(0, total) } };
+}
+
+/** Lọc theo trạng thái của `/admin/bookings`: đơn đổi sang trạng thái khác bộ lọc thì ẩn, tổng trừ theo. */
+export function applyPendingToAdminList<T extends WithStatus, M extends { total: number }>(
+  response: { data: T[]; meta: M },
+  filter: BookingStatus | undefined,
+  pending: PendingStatusMap,
+): { data: T[]; meta: M } {
+  if (pending.size === 0) return response;
+  // Chỉ gỡ đơn mà lớp phủ vừa đổi sang trạng thái khác bộ lọc (đơn không bị đổi giữ nguyên)
+  const data = applyPendingStatus(response.data, pending).filter(
+    (item) => filter === undefined || pending.get(item.id) === undefined || item.status === filter,
+  );
   const removed = response.data.length - data.length;
-  if (removed === 0) return response;
-  return {
-    data,
-    meta: { ...response.meta, total: Math.max(0, response.meta.total - removed) },
-  };
+  if (removed === 0) return { ...response, data };
+  return { data, meta: { ...response.meta, total: Math.max(0, response.meta.total - removed) } };
 }

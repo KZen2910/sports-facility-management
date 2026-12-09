@@ -8,7 +8,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { isStaleUndoError } from "@/features/booking-status/errors";
-import { applyPendingStatus, applyPendingToCalendar } from "@/features/booking-status/pending";
+import { applyPendingToAdminList, applyPendingToCalendar } from "@/features/booking-status/pending";
 import { useStatusMutation } from "@/features/booking-status/use-status-mutation";
 import type { UndoCancelVariables } from "@/features/booking-status/types";
 import { STAFF_KEY } from "@/features/staff-schedule/api";
@@ -104,17 +104,24 @@ export const refreshAdminBookings = (queryClient: QueryClient) =>
 /**
  * Ghi trạng thái MỚI mà máy chủ vừa xác nhận vào cache danh sách, chi tiết, lịch tuần (không chờ tải
  * lại): lúc lớp phủ lạc quan biến mất dữ liệu bên dưới đã đúng, không nháy về trạng thái cũ. Đơn đã
- * huỷ rời lịch tuần (API lịch không trả đơn huỷ); đơn khôi phục chỉ hiện lại sau khi tải lại.
+ * huỷ rời lịch tuần (API lịch không trả đơn huỷ); đơn khôi phục chỉ hiện lại sau khi tải lại. Danh
+ * sách lọc theo trạng thái: đơn không còn khớp bộ lọc bị gỡ, tổng số trừ theo.
  */
 export function patchAdminBookingStatus(
   queryClient: QueryClient,
   detail: AdminBookingDetailResponse["data"],
 ) {
   const map = new Map([[detail.id, detail.status]]);
-  queryClient.setQueriesData<AdminBookingsResponse>(
-    { queryKey: [...ADMIN_BOOKINGS_KEY, "list"] },
-    (old) => (old ? { ...old, data: applyPendingStatus(old.data, map) } : old),
-  );
+  // Từng danh sách theo bộ lọc của nó (key[2] = params): lọc theo trạng thái thì đơn không còn khớp bị
+  // gỡ và tổng số trừ theo (T-5), giống lớp phủ ở trang
+  for (const query of queryClient.getQueryCache().findAll({
+    queryKey: [...ADMIN_BOOKINGS_KEY, "list"],
+  })) {
+    const filter = (query.queryKey[2] as AdminBookingsParams | undefined)?.status;
+    queryClient.setQueryData<AdminBookingsResponse>(query.queryKey, (old) =>
+      old ? applyPendingToAdminList(old, filter, map) : old,
+    );
+  }
   queryClient.setQueryData<AdminBookingDetailResponse>(adminBookingKey(detail.id), (old) =>
     old ? { ...old, data: detail } : old,
   );

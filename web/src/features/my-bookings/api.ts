@@ -58,7 +58,8 @@ export function applyCancelled(queryClient: QueryClient, booking: MyBooking) {
     { queryKey: MY_BOOKINGS_KEY, predicate: (query) => query.queryKey[1] !== "recurring" },
     (old) => {
       if (!old) return old;
-      const moved = applyPendingToMyBookings(old, old.meta.tab, map);
+      // `[booking]` làm `restores`: đơn vừa hoàn tác được chèn lại tab "Sắp tới" đúng thứ tự, tổng cộng lại
+      const moved = applyPendingToMyBookings(old, old.meta.tab, map, [booking]);
       return {
         ...moved,
         data: moved.data.map((item) => (item.id === booking.id ? booking : item)),
@@ -83,7 +84,7 @@ export const cancelMyBooking = ({ bookingId }: { bookingId: number }) =>
   apiFetch<CancelMyBookingResponse>(`/api/me/bookings/${bookingId}/cancel`, { method: "POST" });
 
 /** Hoàn tác huỷ của khách: body chỉ có `eventId` (ux-power 2.4). */
-export const undoMyCancel = ({ bookingId, eventId }: UndoCancelVariables) =>
+export const undoMyCancel = ({ bookingId, eventId }: UndoCancelVariables<MyBooking>) =>
   apiFetch<MyBookingResponse>(`/api/me/bookings/${bookingId}/cancel/undo`, {
     method: "POST",
     json: { eventId },
@@ -91,7 +92,8 @@ export const undoMyCancel = ({ bookingId, eventId }: UndoCancelVariables) =>
 
 /**
  * Huỷ một đơn có lớp phủ lạc quan (khoá ["booking-status","cancel"]): thẻ rời tab "Sắp tới", tổng số
- * giảm ngay; lỗi → thẻ về chỗ cũ. Mutation chờ tải lại xong rồi mới hết `pending` (không nháy).
+ * giảm ngay; lỗi → thẻ về chỗ cũ. Thành công → `applyCancelled` ghi cache ĐỒNG BỘ (trong onSuccess,
+ * trước khi mutation hết `pending`) rồi mới tải lại nền, nên lúc lớp phủ biến mất dữ liệu đã đúng.
  */
 export const useCancelBooking = () =>
   useStatusMutation({
@@ -100,9 +102,12 @@ export const useCancelBooking = () =>
     onApplied: (queryClient, { data }) => applyCancelled(queryClient, data),
   });
 
-/** Hoàn tác huỷ của khách (≤ 30 giây): thẻ về tab "Sắp tới". Lỗi 404 / 409 / 422 tải lại danh sách. */
+/**
+ * Hoàn tác huỷ của khách (≤ 30 giây): thẻ về tab "Sắp tới" NGAY lúc bấm nhờ `variables.snapshot` (thẻ
+ * trước khi huỷ; lớp phủ chèn lại, tổng cộng lại). Lỗi 404 / 409 / 422 tải lại danh sách.
+ */
 export const useUndoCancel = () =>
-  useStatusMutation({
+  useStatusMutation<MyBookingResponse, UndoCancelVariables<MyBooking>>({
     action: "cancel-undo",
     mutationFn: undoMyCancel,
     onApplied: (queryClient, { data }) => applyCancelled(queryClient, data),

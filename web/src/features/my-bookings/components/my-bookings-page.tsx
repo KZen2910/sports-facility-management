@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { SectionError } from "@/components/feedback/section-error";
 import { applyPendingToMyBookings } from "@/features/booking-status/pending";
-import { usePendingStatus } from "@/features/booking-status/use-pending-status";
+import { usePendingRestores, usePendingStatus } from "@/features/booking-status/use-pending-status";
 import { getErrorMessage } from "@/lib/error-messages";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -58,9 +58,11 @@ export function MyBookingsPage() {
   // Lớp phủ lạc quan (design ux-power 4.1): thẻ đang huỷ rời tab "Sắp tới", tổng số giảm ngay; lỗi thì
   // thẻ về chỗ cũ vì lớp phủ biến mất
   const pending = usePendingStatus();
+  const restores = usePendingRestores();
   const data = useMemo(
-    () => (rawQuery.data ? applyPendingToMyBookings(rawQuery.data, tab, pending) : undefined),
-    [rawQuery.data, tab, pending],
+    () =>
+      rawQuery.data ? applyPendingToMyBookings(rawQuery.data, tab, pending, restores) : undefined,
+    [rawQuery.data, tab, pending, restores],
   );
   const { error, isPending, isError, isPlaceholderData, dataUpdatedAt, refetch } = rawQuery;
   const query = { data, error, isPlaceholderData, refetch };
