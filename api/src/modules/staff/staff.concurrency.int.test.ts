@@ -152,7 +152,7 @@ describe("TC-061: check-in ‖ khách huỷ (ca 2, gọi service, now riêng m�
     settle(
       checkInBooking({
         bookingId: id,
-        actor: { userId: w.NV.user.id },
+        actor: { userId: w.NV.user.id, role: w.NV.user.role },
         courtScope: bookingScopeWhere({ userId: w.NV.user.id, role: w.NV.user.role }),
         now: plus(start, -10 * MINUTE),
       }),

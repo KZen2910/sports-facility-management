@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -33,5 +33,26 @@ describe("chuyển động nhẹ", () => {
     expect(read("components/layout/page-header.tsx")).toContain('PAGE_SPACING = "page-enter ');
     expect(read("app/page.tsx")).not.toContain("page-enter");
     expect(read("app/venues/[slug]/page.tsx")).not.toContain("page-enter");
+  });
+
+  // ux-power TC-129 (BR-18): đổi trạng thái lạc quan (huỷ, check-in, hoàn tác) không thêm hiệu ứng
+  // nào ngoài `motion-safe:`; hiện tại không có hiệu ứng riêng nên mọi class chuyển động mới đều phải
+  // có tiền tố này.
+  it("huỷ / check-in lạc quan: mọi class chuyển động đều có motion-safe:", () => {
+    const dir = path.join(srcDir, "features/booking-status");
+    const files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !f.includes(".test."));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const source = readFileSync(path.join(dir, file), "utf8");
+      expect(source, file).not.toMatch(/(?<!motion-safe:)(?:animate|transition)-/);
+    }
+    // Hộp huỷ / check-in và các toast hook cũng không tự thêm hiệu ứng
+    for (const file of [
+      "features/admin-bookings/use-cancelled-toast.ts",
+      "features/my-bookings/use-cancelled-toast.ts",
+      "features/staff-schedule/use-checked-in-toast.ts",
+    ]) {
+      expect(read(file), file).not.toMatch(/(?<!motion-safe:)(?:animate|transition)-/);
+    }
   });
 });

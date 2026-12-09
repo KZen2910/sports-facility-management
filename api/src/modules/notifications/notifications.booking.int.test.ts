@@ -27,6 +27,17 @@ import QRCode from "qrcode";
 import { env } from "../../config/env";
 import { verifyCheckInCode } from "../check-in-codes/checkInCode";
 
+// ux-power BR-14: email huỷ một đơn gửi TRỄ 45 giây (notifyAfter → scheduleDelayed). File này kiểm nội
+// dung / số thư / hạn mức sau khi huỷ nên cho hẹn giờ chạy NGAY; việc gửi trễ có test riêng ở
+// notifications.undo.int.test.ts.
+vi.mock("./delayed", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./delayed")>()),
+  scheduleDelayed: (run: () => void) => {
+    run();
+    return "scheduled";
+  },
+}));
+
 // email TC-001..TC-004, TC-021, TC-023 (tích hợp): sự kiện 1, 2 và các trường hợp không gửi.
 
 let w: EmailWorld;

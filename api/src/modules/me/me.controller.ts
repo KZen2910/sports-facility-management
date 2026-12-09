@@ -4,6 +4,9 @@ import { unauthorized } from "../../lib/errors";
 import { signAccessToken } from "../auth/auth.token";
 import { getMyCheckInCode as getCode } from "../check-in-codes/checkInCode.service";
 import { cancelBooking } from "../bookings/booking.cancel.service";
+import { undoInfoOf } from "../bookings/booking.undo.read";
+import type { UndoEventBody } from "../bookings/booking.undo.schema";
+import { undoCancelAsCustomer } from "../bookings/booking.undo.service";
 import { listMyBookings as listMine } from "../bookings/booking.mine.service";
 import { cancelRecurring } from "../recurring/recurring.cancel.service";
 import { getMyRecurring as getMine } from "../recurring/recurring.mine.service";
@@ -36,11 +39,23 @@ export const listMyBookings = async (req: Request, res: Response) => {
 export const cancelMyBooking = async (req: Request, res: Response) => {
   const user = currentUser(req);
   const { id } = req.validated?.params as BookingIdParam;
-  const booking = await cancelBooking({
+  const now = new Date();
+  const { view, undo } = await cancelBooking({
     bookingId: id,
     actor: { userId: user.id, kind: "CUSTOMER" },
+    now,
   });
-  res.json({ data: booking });
+  // ux-power 2.3: thêm `undo` + meta.serverTime (tương thích ngược: trường cũ giữ nguyên)
+  res.json({ data: { ...view, undo: undoInfoOf(undo) }, meta: { serverTime: now.toISOString() } });
+};
+
+// POST /api/me/bookings/:id/cancel/undo – body chỉ nhận `eventId`; chủ đơn là req.user
+export const undoCancelMyBooking = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  const { id } = req.validated?.params as BookingIdParam;
+  const { eventId } = req.body as UndoEventBody;
+  const view = await undoCancelAsCustomer({ bookingId: id, eventId, userId: user.id });
+  res.json({ data: view, meta: { serverTime: new Date().toISOString() } });
 };
 
 // GET /api/me/bookings/:id/check-in-code – mã QR check-in của đơn của chính mình (ADR-0015)

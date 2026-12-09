@@ -18,6 +18,8 @@ vi.mock("sonner", () => ({
   toast: { success: (m: string) => toastSuccess(m), error: (m: string) => toastError(m) },
 }));
 
+const UNDO = { eventId: 77, undoUntil: "2026-11-12T10:00:15.000Z" };
+
 const booking: MyBooking = {
   id: 123,
   startAt: "2026-11-14T11:00:00.000Z",
@@ -137,7 +139,10 @@ describe("CancelBookingDialog", () => {
 
   it("200: đóng hộp, toast Đã huỷ đơn #000123", async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse(200, { data: { ...booking, status: "CANCELLED", cancellable: false } }),
+      jsonResponse(200, {
+        data: { ...booking, status: "CANCELLED", cancellable: false, undo: UNDO },
+        meta: { serverTime: "2026-11-12T10:00:00.000Z" },
+      }),
     );
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Huỷ đơn" }));

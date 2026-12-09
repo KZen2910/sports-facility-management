@@ -1,13 +1,15 @@
 "use client";
 
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ScanLine } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
+import { applyPendingToSchedule } from "@/features/booking-status/pending";
+import { usePendingStatus } from "@/features/booking-status/use-pending-status";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useServerNow } from "@/features/my-bookings/use-server-now";
 import { getErrorMessage } from "@/lib/error-messages";
@@ -43,7 +45,14 @@ export function StaffSchedulePage() {
   const scheduleQuery = useStaffSchedule(slug, onVenueNotFound);
   const { data, error, isError, isFetching, dataUpdatedAt, errorUpdatedAt, refetch } =
     scheduleQuery;
-  const schedule = data?.data;
+  // Lớp phủ lạc quan phủ TRÊN dữ liệu mới nhất: lần tự làm mới 60 giây không ghi đè check-in đang chờ
+  // (AC-04.5); xong hoặc lỗi thì lớp phủ biến mất, hiện đúng dữ liệu máy chủ (BR-11).
+  const pending = usePendingStatus();
+  const rawSchedule = data?.data;
+  const schedule = useMemo(
+    () => (rawSchedule ? applyPendingToSchedule(rawSchedule, pending) : undefined),
+    [rawSchedule, pending],
+  );
   const serverNow = useServerNow(data?.meta.serverTime, dataUpdatedAt);
 
   const scheduleError = isError ? error : null;

@@ -23,10 +23,20 @@ export async function openVenueFromSearch(page: Page, name: string): Promise<voi
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
+/** Cộng `minutes` phút vào "HH:mm" (chỉ dùng trong ngày). */
+function addMinutes(hhmm: string, minutes: number): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  const total = h * 60 + m + minutes;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 /**
- * Trên trang chi tiết cụm sân: chọn ngày `days` ngày sau hôm nay rồi bấm ô "Trống" đầu tiên của lưới (bảng trên máy tính, danh sách giờ trên điện thoại).
+ * Trên trang chi tiết cụm sân: chọn ngày `days` ngày sau hôm nay rồi bấm ô "Trống" đầu tiên của lưới
+ * (bảng trên máy tính, danh sách giờ trên điện thoại) mà ô liền sau (+30 phút, cùng sân) cũng Trống,
+ * tức đủ 1 giờ liền nhau để đặt được. Dữ liệu mẫu rải đơn ngẫu nhiên nên ô Trống đầu tiên có thể
+ * kẹp giữa hai đơn (05:00 trống nhưng 05:30 đã đặt, CI chạy lúc 00:07 giờ VN).
  * Chọn ô động (không ghi cứng giờ) để test chạy lại được lúc nào cũng được, kể cả khi dữ liệu mẫu đổi.
- * Đợi tới khi lưới là của đúng ngày (đường dẫn của ô có `date=…`) rồi mới bấm.
+ * Đợi tới khi lưới là của đúng ngày (đường dẫn của ô có `date=…`) rồi mới chọn.
  */
 export async function pickFirstFreeSlot(page: Page, days: number): Promise<void> {
   await page
@@ -34,9 +44,27 @@ export async function pickFirstFreeSlot(page: Page, days: number): Promise<void>
     .getByRole("radio")
     .nth(days)
     .click();
-  const slot = page.getByRole("link", { name: /Trống/ }).first();
-  await expect(slot).toHaveAttribute("href", new RegExp(`date=${vnDate(days)}`));
-  await slot.click();
+  const links = page.getByRole("link", { name: /Trống/ });
+  await expect(links.first()).toHaveAttribute("href", new RegExp(`date=${vnDate(days)}`));
+  const hrefs = await links.evaluateAll((els) =>
+    els.map((el) => el.getAttribute("href") ?? "").filter((href) => href !== ""),
+  );
+  const parts = (href: string) => {
+    const q = new URL(href, "http://localhost").searchParams;
+    return { court: q.get("courtId"), date: q.get("date"), start: q.get("start") ?? "" };
+  };
+  const free = new Set(
+    hrefs.map((href) => {
+      const p = parts(href);
+      return `${p.court}|${p.date}|${p.start}`;
+    }),
+  );
+  const target = hrefs.find((href) => {
+    const p = parts(href);
+    return free.has(`${p.court}|${p.date}|${addMinutes(p.start, 30)}`);
+  });
+  if (!target) throw new Error(`Ngày +${days} không có ô Trống nào đủ 1 giờ liền nhau`);
+  await page.locator(`a[href="${target}"]:visible`).first().click();
   await expect(page).toHaveURL(/\/booking\/new\?/);
 }
 
@@ -96,5 +124,80 @@ export async function closeOpenCustomerChat(
     expect([200, 409]).toContain(closed.status());
   } finally {
     await api.dispose();
+  }
+}
+
+type AvailabilityGrid = {
+  courts: Array<{ id: number; name: string; cells: Array<{ start: string; status: string }> }>;
+};
+
+export type CustomerBooking = {
+  id: number;
+  /** "#000123" */
+  code: string;
+  courtName: string;
+  date: string;
+  start: string;
+  /** Huỷ đơn (nếu còn) để customer@ không chạm trần 10 đơn sắp tới; chạy trong `finally`. */
+  cleanup: () => Promise<void>;
+};
+
+/**
+ * customer@ đặt một đơn 1 giờ ở "Sân thể thao Ánh Dương" (giờ thường, `daysAhead` ngày tới, ô trống
+ * đầu tiên từ 08:00 tới 15:30) để test huỷ / hoàn tác không phụ thuộc dữ liệu seed. Đơn xa hơn 24 giờ
+ * nên huỷ được. `cleanup` huỷ đơn bằng `expect.soft` (đã huỷ / đã qua thì bỏ qua), gọi trong `finally`.
+ */
+export async function createCustomerBooking(
+  baseURL: string | undefined,
+  storageState: string,
+  daysAhead = 4,
+): Promise<CustomerBooking> {
+  const slug = "san-the-thao-anh-duong";
+  const customer = await request.newContext({ baseURL, storageState });
+  const date = vnDate(daysAhead);
+  const cleanupWith = (id: number) => async () => {
+    try {
+      const res = await customer.post(`/api/me/bookings/${id}/cancel`, { data: {} });
+      expect.soft([200, 409, 422], `huỷ đơn ${id} khi dọn dẹp`).toContain(res.status());
+    } finally {
+      await customer.dispose();
+    }
+  };
+  try {
+    const res = await customer.get(`/api/venues/${slug}/availability?date=${date}`);
+    expect(res.status(), "GET availability").toBe(200);
+    const grid = ((await res.json()) as { data: AvailabilityGrid }).data;
+    for (const court of grid.courts) {
+      for (let i = 0; i < court.cells.length - 1; i += 1) {
+        const { start } = court.cells[i];
+        if (start < "08:00" || start > "15:30") continue;
+        if (court.cells[i].status !== "AVAILABLE" || court.cells[i + 1].status !== "AVAILABLE") {
+          continue;
+        }
+        const startAt = new Date(`${date}T${start}:00+07:00`).toISOString();
+        const endAt = new Date(Date.parse(startAt) + 3_600_000).toISOString();
+        const quote = await customer.get(
+          `/api/bookings/quote?courtId=${court.id}&startAt=${startAt}&endAt=${endAt}`,
+        );
+        const { totalPrice } = ((await quote.json()) as { data: { totalPrice: string } }).data;
+        const created = await customer.post("/api/bookings", {
+          data: { courtId: court.id, startAt, endAt, expectedPrice: totalPrice },
+        });
+        expect(created.status(), "POST /api/bookings").toBe(201);
+        const id = ((await created.json()) as { data: { id: number } }).data.id;
+        return {
+          id,
+          code: `#${String(id).padStart(6, "0")}`,
+          courtName: court.name,
+          date,
+          start,
+          cleanup: cleanupWith(id),
+        };
+      }
+    }
+    throw new Error("Không có khung 1 giờ trống để thử huỷ / hoàn tác");
+  } catch (error) {
+    await customer.dispose();
+    throw error;
   }
 }

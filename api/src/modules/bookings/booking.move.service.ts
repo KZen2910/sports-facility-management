@@ -53,7 +53,7 @@ type LockedCourt = {
 
 // CÂU KHOÁ SÂN, PHẢI LÀ CÂU ĐẦU TIÊN của transaction: một câu, không JOIN, id tăng dần – hai lần
 // dời chéo (sân 1 → 2 và sân 2 → 1) cùng xin {1, 2} theo cùng thứ tự nên xếp hàng, không deadlock.
-const lockCourts = async (
+export const lockCourts = async (
   tx: Prisma.TransactionClient,
   courtIds: readonly number[],
 ): Promise<Map<number, LockedCourt>> => {

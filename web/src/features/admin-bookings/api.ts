@@ -7,6 +7,10 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { isStaleUndoError } from "@/features/booking-status/errors";
+import { applyPendingToAdminList, applyPendingToCalendar } from "@/features/booking-status/pending";
+import { useStatusMutation } from "@/features/booking-status/use-status-mutation";
+import type { UndoCancelVariables } from "@/features/booking-status/types";
 import { STAFF_KEY } from "@/features/staff-schedule/api";
 import { apiFetch } from "@/lib/api";
 import { isStaleCancelError, isStaleMoveError } from "./errors";
@@ -15,6 +19,7 @@ import type {
   AdminBookingDetailResponse,
   AdminBookingsResponse,
   AdminCalendarResponse,
+  CancelBookingResponse,
   CancelSeriesResponse,
   MoveOptionsResponse,
   MoveResponse,
@@ -96,31 +101,70 @@ export const refreshAdminBookings = (queryClient: QueryClient) =>
     queryClient.invalidateQueries({ queryKey: ["public", "availability"] }),
   ]);
 
+/**
+ * Ghi trạng thái MỚI mà máy chủ vừa xác nhận vào cache danh sách, chi tiết, lịch tuần (không chờ tải
+ * lại): lúc lớp phủ lạc quan biến mất dữ liệu bên dưới đã đúng, không nháy về trạng thái cũ. Đơn đã
+ * huỷ rời lịch tuần (API lịch không trả đơn huỷ); đơn khôi phục chỉ hiện lại sau khi tải lại. Danh
+ * sách lọc theo trạng thái: đơn không còn khớp bộ lọc bị gỡ, tổng số trừ theo.
+ */
+export function patchAdminBookingStatus(
+  queryClient: QueryClient,
+  detail: AdminBookingDetailResponse["data"],
+) {
+  const map = new Map([[detail.id, detail.status]]);
+  // Từng danh sách theo bộ lọc của nó (key[2] = params): lọc theo trạng thái thì đơn không còn khớp bị
+  // gỡ và tổng số trừ theo (T-5), giống lớp phủ ở trang
+  for (const query of queryClient.getQueryCache().findAll({
+    queryKey: [...ADMIN_BOOKINGS_KEY, "list"],
+  })) {
+    const filter = (query.queryKey[2] as AdminBookingsParams | undefined)?.status;
+    queryClient.setQueryData<AdminBookingsResponse>(query.queryKey, (old) =>
+      old ? applyPendingToAdminList(old, filter, map) : old,
+    );
+  }
+  queryClient.setQueryData<AdminBookingDetailResponse>(adminBookingKey(detail.id), (old) =>
+    old ? { ...old, data: detail } : old,
+  );
+  queryClient.setQueriesData<AdminCalendarResponse>(
+    { queryKey: [...ADMIN_BOOKINGS_KEY, "calendar"] },
+    (old) => (old ? { ...old, data: applyPendingToCalendar(old.data, map) } : old),
+  );
+}
+
 /** Tên cũ (huỷ đơn, ngừng khách) – cùng việc với `refreshAdminBookings`. */
 export const refreshAfterCancel = refreshAdminBookings;
 
-type CancelVariables = { id: number; reason: string };
+type CancelSeriesVariables = { id: number; reason: string };
+export type CancelBookingVariables = { bookingId: number; reason: string };
 
-export const cancelAdminBooking = ({ id, reason }: CancelVariables) =>
-  apiFetch<AdminBookingDetailResponse>(`/api/admin/bookings/${id}/cancel`, {
+/** Huỷ một đơn: trả `undo` để hiện toast "Hoàn tác" (ux-power 2.3). */
+export const cancelAdminBooking = ({ bookingId, reason }: CancelBookingVariables) =>
+  apiFetch<CancelBookingResponse>(`/api/admin/bookings/${bookingId}/cancel`, {
     method: "POST",
     json: { reason },
   });
 
-export const cancelAdminSeries = ({ id, reason }: CancelVariables) =>
+/** Hoàn tác huỷ hộ: body chỉ có `eventId`, trạng thái đích máy chủ lấy từ lịch sử (ux-power 2.4). */
+export const undoAdminCancel = ({ bookingId, eventId }: UndoCancelVariables) =>
+  apiFetch<AdminBookingDetailResponse>(`/api/admin/bookings/${bookingId}/cancel/undo`, {
+    method: "POST",
+    json: { eventId },
+  });
+
+export const cancelAdminSeries = ({ id, reason }: CancelSeriesVariables) =>
   apiFetch<CancelSeriesResponse>(`/api/admin/recurring-bookings/${id}/cancel`, {
     method: "POST",
     json: { reason },
   });
 
-/** Khoá chung của 2 mutation huỷ: bảng chi tiết biết đang gửi (useIsMutating) để Esc không đóng hộp. */
+/** Khoá của mutation huỷ CHUỖI (không có hoàn tác, không có lớp phủ): bảng chi tiết biết đang gửi. */
 export const ADMIN_CANCEL_MUTATION_KEY = [...ADMIN_BOOKINGS_KEY, "cancel"] as const;
 
-function useCancelMutation<T>(mutationFn: (v: CancelVariables) => Promise<T>) {
+export function useCancelSeries() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ADMIN_CANCEL_MUTATION_KEY,
-    mutationFn,
+    mutationFn: cancelAdminSeries,
     onSuccess: () => {
       void refreshAfterCancel(queryClient);
     },
@@ -131,8 +175,36 @@ function useCancelMutation<T>(mutationFn: (v: CancelVariables) => Promise<T>) {
   });
 }
 
-export const useCancelBooking = () => useCancelMutation(cancelAdminBooking);
-export const useCancelSeries = () => useCancelMutation(cancelAdminSeries);
+/**
+ * Huỷ MỘT đơn có lớp phủ lạc quan (khoá ["booking-status","cancel"], design ux-power 4.1): danh sách,
+ * chi tiết, lịch tuần đổi ngay; lỗi → lớp phủ biến mất, đơn về như cũ ở mọi chỗ.
+ */
+export const useCancelBooking = () =>
+  useStatusMutation({
+    action: "cancel",
+    mutationFn: cancelAdminBooking,
+    onApplied: (queryClient, { data }) => {
+      patchAdminBookingStatus(queryClient, data);
+      void refreshAfterCancel(queryClient);
+    },
+    onFailed: (queryClient, error) => {
+      if (isStaleCancelError(error)) void refreshAfterCancel(queryClient);
+    },
+  });
+
+/** Hoàn tác huỷ hộ (≤ 30 giây, cùng Quản lý). Lỗi 404 / 409 / 422: tải lại để đơn hiện đúng thực tế. */
+export const useUndoCancel = () =>
+  useStatusMutation({
+    action: "cancel-undo",
+    mutationFn: undoAdminCancel,
+    onApplied: (queryClient, { data }) => {
+      patchAdminBookingStatus(queryClient, data);
+      void refreshAdminBookings(queryClient);
+    },
+    onFailed: (queryClient, error) => {
+      if (isStaleUndoError(error)) void refreshAdminBookings(queryClient);
+    },
+  });
 
 // --- Dời đơn (design admin-calendar-dnd 4.1) ---------------------------------------------------
 

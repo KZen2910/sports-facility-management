@@ -1,12 +1,16 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { isStaleUndoError } from "@/features/booking-status/errors";
+import type { UndoCheckInVariables } from "@/features/booking-status/types";
+import { useStatusMutation } from "@/features/booking-status/use-status-mutation";
 import { apiFetch, isApiError } from "@/lib/api";
 import type {
   CheckInResponse,
   StaffBooking,
   StaffScheduleResponse,
   StaffVenuesResponse,
+  UndoCheckInResponse,
 } from "./types";
 
 // Dữ liệu của /staff (design staff-schedule 4.3). Key bắt đầu bằng "staff" (không phải "me"):
@@ -56,8 +60,9 @@ export function useStaffSchedule(slug: string | null, onVenueNotFound?: (slug: s
 }
 
 /**
- * Sau check-in thành công: thay đơn trong cache ngay (khối đổi "Đã nhận sân", tóm tắt +1 không chờ
- * 60 giây), rồi tải lại lịch từ máy chủ (BR-12).
+ * Sau check-in / hoàn tác check-in thành công: thay đơn trong cache bằng bản máy chủ vừa trả (khối đổi
+ * ngay, tóm tắt x/y chỉnh theo, không chờ 60 giây), rồi tải lại lịch từ máy chủ (BR-12). Đây là kết quả
+ * THẬT của máy chủ, không phải cập nhật lạc quan (lớp phủ lạc quan nằm ở booking-status).
  */
 export function applyCheckedIn(queryClient: QueryClient, slug: string, booking: StaffBooking) {
   queryClient.setQueryData<StaffScheduleResponse>(staffScheduleKey(slug), (old) => {
@@ -83,18 +88,51 @@ export function applyCheckedIn(queryClient: QueryClient, slug: string, booking: 
       },
     };
   });
-  return queryClient.invalidateQueries({ queryKey: staffScheduleKey(slug) });
+  void queryClient.invalidateQueries({ queryKey: staffScheduleKey(slug) });
 }
 
-export const checkInBooking = (id: number): Promise<CheckInResponse> =>
-  apiFetch<CheckInResponse>(`/api/staff/bookings/${id}/check-in`, { method: "POST" });
+/** Mọi lịch đã tải (trang quét mã không biết đang xem cụm nào). */
+const refreshAllSchedules = (queryClient: QueryClient) => {
+  void queryClient.invalidateQueries({ queryKey: [...STAFF_KEY, "schedule"] });
+};
 
-export function useCheckIn(slug: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
+export type CheckInVariables = { bookingId: number };
+
+export const checkInBooking = ({ bookingId }: CheckInVariables): Promise<CheckInResponse> =>
+  apiFetch<CheckInResponse>(`/api/staff/bookings/${bookingId}/check-in`, { method: "POST" });
+
+/** Hoàn tác check-in: body chỉ có `eventId` (ux-power 2.7). */
+export const undoCheckInBooking = ({
+  bookingId,
+  eventId,
+}: UndoCheckInVariables): Promise<UndoCheckInResponse> =>
+  apiFetch<UndoCheckInResponse>(`/api/staff/bookings/${bookingId}/check-in/undo`, {
+    method: "POST",
+    json: { eventId },
+  });
+
+/**
+ * Check-in có lớp phủ lạc quan (khoá ["booking-status","check-in"]): khối đổi "Đã nhận sân", "Đã nhận
+ * sân x/y" tăng ngay; lỗi → về như cũ. `slug` rỗng (trang quét mã) → chỉ tải lại mọi lịch.
+ */
+export function useCheckIn(slug?: string) {
+  return useStatusMutation({
+    action: "check-in",
     mutationFn: checkInBooking,
-    onSuccess: ({ data }) => {
-      void applyCheckedIn(queryClient, slug, data);
+    onApplied: (queryClient, { data }) =>
+      slug ? applyCheckedIn(queryClient, slug, data) : refreshAllSchedules(queryClient),
+  });
+}
+
+/** Hoàn tác check-in (≤ 30 giây, cùng người). Lỗi 404 / 422: tải lại để khối hiện đúng thực tế. */
+export function useUndoCheckIn(slug?: string) {
+  return useStatusMutation({
+    action: "check-in-undo",
+    mutationFn: undoCheckInBooking,
+    onApplied: (queryClient, { data }) =>
+      slug ? applyCheckedIn(queryClient, slug, data) : refreshAllSchedules(queryClient),
+    onFailed: (queryClient, error) => {
+      if (isStaleUndoError(error)) void refreshAllSchedules(queryClient);
     },
   });
 }

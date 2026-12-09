@@ -7,6 +7,7 @@ import type {
   CancelBody,
   IdParam,
 } from "./adminBookings.schema";
+import type { UndoEventBody } from "../bookings/booking.undo.schema";
 import * as service from "./adminBookings.service";
 import * as moveService from "./adminMove.service";
 import type { MoveBody, MoveOptionsQuery, UndoBody } from "./adminMove.schema";
@@ -39,6 +40,14 @@ export const cancel = async (req: Request, res: Response) => {
   const { id } = req.validated?.params as IdParam;
   const { reason } = req.body as CancelBody;
   sendJson(res, await service.cancelAsAdmin(id, adminId, reason, new Date()), NO_STORE);
+};
+
+// POST /api/admin/bookings/:id/cancel/undo – body chỉ nhận `eventId`; người hoàn tác là req.user
+export const undoCancel = async (req: Request, res: Response) => {
+  const adminId = adminIdOf(req);
+  const { id } = req.validated?.params as IdParam;
+  const { eventId } = req.body as UndoEventBody;
+  sendJson(res, await service.undoCancelAsAdmin(id, adminId, eventId), NO_STORE);
 };
 
 // POST /api/admin/recurring-bookings/:id/cancel

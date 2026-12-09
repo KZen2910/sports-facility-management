@@ -3,11 +3,13 @@
 import { PAGE_SPACING } from "@/components/layout/page-header";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { SectionError } from "@/components/feedback/section-error";
+import { applyPendingToMyBookings } from "@/features/booking-status/pending";
+import { usePendingRestores, usePendingStatus } from "@/features/booking-status/use-pending-status";
 import { getErrorMessage } from "@/lib/error-messages";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -52,8 +54,18 @@ const EMPTY_TITLE: Record<MyBookingTab, string> = {
 export function MyBookingsPage() {
   const searchParams = useSearchParams();
   const { tab, page } = parseMyBookingsParams(searchParams);
-  const query = useMyBookings(tab, page);
-  const { data, error, isPending, isError, isPlaceholderData, dataUpdatedAt } = query;
+  const rawQuery = useMyBookings(tab, page);
+  // Lớp phủ lạc quan (design ux-power 4.1): thẻ đang huỷ rời tab "Sắp tới", tổng số giảm ngay; lỗi thì
+  // thẻ về chỗ cũ vì lớp phủ biến mất
+  const pending = usePendingStatus();
+  const restores = usePendingRestores();
+  const data = useMemo(
+    () =>
+      rawQuery.data ? applyPendingToMyBookings(rawQuery.data, tab, pending, restores) : undefined,
+    [rawQuery.data, tab, pending, restores],
+  );
+  const { error, isPending, isError, isPlaceholderData, dataUpdatedAt, refetch } = rawQuery;
+  const query = { data, error, isPlaceholderData, refetch };
   const serverNow = useServerNow(data?.meta.serverTime, dataUpdatedAt);
 
   const headingRef = useRef<HTMLHeadingElement>(null);

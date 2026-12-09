@@ -7,8 +7,8 @@ import { ensureTestDatabase } from "../../../test/db";
 import { NOW, cancelMine, mkRow, vn } from "../../../test/meFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 
-// my-account TC-030 (design 2.3, BE-7, ADR-0009): huỷ đơn là MỘT câu UPDATE có điều kiện, không
-// transaction, không FOR UPDATE, không chạm courts / users / venues trong câu ghi.
+// my-account TC-030 (design 2.3, BE-7, ADR-0009; ux-power 2.3): huỷ đơn là transaction ngắn chỉ khoá
+// MỘT dòng bookings, không chạm courts / users / venues.
 // Thay prisma dùng chung bằng client cùng adapter nhưng bật log "query" (như browse.query.int.test.ts).
 const { queries } = vi.hoisted(() => ({ queries: [] as string[] }));
 
@@ -66,8 +66,8 @@ const callCancel = async (cookie: string, id: number) => {
   return { res, auth: auth ?? "", rest };
 };
 
-describe("TC-030: lệnh huỷ sinh đúng một câu UPDATE có điều kiện", () => {
-  it("thành công: đúng 1 UPDATE (id, user_id, status IN, start_at >=), sau đó chỉ SELECT; không khoá / transaction", async () => {
+describe("TC-030: lệnh huỷ là transaction ngắn chỉ khoá một dòng đơn (ux-power 2.3)", () => {
+  it("thành công: khoá 1 dòng bookings → đọc (id, user_id) → UPDATE có điều kiện → INSERT lịch sử → chỉ SELECT", async () => {
     const ka = await createCustomer();
     const row = await mkRow({
       userId: ka.user.id,
@@ -78,10 +78,17 @@ describe("TC-030: lệnh huỷ sinh đúng một câu UPDATE có điều kiện"
     expect(res.status).toBe(200);
     expect(selectsFrom(auth, "users")).toBe(true);
 
-    const writes = rest.filter((q) => !/^select\b/i.test(q));
-    expect(writes).toHaveLength(1);
+    // Câu đầu của lệnh huỷ: khoá đúng MỘT dòng bookings theo khoá chính (Prisma không ghi BEGIN / COMMIT)
+    expect(rest[0]).toMatch(/^select id from bookings where id = \? for update$/i);
+    const insertAt = rest.findIndex((q) => /^insert into/i.test(q));
+    expect(insertAt).toBeGreaterThan(0);
+    const tx = rest.slice(0, insertAt + 1);
+    expect(tx.filter((q) => /FOR UPDATE|FOR SHARE|LOCK IN SHARE MODE/i.test(q))).toHaveLength(1);
+    expect(tx.join("\n")).not.toMatch(/`courts`|`users`|`venues`|`sports`/i);
+
+    const writes = tx.filter((q) => !/^select/i.test(q));
+    expect(writes).toHaveLength(2);
     const update = writes[0]!;
-    expect(rest[0]).toBe(update); // câu đầu tiên của lệnh huỷ là câu ghi
     expect(updates(update, "bookings")).toBe(true);
     const where = update.split(/\bwhere\b/i)[1] ?? "";
     expect(where).toMatch(/`id` = \?/);
@@ -89,22 +96,16 @@ describe("TC-030: lệnh huỷ sinh đúng một câu UPDATE có điều kiện"
     expect(where).toMatch(/`status` IN \(\?,\?\)/i);
     expect(where).toMatch(/`start_at` >= \?/);
     expect(update).not.toMatch(/`courts`|`venues`|`users`|is_active/i);
+    expect(writes[1]).toMatch(/^insert into (?:`[^`]+`\.)?`booking_status_events`/i);
 
-    // Đọc lại đơn sau khi ghi: câu đầu đọc bookings theo (id, user_id); Prisma nạp sân / môn / cụm
-    // bằng các câu SELECT riêng (không khoá)
-    const reads = rest.slice(1);
-    expect(selectsFrom(reads[0] ?? "", "bookings")).toBe(true);
-    for (const q of reads) expect(q).toMatch(/^select\b/i);
-
-    const all = queries.join("\n");
-    expect(all).not.toMatch(/FOR UPDATE|FOR SHARE|LOCK IN SHARE MODE/i);
-    expect(all).not.toMatch(/\bBEGIN\b|START TRANSACTION|\bCOMMIT\b/i);
+    // Đọc lại đơn sau transaction: chỉ SELECT (không khoá)
+    for (const q of rest.slice(insertAt + 1)) expect(q).toMatch(/^(select|--)/i);
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: row.id } })).status).toBe(
       BookingStatus.CANCELLED,
     );
   });
 
-  it("lỗi 409: UPDATE (0 dòng) + 1 SELECT phân loại trên bookings", async () => {
+  it("lỗi 409: khoá → đọc → rollback, không UPDATE, không INSERT lịch sử", async () => {
     const ka = await createCustomer();
     const row = await mkRow({
       userId: ka.user.id,
@@ -114,9 +115,9 @@ describe("TC-030: lệnh huỷ sinh đúng một câu UPDATE có điều kiện"
     });
     const { res, rest } = await callCancel(ka.cookie, row.id);
     expect(res.status).toBe(409);
-    expect(rest).toHaveLength(2);
-    expect(updates(rest[0]!, "bookings")).toBe(true);
+    expect(rest[0]).toMatch(/^select id from bookings where id = \? for update$/i);
     expect(selectsFrom(rest[1]!, "bookings")).toBe(true);
-    expect(rest.join("\n")).not.toMatch(/FOR UPDATE|`courts`|`venues`/i);
+    expect(rest.join("\n")).not.toMatch(/^(update|insert) /im);
+    expect(rest.slice(0, 2).join("\n")).not.toMatch(/`courts`|`venues`/i);
   });
 });

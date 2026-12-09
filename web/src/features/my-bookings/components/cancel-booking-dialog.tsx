@@ -11,6 +11,7 @@ import { MY_BOOKINGS_KEY, useCancelBooking } from "../api";
 import { cancelErrorOutcome } from "../errors";
 import type { MyBooking } from "../types";
 import { useAuthRedirect } from "../use-auth-redirect";
+import { useCancelledToast } from "../use-cancelled-toast";
 
 // Hộp xác nhận huỷ đơn (design my-account 4.1, chữ chốt Q-QA-04): tiêu đề "Huỷ đơn #123?", nội dung
 // "Sân 1, CLB …, 18:00 – 19:00 Thứ Bảy 14/11/2026", nút "Huỷ đơn" (đỏ) và "Giữ lại" (Esc).
@@ -47,6 +48,7 @@ export function CancelBookingDialog({
 }: Props) {
   const queryClient = useQueryClient();
   const mutation = useCancelBooking();
+  const showCancelled = useCancelledToast();
   const [error, setError] = useState<string | null>(null);
   const lockRef = useRef(false);
   const focusAfterClose = useRef(false);
@@ -69,23 +71,28 @@ export function CancelBookingDialog({
     if (!booking || lockRef.current) return;
     lockRef.current = true;
     setError(null);
-    mutation.mutate(booking.id, {
-      onSuccess: (cancelled) => {
-        close(true);
-        toast.success(`Đã huỷ đơn ${formatBookingCode(cancelled.id)}`);
+    // Thẻ TRƯỚC khi huỷ: hoàn tác khôi phục đúng "Chờ xác nhận" / "Đã xác nhận" và chèn lại thẻ ngay
+    const before = booking;
+    mutation.mutate(
+      { bookingId: booking.id },
+      {
+        onSuccess: (response) => {
+          close(true);
+          showCancelled(response, before);
+        },
+        onError: (err) => {
+          const outcome = cancelErrorOutcome(err);
+          if (outcome.kind === "login") return; // useAuthRedirect chuyển trang
+          if (outcome.kind === "inline") {
+            setError(outcome.message);
+            return;
+          }
+          close(true);
+          toast.error(outcome.message);
+          if (outcome.refetch) void queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY });
+        },
       },
-      onError: (err) => {
-        const outcome = cancelErrorOutcome(err);
-        if (outcome.kind === "login") return; // useAuthRedirect chuyển trang
-        if (outcome.kind === "inline") {
-          setError(outcome.message);
-          return;
-        }
-        close(true);
-        toast.error(outcome.message);
-        if (outcome.refetch) void queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY });
-      },
-    });
+    );
   };
 
   return (

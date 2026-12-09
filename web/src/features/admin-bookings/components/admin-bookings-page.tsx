@@ -1,7 +1,7 @@
 "use client";
 
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Filter, Repeat, UserRound, X } from "lucide-react";
 import { ActiveFilterChips } from "@/components/filters/active-filter-chips";
@@ -20,6 +20,8 @@ import { ExportButton, EXPORT_BLOCKED_HINT } from "@/features/excel-export/expor
 import { useExcelExport } from "@/features/excel-export/use-excel-export";
 import type { ExportFilters } from "@/features/excel-export/download";
 import { tourAttr } from "@/features/guided-tours/tour-attr";
+import { applyPendingToAdminList } from "@/features/booking-status/pending";
+import { usePendingStatus } from "@/features/booking-status/use-pending-status";
 import { Pagination } from "@/features/my-bookings/components/pagination";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -79,7 +81,14 @@ export function AdminBookingsPage() {
   // xuất không huỷ file; hook chỉ huỷ khi rời trang.
   const exporter = useExcelExport();
   const query = useAdminBookings(params);
-  const { data, error, isError, isPending, isPlaceholderData, refetch } = query;
+  const pending = usePendingStatus();
+  const { data: rawData, error, isError, isPending, isPlaceholderData, refetch } = query;
+  // Lớp phủ lạc quan: đơn đang huỷ / hoàn tác đổi trạng thái; khi lọc theo trạng thái, đơn không còn
+  // khớp bộ lọc bị ẩn và tổng số trừ theo (T-5). Lỗi thì lớp phủ biến mất, đơn hiện lại.
+  const data = useMemo(
+    () => (rawData ? applyPendingToAdminList(rawData, params.status, pending) : undefined),
+    [rawData, params.status, pending],
+  );
   const authRedirect = useAuthRedirect(isError ? error : null);
   const forbidden = isForbidden(isError ? error : null);
   useEffect(() => {

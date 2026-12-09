@@ -18,6 +18,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
+      // Tối đa 3 toast cùng lúc (ux-power BR-12): huỷ liên tiếp nhiều đơn không che nút trên điện thoại
+      visibleToasts={3}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

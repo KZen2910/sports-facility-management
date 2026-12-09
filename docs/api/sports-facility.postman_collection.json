@@ -1390,6 +1390,12 @@
                   "  pm.expect(d.status).to.eql('CANCELLED');",
                   "  pm.expect(d.cancellable).to.eql(false);",
                   "  pm.expect(d.cancelDeadline).to.eql(null);",
+                  "});",
+                  "pm.test('Có undo { eventId, undoUntil } và meta.serverTime', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.data.undo.eventId).to.be.a('number');",
+                  "  pm.expect(j.meta.serverTime).to.be.a('string');",
+                  "  pm.collectionVariables.set('cancelEventId', String(j.data.undo.eventId));",
                   "});"
                 ]
               }
@@ -1415,6 +1421,204 @@
                   "});",
                   "pm.test('error.code = BOOKING_ALREADY_CANCELLED', () => {",
                   "  pm.expect(pm.response.json().error.code).to.eql('BOOKING_ALREADY_CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác huỷ → 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/bookings/{{cancellableBookingId}}/cancel/undo",
+            "description": "Cần đăng nhập CUSTOMER; trong 30 giây, đúng người huỷ, chỉ thao tác gần nhất. Body chỉ nhận `eventId` (lấy từ `data.undo.eventId`). Kiểm trùng giờ (409 BOOKING_CONFLICT) và hạn mức: 10 đơn sắp tới (422 BOOKING_LIMIT_REACHED), 3 chuỗi (RECURRING_LIMIT_REACHED / RECURRING_VENUE_LIMIT_REACHED). Đơn của khách khác → 404.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{cancelEventId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Đơn khôi phục, không có undo', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.status).to.not.eql('CANCELLED');",
+                  "  pm.expect(d.undo).to.eql(undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác lại → 422 UNDO_NOT_AVAILABLE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/bookings/{{cancellableBookingId}}/cancel/undo",
+            "description": "Thao tác huỷ đã hoàn tác không còn là dòng lịch sử mới nhất → 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{cancelEventId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = UNDO_NOT_AVAILABLE', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('UNDO_NOT_AVAILABLE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ lại sau hoàn tác → 200 (để các bước sau thấy đơn đã huỷ)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{cancellableBookingId}}/cancel",
+            "description": "Huỷ lại đơn vừa hoàn tác."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Đơn đã huỷ lại', () => {",
+                  "  pm.expect(pm.response.json().data.status).to.eql('CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác – đơn của khách khác → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/bookings/{{otherBookingId}}/cancel/undo",
+            "description": "Đơn / sự kiện của người khác = không tồn tại, không lộ.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{cancelEventId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('otherBookingId')) {",
+                  "  console.log('Bỏ qua: chưa có otherBookingId');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác – eventId sai → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/bookings/{{cancellableBookingId}}/cancel/undo",
+            "description": "eventId phải là số nguyên dương.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
                   "});"
                 ]
               }
@@ -2556,6 +2760,12 @@
                   "  const d = pm.response.json().data;",
                   "  pm.expect(d.status).to.eql('CHECKED_IN');",
                   "  pm.expect(d.checkedInBy).to.eql({ name: 'Nhân viên Demo' });",
+                  "});",
+                  "pm.test('Có undo { eventId, undoUntil } và meta.serverTime', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.data.undo.eventId).to.be.a('number');",
+                  "  pm.expect(j.meta.serverTime).to.be.a('string');",
+                  "  pm.collectionVariables.set('staffCheckInEventId', String(j.data.undo.eventId));",
                   "});"
                 ]
               }
@@ -2593,6 +2803,202 @@
                   "});",
                   "pm.test('error.code = BOOKING_ALREADY_CHECKED_IN', () => {",
                   "  pm.expect(pm.response.json().error.code).to.eql('BOOKING_ALREADY_CHECKED_IN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác check-in → 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/bookings/{{staffBookingId}}/check-in/undo",
+            "description": "Trong 30 giây (giao diện nhắc 15 giây), đúng người vừa check-in, chỉ thao tác gần nhất; không đòi còn trong cửa sổ check-in. Body chỉ nhận `eventId` (lấy từ `data.undo.eventId` của lần check-in). Đơn về CONFIRMED. Cụm không còn được gán → 404.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{staffCheckInEventId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('staffBookingId')) {",
+                  "  console.log('Bỏ qua: lịch Sao Mai không có đơn CONFIRMED trong cửa sổ check-in (chạy lại npm run db:seed trong 08:00 – 19:00 giờ VN)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Đơn về CONFIRMED, không có undo', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.status).to.eql('CONFIRMED');",
+                  "  pm.expect(d.checkedInBy).to.eql(null);",
+                  "  pm.expect(d.undo).to.eql(undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác lại → 422 UNDO_NOT_AVAILABLE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/bookings/{{staffBookingId}}/check-in/undo",
+            "description": "Check-in đã hoàn tác không còn là dòng lịch sử mới nhất → 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{staffCheckInEventId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('staffBookingId')) {",
+                  "  console.log('Bỏ qua: lịch Sao Mai không có đơn CONFIRMED trong cửa sổ check-in (chạy lại npm run db:seed trong 08:00 – 19:00 giờ VN)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = UNDO_NOT_AVAILABLE', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('UNDO_NOT_AVAILABLE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác check-in – eventId sai → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/bookings/{{staffBookingId}}/check-in/undo",
+            "description": "eventId phải là số nguyên dương.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('staffBookingId')) {",
+                  "  console.log('Bỏ qua: lịch Sao Mai không có đơn CONFIRMED trong cửa sổ check-in (chạy lại npm run db:seed trong 08:00 – 19:00 giờ VN)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check-in lại sau hoàn tác → 200 (để các bước sau thấy đơn đã nhận sân)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/staff/bookings/{{staffBookingId}}/check-in",
+            "description": "Check-in lại đơn vừa hoàn tác; sinh dòng lịch sử CHECK_IN mới."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('staffBookingId')) {",
+                  "  console.log('Bỏ qua: lịch Sao Mai không có đơn CONFIRMED trong cửa sổ check-in (chạy lại npm run db:seed trong 08:00 – 19:00 giờ VN)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Đơn CHECKED_IN', () => {",
+                  "  pm.expect(pm.response.json().data.status).to.eql('CHECKED_IN');",
                   "});"
                 ]
               }
@@ -2980,6 +3386,45 @@
                   "});",
                   "pm.test('Cache-Control: no-store', () => {",
                   "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách hoàn tác check-in → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/staff/bookings/1/check-in/undo",
+            "description": "Chỉ STAFF / ADMIN; vai trò kiểm trước validate.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
                   "});"
                 ]
               }
@@ -4251,6 +4696,12 @@
                   "  pm.expect(d.cancelledBy).to.eql('ADMIN');",
                   "  pm.expect(d.cancelReason).to.eql('Sân 1 hỏng lưới');",
                   "  pm.expect(d.cancelledByUser).to.eql({ name: 'Quản lý Demo' });",
+                  "});",
+                  "pm.test('Có undo { eventId, undoUntil } để hoàn tác trong 15 giây', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.data.undo.eventId).to.be.a('number');",
+                  "  pm.expect(new Date(j.data.undo.undoUntil) > new Date(j.meta.serverTime)).to.eql(true);",
+                  "  pm.collectionVariables.set('abCancelEventId', String(j.data.undo.eventId));",
                   "});"
                 ]
               }
@@ -4302,6 +4753,270 @@
                   "});",
                   "pm.test('BOOKING_ALREADY_CANCELLED', () => {",
                   "  pm.expect(pm.response.json().error.code).to.eql('BOOKING_ALREADY_CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác huỷ hộ → 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abCancellableId}}/cancel/undo",
+            "description": "Trong 30 giây (giao diện nhắc 15 giây), đúng Quản lý vừa huỷ, chỉ thao tác gần nhất. Body chỉ nhận `eventId` (lấy từ `data.undo.eventId` của lần huỷ). Trả đơn về trạng thái trước khi huỷ, giá cũ, không có `undo`. 409 BOOKING_CONFLICT nếu khung giờ đã có người đặt; 422 UNDO_NOT_AVAILABLE nếu quá hạn / không phải người huỷ / không còn là thao tác gần nhất.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{abCancelEventId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abCancellableId')) {",
+                  "  console.log('Bỏ qua: không có đơn huỷ được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('Đơn khôi phục, cột huỷ trống, không có undo', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.status).to.not.eql('CANCELLED');",
+                  "  pm.expect(d.cancelReason).to.eql(null);",
+                  "  pm.expect(d.undo).to.eql(undefined);",
+                  "  pm.expect(d.statusEvents.map((e) => e.kind)).to.include('UNCANCEL');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác lại → 422 UNDO_NOT_AVAILABLE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abCancellableId}}/cancel/undo",
+            "description": "Thao tác huỷ đã hoàn tác không còn là dòng lịch sử mới nhất → 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{abCancelEventId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abCancellableId')) {",
+                  "  console.log('Bỏ qua: không có đơn huỷ được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = UNDO_NOT_AVAILABLE', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('UNDO_NOT_AVAILABLE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác huỷ – eventId sai → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abCancellableId}}/cancel/undo",
+            "description": "eventId phải là số nguyên dương.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abCancellableId')) {",
+                  "  console.log('Bỏ qua: không có đơn huỷ được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hoàn tác huỷ – eventId không thuộc đơn → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abCancellableId}}/cancel/undo",
+            "description": "eventId không tồn tại / thuộc đơn khác / sai loại → cùng 404 NOT_FOUND.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": 2147483647\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abCancellableId')) {",
+                  "  console.log('Bỏ qua: không có đơn huỷ được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Huỷ lại sau hoàn tác → 200 (để các bước sau thấy đơn đã huỷ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abCancellableId}}/cancel",
+            "description": "Huỷ lại đơn vừa hoàn tác; sinh dòng lịch sử CANCEL mới.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Sân 1 hỏng lưới\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('abCancellableId')) {",
+                  "  console.log('Bỏ qua: không có đơn huỷ được (chạy lại npm run db:seed)');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Đơn đã huỷ lại, lịch sử có 3 dòng CANCEL / UNCANCEL / CANCEL', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.status).to.eql('CANCELLED');",
+                  "  pm.expect(d.statusEvents.map((e) => e.kind)).to.eql(['CANCEL', 'UNCANCEL', 'CANCEL']);",
                   "});"
                 ]
               }
@@ -4825,6 +5540,45 @@
                 "exec": [
                   "pm.test('Mã trạng thái hợp lệ', () => {",
                   "  pm.expect([403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách hoàn tác huỷ hộ → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{abBookingId}}/cancel/undo",
+            "description": "Chỉ ADMIN; vai trò kiểm trước validate.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
                   "});"
                 ]
               }

@@ -80,6 +80,7 @@ describe("TC-020: đơn đang xác nhận", () => {
       cancellable: true,
       movable: true, // admin-calendar-dnd 2.9
       moves: [],
+      statusEvents: [],
     });
     expect(res.body.meta).toEqual({ serverTime: N0.toISOString() });
     const text = JSON.stringify(res.body);

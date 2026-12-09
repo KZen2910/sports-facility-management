@@ -12,6 +12,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { InlineUndo } from "@/components/feedback/inline-undo";
+import { keepOpenOnToastClick } from "@/components/feedback/undo-toast";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatBookingCode, formatDateString, formatTime, formatVnd } from "@/lib/format";
@@ -65,6 +67,8 @@ export function BookingDetailSheet({
         side={wide ? "right" : "bottom"}
         className="max-h-[85dvh] overflow-y-auto data-[side=right]:max-h-none data-[side=right]:sm:max-w-md"
         onCloseAutoFocus={onCloseAutoFocus}
+        // Bấm "Hoàn tác" trên toast không đóng bảng (toast nằm ngoài hộp)
+        onInteractOutside={keepOpenOnToastClick}
       >
         {booking && (
           <>
@@ -109,6 +113,8 @@ export function BookingDetailSheet({
                 </Row>
               )}
             </dl>
+            {/* Hoàn tác check-in ngay trong bảng: toast bị aria-hidden và Tab không tới được (TB-2) */}
+            <InlineUndo bookingId={booking.id} />
             <SheetFooter>
               <CheckInAction
                 booking={booking}

@@ -18,10 +18,14 @@ export type SkipReason =
   | "queue_full"
   // Một Quản lý đã có quá nhiều email trễ đang chờ (delayed.ts MAX_DELAYED_PER_OWNER)
   | "owner_limit"
+  // Trần hẹn giờ do khách gây ra (delayed.ts MAX_DELAYED_CUSTOMER)
+  | "customer_limit"
   | "not_found"
   // Email đổi lịch (admin-calendar-dnd 2.7): đã có lần dời mới hơn / đã hoàn tác về như ban đầu
   | "superseded"
-  | "unchanged";
+  | "unchanged"
+  // Email huỷ (ux-power 2.8): đơn đã được hoàn tác huỷ trong 30 giây
+  | "undone";
 
 // Lý do kèm theo dòng failed: timeout_unknown = hết 10 giây phía mình, thư có thể đã được giao nên
 // không thử lại (at-most-once, BUG-01)
@@ -68,6 +72,7 @@ const LIMIT_REASONS: ReadonlySet<SkipReason> = new Set([
   "global_limit",
   "queue_full",
   "owner_limit",
+  "customer_limit",
 ]);
 
 // sent / skipped → info; failed và skipped do hạn mức → warn

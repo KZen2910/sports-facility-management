@@ -115,11 +115,18 @@ describe("TC-089 CheckInDialog", () => {
       checkedInAt: "2026-11-19T10:45:00.000Z",
       checkedInBy: { name: "Nhân viên Demo" },
     });
-    fetchMock.mockResolvedValueOnce(json(200, { data: checked, meta: { serverTime: "x" } }));
+    fetchMock.mockResolvedValueOnce(
+      json(200, {
+        data: { ...checked, undo: { eventId: 5, undoUntil: "2026-11-19T10:45:15.000Z" } },
+        meta: { serverTime: "2026-11-19T10:45:00.000Z" },
+      }),
+    );
     fetchMock.mockImplementation(() => new Promise<Response>(() => {})); // refetch lịch treo
     setup();
     fireEvent.click(confirmButton());
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Đã check-in đơn #000101"));
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Đã check-in đơn #000101 – Nguyễn Văn An"),
+    );
     expect(screen.getByTestId("state").textContent).toBe("closed");
     const cached = client.getQueryData<StaffScheduleResponse>(staffScheduleKey(SLUG));
     expect(cached?.data.courts[0].bookings[0].status).toBe("CHECKED_IN");

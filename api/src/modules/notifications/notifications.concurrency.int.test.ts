@@ -19,6 +19,17 @@ import { CS } from "../../../test/peopleFixtures";
 import { postRecurring, seriesBody, cancelSeries as mrc } from "../../../test/recurringFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 
+// ux-power BR-14: email huỷ một đơn gửi TRỄ 45 giây (notifyAfter → scheduleDelayed). File này kiểm nội
+// dung / số thư / hạn mức sau khi huỷ nên cho hẹn giờ chạy NGAY; việc gửi trễ có test riêng ở
+// notifications.undo.int.test.ts.
+vi.mock("./delayed", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./delayed")>()),
+  scheduleDelayed: (run: () => void) => {
+    run();
+    return "scheduled";
+  },
+}));
+
 // email TC-065..TC-069 (tích hợp, ≥ 10 vòng): chỉ người thắng có thư; mỗi buổi đã huỷ nằm trong
 // đúng một thư (design 8.3, 8.6; ADR-0001, ADR-0009, ADR-0012).
 

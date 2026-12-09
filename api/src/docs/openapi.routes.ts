@@ -39,6 +39,7 @@ import {
   startQuerySchema,
   streamQuerySchema,
 } from "../modules/chat/chat.schema";
+import { undoEventBodySchema } from "../modules/bookings/booking.undo.schema";
 import { verifyCheckInCodeSchema } from "../modules/check-in-codes/checkInCode.schema";
 import { courtSchema } from "../modules/courts/court.schema";
 import {
@@ -343,14 +344,42 @@ export const ROUTES: readonly RouteDoc[] = [
     method: "post",
     path: "/api/me/bookings/{id}/cancel",
     tag: "Tài khoản",
-    summary: "Huỷ đơn của tôi (trước giờ chơi 24 giờ)",
+    summary:
+      "Huỷ đơn của tôi (trước giờ chơi 24 giờ); trả undo { eventId, undoUntil } để hoàn tác 15 giây",
     access: CUSTOMER,
     params: commonIdParam,
-    success: ok("Đơn sau khi huỷ"),
+    success: ok("Đơn sau khi huỷ + undo { eventId, undoUntil } + meta.serverTime"),
     errors: [
       { status: 404, codes: ["NOT_FOUND"] },
       { status: 409, codes: ["BOOKING_ALREADY_CANCELLED"] },
       { status: 422, codes: ["CANCEL_DEADLINE_PASSED", "BOOKING_NOT_CANCELLABLE"] },
+      BUSY,
+    ],
+  },
+  // ux-power (ADR-0022): hoàn tác huỷ của khách
+  {
+    method: "post",
+    path: "/api/me/bookings/{id}/cancel/undo",
+    tag: "Tài khoản",
+    summary:
+      "Hoàn tác huỷ đơn của tôi (trong 30 giây, đúng người huỷ; kiểm trùng giờ và hạn mức 10 đơn / 3 chuỗi)",
+    access: CUSTOMER,
+    params: commonIdParam,
+    body: undoEventBodySchema,
+    success: ok("Đơn sau khi khôi phục (trạng thái trước khi huỷ, giá cũ)"),
+    errors: [
+      { status: 404, codes: ["NOT_FOUND"] },
+      { status: 409, codes: ["BOOKING_CONFLICT"] },
+      {
+        status: 422,
+        codes: [
+          "UNDO_NOT_AVAILABLE",
+          "BOOKING_LIMIT_REACHED",
+          "RECURRING_LIMIT_REACHED",
+          "RECURRING_VENUE_LIMIT_REACHED",
+        ],
+      },
+      BUSY,
     ],
   },
   {
@@ -438,10 +467,10 @@ export const ROUTES: readonly RouteDoc[] = [
     method: "post",
     path: "/api/staff/bookings/{id}/check-in",
     tag: "Nhân viên",
-    summary: "Check-in khách",
+    summary: "Check-in khách; trả undo { eventId, undoUntil } để hoàn tác 15 giây",
     access: STAFF_OR_ADMIN,
     params: commonIdParam,
-    success: ok("Đơn sau khi check-in"),
+    success: ok("Đơn sau khi check-in + undo { eventId, undoUntil } + meta.serverTime"),
     errors: [
       DEMO,
       { status: 404, codes: ["NOT_FOUND"] },
@@ -450,6 +479,25 @@ export const ROUTES: readonly RouteDoc[] = [
         status: 422,
         codes: ["CHECK_IN_TOO_EARLY", "CHECK_IN_TOO_LATE", "BOOKING_NOT_CHECKINABLE"],
       },
+      BUSY,
+    ],
+  },
+  // ux-power (ADR-0022): hoàn tác check-in
+  {
+    method: "post",
+    path: "/api/staff/bookings/{id}/check-in/undo",
+    tag: "Nhân viên",
+    summary:
+      "Hoàn tác check-in (trong 30 giây, đúng người check-in; không đòi còn trong cửa sổ check-in)",
+    access: STAFF_OR_ADMIN,
+    params: commonIdParam,
+    body: undoEventBodySchema,
+    success: ok("Đơn sau khi hoàn tác (CONFIRMED)"),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["NOT_FOUND"] },
+      { status: 422, codes: ["UNDO_NOT_AVAILABLE"] },
+      BUSY,
     ],
   },
   {
@@ -942,7 +990,7 @@ export const ROUTES: readonly RouteDoc[] = [
     method: "get",
     path: "/api/admin/bookings/{id}",
     tag: "Quản trị – đơn",
-    summary: "Chi tiết đơn",
+    summary: "Chi tiết đơn (kèm moves[] và statusEvents[]: lịch sử huỷ / hoàn tác / check-in)",
     access: ADMIN,
     params: commonIdParam,
     success: ok("Chi tiết đơn"),
@@ -952,16 +1000,37 @@ export const ROUTES: readonly RouteDoc[] = [
     method: "post",
     path: "/api/admin/bookings/{id}/cancel",
     tag: "Quản trị – đơn",
-    summary: "Huỷ đơn thay khách (bắt buộc lý do)",
+    summary:
+      "Huỷ đơn thay khách (bắt buộc lý do); trả undo { eventId, undoUntil }; email báo khách gửi sau 45 giây",
     access: ADMIN,
     params: commonIdParam,
     body: cancelBodySchema,
-    success: ok("Đơn sau khi huỷ"),
+    success: ok("Chi tiết đơn sau khi huỷ (có statusEvents) + undo { eventId, undoUntil }"),
     errors: [
       DEMO,
       { status: 404, codes: ["NOT_FOUND"] },
       { status: 409, codes: ["BOOKING_ALREADY_CANCELLED"] },
       { status: 422, codes: ["BOOKING_NOT_CANCELLABLE"] },
+      BUSY,
+    ],
+  },
+  // ux-power (ADR-0022): hoàn tác huỷ hộ
+  {
+    method: "post",
+    path: "/api/admin/bookings/{id}/cancel/undo",
+    tag: "Quản trị – đơn",
+    summary:
+      "Hoàn tác huỷ hộ (trong 30 giây, đúng Quản lý huỷ; kiểm trùng giờ, không kiểm hạn mức của khách)",
+    access: ADMIN,
+    params: commonIdParam,
+    body: undoEventBodySchema,
+    success: ok("Chi tiết đơn sau khi khôi phục (trạng thái trước khi huỷ, giá cũ)"),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["NOT_FOUND"] },
+      { status: 409, codes: ["BOOKING_CONFLICT"] },
+      { status: 422, codes: ["UNDO_NOT_AVAILABLE"] },
+      BUSY,
     ],
   },
   // admin-calendar-dnd: dời đơn, hoàn tác, xem lựa chọn dời (ADR-0021)
