@@ -67,6 +67,10 @@ export const slotFields = { courtId: positiveIntId, startAt: isoInstant, endAt: 
 export const bookingSlotSchema = z.object(slotFields).superRefine(checkSlot);
 export const quoteQuerySchema = bookingSlotSchema;
 
+// Giá kỳ vọng (VND): chuỗi số nguyên, không số 0 ở đầu ("0300000" → 400), tối đa 12 chữ số
+// (DECIMAL(12, 0)). Dùng chung với dời đơn (adminMove.schema).
+export const EXPECTED_PRICE_REGEX = /^(0|[1-9]\d{0,11})$/;
+
 // POST /api/bookings
 export const createBookingSchema = z
   .object({
@@ -76,7 +80,7 @@ export const createBookingSchema = z
     // Service so bằng Decimal.equals, không so chuỗi.
     expectedPrice: z
       .string({ error: BOOKING_MESSAGES.priceInvalid })
-      .regex(/^(0|[1-9]\d{0,11})$/, BOOKING_MESSAGES.priceInvalid)
+      .regex(EXPECTED_PRICE_REGEX, BOOKING_MESSAGES.priceInvalid)
       .optional(),
   })
   .superRefine(checkSlot);

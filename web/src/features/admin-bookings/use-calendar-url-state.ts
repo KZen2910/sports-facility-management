@@ -134,6 +134,8 @@ export function useCalendarUrlState({ wide }: { wide: boolean }) {
     venueId,
     calQuery,
     calendar,
+    /** Key của lịch đang hiển thị (cập nhật lạc quan khi kéo thả). */
+    calendarKey: adminCalendarKey(venueId ?? 0, week),
     serverNow,
     today,
     weekStart,

@@ -30,7 +30,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 19 | Hướng dẫn sử dụng từng bước | Chức năng | `guided-tours` | 15, 16 | Không | Xong (PR #70) |
 | 20 | Xuất báo cáo Excel | Chức năng | `excel-export` | 14 | Không | Xong (PR #74) |
 | 21 | Nhập dữ liệu từ Excel | Chức năng | `excel-import` | 20 | Nhập Excel (xem trước) | Xong (PR #76) |
-| 22 | Lịch tổng kéo thả dời giờ đơn | Chức năng | `admin-calendar-dnd` | 16 | Không | Chưa làm |
+| 22 | Lịch tổng kéo thả dời giờ đơn | Chức năng | `admin-calendar-dnd` | 16 | Không | Xong (PR #77) |
 | 23 | Ctrl+K, hoàn tác, chuyển trang mượt | Chức năng | `ux-power` | 16 | Không | Chưa làm |
 | 24 | Trợ lý AI trong widget | Chức năng | `ai-assistant` | 15, 17 | Không | Chưa làm |
 | 25 | MCP server | Chức năng | `mcp-server` | 24 | Không | Chưa làm |

@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import cookieParser from "cookie-parser";
 import express from "express";
 import request from "supertest";
@@ -875,7 +876,7 @@ describe("4. Gửi lại và giới hạn", () => {
     const kb = await newCustomer();
     await seedThreeSeries(kb.user.id).then(async (s) => {
       await drainNotifications(); // email TC-105
-      await prisma.booking.deleteMany({ where: { recurringId: s[0]!.series.id } });
+      await deleteBookings({ where: { recurringId: s[0]!.series.id } });
       await prisma.recurringBooking.delete({ where: { id: s[0]!.series.id } });
     });
     const c = await clusterA();

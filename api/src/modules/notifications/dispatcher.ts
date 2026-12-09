@@ -3,6 +3,7 @@ import { performance } from "node:perf_hooks";
 import { env } from "../../config/env";
 import { fromAddressOf } from "../../config/envSchema";
 import { buildQrPart } from "./checkInQr";
+import { clearDelayed } from "./delayed";
 import { loadEmailData } from "./email.load";
 import { type EmailKind, type NotificationEvent, isAdminTriggered, refOf } from "./events";
 import { errorCodeOf, logAttemptFailed, logEmail } from "./log";
@@ -52,6 +53,10 @@ const dispatch = async (
   if (gen !== generation) return; // đã reset (chỉ test)
   if (!data) {
     logEmail({ kind, ref, result: "skipped", reason: "not_found" });
+    return;
+  }
+  if ("skip" in data) {
+    logEmail({ kind, ref, result: "skipped", reason: data.skip });
     return;
   }
   const to = data.recipient.email;
@@ -201,6 +206,7 @@ export const resetNotificationsForTest = (): void => {
   assertTestEnv("resetNotificationsForTest");
   generation++;
   active = 0;
+  clearDelayed();
   resetWaitsForTest();
   transport = memory;
   if (memory instanceof MemoryTransport) memory.reset();

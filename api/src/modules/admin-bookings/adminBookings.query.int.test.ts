@@ -328,9 +328,16 @@ describe("TC-078: danh sách – số câu cố định, EXPLAIN", () => {
       single.rest.length,
       "\n" + many.rest.map((q) => q.sql.slice(0, 160)).join("\n"),
     );
-    expect(many.rest.length).toBe(singleAll.rest.length);
+    // TL-6 (admin-calendar-dnd): trang có đơn định kỳ đọc thêm ĐÚNG 1 câu booking_moves ("Buổi k/n"
+    // theo ngày gốc), không phụ thuộc số đơn → so số câu sau khi bỏ câu này
+    const moves = (qs: { sql: string }[]) => qs.filter((q) => selectsFrom(q.sql, "booking_moves"));
+    const core = (qs: { sql: string }[]) => qs.length - moves(qs).length;
+    expect(moves(many.rest)).toHaveLength(1);
+    expect(moves(singleAll.rest).length).toBeLessThanOrEqual(1);
+    expect(moves(single.rest).length).toBeLessThanOrEqual(1);
+    expect(core(many.rest)).toBe(core(singleAll.rest));
     expect(many.rest.length).toBeLessThanOrEqual(8);
-    expect(single.rest.length).toBe(many.rest.length + 1);
+    expect(core(single.rest)).toBe(core(many.rest) + 1);
     expect(single.rest.filter((q) => selectsFrom(q.sql, "courts"))).toHaveLength(2);
     for (const q of [...many.rest, ...single.rest]) {
       expect(columnsOf(q.sql)).not.toMatch(/`email`|`password_hash`|`token_version`/i);
@@ -461,7 +468,7 @@ describe("TC-079: chi tiết và lịch – số câu cố định", () => {
       emptyQ.rest.length,
     );
     expect(bigQ.rest.length).toBe(smallQ.rest.length + 1);
-    expect(bigQ.rest.length).toBeLessThanOrEqual(7);
+    expect(bigQ.rest.length).toBeLessThanOrEqual(8); // 7 + 1 câu booking_moves (admin-calendar-dnd 2.9)
     expect(emptyQ.rest.some((q) => selectsFrom(q.sql, "bookings"))).toBe(false);
     for (const q of bigQ.rest) {
       expect(columnsOf(q.sql)).not.toMatch(/`email`|`password_hash`/i);

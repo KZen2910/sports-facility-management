@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingStatus, CancelActor, Role } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
@@ -70,7 +71,7 @@ const cleanupCanaryUsers = async () => {
   const where = { email: { startsWith: "canary-real-" } };
   await prisma.chatConversation.deleteMany({ where: { customer: where } });
   await prisma.task.deleteMany({ where: { OR: [{ createdBy: where }, { assignee: where }] } });
-  await prisma.booking.deleteMany({ where: { user: where } });
+  await deleteBookings({ where: { user: where } });
   await prisma.recurringBooking.deleteMany({ where: { user: where } });
   await prisma.user.deleteMany({ where });
 };

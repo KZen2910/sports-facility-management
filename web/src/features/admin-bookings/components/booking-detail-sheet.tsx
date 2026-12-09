@@ -20,16 +20,18 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { BookingStatusBadge } from "@/features/my-bookings/components/booking-status-badge";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
+import { useServerNow } from "@/features/my-bookings/use-server-now";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatBookingCode, formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
-import { ADMIN_CANCEL_MUTATION_KEY, useAdminBooking } from "../api";
+import { ADMIN_CANCEL_MUTATION_KEY, ADMIN_MOVE_MUTATION_KEY, useAdminBooking } from "../api";
 import { DETAIL_LOAD_ERROR_TITLE, isForbidden, isNotFound, readErrorMessage } from "../errors";
 import { historyLines } from "../history";
 import { adminBookingsHref, bookingIdOf } from "../search-params";
 import type { AdminBookingDetail } from "../types";
 import { CancelBookingDialog } from "./cancel-booking-dialog";
 import { CancelSeriesDialog } from "./cancel-series-dialog";
+import { MoveBookingDialog } from "./move-booking-dialog";
 
 // Bảng chi tiết đơn dùng chung cho /admin/bookings và /admin/calendar (design 4.3, US-02). Mở theo
 // `?bookingId=` (trang tự đổi URL); id sai dạng → "Không tìm thấy đơn", không gọi API (AC-02.3).
@@ -64,14 +66,23 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [seriesOpen, setSeriesOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const moveButtonRef = useRef<HTMLButtonElement>(null);
+  // "Bây giờ" theo máy chủ: giới hạn ô ngày của hộp "Dời đơn" (hôm nay → +84)
+  const serverNow = useServerNow(query.data?.meta.serverTime, query.dataUpdatedAt);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const seriesButtonRef = useRef<HTMLButtonElement>(null);
-  const cancelling = useIsMutating({ mutationKey: ADMIN_CANCEL_MUTATION_KEY }) > 0;
+  // Đang gửi huỷ / dời: Esc không đóng hộp giữa chừng
+  const cancelCount = useIsMutating({ mutationKey: ADMIN_CANCEL_MUTATION_KEY });
+  const moveCount = useIsMutating({ mutationKey: ADMIN_MOVE_MUTATION_KEY });
+  const cancelling = cancelCount + moveCount > 0;
 
   const booking = query.data?.data ?? null;
   const series = booking?.recurring ?? null;
   const cancelShown = cancelOpen && booking !== null;
   const seriesShown = seriesOpen && series !== null;
+  // Đơn vừa đổi (đã huỷ, check-in...) làm `movable` thành false: hộp tự đóng
+  const moveShown = moveOpen && booking !== null && booking.movable;
 
   // BUG-01: hộp huỷ nằm cạnh <Sheet> (hai lớp Radix riêng). Gõ phím nhanh, Esc có thể tới lớp của
   // bảng trước khi bảng nhận ra hộp đã ở trên (bấm "Huỷ đơn" rồi Esc ngay, hoặc trình nghe Esc của
@@ -79,12 +90,13 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
   // sau mỗi lần commit (không tắt ngay khi hộp báo đóng, để Esc đang xử lý vẫn thấy hộp còn mở).
   const dialogOpenRef = useRef(false);
   useEffect(() => {
-    dialogOpenRef.current = cancelShown || seriesShown;
+    dialogOpenRef.current = cancelShown || seriesShown || moveShown;
   });
-  const openDialog = (which: "cancel" | "series") => {
+  const openDialog = (which: "cancel" | "series" | "move") => {
     dialogOpenRef.current = true;
     if (which === "cancel") setCancelOpen(true);
-    else setSeriesOpen(true);
+    else if (which === "series") setSeriesOpen(true);
+    else setMoveOpen(true);
   };
 
   // Sau khi hộp đóng: về nút đã mở hộp; nút biến mất (đơn vừa huỷ) → khung bảng chi tiết
@@ -120,6 +132,7 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
 
   const showCancel = booking?.cancellable === true;
   const showSeries = series !== null && series.cancellableCount > 0;
+  const showMove = booking?.movable === true;
 
   return (
     <>
@@ -141,6 +154,7 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
             if (cancelling) return;
             setCancelOpen(false);
             setSeriesOpen(false);
+            setMoveOpen(false);
           }}
           onCloseAutoFocus={(event) => {
             const opener =
@@ -163,8 +177,19 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
             </SheetDescription>
           </SheetHeader>
           <div className="px-4">{body}</div>
-          {(showCancel || showSeries) && (
+          {(showCancel || showSeries || showMove) && (
             <SheetFooter className="sm:flex-row sm:flex-wrap">
+              {showMove && (
+                <Button
+                  ref={moveButtonRef}
+                  type="button"
+                  variant="outline"
+                  className={TOUCH_TARGET}
+                  onClick={() => openDialog("move")}
+                >
+                  Dời đơn
+                </Button>
+              )}
               {showCancel && (
                 <Button
                   ref={cancelButtonRef}
@@ -202,6 +227,13 @@ export function BookingDetailSheet({ bookingParam, onClose, headingRef }: Props)
         open={seriesShown}
         onOpenChange={setSeriesOpen}
         onCloseAutoFocus={(event) => returnFocus(event, seriesButtonRef.current)}
+      />
+      <MoveBookingDialog
+        booking={booking}
+        open={moveShown}
+        onOpenChange={setMoveOpen}
+        now={serverNow}
+        onCloseAutoFocus={(event) => returnFocus(event, moveButtonRef.current)}
       />
     </>
   );

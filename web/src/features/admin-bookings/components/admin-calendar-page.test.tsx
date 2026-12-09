@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { calendarResponse } from "../fixtures";
+import { calBooking, calCourt, calendarResponse } from "../fixtures";
 import { AdminCalendarPage } from "./admin-calendar-page";
 
 // admin-bookings TC-110 (bắt buộc): không cụm, cụm không sân, tuần trống, lỗi, tải, 1280px bảng
@@ -285,5 +285,96 @@ describe("TC-110 chọn cụm, tuần", () => {
       "",
       "/admin/calendar?venueId=4&week=2026-11-23",
     );
+  });
+});
+
+// admin-calendar-dnd TC-147 (AC-02.3, BR-15) và TC-151 (4 trạng thái sau khi thêm kéo thả).
+describe("TC-147 < 1024px không kéo thả", () => {
+  it("375px: không bảng tuần, không DndContext, không tay kéo; bấm khối vẫn mở chi tiết", async () => {
+    serve(TWO_VENUES);
+    setup("venueId=2&week=2026-11-23", false);
+    await screen.findByTestId("day-strip");
+    expect(screen.queryByTestId("week-table")).toBeNull();
+    expect(document.querySelector('[id^="DndDescribedBy"]')).toBeNull();
+    expect(document.querySelector('[aria-roledescription="đơn kéo được"]')).toBeNull();
+    expect(document.querySelector("svg.lucide-grip-vertical")).toBeNull();
+    fireEvent.click(document.querySelector<HTMLElement>('[data-booking-id="201"]')!);
+    expect(replaceState).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "/admin/calendar?venueId=2&week=2026-11-23&day=2026-11-23&bookingId=201",
+    );
+  });
+
+  it("375px: đơn đã dời có nhãn 'Đã dời' ở lưới ngày (BR-02), đơn chưa dời thì không", async () => {
+    serve(TWO_VENUES, () =>
+      json(
+        200,
+        calendarResponse({
+          courts: [
+            calCourt({}, [
+              calBooking({
+                id: 201,
+                startAt: "2026-11-23T11:00:00.000Z",
+                endAt: "2026-11-23T12:30:00.000Z",
+                moved: true,
+              }),
+              calBooking({
+                id: 203,
+                startAt: "2026-11-23T13:00:00.000Z",
+                endAt: "2026-11-23T14:30:00.000Z",
+              }),
+            ]),
+          ],
+        }),
+      ),
+    );
+    setup("venueId=2&week=2026-11-23", false);
+    await screen.findByTestId("day-strip");
+    const moved = document.querySelector<HTMLElement>('[data-booking-id="201"]')!;
+    const other = document.querySelector<HTMLElement>('[data-booking-id="203"]')!;
+    expect(within(moved).getByTestId("booking-extra-label").textContent).toBe("Đã dời");
+    expect(within(other).queryByTestId("booking-extra-label")).toBeNull();
+  });
+
+  it("≥ 1024px: có DndContext, khối canMove có tay kéo, khối canMove=false thì không", async () => {
+    serve(TWO_VENUES);
+    setup("venueId=2&week=2026-11-23", true);
+    await screen.findByTestId("week-table");
+    expect(document.querySelector('[id^="DndDescribedBy"]')).not.toBeNull();
+    const draggable = document.querySelector('[data-booking-id="201"]');
+    const locked = document.querySelector('[data-booking-id="202"]');
+    expect(draggable?.getAttribute("aria-roledescription")).toBe("đơn kéo được");
+    expect(draggable?.querySelector("svg.lucide-grip-vertical")).not.toBeNull();
+    expect(locked?.hasAttribute("aria-roledescription")).toBe(false);
+    expect(locked?.querySelector("svg.lucide-grip-vertical")).toBeNull();
+  });
+});
+
+describe("TC-151 bốn trạng thái của lịch tuần", () => {
+  it("tải (skeleton) → lỗi (Thử lại, không mã HTTP) → rỗng → có dữ liệu", async () => {
+    // Lỗi
+    serve(TWO_VENUES, () => json(500, { error: { code: "INTERNAL_ERROR", message: "x" } }));
+    const first = setup("venueId=2&week=2026-11-23");
+    expect(screen.getByTestId("calendar-skeleton")).toBeTruthy();
+    await screen.findByText("Không tải được lịch");
+    expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\b500\b|INTERNAL/);
+    first.unmount();
+
+    // Rỗng
+    const empty = calendarResponse();
+    empty.data.courts = empty.data.courts.map((c) => ({ ...c, bookings: [] }));
+    empty.data.summary = { total: 0, checkedIn: 0, totalAmount: "0" };
+    serve(TWO_VENUES, () => json(200, empty));
+    const second = setup("venueId=2&week=2026-11-23");
+    expect(await screen.findByText("Tuần này chưa có đơn nào ở cụm này")).toBeTruthy();
+    second.unmount();
+
+    // Có dữ liệu
+    serve(TWO_VENUES);
+    setup("venueId=2&week=2026-11-23");
+    const table = await screen.findByTestId("week-table");
+    expect(table.querySelector('[data-booking-id="201"]')).not.toBeNull();
   });
 });

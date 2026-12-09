@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "../../generated/prisma/client";
 import { BookingStatus, CancelActor } from "../../generated/prisma/enums";
@@ -366,7 +367,7 @@ describe("excel-export TC-F12/F13: đủ dòng, con trỏ lô không mất / l�
   });
 
   const seed = async (rows: number[]) => {
-    await prisma.booking.deleteMany({ where: { courtId: court } });
+    await deleteBookings({ where: { courtId: court } });
     await insertBookings(
       rows.map((k) =>
         bookingRow({
@@ -388,7 +389,7 @@ describe("excel-export TC-F12/F13: đủ dòng, con trỏ lô không mất / l�
   });
 
   it("TC-F13: 10 đơn CÙNG start_at, batchSize=3, cả hai chiều", async () => {
-    await prisma.booking.deleteMany({ where: { courtId: court } });
+    await deleteBookings({ where: { courtId: court } });
     await insertBookings(
       Array.from({ length: 10 }, () =>
         bookingRow({ userId: w.KA.user.id, courtId: court, date: D1, time: "09:00" }),
@@ -409,7 +410,7 @@ describe("excel-export TC-F12/F13: đủ dòng, con trỏ lô không mất / l�
   });
 
   it("TC-F13: 2.001 đơn với batchSize mặc định 1.000 (3 lô)", async () => {
-    await prisma.booking.deleteMany({ where: { courtId: court } });
+    await deleteBookings({ where: { courtId: court } });
     await insertBookings(
       Array.from({ length: 2001 }, (_, k) =>
         bookingRow({
@@ -425,7 +426,7 @@ describe("excel-export TC-F12/F13: đủ dòng, con trỏ lô không mất / l�
     expect(count).toBe(2001);
     expect(dataRows(file.list)).toHaveLength(2001);
     expect(new Set(ids(file.list)).size).toBe(2001);
-    await prisma.booking.deleteMany({ where: { courtId: court } });
+    await deleteBookings({ where: { courtId: court } });
   });
 });
 

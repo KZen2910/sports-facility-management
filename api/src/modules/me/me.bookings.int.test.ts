@@ -66,6 +66,7 @@ const ITEM_KEYS = [
   "endAt",
   "id",
   "recurring",
+  "rescheduledFrom",
   "startAt",
   "status",
   "totalPrice",

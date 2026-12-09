@@ -1,3 +1,4 @@
+import { deleteBookings } from "./bookingCleanup";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Express } from "express";
@@ -54,7 +55,7 @@ export type SlotsWorld = Awaited<ReturnType<typeof slotsWorld>>;
 // Xoá đơn và chuỗi của các sân trong world giữa các test
 export const wipeWorldBookings = async (w: SlotsWorld) => {
   const courts = { courtId: { in: [w.a1.id, w.a2.id, w.b1.id, w.o1.id] } };
-  await prisma.booking.deleteMany({ where: courts });
+  await deleteBookings({ where: courts });
   await prisma.recurringBooking.deleteMany({ where: courts });
 };
 

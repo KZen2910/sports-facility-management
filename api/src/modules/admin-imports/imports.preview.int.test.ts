@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -426,7 +427,7 @@ describe("excel-import TC-G08, G13, G14: lỗi dòng, khoá theo cụm, đơn s�
       (x) => x.code === "UPCOMING_BOOKINGS",
     );
     expect(warning?.message).toBe("Sân 1 có 5 đơn sắp tới, giữ nguyên giá đã đặt");
-    await prisma.booking.deleteMany({ where: { courtId: court } });
+    await deleteBookings({ where: { courtId: court } });
   });
 
   it("cụm chưa có sân con: xem trước thêm sân mới", async () => {

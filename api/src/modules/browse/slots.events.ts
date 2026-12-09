@@ -24,7 +24,9 @@ export type SlotsChange =
   // Cấu hình của cụm đổi (giờ mở cửa, ngừng, thêm sân)
   | { kind: "venue"; venueId: number }
   // Ngừng / mở lại môn: mọi cụm có sân môn này
-  | { kind: "sport"; sportId: number };
+  | { kind: "sport"; sportId: number }
+  // Dời / hoàn tác đơn (admin-calendar-dnd 2.6): ngày cũ + ngày mới của MỘT cụm, không đọc DB
+  | { kind: "venueDates"; venueId: number; startAts: Date[] };
 
 // Lưới giờ chỉ hiển thị hôm nay + 13 ngày tới (BR-04): buổi xa hơn không lộ ra luồng
 export const SLOTS_WINDOW_DAYS = 14;
@@ -103,6 +105,11 @@ const deliver = async (change: SlotsChange): Promise<void> => {
     }
     case "venue":
       broadcastVenues([change.venueId]);
+      return;
+    case "venueDates":
+      broadcastDates(
+        change.startAts.map((startAt) => ({ startAt, court: { venueId: change.venueId } })),
+      );
       return;
     case "sport": {
       // Gồm cả sân đang ngừng: phát dư vô hại

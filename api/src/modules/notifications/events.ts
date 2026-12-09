@@ -1,4 +1,4 @@
-// Bảy sự kiện gửi email (requirements email BR-01, design 2.3). Service gọi notify(event) SAU khi
+// Tám sự kiện gửi email (requirements email BR-01, design 2.3). Service gọi notify(event) SAU khi
 // transaction / câu UPDATE đã commit, chỉ trên nhánh thành công (ADR-0014).
 //
 // Sự kiện huỷ nhiều buổi (4, 6, 7) mang `candidateIds` + `cancelledAt` (= `now` của câu UPDATE):
@@ -23,6 +23,9 @@ export type NotificationEvent =
       cancelledAt: Date;
       adminId: number;
     }
+  // Quản lý dời / hoàn tác đơn (admin-calendar-dnd 2.7): gửi TRỄ qua notifyAfter; moveId = dòng
+  // booking_moves của thao tác này – loader chỉ gửi khi đó vẫn là dòng mới nhất của đơn
+  | { kind: "BOOKING_RESCHEDULED"; bookingId: number; moveId: number }
   | {
       kind: "CUSTOMER_BOOKINGS_CANCELLED";
       customerId: number;
@@ -39,6 +42,7 @@ export const refOf = (event: NotificationEvent): string => {
     case "BOOKING_CONFIRMED":
     case "BOOKING_CANCELLED_BY_CUSTOMER":
     case "BOOKING_CANCELLED_BY_ADMIN":
+    case "BOOKING_RESCHEDULED":
       return `booking:${event.bookingId}`;
     case "SERIES_CONFIRMED":
     case "SERIES_CANCELLED_BY_CUSTOMER":
@@ -59,6 +63,7 @@ const BY_ADMIN: { [K in EmailKind]: boolean } = {
   BOOKING_CANCELLED_BY_ADMIN: true,
   SERIES_CANCELLED_BY_ADMIN: true,
   CUSTOMER_BOOKINGS_CANCELLED: true,
+  BOOKING_RESCHEDULED: true,
 };
 
 export const isAdminTriggered = (kind: EmailKind): boolean => BY_ADMIN[kind];

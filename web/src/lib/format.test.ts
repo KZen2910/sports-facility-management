@@ -8,6 +8,7 @@ import {
   formatDateRangeString,
   formatMonthString,
   formatDuration,
+  formatDurationLong,
   formatPhone,
   displayPhone,
   phoneHref,
@@ -221,6 +222,14 @@ describe("booking TC-126 định dạng đặt sân", () => {
     expect(minutesToHhmm(30)).toBe("00:30");
     // Quá 24:00 (cộng thời lượng qua nửa đêm) quay vòng, chỉ đúng 1440 là "24:00"
     expect(minutesToHhmm(1470)).toBe("00:30");
+  });
+
+  it("formatDurationLong ghi đủ đơn vị phút", () => {
+    expect(formatDurationLong(90)).toBe("1 giờ 30 phút");
+    expect(formatDurationLong(60)).toBe("1 giờ");
+    expect(formatDurationLong(45)).toBe("45 phút");
+    expect(formatDurationLong(150)).toBe("2 giờ 30 phút");
+    expect(formatDurationLong(0)).toBe(formatDuration(0));
   });
 
   it("formatDuration và ngày sai", () => {

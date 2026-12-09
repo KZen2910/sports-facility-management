@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { vnDateOf } from "@/features/browse/dates";
 import {
   formatBookingCode,
+  formatDateString,
   formatDeadline,
   formatTimeRange,
   formatVnd,
@@ -23,6 +24,11 @@ import { tourAttr } from "@/features/guided-tours/tour-attr";
 // tab Sắp tới nút "Huỷ cả chuỗi" khi chuỗi còn buổi huỷ được, kể cả thẻ tự nó không huỷ được
 // [Q-QA-06]. Đơn bị sân huỷ hộ: dưới "Đã huỷ lúc …" ghi "Sân đã huỷ đơn này: <lý do>" (admin-bookings
 // 4.5, Q4).
+
+/** "Sân đã đổi lịch đơn này (trước: Sân 1 · 09/12/2026 18:00 – 19:30)" (admin-calendar-dnd AC-04.2). */
+export function rescheduledText(from: NonNullable<MyBooking["rescheduledFrom"]>): string {
+  return `Sân đã đổi lịch đơn này (trước: ${from.courtName} · ${formatDateString(vnDateOf(from.startAt))} ${formatTimeRange(from.startAt, from.endAt)})`;
+}
 
 /** Chân thẻ; mốc thời gian (ISO UTC) đi kèm nên khi hiển thị không phải đoán giá trị null. */
 export type CardFooter =
@@ -143,6 +149,11 @@ export function BookingCard({
           </p>
           {recurring !== null && (
             <p className="text-sm text-foreground/75">{sessionLine(recurring)}</p>
+          )}
+          {booking.rescheduledFrom && (
+            <p className="text-sm font-medium text-foreground/80">
+              {rescheduledText(booking.rescheduledFrom)}
+            </p>
           )}
         </div>
 

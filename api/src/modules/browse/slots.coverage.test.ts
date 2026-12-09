@@ -39,6 +39,9 @@ const PUBLISH_POINTS: Record<number, { file: string; fn: string }> = {
   15: { file: "modules/courts/court.service.ts", fn: "setCourtStatus" },
   16: { file: "modules/sports/sport.service.ts", fn: "setSportStatus" },
   17: { file: "modules/admin-imports/imports.service.ts", fn: "confirmImport" },
+  // admin-calendar-dnd 2.6: dời đơn và hoàn tác phát ngày cũ + ngày mới (kind "venueDates")
+  18: { file: "modules/bookings/booking.move.service.ts", fn: "moveBooking" },
+  19: { file: "modules/bookings/booking.move.service.ts", fn: "undoMove" },
 };
 
 // Mọi hàm có lệnh ghi: hoặc là điểm phát, hoặc được miễn kèm lý do
@@ -82,6 +85,13 @@ const WRITE_SITES: Site[] = [
     ],
   },
   { file: "modules/admin-imports/imports.service.ts", fn: "confirmImport", publishPoint: 17 },
+  {
+    file: "modules/bookings/booking.move.service.ts",
+    fn: "writeMove",
+    exempt: "ghi đơn + lịch sử trong transaction của moveBooking; điểm 18 phát sau commit",
+    callers: ["modules/bookings/booking.move.service.ts::moveBooking"],
+  },
+  { file: "modules/bookings/booking.move.service.ts", fn: "undoMove", publishPoint: 19 },
   { file: "modules/courts/court.service.ts", fn: "createCourt", publishPoint: 13 },
   { file: "modules/courts/court.service.ts", fn: "updateCourt", publishPoint: 14 },
   { file: "modules/courts/court.service.ts", fn: "setCourtStatus", publishPoint: 15 },
@@ -280,13 +290,13 @@ describe("slots.coverage: không quên phát sự kiện lưới giờ", () => {
     ]);
   });
 
-  it("realtime-slots TC-C06: đủ 17 điểm phát, mỗi hàm đúng 1 lời gọi, không lời gọi ngoài bảng", () => {
-    expect(Object.keys(PUBLISH_POINTS)).toHaveLength(17);
+  it("realtime-slots TC-C06: đủ 19 điểm phát, mỗi hàm đúng 1 lời gọi, không lời gọi ngoài bảng", () => {
+    expect(Object.keys(PUBLISH_POINTS)).toHaveLength(19);
     for (const [n, point] of Object.entries(PUBLISH_POINTS)) {
       const calls = scan.publishes.filter((p) => keyOf(p) === keyOf(point));
       expect(calls, `điểm ${n} ${keyOf(point)}`).toHaveLength(1);
     }
-    expect(scan.publishes).toHaveLength(17);
+    expect(scan.publishes).toHaveLength(19);
   });
 
   it("giới hạn đã biết: chỉ quét ghi lồng dạng literal và lời gọi helper theo tên", () => {

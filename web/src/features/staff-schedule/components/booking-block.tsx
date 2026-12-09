@@ -18,9 +18,18 @@ type Props = {
   /** Giờ máy chủ (ms): trong cửa sổ check-in thì khối có dấu "Đến giờ check-in" (wave5 4.2). */
   serverNow?: number | null;
   onOpen: (bookingId: number) => void;
+  /** Nhãn phụ (vd "Đã dời" ở lịch tổng của admin); /staff không truyền nên không đổi giao diện. */
+  extraLabel?: string | null;
 };
 
-export function BookingBlock({ booking, courtName, gridStart, serverNow = null, onOpen }: Props) {
+export function BookingBlock({
+  booking,
+  courtName,
+  gridStart,
+  serverNow = null,
+  onOpen,
+  extraLabel = null,
+}: Props) {
   const { row, span } = blockRows(booking, gridStart);
   const checkedIn = booking.status === "CHECKED_IN";
   const checkInOpen = serverNow !== null && checkInState(booking, serverNow) === "OPEN";
@@ -73,6 +82,17 @@ export function BookingBlock({ booking, courtName, gridStart, serverNow = null, 
           >
             <Repeat className="size-3.5" aria-hidden="true" />
             Định kỳ {booking.recurring.index}/{booking.recurring.weeks}
+          </span>
+        </>
+      )}
+      {extraLabel && (
+        <>
+          <span className="sr-only">, </span>
+          <span
+            data-testid="booking-extra-label"
+            className="rounded-full border border-zinc-400 px-1.5 text-[11px] font-medium text-zinc-800 dark:border-zinc-500 dark:text-zinc-100"
+          >
+            {extraLabel}
           </span>
         </>
       )}

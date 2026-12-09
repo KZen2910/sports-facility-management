@@ -1,8 +1,9 @@
 // Dữ liệu mẫu cho dev và demo. Chạy: cd api && npm run db:seed
 // Chạy lại nhiều lần vẫn an toàn (upsert theo khoá duy nhất, không tạo trùng).
+import { deleteBookings } from "./seedCleanup";
 import bcrypt from "bcryptjs";
 import { Prisma } from "../src/generated/prisma/client";
-import { BookingStatus, CancelActor } from "../src/generated/prisma/enums";
+import { BookingMoveKind, BookingStatus, CancelActor } from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { SEED_ACCOUNT_EMAILS } from "../src/lib/seedAccounts";
@@ -313,11 +314,11 @@ async function seedKhach2Bookings(
       `Cảnh báo: giữ ${kept} đơn mẫu của khach2 đang được công việc của Quản lý khác gắn (không làm mới)`,
     );
   }
-  await prisma.booking.deleteMany({
+  await deleteBookings({
     where: { userId, recurringId: { not: null }, tasks: { none: {} } },
   });
   await prisma.recurringBooking.deleteMany({ where: { userId } });
-  await prisma.booking.deleteMany({
+  await deleteBookings({
     where: {
       userId,
       tasks: { none: {} },
@@ -431,7 +432,7 @@ async function seedCustomerBookings(
   courtIds: Record<string, number>,
 ) {
   const now = new Date();
-  await prisma.booking.deleteMany({ where: { userId, tasks: { none: {} } } });
+  await deleteBookings({ where: { userId, tasks: { none: {} } } });
 
   const pickleball1 = courtIds["clb-pickleball-sao-mai/Sân 1"];
   const pickleball2 = courtIds["clb-pickleball-sao-mai/Sân 2"];
@@ -540,6 +541,37 @@ async function seedCustomerBookings(
     data.push(soon);
   }
   await prisma.booking.createMany({ data });
+  await seedSampleMove(userId, adminId, football1, vnTime(3, 19));
+}
+
+// Một dòng lịch sử dời mẫu (admin-calendar-dnd): đơn "+3 ngày 19:00" của khách được coi là đã được
+// Quản lý dời từ 17:00 sang 19:00 cùng sân, cách đây 2 ngày (quá hạn hoàn tác) – để bảng chi tiết đơn
+// ở /admin/bookings và "Đơn của tôi" có lịch sử khi demo. Không thay đổi giờ / giá của đơn.
+async function seedSampleMove(userId: number, adminId: number, courtId: number, startAt: Date) {
+  const booking = await prisma.booking.findFirst({
+    where: { userId, courtId, startAt, moves: { none: {} } },
+    select: { id: true, endAt: true, totalPrice: true },
+  });
+  if (!booking) return;
+  const HOUR_MS = 3_600_000;
+  await prisma.bookingMove.create({
+    data: {
+      bookingId: booking.id,
+      kind: BookingMoveKind.MOVE,
+      actorId: adminId,
+      fromCourtId: courtId,
+      fromStartAt: new Date(startAt.getTime() - 2 * HOUR_MS),
+      fromEndAt: new Date(booking.endAt.getTime() - 2 * HOUR_MS),
+      fromPrice: booking.totalPrice,
+      toCourtId: courtId,
+      toStartAt: startAt,
+      toEndAt: booking.endAt,
+      toPrice: booking.totalPrice,
+      createdAt: new Date(Date.now() - 2 * 24 * HOUR_MS),
+      // Đã "gửi thư" từ lâu: lịch sử mẫu không kích hoạt email
+      notifiedAt: new Date(Date.now() - 2 * 24 * HOUR_MS),
+    },
+  });
 }
 
 // Chuỗi định kỳ mẫu của customer@demo.local (recurring-booking TL-10): 1 chuỗi 4 tuần ĐANG HOẠT
@@ -608,7 +640,7 @@ const STAFF2_VENUE_SLUG = "nha-thi-dau-binh-minh";
 // Xoá mọi đơn / chuỗi của một tài khoản seed (kể cả do người lạ tạo khi đăng ký trước email seed
 // trên bản demo – people Q-QA-05). Không đụng đơn đã gắn công việc; chuỗi chỉ xoá khi không còn buổi.
 async function deleteStrayBookings(userId: number) {
-  await prisma.booking.deleteMany({ where: { userId, tasks: { none: {} } } });
+  await deleteBookings({ where: { userId, tasks: { none: {} } } });
   await prisma.recurringBooking.deleteMany({ where: { userId, bookings: { none: {} } } });
 }
 

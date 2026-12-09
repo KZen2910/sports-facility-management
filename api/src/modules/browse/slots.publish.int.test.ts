@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import type { Server } from "node:http";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -164,7 +165,7 @@ describe("realtime-slots điểm phát 1–7: đơn đổi", () => {
     expect(res.status).toBe(200);
     expect(await frames(onA)).toEqual([DATES("2026-12-12", "2026-12-19")]);
 
-    await prisma.booking.deleteMany({ where: { courtId: w.a1.id } });
+    await deleteBookings({ where: { courtId: w.a1.id } });
     await prisma.recurringBooking.deleteMany({ where: { courtId: w.a1.id } });
     const theirs = await mk();
     const admin = await postCancelSeries(w.adminCookie, theirs.series.id, { reason: REASON });

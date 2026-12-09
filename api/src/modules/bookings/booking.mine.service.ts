@@ -14,6 +14,7 @@ import {
   type MyBookingTab,
   type MyBookingsListQuery,
 } from "./booking.mine.rules";
+import { loadOrigins } from "./booking.move.read";
 import { MAX_STORED_BOOKING_MINUTES } from "./booking.schema";
 
 // "Đơn của tôi" (design my-account 2.2, BR-03). userId LUÔN lấy từ phiên (BR-02) và nằm trong
@@ -69,6 +70,9 @@ export type MyBookingView = {
   court: { id: number; name: string; sport: { id: number; name: string } };
   venue: { id: number; slug: string; name: string; address: string; isActive: boolean };
   recurring: MyBookingRecurring | null; // null với đơn một lần
+  // Đơn đã bị Quản lý dời và đang ở khác chỗ ban đầu (admin-calendar-dnd 2.9, US-04); null nếu không.
+  // Chỉ sân + giờ ban đầu: không có tên Quản lý, không có giá.
+  rescheduledFrom: { courtName: string; startAt: Date; endAt: Date } | null;
 };
 
 // Khối chuỗi của một buổi định kỳ (design recurring-booking 2.8). Không có userId, startDate.
@@ -118,8 +122,11 @@ export const toMyBookingViews = async (
   userId: number,
   now: Date,
 ): Promise<MyBookingView[]> => {
-  const counts = await countCancellableBySeries(userId, recurringIdsOf(rows), now);
-  return rows.map((row) => toMyBookingView(row, now, counts));
+  const [counts, origins] = await Promise.all([
+    countCancellableBySeries(userId, recurringIdsOf(rows), now),
+    loadOrigins(rows.map((r) => ({ id: r.id, courtId: r.court.id, startAt: r.startAt }))),
+  ]);
+  return rows.map((row) => toMyBookingView(row, now, counts, origins.get(row.id) ?? null));
 };
 
 // `cancellable`, `cancelDeadline` tính bằng CÙNG hàm thuần với lệnh huỷ (booking.cancel.rules)
@@ -127,6 +134,7 @@ export const toMyBookingView = (
   row: MyBookingRow,
   now: Date,
   cancellableBySeries: Map<number, number>,
+  origin: { spot: { startAt: Date; endAt: Date }; courtName: string } | null = null,
 ): MyBookingView => {
   const { cancellable, cancelDeadline } = cancelPolicy(row, now);
   const r = row.recurring;
@@ -146,12 +154,20 @@ export const toMyBookingView = (
     recurring: r
       ? {
           id: r.id,
-          index: sessionIndex(fromDbDate(r.startDate), row.startAt),
+          // "Buổi k/n" theo ngày GỐC khi buổi đã bị dời (TL-6)
+          index: sessionIndex(fromDbDate(r.startDate), origin?.spot.startAt ?? row.startAt),
           weeks: r.weeks,
           dayOfWeek: r.dayOfWeek,
           startTime: r.startTime,
           endTime: r.endTime,
           cancellableCount: cancellableBySeries.get(r.id) ?? 0,
+        }
+      : null,
+    rescheduledFrom: origin
+      ? {
+          courtName: origin.courtName,
+          startAt: origin.spot.startAt,
+          endAt: origin.spot.endAt,
         }
       : null,
   };

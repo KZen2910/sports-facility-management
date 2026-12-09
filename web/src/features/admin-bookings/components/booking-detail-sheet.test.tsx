@@ -274,3 +274,61 @@ describe("BUG-01 Esc trong hộp huỷ chỉ đóng hộp (TC-127)", () => {
     expect(sheetOpen()).toBe(true);
   });
 });
+
+// admin-calendar-dnd TC-161 (AC-01.7, AC-05.1, AC-05.3): nút "Dời đơn" theo `movable`, lịch sử dời.
+describe("TC-161 nút Dời đơn và lịch sử dời", () => {
+  const MOVE_ITEM = {
+    id: 9,
+    kind: "MOVE" as const,
+    at: "2026-11-21T03:05:00.000Z",
+    actor: { name: "Nguyễn Văn Quản" },
+    from: {
+      courtName: "Sân 1",
+      startAt: "2026-11-27T11:00:00.000Z",
+      endAt: "2026-11-27T12:30:00.000Z",
+      totalPrice: "300000",
+    },
+    to: {
+      courtName: "Sân 2",
+      startAt: "2026-11-28T11:00:00.000Z",
+      endAt: "2026-11-28T12:30:00.000Z",
+      totalPrice: "450000",
+    },
+  };
+
+  it("movable=true: có nút 'Dời đơn'; bấm mở hộp 'Dời đơn #000123'", async () => {
+    serve((url) =>
+      url.includes("/move-options")
+        ? json(200, { data: { courts: [] }, meta: { serverTime: "x" } })
+        : json(200, detailResponse({ movable: true })),
+    );
+    setup("123");
+    await screen.findByText("an@example.com");
+    fireEvent.click(screen.getByRole("button", { name: "Dời đơn" }));
+    expect(await screen.findByRole("dialog", { name: "Dời đơn #000123" })).toBeTruthy();
+  });
+
+  it.each([
+    ["đã check-in", { status: "CHECKED_IN" as const, cancellable: false }],
+    ["đã huỷ", { status: "CANCELLED" as const, cancellable: false }],
+    ["đơn ngoài seed của Quản lý demo", {}],
+  ])("movable=false (%s): không có nút 'Dời đơn'", async (_name, overrides) => {
+    serveDetail({ ...overrides, movable: false });
+    setup("123");
+    await screen.findByText("an@example.com");
+    expect(screen.queryByRole("button", { name: "Dời đơn" })).toBeNull();
+  });
+
+  it("lịch sử có dòng 'Dời lúc … bởi Quản lý …' theo thứ tự thời gian", async () => {
+    serveDetail({ moves: [MOVE_ITEM] });
+    setup("123");
+    await screen.findByText("an@example.com");
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+    const move = items.findIndex((t) =>
+      t.startsWith("Dời lúc 10:05 21/11/2026 bởi Quản lý Nguyễn Văn Quản"),
+    );
+    expect(move).toBeGreaterThan(0);
+    expect(items[move]).toContain("Sân 1 · 27/11 18:00 – 19:30 → Sân 2 · 28/11 18:00 – 19:30");
+    expect(items[move - 1]).toBe("Đặt lúc 10:15 20/11/2026");
+  });
+});

@@ -4,6 +4,7 @@
 //
 // AN TOÀN: seed XOÁ và tạo lại đơn của tài khoản demo, nên script từ chối chạy khi tên database
 // không kết thúc bằng "_e2e" (cùng ý tưởng assertTestDatabaseUrl của test tích hợp).
+import { deleteBookings } from "../prisma/seedCleanup";
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -70,7 +71,7 @@ const seedCheckInBooking = async (prisma: Db): Promise<void> => {
       role: Role.CUSTOMER,
     },
   });
-  await prisma.booking.deleteMany({ where: { userId: customer.id } });
+  await deleteBookings({ where: { userId: customer.id } });
 
   const startAt = new Date(Date.now() - 5 * MINUTE_MS);
   const endAt = new Date(startAt.getTime() + 60 * MINUTE_MS);

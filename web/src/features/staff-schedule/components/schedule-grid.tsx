@@ -10,7 +10,7 @@ import {
   isOutsideOpening,
   nowOffsetMinutes,
 } from "../schedule";
-import type { StaffSchedule } from "../types";
+import type { StaffBooking, StaffSchedule } from "../types";
 import { BookingBlock } from "./booking-block";
 import { tourAttr } from "@/features/guided-tours/tour-attr";
 
@@ -25,10 +25,12 @@ type Props = {
   schedule: StaffSchedule;
   /** Giờ máy chủ (ms) – vạch giờ hiện tại và chỗ cuộn lần đầu. */
   serverNow: number | null;
+  /** Nhãn phụ cho từng khối đơn (lịch tổng admin: "Đã dời"); bỏ qua thì không có. */
+  extraLabel?: (booking: StaffBooking) => string | null;
   onOpen: (bookingId: number) => void;
 };
 
-export function ScheduleGrid({ schedule, serverNow, onOpen }: Props) {
+export function ScheduleGrid({ schedule, serverNow, onOpen, extraLabel }: Props) {
   const { gridStart, gridEnd, venue, courts, date } = schedule;
   const slots = buildSlots(gridStart, gridEnd);
   const outside = slots.map((slot) => isOutsideOpening(slot, venue.openTime, venue.closeTime));
@@ -135,6 +137,7 @@ export function ScheduleGrid({ schedule, serverNow, onOpen }: Props) {
                       gridStart={gridStart}
                       serverNow={serverNow}
                       onOpen={onOpen}
+                      extraLabel={extraLabel?.(booking) ?? null}
                     />
                   ))}
                 </div>

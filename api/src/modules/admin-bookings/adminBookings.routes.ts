@@ -5,6 +5,8 @@ import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
 import * as controller from "./adminBookings.controller";
 import { adminCancelLimiter as defaultCancelLimiter } from "./adminBookings.rateLimit";
+import { adminMoveLimiter as defaultMoveLimiter } from "./adminMove.rateLimit";
+import { moveBodySchema, moveOptionsQuerySchema, undoBodySchema } from "./adminMove.schema";
 import {
   adminBookingsQuerySchema,
   calendarQuerySchema,
@@ -30,7 +32,8 @@ const adminOnly = () => {
 // instance limiter (một bộ đếm / tài khoản cho cả huỷ một đơn và huỷ chuỗi).
 export const createAdminBookingRouters = ({
   cancelLimiter = defaultCancelLimiter,
-}: { cancelLimiter?: RequestHandler } = {}) => {
+  moveLimiter = defaultMoveLimiter,
+}: { cancelLimiter?: RequestHandler; moveLimiter?: RequestHandler } = {}) => {
   // /api/admin/bookings
   const bookings = adminOnly();
   bookings.get("/", validate(adminBookingsQuerySchema, "query"), controller.list);
@@ -41,6 +44,28 @@ export const createAdminBookingRouters = ({
     validate(idParamSchema, "params"),
     validate(cancelBodySchema),
     controller.cancel,
+  );
+  // Dời đơn (admin-calendar-dnd): move + undo CHUNG một moveLimiter, trước validate (Q-QA-1);
+  // move-options chỉ chịu limiter chung 300 / 15 phút / IP
+  bookings.get(
+    "/:id/move-options",
+    validate(idParamSchema, "params"),
+    validate(moveOptionsQuerySchema, "query"),
+    controller.moveOptions,
+  );
+  bookings.post(
+    "/:id/move",
+    moveLimiter,
+    validate(idParamSchema, "params"),
+    validate(moveBodySchema),
+    controller.move,
+  );
+  bookings.post(
+    "/:id/move/undo",
+    moveLimiter,
+    validate(idParamSchema, "params"),
+    validate(undoBodySchema),
+    controller.undoMove,
   );
 
   // /api/admin/recurring-bookings

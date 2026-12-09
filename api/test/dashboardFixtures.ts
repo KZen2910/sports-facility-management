@@ -1,3 +1,4 @@
+import { deleteBookings } from "./bookingCleanup";
 import request from "supertest";
 import { app } from "../src/app";
 import { Prisma } from "../src/generated/prisma/client";
@@ -92,7 +93,7 @@ export type DashboardWorld = Awaited<ReturnType<typeof dashboardWorld>>;
 // Xoá đơn trên mọi sân của các cụm cho trước (giữ cụm, người dùng)
 export const wipeVenueBookings = async (venueIds: number[]) => {
   await drainNotifications();
-  await prisma.booking.deleteMany({ where: { court: { venueId: { in: venueIds } } } });
+  await deleteBookings({ where: { court: { venueId: { in: venueIds } } } });
 };
 
 // ----- Request -----

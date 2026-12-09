@@ -4,7 +4,13 @@ import { prisma } from "../../lib/prisma";
 import { type CancelActorInput, cancelRuleOf } from "../bookings/booking.cancel.service";
 import { notify } from "../notifications/notify";
 import { recurringNotFound } from "./recurring.mine.service";
-import { type RecurringView, recurringViewSelect, toRecurringView } from "./recurring.view";
+import { loadOriginStarts } from "../bookings/booking.move.read";
+import {
+  type RecurringView,
+  originInputsOf,
+  recurringViewSelect,
+  toRecurringView,
+} from "./recurring.view";
 import { publishSlots } from "../browse/slots.events";
 
 // POST /api/me/recurring-bookings/:id/cancel – huỷ mọi buổi còn huỷ được của chuỗi (design
@@ -89,7 +95,8 @@ export const cancelRecurring = async ({
   });
   // Không thể xảy ra (dòng recurring_bookings không bao giờ bị xoá, BR-13)
   if (!row) throw recurringNotFound();
-  return { view: toRecurringView(row, now), cancelledCount };
+  const originStarts = await loadOriginStarts(originInputsOf(row));
+  return { view: toRecurringView(row, now, originStarts), cancelledCount };
 };
 
 // POST /api/admin/recurring-bookings/:id/cancel – Quản lý huỷ mọi buổi còn huỷ được (BR-09).

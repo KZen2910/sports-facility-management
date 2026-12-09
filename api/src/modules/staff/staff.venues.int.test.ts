@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
@@ -137,7 +138,7 @@ describe("TC-004: cụm ngừng chỉ hiện khi hôm nay còn đơn chưa huỷ
         expect(y).toEqual({ id: w.Y.id, slug: w.Y.slug, name: w.Y.name, isActive: false });
       else expect(y).toBeUndefined();
     } finally {
-      await prisma.booking.delete({ where: { id: row.id } });
+      await deleteBookings({ where: { id: row.id } });
     }
   });
 });

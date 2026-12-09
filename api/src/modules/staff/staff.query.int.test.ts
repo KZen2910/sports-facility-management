@@ -272,7 +272,13 @@ describe("TC-052: lịch – số câu cố định, không N+1, range trên ind
       "\n" + bigQ.rest.map((q) => q.sql.slice(0, 140)).join("\n"),
     );
     // Không N+1: số câu không phụ thuộc số sân / đơn; chỉ thêm đúng 1 câu tên người check-in
-    expect(bigQ.rest.length).toBe(smallQ.rest.length + 1);
+    // TL-6 (admin-calendar-dnd): lịch có đơn định kỳ đọc thêm ĐÚNG 1 câu booking_moves ("Buổi k/n" theo
+    // ngày gốc), không phụ thuộc số đơn → so số câu sau khi bỏ câu này
+    const moves = (qs: { sql: string }[]) => qs.filter((q) => selectsFrom(q.sql, "booking_moves"));
+    const core = (qs: { sql: string }[]) => qs.length - moves(qs).length;
+    expect(moves(bigQ.rest).length).toBeLessThanOrEqual(1);
+    expect(moves(smallQ.rest)).toHaveLength(0);
+    expect(core(bigQ.rest)).toBe(smallQ.rest.length + 1);
     expect(smallQ.rest.length).toBe(6);
     // Mỗi bảng đúng một câu
     for (const t of ["venues", "courts", "sports", "bookings", "recurring_bookings"]) {

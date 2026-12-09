@@ -7,6 +7,7 @@ import { prisma } from "../../lib/prisma";
 import { loadUserNames } from "../../lib/userNames";
 import { minutesToHhmm } from "../../utils/time";
 import { bookingNotFound } from "../bookings/booking.errors";
+import { loadOriginStarts } from "../bookings/booking.move.read";
 import { checkInBooking } from "../bookings/booking.checkin.service";
 import { SLOT_MINUTES } from "../browse/browse.calc";
 import { type StaffActor, bookingScopeWhere, venueScopeWhere } from "./staff.scope";
@@ -15,6 +16,7 @@ import {
   type StaffBookingRow,
   type StaffCourtSchedule,
   buildCourts,
+  originInputOf,
   checkerIdsOf,
   gridBounds,
   staffBookingSelect,
@@ -134,13 +136,15 @@ export const getStaffSchedule = async (
 
   // 3 – tên người check-in (chỉ khi có); nhân viên demo → che số điện thoại khách thật
   // (admin-bookings C-1; không chạy câu nào khi DEMO_READONLY_EMAILS rỗng)
-  const [checkerNames, viewer] = await Promise.all([
+  // + ngày gốc của buổi định kỳ đã dời cho "Buổi k/n" (TL-6; 0 câu nếu hôm nay không có đơn định kỳ)
+  const [checkerNames, viewer, originStarts] = await Promise.all([
     loadCheckerNames(rows),
     loadDemoViewer(actor.userId),
+    loadOriginStarts(rows.map(originInputOf)),
   ]);
 
   // 4 – gom đơn theo sân, lọc, sắp (hàm thuần, không thêm câu SQL)
-  const courts = buildCourts(venue.courts, rows, checkerNames, viewer);
+  const courts = buildCourts(venue.courts, rows, checkerNames, viewer, originStarts);
 
   const grid = gridBounds(venue.openTime, venue.closeTime, rows);
   return {
@@ -205,7 +209,10 @@ export const checkInForStaff = async (
   });
   // Không thể xảy ra (đơn không bị xoá); phòng hờ để không trả 200 rỗng
   if (!row) throw bookingNotFound();
-  const names = await loadCheckerNames([row]);
-  const item = toStaffBookingItem(row, names, viewer);
+  const [names, originStarts] = await Promise.all([
+    loadCheckerNames([row]),
+    loadOriginStarts([originInputOf(row)]),
+  ]);
+  const item = toStaffBookingItem(row, names, viewer, originStarts);
   return { data: item, meta: metaOf(now) };
 };

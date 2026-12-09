@@ -1,3 +1,4 @@
+import { deleteBookings } from "../../../test/bookingCleanup";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { app } from "../../app";
@@ -33,7 +34,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   previewStore.reset();
   resetDeadlockRetryCount();
-  await prisma.booking.deleteMany({ where: { court: { venueId: w.venue.id } } });
+  await deleteBookings({ where: { court: { venueId: w.venue.id } } });
   await resetVenue(w.venue, w.pick.id);
 });
 afterAll(async () => {
@@ -143,7 +144,7 @@ describe("excel-import TC-I03, I04: đặt sân song song", () => {
 
   it("TC-I04: confirm ∥ 5 đặt sân vào Sân 1 × 5 vòng: mỗi đơn đúng giá cũ HOẶC mới, không 500", async () => {
     for (let round = 0; round < 5; round++) {
-      await prisma.booking.deleteMany({ where: { court: { venueId: w.venue.id } } });
+      await deleteBookings({ where: { court: { venueId: w.venue.id } } });
       await resetVenue(w.venue, w.pick.id);
       const id = await idOf();
       const days = [2, 3, 4, 5, 6];

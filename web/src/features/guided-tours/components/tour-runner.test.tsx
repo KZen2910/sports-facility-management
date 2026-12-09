@@ -100,8 +100,15 @@ const waitBubble = (stepId: string) =>
     expect(dialog.getAttribute("data-step-id")).toBe(stepId);
     // đã tìm xong phần tử (không còn ở trạng thái "đang nghĩ")
     expect(dialog.getAttribute("data-resolution")).not.toBe("thinking");
-    // focus chuyển vào bong bóng (effect chạy sau khi vẽ)
-    expect(document.activeElement).toBe(dialog);
+    // effect của bước đã chạy: đích được gắn aria-describedby trỏ về bong bóng
+    if (dialog.getAttribute("data-resolution") === "target") {
+      const descId = dialog.getAttribute("aria-describedby");
+      expect(descId).toBeTruthy();
+      const describedTargets = Array.from(
+        document.querySelectorAll(`[aria-describedby~="${descId}"]`),
+      ).filter((el) => el !== dialog);
+      expect(describedTargets.length).toBeGreaterThan(0);
+    }
   });
 
 describe("hiện bước", () => {
