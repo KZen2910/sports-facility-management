@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useId, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { Controller, useForm, useWatch, type UseFormRegister } from "react-hook-form";
-import { SectionError } from "@/components/feedback/section-error";
+import { Controller } from "react-hook-form";
 import { FormAlert } from "@/components/form/form-alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,30 +30,20 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { addDays, vnDateOf } from "@/features/browse/dates";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { isApiError } from "@/lib/api";
 import {
   formatBookingCode,
-  formatDuration,
-  formatTime,
+  formatDurationLong,
   formatTimeRange,
-  formatVnd,
   formatWeekdayDate,
 } from "@/lib/format";
 import { TOUCH_SELECT, TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
-import {
-  MOVE_FORM_MESSAGES,
-  makeMoveFormSchema,
-  type MoveFormValues,
-} from "@/lib/validation/admin-bookings";
-import { useMoveBooking, useMoveOptions } from "../api";
-import { moveErrorMessage, priceChangedTotal, readErrorMessage } from "../errors";
-import { MOVE_WINDOW_DAYS, isSlotSelectable, moveSummaryText, slotLabel } from "../move";
-import type { AdminBookingDetail, MoveOptions, MoveSlot } from "../types";
-import { useMovedToast } from "../use-moved-toast";
+import { MOVE_WINDOW_DAYS } from "../move";
+import type { AdminBookingDetail } from "../types";
+import { useMoveFormState } from "../use-move-form-state";
+import { MoveSlotsSection } from "./move-slots-section";
 
 // Hộp "Dời đơn" (design admin-calendar-dnd 4.3, US-02): mở từ bảng chi tiết, dùng ở mọi cỡ màn hình
 // và cho bàn phím. ≥ 640px là Dialog; < 640px là Sheet từ đáy, toàn chiều rộng. Form React Hook
@@ -67,9 +55,6 @@ import { useMovedToast } from "../use-moved-toast";
 export const MOVE_DIALOG_TITLE = "Dời đơn";
 export const MOVE_SUBMIT_LABEL = "Dời đơn";
 export const MOVE_PENDING_LABEL = "Đang dời…";
-export const MOVE_SLOTS_ERROR_TITLE = "Không tải được giờ trống";
-export const MOVE_NO_COURTS_TITLE = "Không có sân cùng môn đang hoạt động";
-export const MOVE_NO_FREE_SLOTS_TEXT = "Ngày này không còn giờ trống, hãy chọn ngày khác";
 
 type Props = {
   booking: AdminBookingDetail | null;
@@ -157,125 +142,13 @@ type FormProps = {
   onPendingChange: (pending: boolean) => void;
 };
 
-// Giá người dùng đã xác nhận lại sau 409 PRICE_CHANGED, gắn với đúng lựa chọn đó
-type PriceOverride = { courtId: string; startAt: string; price: string };
-
 function MoveForm({ booking, now, wide, onDone, onPendingChange }: FormProps) {
   const id = useId();
-  const today = now === null ? null : vnDateOf(new Date(now));
-  const originalDate = vnDateOf(booking.startAt);
-  const move = useMoveBooking();
-  const showMoved = useMovedToast();
-  const lockRef = useRef(false);
-  const [banner, setBanner] = useState<string | null>(null);
-  const [override, setOverride] = useState<PriceOverride | null>(null);
-
-  const form = useForm<MoveFormValues>({
-    resolver: zodResolver(makeMoveFormSchema(today, MOVE_WINDOW_DAYS)),
-    defaultValues: {
-      date: originalDate,
-      courtId: String(booking.court.id),
-      startAt: booking.startAt,
-    },
-  });
-  const { register, control, handleSubmit, setValue, formState } = form;
-  const [date, courtId, startAt] = useWatch({ control, name: ["date", "courtId", "startAt"] });
-
-  // Chỉ hỏi API khi ngày hợp lệ và trong cửa sổ dời
-  const dateValid = makeMoveFormSchema(today, MOVE_WINDOW_DAYS).shape.date.safeParse(date).success;
-  const options = useMoveOptions(booking.id, dateValid ? date : null);
-  const data: MoveOptions | undefined = options.data?.data;
-
-  const court = data?.courts.find((c) => String(c.id) === courtId);
-  const slot: MoveSlot | undefined = court?.slots.find((s) => s.startAt === startAt);
-  const selectable = slot !== undefined && isSlotSelectable(slot);
-  const unchanged = courtId === String(booking.court.id) && startAt === booking.startAt;
-  const price =
-    override && override.courtId === courtId && override.startAt === startAt
-      ? override.price
-      : (slot?.totalPrice ?? null);
-  const durationMinutes = data?.booking.durationMinutes ?? null;
-  const endAt =
-    durationMinutes === null ? null : new Date(Date.parse(startAt) + durationMinutes * 60_000);
-  const canSubmit = selectable && !unchanged && price !== null && endAt !== null;
-
-  useEffect(() => {
-    onPendingChange(move.isPending);
-  }, [move.isPending, onPendingChange]);
-
-  const onValid = async (values: MoveFormValues) => {
-    if (lockRef.current || !canSubmit || price === null) return;
-    lockRef.current = true;
-    setBanner(null);
-    try {
-      const response = await move.mutateAsync({
-        id: booking.id,
-        courtId: Number(values.courtId),
-        startAt: values.startAt,
-        expectedPrice: price,
-        expected: {
-          courtId: booking.court.id,
-          startAt: booking.startAt,
-          status: booking.status,
-        },
-      });
-      onDone();
-      showMoved(response);
-    } catch (error) {
-      const total = priceChangedTotal(error);
-      // Giá đổi giữa lúc xem và lúc bấm: cập nhật giá mới vào tóm tắt, người dùng bấm lại (BR-06)
-      if (total !== null)
-        setOverride({ courtId: values.courtId, startAt: values.startAt, price: total });
-      setBanner(moveErrorMessage(error));
-    } finally {
-      lockRef.current = false;
-    }
-  };
-
+  const state = useMoveFormState({ booking, now, onDone, onPendingChange });
+  const { form, today, originalDate, summary, banner, setBanner, isPending, canSubmit } = state;
+  const { register, control, setValue, formState } = form;
   const dateError = formState.errors.date?.message;
   const dateErrorId = `${id}-date-error`;
-  const bodyState = (() => {
-    if (!dateValid) return null;
-    if (options.isPending) return <SlotsSkeleton />;
-    if (!data) {
-      const error = options.error;
-      const message =
-        isApiError(error) && error.status >= 400 && error.status < 500
-          ? moveErrorMessage(error)
-          : readErrorMessage(error);
-      return (
-        <SectionError
-          title={MOVE_SLOTS_ERROR_TITLE}
-          message={message}
-          onRetry={() => void options.refetch()}
-        />
-      );
-    }
-    if (data.courts.length === 0) {
-      return (
-        <p className="rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground">
-          {MOVE_NO_COURTS_TITLE}
-        </p>
-      );
-    }
-    return <SlotGrid court={court} register={register} onPick={() => setBanner(null)} />;
-  })();
-
-  const noFree =
-    data !== undefined &&
-    data.courts.length > 0 &&
-    !data.courts.some((c) => c.slots.some((s) => s.status === "FREE" && s.totalPrice !== null));
-
-  const summary =
-    canSubmit && court && endAt
-      ? moveSummaryText({
-          courtName: court.name,
-          startAt,
-          endAt: endAt.toISOString(),
-          price,
-          oldPrice: booking.totalPrice,
-        })
-      : null;
 
   const footerButtons = (
     <>
@@ -283,7 +156,7 @@ function MoveForm({ booking, now, wide, onDone, onPendingChange }: FormProps) {
         type="button"
         variant="outline"
         className={TOUCH_TARGET}
-        disabled={move.isPending}
+        disabled={isPending}
         onClick={onDone}
       >
         Thôi
@@ -292,11 +165,11 @@ function MoveForm({ booking, now, wide, onDone, onPendingChange }: FormProps) {
         type="submit"
         form={`${id}-form`}
         className={TOUCH_TARGET}
-        disabled={!canSubmit || move.isPending}
-        aria-busy={move.isPending}
+        disabled={!canSubmit || isPending}
+        aria-busy={isPending}
       >
-        {move.isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
-        {move.isPending ? MOVE_PENDING_LABEL : MOVE_SUBMIT_LABEL}
+        {isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
+        {isPending ? MOVE_PENDING_LABEL : MOVE_SUBMIT_LABEL}
       </Button>
     </>
   );
@@ -305,7 +178,7 @@ function MoveForm({ booking, now, wide, onDone, onPendingChange }: FormProps) {
     <>
       <form
         id={`${id}-form`}
-        onSubmit={(event) => void handleSubmit(onValid)(event)}
+        onSubmit={state.submit}
         noValidate
         className={cn("flex flex-col gap-4", !wide && "px-4")}
       >
@@ -349,13 +222,13 @@ function MoveForm({ booking, now, wide, onDone, onPendingChange }: FormProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {(data?.courts ?? [{ id: booking.court.id, name: booking.court.name }]).map(
-                      (c) => (
-                        <SelectItem key={c.id} value={String(c.id)}>
-                          {c.name}
-                        </SelectItem>
-                      ),
-                    )}
+                    {(
+                      state.data?.courts ?? [{ id: booking.court.id, name: booking.court.name }]
+                    ).map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               )}
@@ -365,18 +238,17 @@ function MoveForm({ booking, now, wide, onDone, onPendingChange }: FormProps) {
 
         <p className="text-sm text-muted-foreground">Thời lượng cố định: {durationText(booking)}</p>
 
-        <fieldset className="flex min-w-0 flex-col gap-2" disabled={move.isPending}>
-          <legend className="mb-1 text-sm font-medium">Giờ bắt đầu</legend>
-          {noFree && (
-            <p className="rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
-              {MOVE_NO_FREE_SLOTS_TEXT}
-            </p>
-          )}
-          {bodyState}
-          {formState.errors.startAt && !summary && formState.isSubmitted && (
-            <FieldError>{MOVE_FORM_MESSAGES.startRequired}</FieldError>
-          )}
-        </fieldset>
+        <MoveSlotsSection
+          disabled={isPending}
+          dateValid={state.dateValid}
+          options={state.options}
+          data={state.data}
+          court={state.court}
+          noFree={state.noFree}
+          showStartError={!!formState.errors.startAt && !summary && formState.isSubmitted}
+          register={register}
+          onPick={() => setBanner(null)}
+        />
 
         <p aria-live="polite" className="min-h-5 text-sm font-medium">
           {summary}
@@ -394,68 +266,5 @@ function MoveForm({ booking, now, wide, onDone, onPendingChange }: FormProps) {
 
 function durationText(booking: AdminBookingDetail): string {
   const minutes = Math.round((Date.parse(booking.endAt) - Date.parse(booking.startAt)) / 60_000);
-  return formatDuration(minutes).replace(/(\d+) giờ (\d+)$/, "$1 giờ $2 phút");
-}
-
-// --- Lưới giờ ---------------------------------------------------------------------------------
-
-type SlotGridProps = {
-  court: MoveOptions["courts"][number] | undefined;
-  register: UseFormRegister<MoveFormValues>;
-  onPick: () => void;
-};
-
-/** Nhóm radio gốc (mũi tên chọn, Tab vào nhóm một lần); giờ không chọn được bị `disabled`. */
-function SlotGrid({ court, register, onPick }: SlotGridProps) {
-  if (!court) return null;
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Giờ bắt đầu"
-      className="grid grid-cols-3 gap-2 sm:grid-cols-4"
-    >
-      {court.slots.map((slot) => {
-        const selectable = isSlotSelectable(slot);
-        return (
-          <label
-            key={slot.startAt}
-            className={cn(
-              "relative flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-md border px-1 py-1.5 text-center text-sm",
-              "has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:checked]:ring-2 has-[:checked]:ring-primary",
-              "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-              !selectable && "cursor-not-allowed bg-muted/50 text-muted-foreground",
-            )}
-          >
-            <input
-              type="radio"
-              value={slot.startAt}
-              disabled={!selectable}
-              className="sr-only"
-              {...register("startAt", { onChange: onPick })}
-            />
-            <span className="font-medium tabular-nums">{formatTime(slot.startAt)}</span>
-            <span className="text-xs">{slotLabel(slot)}</span>
-            {slot.status === "FREE" && slot.totalPrice !== null && (
-              <span className="text-xs tabular-nums">{formatVnd(slot.totalPrice)}</span>
-            )}
-          </label>
-        );
-      })}
-    </div>
-  );
-}
-
-function SlotsSkeleton() {
-  return (
-    <div
-      role="status"
-      data-testid="move-slots-skeleton"
-      className="grid grid-cols-3 gap-2 sm:grid-cols-4"
-    >
-      <span className="sr-only">Đang tải giờ trống</span>
-      {Array.from({ length: 8 }, (_, i) => (
-        <Skeleton key={i} className="h-14 w-full" />
-      ))}
-    </div>
-  );
+  return formatDurationLong(minutes);
 }

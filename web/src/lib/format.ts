@@ -269,6 +269,12 @@ export function formatDuration(minutes: number): string {
   return rest === 0 ? `${hours} giờ` : `${hours} giờ ${rest}`;
 }
 
+/** Thời lượng đầy đủ đơn vị: 90 → "1 giờ 30 phút", 60 → "1 giờ", 30 → "30 phút". */
+export function formatDurationLong(minutes: number): string {
+  const short = formatDuration(minutes);
+  return /^\d+ giờ \d+$/.test(short) ? `${short} phút` : short;
+}
+
 // --- Đơn của tôi (design my-account 4.4) -----------------------------------------------------
 
 /**

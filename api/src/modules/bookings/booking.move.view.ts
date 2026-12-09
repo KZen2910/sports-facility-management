@@ -1,5 +1,3 @@
-import { UNDO_SERVER_MS } from "./booking.move.rules";
-
 // Hàm thuần dựng dữ liệu từ lịch sử dời `booking_moves` (design admin-calendar-dnd 2.7, 2.9). Không
 // đọc DB, không phụ thuộc TZ. `moves` luôn sắp theo id TĂNG DẦN (thứ tự ghi).
 
@@ -20,6 +18,8 @@ export type MoveRecord = {
   toEndAt: Date;
   toPrice: MoneyLike;
   createdAt: Date;
+  // Dấu "đã xử lý email đổi lịch" (gửi thư hoặc bỏ vì unchanged); null = chưa xử lý
+  notifiedAt: Date | null;
 };
 
 // Một chỗ của đơn: sân, giờ, giá (chuỗi Decimal)
@@ -59,23 +59,19 @@ export const originOf = (
   return same ? null : origin;
 };
 
-// Nhóm dòng cho email "đã đổi lịch" (2.7): các dòng LIÊN TIẾP kết thúc ở dòng mới nhất, dòng sau tạo
-// trong vòng UNDO_SERVER_MS kể từ dòng trước. Dòng cách xa hơn đã được gửi thư ở lần trước.
-// Trả null khi không có dòng nào. `before` = chỗ trước lần dời đầu của nhóm.
+// Nhóm dòng cho email "đã đổi lịch" (2.7): mọi dòng MỚI HƠN dòng đã xử lý email gần nhất
+// (`notifiedAt` khác null). Dùng dấu đã xử lý thay vì đo khoảng cách thời gian giữa các dòng: hai lần
+// dời cách nhau 35 giây (> hạn hoàn tác 30 giây nhưng < hạn gửi thư 45 giây) vẫn là MỘT thư, "lịch cũ"
+// là chỗ trước lần dời đầu của nhóm. Trả null khi không có dòng nào chờ gửi.
+// `before` = chỗ trước lần dời đầu của nhóm.
 export const rescheduleGroup = (
   moves: readonly MoveRecord[],
-  windowMs: number = UNDO_SERVER_MS,
 ): { before: Spot; rows: MoveRecord[] } | null => {
-  const last = moves[moves.length - 1];
-  if (!last) return null;
-  const rows: MoveRecord[] = [last];
-  for (let i = moves.length - 2; i >= 0; i--) {
-    const prev = moves[i];
-    const next = rows[0];
-    if (!prev || !next) break;
-    if (next.createdAt.getTime() - prev.createdAt.getTime() > windowMs) break;
-    rows.unshift(prev);
-  }
+  let start = 0;
+  moves.forEach((m, i) => {
+    if (m.notifiedAt !== null) start = i + 1;
+  });
+  const rows = moves.slice(start);
   const head = rows[0];
   if (!head) return null;
   return { before: fromSpotOf(head), rows };

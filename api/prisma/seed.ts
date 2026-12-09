@@ -1,5 +1,6 @@
 // Dữ liệu mẫu cho dev và demo. Chạy: cd api && npm run db:seed
 // Chạy lại nhiều lần vẫn an toàn (upsert theo khoá duy nhất, không tạo trùng).
+import { deleteBookings } from "./seedCleanup";
 import bcrypt from "bcryptjs";
 import { Prisma } from "../src/generated/prisma/client";
 import { BookingStatus, CancelActor } from "../src/generated/prisma/enums";
@@ -313,11 +314,11 @@ async function seedKhach2Bookings(
       `Cảnh báo: giữ ${kept} đơn mẫu của khach2 đang được công việc của Quản lý khác gắn (không làm mới)`,
     );
   }
-  await prisma.booking.deleteMany({
+  await deleteBookings({
     where: { userId, recurringId: { not: null }, tasks: { none: {} } },
   });
   await prisma.recurringBooking.deleteMany({ where: { userId } });
-  await prisma.booking.deleteMany({
+  await deleteBookings({
     where: {
       userId,
       tasks: { none: {} },
@@ -431,7 +432,7 @@ async function seedCustomerBookings(
   courtIds: Record<string, number>,
 ) {
   const now = new Date();
-  await prisma.booking.deleteMany({ where: { userId, tasks: { none: {} } } });
+  await deleteBookings({ where: { userId, tasks: { none: {} } } });
 
   const pickleball1 = courtIds["clb-pickleball-sao-mai/Sân 1"];
   const pickleball2 = courtIds["clb-pickleball-sao-mai/Sân 2"];
@@ -608,7 +609,7 @@ const STAFF2_VENUE_SLUG = "nha-thi-dau-binh-minh";
 // Xoá mọi đơn / chuỗi của một tài khoản seed (kể cả do người lạ tạo khi đăng ký trước email seed
 // trên bản demo – people Q-QA-05). Không đụng đơn đã gắn công việc; chuỗi chỉ xoá khi không còn buổi.
 async function deleteStrayBookings(userId: number) {
-  await prisma.booking.deleteMany({ where: { userId, tasks: { none: {} } } });
+  await deleteBookings({ where: { userId, tasks: { none: {} } } });
   await prisma.recurringBooking.deleteMany({ where: { userId, bookings: { none: {} } } });
 }
 
