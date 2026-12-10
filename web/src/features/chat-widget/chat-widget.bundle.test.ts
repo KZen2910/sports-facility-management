@@ -303,3 +303,85 @@ describe("live-chat: ranh giới tải (TC-259)", () => {
     }
   });
 });
+
+// ai-assistant (bước 24) TC-134: tầng 1 không kéo Zod; AI chỉ gọi mạng qua apiFetch (cookie phiên, ApiError);
+// mã trợ lý nằm hoàn toàn ở tầng 1 (không lọt vào tầng 0 là nút nổi).
+describe("ai-assistant: ranh giới tải (TC-134)", () => {
+  const AI_FILES = [
+    "answers/ai-client.ts",
+    "answers/ai-source.ts",
+    "answers/with-fallback.ts",
+    "answers/card-errors.ts",
+    "answers/card-state.ts",
+    "answers/recent.ts",
+    "answers/describe.ts",
+    "components/confirm-card.tsx",
+    "use-ai-assistant.ts",
+    "history.ts",
+    "links.ts",
+  ].map(widget);
+
+  it("phần AI của tầng 1 (chat-panel) không import tĩnh Zod", () => {
+    const { files } = closure([widget("components/chat-panel.tsx")]);
+    const importsZod = (file: string) =>
+      staticImports(file).some((s) => s === "zod" || s.startsWith("zod/"));
+    const mine = [...files].filter(
+      (f) => f.startsWith(widgetDir) || /lib[\\/](api|format|error-messages)\.ts$/.test(f),
+    );
+    expect(mine.filter(importsZod).map((f) => path.relative(srcDir, f))).toEqual([]);
+    // Thẻ xác nhận và nguồn AI nằm trong tầng 1
+    const names = [...files].map((f) => path.relative(widgetDir, f).replace(/\\/g, "/"));
+    for (const expected of [
+      "components/confirm-card.tsx",
+      "answers/ai-source.ts",
+      "answers/ai-client.ts",
+    ]) {
+      expect(names).toContain(expected);
+    }
+    // Thông báo lỗi của đặt sân dùng Zod (features/booking/errors.ts): không được import vào đây
+    expect([...files].map((f) => path.relative(srcDir, f).replace(/\\/g, "/"))).not.toContain(
+      "features/booking/errors.ts",
+    );
+  });
+
+  it("tầng 0 không kéo mã AI (chỉ có lời gọi mạng khi khung chat đã mở)", () => {
+    const { files } = closure(
+      [
+        "components/chat-widget.tsx",
+        "components/chat-launcher.tsx",
+        "components/chat-spacer.tsx",
+        "components/panel-shell.tsx",
+        "components/panel-layout.ts",
+        "components/panel-loader.ts",
+        "visibility.ts",
+        "config.ts",
+      ].map(widget),
+    );
+    const names = [...files].map((f) => path.relative(widgetDir, f).replace(/\\/g, "/"));
+    expect(names.filter((n) => /ai-|confirm-card|use-ai|with-fallback|card-/.test(n))).toEqual([]);
+  });
+
+  it("mã AI gọi mạng bằng apiFetch, không fetch / XMLHttpRequest / localStorage; không dùng zod", () => {
+    for (const file of AI_FILES) {
+      const text = code(file);
+      expect(text, file).not.toMatch(/\bfetch\s*\(/);
+      expect(text, file).not.toMatch(/XMLHttpRequest|sendBeacon|localStorage/);
+      expect(text, file).not.toMatch(/from\s+["']zod/);
+    }
+    expect(code(widget("answers/ai-client.ts"))).toMatch(/apiFetch</);
+  });
+
+  it("khoá query 'Đơn của tôi' trong thẻ khớp khoá thật của trang Đơn của tôi", () => {
+    const real = code(path.join(srcDir, "features/my-bookings/api.ts"));
+    expect(real).toMatch(/MY_BOOKINGS_KEY = \["my-bookings"\] as const/);
+    expect(code(widget("components/confirm-card.tsx"))).toMatch(
+      /MY_BOOKINGS_QUERY_KEY = \["my-bookings"\] as const/,
+    );
+  });
+
+  it("thẻ xác nhận không có nút Hoàn tác (TQ-3) và không có mã màu cứng", () => {
+    const text = code(widget("components/confirm-card.tsx"));
+    expect(text).not.toMatch(/Hoàn tác/);
+    expect(text).not.toMatch(/dangerouslySetInnerHTML/);
+  });
+});

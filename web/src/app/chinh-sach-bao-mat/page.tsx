@@ -29,6 +29,10 @@ const SECTIONS: LegalSection[] = [
           khi dùng mục &ldquo;Gặp nhân viên&rdquo; (mục 5).
         </li>
         <li>
+          <strong>Câu hỏi cho trợ lý AI:</strong> chỉ khi bạn gõ câu hỏi trong khung trò chuyện,
+          được chuyển tới nhà cung cấp AI và không lưu trên máy chủ của chúng tôi (mục 6).
+        </li>
+        <li>
           <strong>Dữ liệu kỹ thuật:</strong> địa chỉ IP và thời điểm gửi yêu cầu, dùng tạm thời để
           giới hạn số lần đăng nhập, đăng ký, đặt sân (chống dò mật khẩu và spam).
         </li>
@@ -97,6 +101,33 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "tro-ly-ai",
+    title: "Trợ lý AI Rái Cá",
+    content: (
+      <ul>
+        <li>
+          Khi bạn <strong>gõ câu hỏi</strong> cho trợ lý AI trong khung trò chuyện, câu hỏi (cùng
+          tối đa 10 tin gần nhất của cuộc trò chuyện đó) được <strong>chuyển tới Anthropic</strong>,
+          nhà cung cấp mô hình AI, để xử lý và trả lời. Chọn câu hỏi có sẵn trong menu thì không gửi
+          đi đâu.
+        </li>
+        <li>
+          Khi bạn đã đăng nhập và hỏi về đơn của mình, trợ lý chỉ lấy đơn của chính bạn để trả lời
+          (sân, giờ, giá, trạng thái); không gửi email, số điện thoại hay mật khẩu.
+        </li>
+        <li>
+          <strong>Máy chủ của chúng tôi không lưu nội dung</strong> câu hỏi và câu trả lời: hội
+          thoại chỉ nằm trong tab trình duyệt của bạn (mất khi đóng tab hoặc đăng xuất). Nhật ký chỉ
+          ghi số liệu kỹ thuật như tên công cụ, số token và chi phí, không ghi nội dung.
+        </li>
+        <li>
+          Vui lòng <strong>không nhập mật khẩu hoặc thông tin thanh toán</strong> vào câu hỏi. Trợ
+          lý AI có thể trả lời sai; đơn chỉ được đặt hoặc huỷ khi bạn bấm nút xác nhận trên thẻ.
+        </li>
+      </ul>
+    ),
+  },
+  {
     id: "theo-doi-loi",
     title: "Theo dõi lỗi và nhật ký hệ thống",
     content: (
@@ -144,7 +175,7 @@ const SECTIONS: LegalSection[] = [
           .
         </li>
         <li>Xem toàn bộ đơn của mình trong mục Đơn của tôi.</li>
-        <li>Yêu cầu xoá tài khoản và dữ liệu liên quan qua kênh liên hệ ở mục 9.</li>
+        <li>Yêu cầu xoá tài khoản và dữ liệu liên quan qua kênh liên hệ ở mục 10.</li>
       </ul>
     ),
   },

@@ -23,7 +23,7 @@ describe("history (chat-widget TC-094..TC-107)", () => {
     saveHistory("u:5", [user(0), bot(1)], storage);
     const saved = JSON.parse(storage.map.get(HISTORY_STORAGE_KEY) ?? "null");
     expect(saved).toEqual({
-      v: 1,
+      v: 2,
       owner: "u:5",
       messages: [
         { id: 0, from: "user", text: "câu 0" },

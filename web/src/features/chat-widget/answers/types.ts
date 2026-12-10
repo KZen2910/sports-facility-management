@@ -1,10 +1,13 @@
 import type { Role } from "@/lib/roles";
 import type { TourId } from "@/features/guided-tours/config";
 import type { AllowedHref } from "../links";
+import type { AiMessage, RecentMessage } from "./ai-types";
 
 /** Người đang hỏi: khách chưa đăng nhập hoặc một vai trò (BR-05). Chỉ quyết định menu, không phải bảo mật. */
 export type Audience = "guest" | Role;
 export type ChatLink = { label: string; href: AllowedHref };
+/** Liên kết đã dựng xong để hiển thị: của câu soạn sẵn (AllowedHref) hoặc của AI (đã kiểm ở links.ts). */
+export type BotLink = { label: string; href: string };
 /** Tối đa 2 nút liên kết mỗi câu trả lời (BR-07), ép ở compile time. */
 export type ChatLinks = readonly [ChatLink] | readonly [ChatLink, ChatLink];
 
@@ -57,7 +60,8 @@ export type Intent = IntentContent & {
   variants?: Partial<Record<Audience, IntentContent>>;
 };
 
-export const BOT_REPLY_KINDS = ["greeting", "answer", "fallback", "soon"] as const;
+/** "ai": câu trả lời của trợ lý AI (nội dung nằm trong `BotReply.ai`, lưu cả vào lịch sử). */
+export const BOT_REPLY_KINDS = ["greeting", "answer", "fallback", "soon", "ai"] as const;
 export type BotReplyKind = (typeof BOT_REPLY_KINDS)[number];
 export const isBotReplyKind = (value: unknown): value is BotReplyKind =>
   typeof value === "string" && (BOT_REPLY_KINDS as readonly string[]).includes(value);
@@ -66,12 +70,19 @@ export type BotReply = {
   kind: BotReplyKind;
   intentId: IntentId | null;
   text: string;
-  links: readonly ChatLink[];
+  links: readonly BotLink[];
   action?: BotAction;
   tour?: TourId;
+  /** Chỉ có khi kind = "ai". */
+  ai?: AiMessage;
 };
 
-export type AnswerContext = { audience: Audience; userName: string | null };
+export type AnswerContext = {
+  audience: Audience;
+  userName: string | null;
+  /** Tối đa 10 tin gần nhất (tin cuối là câu đang hỏi), tin bot đã cắt ≤ 1000 ký tự: chỉ nguồn AI dùng. */
+  recent?: readonly RecentMessage[];
+};
 export type Question = { type: "menu"; intentId: IntentId } | { type: "text"; text: string };
 export type MenuEntry = { intentId: IntentId; label: string };
 

@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | |
 | 4 | QA – viết test case | Xong | 147 TC; 7 câu hỏi cho BA đã chốt theo đề xuất |
 | 5 | Backend | Xong | Module api/src/modules/ai, migration ai_usage_days, 4797 test pass, eval mock 0.925 / an toàn 1 |
-| 6 | Frontend | Đang làm | |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong | Widget AI, thẻ xác nhận, fallback menu; 4400 test web pass; chunk tầng 1 16,2 KB |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |

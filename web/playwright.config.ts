@@ -29,6 +29,11 @@ const apiEnv = {
   // Mọi test đi từ một IP nên vượt mức chung 300 / 15 phút. Nhân hạn mức luồng web thường (không đụng
   // limiter đăng nhập); API từ chối khởi động nếu database không phải *_e2e (docs/testing.md).
   E2E_RELAX_RATE_LIMIT: "1",
+  // Trợ lý AI chạy bằng mô hình giả CỐ ĐỊNH (không gọi mạng, không cần ANTHROPIC_API_KEY); API chỉ chấp nhận
+  // AI_FAKE_MODEL khi tên database kết thúc "_e2e" (ai-assistant TQ-7, e2e/ai-assistant.spec.ts)
+  AI_ENABLED: "true",
+  AI_FAKE_MODEL: "1",
+  ANTHROPIC_API_KEY: "",
   // Ghi rõ rỗng để dotenv (api/.env của máy dev) không bơm giá trị vào: không gửi email thật, không
   // báo Sentry, không chặn thao tác của tài khoản demo
   SMTP_HOST: "",

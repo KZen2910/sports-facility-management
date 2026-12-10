@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { dismissCard } from "./answers/ai-client";
+import type { CardView } from "./answers/ai-types";
+import { isLivePending } from "./answers/card-state";
+import { recentOf } from "./answers/recent";
 import { scriptedSource, describeBot } from "./answers/scripted-source";
 import type {
   AnswerContext,
@@ -38,7 +42,7 @@ type Options = {
 };
 
 const outcomeOf = (reply: BotReply): ReplyOutcome => {
-  if (reply.kind === "fallback" || reply.kind === "soon") return "sorry";
+  if (reply.kind === "fallback" || reply.kind === "soon" || reply.ai?.notice) return "sorry";
   return reply.links.length > 0 ? "link" : "normal";
 };
 
@@ -60,8 +64,10 @@ export function useChat(options: Options) {
 
   // Bản mới nhất của các tuỳ chọn cho hẹn giờ / lời gọi bất đồng bộ (gán trong effect, không trong render)
   const latest = useRef(options);
+  const messagesRef = useRef(state.messages);
   useEffect(() => {
     latest.current = options;
+    messagesRef.current = state.messages;
   });
 
   const abortRef = useRef<AbortController | null>(null);
@@ -96,7 +102,7 @@ export function useChat(options: Options) {
   );
 
   const runQuestion = useCallback(
-    (question: Question) => {
+    (question: Question, recent: AnswerContext["recent"]) => {
       cancelPending();
       const request = requestRef.current;
       const controller = new AbortController();
@@ -109,7 +115,7 @@ export function useChat(options: Options) {
         onMascot,
       } = latest.current;
       const random = latest.current.random ?? Math.random;
-      const ctx: AnswerContext = { audience: who, userName: name };
+      const ctx: AnswerContext = { audience: who, userName: name, recent };
       onMascot({ type: "ASK" });
 
       const pending = source
@@ -131,12 +137,18 @@ export function useChat(options: Options) {
     (question: Question, label: string) => {
       const text = label.trim();
       if (!text) return;
+      // Ngữ cảnh cho nguồn AI: 10 tin gần nhất tính cả câu vừa hỏi (state chưa kịp cập nhật)
+      const { audience: who, userName: name } = latest.current;
+      const recent = recentOf([...messagesRef.current, { id: -1, from: "user", text }], {
+        audience: who,
+        userName: name,
+      });
       dispatch({
         type: "ASK",
         text,
         ...(question.type === "menu" ? { intentId: question.intentId } : {}),
       });
-      runQuestion(question);
+      runQuestion(question, recent);
     },
     [runQuestion],
   );
@@ -154,7 +166,18 @@ export function useChat(options: Options) {
     [ask],
   );
 
+  const updateCard = useCallback((messageId: number, card: CardView) => {
+    dispatch({ type: "CARD_UPDATE", messageId, card });
+  }, []);
+
   const reset = useCallback(() => {
+    // "Bắt đầu lại": khoá các đề xuất còn bấm được ở máy chủ (best effort), rồi xoá lịch sử như cũ
+    const now = Date.now();
+    for (const m of messagesRef.current) {
+      if (m.from === "bot" && m.ai?.card && isLivePending(m.ai.card, now)) {
+        dismissCard(m.ai.card.id).catch(() => undefined);
+      }
+    }
     cancelPending();
     clearChatHistory();
     dispatch({ type: "RESET" });
@@ -171,6 +194,7 @@ export function useChat(options: Options) {
         pendingQuestion.intentId
           ? { type: "menu", intentId: pendingQuestion.intentId }
           : { type: "text", text: pendingQuestion.text },
+        recentOf(history, { audience: latest.current.audience, userName: latest.current.userName }),
       );
     }
     return cancelPending;
@@ -191,6 +215,7 @@ export function useChat(options: Options) {
     menu: source.menu(ctx),
     chooseIntent,
     sendText,
+    updateCard,
     reset,
     /** Tin đang chạy chữ hiện đủ (hết giờ hoặc người dùng bấm vào tin). */
     finishTyping,

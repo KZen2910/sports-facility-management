@@ -13,7 +13,8 @@ export const MAX_INPUT_LENGTH = 200;
 export const MAX_HISTORY_MESSAGES = 50;
 
 export const HISTORY_STORAGE_KEY = "sfc-chat:v1";
-export const HISTORY_VERSION = 1;
+/** 2: thêm tin AI (kind "ai": chữ, liên kết có kiểu, thẻ xác nhận). Đọc được cả bản 1. */
+export const HISTORY_VERSION = 2;
 /** Cờ "máy không chạy nổi 3D", đặt khi 3D lỗi / chậm / mất context; sống trong tab. */
 export const RENDER_STORAGE_KEY = "sfc-chat-render";
 

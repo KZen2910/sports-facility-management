@@ -10,13 +10,14 @@ import { getChatState } from "@/features/live-chat/unread-store";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useResolvedTheme } from "@/components/theme/use-theme";
 import { cn } from "@/lib/utils";
-import { describeBot } from "../answers/scripted-source";
+import { describeMessage } from "../answers/describe";
 import { MORE_PROMPT } from "../answers/script";
 import type { Audience } from "../answers/types";
 import type { ChatMessage } from "../conversation";
 import { DESKTOP_QUERY, MASCOT_NAME } from "../config";
 import { historyOwner } from "../history";
 import { useMascot } from "../mascot/use-mascot";
+import { useAiAssistant } from "../use-ai-assistant";
 import { announcementOf, useChat } from "../use-chat";
 import { useVisualViewport } from "../use-visual-viewport";
 import type { PanelProps } from "./chat-widget";
@@ -106,7 +107,9 @@ function ChatSession({
   const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
   const theme = useResolvedTheme();
   const mascot = useMascot();
+  const assistant = useAiAssistant(session.audience);
   const chat = useChat({
+    source: assistant.source,
     audience: session.audience,
     userName: session.userName,
     owner: session.owner,
@@ -144,18 +147,20 @@ function ChatSession({
   if (target) {
     const message = state.messages.find((m) => m.id === target.id);
     if (message && message.from === "bot") {
-      const reply = describeBot(message.kind, message.intentId, ctx);
+      const reply = describeMessage(message, ctx);
       const labels = reply.links.map((link) => link.label).join(", ");
+      const card = reply.ai?.card ? " Có thẻ xác nhận bên dưới." : "";
       announcement = {
         key: target.key,
-        text: labels ? `${reply.text} Có liên kết: ${labels}.` : reply.text,
+        text: `${reply.text}${card}${labels ? ` Có liên kết: ${labels}.` : ""}`,
       };
     }
   }
 
   const lastMessage = state.messages[state.messages.length - 1];
   const showMore =
-    lastMessage?.from === "bot" && (lastMessage.kind === "answer" || lastMessage.kind === "soon");
+    lastMessage?.from === "bot" &&
+    (lastMessage.kind === "answer" || lastMessage.kind === "soon" || lastMessage.kind === "ai");
 
   return (
     <DialogPrimitive.Root
@@ -236,6 +241,7 @@ function ChatSession({
                   onHandoff={() => setMode("staff")}
                   onOpenTours={() => setMode("tours")}
                   loginHref={loginHref}
+                  onCardChange={chat.updateCard}
                 />
                 {state.phase === "ready" ? (
                   <QuickReplies
@@ -245,7 +251,7 @@ function ChatSession({
                   />
                 ) : null}
               </div>
-              <ChatInput ref={inputRef} onSend={chat.sendText} />
+              <ChatInput ref={inputRef} onSend={chat.sendText} ai={assistant.input} />
               <LiveAnnouncer announcement={announcement} />
             </>
           )}

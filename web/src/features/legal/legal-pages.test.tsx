@@ -107,3 +107,26 @@ describe("Chính sách bảo mật: trò chuyện với nhân viên (live-chat T
     expect(text).toContain(`(mục ${number("Email giao dịch")})`);
   });
 });
+
+describe("Chính sách bảo mật: trợ lý AI (ai-assistant TC-111, BR-11)", () => {
+  it("có mục 'Trợ lý AI Rái Cá': câu hỏi chuyển tới Anthropic, không lưu trên máy chủ, trong mục lục", () => {
+    const { container } = render(<PrivacyPage />);
+    const heading = screen.getByRole("heading", { name: /Trợ lý AI Rái Cá/ });
+    const section = heading.closest("section") as HTMLElement;
+    expect(section).not.toBeNull();
+    const text = section.textContent ?? "";
+    expect(text).toContain("chuyển tới Anthropic");
+    expect(text).toMatch(/không lưu nội dung/);
+    expect(text).toMatch(/không nhập mật khẩu hoặc thông tin thanh toán/);
+    const toc = screen.getByRole("navigation", { name: "Mục lục" });
+    const ids = within(toc)
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href"));
+    expect(ids).toContain(`#${section.id}`);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    // Mục "dữ liệu thu thập" nhắc tới đúng số mục của phần trợ lý AI
+    const headings = [...container.querySelectorAll("section h2")].map((h) => h.textContent ?? "");
+    const number = headings.findIndex((h) => h.includes("Trợ lý AI Rái Cá")) + 1;
+    expect(container.textContent).toContain(`(mục ${number})`);
+  });
+});
