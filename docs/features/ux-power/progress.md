@@ -19,7 +19,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 7 | QA – chạy test | PR-1, PR-2 xong | PR-2 (2026-12-10): api 4521 pass / 2 skip, web 4143 pass, lint / tsc / build / eslint e2e OK; 48 TC PR-2 Đạt tự động, 4 chờ CI (E2E TC-184..186, Storybook TC-175), 5 thủ công chờ nghiệm thu (TC-161, 183, 206..208); không có bug chức năng. Lưu ý: lần chạy api đầu fail 153 test do tranh chấp DB, chạy lại pass |
 | 8 | Review code + bảo mật | PR-1, PR-2 xong | PR-2: Code Cần sửa → đã sửa C-1 (Gần đây lưu q), TB-1..4, T-1..8; Bảo mật không Cao, TB-1..2 (trần IP riêng 1500 / 15 phút), T-1..3; BE 0c08682, 1662e0d (api 4524 pass / 2 skip); FE cd66fdb (web 4160 pass, build sạch). PR-1: Code: Đồng ý, TB-1..3, T-1..7. Bảo mật: không Cao, M-1, L-1..4. Đã sửa: BE ab3372d, ee692a0, 6d0e6b5 (api 4460 pass / 2 skip); FE ba966e3, 315a5a1, 33bf531 (web 4047 pass, build sạch). Còn lại: lịch tuần hoàn tác huỷ chờ tải lại (hạn chế đã biết) |
 | 9 | Nghiệm thu | PR-1 đạt (2026-12-10); PR-2 đạt (2026-12-10), giữ nguyên danh sách Hành động | |
-| 10 | Pull Request | PR-1 đã merge; PR-2 mở (draft, chờ CI) | [#78](https://github.com/KZen2910/sports-facility-management/pull/78) |
+| 10 | Pull Request | PR-1 đã merge; PR-2 mở (draft, chờ CI) | [#78](https://github.com/KZen2910/sports-facility-management/pull/78), [#79](https://github.com/KZen2910/sports-facility-management/pull/79) |
 
 ## Đồng bộ công cụ
 
