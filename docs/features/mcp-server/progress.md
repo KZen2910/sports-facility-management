@@ -13,7 +13,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Xong | 6 US, 10 câu hỏi mở |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-10, giữ mọi đề xuất; ADR-0024 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | |
-| 4 | QA – viết test case | Đang làm | |
+| 4 | QA – viết test case | Xong | 199 TC; 7 câu hỏi cho BA chờ chủ dự án |
 | 5 | Backend | | |
 | 6 | Frontend | | |
 | 7 | QA – chạy test | | |

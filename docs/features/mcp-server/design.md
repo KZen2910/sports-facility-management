@@ -555,11 +555,11 @@ ADR mới: [ADR-0024: MCP qua token cá nhân băm SHA-256, Streamable HTTP khô
 
 ### 10.2 Câu hỏi kỹ thuật thêm (Tech Lead)
 
-- [ ] **TQ-1** Cú pháp `mcp-remote` cho `claude_desktop_config.json` chưa xác minh (trang npm trả 403). FE-dev / QA thử trên Windows và macOS. Nếu không chạy thì web chỉ hướng dẫn connector tuỳ chỉnh (cần bản deploy).
-- [ ] **TQ-2** Mở rộng biến `${VAR}` trong `headers` của `.mcp.json` (Claude Code) chỉ lấy từ bản tóm tắt tài liệu. Cần thử trước khi đưa mẫu `.mcp.json` lên web; nếu không chạy thì chỉ hiện lệnh `claude mcp add`.
-- [ ] **TQ-3** Mẫu VS Code dùng định dạng `mcpServers` mới. Có cần thêm mẫu `.vscode/mcp.json` cũ (có `inputs` dạng password, không phải để token trong biến môi trường) cho bản VS Code cũ không?
-- [ ] **TQ-4** Quản lý đặt lại mật khẩu cho Nhân viên (people) có thu hồi token MCP của nhân viên đó không? Đề xuất: **có**, cùng lý do với Q6. Ngừng hoạt động thì không thu hồi, chỉ từ chối (BR-04).
-- [ ] **TQ-5** Lớp `Server` cấp thấp của SDK có chú thích `@deprecated`. Chấp nhận (gói trong 1 file) hay dùng `McpServer` và chấp nhận parse 2 lần + mất mã `FORBIDDEN` / `MCP_TOKEN_READONLY` (lỗi giao thức chung thay vì `isError`)?
-- [ ] **TQ-6** Giới hạn 60 / phút và 1.000 / ngày đếm theo **request MCP** (gồm `initialize`, `tools/list`), không chỉ theo `tools/call`. Một lần hỏi thường tốn 1–3 request. Có chấp nhận không, hay chỉ đếm `tools/call`?
-- [ ] **TQ-7** "Lần dùng gần nhất" cập nhật khi xác thực thành công (kể cả `tools/list`), không chỉ khi tool chạy thành công (AC-02.6 ghi "gọi thành công"). Có chấp nhận không?
-- [ ] **TQ-8** Số việc trong `bao_cao_ngay` là số **tại lúc hỏi** (không có lịch sử trạng thái việc). Hỏi báo cáo ngày cũ vẫn hiện số việc hiện tại, kèm ghi chú trong kết quả.
+- [x] **TQ-1** Cú pháp `mcp-remote` cho `claude_desktop_config.json` chưa xác minh (trang npm trả 403). FE-dev / QA thử trên Windows và macOS. Nếu không chạy thì web chỉ hướng dẫn connector tuỳ chỉnh (cần bản deploy). **Đã chốt: theo đề xuất (2026-12-10).**
+- [x] **TQ-2** Mở rộng biến `${VAR}` trong `headers` của `.mcp.json` (Claude Code) chỉ lấy từ bản tóm tắt tài liệu. Cần thử trước khi đưa mẫu `.mcp.json` lên web; nếu không chạy thì chỉ hiện lệnh `claude mcp add`. **Đã chốt: theo đề xuất (2026-12-10).**
+- [x] **TQ-3** Mẫu VS Code dùng định dạng `mcpServers` mới. Có cần thêm mẫu `.vscode/mcp.json` cũ (có `inputs` dạng password, không phải để token trong biến môi trường) cho bản VS Code cũ không? **Đã chốt: theo đề xuất (2026-12-10).**
+- [x] **TQ-4** Quản lý đặt lại mật khẩu cho Nhân viên (people) có thu hồi token MCP của nhân viên đó không? Đề xuất: **có**, cùng lý do với Q6. Ngừng hoạt động thì không thu hồi, chỉ từ chối (BR-04). **Đã chốt: theo đề xuất (2026-12-10).**
+- [x] **TQ-5** Lớp `Server` cấp thấp của SDK có chú thích `@deprecated`. Chấp nhận (gói trong 1 file) hay dùng `McpServer` và chấp nhận parse 2 lần + mất mã `FORBIDDEN` / `MCP_TOKEN_READONLY` (lỗi giao thức chung thay vì `isError`)? **Đã chốt: theo đề xuất (2026-12-10).**
+- [x] **TQ-6** Giới hạn 60 / phút và 1.000 / ngày đếm theo **request MCP** (gồm `initialize`, `tools/list`), không chỉ theo `tools/call`. Một lần hỏi thường tốn 1–3 request. Có chấp nhận không, hay chỉ đếm `tools/call`? **Đã chốt: theo đề xuất (2026-12-10).**
+- [x] **TQ-7** "Lần dùng gần nhất" cập nhật khi xác thực thành công (kể cả `tools/list`), không chỉ khi tool chạy thành công (AC-02.6 ghi "gọi thành công"). Có chấp nhận không? **Đã chốt: theo đề xuất (2026-12-10).**
+- [x] **TQ-8** Số việc trong `bao_cao_ngay` là số **tại lúc hỏi** (không có lịch sử trạng thái việc). Hỏi báo cáo ngày cũ vẫn hiện số việc hiện tại, kèm ghi chú trong kết quả. **Đã chốt: theo đề xuất (2026-12-10).**
