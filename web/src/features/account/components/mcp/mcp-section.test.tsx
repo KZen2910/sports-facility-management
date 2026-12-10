@@ -78,6 +78,10 @@ describe("McpSection", () => {
     expect(screen.getByLabelText("Tên token")).toBeTruthy();
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // TC-186: focus quay về nút mở
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Tạo token" })),
+    );
   });
 
   it.each(["UNAUTHORIZED", "SESSION_EXPIRED"])(

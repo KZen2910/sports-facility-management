@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -30,10 +30,25 @@ export function McpSection({ role, siteUrl }: { role: Role; siteUrl: string }) {
   }, [sessionExpired, router]);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
+  // Hộp thoại render có điều kiện nên Radix không tự trả focus về nút mở: tự trả sau khi đóng hẳn
+  // (setTimeout để chạy sau bước dọn focus của Radix).
+  const createButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  useEffect(() => {
+    if (creating || created || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    const id = setTimeout(() => createButtonRef.current?.focus(), 0);
+    return () => clearTimeout(id);
+  }, [creating, created]);
 
   const enabled = query.data?.enabled ?? true;
   const createButton = (
-    <Button type="button" className={TOUCH_TARGET} onClick={() => setCreating(true)}>
+    <Button
+      ref={createButtonRef}
+      type="button"
+      className={TOUCH_TARGET}
+      onClick={() => setCreating(true)}
+    >
       <Plus aria-hidden="true" />
       Tạo token
     </Button>
@@ -108,7 +123,10 @@ export function McpSection({ role, siteUrl }: { role: Role; siteUrl: string }) {
       {creating && (
         <CreateTokenDialog
           role={role}
-          onClose={() => setCreating(false)}
+          onClose={() => {
+            restoreFocus.current = true;
+            setCreating(false);
+          }}
           onCreated={(secret, token) => {
             setCreated({ secret, token });
             setCreating(false);
@@ -120,7 +138,10 @@ export function McpSection({ role, siteUrl }: { role: Role; siteUrl: string }) {
           secret={created.secret}
           siteUrl={siteUrl}
           role={role}
-          onClose={() => setCreated(null)}
+          onClose={() => {
+            restoreFocus.current = true;
+            setCreated(null);
+          }}
         />
       )}
     </Card>

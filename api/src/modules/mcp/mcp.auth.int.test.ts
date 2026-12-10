@@ -135,7 +135,8 @@ describe("token sai (TC-042..TC-050, TC-200)", () => {
         (await prisma.mcpToken.findUnique({ where: { id: row.id } }))?.lastUsedAt,
       ).not.toBeNull();
     });
-    const i = "sfm_pat_".length + 3;
+    // vị trí chữ cái đầu tiên sau tiền tố (chữ số, '-', '_' đổi hoa thường không khác gì)
+    const i = token.slice(8).search(/[A-Za-z]/) + 8;
     const ch = token[i] as string;
     const flipped = `${token.slice(0, i)}${ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase()}${token.slice(i + 1)}`;
     for (const bad of [flipped, `SFM_PAT_${token.slice(8)}`]) {

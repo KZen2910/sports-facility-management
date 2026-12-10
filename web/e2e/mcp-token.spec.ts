@@ -121,7 +121,7 @@ test.describe("token MCP ở /account", () => {
     const page = await context.newPage();
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/account");
-    await expect(page.getByText("Máy C")).toBeVisible();
+    await expect(page.getByText("Máy C", { exact: true })).toBeVisible();
     const noHScroll = () =>
       page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     expect(await noHScroll()).toBe(true);
