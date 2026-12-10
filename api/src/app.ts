@@ -34,6 +34,7 @@ import { recurringRouter } from "./modules/recurring/recurring.routes";
 import { withSessionIpLimit } from "./modules/chat/chat.rateLimit";
 import { chatRouter, inboxRouter } from "./modules/chat/chat.routes";
 import { adminTaskRouter, staffTaskRouter } from "./modules/tasks/tasks.routes";
+import { quickSearchRouter } from "./modules/quick-search/quickSearch.routes";
 import { staffRouter } from "./modules/staff/staff.routes";
 import { adminVenueRouter } from "./modules/venues/venue.routes";
 
@@ -91,6 +92,8 @@ app.use("/api/staff/inbox", inboxRouter);
 // Lịch sân hôm nay và check-in (staff-schedule): STAFF và ADMIN; router tự chặn và no-store,
 // cụm được gán kiểm ở service (ADR-0011)
 app.use("/api/staff", staffRouter);
+// Tìm nhanh Ctrl+K (ux-power): ADMIN và STAFF, khách 403; router tự chặn, no-store, 60 / phút / tài khoản
+app.use("/api/quick-search", quickSearchRouter);
 // Quản trị: mỗi router tự chặn bằng requireAuth + requireRole(ADMIN)
 app.use("/api/admin/venues", adminVenueRouter);
 // Bảng giá gắn TRƯỚC adminCourtRouter: adminCourtRouter chạy requireAuth cho mọi đường dẫn con

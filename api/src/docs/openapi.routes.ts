@@ -66,6 +66,7 @@ import {
   createRecurringSchema,
   recurringPreviewQuerySchema,
 } from "../modules/recurring/recurring.schema";
+import { quickSearchQuerySchema } from "../modules/quick-search/quickSearch.schema";
 import { sportSchema } from "../modules/sports/sport.schema";
 import {
   assigneeQuerySchema,
@@ -442,6 +443,20 @@ export const ROUTES: readonly RouteDoc[] = [
       { status: 409, codes: ["PASSWORD_CHANGE_CONFLICT"] },
       { status: 422, codes: ["INVALID_CURRENT_PASSWORD"] },
     ],
+  },
+
+  // ----- Tìm nhanh (ux-power PR-2) -----
+  {
+    method: "get",
+    path: "/api/quick-search",
+    tag: "Tìm nhanh",
+    summary:
+      "Tìm nhanh cho Ctrl+K: Quản lý (đơn theo mã, khách, nhân viên, cụm), Nhân viên (đơn hôm nay + cụm được gán); khách 403",
+    access: STAFF_OR_ADMIN,
+    query: quickSearchQuerySchema,
+    success: ok(
+      "{ data: { bookings, customers, staff, venues } (mỗi nhóm { items ≤ 5, hasMore }; customers / staff = null với Nhân viên), meta.serverTime }",
+    ),
   },
 
   // ----- Nhân viên -----
