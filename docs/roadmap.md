@@ -22,7 +22,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 11 | Bảng Kanban công việc | Chức năng | `tasks` | 10 | Kanban | Xong (PR #42) |
 | 12 | Email xác nhận đặt sân | Chức năng | `email` | 5 | Không | Xong (PR #43) |
 | 13 | Trang tổng quan admin | Chức năng | `admin-dashboard` | 5 | Tổng quan admin | Xong (PR #44) |
-| 14 | Hoàn thiện và deploy | Hoàn thiện | `release` | 0–13 | Không | Xong (PR #PRNUM) |
+| 14 | Hoàn thiện và deploy | Hoàn thiện | `release` | 0–13 | Không | Xong (PR #81) |
 | 15 | Widget chat và linh vật Rái Cá | Chức năng | `chat-widget` | 14 | Widget chat, linh vật | Xong (PR #57) |
 | 16 | Test E2E (Playwright) và Storybook | Thiết lập | `e2e-tests` | 15 | Không | Xong (PR #58) |
 | 17 | Chat với nhân viên | Chức năng | `live-chat` | 15, 16 | Hộp thư nhân viên | Xong (PR #60) |
