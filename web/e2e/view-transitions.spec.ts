@@ -41,8 +41,15 @@ test("TC-195: Đơn đặt sân → Lịch tổng; Back; Forward. Menu đứng y
   await menu(page).evaluate((el) => el.setAttribute("data-e2e-stable", "1"));
   await countViewTransitions(page);
 
+  // Làm chậm API (GET) để thấy skeleton của trang mới trong lúc chờ dữ liệu
+  await page.route(/\/api\//, async (route) => {
+    if (route.request().method() === "GET") await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
   await navLink(page, "Lịch tổng").click();
   await expect(page).toHaveURL(/\/admin\/calendar$/);
+  await expect(page.locator('main [data-slot="skeleton"]').first()).toBeVisible();
+  await page.unroute(/\/api\//);
   await expect(heading(page)).toHaveText("Lịch tổng");
   await expect(heading(page)).toBeFocused();
   expect(await viewTransitionCalls(page)).toBeGreaterThan(0);
@@ -71,6 +78,19 @@ test.describe("giảm chuyển động", () => {
 
     await navLink(page, "Lịch tổng").click();
     await expect(heading(page)).toHaveText("Lịch tổng");
+    // Tức thì: ngay sau khi trang mới hiện, không còn animation chuyển trang nào (rỗng hẳn hoặc 0s)
+    expect(
+      await page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter((a) =>
+              ((a.effect as KeyframeEffect | null)?.pseudoElement ?? "").startsWith(
+                "::view-transition",
+              ),
+            ).length,
+      ),
+    ).toBe(0);
 
     const running = await page.evaluate(() =>
       document
@@ -104,13 +124,14 @@ test("TC-197: bấm menu nhanh qua 5 trang, vừa chuyển vừa gõ: không l�
     await navLink(page, name).click();
   }
   await expect(page).toHaveURL(/\/admin\/customers$/);
-  await expect(heading(page)).toHaveText("Khách hàng");
 
-  // Gõ ngay khi trang vừa tới: ký tự không bị mất dù hiệu ứng còn chạy
+  // Gõ chen ngay khi ô nhập vừa hiện (chưa đợi h1 / hiệu ứng xong): ký tự không bị mất, focus không bị giật
   const search = page.getByRole("searchbox", { name: "Tìm kiếm", exact: true });
   await search.click();
   await search.pressSequentially("nguyen", { delay: 40 });
   await expect(search).toHaveValue("nguyen");
+  await expect(heading(page)).toHaveText("Khách hàng");
+  await expect(search).toBeFocused();
 
   // Không kẹt hiệu ứng: không còn animation chuyển trang nào đang chạy
   await expect

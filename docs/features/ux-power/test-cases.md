@@ -2,7 +2,7 @@
 
 - **Slug:** `ux-power`
 - **Yêu cầu:** [requirements.md](requirements.md) · **Thiết kế:** [design.md](design.md) · **ADR:** [ADR-0022](../../adr/0022-lich-su-trang-thai-don-va-hoan-tac-huy-check-in.md)
-- **Lần chạy gần nhất:** 2026-12-10, PR-2: API lint + typecheck OK, vitest 4521 pass, 2 skip (lần chạy đầu có 153 test fail ở 19 file do tranh chấp DB / máy bận, chạy lại cả bộ pass 285/285 file); web lint, tsc, vitest 4143 pass (304 file), build OK, eslint e2e OK; E2E (TC-184..186) và Storybook a11y (TC-175) chờ CI. Trước đó 2026-12-09, PR-1 pass
+- **Lần chạy gần nhất:** 2026-12-10, PR-3 (chỉ `web/`, api không đổi nên không chạy): web lint, tsc, vitest 4182 pass (308 file), build OK, eslint e2e OK; TC-187..194 Đạt tự động, E2E TC-195..198 chờ CI (đã bổ sung kiểm skeleton, animation rỗng, gõ chen), TC-199, 200, 209 thủ công chờ nghiệm thu; không có bug. Trước đó: 2026-12-10, PR-2: API lint + typecheck OK, vitest 4521 pass, 2 skip (lần chạy đầu có 153 test fail ở 19 file do tranh chấp DB / máy bận, chạy lại cả bộ pass 285/285 file); web lint, tsc, vitest 4143 pass (304 file), build OK, eslint e2e OK; E2E (TC-184..186) và Storybook a11y (TC-175) chờ CI. Trước đó 2026-12-09, PR-1 pass
 
 ## Quy ước
 
@@ -280,18 +280,18 @@
 
 | Mã | PR | Loại | Tiêu chí | Bước thực hiện | Kết quả mong đợi | File test | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| TC-187 | PR-3 | Unit | BR-18, TL-10 | `sectionKey`: `/admin/bookings?bookingId=1`, `/admin/venues/3`, `/staff/inbox/5`, `/account/bookings`, `/admin` | `/admin/bookings`, `/admin/venues`, `/staff/inbox`, `/account/bookings`, `/admin` (2 đoạn đầu) | `WL/route-transition.test.tsx` | Chưa chạy |
-| TC-188 | PR-3 | Component | TL-10 | Đổi query / trang con cùng mục khi layout con đang có state | Không remount, không mất state (vd. luồng SSE `/staff/inbox`) | `WL/route-transition.test.tsx` | Chưa chạy |
-| TC-189 | PR-3 | Component | AC-06.3 | `document.startViewTransition` không tồn tại (jsdom); đổi trang; bắt `console.warn` / `console.error` | Chuyển trang bình thường, 0 cảnh báo / lỗi | `WL/route-transition.test.tsx` | Chưa chạy |
-| TC-190 | PR-3 | Component | AC-06.4 | Chuyển trang (không phải lần tải đầu) / chỉ đổi query | Focus vào `main h1` của trang mới (`tabIndex=-1` tạm); chỉ đổi query thì không dời focus | `WL/route-transition.test.tsx` | Chưa chạy |
-| TC-191 | PR-3 | Static | AC-06.2, BR-18 | Đọc `globals.css` | Có `::view-transition-old/new(.vt-page)` mờ dần; `::view-transition-old/new(root){animation:none}`; khối `@media (prefers-reduced-motion: reduce)` đặt `animation-duration: 0s` cho mọi pseudo-element; `page-enter` bọc `@supports not (view-transition-name: none)` | `web/src/app/motion.test.ts` | Chưa chạy |
-| TC-192 | PR-3 | Static | AC-06.1, BR-18 | Phân tích thời lượng CSS | `max(old, new)` ≤ 250 ms (120 ms / 200 ms) | `web/src/app/motion.test.ts` | Chưa chạy |
-| TC-193 | PR-3 | Static | AC-06.1 | Cấu trúc `AdminShell`, layout `/staff`, `/account` | `ViewTransition` chỉ bọc vùng nội dung; header và menu nằm **ngoài** | `WL/route-transition.test.tsx` | Chưa chạy |
-| TC-194 | PR-3 | Static | AC-06.5, BR-19 | Quét import trang công khai; so HTML server của `/` và `/venues/[slug]` (băm HTML, metadata, JSON-LD) trước / sau; `npm run size` | Không import; HTML / metadata / JSON-LD **không đổi**; chunk không tăng | `web/src/app/public-isolation.test.ts` | Chưa chạy |
-| TC-195 | PR-3 | E2E | AC-06.1, AC-06.4 | Chromium: "Đơn đặt sân" → "Lịch tổng"; Back; Forward | Nội dung mờ chuyển, header / menu đứng yên; Back / Forward đúng URL và nội dung; focus ở `h1`; skeleton của trang mới vẫn hiện | `E/view-transitions.spec.ts` | Chưa chạy |
-| TC-196 | PR-3 | E2E | AC-06.2 | Playwright `reducedMotion: "reduce"`; chuyển trang | Không có animation (`getAnimations()` rỗng), chuyển tức thì | `E/view-transitions.spec.ts` | Chưa chạy |
-| TC-197 | PR-3 | E2E | AC-06.1 | Bấm menu liên tục nhanh qua 5 trang; vừa chuyển vừa gõ vào ô nhập | Không lỗi console, không mất ký tự đã gõ, không kẹt hiệu ứng | `E/view-transitions.spec.ts` | Chưa chạy |
-| TC-198 | PR-3 | E2E | AC-06.1 | Chọn trang từ Ctrl+K | Cùng hiệu ứng chuyển trang; khung đóng, focus ở `h1` | `E/view-transitions.spec.ts` | Chưa chạy |
+| TC-187 | PR-3 | Unit | BR-18, TL-10 | `sectionKey`: `/admin/bookings?bookingId=1`, `/admin/venues/3`, `/staff/inbox/5`, `/account/bookings`, `/admin` | `/admin/bookings`, `/admin/venues`, `/staff/inbox`, `/account/bookings`, `/admin` (2 đoạn đầu) | `WL/route-transition.test.tsx` | Đạt |
+| TC-188 | PR-3 | Component | TL-10 | Đổi query / trang con cùng mục khi layout con đang có state | Không remount, không mất state (vd. luồng SSE `/staff/inbox`) | `WL/route-transition.test.tsx` | Đạt |
+| TC-189 | PR-3 | Component | AC-06.3 | `document.startViewTransition` không tồn tại (jsdom); đổi trang; bắt `console.warn` / `console.error` | Chuyển trang bình thường, 0 cảnh báo / lỗi | `WL/route-transition.test.tsx` | Đạt |
+| TC-190 | PR-3 | Component | AC-06.4 | Chuyển trang (không phải lần tải đầu) / chỉ đổi query | Focus vào `main h1` của trang mới (`tabIndex=-1` tạm); chỉ đổi query thì không dời focus | `WL/route-transition.test.tsx` | Đạt |
+| TC-191 | PR-3 | Static | AC-06.2, BR-18 | Đọc `globals.css` | Có `::view-transition-old/new(.vt-page)` mờ dần; `::view-transition-old/new(root){animation:none}`; khối `@media (prefers-reduced-motion: reduce)` đặt `animation-duration: 0s` cho mọi pseudo-element; `page-enter` bọc `@supports not (view-transition-name: none)` | `web/src/app/motion.test.ts` | Đạt |
+| TC-192 | PR-3 | Static | AC-06.1, BR-18 | Phân tích thời lượng CSS | `max(old, new)` ≤ 250 ms (120 ms / 200 ms) | `web/src/app/motion.test.ts` | Đạt |
+| TC-193 | PR-3 | Static | AC-06.1 | Cấu trúc `AdminShell`, layout `/staff`, `/account` | `ViewTransition` chỉ bọc vùng nội dung; header và menu nằm **ngoài** | `WL/route-transition.test.tsx` | Đạt |
+| TC-194 | PR-3 | Static | AC-06.5, BR-19 | Quét import trang công khai; so HTML server của `/` và `/venues/[slug]` (băm HTML, metadata, JSON-LD) trước / sau; `npm run size` | Không import; HTML / metadata / JSON-LD **không đổi**; chunk không tăng | `web/src/app/public-isolation.test.ts` | Đạt |
+| TC-195 | PR-3 | E2E | AC-06.1, AC-06.4 | Chromium: "Đơn đặt sân" → "Lịch tổng"; Back; Forward | Nội dung mờ chuyển, header / menu đứng yên; Back / Forward đúng URL và nội dung; focus ở `h1`; skeleton của trang mới vẫn hiện | `E/view-transitions.spec.ts` | Chờ CI |
+| TC-196 | PR-3 | E2E | AC-06.2 | Playwright `reducedMotion: "reduce"`; chuyển trang | Không có animation (`getAnimations()` rỗng), chuyển tức thì | `E/view-transitions.spec.ts` | Chờ CI |
+| TC-197 | PR-3 | E2E | AC-06.1 | Bấm menu liên tục nhanh qua 5 trang; vừa chuyển vừa gõ vào ô nhập | Không lỗi console, không mất ký tự đã gõ, không kẹt hiệu ứng | `E/view-transitions.spec.ts` | Chờ CI |
+| TC-198 | PR-3 | E2E | AC-06.1 | Chọn trang từ Ctrl+K | Cùng hiệu ứng chuyển trang; khung đóng, focus ở `h1` | `E/view-transitions.spec.ts` | Chờ CI |
 | TC-199 | PR-3 | Thủ công | AC-06.5, BR-19 | Lighthouse `/` và `/venues/[slug]` (bản build, 3 lần lấy trung vị) | Performance, Accessibility, Best Practices, SEO đều ≥ 90; ghi vào `docs/lighthouse.md` | Thủ công | Thủ công – chờ nghiệm thu |
 | TC-200 | PR-3 | Thủ công | AC-06.3 | Firefox / Safari (không hỗ trợ hoặc hỗ trợ một phần) | Chuyển trang như cũ, không lỗi, không cảnh báo console | Thủ công | Thủ công – chờ nghiệm thu |
 
