@@ -57,6 +57,12 @@ const markers = {
     "Lần đầu dùng?",
   ],
   "Hướng dẫn: cấu hình bài (tên bài đầu tiên)": ["Tìm sân và chọn giờ"],
+  // Tìm nhanh Ctrl+K (ux-power TL-7, BR-19): khung + cmdk là chunk lười (0 byte ở lần tải trang đầu);
+  // QuickSearchRoot (nút + phím tắt, vài trăm byte) nằm trong chunk layout /admin, /staff, /account.
+  "Tìm nhanh: khung + cmdk + hàng kết quả (nạp lười khi bấm Ctrl+K / nút)": [
+    "Tìm đơn, khách, cụm sân, trang",
+  ],
+  "Tìm nhanh: riêng thư viện cmdk (marker nội bộ của cmdk)": ["cmdk-list-sizer"],
   "Hướng dẫn: TourRoot (tầng 0, chung chunk với layout)": ["Không mở được hướng dẫn, thử lại sau"],
 };
 

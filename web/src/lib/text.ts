@@ -12,3 +12,18 @@ export function foldVietnamese(input: string): string {
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
+
+/**
+ * Gấp chữ để so khớp khi gõ tìm (tìm nhanh, tìm khách trong lịch): bỏ dấu, "đ" → "d", chữ thường, gộp
+ * khoảng trắng, bỏ khoảng trắng hai đầu. Khác `foldVietnamese`: GIỮ dấu câu và chữ số ("0901.23" giữ
+ * nguyên dấu chấm, "#000123" giữ "#") để so SĐT và mã đơn.
+ */
+export function foldVi(input: string): string {
+  return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}

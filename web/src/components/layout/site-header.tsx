@@ -16,7 +16,12 @@ export function SiteHeader() {
         <Link href="/" className="flex min-h-11 min-w-0 items-center rounded-md focus-ring">
           <Logo compact />
         </Link>
-        <UserNav />
+        <div className="flex items-center gap-1">
+          {/* Ô trống cho nút "Tìm nhanh" (QuickSearchRoot đưa vào bằng portal, chỉ Quản lý / Nhân viên).
+              Trang công khai để trống nên không thêm JS (ux-power BR-19). */}
+          <div id="header-actions" className="flex items-center empty:hidden" />
+          <UserNav />
+        </div>
       </SiteWidthFrame>
     </header>
   );

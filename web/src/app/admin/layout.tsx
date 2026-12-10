@@ -1,5 +1,6 @@
 import { AreaGate } from "@/features/auth/components/area-gate";
 import { privateMetadata } from "@/features/auth/server";
+import { QuickSearchRoot } from "@/features/quick-search/quick-search-root";
 import { AdminShell } from "@/components/layout/admin/admin-shell";
 
 // Chỉ Quản lý (BR-15). AreaGate hiện <Forbidden /> THAY CHO cả khung, nên khách / nhân viên
@@ -12,6 +13,7 @@ export default function Layout({ children }: LayoutProps<"/admin">) {
   return (
     <AreaGate area="/admin">
       <AdminShell>{children}</AdminShell>
+      <QuickSearchRoot />
     </AreaGate>
   );
 }

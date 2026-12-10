@@ -1,5 +1,6 @@
 import { AreaGate } from "@/features/auth/components/area-gate";
 import { privateMetadata } from "@/features/auth/server";
+import { QuickSearchRoot } from "@/features/quick-search/quick-search-root";
 import { StaffRealtimeProvider } from "@/features/live-chat/components/staff-realtime-provider";
 
 // Nhân viên và Quản lý (BR-15).
@@ -13,6 +14,7 @@ export default function Layout({ children }: LayoutProps<"/staff">) {
   return (
     <AreaGate area="/staff">
       <StaffRealtimeProvider>{children}</StaffRealtimeProvider>
+      <QuickSearchRoot />
     </AreaGate>
   );
 }
