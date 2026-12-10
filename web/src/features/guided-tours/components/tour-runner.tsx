@@ -298,20 +298,24 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
       targetEl.addEventListener("click", onClick, { capture: true, passive: true });
     }
     let frame = 0;
+    const recheck = () => {
+      if (targetEl.isConnected && isVisibleElement(targetEl)) return;
+      if (current.inDialog) {
+        setTargetEl(null);
+        return dispatch({ type: "TARGET_LOST" });
+      }
+      // Trang vẽ lại (làm mới ngầm, đổi cỡ màn hình): tìm lại đích của chính bước này
+      const again = resolveTarget(current);
+      if (again) setTargetEl(again.element);
+    };
     const observer = new MutationObserver(() => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        if (targetEl.isConnected && isVisibleElement(targetEl)) return;
-        if (current.inDialog) {
-          setTargetEl(null);
-          return dispatch({ type: "TARGET_LOST" });
-        }
-        // Trang vẽ lại (làm mới ngầm, đổi cỡ màn hình): tìm lại đích của chính bước này
-        const again = resolveTarget(current);
-        if (again) setTargetEl(again.element);
-      });
+      frame = requestAnimationFrame(recheck);
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+    // Trang có thể đã vẽ lại ĐÚNG LÚC bộ chạy đang cuộn tới đích (trước khi theo dõi này bắt đầu), khi đó
+    // sẽ không có thay đổi DOM nào nữa để đánh thức: kiểm tra một lần ngay từ đầu
+    frame = requestAnimationFrame(recheck);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
