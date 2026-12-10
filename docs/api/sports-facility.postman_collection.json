@@ -10003,6 +10003,321 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Tìm nhanh (Ctrl+K)",
+      "description": "GET /api/quick-search?q= (ux-power PR-2). ADMIN và STAFF; giới hạn 60 lần / phút / tài khoản (429 TOO_MANY_REQUESTS); response no-store.",
+      "item": [
+        {
+          "name": "Đăng nhập Quản lý",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Tìm nhanh cho Ctrl+K: chỉ ADMIN và STAFF; khách 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quản lý – tìm khách / nhân viên / cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/quick-search?q=nguyen",
+            "description": "Quản lý: nhóm bookings chỉ có khi q là mã đơn; customers, staff, venues mỗi nhóm tối đa 5 dòng + hasMore. Email chỉ trả khi khớp theo email (matchedBy). Tài khoản demo: SĐT / email khách thật được che (masked: true)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('4 nhóm, mỗi nhóm có items và hasMore', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  for (const k of ['bookings', 'customers', 'staff', 'venues']) {",
+                  "    pm.expect(d[k].items).to.be.an('array');",
+                  "    pm.expect(d[k].hasMore).to.be.a('boolean');",
+                  "  }",
+                  "  pm.expect(d.bookings.items).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quản lý – tìm đơn theo mã #000001",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/quick-search?q=%23000001",
+            "description": "Mã đơn: 123, #123, #000123. Đơn huỷ cũng trả."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('bookings.items tối đa 1 dòng', () => {",
+                  "  pm.expect(pm.response.json().data.bookings.items.length).to.be.at.most(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quản lý – tìm cụm bỏ dấu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/quick-search?q=dem%20xanh",
+            "description": "Cụm khớp bỏ dấu (đ → d), kể cả cụm ngừng (isActive: false)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "q thiếu → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/quick-search",
+            "description": "q bắt buộc, 1–100 ký tự; 1 ký tự thì phải là chữ số."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "q 1 chữ cái → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/quick-search?q=a",
+            "description": "Chữ cái đơn lẻ bị từ chối."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = BAD_REQUEST', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập nhân viên",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "staff@demo.local được gán 3 cụm (seed).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nhân viên – đơn hôm nay + cụm được gán",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/quick-search?q=an",
+            "description": "Nhân viên: bookings chỉ đơn hôm nay (giờ VN), chưa huỷ, thuộc cụm được gán, có customerPhone; customers và staff là null; venues chỉ cụm được gán. Tham số lạ (venueId, role...) bị bỏ."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('customers và staff là null', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.customers).to.eql(null);",
+                  "  pm.expect(d.staff).to.eql(null);",
+                  "  pm.expect(d.bookings.items).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập khách",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Tài khoản khách demo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách tìm nhanh → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/quick-search?q=an",
+            "description": "Khách hàng không dùng được tìm nhanh."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});",
+                  "pm.test('error.code = FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [

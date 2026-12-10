@@ -186,6 +186,14 @@ export function formatWeekdayDate(date: string, separator = " "): string {
   return `${WEEKDAY_FULL[utc.getUTCDay()]}${separator}${day}/${month}/${year}`;
 }
 
+/** Thời điểm (ISO UTC) → "Thứ Bảy 12/12/2026" theo ngày Việt Nam (ngày đổi lúc 00:00 giờ VN, không phải UTC). */
+export function formatWeekdayDateOf(input: DateInput): string {
+  const date = toDate(input);
+  if (!date) return EMPTY_VALUE;
+  const { year, month, day } = vnParts(date);
+  return formatWeekdayDate(`${year}-${month}-${day}`);
+}
+
 /** Các ngày "yyyy-MM-dd" → "Thứ Ba 01/12/2026, Thứ Ba 08/12/2026" (buổi trùng của chuỗi định kỳ). */
 export function formatSessionDates(dates: readonly string[]): string {
   return dates.map((date) => formatWeekdayDate(date)).join(", ");

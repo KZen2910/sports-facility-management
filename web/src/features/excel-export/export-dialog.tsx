@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { isAuthError } from "@/features/my-bookings/errors";
 import type { VenueListItem } from "@/features/venues/types";
 import { toast } from "@/lib/toast";
+import { useOpenFromParam } from "@/lib/use-open-from-param";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { MAX_EXPORT_DAYS } from "./constants";
@@ -80,7 +81,8 @@ type Props = {
 };
 
 export function ExportDialog({ venues, venueId, serverTime }: Props) {
-  const [open, setOpen] = useState(false);
+  // "?export=1" (lối tắt "Xuất báo cáo Excel" của khung Tìm nhanh) mở sẵn hộp
+  const [open, setOpen] = useState(useOpenFromParam("export"));
   const exporter = useExcelExport();
   const busy = exporter.running;
 

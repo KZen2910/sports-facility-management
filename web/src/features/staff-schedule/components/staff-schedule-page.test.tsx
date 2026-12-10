@@ -254,3 +254,50 @@ describe("TC-087 chọn cụm", () => {
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 });
+
+// ux-power FE-11, TC-181: đích Enter của Tìm nhanh /staff?venue=<slug>&bookingId=<id>.
+describe("TC-181 ?bookingId= từ Tìm nhanh", () => {
+  const scrollIntoView = vi.fn();
+  beforeEach(() => {
+    scrollIntoView.mockReset();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  it("đúng cụm + đơn có trong lịch hôm nay: cuộn tới khối đơn, mở bảng chi tiết, bỏ bookingId khỏi URL", async () => {
+    serve([SAO_MAI], () => json(200, scheduleResponse()));
+    setup(`venue=${SAO_MAI.slug}&bookingId=101`);
+    expect(await screen.findByRole("heading", { name: "Đơn #000101" })).toBeTruthy();
+    await waitFor(() =>
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "smooth" }),
+    );
+    expect(replace).toHaveBeenCalledWith(`/staff?venue=${SAO_MAI.slug}`, { scroll: false });
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("đơn không có trong lịch (đã huỷ, ngày khác, sai mã): báo lỗi, không mở bảng, vẫn bỏ tham số", async () => {
+    serve([SAO_MAI], () => json(200, scheduleResponse()));
+    setup(`venue=${SAO_MAI.slug}&bookingId=999`);
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Không thấy đơn này trong lịch hôm nay của cụm đang chọn",
+      ),
+    );
+    expect(screen.queryByRole("heading", { name: /Đơn #/ })).toBeNull();
+    expect(replace).toHaveBeenCalledWith(`/staff?venue=${SAO_MAI.slug}`, { scroll: false });
+  });
+
+  it("bookingId sai dạng ('abc', '1e3'): báo lỗi, không ném", async () => {
+    serve([SAO_MAI], () => json(200, scheduleResponse()));
+    setup(`venue=${SAO_MAI.slug}&bookingId=abc`);
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("heading", { name: /Đơn #/ })).toBeNull();
+  });
+
+  it("không có bookingId: không mở gì, không đổi URL", async () => {
+    serve([SAO_MAI], () => json(200, scheduleResponse()));
+    setup(`venue=${SAO_MAI.slug}`);
+    await screen.findByText("1 đơn · Đã nhận sân 0/1");
+    expect(screen.queryByRole("heading", { name: /Đơn #/ })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+});

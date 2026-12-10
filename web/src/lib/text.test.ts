@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldVietnamese } from "./text";
+import { foldVi, foldVietnamese } from "./text";
 
 describe("foldVietnamese (chat-widget TC-063, TC-064)", () => {
   it("bỏ dấu, đ → d, chữ thường", () => {
@@ -26,5 +26,22 @@ describe("foldVietnamese (chat-widget TC-063, TC-064)", () => {
     expect(foldVietnamese("<img src=x onerror=alert(1)>")).toBe("img src x onerror alert 1");
     expect(foldVietnamese("🙂 huỷ")).toBe("huy");
     expect(foldVietnamese("2026")).toBe("2026");
+  });
+});
+
+describe("foldVi (ux-power, TC-135)", () => {
+  it("bỏ dấu, đ → d, chữ thường, gộp khoảng trắng", () => {
+    for (const input of ["Đêm Xanh", "ĐÊM XANH", "đêm xanh", "dem xanh", "  Đêm   Xanh "]) {
+      expect(foldVi(input)).toBe("dem xanh");
+    }
+  });
+
+  it("chuỗi NFD (dấu tổ hợp) cho cùng kết quả với NFC", () => {
+    expect(foldVi("Đêm Xanh".normalize("NFD"))).toBe(foldVi("Đêm Xanh".normalize("NFC")));
+  });
+
+  it("giữ dấu câu và chữ số để so SĐT, mã đơn", () => {
+    expect(foldVi("#000123")).toBe("#000123");
+    expect(foldVi("0901.234")).toBe("0901.234");
   });
 });

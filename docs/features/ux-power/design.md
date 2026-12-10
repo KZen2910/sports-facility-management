@@ -193,7 +193,7 @@ Thêm `statusEvents: [{ id, kind, at, actor: { name, role } | null, fromStatus, 
 ### 2.10 `GET /api/quick-search` (PR-2)
 
 - **Router** `modules/quick-search/quickSearch.{routes,controller,service,schema,rateLimit}.ts`, mount `/api/quick-search`: `noStore → requireAuth → requireRole(ADMIN, STAFF) → quickSearchLimiter → validate(query)`. Khách → 403, chưa đăng nhập → 401 (BR-01).
-- **Rate limit:** 60 / phút / tài khoản (khoá `quick-search:user:<id>`), đếm **sau** kiểm vai trò, `NODE_ENV=test` → 1000; nhận limiter làm tham số để test 429. Request vẫn đếm vào mức chung theo IP (với `/staff`, trần IP riêng của staff không áp ở đây – web debounce 250 ms, một lần gọi mỗi chuỗi).
+- **Rate limit:** 60 / phút / tài khoản (khoá `quick-search:user:<id>`), đếm **sau** kiểm vai trò, `NODE_ENV=test` → 1000; nhận limiter làm tham số để test 429. Request có phiên hợp lệ (JWT đúng chữ ký) tới `/api/quick-search` **không** đếm vào mức chung 300 / 15 phút / IP mà vào trần IP riêng 1500 / 15 phút (`withQuickSearchIpLimit` gắn ở `app.ts`, nới theo `relaxedLimit`, test 100 000; review bảo mật TB-2): Nhân viên / Quản lý chung Wi-Fi không chặn nhau và không kéo 429 sang API dùng mức chung. Không cookie / token sai → mức chung như cũ.
 - **Query (Zod):** `q`: `collapseText` (NFC, trim, gộp khoảng trắng) rồi 1..100 ký tự; refine: độ dài 1 thì phải là chữ số (hoặc `#` + số). Mảng → 400.
 - **Phân tích** (`quickSearch.parse.ts`, hàm thuần): `code` = số đơn khi chuỗi khớp `^#?\d{1,10}$` (chấp nhận `#000123`, ≤ INT) ; `phoneDigits` = `customerSearch` có sẵn của admin-bookings; `text` = `escapeLike(q)`; `fold` = bỏ dấu + `đ→d` + chữ thường (lọc cụm trong bộ nhớ).
 
@@ -201,11 +201,12 @@ Thêm `statusEvents: [{ id, kind, at, actor: { name, role } | null, fromStatus, 
 
 | Nhóm | ADMIN | STAFF |
 | --- | --- | --- |
-| Đơn | chỉ khi có `code`: `bookings.id = code` (khoá chính), mọi trạng thái | `start_at` trong ngày VN hôm nay (index `start_at`), `status ≠ CANCELLED`, `court.venueId IN (cụm được gán)`, và (`id = code` **hoặc** họ tên khách LIKE **hoặc** SĐT khách LIKE `phoneDigits`); **không** email; `ORDER BY start_at, id` |
+| Đơn | chỉ khi có `code`: `bookings.id = code` (khoá chính), mọi trạng thái | `start_at` trong ngày VN hôm nay (index `start_at`), `status ≠ CANCELLED`, `court.venueId IN (cụm được gán)`, và (`id = code` **hoặc** họ tên khách LIKE **hoặc** SĐT khách LIKE `phoneDigits`); **không** email; `ORDER BY start_at, id`; khi `q` là mã đơn: `ORDER BY (id = code) DESC, start_at, id` để đơn khớp đúng mã không bị cắt bởi `take` (TB-1) |
 | Khách hàng | `role = CUSTOMER`: họ tên / email / SĐT LIKE, điều kiện demo y hệt `people.customer.service` (C-1); `ORDER BY name, id` | – (không trả, BR-02) |
 | Nhân viên (Q4) | `role = STAFF`, cùng điều kiện | – |
 | Cụm sân | đọc mọi cụm `{id, slug, name, isActive}` (≤ 500, đã có index `is_active, name`), lọc `fold` **trong bộ nhớ** (TL-8), kể cả cụm ngừng (có cờ) | chỉ cụm trong `staff_venues` (1 câu), lọc trong bộ nhớ; cụm không được gán không bao giờ xuất hiện |
 
+- `LIKE` raw khai báo `ESCAPE '\\'` (T-3). Số cụm đọc được bằng `VENUE_SCAN_LIMIT` (500) thì `logger.warn` (T-7). Giờ đơn không đọc được → log warn và trả mốc 0 thay vì ném lỗi (T-6).
 - Nhân viên: danh sách cụm được gán đọc **mỗi request** (ADR-0011); kết quả ngoài phạm vi không trả dù client gửi gì (chỉ có `q`).
 - Số câu cố định: ADMIN ≤ 4 (+1 `loadDemoViewer` khi bật demo), STAFF 2. Test đếm câu SQL không phụ thuộc số kết quả.
 - **Index:** không thêm. `LIKE '%…%'` trên `users` là quét theo `role` (bảng nhỏ ở bản 1); mục tiêu < 300 ms với seed + 5 000 khách giả (test hiệu năng BE-14). Vượt thì bản sau thêm cột SĐT chuẩn hoá / FULLTEXT ngram – ghi ở rủi ro.
@@ -216,7 +217,7 @@ Thêm `statusEvents: [{ id, kind, at, actor: { name, role } | null, fromStatus, 
 { "data": {
     "bookings": { "items": [ { "id": 123, "status": "CONFIRMED", "startAt": "…Z", "endAt": "…Z",
                                "courtName": "Sân 1", "venue": { "id": 2, "slug": "sao-mai", "name": "CLB Pickleball Sao Mai" },
-                               "customerName": "Nguyễn Văn An" } ], "hasMore": false },
+                               "customerName": "Nguyễn Văn An", "matchedBy": "code" } ], "hasMore": false },
     "customers": { "items": [ { "id": 45, "name": "Nguyễn Văn An", "phone": "0901234567", "email": null, "isActive": true, "masked": false } ], "hasMore": false },
     "staff": { "items": [], "hasMore": false },
     "venues": { "items": [ { "id": 2, "slug": "sao-mai", "name": "CLB Pickleball Sao Mai", "isActive": true } ], "hasMore": false }
@@ -236,7 +237,7 @@ Nhân viên nhận `customers`, `staff` = `null` (không phải mảng rỗng �
 | Hoàn tác huỷ hộ | `cancelLimiter` chung với huỷ (30 / 15 phút / tài khoản) | chỉ đơn seed (403) | `[booking.cancelUndo]` mã đơn + mã sự kiện + kết quả |
 | Hoàn tác khách huỷ | `customerCancelLimiter` chung với khách huỷ (20 / 15 phút / tài khoản; thêm sau review bảo mật M-1) | khách demo: như huỷ hiện tại (không chặn) | như trên |
 | Hoàn tác check-in | `checkInLimiter` chung (60 / phút) + `staffLimiter` | `assertDemoMayCheckIn` | `[booking.checkInUndo]` |
-| Tìm nhanh | 60 / phút / tài khoản | che PII ở máy chủ | không chứa `q` |
+| Tìm nhanh | 60 / phút / tài khoản + trần IP riêng 1500 / 15 phút (không đếm vào mức chung) | che PII ở máy chủ | không chứa `q` |
 
 Không log tên, SĐT, email, lý do huỷ, body.
 

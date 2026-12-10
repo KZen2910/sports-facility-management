@@ -34,6 +34,8 @@ import { recurringRouter } from "./modules/recurring/recurring.routes";
 import { withSessionIpLimit } from "./modules/chat/chat.rateLimit";
 import { chatRouter, inboxRouter } from "./modules/chat/chat.routes";
 import { adminTaskRouter, staffTaskRouter } from "./modules/tasks/tasks.routes";
+import { withQuickSearchIpLimit } from "./modules/quick-search/quickSearch.rateLimit";
+import { quickSearchRouter } from "./modules/quick-search/quickSearch.routes";
 import { staffRouter } from "./modules/staff/staff.routes";
 import { adminVenueRouter } from "./modules/venues/venue.routes";
 
@@ -63,7 +65,8 @@ app.use(cookieParser());
 // Lưới giờ trống và luồng SSE của nó (GET /api/venues/:slug/availability[/stream]) có bộ đếm riêng,
 // KHÔNG tính vào mức chung (slots.rateLimit.ts, design realtime-slots 2.3): xem lưới không làm cạn lượt
 // của POST /api/bookings cùng IP. Đường dẫn khác giữ nguyên các nhánh bên trong.
-app.use("/api", withSlotsIpLimit(withSessionIpLimit(globalLimiter)));
+// /api/quick-search có phiên hợp lệ: trần IP riêng 1500 / 15 phút (quickSearch.rateLimit.ts, TB-2).
+app.use("/api", withSlotsIpLimit(withQuickSearchIpLimit(withSessionIpLimit(globalLimiter))));
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
@@ -91,6 +94,8 @@ app.use("/api/staff/inbox", inboxRouter);
 // Lịch sân hôm nay và check-in (staff-schedule): STAFF và ADMIN; router tự chặn và no-store,
 // cụm được gán kiểm ở service (ADR-0011)
 app.use("/api/staff", staffRouter);
+// Tìm nhanh Ctrl+K (ux-power): ADMIN và STAFF, khách 403; router tự chặn, no-store, 60 / phút / tài khoản
+app.use("/api/quick-search", quickSearchRouter);
 // Quản trị: mỗi router tự chặn bằng requireAuth + requireRole(ADMIN)
 app.use("/api/admin/venues", adminVenueRouter);
 // Bảng giá gắn TRƯỚC adminCourtRouter: adminCourtRouter chạy requireAuth cho mọi đường dẫn con

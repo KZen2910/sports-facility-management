@@ -16,9 +16,10 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { useStaffSchedule } from "../api";
 import { SCHEDULE_ERROR_MESSAGES, SCHEDULE_LOAD_ERROR_TITLE, isForbidden } from "../errors";
-import { pageHeading } from "../schedule";
+import { pageHeading, staffHref } from "../schedule";
 import type { StaffSchedule } from "../types";
 import { useBookingSheet } from "../use-booking-sheet";
+import { useDeepLinkedBooking } from "../use-deep-linked-booking";
 import { useVenueSelection } from "../use-venue-selection";
 import { BookingDetailSheet } from "./booking-detail-sheet";
 import { CheckInDialog } from "./check-in-dialog";
@@ -68,6 +69,17 @@ export function StaffSchedulePage() {
   // --- Bảng chi tiết + hộp check-in ---
   const { selected, sheetOpen, dialogOpen, openBooking, openCheckIn, closeSheet, setDialogOpen } =
     useBookingSheet(schedule, slug);
+  // Đích của Tìm nhanh: ?bookingId= → cuộn tới đơn + mở bảng chi tiết, rồi bỏ tham số khỏi URL
+  useDeepLinkedBooking({
+    param: searchParams.get("bookingId"),
+    slug,
+    schedule,
+    isFetching,
+    open: openBooking,
+    clearParam: () => {
+      if (slug) router.replace(staffHref(slug), { scroll: false });
+    },
+  });
   const headingRef = useRef<HTMLHeadingElement>(null);
   const checkInButtonRef = useRef<HTMLButtonElement>(null);
 

@@ -20,6 +20,7 @@ import {
   formatDayMonth,
   formatWeekday,
   formatWeekdayDate,
+  formatWeekdayDateOf,
   minutesToHhmm,
   formatDateTime,
   formatInteger,
@@ -408,5 +409,14 @@ describe("formatDateRangeString, formatMonthString", () => {
     expect(formatMonthString("2026-11-01")).toBe("11/2026");
     expect(formatMonthString("2027-01-31")).toBe("01/2027");
     expect(formatMonthString("11/2026")).toBe(EMPTY_VALUE);
+  });
+});
+
+describe("formatWeekdayDateOf (ux-power, TC-170)", () => {
+  it("ISO UTC → thứ + ngày theo giờ Việt Nam (đổi ngày lúc 00:00 giờ VN)", () => {
+    expect(formatWeekdayDateOf("2026-12-12T11:00:00Z")).toBe("Thứ Bảy 12/12/2026");
+    // 17:30Z = 00:30 ngày hôm sau (giờ VN)
+    expect(formatWeekdayDateOf("2026-12-12T17:30:00Z")).toBe("Chủ nhật 13/12/2026");
+    expect(formatWeekdayDateOf("không phải ngày")).toBe("—");
   });
 });

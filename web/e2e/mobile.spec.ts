@@ -77,3 +77,36 @@ test.describe("Hộp thư ở 375px", () => {
     await expect(list).toBeVisible();
   });
 });
+
+// Tìm nhanh ở 375px (ux-power TC-186, AC-01.7): nút kính lúp ≥ 44px mở khung toàn màn hình, dùng được bằng
+// cảm ứng (chạm nút kết quả, chạm nút Đóng), không tràn ngang.
+test.describe("Tìm nhanh ở 375px", () => {
+  test.use({ storageState: ACCOUNTS.admin.file });
+
+  test("TC-186: chạm kính lúp → khung toàn màn hình; chạm một trang → điều hướng; chạm Đóng → đóng", async ({
+    page,
+  }) => {
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const button = page.getByRole("button", { name: "Tìm nhanh", exact: true });
+    const box = await button.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    await button.tap();
+    const dialog = page.getByRole("dialog", { name: "Tìm nhanh", exact: true });
+    await expect(dialog).toBeVisible();
+    const size = await dialog.boundingBox();
+    expect(Math.round(size?.width ?? 0)).toBe(375);
+    expect(Math.round(size?.height ?? 0)).toBe(667);
+    expect(await page.evaluate(noHorizontalScroll)).toBe(true);
+
+    await dialog.getByRole("button", { name: "Đóng", exact: true }).tap();
+    await expect(dialog).toHaveCount(0);
+
+    await button.tap();
+    await dialog.getByRole("combobox", { name: "Tìm nhanh", exact: true }).fill("bang gia");
+    await dialog.getByRole("option", { name: "Bảng giá", exact: true }).tap();
+    await expect(page).toHaveURL(/\/admin\/pricing$/);
+  });
+});

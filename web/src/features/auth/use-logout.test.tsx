@@ -69,4 +69,21 @@ describe("useLogout xoá lịch sử chat", () => {
     // Đăng xuất không xoá tiến độ (BR-05)
     expect(localStorage.getItem("sfc-tours:v1")).not.toBeNull();
   });
+
+  it("ux-power BR-07: xoá 'Gần đây' của khung Tìm nhanh (mọi người dùng) trước khi tải lại trang", async () => {
+    localStorage.setItem("sfm:quick-search:recent:7", "[]");
+    localStorage.setItem("sfm:quick-search:recent:8", "[]");
+    localStorage.setItem("sfc-theme", "dark");
+    let leftAtAssign = -1;
+    assign.mockImplementation(() => {
+      leftAtAssign = Object.keys(localStorage).filter((k) =>
+        k.startsWith("sfm:quick-search:"),
+      ).length;
+    });
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    act(() => result.current.mutate());
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+    expect(leftAtAssign).toBe(0);
+    expect(localStorage.getItem("sfc-theme")).toBe("dark");
+  });
 });

@@ -1,3 +1,4 @@
+import { foldVi } from "@/lib/text";
 import type { StaffBooking, StaffSchedule } from "./types";
 
 // Tìm khách trong lịch hôm nay của /staff (design wave5 4.1). Hàm THUẦN, lọc ngay trên dữ liệu đã
@@ -9,16 +10,7 @@ import type { StaffBooking, StaffSchedule } from "./types";
 export const MIN_PHONE_DIGITS = 3;
 
 /** Bỏ dấu tiếng Việt, đ → d, chữ thường, gộp khoảng trắng. "Nguyễn  Đức" → "nguyen duc". */
-export function foldText(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
+export const foldText = foldVi;
 
 const PHONE_SEPARATORS = /[\s.\-()]/g;
 

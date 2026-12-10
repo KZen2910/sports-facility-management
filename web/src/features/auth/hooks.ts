@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { clearChatHistory } from "@/features/chat-widget/clear-history";
 import { clearHintedThisSession } from "@/features/guided-tours/hint-policy";
+import { clearAllRecent } from "./clear-recent-search";
 import { startChatSession } from "@/features/live-chat/unread-store";
 import { apiFetch, isApiError } from "@/lib/api";
 import type { LoginInput, RegisterInput } from "@/lib/validation/auth";
@@ -23,7 +24,11 @@ export async function fetchMe(): Promise<CurrentUser | null> {
     const { data } = await apiFetch<DataResponse<CurrentUser | null>>("/api/auth/me");
     return data ?? null;
   } catch (error) {
-    if (isApiError(error) && error.status === 401) return null;
+    if (isApiError(error) && error.status === 401) {
+      // Phiên đã hết: không để lịch sử "Gần đây" của người này lại cho người dùng sau
+      clearAllRecent();
+      return null;
+    }
     throw error;
   }
 }
@@ -102,6 +107,8 @@ export function useLogout() {
       clearChatHistory();
       // Gợi ý hướng dẫn lần đầu tính theo phiên: đăng nhập lại thì được gợi ý lại (tối đa 2 lần, Q2)
       clearHintedThisSession();
+      // "Gần đây" của khung Tìm nhanh (ux-power BR-07): người dùng sau không thấy lịch sử của người trước
+      clearAllRecent();
       // Cố ý tải lại hẳn trang (không dùng router.push) để xoá cả Router Cache của Next.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/login");
