@@ -3,6 +3,7 @@ import type request from "supertest";
 import { Role } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { getList } from "../../../test/adminBookingFixtures";
+import { qs } from "../../../test/quickSearchFixtures";
 import { ensureTestDatabase } from "../../../test/db";
 import {
   CL,
@@ -18,7 +19,7 @@ import { cleanupVenueData, cookieFor } from "../../../test/venueFixtures";
 // Review code people "Nên sửa 4" (2026-11-24): quy tắc tìm `q` của người xem demo nằm ở 3 chỗ
 // (people.view.ts userSearchWhere – nhân viên; people.customer.service.ts customerFilterSql – khách,
 // SQL thô; adminBookings.service.ts buildWhere – đơn theo khách). Test này chạy CÙNG một bộ ca `q`
-// qua cả 3 danh sách để 3 chỗ không lệch nhau:
+// qua cả 3 danh sách và tìm nhanh để 3 chỗ không lệch nhau:
 //   - Quản lý thường: họ tên, email, SĐT (đủ / một phần / có dấu cách) đều khớp mọi người;
 //   - Quản lý demo: người thật chỉ khớp theo họ tên; tài khoản seed khớp theo mọi thứ.
 const { DEMO_ADMIN, SEED_STAFF, SEED_CUSTOMER } = vi.hoisted(() => {
@@ -115,6 +116,17 @@ beforeAll(async () => {
     list: async (cookie, q) => ids(await CL(cookie, { q })),
     t: { real: who(realKh), seed: who(seedKh), realId: realKh.id, seedId: seedKh.id },
   };
+  // Tìm nhanh (ux-power BE-12): cùng quy tắc `q` cho nhóm khách và nhóm nhân viên
+  targets["khách (GET /api/quick-search)"] = {
+    list: async (cookie, q) =>
+      ids({ body: { data: (await qs(cookie, q)).body.data.customers.items } } as request.Response),
+    t: { real: who(realKh), seed: who(seedKh), realId: realKh.id, seedId: seedKh.id },
+  };
+  targets["nhân viên (GET /api/quick-search)"] = {
+    list: async (cookie, q) =>
+      ids({ body: { data: (await qs(cookie, q)).body.data.staff.items } } as request.Response),
+    t: { real: who(realStaff), seed: who(seedStaff), realId: realStaff.id, seedId: seedStaff.id },
+  };
   targets["đơn (GET /api/admin/bookings)"] = {
     list: async (cookie, q) =>
       ids(await getList(cookie, { venueId: w.A.id, from: "2026-12-01", to: "2026-12-01", q })),
@@ -135,6 +147,8 @@ describe("Nên sửa 4: cùng bộ ca `q` qua 3 danh sách", () => {
     "nhân viên (GET /api/admin/staff)",
     "khách (GET /api/admin/customers)",
     "đơn (GET /api/admin/bookings)",
+    "khách (GET /api/quick-search)",
+    "nhân viên (GET /api/quick-search)",
   ]) {
     it(endpoint, async () => {
       const { list, t } = targets[endpoint]!;
