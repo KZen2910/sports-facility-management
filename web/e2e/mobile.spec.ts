@@ -96,9 +96,13 @@ test.describe("Tìm nhanh ở 375px", () => {
     await button.tap();
     const dialog = page.getByRole("dialog", { name: "Tìm nhanh", exact: true });
     await expect(dialog).toBeVisible();
-    const size = await dialog.boundingBox();
-    expect(Math.round(size?.width ?? 0)).toBe(375);
-    expect(Math.round(size?.height ?? 0)).toBe(667);
+    // Khung mở bằng hiệu ứng zoom (scale 95% → 100%): đo giữa chừng ra 374px. Chờ hiệu ứng xong rồi mới so.
+    await expect
+      .poll(async () => {
+        const size = await dialog.boundingBox();
+        return [Math.round(size?.width ?? 0), Math.round(size?.height ?? 0)];
+      })
+      .toEqual([375, 667]);
     expect(await page.evaluate(noHorizontalScroll)).toBe(true);
 
     await dialog.getByRole("button", { name: "Đóng", exact: true }).tap();

@@ -17,6 +17,42 @@ describe("chuyển động nhẹ", () => {
     expect(block).toContain("150ms");
   });
 
+  // ux-power PR-3 (TC-191, TC-192)
+  describe("chuyển trang bằng View Transitions", () => {
+    const css = () => read("app/globals.css");
+
+    it("TC-191: vt-page mờ dần, root không animation, reduced-motion 0s, page-enter chỉ là dự phòng", () => {
+      const source = css();
+      expect(source).toMatch(/::view-transition-old\(\.vt-page\)\s*\{[^}]*vt-fade-out/);
+      expect(source).toMatch(/::view-transition-new\(\.vt-page\)\s*\{[^}]*vt-fade-in/);
+      expect(source).toMatch(
+        /::view-transition-old\(root\),\s*::view-transition-new\(root\)\s*\{\s*animation:\s*none;/,
+      );
+      const reduced =
+        /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(source)?.[1] ?? "";
+      expect(reduced).toContain("::view-transition-old(*)");
+      expect(reduced).toContain("::view-transition-new(*)");
+      expect(reduced).toContain("::view-transition-group(*)");
+      expect(reduced).toMatch(/animation-duration:\s*0s/);
+      const pageEnter = /@utility page-enter \{([\s\S]*?)\n\}/.exec(source)?.[1] ?? "";
+      expect(pageEnter).toContain("@supports not (view-transition-name: none)");
+      expect(pageEnter.indexOf("@media (prefers-reduced-motion: no-preference)")).toBeGreaterThan(
+        pageEnter.indexOf("@supports not"),
+      );
+    });
+
+    it("TC-192: max(cũ, mới) <= 250ms (120ms / 200ms)", () => {
+      const source = css();
+      const ms = (selector: string) =>
+        Number(new RegExp(`${selector}\\)\\s*\\{[^}]*?(\\d+)ms`).exec(source)?.[1] ?? Number.NaN);
+      const old = ms("::view-transition-old\\(\\.vt-page");
+      const next = ms("::view-transition-new\\(\\.vt-page");
+      expect(old).toBe(120);
+      expect(next).toBe(200);
+      expect(Math.max(old, next)).toBeLessThanOrEqual(250);
+    });
+  });
+
   it("thẻ cụm sân nhấc nhẹ và ảnh phóng 1.03 chỉ khi không giảm chuyển động", () => {
     const card = read("features/browse/components/venue-card.tsx");
     expect(card).toContain("motion-safe:hover:-translate-y-0.5");

@@ -1,3 +1,4 @@
+import { RouteTransition } from "@/components/layout/route-transition";
 import { AreaGate } from "@/features/auth/components/area-gate";
 import { privateMetadata } from "@/features/auth/server";
 import { QuickSearchRoot } from "@/features/quick-search/quick-search-root";
@@ -10,7 +11,7 @@ export const metadata = privateMetadata;
 export default function Layout({ children }: LayoutProps<"/account">) {
   return (
     <AreaGate area="/account">
-      {children}
+      <RouteTransition>{children}</RouteTransition>
       {/* Chỉ hiện cho Quản lý / Nhân viên; Khách render null (ux-power AC-02.4) */}
       <QuickSearchRoot />
     </AreaGate>

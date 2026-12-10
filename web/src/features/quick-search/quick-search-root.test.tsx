@@ -9,9 +9,22 @@ import { HEADER_ACTIONS_ID, QuickSearchRoot } from "./quick-search-root";
 // ux-power TC-162, TC-165 (AC-02.4, BR-01, BR-08): Khách không có nút và Ctrl+K của trình duyệt không bị
 // chặn; Quản lý / Nhân viên có nút "Tìm nhanh" trong ô #header-actions và phím tắt mở khung tải lười.
 
+const dialogProps = vi.hoisted(() => ({
+  onCloseAutoFocus: undefined as ((event: Event) => void) | undefined,
+}));
 vi.mock("./quick-search-dialog", () => ({
-  default: ({ open, role }: { open: boolean; role: string }) =>
-    open ? <div role="dialog" aria-label="Khung giả" data-role={role} /> : null,
+  default: ({
+    open,
+    role,
+    onCloseAutoFocus,
+  }: {
+    open: boolean;
+    role: string;
+    onCloseAutoFocus: (event: Event) => void;
+  }) => {
+    dialogProps.onCloseAutoFocus = onCloseAutoFocus;
+    return open ? <div role="dialog" aria-label="Khung giả" data-role={role} /> : null;
+  },
 }));
 
 const user = (role: CurrentUser["role"]): CurrentUser => ({
@@ -116,5 +129,47 @@ describe("QuickSearchRoot", () => {
     expect(screen.queryByRole("button", { name: "Tìm nhanh" })).toBeNull();
     ctrlK();
     expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  // ux-power TC-198 (C2): trả focus khi khung đóng
+  describe("trả focus khi đóng khung", () => {
+    const closeAutoFocus = () => {
+      const event = new Event("focusout", { cancelable: true });
+      act(() => dialogProps.onCloseAutoFocus?.(event));
+      return event;
+    };
+
+    it("focus đã ra ngoài khung (vd. h1 trang mới): không giành lại về nút kính lúp", async () => {
+      setup(user("ADMIN"));
+      const button = screen.getByRole("button", { name: "Tìm nhanh" });
+      fireEvent.click(button);
+      await screen.findByRole("dialog");
+      const h1 = document.createElement("h1");
+      h1.tabIndex = -1;
+      document.body.append(h1);
+      h1.focus();
+      const event = closeAutoFocus();
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(h1);
+    });
+
+    it("focus còn trong khung hoặc đã rơi về body: trả về nút kính lúp", async () => {
+      setup(user("ADMIN"));
+      const button = screen.getByRole("button", { name: "Tìm nhanh" });
+      fireEvent.click(button);
+      const dialog = await screen.findByRole("dialog");
+      const input = document.createElement("input");
+      dialog.append(input);
+      input.focus();
+      closeAutoFocus();
+      expect(document.activeElement).toBe(button);
+
+      fireEvent.click(button);
+      await screen.findByRole("dialog");
+      (document.activeElement as HTMLElement).blur();
+      expect(document.activeElement).toBe(document.body);
+      closeAutoFocus();
+      expect(document.activeElement).toBe(button);
+    });
   });
 });

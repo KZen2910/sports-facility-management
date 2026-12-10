@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { RouteTransition } from "../route-transition";
 import { WIDE_FRAME_CLASS } from "../site-width";
 import { activeNavItem } from "./nav-items";
 import { AdminNav } from "./admin-nav";
@@ -27,8 +28,15 @@ import { AdminPolicyLinks } from "./admin-policy-links";
  */
 export function AdminShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  // Đóng ngăn kéo vì bấm một link menu: để RouteTransition đưa focus vào h1 trang mới, Radix không trả
+  // focus về nút "Mở menu" (ux-power PR-3 T1)
+  const closedByNavigation = useRef(false);
   const pathname = usePathname();
   const current = activeNavItem(pathname);
+  const closeForNavigation = () => {
+    closedByNavigation.current = true;
+    setOpen(false);
+  };
 
   return (
     <div className={cn(WIDE_FRAME_CLASS, "flex flex-1 flex-col lg:flex-row")}>
@@ -43,13 +51,31 @@ export function AdminShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex items-center gap-2 border-b px-4 py-2 lg:hidden">
-        <Sheet open={open} onOpenChange={setOpen}>
+        <Sheet
+          open={open}
+          onOpenChange={(next) => {
+            if (next) closedByNavigation.current = false;
+            setOpen(next);
+          }}
+        >
           <SheetTrigger asChild>
             <Button variant="outline" size="icon" className="size-11" aria-label="Mở menu">
               <Menu aria-hidden="true" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 overflow-y-auto">
+          <SheetContent
+            side="left"
+            className="w-72 max-w-[85vw] gap-0 overflow-y-auto"
+            onCloseAutoFocus={(event) => {
+              const active = document.activeElement;
+              const focusLeft =
+                active instanceof HTMLElement &&
+                active !== document.body &&
+                !active.closest('[data-slot="sheet-content"]');
+              if (closedByNavigation.current || focusLeft) event.preventDefault();
+              closedByNavigation.current = false;
+            }}
+          >
             <SheetHeader>
               <SheetTitle>Quản trị</SheetTitle>
               <SheetDescription className="sr-only">
@@ -57,9 +83,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </SheetDescription>
             </SheetHeader>
             <div className="px-3 pb-6">
-              <AdminNav onNavigate={() => setOpen(false)} />
+              <AdminNav onNavigate={closeForNavigation} />
               <div className="pt-6">
-                <AdminPolicyLinks onNavigate={() => setOpen(false)} />
+                <AdminPolicyLinks onNavigate={closeForNavigation} />
               </div>
             </div>
           </SheetContent>
@@ -69,7 +95,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </span>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <RouteTransition>{children}</RouteTransition>
+      </div>
     </div>
   );
 }

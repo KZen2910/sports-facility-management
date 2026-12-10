@@ -15,7 +15,9 @@ function walk(dir: string): string[] {
   });
 }
 
-const IMPORT_QUICK = /from\s+["'][^"']*(quick-search|route-transition)[^"']*["']/;
+// Bắt cả `from "…"` lẫn `import("…")` lười
+const IMPORT_QUICK = /(?:from\s+|import\(\s*)["'][^"']*(?:quick-search|route-transition)[^"']*["']/;
+const IMPORT_ROUTE_TRANSITION = /(?:from\s+|import\(\s*)["'][^"']*route-transition["']/;
 
 describe("khung Tìm nhanh không chạm trang công khai", () => {
   const publicFiles = [
@@ -24,13 +26,31 @@ describe("khung Tìm nhanh không chạm trang công khai", () => {
     ...walk(path.join(SRC, "app/venues")),
     ...walk(path.join(SRC, "app/login")),
     ...walk(path.join(SRC, "app/register")),
-    ...walk(path.join(SRC, "components/layout")),
+    // Chỉ admin-shell.tsx (khung khu riêng) được phép dùng RouteTransition; các file khác trong
+    // components/layout (kể cả thư mục admin/) vẫn bị kiểm
+    ...walk(path.join(SRC, "components/layout")).filter(
+      (file) => path.basename(file) !== "admin-shell.tsx",
+    ),
     ...walk(path.join(SRC, "features/browse")),
   ].filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
 
   it("không file công khai nào import quick-search", () => {
     const offenders = publicFiles.filter((file) => IMPORT_QUICK.test(readFileSync(file, "utf8")));
     expect(offenders.map((f) => path.relative(SRC, f))).toEqual([]);
+  });
+
+  // ux-power TC-194 (BR-19, AC-06.5): RouteTransition chỉ nằm ở khu riêng tư
+  it("RouteTransition chỉ được import bởi AdminShell, layout /staff và /account", () => {
+    const users = walk(SRC)
+      .filter((file) => /\.tsx?$/.test(file) && !/\.(test|stories)\.tsx?$/.test(file))
+      .filter((file) => IMPORT_ROUTE_TRANSITION.test(readFileSync(file, "utf8")))
+      .map((file) => path.relative(SRC, file).replaceAll("\\", "/"))
+      .sort();
+    expect(users).toEqual([
+      "app/account/layout.tsx",
+      "app/staff/layout.tsx",
+      "components/layout/admin/admin-shell.tsx",
+    ]);
   });
 
   it("JS ban đầu của header chung (auth/hooks) không import khung tìm", () => {

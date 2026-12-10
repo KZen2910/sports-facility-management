@@ -328,8 +328,50 @@
 }
 
 @utility page-enter {
-  @media (prefers-reduced-motion: no-preference) {
-    animation: page-in 150ms ease-out both;
+  /* Chỉ là dự phòng cho trình duyệt không có View Transitions (ux-power AC-06): có VT thì RouteTransition
+     đã làm hiệu ứng chuyển trang, không để hai hiệu ứng chồng nhau. */
+  @supports not (view-transition-name: none) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: page-in 150ms ease-out both;
+    }
+  }
+}
+
+/*
+ * Chuyển trang ở khu riêng tư bằng View Transitions (ux-power PR-3, RouteTransition): nội dung cũ mờ ra
+ * 120ms, nội dung mới mờ vào 200ms (tối đa 250ms). Phần còn lại của trang (`root`: header, menu) không
+ * animation nên đứng yên. Giảm chuyển động thì mọi pseudo-element chạy 0s (tức thì).
+ */
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+::view-transition-old(.vt-page) {
+  animation: vt-fade-out 120ms ease-out both;
+}
+
+::view-transition-new(.vt-page) {
+  animation: vt-fade-in 200ms ease-out both;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
   }
 }
 

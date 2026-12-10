@@ -59,7 +59,7 @@ Ví dụ dùng chung: hôm nay Thứ Tư `09/12/2026` (giờ VN). Đơn #123 c�
 ### US-06: Chuyển trang mượt trong khu vực quản lý
 **Là** Quản lý hoặc Nhân viên, **tôi muốn** chuyển giữa các trang `/admin/*`, `/staff/*` có hiệu ứng chuyển nhẹ thay vì nháy trắng **để** biết mình đã sang trang mới và thấy web chuyên nghiệp.
 
-- **AC-06.1** Given trình duyệt hỗ trợ View Transitions When bấm menu từ "Đơn đặt sân" sang "Lịch tổng" (hoặc chọn trang trong Ctrl+K) Then thanh đầu trang và menu đứng yên, vùng nội dung mờ dần sang trang mới trong ≤ 250 ms (BR-18).
+- **AC-06.1** Given trình duyệt hỗ trợ View Transitions When bấm menu từ "Đơn đặt sân" sang "Lịch tổng" (hoặc chọn trang trong Ctrl+K) Then thanh đầu trang và menu đứng yên, vùng nội dung mờ dần sang trang mới trong ≤ 250 ms (BR-18). Ghi chú: Back / Forward của trình duyệt không có hiệu ứng do framework (Next / React chạy popstate đồng bộ); vẫn đúng URL, nội dung và focus ở `h1`.
 - **AC-06.2** (giảm chuyển động) Given bật `prefers-reduced-motion: reduce` Then chuyển trang tức thì, không hiệu ứng.
 - **AC-06.3** (không hỗ trợ) Trình duyệt không có View Transitions → chuyển trang như hiện tại, không lỗi, không cảnh báo trong console.
 - **AC-06.4** Sau khi chuyển, focus và trình đọc màn hình ở đầu trang mới (`h1` / tiêu đề trang); Back / Forward của trình duyệt vẫn đúng; skeleton của trang mới vẫn hiện như cũ.
