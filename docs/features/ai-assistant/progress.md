@@ -18,7 +18,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong | Widget AI, thẻ xác nhận, fallback menu; 4400 test web pass; chunk tầng 1 16,2 KB |
 | 7 | QA – chạy test | Xong | API 4800 pass, web 4400 pass; 0 TC lỗi; E2E chờ CI; sửa test Ctrl+K chập chờn |
 | 8 | Review code + bảo mật | Xong | Code: 1 Phải sửa đã sửa + #2,3,5,6,7,9,10; Bảo mật: M-1 + L-2 đã sửa, L-1,3,4,5 ghi PR; API 4815 pass, web 4402 pass |
-| 9 | Nghiệm thu | Chờ chủ dự án | |
+| 9 | Nghiệm thu | Đạt | 2026-12-10 |
 | 10 | Pull Request | | link PR |
 
 ## Đồng bộ công cụ
