@@ -87,10 +87,10 @@ Mọi response có `Cache-Control: no-store` (`noStore` đặt đầu tiên).
   1. `noStore`
   2. `mcpGate` (công tắc + Origin)
   3. `GET` / `DELETE` → 405 ngay tại đây (trước mọi bước xác thực)
-  4. `mcpBadTokenLimiter`
-  5. `mcpAuth`
-  6. `mcpTokenLimiter`
-  7. `mcpDailyQuota`
+  4. `badTokenGuard(mcpAuth)`: bọc `mcpAuth`, chỉ đếm khi xác thực thất bại (mục 3.6)
+  5. `mcpTokenLimiter`
+  6. `mcpDailyQuota`
+  7. `rejectBatch`: mảng JSON-RPC → 400 `-32600` (mục 3.6)
   8. handler (chỉ `POST`)
 
 ### 3.2 `GET /api/me/mcp-tokens`
@@ -116,8 +116,9 @@ Mọi response có `Cache-Control: no-store` (`noStore` đặt đầu tiên).
   3. `demoGuard` dùng `createDemoReadonlyGuard(env.DEMO_READONLY_EMAILS, MCP_DEMO_MESSAGE)` (Q4)
   4. `validate`
   5. service
-- **Service `createToken(userId, body, now)`**, chạy trong `prisma.$transaction`:
-  1. `SELECT id FROM users WHERE id = ? FOR UPDATE`. Khoá dòng người dùng để 2 request song song không cùng vượt giới hạn 5.
+- **Service `createToken(userId, body, session, now)`** (`session = { tokenVersion, enabled }`, controller truyền `req.user.tokenVersion` và `env.MCP_ENABLED`), chạy trong `prisma.$transaction`:
+  0. `session.enabled` false → 503 `MCP_DISABLED` (kiểm trong service, sau `validate` nên body sai vẫn báo 400 trước).
+  1. `SELECT id, token_version, is_active FROM users WHERE id = ? FOR UPDATE`. Khoá dòng người dùng để 2 request song song không cùng vượt giới hạn 5. Không có dòng, `token_version` khác `session.tokenVersion` hoặc không active → 401 `SESSION_EXPIRED` (phiên đã bị vô hiệu giữa `requireAuth` và lúc khoá, L1).
   2. Đếm token `user_id = ? AND revoked_at IS NULL AND expires_at > now`. Nếu ≥ 5 → 422 `MCP_TOKEN_LIMIT`.
   3. Sinh token: `secret = "sfm_pat_" + base64url(randomBytes(32))`, dài 8 + 43 = 51 ký tự.
   4. Insert `{ tokenHash: sha256hex(secret), tokenPrefix: "sfm_pat_", last4: secret.slice(-4), expiresAt: now + n ngày, scope, name }`.
@@ -150,11 +151,12 @@ Mọi response có `Cache-Control: no-store` (`noStore` đặt đầu tiên).
 | --- | --- | --- |
 | 1 | `mcpGate`: `env.MCP_ENABLED` | 503 `MCP_DISABLED` "Kết nối ứng dụng AI đang tạm tắt" |
 | 2 | `mcpGate`: header `Origin`. **Có** mà không thuộc `env.allowedOrigins` → chặn. **Không có** (Claude Code, connector, VS Code không gửi) → cho qua | 403 `FORBIDDEN_ORIGIN` "Nguồn gọi không được phép" (spec 2025-11-25: server MUST kiểm `Origin` để chống DNS rebinding và trả 403) |
-| 3 | `mcpBadTokenLimiter`: `createRateLimiter({ windowMs: 15 phút, limit: 10, skipSuccessfulRequests: true, requestWasSuccessful: (_, res) => res.statusCode !== 401 })`. Chỉ đếm 401, khoá `clientKey(req)` | 429 `TOO_MANY_REQUESTS` |
+| 3 | `badTokenGuard` bọc bước 4 (`createMcpBadTokenGuard`, bộ đếm trong bộ nhớ, khoá `clientKey(req)`, 10 lần / 15 phút). **Không chạy trước xác thực**: token hợp lệ đi thẳng, không bao giờ bị chặn và không tăng đếm. Chỉ khi `mcpAuth` thất bại (401) mới tăng đếm; khi IP đã đủ 10 lần sai thì request có token sai nhận 429 (không tăng thêm) thay vì 401 | 429 `TOO_MANY_REQUESTS` (chỉ với token sai) |
 | 4 | `mcpAuth` (chi tiết bên dưới) | 401 `MCP_TOKEN_INVALID` "Token không hợp lệ hoặc đã hết hạn. Hãy tạo token mới trong Tài khoản", kèm header `WWW-Authenticate: Bearer error="invalid_token"` |
 | 5 | `mcpTokenLimiter`: 60 / phút, khoá `mcp:token:<tokenId>` | 429 `TOO_MANY_REQUESTS` "Bạn gọi quá nhiều lần, vui lòng thử lại sau ít phút" |
 | 6 | `mcpDailyQuota`: 1.000 / ngày VN / người, khoá `mcp:user:<userId>`, lớp đếm ngày VN giống `AiQuota` (bộ nhớ) | 429 `TOO_MANY_REQUESTS` (cùng câu) |
-| 7 | handler: tạo `Server` + transport rồi `transport.handleRequest(req, res, req.body)` | Lỗi JSON-RPC do SDK trả (406 khi thiếu `Accept`, 400 khi JSON sai…) |
+| 7 | `rejectBatch`: `Array.isArray(req.body)` (JSON-RPC batch, SDK nhận tối đa 100 message) → **400** `{ jsonrpc: "2.0", error: { code: -32600, message }, id: null }`. Đặt SAU hai bộ đếm để batch vẫn tính vào 60 / phút và 1.000 / ngày; đặt sau xác thực để người chưa đăng nhập vẫn chỉ thấy 401. Lý do từ chối: spec MCP 2025-06-18 bỏ batch, và bộ đếm chỉ đếm request HTTP nên một batch lách được giới hạn (review bảo mật M1) | 400 JSON-RPC `-32600` |
+| 8 | handler: tạo `Server` + transport rồi `transport.handleRequest(req, res, req.body)` | Lỗi JSON-RPC do SDK trả (406 khi thiếu `Accept`, 400 khi JSON sai…) |
 
 **`mcpAuth`** (file `mcp.auth.ts`, KHÔNG dùng cookie, KHÔNG gán `req.user`):
 
@@ -384,7 +386,7 @@ Quy ước chung:
 | `viec_cua_toi` | không có tham số | `getMyTasks(userId, now)` | `{ da_giao: [], dang_lam: [], xong: [≤ 10 việc mới nhất] }`, mỗi việc `{ id, phien_ban, tieu_de, trang_thai, han: "dd/MM/yyyy HH:mm" \| null, qua_han, gan_voi: "Sân 3 – Cụm ABC" \| "Đơn #123" \| null }` + liên kết `/staff/tasks` |
 | `cap_nhat_viec` (ghi) | `viec_id`: số nguyên dương; `trang_thai` ∈ {`da_giao`, `dang_lam`, `xong`}; `phien_ban`: số nguyên ≥ 0 (lấy từ `viec_cua_toi`) | `transitionTask(id, { version, status }, userId)`. Service đã kiểm `assignee_id = userId`, phiên bản, bước chuyển hợp lệ và khoá `task_boards` | Việc sau khi đổi (cùng dạng `viec_cua_toi`). Lỗi: `TASK_NOT_FOUND`, `TASK_CHANGED` ("Công việc vừa được người khác cập nhật, hãy xem lại việc của tôi"), `TASK_TRANSITION_INVALID` |
 | `lich_tong` | `tu_ngay`; `den_ngay?` (mặc định = `tu_ngay`); `cum?`: slug. Refine: từ hôm nay − 30 tới hôm nay + 13, `den_ngay ≥ tu_ngay`, tối đa **7** ngày tính cả hai đầu (`den_ngay − tu_ngay ≤ 6`; 8 ngày → lỗi) (BR-10) | Hàm đọc mới `listCalendarRange({ from, to, venueId? })` đặt trong `adminCalendar.service.ts`. Dùng lại `HOLDING_STATUSES`, `vnDateRange`, thứ tự sân `byCourtOrder`; select **không có** `phone` | `{ tu_ngay, den_ngay, tong_don, don: [{ ma_don, ngay, cum, san, gio, khach, tong_tien, trang_thai }] }` (≤ 50 dòng) + liên kết `/admin/calendar` |
-| `bao_cao_ngay` | `ngay?` (mặc định hôm nay VN; từ hôm nay − 31 tới hôm nay, BR-09); `cum?`: slug | Hàm mới `getDailyReport({ date, venueId }, now)` trong **`admin-dashboard/dashboard.daily.ts`**, dùng lại `revenueTotals` / `vnDateRange`, `todayCounts` (đổi tham số ngày), `computeOccupancy({ from: date, to: date, venueId })`, đếm việc theo `boardFilter({ venueId })` | Xem 5.3 |
+| `bao_cao_ngay` | `ngay?` (mặc định hôm nay VN; từ hôm nay − 31 tới hôm nay, BR-09); `cum?`: slug | Hàm mới `getDailyReport({ date, venueId }, now)` trong **`admin-dashboard/dashboard.daily.ts`**, dùng lại `vnDateRange`, `todayCounts` (đổi tham số ngày), `computeOccupancy({ from: date, to: date, venueId })`; doanh thu bằng hàm riêng `dayRevenueTotals(ngày, ngày trước, courtIds)` trong `dashboard.sql.ts` (cùng điều kiện `revenueTotals`, chỉ 2 kỳ); đếm việc theo `venueTaskFilter(venueId)` (phần lọc cụm tách khỏi `boardFilter`) | Xem 5.3 |
 | `danh_sach_viec` | `cum?`: slug; `nguoi_lam_id?`; `chi_qua_han?`: boolean | `getBoard({ venueId, assigneeId, due: chi_qua_han ? "overdue" : undefined, doneLimit: 20 })` (cột Xong chỉ 20 việc gần nhất, BR-05) | `{ so_viec: { moi, da_giao, dang_lam, xong }, viec: [≤ 50, cột chưa Xong trước: { id, tieu_de, cot, nguoi_lam, han, qua_han, gan_voi }] }` + liên kết `/admin/tasks` |
 | `danh_sach_nhan_vien` | `cum?`: slug; `san_id?`; `ten?` (2–50 ký tự, so khớp bỏ dấu bằng `fold`) | `san_id` → venue của sân → `listAssignees({ venueId })`, lọc `ten` | `{ nhan_vien: [{ id, ten }] }` (≤ 50). Nhiều người trùng tên → trả hết kèm `ghi_chu: "Có n người trùng tên, hãy hỏi người dùng chọn"` (AC-05.2) |
 | `tao_viec` (ghi) | `tieu_de`; `mo_ta?`; `san_id?`; `ma_don?`; `nguoi_lam_id?`; `han_ngay?` + `han_gio?` (giờ VN, mốc 15 phút; có cái này thì phải có cái kia) | Đổi sang `CreateBody` (`dueAt = toInstant(...)`), rồi **`createBodySchema.safeParse`** để dùng đúng thông báo của Kanban. Sau đó `createTask(body, userId)`: có người làm → Đã giao, không có → Mới, vào đầu cột, kiểm cụm của người làm, giới hạn 500, demo (tasks BR-15) | `{ id, cot, tieu_de }` + liên kết `/admin/tasks`. Lỗi giữ nguyên mã Kanban: `TASK_COURT_NOT_FOUND`, `TASK_BOOKING_CANCELLED`, `TASK_ASSIGNEE_INVALID`, `TASK_LIMIT_REACHED`, `DEMO_ACCOUNT_READONLY`… |
@@ -504,7 +506,12 @@ Dự án **không** làm OAuth (ngoài phạm vi). Ứng dụng nào chỉ nhậ
 | Đổi mật khẩu song song với tạo token | Thu hồi chạy trong transaction đổi mật khẩu; tạo token khoá dòng `users`. Hai thao tác xếp hàng, không còn token "lọt" sau khi đổi |
 | Múi giờ | Tham số và kết quả là giờ VN; đổi bằng `vn-time.ts` / `utils/time` có sẵn. "Hôm nay", khoảng ngày, ngày của quota đều tính theo ngày VN |
 | Tiền | `Decimal` → `formatVnd` ở máy chủ; không cộng tiền bằng Float trong tool |
-| Người dùng connector Claude.ai chung IP egress của Anthropic | Trần IP riêng 1.500 / 15 phút cho `/api/mcp`. Bộ đếm token sai chỉ đếm 401, nên người dùng đúng token không bị ảnh hưởng. Bị chặn oan thì báo trong TQ-6 |
+| Người dùng connector Claude.ai chung IP egress của Anthropic | Trần IP riêng 1.500 / 15 phút cho `/api/mcp`. Bộ đếm token sai bọc quanh `mcpAuth` và chỉ tăng khi xác thực thất bại; request có token ĐÚNG không bao giờ bị nó chặn, kể cả khi IP chung đã có nhiều lần sai (M2). Bị chặn oan thì báo trong TQ-6 |
+| Gửi JSON-RPC batch để vượt 60 / phút và 1.000 / ngày | `rejectBatch` trả 400 `-32600` cho mọi body là mảng (M1; TC-202) |
+| Ngừng tài khoản không thu hồi token (L2, đã chốt, không sửa) | Token của tài khoản ngừng bị từ chối ở `mcpAuth` (`isActive`) và dùng lại được khi mở lại tài khoản; chỉ đổi / đặt lại mật khẩu mới thu hồi (BR-04, TQ-4) |
+| Prompt injection qua tên khách / tiêu đề việc (L3, đã chốt, không sửa) | Xem dòng prompt injection ở trên: không lọc nội dung; giảm thiểu bằng phạm vi tool ghi hẹp, token Đọc và ghi, annotation hỏi duyệt, `instructions` |
+| Phiên cũ tạo token ngay lúc đổi mật khẩu / ngừng tài khoản | Câu khoá `users ... FOR UPDATE` đọc cả `token_version`, `is_active`; lệch `tokenVersion` của phiên hoặc không active → 401 `SESSION_EXPIRED` (L1; TC-204) |
+| Tool mới quên khai báo `effect` (đọc / ghi) | `effect` bắt buộc trong `defineTool` (không mặc định); `mcp.static.test.ts` có bảng effect mong đợi cho từng tool MCP (L4; TC-205) |
 | Rate limit và quota trong bộ nhớ | Như các limiter khác (1 instance); chuyển sang Redis khi lên nhiều instance (ADR-0023, ADR-0024) |
 | SDK kéo theo express ^5.2.1, hono… | Nâng `express` của api lên ^5.2.1 để không có 2 bản express. Ghim phiên bản SDK chính xác (`1.32.2`) như `@anthropic-ai/sdk` |
 

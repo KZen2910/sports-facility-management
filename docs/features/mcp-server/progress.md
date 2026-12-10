@@ -17,7 +17,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong | Module api/src/modules/mcp, 13 tool MCP, migration mcp_tokens, SDK 1.32.2; 4993/4996 pass (1 test cũ đã sửa, suite liên quan 718 pass) |
 | 6 | Frontend | Xong (2026-12-11) | FE-1..FE-5: mục "Kết nối ứng dụng AI (MCP)" trong /account, cảnh báo đổi mật khẩu, mục chính sách bảo mật; web 4434 test pass, lint/typecheck/build pass; E2E `mcp-token.spec.ts` chạy ở CI. Sửa fixture `resetAt` cố định ngày trong chat-panel.ai.test (hỏng khi qua 11/12) |
 | 7 | QA – chạy test | | |
-| 8 | Review code + bảo mật | | |
+| 8 | Review code + bảo mật | Sửa sau review (2026-12-11) | Bảo mật: M1 chặn JSON-RPC batch (400 -32600, TC-202); M2 bộ đếm token sai bọc `mcpAuth`, token đúng không bị chặn (TC-145 sửa, TC-203); L1 `createToken` kiểm `token_version` / `is_active` (TC-204); L4 `effect` bắt buộc + bảng effect (TC-205); L2, L3 giữ nguyên, ghi ở design mục 8. Review code: #3 tách `dayRevenueTotals` + `venueTaskFilter` khỏi `dashboard.daily.ts`; #4 kiểm `MCP_ENABLED` trong service; gợi ý #1 `void touchLastUsed` (test chờ bằng `vi.waitFor`); #2 controller revoke; #10 README thống nhất `<SITE_URL>/api/mcp`. Sửa test hỏng theo ngày: `eval.mock.test.ts` cố định đồng hồ `Date` |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
