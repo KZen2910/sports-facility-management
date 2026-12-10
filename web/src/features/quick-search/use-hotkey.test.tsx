@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { endTour, resetTourState, startTour } from "@/features/guided-tours/tour-store";
 import { useQuickSearchHotkey } from "./use-hotkey";
@@ -100,9 +100,22 @@ describe("useQuickSearchHotkey", () => {
     expect(press({ key: "k", ctrlKey: true }).defaultPrevented).toBe(false);
   });
 
-  it("giữ phím (lặp) không bật tắt liên tục", () => {
+  it("giữ phím (lặp): vẫn chặn phím của trình duyệt nhưng không bật tắt liên tục", () => {
     render(<Harness />);
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true, repeat: true });
+    const first = press({ key: "k", ctrlKey: true });
+    const held = press({ key: "k", ctrlKey: true, repeat: true });
+    expect(first.defaultPrevented).toBe(true);
+    expect(held.defaultPrevented).toBe(true);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("giữ phím khi có hộp thoại khác: không chặn, không bật tắt", () => {
+    render(<Harness />);
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.appendChild(dialog);
+    expect(press({ key: "k", ctrlKey: true, repeat: true }).defaultPrevented).toBe(false);
     expect(onToggle).not.toHaveBeenCalled();
   });
 });

@@ -10,6 +10,7 @@ import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatInteger } from "@/lib/format";
 import { TOUCH_TARGET } from "@/lib/touch";
+import { useOpenFromParam } from "@/lib/use-open-from-param";
 import { pushUrl } from "@/lib/url-history";
 import { useCreateStaff, useResetStaffPassword, useStaffList } from "../api";
 import { STAFF_LOAD_ERROR_TITLE, isForbidden } from "../errors";
@@ -61,7 +62,8 @@ export function StaffPage() {
   const venues = useVenueOptions();
   const create = useCreateStaff();
   const reset = useResetStaffPassword();
-  const [createOpen, setCreateOpen] = useState(false);
+  // "?create=1" (lối tắt "Thêm nhân viên" của khung Tìm nhanh) mở sẵn hộp tạo nhân viên
+  const [createOpen, setCreateOpen] = useState(useOpenFromParam("create"));
   const [action, setAction] = useState<OpenAction | null>(null);
   // Nhân viên của lần đặt lại gần nhất (tiêu đề hộp mật khẩu) và dòng cần trả focus
   const [resetFor, setResetFor] = useState<StaffItem | null>(null);

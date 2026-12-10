@@ -6,6 +6,11 @@ import { CATALOG, CATALOG_LIMIT, catalogFor, filterCatalog } from "./catalog";
 describe("catalog", () => {
   it("mọi mục chỉ có đích điều hướng, không có hành động ghi", () => {
     for (const item of CATALOG) {
+      // Mục "tour" mở bài hướng dẫn có sẵn thay vì điều hướng (href trống)
+      if (item.effect === "tour") {
+        expect(item.href).toBe("");
+        continue;
+      }
       expect(item.href.startsWith("/")).toBe(true);
       // Không có đường dẫn ghi / xoá: huỷ, check-in thật nằm ở màn hình có hộp xác nhận
       expect(new URL(item.href, "http://x").pathname).not.toMatch(/cancel|delete|check-?in\//i);
@@ -18,6 +23,31 @@ describe("catalog", () => {
         "roles",
       ]);
     }
+  });
+
+  it("BR-04: Quản lý đủ lối tắt, Nhân viên có Quét QR, Việc của tôi, Hộp thư, Hướng dẫn", () => {
+    const labels = (role: "ADMIN" | "STAFF") =>
+      [...catalogFor(role, "page"), ...catalogFor(role, "action")].map((i) => i.label);
+    expect(labels("ADMIN")).toEqual(
+      expect.arrayContaining([
+        "Thêm cụm sân",
+        "Thêm nhân viên",
+        "Công việc",
+        "Nhập đơn từ Excel",
+        "Xuất báo cáo Excel",
+        "Mở hướng dẫn sử dụng",
+      ]),
+    );
+    expect(labels("STAFF")).toEqual(
+      expect.arrayContaining([
+        "Quét mã check-in",
+        "Việc của tôi",
+        "Hộp thư",
+        "Mở hướng dẫn sử dụng",
+      ]),
+    );
+    expect(labels("STAFF")).not.toContain("Thêm nhân viên");
+    expect(labels("STAFF")).not.toContain("Xuất báo cáo Excel");
   });
 
   it("id duy nhất", () => {

@@ -19,9 +19,29 @@ export const recentKey = (userId: number): string => `${RECENT_PREFIX}${userId}`
 const isRecentType = (value: unknown): value is RecentType =>
   typeof value === "string" && (TYPES as readonly string[]).includes(value);
 
-/** Đường dẫn nội bộ ("/..." nhưng không phải "//" hay "/\"): dữ liệu localStorage có thể bị sửa tay. */
-const isInternalHref = (href: string): boolean =>
-  href.startsWith("/") && !href.startsWith("//") && !href.includes("\\");
+const INTERNAL_BASE = "http://internal.invalid";
+
+/** Có ký tự điều khiển, khoảng trắng hoặc "\\": trình duyệt bỏ tab / xuống dòng trong URL nên "/\t/evil.com" thành "//evil.com". */
+const hasUnsafeChar = (value: string): boolean =>
+  Array.from(value).some((char) => {
+    const code = char.charCodeAt(0);
+    return code <= 0x20 || code === 0x7f || char === "\\";
+  });
+
+/**
+ * Đường dẫn nội bộ ("/..." nhưng không phải "//", không có khoảng trắng / ký tự điều khiển / "\\", kể cả
+ * khi mã hoá %09, %0A, %5C): dữ liệu localStorage có thể bị sửa tay. Cuối cùng còn kiểm URL vẫn cùng gốc.
+ */
+export function isInternalHref(href: string): boolean {
+  if (!href.startsWith("/") || href.startsWith("//") || hasUnsafeChar(href)) return false;
+  try {
+    const path = decodeURIComponent(href.split(/[?#]/)[0] ?? "");
+    if (path.startsWith("//") || hasUnsafeChar(path)) return false;
+    return new URL(href, INTERNAL_BASE).origin === INTERNAL_BASE;
+  } catch {
+    return false;
+  }
+}
 
 function isRecentItem(value: unknown): value is RecentItem {
   if (typeof value !== "object" || value === null) return false;

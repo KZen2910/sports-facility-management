@@ -8,6 +8,9 @@ import type { Role } from "@/lib/roles";
 
 export type CatalogKind = "page" | "action";
 
+/** Hiệu ứng thay cho điều hướng: "tour" = bắt đầu bài hướng dẫn chính của vai trò (href để trống). */
+export type CatalogEffect = "tour";
+
 export type CatalogItem = {
   id: string;
   kind: CatalogKind;
@@ -16,6 +19,7 @@ export type CatalogItem = {
   keywords: readonly string[];
   href: string;
   roles: readonly Role[];
+  effect?: CatalogEffect;
 };
 
 const BOTH: readonly Role[] = ["ADMIN", "STAFF"];
@@ -144,6 +148,22 @@ export const CATALOG: readonly CatalogItem[] = [
     roles: ADMIN_ONLY,
   },
   {
+    id: "a-new-staff",
+    kind: "action",
+    label: "Thêm nhân viên",
+    keywords: ["tao tai khoan", "nhan vien moi", "staff"],
+    href: "/admin/staff?create=1",
+    roles: ADMIN_ONLY,
+  },
+  {
+    id: "a-export",
+    kind: "action",
+    label: "Xuất báo cáo Excel",
+    keywords: ["xlsx", "bao cao", "export", "tai file"],
+    href: "/admin?export=1",
+    roles: ADMIN_ONLY,
+  },
+  {
     id: "a-sports",
     kind: "action",
     label: "Quản lý môn thể thao",
@@ -166,6 +186,15 @@ export const CATALOG: readonly CatalogItem[] = [
     keywords: ["huy don", "cancelled"],
     href: "/admin/bookings?status=CANCELLED",
     roles: ADMIN_ONLY,
+  },
+  {
+    id: "a-tour",
+    kind: "action",
+    label: "Mở hướng dẫn sử dụng",
+    keywords: ["huong dan", "tro giup", "tour", "help"],
+    href: "",
+    roles: BOTH,
+    effect: "tour",
   },
 ];
 

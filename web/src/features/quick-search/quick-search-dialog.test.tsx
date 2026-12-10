@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PRIMARY_TOUR } from "@/features/guided-tours/primary-tours";
+import { getTourState, resetTourState } from "@/features/guided-tours/tour-store";
 import { booking, emptyData, person, venue } from "./fixtures";
 import { pushRecent } from "./recent";
 import { installDomStubs, jsonResponse, okResponse, push, renderDialog } from "./test-utils";
@@ -19,11 +22,13 @@ beforeEach(() => {
   installDomStubs();
   push.mockReset();
   localStorage.clear();
+  resetTourState();
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   vi.unstubAllGlobals();
 });
 
@@ -315,9 +320,8 @@ describe("bàn phím (TC-173)", () => {
   });
 
   it("Enter mở dòng đang chọn (router.push), đóng khung và ghi 'Gần đây' không có tên", async () => {
-    const { onOpenChange } = renderDialogAfterResults();
+    renderDialogAfterResults();
     await screen.findByText("Bình");
-    void onOpenChange;
     fireEvent.keyDown(input(), { key: "Enter" });
     expect(push).toHaveBeenCalledWith("/admin/customers?customerId=45");
     const stored = localStorage.getItem("sfm:quick-search:recent:7") ?? "";
@@ -366,5 +370,84 @@ describe("nhóm Trang đã chọn", () => {
     renderDialog();
     fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: /Bảng giá/ }));
     expect(push).toHaveBeenCalledWith("/admin/pricing");
+  });
+});
+
+describe("review PR-2", () => {
+  it("C-1: chọn dòng Nhân viên không lưu chuỗi đã gõ (SĐT) vào 'Gần đây'", async () => {
+    fetchMock.mockResolvedValue(
+      okResponse(
+        emptyData({
+          staff: {
+            items: [person({ id: 9, name: "Lê Nhân Viên", matchedBy: "phone" })],
+            hasMore: false,
+          },
+        }),
+      ),
+    );
+    renderDialog();
+    type("0901234567");
+    fireEvent.click(await screen.findByRole("option", { name: /Lê Nhân Viên/ }));
+    // Điều hướng vẫn dùng chuỗi gõ để lọc danh sách...
+    expect(push).toHaveBeenCalledWith("/admin/staff?q=0901234567");
+    // ...nhưng "Gần đây" chỉ có mã và đường dẫn trơn
+    const stored = localStorage.getItem("sfm:quick-search:recent:7") ?? "";
+    expect(stored).not.toContain("0901234567");
+    expect(stored).not.toMatch(/q=/);
+    expect(stored).toContain('"href":"/admin/staff"');
+  });
+
+  it("TB-3: mất mạng giữa chừng → 'Không tải được kết quả' + Thử lại, không phải 'Không tìm thấy'", async () => {
+    onlineManager.setOnline(false);
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderDialog();
+    type("an");
+    expect((await screen.findAllByText("Không tải được kết quả")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
+    expect(screen.queryByText(/Không tìm thấy kết quả/)).toBeNull();
+  });
+
+  it("T-2: dòng 'Trang' đang chọn, kết quả máy chủ về → dòng đơn khớp mã thành dòng được chọn", async () => {
+    let resolve: (value: Response) => void = () => {};
+    fetchMock.mockReturnValue(new Promise<Response>((r) => (resolve = r)));
+    renderDialog();
+    type("don");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const selected = () =>
+      document.querySelector('[cmdk-item][data-selected="true"]')?.textContent ?? "";
+    expect(selected()).toContain("Đơn đặt sân");
+    resolve(okResponse(emptyData({ bookings: { items: [booking()], hasMore: false } })));
+    await waitFor(() => expect(selected()).toContain("#000123"));
+  });
+
+  it("T-3: 'Xem tất cả' giữ chuỗi của dữ liệu đang hiện, không nhảy sang chuỗi mới khi còn kết quả cũ", async () => {
+    fetchMock.mockResolvedValueOnce(
+      okResponse(emptyData({ customers: { items: [person()], hasMore: true } })),
+    );
+    renderDialog();
+    type("an");
+    const seeAll = await screen.findByRole("option", { name: "Xem tất cả kết quả" });
+    expect(seeAll.getAttribute("data-href")).toBe("/admin/customers?q=an");
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    type("anh");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(
+      screen.getByRole("option", { name: "Xem tất cả kết quả" }).getAttribute("data-href"),
+    ).toBe("/admin/customers?q=an");
+  });
+
+  it("BR-04: 'Mở hướng dẫn sử dụng' bắt đầu bài chính của vai trò, không điều hướng, không vào 'Gần đây'", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { onOpenChange } = renderDialog("STAFF");
+      fireEvent.click(screen.getByRole("option", { name: /Mở hướng dẫn sử dụng/ }));
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(getTourState().run?.tourId).toBe(PRIMARY_TOUR.STAFF);
+      expect(push).not.toHaveBeenCalled();
+      expect(localStorage.getItem("sfm:quick-search:recent:7")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

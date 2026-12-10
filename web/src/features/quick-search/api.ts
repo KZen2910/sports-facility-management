@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { TOO_MANY_REQUESTS, apiFetch, isApiError } from "@/lib/api";
+import { TOO_MANY_REQUESTS, apiFetch } from "@/lib/api";
+import { retryUnlessClientError } from "@/lib/retry";
 import type { ErrorMessages } from "@/lib/error-messages";
 import type { QuickSearchResponse } from "./types";
 
@@ -50,6 +51,9 @@ export function useDebouncedValue<T>(value: T, delayMs: number): T {
   return debounced;
 }
 
+/** Kết quả kèm chuỗi đã gọi, để biết dữ liệu đang hiện (kể cả dữ liệu cũ giữ lại) thuộc về chuỗi nào. */
+export type QuickSearchResult = QuickSearchResponse & { q: string };
+
 export const quickSearchKey = (q: string) => ["quick-search", q] as const;
 
 export function useQuickSearch(input: string) {
@@ -61,15 +65,22 @@ export function useQuickSearch(input: string) {
 
   const query = useQuery({
     queryKey: quickSearchKey(q),
-    queryFn: ({ signal }) =>
-      apiFetch<QuickSearchResponse>(`/api/quick-search?q=${encodeURIComponent(q)}`, { signal }),
+    queryFn: async ({ signal }): Promise<QuickSearchResult> => {
+      const response = await apiFetch<QuickSearchResponse>(
+        `/api/quick-search?q=${encodeURIComponent(q)}`,
+        { signal },
+      );
+      return { ...response, q };
+    },
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
     retryDelay: 400,
     // 4xx (429, 400, 403) gọi lại cũng không khác; mạng / 5xx thử lại một lần
-    retry: (count, error) =>
-      !(isApiError(error) && error.status < 500 && error.status >= 400) && count < 1,
+    retry: retryUnlessClientError(1),
+    // Mặc định khi mất mạng query bị "paused" (không lỗi, không dữ liệu) nên khung hiện nhầm "Không tìm
+    // thấy kết quả". Cho chạy luôn để fetch thất bại thành lỗi mạng và khung hiện "Thử lại" (AC-01.5).
+    networkMode: "always",
   });
 
   /** Đang chờ debounce hoặc đang tải kết quả của chuỗi mới (dữ liệu đang hiện là của chuỗi cũ). */
@@ -85,6 +96,8 @@ export function useQuickSearch(input: string) {
 
   return {
     q,
+    /** Chuỗi mà `data` đang hiện thuộc về (khác `q` khi còn giữ kết quả cũ trong lúc tải chuỗi mới). */
+    dataQ: query.data?.q ?? q,
     resultsFor,
     typed,
     enabled,

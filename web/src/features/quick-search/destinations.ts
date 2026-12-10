@@ -21,4 +21,11 @@ export const venueHref = (role: SearchRole, hit: Pick<VenueHit, "id" | "slug">):
 
 /** "Xem tất cả kết quả" của từng nhóm: trang danh sách có sẵn, điền sẵn ô tìm bằng chuỗi đã gõ. */
 export const seeAllHref = (group: "customers" | "staff" | "venues", q: string): string =>
-  `/admin/${group === "customers" ? "customers" : group === "staff" ? "staff" : "venues"}?q=${query(q)}`;
+  `/admin/${group}?q=${query(q)}`;
+
+/**
+ * /admin/staff chưa mở được từng người theo mã: dòng Nhân viên dẫn tới danh sách đã lọc bằng chuỗi vừa gõ.
+ * Chuỗi gõ có thể là SĐT / email nên CHỈ dùng để điều hướng, không bao giờ lưu vào "Gần đây" (dùng
+ * STAFF_RECENT_HREF).
+ */
+export const STAFF_RECENT_HREF = "/admin/staff";

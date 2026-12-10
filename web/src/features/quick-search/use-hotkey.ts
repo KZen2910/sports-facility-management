@@ -41,11 +41,12 @@ export function useQuickSearchHotkey(onToggle: () => void): void {
   });
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (!isQuickSearchKey(event) || event.repeat || event.isComposing) return;
+      if (!isQuickSearchKey(event) || event.isComposing) return;
       // Có hộp thoại khác: bỏ qua hẳn (không chặn phím của trình duyệt, không mở khung)
       if (hasOtherModal()) return;
+      // Luôn chặn phím của trình duyệt (kể cả khi giữ phím) nhưng chỉ đóng / mở một lần mỗi lần bấm
       event.preventDefault();
-      toggle.current();
+      if (!event.repeat) toggle.current();
     };
     window.addEventListener("keydown", handler, { capture: true });
     return () => window.removeEventListener("keydown", handler, { capture: true });

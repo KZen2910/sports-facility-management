@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { RotateCw, X } from "lucide-react";
 import { DialogClose } from "@/components/ui/dialog";
@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/command";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TOO_MANY_REQUESTS, isApiError } from "@/lib/api";
+import { PRIMARY_TOUR } from "@/features/guided-tours/primary-tours";
+import { startTour } from "@/features/guided-tours/tour-store";
 import { getErrorMessage } from "@/lib/error-messages";
 import { QUICK_SEARCH_ERRORS, MAX_QUERY_LENGTH, useQuickSearch } from "./api";
 import { catalogFor, filterCatalog } from "./catalog";
@@ -27,7 +29,14 @@ import {
   RowIcon,
   VenueRowContent,
 } from "./result-rows";
-import { buildGroups, countResults, type Row, type SearchRole } from "./view-model";
+import { useSelectFirstOnResults } from "./use-select-first-on-results";
+import {
+  buildGroups,
+  countResults,
+  type GroupModel,
+  type Row,
+  type SearchRole,
+} from "./view-model";
 
 // Khung "Tìm nhanh" (Ctrl+K), chunk TẢI LƯỜI (design ux-power 4.2, FE-10). Quản lý: đơn theo mã, khách,
 // nhân viên, cụm sân. Nhân viên: đơn hôm nay + cụm được gán. Cả hai: trang và hành động điều hướng.
@@ -65,7 +74,8 @@ export default function QuickSearchDialog({
   );
 }
 
-const SILENT_ERRORS = new Set([
+/** Lỗi gọi lại cũng không khác (đúng tốc độ, sai quyền, hết phiên): hiện câu riêng, không có nút "Thử lại". */
+const NO_RETRY_ERRORS = new Set([
   TOO_MANY_REQUESTS,
   "BAD_REQUEST",
   "FORBIDDEN",
@@ -73,49 +83,45 @@ const SILENT_ERRORS = new Set([
   "SESSION_EXPIRED",
 ]);
 
+const GENERIC_ERROR = "Không tải được kết quả";
+
+function describeError(error: unknown): { text: string; canRetry: boolean } {
+  const code = isApiError(error) ? error.code : null;
+  if (code !== null && NO_RETRY_ERRORS.has(code)) {
+    return { text: getErrorMessage(error, QUICK_SEARCH_ERRORS), canRetry: false };
+  }
+  return { text: GENERIC_ERROR, canRetry: true };
+}
+
 function Body({ onOpenChange, role, userId, initialQuery = "" }: Omit<Props, "open">) {
   const router = useRouter();
   const modifier = useModifierLabel();
   const [input, setInput] = useState(initialQuery);
   // Đọc localStorage một lần khi mở; chọn mục nào thì ghi lại và đóng khung
   const [recent] = useState(() => readRecent(userId));
-  const { q, resultsFor, typed, data, searching, error, refetch } = useQuickSearch(input);
+  const { dataQ, resultsFor, typed, data, searching, error, refetch } = useQuickSearch(input);
 
   const groups = useMemo(
     () =>
       buildGroups({
         role,
-        q,
+        // Chuỗi mà dữ liệu đang hiện THUỘC VỀ (không phải chuỗi debounce mới nhất khi còn kết quả cũ)
+        q: dataQ,
         data,
         pages: filterCatalog(catalogFor(role, "page"), typed),
         actions: filterCatalog(catalogFor(role, "action"), typed),
         recent: typed === "" ? recent : [],
       }),
-    [role, q, data, typed, recent],
+    [role, dataQ, data, typed, recent],
   );
   const total = countResults(groups);
 
-  // cmdk chỉ tự chọn dòng đầu khi chưa có dòng nào được chọn, nên khi kết quả máy chủ về (hoặc chữ gõ
-  // đổi) ta đưa lựa chọn về dòng đầu bằng phím Home, để Enter mở đúng kết quả tốt nhất (đơn khớp mã)
-  // thay vì dòng "Trang" đã được chọn lúc chưa có kết quả. Không dùng `value` điều khiển của cmdk:
-  // chế độ đó làm mất aria-activedescendant của ô nhập.
   const rootRef = useRef<HTMLDivElement>(null);
-  const selectionKey = `${typed}|${resultsFor}`;
-  useEffect(() => {
-    if (selectionKey === "|") return;
-    rootRef.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
-  }, [selectionKey]);
+  useSelectFirstOnResults(rootRef, typed, resultsFor);
 
-  const hasRows = groups.length > 0;
   const typing = typed !== "";
-
   const showError = error !== null && !searching;
-  const errorCode = isApiError(error) ? error.code : null;
-  const errorText =
-    errorCode !== null && SILENT_ERRORS.has(errorCode)
-      ? getErrorMessage(error, QUICK_SEARCH_ERRORS)
-      : "Không tải được kết quả";
-  const canRetry = showError && !(errorCode !== null && SILENT_ERRORS.has(errorCode));
+  const { text: errorText, canRetry } = describeError(error);
   const showSkeleton = searching && data === undefined;
   const showEmpty = typing && !searching && !showError && total === 0;
 
@@ -127,6 +133,11 @@ function Body({ onOpenChange, role, userId, initialQuery = "" }: Omit<Props, "op
   const select = (row: Row) => {
     if (row.recent) pushRecent(userId, row.recent);
     onOpenChange(false);
+    if ("effect" in row && row.effect === "tour") {
+      // Đợi Radix trả focus về nút gọi khung rồi mới bắt đầu bài hướng dẫn (để nó trả focus đúng chỗ)
+      setTimeout(() => startTour(PRIMARY_TOUR[role]), 0);
+      return;
+    }
     router.push(row.href);
   };
 
@@ -176,68 +187,19 @@ function Body({ onOpenChange, role, userId, initialQuery = "" }: Omit<Props, "op
         {announcement}
       </div>
 
-      {showSkeleton ? (
-        <div aria-hidden="true" className="flex flex-col gap-2 p-3">
-          <Skeleton className="h-11 w-full" />
-          <Skeleton className="h-11 w-full" />
-          <Skeleton className="h-11 w-full" />
-        </div>
-      ) : null}
-
+      {showSkeleton ? <ResultSkeleton /> : null}
       {showError ? (
-        <div className="flex flex-col items-start gap-2 border-b p-3 text-sm">
-          <p>{errorText}</p>
-          {canRetry ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-11 lg:h-8"
-              onClick={() => void refetch()}
-            >
-              <RotateCw aria-hidden="true" />
-              Thử lại
-            </Button>
-          ) : null}
-        </div>
+        <ErrorNotice text={errorText} onRetry={canRetry ? () => void refetch() : null} />
       ) : null}
+      {showEmpty ? <EmptyNotice typed={typed} role={role} /> : null}
 
-      {showEmpty ? (
-        <div className="flex flex-col gap-1 p-6 text-center text-sm">
-          <p>Không tìm thấy kết quả cho “{typed}”</p>
-          <p className="text-muted-foreground">
-            {role === "ADMIN"
-              ? "Thử gõ mã đơn (ví dụ #000123), tên hoặc số điện thoại khách, hoặc tên cụm sân."
-              : "Nhân viên tìm được đơn hôm nay và cụm sân được phân công. Thử gõ tên hoặc số điện thoại khách."}
-          </p>
-        </div>
-      ) : null}
-
-      {hasRows ? (
-        <CommandList
-          aria-busy={searching}
-          className={searching && !showSkeleton ? "opacity-70" : undefined}
-        >
-          {groups.map((group) => (
-            <CommandGroup key={group.id} heading={group.heading}>
-              {group.rows.map((row) => (
-                <CommandItem
-                  key={row.value}
-                  value={row.value}
-                  data-href={row.href}
-                  onSelect={() => select(row)}
-                >
-                  {row.kind === "seeAll" ? null : <RowIcon kind={row.kind} />}
-                  {rowContent(row)}
-                </CommandItem>
-              ))}
-              {group.moreHint ? (
-                <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                  Còn kết quả khác, hãy gõ cụ thể hơn để thu hẹp.
-                </p>
-              ) : null}
-            </CommandGroup>
-          ))}
-        </CommandList>
+      {groups.length > 0 ? (
+        <ResultList
+          groups={groups}
+          busy={searching}
+          dim={searching && !showSkeleton}
+          onSelect={select}
+        />
       ) : null}
 
       <p className="hidden items-center gap-3 border-t px-3 py-2 text-xs text-muted-foreground sm:flex">
@@ -247,6 +209,77 @@ function Body({ onOpenChange, role, userId, initialQuery = "" }: Omit<Props, "op
         <span>Esc đóng</span>
       </p>
     </Command>
+  );
+}
+
+function ResultSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-2 p-3">
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-11 w-full" />
+    </div>
+  );
+}
+
+function ErrorNotice({ text, onRetry }: { text: string; onRetry: (() => void) | null }) {
+  return (
+    <div className="flex flex-col items-start gap-2 border-b p-3 text-sm">
+      <p>{text}</p>
+      {onRetry ? (
+        <Button variant="outline" size="sm" className="h-11 lg:h-8" onClick={onRetry}>
+          <RotateCw aria-hidden="true" />
+          Thử lại
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function EmptyNotice({ typed, role }: { typed: string; role: SearchRole }) {
+  return (
+    <div className="flex flex-col gap-1 p-6 text-center text-sm">
+      <p>Không tìm thấy kết quả cho “{typed}”</p>
+      <p className="text-muted-foreground">
+        {role === "ADMIN"
+          ? "Thử gõ mã đơn (ví dụ #000123), tên hoặc số điện thoại khách, hoặc tên cụm sân."
+          : "Nhân viên tìm được đơn hôm nay và cụm sân được phân công. Thử gõ tên hoặc số điện thoại khách."}
+      </p>
+    </div>
+  );
+}
+
+type ResultListProps = {
+  groups: readonly GroupModel[];
+  busy: boolean;
+  dim: boolean;
+  onSelect: (row: Row) => void;
+};
+
+function ResultList({ groups, busy, dim, onSelect }: ResultListProps) {
+  return (
+    <CommandList aria-busy={busy} className={dim ? "opacity-70" : undefined}>
+      {groups.map((group) => (
+        <CommandGroup key={group.id} heading={group.heading}>
+          {group.rows.map((row) => (
+            <CommandItem
+              key={row.value}
+              value={row.value}
+              data-href={row.href || undefined}
+              onSelect={() => onSelect(row)}
+            >
+              {row.kind === "seeAll" ? null : <RowIcon kind={row.kind} />}
+              {rowContent(row)}
+            </CommandItem>
+          ))}
+          {group.moreHint ? (
+            <p className="px-2 py-1.5 text-xs text-muted-foreground">
+              Còn kết quả khác, hãy gõ cụ thể hơn để thu hẹp.
+            </p>
+          ) : null}
+        </CommandGroup>
+      ))}
+    </CommandList>
   );
 }
 

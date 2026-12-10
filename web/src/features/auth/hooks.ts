@@ -24,7 +24,11 @@ export async function fetchMe(): Promise<CurrentUser | null> {
     const { data } = await apiFetch<DataResponse<CurrentUser | null>>("/api/auth/me");
     return data ?? null;
   } catch (error) {
-    if (isApiError(error) && error.status === 401) return null;
+    if (isApiError(error) && error.status === 401) {
+      // Phiên đã hết: không để lịch sử "Gần đây" của người này lại cho người dùng sau
+      clearAllRecent();
+      return null;
+    }
     throw error;
   }
 }

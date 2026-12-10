@@ -120,4 +120,46 @@ describe("buildGroups", () => {
     const groups = buildGroups({ role: "ADMIN", q: "an", data, pages, actions, recent: [] });
     expect(countResults(groups)).toBe(2 + pages.length + actions.length);
   });
+
+  it("C-1: mọi RecentItem.href không chứa q= (chuỗi gõ có thể là SĐT / email)", () => {
+    const data = emptyData({
+      bookings: { items: [booking()], hasMore: true },
+      customers: { items: [person()], hasMore: true },
+      staff: { items: [person({ id: 9, matchedBy: "phone" })], hasMore: true },
+      venues: { items: [venue()], hasMore: true },
+    });
+    for (const role of ["ADMIN", "STAFF"] as const) {
+      const groups = buildGroups({
+        role,
+        q: "0901234567",
+        data,
+        pages: catalogFor(role, "page"),
+        actions: catalogFor(role, "action"),
+        recent: [],
+      });
+      const hrefs = groups.flatMap((g) => g.rows.flatMap((r) => (r.recent ? [r.recent.href] : [])));
+      expect(hrefs.length).toBeGreaterThan(0);
+      for (const href of hrefs) expect(href).not.toMatch(/[?&]q=/);
+      expect(JSON.stringify(hrefs)).not.toContain("0901234567");
+    }
+    const staff = buildGroups({ role: "ADMIN", q: "an", data, pages: [], actions: [], recent: [] })
+      .find((g) => g.id === "staff")
+      ?.rows.find((r) => r.kind === "staff");
+    expect(staff?.href).toBe("/admin/staff?q=an");
+    expect(staff?.recent?.href).toBe("/admin/staff");
+  });
+
+  it("mục có hiệu ứng (hướng dẫn) không vào 'Gần đây'", () => {
+    const actions = catalogFor("STAFF", "action").filter((a) => a.effect === "tour");
+    expect(actions).toHaveLength(1);
+    const groups = buildGroups({
+      role: "STAFF",
+      q: "",
+      data: undefined,
+      pages: [],
+      actions,
+      recent: [],
+    });
+    expect(groups[0]?.rows[0]).toMatchObject({ kind: "action", recent: null, effect: "tour" });
+  });
 });

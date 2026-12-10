@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RECENT_MAX,
+  isInternalHref,
   clearAllRecent,
   pushRecent,
   readRecent,
@@ -90,5 +91,45 @@ describe("recent", () => {
       { type: "booking", id: "123", label: "Đơn #000123", href: "/admin/bookings?bookingId=123" },
     ]);
     expect(raw).not.toMatch(/@|0\d{9}/);
+  });
+
+  it("T-1: isInternalHref chặn tab / xuống dòng / %09 / // / javascript:", () => {
+    for (const bad of [
+      "/\t/evil.com",
+      "/\n/evil.com",
+      "/\r/evil.com",
+      "/%09/evil.com",
+      "/%0A/evil.com",
+      "/%5Cevil.com",
+      "/%2F/evil.com",
+      "//evil.com",
+      "/\\evil.com",
+      "javascript:alert(1)",
+      "https://evil.com",
+      "/a b",
+      "",
+    ]) {
+      expect(isInternalHref(bad), JSON.stringify(bad)).toBe(false);
+    }
+    for (const good of [
+      "/admin",
+      "/admin/bookings?bookingId=1",
+      "/staff?venue=sao-mai&bookingId=2",
+      "/admin/venues?tab=sports",
+    ]) {
+      expect(isInternalHref(good), good).toBe(true);
+    }
+  });
+
+  it("T-1: mục lưu sẵn có href kiểu '/\\t/evil.com' bị bỏ khi đọc", () => {
+    localStorage.setItem(
+      recentKey(1),
+      JSON.stringify([
+        item(1),
+        { ...item(2), href: "/\t/evil.com" },
+        { ...item(3), href: "/%09/x" },
+      ]),
+    );
+    expect(readRecent(1).map((r) => r.id)).toEqual(["1"]);
   });
 });
