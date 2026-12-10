@@ -12,25 +12,46 @@ const menu = (page: Page) => page.getByRole("navigation", { name: "Menu quản t
 const navLink = (page: Page, name: string) => menu(page).getByRole("link", { name, exact: true });
 const heading = (page: Page) => page.locator("main h1");
 
-/** Đếm số lần React gọi document.startViewTransition (chứng tỏ hiệu ứng chuyển trang đã chạy). */
+declare global {
+  interface Document {
+    __vtCalls?: number;
+  }
+  interface Window {
+    /** Animation chuyển trang (`::view-transition*`) chụp ngay khi `transition.ready` của lần gọi gần nhất. */
+    __vtAnimations?: { target: string; duration: number }[];
+  }
+}
+
+/**
+ * Bọc document.startViewTransition: đếm số lần React gọi (chứng tỏ hiệu ứng chuyển trang đã chạy) và,
+ * ngay khi `transition.ready`, lưu các animation `::view-transition*` vào window để assert thời lượng.
+ */
 async function countViewTransitions(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const doc = document as unknown as {
-      startViewTransition?: (...args: unknown[]) => unknown;
-      __vtCalls?: number;
-    };
-    const original = doc.startViewTransition?.bind(doc);
-    doc.__vtCalls = 0;
+    const original = document.startViewTransition?.bind(document);
+    document.__vtCalls = 0;
+    window.__vtAnimations = undefined;
     if (!original) return;
-    doc.startViewTransition = (...args: unknown[]) => {
-      doc.__vtCalls = (doc.__vtCalls ?? 0) + 1;
-      return original(...args);
-    };
+    document.startViewTransition = ((arg?: ViewTransitionUpdateCallback) => {
+      document.__vtCalls = (document.__vtCalls ?? 0) + 1;
+      const transition = original(arg);
+      transition.ready
+        .then(() => {
+          window.__vtAnimations = document
+            .getAnimations()
+            .map((a) => ({
+              target: (a.effect as KeyframeEffect | null)?.pseudoElement ?? "",
+              duration: Number(a.effect?.getComputedTiming().duration ?? 0),
+            }))
+            .filter((a) => a.target.startsWith("::view-transition"));
+        })
+        .catch(() => undefined);
+      return transition;
+    }) as typeof document.startViewTransition;
   });
 }
 
-const viewTransitionCalls = (page: Page) =>
-  page.evaluate(() => (document as unknown as { __vtCalls?: number }).__vtCalls ?? 0);
+const viewTransitionCalls = (page: Page) => page.evaluate(() => document.__vtCalls ?? 0);
 
 test("TC-195: Đơn đặt sân → Lịch tổng; Back; Forward. Menu đứng yên, focus ở h1", async ({
   page,
@@ -52,12 +73,15 @@ test("TC-195: Đơn đặt sân → Lịch tổng; Back; Forward. Menu đứng y
   await page.unroute(/\/api\//);
   await expect(heading(page)).toHaveText("Lịch tổng");
   await expect(heading(page)).toBeFocused();
-  expect(await viewTransitionCalls(page)).toBeGreaterThan(0);
+  // Đúng một lần bấm menu thì đúng một lần chuyển trang (không gọi trùng)
+  expect(await viewTransitionCalls(page)).toBe(1);
 
   await page.goBack();
   await expect(page).toHaveURL(/\/admin\/bookings$/);
   await expect(heading(page)).toHaveText("Đơn đặt sân");
   await expect(heading(page)).toBeFocused();
+  // Back cũng có hiệu ứng chuyển trang
+  expect(await viewTransitionCalls(page)).toBe(2);
 
   await page.goForward();
   await expect(page).toHaveURL(/\/admin\/calendar$/);
@@ -69,7 +93,7 @@ test("TC-195: Đơn đặt sân → Lịch tổng; Back; Forward. Menu đứng y
 test.describe("giảm chuyển động", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("TC-196: chuyển trang tức thì, không animation chuyển trang nào có thời lượng", async ({
+  test("TC-196: giảm chuyển động: chuyển trang vẫn chạy nhưng mọi animation chuyển trang có thời lượng 0", async ({
     page,
   }) => {
     await page.goto("/admin/bookings");
@@ -78,32 +102,13 @@ test.describe("giảm chuyển động", () => {
 
     await navLink(page, "Lịch tổng").click();
     await expect(heading(page)).toHaveText("Lịch tổng");
-    // Tức thì: ngay sau khi trang mới hiện, không còn animation chuyển trang nào (rỗng hẳn hoặc 0s)
-    expect(
-      await page.evaluate(
-        () =>
-          document
-            .getAnimations()
-            .filter((a) =>
-              ((a.effect as KeyframeEffect | null)?.pseudoElement ?? "").startsWith(
-                "::view-transition",
-              ),
-            ).length,
-      ),
-    ).toBe(0);
-
-    const running = await page.evaluate(() =>
-      document
-        .getAnimations()
-        .map((animation) => ({
-          target: (animation.effect as KeyframeEffect | null)?.pseudoElement ?? "",
-          name: (animation as CSSAnimation).animationName ?? "",
-          duration: animation.effect?.getComputedTiming().duration ?? 0,
-        }))
-        .filter((a) => a.target.startsWith("::view-transition") || a.name === "page-in"),
-    );
-    // Không còn animation nào có thời lượng > 0 (có thể còn animation 0s, hoặc rỗng hẳn)
-    expect(running.filter((a) => Number(a.duration) > 0)).toEqual([]);
+    // Hiệu ứng có chạy (React đã gọi startViewTransition) và đã chụp animation ngay khi `ready`
+    expect(await viewTransitionCalls(page)).toBe(1);
+    await expect
+      .poll(() => page.evaluate(() => window.__vtAnimations?.length ?? 0))
+      .toBeGreaterThan(0);
+    const animations = await page.evaluate(() => window.__vtAnimations ?? []);
+    expect(animations.filter((a) => a.duration !== 0)).toEqual([]);
   });
 });
 
@@ -174,4 +179,24 @@ test("TC-198: chọn trang từ Ctrl+K: cùng hiệu ứng, khung đóng, focus 
   // Khung Tìm nhanh trả focus về chỗ cũ khi đóng; h1 phải là nơi giữ focus sau khi trang mới hiện
   await expect(heading(page)).toBeFocused();
   expect(await viewTransitionCalls(page)).toBeGreaterThan(0);
+});
+
+test.describe("điện thoại 375px", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("TC-195b: menu mobile: chọn Lịch tổng thì ngăn kéo đóng và focus ở h1 (không về nút Mở menu)", async ({
+    page,
+  }) => {
+    await page.goto("/admin/bookings");
+    await expect(heading(page)).toHaveText("Đơn đặt sân");
+    await page.getByRole("button", { name: "Mở menu", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Quản trị", exact: true });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("link", { name: "Lịch tổng", exact: true }).click();
+
+    await expect(page).toHaveURL(/\/admin\/calendar$/);
+    await expect(sheet).toHaveCount(0);
+    await expect(heading(page)).toHaveText("Lịch tổng");
+    await expect(heading(page)).toBeFocused();
+  });
 });

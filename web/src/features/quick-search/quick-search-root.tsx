@@ -60,9 +60,18 @@ function QuickSearch({ role, userId }: { role: "ADMIN" | "STAFF"; userId: number
   const restoreFocus = (event: Event) => {
     event.preventDefault();
     const opener = openerRef.current;
+    openerRef.current = null;
+    // Focus đã ra ngoài khung (vd. RouteTransition vừa đưa vào h1 của trang mới sau khi chọn một trang):
+    // không giành lại, nếu không focus sẽ về nút kính lúp (ux-power TC-198)
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      !active.closest('[role="dialog"]')
+    )
+      return;
     // Phần tử cũ có thể đã bị gỡ (render lại): về nút kính lúp nếu còn
     const target = opener?.isConnected ? opener : buttonRef.current;
-    openerRef.current = null;
     target?.focus();
   };
 
