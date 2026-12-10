@@ -14,7 +14,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-09 theo đề xuất (Q1–Q11, TL-1..12); design.md + ADR-0022 nháp (0ad9794); TL-1..12; 3 PR: BE 10/4/0, FE 7/4/1 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | Roadmap: không cần Figma |
 | 4 | QA – viết test case | Xong | 209 TC (PR-1 137, PR-2 57, PR-3 15), 202471b; QA-1..6 theo QA (2026-12-09) |
-| 5 | Backend | PR-1 xong | BE-1..10; migration booking_status_events; api 4453 pass / 2 skip (TC-020 sửa sau, chạy riêng pass); test bắt buộc hoàn tác huỷ ∥ đặt mới ×20 pass |
+| 5 | Backend | PR-1, PR-2 xong | BE-1..10; migration booking_status_events; api 4453 pass / 2 skip (TC-020 sửa sau, chạy riêng pass); test bắt buộc hoàn tác huỷ ∥ đặt mới ×20 pass; PR-2 xong: BE-11..14 `GET /api/quick-search` (ADMIN: khách, nhân viên, cụm, đơn theo mã; STAFF: đơn hôm nay + cụm được gán), che PII demo, limiter 60 / phút / tài khoản, log không chứa q, không migration |
 | 6 | Frontend | PR-1 xong | FE-1..7 (d436966..b3a2ac0); web 4024 pass / 291 file, lint + build sạch; sửa thêm: toast bấm được khi Sheet mở, bấm toast không đóng Sheet; E2E TC-092, 130..132 chờ CI |
 | 7 | QA – chạy test | PR-1 xong | api 4453 pass / 2 skip (TC-J11 perf chập chờn khi máy tải, chạy riêng pass); web 4024 pass; 131 TC Đạt (4 E2E đạt trên CI), 6 thủ công (5012a8e) |
 | 8 | Review code + bảo mật | PR-1 xong | Code: Đồng ý, TB-1..3, T-1..7. Bảo mật: không Cao, M-1, L-1..4. Đã sửa: BE ab3372d, ee692a0, 6d0e6b5 (api 4460 pass / 2 skip); FE ba966e3, 315a5a1, 33bf531 (web 4047 pass, build sạch). Còn lại: lịch tuần hoàn tác huỷ chờ tải lại (hạn chế đã biết) |
