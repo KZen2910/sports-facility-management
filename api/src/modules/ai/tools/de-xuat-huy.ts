@@ -24,6 +24,7 @@ export const deXuatHuy = defineTool({
     "Đề xuất huỷ MỘT đơn của khách đã đăng nhập. Tool này KHÔNG huỷ đơn: nó chỉ tạo thẻ xác nhận, khách phải " +
     "bấm Xác nhận huỷ. Chỉ huỷ được khi còn ít nhất 24 giờ trước giờ chơi.",
   audience: "customer",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     if (ctx.actor.kind !== "customer") {

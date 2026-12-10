@@ -119,4 +119,19 @@ describe("TokenCreatedDialog", () => {
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("bấm ra ngoài hộp thoại không đóng (tránh mất token); nút Tôi đã lưu token đóng", () => {
+    const onClose = vi.fn();
+    render(
+      <TokenCreatedDialog secret={fakeSecret()} siteUrl={SITE} role="ADMIN" onClose={onClose} />,
+    );
+    const overlay = document.querySelector('[data-slot="dialog-overlay"]') as HTMLElement;
+    expect(overlay).toBeTruthy();
+    fireEvent.pointerDown(overlay);
+    fireEvent.pointerUp(overlay);
+    fireEvent.click(overlay);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Tôi đã lưu token" }));
+    expect(onClose).toHaveBeenCalled();
+  });
 });

@@ -40,15 +40,19 @@ const emptyColumns = <T>(make: () => T): Columns<T> => ({
 
 // Bộ lọc AND của bảng (BR-10). Hạn: overdue loại việc Xong; today / next7 / none áp cả cột Xong
 // (Q-QA-08). "Hôm nay" theo ngày VN của máy chủ.
-export const boardFilter = (q: BoardQuery, now: Date): Prisma.TaskWhereInput[] => {
-  const and: Prisma.TaskWhereInput[] = [];
-  if (q.venueId === "none") and.push({ courtId: null, bookingId: null });
-  else if (q.venueId !== undefined) {
-    const venueId = q.venueId;
-    and.push({
+// Điều kiện theo cụm sân (một phần của bộ lọc bảng; báo cáo ngày MCP dùng riêng, không cần BoardQuery)
+export const venueTaskFilter = (venueId: number | "none" | undefined): Prisma.TaskWhereInput[] => {
+  if (venueId === "none") return [{ courtId: null, bookingId: null }];
+  if (venueId === undefined) return [];
+  return [
+    {
       OR: [{ court: { is: { venueId } } }, { booking: { is: { court: { is: { venueId } } } } }],
-    });
-  }
+    },
+  ];
+};
+
+export const boardFilter = (q: BoardQuery, now: Date): Prisma.TaskWhereInput[] => {
+  const and: Prisma.TaskWhereInput[] = [...venueTaskFilter(q.venueId)];
   if (q.assigneeId === "unassigned") and.push({ assigneeId: null });
   else if (q.assigneeId === "inactive") and.push({ assignee: { is: { isActive: false } } });
   else if (q.assigneeId !== undefined) and.push({ assigneeId: q.assigneeId });

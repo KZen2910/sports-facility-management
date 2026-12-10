@@ -49,14 +49,14 @@ export const defineTool = <S extends z.ZodType>(def: {
   name: string;
   description: string;
   audience: ToolAudience;
-  effect?: ToolEffect;
+  effect: ToolEffect; // bắt buộc khai báo, không mặc định (review bảo mật L4)
   input: S;
   run: (input: z.output<S>, ctx: ToolContext) => Promise<ToolOutcome>;
 }): ToolDefinition => ({
   name: def.name,
   description: def.description,
   audience: def.audience,
-  effect: def.effect ?? "read",
+  effect: def.effect,
   input: def.input,
   execute: (raw, ctx) => {
     const parsed = def.input.safeParse(raw);

@@ -38,6 +38,7 @@ export const lichTong = defineTool({
     "ngày tới, mỗi lần tối đa 7 ngày (tính cả ngày đầu và cuối). Không có SĐT khách, tối đa 50 dòng. " +
     "Xem đầy đủ và sửa lịch trên web: /admin/calendar",
   audience: "admin",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     assertActor(ctx.actor, "admin");

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { apiFetch, isApiError } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { getErrorMessage, type ErrorMessages } from "@/lib/error-messages";
 
 // Token MCP cá nhân (mcp-server design 3.2 – 3.5, 6). Kiểu khớp api/src/modules/mcp/mcpTokens.*.
@@ -62,6 +62,7 @@ export const toCreateInput = (values: CreateTokenFormOutput): CreateTokenInput =
 // --- Câu lỗi theo error.code (không hiện mã HTTP hay chữ kỹ thuật) -----------------------------
 
 export const MCP_ERROR_MESSAGES: ErrorMessages = {
+  BAD_REQUEST: "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại",
   MCP_TOKEN_LIMIT: "Bạn đã có tối đa 5 token. Hãy thu hồi token không dùng trước khi tạo mới",
   MCP_TOKEN_NOT_FOUND: "Không tìm thấy token",
   MCP_DISABLED: "Kết nối ứng dụng AI đang tạm tắt",
@@ -70,16 +71,13 @@ export const MCP_ERROR_MESSAGES: ErrorMessages = {
   TOO_MANY_REQUESTS: "Bạn thao tác quá nhiều lần, vui lòng thử lại sau",
 };
 
-/** 400 BAD_REQUEST dùng câu tiếng Việt của API (theo từng trường); các mã khác theo bảng. */
+/** Câu chung theo error.code. 400 theo từng trường do form xử lý (details), không dùng message API. */
 export function mcpErrorMessage(error: unknown): string {
-  if (isApiError(error) && error.code === "BAD_REQUEST" && error.message.trim() !== "") {
-    return error.message;
-  }
   return getErrorMessage(error, MCP_ERROR_MESSAGES);
 }
 
-export const isAuthError = (error: unknown): boolean =>
-  isApiError(error) && (error.code === "UNAUTHORIZED" || error.code === "SESSION_EXPIRED");
+/** Tên các ô của form tạo token, để gắn lỗi 400 `details` vào đúng ô. */
+export const CREATE_TOKEN_FIELDS = ["name", "scope", "expiresInDays"] as const;
 
 // --- Hook ---------------------------------------------------------------------------------------
 

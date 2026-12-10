@@ -129,9 +129,12 @@ describe("token sai (TC-042..TC-050, TC-200)", () => {
       const res = await rpc(undefined, INIT, { Authorization: `${scheme} ${token}` });
       expect(res.status, scheme).toBe(200);
     }
-    expect(
-      (await prisma.mcpToken.findUnique({ where: { id: row.id } }))?.lastUsedAt,
-    ).not.toBeNull();
+    // lastUsedAt ghi nền (không chặn request): chờ tới khi thấy
+    await vi.waitFor(async () => {
+      expect(
+        (await prisma.mcpToken.findUnique({ where: { id: row.id } }))?.lastUsedAt,
+      ).not.toBeNull();
+    });
     const i = "sfm_pat_".length + 3;
     const ch = token[i] as string;
     const flipped = `${token.slice(0, i)}${ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase()}${token.slice(i + 1)}`;
@@ -239,14 +242,19 @@ describe("lastUsedAt (TC-058, TC-059)", () => {
     const { token, row } = await insertToken(customer.user.id);
     const used = async () =>
       (await prisma.mcpToken.findUnique({ where: { id: row.id } }))?.lastUsedAt;
+    // lastUsedAt ghi nền (không chặn request): chờ tới khi thấy giá trị mong đợi
+    const expectUsed = (ms: number) =>
+      vi.waitFor(async () => {
+        expect((await used())?.getTime()).toBe(ms);
+      });
     await listTools(token);
-    expect((await used())?.getTime()).toBe(NOW.getTime());
+    await expectUsed(NOW.getTime());
     vi.setSystemTime(new Date(NOW.getTime() + 30_000));
     await listTools(token);
-    expect((await used())?.getTime()).toBe(NOW.getTime());
+    await expectUsed(NOW.getTime());
     vi.setSystemTime(new Date(NOW.getTime() + 61_000));
     await listTools(token);
-    expect((await used())?.getTime()).toBe(NOW.getTime() + 61_000);
+    await expectUsed(NOW.getTime() + 61_000);
   });
 
   it("TC-059 401 không cập nhật; lỗi ghi lastUsedAt không làm hỏng response", async () => {

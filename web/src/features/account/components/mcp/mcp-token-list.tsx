@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { FormAlert } from "@/components/form/form-alert";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { isAuthError } from "@/features/my-bookings/errors";
 import { toast } from "@/lib/toast";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { SCOPE_LABEL, mcpErrorMessage, useRevokeMcpToken, type McpTokenView } from "../../mcp-api";
@@ -28,6 +30,7 @@ function Meta({ token }: { token: McpTokenView }) {
 export function McpTokenList({ tokens }: { tokens: McpTokenView[] }) {
   const [target, setTarget] = useState<McpTokenView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
   const revoke = useRevokeMcpToken();
 
   const confirm = () => {
@@ -41,6 +44,10 @@ export function McpTokenList({ tokens }: { tokens: McpTokenView[] }) {
       },
       onError: (err) => {
         setTarget(null);
+        if (isAuthError(err)) {
+          router.push("/login?next=/account");
+          return;
+        }
         setError(mcpErrorMessage(err));
       },
     });

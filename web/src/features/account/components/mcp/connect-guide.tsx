@@ -24,7 +24,7 @@ function Block({
 }) {
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-sm font-medium">{title}</h4>
+      <h3 className="text-sm font-medium">{title}</h3>
       {note && <div className="text-sm text-muted-foreground">{note}</div>}
       {children}
     </section>

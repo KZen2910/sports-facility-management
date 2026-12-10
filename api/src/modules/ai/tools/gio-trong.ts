@@ -29,6 +29,7 @@ export const gioTrong = defineTool({
     "Liệt kê các khoảng giờ còn trống của từng sân trong MỘT cụm sân vào một ngày (giờ Việt Nam). " +
     "Mỗi sân tối đa 8 khoảng, tối đa 10 sân.",
   audience: "public",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     const sport = args.mon === undefined ? undefined : await resolveSport(args.mon);

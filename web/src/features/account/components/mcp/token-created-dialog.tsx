@@ -46,7 +46,12 @@ export function TokenCreatedDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+        // Bấm ra ngoài không đóng (tránh mất token do bấm nhầm); chỉ nút "Tôi đã lưu token" và Esc
+        onPointerDownOutside={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>Token đã tạo</DialogTitle>
           <DialogDescription>

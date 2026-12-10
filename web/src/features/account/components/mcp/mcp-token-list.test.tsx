@@ -7,12 +7,14 @@ import { apiError, json, listBody, renderWithClient, tokenView } from "./mcp-tes
 
 // mcp-server FE-5: TC-166, TC-167, TC-177.
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   fetchMock.mockReset();
+  push.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
@@ -90,5 +92,20 @@ describe("McpTokenList: thu hồi (TC-177)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Thu hồi" }));
     expect(await screen.findByText("Không tìm thấy token")).toBeTruthy();
     await waitFor(() => expect(listCalls).toBeGreaterThanOrEqual(2));
+  });
+
+  it("thu hồi gặp phiên hết hạn: chuyển /login?next=/account", async () => {
+    fetchMock.mockImplementation((_input, init) =>
+      Promise.resolve(
+        init?.method === "DELETE"
+          ? apiError(401, "SESSION_EXPIRED")
+          : json(200, listBody([tokenView({ id: 7 })])),
+      ),
+    );
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Thu hồi token Laptop công ty" }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Thu hồi" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=/account"));
   });
 });

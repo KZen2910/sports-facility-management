@@ -20,7 +20,7 @@ import { MCP_IP_PER_15_MIN, MCP_MESSAGES } from "./mcp.config";
 import { createMcpRouter } from "./mcp.routes";
 import {
   McpDailyQuota,
-  createMcpBadTokenLimiter,
+  createMcpBadTokenGuard,
   createMcpDailyQuota,
   createMcpIpLimiter,
   createMcpTokenLimiter,
@@ -164,21 +164,23 @@ describe("quota ngày VN (TC-143, TC-144)", () => {
 });
 
 describe("token sai theo IP (TC-145, TC-146)", () => {
-  it("TC-145 10 lần sai 401, lần 11 429, token đúng cùng IP cũng 429, IP khác 401, sau 15 phút dùng lại", async () => {
-    const a = mini({ badTokenLimiter: createMcpBadTokenLimiter(10) });
+  it("TC-145 10 lần sai 401, lần 11 sai 429, token ĐÚNG cùng IP vẫn 200, IP khác 401, sau 15 phút token sai lại 401", async () => {
+    const a = mini({ badTokenGuard: createMcpBadTokenGuard(10) });
     const { token } = await insertToken(userA.user.id);
     for (let i = 0; i < 10; i++)
       expect((await hit(a, newTokenString(), "1.1.1.1")).status).toBe(401);
     expect((await hit(a, newTokenString(), "1.1.1.1")).status).toBe(429);
-    expect((await hit(a, token, "1.1.1.1")).status).toBe(429);
+    // M2: token đúng không bao giờ bị bộ đếm token sai chặn (IP dùng chung)
+    expect((await hit(a, token, "1.1.1.1")).status).toBe(200);
+    expect((await hit(a, newTokenString(), "1.1.1.1")).status).toBe(429);
     expect((await hit(a, newTokenString(), "2.2.2.2")).status).toBe(401);
     vi.setSystemTime(new Date(NOW.getTime() + 15 * 60_000 + 1000));
-    expect((await hit(a, token, "1.1.1.1")).status).toBe(200);
+    expect((await hit(a, newTokenString(), "1.1.1.1")).status).toBe(401);
   });
 
   it("TC-146 request đúng không tăng bộ đếm token sai; 429 của 60/phút không tính là token sai", async () => {
     const a = mini({
-      badTokenLimiter: createMcpBadTokenLimiter(10),
+      badTokenGuard: createMcpBadTokenGuard(10),
       tokenLimiter: createMcpTokenLimiter(50),
     });
     const { token } = await insertToken(userA.user.id);
@@ -187,6 +189,15 @@ describe("token sai theo IP (TC-145, TC-146)", () => {
     for (let i = 0; i < 10; i++)
       expect((await hit(a, newTokenString(), "3.3.3.3")).status).toBe(401);
     expect((await hit(a, newTokenString(), "3.3.3.3")).status).toBe(429);
+  });
+
+  it("TC-203 token đúng không tăng bộ đếm; ngưỡng đếm cả thiếu / sai dạng header", async () => {
+    const a = mini({ badTokenGuard: createMcpBadTokenGuard(3) });
+    const { token } = await insertToken(userA.user.id);
+    for (let i = 0; i < 20; i++) expect((await hit(a, token, "4.4.4.4")).status).toBe(200);
+    for (let i = 0; i < 3; i++) expect((await hit(a, "khong-hop-le", "4.4.4.4")).status).toBe(401);
+    expect((await hit(a, "khong-hop-le", "4.4.4.4")).status).toBe(429);
+    expect((await hit(a, token, "4.4.4.4")).status).toBe(200);
   });
 });
 

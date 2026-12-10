@@ -14,6 +14,7 @@ export const viecCuaToi = defineTool({
     "Các công việc đang giao cho bạn: Đã giao, Đang làm và tối đa 10 việc Xong gần nhất. Mỗi việc có id, " +
     "phien_ban (dùng khi cập nhật), tiêu đề, hạn, nhãn quá hạn, sân / đơn gắn kèm.",
   audience: "staff",
+  effect: "read",
   input: z.strictObject({}),
   run: async (_args, ctx) => {
     const userId = assertActor(ctx.actor, "staff");

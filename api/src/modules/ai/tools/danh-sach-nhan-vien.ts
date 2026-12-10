@@ -38,6 +38,7 @@ export const danhSachNhanVien = defineTool({
     "Danh sách nhân viên đang hoạt động có thể giao việc (mã và tên), lọc theo cụm, theo sân (nhân viên làm " +
     "ở cụm của sân đó) hoặc theo tên. Nhiều người trùng tên: hãy hỏi người dùng chọn, không tự chọn.",
   audience: "admin",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     assertActor(ctx.actor, "admin");

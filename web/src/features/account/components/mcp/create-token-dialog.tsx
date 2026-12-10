@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -16,9 +17,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import { isAuthError } from "@/features/my-bookings/errors";
+import { isApiError } from "@/lib/api";
+import { parseFieldErrors } from "@/lib/form-errors";
 import type { Role } from "@/lib/roles";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
 import {
+  CREATE_TOKEN_FIELDS,
   createTokenFormSchema,
   mcpErrorMessage,
   toCreateInput,
@@ -76,6 +81,7 @@ export function CreateTokenDialog({
   onCreated: (secret: string, token: McpTokenView) => void;
   onClose: () => void;
 }) {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   // Chặn bấm đúp: isPending chỉ đổi sau lần render kế, còn handleSubmit chạy bất đồng bộ
   const sending = useRef(false);
@@ -93,7 +99,21 @@ export function CreateTokenDialog({
     sending.current = true;
     setError(null);
     create.mutate(toCreateInput(values), {
-      onError: (err) => setError(mcpErrorMessage(err)),
+      onError: (err) => {
+        if (isAuthError(err)) {
+          router.push("/login?next=/account");
+          return;
+        }
+        const fieldErrors =
+          isApiError(err) && err.code === "BAD_REQUEST"
+            ? parseFieldErrors(err.details, CREATE_TOKEN_FIELDS)
+            : [];
+        if (fieldErrors.length === 0) {
+          setError(mcpErrorMessage(err));
+          return;
+        }
+        for (const { field, message } of fieldErrors) form.setError(field, { message });
+      },
       onSettled: () => {
         sending.current = false;
       },

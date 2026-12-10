@@ -49,6 +49,7 @@ export const danhSachViec = defineTool({
     "đa 50, cột Xong chỉ 20 việc gần nhất). Lọc theo cụm, người làm, chỉ quá hạn. " +
     "Sửa / xoá / kéo thả việc làm trên web: /admin/tasks",
   audience: "admin",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     assertActor(ctx.actor, "admin");

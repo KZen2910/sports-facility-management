@@ -25,6 +25,7 @@ export const baoCaoNgay = defineTool({
     "đầy và 3 khung giờ cao nhất / thấp nhất, số việc quá hạn và chưa xong (là số tại lúc hỏi). " +
     "so_voi_hom_truoc là % thay đổi doanh thu so với hôm trước (null nếu hôm trước không có doanh thu).",
   audience: "admin",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     assertActor(ctx.actor, "admin");

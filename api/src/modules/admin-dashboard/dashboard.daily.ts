@@ -2,13 +2,13 @@ import type { Prisma } from "../../generated/prisma/client";
 import { TaskStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { addDaysToDateString, vnDateRange } from "../../utils/time";
-import { boardFilter } from "../tasks/tasks.service";
+import { venueTaskFilter } from "../tasks/tasks.service";
 import { comparePeriods } from "./dashboard.calc";
 import { computeOccupancy, courtIdsOfVenue } from "./dashboard.service";
-import { rawCount, rawDecimal, revenueTotals, todayCounts } from "./dashboard.sql";
+import { dayRevenueTotals, rawCount, rawDecimal, todayCounts } from "./dashboard.sql";
 
 // Báo cáo MỘT ngày cho tool MCP bao_cao_ngay (design mcp-server 5.3, BR-09). Không có API web riêng:
-// dùng lại đúng hàm tính của trang /admin (revenueTotals, todayCounts, computeOccupancy, boardFilter)
+// dùng lại đúng hàm tính của trang /admin (dayRevenueTotals cùng điều kiện revenueTotals, todayCounts, computeOccupancy, venueTaskFilter)
 // nên khi `date` là hôm nay các số bằng đúng số trên /admin. Chỉ đọc, không transaction, không khoá.
 
 export type HourRate = { hour: number; label: string; rate: number };
@@ -44,31 +44,14 @@ export const getDailyReport = async (
   const prevDay = vnDateRange(prevDate, prevDate);
   const noCourts = courtIds !== null && courtIds.length === 0;
 
-  const filter = boardFilter(
-    { venueId, assigneeId: undefined, due: undefined, doneLimit: 20 },
-    now,
-  );
-  const overdueFilter = boardFilter(
-    { venueId, assigneeId: undefined, due: "overdue", doneLimit: 20 },
-    now,
-  );
+  const filter = venueTaskFilter(venueId);
+  const overdueFilter: Prisma.TaskWhereInput = {
+    dueAt: { lt: now },
+    status: { not: TaskStatus.DONE },
+  };
 
   const [revenueRow, counts, occupancy, openGroups, overdue] = await Promise.all([
-    noCourts
-      ? null
-      : revenueTotals(
-          {
-            today: day,
-            prevToday: prevDay,
-            // 4 kỳ còn lại của câu tổng hợp không dùng: truyền lại hai ngày đang xét
-            week: day,
-            prevWeek: prevDay,
-            month: day,
-            prevMonth: prevDay,
-            scan: { gte: prevDay.gte, lt: day.lt },
-          },
-          courtIds,
-        ),
+    noCourts ? null : dayRevenueTotals(day, prevDay, courtIds),
     noCourts ? null : todayCounts(day, courtIds),
     computeOccupancy({ from: date, to: date, venueId }),
     prisma.task.groupBy({
@@ -76,7 +59,7 @@ export const getDailyReport = async (
       where: { AND: [...filter, { status: { not: TaskStatus.DONE } }] },
       _count: { _all: true },
     }),
-    prisma.task.count({ where: { AND: overdueFilter } }),
+    prisma.task.count({ where: { AND: [...filter, overdueFilter] } }),
   ]);
 
   const amount = rawDecimal(revenueRow?.today_amount);

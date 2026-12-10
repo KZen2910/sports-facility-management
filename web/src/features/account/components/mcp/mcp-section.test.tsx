@@ -6,12 +6,14 @@ import { apiError, json, listBody, renderWithClient, tokenView } from "./mcp-tes
 
 // mcp-server FE-5: TC-163, TC-164, TC-165, TC-168 (4 trạng thái + trạng thái tắt).
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   fetchMock.mockReset();
+  push.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
@@ -77,4 +79,13 @@ describe("McpSection", () => {
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
+
+  it.each(["UNAUTHORIZED", "SESSION_EXPIRED"])(
+    "lỗi tải danh sách %s: chuyển /login?next=/account",
+    async (code) => {
+      fetchMock.mockResolvedValue(apiError(401, code));
+      setup();
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=/account"));
+    },
+  );
 });

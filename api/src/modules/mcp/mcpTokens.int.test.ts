@@ -17,6 +17,7 @@ import {
   setMcpEnabled,
 } from "../../../test/mcpFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
+import { createToken } from "./mcpTokens.service";
 import { createMcpTokensRouter } from "./mcpTokens.routes";
 import { createMcpManageLimiter } from "./mcpTokens.rateLimit";
 
@@ -243,6 +244,32 @@ describe("demo, công tắc, giới hạn (TC-016..TC-018)", () => {
     expect(list.body.meta).toEqual({ enabled: false, maxActive: 5 });
     setMcpEnabled(true);
     expect((await get(an)).body.meta.enabled).toBe(true);
+  });
+});
+
+describe("phiên cũ khi tạo token (TC-204)", () => {
+  const body = { name: "Phiên cũ", scope: McpTokenScope.READ, expiresInDays: 30 as const };
+
+  it("TC-204 token_version lệch hoặc tài khoản ngừng ngay lúc khoá → SESSION_EXPIRED, không tạo dòng", async () => {
+    // Phiên (req.user) mang tokenVersion cũ: người dùng đã đổi mật khẩu ở nơi khác sau requireAuth
+    const stale = { tokenVersion: -1, enabled: true };
+    await expect(createToken(an.user.id, body, stale)).rejects.toMatchObject({
+      status: 401,
+      code: "SESSION_EXPIRED",
+    });
+    expect(await rowsOf(an.user.id)).toHaveLength(0);
+
+    const current = await prisma.user.findUniqueOrThrow({ where: { id: binh.user.id } });
+    const session = { tokenVersion: current.tokenVersion, enabled: true };
+    await prisma.user.update({ where: { id: binh.user.id }, data: { isActive: false } });
+    await expect(createToken(binh.user.id, body, session)).rejects.toMatchObject({
+      code: "SESSION_EXPIRED",
+    });
+    expect(await rowsOf(binh.user.id)).toHaveLength(0);
+
+    await prisma.user.update({ where: { id: binh.user.id }, data: { isActive: true } });
+    const ok = await createToken(binh.user.id, body, session);
+    expect(ok.secret).toMatch(SECRET);
   });
 });
 

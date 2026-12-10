@@ -26,6 +26,7 @@ export const lichSanHomNay = defineTool({
     "họ tên khách, tổng tiền, trạng thái. Không có SĐT khách. Chỉ xem được hôm nay. " +
     "Check-in làm trên web: /staff",
   audience: "staff",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     const userId = assertActor(ctx.actor, "staff");

@@ -24,6 +24,7 @@ export const baoGia = defineTool({
     "Báo giá một khung giờ cụ thể của một sân con: tổng tiền và chi tiết theo khung giá. " +
     "Giá này đúng bằng giá ở trang đặt sân.",
   audience: "public",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     const startAt = toInstant(args.ngay, args.gio_bat_dau);

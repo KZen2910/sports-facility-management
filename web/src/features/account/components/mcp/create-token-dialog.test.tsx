@@ -7,9 +7,13 @@ import { apiError, fakeSecret, json, renderWithClient, tokenView } from "./mcp-t
 
 // mcp-server FE-5: TC-169, TC-170, TC-171, TC-176.
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   fetchMock.mockReset();
+  push.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
@@ -114,11 +118,46 @@ describe("CreateTokenDialog", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Không kết nối được");
   });
 
-  it("400 dùng câu của API", async () => {
-    fetchMock.mockResolvedValue(apiError(400, "BAD_REQUEST", "Hạn chỉ chọn 30 hoặc 90 ngày"));
+  it("400 theo trường: câu của API hiện dưới ô Tên token, không có khối báo chung", async () => {
+    fetchMock.mockResolvedValue(
+      json(400, {
+        error: {
+          code: "BAD_REQUEST",
+          message: "Dữ liệu không hợp lệ",
+          details: [{ field: "name", message: "Tên token từ 1 đến 50 ký tự" }],
+        },
+      }),
+    );
     setup();
     typeName("Máy A");
     submit();
-    expect((await screen.findByRole("alert")).textContent).toBe("Hạn chỉ chọn 30 hoặc 90 ngày");
+    expect(await screen.findByText("Tên token từ 1 đến 50 ký tự")).toBeTruthy();
+    expect(screen.queryByRole("alert")?.textContent).not.toBe("Dữ liệu không hợp lệ");
+  });
+
+  it("400 có trường lạ: hiện câu chung", async () => {
+    fetchMock.mockResolvedValue(
+      json(400, {
+        error: {
+          code: "BAD_REQUEST",
+          message: "Dữ liệu không hợp lệ",
+          details: [{ field: "khac", message: "x" }],
+        },
+      }),
+    );
+    setup();
+    typeName("Máy A");
+    submit();
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại",
+    );
+  });
+
+  it.each(["UNAUTHORIZED", "SESSION_EXPIRED"])("%s: chuyển /login?next=/account", async (code) => {
+    fetchMock.mockResolvedValue(apiError(401, code));
+    setup();
+    typeName("Máy A");
+    submit();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=/account"));
   });
 });

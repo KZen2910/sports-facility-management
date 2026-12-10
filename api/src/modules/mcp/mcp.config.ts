@@ -44,6 +44,8 @@ export const MCP_MESSAGES = {
   readonly: "Token này chỉ có quyền đọc",
   forbiddenTool: "Không có quyền dùng công cụ này",
   unknownTool: "Không có công cụ này",
+  batchNotSupported:
+    "Không hỗ trợ gửi nhiều thông điệp trong một request (batch); hãy gửi từng thông điệp",
   writeTooFast: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
 } as const;
 

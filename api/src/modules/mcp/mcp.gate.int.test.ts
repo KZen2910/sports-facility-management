@@ -143,4 +143,24 @@ describe("đầu vào hỏng và header (TC-056, TC-057)", () => {
     all.push(await listTools(token));
     for (const r of all) expect(r.headers["cache-control"]).toBe("no-store");
   });
+
+  it("TC-202 JSON-RPC batch (mảng) → 400 lỗi JSON-RPC -32600, không xử lý message nào; không token vẫn 401", async () => {
+    const call = { jsonrpc: "2.0", method: "tools/call", params: { name: "chinh_sach" } };
+    const batch = [
+      { ...call, id: 1 },
+      { ...call, id: 2 },
+    ];
+    const res = await rpc(token, batch);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      jsonrpc: "2.0",
+      error: { code: -32600, message: expect.any(String) },
+      id: null,
+    });
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect((await rpc(token, [])).status).toBe(400);
+    expect((await rpc(undefined, batch)).status).toBe(401);
+    // Message đơn lẻ vẫn chạy bình thường
+    expect((await listTools(token)).status).toBe(200);
+  });
 });

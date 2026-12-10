@@ -83,18 +83,30 @@ export const listTokens = async (
 // POST: khoá dòng users (hai request song song xếp hàng, không cùng vượt giới hạn 5) → đếm token còn
 // hiệu lực → chèn. Khoá users cùng thứ tự với đổi mật khẩu (UPDATE users trước, thu hồi token sau) nên
 // không deadlock, và không còn token "lọt" sau khi đổi mật khẩu.
+// `session`: tokenVersion của phiên đang gọi và công tắc MCP_ENABLED. Câu khoá đọc luôn token_version và
+// is_active: phiên đã bị vô hiệu (đổi mật khẩu ở nơi khác, tài khoản ngừng) giữa lúc requireAuth và lúc
+// khoá thì không tạo được token (review bảo mật L1).
+export type CreateTokenSession = { tokenVersion: number; enabled: boolean };
+
 export const createToken = async (
   userId: number,
   body: CreateMcpTokenBody,
+  session: CreateTokenSession,
   now: Date = new Date(),
 ): Promise<{ token: McpTokenView; secret: string }> => {
+  // Không cho tạo token khi tính năng đang tắt (controller đã qua validate: body sai vẫn báo 400 trước)
+  if (!session.enabled) throw mcpDisabled();
   const secret = generateToken();
   const row = await withDeadlockRetry(
     () =>
       prisma.$transaction(async (tx) => {
-        const locked = await tx.$queryRaw<{ id: number }[]>`
-          SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
-        if (locked.length === 0) throw sessionExpired();
+        const locked = await tx.$queryRaw<
+          { id: number; token_version: number; is_active: number | boolean }[]
+        >`SELECT id, token_version, is_active FROM users WHERE id = ${userId} FOR UPDATE`;
+        const user = locked[0];
+        if (!user || Number(user.token_version) !== session.tokenVersion || !user.is_active) {
+          throw sessionExpired();
+        }
         const active = await tx.mcpToken.count({
           where: { userId, revokedAt: null, expiresAt: { gt: now } },
         });

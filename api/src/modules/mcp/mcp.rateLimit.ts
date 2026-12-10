@@ -15,17 +15,47 @@ import { getPrincipal } from "./mcp.types";
 // Giới hạn của /api/mcp (design mcp-server 3.6, BR-08). Tất cả lưu trong bộ nhớ (1 instance, như các
 // limiter khác). NODE_ENV=test nới các giá trị mặc định; test 429 truyền giá trị thật vào createMcpRouter.
 
-// ----- 3. Token sai: chỉ đếm 401, theo IP (clientKey) -----
-// skipSuccessfulRequests + requestWasSuccessful: mọi status khác 401 (kể cả 429 của chính nó, 200,
-// 403…) được trả lại lượt, nên người dùng đúng token chung IP với Anthropic không bị ảnh hưởng.
-export const createMcpBadTokenLimiter = (limit: number = limitOf(MCP_BAD_TOKEN_PER_15_MIN)) =>
-  createRateLimiter({
-    windowMs: 15 * 60_000,
-    limit,
-    message: MCP_MESSAGES.tooManyCalls,
-    skipSuccessfulRequests: true,
-    requestWasSuccessful: (_req, res) => res.statusCode !== 401,
-  });
+// ----- 3. Token sai: chỉ đếm 401 THẤT BẠI của mcpAuth, theo IP (clientKey) -----
+// Bộ đếm KHÔNG chạy trước xác thực: token đúng không bao giờ bị chặn vì IP dùng chung (egress của
+// connector Claude.ai, NAT) đã có nhiều lần sai (review bảo mật M2). mcpAuth được bọc lại: thành công
+// thì đi tiếp, không đụng bộ đếm; thất bại (401) thì tăng đếm của IP, và khi IP đã đủ `limit` lần sai
+// trong 15 phút thì request có token sai nhận 429 (không tăng thêm). 429 / lỗi khác của mcpAuth giữ nguyên.
+export type McpAuthGuard = (auth: RequestHandler) => RequestHandler;
+
+export const createMcpBadTokenGuard = (
+  limit: number = limitOf(MCP_BAD_TOKEN_PER_15_MIN),
+  windowMs = 15 * 60_000,
+): McpAuthGuard => {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  const sweep = (now: number): void => {
+    if (hits.size < 1000) return;
+    for (const [key, h] of hits) if (h.resetAt <= now) hits.delete(key);
+  };
+  return (auth) => async (req, res, next) => {
+    let passed = false;
+    try {
+      await auth(req, res, (err?: unknown) => {
+        passed = true;
+        next(err);
+      });
+    } catch (err) {
+      if (passed || !(err instanceof AppError) || err.status !== 401) throw err;
+      const now = Date.now();
+      sweep(now);
+      const key = clientKey(req);
+      const current = hits.get(key);
+      const entry =
+        current && current.resetAt > now ? current : { count: 0, resetAt: now + windowMs };
+      if (entry.count >= limit) {
+        hits.set(key, entry);
+        throw new AppError(429, TOO_MANY_REQUESTS, MCP_MESSAGES.tooManyCalls);
+      }
+      entry.count += 1;
+      hits.set(key, entry);
+      throw err;
+    }
+  };
+};
 
 // ----- 5. Theo token: 60 / phút -----
 export const mcpTokenKey = (req: Request): string => {

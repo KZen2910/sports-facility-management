@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MCP_TOOLS } from "../ai/tools/mcp-registry";
 
 // TC-154..TC-159, TC-162: kiểm tĩnh bằng cách đọc mã và cấu hình (không cần DB).
 const API = process.cwd();
@@ -113,10 +114,11 @@ describe("thứ tự middleware (TC-159) và không dùng any (TC-162)", () => {
       "noStore",
       "mcpGate",
       "mcpPostOnly",
-      "badTokenLimiter",
+      "badTokenGuard",
       "mcpAuth",
       "tokenLimiter",
       "dailyQuota",
+      "rejectBatch",
       "handle",
     ];
     const body = routes.slice(routes.indexOf("export const createMcpRouter"));
@@ -145,5 +147,26 @@ describe("thứ tự middleware (TC-159) và không dùng any (TC-162)", () => {
         .map((f) => read(join(toolDir, f))),
     ];
     for (const text of files) expect(text).not.toMatch(/:\s*any\b|\bas any\b|<any>|any\[\]/);
+  });
+});
+
+describe("effect của tool MCP (TC-205)", () => {
+  it("bảng effect mong đợi khớp từng tool; chỉ tao_viec và cap_nhat_viec là write", () => {
+    const expected: Record<string, "read" | "write"> = {
+      tim_san: "read",
+      gio_trong: "read",
+      bao_gia: "read",
+      chinh_sach: "read",
+      don_cua_toi: "read",
+      lich_san_hom_nay: "read",
+      viec_cua_toi: "read",
+      cap_nhat_viec: "write",
+      lich_tong: "read",
+      bao_cao_ngay: "read",
+      danh_sach_viec: "read",
+      danh_sach_nhan_vien: "read",
+      tao_viec: "write",
+    };
+    expect(Object.fromEntries(MCP_TOOLS.map((t) => [t.name, t.effect]))).toEqual(expected);
   });
 });

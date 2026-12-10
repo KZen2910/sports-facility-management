@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
@@ -9,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Role } from "@/lib/roles";
 import { TOUCH_TARGET } from "@/lib/touch";
+import { isAuthError } from "@/features/my-bookings/errors";
 import { mcpErrorMessage, useMcpTokens, type McpTokenView } from "../../mcp-api";
 import { ConnectGuide } from "./connect-guide";
 import { CreateTokenDialog } from "./create-token-dialog";
@@ -21,6 +23,11 @@ type Created = { secret: string; token: McpTokenView };
 
 export function McpSection({ role, siteUrl }: { role: Role; siteUrl: string }) {
   const query = useMcpTokens();
+  const router = useRouter();
+  const sessionExpired = query.isError && isAuthError(query.error);
+  useEffect(() => {
+    if (sessionExpired) router.push("/login?next=/account");
+  }, [sessionExpired, router]);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
 
