@@ -1,4 +1,6 @@
 import { Prisma } from "../../generated/prisma/client";
+import type { BookingStatus } from "../../generated/prisma/enums";
+import { byCourtOrder } from "../../lib/courtOrder";
 import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import { venueNotFound } from "../../lib/errors";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
@@ -9,6 +11,7 @@ import {
   minutesToHhmm,
   sessionIndex,
   vietnamDateString,
+  vnDateRange,
   weekStartOf,
 } from "../../utils/time";
 import { isMovable } from "../bookings/booking.move.rules";
@@ -160,4 +163,60 @@ export const getAdminCalendar = async (
     },
     meta: { serverTime: now.toISOString() },
   };
+};
+
+// ----- Đọc khoảng ngày cho tool MCP lich_tong (design mcp-server 5.2, BR-10) -----
+// Đơn chưa huỷ có startAt trong [00:00 VN `from`, 24:00 VN `to`), tuỳ chọn một cụm. Select KHÔNG có
+// phone / email (BR-06). Dùng lại HOLDING_STATUSES, vnDateRange, byCourtOrder của lịch tổng.
+
+export type CalendarRangeRow = {
+  id: number;
+  startAt: Date;
+  endAt: Date;
+  totalPrice: Prisma.Decimal;
+  status: BookingStatus;
+  court: { id: number; name: string; sport: { name: string }; venue: { name: string } };
+  user: { name: string };
+};
+
+export const listCalendarRange = async (
+  { from, to, venueId }: { from: string; to: string; venueId?: number | undefined },
+  limit: number,
+): Promise<{ total: number; rows: CalendarRangeRow[] }> => {
+  const { gte, lt } = vnDateRange(from, to);
+  const where: Prisma.BookingWhereInput = {
+    status: { in: HOLDING_STATUSES },
+    startAt: { gte, lt },
+    ...(venueId === undefined ? {} : { court: { venueId } }),
+  };
+  const [total, rows] = await Promise.all([
+    prisma.booking.count({ where }),
+    prisma.booking.findMany({
+      where,
+      select: {
+        id: true,
+        startAt: true,
+        endAt: true,
+        totalPrice: true,
+        status: true,
+        court: {
+          select: {
+            id: true,
+            name: true,
+            sport: { select: { name: true } },
+            venue: { select: { name: true } },
+          },
+        },
+        user: { select: { name: true } },
+      },
+      orderBy: [{ startAt: "asc" }, { id: "asc" }],
+      take: limit,
+    }),
+  ]);
+  // Cùng giờ bắt đầu: sắp theo môn, tên sân kiểu "Sân 2" < "Sân 10" (byCourtOrder), cuối cùng theo id
+  rows.sort(
+    (a, b) =>
+      a.startAt.getTime() - b.startAt.getTime() || byCourtOrder(a.court, b.court) || a.id - b.id,
+  );
+  return { total, rows };
 };

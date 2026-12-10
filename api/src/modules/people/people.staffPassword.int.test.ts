@@ -143,7 +143,8 @@ describe("people TC-030..TC-033", () => {
 
   it("people TC-098: lỗi 500 (Prisma ném) không in body / hash; không log mật khẩu tạm", async () => {
     const nv = await person(Role.STAFF, "NV lỗi 500");
-    const spy = vi.spyOn(prisma.user, "updateMany").mockRejectedValueOnce(new Error("db down"));
+    // Từ bước 25 câu UPDATE chạy trong transaction (cùng thu hồi token MCP): ép lỗi ở $transaction
+    const spy = vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(new Error("db down"));
     const res = await SP(w.QL.cookie, nv.user.id);
     expect(res.status).toBe(500);
     expect(JSON.stringify(res.body)).not.toMatch(/temporaryPassword|\$2[aby]\$/);

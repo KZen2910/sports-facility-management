@@ -1,0 +1,12 @@
+# Cấu hình gitleaks của dự án (gitleaks-action tự đọc file này ở thư mục gốc).
+# Giữ NGUYÊN bộ luật mặc định của gitleaks và thêm luật riêng cho token MCP (bước 25, ADR-0024).
+title = "sports-facility-management"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "sfm-pat"
+description = "Token cá nhân MCP của dự án (sfm_pat_ + 43 ký tự base64url): lỡ commit vào .mcp.json, README, test"
+regex = '''sfm_pat_[A-Za-z0-9_-]{43}'''
+keywords = ["sfm_pat_"]

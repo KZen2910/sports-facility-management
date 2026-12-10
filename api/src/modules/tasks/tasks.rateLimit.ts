@@ -1,4 +1,5 @@
 import type { Request } from "express";
+import { MemoryStore, type Store } from "express-rate-limit";
 import { env } from "../../config/env";
 import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
 
@@ -21,13 +22,30 @@ export const tasksWriteLimitFor = (nodeEnv: string | undefined) =>
 
 // Tiền tố riêng: không chung bộ đếm với các limiter khác (staff:user:, admin-people:user:…)
 export const tasksWriteRateKey = (req: Request): string =>
-  req.user ? `tasks:user:${req.user.id}` : clientKey(req);
+  req.user ? tasksWriteKeyOf(req.user.id) : clientKey(req);
 
-export const createTasksWriteLimiter = (limit: number = tasksWriteLimitFor(env.NODE_ENV).limit) =>
+// Kho đếm CHUNG của Kanban và MCP (design mcp-server 3.8, BR-08): hai đường ghi việc (web và tool
+// tao_viec / cap_nhat_viec) cộng vào cùng khoá `tasks:user:<id>`, nên chia chung 120 / 15 phút.
+export const tasksWriteStore: Store = new MemoryStore();
+
+export const tasksWriteKeyOf = (userId: number): string => `tasks:user:${userId}`;
+
+// Tool ghi MCP gọi trước khi chạy: tăng bộ đếm ghi của tài khoản, false = đã vượt 120 / 15 phút.
+// Dùng hằng TASKS_WRITE_USER_LIMIT (không nới theo NODE_ENV): chỉ tool ghi MCP mới gọi hàm này.
+export const consumeTasksWrite = async (userId: number): Promise<boolean> => {
+  const { totalHits } = await tasksWriteStore.increment(tasksWriteKeyOf(userId));
+  return totalHits <= TASKS_WRITE_USER_LIMIT;
+};
+
+export const createTasksWriteLimiter = (
+  limit: number = tasksWriteLimitFor(env.NODE_ENV).limit,
+  store?: Store,
+) =>
   createRateLimiter({
     ...tasksWriteLimitFor(env.NODE_ENV),
     limit,
     keyGenerator: tasksWriteRateKey,
+    ...(store ? { store } : {}),
   });
 
-export const tasksWriteLimiter = createTasksWriteLimiter();
+export const tasksWriteLimiter = createTasksWriteLimiter(undefined, tasksWriteStore);

@@ -1,9 +1,10 @@
 import bcrypt from "bcryptjs";
 import type { Role } from "../../generated/prisma/enums";
 import { AppError, conflict, sessionExpired } from "../../lib/errors";
-import { prisma } from "../../lib/prisma";
+import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound } from "../../lib/prismaErrors";
 import { BCRYPT_ROUNDS, type PublicUser, publicUserSelect } from "../auth/auth.service";
+import { revokeAllTokens } from "../mcp/mcpTokens.service";
 import type { ChangePasswordInput, UpdateProfileInput } from "./me.schema";
 
 // Hồ sơ và đổi mật khẩu của người đang đăng nhập (design my-account 2.4, 2.5). Mọi vai trò.
@@ -46,6 +47,8 @@ export type ChangedSession = { id: number; role: Role; tokenVersion: number };
 //   4. băm mật khẩu mới NGOÀI mọi khoá (bcrypt ~70 ms)
 //   5. ghi có điều kiện: WHERE id AND token_version = giá trị của phiên, tăng 1. 0 dòng → một lần
 //      đổi khác vừa commit trước → 409 PASSWORD_CHANGE_CONFLICT, KHÔNG xoá cookie [Q-QA-02]
+//      CÙNG transaction: thu hồi mọi token MCP của người này (mcp-server BR-04). UPDATE users trước
+//      (giữ khoá dòng), thu hồi token sau: xếp hàng đúng với POST /api/me/mcp-tokens (khoá users)
 //   6. trả tokenVersion mới để controller cấp cookie mới cho phiên hiện tại
 export const changePassword = async (
   user: { id: number; role: Role; tokenVersion: number },
@@ -62,11 +65,16 @@ export const changePassword = async (
   if (!matches) throw invalidCurrentPassword();
 
   const passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_ROUNDS);
-  const { count } = await prisma.user.updateMany({
-    where: { id: user.id, tokenVersion: user.tokenVersion },
-    data: { passwordHash, tokenVersion: { increment: 1 } },
-  });
-  if (count === 0) throw passwordChangeConflict();
+  const changed = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.user.updateMany({
+      where: { id: user.id, tokenVersion: user.tokenVersion },
+      data: { passwordHash, tokenVersion: { increment: 1 } },
+    });
+    if (count === 0) return false;
+    await revokeAllTokens(tx, user.id);
+    return true;
+  }, LOCKING_TX_OPTIONS);
+  if (!changed) throw passwordChangeConflict();
 
   return { id: user.id, role: user.role, tokenVersion: user.tokenVersion + 1 };
 };

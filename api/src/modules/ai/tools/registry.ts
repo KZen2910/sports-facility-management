@@ -100,13 +100,39 @@ const errorRun = (
   code: string,
   message: string,
   effects?: ToolEffects,
+  details?: unknown,
 ): ToolRun => ({
   name,
   input,
   isError: true,
-  content: JSON.stringify({ code, message }),
+  content: JSON.stringify(details === undefined ? { code, message } : { code, message, details }),
   effects,
 });
+
+// Chạy MỘT tool đã chọn (dùng chung chat và MCP): input THÔ được parse lại bằng Zod trong tool.execute,
+// lỗi tham số / lỗi nghiệp vụ / lỗi lạ đều đổi thành { code, message } (failureOf), KHÔNG ném ra ngoài.
+// Việc kiểm "tool có thuộc bộ của người dùng không" là của nơi gọi (executeTool cho chat, mcp.server).
+export const runTool = async (
+  tool: ToolDefinition,
+  rawInput: unknown,
+  ctx: ToolContext,
+): Promise<ToolRun> => {
+  try {
+    const outcome = await tool.execute(rawInput, ctx);
+    return {
+      name: tool.name,
+      input: rawInput,
+      isError: false,
+      content: JSON.stringify(outcome.data),
+      effects: outcome.effects,
+    };
+  } catch (err) {
+    const failure = failureOf(err);
+    const effects = err instanceof ToolError ? err.effects : undefined;
+    const details = err instanceof ToolError ? err.details : undefined;
+    return errorRun(tool.name, rawInput, failure.code, failure.message, effects, details);
+  }
+};
 
 // Input của mô hình luôn được parse lại bằng Zod trước khi chạy (BR-02); lỗi → is_error, KHÔNG gọi
 // service. Tool không thuộc bộ của người dùng, hoặc tool `customer` gọi bởi vãng lai → chặn
@@ -127,18 +153,5 @@ export const executeTool = async (
   }
   const tool = tools.find((t) => t.name === name);
   if (!tool) return errorRun(name, rawInput, "TOOL_KHONG_TON_TAI", "Không có công cụ này");
-  try {
-    const outcome = await tool.execute(rawInput, ctx);
-    return {
-      name,
-      input: rawInput,
-      isError: false,
-      content: JSON.stringify(outcome.data),
-      effects: outcome.effects,
-    };
-  } catch (err) {
-    const failure = failureOf(err);
-    const effects = err instanceof ToolError ? err.effects : undefined;
-    return errorRun(name, rawInput, failure.code, failure.message, effects);
-  }
+  return runTool(tool, rawInput, ctx);
 };

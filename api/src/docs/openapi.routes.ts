@@ -43,6 +43,7 @@ import {
 import { undoEventBodySchema } from "../modules/bookings/booking.undo.schema";
 import { verifyCheckInCodeSchema } from "../modules/check-in-codes/checkInCode.schema";
 import { courtSchema } from "../modules/courts/court.schema";
+import { createMcpTokenSchema, mcpTokenIdParamSchema } from "../modules/mcp/mcpTokens.schema";
 import {
   changePasswordSchema,
   myBookingsQuerySchema,
@@ -522,6 +523,68 @@ export const ROUTES: readonly RouteDoc[] = [
       DEMO,
       { status: 409, codes: ["PASSWORD_CHANGE_CONFLICT"] },
       { status: 422, codes: ["INVALID_CURRENT_PASSWORD"] },
+    ],
+  },
+
+  // ----- MCP server (bước 25, ADR-0024) -----
+  {
+    method: "get",
+    path: "/api/me/mcp-tokens",
+    tag: "MCP",
+    summary: "Danh sách token MCP của chính mình (không có token đầy đủ, chỉ 4 ký tự cuối)",
+    access: "auth",
+    success: ok(
+      "{ data: { tokens: [{ id, name, scope: READ | READ_WRITE, display: sfm_pat_…XXXX, createdAt, expiresAt, lastUsedAt, status: ACTIVE | EXPIRED }] }, meta: { enabled, maxActive: 5 } }. Token đã thu hồi bị ẩn, token hết hạn hiện thêm 30 ngày. Cache-Control: no-store",
+    ),
+  },
+  {
+    method: "post",
+    path: "/api/me/mcp-tokens",
+    tag: "MCP",
+    summary:
+      "Tạo token MCP (tối đa 5 token còn hiệu lực, 10 lần tạo / thu hồi mỗi giờ). Token đầy đủ chỉ trả MỘT lần",
+    access: "auth",
+    body: createMcpTokenSchema,
+    success: created(
+      "{ data: { token: { id, name, scope, display, createdAt, expiresAt, lastUsedAt, status }, secret: sfm_pat_… } }. Cache-Control: no-store",
+    ),
+    errors: [
+      DEMO,
+      { status: 422, codes: ["MCP_TOKEN_LIMIT"] },
+      { status: 429, codes: ["TOO_MANY_REQUESTS"] },
+      { status: 503, codes: ["MCP_DISABLED"] },
+    ],
+  },
+  {
+    method: "delete",
+    path: "/api/me/mcp-tokens/{id}",
+    tag: "MCP",
+    summary: "Thu hồi một token MCP của chính mình (có hiệu lực ngay)",
+    access: "auth",
+    params: mcpTokenIdParamSchema,
+    success: noContent("Đã thu hồi"),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["MCP_TOKEN_NOT_FOUND"] },
+      { status: 429, codes: ["TOO_MANY_REQUESTS"] },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/mcp",
+    tag: "MCP",
+    summary:
+      "Máy chủ MCP (Streamable HTTP, không trạng thái, trả JSON): JSON-RPC initialize / tools/list / tools/call. Xác thực bằng Authorization: Bearer sfm_pat_… (KHÔNG dùng cookie). GET / DELETE → 405",
+    access: "public",
+    success: ok(
+      "Phản hồi JSON-RPC 2.0 (Content-Type application/json). Cần Accept: application/json, text/event-stream. Có Origin thì phải thuộc ALLOWED_ORIGINS",
+    ),
+    errors: [
+      { status: 401, codes: ["MCP_TOKEN_INVALID"] },
+      { status: 403, codes: ["FORBIDDEN_ORIGIN"] },
+      { status: 405, codes: ["METHOD_NOT_ALLOWED"] },
+      { status: 429, codes: ["TOO_MANY_REQUESTS"] },
+      { status: 503, codes: ["MCP_DISABLED"] },
     ],
   },
 

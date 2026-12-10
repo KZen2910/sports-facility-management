@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-10, giữ mọi đề xuất; ADR-0024 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | |
 | 4 | QA – viết test case | Xong | 201 TC; 7 câu hỏi cho BA đã chốt (câu 3 đổi: Bearer không phân biệt hoa thường) |
-| 5 | Backend | Đang làm | |
-| 6 | Frontend | | |
+| 5 | Backend | Xong | Module api/src/modules/mcp, 13 tool MCP, migration mcp_tokens, SDK 1.32.2; 4993/4996 pass (1 test cũ đã sửa, suite liên quan 718 pass) |
+| 6 | Frontend | Đang làm | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |

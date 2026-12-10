@@ -257,6 +257,16 @@ const envSchema = z
         .transform(() => true)
         .optional(),
     ),
+    // ----- MCP server (bước 25, ADR-0024) -----
+    // Công tắc riêng của endpoint /api/mcp và API token cá nhân. Mặc định false (dev / test). Không
+    // dùng khoá AI nào: mô hình chạy ở ứng dụng của người dùng. production + true bắt buộc WEB_URL https.
+    MCP_ENABLED: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["true", "false"], { error: 'MCP_ENABLED chỉ nhận "true" hoặc "false"' })
+        .transform((v) => v === "true")
+        .optional(),
+    ),
   })
   .superRefine((v, ctx) => {
     if (v.AI_FAKE_MODEL === true && !isE2eDatabaseUrl(v.DATABASE_URL)) {
@@ -347,6 +357,15 @@ const envSchema = z
         message: `CHECKIN_QR_SECRET không được trùng JWT_SECRET. ${qrHint}`,
       });
     }
+    if (v.NODE_ENV === "production" && v.MCP_ENABLED === true) {
+      if (v.WEB_URL === undefined || !v.WEB_URL.startsWith("https://")) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["WEB_URL"],
+          message: "WEB_URL phải là https:// khi production bật MCP_ENABLED (địa chỉ máy chủ MCP)",
+        });
+      }
+    }
     if (v.TRUST_PROXY === undefined) {
       ctx.addIssue({
         code: "custom",
@@ -387,6 +406,7 @@ const envSchema = z
     SENTRY_RELEASE: v.SENTRY_RELEASE ?? v.RAILWAY_GIT_COMMIT_SHA,
     E2E_RELAX_RATE_LIMIT: v.E2E_RELAX_RATE_LIMIT ?? false,
     AI_ENABLED: v.AI_ENABLED ?? false,
+    MCP_ENABLED: v.MCP_ENABLED ?? false,
     AI_FAKE_MODEL: v.AI_FAKE_MODEL ?? false,
     AI_DAILY_BUDGET_USD: v.AI_DAILY_BUDGET_USD ?? DEFAULT_AI_DAILY_BUDGET_USD,
     // Ngân sách ngày, micro-USD số nguyên (1 USD = 1.000.000)

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import type { Request, RequestHandler, Response } from "express";
-import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { type Store, ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { env } from "../config/env";
 import { relaxedLimit } from "../config/rateLimitRelax";
 
@@ -83,6 +83,9 @@ type RateLimiterOptions = {
   // Dùng cùng skipSuccessfulRequests: thế nào là "thành công" (không bị đếm). Mặc định của thư viện
   // là status < 400. Đổi mật khẩu chỉ đếm 422 INVALID_CURRENT_PASSWORD (design my-account 2.5).
   requestWasSuccessful?: (req: Request, res: Response) => boolean;
+  // Kho đếm dùng chung với nơi khác (MCP đếm chung bộ đếm ghi Kanban, design mcp-server 3.8). Không
+  // truyền → mỗi limiter có MemoryStore riêng như cũ.
+  store?: Store;
 };
 
 export const TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS";
@@ -97,6 +100,7 @@ export const createRateLimiter = ({
   internalBadIpLimit = limit,
   keyGenerator,
   requestWasSuccessful,
+  store,
 }: RateLimiterOptions): RequestHandler =>
   rateLimit({
     windowMs,
@@ -110,6 +114,8 @@ export const createRateLimiter = ({
     skipSuccessfulRequests,
     // Không truyền khoá khi không có: giữ mặc định của thư viện cho limiter cũ (TC-074)
     ...(requestWasSuccessful ? { requestWasSuccessful } : {}),
+    // Kho được chủ động dùng chung: tắt cảnh báo "store reuse" của thư viện cho limiter này
+    ...(store ? { store, validate: { unsharedStore: false } } : {}),
     keyGenerator: keyGenerator ?? ((req) => clientKey(req, internalApiKey)),
     standardHeaders: "draft-8",
     legacyHeaders: false,

@@ -26,6 +26,9 @@ import {
   sitemapRouter,
 } from "./modules/browse/browse.routes";
 import { withSlotsIpLimit } from "./modules/browse/slots.rateLimit";
+import { mcpRouter } from "./modules/mcp/mcp.routes";
+import { withMcpIpLimit } from "./modules/mcp/mcp.rateLimit";
+import { mcpTokensRouter } from "./modules/mcp/mcpTokens.routes";
 import { adminCourtRouter } from "./modules/courts/court.routes";
 import { adminPricingRouter } from "./modules/pricing/pricing.routes";
 import { adminSportRouter } from "./modules/sports/sport.routes";
@@ -67,7 +70,12 @@ app.use(cookieParser());
 // KHÔNG tính vào mức chung (slots.rateLimit.ts, design realtime-slots 2.3): xem lưới không làm cạn lượt
 // của POST /api/bookings cùng IP. Đường dẫn khác giữ nguyên các nhánh bên trong.
 // /api/quick-search có phiên hợp lệ: trần IP riêng 1500 / 15 phút (quickSearch.rateLimit.ts, TB-2).
-app.use("/api", withSlotsIpLimit(withQuickSearchIpLimit(withSessionIpLimit(globalLimiter))));
+// /api/mcp (MCP server, bước 25): trần IP riêng 1.500 / 15 phút thay mức chung (mcp.rateLimit.ts): người
+// dùng connector Claude.ai đi ra từ chung dải IP của Anthropic; 60 / phút / token sẽ đụng mức chung 300.
+app.use(
+  "/api",
+  withMcpIpLimit(withSlotsIpLimit(withQuickSearchIpLimit(withSessionIpLimit(globalLimiter)))),
+);
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
@@ -83,9 +91,15 @@ app.use("/api/ai", aiRouter);
 app.use("/api/bookings", bookingRouter);
 // Đặt định kỳ (recurring-booking): xem trước + đặt chuỗi, chỉ khách hàng; router tự chặn và no-store
 app.use("/api/recurring-bookings", recurringRouter);
+// Token MCP cá nhân gắn TRƯỚC /api/me (cùng lý do với /api/staff/tasks: gắn sau thì requireAuth chạy hai
+// lần); router tự chặn bằng requireAuth, no-store, 10 lần tạo / thu hồi / giờ / tài khoản.
+app.use("/api/me/mcp-tokens", mcpTokensRouter);
 // Tài khoản của người đang đăng nhập (my-account): đơn của tôi, huỷ đơn, hồ sơ, đổi mật khẩu.
 // Router tự chặn bằng requireAuth và đặt Cache-Control: no-store.
 app.use("/api/me", meRouter);
+// MCP server (bước 25, ADR-0024): POST /api/mcp, xác thực bằng token cá nhân (Bearer), KHÔNG dùng cookie.
+// Công tắc MCP_ENABLED, kiểm Origin, GET / DELETE → 405; không trạng thái, chỉ trả JSON; no-store.
+app.use("/api/mcp", mcpRouter);
 // Việc của tôi (tasks, chỉ STAFF) gắn TRƯỚC staffRouter: staffRouter chạy requireAuth +
 // requireRole(STAFF, ADMIN) cho mọi đường dẫn con của /api/staff – gắn sau thì requireAuth chạy hai
 // lần và Quản lý lọt qua tầng đầu (design tasks 2.1). Tự hưởng trần IP riêng withStaffIpLimit.

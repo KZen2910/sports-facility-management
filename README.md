@@ -234,6 +234,17 @@ Mặc định **tắt**: widget chạy với menu câu hỏi soạn sẵn, khôn
 
 Gọi thử API bằng Postman: [docs/api/README.md](docs/api/README.md). Seed tính đơn mẫu theo giờ chạy: chạy lại `npm run db:seed` trước khi thử. Đơn mẫu cho `/staff` đầy đủ nhất khi seed trong 08:00 – 19:00 giờ VN.
 
+### Kết nối ứng dụng AI qua MCP (tuỳ chọn)
+
+Mặc định **tắt**. Để bật, trong `api/.env` đặt `MCP_ENABLED=true` rồi chạy lại API (production cần `WEB_URL` là `https`). Sau khi đăng nhập, vào **Tài khoản** để tạo token cá nhân (hiện đúng một lần, hạn 30 hoặc 90 ngày, tối đa 5 token, thu hồi được ngay), rồi dán vào ứng dụng AI của bạn:
+
+```bash
+# Claude Code (không dùng --scope project: phạm vi đó ghi token vào .mcp.json)
+claude mcp add --transport http san-the-thao http://localhost:5000/api/mcp --header "Authorization: Bearer <TOKEN>"
+```
+
+VS Code (Copilot) và Claude Desktop (connector tuỳ chỉnh hoặc cầu nối `mcp-remote`) cũng dùng được; mẫu cấu hình hiện trên trang Tài khoản. Khách hỏi được tìm sân, giờ trống, báo giá, chính sách và đơn của mình; nhân viên xem lịch hôm nay và việc của mình; quản lý xem lịch tổng, báo cáo ngày, bảng việc. Token loại "Đọc và ghi" (nhân viên, quản lý) cho phép thêm tạo / cập nhật công việc. **Không có tool đặt, huỷ hay sửa đơn.** **Không hỗ trợ OAuth** (ứng dụng chỉ nhận OAuth không kết nối được); connector của Claude Desktop chạy từ cloud nên chỉ dùng với bản deploy HTTPS, không dùng được `localhost`. Máy chủ MCP không gọi dịch vụ AI nào. Tài khoản demo không tạo được token. Chi tiết, giới hạn tần suất và mã lỗi: [docs/api/README.md](docs/api/README.md#thư-mục-mcp--kết-nối-ứng-dụng-ai), quyết định kiến trúc: [ADR-0024](docs/adr/0024-mcp-token-ca-nhan-http-khong-trang-thai-va-tool-ghi.md).
+
 ## Test
 
 | Phần | Lệnh | Nội dung |
