@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteTransition } from "../route-transition";
 import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
@@ -69,7 +70,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </span>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <RouteTransition>{children}</RouteTransition>
+      </div>
     </div>
   );
 }

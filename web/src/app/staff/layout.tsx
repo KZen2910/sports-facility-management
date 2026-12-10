@@ -1,3 +1,4 @@
+import { RouteTransition } from "@/components/layout/route-transition";
 import { AreaGate } from "@/features/auth/components/area-gate";
 import { privateMetadata } from "@/features/auth/server";
 import { QuickSearchRoot } from "@/features/quick-search/quick-search-root";
@@ -13,7 +14,9 @@ export const metadata = privateMetadata;
 export default function Layout({ children }: LayoutProps<"/staff">) {
   return (
     <AreaGate area="/staff">
-      <StaffRealtimeProvider>{children}</StaffRealtimeProvider>
+      <StaffRealtimeProvider>
+        <RouteTransition>{children}</RouteTransition>
+      </StaffRealtimeProvider>
       <QuickSearchRoot />
     </AreaGate>
   );
