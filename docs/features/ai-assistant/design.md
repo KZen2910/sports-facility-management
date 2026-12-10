@@ -640,10 +640,10 @@ ADR mới: [ADR-0023 – Trợ lý AI chỉ đề xuất, vòng lặp tool tự 
 
 ### Câu hỏi kỹ thuật thêm
 
-- **TQ-1 – Hai nguồn chữ chính sách:** BR-02 muốn chính sách "cùng nguồn" với câu soạn sẵn. Hiện câu soạn sẵn nằm ở web (`answers/script.ts`), còn API không đọc được file đó. Đề xuất: `ai.policy.ts` dựng chữ từ **hằng số** của API, có test con số. Câu chữ hai nơi có thể khác nhau, nhưng số liệu luôn khớp. Đồng ý, hay muốn chuyển nội dung chính sách vào một file JSON dùng chung, có test parity như `format.parity.test.ts`?
-- **TQ-2 – Bảng `ai_usage_days`:** cần để ngân sách không bị đặt lại mỗi lần deploy. Nếu không muốn đổi DB thì đếm trong bộ nhớ và dựa vào giới hạn tháng của Console. Đề xuất giữ bảng.
-- **TQ-3 – Hoàn tác huỷ trong thẻ:** confirm huỷ trả `undo`. Đề xuất bước này **không** hiện "Hoàn tác" trong thẻ cho gọn; khách hoàn tác ở Đơn của tôi trong 15 giây như cũ, nếu kịp. Có cần nút trong thẻ không?
-- **TQ-4 – Thông tin đơn trong `sessionStorage`:** chat-widget BR-07 từng ghi "lịch sử không chứa dữ liệu đơn". Câu trả lời AI cho khách đăng nhập sẽ chứa sân / giờ / giá đơn của chính họ, chỉ trong tab đó, xoá khi đăng xuất. Chấp nhận nới quy tắc này?
-- **TQ-5 – "4 người":** DB không có sức chứa sân, nên `tim_san` bỏ qua số người và bot không hứa gì về số người. Đồng ý?
-- **TQ-6 – Tool thêm ngoài danh sách BR-02:** thêm `goi_y_nut` để mô hình bật nút Gặp nhân viên / Đăng nhập. Định kỳ gộp vào `de_xuat_dat` (tham số `so_tuan`), không thêm tool riêng. Tổng cộng 8 tool.
-- **TQ-7 – `AI_FAKE_MODEL` cho E2E:** thêm một biến chỉ bật được trên database `_e2e` để Playwright chạy luồng AI không cần key. Đồng ý?
+- **TQ-1 (Đã chốt: theo đề xuất) – Hai nguồn chữ chính sách:** BR-02 muốn chính sách "cùng nguồn" với câu soạn sẵn. Hiện câu soạn sẵn nằm ở web (`answers/script.ts`), còn API không đọc được file đó. Đề xuất: `ai.policy.ts` dựng chữ từ **hằng số** của API, có test con số. Câu chữ hai nơi có thể khác nhau, nhưng số liệu luôn khớp. Đồng ý, hay muốn chuyển nội dung chính sách vào một file JSON dùng chung, có test parity như `format.parity.test.ts`?
+- **TQ-2 (Đã chốt: theo đề xuất) – Bảng `ai_usage_days`:** cần để ngân sách không bị đặt lại mỗi lần deploy. Nếu không muốn đổi DB thì đếm trong bộ nhớ và dựa vào giới hạn tháng của Console. Đề xuất giữ bảng.
+- **TQ-3 (Đã chốt: theo đề xuất) – Hoàn tác huỷ trong thẻ:** confirm huỷ trả `undo`. Đề xuất bước này **không** hiện "Hoàn tác" trong thẻ cho gọn; khách hoàn tác ở Đơn của tôi trong 15 giây như cũ, nếu kịp. Có cần nút trong thẻ không?
+- **TQ-4 (Đã chốt: theo đề xuất) – Thông tin đơn trong `sessionStorage`:** chat-widget BR-07 từng ghi "lịch sử không chứa dữ liệu đơn". Câu trả lời AI cho khách đăng nhập sẽ chứa sân / giờ / giá đơn của chính họ, chỉ trong tab đó, xoá khi đăng xuất. Chấp nhận nới quy tắc này?
+- **TQ-5 (Đã chốt: theo đề xuất) – "4 người":** DB không có sức chứa sân, nên `tim_san` bỏ qua số người và bot không hứa gì về số người. Đồng ý?
+- **TQ-6 (Đã chốt: theo đề xuất) – Tool thêm ngoài danh sách BR-02:** thêm `goi_y_nut` để mô hình bật nút Gặp nhân viên / Đăng nhập. Định kỳ gộp vào `de_xuat_dat` (tham số `so_tuan`), không thêm tool riêng. Tổng cộng 8 tool.
+- **TQ-7 (Đã chốt: theo đề xuất) – `AI_FAKE_MODEL` cho E2E:** thêm một biến chỉ bật được trên database `_e2e` để Playwright chạy luồng AI không cần key. Đồng ý?

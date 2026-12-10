@@ -111,12 +111,12 @@ flowchart TD
 
 ## 4. Câu hỏi mở
 
-- [ ] **Q1 – Nhân viên / Quản lý có dùng AI trong widget không?** Đề xuất BA: bước này **không** (giữ menu soạn sẵn), để dồn sức cho khách và để bước 25 (MCP) lo phía nhân viên. Hay cho họ dùng tool công khai?
-- [ ] **Q2 – Lượt / ngày:** đề xuất **30** lượt cho khách đăng nhập, **10** lượt / IP cho khách vãng lai, **5** lượt / phút. Đồng ý, hay chặt hơn (vd chỉ cho khách đã đăng nhập dùng AI để giảm lạm dụng trên bản demo công khai)?
-- [ ] **Q3 – Hạn mức chi tiêu:** đề xuất **1 USD / ngày** toàn hệ thống (tính bằng USD theo token vì Anthropic tính USD) + giới hạn tháng trong Console. Chủ dự án muốn mức nào, và đặt giới hạn tháng bao nhiêu?
-- [ ] **Q4 – Đặt định kỳ qua chat:** đề xuất bot chỉ đưa liên kết `/booking/new` điền sẵn (không thẻ xác nhận) vì một chuỗi 2–12 buổi cần xem trước từng buổi. Có cần thẻ xác nhận chuỗi luôn không?
-- [ ] **Q5 – Lưu lịch sử hội thoại:** đề xuất **không lưu nội dung ở máy chủ** (chỉ `sessionStorage`, đóng tab là mất; log chỉ siêu dữ liệu). Hay lưu ở máy chủ một thời gian (vd 30 ngày) để xem lại câu bot trả sai? Lưu thì phải sửa Chính sách bảo mật thêm và có quy trình xoá.
-- [ ] **Q6 – Eval trong CI:** gọi API thật trên mỗi PR tốn tiền và cần secret (PR từ fork không có secret). Đề xuất: CI mặc định chạy eval với **mô hình giả** (phát lại câu trả lời đã ghi / kịch bản cố định, kiểm tool, schema, chặn ghi); eval **thật** với Claude Haiku chạy tay (`workflow_dispatch`) và theo lịch 1 lần / tuần khi có key. Đồng ý?
-- [ ] **Q7 – Ngôn ngữ:** khách gõ tiếng Anh thì vẫn trả tiếng Việt (đề xuất) hay trả theo ngôn ngữ khách?
-- [ ] **Q8 – Tài khoản Khách demo dùng chung:** cho đặt / huỷ qua thẻ như trang đặt sân (áp quy tắc demo hiện có), hay chỉ cho xem (tool đọc) với tài khoản demo?
-- [ ] **Q9 – Độ dài câu hỏi:** giữ **200** ký tự như widget hiện tại (đề xuất, nhất quán), hay nới lên 500 cho câu tự nhiên dài?
+- [x] **Q1 (Đã chốt: theo đề xuất) – Nhân viên / Quản lý có dùng AI trong widget không?** Đề xuất BA: bước này **không** (giữ menu soạn sẵn), để dồn sức cho khách và để bước 25 (MCP) lo phía nhân viên. Hay cho họ dùng tool công khai?
+- [x] **Q2 (Đã chốt: theo đề xuất) – Lượt / ngày:** đề xuất **30** lượt cho khách đăng nhập, **10** lượt / IP cho khách vãng lai, **5** lượt / phút. Đồng ý, hay chặt hơn (vd chỉ cho khách đã đăng nhập dùng AI để giảm lạm dụng trên bản demo công khai)?
+- [x] **Q3 (Đã chốt: theo đề xuất) – Hạn mức chi tiêu:** đề xuất **1 USD / ngày** toàn hệ thống (tính bằng USD theo token vì Anthropic tính USD) + giới hạn tháng trong Console. Chủ dự án muốn mức nào, và đặt giới hạn tháng bao nhiêu?
+- [x] **Q4 (Đã chốt: theo đề xuất) – Đặt định kỳ qua chat:** đề xuất bot chỉ đưa liên kết `/booking/new` điền sẵn (không thẻ xác nhận) vì một chuỗi 2–12 buổi cần xem trước từng buổi. Có cần thẻ xác nhận chuỗi luôn không?
+- [x] **Q5 (Đã chốt: theo đề xuất) – Lưu lịch sử hội thoại:** đề xuất **không lưu nội dung ở máy chủ** (chỉ `sessionStorage`, đóng tab là mất; log chỉ siêu dữ liệu). Hay lưu ở máy chủ một thời gian (vd 30 ngày) để xem lại câu bot trả sai? Lưu thì phải sửa Chính sách bảo mật thêm và có quy trình xoá.
+- [x] **Q6 (Đã chốt: theo đề xuất) – Eval trong CI:** gọi API thật trên mỗi PR tốn tiền và cần secret (PR từ fork không có secret). Đề xuất: CI mặc định chạy eval với **mô hình giả** (phát lại câu trả lời đã ghi / kịch bản cố định, kiểm tool, schema, chặn ghi); eval **thật** với Claude Haiku chạy tay (`workflow_dispatch`) và theo lịch 1 lần / tuần khi có key. Đồng ý?
+- [x] **Q7 (Đã chốt: theo đề xuất) – Ngôn ngữ:** khách gõ tiếng Anh thì vẫn trả tiếng Việt (đề xuất) hay trả theo ngôn ngữ khách?
+- [x] **Q8 (Đã chốt: theo đề xuất) – Tài khoản Khách demo dùng chung:** cho đặt / huỷ qua thẻ như trang đặt sân (áp quy tắc demo hiện có), hay chỉ cho xem (tool đọc) với tài khoản demo?
+- [x] **Q9 (Đã chốt: theo đề xuất) – Độ dài câu hỏi:** giữ **200** ký tự như widget hiện tại (đề xuất, nhất quán), hay nới lên 500 cho câu tự nhiên dài?
