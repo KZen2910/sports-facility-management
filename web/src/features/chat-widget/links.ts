@@ -22,6 +22,20 @@ export const ALLOWED_HREFS = [
 
 export type AllowedHref = (typeof ALLOWED_HREFS)[number];
 
+// Liên kết `path` do AI trả về: chỉ trang công khai + trang của khách (không /staff, /admin)
+export const AI_PATH_HREFS = [
+  "/venues",
+  "/account/bookings",
+  "/chinh-sach-huy-don",
+  "/dieu-khoan-su-dung",
+  "/chinh-sach-bao-mat",
+  "/chinh-sach-bao-mat#lien-he",
+] as const satisfies readonly AllowedHref[];
+
+function isAiPathHref(value: unknown): value is (typeof AI_PATH_HREFS)[number] {
+  return typeof value === "string" && (AI_PATH_HREFS as readonly string[]).includes(value);
+}
+
 export function isAllowedHref(value: unknown): value is AllowedHref {
   return typeof value === "string" && (ALLOWED_HREFS as readonly string[]).includes(value);
 }
@@ -76,8 +90,7 @@ export function parseAiLink(raw: unknown): AiLink | null {
   if (!isLabel(v.label)) return null;
   const label = v.label.trim();
   if (v.type === "venue") return isSlug(v.slug) ? { type: "venue", slug: v.slug, label } : null;
-  if (v.type === "path")
-    return isAllowedHref(v.href) ? { type: "path", href: v.href, label } : null;
+  if (v.type === "path") return isAiPathHref(v.href) ? { type: "path", href: v.href, label } : null;
   if (v.type === "booking") {
     if (v.mode !== "recurring") return null;
     if (!isCourtId(v.courtId) || !isRealDate(v.date)) return null;

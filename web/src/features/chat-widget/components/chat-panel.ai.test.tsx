@@ -145,6 +145,30 @@ describe("AI tắt / không áp dụng (TC-075, AC-06.1)", () => {
     expect(callsTo("/api/ai/ask")).toHaveLength(0);
   });
 
+  it("audience đổi, status mới available:false → dòng 'Trả lời bởi AI' biến mất, câu hỏi đi soạn sẵn", async () => {
+    const view = await (async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+      hoisted.me.value = { isPending: false, data: null };
+      const r = render(<ChatWidget />);
+      fireEvent.click(screen.getByRole("button", { name: "Mở trò chuyện với Rái Cá" }));
+      for (let i = 0; i < 20 && !screen.queryByLabelText("Nhập câu hỏi cho Rái Cá"); i += 1) {
+        await flush();
+      }
+      await flush();
+      return r;
+    })();
+    expect(screen.getByText(/Trả lời bởi AI/)).toBeTruthy();
+    handlers["/api/ai/status"] = () => statusBody(false, 0, "BUDGET");
+    hoisted.me.value = { isPending: false, data: USERS.customer };
+    view.rerender(<ChatWidget />);
+    await flush();
+    expect(screen.queryByText(/Trả lời bởi AI/)).toBeNull();
+    expect(input().placeholder).toBe("Nhập câu hỏi…");
+    await send("câu gì đó không khớp");
+    expect(messages().getByText(FALLBACK_TEXT)).toBeTruthy();
+    expect(callsTo("/api/ai/ask")).toHaveLength(0);
+  });
+
   it.each([
     ["nhân viên", USERS.staff],
     ["Quản lý", USERS.admin],

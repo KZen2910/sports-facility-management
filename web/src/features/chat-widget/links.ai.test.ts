@@ -75,6 +75,20 @@ describe("parseAiLink / aiLinkHref (TC-127, design 2.6)", () => {
     }
   });
 
+  it("path: trang nhân viên / quản lý (có trong câu soạn sẵn) vẫn bị loại khỏi link AI", () => {
+    for (const href of [
+      "/staff/scan",
+      "/staff/tasks",
+      "/staff/inbox",
+      "/admin/pricing",
+      "/admin/tasks",
+      "/admin",
+    ]) {
+      expect(parseAiLink({ type: "path", href, label: "x" }), href).toBeNull();
+    }
+    expect(resolveAiLinks([{ type: "path", href: "/admin/tasks", label: "x" }])).toEqual([]);
+  });
+
   it("kiểu lạ / không phải object → null", () => {
     expect(parseAiLink({ type: "external", href: "https://evil.com", label: "x" })).toBeNull();
     expect(parseAiLink(null)).toBeNull();

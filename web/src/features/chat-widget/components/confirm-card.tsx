@@ -74,7 +74,7 @@ export function ConfirmCard({ card, onChange, onNavigate }: Props) {
   const confirm = async () => {
     if (busyRef.current || card.status !== "PENDING") return;
     if (isExpiredAt(card, Date.now())) {
-      onChange({ ...card, status: "EXPIRED" });
+      change.current({ ...card, status: "EXPIRED" });
       focusAfter.current = true;
       return;
     }

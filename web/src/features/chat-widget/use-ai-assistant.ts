@@ -57,14 +57,20 @@ export function useAiAssistant(audience: Audience): {
     const status = fetchAiStatus(controller.signal).then(
       (status) => {
         if (controller.signal.aborted) return false;
-        if (status.available) {
-          live.setQuota(status.quota);
-          setQuota(status.quota);
-          setAvailable(true);
-        }
+        // Luôn theo status mới nhất: audience đổi (đăng nhập / đăng xuất) có thể làm AI tắt
+        const nextQuota = status.available ? status.quota : null;
+        live.setQuota(nextQuota);
+        setQuota(nextQuota);
+        setAvailable(status.available);
         return status.available;
       },
-      () => false,
+      () => {
+        if (controller.signal.aborted) return false;
+        live.setQuota(null);
+        setQuota(null);
+        setAvailable(false);
+        return false;
+      },
     );
     live.setStatus(status);
     return () => controller.abort();
