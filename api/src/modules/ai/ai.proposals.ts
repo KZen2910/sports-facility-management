@@ -5,7 +5,7 @@ import {
   PROPOSALS_MAX_TOTAL,
   PROPOSALS_PER_USER,
 } from "./ai.config";
-import type { ProposalCard, ProposalKind } from "./ai.types";
+import type { ConfirmResult, ProposalCard, ProposalKind } from "./ai.types";
 
 // Kho đề xuất trong bộ nhớ tiến trình (design ai-assistant 2.5, ADR-0023): mỗi đề xuất gắn với userId
 // lấy từ phiên, hiệu lực 10 phút, máy trạng thái PENDING → CONFIRMING → DONE | CLOSED. Một instance
@@ -38,7 +38,7 @@ export type Proposal = {
   display: ProposalDisplay;
   bookingId: number | null;
   // Kết quả lần confirm thành công, trả lại nguyên vẹn khi bấm lại (idempotent, AC-04.4)
-  result: unknown;
+  result: ConfirmResult | null;
 };
 
 export type CreateProposalInput = {

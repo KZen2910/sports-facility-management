@@ -1,8 +1,7 @@
 import { AppError, conflict, serverBusy } from "../../lib/errors";
 import { isLockWaitTimeout, isTransactionTimeout } from "../../lib/prismaErrors";
 import { cancelBooking } from "../bookings/booking.cancel.service";
-import { type BookingView, createBooking } from "../bookings/booking.service";
-import type { MyBookingView } from "../bookings/booking.mine.service";
+import { createBooking } from "../bookings/booking.service";
 import { undoUntilOf } from "../bookings/booking.undo.rules";
 import {
   type BookPayload,
@@ -11,19 +10,11 @@ import {
   type ProposalStore,
   cardOf,
 } from "./ai.proposals";
-import type { ProposalCard } from "./ai.types";
+import type { ConfirmBookResult, ConfirmCancelResult, ConfirmResult } from "./ai.types";
 
 // Bấm nút trên thẻ (design ai-assistant 2.7, 2.8, 2.10): đây là chỗ DUY NHẤT trợ lý được ghi dữ liệu,
 // và nó gọi lại ĐÚNG service đặt / huỷ có sẵn (transaction, FOR UPDATE, expectedPrice, giới hạn 10 đơn,
 // huỷ ≥ 24 giờ, email, lưới giờ real-time). Không cần AI_ENABLED, không gọi Anthropic, không trừ lượt AI.
-
-export type ConfirmBookResult = { card: ProposalCard; booking: BookingView };
-export type ConfirmCancelResult = {
-  card: ProposalCard;
-  booking: MyBookingView;
-  undo: { eventId: number; undoUntil: string };
-};
-export type ConfirmResult = ConfirmBookResult | ConfirmCancelResult;
 
 // Một body cho mọi trường hợp không dùng được: không có / của người khác / hết hạn / đã đóng (AC-04.5)
 export const proposalExpired = () =>
@@ -81,7 +72,7 @@ export const confirmProposal = async (
   now: Date = new Date(),
 ): Promise<ConfirmResult> => {
   // Bấm lần 2 sau khi đã xong: trả lại đúng kết quả cũ, KHÔNG tạo đơn / email mới
-  if (proposal.status === "DONE") return proposal.result as ConfirmResult;
+  if (proposal.status === "DONE" && proposal.result !== null) return proposal.result;
   // PENDING → CONFIRMING là đồng bộ: hai cú bấm song song chỉ một cú đi tiếp
   if (!store.beginConfirm(proposal)) throw proposalBusy();
 

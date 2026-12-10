@@ -1,4 +1,4 @@
-import { type RequestHandler, Router } from "express";
+import { type Request, type RequestHandler, Router } from "express";
 import { Role } from "../../generated/prisma/enums";
 import { noStore } from "../../lib/http";
 import { optionalAuth, requireAuth, requireRole } from "../../middlewares/auth";
@@ -12,7 +12,6 @@ import { aiMinuteLimiter } from "./ai.rateLimit";
 import { defaultAiRuntime } from "./ai.runtime";
 import { askSchema, emptyBody, proposalIdParam } from "./ai.schema";
 import type { AiService } from "./ai.service";
-import type { Request } from "express";
 
 // Nhận service, kho đề xuất và các limiter làm tham số để test dựng router với mô hình giả và limiter
 // nhỏ (design ai-assistant 3.1). Limiter đặt / huỷ phải là CHÍNH instance của trang đặt sân / Đơn của

@@ -147,6 +147,35 @@ describe("TC-103 giới hạn vòng", () => {
   });
 });
 
+describe("tool_choice none khi phải chốt câu trả lời", () => {
+  const choiceOf = (client: FakeModelClient) => client.calls.map((c) => c.tool_choice);
+
+  it("lần gọi mô hình cuối (thứ 6) gửi tool_choice none, vẫn giữ tools; các lần trước là auto", async () => {
+    const script: FakeScript = Array.from({ length: 20 }, () =>
+      toolUseStep([toolUseBlock("chinh_sach", { chu_de: "dat_san" })]),
+    );
+    const { client, result } = run(script);
+    await expect(result).rejects.toMatchObject({ code: "AI_LOOP_LIMIT" });
+    // 6 lần gọi; lần thứ 6 có tool_choice none (tool_use chạm trần tool nên cũng none từ lần thứ 6)
+    expect(choiceOf(client)[AI_MAX_MODEL_CALLS - 1]).toEqual({ type: "none" });
+    expect(
+      choiceOf(client)
+        .slice(0, AI_MAX_MODEL_CALLS - 1)
+        .every((c) => c?.type === "auto"),
+    ).toBe(true);
+    expect(client.calls[AI_MAX_MODEL_CALLS - 1]?.tools?.length).toBeGreaterThan(0);
+  });
+
+  it("đã đủ AI_MAX_TOOL_CALLS lần chạy tool thì lần gọi kế tiếp gửi tool_choice none", async () => {
+    const calls = Array.from({ length: AI_MAX_TOOL_CALLS }, (_, i) =>
+      toolUseBlock("chinh_sach", { chu_de: "huy_don" }, `toolu_n${i}`),
+    );
+    const { client, result } = run([toolUseStep(calls), textStep("Xong.")]);
+    await result;
+    expect(choiceOf(client)).toEqual([{ type: "auto" }, { type: "none" }]);
+  });
+});
+
 describe("TC-090 max_tokens và stop_reason lạ", () => {
   it("(a) max_tokens có chữ → lấy chữ, kind ai", async () => {
     const out = await run([

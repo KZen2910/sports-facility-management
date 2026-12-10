@@ -254,6 +254,7 @@ sequenceDiagram
     else Hết lượt ngày (bộ nhớ)
         A-->>W: 429 AI_QUOTA_EXCEEDED
     else Được hỏi
+        A->>A: GIỮ lượt ngày ngay (trước khi gọi mô hình)
         A->>M: tools(cache) + system(cache) + messages [ngữ cảnh: hôm nay, vai trò] (hạn 15 s cho cả lượt)
         loop tối đa 5 lần gọi tool, stop_reason = tool_use
             M-->>A: [thinking] + tool_use (1..n)
@@ -264,13 +265,16 @@ sequenceDiagram
         M-->>A: end_turn (text) / refusal / max_tokens
         A->>D: INSERT ... ON DUPLICATE KEY UPDATE ai_usage_days (token, micro-USD)
         alt Lỗi SDK / quá 15 s / max_tokens không có chữ
+            A->>A: TRẢ LẠI lượt đã giữ
             A-->>W: 503 AI_UNAVAILABLE (UPSTREAM), không trừ lượt
         else Thành công
-            A->>A: trừ lượt ngày, dựng links / card / action từ kết quả tool
+            A->>A: dựng links / card / action từ kết quả tool (lượt đã giữ coi như đã trừ)
             A-->>W: 200 { text, links, action, card }
         end
     end
 ```
+
+Thứ tự là "giữ lượt → vòng lặp → lỗi thì trả lại", không phải "chạy xong mới trừ": nếu trừ sau, hai request song song cùng thấy còn 1 lượt và cùng lọt qua, vượt hạn mức ngày. Giữ trước thì request thứ hai thấy lượt đã hết.
 
 Chi phí được ghi **cả khi lỗi**, miễn là Anthropic đã trả `usage`, vì token đã bị tính tiền.
 
@@ -442,6 +446,7 @@ Có test kiểm các con số này có mặt trong chữ. Chữ ở web `answers
 
 - Chi phí một lần gọi = `ceil(Σ tokens × giá / 1_000_000)`, đọc từ `response.usage` (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`).
 - Trước mỗi lượt: so `cost_micro_usd` của hôm nay (giờ VN) với `AI_DAILY_BUDGET_USD × 1_000_000`. Đủ hoặc vượt → 503 `BUDGET` cho mọi người tới 00:00 VN.
+- **Phần của vãng lai (review bảo mật M-1):** vãng lai chỉ được dùng tối đa 40% ngân sách ngày (`AI_GUEST_BUDGET_SHARE_PERCENT`), chi phí vãng lai ghi riêng ở `guest_cost_micro_usd`. Phần này hết thì chỉ vãng lai nhận 503 `BUDGET` (`GET /status` của vãng lai trả `available:false, reason:"BUDGET"`); khách đăng nhập vẫn dùng tới khi hết tổng ngân sách. Nhờ vậy nhiều IP đốt ngân sách không tắt AI của khách đã đăng nhập. Khoá vãng lai (lượt ngày và bộ đếm phút) gom IPv6 theo /48, như lưới giờ trống.
 - Các lượt đang chạy song song có thể vượt hạn mức một chút, mỗi lượt khoảng ≤ $0,005. Chấp nhận được; giới hạn tháng trong Console là lưới cuối **[Q3]**.
 
 **Lượt / ngày** (`ai.quota.ts`, bộ nhớ, khoá `ngàyVN:khoá`)
@@ -495,7 +500,7 @@ Thêm **một bảng** để ngân sách ngày không bị đặt lại mỗi l�
 
 - Model `AiUsageDay` → bảng `ai_usage_days`. Không có khoá ngoại tới bảng nào.
 - Ghi bằng `INSERT … ON DUPLICATE KEY UPDATE col = col + VALUES(col)` qua `$executeRaw`, cộng nguyên tử và không đua `upsert`. Đọc theo khoá chính.
-- Tên migration: `ai_usage_days`.
+- Tên migration: `ai_usage_days`, rồi `ai_usage_guest_cost` (thêm cột `guest_cost_micro_usd`).
 
 ```prisma
 model AiUsageDay {
@@ -506,6 +511,7 @@ model AiUsageDay {
   cacheReadTokens  Int      @default(0) @map("cache_read_tokens")
   cacheWriteTokens Int      @default(0) @map("cache_write_tokens")
   costMicroUsd     Int      @default(0) @map("cost_micro_usd") // 1 USD = 1.000.000
+  guestCostMicroUsd BigInt  @default(0) @map("guest_cost_micro_usd") // phần của vãng lai, tối đa 40% ngân sách
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@map("ai_usage_days")
@@ -524,6 +530,7 @@ erDiagram
         int cache_read_tokens
         int cache_write_tokens
         int cost_micro_usd "1 USD = 1.000.000"
+        bigint guest_cost_micro_usd "phần của vãng lai"
         datetime updated_at
     }
 ```

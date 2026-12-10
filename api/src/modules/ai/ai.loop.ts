@@ -120,12 +120,15 @@ export const runToolLoop = async (params: LoopParams): Promise<LoopOutcome> => {
     const remaining = deadline - clock();
     if (remaining <= 0) throw fail("AI_TIMEOUT", "TurnDeadline");
 
+    const mustAnswer = rounds === AI_MAX_MODEL_CALLS - 1 || toolCalls >= AI_MAX_TOOL_CALLS;
     const request: ModelRequest = {
       model: AI_MODEL,
       max_tokens: AI_MAX_TOKENS,
       system: systemBlocks(),
       tools: anthropicTools,
-      tool_choice: { type: "auto" },
+      // Lần gọi cuối hoặc đã hết lượt tra cứu: buộc trả lời bằng chữ. Vẫn gửi `tools` để không phá
+      // prefix cache (tools nằm trước system) và vì lịch sử đã có block tool_use.
+      tool_choice: { type: mustAnswer ? "none" : "auto" },
       output_config: { effort: AI_EFFORT },
       messages,
     };

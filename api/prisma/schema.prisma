@@ -153,34 +153,34 @@ model RecurringBooking {
 }
 
 model Booking {
-  id            Int               @id @default(autoincrement())
-  user          User              @relation(fields: [userId], references: [id])
-  userId        Int               @map("user_id")
-  court         Court             @relation(fields: [courtId], references: [id])
-  courtId       Int               @map("court_id")
-  startAt       DateTime          @map("start_at") // UTC
-  endAt         DateTime          @map("end_at") // UTC
-  totalPrice    Decimal           @map("total_price") @db.Decimal(12, 0) // VND
-  status        BookingStatus     @default(PENDING)
-  cancelledAt   DateTime?         @map("cancelled_at") // UTC, lúc huỷ (design my-account 3)
-  cancelledBy   CancelActor?      @map("cancelled_by") // ai huỷ; enum, không khoá ngoại [TL-3]
+  id            Int                  @id @default(autoincrement())
+  user          User                 @relation(fields: [userId], references: [id])
+  userId        Int                  @map("user_id")
+  court         Court                @relation(fields: [courtId], references: [id])
+  courtId       Int                  @map("court_id")
+  startAt       DateTime             @map("start_at") // UTC
+  endAt         DateTime             @map("end_at") // UTC
+  totalPrice    Decimal              @map("total_price") @db.Decimal(12, 0) // VND
+  status        BookingStatus        @default(PENDING)
+  cancelledAt   DateTime?            @map("cancelled_at") // UTC, lúc huỷ (design my-account 3)
+  cancelledBy   CancelActor?         @map("cancelled_by") // ai huỷ; enum, không khoá ngoại [TL-3]
   // staff-schedule BR-07: lúc check-in (UTC) và id nhân viên / quản lý check-in. checkedInById là
   // cột Int thường, KHÔNG @relation → không khoá ngoại / index tới users (ADR-0009, ADR-0011, TL-3):
   // ghi cột khoá ngoại sẽ xin khoá S trên users trong lúc giữ khoá X dòng bookings.
-  checkedInAt   DateTime?         @map("checked_in_at")
-  checkedInById Int?              @map("checked_in_by_id")
+  checkedInAt   DateTime?            @map("checked_in_at")
+  checkedInById Int?                 @map("checked_in_by_id")
   // admin-bookings BR-06, Q17: lý do Quản lý huỷ hộ (đã chuẩn hoá, một dòng) và id Quản lý huỷ.
   // Khách tự huỷ: cả hai NULL (TL-8). cancelledById là Int thường, KHÔNG @relation → không khoá
   // ngoại tới users (ADR-0009 bổ sung 2026-11-23), cùng lý do với checkedInById.
-  cancelReason  String?           @map("cancel_reason") @db.VarChar(300)
-  cancelledById Int?              @map("cancelled_by_id")
-  recurring     RecurringBooking? @relation(fields: [recurringId], references: [id])
-  recurringId   Int?              @map("recurring_id")
+  cancelReason  String?              @map("cancel_reason") @db.VarChar(300)
+  cancelledById Int?                 @map("cancelled_by_id")
+  recurring     RecurringBooking?    @relation(fields: [recurringId], references: [id])
+  recurringId   Int?                 @map("recurring_id")
   tasks         Task[]
   moves         BookingMove[]
   statusEvents  BookingStatusEvent[]
-  createdAt     DateTime          @default(now()) @map("created_at")
-  updatedAt     DateTime          @updatedAt @map("updated_at")
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
 
   // Index RIÊNG cho khoá ngoại court_id (tạo trước index có status, migration 20261119083031): đổi
   // status (huỷ, check-in) không đụng index của khoá ngoại → không kiểm khoá ngoại, không xin khoá
@@ -421,14 +421,16 @@ model BookingStatusEvent {
 // Ghi bằng INSERT … ON DUPLICATE KEY UPDATE col = col + VALUES(col) qua $executeRaw (cộng nguyên tử).
 // cost_micro_usd: số nguyên, 1 USD = 1.000.000 (không dùng Float).
 model AiUsageDay {
-  day              DateTime @id @db.Date // ngày theo giờ VN
-  turns            Int      @default(0) // số lần gọi mô hình (kể cả lỗi có usage)
-  inputTokens      Int      @default(0) @map("input_tokens")
-  outputTokens     Int      @default(0) @map("output_tokens")
-  cacheReadTokens  Int      @default(0) @map("cache_read_tokens")
-  cacheWriteTokens Int      @default(0) @map("cache_write_tokens")
-  costMicroUsd     Int      @default(0) @map("cost_micro_usd")
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  day               DateTime @id @db.Date // ngày theo giờ VN
+  turns             Int      @default(0) // số lần gọi mô hình (kể cả lỗi có usage)
+  inputTokens       Int      @default(0) @map("input_tokens")
+  outputTokens      Int      @default(0) @map("output_tokens")
+  cacheReadTokens   Int      @default(0) @map("cache_read_tokens")
+  cacheWriteTokens  Int      @default(0) @map("cache_write_tokens")
+  costMicroUsd      Int      @default(0) @map("cost_micro_usd")
+  // phần chi phí của vãng lai (tối đa 40% ngân sách ngày), cộng nguyên tử cùng costMicroUsd
+  guestCostMicroUsd BigInt   @default(0) @map("guest_cost_micro_usd")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("ai_usage_days")
 }

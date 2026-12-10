@@ -187,6 +187,7 @@ describe("TC-109 không lưu nội dung hội thoại ở DB", () => {
         "cache_write_tokens",
         "cost_micro_usd",
         "day",
+        "guest_cost_micro_usd",
         "input_tokens",
         "output_tokens",
         "turns",

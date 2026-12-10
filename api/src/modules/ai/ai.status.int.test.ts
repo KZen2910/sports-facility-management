@@ -14,11 +14,15 @@ import { textStep } from "./model/fake";
 // GET /api/ai/status, công tắc, phiên, ngân sách ngày, ghi chi phí (TC-071, 082, 083, 085, 092, 093).
 // Cần MySQL test. KHÔNG gọi Anthropic thật.
 const resetUsage = () => prisma.aiUsageDay.deleteMany({});
-const setToday = (costMicroUsd: number) =>
+const setToday = (costMicroUsd: number, guestCostMicroUsd = 0) =>
   prisma.aiUsageDay.upsert({
     where: { day: new Date("2026-12-10T00:00:00.000Z") },
-    create: { day: new Date("2026-12-10T00:00:00.000Z"), costMicroUsd },
-    update: { costMicroUsd },
+    create: {
+      day: new Date("2026-12-10T00:00:00.000Z"),
+      costMicroUsd,
+      guestCostMicroUsd: BigInt(guestCostMicroUsd),
+    },
+    update: { costMicroUsd, guestCostMicroUsd: BigInt(guestCostMicroUsd) },
   });
 
 beforeAll(async () => {
@@ -190,6 +194,73 @@ describe("TC-082 / TC-083 ngân sách ngày", () => {
     expect(res.status).toBe(503);
     expect(res.body.error.details).toEqual({ reason: "BUDGET" });
     expect(h.fake.callCount).toBe(0);
+  });
+});
+
+describe("M-1 phần ngân sách riêng của vãng lai (40%)", () => {
+  const budget = 1_000_000;
+
+  it("phần vãng lai hết (400.000): chỉ vãng lai nhận 503 BUDGET và status BUDGET; khách đăng nhập vẫn dùng", async () => {
+    const h = createHarness({
+      budgetMicroUsd: budget,
+      script: [textStep("Chào khách")],
+    });
+    const { cookie } = await createCustomer();
+    await setToday(400_000, 400_000);
+
+    expect((await h.status()).body.data).toEqual({
+      available: false,
+      reason: "BUDGET",
+      quota: null,
+    });
+    const guest = await h.ask(undefined, "xin chào");
+    expect(guest.status).toBe(503);
+    expect(guest.body.error).toMatchObject({
+      code: "AI_UNAVAILABLE",
+      details: { reason: "BUDGET" },
+    });
+    expect(h.fake.callCount).toBe(0);
+
+    expect((await h.status(cookie)).body.data.available).toBe(true);
+    expect((await h.ask(cookie, "xin chào")).status).toBe(200);
+    expect(h.fake.callCount).toBe(1);
+  });
+
+  it("phần vãng lai còn 1 micro-USD (399.999) → vãng lai vẫn hỏi được", async () => {
+    const h = createHarness({ budgetMicroUsd: budget, script: [textStep("ok")] });
+    await setToday(399_999, 399_999);
+    expect((await h.status()).body.data.available).toBe(true);
+    expect((await h.ask(undefined, "xin chào")).status).toBe(200);
+  });
+
+  it("tổng ngân sách hết (dù phần vãng lai chưa hết) → cả khách đăng nhập nhận 503 BUDGET", async () => {
+    const h = createHarness({ budgetMicroUsd: budget, script: [textStep("không tới đây")] });
+    const { cookie } = await createCustomer();
+    await setToday(budget, 0);
+    expect((await h.status(cookie)).body.data.reason).toBe("BUDGET");
+    const res = await h.ask(cookie, "xin chào");
+    expect(res.status).toBe(503);
+    expect(res.body.error.details).toEqual({ reason: "BUDGET" });
+    expect(h.fake.callCount).toBe(0);
+  });
+
+  it("chi phí vãng lai cộng vào guest_cost_micro_usd; chi phí khách đăng nhập thì không", async () => {
+    const usage = { usage: { input: 2000, output: 300, cacheRead: 5000, cacheWrite: 1000 } };
+    const h = createHarness({ script: [textStep("a", usage), textStep("b", usage)] });
+    const { cookie } = await createCustomer();
+    await h.ask(undefined, "xin chào");
+    let row = await prisma.aiUsageDay.findFirstOrThrow();
+    expect(row).toMatchObject({ costMicroUsd: 525, guestCostMicroUsd: 525n });
+    await h.ask(cookie, "xin chào");
+    row = await prisma.aiUsageDay.findFirstOrThrow();
+    expect(row).toMatchObject({ costMicroUsd: 1050, guestCostMicroUsd: 525n });
+  });
+
+  it("cộng guest_cost nguyên tử khi nhiều lượt vãng lai song song", async () => {
+    const usage = { input: 1000, output: 100, cacheRead: 0, cacheWrite: 0 };
+    await Promise.all(Array.from({ length: 10 }, () => recordUsage(NOW, usage, 1, true)));
+    const row = await prisma.aiUsageDay.findFirstOrThrow();
+    expect(row).toMatchObject({ costMicroUsd: 1500, guestCostMicroUsd: 1500n });
   });
 });
 

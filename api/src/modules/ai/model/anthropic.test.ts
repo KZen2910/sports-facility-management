@@ -19,6 +19,13 @@ describe("toUpstreamError", () => {
     expect(toUpstreamError(new Anthropic.APIUserAbortError()).code).toBe("AI_TIMEOUT");
   });
 
+  it("APIUserAbortError (hạn của cả lượt đã abort) → AI_TIMEOUT, giữ tên lớp lỗi", () => {
+    const upstream = toUpstreamError(new Anthropic.APIUserAbortError());
+    expect(upstream).toBeInstanceOf(AiUpstreamError);
+    expect(upstream.code).toBe("AI_TIMEOUT");
+    expect(upstream.sourceName).toBe("APIUserAbortError");
+  });
+
   it("429 → AI_RATE_LIMIT; 401 → AI_AUTH; 500 → AI_API_500; 400 → AI_API_400", () => {
     expect(toUpstreamError(http(429)).code).toBe("AI_RATE_LIMIT");
     expect(toUpstreamError(http(401)).code).toBe("AI_AUTH");

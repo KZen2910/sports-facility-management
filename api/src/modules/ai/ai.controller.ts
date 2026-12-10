@@ -2,10 +2,9 @@ import type { Request, RequestHandler, Response } from "express";
 import { Role } from "../../generated/prisma/enums";
 import { forbidden, unauthorized } from "../../lib/errors";
 import { NO_STORE, sendJson } from "../../lib/http";
-import { clientKey } from "../../middlewares/rateLimit";
 import { confirmProposal, dismissProposal, proposalExpired } from "./ai.confirm.service";
 import type { Proposal, ProposalStore } from "./ai.proposals";
-import { aiUserKey } from "./ai.rateLimit";
+import { aiGuestKey, aiUserKey } from "./ai.rateLimit";
 import type { AskInput } from "./ai.schema";
 import type { AiPrincipal, AiService } from "./ai.service";
 
@@ -27,7 +26,7 @@ export const aiRoleGate: RequestHandler = (req, _res, next) => {
 export const createAiController = ({
   service,
   proposals,
-  guestKey = clientKey,
+  guestKey = aiGuestKey,
 }: AiControllerDeps) => {
   // Danh tính CHỈ lấy từ phiên (cookie), không bao giờ từ body
   const principalOf = (req: Request): AiPrincipal | { kind: "staff" } => {

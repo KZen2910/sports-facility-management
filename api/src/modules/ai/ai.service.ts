@@ -8,12 +8,15 @@ import type { ProposalStore } from "./ai.proposals";
 import { type Audience, type AiQuota, type QuotaView } from "./ai.quota";
 import { type AiReply, buildReply } from "./ai.response";
 import type { ChatMessage } from "./ai.schema";
-import { costMicroUsd, recordUsage, todayCostMicroUsd } from "./ai.usage";
+import { AI_GUEST_BUDGET_SHARE_PERCENT } from "./ai.config";
+import { costMicroUsd, recordUsage, todayUsage } from "./ai.usage";
 import type { ModelClient } from "./model/model-client";
 import { toolsFor } from "./tools/registry";
 
-// Cổng và điều phối một lượt hỏi (design ai-assistant 2.9): AI bật? → ngân sách ngày → lượt ngày →
-// vòng lặp tool → ghi chi phí → trừ lượt (chỉ khi thành công) → dựng câu trả lời.
+// Cổng và điều phối một lượt hỏi (design ai-assistant 2.9): AI bật? → ngân sách ngày (tổng, và phần
+// của vãng lai) → lượt ngày → GIỮ lượt → vòng lặp tool → ghi chi phí → dựng câu trả lời; lỗi ở bất kỳ
+// đâu sau khi giữ thì TRẢ LẠI lượt. Giữ trước (không trừ sau) để request song song không cùng lọt qua
+// khi chỉ còn 1 lượt.
 
 export type AiPrincipal =
   { kind: "guest"; key: string } | { kind: "customer"; userId: number; key: string };
@@ -46,15 +49,24 @@ export const aiUnavailable = (reason: "OFF" | "BUDGET" | "UPSTREAM") =>
 export const createAiService = (deps: AiServiceDeps) => {
   const nowOf = deps.now ?? (() => new Date());
 
-  const overBudget = async (now: Date): Promise<boolean> =>
-    (await todayCostMicroUsd(now)) >= deps.budgetMicroUsd;
+  // Hết ngân sách: tổng ngày hết thì mọi người; phần của vãng lai (40%) hết thì chỉ vãng lai (M-1)
+  const guestBudgetMicroUsd = Math.floor(
+    (deps.budgetMicroUsd * AI_GUEST_BUDGET_SHARE_PERCENT) / 100,
+  );
+  const overBudget = async (audience: Audience, now: Date): Promise<boolean> => {
+    const used = await todayUsage(now);
+    if (used.total >= deps.budgetMicroUsd) return true;
+    return audience === "guest" && used.guest >= guestBudgetMicroUsd;
+  };
 
   // GET /api/ai/status. `role` chỉ cần khi đã đăng nhập: STAFF / ADMIN không dùng AI (Q1).
   const status = async (principal: AiPrincipal | { kind: "staff" }): Promise<AiStatus> => {
     const now = nowOf();
     if (deps.client === null) return { available: false, reason: "OFF", quota: null };
     if (principal.kind === "staff") return { available: false, reason: "ROLE", quota: null };
-    if (await overBudget(now)) return { available: false, reason: "BUDGET", quota: null };
+    if (await overBudget(audienceOf(principal), now)) {
+      return { available: false, reason: "BUDGET", quota: null };
+    }
     return {
       available: true,
       reason: null,
@@ -62,13 +74,9 @@ export const createAiService = (deps: AiServiceDeps) => {
     };
   };
 
-  const ask = async (principal: AiPrincipal, messages: ChatMessage[]): Promise<AskResult> => {
-    const started = Date.now();
-    const now = nowOf();
-    const audience = audienceOf(principal);
-    const client = deps.client;
-    if (client === null) throw aiUnavailable("OFF");
-    if (await overBudget(now)) throw aiUnavailable("BUDGET");
+  // Kiểm cổng rồi GIỮ lượt NGAY (cùng tick với lần kiểm): request song song thấy lượt đã bị giữ.
+  const reserveTurn = async (principal: AiPrincipal, audience: Audience, now: Date) => {
+    if (await overBudget(audience, now)) throw aiUnavailable("BUDGET");
     if (deps.quota.remaining(principal.key, audience, now) <= 0) {
       const view = deps.quota.view(principal.key, audience, now);
       throw new AppError(
@@ -78,9 +86,46 @@ export const createAiService = (deps: AiServiceDeps) => {
         { resetAt: view.resetAt },
       );
     }
-    // Giữ lượt NGAY (cùng tick với lần kiểm ở trên): request song song thấy lượt đã bị giữ.
-    // Lỗi ở bất kỳ đâu phía dưới thì trả lại (BR-09: lỗi không trừ lượt ngày).
     deps.quota.consume(principal.key, now);
+  };
+
+  // Lỗi upstream: token đã dùng vẫn bị tính tiền nên vẫn ghi chi phí; KHÔNG trừ lượt ngày (đã trả lại
+  // ở nơi gọi). Lỗi không phải AiLoopError (lỗi lập trình / DB) ném lại nguyên vẹn.
+  const handleLoopFailure = async (
+    err: unknown,
+    audience: Audience,
+    now: Date,
+    started: number,
+  ): Promise<never> => {
+    if (!(err instanceof AiLoopError)) throw err;
+    const cost = await recordSafely(now, err.usage, err.rounds, audience);
+    logAiTurn({
+      audience,
+      tools: err.tools,
+      rounds: err.rounds,
+      stopReason: null,
+      usage: err.usage,
+      costMicroUsd: cost,
+      errorCode: err.code,
+      ms: Date.now() - started,
+    });
+    if (err.code === "AI_AUTH") {
+      // Khoá API sai / hết hạn: báo người vận hành. Chỉ tên lớp lỗi, không message của SDK.
+      logger.error({ errorName: err.sourceName }, "ai.auth.failed");
+      const safe = new Error("AI_AUTH");
+      safe.name = err.sourceName;
+      reportError(safe);
+    }
+    throw aiUnavailable("UPSTREAM");
+  };
+
+  const ask = async (principal: AiPrincipal, messages: ChatMessage[]): Promise<AskResult> => {
+    const started = Date.now();
+    const now = nowOf();
+    const audience = audienceOf(principal);
+    const client = deps.client;
+    if (client === null) throw aiUnavailable("OFF");
+    await reserveTurn(principal, audience, now);
 
     try {
       const outcome = await runToolLoop({
@@ -97,7 +142,7 @@ export const createAiService = (deps: AiServiceDeps) => {
           turn: { cardIssued: false },
         },
       });
-      const cost = await recordSafely(now, outcome.usage, outcome.rounds);
+      const cost = await recordSafely(now, outcome.usage, outcome.rounds, audience);
       logAiTurn({
         audience,
         tools: outcome.runs.map((r) => r.name),
@@ -113,27 +158,7 @@ export const createAiService = (deps: AiServiceDeps) => {
       };
     } catch (err) {
       deps.quota.release(principal.key, now);
-      if (!(err instanceof AiLoopError)) throw err;
-      // Lỗi upstream: token đã dùng vẫn bị tính tiền nên vẫn ghi chi phí; KHÔNG trừ lượt ngày
-      const cost = await recordSafely(now, err.usage, err.rounds);
-      logAiTurn({
-        audience,
-        tools: err.tools,
-        rounds: err.rounds,
-        stopReason: null,
-        usage: err.usage,
-        costMicroUsd: cost,
-        errorCode: err.code,
-        ms: Date.now() - started,
-      });
-      if (err.code === "AI_AUTH") {
-        // Khoá API sai / hết hạn: báo người vận hành. Chỉ tên lớp lỗi, không message của SDK.
-        logger.error({ errorName: err.sourceName }, "ai.auth.failed");
-        const safe = new Error("AI_AUTH");
-        safe.name = err.sourceName;
-        reportError(safe);
-      }
-      throw aiUnavailable("UPSTREAM");
+      return handleLoopFailure(err, audience, now, started);
     }
   };
 
@@ -142,11 +167,12 @@ export const createAiService = (deps: AiServiceDeps) => {
     now: Date,
     usage: Parameters<typeof costMicroUsd>[0],
     rounds: number,
+    audience: Audience,
   ): Promise<number> => {
     const cost = costMicroUsd(usage);
     if (rounds === 0 || cost === 0) return cost;
     try {
-      await recordUsage(now, usage, rounds);
+      await recordUsage(now, usage, rounds, audience === "guest");
     } catch (err) {
       logger.warn({ errorName: err instanceof Error ? err.name : typeof err }, "ai.usage.failed");
     }

@@ -35,6 +35,11 @@ export const PROPOSALS_PER_USER = 5;
 export const PROPOSALS_MAX_TOTAL = 10_000;
 export const PROPOSAL_SWEEP_MS = 60_000;
 
+// Phần ngân sách ngày vãng lai được dùng tối đa (%): nhiều IP đốt hết phần này thì chỉ vãng lai bị tắt
+// (503 BUDGET), khách đăng nhập vẫn dùng tới khi hết TỔNG ngân sách (review bảo mật M-1). Số nguyên
+// phần trăm để tính ngân sách không dính sai số Float (tiền là micro-USD nguyên).
+export const AI_GUEST_BUDGET_SHARE_PERCENT = 40;
+
 // Giá token, micro-USD cho mỗi 1 triệu token (số nguyên, không dùng Float)
 export const AI_PRICE_MICRO_USD_PER_MTOK = {
   input: 100_000, // $0,10

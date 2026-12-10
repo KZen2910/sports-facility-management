@@ -32,19 +32,22 @@ jobs:
       NODE_ENV: development
       DATABASE_URL: mysql://root:ci_root@127.0.0.1:3306/sports_facility
       JWT_SECRET: ci_only_secret_with_at_least_32_characters
-      AI_ENABLED: "true"
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     defaults:
       run:
         working-directory: api
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: npm install
+      - run: npm ci
       - run: npx prisma generate
       - run: npx prisma migrate deploy
       - run: npm run db:seed
       # Báo cáo chỉ có siêu dữ liệu (mã ca, đạt / trượt, tên tool, token, chi phí); tự dừng khi vượt 0,50 USD
       - run: npm run eval:ai
+        env:
+          AI_ENABLED: "true"
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

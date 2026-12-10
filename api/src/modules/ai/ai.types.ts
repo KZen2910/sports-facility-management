@@ -1,3 +1,6 @@
+import type { BookingView } from "../bookings/booking.service";
+import type { MyBookingView } from "../bookings/booking.mine.service";
+
 // Kiểu dùng chung của module AI (design ai-assistant 2.3, 2.5, 2.6). Không import Express.
 
 // ----- Liên kết có kiểu (máy chủ dựng từ kết quả tool; web tự ghép href và kiểm lại) -----
@@ -32,6 +35,16 @@ export type ProposalCard = {
   totalPrice: string; // chuỗi Decimal VND
   bookingId: number | null; // CANCEL: đơn bị huỷ; BOOK sau khi DONE: đơn mới
 };
+
+// Kết quả bấm xác nhận (lưu trong đề xuất để bấm lại trả đúng kết quả cũ). Đặt ở đây để ai.proposals
+// và ai.confirm.service không import vòng lẫn nhau.
+export type ConfirmBookResult = { card: ProposalCard; booking: BookingView };
+export type ConfirmCancelResult = {
+  card: ProposalCard;
+  booking: MyBookingView;
+  undo: { eventId: number; undoUntil: string };
+};
+export type ConfirmResult = ConfirmBookResult | ConfirmCancelResult;
 
 // ----- Ngữ cảnh chạy tool (bước 25 MCP dùng lại với actor khác) -----
 export type ToolActor = { kind: "guest" } | { kind: "customer"; userId: number };

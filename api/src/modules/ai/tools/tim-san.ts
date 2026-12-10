@@ -1,5 +1,6 @@
 import type { ListVenuesQuery } from "../../browse/browse.schema";
 import { z } from "zod";
+import { AppError } from "../../../lib/errors";
 import { formatVnd } from "../../../lib/vnFormat";
 import { hhmmToMinutes, minutesToHhmm } from "../../../utils/time";
 import { quoteBooking } from "../../bookings/booking.service";
@@ -27,6 +28,16 @@ type Slot = {
   startMinute: number;
 };
 
+// Tham số đã chuẩn hoá của một lần tìm
+type Search = {
+  date: string;
+  sportId: number | undefined;
+  sportNames: Map<number, string>;
+  duration: number;
+  desired: number | undefined; // phút trong ngày; undefined = không nói giờ
+  now: Date;
+};
+
 const input = z.strictObject({
   ngay: ngaySearch,
   mon: z.string().max(40).optional().describe("Tên môn thể thao, ví dụ pickleball, cầu lông"),
@@ -50,9 +61,14 @@ export const timSan = defineTool({
   input,
   run: async (args, ctx) => {
     const sport = args.mon === undefined ? undefined : await resolveSport(args.mon);
-    const sportNames = new Map((await getSports()).map((s) => [s.id, s.name]));
-    const duration = args.thoi_luong_phut ?? SEARCH_DEFAULT_MINUTES;
-    const desired = args.gio_bat_dau === undefined ? undefined : hhmmToMinutes(args.gio_bat_dau);
+    const search: Search = {
+      date: args.ngay,
+      sportId: sport?.id,
+      sportNames: new Map((await getSports()).map((s) => [s.id, s.name])),
+      duration: args.thoi_luong_phut ?? SEARCH_DEFAULT_MINUTES,
+      desired: args.gio_bat_dau === undefined ? undefined : hhmmToMinutes(args.gio_bat_dau),
+      now: ctx.now,
+    };
 
     const base = {
       sport: sport?.id,
@@ -72,27 +88,7 @@ export const timSan = defineTool({
       SEARCH_MAX_VENUES_CHECKED,
     );
 
-    // Sân trống đúng khung hỏi (hoặc khung sớm nhất vừa thời lượng khi không nói giờ)
-    const free: Slot[] = [];
-    const availabilityOf = async (v: VenueCard) =>
-      (await getAvailability(v.slug, args.ngay, ctx.now)).data.courts.filter(
-        (c) => sport === undefined || c.sportId === sport.id,
-      );
-    for (const v of venues) {
-      for (const court of await availabilityOf(v)) {
-        if (free.length >= SEARCH_MAX_COURTS) break;
-        const starts = freeStarts(court.cells, duration);
-        const chosen = desired === undefined ? starts[0] : starts.find((m) => m === desired);
-        if (chosen === undefined) continue;
-        free.push({
-          venue: { slug: v.slug, name: v.name, address: v.address },
-          court: { id: court.id, name: court.name, sport: sportNames.get(court.sportId) ?? "" },
-          startMinute: chosen,
-        });
-      }
-    }
-
-    const priced = await priceSlots(free, args.ngay, duration, ctx.now);
+    const priced = await priceSlots(await findFreeSlots(venues, search), search);
     if (priced.length > 0) {
       return {
         data: { ngay: displayDate(args.ngay), courts: priced },
@@ -108,28 +104,7 @@ export const timSan = defineTool({
             0,
             SEARCH_MAX_VENUES_CHECKED,
           );
-    const candidates: Slot[] = [];
-    for (const v of widened) {
-      for (const court of await availabilityOf(v)) {
-        const starts = freeStarts(court.cells, duration);
-        const target = desired ?? NEAREST_DEFAULT_START;
-        const best = [...starts].sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0];
-        if (best === undefined) continue;
-        candidates.push({
-          venue: { slug: v.slug, name: v.name, address: v.address },
-          court: { id: court.id, name: court.name, sport: sportNames.get(court.sportId) ?? "" },
-          startMinute: best,
-        });
-      }
-    }
-    const target = desired ?? NEAREST_DEFAULT_START;
-    candidates.sort((a, b) => Math.abs(a.startMinute - target) - Math.abs(b.startMinute - target));
-    const nearest = await priceSlots(
-      candidates.slice(0, SEARCH_NEAREST),
-      args.ngay,
-      duration,
-      ctx.now,
-    );
+    const nearest = await priceSlots(await findNearestSlots(widened, search), search);
     return {
       data: {
         ngay: displayDate(args.ngay),
@@ -142,8 +117,58 @@ export const timSan = defineTool({
   },
 });
 
-// Giá lấy từ quoteBooking (cùng hàm với /booking/new, AC-01.2), không tự tính. Sân báo giá lỗi thì bỏ.
-const priceSlots = async (slots: Slot[], ngay: string, duration: number, now: Date) => {
+const courtsOf = async (v: VenueCard, s: Search) =>
+  (await getAvailability(v.slug, s.date, s.now)).data.courts.filter(
+    (c) => s.sportId === undefined || c.sportId === s.sportId,
+  );
+
+const slotOf = (
+  v: VenueCard,
+  court: { id: number; name: string; sportId: number },
+  s: Search,
+  startMinute: number,
+): Slot => ({
+  venue: { slug: v.slug, name: v.name, address: v.address },
+  court: { id: court.id, name: court.name, sport: s.sportNames.get(court.sportId) ?? "" },
+  startMinute,
+});
+
+// Sân trống đúng khung hỏi (hoặc khung sớm nhất vừa thời lượng khi không nói giờ). Đủ
+// SEARCH_MAX_COURTS sân thì dừng cả hai vòng: không gọi getAvailability cho cụm kế tiếp.
+const findFreeSlots = async (venues: VenueCard[], s: Search): Promise<Slot[]> => {
+  const free: Slot[] = [];
+  for (const v of venues) {
+    if (free.length >= SEARCH_MAX_COURTS) break;
+    for (const court of await courtsOf(v, s)) {
+      if (free.length >= SEARCH_MAX_COURTS) break;
+      const starts = freeStarts(court.cells, s.duration);
+      const chosen = s.desired === undefined ? starts[0] : starts.find((m) => m === s.desired);
+      if (chosen !== undefined) free.push(slotOf(v, court, s, chosen));
+    }
+  }
+  return free;
+};
+
+// Khung còn trống gần giờ mong muốn nhất (mặc định 18:00), tối đa SEARCH_NEAREST khung
+const findNearestSlots = async (venues: VenueCard[], s: Search): Promise<Slot[]> => {
+  const target = s.desired ?? NEAREST_DEFAULT_START;
+  const distance = (minute: number) => Math.abs(minute - target);
+  const candidates: Slot[] = [];
+  for (const v of venues) {
+    for (const court of await courtsOf(v, s)) {
+      const best = [...freeStarts(court.cells, s.duration)].sort(
+        (a, b) => distance(a) - distance(b),
+      )[0];
+      if (best !== undefined) candidates.push(slotOf(v, court, s, best));
+    }
+  }
+  candidates.sort((a, b) => distance(a.startMinute) - distance(b.startMinute));
+  return candidates.slice(0, SEARCH_NEAREST);
+};
+
+// Giá lấy từ quoteBooking (cùng hàm với /booking/new, AC-01.2), không tự tính. Sân báo giá lỗi nghiệp
+// vụ thì bỏ; lỗi hệ thống thì ném lại.
+const priceSlots = async (slots: Slot[], { date, duration, now }: Search) => {
   const out: Array<{
     venue: Slot["venue"];
     court: Slot["court"];
@@ -152,7 +177,7 @@ const priceSlots = async (slots: Slot[], ngay: string, duration: number, now: Da
     price: string;
   }> = [];
   for (const s of slots) {
-    const startAt = toInstant(ngay, minutesToHhmm(s.startMinute));
+    const startAt = toInstant(date, minutesToHhmm(s.startMinute));
     const endAt = new Date(startAt.getTime() + duration * 60_000);
     try {
       const quote = await quoteBooking({ courtId: s.court.id, startAt, endAt }, now);
@@ -163,8 +188,10 @@ const priceSlots = async (slots: Slot[], ngay: string, duration: number, now: Da
         end: endHhmmOf(startAt, endAt),
         price: formatVnd(quote.totalPrice),
       });
-    } catch {
-      // Sân vừa ngừng nhận đặt / thiếu giá giữa chừng: bỏ qua sân này
+    } catch (err) {
+      // Chỉ bỏ qua lỗi nghiệp vụ (sân vừa ngừng nhận đặt / thiếu giá giữa chừng). Lỗi hệ thống (DB…)
+      // ném lại để executeTool đổi thành LOI_TAM_THOI, tránh bot nói "hết sân" khi thực ra là lỗi.
+      if (!(err instanceof AppError && err.status < 500)) throw err;
     }
   }
   return out;

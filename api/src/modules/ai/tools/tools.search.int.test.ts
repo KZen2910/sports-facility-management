@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingStatus } from "../../../generated/prisma/enums";
+import { AppError } from "../../../lib/errors";
 import { formatVnd } from "../../../lib/vnFormat";
 import { prisma } from "../../../lib/prisma";
 import {
@@ -16,12 +17,17 @@ import {
   vn,
 } from "../../../../test/aiFixtures";
 import { ensureTestDatabase } from "../../../../test/db";
-import { cleanupVenueData } from "../../../../test/venueFixtures";
+import { rule, setRules } from "../../../../test/bookingFixtures";
+import { cleanupVenueData, createCourt, createVenue } from "../../../../test/venueFixtures";
 import { quoteBooking } from "../../bookings/booking.service";
 import * as browse from "../../browse/browse.service";
 
 // Tool đọc: tim_san, gio_trong, bao_gia, chinh_sach, goi_y_nut (TC-002, 003, 004, 007..011, 015, 020).
 // Cần MySQL test. "Bây giờ" = Thứ Năm 10/12/2026 14:05 giờ VN. Gọi thẳng tool (không qua HTTP).
+vi.mock("../../bookings/booking.service", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../bookings/booking.service")>();
+  return { ...original, quoteBooking: vi.fn(original.quoteBooking) };
+});
 vi.mock("../../browse/browse.service", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../browse/browse.service")>();
   return {
@@ -42,6 +48,7 @@ beforeEach(async () => {
   freezeNow();
   vi.mocked(browse.getAvailability).mockClear();
   vi.mocked(browse.listVenues).mockClear();
+  vi.mocked(quoteBooking).mockClear();
   w = await aiWorld();
 });
 afterEach(async () => {
@@ -211,6 +218,56 @@ describe("tim_san", () => {
     const { run, body } = await callTool("tim_san", { ngay: TOMORROW, so_nguoi: 4 });
     expect(run.isError).toBe(true);
     expect(body["code"]).toBe("THAM_SO_SAI");
+  });
+});
+
+describe("tim_san: lỗi hệ thống và giới hạn", () => {
+  it("quoteBooking ném lỗi lạ (DB lỗi) → tool_result is_error LOI_TAM_THOI, không trả danh sách rỗng", async () => {
+    vi.mocked(quoteBooking).mockRejectedValueOnce(new Error("connection lost"));
+    const { run, body } = await callTool("tim_san", {
+      ngay: TOMORROW,
+      mon: w.sportName,
+      khu_vuc: w.area,
+      gio_bat_dau: "10:00",
+    });
+    expect(run.isError).toBe(true);
+    expect(body["code"]).toBe("LOI_TAM_THOI");
+  });
+
+  it("quoteBooking ném lỗi nghiệp vụ (4xx) → bỏ qua sân đó, sân khác vẫn trả", async () => {
+    vi.mocked(quoteBooking).mockRejectedValueOnce(new AppError(404, "NOT_FOUND", "Không có sân"));
+    const { run, body } = await callTool("tim_san", {
+      ngay: TOMORROW,
+      mon: w.sportName,
+      khu_vuc: w.area,
+      gio_bat_dau: "10:00",
+    });
+    expect(run.isError).toBe(false);
+    expect((body["courts"] as SlotRow[]).length).toBe(1);
+  });
+
+  it("đủ 5 sân ở cụm đầu thì KHÔNG gọi getAvailability cho cụm kế tiếp", async () => {
+    for (const name of ["Sân 3", "Sân 4", "Sân 5"]) {
+      const c = await createCourt(w.venue.id, w.sport.id, { name, withPrices: false });
+      await setRules(c.id, [rule("06:00", "23:00", 120_000)]);
+    }
+    const other = await createVenue({
+      name: `QA Cụm ZZZ ${w.tag}`,
+      address: `Địa chỉ ${w.tag} Quận 7`,
+      openTime: "06:00",
+      closeTime: "23:00",
+    });
+    const oc = await createCourt(other.id, w.sport.id, { name: "Sân 1", withPrices: false });
+    await setRules(oc.id, [rule("06:00", "23:00", 120_000)]);
+
+    const { body } = await callTool("tim_san", {
+      ngay: TOMORROW,
+      mon: w.sportName,
+      khu_vuc: w.area,
+      gio_bat_dau: "10:00",
+    });
+    expect((body["courts"] as SlotRow[]).length).toBe(5);
+    expect(vi.mocked(browse.getAvailability)).toHaveBeenCalledTimes(1);
   });
 });
 
