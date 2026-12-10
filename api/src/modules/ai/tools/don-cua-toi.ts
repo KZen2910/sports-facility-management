@@ -28,6 +28,7 @@ export const donCuaToi = defineTool({
     "Xem các đơn đặt sân SẮP TỚI của người đang chat (tối đa 10 đơn). Có thể lọc theo khoảng ngày. " +
     "Dùng khi khách hỏi lịch của mình hoặc muốn huỷ một đơn (lấy id đơn ở đây).",
   audience: "customer",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     if (ctx.actor.kind !== "customer") {

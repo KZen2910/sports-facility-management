@@ -83,6 +83,26 @@ export const revenueTotals = async (
   return row;
 };
 
+// Doanh thu của MỘT ngày và ngày trước đó (báo cáo ngày MCP): cùng điều kiện với revenueTotals
+// (REVENUE_STATUSES, start_at, courtFilter) nhưng chỉ 2 kỳ, không phải bịa thêm kỳ giả.
+export const dayRevenueTotals = async (
+  day: UtcRange,
+  prevDay: UtcRange,
+  courtIds: readonly number[] | null,
+): Promise<{ today_amount: unknown; prev_today_amount: unknown }> => {
+  const rows = await prisma.$queryRaw<{ today_amount: unknown; prev_today_amount: unknown }[]>`
+    SELECT
+      COALESCE(SUM(CASE WHEN ${inRange(day)} THEN b.total_price END), 0) AS today_amount,
+      COALESCE(SUM(CASE WHEN ${inRange(prevDay)} THEN b.total_price END), 0) AS prev_today_amount
+    FROM bookings b
+    WHERE b.start_at >= ${prevDay.gte} AND b.start_at < ${day.lt}
+      AND b.status IN (${Prisma.join(REVENUE_STATUSES)})
+      ${courtFilter(courtIds)}`;
+  const row = rows[0];
+  if (!row) throw new Error("Câu doanh thu ngày không trả dòng nào");
+  return row;
+};
+
 // ----- Doanh thu theo ngày (series, ui-polish đợt 2): MỘT câu GROUP BY ngày VN -----
 
 export type DailyRevenueRow = { day: unknown; amount: unknown; count: unknown };

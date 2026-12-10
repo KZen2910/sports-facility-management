@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FakeModelClient,
   type FakeScript,
@@ -17,6 +17,16 @@ import { stubToolsFor } from "./stubs";
 // lai, và bộ chấm điểm. Bằng chứng "mô hình thật không bịa" (AC-01.5) là `npm run eval:ai`, không phải
 // file này: mock chỉ chứng minh harness + bản ghi phát lại.
 const NOW = new Date("2026-12-10T07:05:00.000Z");
+
+// schemas.ts kiểm cửa sổ ngày bằng new Date() thật: cố định đồng hồ hệ thống theo NOW để test không
+// hỏng khi ngày thật trôi qua (chỉ giả Date, giữ nguyên setTimeout / Promise)
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 const cases = buildCases("2026-12-10");
 
 const scriptOf = (rounds: ReplayRound[]): FakeScript =>

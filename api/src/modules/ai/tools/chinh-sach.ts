@@ -16,6 +16,7 @@ export const chinhSach = defineTool({
     "Lấy nội dung chính sách đang áp dụng (huỷ đơn, quy tắc đặt sân, đặt định kỳ, check-in QR, thanh toán, " +
     "liên hệ, bảo mật). Mọi câu trả lời về luật phải lấy từ đây.",
   audience: "public",
+  effect: "read",
   input,
   run: (args) => {
     const policy = policyOf(args.chu_de);

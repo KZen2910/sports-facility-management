@@ -58,6 +58,7 @@ export const timSan = defineTool({
     "Nếu không còn sân trống thì trả thêm tối đa 3 khung gần nhất còn trống trong ngày (nearest). " +
     "Không có tham số số người.",
   audience: "public",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     const sport = args.mon === undefined ? undefined : await resolveSport(args.mon);

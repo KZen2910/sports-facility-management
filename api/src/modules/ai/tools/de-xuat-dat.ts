@@ -39,6 +39,7 @@ export const deXuatDat = defineTool({
     "Đề xuất đặt MỘT sân vào một khung giờ cho khách đã đăng nhập. Tool này KHÔNG đặt sân: nó chỉ tạo thẻ " +
     "xác nhận, khách phải bấm Xác nhận đặt trên thẻ. Có so_tuan thì chỉ trả liên kết đặt định kỳ.",
   audience: "customer",
+  effect: "read",
   input,
   run: async (args, ctx) => {
     if (ctx.actor.kind !== "customer") {

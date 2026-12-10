@@ -58,6 +58,7 @@ model User {
   createdTasks      Task[]             @relation("TaskCreator")
   staffVenues       StaffVenue[]
   chatConversations ChatConversation[]
+  mcpTokens         McpToken[]
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
 
@@ -433,4 +434,30 @@ model AiUsageDay {
   updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("ai_usage_days")
+}
+
+// MCP server (bước 25, ADR-0024): token cá nhân để ứng dụng AI (Claude Desktop, IDE) gọi tool bằng quyền
+// của chính chủ token. CHỈ lưu SHA-256 của token (không lưu bản gốc); vai trò đọc từ users mỗi request.
+enum McpTokenScope {
+  READ
+  READ_WRITE
+}
+
+model McpToken {
+  id          Int           @id @default(autoincrement())
+  userId      Int           @map("user_id")
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String        @db.VarChar(50)
+  scope       McpTokenScope @default(READ)
+  tokenHash   String        @unique @map("token_hash") @db.Char(64) // SHA-256 hex của token, KHÔNG lưu bản gốc
+  tokenPrefix String        @map("token_prefix") @db.VarChar(16) // "sfm_pat_" lúc tạo (đổi định dạng sau này vẫn hiển thị đúng)
+  last4       String        @map("last4") @db.Char(4)
+  expiresAt   DateTime      @map("expires_at") @db.DateTime(3)
+  revokedAt   DateTime?     @map("revoked_at") @db.DateTime(3)
+  lastUsedAt  DateTime?     @map("last_used_at") @db.DateTime(3)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+
+  // Đếm token còn hiệu lực (giới hạn 5), liệt kê, thu hồi hàng loạt khi đổi mật khẩu
+  @@index([userId, revokedAt, expiresAt])
+  @@map("mcp_tokens")
 }

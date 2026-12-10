@@ -10562,6 +10562,405 @@
           ]
         }
       ]
+    },
+    {
+      "name": "MCP – Kết nối ứng dụng AI",
+      "description": "MCP server (bước 25, ADR-0024). Mặc định TẮT: đặt MCP_ENABLED=true trong api/.env rồi chạy lại API. Chạy từ trên xuống: đăng nhập → Tạo token (lưu mcpSecret) → các request MCP → Thu hồi.",
+      "item": [
+        {
+          "name": "Danh sách token của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/mcp-tokens",
+            "description": "Đăng nhập trước (khách, nhân viên hoặc quản lý). Không bao giờ có token đầy đủ: chỉ display dạng sfm_pat_…XXXX. meta.enabled = MCP_ENABLED của máy chủ."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => { pm.expect([200, 401]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  pm.test('tokens là mảng, không lộ token đầy đủ, no-store', () => {",
+                  "    pm.expect(j.data.tokens).to.be.an('array');",
+                  "    pm.expect(JSON.stringify(j)).to.not.match(/sfm_pat_[A-Za-z0-9_-]{43}/);",
+                  "    pm.expect(j.meta.maxActive).to.eql(5);",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo token (Chỉ đọc, 30 ngày) → lưu mcpSecret",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/mcp-tokens",
+            "description": "Cần MCP_ENABLED=true ở api/.env (mặc định tắt → 503 MCP_DISABLED). Token đầy đủ chỉ có trong response này, được lưu vào biến collection mcpSecret (chỉ nằm trên máy bạn, đừng export / commit giá trị). Tài khoản demo → 403 DEMO_ACCOUNT_READONLY. Tối đa 5 token còn hiệu lực → 422 MCP_TOKEN_LIMIT.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman\",\n  \"scope\": \"READ\",\n  \"expiresInDays\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => { pm.expect([201, 401, 403, 422, 429, 503]).to.include(pm.response.code); });",
+                  "const j = pm.response.json();",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('secret đúng dạng sfm_pat_ + 43 ký tự, display, status', () => {",
+                  "    pm.expect(j.data.secret).to.match(/^sfm_pat_[A-Za-z0-9_-]{43}$/);",
+                  "    pm.expect(j.data.token.display).to.eql('sfm_pat_…' + j.data.secret.slice(-4));",
+                  "    pm.expect(j.data.token.status).to.eql('ACTIVE');",
+                  "    pm.expect(j.data.token.scope).to.eql('READ');",
+                  "  });",
+                  "  pm.collectionVariables.set('mcpSecret', j.data.secret);",
+                  "  pm.collectionVariables.set('mcpTokenId', String(j.data.token.id));",
+                  "} else if (pm.response.code === 503) {",
+                  "  pm.test('MCP_DISABLED khi chưa bật', () => pm.expect(j.error.code).to.eql('MCP_DISABLED'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo token – sai dữ liệu (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/mcp-tokens",
+            "description": "Tên rỗng, hạn khác 30 / 90, trường lạ: 400 BAD_REQUEST, không tạo token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"expiresInDays\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => { pm.expect([400, 401, 403, 503]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 400) {",
+                  "  pm.test('BAD_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thu hồi token vừa tạo",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/me/mcp-tokens/{{mcpTokenId}}",
+            "description": "Thu hồi có hiệu lực ngay (request /mcp kế tiếp bằng token này nhận 401). Token của người khác hoặc đã thu hồi: 404 MCP_TOKEN_NOT_FOUND (cùng một lời)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => { pm.expect([204, 401, 403, 404, 429]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 204) pm.test('Không có body', () => pm.expect(pm.response.text()).to.eql(''));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MCP – initialize",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mcpSecret}}"
+              }
+            ],
+            "url": "{{baseUrl}}/mcp",
+            "description": "Máy chủ MCP (Streamable HTTP, không trạng thái, trả JSON). Dùng Authorization: Bearer <token> (KHÔNG dùng cookie) và Accept: application/json, text/event-stream. Chạy sau khi đã tạo token (mcpSecret). Không có Mcp-Session-Id.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"initialize\",\n  \"params\": {\n    \"protocolVersion\": \"2025-06-18\",\n    \"capabilities\": {},\n    \"clientInfo\": {\n      \"name\": \"postman\",\n      \"version\": \"1.0.0\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => { pm.expect([200, 401, 403, 429, 503]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) {",
+                  "  const r = pm.response.json().result;",
+                  "  pm.test('serverInfo, tools, instructions, không session', () => {",
+                  "    pm.expect(r.serverInfo.name).to.eql('san-the-thao');",
+                  "    pm.expect(r.capabilities.tools).to.exist;",
+                  "    pm.expect(r.instructions).to.be.a('string');",
+                  "    pm.expect(pm.response.headers.get('Mcp-Session-Id')).to.be.null;",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MCP – tools/list",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mcpSecret}}"
+              }
+            ],
+            "url": "{{baseUrl}}/mcp",
+            "description": "Danh sách tool theo vai trò của chủ token (đọc từ DB mỗi request): Khách 5 tool, Nhân viên 6 (+ cap_nhat_viec nếu token Đọc và ghi), Quản lý 8 (+ tao_viec nếu token Đọc và ghi).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => { pm.expect([200, 401, 403, 429, 503]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) {",
+                  "  const names = pm.response.json().result.tools.map(t => t.name);",
+                  "  pm.test('có 4 tool dùng chung', () => pm.expect(names).to.include.members(['tim_san', 'gio_trong', 'bao_gia', 'chinh_sach']));",
+                  "  pm.test('không có tool đặt / huỷ', () => pm.expect(names.join(',')).to.not.match(/dat_san|huy|de_xuat/));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MCP – tools/call chinh_sach",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mcpSecret}}"
+              }
+            ],
+            "url": "{{baseUrl}}/mcp",
+            "description": "Gọi một tool đọc. Kết quả là text JSON trong content[0].text, kèm lien_ket tuyệt đối (WEB_URL).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 3,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"chinh_sach\",\n    \"arguments\": {\n      \"chu_de\": \"huy_don\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => { pm.expect([200, 401, 403, 429, 503]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) {",
+                  "  const res = pm.response.json().result;",
+                  "  pm.test('content text là JSON, có lien_ket', () => {",
+                  "    const body = JSON.parse(res.content[0].text);",
+                  "    pm.expect(body.lien_ket).to.be.an('array');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MCP – không có token (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "url": "{{baseUrl}}/mcp",
+            "description": "Thiếu / sai / hết hạn / đã thu hồi / tài khoản ngừng: cùng một 401 MCP_TOKEN_INVALID kèm WWW-Authenticate: Bearer error=\"invalid_token\".",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 4,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => { pm.expect([401, 503]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 401) {",
+                  "  pm.test('MCP_TOKEN_INVALID và WWW-Authenticate', () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('MCP_TOKEN_INVALID');",
+                  "    pm.expect(pm.response.headers.get('WWW-Authenticate')).to.eql('Bearer error=\"invalid_token\"');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MCP – Origin lạ (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mcpSecret}}"
+              },
+              {
+                "key": "Origin",
+                "value": "https://evil.example"
+              }
+            ],
+            "url": "{{baseUrl}}/mcp",
+            "description": "Header Origin có mà không thuộc ALLOWED_ORIGINS → 403 FORBIDDEN_ORIGIN (chống DNS rebinding). Không có Origin (Claude Code, connector) thì qua.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 5,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => { pm.expect([403, 503]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 403) pm.test('FORBIDDEN_ORIGIN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN_ORIGIN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MCP – GET (405)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mcp",
+            "description": "Không có luồng SSE: GET và DELETE luôn 405 METHOD_NOT_ALLOWED, header Allow: POST."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => { pm.expect([405, 503]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 405) pm.test('Allow: POST', () => pm.expect(pm.response.headers.get('Allow')).to.eql('POST'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -10820,6 +11219,14 @@
     {
       "key": "aiProposalId",
       "value": "00000000-0000-4000-8000-000000000000"
+    },
+    {
+      "key": "mcpSecret",
+      "value": ""
+    },
+    {
+      "key": "mcpTokenId",
+      "value": ""
     }
   ]
 }

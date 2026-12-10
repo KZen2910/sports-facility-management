@@ -14,6 +14,7 @@ export const goiYNut = defineTool({
     "Hiện nút cho người dùng: gap_nhan_vien khi họ muốn gặp người thật hoặc việc bot không làm được; " +
     "dang_nhap khi họ cần đăng nhập để xem đơn, đặt hoặc huỷ.",
   audience: "public",
+  effect: "read",
   input,
   run: (args) =>
     Promise.resolve({

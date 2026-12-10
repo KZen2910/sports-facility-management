@@ -97,6 +97,7 @@ export function ChangePasswordForm() {
         ) : (
           <FormAlert message={banner.message} />
         ))}
+      <p className="text-sm text-muted-foreground">Đổi mật khẩu sẽ thu hồi mọi token MCP.</p>
       <FieldGroup className="gap-5">
         <PasswordField
           id="password-current"

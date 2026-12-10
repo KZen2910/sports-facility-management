@@ -34,12 +34,15 @@ const apiEnv = {
   AI_ENABLED: "true",
   AI_FAKE_MODEL: "1",
   ANTHROPIC_API_KEY: "",
+  // MCP server (mcp-server, bước 25): bật endpoint /api/mcp và API token cá nhân. Production bật MCP
+  // bắt buộc WEB_URL là https (chỉ dùng dựng liên kết trong kết quả tool; không gọi tới địa chỉ này)
+  MCP_ENABLED: "true",
   // Ghi rõ rỗng để dotenv (api/.env của máy dev) không bơm giá trị vào: không gửi email thật, không
   // báo Sentry, không chặn thao tác của tài khoản demo
   SMTP_HOST: "",
   SENTRY_DSN: "",
   DEMO_READONLY_EMAILS: "",
-  WEB_URL: "",
+  WEB_URL: "https://e2e.example.test",
 };
 
 const webEnv = {

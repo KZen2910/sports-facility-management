@@ -554,3 +554,46 @@ describe("parseEnv – trợ lý AI (bước 24, BR-10)", () => {
     expect(e2e.ok && e2e.env.AI_FAKE_MODEL).toBe(true);
   });
 });
+
+describe("parseEnv – MCP server (bước 25, TC-061)", () => {
+  const dev = (extra: Record<string, string | undefined> = {}) =>
+    parseEnv({ ...base, NODE_ENV: "development", ...extra });
+
+  it("MCP_ENABLED bỏ trống hoặc rỗng → false", () => {
+    const empty = dev();
+    expect(empty.ok && empty.env.MCP_ENABLED).toBe(false);
+    const blank = dev({ MCP_ENABLED: "" });
+    expect(blank.ok && blank.env.MCP_ENABLED).toBe(false);
+  });
+
+  it('chỉ nhận "true" / "false"; "1", "yes" → lỗi (không in giá trị)', () => {
+    const on = dev({ MCP_ENABLED: "true" });
+    const off = dev({ MCP_ENABLED: "false" });
+    expect(on.ok && on.env.MCP_ENABLED).toBe(true);
+    expect(off.ok && off.env.MCP_ENABLED).toBe(false);
+    for (const bad of ["1", "yes"]) {
+      const errors = errorsOf({ ...base, NODE_ENV: "development", MCP_ENABLED: bad });
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain("MCP_ENABLED");
+      expect(errors[0]).not.toContain(`"${bad}"`);
+    }
+  });
+
+  it("production + MCP_ENABLED=true cần WEB_URL https; http hoặc thiếu → lỗi khởi động", () => {
+    const withHttp = errorsOf({
+      ...production,
+      MCP_ENABLED: "true",
+      WEB_URL: "http://sfm.example",
+    });
+    expect(withHttp.some((e) => e.startsWith("WEB_URL"))).toBe(true);
+    const missing = errorsOf({ ...production, MCP_ENABLED: "true" });
+    expect(missing.some((e) => e.startsWith("WEB_URL"))).toBe(true);
+    const ok = parseEnv({ ...production, MCP_ENABLED: "true", WEB_URL: "https://sfm.example" });
+    expect(ok.ok && ok.env.MCP_ENABLED).toBe(true);
+  });
+
+  it("production + MCP_ENABLED=false (hoặc không đặt) không đòi WEB_URL", () => {
+    expect(errorsOf({ ...production, MCP_ENABLED: "false" })).toEqual([]);
+    expect(errorsOf(production)).toEqual([]);
+  });
+});

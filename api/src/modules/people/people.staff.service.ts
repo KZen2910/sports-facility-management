@@ -8,6 +8,7 @@ import { isTrue } from "../../lib/rawSql";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
 import { BCRYPT_ROUNDS } from "../auth/auth.service";
+import { revokeAllTokens } from "../mcp/mcpTokens.service";
 import { emailTaken, staffNotFound, venueInactive } from "./people.errors";
 import {
   type AssignVenuesBody,
@@ -168,18 +169,22 @@ export const assignVenues = async (
 };
 
 // ----- POST /api/admin/staff/:id/reset-password (2.7) -----
-// MỘT câu: mật khẩu mới + token_version + 1 (mọi phiên chết – ADR-0008). Cho phép với nhân viên đang
-// ngừng (TL-1). Chỉ STAFF: khách / Quản lý → 404 (không có đường chiếm tài khoản khác – Q2).
+// Mật khẩu mới + token_version + 1 (mọi phiên chết – ADR-0008) và thu hồi mọi token MCP của nhân viên
+// (mcp-server BR-04, TQ-4), CÙNG một transaction. Cho phép với nhân viên đang ngừng (TL-1). Chỉ STAFF:
+// khách / Quản lý → 404 (không có đường chiếm tài khoản khác – Q2).
 export const resetStaffPassword = async (
   staffId: number,
 ): Promise<{ id: number; temporaryPassword: string }> => {
   const temporaryPassword = generateTempPassword();
   const passwordHash = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS);
-  const { count } = await prisma.user.updateMany({
-    where: { id: staffId, role: Role.STAFF },
-    data: { passwordHash, tokenVersion: { increment: 1 } },
-  });
-  if (count === 0) throw staffNotFound();
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.user.updateMany({
+      where: { id: staffId, role: Role.STAFF },
+      data: { passwordHash, tokenVersion: { increment: 1 } },
+    });
+    if (count === 0) throw staffNotFound();
+    await revokeAllTokens(tx, staffId);
+  }, LOCKING_TX_OPTIONS);
   return { id: staffId, temporaryPassword };
 };
 

@@ -47,7 +47,12 @@ export type ConfirmCancelResult = {
 export type ConfirmResult = ConfirmBookResult | ConfirmCancelResult;
 
 // ----- Ngữ cảnh chạy tool (bước 25 MCP dùng lại với actor khác) -----
-export type ToolActor = { kind: "guest" } | { kind: "customer"; userId: number };
+// guest / customer: chat bước 24. staff / admin: chỉ MCP (vai trò đọc từ DB mỗi request, ADR-0024).
+export type ToolActor =
+  | { kind: "guest" }
+  | { kind: "customer"; userId: number }
+  | { kind: "staff"; userId: number }
+  | { kind: "admin"; userId: number };
 
 export type ToolEffects = {
   links?: AiLink[];
