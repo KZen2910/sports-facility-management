@@ -1,7 +1,8 @@
-import type { Request } from "express";
+import type { Request, RequestHandler } from "express";
 import { env } from "../../config/env";
 import { relaxedLimit } from "../../config/rateLimitRelax";
 import { clientKey, createRateLimiter } from "../../middlewares/rateLimit";
+import { sessionUserId } from "../staff/staff.rateLimit";
 
 // Rate limit của GET /api/quick-search theo TÀI KHOẢN (design ux-power 2.10, 2.11): 60 / phút.
 // Đặt SAU requireRole (khách 403 không tiêu lượt). Web debounce 250 ms nên một người gõ bình thường
@@ -25,3 +26,31 @@ export const createQuickSearchLimiter = (limit: number = QUICK_SEARCH_LIMIT.limi
   createRateLimiter({ ...QUICK_SEARCH_LIMIT, limit, keyGenerator: quickSearchRateKey });
 
 export const quickSearchLimiter = createQuickSearchLimiter();
+
+// Trần IP RIÊNG cho request /api/quick-search có phiên hợp lệ (review bảo mật TB-2): không đếm vào mức
+// chung 300 / 15 phút / IP, để Nhân viên / Quản lý chung Wi-Fi không chặn nhau và không kéo 429 sang
+// các API dùng mức chung. Tài khoản vẫn bị 60 / phút (quickSearchLimiter); trần IP chặn tổng khi một
+// IP tạo nhiều tài khoản. 1500 / 15 phút như trần /api/staff.
+export const QUICK_SEARCH_IP_LIMIT_VALUE = 1500;
+
+export const QUICK_SEARCH_IP_LIMIT = {
+  windowMs: 15 * 60_000,
+  limit: env.NODE_ENV === "test" ? 100_000 : relaxedLimit(QUICK_SEARCH_IP_LIMIT_VALUE),
+  message: "Bạn thử quá nhiều lần, vui lòng thử lại sau ít phút",
+} as const;
+
+export const createQuickSearchIpLimiter = (limit: number = QUICK_SEARCH_IP_LIMIT.limit) =>
+  createRateLimiter({ ...QUICK_SEARCH_IP_LIMIT, limit });
+
+export const quickSearchIpLimiter = createQuickSearchIpLimiter();
+
+// Đường dẫn tương đối với mount "/api"
+const QUICK_SEARCH_PATH = /^\/quick-search(?:\/|$)/i;
+
+export const isQuickSearchSessionRequest = (req: Request): boolean =>
+  QUICK_SEARCH_PATH.test(req.path) && sessionUserId(req) !== null;
+
+export const withQuickSearchIpLimit =
+  (next: RequestHandler, quickSearchIp: RequestHandler = quickSearchIpLimiter): RequestHandler =>
+  (req, res, done) =>
+    isQuickSearchSessionRequest(req) ? quickSearchIp(req, res, done) : next(req, res, done);

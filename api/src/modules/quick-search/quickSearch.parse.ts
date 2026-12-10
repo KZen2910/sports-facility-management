@@ -7,7 +7,11 @@ const INT_MAX = 2_147_483_647; // cột bookings.id là INT
 
 // Bỏ dấu, `đ → d`, chữ thường. NFD tách dấu tổ hợp rồi xoá U+0300..U+036F; chuỗi NFD sẵn cũng ra cùng kết quả.
 export const foldVi = (s: string): string =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase();
 
 const CODE_PATTERN = /^#?(\d{1,10})$/;
 

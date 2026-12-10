@@ -96,7 +96,16 @@ const BOOKING_JOINS = Prisma.sql`FROM bookings b
   JOIN venues v ON v.id = c.venue_id
   JOIN users u ON u.id = b.user_id`;
 
-const toDate = (value: Date | string): Date => rawUtcDate(value) ?? new Date(Number.NaN);
+// Giá trị giờ không đọc được (không xảy ra với cột DATETIME hợp lệ): ghi log cảnh báo và trả epoch
+// thay vì để `.toISOString()` ném RangeError làm cả khung tìm nhanh lỗi 500.
+const toIso = (value: Date | string): string => {
+  const d = rawUtcDate(value);
+  if (d === null || Number.isNaN(d.getTime())) {
+    logger.warn("[quick-search] không đọc được giờ của một đơn, dùng mốc 0");
+    return new Date(0).toISOString();
+  }
+  return d.toISOString();
+};
 
 const toBookingItem = (
   r: RawBooking,
@@ -105,8 +114,8 @@ const toBookingItem = (
 ): QuickBookingItem => ({
   id: Number(r.id),
   status: r.status,
-  startAt: toDate(r.startAt).toISOString(),
-  endAt: toDate(r.endAt).toISOString(),
+  startAt: toIso(r.startAt),
+  endAt: toIso(r.endAt),
   courtName: r.courtName,
   venue: { id: Number(r.venueId), slug: r.venueSlug, name: r.venueName },
   customerName: r.customerName,
@@ -196,6 +205,9 @@ const searchAsAdmin = async (
       take: VENUE_SCAN_LIMIT,
     }),
   ]);
+  if (venues.length >= VENUE_SCAN_LIMIT) {
+    logger.warn(`[quick-search] số cụm đạt ${VENUE_SCAN_LIMIT}, có thể thiếu kết quả`);
+  }
   return {
     bookings: group(bookings.map((r) => toBookingItem(r, "code", null))),
     customers,
@@ -208,11 +220,12 @@ const searchAsAdmin = async (
 
 const staffBookingCondition = (parsed: ParsedQuery, viewer: DemoViewer): Prisma.Sql => {
   const like = `%${parsed.text}%`;
-  const or: Prisma.Sql[] = [Prisma.sql`u.name LIKE ${like}`];
+  // ESCAPE khai báo rõ: trong template JS `\\\\` thành `\\` trong SQL, MySQL đọc là một dấu gạch ngược
+  const or: Prisma.Sql[] = [Prisma.sql`u.name LIKE ${like} ESCAPE '\\\\'`];
   if (parsed.code !== null) or.push(Prisma.sql`b.id = ${parsed.code}`);
   // SĐT khách (không bao giờ email). Người xem demo: chỉ khớp tài khoản seed (chống dò SĐT đã che)
   if (parsed.phoneDigits !== null) {
-    const phone = Prisma.sql`u.phone LIKE ${`%${parsed.phoneDigits}%`}`;
+    const phone = Prisma.sql`u.phone LIKE ${`%${parsed.phoneDigits}%`} ESCAPE '\\\\'`;
     if (!viewer.isDemo) or.push(phone);
     else if (viewer.seedUserIds.size > 0) {
       or.push(Prisma.sql`(u.id IN (${Prisma.join([...viewer.seedUserIds])}) AND ${phone})`);
@@ -220,6 +233,12 @@ const staffBookingCondition = (parsed: ParsedQuery, viewer: DemoViewer): Prisma.
   }
   return Prisma.sql`(${Prisma.join(or, " OR ")})`;
 };
+
+// Khi q là mã đơn: đơn khớp đúng mã luôn đứng đầu, không bị LIMIT cắt khi SĐT khớp nhiều đơn (TB-1)
+const staffOrderBy = (parsed: ParsedQuery): Prisma.Sql =>
+  parsed.code === null
+    ? Prisma.sql`b.start_at ASC, b.id ASC`
+    : Prisma.sql`(b.id = ${parsed.code}) DESC, b.start_at ASC, b.id ASC`;
 
 const matchedByOfBooking = (
   r: RawBooking,
@@ -259,8 +278,13 @@ const searchAsStaff = async (
       WHERE b.start_at >= ${from} AND b.start_at < ${to} AND b.status <> 'CANCELLED'
         AND v.id IN (SELECT sv.venue_id FROM staff_venues sv WHERE sv.user_id = ${actor.userId})
         AND ${staffBookingCondition(parsed, viewer)}
-      ORDER BY b.start_at ASC, b.id ASC LIMIT ${GROUP_TAKE}`,
+      ORDER BY ${staffOrderBy(parsed)} LIMIT ${GROUP_TAKE}`,
   ]);
+  if (venues.length >= VENUE_SCAN_LIMIT) {
+    logger.warn(
+      `[quick-search] số cụm của nhân viên đạt ${VENUE_SCAN_LIMIT}, có thể thiếu kết quả`,
+    );
+  }
   return {
     bookings: group(
       bookings.map((r) => toBookingItem(r, matchedByOfBooking(r, parsed, viewer), viewer)),

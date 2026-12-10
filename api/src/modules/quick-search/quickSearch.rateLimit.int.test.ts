@@ -7,7 +7,13 @@ import { prisma } from "../../lib/prisma";
 import { errorHandler, notFoundHandler } from "../../middlewares/errorHandler";
 import { createCustomer } from "../../../test/bookingFixtures";
 import { ensureTestDatabase } from "../../../test/db";
-import { createQuickSearchLimiter, quickSearchRateKey } from "./quickSearch.rateLimit";
+import { createRateLimiter } from "../../middlewares/rateLimit";
+import {
+  createQuickSearchIpLimiter,
+  createQuickSearchLimiter,
+  quickSearchRateKey,
+  withQuickSearchIpLimit,
+} from "./quickSearch.rateLimit";
 import { createQuickSearchRouter } from "./quickSearch.routes";
 
 // TC-157: limiter theo tài khoản, đếm sau kiểm vai trò
@@ -49,6 +55,39 @@ describe("TC-157: quickSearchLimiter", () => {
     expect(blocked.headers["cache-control"]).toBe("no-store");
     expect((await get(app, b.cookie)).status).toBe(200);
     for (let i = 0; i < 5; i++) expect((await get(app, kh.cookie)).status).toBe(403);
+  });
+
+  it("TB-2: tìm nhanh có phiên dùng trần IP riêng, không tiêu mức chung của IP", async () => {
+    const app = express();
+    app.use(cookieParser());
+    app.use(
+      "/api",
+      withQuickSearchIpLimit(
+        createRateLimiter({ windowMs: 60_000, limit: 2, message: "chung" }),
+        createQuickSearchIpLimiter(6),
+      ),
+    );
+    app.get("/api/other", (_req, res) => {
+      res.json({ ok: true });
+    });
+    app.use("/api/quick-search", createQuickSearchRouter({ limiter: createQuickSearchLimiter(2) }));
+    app.use(notFoundHandler);
+    app.use(errorHandler);
+
+    const a = await createCustomer({ role: Role.ADMIN });
+    const b = await createCustomer({ role: Role.STAFF });
+    expect((await get(app, a.cookie)).status).toBe(200);
+    expect((await get(app, a.cookie)).status).toBe(200);
+    expect((await get(app, a.cookie)).status).toBe(429); // hết 60 / phút của tài khoản a
+    // Tài khoản b cùng IP vẫn tìm được; mức chung (limit 2) không bị tìm nhanh tiêu
+    expect((await get(app, b.cookie)).status).toBe(200);
+    expect((await request(app).get("/api/other")).status).toBe(200);
+    expect((await request(app).get("/api/other")).status).toBe(200);
+    expect((await request(app).get("/api/other")).status).toBe(429);
+    // Trần IP riêng vẫn chặn tổng: 4 lượt đã đếm, thêm 2 lượt nữa thì lượt tiếp theo 429
+    expect((await get(app, b.cookie)).status).toBe(200);
+    expect((await get(app, b.cookie)).status).toBe(429); // b hết lượt tài khoản
+    expect((await get(app, a.cookie)).status).toBe(429);
   });
 
   it("khoá đếm theo tài khoản có tiền tố riêng", () => {
