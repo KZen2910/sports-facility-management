@@ -74,7 +74,7 @@ Thứ tự middleware: `noStore → optionalAuth → aiRoleGate → aiMinuteLimi
     - Tin `user`: dài 1–200 ký tự sau khi trim và chuẩn hoá NFC **[Q9]**.
     - Tin `assistant`: dài 1–1000 ký tự.
     - Tin cuối phải có `role` là `user`.
-  - Web gửi 10 tin gần nhất của hội thoại (BR-06). Tin bot soạn sẵn được gửi dưới dạng chữ trả lời đầy đủ của nó.
+  - Web gửi 10 tin gần nhất của hội thoại (BR-06). Tin bot soạn sẵn được gửi dưới dạng chữ trả lời đầy đủ của nó. Web cắt mỗi tin `assistant` xuống ≤ 1000 ký tự trước khi gửi, để không bị 400 vì giới hạn trên.
   - Body **không** có `userId`, vai trò hay ngày giờ. Mọi thứ đó máy chủ tự lấy.
   - Tin `assistant` do client gửi lên là **dữ liệu không tin cậy** (xem mục 5).
 - **200:**
@@ -170,7 +170,7 @@ type ProposalCard = {
   id: string;
   kind: "BOOK" | "CANCEL";
   status: "PENDING" | "DONE" | "EXPIRED";
-  expiresAt: string; // ISO, web khoá nút khi qua mốc này
+  expiresAt: string; // ISO; hết hạn khi now >= expiresAt: web khoá nút, confirm trả 410 tại đúng mốc này
   venue: { slug: string; name: string };
   court: { id: number; name: string; sport: string };
   startAt: string;
@@ -202,7 +202,7 @@ Sai thì bỏ liên kết đó. Chữ của mô hình **không bao giờ** thàn
 Thứ tự middleware: `noStore → requireAuth → requireRole(CUSTOMER) → validate(proposalIdParam, "params") → loadProposal → limiter theo loại → validate(emptyBody) → controller`.
 
 - `proposalIdParam`: `{ id: z.uuid() }`.
-- `loadProposal`: tìm đề xuất với `id` và `userId = req.user.id`. Không có / của người khác / hết hạn / `CLOSED` → 410 `PROPOSAL_EXPIRED`, cùng một body cho mọi trường hợp (AC-04.5).
+- `loadProposal`: tìm đề xuất với `id` và `userId = req.user.id`. Không có / của người khác / hết hạn (`now >= expiresAt`) / `CLOSED` → 410 `PROPOSAL_EXPIRED`, cùng một body cho mọi trường hợp (AC-04.5).
 - Limiter: `BOOK` dùng **chung instance** `bookingLimiter` (20 / 15 phút / tài khoản); `CANCEL` dùng chung `customerCancelLimiter`. Nhờ vậy hạn mức tính chung với trang đặt sân / Đơn của tôi (BR-04).
 - Không cần `AI_ENABLED`, không gọi Anthropic, không trừ lượt AI.
 - Bước chuyển trạng thái `PENDING → CONFIRMING` là đồng bộ trong JS (một luồng), nên hai cú bấm song song chỉ một cú đi tiếp. Cú còn lại:
@@ -542,7 +542,7 @@ Không có route mới. Mọi thay đổi nằm trong `web/src/features/chat-wid
 | Liên kết có kiểu | `links.ts` | – | Thêm `venue` (`/venues/[slug]`), `booking` (`/booking/new?courtId&date&start&duration&mode=recurring&weeks`), `path` (allowlist cũ). Kiểm lúc chạy |
 | Lịch sử | `history.ts`, `config.ts` | – | `HISTORY_VERSION` 2: tin bot `kind: "ai"` lưu `text` (≤ 800), `links`, `card` (kèm `expiresAt`). Đọc v1 vẫn được. Tối đa 50 tin, xoá khi đăng xuất như cũ |
 | Ô nhập | `chat-input.tsx` | – | Khi AI bật: placeholder "Hỏi Rái Cá về sân, giờ trống, giá…" và dòng nhỏ "Trả lời bởi AI, có thể sai. Kiểm tra thẻ trước khi xác nhận". Còn ≤ 3 lượt thì hiện "Còn N lượt hỏi AI hôm nay" |
-| Hành động | `message-bubble.tsx` | – | `action: "handoff"` → nút "Gặp nhân viên", dùng lại luồng live-chat. `"login"` → nút "Đăng nhập" (`/login?next=<trang hiện tại>`) |
+| Hành động | `message-bubble.tsx` | – | `action: "handoff"` → nút "Gặp nhân viên", dùng lại luồng live-chat. Tóm tắt gửi nhân viên chỉ gồm tối đa 5 câu khách gõ gần nhất (role `user`); không lấy tin `kind: "ai"`, `card`, `links` hay dữ liệu đơn. `"login"` → nút "Đăng nhập" (`/login?next=<trang hiện tại>`) |
 | Chính sách bảo mật | `app/chinh-sach-bao-mat` | – | Thêm đoạn BR-11 / **[Q5]**, cập nhật test trang pháp lý |
 
 Thêm vài điểm:
@@ -599,7 +599,7 @@ Thêm vài điểm:
   - huỷ < 24 giờ → `CANCEL_DEADLINE_PASSED`;
   - dismiss rồi confirm → 410;
   - limiter dùng chung với `POST /api/bookings`.
-- [ ] BE-9 `ai.log.ts`, test Sentry / log không chứa nội dung; mount `/api/ai` trong `app.ts`; OpenAPI + collection Postman.
+- [ ] BE-9 `ai.log.ts`, test Sentry / log không chứa nội dung; mount `/api/ai` trong `app.ts`; OpenAPI + collection Postman; README ghi chú khách vãng lai cùng IP (NAT) dùng chung 10 lượt / ngày.
 - [ ] BE-10 Eval:
   - `eval/cases.ts` (~50 ca theo BR-12: đầu vào, người dùng, tool mong đợi + tham số chính, điều cấm);
   - `eval.mock.test.ts` chạy trong CI bằng kịch bản giả và bản ghi phát lại, kiểm schema, quyền, chặn ghi, không có thẻ khi vãng lai;
@@ -611,10 +611,10 @@ Thêm vài điểm:
 
 - [ ] FE-1 `ai-client.ts`: gọi status / ask / confirm / dismiss, kiểm dạng response bằng tay, hạn 20 giây, `AbortSignal`.
 - [ ] FE-2 `history.ts` v2 (tin AI, links có kiểu, card) + đọc được v1; test sai dạng bị bỏ.
-- [ ] FE-3 `ai-source.ts` + `with-fallback.ts`; `AnswerContext.recent`; thông báo hết lượt / tạm nghỉ / quá nhanh; mood linh vật; test với fetch giả.
+- [ ] FE-3 `ai-source.ts` + `with-fallback.ts`; `AnswerContext.recent` (mỗi tin `assistant` cắt ≤ 1000 ký tự trước khi gửi `/ask`, có test); thông báo hết lượt / tạm nghỉ / quá nhanh; mood linh vật; test với fetch giả.
 - [ ] FE-4 `links.ts` thêm `venue` / `booking` / `path`; test chặn slug lạ, tham số ngoài khoảng.
-- [ ] FE-5 `confirm-card.tsx`: 5 trạng thái, thông báo theo `error.code`, hết hạn theo `expiresAt`, Storybook + test (375 px, bàn phím, `aria-live`).
-- [ ] FE-6 Ô nhập khi AI bật (placeholder, dòng "có thể sai", số lượt còn); nút `handoff` / `login`; "Bắt đầu lại" gọi dismiss.
+- [ ] FE-5 `confirm-card.tsx`: 5 trạng thái, thông báo theo `error.code`, hết hạn khi `now >= expiresAt`, Storybook + test (375 px, bàn phím, `aria-live`).
+- [ ] FE-6 Ô nhập khi AI bật (placeholder, dòng "có thể sai", số lượt còn); nút `handoff` (tóm tắt chỉ ≤ 5 câu khách gõ, có test) / `login`; "Bắt đầu lại" gọi dismiss.
 - [ ] FE-7 Trang `/chinh-sach-bao-mat` thêm đoạn trợ lý AI + test trang pháp lý.
 - [ ] FE-8 Đo chunk tầng 1 (≤ 25 KB phần riêng), chạy lại Lighthouse `/` và `/venues/[slug]`; E2E Playwright với API ở chế độ mô hình giả: hỏi → thẻ → xác nhận → đơn xuất hiện ở Đơn của tôi.
 
