@@ -97,6 +97,16 @@ describe("TC-154: demo chỉ khớp liên hệ tài khoản seed", () => {
   });
 });
 
+describe("TC-155b: matchedBy không dò được liên hệ của dòng bị che", () => {
+  it("tên chứa đúng SĐT thật của chính khách: khớp theo tên, matchedBy luôn 'name'", async () => {
+    const phone = `0913${digits()}`;
+    const c = await createCustomer({ name: `Khách ${T} ${phone}`, phone });
+    const d = (await qs(demoAdmin, phone)).body.data;
+    const row = d.customers.items.find((x: { id: number }) => x.id === c.user.id);
+    expect(row).toMatchObject({ masked: true, matchedBy: "name", email: null });
+  });
+});
+
 describe("TC-155: che PII khách không seed", () => {
   it("tìm theo tên: thấy, phone che, email null, masked; dò SĐT / email đầy đủ: không thấy", async () => {
     const d = (await qs(demoAdmin, `${T} thật`)).body.data;

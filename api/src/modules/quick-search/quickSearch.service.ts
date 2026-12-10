@@ -147,8 +147,10 @@ const searchPeople = async (
   return {
     hasMore: g.hasMore,
     items: g.items.map((r) => {
-      const matchedBy = matchedByOf(r, parsed, q);
       const masked = hidesContactOf(viewer, r.id);
+      // Dòng bị che (demo xem tài khoản thật): chỉ khớp được theo tên (userSearchWhere), nên KHÔNG so
+      // với SĐT / email thật – tránh `matchedBy` thành phép dò liên hệ (review bảo mật tự động)
+      const matchedBy = masked ? "name" : matchedByOf(r, parsed, q);
       return {
         id: r.id,
         name: r.name,
