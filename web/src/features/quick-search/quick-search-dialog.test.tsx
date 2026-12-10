@@ -151,6 +151,10 @@ describe("kết quả (TC-169, TC-170)", () => {
   });
 });
 
+// Lỗi 5xx / mạng được thử lại 1 lần (retryDelay 400 ms) sau debounce, nên mặc định 1000 ms của
+// findBy* sát nút khi máy chạy cả bộ test nặng. Cho chờ dài hơn để không chập chờn.
+const RETRY_WAIT = { timeout: 3000 };
+
 describe("4 trạng thái (TC-171)", () => {
   it("đang tìm: skeleton + vùng aria-live 'Đang tìm…'", async () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
@@ -197,7 +201,9 @@ describe("4 trạng thái (TC-171)", () => {
       );
     renderDialog();
     type("an");
-    expect((await screen.findAllByText("Không tải được kết quả")).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText("Không tải được kết quả", undefined, RETRY_WAIT)).length,
+    ).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/500|INTERNAL_ERROR/);
     expect(screen.getByText("Trang")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
@@ -208,7 +214,9 @@ describe("4 trạng thái (TC-171)", () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     renderDialog();
     type("an");
-    expect((await screen.findAllByText("Không tải được kết quả")).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText("Không tải được kết quả", undefined, RETRY_WAIT)).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
   });
 
@@ -402,7 +410,9 @@ describe("review PR-2", () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     renderDialog();
     type("an");
-    expect((await screen.findAllByText("Không tải được kết quả")).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText("Không tải được kết quả", undefined, RETRY_WAIT)).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
     expect(screen.queryByText(/Không tìm thấy kết quả/)).toBeNull();
   });
