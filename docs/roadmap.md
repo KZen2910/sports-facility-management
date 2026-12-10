@@ -22,7 +22,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 11 | Bảng Kanban công việc | Chức năng | `tasks` | 10 | Kanban | Xong (PR #42) |
 | 12 | Email xác nhận đặt sân | Chức năng | `email` | 5 | Không | Xong (PR #43) |
 | 13 | Trang tổng quan admin | Chức năng | `admin-dashboard` | 5 | Tổng quan admin | Xong (PR #44) |
-| 14 | Hoàn thiện và deploy | Hoàn thiện | `release` | 0–13 | Không | Đang làm (đã deploy; còn chuyển repo Public + CodeQL) |
+| 14 | Hoàn thiện và deploy | Hoàn thiện | `release` | 0–13 | Không | Xong (PR #PRNUM) |
 | 15 | Widget chat và linh vật Rái Cá | Chức năng | `chat-widget` | 14 | Widget chat, linh vật | Xong (PR #57) |
 | 16 | Test E2E (Playwright) và Storybook | Thiết lập | `e2e-tests` | 15 | Không | Xong (PR #58) |
 | 17 | Chat với nhân viên | Chức năng | `live-chat` | 15, 16 | Hộp thư nhân viên | Xong (PR #60) |
@@ -123,7 +123,7 @@ Mục **Mô tả** là nội dung `/buoc` giao cho quy trình. Sửa mô tả �
     - [x] Lighthouse trang chủ và chi tiết cụm sân ≥ 90 ở cả 4 hạng mục
     - [x] Deploy: web lên Vercel, API + MySQL lên Railway hoặc Render; seed dữ liệu demo (cần tài khoản của chủ dự án); làm đủ checklist deploy ở `docs/features/auth/design.md` 2.12 (gồm chạy lại seed tài khoản demo theo lịch, ví dụ mỗi giờ – recurring-booking TB-1)
     - [x] README: ảnh chụp màn hình, link demo, tài khoản thử, một hình ERD, điểm Lighthouse
-    - [ ] Chuyển repo sang Public, bật CodeQL
+    - [x] Chuyển repo sang Public, bật CodeQL (Default setup, 2026-12-10)
 - **Xong khi:** đạt toàn bộ mục "Bản 1 được coi là xong khi" trong `docs/plan.md`.
 
 ## Bản 2 – chi tiết từng bước
