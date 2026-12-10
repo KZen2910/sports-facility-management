@@ -128,6 +128,25 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "ket-noi-mcp",
+    title: "Kết nối ứng dụng AI qua token (MCP)",
+    content: (
+      <ul>
+        <li>
+          Bạn có thể tạo <strong>token cá nhân</strong> trong trang Hồ sơ để cho ứng dụng AI bạn tự
+          chọn (Claude, VS Code...) xem dữ liệu theo đúng quyền tài khoản của bạn. Dữ liệu lấy qua
+          token <strong>được gửi tới ứng dụng AI đó</strong>, do bên cung cấp ứng dụng xử lý theo
+          chính sách của họ.
+        </li>
+        <li>
+          Máy chủ chỉ lưu bản băm của token, không lưu token gốc, và không ghi nội dung câu hỏi hay
+          kết quả vào nhật ký. Bạn <strong>tự giữ bí mật token</strong>; nếu nghi bị lộ, hãy thu hồi
+          ngay trong trang Hồ sơ. Đổi mật khẩu cũng thu hồi mọi token.
+        </li>
+      </ul>
+    ),
+  },
+  {
     id: "theo-doi-loi",
     title: "Theo dõi lỗi và nhật ký hệ thống",
     content: (
@@ -175,7 +194,7 @@ const SECTIONS: LegalSection[] = [
           .
         </li>
         <li>Xem toàn bộ đơn của mình trong mục Đơn của tôi.</li>
-        <li>Yêu cầu xoá tài khoản và dữ liệu liên quan qua kênh liên hệ ở mục 10.</li>
+        <li>Yêu cầu xoá tài khoản và dữ liệu liên quan qua kênh liên hệ ở mục 11.</li>
       </ul>
     ),
   },

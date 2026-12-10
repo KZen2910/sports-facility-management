@@ -6,12 +6,13 @@ import type { CurrentUser } from "@/features/auth/types";
 import { TOUCH_MIN } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { ChangePasswordForm } from "./change-password-form";
+import { McpSection } from "./mcp/mcp-section";
 import { ProfileForm } from "./profile-form";
 
 // /account (design my-account 4.2): mọi vai trò [Q14]. h1 "Hồ sơ", thẻ "Thông tin cá nhân" và thẻ
 // "Đổi mật khẩu". Chỉ khách hàng có link "Đơn của tôi".
 
-export function ProfilePage({ user }: { user: CurrentUser }) {
+export function ProfilePage({ user, siteUrl }: { user: CurrentUser; siteUrl: string }) {
   return (
     <div className={`mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
       <PageHeader
@@ -51,6 +52,7 @@ export function ProfilePage({ user }: { user: CurrentUser }) {
           <ChangePasswordForm />
         </CardContent>
       </Card>
+      <McpSection role={user.role} siteUrl={siteUrl} />
     </div>
   );
 }

@@ -15,7 +15,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | |
 | 4 | QA – viết test case | Xong | 201 TC; 7 câu hỏi cho BA đã chốt (câu 3 đổi: Bearer không phân biệt hoa thường) |
 | 5 | Backend | Xong | Module api/src/modules/mcp, 13 tool MCP, migration mcp_tokens, SDK 1.32.2; 4993/4996 pass (1 test cũ đã sửa, suite liên quan 718 pass) |
-| 6 | Frontend | Đang làm | |
+| 6 | Frontend | Xong (2026-12-11) | FE-1..FE-5: mục "Kết nối ứng dụng AI (MCP)" trong /account, cảnh báo đổi mật khẩu, mục chính sách bảo mật; web 4434 test pass, lint/typecheck/build pass; E2E `mcp-token.spec.ts` chạy ở CI. Sửa fixture `resetAt` cố định ngày trong chat-panel.ai.test (hỏng khi qua 11/12) |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |

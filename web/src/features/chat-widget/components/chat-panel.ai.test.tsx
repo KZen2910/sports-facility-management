@@ -42,7 +42,8 @@ vi.setConfig({ testTimeout: 30_000 });
 const quota = (remaining: number) => ({
   limit: 30,
   remaining,
-  resetAt: "2026-12-10T17:00:00.000Z",
+  // luôn ở tương lai để test không hỏng khi qua ngày
+  resetAt: new Date(Date.now() + 86_400_000).toISOString(),
 });
 const statusBody = (available: boolean, remaining = 25, reason: string | null = null) =>
   jsonResponse({

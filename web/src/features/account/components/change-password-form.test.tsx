@@ -52,6 +52,15 @@ function setup() {
 }
 
 describe("ChangePasswordForm", () => {
+  it("TC-179 (mcp-server BR-04): báo trước đổi mật khẩu sẽ thu hồi mọi token MCP", () => {
+    render(
+      <QueryClientProvider client={newClient()}>
+        <ChangePasswordForm />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Đổi mật khẩu sẽ thu hồi mọi token MCP.")).toBeTruthy();
+  });
+
   it("3 ô type=password có autoComplete đúng", () => {
     fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
     const { current, next, confirm } = setup();
