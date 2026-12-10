@@ -71,6 +71,16 @@ const isHttpUrl = (raw: string): boolean => {
   }
 };
 
+// ----- Trợ lý AI (bước 24, ADR-0023) -----
+// Ngân sách ngày: số thập phân ≥ 0, tối đa 2 chữ số lẻ. Đổi sang micro-USD SỐ NGUYÊN bằng cách tách
+// chuỗi (không dùng Float): "0.5" → 500000, "1" → 1000000.
+export const AI_BUDGET_PATTERN = /^\d{1,6}(\.\d{1,2})?$/;
+export const DEFAULT_AI_DAILY_BUDGET_USD = "1";
+export const budgetUsdToMicro = (usd: string): number => {
+  const [whole = "0", frac = ""] = usd.split(".");
+  return Number(whole) * 1_000_000 + Number(frac.padEnd(2, "0")) * 10_000;
+};
+
 const envSchema = z
   .object({
     // Bắt buộc khai báo: thiếu thì không âm thầm chạy chế độ development (cookie mất Secure)
@@ -216,8 +226,48 @@ const envSchema = z
         .transform(() => true)
         .optional(),
     ),
+    // ----- Trợ lý AI (bước 24, ADR-0023) -----
+    // Công tắc tổng. Mặc định false. AI_ENABLED=true mà thiếu ANTHROPIC_API_KEY → AI tắt, ghi cảnh báo
+    // lúc khởi động (chỉ tên biến), KHÔNG dừng app.
+    AI_ENABLED: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["true", "false"], { error: 'AI_ENABLED chỉ nhận "true" hoặc "false"' })
+        .transform((v) => v === "true")
+        .optional(),
+    ),
+    // Khoá API Anthropic: bí mật, chuỗi rỗng coi như không đặt. KHÔNG bao giờ in giá trị.
+    ANTHROPIC_API_KEY: optionalText(),
+    AI_DAILY_BUDGET_USD: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(
+          AI_BUDGET_PATTERN,
+          "AI_DAILY_BUDGET_USD phải là số ≥ 0, tối đa 2 chữ số lẻ (ví dụ 1 hoặc 0.5)",
+        )
+        .optional(),
+    ),
+    // Chỉ cho E2E (TQ-7): dùng mô hình giả theo kịch bản cố định. Khoá an toàn: bật mà database không
+    // kết thúc bằng "_e2e" thì API không khởi động.
+    AI_FAKE_MODEL: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["1", "true"], { error: 'AI_FAKE_MODEL chỉ nhận "1" hoặc "true"' })
+        .transform(() => true)
+        .optional(),
+    ),
   })
   .superRefine((v, ctx) => {
+    if (v.AI_FAKE_MODEL === true && !isE2eDatabaseUrl(v.DATABASE_URL)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["AI_FAKE_MODEL"],
+        message:
+          'AI_FAKE_MODEL chỉ được bật khi tên database (trong DATABASE_URL) kết thúc bằng "_e2e"; ' +
+          "không đặt biến này ở môi trường thật",
+      });
+    }
     if (v.E2E_RELAX_RATE_LIMIT === true && !isE2eDatabaseUrl(v.DATABASE_URL)) {
       ctx.addIssue({
         code: "custom",
@@ -336,6 +386,11 @@ const envSchema = z
     SENTRY_ENVIRONMENT: v.SENTRY_ENVIRONMENT ?? v.NODE_ENV,
     SENTRY_RELEASE: v.SENTRY_RELEASE ?? v.RAILWAY_GIT_COMMIT_SHA,
     E2E_RELAX_RATE_LIMIT: v.E2E_RELAX_RATE_LIMIT ?? false,
+    AI_ENABLED: v.AI_ENABLED ?? false,
+    AI_FAKE_MODEL: v.AI_FAKE_MODEL ?? false,
+    AI_DAILY_BUDGET_USD: v.AI_DAILY_BUDGET_USD ?? DEFAULT_AI_DAILY_BUDGET_USD,
+    // Ngân sách ngày, micro-USD số nguyên (1 USD = 1.000.000)
+    aiDailyBudgetMicroUsd: budgetUsdToMicro(v.AI_DAILY_BUDGET_USD ?? DEFAULT_AI_DAILY_BUDGET_USD),
   }));
 
 export type Env = z.infer<typeof envSchema> & { allowedOrigins: string[] };

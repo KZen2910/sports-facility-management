@@ -228,6 +228,10 @@ cd web && npm install && npm run dev            # web chạy trên máy, gọi A
 
 Chỉ chạy MySQL bằng Docker, API chạy trên máy: `docker compose up -d mysql` rồi làm bước 2–3 của cách 1 (`DATABASE_URL` dùng user / mật khẩu trong `.env` gốc).
 
+### Bật trợ lý AI trong widget chat (tuỳ chọn)
+
+Mặc định **tắt**: widget chạy với menu câu hỏi soạn sẵn, không gọi dịch vụ ngoài. Để bật, trong `api/.env` đặt `AI_ENABLED=true` và `ANTHROPIC_API_KEY=<khoá Anthropic của bạn>` (bí mật, không commit; thiếu khoá thì AI tự tắt, app vẫn chạy), rồi chạy lại API. `AI_DAILY_BUDGET_USD` (mặc định `1`) là ngân sách mỗi ngày; hết thì AI tạm nghỉ tới 00:00 giờ VN. Bản demo công khai giới hạn 30 lượt / ngày / khách đăng nhập và **10 lượt / ngày / IP cho khách vãng lai (nhiều người chung một IP chia chung 10 lượt)**. Bot chỉ đề xuất, đặt / huỷ chỉ chạy khi bấm nút trên thẻ xác nhận ([ADR-0023](docs/adr/0023-tro-ly-ai-chi-de-xuat-vong-lap-tool-tu-host.md)). Chi tiết: [docs/api/README.md](docs/api/README.md#thư-mục-trợ-lý-ai).
+
 Gọi thử API bằng Postman: [docs/api/README.md](docs/api/README.md). Seed tính đơn mẫu theo giờ chạy: chạy lại `npm run db:seed` trước khi thử. Đơn mẫu cho `/staff` đầy đủ nhất khi seed trong 08:00 – 19:00 giờ VN.
 
 ## Test

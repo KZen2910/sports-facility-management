@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-10, giữ mọi đề xuất; ADR-0023 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | |
 | 4 | QA – viết test case | Xong | 147 TC; 7 câu hỏi cho BA đã chốt theo đề xuất |
-| 5 | Backend | Đang làm | |
-| 6 | Frontend | | |
+| 5 | Backend | Xong | Module api/src/modules/ai, migration ai_usage_days, 4797 test pass, eval mock 0.925 / an toàn 1 |
+| 6 | Frontend | Đang làm | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |

@@ -1,0 +1,50 @@
+name: AI Eval
+
+# Eval THẬT của trợ lý AI (ai-assistant BR-12, Q6): gọi Claude Haiku trên DB seed, khoảng 0,08 – 0,15 USD
+# mỗi lần. CHỈ chạy bằng tay hoặc theo lịch tuần, KHÔNG chạy trên Pull Request (PR từ fork không có
+# secret). CI thường (ci.yml) đã chạy eval mock trong `npm test`, không cần secret.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * 1" # thứ Hai hằng tuần, 02:00 UTC (09:00 giờ VN)
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    name: Eval thật (Claude Haiku)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root
+          MYSQL_DATABASE: sports_facility
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pci_root"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      NODE_ENV: development
+      DATABASE_URL: mysql://root:ci_root@127.0.0.1:3306/sports_facility
+      JWT_SECRET: ci_only_secret_with_at_least_32_characters
+      AI_ENABLED: "true"
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm install
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
+      # Báo cáo chỉ có siêu dữ liệu (mã ca, đạt / trượt, tên tool, token, chi phí); tự dừng khi vượt 0,50 USD
+      - run: npm run eval:ai

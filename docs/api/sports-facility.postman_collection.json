@@ -10318,6 +10318,250 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Trợ lý AI",
+      "description": "Trợ lý AI trong widget chat (bước 24, ADR-0023). Cần AI_ENABLED=true và ANTHROPIC_API_KEY ở api/.env; thiếu thì /status trả reason OFF và /ask trả 503 AI_UNAVAILABLE. Bot KHÔNG tự đặt / huỷ: câu trả lời chỉ có thẻ xác nhận (card), đơn chỉ được ghi khi gọi confirm. status / ask dùng được khi chưa đăng nhập (vãng lai: 10 lượt / ngày / IP; khách: 30 lượt / ngày; 5 câu / phút). Nhân viên / Quản lý: status trả ROLE, ask trả 403. Vãng lai chung IP (NAT, quán Wi-Fi) chia chung 10 lượt / ngày. Để thử đặt / huỷ: đăng nhập khách (thư mục Xác thực) rồi gọi \"Hỏi (khách)\" → \"Xác nhận thẻ\".",
+      "item": [
+        {
+          "name": "Trạng thái AI (status)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/ai/status",
+            "description": "200 { data: { available, reason: null | OFF | ROLE | BUDGET, quota: null | { limit, remaining, resetAt } } }. Chưa đăng nhập vẫn gọi được; cookie sai / hết hạn → 401 SESSION_EXPIRED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 401]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.test('available / reason / quota đúng dạng', () => {",
+                  "    pm.expect(d.available).to.be.a('boolean');",
+                  "    pm.expect([null, 'OFF', 'ROLE', 'BUDGET']).to.include(d.reason);",
+                  "    if (d.available) pm.expect(d.quota.remaining).to.be.within(0, d.quota.limit);",
+                  "    else pm.expect(d.quota).to.eql(null);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hỏi – tìm sân (vãng lai hoặc khách)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ai/ask",
+            "description": "200 { data: { kind, text, links[], action, card }, meta: { quota } }. messages: 1–10 tin, tin cuối là user (≤ 200 ký tự), tin assistant ≤ 1000 ký tự. 400 BAD_REQUEST nếu sai; 403 FORBIDDEN (Nhân viên / Quản lý); 429 TOO_MANY_REQUESTS (5 / phút) hoặc AI_QUOTA_EXCEEDED (hết lượt ngày, details.resetAt); 503 AI_UNAVAILABLE (details.reason OFF | BUDGET | UPSTREAM).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messages\": [\n    { \"role\": \"user\", \"text\": \"tối mai còn sân pickleball không, giá bao nhiêu?\" }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 401, 403, 429, 503]).to.include(pm.response.code);",
+                  "});",
+                  "const j = pm.response.json();",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('kind, text, links, action, card đúng dạng; quota trong meta', () => {",
+                  "    pm.expect(['ai', 'refusal']).to.include(j.data.kind);",
+                  "    pm.expect(j.data.text.length).to.be.at.most(800);",
+                  "    pm.expect(j.data.links.length).to.be.at.most(2);",
+                  "    pm.expect([null, 'handoff', 'login']).to.include(j.data.action);",
+                  "    pm.expect(j.meta.quota.remaining).to.be.within(0, j.meta.quota.limit);",
+                  "  });",
+                  "  if (j.data.card) {",
+                  "    pm.test('Thẻ PENDING có hạn 10 phút', () => pm.expect(j.data.card.status).to.eql('PENDING'));",
+                  "    pm.collectionVariables.set('aiProposalId', j.data.card.id);",
+                  "  }",
+                  "} else if (pm.response.code === 503) {",
+                  "  pm.test('AI_UNAVAILABLE kèm lý do', () => {",
+                  "    pm.expect(j.error.code).to.eql('AI_UNAVAILABLE');",
+                  "    pm.expect(['OFF', 'BUDGET', 'UPSTREAM']).to.include(j.error.details.reason);",
+                  "  });",
+                  "} else if (pm.response.code === 429) {",
+                  "  pm.test('Mã lỗi 429 hợp lệ', () => {",
+                  "    pm.expect(['AI_QUOTA_EXCEEDED', 'TOO_MANY_REQUESTS']).to.include(j.error.code);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hỏi – đề xuất đặt sân (khách)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ai/ask",
+            "description": "Đăng nhập khách trước. Bot gọi de_xuat_dat và trả card (BOOK, PENDING, hết hạn sau 10 phút), CHƯA tạo đơn. Lưu id thẻ vào biến aiProposalId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messages\": [\n    { \"role\": \"user\", \"text\": \"đặt sân 1 cụm CLB Pickleball Sao Mai tối mai từ 19:00 đến 21:00\" }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 401, 403, 429, 503]).to.include(pm.response.code);",
+                  "});",
+                  "const j = pm.response.json();",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('kind, text, links, action, card đúng dạng; quota trong meta', () => {",
+                  "    pm.expect(['ai', 'refusal']).to.include(j.data.kind);",
+                  "    pm.expect(j.data.text.length).to.be.at.most(800);",
+                  "    pm.expect(j.data.links.length).to.be.at.most(2);",
+                  "    pm.expect([null, 'handoff', 'login']).to.include(j.data.action);",
+                  "    pm.expect(j.meta.quota.remaining).to.be.within(0, j.meta.quota.limit);",
+                  "  });",
+                  "  if (j.data.card) {",
+                  "    pm.test('Thẻ PENDING có hạn 10 phút', () => pm.expect(j.data.card.status).to.eql('PENDING'));",
+                  "    pm.collectionVariables.set('aiProposalId', j.data.card.id);",
+                  "  }",
+                  "} else if (pm.response.code === 503) {",
+                  "  pm.test('AI_UNAVAILABLE kèm lý do', () => {",
+                  "    pm.expect(j.error.code).to.eql('AI_UNAVAILABLE');",
+                  "    pm.expect(['OFF', 'BUDGET', 'UPSTREAM']).to.include(j.error.details.reason);",
+                  "  });",
+                  "} else if (pm.response.code === 429) {",
+                  "  pm.test('Mã lỗi 429 hợp lệ', () => {",
+                  "    pm.expect(['AI_QUOTA_EXCEEDED', 'TOO_MANY_REQUESTS']).to.include(j.error.code);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xác nhận thẻ (confirm)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ai/proposals/{{aiProposalId}}/confirm",
+            "description": "Chỉ khách (CUSTOMER) chủ thẻ. Đặt: gọi createBooking (transaction + khoá dòng sân, expectedPrice = giá trên thẻ); huỷ: cancelBooking (còn ≥ 24 giờ). 200 { card (DONE), booking, undo? }; bấm lại sau khi xong trả đúng kết quả cũ. 410 PROPOSAL_EXPIRED (không có / của người khác / hết hạn / đã đóng); 409 PROPOSAL_BUSY | BOOKING_CONFLICT | ALREADY_BOOKED | PRICE_CHANGED (details.card = thẻ mới) | BOOKING_ALREADY_CANCELLED; 422 BOOKING_LIMIT_REACHED, PAST_TIME, CANCEL_DEADLINE_PASSED…; 429 TOO_MANY_REQUESTS (chung bộ đếm với đặt sân / huỷ đơn).",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 401, 403, 404, 409, 410, 422, 429, 503]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.test('Thẻ DONE kèm đơn', () => {",
+                  "    pm.expect(d.card.status).to.eql('DONE');",
+                  "    pm.expect(d.card.bookingId).to.be.a('number');",
+                  "    pm.expect(d.booking.id).to.eql(d.card.bookingId);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bỏ qua thẻ (dismiss)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ai/proposals/{{aiProposalId}}/dismiss",
+            "description": "Bấm Bỏ qua / Giữ đơn / Bắt đầu lại. 204 (idempotent: đã đóng, hết hạn, không có hay của người khác đều 204); 409 PROPOSAL_BUSY nếu thẻ đang xử lý hoặc đã xong.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204, 400, 401, 403, 409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -10572,6 +10816,10 @@
     {
       "key": "previewId",
       "value": ""
+    },
+    {
+      "key": "aiProposalId",
+      "value": "00000000-0000-4000-8000-000000000000"
     }
   ]
 }

@@ -21,6 +21,7 @@
     "test:db:prepare": "tsx scripts/test-db-prepare.ts",
     "openapi": "tsx scripts/export-openapi.ts",
     "test:watch": "vitest",
+    "eval:ai": "tsx scripts/ai-eval.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
@@ -31,6 +32,7 @@
     "e2e:serve": "npm run e2e:prepare && node dist/server.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.19.0",
     "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@sentry/node": "11.19.0",

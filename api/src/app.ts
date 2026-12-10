@@ -16,6 +16,7 @@ import {
 import { adminExportRouter } from "./modules/admin-exports/exports.routes";
 import { adminImportRouter } from "./modules/admin-imports/imports.routes";
 import { adminDashboardRouter } from "./modules/admin-dashboard/dashboard.routes";
+import { aiRouter } from "./modules/ai/ai.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { bookingRouter } from "./modules/bookings/booking.routes";
 import {
@@ -76,6 +77,9 @@ app.get("/api/health", (_req, res) => {
 mountDocs(app, env.apiDocsEnabled);
 
 app.use("/api/auth", authRouter);
+// Trợ lý AI trong widget chat (ai-assistant, ADR-0023): status, ask (vãng lai hoặc khách), xác nhận / bỏ
+// qua đề xuất (chỉ khách). Bot không có tool ghi; đặt / huỷ chỉ chạy khi bấm nút trên thẻ. no-store.
+app.use("/api/ai", aiRouter);
 app.use("/api/bookings", bookingRouter);
 // Đặt định kỳ (recurring-booking): xem trước + đặt chuỗi, chỉ khách hàng; router tự chặn và no-store
 app.use("/api/recurring-bookings", recurringRouter);

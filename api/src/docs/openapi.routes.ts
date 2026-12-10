@@ -20,6 +20,7 @@ import {
   occupancyQuerySchema,
   venueQuerySchema,
 } from "../modules/admin-dashboard/dashboard.schema";
+import { askSchema, emptyBody, proposalIdParam } from "../modules/ai/ai.schema";
 import { loginSchema, registerSchema } from "../modules/auth/auth.schema";
 import { createBookingSchema, quoteQuerySchema } from "../modules/bookings/booking.schema";
 import {
@@ -263,6 +264,85 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Danh sách slug cụm sân cho sitemap",
     access: "public",
     success: ok("Danh sách slug + thời điểm cập nhật"),
+  },
+
+  // ----- Trợ lý AI trong widget chat (ADR-0023) -----
+  {
+    method: "get",
+    path: "/api/ai/status",
+    tag: "Trợ lý AI",
+    summary: "Trợ lý AI dùng được không và còn bao nhiêu lượt hôm nay (đọc phiên nếu có)",
+    access: "public",
+    success: ok(
+      "{ available, reason: null | OFF | ROLE | BUDGET, quota: null | { limit, remaining, resetAt } }. Chỉ cần cookie khi đã đăng nhập; cookie sai / hết hạn → 401 SESSION_EXPIRED",
+    ),
+    errors: [{ status: 401, codes: ["SESSION_EXPIRED"] }],
+  },
+  {
+    method: "post",
+    path: "/api/ai/ask",
+    tag: "Trợ lý AI",
+    summary:
+      "Hỏi trợ lý AI một lượt (vòng lặp tool ở máy chủ): chữ + liên kết + nút + thẻ xác nhận. Bot KHÔNG tự ghi dữ liệu",
+    access: "public",
+    body: askSchema,
+    success: ok(
+      "{ data: { kind: ai | refusal, text, links[≤2], action: null | handoff | login, card: null | ProposalCard }, meta: { quota } }. Vãng lai hoặc CUSTOMER; cookie sai / hết hạn → 401 SESSION_EXPIRED",
+    ),
+    errors: [
+      { status: 401, codes: ["SESSION_EXPIRED"] },
+      { status: 403, codes: ["FORBIDDEN"] },
+      { status: 429, codes: ["AI_QUOTA_EXCEEDED"] },
+      { status: 503, codes: ["AI_UNAVAILABLE"] },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/ai/proposals/{id}/confirm",
+    tag: "Trợ lý AI",
+    summary:
+      "Bấm Xác nhận đặt / Xác nhận huỷ trên thẻ: gọi lại đúng createBooking (ADR-0001, ADR-0007) hoặc cancelBooking",
+    access: CUSTOMER,
+    params: proposalIdParam,
+    body: emptyBody,
+    success: ok(
+      "{ card (DONE), booking, undo? } – bấm lại sau khi xong trả đúng kết quả cũ. Dùng chung bộ đếm với POST /api/bookings (đặt) và huỷ đơn của tôi (huỷ)",
+    ),
+    errors: [
+      { status: 404, codes: ["NOT_FOUND", "COURT_NOT_FOUND"] },
+      {
+        status: 409,
+        codes: [
+          "PROPOSAL_BUSY",
+          "BOOKING_CONFLICT",
+          "ALREADY_BOOKED",
+          "PRICE_CHANGED",
+          "BOOKING_ALREADY_CANCELLED",
+        ],
+      },
+      { status: 410, codes: ["PROPOSAL_EXPIRED"] },
+      {
+        status: 422,
+        codes: [
+          ...SLOT_422,
+          "BOOKING_LIMIT_REACHED",
+          "CANCEL_DEADLINE_PASSED",
+          "BOOKING_NOT_CANCELLABLE",
+        ],
+      },
+      BUSY,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/ai/proposals/{id}/dismiss",
+    tag: "Trợ lý AI",
+    summary: "Bấm Bỏ qua / Giữ đơn / Bắt đầu lại: đóng đề xuất (idempotent, không cho dò id)",
+    access: CUSTOMER,
+    params: proposalIdParam,
+    body: emptyBody,
+    success: noContent("Đã đóng (hoặc đề xuất không còn)"),
+    errors: [{ status: 409, codes: ["PROPOSAL_BUSY"] }],
   },
 
   // ----- Đặt sân -----

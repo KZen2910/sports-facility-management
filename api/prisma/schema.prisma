@@ -415,3 +415,20 @@ model BookingStatusEvent {
   @@index([bookingId, id])
   @@map("booking_status_events")
 }
+
+// ai-assistant (ADR-0023): tổng token và chi phí trợ lý AI theo NGÀY giờ VN, để ngân sách ngày không bị
+// đặt lại mỗi lần deploy / khởi động lại. KHÔNG lưu nội dung hội thoại, KHÔNG khoá ngoại tới bảng nào.
+// Ghi bằng INSERT … ON DUPLICATE KEY UPDATE col = col + VALUES(col) qua $executeRaw (cộng nguyên tử).
+// cost_micro_usd: số nguyên, 1 USD = 1.000.000 (không dùng Float).
+model AiUsageDay {
+  day              DateTime @id @db.Date // ngày theo giờ VN
+  turns            Int      @default(0) // số lần gọi mô hình (kể cả lỗi có usage)
+  inputTokens      Int      @default(0) @map("input_tokens")
+  outputTokens     Int      @default(0) @map("output_tokens")
+  cacheReadTokens  Int      @default(0) @map("cache_read_tokens")
+  cacheWriteTokens Int      @default(0) @map("cache_write_tokens")
+  costMicroUsd     Int      @default(0) @map("cost_micro_usd")
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("ai_usage_days")
+}
