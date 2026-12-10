@@ -1,7 +1,7 @@
 # Thiết kế: MCP server
 
 - **Slug:** `mcp-server`
-- **Trạng thái:** Đã duyệt (2026-12-10, giữ mọi phương án đề xuất Q1–Q10, TQ-1–TQ-8)
+- **Trạng thái:** Đã duyệt (2026-12-10, giữ mọi phương án đề xuất Q1–Q10, TQ-1–TQ-8; cập nhật cùng ngày theo 7 câu hỏi QA, xem requirements Q11)
 - **Yêu cầu:** [requirements.md](requirements.md)
 - **Google Doc:** (không xuất, chỉ khi chủ dự án yêu cầu)
 - **Giao diện:** không có màn hình chính → **không vẽ Figma**. Mục mới trong `/account` dựng thẳng bằng shadcn/ui theo mục 6.
@@ -71,7 +71,7 @@ flowchart LR
 | POST | `/api/me/mcp-tokens` | `requireAuth` + chặn demo | `createMcpTokenSchema` (body) | 10 / giờ / tài khoản (chung với DELETE) | Tạo token, trả token đầy đủ **một lần** | US-01 |
 | DELETE | `/api/me/mcp-tokens/:id` | `requireAuth` | `idParamSchema` (params) | 10 / giờ / tài khoản (chung với POST) | Thu hồi token của chính mình | US-01 |
 | POST | `/api/mcp` | Bearer token cá nhân (không dùng cookie) | JSON-RPC: SDK kiểm; tham số tool: Zod trong `runTool` | 10 token sai / 15 phút / IP; 60 / phút / token; 1.000 / ngày VN / người; tool ghi dùng chung bộ đếm Kanban 120 / 15 phút | Endpoint MCP (`initialize`, `tools/list`, `tools/call`, `ping`) | US-02 → US-06 |
-| GET, DELETE | `/api/mcp` | – | – | như trên | 405 `METHOD_NOT_ALLOWED` + `Allow: POST` (không có luồng SSE, không có session để xoá; spec cho phép 405) | – |
+| GET, DELETE | `/api/mcp` | – (không xét token) | – | chỉ trần IP chung của `/api/mcp`; không qua bộ đếm token sai | **Luôn** 405 `METHOD_NOT_ALLOWED` + `Allow: POST`, có token hay không, token đúng hay sai; chạy sau `mcpGate` (503 khi tắt, 403 khi Origin lạ). Không có luồng SSE, không có session để xoá; spec cho phép 405 | AC-02.7 |
 
 Mọi response có `Cache-Control: no-store` (`noStore` đặt đầu tiên).
 
@@ -86,11 +86,12 @@ Mọi response có `Cache-Control: no-store` (`noStore` đặt đầu tiên).
 - **Thứ tự middleware trong `mcpRouter`:**
   1. `noStore`
   2. `mcpGate` (công tắc + Origin)
-  3. `mcpBadTokenLimiter`
-  4. `mcpAuth`
-  5. `mcpTokenLimiter`
-  6. `mcpDailyQuota`
-  7. handler
+  3. `GET` / `DELETE` → 405 ngay tại đây (trước mọi bước xác thực)
+  4. `mcpBadTokenLimiter`
+  5. `mcpAuth`
+  6. `mcpTokenLimiter`
+  7. `mcpDailyQuota`
+  8. handler (chỉ `POST`)
 
 ### 3.2 `GET /api/me/mcp-tokens`
 
@@ -107,7 +108,7 @@ Mọi response có `Cache-Control: no-store` (`noStore` đặt đầu tiên).
 - **Body (`createMcpTokenSchema`, `strictObject`):**
   - `name`: string, trim, 1–50 ký tự.
   - `scope`: `"READ" | "READ_WRITE"`, mặc định `"READ"`.
-  - `expiresInDays`: `30 | 90` (số), mặc định `30`.
+  - `expiresInDays`: `30 | 90` (số), mặc định `30`. Không ép kiểu (`z.coerce` không dùng): chuỗi `"30"`, `null` → 400.
   - Trường lạ → 400.
 - **Thứ tự kiểm:**
   1. `requireAuth`
@@ -157,7 +158,7 @@ Mọi response có `Cache-Control: no-store` (`noStore` đặt đầu tiên).
 
 **`mcpAuth`** (file `mcp.auth.ts`, KHÔNG dùng cookie, KHÔNG gán `req.user`):
 
-1. Đọc `Authorization`. Đúng một header, khớp `^Bearer (sfm_pat_[A-Za-z0-9_-]{43})$`. Sai dạng → 401 luôn, không truy vấn DB.
+1. Đọc `Authorization`. Đúng một header, khớp `/^([A-Za-z]+) (sfm_pat_[A-Za-z0-9_-]{43})$/` (không dùng cờ `i`) và `scheme.toLowerCase() === "bearer"`. Scheme **không phân biệt hoa thường** (`Bearer`, `bearer`, `BEARER`… theo RFC 7235); token (gồm tiền tố `sfm_pat_`) **phân biệt hoa thường**. Sai dạng → 401 luôn, không truy vấn DB.
 2. `hash = sha256(token)`. Chạy `prisma.mcpToken.findUnique({ where: { tokenHash: hash }, select: { id, scope, expiresAt, revokedAt, tokenHash, user: { select: { id, role, isActive } } } })`. Một câu SQL qua index UNIQUE.
 3. **So sánh hằng thời gian:** `timingSafeEqual(Buffer.from(row.tokenHash, "hex"), hashBuf)`. Đây là lớp phòng thủ thêm; việc tra theo hash vốn đã không lộ gì về token gốc.
 4. Từ chối khi: không có dòng, `revokedAt != null`, `now >= expiresAt`, hoặc `!user.isActive` (BR-04). Mọi trường hợp cùng **một** 401 (AC-02.3).
@@ -239,9 +240,9 @@ sequenceDiagram
     participant A as API /api/mcp
     participant D as MySQL
     C->>A: POST tools/call { name, arguments } + Authorization: Bearer
-    A->>A: MCP_ENABLED? Origin hợp lệ? quá 10 token sai/IP?
-    alt Tắt / Origin lạ / bị chặn
-        A-->>C: 503 / 403 / 429
+    A->>A: MCP_ENABLED? Origin hợp lệ? GET/DELETE? quá 10 token sai/IP?
+    alt Tắt / Origin lạ / GET-DELETE / bị chặn
+        A-->>C: 503 / 403 / 405 / 429
     end
     A->>D: SELECT mcp_tokens JOIN users WHERE token_hash = sha256(token)
     alt Không có / thu hồi / hết hạn / tài khoản ngừng
@@ -382,9 +383,9 @@ Quy ước chung:
 | `lich_san_hom_nay` | `cum?`: slug; `ngay?`: ngày (chỉ để báo lỗi rõ: khác hôm nay VN → `CHI_HOM_NAY` "Bạn chỉ xem được lịch hôm nay của cụm được gán") | `listStaffVenues(actor)`. Có `cum` mà không thuộc danh sách → lỗi `CUM_KHONG_DUOC_GAN` (cùng câu trên). Sau đó `getStaffSchedule(actor, slug, now)` cho từng cụm (thường 1–2 cụm) | `{ ngay, cum: [{ ten, tong_don, da_nhan_san, don: [{ ma_don, san, gio: "18:00–19:30", khach: họ tên, tong_tien, trang_thai, dinh_ky: "Định kỳ 3/8" \| null }] }] }` + liên kết `/staff`. Chưa được gán cụm nào → `{ cum: [], ghi_chu: "Bạn chưa được gán cụm sân nào" }`. Bỏ `customer.phone` khi map |
 | `viec_cua_toi` | không có tham số | `getMyTasks(userId, now)` | `{ da_giao: [], dang_lam: [], xong: [≤ 10 việc mới nhất] }`, mỗi việc `{ id, phien_ban, tieu_de, trang_thai, han: "dd/MM/yyyy HH:mm" \| null, qua_han, gan_voi: "Sân 3 – Cụm ABC" \| "Đơn #123" \| null }` + liên kết `/staff/tasks` |
 | `cap_nhat_viec` (ghi) | `viec_id`: số nguyên dương; `trang_thai` ∈ {`da_giao`, `dang_lam`, `xong`}; `phien_ban`: số nguyên ≥ 0 (lấy từ `viec_cua_toi`) | `transitionTask(id, { version, status }, userId)`. Service đã kiểm `assignee_id = userId`, phiên bản, bước chuyển hợp lệ và khoá `task_boards` | Việc sau khi đổi (cùng dạng `viec_cua_toi`). Lỗi: `TASK_NOT_FOUND`, `TASK_CHANGED` ("Công việc vừa được người khác cập nhật, hãy xem lại việc của tôi"), `TASK_TRANSITION_INVALID` |
-| `lich_tong` | `tu_ngay`; `den_ngay?` (mặc định = `tu_ngay`); `cum?`: slug. Refine: từ hôm nay − 30 tới hôm nay + 13, `den_ngay ≥ tu_ngay`, tối đa **7** ngày (BR-10) | Hàm đọc mới `listCalendarRange({ from, to, venueId? })` đặt trong `adminCalendar.service.ts`. Dùng lại `HOLDING_STATUSES`, `vnDateRange`, thứ tự sân `byCourtOrder`; select **không có** `phone` | `{ tu_ngay, den_ngay, tong_don, don: [{ ma_don, ngay, cum, san, gio, khach, tong_tien, trang_thai }] }` (≤ 50 dòng) + liên kết `/admin/calendar` |
+| `lich_tong` | `tu_ngay`; `den_ngay?` (mặc định = `tu_ngay`); `cum?`: slug. Refine: từ hôm nay − 30 tới hôm nay + 13, `den_ngay ≥ tu_ngay`, tối đa **7** ngày tính cả hai đầu (`den_ngay − tu_ngay ≤ 6`; 8 ngày → lỗi) (BR-10) | Hàm đọc mới `listCalendarRange({ from, to, venueId? })` đặt trong `adminCalendar.service.ts`. Dùng lại `HOLDING_STATUSES`, `vnDateRange`, thứ tự sân `byCourtOrder`; select **không có** `phone` | `{ tu_ngay, den_ngay, tong_don, don: [{ ma_don, ngay, cum, san, gio, khach, tong_tien, trang_thai }] }` (≤ 50 dòng) + liên kết `/admin/calendar` |
 | `bao_cao_ngay` | `ngay?` (mặc định hôm nay VN; từ hôm nay − 31 tới hôm nay, BR-09); `cum?`: slug | Hàm mới `getDailyReport({ date, venueId }, now)` trong **`admin-dashboard/dashboard.daily.ts`**, dùng lại `revenueTotals` / `vnDateRange`, `todayCounts` (đổi tham số ngày), `computeOccupancy({ from: date, to: date, venueId })`, đếm việc theo `boardFilter({ venueId })` | Xem 5.3 |
-| `danh_sach_viec` | `cum?`: slug; `nguoi_lam_id?`; `chi_qua_han?`: boolean | `getBoard({ venueId, assigneeId, due: chi_qua_han ? "overdue" : undefined, doneLimit: 20 })` | `{ so_viec: { moi, da_giao, dang_lam, xong }, viec: [≤ 50, cột chưa Xong trước: { id, tieu_de, cot, nguoi_lam, han, qua_han, gan_voi }] }` + liên kết `/admin/tasks` |
+| `danh_sach_viec` | `cum?`: slug; `nguoi_lam_id?`; `chi_qua_han?`: boolean | `getBoard({ venueId, assigneeId, due: chi_qua_han ? "overdue" : undefined, doneLimit: 20 })` (cột Xong chỉ 20 việc gần nhất, BR-05) | `{ so_viec: { moi, da_giao, dang_lam, xong }, viec: [≤ 50, cột chưa Xong trước: { id, tieu_de, cot, nguoi_lam, han, qua_han, gan_voi }] }` + liên kết `/admin/tasks` |
 | `danh_sach_nhan_vien` | `cum?`: slug; `san_id?`; `ten?` (2–50 ký tự, so khớp bỏ dấu bằng `fold`) | `san_id` → venue của sân → `listAssignees({ venueId })`, lọc `ten` | `{ nhan_vien: [{ id, ten }] }` (≤ 50). Nhiều người trùng tên → trả hết kèm `ghi_chu: "Có n người trùng tên, hãy hỏi người dùng chọn"` (AC-05.2) |
 | `tao_viec` (ghi) | `tieu_de`; `mo_ta?`; `san_id?`; `ma_don?`; `nguoi_lam_id?`; `han_ngay?` + `han_gio?` (giờ VN, mốc 15 phút; có cái này thì phải có cái kia) | Đổi sang `CreateBody` (`dueAt = toInstant(...)`), rồi **`createBodySchema.safeParse`** để dùng đúng thông báo của Kanban. Sau đó `createTask(body, userId)`: có người làm → Đã giao, không có → Mới, vào đầu cột, kiểm cụm của người làm, giới hạn 500, demo (tasks BR-15) | `{ id, cot, tieu_de }` + liên kết `/admin/tasks`. Lỗi giữ nguyên mã Kanban: `TASK_COURT_NOT_FOUND`, `TASK_BOOKING_CANCELLED`, `TASK_ASSIGNEE_INVALID`, `TASK_LIMIT_REACHED`, `DEMO_ACCOUNT_READONLY`… |
 
@@ -400,7 +401,7 @@ Quy ước chung:
 | `doanh_thu`, `so_voi_hom_truoc` (%) | `revenueTotals` cho `[date]` và `[date − 1]`, đơn `CONFIRMED` + `CHECKED_IN`, `totalPrice` đã lưu, `Decimal` | Bằng thẻ "Hôm nay" khi `ngay` = hôm nay |
 | `don_choi`, `da_nhan_san` (x/y), `don_moi`, `don_huy` | `todayCounts(vnDateRange(date, date), courtIds)` (tách tham số ngày ra khỏi "bây giờ") | Bằng khối "Hôm nay" |
 | `lap_day` (%) + `gio_cao_nhat` / `gio_thap_nhat` (3 khung mỗi loại) | `computeOccupancy({ from: date, to: date, venueId })`, sắp `hours` theo `rate`, bỏ khung có sức chứa 0 | Cùng công thức với biểu đồ lấp đầy (biểu đồ hiện 7 / 30 ngày, nên số khác nhau là đúng) |
-| `viec_qua_han`, `viec_chua_xong` theo cột | Đếm **tại thời điểm hỏi** (không có lịch sử): `dueAt < now`, chưa Xong; lọc cụm bằng `boardFilter({ venueId })` | Bằng thẻ "Việc quá hạn" khi không chọn cụm |
+| `viec_qua_han`, `viec_chua_xong` theo cột | Đếm **tại thời điểm hỏi** (không có lịch sử): `dueAt < now`, chưa Xong; lọc cụm bằng `boardFilter({ venueId })`. `ngay` khác hôm nay → thêm `ghi_chu: "Số việc là số tại lúc hỏi, không phải của ngày dd/MM/yyyy"` | Chỉ bắt buộc bằng thẻ "Việc quá hạn" khi `ngay` = hôm nay và không chọn cụm |
 
 `ngay` ngoài khoảng → `NGAY_NGOAI_KHOANG` "Chỉ xem được báo cáo từ dd/MM/yyyy đến hôm nay". `cum` không tồn tại → `VENUE_NOT_FOUND`.
 
@@ -513,7 +514,7 @@ Dự án **không** làm OAuth (ngoài phạm vi). Ứng dụng nào chỉ nhậ
 - [ ] **BE-1** Thêm `@modelcontextprotocol/sdk@1.32.2` (ghim) và nâng `express` lên ^5.2.1. Thêm biến `MCP_ENABLED` vào `envSchema.ts`: `"true" | "false"`, mặc định `false`; production + `MCP_ENABLED=true` bắt buộc `WEB_URL` https (superRefine). Cập nhật `.env.example` và test env.
 - [ ] **BE-2** Migration `mcp_tokens`: enum `McpTokenScope`, model `McpToken`, quan hệ `User.mcpTokens`. Chạy `prisma generate`.
 - [ ] **BE-3** `modules/mcp/mcpTokens.*`: schema, service (tạo trong transaction `FOR UPDATE` users, liệt kê, thu hồi), controller, routes. Limiter 10 / giờ / tài khoản, demo guard. Gắn trước `/api/me`. Int test: giới hạn 5 (kể cả 2 request song song), 404 khi thu hồi token người khác, demo 403, response không có hash, `secret` chỉ có ở 201.
-- [ ] **BE-4** Đổi mật khẩu (`me.service.changePassword`) thu hồi mọi token trong cùng transaction. Có test.
+- [ ] **BE-4** Đổi mật khẩu (`me.service.changePassword`) và Quản lý đặt lại mật khẩu (people, TQ-4) thu hồi mọi token trong cùng transaction; thao tác vừa đặt lại mật khẩu vừa ngừng hoạt động cũng thu hồi; chỉ ngừng hoạt động thì không. Có test.
 - [ ] **BE-5** `mcp.auth.ts` + `mcp.gate.ts` + limiter (token sai, theo token, quota ngày) + `withMcpIpLimit` trong `app.ts`. Unit / int test: thiếu / sai dạng / thu hồi / hết hạn (`now == expiresAt`) / tài khoản ngừng → cùng 401; Origin lạ → 403; tắt → 503; 11 lần sai → 429; `lastUsedAt` cập nhật tối đa 1 lần / phút; log không chứa token.
 - [ ] **BE-6** Mở rộng `ai/tools`:
   - `ToolAudience` thêm `staff` / `admin`; `ToolDefinition.effect`; `ToolActor` thêm `staff` / `admin`.
@@ -522,7 +523,7 @@ Dự án **không** làm OAuth (ngoài phạm vi). Ứng dụng nào chỉ nhậ
   - Test registry cũ vẫn xanh (chat không đổi).
 - [ ] **BE-7** Tool nhân viên: `lich_san_hom_nay`, `viec_cua_toi`, `cap_nhat_viec`. Int test: cụm không gán, chưa gán cụm, không có SĐT trong kết quả, `TASK_CHANGED`, việc người khác → `TASK_NOT_FOUND`.
 - [ ] **BE-8** `dashboard.daily.ts` (`getDailyReport`) + `listCalendarRange`. Test số khớp `getRevenue` / `getToday` cho hôm nay.
-- [ ] **BE-9** Tool quản lý: `lich_tong`, `bao_cao_ngay`, `danh_sach_viec`, `danh_sach_nhan_vien`, `tao_viec`. Store ghi dùng chung (`tasksWriteStore`). Int test: khoảng > 7 ngày, ngày ngoài khoảng, tên trùng, lỗi Kanban giữ mã, `createdBy` = chủ token, bộ đếm ghi chung với web.
+- [ ] **BE-9** Tool quản lý: `lich_tong`, `bao_cao_ngay`, `danh_sach_viec`, `danh_sach_nhan_vien`, `tao_viec`. Store ghi dùng chung (`tasksWriteStore`). Int test: khoảng 7 ngày OK / 8 ngày (tính cả hai đầu) lỗi, ngày ngoài khoảng, tên trùng, lỗi Kanban giữ mã, `createdBy` = chủ token, bộ đếm ghi chung với web.
 - [ ] **BE-10** `mcp.server.ts` + `mcp.routes.ts` + `mcp.links.ts` + `mcp.log.ts`: Server mỗi request, `tools/list` theo vai trò / loại, `tools/call` với `FORBIDDEN` / `MCP_TOKEN_READONLY` / `-32602`, 405 cho GET / DELETE. Int test bằng **`Client` + `StreamableHTTPClientTransport` của chính SDK** gọi vào app test (initialize → list → call) cho 3 vai trò × 2 loại token.
 - [ ] **BE-11** OpenAPI + collection Postman: 3 API token và `POST /api/mcp` (ví dụ `tools/list`). `docs/api/README.md`: bật MCP ở máy, giới hạn.
 - [ ] **BE-12** Luật gitleaks `sfm-pat` (`sfm_pat_[A-Za-z0-9_-]{43}`) trong file cấu hình gitleaks (repo mới có `.gitleaksignore`; thêm `.gitleaks.toml` mở rộng luật mặc định). Token giả trong test sinh lúc chạy (như bài học ở ai-assistant).
@@ -558,7 +559,7 @@ ADR mới: [ADR-0024: MCP qua token cá nhân băm SHA-256, Streamable HTTP khô
 - [x] **TQ-1** Cú pháp `mcp-remote` cho `claude_desktop_config.json` chưa xác minh (trang npm trả 403). FE-dev / QA thử trên Windows và macOS. Nếu không chạy thì web chỉ hướng dẫn connector tuỳ chỉnh (cần bản deploy). **Đã chốt: theo đề xuất (2026-12-10).**
 - [x] **TQ-2** Mở rộng biến `${VAR}` trong `headers` của `.mcp.json` (Claude Code) chỉ lấy từ bản tóm tắt tài liệu. Cần thử trước khi đưa mẫu `.mcp.json` lên web; nếu không chạy thì chỉ hiện lệnh `claude mcp add`. **Đã chốt: theo đề xuất (2026-12-10).**
 - [x] **TQ-3** Mẫu VS Code dùng định dạng `mcpServers` mới. Có cần thêm mẫu `.vscode/mcp.json` cũ (có `inputs` dạng password, không phải để token trong biến môi trường) cho bản VS Code cũ không? **Đã chốt: theo đề xuất (2026-12-10).**
-- [x] **TQ-4** Quản lý đặt lại mật khẩu cho Nhân viên (people) có thu hồi token MCP của nhân viên đó không? Đề xuất: **có**, cùng lý do với Q6. Ngừng hoạt động thì không thu hồi, chỉ từ chối (BR-04). **Đã chốt: theo đề xuất (2026-12-10).**
+- [x] **TQ-4** Quản lý đặt lại mật khẩu cho Nhân viên (people) có thu hồi token MCP của nhân viên đó không? Đề xuất: **có**, cùng lý do với Q6. Ngừng hoạt động thì không thu hồi, chỉ từ chối (BR-04); một thao tác làm cả hai thì vẫn thu hồi. **Đã chốt: theo đề xuất (2026-12-10).**
 - [x] **TQ-5** Lớp `Server` cấp thấp của SDK có chú thích `@deprecated`. Chấp nhận (gói trong 1 file) hay dùng `McpServer` và chấp nhận parse 2 lần + mất mã `FORBIDDEN` / `MCP_TOKEN_READONLY` (lỗi giao thức chung thay vì `isError`)? **Đã chốt: theo đề xuất (2026-12-10).**
 - [x] **TQ-6** Giới hạn 60 / phút và 1.000 / ngày đếm theo **request MCP** (gồm `initialize`, `tools/list`), không chỉ theo `tools/call`. Một lần hỏi thường tốn 1–3 request. Có chấp nhận không, hay chỉ đếm `tools/call`? **Đã chốt: theo đề xuất (2026-12-10).**
 - [x] **TQ-7** "Lần dùng gần nhất" cập nhật khi xác thực thành công (kể cả `tools/list`), không chỉ khi tool chạy thành công (AC-02.6 ghi "gọi thành công"). Có chấp nhận không? **Đã chốt: theo đề xuất (2026-12-10).**
