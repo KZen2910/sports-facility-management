@@ -483,3 +483,74 @@ describe("parseEnv – E2E_RELAX_RATE_LIMIT (khoá an toàn)", () => {
     expect(r.ok && r.env.E2E_RELAX_RATE_LIMIT).toBe(false);
   });
 });
+
+describe("parseEnv – trợ lý AI (bước 24, BR-10)", () => {
+  const okEnv = (extra: Record<string, string | undefined> = {}) => {
+    const r = parseEnv({ ...base, NODE_ENV: "development", ...extra });
+    if (!r.ok) throw new Error(r.errors.join("; "));
+    return r.env;
+  };
+
+  it("mặc định: AI tắt, ngân sách 1 USD = 1.000.000 micro-USD", () => {
+    const e = okEnv();
+    expect(e.AI_ENABLED).toBe(false);
+    expect(e.AI_FAKE_MODEL).toBe(false);
+    expect(e.AI_DAILY_BUDGET_USD).toBe("1");
+    expect(e.aiDailyBudgetMicroUsd).toBe(1_000_000);
+    expect(e.ANTHROPIC_API_KEY).toBeUndefined();
+  });
+
+  it("AI_ENABLED nhận true / false, chuỗi rỗng coi như không đặt, giá trị lạ → lỗi", () => {
+    expect(okEnv({ AI_ENABLED: "true" }).AI_ENABLED).toBe(true);
+    expect(okEnv({ AI_ENABLED: "false" }).AI_ENABLED).toBe(false);
+    expect(okEnv({ AI_ENABLED: "" }).AI_ENABLED).toBe(false);
+    expect(errorsOf({ ...base, NODE_ENV: "development", AI_ENABLED: "yes" })[0]).toContain(
+      "AI_ENABLED",
+    );
+  });
+
+  it("ANTHROPIC_API_KEY rỗng coi như không đặt", () => {
+    expect(okEnv({ ANTHROPIC_API_KEY: "" }).ANTHROPIC_API_KEY).toBeUndefined();
+    expect(okEnv({ ANTHROPIC_API_KEY: "khoa-gia-lap" }).ANTHROPIC_API_KEY).toBe("khoa-gia-lap");
+  });
+
+  it("AI_DAILY_BUDGET_USD: 1, 0, 0.5, 12.25 hợp lệ và đổi sang micro-USD số nguyên", () => {
+    expect(okEnv({ AI_DAILY_BUDGET_USD: "0" }).aiDailyBudgetMicroUsd).toBe(0);
+    expect(okEnv({ AI_DAILY_BUDGET_USD: "0.5" }).aiDailyBudgetMicroUsd).toBe(500_000);
+    expect(okEnv({ AI_DAILY_BUDGET_USD: "0.01" }).aiDailyBudgetMicroUsd).toBe(10_000);
+    expect(okEnv({ AI_DAILY_BUDGET_USD: "12.25" }).aiDailyBudgetMicroUsd).toBe(12_250_000);
+  });
+
+  it("AI_DAILY_BUDGET_USD: 1.234, -1, abc → lỗi, thông báo không in giá trị đã nhập", () => {
+    for (const bad of ["1.234", "-1", "abc", "1,5"]) {
+      const errors = errorsOf({ ...base, NODE_ENV: "development", AI_DAILY_BUDGET_USD: bad });
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain("AI_DAILY_BUDGET_USD");
+      expect(errors[0]).not.toContain(bad);
+    }
+  });
+
+  it("lỗi env của chức năng AI không bao giờ in khoá API", () => {
+    const key = "sk-ant-khong-duoc-in-ra";
+    const errors = errorsOf({
+      ...base,
+      NODE_ENV: "development",
+      ANTHROPIC_API_KEY: key,
+      AI_ENABLED: "sai",
+    });
+    expect(errors.join("\n")).not.toContain(key);
+  });
+
+  it("AI_FAKE_MODEL chỉ bật được khi database kết thúc bằng _e2e", () => {
+    expect(errorsOf({ ...base, NODE_ENV: "development", AI_FAKE_MODEL: "1" })[0]).toContain(
+      "AI_FAKE_MODEL",
+    );
+    const e2e = parseEnv({
+      ...base,
+      DATABASE_URL: "mysql://u:p@localhost:3306/sports_facility_e2e",
+      NODE_ENV: "development",
+      AI_FAKE_MODEL: "1",
+    });
+    expect(e2e.ok && e2e.env.AI_FAKE_MODEL).toBe(true);
+  });
+});

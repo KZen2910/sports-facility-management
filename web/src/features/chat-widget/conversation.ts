@@ -1,11 +1,13 @@
+import type { AiMessage, CardView } from "./answers/ai-types";
 import type { BotReply, BotReplyKind, IntentId } from "./answers/types";
 
 // Hội thoại: reducer thuần, không hẹn giờ, không đụng DOM (hẹn giờ ở use-chat.ts).
 // Tin bot chỉ lưu loại + intentId; chữ và liên kết dựng lại từ script.ts lúc hiển thị (BR-09, BR-10).
+// Riêng tin của trợ lý AI (kind "ai") lưu thêm `ai`: chữ, liên kết có kiểu, thẻ xác nhận (ai-assistant BR-11).
 
 export type ChatMessage =
   | { id: number; from: "user"; text: string; intentId?: IntentId }
-  | { id: number; from: "bot"; kind: BotReplyKind; intentId: IntentId | null };
+  | { id: number; from: "bot"; kind: BotReplyKind; intentId: IntentId | null; ai?: AiMessage };
 
 export type Phase = "ready" | "thinking" | "typing";
 
@@ -25,7 +27,9 @@ export type ConversationAction =
   | { type: "ASK"; text: string; intentId?: IntentId }
   /** Trả lời bù cho câu hỏi cuối chưa có trả lời (mở lại khung, Q6). */
   | { type: "RESUME" }
-  | { type: "REPLY_START"; reply: Pick<BotReply, "kind" | "intentId"> }
+  | { type: "REPLY_START"; reply: Pick<BotReply, "kind" | "intentId" | "ai"> }
+  /** Thẻ xác nhận đổi trạng thái (đã đặt, hết hạn, bỏ qua, giá mới…). */
+  | { type: "CARD_UPDATE"; messageId: number; card: CardView }
   | { type: "REPLY_DONE" }
   | { type: "REVEAL_ALL" }
   | { type: "RESET" };
@@ -96,6 +100,7 @@ export function conversationReducer(
         from: "bot",
         kind: action.reply.kind,
         intentId: action.reply.intentId,
+        ...(action.reply.ai ? { ai: action.reply.ai } : {}),
       };
       return {
         ...state,
@@ -108,6 +113,15 @@ export function conversationReducer(
     case "REPLY_DONE":
     case "REVEAL_ALL":
       return state.phase === "typing" ? { ...state, phase: "ready", typingId: null } : state;
+    case "CARD_UPDATE":
+      return {
+        ...state,
+        messages: state.messages.map((m) =>
+          m.id === action.messageId && m.from === "bot" && m.ai
+            ? { ...m, ai: { ...m.ai, card: action.card } }
+            : m,
+        ),
+      };
     case "RESET":
       return { ...initialConversation([]), epoch: state.epoch + 1 };
   }

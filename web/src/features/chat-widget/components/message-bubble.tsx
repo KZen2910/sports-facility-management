@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { startTour } from "@/features/guided-tours/tour-store";
 import { cn } from "@/lib/utils";
+import type { CardView } from "../answers/ai-types";
 import type { BotReply } from "../answers/types";
 import type { ChatMessage } from "../conversation";
 import type { MascotLive } from "../mascot/types";
 import { AnswerLinks } from "./answer-links";
+import { ConfirmCard } from "./confirm-card";
 import { TypingText } from "./typing-text";
 
 const ACTION_CLASS =
@@ -27,6 +29,8 @@ type Props = {
   /** Mở danh sách hướng dẫn trong khung chat (intent "tours"). */
   onOpenTours?: () => void;
   loginHref?: string;
+  /** Thẻ xác nhận của tin AI đổi trạng thái (đã đặt, hết hạn, bỏ qua…). */
+  onCardChange?: (card: CardView) => void;
 };
 
 /**
@@ -45,6 +49,7 @@ export function MessageBubble({
   onHandoff,
   onOpenTours,
   loginHref,
+  onCardChange,
 }: Props) {
   if (message.from === "user") {
     return (
@@ -75,6 +80,9 @@ export function MessageBubble({
           <TypingText text={text} animate={typing} liveRef={liveRef} onDone={onTypingDone} />
         </p>
       </div>
+      {!typing && reply?.ai?.card && onCardChange ? (
+        <ConfirmCard card={reply.ai.card} onChange={onCardChange} onNavigate={onNavigate} />
+      ) : null}
       {!typing && reply ? <AnswerLinks links={reply.links} onNavigate={onNavigate} /> : null}
       {!typing && reply?.action === "handoff" && onHandoff ? (
         <button type="button" onClick={onHandoff} className={ACTION_CLASS}>

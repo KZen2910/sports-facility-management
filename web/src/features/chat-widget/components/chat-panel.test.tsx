@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { MORE_PROMPT, FALLBACK_TEXT } from "../answers/script";
 import { INTENTS } from "../answers/script";
 import { HISTORY_STORAGE_KEY } from "../config";
-import { DESKTOP, REDUCED, USERS, stubMatchMedia } from "../chat-test-utils";
+import { DESKTOP, REDUCED, USERS, requestsOutsideAi, stubMatchMedia } from "../chat-test-utils";
 import { getTourState, resetTourState } from "@/features/guided-tours/tour-store";
 
 // chat-widget: khung chat thật (tầng 1) dựng bằng ChatWidget + chunk thật. Mock: đường dẫn, useMe.
@@ -646,7 +646,7 @@ describe("Gặp nhân viên (live-chat TC-220, 221, 222, 240)", () => {
     expect(messages().getByText(text)).toBeTruthy();
     const login = messages().getByRole("link", { name: "Đăng nhập" });
     expect(login.getAttribute("href")).toBe("/login?next=%2Fvenues");
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(requestsOutsideAi(fetchSpy)).toEqual([]);
     expect(eventSource).not.toHaveBeenCalled();
     expect(screen.queryByTestId("staff-chat")).toBeNull();
     expect(sessionStorage.getItem(HISTORY_STORAGE_KEY)).not.toMatch(/conversationId|clientMsgId/);
@@ -726,7 +726,7 @@ describe("Gặp nhân viên (live-chat TC-220, 221, 222, 240)", () => {
       ask(entry as string);
       await tick(450 + 15000);
     }
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(requestsOutsideAi(fetchSpy)).toEqual([]);
   });
 
   // guided-tours AC-01.1, AC-01.3, QT-4
@@ -753,7 +753,7 @@ describe("Gặp nhân viên (live-chat TC-220, 221, 222, 240)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mở hướng dẫn sử dụng" }));
     await untilTourList();
     expect(screen.getByTestId("tour-list")).toBeTruthy();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(requestsOutsideAi(fetchSpy)).toEqual([]);
   });
 
   it("AC-01.3, QT-4: câu 'Cách đặt sân' của Khách có nút 'Xem hướng dẫn từng bước' → chạy bài, vẫn 1 liên kết", async () => {

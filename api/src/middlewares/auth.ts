@@ -65,3 +65,13 @@ export const requireRole =
     if (!roles.includes(req.user.role)) return next(forbidden());
     next();
   };
+
+// Đăng nhập TUỲ CHỌN (ai-assistant 2.1): không có cookie phiên → khách vãng lai (req.user không có);
+// cookie hợp lệ → giống requireAuth; cookie CÓ nhưng sai / hết hạn / tài khoản không còn → 401
+// SESSION_EXPIRED (errorHandler xoá cookie), KHÔNG lặng lẽ hạ xuống vãng lai để web cập nhật lại
+// trạng thái đăng nhập.
+export const optionalAuth = async (req: Request, res: Response, next: NextFunction) => {
+  const token: unknown = req.cookies?.[ACCESS_TOKEN_COOKIE];
+  if (typeof token !== "string" || token === "") return next();
+  return requireAuth(req, res, next);
+};

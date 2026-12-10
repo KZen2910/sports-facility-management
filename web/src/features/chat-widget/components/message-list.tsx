@@ -1,7 +1,8 @@
 "use client";
 
+import type { CardView } from "../answers/ai-types";
+import { describeMessage } from "../answers/describe";
 import type { AnswerContext } from "../answers/types";
-import { describeBot } from "../answers/scripted-source";
 import type { ConversationState } from "../conversation";
 import type { MascotLive } from "../mascot/types";
 import { MessageBubble } from "./message-bubble";
@@ -18,6 +19,8 @@ type Props = {
   onOpenTours?: () => void;
   /** Đường dẫn nút "Đăng nhập" (giữ trang đang xem qua `next`). */
   loginHref?: string;
+  /** Thẻ xác nhận trong tin `messageId` đổi trạng thái. */
+  onCardChange?: (messageId: number, card: CardView) => void;
 };
 
 /**
@@ -34,6 +37,7 @@ export function MessageList({
   onHandoff,
   onOpenTours,
   loginHref,
+  onCardChange,
 }: Props) {
   return (
     <ol aria-label="Tin nhắn" className="flex flex-col gap-3">
@@ -41,9 +45,7 @@ export function MessageList({
         <MessageBubble
           key={message.id}
           message={message}
-          reply={
-            message.from === "bot" ? describeBot(message.kind, message.intentId, ctx) : undefined
-          }
+          reply={message.from === "bot" ? describeMessage(message, ctx) : undefined}
           typing={message.id === state.typingId}
           liveRef={liveRef}
           onTypingDone={onTypingDone}
@@ -52,6 +54,7 @@ export function MessageList({
           onHandoff={onHandoff}
           onOpenTours={onOpenTours}
           loginHref={loginHref}
+          onCardChange={onCardChange ? (card) => onCardChange(message.id, card) : undefined}
         />
       ))}
       {state.phase === "thinking" ? (

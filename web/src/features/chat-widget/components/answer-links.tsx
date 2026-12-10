@@ -2,22 +2,22 @@
 
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import type { ChatLink } from "../answers/types";
-import { isAllowedHref } from "../links";
+import type { BotLink } from "../answers/types";
+import { isSafeHref } from "../links";
 
 type Props = {
-  links: readonly ChatLink[];
+  links: readonly BotLink[];
   /** Gọi khi bấm một liên kết (điện thoại: đóng khung để thấy trang, BR-07). */
   onNavigate?: () => void;
 };
 
 /**
  * Nút liên kết dưới câu trả lời (BR-07): tối đa 2, chỉ đường dẫn nội bộ trong danh sách cho phép
- * (kiểm lại lúc chạy, bỏ link lạ). Là thành phần riêng, không phân tích từ chữ. prefetch tắt: tránh
+ * (kiểm lại lúc chạy: allowlist, /venues/<slug>, /booking/new đúng khoảng; bỏ link lạ). Là thành phần riêng, không phân tích từ chữ. prefetch tắt: tránh
  * prefetch /account/bookings bị proxy.ts chuyển hướng với khách chưa đăng nhập.
  */
 export function AnswerLinks({ links, onNavigate }: Props) {
-  const safe = links.filter((link) => isAllowedHref(link.href)).slice(0, 2);
+  const safe = links.filter((link) => isSafeHref(link.href)).slice(0, 2);
   if (safe.length === 0) return null;
   return (
     <div className="mt-2 flex flex-wrap gap-2">

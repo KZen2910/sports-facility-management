@@ -191,6 +191,19 @@ Mỗi lần seed **ghi đè** cả 6 tài khoản trên về đúng vai trò, h�
 - Giới hạn: tin 1–1.000 ký tự; khách 10 tin / phút, nhân viên 30 tin / phút (tin đầu tạo cuộc tính chung); 5 cuộc mới / 24 giờ / khách; mỗi khách 1 cuộc mở. Cuộc 24 giờ không có tin chữ tự kết thúc; cuộc đã kết thúc lưu 90 ngày.
 - Seed: `khach2@` có 1 cuộc đang mở ở Ánh Dương (1 tin chưa đọc cho `staff@`), `customer@` có 1 cuộc đã kết thúc hôm qua. Mỗi lần seed xoá và tạo lại chat của tài khoản seed; cuộc chat của khách thật không bị đụng. Trên bản demo công khai, Nhân viên / Quản lý demo chỉ thấy (và chỉ trả lời / kết thúc được) cuộc của khách seed.
 
+## Thư mục Trợ lý AI
+
+Trợ lý AI trong widget chat (bước 24, [ADR-0023](../adr/0023-tro-ly-ai-chi-de-xuat-vong-lap-tool-tu-host.md)). **Mặc định TẮT**: `GET /api/ai/status` trả `reason: "OFF"`, `POST /api/ai/ask` trả `503 AI_UNAVAILABLE`, widget chạy với menu soạn sẵn như cũ.
+
+- **Bật để thử:** trong `api/.env` đặt `AI_ENABLED=true` và `ANTHROPIC_API_KEY=<khoá của bạn>` (lấy ở console.anthropic.com; khoá là bí mật, không commit, không log), rồi chạy lại API. Thiếu khoá thì AI tự tắt (log cảnh báo một lần, app vẫn chạy). `AI_DAILY_BUDGET_USD` (mặc định `1`) là ngân sách mỗi ngày giờ VN; hết ngân sách thì `503` lý do `BUDGET` tới 00:00. Nên đặt thêm giới hạn chi tiêu theo tháng trong Anthropic Console.
+- **Chạy từ trên xuống:** **Trạng thái AI** (không cần đăng nhập) → **Hỏi – tìm sân** (vãng lai) → đăng nhập `customer@demo.local` → **Hỏi – đề xuất đặt sân** (trả `card`, lưu `aiProposalId`, CHƯA có đơn) → **Xác nhận thẻ** (tạo đơn thật qua `createBooking`) hoặc **Bỏ qua thẻ**.
+- **Bot không tự ghi dữ liệu:** chỉ đề xuất. Đặt / huỷ chỉ chạy khi gọi `confirm`, đi qua đúng service đặt / huỷ có sẵn (khoá dòng sân, `expectedPrice`, giới hạn 10 đơn, huỷ trước 24 giờ, email) và dùng chung bộ đếm với `POST /api/bookings` (20 / 15 phút) hoặc huỷ đơn (20 / 15 phút). Thẻ hiệu lực 10 phút (`now < expiresAt`).
+- **Giới hạn:** 30 lượt / ngày / khách, **10 lượt / ngày / IP với khách vãng lai**, 5 câu / phút / người. Lượt ngày chỉ bị trừ khi trả `200` (kể cả `refusal`); lỗi `503` không trừ lượt ngày nhưng vẫn tính vào trần 5 / phút.
+- **Lưu ý bản demo: khách vãng lai chung một IP chia chung 10 lượt / ngày** (nhiều người sau cùng NAT, quán Wi-Fi). Tài khoản demo dùng chung (`DEMO_READONLY_EMAILS`) tính theo tài khoản + IP. Nhân viên / Quản lý không dùng AI (`status` trả `ROLE`, `ask` trả `403`).
+- **Riêng tư:** câu hỏi và 10 tin gần nhất được gửi tới Anthropic để xử lý; máy chủ KHÔNG lưu nội dung hội thoại (DB chỉ có tổng token và chi phí theo ngày ở `ai_usage_days`); log chỉ có siêu dữ liệu.
+- **Chạy test:** `npm test` chỉ dùng mô hình giả, không bao giờ gọi Anthropic. Eval thật (≈ 0,08–0,15 USD mỗi lần, tự dừng ở 0,50 USD): `cd api && npm run eval:ai` trên DB đã seed, cần khoá API; hoặc workflow GitHub **AI Eval** (bằng tay / thứ Hai hằng tuần, secret `ANTHROPIC_API_KEY`).
+- **Mã lỗi cho web:** `AI_UNAVAILABLE` (`details.reason`: `OFF` | `BUDGET` | `UPSTREAM`), `AI_QUOTA_EXCEEDED` (`details.resetAt`), `TOO_MANY_REQUESTS`, `PROPOSAL_EXPIRED` (410), `PROPOSAL_BUSY` (409), và mã của service đặt / huỷ giữ nguyên (`BOOKING_CONFLICT`, `PRICE_CHANGED` kèm `details.card`, `BOOKING_LIMIT_REACHED`, `CANCEL_DEADLINE_PASSED`…).
+
 ## Real-time (SSE)
 
 `GET /api/chat/stream` (khách, nhân viên, Quản lý; cần cookie phiên, chưa đăng nhập → `401` JSON) trả `text/event-stream`. Thử bằng `curl` (đăng nhập trước để có cookie):

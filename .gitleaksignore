@@ -8,3 +8,5 @@ da1dee6d2bddf0d69f165155cb7370e98e94bed7:api/src/config/envSchema.test.ts:generi
 340775723df9910d3d4626d674b36955f7781e6f:web/src/features/people/components/staff-page.test.tsx:generic-api-key:207
 340775723df9910d3d4626d674b36955f7781e6f:web/src/features/people/components/staff-page.test.tsx:generic-api-key:403
 1947ef8e60c704ee237a0c4df75340e0a23ec01f:docs/features/people/design.md:generic-api-key:91
+# Bước 24 (ai-assistant): khoá giả trong test, đã đổi sang sinh lúc chạy ở commit sau.
+b3a516a089406ef836a5dbbb3d6e211b82237cf1:api/src/modules/ai/ai.runtime.test.ts:generic-api-key:28
