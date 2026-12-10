@@ -32,7 +32,7 @@ Lệnh `/buoc` đọc file này, kiểm tra bước cần làm trước, rồi c
 | 21 | Nhập dữ liệu từ Excel | Chức năng | `excel-import` | 20 | Nhập Excel (xem trước) | Xong (PR #76) |
 | 22 | Lịch tổng kéo thả dời giờ đơn | Chức năng | `admin-calendar-dnd` | 16 | Không | Xong (PR #77) |
 | 23 | Ctrl+K, hoàn tác, chuyển trang mượt | Chức năng | `ux-power` | 16 | Không | Xong (PR #78, #79, #80) |
-| 24 | Trợ lý AI trong widget | Chức năng | `ai-assistant` | 15, 17 | Không | Chưa làm |
+| 24 | Trợ lý AI trong widget | Chức năng | `ai-assistant` | 15, 17 | Không | Xong (PR #82) |
 | 25 | MCP server | Chức năng | `mcp-server` | 24 | Không | Chưa làm |
 
 **Trạng thái:** `Chưa làm` · `Đang làm` · `Chờ giao diện` (xong backend, chờ bước 0 để làm giao diện) · `Xong (PR #n)`.
