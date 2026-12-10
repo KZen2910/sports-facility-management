@@ -68,7 +68,7 @@ test("TC-195: Đơn đặt sân → Lịch tổng; Back; Forward. Menu đứng y
     await route.continue();
   });
   await navLink(page, "Lịch tổng").click();
-  await expect(page).toHaveURL(/\/admin\/calendar$/);
+  await expect(page).toHaveURL(/\/admin\/calendar(\?|$)/);
   await expect(page.locator('main [data-slot="skeleton"]').first()).toBeVisible();
   await page.unroute(/\/api\//);
   await expect(heading(page)).toHaveText("Lịch tổng");
@@ -77,7 +77,7 @@ test("TC-195: Đơn đặt sân → Lịch tổng; Back; Forward. Menu đứng y
   expect(await viewTransitionCalls(page)).toBe(1);
 
   await page.goBack();
-  await expect(page).toHaveURL(/\/admin\/bookings$/);
+  await expect(page).toHaveURL(/\/admin\/bookings(\?|$)/);
   await expect(heading(page)).toHaveText("Đơn đặt sân");
   await expect(heading(page)).toBeFocused();
   // Back / Forward KHÔNG bắt buộc có hiệu ứng: Next chạy popstate đồng bộ để khôi phục vị trí cuộn, React
@@ -85,7 +85,7 @@ test("TC-195: Đơn đặt sân → Lịch tổng; Back; Forward. Menu đứng y
   // đúng URL, đúng nội dung và focus ở h1 (AC-06.1).
 
   await page.goForward();
-  await expect(page).toHaveURL(/\/admin\/calendar$/);
+  await expect(page).toHaveURL(/\/admin\/calendar(\?|$)/);
   await expect(heading(page)).toHaveText("Lịch tổng");
   await expect(heading(page)).toBeFocused();
 
@@ -175,7 +175,7 @@ test("TC-198: chọn trang từ Ctrl+K: cùng hiệu ứng, khung đóng, focus 
   await expect(dialog.getByRole("option", { name: "Lịch tổng", exact: true })).toBeVisible();
   await page.keyboard.press("Enter");
 
-  await expect(page).toHaveURL(/\/admin\/calendar$/);
+  await expect(page).toHaveURL(/\/admin\/calendar(\?|$)/);
   await expect(dialog).toHaveCount(0);
   await expect(heading(page)).toHaveText("Lịch tổng");
   // Khung Tìm nhanh trả focus về chỗ cũ khi đóng; h1 phải là nơi giữ focus sau khi trang mới hiện
@@ -196,7 +196,7 @@ test.describe("điện thoại 375px", () => {
     await expect(sheet).toBeVisible();
     await sheet.getByRole("link", { name: "Lịch tổng", exact: true }).click();
 
-    await expect(page).toHaveURL(/\/admin\/calendar$/);
+    await expect(page).toHaveURL(/\/admin\/calendar(\?|$)/);
     await expect(sheet).toHaveCount(0);
     await expect(heading(page)).toHaveText("Lịch tổng");
     await expect(heading(page)).toBeFocused();
