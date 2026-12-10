@@ -47,6 +47,8 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   role: SearchRole;
   userId: number;
+  /** Radix không có trigger để trả focus: nơi mở khung tự trả focus về chỗ cũ ở đây. */
+  onCloseAutoFocus?: (event: Event) => void;
   /** Chữ gõ sẵn (chỉ Storybook / test dùng để dựng sẵn một trạng thái). */
   initialQuery?: string;
 };
@@ -64,10 +66,16 @@ export default function QuickSearchDialog({
   onOpenChange,
   role,
   userId,
+  onCloseAutoFocus,
   initialQuery = "",
 }: Props) {
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} className={DIALOG_CLASS}>
+    <CommandDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      className={DIALOG_CLASS}
+      onCloseAutoFocus={onCloseAutoFocus}
+    >
       {/* Radix chỉ dựng nội dung khi mở: mỗi lần mở là một Body mới (ô tìm trống, "Gần đây" đọc lại) */}
       <Body onOpenChange={onOpenChange} role={role} userId={userId} initialQuery={initialQuery} />
     </CommandDialog>
@@ -93,7 +101,12 @@ function describeError(error: unknown): { text: string; canRetry: boolean } {
   return { text: GENERIC_ERROR, canRetry: true };
 }
 
-function Body({ onOpenChange, role, userId, initialQuery = "" }: Omit<Props, "open">) {
+function Body({
+  onOpenChange,
+  role,
+  userId,
+  initialQuery = "",
+}: Omit<Props, "open" | "onCloseAutoFocus">) {
   const router = useRouter();
   const modifier = useModifierLabel();
   const [input, setInput] = useState(initialQuery);

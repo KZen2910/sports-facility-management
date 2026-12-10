@@ -32,11 +32,14 @@ function CommandDialog({
   description = "Gõ để tìm đơn, khách hàng, cụm sân hoặc trang",
   children,
   className,
+  onCloseAutoFocus,
   ...props
 }: Omit<React.ComponentProps<typeof Dialog>, "children"> & {
   title?: string;
   description?: string;
   className?: string;
+  /** Radix chỉ trả focus về DialogTrigger; khung không có trigger nên chỗ gọi tự trả focus ở đây. */
+  onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
   children: React.ReactNode;
 }) {
   return (
@@ -44,6 +47,7 @@ function CommandDialog({
       <DialogContent
         showCloseButton={false}
         data-quick-search=""
+        onCloseAutoFocus={onCloseAutoFocus}
         className={cn("overflow-hidden p-0", className)}
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>

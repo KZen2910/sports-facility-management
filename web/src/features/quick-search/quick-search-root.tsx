@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,17 @@ function QuickSearch({ role, userId }: { role: "ADMIN" | "STAFF"; userId: number
   // Ô #header-actions nằm trong SiteHeader (server component) nên chỉ có trên trình duyệt
   const slot = useSyncExternalStore(subscribe, headerSlot, () => null);
 
-  const show = () => {
+  // Radix chỉ trả focus về DialogTrigger, mà khung này không có trigger (nút nằm ngoài, qua portal).
+  // Nhớ phần tử đang focus lúc mở (nút kính lúp, hoặc chỗ đang gõ khi dùng Ctrl+K) để trả về khi đóng.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const show = (from?: HTMLElement) => {
+    if (!open) {
+      const active = document.activeElement;
+      openerRef.current =
+        from ?? (active instanceof HTMLElement && active !== document.body ? active : null);
+    }
     setRequested(true);
     setOpen(true);
   };
@@ -47,14 +57,24 @@ function QuickSearch({ role, userId }: { role: "ADMIN" | "STAFF"; userId: number
     else show();
   });
 
+  const restoreFocus = (event: Event) => {
+    event.preventDefault();
+    const opener = openerRef.current;
+    // Phần tử cũ có thể đã bị gỡ (render lại): về nút kính lúp nếu còn
+    const target = opener?.isConnected ? opener : buttonRef.current;
+    openerRef.current = null;
+    target?.focus();
+  };
+
   const button = (
     <Button
+      ref={buttonRef}
       type="button"
       variant="ghost"
       className="size-11 gap-2 px-0 lg:h-9 lg:w-auto lg:px-2.5"
       aria-label="Tìm nhanh"
       aria-keyshortcuts="Control+K Meta+K"
-      onClick={show}
+      onClick={(event) => show(event.currentTarget)}
       onPointerEnter={() => void loadDialog()}
       onFocus={() => void loadDialog()}
     >
@@ -73,7 +93,13 @@ function QuickSearch({ role, userId }: { role: "ADMIN" | "STAFF"; userId: number
       {slot ? createPortal(button, slot) : null}
       {requested ? (
         <Suspense fallback={null}>
-          <QuickSearchDialog open={open} onOpenChange={setOpen} role={role} userId={userId} />
+          <QuickSearchDialog
+            open={open}
+            onOpenChange={setOpen}
+            role={role}
+            userId={userId}
+            onCloseAutoFocus={restoreFocus}
+          />
         </Suspense>
       ) : null}
     </>
