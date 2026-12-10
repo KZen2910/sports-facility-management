@@ -87,6 +87,26 @@ describe("TC-078 vãng lai: 10 lượt / ngày / IP", () => {
   });
 });
 
+describe("Lượt cuối khi nhiều request song song", () => {
+  it("vãng lai còn 1 lượt, gửi 4 câu cùng lúc → đúng 1 câu 200, còn lại 429 AI_QUOTA_EXCEEDED", async () => {
+    const byHeader = (req: Request) => String(req.headers["x-test-ip"] ?? "none");
+    const h = createHarness({ script: ok(20), guestKey: byHeader });
+    const ip = { "x-test-ip": "3.3.3.3" };
+    for (let i = 0; i < 9; i++) {
+      expect((await h.ask(undefined, "xin chào", ip)).status).toBe(200);
+    }
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => h.ask(undefined, "xin chào", ip)),
+    );
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses).toEqual([200, 429, 429, 429]);
+    for (const r of results.filter((x) => x.status === 429)) {
+      expect(r.body.error.code).toBe("AI_QUOTA_EXCEEDED");
+    }
+    expect(h.fake.callCount).toBe(10);
+  });
+});
+
 describe("TC-080 chỉ trừ lượt khi 200", () => {
   it("503 UPSTREAM, 400 và 429 phút KHÔNG trừ; refusal (200) CÓ trừ; confirm / dismiss không trừ", async () => {
     const w: AiWorld = await aiWorld();

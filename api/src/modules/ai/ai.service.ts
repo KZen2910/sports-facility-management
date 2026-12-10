@@ -78,6 +78,9 @@ export const createAiService = (deps: AiServiceDeps) => {
         { resetAt: view.resetAt },
       );
     }
+    // Giữ lượt NGAY (cùng tick với lần kiểm ở trên): request song song thấy lượt đã bị giữ.
+    // Lỗi ở bất kỳ đâu phía dưới thì trả lại (BR-09: lỗi không trừ lượt ngày).
+    deps.quota.consume(principal.key, now);
 
     try {
       const outcome = await runToolLoop({
@@ -104,13 +107,12 @@ export const createAiService = (deps: AiServiceDeps) => {
         costMicroUsd: cost,
         ms: Date.now() - started,
       });
-      // Chỉ trừ lượt ngày khi trả 200, gồm cả `refusal` (BR-09)
-      deps.quota.consume(principal.key, now);
       return {
         data: buildReply(outcome),
         meta: { quota: deps.quota.view(principal.key, audience, now) },
       };
     } catch (err) {
+      deps.quota.release(principal.key, now);
       if (!(err instanceof AiLoopError)) throw err;
       // Lỗi upstream: token đã dùng vẫn bị tính tiền nên vẫn ghi chi phí; KHÔNG trừ lượt ngày
       const cost = await recordSafely(now, err.usage, err.rounds);

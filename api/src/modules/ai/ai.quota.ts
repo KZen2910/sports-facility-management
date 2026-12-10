@@ -4,7 +4,9 @@ import { AI_DAILY_TURNS_CUSTOMER, AI_DAILY_TURNS_GUEST } from "./ai.config";
 // Lượt hỏi AI theo ngày giờ VN (design ai-assistant 3.4, BR-09). Lưu trong bộ nhớ (một instance, như
 // rate limit và hub SSE, ADR-0017); khởi động lại là đếm lại, ngân sách ở DB vẫn chặn. Khoá thật do
 // người gọi dựng: `user:<id>[:<ip>]` (khách), IP (vãng lai, chung IP chia chung 10 lượt) [Q2].
-// Chỉ CỘNG khi câu trả lời là 200 (kể cả `refusal`); lỗi 503 / 400 / 429 không trừ.
+// Chỉ tính khi câu trả lời là 200 (kể cả `refusal`); lỗi 503 / 400 / 429 không trừ. Người gọi GIỮ
+// lượt ngay sau khi kiểm (consume, đồng bộ, không có await xen giữa) rồi TRẢ lại (release) nếu lỗi,
+// để nhiều request song song không cùng lọt qua khi chỉ còn 1 lượt.
 
 export type Audience = "guest" | "customer";
 
@@ -42,6 +44,14 @@ export class AiQuota {
   consume(key: string, now: Date): void {
     this.roll(now);
     this.counts.set(key, (this.counts.get(key) ?? 0) + 1);
+  }
+
+  // Trả lại lượt đã giữ. Bỏ qua nếu đã sang ngày VN khác (bộ đếm cũ đã bị xoá khi roll).
+  release(key: string, reservedAt: Date): void {
+    if (vietnamDateString(reservedAt) !== this.day) return;
+    const used = this.counts.get(key) ?? 0;
+    if (used <= 1) this.counts.delete(key);
+    else this.counts.set(key, used - 1);
   }
 
   view(key: string, audience: Audience, now: Date): QuotaView {

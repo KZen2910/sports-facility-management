@@ -56,3 +56,27 @@ describe("AiQuota – hạn mức và khoá", () => {
     expect(new AiQuota().view("x", "guest", now).resetAt).toBe("2026-12-10T17:00:00.000Z");
   });
 });
+
+describe("AiQuota – giữ rồi trả lượt (chống request song song lọt quá hạn mức)", () => {
+  it("release trả đúng 1 lượt đã giữ, không xuống dưới 0", () => {
+    const quota = new AiQuota();
+    const now = at("2026-12-10T07:00:00.000Z");
+    quota.consume("ip:1", now);
+    quota.consume("ip:1", now);
+    quota.release("ip:1", now);
+    expect(quota.used("ip:1", now)).toBe(1);
+    quota.release("ip:1", now);
+    quota.release("ip:1", now);
+    expect(quota.used("ip:1", now)).toBe(0);
+  });
+
+  it("release của ngày VN cũ không trừ vào bộ đếm ngày mới", () => {
+    const quota = new AiQuota();
+    const before = at("2026-12-10T16:59:59.000Z");
+    const after = at("2026-12-10T17:00:00.000Z");
+    quota.consume("ip:1", before);
+    quota.consume("ip:1", after); // sang ngày mới: bộ đếm cũ bị xoá
+    quota.release("ip:1", before);
+    expect(quota.used("ip:1", after)).toBe(1);
+  });
+});
