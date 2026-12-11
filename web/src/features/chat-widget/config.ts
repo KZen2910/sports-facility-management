@@ -18,6 +18,16 @@ export const HISTORY_VERSION = 2;
 /** Cờ "máy không chạy nổi 3D", đặt khi 3D lỗi / chậm / mất context; sống trong tab. */
 export const RENDER_STORAGE_KEY = "sfc-chat-render";
 
+/**
+ * Bật / tắt Rái Cá 3D cho mọi người dùng bằng NEXT_PUBLIC_MASCOT_3D (gắn vào bundle lúc build).
+ * Mặc định BẬT; chỉ "false" / "0" / "off" (không phân biệt hoa thường) mới tắt, khi đó luôn dùng 2.5D
+ * và không tải chunk Three.js.
+ */
+export function isMascot3dEnabled(raw: string | undefined): boolean {
+  const value = raw?.trim().toLowerCase();
+  return value !== "false" && value !== "0" && value !== "off";
+}
+
 /** Màn hình từ ngưỡng này (px) dùng khung nổi; nhỏ hơn thì toàn màn hình (BR-03). */
 export const DESKTOP_QUERY = "(min-width: 640px)";
 
