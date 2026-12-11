@@ -5,6 +5,8 @@ import { HideInAdmin } from "@/components/layout/hide-in-admin";
 import { SkipLink, MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { SeasonEffects } from "@/components/theme/season-effects";
+import { SeasonPreviewBar } from "@/components/theme/season-preview-bar";
 import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { LazyToaster } from "@/components/ui/lazy-toaster";
@@ -117,6 +119,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {/* top-center ở mọi cỡ màn hình: không bị thanh đáy (BottomNav) hay thanh xác nhận che */}
           <LazyToaster richColors position="top-center" />
           <RegisterServiceWorker />
+          {/* Chủ đề theo mùa: thanh xem trước (Quản lý) và cổng nạp tuyết toàn trang; cả hai trả null ở server */}
+          <SeasonPreviewBar />
+          <SeasonEffects />
         </QueryProvider>
       </body>
     </html>

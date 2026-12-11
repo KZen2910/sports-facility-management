@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  SEASON_CONFIG_ELEMENT_ID,
+  SEASON_CSS_LINK_ID,
+  SEASON_PREVIEW_KEY,
+} from "@/lib/season-init";
+import type { SeasonConfig } from "@/lib/seasonal-theme";
+import {
+  applySavedConfig,
+  applySeason,
+  readEmbeddedSeasons,
+  readPreview,
+  startPreview,
+  stopPreview,
+} from "./season-runtime";
+
+const html = document.documentElement;
+const config = (over: Partial<SeasonConfig> = {}): SeasonConfig => ({
+  id: "noel",
+  mode: "AUTO",
+  scope: "TOGGLE",
+  start: { month: 12, day: 1 },
+  end: { month: 1, day: 6 },
+  priority: 1,
+  ...over,
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-03-15T05:00:00Z")); // ngoài mùa
+  for (const a of [...html.attributes])
+    if (a.name.startsWith("data-season")) html.removeAttribute(a.name);
+  document.body.innerHTML = `<script type="application/json" id="${SEASON_CONFIG_ELEMENT_ID}">${JSON.stringify([config()])}</script>`;
+  document.getElementById(SEASON_CSS_LINK_ID)?.remove();
+  sessionStorage.clear();
+});
+afterEach(() => vi.useRealTimers());
+
+describe("season-runtime", () => {
+  it("TC-403 startPreview ngoài mùa gắn thuộc tính, ghi sessionStorage, không gọi API; stopPreview gỡ", () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    startPreview("noel", "SITE_FX");
+    expect(html.getAttribute("data-season")).toBe("noel");
+    expect(html.getAttribute("data-season-scope")).toBe("site_fx");
+    expect(html.hasAttribute("data-season-preview")).toBe(true);
+    expect(readPreview()).toEqual({ id: "noel", scope: "SITE_FX" });
+    expect(sessionStorage.getItem(SEASON_PREVIEW_KEY)).not.toBeNull();
+    expect(document.querySelectorAll(`#${SEASON_CSS_LINK_ID}`)).toHaveLength(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    stopPreview();
+    expect(html.hasAttribute("data-season")).toBe(false);
+    expect(html.hasAttribute("data-season-preview")).toBe(false);
+    expect(sessionStorage.getItem(SEASON_PREVIEW_KEY)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("đổi mức khi đang xem trước cập nhật ngay; về TOGGLE không thêm link", () => {
+    startPreview("noel", "SITE");
+    expect(html.getAttribute("data-season-scope")).toBe("site");
+    startPreview("noel", "TOGGLE");
+    expect(html.getAttribute("data-season-scope")).toBe("toggle");
+  });
+
+  it("stopPreview trong mùa trả về theo cấu hình thật", () => {
+    vi.setSystemTime(new Date("2026-12-24T05:00:00Z"));
+    applySeason();
+    expect(html.getAttribute("data-season")).toBe("noel");
+    startPreview("noel", "SITE_FX");
+    stopPreview();
+    expect(html.getAttribute("data-season-scope")).toBe("toggle");
+    expect(html.hasAttribute("data-season-preview")).toBe(false);
+  });
+
+  it("TC-414 applySavedConfig áp ngay cho tab hiện tại và cập nhật JSON nhúng", () => {
+    applySavedConfig(config({ mode: "ON", scope: "SITE" }));
+    expect(html.getAttribute("data-season")).toBe("noel");
+    expect(html.getAttribute("data-season-scope")).toBe("site");
+    expect(readEmbeddedSeasons()[0]).toMatchObject({ mode: "ON", scope: "SITE" });
+    applySavedConfig(config({ mode: "OFF" }));
+    expect(html.hasAttribute("data-season")).toBe(false);
+  });
+
+  it("preview hỏng / sessionStorage lỗi → không xem trước, không ném", () => {
+    sessionStorage.setItem(SEASON_PREVIEW_KEY, "{oops");
+    expect(readPreview()).toBeNull();
+    expect(() => applySeason()).not.toThrow();
+  });
+});

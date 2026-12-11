@@ -86,4 +86,16 @@ describe("useLogout xoá lịch sử chat", () => {
     expect(leftAtAssign).toBe(0);
     expect(localStorage.getItem("sfc-theme")).toBe("dark");
   });
+
+  it("seasonal-themes Q4 (TC-408): xoá khoá xem trước chủ đề theo mùa khi đăng xuất", async () => {
+    sessionStorage.setItem("sfc-season-preview", JSON.stringify({ id: "noel", scope: "SITE_FX" }));
+    let atAssign: string | null = "chưa gọi";
+    assign.mockImplementation(() => {
+      atAssign = sessionStorage.getItem("sfc-season-preview");
+    });
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    act(() => result.current.mutate());
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+    expect(atAssign).toBeNull();
+  });
 });
