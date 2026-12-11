@@ -18,6 +18,17 @@ export const OTTER_COLORS = {
   mouth: "#6b2b25",
   /** mascot/outline-dark: viền sáng ở giao diện tối. */
   outlineDark: "#f6ebd9",
+  /** Trang phục Noel (seasonal-themes, design 4.7): chỉ hiện từ mức Cả trang, ẩn / hiện bằng CSS. */
+  santaRed: "#dc2626",
+  santaTrim: "#ffffff",
+  santaTrimEdge: "#e5ddd0",
+  scarf: "#dc2626",
+  scarfTail: "#b91c1c",
+  giftRed: "#dc2626",
+  giftRedLid: "#ef4444",
+  giftEdge: "#991b1b",
+  giftRibbon: "#fbbf24",
+  giftBow: "#fde047",
 } as const;
 
 /** Ánh sáng của cảnh 3D theo giao diện (trời / đất của HemisphereLight) và bóng đổ dưới chân. */

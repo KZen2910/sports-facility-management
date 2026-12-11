@@ -122,3 +122,37 @@ describe("OtterFlat / OtterBadge (chat-widget TC-117, TC-120, TC-121)", () => {
     expect(await run(true)).toBe(0);
   });
 });
+
+describe("Rái Cá Noel (seasonal-themes TC-399, TC-471)", () => {
+  const nodes = (c: HTMLElement, sel: string) => [...c.querySelectorAll(sel)];
+
+  it.each(MASCOT_STATES)(
+    "TC-471 tư thế %s: hộp quà trong nhóm --toss, bóng gắn part=off, mũ trong nhóm đầu",
+    (state) => {
+      const { container } = render(
+        <OtterFlat state={state} liveRef={live()} reducedMotion theme="light" />,
+      );
+      const noel = nodes(container, 'g[data-season-part="noel"]');
+      expect(noel.length).toBe(3); // hộp quà, mũ, khăn
+      for (const g of noel) expect(g.getAttribute("aria-hidden")).toBe("true");
+      const toss = noel.find((g) => g.parentElement?.getAttribute("style")?.includes("--toss"));
+      expect(toss).toBeDefined();
+      const ball = toss!.parentElement!.querySelector('g[data-season-part="off"]');
+      expect(ball).not.toBeNull();
+      const hat = noel.find((g) => g.parentElement?.getAttribute("style")?.includes("--head-tilt"));
+      expect(hat).toBeDefined();
+      // màu phẳng, không id gradient
+      expect(container.innerHTML).not.toMatch(/linearGradient|radialGradient/);
+      expect(prop(rootOf(container), "--toss")).toBeGreaterThanOrEqual(0);
+    },
+  );
+
+  it("TC-399 OtterBadge: mũ + khăn + hộp quà tĩnh, giữ viewBox, không quả bóng", () => {
+    const { container } = render(<OtterBadge />);
+    expect(rootOf(container).getAttribute("viewBox")).toBe("0 0 100 100");
+    const noel = nodes(container, 'g[data-season-part="noel"]');
+    expect(noel).toHaveLength(1);
+    expect(noel[0].getAttribute("aria-hidden")).toBe("true");
+    expect(container.querySelector('[data-season-part="off"]')).toBeNull();
+  });
+});
