@@ -69,7 +69,7 @@ describe("getSeasonConfig", () => {
     publicApiGet.mockResolvedValue({ data: { themes: [evil, noel] } });
     const seasons = await getSeasonConfig();
     expect(seasons).toEqual([noel]);
-    const html = serializeSeasons([{ ...noel, id: "a<b" as "noel" }]);
+    const html = serializeSeasons([{ ...noel, id: "a<b" }] as never);
     expect(html).not.toContain("<");
     expect(html).toContain("\\u003c");
   });

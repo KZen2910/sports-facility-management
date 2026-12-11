@@ -14,6 +14,9 @@ const COMMON_MESSAGES: ErrorMessages = {
   SESSION_EXPIRED: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại",
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này",
   NOT_FOUND: "Không tìm thấy dữ liệu",
+  // Chủ đề theo mùa (seasonal-themes design 2.5)
+  SEASONAL_THEME_CHANGED: "Cấu hình vừa được người khác thay đổi, vui lòng tải lại",
+  SEASONAL_THEME_NOT_FOUND: "Chủ đề không còn được hỗ trợ, vui lòng tải lại",
   BAD_REQUEST: "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại",
   [TOO_MANY_REQUESTS]: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
   PAYLOAD_TOO_LARGE: "Dữ liệu gửi lên quá lớn",

@@ -264,18 +264,22 @@ const seasonConfigSchema = z.object({
   priority: z.number().int(),
 });
 
+/** Một phần tử cấu hình hợp lệ (mã trong danh mục, scope / chế độ / ngày đúng), hoặc null. */
+export function parseSeasonConfig(item: unknown): SeasonConfig | null {
+  const parsed = seasonConfigSchema.safeParse(item);
+  if (!parsed.success) return null;
+  const { id, mode, scope, start, end, priority } = parsed.data;
+  return { id: id as SeasonId, mode, scope, start, end, priority };
+}
+
 /**
  * Lọc danh sách cấu hình: phần tử sai (mã lạ, scope lạ, ngày sai) bị bỏ, không ném lỗi. Không còn
  * phần tử hợp lệ nào (hoặc không phải mảng) → DEFAULT_SEASONS (AC-02.6, AC-04.3).
  */
 export function sanitizeSeasons(raw: unknown): SeasonConfig[] {
   if (!Array.isArray(raw)) return [...DEFAULT_SEASONS];
-  const valid: SeasonConfig[] = [];
-  for (const item of raw) {
-    const parsed = seasonConfigSchema.safeParse(item);
-    if (!parsed.success) continue;
-    const { id, mode, scope, start, end, priority } = parsed.data;
-    valid.push({ id: id as SeasonId, mode, scope, start, end, priority });
-  }
+  const valid = raw
+    .map(parseSeasonConfig)
+    .filter((config): config is SeasonConfig => config !== null);
   return valid.length > 0 ? valid : [...DEFAULT_SEASONS];
 }
