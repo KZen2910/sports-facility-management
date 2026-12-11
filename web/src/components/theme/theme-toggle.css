@@ -1,0 +1,378 @@
+/*
+ * CSS thường (không CSS Module: cấu hình turbopack trong next.config.ts đưa mọi *.css qua Tailwind
+ * nên mất phần module); mọi lớp có tiền tố tt- để không đụng lớp khác.
+ *
+ * Nút Sáng / Tối trên thanh điều hướng: bầu trời ngày ↔ đêm, chủ đề Noel theo mùa (data-season).
+ * Hình vẽ ở khổ gốc 176×74 rồi thu nhỏ bằng --s để giữ tỉ lệ chi tiết; vùng bấm (button) cao 44px.
+ * Trạng thái hình dựa vào class `dark` trên <html> (script trong <head> đặt TRƯỚC khi vẽ) chứ không
+ * dựa vào aria-checked, để lúc tải trang nút không nháy từ ngày sang đêm.
+ */
+
+.tt-root {
+  --s: 0.32;
+  --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 0.125rem;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (width >= 40rem) {
+  .tt-root {
+    --s: 0.5;
+  }
+}
+@media (width >= 64rem) {
+  .tt-root {
+    min-height: 2.25rem;
+  }
+}
+.tt-root:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.tt-frame {
+  position: relative;
+  display: block;
+  width: calc(176px * var(--s));
+  height: calc(74px * var(--s));
+}
+
+.tt-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 176px;
+  height: 74px;
+  border-radius: 37px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #4aa8f8;
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.28),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.28),
+    0 0 0 1px rgba(0, 0, 0, 0.06),
+    0 10px 24px -14px rgba(20, 40, 90, 0.55);
+  transform: scale(var(--s));
+  transform-origin: 0 0;
+  transition: transform 0.45s var(--spring);
+}
+.tt-root:active .tt-pill {
+  transform: scale(calc(var(--s) * 0.97));
+}
+.tt-pill > * {
+  position: absolute;
+  pointer-events: none;
+}
+
+.tt-sky {
+  inset: 0;
+  background: linear-gradient(180deg, #439df0 0%, #8fd0ff 65%, #d9f0ff 100%);
+}
+.tt-night {
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 28% 20%, rgba(45, 212, 191, 0.16), transparent 55%),
+    linear-gradient(180deg, #0d1234 0%, #1c2358 65%, #2b3373 100%);
+  transition: opacity 0.6s var(--ease);
+}
+
+.tt-halo {
+  left: 6px;
+  top: 6px;
+  width: 62px;
+  height: 62px;
+  transition: transform 0.75s var(--spring);
+}
+.tt-halo i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.13);
+  transform: translate(-50%, -50%);
+}
+.tt-halo i:nth-child(1) {
+  width: 96px;
+  height: 96px;
+}
+.tt-halo i:nth-child(2) {
+  width: 132px;
+  height: 132px;
+  background: rgba(255, 255, 255, 0.09);
+}
+.tt-halo i:nth-child(3) {
+  width: 170px;
+  height: 170px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tt-day-drift {
+  right: -6px;
+  bottom: -8px;
+  width: 120px;
+  height: 62px;
+  transition:
+    transform 0.6s var(--ease) 0.04s,
+    opacity 0.4s;
+}
+.tt-cloud {
+  animation: tt-drift 6.5s ease-in-out infinite alternate;
+}
+
+.tt-stars {
+  left: 8px;
+  top: 4px;
+  width: 78px;
+  height: 58px;
+  opacity: 0;
+  transform: translateY(-28px);
+  transition:
+    transform 0.6s var(--ease),
+    opacity 0.45s;
+}
+.tt-twinkle {
+  fill: #fff7d6;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tt-twinkle 2.4s ease-in-out infinite paused;
+}
+.tt-twinkle:nth-child(2n) {
+  animation-delay: -0.8s;
+}
+.tt-twinkle:nth-child(3n) {
+  animation-delay: -1.5s;
+}
+.tt-flake {
+  fill: rgba(255, 255, 255, 0.9);
+  animation: tt-snow 4.2s linear infinite paused;
+}
+.tt-flake:nth-of-type(2) {
+  animation-delay: -1.7s;
+  animation-duration: 5s;
+}
+.tt-flake:nth-of-type(3) {
+  animation-delay: -2.9s;
+  animation-duration: 3.8s;
+}
+
+.tt-scene {
+  inset: 0;
+  width: 176px;
+  height: 74px;
+}
+.tt-hill-back {
+  fill: #c8e7ff;
+  transition: fill 0.6s var(--ease);
+}
+.tt-hill-front {
+  fill: #ffffff;
+  transition: fill 0.6s var(--ease);
+}
+.tt-tree-dark {
+  fill: #156a43;
+  transition: fill 0.6s var(--ease);
+}
+.tt-tree-mid {
+  fill: #1e8855;
+  transition: fill 0.6s var(--ease);
+}
+.tt-tree-snow {
+  fill: #f4fbff;
+  opacity: 0.95;
+  transition: opacity 0.5s;
+}
+.tt-tree-star {
+  fill: #ffc82c;
+}
+.tt-lights circle {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.3);
+  transition:
+    opacity 0.35s,
+    transform 0.45s var(--spring);
+}
+.tt-lights circle:nth-child(2) {
+  transition-delay: 0.08s;
+}
+.tt-lights circle:nth-child(3) {
+  transition-delay: 0.14s;
+}
+.tt-lights circle:nth-child(4) {
+  transition-delay: 0.2s;
+}
+.tt-lights circle:nth-child(5) {
+  transition-delay: 0.26s;
+}
+
+.tt-thumb {
+  left: 6px;
+  top: 6px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe484, #ffc424 60%, #f0a500);
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.28),
+    inset -3px -4px 6px rgba(190, 110, 0, 0.35),
+    inset 3px 3px 5px rgba(255, 255, 255, 0.48);
+  transition: transform 0.75s var(--spring);
+}
+.tt-thumb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f7f6fc, #d7d4e8 65%, #b8b3cf);
+  box-shadow:
+    inset -3px -4px 6px rgba(70, 64, 110, 0.35),
+    inset 3px 3px 5px rgba(255, 255, 255, 0.62);
+  opacity: 0;
+  transition: opacity 0.45s 0.1s;
+}
+.tt-thumb svg {
+  position: absolute;
+  inset: 0;
+  width: 62px;
+  height: 62px;
+}
+.tt-thumb circle {
+  fill: #a7a1c4;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  transition:
+    opacity 0.3s,
+    transform 0.5s var(--spring);
+}
+.tt-thumb circle:nth-child(2) {
+  transition-delay: 0.06s;
+}
+.tt-thumb circle:nth-child(3) {
+  transition-delay: 0.12s;
+}
+
+/* Ngoài mùa Noel: bỏ cây thông, đèn, quà, tuyết; còn trời, đồi, mây, sao. */
+.tt-root:not([data-season="noel"]) .tt-noel {
+  display: none;
+}
+
+/* --- Tối --------------------------------------------------------------------------------- */
+html.dark .tt-night {
+  opacity: 1;
+}
+html.dark .tt-halo {
+  transform: translateX(102px);
+}
+html.dark .tt-thumb {
+  transform: translateX(102px) rotate(200deg);
+}
+html.dark .tt-thumb::before {
+  opacity: 1;
+}
+html.dark .tt-thumb circle {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.22s;
+}
+html.dark .tt-day-drift {
+  transform: translateY(58px);
+  opacity: 0;
+  transition-delay: 0s;
+}
+html.dark .tt-cloud {
+  animation-play-state: paused;
+}
+html.dark .tt-stars {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.16s;
+}
+html.dark .tt-twinkle,
+html.dark .tt-flake {
+  animation-play-state: running;
+}
+html.dark .tt-hill-back {
+  fill: #28366b;
+}
+html.dark .tt-hill-front {
+  fill: #374985;
+}
+html.dark .tt-tree-dark {
+  fill: #0d4b34;
+}
+html.dark .tt-tree-mid {
+  fill: #136345;
+}
+html.dark .tt-tree-snow {
+  opacity: 0.35;
+}
+html.dark .tt-lights circle {
+  opacity: 1;
+  transform: scale(1);
+  animation: tt-bulb 1.8s ease-in-out infinite alternate;
+}
+html.dark .tt-lights circle:nth-child(2n) {
+  animation-delay: -0.9s;
+}
+
+@keyframes tt-drift {
+  to {
+    transform: translateX(-5px);
+  }
+}
+@keyframes tt-twinkle {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.68);
+  }
+}
+@keyframes tt-snow {
+  0% {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(54px);
+    opacity: 0;
+  }
+}
+@keyframes tt-bulb {
+  0% {
+    opacity: 0.55;
+    filter: brightness(0.85);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-root,
+  .tt-root *,
+  .tt-root *::before,
+  .tt-root *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

@@ -9,7 +9,7 @@ const ICONS: Record<ThemePreference, LucideIcon> = { light: Sun, dark: Moon, sys
 
 /**
  * Bộ chọn giao diện Sáng / Tối / Theo hệ thống (nhóm radio gốc: mũi tên đổi lựa chọn, Tab ra khỏi
- * nhóm). Đặt cuối footer (cả khi chưa đăng nhập) và trong menu tài khoản.
+ * nhóm). Đặt cuối footer (cả khi chưa đăng nhập); thanh điều hướng dùng nút gạt ThemeToggle.
  */
 export function ThemeSwitcher({ className }: { className?: string }) {
   const [preference, setPreference] = useThemePreference();

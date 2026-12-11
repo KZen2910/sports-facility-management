@@ -8,14 +8,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useThemePreference } from "@/components/theme/use-theme";
 import { ROLE_LABEL } from "@/lib/roles";
-import { THEME_OPTIONS, parseThemePreference } from "@/lib/theme";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { badgeText, useStaffUnread } from "@/features/live-chat/unread-store";
@@ -28,12 +24,11 @@ import type { CurrentUser } from "../types";
 // DropdownMenu (bước 14, Lighthouse Mobile).
 export function UserMenu({ user }: { user: CurrentUser }) {
   const logout = useLogout();
-  const [theme, setTheme] = useThemePreference();
   const inboxUnread = useStaffUnread();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className={cn("max-w-[60vw] sm:max-w-xs", TOUCH_TARGET)}>
+        <Button variant="ghost" size="sm" className={cn("max-w-[40vw] sm:max-w-xs", TOUCH_TARGET)}>
           <UserRound aria-hidden="true" />
           {/* React tự escape chuỗi: tên có thẻ HTML vẫn hiện nguyên văn (TC-229) */}
           <span className="truncate">{user.name}</span>
@@ -61,20 +56,6 @@ export function UserMenu({ user }: { user: CurrentUser }) {
             </Link>
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-          Giao diện
-        </DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={theme}
-          onValueChange={(value) => setTheme(parseThemePreference(value))}
-        >
-          {THEME_OPTIONS.map(({ value, label }) => (
-            <DropdownMenuRadioItem key={value} value={value} onSelect={(e) => e.preventDefault()}>
-              {label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           disabled={logout.isPending}
