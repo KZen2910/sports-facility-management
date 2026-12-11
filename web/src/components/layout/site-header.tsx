@@ -8,7 +8,7 @@ import { SiteWidthFrame } from "./site-width-frame";
 // (SiteWidthFrame): tới 1280px ở trang công khai, tới 1920px ở /admin, /staff, /account.
 export function SiteHeader() {
   return (
-    <header className="border-b bg-background">
+    <header data-season-slot="nav" className="relative border-b bg-background">
       <SiteWidthFrame
         as="nav"
         aria-label="Điều hướng chính"

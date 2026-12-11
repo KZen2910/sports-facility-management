@@ -119,7 +119,8 @@ export function PriceSummary({ children, ...props }: Props) {
     <section
       {...tourAttr("booking-price-summary")}
       aria-labelledby="price-summary-title"
-      className="flex flex-col gap-3 rounded-xl border bg-background p-4 lg:p-5"
+      data-season-slot="cost"
+      className="relative flex flex-col gap-3 rounded-xl border bg-background p-4 lg:p-5"
     >
       <div className="flex items-center gap-2">
         <h2 id="price-summary-title" className="text-base leading-6 font-semibold">

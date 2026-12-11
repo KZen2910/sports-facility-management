@@ -25,31 +25,33 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
 
   if (meta.total === 0) {
     return (
-      <EmptyState
-        illustration="search"
-        title="Không tìm thấy cụm sân phù hợp"
-        description={
-          meta.truncated
-            ? TRUNCATED_NOTE
-            : hasFilters(search)
-              ? "Hãy thử bỏ bớt bộ lọc, chọn ngày hoặc giờ khác."
-              : "Hiện chưa có cụm sân nào nhận đặt online."
-        }
-        action={
-          hasFilters(search) ? (
-            <Button asChild variant="outline" className={TOUCH_TARGET}>
-              <SearchLink href="/venues">Xoá bộ lọc</SearchLink>
-            </Button>
-          ) : undefined
-        }
-      />
+      <div data-season-slot="venues-empty" className="relative">
+        <EmptyState
+          illustration="search"
+          title="Không tìm thấy cụm sân phù hợp"
+          description={
+            meta.truncated
+              ? TRUNCATED_NOTE
+              : hasFilters(search)
+                ? "Hãy thử bỏ bớt bộ lọc, chọn ngày hoặc giờ khác."
+                : "Hiện chưa có cụm sân nào nhận đặt online."
+          }
+          action={
+            hasFilters(search) ? (
+              <Button asChild variant="outline" className={TOUCH_TARGET}>
+                <SearchLink href="/venues">Xoá bộ lọc</SearchLink>
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-4">
       <ResultsSummary meta={meta} />
-      <ul className={VENUE_RESULTS_GRID}>
+      <ul className={VENUE_RESULTS_GRID} data-season-slot="venue-grid">
         {data.map((venue, i) => (
           <li key={venue.id}>
             {/* Thẻ đầu tiên nằm trong màn hình đầu ở mọi khổ (desktop cạnh cột lọc): ảnh của nó là LCP */}

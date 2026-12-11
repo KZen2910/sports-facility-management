@@ -106,3 +106,16 @@ describe("VenueCard – số sân trống tối nay (đợt 3)", () => {
     }
   });
 });
+
+describe("VenueCard – móc chủ đề theo mùa (TC-457)", () => {
+  it("lớp bọc data-season-slot=venue-card ngoài article; khung ảnh venue-cover; một link; không ribbon", () => {
+    const html = renderToStaticMarkup(<VenueCard venue={venue} />);
+    expect(html.startsWith('<div data-season-slot="venue-card"')).toBe(true);
+    expect(html.indexOf('data-season-slot="venue-card"')).toBeLessThan(html.indexOf("<article"));
+    expect(html).toContain('data-season-slot="venue-cover"');
+    expect([...html.matchAll(/<a\b/g)]).toHaveLength(1);
+    expect(html).not.toMatch(/ribbon|Giáng Sinh|Noel/i);
+    const illustration = renderToStaticMarkup(<VenueCard venue={{ ...venue, coverImage: null }} />);
+    expect(illustration).toContain('data-season-slot="venue-cover"');
+  });
+});

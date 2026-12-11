@@ -1,0 +1,257 @@
+/*
+ * Chủ đề Noel, phần NẶNG (ADR-0025, BR-09): chỉ được tải khi mức Cả trang / Cả trang + hiệu ứng (script
+ * <head> chèn <link>). Chỉ trang trí bằng ::before / ::after tuyệt đối, pointer-events none, không đổi bố
+ * cục. Ảnh noel/*.vN.svg CHỈ được tham chiếu ở đây (ngoài mùa 0 request); đổi ảnh thì tăng vN.
+ * Không biến màu (nằm ở globals.css), không luật bố cục (lưới thẻ: globals.css), không tuyết rơi.
+ */
+
+/* Điểm nhấn: vạch dưới header */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="nav"] {
+  border-bottom-color: color-mix(in srgb, var(--season-accent) 45%, var(--border));
+}
+
+/* Mũ trên logo */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="logo"]::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: -7px;
+  width: 20px;
+  height: 16px;
+  transform: rotate(-16deg);
+  background: url("noel/santa-hat.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Dây đèn dưới header: 4 màu, nhấp nháy chậm 2,4 giây (tắt khi giảm chuyển động) */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="nav"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 14px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 20;
+  background:
+    radial-gradient(circle 4px at 7px 9px, #dc2626 96%, transparent) 0 0 / 56px 14px repeat-x,
+    radial-gradient(circle 4px at 21px 9px, #f59e0b 96%, transparent) 0 0 / 56px 14px repeat-x,
+    radial-gradient(circle 4px at 35px 9px, #16a34a 96%, transparent) 0 0 / 56px 14px repeat-x,
+    radial-gradient(circle 4px at 49px 9px, #38bdf8 96%, transparent) 0 0 / 56px 14px repeat-x,
+    linear-gradient(#4b5563 0 0) 0 2px / 100% 1px no-repeat;
+  animation: season-bulb 2.4s ease-in-out infinite alternate;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"]).dark
+  [data-season-slot="nav"]::after {
+  filter: drop-shadow(0 0 4px rgb(252 211 77 / 0.55));
+}
+
+/* Viền kẹo gậy mép trên SearchForm */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="search"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #dc2626 0 10px,
+    #ffffff 10px 18px,
+    #0f6b3a 18px 28px
+  );
+  pointer-events: none;
+}
+
+/* Mũ Santa tràn viền thẻ cụm sân: ở lớp bọc ngoài (không bị khung ảnh cắt) */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="venue-card"]::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: -4px;
+  width: 30px;
+  height: 24px;
+  transform: rotate(-17deg);
+  background: url("noel/santa-hat.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+  z-index: 1;
+  transition: transform 150ms;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="venue-card"]:hover::before {
+  transform: translateY(-2px) rotate(-17deg);
+}
+/* Bàn phím: mũ lùi ra sau thẻ để vòng focus hiện đủ */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="venue-card"]:focus-within::before {
+  z-index: auto;
+}
+
+/* Mũ trong góc ảnh bìa /venues/[slug] */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="venue-hero-cover"]::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 40px;
+  height: 32px;
+  transform: rotate(-14deg);
+  background: url("noel/santa-hat.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Tuyết đọng TĨNH góc phải ảnh: chỉ giao diện tối, khu khách; hình tĩnh nên giữ cả khi giảm chuyển động */
+html[data-season="noel"]:is(
+    [data-season-scope="site"],
+    [data-season-scope="site_fx"]
+  ).dark[data-season-area="public"]
+  [data-season-slot="venue-cover"]::after,
+html[data-season="noel"]:is(
+    [data-season-scope="site"],
+    [data-season-scope="site_fx"]
+  ).dark[data-season-area="public"]
+  [data-season-slot="venue-hero-cover"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 96px;
+  height: 44px;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 85% 0, #f8fafc 0 16px, transparent 17px),
+    radial-gradient(circle at 62% 0, #f8fafc 0 13px, transparent 14px),
+    radial-gradient(circle at 38% 0, #f8fafc 0 10px, transparent 11px),
+    radial-gradient(circle at 100% 0, #f8fafc 0 24px, transparent 25px);
+  opacity: 0.9;
+}
+
+/* Cây thông + hộp quà */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="hero"]::after {
+  content: "";
+  display: none;
+  position: absolute;
+  right: 24px;
+  bottom: 12px;
+  width: 150px;
+  height: 137px;
+  background: url("noel/tree-gifts.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+  opacity: 0.92;
+}
+@media (min-width: 1024px) {
+  html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-slot="hero"]::after {
+    display: block;
+  }
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="venues-empty"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 8px;
+  width: 64px;
+  height: 58px;
+  background: url("noel/tree-gifts.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="success-card"]::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 88px;
+  height: 80px;
+  background: url("noel/tree-gifts.v1.svg") center / contain no-repeat;
+  opacity: 0.25;
+  pointer-events: none;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="footer"]::after {
+  content: "";
+  position: absolute;
+  top: -36px;
+  right: 16px;
+  width: 52px;
+  height: 48px;
+  background: url("noel/tree-gifts.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="sidebar"]::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 56px;
+  height: 51px;
+  background: url("noel/tree-gifts.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+
+/* Tất + kẹo gậy */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="filters"]::before,
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="cost"]::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  right: 12px;
+  width: 34px;
+  height: 31px;
+  background: url("noel/stocking-candy.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="account-head"]::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 12px;
+  width: 28px;
+  height: 26px;
+  background: url("noel/stocking-candy.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+
+/* /admin: chỉ mục đang chọn của thanh bên (không đổi nền thanh bên) */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="sidebar"]
+  [aria-current="page"] {
+  background-color: var(--season-accent-soft);
+  box-shadow: inset 3px 0 0 var(--season-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-slot="venue-card"]::before {
+    transition: none;
+  }
+}
+
+/* Confetti đặt sân thành công (chỉ dùng ở mức Cả trang + hiệu ứng, ~1,8 giây một lần) */
+@keyframes season-confetti {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.8);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--tx, 0), var(--ty, 0), 0) rotate(var(--rot, 0deg)) scale(1);
+    opacity: 0;
+  }
+}

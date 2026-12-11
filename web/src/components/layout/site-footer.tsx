@@ -6,7 +6,7 @@ import { SiteWidthFrame } from "./site-width-frame";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t bg-muted/40">
+    <footer data-season-slot="footer" className="relative border-t bg-muted/40">
       <SiteWidthFrame className="flex flex-col gap-3 py-6 text-sm text-muted-foreground">
         <Link href="/" className="w-fit rounded-md focus-ring">
           <Logo />

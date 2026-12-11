@@ -41,6 +41,15 @@ function rulesOf(text: string): Rule[] {
   }));
 }
 
+/** Bỏ khoảng trắng thừa quanh ký hiệu để so khớp không phụ thuộc cách Prettier xuống dòng. */
+const compact = (text: string): string =>
+  text
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\s+/g, " ")
+    .replace(/ ?([{}:;,]) ?/g, "$1")
+    .replace(/;}/g, "}")
+    .trim();
+
 const baseRules = rulesOf(css.replace(block, ""));
 const rootVars = baseRules.find((r) => r.selector === ":root")!.vars;
 const darkVars = baseRules.find((r) => r.selector === ".dark")!.vars;
@@ -81,18 +90,18 @@ describe("khối season:noel trong globals.css", () => {
 
   it("TC-364 mọi luật nằm dưới html[data-season=noel]; ẩn pill mặc định; có reduced-motion", () => {
     for (const rule of seasonRules) expect(rule.selector).toContain("html");
-    const flat = stripNested(block);
+    const flat = compact(stripNested(block));
     expect(flat).toContain('[data-season-part="noel"]{display:none}');
     expect(flat).toMatch(
       /html\[data-season="noel"\]:is\(\[data-season-scope="site"\],\[data-season-scope="site_fx"\]\) \[data-season-part="noel"\]\{display:inline\}/,
     );
-    expect(block).toMatch(
+    expect(compact(block)).toMatch(
       /@media \(prefers-reduced-motion:reduce\)\{html\[data-season\][^}]*animation:none/,
     );
   });
 
   it("TC-459 luật venue-grid nằm trong khối, chỉ ở scope site / site_fx", () => {
-    expect(block).toMatch(
+    expect(compact(block)).toMatch(
       /html\[data-season="noel"\]:is\(\[data-season-scope="site"\],\[data-season-scope="site_fx"\]\) \[data-season-slot="venue-grid"\]\{padding-top:12px;row-gap:24px\}/,
     );
   });

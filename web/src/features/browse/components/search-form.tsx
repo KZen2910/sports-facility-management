@@ -71,7 +71,8 @@ export function SearchForm({ sports }: { sports: readonly PublicSport[] }) {
       role="search"
       aria-label="Tìm sân"
       onSubmit={onSubmit}
-      className="grid gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5 lg:grid-cols-[1fr_1fr_1fr_160px] lg:items-end"
+      data-season-slot="search"
+      className="relative grid gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5 lg:grid-cols-[1fr_1fr_1fr_160px] lg:items-end"
     >
       <NativeSelectField
         id="search-sport"

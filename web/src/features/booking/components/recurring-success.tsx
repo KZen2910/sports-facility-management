@@ -31,7 +31,8 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
   return (
     <section
       aria-labelledby="recurring-result-title"
-      className="flex w-full flex-col items-center gap-6 rounded-xl border bg-background p-4 lg:max-w-[560px] lg:p-6"
+      data-season-slot="success-card"
+      className="relative flex w-full flex-col items-center gap-6 rounded-xl border bg-background p-4 lg:max-w-[560px] lg:p-6"
     >
       <div className="flex flex-col items-center gap-2 text-center">
         <span className="flex size-16 items-center justify-center rounded-full bg-accent">

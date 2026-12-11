@@ -11,6 +11,8 @@ export const metadata = privateMetadata;
 export default function Layout({ children }: LayoutProps<"/account">) {
   return (
     <AreaGate area="/account">
+      {/* Móc trang trí chủ đề Noel (tất + kẹo gậy ở đầu trang); không có chiều cao, không nội dung */}
+      <div aria-hidden="true" data-season-slot="account-head" className="relative" />
       <RouteTransition>{children}</RouteTransition>
       {/* Chỉ hiện cho Quản lý / Nhân viên; Khách render null (ux-power AC-02.4) */}
       <QuickSearchRoot />

@@ -40,7 +40,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <div className={cn(WIDE_FRAME_CLASS, "flex flex-1 flex-col lg:flex-row")}>
-      <aside className="hidden w-60 shrink-0 flex-col border-r px-5 py-6 lg:flex">
+      <aside
+        data-season-slot="sidebar"
+        className="relative hidden w-60 shrink-0 flex-col border-r px-5 py-6 lg:flex"
+      >
         <p className="px-3 pb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           Quản trị
         </p>
