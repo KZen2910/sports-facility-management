@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
@@ -67,17 +69,17 @@ describe("ThemeToggle", () => {
     expect(toggle().getAttribute("aria-checked")).toBe("true");
   });
 
-  it("trong mùa Noel (giờ VN) có data-season='noel'", () => {
+  it("không tự tính mùa trong React: không đặt data-season trên nút (CSS theo <html>)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-24T12:00:00Z"));
     render(<ThemeToggle />);
-    expect(toggle().getAttribute("data-season")).toBe("noel");
+    expect(toggle().hasAttribute("data-season")).toBe(false);
   });
 
-  it("ngoài mùa không có data-season (ẩn cây thông, đèn, quà, tuyết)", () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2027-06-15T12:00:00Z"));
-    render(<ThemeToggle />);
-    expect(toggle().hasAttribute("data-season")).toBe(false);
+  it("trang trí Noel nằm trong .tt-noel, bị ẩn bằng CSS theo html[data-season]", () => {
+    const { container } = render(<ThemeToggle />);
+    expect(container.querySelectorAll(".tt-noel").length).toBeGreaterThan(0);
+    const css = readFileSync(join(__dirname, "theme-toggle.css"), "utf8");
+    expect(css).toContain('html:not([data-season="noel"]) .tt-noel');
   });
 });
