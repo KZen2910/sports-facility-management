@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   SEASON_CATALOG_WEB,
   SEASON_MAX_DAYS,
+  formatMonthDay,
   isValidMonthDay,
   parseSeasonConfig,
   seasonLength,
@@ -46,7 +47,7 @@ export function parseAdminThemes(raw: unknown): AdminSeasonalTheme[] {
     result.push({
       ...config,
       name: typeof record.name === "string" ? record.name : (entry?.name ?? config.id),
-      defaults: defaults ?? { ...entry!.defaults },
+      defaults: defaults ?? entry?.defaults ?? config,
       version: typeof record.version === "number" ? record.version : 0,
       updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : null,
       updatedBy:
@@ -114,27 +115,21 @@ export const themeFormSchema = z
     }
   });
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
-const dayMonthText = ({ month, day }: MonthDay) => `${pad2(day)}/${pad2(month)}`;
-
 export const toFormValues = (
   source: Pick<SeasonConfig, "mode" | "scope" | "start" | "end">,
 ): ThemeFormValues => ({
   mode: source.mode,
   scope: source.scope,
-  start: dayMonthText(source.start),
-  end: dayMonthText(source.end),
+  start: formatMonthDay(source.start),
+  end: formatMonthDay(source.end),
 });
 
 /** Body của PUT (đã qua themeFormSchema nên ngày hợp lệ). */
 export function toSaveBody(values: ThemeFormValues, version: number) {
-  return {
-    mode: values.mode,
-    scope: values.scope,
-    start: parseDayMonth(values.start)!,
-    end: parseDayMonth(values.end)!,
-    version,
-  };
+  const start = parseDayMonth(values.start);
+  const end = parseDayMonth(values.end);
+  if (!start || !end) throw new Error("Ngày không hợp lệ");
+  return { mode: values.mode, scope: values.scope, start, end, version };
 }
 
 /** Cấu hình từ giá trị form (dùng cho dòng trạng thái), hoặc null khi ngày chưa hợp lệ. */

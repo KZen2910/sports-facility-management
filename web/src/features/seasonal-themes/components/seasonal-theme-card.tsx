@@ -115,7 +115,7 @@ export function SeasonalThemeCard({ theme, onReload }: Props) {
         <h3 id={`${uid}-title`} className="text-lg font-semibold">
           {theme.name}
         </h3>
-        <p className="text-sm text-foreground/75" aria-live="polite">
+        <p className="text-sm text-foreground/75">
           {status ?? "Nhập ngày hợp lệ để xem trạng thái"}
         </p>
         <p className="text-sm text-foreground/75">

@@ -24,7 +24,10 @@ export function useSeasonConfetti(confettiStorageKey: string, already: boolean):
       return;
     }
     if (!shouldFireConfetti(storage, confettiStorageKey)) return;
-    void import("./season-confetti").then((module) => setConfetti(() => module.default));
+    // Tải chunk lỗi (mạng): bỏ qua, confetti chỉ là trang trí; tránh unhandled rejection.
+    void import("./season-confetti")
+      .then((module) => setConfetti(() => module.default))
+      .catch(() => {});
   }, [confettiStorageKey, already]);
 
   return Confetti ? <Confetti /> : null;

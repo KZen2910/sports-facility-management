@@ -11,10 +11,8 @@ export const SAVE_FALLBACK_MESSAGE = "Chưa lưu được cấu hình, vui lòng
 export const CHANGED_CODE = "SEASONAL_THEME_CHANGED";
 
 export const SEASON_ERROR_MESSAGES: ErrorMessages = {
-  SEASONAL_THEME_CHANGED: "Cấu hình vừa được người khác thay đổi, vui lòng tải lại",
-  SEASONAL_THEME_NOT_FOUND: "Chủ đề không còn được hỗ trợ, vui lòng tải lại",
+  // SEASONAL_THEME_* và FORBIDDEN dùng chung ở lib/error-messages.ts; 429 có câu riêng của màn hình này
   DEMO_ACCOUNT_READONLY: "Tài khoản demo không được thực hiện thao tác này",
-  FORBIDDEN: "Bạn không có quyền thực hiện thao tác này",
   [TOO_MANY_REQUESTS]: "Bạn thao tác quá nhiều lần, vui lòng thử lại sau",
 };
 

@@ -9,7 +9,7 @@ import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { isApiError } from "@/lib/api";
-import { formatMonthDay, overlapDays } from "@/lib/seasonal-theme";
+import { compareSeasonPriority, formatMonthDay, overlapDays } from "@/lib/seasonal-theme";
 import { useAdminSeasonalThemes } from "../api";
 import { SETTINGS_LOAD_ERROR_TITLE, loadErrorMessage } from "../errors";
 import type { AdminSeasonalTheme } from "../schema";
@@ -20,10 +20,6 @@ import { SeasonalThemeCard } from "./seasonal-theme-card";
 
 export const SETTINGS_TITLE = "Cài đặt";
 
-/** Chủ đề thắng khi hai chủ đề cùng hiện: Luôn bật thắng Tự động, rồi số ưu tiên nhỏ hơn (BR-04). */
-const wins = (a: AdminSeasonalTheme, b: AdminSeasonalTheme) =>
-  (a.mode === "ON" ? 0 : 1) - (b.mode === "ON" ? 0 : 1) || a.priority - b.priority;
-
 /** Cảnh báo chồng ngày giữa các chủ đề đã lưu (AC-04.2); vẫn cho lưu. */
 export function overlapWarnings(themes: readonly AdminSeasonalTheme[]): string[] {
   const warnings: string[] = [];
@@ -31,13 +27,11 @@ export function overlapWarnings(themes: readonly AdminSeasonalTheme[]): string[]
     for (let j = i + 1; j < themes.length; j++) {
       const overlap = overlapDays(themes[i], themes[j]);
       if (!overlap) continue;
-      const [first, second] =
-        wins(themes[i], themes[j]) <= 0 ? [themes[i], themes[j]] : [themes[j], themes[i]];
+      const first = compareSeasonPriority(themes[i], themes[j]) <= 0 ? themes[i] : themes[j];
       const range = `${formatMonthDay(overlap.start)}–${formatMonthDay(overlap.end)}`;
       warnings.push(
         `${themes[i].name} và ${themes[j].name} trùng ngày ${range}, chỉ ${first.name} được hiện`,
       );
-      void second;
     }
   }
   return warnings;

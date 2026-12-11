@@ -113,7 +113,23 @@ async function gotoWithCards(page: Page, path: string) {
   await expect(page.locator('[data-season-slot="venue-card"]').first()).toBeVisible();
 }
 
-/** Trả Noel về mặc định bằng API (admin): dùng ở `finally` của các bài ghi cấu hình thật. */
+/**
+ * Chờ trang yên: mạng rảnh rồi hai khung hình vẽ liên tiếp (thay cho waitForTimeout). Dùng trước khẳng
+ * định "không có gì xuất hiện".
+ */
+async function settle(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+}
+
+/**
+ * Trả Noel về mặc định bằng API (admin): dùng ở `finally` của các bài ghi cấu hình thật. Lưu ý: nếu
+ * bản ghi chưa có (version 0) thì bỏ qua; sau khi một bài đã ghi, DB e2e còn lại một dòng `noel` với giá
+ * trị mặc định (version tăng), không ảnh hưởng bài khác.
+ */
 async function resetNoel(context: BrowserContext) {
   const list = await context.request.get("/api/admin/seasonal-themes");
   const body = (await list.json()) as {
@@ -300,7 +316,7 @@ test.describe("Cấu hình, script <head>, ba mức độ (khách chưa đăng n
   }) => {
     const { page, context } = await openSeasonPage(browser, { scope: "SITE_FX" });
     await page.goto("/");
-    await page.waitForTimeout(3000);
+    await settle(page);
     await expect(snow(page)).toHaveCount(0);
     const snowfall = await page.evaluate(
       () =>
@@ -468,7 +484,7 @@ test.describe("Cấu hình, script <head>, ba mức độ (khách chưa đăng n
       if (setup.role) await page.goto("/");
       await page.goto(path);
       await page.waitForLoadState("networkidle");
-      await page.waitForTimeout(500);
+      await settle(page);
       const hasSnow = await snow(page).count();
       await context.close();
       return { hasSnow, chunk: requests.some((p) => /season-snow/.test(p)) };
@@ -706,7 +722,7 @@ test.describe("Rái Cá, màu, trợ năng, thẻ cụm sân (khách chưa đăn
       });
       await page.goto("/");
       await page.waitForLoadState("networkidle");
-      await page.waitForTimeout(500);
+      await settle(page);
       const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
       await context.close();
       return cls;
@@ -1043,7 +1059,7 @@ test.describe("Đặt sân và confetti (khách đăng nhập)", () => {
     await expect(link).toBeVisible();
     expect(await confetti(page).evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
     await expect(confetti(page)).toHaveCount(0, { timeout: 3500 });
-    await page.waitForTimeout(1000);
+    await settle(page);
     await expect(confetti(page)).toHaveCount(0);
 
     // Cùng đơn quay lại màn hình thành công: khoá sessionStorage nhớ, không bắn lại
@@ -1137,7 +1153,7 @@ test.describe("Đặt sân và confetti (khách đăng nhập)", () => {
       await openConfirm(other);
       await other.getByRole("button", { name: "Xác nhận đặt sân" }).click();
       await expect(other.getByRole("heading", { name: "Đặt sân thành công" })).toBeVisible();
-      await other.waitForTimeout(500);
+      await settle(other);
       await expect(confetti(other)).toHaveCount(0);
       await context.close();
     }
