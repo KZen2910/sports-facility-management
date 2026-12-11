@@ -50,3 +50,13 @@ export const demoAccountReadonly = (message = "Tài khoản demo không cho đ�
 // Lỗi 404 dùng chung giữa các module (venues, courts, pricing, browse).
 export const venueNotFound = () => new AppError(404, "VENUE_NOT_FOUND", "Không tìm thấy cụm sân");
 export const courtNotFound = () => new AppError(404, "COURT_NOT_FOUND", "Không tìm thấy sân con");
+
+// Chủ đề theo mùa (seasonal-themes): mã chủ đề không có trong danh mục; version lệch (khoá lạc quan, Q7)
+export const seasonalThemeNotFound = () =>
+  new AppError(404, "SEASONAL_THEME_NOT_FOUND", "Chủ đề không còn được hỗ trợ, vui lòng tải lại");
+export const seasonalThemeChanged = () =>
+  new AppError(
+    409,
+    "SEASONAL_THEME_CHANGED",
+    "Cấu hình vừa được người khác thay đổi, vui lòng tải lại",
+  );
