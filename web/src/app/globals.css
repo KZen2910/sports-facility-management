@@ -418,3 +418,71 @@ html [data-sonner-toast].undo-toast {
     animation: slot-changed 2s ease-out both;
   }
 }
+
+/* season:noel:start */
+html[data-season="noel"] {
+  --season-accent: #b91c1c;
+  --season-accent-soft: #fef2f2;
+  --season-accent-soft-fg: #991b1b;
+  --season-gold: #92400e;
+  --season-gold-soft: #fef3c7;
+}
+html.dark[data-season="noel"] {
+  --season-accent: #f87171;
+  --season-accent-soft: #2a1417;
+  --season-accent-soft-fg: #fca5a5;
+  --season-gold: #fcd34d;
+  --season-gold-soft: #2b2109;
+}
+html[data-season="noel"][data-season-scope="site_fx"] {
+  --turf: #0b532c;
+}
+html.dark[data-season="noel"][data-season-scope="site_fx"] {
+  --turf: #0d4427;
+  --background: #08120d;
+  --card: #0f1e16;
+}
+@keyframes season-bulb {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes season-snowfall {
+  from {
+    transform: translate3d(0, -8vh, 0);
+  }
+  to {
+    transform: translate3d(var(--dx, 0), 108vh, 0);
+  }
+}
+[data-season-part="noel"] {
+  display: none;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-part="noel"] {
+  display: inline;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-part="off"] {
+  display: none;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="venue-grid"] {
+  padding-top: 12px;
+  row-gap: 24px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-season] .tt-root *,
+  html[data-season] [data-season-slot]::before,
+  html[data-season] [data-season-slot]::after,
+  html[data-season] [data-season-snow] * {
+    animation: none !important;
+  }
+  [data-season-snow] {
+    display: none;
+  }
+}
+/* season:noel:end */
