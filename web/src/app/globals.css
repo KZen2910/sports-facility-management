@@ -471,8 +471,8 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
 }
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-slot="venue-grid"] {
-  padding-top: 12px;
-  row-gap: 24px;
+  padding-top: 24px;
+  row-gap: 32px;
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-season] .tt-root *,

@@ -52,7 +52,7 @@ export function CheckInCodeDialog({ bookingId, open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-x-hidden overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
@@ -130,27 +130,31 @@ function CodeBody({
   return (
     <div className="flex flex-col items-center gap-3">
       {/* Nền trắng cứng (không dùng token): máy quét cần nét đen trên nền trắng ở cả giao diện tối */}
-      <div className="rounded-lg bg-white p-2 ring-1 ring-black/10">
-        {image ? (
-          <Image
-            src={image}
-            {...tourAttr("checkin-qr-image")}
-            alt={`Mã QR check-in ${bookingId === null ? "" : formatBookingCode(bookingId)}`.trim()}
-            width={QR_SIZE_PX}
-            height={QR_SIZE_PX}
-            unoptimized
-            className="size-64"
-          />
-        ) : (
-          <div
-            role={imageFailed ? "alert" : "status"}
-            className="flex size-64 items-center justify-center p-4 text-center text-sm text-black"
-          >
-            {imageFailed
-              ? "Không tạo được ảnh QR. Đọc mã chữ bên dưới cho nhân viên."
-              : "Đang tạo ảnh QR…"}
-          </div>
-        )}
+      {/* Lớp bọc cho khung thiệp mùa Noel: trang trí CHỈ nằm ngoài hộp trắng (noel.css), hộp trắng và ảnh
+          QR không đổi (BR-08). */}
+      <div className="relative" data-season-slot="qr-frame">
+        <div className="rounded-lg bg-white p-2 ring-1 ring-black/10">
+          {image ? (
+            <Image
+              src={image}
+              {...tourAttr("checkin-qr-image")}
+              alt={`Mã QR check-in ${bookingId === null ? "" : formatBookingCode(bookingId)}`.trim()}
+              width={QR_SIZE_PX}
+              height={QR_SIZE_PX}
+              unoptimized
+              className="size-64"
+            />
+          ) : (
+            <div
+              role={imageFailed ? "alert" : "status"}
+              className="flex size-64 items-center justify-center p-4 text-center text-sm text-black"
+            >
+              {imageFailed
+                ? "Không tạo được ảnh QR. Đọc mã chữ bên dưới cho nhân viên."
+                : "Đang tạo ảnh QR…"}
+            </div>
+          )}
+        </div>
       </div>
 
       <p {...tourAttr("checkin-code-expiry")} className="text-sm text-muted-foreground">

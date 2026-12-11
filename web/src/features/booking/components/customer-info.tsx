@@ -13,7 +13,8 @@ export function CustomerInfo({ user }: Props) {
   return (
     <section
       aria-labelledby="customer-info-title"
-      className="flex flex-col gap-3 rounded-xl border bg-background p-4 lg:p-5"
+      data-season-slot="contact"
+      className="relative flex flex-col gap-3 rounded-xl border bg-background p-4 lg:p-5"
     >
       <h2 id="customer-info-title" className="text-base leading-6 font-semibold">
         Thông tin liên hệ

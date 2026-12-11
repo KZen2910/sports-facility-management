@@ -59,6 +59,25 @@ describe("CheckInCodeDialog", () => {
     expect(img.parentElement?.className).toContain("bg-white");
   });
 
+  it("TC-551 khung thiệp Noel: lớp bọc qr-frame NGOÀI hộp trắng; hộp trắng và ảnh QR 256 px không đổi", async () => {
+    fetchMock.mockResolvedValue(okCode());
+    setup();
+    const img = await screen.findByRole("img", { name: /Mã QR check-in/ });
+    const whiteBox = img.parentElement as HTMLElement;
+    const frame = whiteBox.parentElement as HTMLElement;
+    expect(frame.getAttribute("data-season-slot")).toBe("qr-frame");
+    expect(frame.className).toContain("relative");
+    expect(frame.children).toHaveLength(1);
+    expect(whiteBox.className).toContain("bg-white");
+    expect(whiteBox.className).toContain("p-2");
+    expect(whiteBox.hasAttribute("data-season-slot")).toBe(false);
+    expect(img.getAttribute("width")).toBe("256");
+    expect(img.getAttribute("height")).toBe("256");
+    expect(img.className).toContain("size-64");
+    // Không phần tử trang trí nào được thêm vào DOM (khung thiệp chỉ ở CSS)
+    expect(frame.querySelector("[data-season-deco]")).toBeNull();
+  });
+
   it("Sao chép mã ghi đúng chuỗi vào clipboard", async () => {
     fetchMock.mockResolvedValue(okCode());
     const writeText = vi.fn(async () => undefined);

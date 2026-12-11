@@ -102,7 +102,7 @@ describe("khối season:noel trong globals.css", () => {
 
   it("TC-459 luật venue-grid nằm trong khối, chỉ ở scope site / site_fx", () => {
     expect(compact(block)).toMatch(
-      /html\[data-season="noel"\]:is\(\[data-season-scope="site"\],\[data-season-scope="site_fx"\]\) \[data-season-slot="venue-grid"\]\{padding-top:12px;row-gap:24px\}/,
+      /html\[data-season="noel"\]:is\(\[data-season-scope="site"\],\[data-season-scope="site_fx"\]\) \[data-season-slot="venue-grid"\]\{padding-top:24px;row-gap:32px\}/,
     );
   });
 
@@ -139,6 +139,20 @@ describe("khối season:noel trong globals.css", () => {
       const text = readFileSync(file, "utf8");
       expect(text, file).not.toMatch(/--season-(title|border|sidebar-bg)/);
     }
+  });
+});
+
+describe("TC-484 nhãn Cao điểm: --season-accent-soft-fg trên --season-accent-soft ≥ 4.5:1 (Sáng và Tối, mọi mức)", () => {
+  it.each([
+    ["site", false],
+    ["site", true],
+    ["site_fx", false],
+    ["site_fx", true],
+  ] as [Scope, boolean][])("scope %s, dark=%s", (scope, dark) => {
+    const p = palette(scope, dark);
+    expect(
+      contrastRatio(p["--season-accent-soft-fg"], p["--season-accent-soft"]),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });
 
