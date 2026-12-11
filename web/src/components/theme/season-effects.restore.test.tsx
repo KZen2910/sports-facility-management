@@ -69,6 +69,14 @@ describe("SeasonEffects gắn lại thuộc tính <html> khi mount", () => {
     expect(html.hasAttribute("data-season-preview")).toBe(true);
   });
 
+  it("script <head> đã gắn thì giữ nguyên, không đọc lại JSON", () => {
+    embed([noel({ scope: "SITE_FX" })]);
+    html.setAttribute("data-season", "noel");
+    html.setAttribute("data-season-scope", "toggle");
+    render(<SeasonEffects />);
+    expect(html.getAttribute("data-season-scope")).toBe("toggle");
+  });
+
   it("OFF: không gắn data-season", () => {
     embed([noel({ mode: "OFF" })]);
     render(<SeasonEffects />);

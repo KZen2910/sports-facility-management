@@ -74,6 +74,9 @@ async function openSeasonPage(browser: Browser, setup: SeasonSetup = {}): Promis
     viewport: { width: setup.width ?? 1280, height: setup.height ?? 800 },
     locale: "vi-VN",
     timezoneId: "Asia/Ho_Chi_Minh",
+    // Service worker (production) trả HTML qua fetch của chính nó, KHÔNG đi qua page.route: từ lần điều
+    // hướng thứ hai trở đi cấu hình tiêm sẽ bị bỏ qua. Chặn để route luôn có hiệu lực.
+    serviceWorkers: "block",
   });
   const theme = setup.dark ? "dark" : "light";
   await context.addInitScript((value) => {
@@ -211,8 +214,8 @@ test.describe("Cấu hình, script <head>, ba mức độ (khách chưa đăng n
       }));
       expect(snaps["dcl"], `${path} tại DOMContentLoaded`).toEqual(late);
       expect(snaps["raf"], `${path} ở khung hình đầu`).toEqual(late);
-      expect(late.season).toBe("noel");
-      expect(late.scope).toBe("site_fx");
+      expect(late.season, `${path}: data-season`).toBe("noel");
+      expect(late.scope, `${path}: data-season-scope`).toBe("site_fx");
     }
     await context.close();
   });
@@ -756,7 +759,9 @@ test.describe("Rái Cá, màu, trợ năng, thẻ cụm sân (khách chưa đăn
       .locator('[data-season-slot="venue-card"]')
       .first()
       .evaluate((el) =>
-        Number.parseFloat(getComputedStyle(el.parentElement as Element).paddingTop),
+        Number.parseFloat(
+          getComputedStyle(el.closest("[data-season-slot=venue-grid]") as Element).paddingTop,
+        ),
       );
     expect(gridPadding).toBeGreaterThan(0);
     await context.close();
@@ -866,7 +871,7 @@ test.describe("Rái Cá, màu, trợ năng, thẻ cụm sân (khách chưa đăn
     expect(
       await pseudo(wide.page, '[data-season-slot="venues-empty"]', "::before", "content"),
     ).not.toBe("none");
-    const clear = wide.page.getByRole("link", { name: "Xoá bộ lọc" });
+    const clear = empty.getByRole("link", { name: "Xoá bộ lọc" });
     await expect(clear).toBeVisible();
     await clear.click();
     await expect(wide.page).toHaveURL(/\/venues(\?.*)?$/);
@@ -1032,7 +1037,7 @@ test.describe("Phân quyền và xem trước (khách, nhân viên)", () => {
 test.describe("Đặt sân và confetti (khách đăng nhập)", () => {
   test.use({ storageState: ACCOUNTS.customer.file });
 
-  const VENUE = "Sân bóng Hoàng Hôn";
+  const VENUE = "Sân thể thao Ánh Dương"; // Hoàng Hôn là cụm ngừng hoạt động (không có trong danh sách)
   const DAYS_AHEAD = 12;
 
   async function openConfirm(page: Page, days = DAYS_AHEAD, venue = VENUE) {

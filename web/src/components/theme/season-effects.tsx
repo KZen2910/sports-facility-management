@@ -41,7 +41,8 @@ export function SeasonEffects() {
   // kết quả giống script <head> nên không đổi gì.
   useEffect(() => {
     reapplyStoredTheme();
-    applySeason();
+    // Script <head> đã gắn thì giữ nguyên; chỉ gắn lại khi thuộc tính mùa đã bị xoá
+    if (!document.documentElement.hasAttribute("data-season")) applySeason();
   }, []);
 
   // Giữ data-season-area theo trang khi chuyển trang phía client (CSS tuyết đọng dùng thuộc tính này)
