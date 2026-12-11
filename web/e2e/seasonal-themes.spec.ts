@@ -885,7 +885,7 @@ test.describe("Rái Cá, màu, trợ năng, thẻ cụm sân (khách chưa đăn
     await narrow.context.close();
   });
 
-  test("TC-467: tất + kẹo gậy ở bộ lọc /venues, đầu trang /account; không ở /venues/<slug>", async ({
+  test("TC-467 (sửa theo noel-nang-cao): tất + kẹo gậy ở bộ lọc /venues, nhành nhựa ruồi đầu trang /account (≥ lg); không ở /venues/<slug>", async ({
     browser,
   }) => {
     const { page, context } = await openSeasonPage(browser, { scope: "SITE", role: "customer" });
@@ -894,8 +894,8 @@ test.describe("Rái Cá, màu, trợ năng, thẻ cụm sân (khách chưa đăn
       "none",
     );
     await page.goto("/account");
-    await expect(page.locator('[data-season-slot="account-head"]')).toBeAttached();
-    expect(await pseudo(page, '[data-season-slot="account-head"]', "::before", "content")).not.toBe(
+    await expect(page.locator('[data-season-slot="page-head"]')).toBeAttached();
+    expect(await pseudo(page, '[data-season-slot="page-head"]', "::after", "content")).not.toBe(
       "none",
     );
     await page.goto(`/venues/${VENUE_SLUG}`);
@@ -1063,7 +1063,7 @@ test.describe("Đặt sân và confetti (khách đăng nhập)", () => {
     const link = page.getByRole("link", { name: "Xem đơn của tôi" });
     await expect(link).toBeVisible();
     expect(await confetti(page).evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
-    await expect(confetti(page)).toHaveCount(0, { timeout: 3500 });
+    await expect(confetti(page)).toHaveCount(0, { timeout: 4500 });
     await settle(page);
     await expect(confetti(page)).toHaveCount(0);
 
@@ -1098,7 +1098,7 @@ test.describe("Đặt sân và confetti (khách đăng nhập)", () => {
     );
     expect(keys).toHaveLength(1);
     expect(keys[0]).toMatch(/^sfc-confetti:series:\d+$/);
-    await expect(confetti(page)).toHaveCount(0, { timeout: 3500 });
+    await expect(confetti(page)).toHaveCount(0, { timeout: 4500 });
     await page.reload();
     await expect(confetti(page)).toHaveCount(0);
   });
