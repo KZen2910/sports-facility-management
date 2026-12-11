@@ -59,10 +59,12 @@ Ràng buộc thêm: CI build web không có API; turbopack đưa mọi `*.css` t
 - **Khó hơn / giới hạn:**
   - Thay đổi tới người xem: ≤ 60 s ở trang động, tệ nhất ≈ 6 phút ở trang ISR; nhanh hơn cần revalidate theo yêu cầu (việc còn treo của ADR-0006).
   - Root layout có `fetch` → trang tĩnh thuần thành ISR 60 s; review code giữ quy tắc "root layout không gọi `cookies()` / `headers()` / `fetch` no-store" và kiểm `next build`.
+  - **Data cache vẫn hoạt động ở trang `force-dynamic`** (kết luận từ đọc `patch-fetch.js` của Next 16.4.5, chưa chạy `next start`): `fetch` có `next: { revalidate: 60, tags }` đi qua data cache kể cả khi trang là `force-dynamic` (như `/`); chỉ `cache: "no-store"` hoặc `revalidate: 0` mới bỏ qua. Vì vậy `getSeasonConfig` gọi API tối đa ~1 lần / 60 giây cho cả hệ thống, và `React cache` chỉ là memo trong một lượt render (test `server.cache.test.ts` chỉ chứng minh phần memo này).
   - Ngày "hôm nay" theo đồng hồ máy người xem (Q11).
   - Firefox: chỉ **trang trí trong `noel.css`** (mũ logo, dây đèn, viền kẹo gậy, gạch chân nhấn) có thể trễ một nhịp ở lần tải đầu; màu và phần trong `globals.css` không nháy.
   - `globals.css` mang ≤ 2 KB của mỗi chủ đề quanh năm; thêm chủ đề thứ hai trở đi phải giữ ngân sách này (test giới hạn theo từng khối).
   - Màu đậm chỉ ghi đè `--turf`, `--background` / `--card` (tối); test khẳng định khối mùa không chứa biến trạng thái. Muốn đổi thêm biến dùng chung phải xem lại quyết định này.
   - Tầng 0 chat widget mang thêm vài trăm byte SVG mũ / hộp quà Rái Cá quanh năm (chấp nhận như trang trí nút gạt).
   - Mũ Santa tràn viền thẻ cần khoảng đệm lưới trong mùa: bố cục lưới thẻ khác nhau giữa trong / ngoài mùa (quyết định trước lần vẽ đầu nên CLS 0).
+  - Bundle chung: `lib/season-keys.ts` không import gì; `parseSeasonConfig` viết tay (cùng quy tắc `ok()` của script `<head>`, có test parity) để không kéo zod (~31 KB gzip) vào mọi trang; test `season-bundle.test.ts` giữ điều này. Mọi giá trị ghép vào script `<head>` / JSON nhúng đi qua `safeJson` (escape `<`). SVG trong `/themes/` cache 1 năm `immutable`: sửa nội dung phải tăng hậu tố `vN`.
 - **Việc thêm:** tuỳ chọn `signal` cho `publicApiGet`; header cache `/themes/*`; `/themes/` vào `sw.js`; test "render 2 lần chỉ gọi API 1 lần"; `lib/contrast.ts` + test AA đọc `globals.css`; test tuyết (không tải ở `SITE`, chế độ sáng, `/admin`, `/staff`, giảm chuyển động; đổi sang Sáng gỡ ngay; dừng khi tab ẩn); test confetti một lần mỗi đơn; Lighthouse trang chủ ở `SITE_FX` cả sáng và tối.
