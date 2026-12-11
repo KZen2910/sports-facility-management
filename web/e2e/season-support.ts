@@ -151,22 +151,36 @@ export async function pseudoBox(
     }, which);
 }
 
-/** Đo CLS (bỏ lần dịch có thao tác người dùng gần đó) trong lúc `action` chạy. */
+/** Gắn bộ đo CLS vào tài liệu hiện tại (một lần mỗi tài liệu). Chạy được cả trong addInitScript. */
+function installClsObserver() {
+  const w = window as unknown as { __cls?: number; __clsObserver?: boolean };
+  if (w.__clsObserver) return;
+  w.__clsObserver = true;
+  w.__cls = 0;
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries() as unknown as Array<{
+      value: number;
+      hadRecentInput: boolean;
+    }>)
+      if (!entry.hadRecentInput) w.__cls = (w.__cls ?? 0) + entry.value;
+  }).observe({ type: "layout-shift", buffered: true });
+}
+
+/**
+ * Đo CLS (bỏ lần dịch có thao tác người dùng gần đó) trong lúc `action` chạy. Bộ đo được cài bằng
+ * addInitScript nên vẫn sống khi `action` điều hướng sang trang mới (page.goto tạo tài liệu mới và
+ * làm mất bộ đo cài bằng evaluate: kết quả khi đó là undefined).
+ */
 export async function measureCls(page: Page, action: () => Promise<void>): Promise<number> {
+  await page.addInitScript(installClsObserver);
   await page.evaluate(() => {
-    const w = window as unknown as { __cls: number };
-    w.__cls = 0;
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as unknown as Array<{
-        value: number;
-        hadRecentInput: boolean;
-      }>)
-        if (!entry.hadRecentInput) w.__cls += entry.value;
-    }).observe({ type: "layout-shift", buffered: true });
+    const w = window as unknown as { __cls?: number };
+    w.__cls = 0; // tài liệu hiện tại: đo lại từ 0
   });
+  await page.evaluate(installClsObserver);
   await action();
   await settle(page);
-  return page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+  return page.evaluate(() => (window as unknown as { __cls?: number }).__cls ?? 0);
 }
 
 /** Chạy axe-core trên trang, trả "id:impact" của các vi phạm serious / critical. */

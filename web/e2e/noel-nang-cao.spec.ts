@@ -84,17 +84,22 @@ test.describe("US-01 Hero trang chủ", () => {
   }) => {
     const { page, context } = await openSeasonPage(browser, { scope: "SITE", dark: true });
     await page.addInitScript(() => {
+      // noel.css chèn bằng <link blocking="render"> từ script đầu <head>: chặn LẦN VẼ ĐẦU, không chặn
+      // DOMContentLoaded. Đo ở khung hình đầu tiên (rAF chỉ chạy khi trình duyệt được vẽ).
       document.addEventListener("DOMContentLoaded", () => {
-        const night = document.querySelector('[data-season-deco="hero-night"]');
-        const day = document.querySelector('[data-season-deco="hero-day"]');
-        (window as unknown as { __first: unknown }).__first = {
-          dark: document.documentElement.classList.contains("dark"),
-          night: night ? getComputedStyle(night).opacity : null,
-          day: day ? getComputedStyle(day).opacity : null,
-        };
+        requestAnimationFrame(() => {
+          const night = document.querySelector('[data-season-deco="hero-night"]');
+          const day = document.querySelector('[data-season-deco="hero-day"]');
+          (window as unknown as { __first: unknown }).__first = {
+            dark: document.documentElement.classList.contains("dark"),
+            night: night ? getComputedStyle(night).opacity : null,
+            day: day ? getComputedStyle(day).opacity : null,
+          };
+        });
       });
     });
     await page.goto("/");
+    await page.waitForFunction(() => "__first" in window);
     const first = await page.evaluate(() => (window as unknown as { __first: unknown }).__first);
     expect(first).toEqual({ dark: true, night: "1", day: "0" });
     await context.close();
@@ -560,7 +565,8 @@ test.describe("US-04 Bảng giá, tiến trình, thẻ Chi phí / Liên hệ", (
     }
     const off = await openSeasonPage(browser, { mode: "OFF" });
     await off.page.goto(`/venues/${VENUE_SLUG}`);
-    await expect(off.page.getByText("Cao điểm")).toHaveCount(0);
+    // Nhãn nằm trong DOM nhưng display:none ngoài mùa: không phần tử nào được hiện
+    await expect(off.page.getByText("Cao điểm").locator("visible=true")).toHaveCount(0);
     await off.context.close();
   });
 
@@ -657,8 +663,16 @@ test.describe("US-04 Bảng giá, tiến trình, thẻ Chi phí / Liên hệ", (
 test.describe("US-06 Khung thiệp quanh mã QR check-in", () => {
   /** Chụp khung QR và giải mã bằng jsQR (đọc PNG bằng pngjs). */
   async function decodeFrame(page: Page): Promise<string | null> {
+    // Chờ ảnh QR tải xong và hoạt ảnh mở hộp thoại kết thúc: chụp giữa chừng ra nền trong suốt / trống
+    await page.waitForFunction(() => {
+      const img = document.querySelector<HTMLImageElement>('[data-season-slot="qr-frame"] img');
+      return !!img && img.complete && img.naturalWidth > 0;
+    });
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
     const png = PNG.sync.read(
-      await page.locator('[data-season-slot="qr-frame"]').screenshot({ scale: "css" }),
+      await page
+        .locator('[data-season-slot="qr-frame"]')
+        .screenshot({ scale: "css", animations: "disabled" }),
     );
     const result = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
     return result?.data ?? null;
@@ -791,7 +805,8 @@ test.describe("Quy tắc chung (đợt 1)", () => {
         const visible = await page.evaluate(
           () =>
             [...document.querySelectorAll('[data-season-deco], [data-season-part="noel"]')].filter(
-              (el) => getComputedStyle(el).display !== "none",
+              // Phần tử con của cha display:none có display riêng khác none: dùng getClientRects
+              (el) => el.getClientRects().length > 0,
             ).length,
         );
         expect(visible, `${variant.name} ${path}: phần tử trang trí hiện`).toBe(0);
