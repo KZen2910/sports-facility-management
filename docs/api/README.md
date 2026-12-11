@@ -190,7 +190,7 @@ Mỗi lần seed **ghi đè** cả 6 tài khoản trên về đúng vai trò, h�
 - `GET /api/seasonal-themes` – **công khai**, không đọc cookie: `{ data: { themes: [{ id, mode, scope, start: { month, day }, end, priority }] } }`, `Cache-Control: public, max-age=60`. Trả mọi chủ đề trong danh mục (kể cả `OFF`), sắp theo `priority`; không có tên, `version`, người sửa.
 - `GET /api/admin/seasonal-themes` – chỉ `ADMIN` (`401` / `403`), `no-store`: thêm `name`, `defaults`, `version` (0 = chưa có dòng), `updatedAt` (ISO UTC), `updatedBy { id, name }`.
 - `PUT /api/admin/seasonal-themes/:themeId` – chỉ `ADMIN`, chặn Quản lý demo (`403 DEMO_ACCOUNT_READONLY`, kiểm trước validate). Body strict `{ mode: AUTO|ON|OFF, scope: TOGGLE|SITE|SITE_FX, start: { month, day }, end: { month, day }, version }`; ngày có thật trong năm thường (29/02 sai), khoảng tính cả hai đầu 1–62 ngày (`end < start` = vắt năm), kiểm cả khi `ON` / `OFF`. Khoá lạc quan: `version: 0` = tạo mới, `> 0` phải khớp `version` đang lưu; lệch (kể cả `0` khi đã có dòng, hoặc hai request song song) → `409 SEASONAL_THEME_CHANGED`. Mã không có trong danh mục → `404 SEASONAL_THEME_NOT_FOUND`; mã sai dạng (`^[a-z-]{1,32}$`) / body sai → `400 BAD_REQUEST`.
-- Thứ tự lỗi PUT: `401` → `403 FORBIDDEN` → `403 DEMO_ACCOUNT_READONLY` → `400` → `404` → `409`. Route ghi dùng giới hạn chung 300 / 15 phút / IP.
+- Thứ tự lỗi PUT: `401` → `403 FORBIDDEN` → `403 DEMO_ACCOUNT_READONLY` → `400` → `404` → `409`. Thứ tự middleware PUT: `demoGuard` → giới hạn ghi → `validate`. **Giới hạn ghi: 30 lần / 15 phút / tài khoản Quản lý** (bộ đếm riêng, đếm cả lần lỗi `400` / `404` / `409`); vượt → `429 TOO_MANY_REQUESTS`. `GET` theo giới hạn chung 300 / 15 phút / IP. Bộ đếm trong bộ nhớ: reset = khởi động lại API.
 
 ## Thư mục Live chat
 

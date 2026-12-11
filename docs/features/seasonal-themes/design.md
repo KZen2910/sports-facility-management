@@ -40,7 +40,7 @@ Mọi câu hỏi (Q1–Q14, TQ-1–TQ-9) đã chốt, xem mục 8.
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | `/api/seasonal-themes` | công khai, không đọc cookie | không tham số | mức chung (render server: hạn mức `internal-render`, ADR-0006) | Cấu hình đang có hiệu lực của các chủ đề trong danh mục | US-02, US-04 |
 | GET | `/api/admin/seasonal-themes` | `requireAuth` + `requireRole(ADMIN)` | không tham số | mức chung | Danh sách cho màn hình cài đặt (kèm tên, mặc định, `version`, người / lúc sửa) | US-01, US-04 |
-| PUT | `/api/admin/seasonal-themes/:themeId` | `requireAuth` + `requireRole(ADMIN)` + `demoGuard` | `themeIdParamSchema` (params) + `updateSeasonalThemeSchema` (body) | mức chung (BR-06) | Lưu cấu hình một chủ đề, khoá lạc quan | US-01 |
+| PUT | `/api/admin/seasonal-themes/:themeId` | `requireAuth` + `requireRole(ADMIN)` + `demoGuard` | `themeIdParamSchema` (params) + `updateSeasonalThemeSchema` (body) | 30 lần ghi / 15 phút / tài khoản (`seasonal-themes.rateLimit.ts`, đếm cả lỗi; thứ tự `demoGuard → writeLimiter → validate`) | Lưu cấu hình một chủ đề, khoá lạc quan | US-01 |
 
 Gắn trong `app.ts`: `/api/admin/seasonal-themes` cạnh các router admin; `/api/seasonal-themes` cạnh `/api/sports`. Mỗi router: `noStore` đầu tiên, cuối router `unmatched` → 404. Thứ tự middleware PUT: `noStore → requireAuth → requireRole(ADMIN) → demoGuard → validate(params) → validate(body) → controller` (403 trước 400).
 
