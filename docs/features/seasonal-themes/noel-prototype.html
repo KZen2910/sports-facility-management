@@ -1,0 +1,1614 @@
+<!doctype html>
+<html lang="vi" data-season="noel" data-season-scope="SITE" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thiết kế Noel (Sáng / Tối) – Đặt Sân Thể Thao</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* ============================================================================
+     * 1. DESIGN TOKENS — BẢNG MÀU NOEL (ĐÃ ĐO TƯƠNG PHẢN WCAG AA ≥ 4.5:1)
+     *    Dùng làm tham chiếu trực tiếp cho globals.css & public/themes/noel.css
+     * ============================================================================ */
+    :root {
+      --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+      --font-heading: "Barlow Condensed", "Be Vietnam Pro", sans-serif;
+
+      /* Light Mode - Giữ nền trắng sạch, xanh thông sân cỏ + điểm nhấn đỏ holly & vàng ấm */
+      --background: #ffffff;
+      --foreground: #10231a;
+      --card: #ffffff;
+      --card-foreground: #10231a;
+      --popover: #ffffff;
+      --primary: #0f6b3a;
+      --primary-hover: #0a4a28;
+      --primary-foreground: #ffffff;
+      --turf: #0b532c;
+      --turf-strong: #0a4a28;
+      --chalk: #f3f1e7;
+      --flag: #e3a008;
+      --secondary: #f0f6f2;
+      --secondary-foreground: #0a4a28;
+      --muted: #f0f6f2;
+      --muted-foreground: #56655c;
+      --accent: #eef4f0;
+      --accent-foreground: #0a4a28;
+      --border: #dbe5df;
+      --input: #cbd8d0;
+      --ring: #0f6b3a;
+
+      /* Seasonal Noel Accents (Light) */
+      --season-accent: #b91c1c;
+      --season-accent-hover: #991b1b;
+      --season-accent-fg: #ffffff;
+      --season-accent-soft: #fef2f2;
+      --season-accent-soft-fg: #991b1b;
+      --season-gold: #92400e;
+      --season-gold-soft: #fef3c7;
+      --season-snow: rgba(255, 255, 255, 0.92);
+      --header-bg: rgba(255, 255, 255, 0.94);
+
+      /* Slot status tokens */
+      --slot-avail-bg: #ecfdf5;
+      --slot-avail-border: #047857;
+      --slot-avail-fg: #065f46;
+      --slot-booked-bg: #404040;
+      --slot-booked-fg: #ffffff;
+      --slot-off-bg: #f0f6f2;
+      --slot-off-fg: #525252;
+    }
+
+    html.dark {
+      color-scheme: dark;
+      --background: #08120d;
+      --foreground: #e8efe9;
+      --card: #0f1e16;
+      --card-foreground: #e8efe9;
+      --popover: #13261c;
+      --primary: #3fbf7a;
+      --primary-hover: #66d597;
+      --primary-foreground: #06140c;
+      --turf: #0d4427;
+      --turf-strong: #a5e0be;
+      --chalk: #f3f1e7;
+      --flag: #f59e0b;
+      --secondary: #15281e;
+      --secondary-foreground: #cdebda;
+      --muted: #15281e;
+      --muted-foreground: #a3b5aa;
+      --accent: #1a3325;
+      --accent-foreground: #cdebda;
+      --border: #233c2e;
+      --input: #2e4b3a;
+      --ring: #3fbf7a;
+
+      /* Seasonal Noel Accents (Dark) */
+      --season-accent: #f87171;
+      --season-accent-hover: #fca5a5;
+      --season-accent-fg: #06140c;
+      --season-accent-soft: #2a1316;
+      --season-accent-soft-fg: #fca5a5;
+      --season-gold: #fcd34d;
+      --season-gold-soft: #2b2109;
+      --season-snow: rgba(240, 249, 255, 0.9);
+      --header-bg: rgba(8, 18, 13, 0.92);
+
+      --slot-avail-bg: #0f291c;
+      --slot-avail-border: #3fbf7a;
+      --slot-avail-fg: #a5e0be;
+      --slot-booked-bg: #26312b;
+      --slot-booked-fg: #d1dbd4;
+      --slot-off-bg: #15221b;
+      --slot-off-fg: #9aaea2;
+    }
+
+    /* ============================================================================
+     * 2. BASE & TYPOGRAPHY
+     * ============================================================================ */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--background);
+      color: var(--foreground);
+      line-height: 1.5;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-heading { font-family: var(--font-heading); }
+    .tabular { font-variant-numeric: tabular-nums; }
+    button { font-family: inherit; }
+
+    /* ============================================================================
+     * 3. PROTOTYPE REVIEWER BAR (CHỈ DÀNH CHO BẢN MẪU XEM TRƯỚC)
+     * ============================================================================ */
+    .proto-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      background: #0b1410;
+      color: #e8efe9;
+      border-bottom: 1px solid #233c2e;
+      padding: 8px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .proto-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .proto-label {
+      color: #9bb0a3;
+      font-weight: 600;
+      margin-right: 4px;
+    }
+    .proto-btn {
+      background: #16261d;
+      color: #d6e4db;
+      border: 1px solid #2b4536;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .proto-btn:hover { background: #1f3529; }
+    .proto-btn[aria-pressed="true"] {
+      background: #3fbf7a;
+      color: #06140c;
+      border-color: #3fbf7a;
+      font-weight: 600;
+    }
+    .proto-btn.red[aria-pressed="true"] {
+      background: #f87171;
+      border-color: #f87171;
+      color: #06140c;
+    }
+
+    /* Viewport frame (Desktop vs 375px Mobile preview) */
+    .stage-shell {
+      position: relative;
+      transition: max-width 0.3s ease;
+      margin: 0 auto;
+      background: var(--background);
+    }
+    body[data-viewport="mobile"] {
+      background: #161b18;
+    }
+    body[data-viewport="mobile"] .stage-shell {
+      max-width: 375px;
+      min-height: calc(100vh - 50px);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      overflow-x: hidden;
+    }
+
+    /* ============================================================================
+     * 4. FULL-PAGE FALLING SNOW & CONFETTI (CHẾ ĐỘ TỐI = TUYẾT RƠI TOÀN TRANG)
+     * ============================================================================ */
+    .snow-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 60;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    /* Chỉ rơi tuyết toàn trang khi ở chế độ Tối + scope SITE/RICH + không tắt tuyết */
+    html.dark[data-season="noel"][data-season-scope="SITE"]:not([data-snow="off"]) .snow-overlay {
+      opacity: 1;
+    }
+    /* Khi chọn mobile frame thì giới hạn tuyết trong frame */
+    body[data-viewport="mobile"] .snow-overlay {
+      position: fixed;
+      left: 50%;
+      width: 375px;
+      transform: translateX(-50%);
+    }
+
+    .snowflake {
+      position: absolute;
+      top: -24px;
+      border-radius: 50%;
+      background: var(--season-snow);
+      will-change: transform;
+      animation-name: snowfall-fall, snowfall-sway;
+      animation-timing-function: linear, ease-in-out;
+      animation-iteration-count: infinite, infinite;
+    }
+    .snowflake.depth-near {
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.65);
+    }
+    .snowflake.depth-far {
+      filter: blur(0.6px);
+    }
+
+    @keyframes snowfall-fall {
+      0% { transform: translate3d(0, -24px, 0); }
+      100% { transform: translate3d(0, 105vh, 0); }
+    }
+    @keyframes snowfall-sway {
+      0%, 100% { margin-left: 0; }
+      50% { margin-left: var(--sway, 18px); }
+    }
+
+    /* Confetti / Snow burst khi đặt sân thành công */
+    .celebrate-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 80;
+      overflow: hidden;
+    }
+    .burst-piece {
+      position: absolute;
+      border-radius: 3px;
+      animation: burst-drop 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes burst-drop {
+      0% { transform: translate(0, 0) rotate(0deg) scale(0.8); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(1); opacity: 0; }
+    }
+
+    /* ============================================================================
+     * 5. SITE HEADER + LOGO SANTA HAT + DÂY ĐÈN NOEL
+     * ============================================================================ */
+    .site-header {
+      position: relative;
+      background: var(--header-bg);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      z-index: 40;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+    @media (min-width: 1024px) {
+      .container { padding: 0 32px; }
+    }
+    body[data-viewport="mobile"] .container { padding: 0 16px; }
+
+    .header-inner {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Logo + Santa hat (data-season-slot="logo") */
+    .logo-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: inherit;
+      position: relative;
+      min-height: 44px;
+    }
+    .logo-mark-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-hat {
+      position: absolute;
+      top: -10px;
+      left: -6px;
+      width: 20px;
+      height: 16px;
+      pointer-events: none;
+      transform: rotate(-16deg);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    html:not([data-season="noel"]) .logo-hat,
+    html[data-season-scope="TOGGLE"] .logo-hat {
+      display: none;
+    }
+    .logo-title {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .logo-sub {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted-foreground);
+      white-space: nowrap;
+    }
+    body[data-viewport="mobile"] .logo-sub { display: none; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .icon-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .icon-pill-btn:hover { background: var(--accent); }
+    .icon-pill-btn[aria-pressed="false"] { opacity: 0.65; }
+    html:not(.dark) .snow-only-dark { display: none; }
+
+    /* Dây đèn Giáng Sinh dưới Header (data-season-slot="nav") */
+    .header-garland {
+      position: relative;
+      height: 14px;
+      width: 100%;
+      overflow: hidden;
+      pointer-events: none;
+      margin-bottom: -14px;
+      z-index: 41;
+    }
+    html:not([data-season="noel"]) .header-garland,
+    html[data-season-scope="TOGGLE"] .header-garland {
+      display: none;
+    }
+    .garland-lights {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      width: 100%;
+      min-width: 680px;
+      padding: 0 12px;
+      position: relative;
+    }
+    .garland-lights::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #1b4d31;
+      opacity: 0.75;
+    }
+    .bulb {
+      width: 8px;
+      height: 11px;
+      border-radius: 40% 40% 50% 50%;
+      margin-top: 2px;
+      position: relative;
+      animation: bulb-glow 2.4s ease-in-out infinite alternate;
+    }
+    .bulb::before {
+      content: "";
+      position: absolute;
+      top: -2px;
+      left: 2px;
+      width: 4px;
+      height: 3px;
+      background: #233c2e;
+      border-radius: 1px;
+    }
+    .bulb.red { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.55); animation-delay: 0s; }
+    .bulb.gold { background: #fbbf24; box-shadow: 0 0 6px rgba(251, 191, 36, 0.55); animation-delay: 0.6s; }
+    .bulb.green { background: #22c55e; box-shadow: 0 0 6px rgba(34, 197, 94, 0.55); animation-delay: 1.2s; }
+    .bulb.ice { background: #7dd3fc; box-shadow: 0 0 6px rgba(125, 211, 252, 0.55); animation-delay: 1.8s; }
+
+    html.dark .bulb.red { box-shadow: 0 2px 12px 2px rgba(248, 113, 113, 0.75); }
+    html.dark .bulb.gold { box-shadow: 0 2px 12px 2px rgba(252, 211, 77, 0.75); }
+    html.dark .bulb.green { box-shadow: 0 2px 12px 2px rgba(63, 191, 122, 0.75); }
+    html.dark .bulb.ice { box-shadow: 0 2px 12px 2px rgba(125, 211, 252, 0.75); }
+
+    @keyframes bulb-glow {
+      0% { opacity: 0.55; transform: scale(0.95); }
+      100% { opacity: 1; transform: scale(1.06); }
+    }
+
+    /* ============================================================================
+     * 6. THEME TOGGLE PILL (THEO THEME-TOGGLE.CSS THẬT CỦA REPO)
+     * ============================================================================ */
+    .tt-root {
+      --s: 0.42;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 2px;
+      border: 0;
+      border-radius: 9999px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .tt-frame {
+      position: relative;
+      display: block;
+      width: calc(176px * var(--s));
+      height: calc(74px * var(--s));
+    }
+    .tt-pill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 176px;
+      height: 74px;
+      border-radius: 37px;
+      overflow: hidden;
+      background: #4aa8f8;
+      box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.15);
+      transform: scale(var(--s));
+      transform-origin: 0 0;
+    }
+    .tt-pill > * { position: absolute; pointer-events: none; }
+    .tt-sky { inset: 0; background: linear-gradient(180deg, #439df0 0%, #8fd0ff 65%, #d9f0ff 100%); }
+    .tt-night {
+      inset: 0;
+      opacity: 0;
+      background: linear-gradient(180deg, #0d1234 0%, #1c2358 65%, #2b3373 100%);
+      transition: opacity 0.5s ease;
+    }
+    html.dark .tt-night { opacity: 1; }
+    .tt-scene { left: 0; bottom: 0; width: 176px; height: 74px; }
+    .tt-thumb {
+      left: 6px;
+      top: 6px;
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff7cc, #ffd43b);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+      transition: transform 0.6s cubic-bezier(0.34, 1.45, 0.64, 1), background 0.4s;
+    }
+    html.dark .tt-thumb {
+      transform: translateX(102px);
+      background: radial-gradient(circle at 35% 35%, #f8fafc, #cbd5e1);
+    }
+    html:not([data-season="noel"]) .tt-noel { display: none; }
+
+    /* ============================================================================
+     * 7. HERO SECTION (SÂN CỎ ĐÊM TUYẾT + PITCH LINES + SEARCH FORM)
+     * ============================================================================ */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: var(--turf);
+      color: var(--chalk);
+    }
+    /* Ánh trăng / hào quang mùa đông trong chế độ tối */
+    html.dark[data-season="noel"][data-season-scope="SITE"] .hero {
+      background: radial-gradient(circle at 75% 15%, rgba(252, 211, 77, 0.14), transparent 45%),
+                  radial-gradient(circle at 18% 20%, rgba(125, 211, 252, 0.12), transparent 50%),
+                  linear-gradient(160deg, #092b19 0%, #0d4427 55%, #09351e 100%);
+    }
+    /* Tuyết nhẹ riêng trong khung Hero (hiện cả sáng lẫn tối khi bật Noel) */
+    .hero-snow-dots {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.45;
+      background-image:
+        radial-gradient(2px 2px at 12% 24%, #fff 90%, transparent),
+        radial-gradient(2.5px 2.5px at 28% 62%, #fff 90%, transparent),
+        radial-gradient(1.5px 1.5px at 44% 18%, #fff 90%, transparent),
+        radial-gradient(2px 2px at 66% 42%, #fff 90%, transparent),
+        radial-gradient(2.5px 2.5px at 82% 28%, #fff 90%, transparent),
+        radial-gradient(1.5px 1.5px at 91% 74%, #fff 90%, transparent);
+      animation: hero-drift 14s linear infinite;
+    }
+    html:not([data-season="noel"]) .hero-snow-dots,
+    html[data-season-scope="TOGGLE"] .hero-snow-dots {
+      display: none;
+    }
+    @keyframes hero-drift {
+      0% { transform: translateY(-10px); }
+      100% { transform: translateY(14px); }
+    }
+
+    .pitch-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.55;
+      stroke: var(--chalk);
+      fill: none;
+    }
+    body[data-viewport="mobile"] .pitch-svg { display: none; }
+
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      padding: 40px 0 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    @media (min-width: 1024px) {
+      .hero-inner {
+        min-height: 460px;
+        justify-content: space-between;
+        padding: 48px 0 56px;
+      }
+    }
+    body[data-viewport="mobile"] .hero-inner {
+      min-height: auto;
+      padding: 28px 0 32px;
+      gap: 18px;
+    }
+
+    .holiday-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--season-accent);
+      color: var(--season-accent-fg);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    }
+    html:not([data-season="noel"]) .holiday-pill,
+    html[data-season-scope="TOGGLE"] .holiday-pill {
+      display: none;
+    }
+
+    .hero-title {
+      font-family: var(--font-heading);
+      font-size: 46px;
+      line-height: 1.05;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 8px 0 6px;
+      color: var(--chalk);
+    }
+    body[data-viewport="mobile"] .hero-title { font-size: 32px; }
+
+    .hero-sub {
+      max-width: 460px;
+      font-size: 15px;
+      color: rgba(243, 241, 231, 0.92);
+      margin: 0;
+    }
+
+    /* Search form + viền tuyết nhẹ phía trên */
+    .search-card {
+      position: relative;
+      background: var(--card);
+      color: var(--card-foreground);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.2);
+      display: grid;
+      gap: 14px;
+      grid-template-columns: 1fr 1fr 1fr 170px;
+      align-items: end;
+      max-width: 920px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    /* Thanh trang trí tuyết/kẹo gậy mảnh ở mép trên form */
+    html[data-season="noel"][data-season-scope="SITE"] .search-card::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: 14px;
+      right: 14px;
+      height: 3px;
+      border-radius: 3px;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--season-accent) 0 10px,
+        #ffffff 10px 18px,
+        var(--primary) 18px 28px
+      );
+      opacity: 0.9;
+    }
+    body[data-viewport="mobile"] .search-card {
+      grid-template-columns: 1fr;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--foreground);
+    }
+    .field select, .field input {
+      height: 44px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--input);
+      background: var(--background);
+      color: var(--foreground);
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 8px;
+      border: 0;
+      background: var(--primary);
+      color: var(--primary-foreground);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background-color 0.15s ease;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-festive {
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 8px;
+      border: 0;
+      background: var(--season-accent);
+      color: var(--season-accent-fg);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-festive:hover { background: var(--season-accent-hover); }
+
+    .btn-outline {
+      height: 40px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-outline:hover { background: var(--accent); }
+
+    /* ============================================================================
+     * 8. CONTENT SECTIONS, CARDS, VENUE SLOTS & ADMIN SETTINGS
+     * ============================================================================ */
+    .main-stack {
+      padding: 40px 0 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 48px;
+    }
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-family: var(--font-heading);
+      font-size: 28px;
+      font-weight: 600;
+      margin: 0;
+    }
+    .link-accent {
+      color: var(--primary);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .grid-3 {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    body[data-viewport="mobile"] .grid-3 { grid-template-columns: 1fr; }
+
+    .card {
+      background: var(--card);
+      color: var(--card-foreground);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    html[data-season="noel"][data-season-scope="SITE"] .card:hover {
+      border-color: color-mix(in oklab, var(--season-accent) 45%, var(--border));
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
+    }
+
+    .venue-media {
+      aspect-ratio: 16 / 10;
+      position: relative;
+      background: linear-gradient(135deg, var(--turf) 0%, #145c38 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--chalk);
+      padding: 16px;
+    }
+    .venue-ribbon {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--season-accent);
+      color: var(--season-accent-fg);
+    }
+    html:not([data-season="noel"]) .venue-ribbon,
+    html[data-season-scope="TOGGLE"] .venue-ribbon {
+      display: none;
+    }
+
+    .card-body { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .card-title { font-family: var(--font-heading); font-size: 21px; font-weight: 700; margin: 0; }
+    .card-meta { font-size: 13px; color: var(--muted-foreground); margin: 0; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+    }
+    .chip.gold {
+      background: var(--season-gold-soft);
+      color: var(--season-gold);
+    }
+    .price-text {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--turf-strong);
+      margin-top: 4px;
+    }
+
+    /* Slot Grid 4 trạng thái */
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    body[data-viewport="mobile"] .slot-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .slot-cell {
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .slot-avail {
+      background: var(--slot-avail-bg);
+      border: 1.5px solid var(--slot-avail-border);
+      color: var(--slot-avail-fg);
+    }
+    .slot-booked {
+      background: var(--slot-booked-bg);
+      color: var(--slot-booked-fg);
+    }
+    .slot-off {
+      background: var(--slot-off-bg);
+      border: 1px solid var(--border);
+      color: var(--slot-off-fg);
+      background-image: repeating-linear-gradient(
+        135deg,
+        transparent 0 6px,
+        rgba(128, 128, 128, 0.12) 6px 8px
+      );
+    }
+    .slot-past {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted-foreground);
+    }
+
+    /* Admin Settings Screen */
+    .admin-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .radio-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    body[data-viewport="mobile"] .radio-row { grid-template-columns: 1fr; }
+    .radio-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      background: var(--background);
+    }
+    .radio-box.selected {
+      border-color: var(--primary);
+      background: var(--accent);
+    }
+    .status-banner {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      background: var(--season-accent-soft);
+      color: var(--season-accent-soft-fg);
+      border: 1px solid color-mix(in oklab, var(--season-accent) 30%, transparent);
+    }
+
+    /* SeasonPreviewBar */
+    .preview-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 65;
+      background: var(--popover);
+      color: var(--foreground);
+      border: 1px solid var(--season-accent);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+      border-radius: 9999px;
+      padding: 8px 16px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .preview-bar.visible { display: inline-flex; }
+
+    /* ============================================================================
+     * 9. OTTER MASCOT FLOATING LAUNCHER & MINI CHAT (RÁI CÁ ĐỘI MŨ SANTA)
+     * ============================================================================ */
+    .otter-fab {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 70;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 2px solid var(--season-accent);
+      background: #f1dcb9;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease;
+    }
+    .otter-fab:hover { transform: translateY(-2px) scale(1.04); }
+    .otter-chat-pop {
+      position: fixed;
+      right: 20px;
+      bottom: 90px;
+      z-index: 70;
+      width: 310px;
+      background: var(--popover);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+      display: none;
+    }
+    .otter-chat-pop.open { display: block; }
+    .otter-chat-head {
+      background: var(--turf);
+      color: var(--chalk);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .otter-chat-body { padding: 14px; font-size: 13px; display: flex; flex-direction: column; gap: 10px; }
+    .otter-bubble {
+      background: var(--secondary);
+      color: var(--foreground);
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      background: var(--muted);
+      padding: 24px 0;
+      font-size: 13px;
+      color: var(--muted-foreground);
+    }
+
+    /* Tabs view */
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    /* Token table */
+    .token-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .token-table th, .token-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+    }
+    .swatch {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-right: 8px;
+      border: 1px solid rgba(128, 128, 128, 0.35);
+    }
+
+    /* Accessibility: reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .snowflake, .bulb, .hero-snow-dots, .burst-piece {
+        animation: none !important;
+      }
+      .snow-overlay { display: none !important; }
+    }
+  </style>
+</head>
+<body data-viewport="desktop">
+  <!-- THANH CÔNG CỤ XEM TRƯỚC BẢN THIẾT KẾ (KHÔNG PHẢI UI THẬT) -->
+  <div class="proto-toolbar" role="region" aria-label="Điều khiển bản thiết kế">
+    <div class="proto-group">
+      <span class="proto-label">Màn hình:</span>
+      <button class="proto-btn" data-view-btn="home" aria-pressed="true">1. Trang chủ</button>
+      <button class="proto-btn" data-view-btn="booking" aria-pressed="false">2. Lịch sân & Đặt thành công</button>
+      <button class="proto-btn" data-view-btn="admin" aria-pressed="false">3. /admin/settings</button>
+      <button class="proto-btn" data-view-btn="tokens" aria-pressed="false">4. Token & SVG Spec</button>
+    </div>
+    <div class="proto-group">
+      <span class="proto-label">Chế độ:</span>
+      <button class="proto-btn" id="btn-mode-toggle" aria-pressed="true">🌙 Tối (Tuyết rơi)</button>
+      <button class="proto-btn red" id="btn-scope-toggle" aria-pressed="true">🎄 Noel: Cả trang</button>
+      <button class="proto-btn" id="btn-viewport-toggle" aria-pressed="false">📱 Khung 375px</button>
+    </div>
+  </div>
+
+  <!-- LỚP PHỦ TUYẾT RƠI TOÀN TRANG (CHỈ HIỆN Ở CHẾ ĐỘ TỐI) -->
+  <div class="snow-overlay" id="snow-overlay" aria-hidden="true"></div>
+  <div class="celebrate-layer" id="celebrate-layer" aria-hidden="true"></div>
+
+  <div class="stage-shell">
+    <!-- =======================================================================
+         SITE HEADER CHUNG MỌI TRANG (MŨ NOEL LOGO + DÂY ĐÈN + NÚT GẠT)
+         ======================================================================= -->
+    <header class="site-header" data-season-slot="nav">
+      <div class="container header-inner">
+        <a href="#top" class="logo-link" data-season-slot="logo">
+          <span class="logo-mark-wrap">
+            <!-- Mũ Noel trên Logo -->
+            <svg class="logo-hat" viewBox="0 0 28 22" aria-hidden="true">
+              <path d="M4 17 C6 7, 15 2, 23 5 C20 9, 20 13, 21 17 Z" fill="#dc2626" />
+              <circle cx="24" cy="5.5" r="2.8" fill="#ffffff" />
+              <rect x="2.5" y="15.5" width="20" height="4.5" rx="2.2" fill="#ffffff" />
+            </svg>
+            <!-- LogoMark sân bóng -->
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 5H5a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-5" />
+              <path d="M12 5v16" />
+              <circle cx="12" cy="13" r="3" />
+              <path d="M16 3h6v6h-6zM17.5 1.5v2M20.5 1.5v2" stroke-width="1.5" />
+              <path d="m17.3 6 1.2 1.2 2.2-2.4" stroke-width="1.5" />
+            </svg>
+          </span>
+          <span class="logo-title">Đặt Sân</span>
+          <span class="logo-sub">Thể Thao</span>
+        </a>
+
+        <div class="header-actions">
+          <!-- Nút tắt/bật nhanh tuyết khi ở chế độ tối -->
+          <button
+            type="button"
+            class="icon-pill-btn snow-only-dark"
+            id="btn-snow-pause"
+            aria-pressed="true"
+            title="Bật hoặc tạm dừng hiệu ứng tuyết rơi"
+          >
+            ❄️ <span class="snow-btn-text">Tuyết: Bật</span>
+          </button>
+
+          <!-- Nút gạt Sáng / Tối thực tế -->
+          <button
+            type="button"
+            role="switch"
+            aria-checked="true"
+            aria-label="Giao diện tối"
+            class="tt-root"
+            id="header-theme-toggle"
+          >
+            <span class="tt-frame" aria-hidden="true">
+              <span class="tt-pill">
+                <span class="tt-sky"></span>
+                <span class="tt-night"></span>
+                <svg class="tt-scene" viewBox="0 0 176 74">
+                  <path fill="#1d7a49" d="M0 64 Q44 50 88 58 T176 56 L176 74 L0 74 Z" />
+                  <path fill="#145c38" d="M0 69 Q54 58 94 63 T176 64 L176 74 L0 74 Z" />
+                  <g class="tt-noel">
+                    <rect x="83" y="56" width="5" height="7" rx="1" fill="#7A4B2A" />
+                    <polygon fill="#166534" points="85.5,33 72,57 99,57" />
+                    <polygon fill="#22c55e" points="85.5,24 75,45 96,45" />
+                    <polygon fill="#22c55e" points="85.5,16 78,32 93,32" />
+                    <path fill="#ffffff" d="M85.5 16 L80.5 26 Q83 24 85.5 26 Q88 24 90.5 26 Z" />
+                    <circle cx="85.5" cy="14" r="2.2" fill="#fde047" />
+                    <circle cx="83" cy="28" r="1.7" fill="#FF6B6B" />
+                    <circle cx="88" cy="35" r="1.8" fill="#FFE066" />
+                    <circle cx="80" cy="41" r="1.7" fill="#63E6BE" />
+                  </g>
+                </svg>
+                <span class="tt-thumb"></span>
+              </span>
+            </span>
+          </button>
+
+          <button type="button" class="btn-outline" style="height:36px">Đăng nhập</button>
+        </div>
+      </div>
+
+      <!-- Dây đèn Noel dưới Header -->
+      <div class="header-garland" aria-hidden="true">
+        <div class="garland-lights" id="garland-lights"></div>
+      </div>
+    </header>
+
+    <!-- =======================================================================
+         VIEW 1: TRANG CHỦ (/)
+         ======================================================================= -->
+    <main id="view-home" class="view-panel active">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-snow-dots" aria-hidden="true"></div>
+        <svg class="pitch-svg" aria-hidden="true" width="100%" height="100%" stroke-width="2">
+          <rect x="1.5%" y="5%" width="97%" height="90%" rx="6" />
+          <line x1="50%" y1="5%" x2="50%" y2="95%" />
+          <circle cx="50%" cy="50%" r="145" />
+          <rect x="1.5%" y="32%" width="9%" height="36%" />
+          <rect x="89.5%" y="32%" width="9%" height="36%" />
+        </svg>
+
+        <div class="container hero-inner">
+          <div>
+            <div class="holiday-pill">
+              🎄 Giáng Sinh 2026 · Còn 14 ngày nữa đến Noel
+            </div>
+            <h1 id="hero-title" class="hero-title">Tối nay chơi ở đâu?</h1>
+            <p class="hero-sub">
+              Xem giờ trống bóng đá mini, pickleball, cầu lông và đặt sân trong một phút.
+            </p>
+          </div>
+
+          <form class="search-card" onsubmit="event.preventDefault()">
+            <div class="field">
+              <label for="f-sport">Môn</label>
+              <select id="f-sport">
+                <option>Tất cả môn</option>
+                <option>Bóng đá mini</option>
+                <option>Pickleball</option>
+                <option>Cầu lông</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-date">Ngày</label>
+              <select id="f-date">
+                <option>Hôm nay · 11/12</option>
+                <option>24/12 · Đêm Giáng Sinh</option>
+                <option>25/12 · Lễ Giáng Sinh</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-time">Giờ</label>
+              <select id="f-time">
+                <option>Giờ bất kỳ</option>
+                <option>18:00</option>
+                <option>19:30</option>
+              </select>
+            </div>
+            <button type="submit" class="btn-primary">🔍 Tìm sân</button>
+          </form>
+        </div>
+      </section>
+
+      <div class="container main-stack">
+        <section>
+          <div class="section-head">
+            <h2 class="section-title">Cụm sân nổi bật</h2>
+            <a href="#all" class="link-accent">Xem tất cả cụm sân →</a>
+          </div>
+          <div class="grid-3">
+            <article class="card">
+              <div class="venue-media">
+                <span class="venue-ribbon">🎄 Đèn tối mùa lễ</span>
+                <span class="font-heading" style="font-size:24px;opacity:0.9">SÂN CỎ NHÂN TẠO</span>
+              </div>
+              <div class="card-body">
+                <h3 class="card-title">Cụm sân Thảo Điền Arena</h3>
+                <p class="card-meta">TP. Thủ Đức · Mở cửa 06:00 – 23:00</p>
+                <div class="chip-row">
+                  <span class="chip">Bóng đá mini</span>
+                  <span class="chip gold">Còn giờ tối 19:30</span>
+                </div>
+                <div class="price-text tabular">Từ 180.000 ₫/giờ</div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="venue-media" style="background:linear-gradient(135deg,#134e4a,#0f6b3a)">
+                <span class="venue-ribbon">❄️ Mái che mùa đông</span>
+                <span class="font-heading" style="font-size:24px;opacity:0.9">PICKLEBALL INDOOR</span>
+              </div>
+              <div class="card-body">
+                <h3 class="card-title">CLB Pickleball An Phú</h3>
+                <p class="card-meta">Quận 2 · Mở cửa 05:30 – 22:30</p>
+                <div class="chip-row">
+                  <span class="chip">Pickleball</span>
+                  <span class="chip">Thảm tiêu chuẩn</span>
+                </div>
+                <div class="price-text tabular">Từ 120.000 ₫/giờ</div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="venue-media" style="background:linear-gradient(135deg,#1e3a2f,#14532d)">
+                <span class="font-heading" style="font-size:24px;opacity:0.9">CẦU LÔNG 8 SÂN</span>
+              </div>
+              <div class="card-body">
+                <h3 class="card-title">Nhà thi đấu Hoàng Hoa Thám</h3>
+                <p class="card-meta">Q. Tân Bình · Mở cửa 06:00 – 23:00</p>
+                <div class="chip-row">
+                  <span class="chip">Cầu lông</span>
+                  <span class="chip gold">Đặt định kỳ</span>
+                </div>
+                <div class="price-text tabular">Từ 90.000 ₫/giờ</div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2 class="section-title">Các môn có thể đặt</h2>
+          </div>
+          <div class="grid-3">
+            <div class="card card-body">
+              <h3 class="card-title">⚽ Bóng đá mini</h3>
+              <p class="card-meta">Sân 5 và 7 người, cỏ nhân tạo, có đèn đá tối.</p>
+              <span class="link-accent">Xem sân bóng đá mini →</span>
+            </div>
+            <div class="card card-body">
+              <h3 class="card-title">🏓 Pickleball</h3>
+              <p class="card-meta">Sân tiêu chuẩn, đặt theo giờ cho nhóm 2–4 người.</p>
+              <span class="link-accent">Xem sân pickleball →</span>
+            </div>
+            <div class="card card-body">
+              <h3 class="card-title">🏸 Cầu lông</h3>
+              <p class="card-meta">Sân trong nhà, thảm chuyên dụng, đặt định kỳ hằng tuần.</p>
+              <span class="link-accent">Xem sân cầu lông →</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =======================================================================
+         VIEW 2: LỊCH SÂN 4 TRẠNG THÁI & ĐẶT SÂN THÀNH CÔNG
+         ======================================================================= -->
+    <main id="view-booking" class="view-panel">
+      <div class="container main-stack">
+        <section>
+          <div class="section-head">
+            <h1 class="section-title" style="font-size:34px">Lịch sân · Sân 1 (Đêm 24/12)</h1>
+            <button type="button" class="btn-festive" id="btn-test-celebrate">
+              🎉 Test đặt sân thành công (Confetti Noel)
+            </button>
+          </div>
+          <p class="card-meta" style="margin-bottom:16px">
+            Kiểm tra độ rõ nét của 4 trạng thái ô giờ khi bật nền Giáng Sinh Sáng / Tối (chuẩn WCAG AA):
+          </p>
+          <div class="slot-grid tabular">
+            <div class="slot-cell slot-avail">
+              <strong>18:00</strong>
+              <span>✓ Trống · 180.000 ₫</span>
+            </div>
+            <div class="slot-cell slot-booked">
+              <strong>18:30</strong>
+              <span>🔒 Đã đặt</span>
+            </div>
+            <div class="slot-cell slot-off">
+              <strong>19:00</strong>
+              <span>⊘ Nghỉ</span>
+            </div>
+            <div class="slot-cell slot-past">
+              <strong>17:30</strong>
+              <span>↺ Đã qua</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="admin-card" style="position:relative">
+          <div class="venue-ribbon" style="position:static;width:fit-content">🎄 Vé giữ sân Giáng Sinh</div>
+          <h2 class="section-title" style="margin:0">Đã giữ sân thành công!</h2>
+          <p class="card-meta">
+            Mã đặt sân <strong style="color:var(--foreground)">#SFM-2412-NOEL</strong> · Cụm sân Thảo Điền Arena · 24/12/2026 19:30 – 20:30
+          </p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn-primary">Xem mã QR check-in</button>
+            <button type="button" class="btn-outline">Xem đơn của tôi</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =======================================================================
+         VIEW 3: MÀN HÌNH QUẢN LÝ (/admin/settings)
+         ======================================================================= -->
+    <main id="view-admin" class="view-panel">
+      <div class="container main-stack">
+        <div>
+          <p class="card-meta">Quản trị / Cài đặt</p>
+          <h1 class="section-title" style="font-size:36px">Cài đặt</h1>
+        </div>
+
+        <section class="admin-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <h2 class="section-title" style="margin:0">🎄 Chủ đề theo mùa: Noel</h2>
+            <span class="chip gold">Ưu tiên #1</span>
+          </div>
+
+          <div class="status-banner" id="admin-status-text">
+            Đang hiện từ 01/12 đến 06/01 năm sau (giờ Việt Nam UTC+7)
+          </div>
+
+          <div class="field">
+            <label>Chế độ hiển thị</label>
+            <div class="radio-row">
+              <label class="radio-box selected">
+                <input type="radio" name="adm-mode" checked /> <span><strong>Tự động</strong><br /><small class="card-meta">Theo khoảng ngày VN</small></span>
+              </label>
+              <label class="radio-box">
+                <input type="radio" name="adm-mode" /> <span><strong>Luôn bật</strong><br /><small class="card-meta">Hiện bất kể ngày</small></span>
+              </label>
+              <label class="radio-box">
+                <input type="radio" name="adm-mode" /> <span><strong>Tắt</strong><br /><small class="card-meta">Không tải CSS Noel</small></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Mức độ trang trí</label>
+            <div class="radio-row">
+              <label class="radio-box">
+                <input type="radio" name="adm-scope" /> <span><strong>Chỉ nút gạt</strong><br /><small class="card-meta">Cây thông trên thanh nav</small></span>
+              </label>
+              <label class="radio-box">
+                <input type="radio" name="adm-scope" /> <span><strong>Cả trang (Nhẹ)</strong><br /><small class="card-meta">Dây đèn + mũ logo</small></span>
+              </label>
+              <label class="radio-box selected">
+                <input type="radio" name="adm-scope" checked /> <span><strong>Đậm chất Noel</strong><br /><small class="card-meta">Tuyết rơi tối + Rái Cá Santa</small></span>
+              </label>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="field">
+              <label for="adm-start">Ngày bắt đầu (dd/MM)</label>
+              <input id="adm-start" type="text" value="01/12" class="tabular" />
+            </div>
+            <div class="field">
+              <label for="adm-end">Ngày kết thúc (dd/MM)</label>
+              <input id="adm-end" type="text" value="06/01" class="tabular" />
+            </div>
+          </div>
+
+          <p class="card-meta">Sửa gần nhất: Nguyễn Quản Lý lúc 11/12/2026 14:20</p>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn-primary">Lưu cấu hình</button>
+            <button type="button" class="btn-festive" id="btn-toggle-preview-bar">👁️ Bật thanh Xem trước</button>
+            <button type="button" class="btn-outline">Khôi phục mặc định</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =======================================================================
+         VIEW 4: BẢNG TOKEN MÀU & ĐẶC TẢ SVG CHO CLAUDE CODE
+         ======================================================================= -->
+    <main id="view-tokens" class="view-panel">
+      <div class="container main-stack">
+        <div>
+          <h1 class="section-title" style="font-size:36px">Token Màu Noel & Tài Nguyên SVG</h1>
+          <p class="card-meta">Mọi cặp màu đều đã kiểm tra tương phản WCAG AA (≥ 4.5:1 cho chữ thường).</p>
+        </div>
+
+        <section class="admin-card" style="max-width:100%">
+          <table class="token-table">
+            <thead>
+              <tr>
+                <th>CSS Variable</th>
+                <th>Sáng (Light Noel)</th>
+                <th>Tối (Dark Noel)</th>
+                <th>Mục đích sử dụng</th>
+              </tr>
+            </thead>
+            <tbody class="tabular">
+              <tr>
+                <td><code>--background</code></td>
+                <td><span class="swatch" style="background:#ffffff"></span>#FFFFFF</td>
+                <td><span class="swatch" style="background:#08120d"></span>#08120D</td>
+                <td>Nền trang chính</td>
+              </tr>
+              <tr>
+                <td><code>--card</code></td>
+                <td><span class="swatch" style="background:#ffffff"></span>#FFFFFF</td>
+                <td><span class="swatch" style="background:#0f1e16"></span>#0F1E16</td>
+                <td>Thẻ sân, form tìm kiếm</td>
+              </tr>
+              <tr>
+                <td><code>--primary</code></td>
+                <td><span class="swatch" style="background:#0f6b3a"></span>#0F6B3A (6.59:1)</td>
+                <td><span class="swatch" style="background:#3fbf7a"></span>#3FBF7A (8.04:1)</td>
+                <td>Nút chính, link, focus ring</td>
+              </tr>
+              <tr>
+                <td><code>--turf</code></td>
+                <td><span class="swatch" style="background:#0b532c"></span>#0B532C (8.11:1)</td>
+                <td><span class="swatch" style="background:#0d4427"></span>#0D4427 (9.90:1)</td>
+                <td>Nền Hero sân cỏ Giáng Sinh</td>
+              </tr>
+              <tr>
+                <td><code>--season-accent</code></td>
+                <td><span class="swatch" style="background:#b91c1c"></span>#B91C1C (6.47:1)</td>
+                <td><span class="swatch" style="background:#f87171"></span>#F87171 (6.88:1)</td>
+                <td>Điểm nhấn đỏ Noel, pill, ribbon, mũ Santa</td>
+              </tr>
+              <tr>
+                <td><code>--season-gold</code></td>
+                <td><span class="swatch" style="background:#92400e"></span>#92400E (6.37:1)</td>
+                <td><span class="swatch" style="background:#fcd34d"></span>#FCD34D (13.21:1)</td>
+                <td>Chữ/badge vàng ấm trên nền mềm</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </main>
+
+    <!-- =======================================================================
+         FOOTER
+         ======================================================================= -->
+    <footer class="site-footer">
+      <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <span>© 2026 Đặt Sân Thể Thao · Phiên bản Giao diện Mùa Giáng Sinh</span>
+        <span>Giờ hiển thị theo giờ Việt Nam (GMT+7)</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- THANH XEM TRƯỚC CỐ ĐỊNH (SEASONPREVIEWBAR) -->
+  <div class="preview-bar" id="preview-bar" role="status" aria-live="polite">
+    <span>🎄 Đang xem trước chủ đề <strong>Noel (Cả trang)</strong></span>
+    <button type="button" class="btn-outline" style="height:28px;padding:0 10px" id="btn-close-preview">Tắt xem trước</button>
+  </div>
+
+  <!-- NÚT NỔI LINH VẬT RÁI CÁ ĐỘI MŨ SANTA + KHĂN QUÀNG ĐỎ -->
+  <button type="button" class="otter-fab" id="otter-fab" aria-label="Mở trợ lý Rái Cá Giáng Sinh">
+    <svg viewBox="0 0 100 100" width="54" height="54" aria-hidden="true">
+      <circle cx="50" cy="54" r="44" fill="#f1dcb9" />
+      <ellipse cx="26" cy="36" rx="8" ry="7" fill="#5c3720" />
+      <ellipse cx="74" cy="36" rx="8" ry="7" fill="#5c3720" />
+      <ellipse cx="50" cy="56" rx="31" ry="27" fill="#7b4a2d" />
+      <ellipse cx="50" cy="66" rx="23" ry="15" fill="#f1dcb9" />
+      <!-- Khăn quàng đỏ Noel -->
+      <path d="M25 78 Q50 87 75 78 L72 86 Q50 93 28 86 Z" fill="#dc2626" />
+      <rect x="57" y="80" width="9" height="14" rx="3" fill="#b91c1c" />
+      <!-- Mắt & Mũi Rái Cá -->
+      <ellipse cx="39" cy="53" rx="4.2" ry="5" fill="#1d130e" />
+      <ellipse cx="61" cy="53" rx="4.2" ry="5" fill="#1d130e" />
+      <circle cx="40.5" cy="51" r="1.4" fill="#ffffff" />
+      <circle cx="62.5" cy="51" r="1.4" fill="#ffffff" />
+      <ellipse cx="50" cy="61" rx="4.5" ry="3.2" fill="#2a1a14" />
+      <path d="M43 68 Q50 74 57 68" fill="none" stroke="#2a1a14" stroke-width="2.4" stroke-linecap="round" />
+      <!-- Mũ Santa (hiện khi Noel) -->
+      <g class="tt-noel">
+        <path d="M27 33 C31 12, 56 6, 75 18 C66 23, 66 28, 72 33 Z" fill="#dc2626" />
+        <circle cx="77" cy="19" r="5.5" fill="#ffffff" />
+        <rect x="24" y="30" width="51" height="8.5" rx="4.2" fill="#ffffff" />
+      </g>
+    </svg>
+  </button>
+
+  <div class="otter-chat-pop" id="otter-chat-pop" role="dialog" aria-label="Trợ lý Rái Cá">
+    <div class="otter-chat-head">
+      <span>🦦 Rái Cá · Mùa Giáng Sinh</span>
+      <button type="button" id="btn-close-chat" style="background:none;border:0;color:inherit;cursor:pointer;font-size:16px">✕</button>
+    </div>
+    <div class="otter-chat-body">
+      <div class="otter-bubble">
+        Giáng Sinh vui vẻ! 🎄 Tối nay bạn muốn tìm sân bóng đá, pickleball hay cầu lông ở khu vực nào?
+      </div>
+      <button type="button" class="btn-primary" style="height:36px;font-size:12px">Tìm sân trống tối nay (19:00 – 21:00)</button>
+    </div>
+  </div>
+
+  <script>
+    // 1. Tạo dây đèn Noel trên Header
+    const garland = document.getElementById("garland-lights");
+    const colors = ["red", "gold", "green", "ice"];
+    for (let i = 0; i < 34; i++) {
+      const b = document.createElement("span");
+      b.className = "bulb " + colors[i % colors.length];
+      garland.appendChild(b);
+    }
+
+    // 2. Tạo bông tuyết 3 tầng chiều sâu cho Dark Mode
+    const snowOverlay = document.getElementById("snow-overlay");
+    for (let i = 0; i < 42; i++) {
+      const flake = document.createElement("span");
+      const tier = i % 3; // 0: near, 1: mid, 2: far
+      const size = tier === 0 ? 5.5 + (i % 3) : tier === 1 ? 3.5 + (i % 2) : 2.2;
+      flake.className = "snowflake " + (tier === 0 ? "depth-near" : tier === 2 ? "depth-far" : "");
+      flake.style.width = size + "px";
+      flake.style.height = size + "px";
+      flake.style.left = ((i * 23) % 100) + "%";
+      flake.style.opacity = tier === 0 ? "0.9" : tier === 1 ? "0.65" : "0.4";
+      flake.style.setProperty("--sway", (i % 2 === 0 ? 18 : -18) + "px");
+      flake.style.animationDuration = (tier === 0 ? 7 : tier === 1 ? 10 : 14) + (i % 4) + "s, " + (3 + (i % 3)) + "s";
+      flake.style.animationDelay = "-" + (i * 0.6) + "s, -" + (i * 0.3) + "s";
+      snowOverlay.appendChild(flake);
+    }
+
+    // 3. Chuyển tab màn hình
+    document.querySelectorAll("[data-view-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-view-btn");
+        document.querySelectorAll("[data-view-btn]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
+        document.getElementById("view-" + target).classList.add("active");
+      });
+    });
+
+    // 4. Chuyển Sáng / Tối (đồng bộ toolbar và ThemeToggle trong header)
+    const root = document.documentElement;
+    const btnMode = document.getElementById("btn-mode-toggle");
+    const headerToggle = document.getElementById("header-theme-toggle");
+    function syncThemeUI() {
+      const isDark = root.classList.contains("dark");
+      btnMode.setAttribute("aria-pressed", String(isDark));
+      btnMode.textContent = isDark ? "🌙 Tối (Tuyết rơi)" : "☀️ Sáng (Mùa đông)";
+      headerToggle.setAttribute("aria-checked", String(isDark));
+    }
+    btnMode.addEventListener("click", () => { root.classList.toggle("dark"); syncThemeUI(); });
+    headerToggle.addEventListener("click", () => { root.classList.toggle("dark"); syncThemeUI(); });
+
+    // 5. Chuyển mức độ Noel: Cả trang / Chỉ nút gạt / Tắt
+    const scopes = ["SITE", "TOGGLE", "OFF"];
+    let scopeIdx = 0;
+    const btnScope = document.getElementById("btn-scope-toggle");
+    btnScope.addEventListener("click", () => {
+      scopeIdx = (scopeIdx + 1) % scopes.length;
+      const cur = scopes[scopeIdx];
+      if (cur === "OFF") {
+        root.removeAttribute("data-season");
+        root.removeAttribute("data-season-scope");
+        btnScope.textContent = "⚪ Noel: Đang tắt";
+        btnScope.setAttribute("aria-pressed", "false");
+      } else {
+        root.setAttribute("data-season", "noel");
+        root.setAttribute("data-season-scope", cur);
+        btnScope.textContent = cur === "SITE" ? "🎄 Noel: Cả trang" : "🔘 Noel: Chỉ nút gạt";
+        btnScope.setAttribute("aria-pressed", "true");
+      }
+    });
+
+    // 6. Tắt / Bật tuyết riêng ở chế độ tối
+    const btnSnowPause = document.getElementById("btn-snow-pause");
+    btnSnowPause.addEventListener("click", () => {
+      const paused = root.getAttribute("data-snow") === "off";
+      if (paused) {
+        root.removeAttribute("data-snow");
+        btnSnowPause.setAttribute("aria-pressed", "true");
+        btnSnowPause.querySelector(".snow-btn-text").textContent = "Tuyết: Bật";
+      } else {
+        root.setAttribute("data-snow", "off");
+        btnSnowPause.setAttribute("aria-pressed", "false");
+        btnSnowPause.querySelector(".snow-btn-text").textContent = "Tuyết: Tắt";
+      }
+    });
+
+    // 7. Chuyển khung Desktop / 375px Mobile
+    const btnVp = document.getElementById("btn-viewport-toggle");
+    btnVp.addEventListener("click", () => {
+      const mobile = document.body.getAttribute("data-viewport") === "mobile";
+      document.body.setAttribute("data-viewport", mobile ? "desktop" : "mobile");
+      btnVp.setAttribute("aria-pressed", String(!mobile));
+    });
+
+    // 8. Confetti Noel khi bấm Test đặt sân thành công
+    const celebrateLayer = document.getElementById("celebrate-layer");
+    document.getElementById("btn-test-celebrate").addEventListener("click", () => {
+      const palette = ["#ef4444", "#22c55e", "#fbbf24", "#ffffff"];
+      for (let i = 0; i < 36; i++) {
+        const p = document.createElement("span");
+        p.className = "burst-piece";
+        p.style.width = (6 + (i % 5)) + "px";
+        p.style.height = (6 + (i % 5)) + "px";
+        p.style.left = "50%";
+        p.style.top = "38%";
+        p.style.background = palette[i % palette.length];
+        const angle = (Math.PI * 2 * i) / 36;
+        const dist = 120 + (i % 4) * 55;
+        p.style.setProperty("--tx", Math.cos(angle) * dist + "px");
+        p.style.setProperty("--ty", Math.sin(angle) * dist + 140 + "px");
+        p.style.setProperty("--rot", (i * 45) + "deg");
+        celebrateLayer.appendChild(p);
+        setTimeout(() => p.remove(), 1900);
+      }
+    });
+
+    // 9. Otter Chat Popup & Admin Preview Bar
+    const chatPop = document.getElementById("otter-chat-pop");
+    document.getElementById("otter-fab").addEventListener("click", () => chatPop.classList.toggle("open"));
+    document.getElementById("btn-close-chat").addEventListener("click", () => chatPop.classList.remove("open"));
+
+    const previewBar = document.getElementById("preview-bar");
+    document.getElementById("btn-toggle-preview-bar").addEventListener("click", () => previewBar.classList.toggle("visible"));
+    document.getElementById("btn-close-preview").addEventListener("click", () => previewBar.classList.remove("visible"));
+  </script>
+</body>
+</html>
