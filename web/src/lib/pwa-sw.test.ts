@@ -104,18 +104,21 @@ describe("service worker – đường dẫn không bao giờ cache", () => {
 });
 
 describe("service worker – cache tĩnh (cache-first)", () => {
-  it.each(["/_next/static/chunks/app.js", "/icons/icon-192.png", "/venues/football-1.webp"])(
-    "%s: lần đầu lấy mạng và ghi cache, lần sau lấy từ cache",
-    async (pathname) => {
-      const sw = loadWorker();
-      const first = await sw.dispatchFetch(pathname);
-      expect(first.handled).toBe(true);
-      expect(sw.fetchMock).toHaveBeenCalledTimes(1);
-      expect(sw.putSpy).toHaveBeenCalledTimes(1);
-      await sw.dispatchFetch(pathname);
-      expect(sw.fetchMock).toHaveBeenCalledTimes(1);
-    },
-  );
+  it.each([
+    "/_next/static/chunks/app.js",
+    "/icons/icon-192.png",
+    "/venues/football-1.webp",
+    "/themes/noel.css",
+    "/themes/noel/santa-hat.v1.svg",
+  ])("%s: lần đầu lấy mạng và ghi cache, lần sau lấy từ cache", async (pathname) => {
+    const sw = loadWorker();
+    const first = await sw.dispatchFetch(pathname);
+    expect(first.handled).toBe(true);
+    expect(sw.fetchMock).toHaveBeenCalledTimes(1);
+    expect(sw.putSpy).toHaveBeenCalledTimes(1);
+    await sw.dispatchFetch(pathname);
+    expect(sw.fetchMock).toHaveBeenCalledTimes(1);
+  });
 
   it("không ghi cache khi phản hồi lỗi", async () => {
     const sw = loadWorker();

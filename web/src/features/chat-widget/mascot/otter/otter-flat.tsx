@@ -116,20 +116,54 @@ export function OtterFlat({ state, liveRef, reducedMotion, theme }: MascotProps)
         <ellipse cx="100" cy="150" rx="32" ry="34" fill={C.belly} />
         <ellipse cx="84" cy="189" rx="14" ry="6.5" fill={C.furShade} />
         <ellipse cx="116" cy="189" rx="14" ry="6.5" fill={C.furShade} />
-        {/* Bóng đá (tung lên khi rảnh lâu) */}
+        {/* Bóng đá (tung lên khi rảnh lâu). Trong mùa Noel (mức Cả trang trở lên) quả bóng ẩn và hộp
+            quà thế chỗ, dùng chung nhóm --toss nên được tung ở đủ 7 tư thế. Ẩn / hiện bằng CSS (globals.css). */}
         <g style={{ transform: "translateY(calc(var(--toss, 0) * -30px))" }}>
-          <circle
-            cx="100"
-            cy="150"
-            r="28"
-            fill={C.ballWhite}
-            stroke={C.ballBlack}
-            strokeWidth="1.5"
-          />
-          <polygon points={polygon(100, 150, 9.5, -90)} fill={C.ballBlack} />
-          {BALL_PATCHES.map((points) => (
-            <polygon key={points} points={points} fill={C.ballBlack} />
-          ))}
+          <g data-season-part="off">
+            <circle
+              cx="100"
+              cy="150"
+              r="28"
+              fill={C.ballWhite}
+              stroke={C.ballBlack}
+              strokeWidth="1.5"
+            />
+            <polygon points={polygon(100, 150, 9.5, -90)} fill={C.ballBlack} />
+            {BALL_PATCHES.map((points) => (
+              <polygon key={points} points={points} fill={C.ballBlack} />
+            ))}
+          </g>
+          <g data-season-part="noel" aria-hidden="true" transform="translate(74, 124)">
+            <rect
+              x="0"
+              y="10"
+              width="52"
+              height="40"
+              rx="6"
+              fill={C.giftRed}
+              stroke={C.giftEdge}
+              strokeWidth="1.5"
+            />
+            <rect
+              x="-2"
+              y="4"
+              width="56"
+              height="11"
+              rx="4"
+              fill={C.giftRedLid}
+              stroke={C.giftEdge}
+              strokeWidth="1.2"
+            />
+            <rect x="21" y="4" width="10" height="46" fill={C.giftRibbon} />
+            <rect x="0" y="26" width="52" height="7" fill={C.giftRibbon} />
+            <path
+              d="M26 4 C16 -8 6 2 20 4 M26 4 C36 -8 46 2 32 4"
+              fill="none"
+              stroke={C.giftBow}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+          </g>
         </g>
         {/* Tay trái ôm bóng */}
         <g transform="rotate(18 72 146)">
@@ -256,12 +290,40 @@ export function OtterFlat({ state, liveRef, reducedMotion, theme }: MascotProps)
             strokeWidth="2.2"
             strokeLinejoin="round"
           />
+          {/* Mũ Santa (Noel): gắn vào nhóm đầu nên theo headTilt / nod / bounce */}
+          <g data-season-part="noel" aria-hidden="true">
+            <path d="M60 48 C66 18 108 6 142 24 C130 32 130 40 138 48 Z" fill={C.santaRed} />
+            <circle
+              cx="145"
+              cy="25"
+              r="7.5"
+              fill={C.santaTrim}
+              stroke={C.santaTrimEdge}
+              strokeWidth="1"
+            />
+            <rect
+              x="54"
+              y="42"
+              width="92"
+              height="13"
+              rx="6.5"
+              fill={C.santaTrim}
+              stroke={C.santaTrimEdge}
+              strokeWidth="1.2"
+            />
+          </g>
           {/* Giọt mồ hôi */}
           <path
             d="M143 44 C149 53 151 57 147 61 C143 65 136 62 137 57 C138 53 141 50 143 44Z"
             fill={C.sweat}
             style={{ opacity: "var(--sweat, 0)" }}
           />
+        </g>
+
+        {/* Khăn quàng đỏ (Noel), ở cổ dưới cằm */}
+        <g data-season-part="noel" aria-hidden="true">
+          <path d="M62 110 Q100 124 138 110 L135 122 Q100 132 65 122 Z" fill={C.scarf} />
+          <rect x="112" y="114" width="12" height="18" rx="4" fill={C.scarfTail} />
         </g>
 
         {/* Tay phải (vẽ sau đầu): vẫy, chỉ xuống nút liên kết, hoặc gãi cằm khi nghĩ */}

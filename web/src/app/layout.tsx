@@ -5,11 +5,16 @@ import { HideInAdmin } from "@/components/layout/hide-in-admin";
 import { SkipLink, MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { SeasonEffects } from "@/components/theme/season-effects";
+import { SeasonPreviewBar } from "@/components/theme/season-preview-bar";
 import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { LazyToaster } from "@/components/ui/lazy-toaster";
 import { ChatWidget } from "@/features/chat-widget/components/chat-widget";
 import { TourRoot } from "@/features/guided-tours/components/tour-root";
+import { getSeasonConfig, serializeSeasons } from "@/features/seasonal-themes/server";
+import { SEASON_CONFIG_ELEMENT_ID } from "@/lib/season-keys";
+import { SEASON_INIT_SCRIPT } from "@/lib/season-init";
 import { getSiteUrl, siteConfig } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -69,7 +74,10 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Cấu hình chủ đề theo mùa: fetch có data cache 60 giây, không đọc cookie / header nên trang công khai
+  // vẫn ISR (ADR-0025). Không bao giờ ném lỗi (lỗi → mặc định).
+  const seasons = await getSeasonConfig();
   return (
     // suppressHydrationWarning: script trong <head> thêm lớp "dark" / color-scheme trước khi React
     // hydrate nên thuộc tính của <html> khác bản server; chỉ bỏ cảnh báo của đúng phần tử này.
@@ -81,6 +89,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/* Chống nháy trắng khi chọn giao diện tối: chạy trước khi vẽ (lib/theme.ts) */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Chủ đề theo mùa (ADR-0025): JSON cấu hình + script cố định gắn data-season* trước lần vẽ đầu.
+            Đặt SAU script giao diện tối để lớp "dark" có trước. */}
+        <script
+          type="application/json"
+          id={SEASON_CONFIG_ELEMENT_ID}
+          dangerouslySetInnerHTML={{ __html: serializeSeasons(seasons) }}
+        />
+        <script dangerouslySetInnerHTML={{ __html: SEASON_INIT_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <SkipLink />
@@ -104,6 +120,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {/* top-center ở mọi cỡ màn hình: không bị thanh đáy (BottomNav) hay thanh xác nhận che */}
           <LazyToaster richColors position="top-center" />
           <RegisterServiceWorker />
+          {/* Chủ đề theo mùa: thanh xem trước (Quản lý) và cổng nạp tuyết toàn trang; cả hai trả null ở server */}
+          <SeasonPreviewBar />
+          <SeasonEffects />
         </QueryProvider>
       </body>
     </html>

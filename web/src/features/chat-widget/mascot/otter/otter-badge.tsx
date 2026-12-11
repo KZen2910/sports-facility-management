@@ -24,6 +24,38 @@ export function OtterBadge({ className }: { className?: string }) {
         strokeWidth="2.5"
         strokeLinecap="round"
       />
+      {/* Trang phục Noel: mũ, khăn, hộp quà nhỏ tĩnh; ẩn / hiện bằng CSS (globals.css), không import mã mùa */}
+      <g data-season-part="noel" aria-hidden="true">
+        <path d="M24 32 C28 8 64 0 84 16 C76 22 76 28 80 32 Z" fill={C.santaRed} />
+        <circle
+          cx="85"
+          cy="17"
+          r="5.5"
+          fill={C.santaTrim}
+          stroke={C.santaTrimEdge}
+          strokeWidth="1"
+        />
+        <rect
+          x="20"
+          y="27"
+          width="62"
+          height="9"
+          rx="4.5"
+          fill={C.santaTrim}
+          stroke={C.santaTrimEdge}
+          strokeWidth="1"
+        />
+        <path d="M24 74 Q50 84 76 74 L74 82 Q50 92 26 82 Z" fill={C.scarf} />
+        <rect x="62" y="72" width="18" height="14" rx="2" fill={C.giftRed} />
+        <rect x="69" y="72" width="4" height="14" fill={C.giftRibbon} />
+        <path
+          d="M71 72 C66 66 62 72 71 72 M71 72 C76 66 80 72 71 72"
+          fill="none"
+          stroke={C.giftBow}
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </g>
     </svg>
   );
 }

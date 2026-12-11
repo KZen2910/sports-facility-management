@@ -42,25 +42,26 @@ enum TaskStatus {
 }
 
 model User {
-  id                Int                @id @default(autoincrement())
-  email             String             @unique @db.VarChar(191)
-  passwordHash      String             @map("password_hash")
-  name              String             @db.VarChar(100)
-  phone             String?            @db.VarChar(20)
-  role              Role               @default(CUSTOMER)
-  tokenVersion      Int                @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu, ngừng hoạt động (ADR-0008, ADR-0012)
+  id                 Int                @id @default(autoincrement())
+  email              String             @unique @db.VarChar(191)
+  passwordHash       String             @map("password_hash")
+  name               String             @db.VarChar(100)
+  phone              String?            @db.VarChar(20)
+  role               Role               @default(CUSTOMER)
+  tokenVersion       Int                @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu, ngừng hoạt động (ADR-0008, ADR-0012)
   // people (ADR-0012): ngừng hoạt động thay vì xoá (ADR-0003). Ngừng = MỘT câu UPDATE có điều kiện đặt
   // false VÀ tăng token_version; requireAuth, đăng nhập, câu khoá khách khi đặt sân đều kiểm cột này.
-  isActive          Boolean            @default(true) @map("is_active")
-  bookings          Booking[]
-  recurringBookings RecurringBooking[]
-  assignedTasks     Task[]             @relation("TaskAssignee")
-  createdTasks      Task[]             @relation("TaskCreator")
-  staffVenues       StaffVenue[]
-  chatConversations ChatConversation[]
-  mcpTokens         McpToken[]
-  createdAt         DateTime           @default(now()) @map("created_at")
-  updatedAt         DateTime           @updatedAt @map("updated_at")
+  isActive           Boolean            @default(true) @map("is_active")
+  bookings           Booking[]
+  recurringBookings  RecurringBooking[]
+  assignedTasks      Task[]             @relation("TaskAssignee")
+  createdTasks       Task[]             @relation("TaskCreator")
+  staffVenues        StaffVenue[]
+  chatConversations  ChatConversation[]
+  mcpTokens          McpToken[]
+  seasonalThemeEdits SeasonalTheme[]    @relation("SeasonalThemeEditor")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
 
   // Danh sách khách mặc định "Mới đăng ký nhất" và đếm nhân viên / khách (people 2.3, 2.9)
   @@index([role, createdAt])
@@ -460,4 +461,37 @@ model McpToken {
   // Đếm token còn hiệu lực (giới hạn 5), liệt kê, thu hồi hàng loạt khi đổi mật khẩu
   @@index([userId, revokedAt, expiresAt])
   @@map("mcp_tokens")
+}
+
+// Chủ đề theo mùa (seasonal-themes, ADR-0025): danh mục chủ đề nằm trong code
+// (modules/seasonal-themes/seasonal-themes.catalog.ts); bảng này chỉ lưu phần Quản lý ghi đè,
+// tối đa 1 dòng / chủ đề. Không có dòng = dùng mặc định trong danh mục. Ngày/tháng theo lịch VN,
+// không có năm; end < start = vắt qua năm mới.
+enum SeasonalThemeMode {
+  AUTO // Tự động theo lịch
+  ON // Luôn bật
+  OFF // Tắt
+}
+
+enum SeasonalThemeScope {
+  TOGGLE // Chỉ nút gạt
+  SITE // Cả trang: nút gạt + màu nhấn + mũ logo + dây đèn + pill / viền kẹo gậy + Rái Cá đội mũ
+  SITE_FX // Cả trang + màu đậm + tuyết toàn trang (chỉ giao diện tối, khu khách) + confetti
+}
+
+model SeasonalTheme {
+  themeId     String             @id @map("theme_id") @db.VarChar(32) // a-z và "-" (BR-01)
+  mode        SeasonalThemeMode  @default(AUTO)
+  scope       SeasonalThemeScope @default(TOGGLE)
+  startMonth  Int                @map("start_month") @db.UnsignedTinyInt
+  startDay    Int                @map("start_day") @db.UnsignedTinyInt
+  endMonth    Int                @map("end_month") @db.UnsignedTinyInt
+  endDay      Int                @map("end_day") @db.UnsignedTinyInt
+  version     Int                @default(1) // khoá lạc quan, +1 mỗi lần lưu (Q7)
+  updatedById Int?               @map("updated_by_id")
+  updatedBy   User?              @relation("SeasonalThemeEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("seasonal_themes")
 }

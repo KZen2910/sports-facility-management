@@ -40,6 +40,10 @@ import { chatRouter, inboxRouter } from "./modules/chat/chat.routes";
 import { adminTaskRouter, staffTaskRouter } from "./modules/tasks/tasks.routes";
 import { withQuickSearchIpLimit } from "./modules/quick-search/quickSearch.rateLimit";
 import { quickSearchRouter } from "./modules/quick-search/quickSearch.routes";
+import {
+  adminSeasonalThemeRouter,
+  publicSeasonalThemeRouter,
+} from "./modules/seasonal-themes/seasonal-themes.routes";
 import { staffRouter } from "./modules/staff/staff.routes";
 import { adminVenueRouter } from "./modules/venues/venue.routes";
 
@@ -140,8 +144,12 @@ app.use("/api/admin/customers", adminCustomerRouter);
 // Bảng công việc Kanban (tasks): chỉ ADMIN, no-store; mọi lệnh ghi xếp hàng ở khoá task_boards
 // (ADR-0013), bộ đếm ghi 120 / 15 phút / tài khoản chung với /api/staff/tasks
 app.use("/api/admin/tasks", adminTaskRouter);
+// Chủ đề theo mùa (seasonal-themes, ADR-0025): GET + PUT chỉ ADMIN, no-store; PUT chặn Quản lý demo
+app.use("/api/admin/seasonal-themes", adminSeasonalThemeRouter);
 // Tra cứu công khai (venue-browse): chỉ GET, không cần đăng nhập. Tiền tố khác /api/admin/*.
 app.use("/api/sports", publicSportRouter);
+// Cấu hình chủ đề đang có hiệu lực: công khai, không đọc cookie, cache 60 giây (seasonal-themes)
+app.use("/api/seasonal-themes", publicSeasonalThemeRouter);
 app.use("/api/venues", publicVenueRouter);
 // Ngữ cảnh trang đặt sân (booking 2.5): công khai, chỉ GET
 app.use("/api/courts", publicCourtRouter);

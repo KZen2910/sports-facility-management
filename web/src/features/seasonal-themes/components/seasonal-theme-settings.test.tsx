@@ -1,0 +1,451 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import axe from "axe-core";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TOO_MANY_REQUESTS } from "@/lib/api";
+import { SEASON_CATALOG_WEB, type SeasonCatalogEntry } from "@/lib/seasonal-theme";
+import { SCOPE_FX_DESCRIPTION } from "../schema";
+import { SeasonalThemeSettings, overlapWarnings } from "./seasonal-theme-settings";
+
+// TC-365, 405, 411..423: 4 trạng thái, form theo chủ đề, kiểm ngày, lưu + lỗi theo error.code, xem trước,
+// cảnh báo trùng ngày, chủ đề thứ hai trong danh mục, axe. (Tương phản màu: jsdom không tính, xem TC-430.)
+
+const refresh = vi.fn();
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn(), refresh }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const err = (status: number, code: string, details?: unknown) =>
+  json(status, { error: { code, message: "x", details } });
+
+const noel = (over: Record<string, unknown> = {}) => ({
+  id: "noel",
+  name: "Noel",
+  priority: 1,
+  mode: "AUTO",
+  scope: "SITE",
+  start: { month: 12, day: 1 },
+  end: { month: 12, day: 31 },
+  defaults: {
+    mode: "AUTO",
+    scope: "SITE",
+    start: { month: 12, day: 1 },
+    end: { month: 12, day: 31 },
+  },
+  version: 0,
+  updatedAt: null,
+  updatedBy: null,
+  ...over,
+});
+const list = (themes: unknown[]) => json(200, { data: { themes } });
+
+const fetchMock = vi.fn<typeof fetch>();
+const puts: unknown[] = [];
+
+function setup() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <SeasonalThemeSettings />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  puts.length = 0;
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  window.sessionStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe("/admin/settings", () => {
+  it("TC-412 (tải → có dữ liệu): h1, h2 đúng, version 0 hiện mặc định", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    setup();
+    expect(screen.getByRole("status", { name: /đang tải/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Noel" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Cài đặt" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Chủ đề theo mùa" })).toBeTruthy();
+    expect(screen.getByText("Đang dùng mặc định")).toBeTruthy();
+  });
+
+  it("TC-412 (lỗi → Thử lại → rỗng): có nút Thử lại; rỗng có hướng dẫn", async () => {
+    fetchMock.mockResolvedValueOnce(err(500, "INTERNAL"));
+    setup();
+    const retry = await screen.findByRole("button", { name: /thử lại/i });
+    fetchMock.mockResolvedValue(list([]));
+    fireEvent.click(retry);
+    expect(await screen.findByText("Chưa có chủ đề nào")).toBeTruthy();
+  });
+
+  it("TC-419: mô tả mức Cả trang + hiệu ứng chỉ hiện khi chọn mức đó", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    expect(screen.queryByText(SCOPE_FX_DESCRIPTION)).toBeNull();
+    const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+    fireEvent.click(radios.find((r) => r.value === "SITE_FX")!);
+    expect(await screen.findByText(SCOPE_FX_DESCRIPTION)).toBeTruthy();
+  });
+
+  it("TC-416 (phía client): ngày sai không gọi API, báo lỗi dưới ô", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.change(screen.getByLabelText("Ngày bắt đầu"), { target: { value: "31/02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Ngày không hợp lệ")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("TC-414: lưu thành công gửi version, toast, cập nhật dòng 'Sửa gần nhất'", async () => {
+    fetchMock.mockImplementation(async (_url, init) => {
+      if (init?.method === "PUT") {
+        puts.push(JSON.parse(String(init.body)));
+        return json(200, {
+          data: {
+            theme: noel({
+              mode: "ON",
+              version: 1,
+              updatedAt: "2026-12-01T03:00:00.000Z",
+              updatedBy: { id: 1, name: "Quản lý" },
+            }),
+          },
+        });
+      }
+      return list([noel()]);
+    });
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(
+      (screen.getAllByRole("radio") as HTMLInputElement[]).find((r) => r.value === "ON")!,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(puts[0]).toMatchObject({ mode: "ON", scope: "SITE", version: 0 });
+    expect(await screen.findByText(/Sửa gần nhất bởi Quản lý/)).toBeTruthy();
+  });
+
+  it("TC-417: 409 SEASONAL_THEME_CHANGED hiện thông báo và nút Tải lại", async () => {
+    fetchMock.mockImplementation(async (_url, init) =>
+      init?.method === "PUT" ? err(409, "SEASONAL_THEME_CHANGED") : list([noel()]),
+    );
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText(/vừa được người khác thay đổi/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /tải lại/i })).toBeTruthy();
+  });
+
+  it("TC-418 (demo): 403 DEMO_ACCOUNT_READONLY chỉ báo toast", async () => {
+    fetchMock.mockImplementation(async (_url, init) =>
+      init?.method === "PUT" ? err(403, "DEMO_ACCOUNT_READONLY") : list([noel()]),
+    );
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("TC-405: Xem trước ghi sessionStorage, không gọi API", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(screen.getByRole("button", { name: /xem trước/i }));
+    expect(window.sessionStorage.getItem("sfc-season-preview")).toContain("noel");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("TC-420: Khôi phục mặc định chỉ điền form, không lưu", async () => {
+    fetchMock.mockResolvedValue(list([noel({ mode: "OFF", version: 2 })]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(screen.getByRole("button", { name: "Khôi phục mặc định" }));
+    const auto = (screen.getAllByRole("radio") as HTMLInputElement[]).find(
+      (r) => r.value === "AUTO",
+    )!;
+    await waitFor(() => expect(auto.checked).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  const radio = (value: string) =>
+    (screen.getAllByRole("radio") as HTMLInputElement[]).find((r) => r.value === value)!;
+  const putAnswer = (status: number, code: string) => async (_url: unknown, init?: RequestInit) =>
+    init?.method === "PUT" ? err(status, code) : list([noel()]);
+
+  it("TC-413: 3 chế độ, 3 mức, ô dd/MM, dòng trạng thái, 'Sửa gần nhất' theo giờ VN", async () => {
+    fetchMock.mockResolvedValue(
+      list([
+        noel({
+          mode: "ON",
+          version: 3,
+          updatedAt: "2026-12-01T03:05:00.000Z",
+          updatedBy: { id: 1, name: "Quản lý" },
+        }),
+      ]),
+    );
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    for (const label of ["Tự động theo lịch", "Luôn bật", "Tắt"])
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    for (const label of ["Chỉ nút gạt", "Cả trang", "Cả trang + hiệu ứng"])
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    expect((screen.getByLabelText("Ngày bắt đầu") as HTMLInputElement).value).toBe("01/12");
+    expect((screen.getByLabelText("Ngày kết thúc") as HTMLInputElement).value).toBe("31/12");
+    expect(screen.getByText("Luôn bật, không theo ngày")).toBeTruthy();
+    expect(screen.getByText("Sửa gần nhất bởi Quản lý lúc 01/12/2026 10:05")).toBeTruthy();
+    expect(screen.queryByText("Đang dùng mặc định")).toBeNull();
+  });
+
+  it("TC-414: sau khi lưu, lần Lưu kế tiếp dùng version mới; áp cấu hình cho tab này", async () => {
+    document.head.insertAdjacentHTML(
+      "beforeend",
+      '<script id="sfc-seasons" type="application/json">[]</script>',
+    );
+    fetchMock.mockImplementation(async (_url, init) => {
+      if (init?.method === "PUT") {
+        const body = JSON.parse(String(init.body)) as { version: number };
+        puts.push(body);
+        return json(200, {
+          data: { theme: noel({ end: { month: 1, day: 10 }, version: body.version + 1 }) },
+        });
+      }
+      return list([noel()]);
+    });
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.change(screen.getByLabelText("Ngày kết thúc"), { target: { value: "10/01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith(
+      "Đã lưu cấu hình chủ đề. Người xem khác thấy thay đổi trong khoảng 5 phút",
+    );
+    expect(document.getElementById("sfc-seasons")?.textContent).toContain('"month":1,"day":10');
+    await screen.findByText(/Đang hiện từ 01\/12 đến 10\/01|Chưa tới mùa/);
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts[0]).toMatchObject({ version: 0 });
+    expect(puts[1]).toMatchObject({ version: 1 });
+    document.getElementById("sfc-seasons")?.remove();
+  });
+
+  it("TC-415: khoảng vắt năm 15/12 → 06/01 được nhận, trạng thái ghi 'năm sau'", async () => {
+    fetchMock.mockResolvedValue(list([noel({ mode: "AUTO" })]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.change(screen.getByLabelText("Ngày bắt đầu"), { target: { value: "15/12" } });
+    fireEvent.change(screen.getByLabelText("Ngày kết thúc"), { target: { value: "06/01" } });
+    expect(await screen.findByText(/06\/01 năm sau|Chưa tới mùa, bắt đầu 15\/12/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true),
+    );
+    expect(screen.queryByText("Ngày không hợp lệ")).toBeNull();
+  });
+
+  it("TC-416: 29/02, 00/12, chữ, ô trống, 63 ngày → lỗi đúng trường, không gọi PUT", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    const start = screen.getByLabelText("Ngày bắt đầu");
+    const end = screen.getByLabelText("Ngày kết thúc");
+    for (const bad of ["29/02", "00/12", "ab/cd", ""]) {
+      fireEvent.change(start, { target: { value: bad } });
+      fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+      await waitFor(() =>
+        expect(screen.getAllByText("Ngày không hợp lệ").length).toBeGreaterThan(0),
+      );
+    }
+    fireEvent.change(start, { target: { value: "01/12" } });
+    fireEvent.change(end, { target: { value: "01/02" } }); // 63 ngày
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Khoảng hiện chủ đề tối đa 62 ngày")).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(0);
+  });
+
+  it("TC-416: 400 từ máy chủ hiện dưới đúng trường, form giữ nguyên", async () => {
+    fetchMock.mockImplementation(async (_url, init) =>
+      init?.method === "PUT"
+        ? err(400, "BAD_REQUEST", [{ field: "end", message: "Ngày không hợp lệ" }])
+        : list([noel()]),
+    );
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(radio("SITE_FX"));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Ngày không hợp lệ")).toBeTruthy();
+    expect(radio("SITE_FX").checked).toBe(true);
+  });
+
+  it("TC-417: nút Tải lại lấy dữ liệu mới từ máy chủ", async () => {
+    fetchMock.mockImplementation(putAnswer(409, "SEASONAL_THEME_CHANGED"));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    const reload = await screen.findByRole("button", { name: /tải lại/i });
+    const before = fetchMock.mock.calls.filter(([, init]) => init?.method !== "PUT").length;
+    fireEvent.click(reload);
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(([, init]) => init?.method !== "PUT").length,
+      ).toBeGreaterThan(before),
+    );
+  });
+
+  it("TC-418: 403 demo, 404 chủ đề không hỗ trợ, 429 → đúng câu tiếng Việt, form giữ nguyên", async () => {
+    fetchMock.mockImplementation(putAnswer(403, "DEMO_ACCOUNT_READONLY"));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(radio("SITE_FX"));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Tài khoản demo không được thực hiện thao tác này",
+        expect.anything(),
+      ),
+    );
+    expect(radio("SITE_FX").checked).toBe(true);
+
+    fetchMock.mockImplementation(putAnswer(404, "SEASONAL_THEME_NOT_FOUND"));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Chủ đề không còn được hỗ trợ, vui lòng tải lại")).toBeTruthy();
+
+    fetchMock.mockImplementation(putAnswer(429, TOO_MANY_REQUESTS));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(
+      await screen.findByText("Bạn thao tác quá nhiều lần, vui lòng thử lại sau"),
+    ).toBeTruthy();
+    expect(radio("SITE_FX").checked).toBe(true);
+  });
+
+  it("TC-365: Luôn bật rồi quay về Tự động không mất khoảng ngày; dòng trạng thái đổi theo chế độ", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.change(screen.getByLabelText("Ngày bắt đầu"), { target: { value: "15/12" } });
+    fireEvent.change(screen.getByLabelText("Ngày kết thúc"), { target: { value: "06/01" } });
+    fireEvent.click(radio("ON"));
+    expect(await screen.findByText("Luôn bật, không theo ngày")).toBeTruthy();
+    fireEvent.click(radio("OFF"));
+    expect(await screen.findByText("Đang tắt")).toBeTruthy();
+    fireEvent.click(radio("AUTO"));
+    expect((screen.getByLabelText("Ngày bắt đầu") as HTMLInputElement).value).toBe("15/12");
+    expect((screen.getByLabelText("Ngày kết thúc") as HTMLInputElement).value).toBe("06/01");
+    expect(
+      await screen.findByText(/Chưa tới mùa|Đang hiện từ 15\/12 đến 06\/01 năm sau/),
+    ).toBeTruthy();
+  });
+
+  it("TC-405: Xem trước theo mức đang chọn trên form; đổi mức khi đang xem trước cập nhật ngay, không PUT", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(radio("SITE"));
+    fireEvent.click(screen.getByRole("button", { name: /xem trước/i }));
+    expect(window.sessionStorage.getItem("sfc-season-preview")).toContain("SITE");
+    fireEvent.click(radio("SITE_FX"));
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem("sfc-season-preview")).toContain("SITE_FX"),
+    );
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(0);
+  });
+
+  it("TC-411: Quản lý demo bấm Xem trước vẫn dùng được (không bị 403)", async () => {
+    fetchMock.mockImplementation(putAnswer(403, "DEMO_ACCOUNT_READONLY"));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(screen.getByRole("button", { name: /xem trước/i }));
+    expect(window.sessionStorage.getItem("sfc-season-preview")).toContain("noel");
+    expect(toast.error).not.toHaveBeenCalled();
+    document.documentElement.removeAttribute("data-season-preview");
+  });
+
+  it("TC-423: thẻ không vi phạm axe; radio trong fieldset + legend; mọi ô có nhãn", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    const { container } = setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(radio("SITE_FX"));
+    const groups = container.querySelectorAll("fieldset");
+    expect(groups.length).toBeGreaterThanOrEqual(2);
+    for (const group of groups) expect(group.querySelector("legend")).not.toBeNull();
+    for (const input of container.querySelectorAll("input"))
+      expect(screen.getByLabelText((_, el) => el === input)).toBeTruthy();
+    const result = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    expect(within(container).getAllByRole("button").length).toBe(3);
+  });
+});
+
+describe("nhiều chủ đề (AC-04.1, AC-04.2)", () => {
+  const tetEntry: SeasonCatalogEntry = {
+    id: "tet" as never,
+    name: "Tết",
+    defaults: {
+      mode: "AUTO",
+      scope: "TOGGLE",
+      start: { month: 1, day: 25 },
+      end: { month: 1, day: 30 },
+      priority: 2,
+    },
+  };
+  const tet = (over: Record<string, unknown> = {}) =>
+    noel({
+      id: "tet",
+      name: "Tết",
+      priority: 2,
+      start: { month: 1, day: 1 },
+      end: { month: 1, day: 10 },
+      defaults: tetEntry.defaults,
+      ...over,
+    });
+  const noelWinter = () => noel({ end: { month: 1, day: 6 } });
+
+  beforeEach(() => {
+    (SEASON_CATALOG_WEB as SeasonCatalogEntry[]).push(tetEntry);
+  });
+  afterEach(() => {
+    (SEASON_CATALOG_WEB as SeasonCatalogEntry[]).pop();
+  });
+
+  it("TC-421: trùng ngày → cảnh báo nêu khoảng chồng và chủ đề thắng, vẫn có nút Lưu", async () => {
+    fetchMock.mockResolvedValue(list([noelWinter(), tet()]));
+    setup();
+    await screen.findByRole("heading", { name: "Tết" });
+    expect(screen.getByText("Noel và Tết trùng ngày 01/01–06/01, chỉ Noel được hiện")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Lưu" })).toHaveLength(2);
+  });
+
+  it("TC-421: không trùng thì không cảnh báo; Tết 'Luôn bật' thắng theo BR-04", () => {
+    const parse = (items: unknown[]) => items as ReturnType<typeof noel>[];
+    const a = parse([
+      noelWinter(),
+      tet({ start: { month: 1, day: 25 }, end: { month: 1, day: 30 } }),
+    ]);
+    expect(overlapWarnings(a as never)).toEqual([]);
+    const b = parse([noelWinter(), tet({ mode: "ON" })]);
+    expect(overlapWarnings(b as never)).toHaveLength(1);
+    expect(overlapWarnings(b as never)[0]).toContain("chỉ Tết được hiện");
+  });
+
+  it("TC-422: thêm 'tet' vào danh mục → màn hình hiện thêm thẻ Tết đủ điều khiển; mã lạ bị bỏ", async () => {
+    fetchMock.mockResolvedValue(list([noelWinter(), tet(), noel({ id: "tet-cu", name: "Lạ" })]));
+    setup();
+    const card = await screen.findByRole("form", { name: "Tết" });
+    expect(within(card).getAllByRole("radio")).toHaveLength(6);
+    expect((within(card).getByLabelText("Ngày bắt đầu") as HTMLInputElement).value).toBe("01/01");
+    expect(screen.queryByRole("heading", { name: "Lạ" })).toBeNull();
+    expect(screen.getAllByRole("form")).toHaveLength(2);
+  });
+});

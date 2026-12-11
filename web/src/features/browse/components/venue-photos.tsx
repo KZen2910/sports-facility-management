@@ -43,6 +43,7 @@ export function VenuePhotos({ coverImage, gallery, sportName, className }: Venue
         <div
           className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border bg-muted"
           data-cover="photo"
+          data-season-slot="venue-hero-cover"
         >
           <Image
             src={venueImageSrc(cover.key)}
@@ -86,8 +87,9 @@ function CoverIllustration({ sportName }: { sportName: string | undefined }) {
   const image = sportImage(sportName);
   return (
     <div
-      className="aspect-[16/10] w-full overflow-hidden rounded-xl border bg-muted"
+      className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border bg-muted"
       data-cover="illustration"
+      data-season-slot="venue-hero-cover"
     >
       <SportIllustration
         imageKey={image.key}

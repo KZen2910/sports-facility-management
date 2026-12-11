@@ -8,7 +8,9 @@ import { vnDateOf } from "@/features/browse/dates";
 import { formatBookingCode, formatRecurrence, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { recurringIcsEvents } from "../calendar-events";
 import type { RecurringView } from "../types";
+import { confettiKey } from "@/lib/seasonal-theme";
 import { SuccessActions } from "./success-actions";
+import { useSeasonConfetti } from "./use-season-confetti";
 import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Kết quả sau 201 hoặc 409 ALREADY_BOOKED (design recurring-booking 4.2, cùng kiểu khối thành công
@@ -22,6 +24,9 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
     headingRef.current?.focus();
   }, [recurring.id]);
 
+  // Confetti Noel: một lần cho cả chuỗi (không phải mỗi buổi)
+  const confetti = useSeasonConfetti(confettiKey("series", recurring.id), already);
+
   const rows: Array<[string, string]> = [
     ["Cụm sân", recurring.venue.name],
     ["Sân", `${recurring.court.name} · ${recurring.court.sport.name}`],
@@ -31,8 +36,10 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
   return (
     <section
       aria-labelledby="recurring-result-title"
-      className="flex w-full flex-col items-center gap-6 rounded-xl border bg-background p-4 lg:max-w-[560px] lg:p-6"
+      data-season-slot="success-card"
+      className="relative flex w-full flex-col items-center gap-6 rounded-xl border bg-background p-4 lg:max-w-[560px] lg:p-6"
     >
+      {confetti}
       <div className="flex flex-col items-center gap-2 text-center">
         <span className="flex size-16 items-center justify-center rounded-full bg-accent">
           <CircleCheck className="size-8 text-primary" aria-hidden="true" />

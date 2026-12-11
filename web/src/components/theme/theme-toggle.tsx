@@ -1,26 +1,17 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { activeSeason, type SeasonId } from "@/lib/seasonal-theme";
 import "./theme-toggle.css";
 import { useResolvedTheme, useThemePreference } from "./use-theme";
-
-// Ngày không đổi trong lúc xem trang nên không cần lắng nghe thay đổi.
-const noSubscribe = () => () => {};
-const clientSeason = (): SeasonId | null => activeSeason(new Date());
-// Server (trang tĩnh / ISR) không biết hôm nay là ngày nào lúc người dùng xem: render bản thường,
-// trình duyệt thêm trang trí theo mùa sau khi hydrate.
-const serverSeason = (): SeasonId | null => null;
 
 /**
  * Nút gạt Sáng ↔ Tối trên thanh điều hướng (role="switch"), nơi duy nhất đổi giao diện. Chưa bấm lần
  * nào thì theo hệ điều hành; bấm là chọn hẳn Sáng hoặc Tối. Hình theo class `dark` trên <html> nên không nháy khi
- * tải trang; trang trí Noel chỉ hiện trong mùa (lib/seasonal-theme).
+ * tải trang; trang trí Noel chỉ hiện khi <html data-season="noel"> (script <head> lib/season-init.ts
+ * gắn theo cấu hình Quản lý, ADR-0025): thuần CSS nên server và client render giống nhau.
  */
 export function ThemeToggle() {
   const [, setPreference] = useThemePreference();
   const resolved = useResolvedTheme();
-  const season = useSyncExternalStore(noSubscribe, clientSeason, serverSeason);
   const dark = resolved === "dark";
 
   return (
@@ -29,7 +20,6 @@ export function ThemeToggle() {
       role="switch"
       aria-checked={dark}
       aria-label="Giao diện tối"
-      data-season={season ?? undefined}
       className="tt-root"
       onClick={() => setPreference(dark ? "light" : "dark")}
     >

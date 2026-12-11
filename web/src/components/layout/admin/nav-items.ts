@@ -7,7 +7,7 @@ export type AdminNavItem = {
   comingSoon?: boolean;
 };
 
-/** Đủ 8 mục theo mục 3 docs/plan.md. Mục có trang thật bỏ `comingSoon` khi làm xong. */
+/** 8 mục theo mục 3 docs/plan.md, thêm "Cài đặt" (seasonal-themes). Mục có trang thật bỏ `comingSoon` khi làm xong. */
 export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin", label: "Tổng quan" },
   { href: "/admin/venues", label: "Cụm sân" },
@@ -17,6 +17,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/tasks", label: "Công việc" },
   { href: "/admin/staff", label: "Nhân viên" },
   { href: "/admin/customers", label: "Khách hàng" },
+  { href: "/admin/settings", label: "Cài đặt" },
 ];
 
 /**

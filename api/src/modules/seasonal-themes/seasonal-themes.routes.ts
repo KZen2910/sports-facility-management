@@ -1,0 +1,52 @@
+import { type RequestHandler, Router } from "express";
+import { env } from "../../config/env";
+import { Role } from "../../generated/prisma/enums";
+import { createDemoReadonlyGuard } from "../../lib/demoGuard";
+import { notFound } from "../../lib/errors";
+import { noStore } from "../../lib/http";
+import { requireAuth, requireRole } from "../../middlewares/auth";
+import { validate } from "../../middlewares/validate";
+import { seasonalWriteLimiter as defaultWriteLimiter } from "./seasonal-themes.rateLimit";
+import * as controller from "./seasonal-themes.controller";
+import { themeIdParamSchema, updateSeasonalThemeSchema } from "./seasonal-themes.schema";
+
+// Chủ đề theo mùa (design seasonal-themes 2). Hai router, mỗi router: noStore ĐẦU TIÊN, cuối router
+// `unmatched` → 404 (cùng body với notFoundHandler chung).
+//   /api/seasonal-themes: công khai, không đọc cookie; response 200 đặt Cache-Control max-age=60.
+//   /api/admin/seasonal-themes: requireAuth → requireRole(ADMIN); PUT thêm demoGuard → writeLimiter (30 / 15 phút / tài khoản) →
+//     validate(params) → validate(body) (403 trước 400).
+const SEASONAL_THEME_DEMO_MESSAGE = "Tài khoản demo không được thực hiện thao tác này";
+
+const unmatched: RequestHandler = (req, _res, next) => {
+  next(notFound(`Không có route ${req.method} ${req.originalUrl.split("?")[0] ?? ""}`));
+};
+
+export const createSeasonalThemeRouters = ({
+  demoReadonlyEmails = env.DEMO_READONLY_EMAILS,
+  writeLimiter = defaultWriteLimiter,
+}: { demoReadonlyEmails?: readonly string[]; writeLimiter?: RequestHandler } = {}) => {
+  const publicRouter = Router();
+  publicRouter.use(noStore);
+  publicRouter.get("/", controller.listPublic);
+  publicRouter.use(unmatched);
+
+  const demoGuard = createDemoReadonlyGuard(demoReadonlyEmails, SEASONAL_THEME_DEMO_MESSAGE);
+  const admin = Router();
+  admin.use(noStore, requireAuth, requireRole(Role.ADMIN));
+  admin.get("/", controller.listAdmin);
+  admin.put(
+    "/:themeId",
+    demoGuard,
+    writeLimiter,
+    validate(themeIdParamSchema, "params"),
+    validate(updateSeasonalThemeSchema),
+    controller.update,
+  );
+  admin.use(unmatched);
+
+  return { public: publicRouter, admin };
+};
+
+const routers = createSeasonalThemeRouters();
+export const publicSeasonalThemeRouter = routers.public;
+export const adminSeasonalThemeRouter = routers.admin;

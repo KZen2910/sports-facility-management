@@ -72,7 +72,7 @@ export async function FeaturedVenues() {
 
   return (
     <Section showAll>
-      <ul className={VENUE_GRID}>
+      <ul className={VENUE_GRID} data-season-slot="venue-grid">
         {venues.map((venue, i) => (
           <li key={venue.id}>
             {/* Lighthouse Mobile (ui-polish 1b): ảnh thẻ đầu tiên lộ ở mép dưới màn hình đầu và là

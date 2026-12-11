@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ADMIN_NAV, activeNavItem, isNavItemActive } from "./nav-items";
 
-// TC-200, TC-202 (AC-01.1, AC-01.2, BR-01, Q8)
+// TC-200, TC-202 (AC-01.1, AC-01.2, BR-01, Q8); TC-424 (seasonal-themes: mục "Cài đặt" → /admin/settings, chỉ trong menu Quản lý)
 describe("menu quản trị", () => {
-  it("đủ 8 mục theo docs/plan.md, đúng thứ tự", () => {
+  it("8 mục theo docs/plan.md + Cài đặt, đúng thứ tự", () => {
     expect(ADMIN_NAV.map((item) => item.label)).toEqual([
       "Tổng quan",
       "Cụm sân",
@@ -13,6 +13,7 @@ describe("menu quản trị", () => {
       "Công việc",
       "Nhân viên",
       "Khách hàng",
+      "Cài đặt",
     ]);
   });
 
@@ -26,6 +27,7 @@ describe("menu quản trị", () => {
       "/admin/tasks",
       "/admin/staff",
       "/admin/customers",
+      "/admin/settings",
     ]);
   });
 
@@ -40,6 +42,7 @@ describe("menu quản trị", () => {
     ["/admin/tasks", "Công việc"],
     ["/admin/staff", "Nhân viên"],
     ["/admin/customers", "Khách hàng"],
+    ["/admin/settings", "Cài đặt"],
   ])("%s → mục đang mở %s", (pathname, label) => {
     expect(activeNavItem(pathname)?.label).toBe(label);
   });

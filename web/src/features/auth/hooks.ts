@@ -6,10 +6,20 @@ import { clearHintedThisSession } from "@/features/guided-tours/hint-policy";
 import { clearAllRecent } from "./clear-recent-search";
 import { startChatSession } from "@/features/live-chat/unread-store";
 import { apiFetch, isApiError } from "@/lib/api";
+import { SEASON_PREVIEW_KEY } from "@/lib/season-keys";
 import type { LoginInput, RegisterInput } from "@/lib/validation/auth";
 import type { CurrentUser } from "./types";
 
 // Gọi API xác thực từ trình duyệt (qua Next rewrites, cookie httpOnly đi kèm tự động).
+
+/** Xem trước chủ đề theo mùa chỉ sống trong tab của người đang đăng nhập (Q4, AC-03.3). */
+function clearSeasonPreview() {
+  try {
+    sessionStorage.removeItem(SEASON_PREVIEW_KEY);
+  } catch {
+    // sessionStorage bị chặn: không có gì để xoá
+  }
+}
 
 export const ME_QUERY_KEY = ["me"] as const;
 
@@ -27,6 +37,7 @@ export async function fetchMe(): Promise<CurrentUser | null> {
     if (isApiError(error) && error.status === 401) {
       // Phiên đã hết: không để lịch sử "Gần đây" của người này lại cho người dùng sau
       clearAllRecent();
+      clearSeasonPreview();
       return null;
     }
     throw error;
@@ -109,6 +120,7 @@ export function useLogout() {
       clearHintedThisSession();
       // "Gần đây" của khung Tìm nhanh (ux-power BR-07): người dùng sau không thấy lịch sử của người trước
       clearAllRecent();
+      clearSeasonPreview();
       // Cố ý tải lại hẳn trang (không dùng router.push) để xoá cả Router Cache của Next.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/login");

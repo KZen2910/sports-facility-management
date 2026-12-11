@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   MapPin,
   ReceiptText,
+  Settings,
   Tags,
   UserCog,
   Users,
@@ -22,6 +23,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/tasks": ClipboardList,
   "/admin/staff": UserCog,
   "/admin/customers": Users,
+  "/admin/settings": Settings,
 };
 
 /** Icon của mục menu theo đường dẫn; mục lạ → icon Tổng quan. */

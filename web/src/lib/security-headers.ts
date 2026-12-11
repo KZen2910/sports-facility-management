@@ -16,6 +16,13 @@ export function securityHeaders(): HeaderRule[] {
       source: "/admin/:path*",
       headers: [{ key: "Referrer-Policy", value: "same-origin" }],
     },
+    // Chủ đề theo mùa (ADR-0025): noel.css (URL có ?v=<BUILD_ID>) và ảnh noel/*.vN.svg (tên có hậu tố
+    // phiên bản) không bao giờ đổi nội dung ở cùng URL → cache 1 năm. Sửa nội dung một SVG thì PHẢI
+    // tăng hậu tố vN (đổi tên file) và sửa url() trong noel.css, nếu không người dùng giữ ảnh cũ 1 năm.
+    {
+      source: "/themes/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    },
     // PWA (ui-polish đợt 6): trình duyệt luôn hỏi lại sw.js để nhận bản mới (không để CDN / cache HTTP
     // giữ service worker cũ nhiều ngày).
     {

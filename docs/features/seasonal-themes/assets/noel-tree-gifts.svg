@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220" fill="none" aria-hidden="true">
+  <defs>
+    <radialGradient id="glowGold" cx="50%" cy="22%" r="45%">
+      <stop offset="0%" stop-color="#FDE047" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#FDE047" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="pineTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22C55E" />
+      <stop offset="100%" stop-color="#15803D" />
+    </linearGradient>
+    <linearGradient id="pineMid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#16A34A" />
+      <stop offset="100%" stop-color="#0F6B3A" />
+    </linearGradient>
+    <linearGradient id="pineBot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#15803D" />
+      <stop offset="100%" stop-color="#0A4A28" />
+    </linearGradient>
+    <linearGradient id="giftRed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EF4444" />
+      <stop offset="100%" stop-color="#991B1B" />
+    </linearGradient>
+    <linearGradient id="giftGreen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#0F6B3A" />
+    </linearGradient>
+    <linearGradient id="ribbonGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+  </defs>
+
+  <circle cx="120" cy="70" r="88" fill="url(#glowGold)" />
+  <ellipse cx="122" cy="196" rx="88" ry="11" fill="#06140C" opacity="0.22" />
+
+  <!-- Thân cây thông -->
+  <rect x="108" y="160" width="24" height="32" rx="4" fill="#78350F" />
+  <rect x="108" y="160" width="9" height="32" rx="3" fill="#92400E" opacity="0.7" />
+
+  <!-- Tán cây 3 tầng đổ bóng -->
+  <path d="M120 82 L50 166 Q120 176 190 166 Z" fill="url(#pineBot)" />
+  <path d="M120 52 L64 126 Q120 136 176 126 Z" fill="url(#pineMid)" />
+  <path d="M120 26 L80 86 Q120 94 160 86 Z" fill="url(#pineTop)" />
+
+  <!-- Dây kim tuyến vàng ấm -->
+  <path d="M88 78 Q120 92 152 78" stroke="#FCD34D" stroke-width="2.5" stroke-linecap="round" opacity="0.85" />
+  <path d="M72 118 Q120 138 168 118" stroke="#FCD34D" stroke-width="2.5" stroke-linecap="round" opacity="0.85" />
+  <path d="M58 156 Q120 176 182 156" stroke="#FCD34D" stroke-width="2.5" stroke-linecap="round" opacity="0.85" />
+
+  <!-- Ngôi sao đỉnh cây -->
+  <path d="M120 6 L124.8 16.2 L136 17.6 L127.8 25.4 L129.8 36.4 L120 31 L110.2 36.4 L112.2 25.4 L104 17.6 L115.2 16.2 Z" fill="url(#ribbonGold)" />
+
+  <!-- Quả châu trang trí -->
+  <circle cx="106" cy="70" r="5" fill="#EF4444" />
+  <circle cx="104.5" cy="68.5" r="1.5" fill="#FCA5A5" />
+  <circle cx="134" cy="108" r="5.5" fill="#FBBF24" />
+  <circle cx="132" cy="106" r="1.6" fill="#FEF08A" />
+  <circle cx="94" cy="140" r="6" fill="#EF4444" />
+  <circle cx="92" cy="138" r="1.8" fill="#FCA5A5" />
+  <circle cx="148" cy="144" r="5" fill="#7DD3FC" />
+  <circle cx="146.5" cy="142.5" r="1.5" fill="#E0F2FE" />
+
+  <!-- Kẹo gậy bên trái -->
+  <g transform="translate(40, 128) rotate(-14)">
+    <path d="M12 52 V16 C12 6, 28 6, 28 16" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" />
+    <path d="M12 52 V16 C12 6, 28 6, 28 16" stroke="#DC2626" stroke-width="9" stroke-linecap="round" stroke-dasharray="6 7" />
+  </g>
+
+  <!-- Hộp quà đỏ bên trái -->
+  <g transform="translate(56, 154)">
+    <rect x="0" y="10" width="44" height="34" rx="5" fill="url(#giftRed)" />
+    <rect x="-2" y="4" width="48" height="10" rx="3.5" fill="#DC2626" />
+    <rect x="18" y="4" width="8" height="40" fill="url(#ribbonGold)" />
+    <path d="M22 4 C14 -6 6 2 18 4 M22 4 C30 -6 38 2 26 4" stroke="#FCD34D" stroke-width="3" stroke-linecap="round" />
+  </g>
+
+  <!-- Hộp quà xanh bên phải -->
+  <g transform="translate(142, 160)">
+    <rect x="0" y="8" width="38" height="28" rx="5" fill="url(#giftGreen)" />
+    <rect x="-2" y="3" width="42" height="9" rx="3" fill="#10B981" />
+    <rect x="15" y="3" width="7" height="33" fill="url(#giftRed)" />
+    <path d="M18.5 3 C12 -5 6 1 15 3 M18.5 3 C25 -5 31 1 22 3" stroke="#EF4444" stroke-width="2.6" stroke-linecap="round" />
+  </g>
+</svg>

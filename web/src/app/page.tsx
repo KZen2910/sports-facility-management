@@ -72,7 +72,20 @@ export default async function HomePage() {
         thành dải hẹp phía trên ô tìm. Chuyển động duy nhất: vẽ nét ~600ms rồi hiện ô tìm (tắt khi
         prefers-reduced-motion).
       */}
-      <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-turf">
+      <section
+        aria-labelledby="hero-title"
+        data-season-slot="hero"
+        className="relative isolate overflow-hidden bg-turf"
+      >
+        {/* Pill chủ đề Noel (từ mức Cả trang, không ghi năm): tuyệt đối trong khoảng đệm trên của Hero nên
+            không đẩy h1; ẩn mặc định bằng globals.css ([data-season-part]). */}
+        <span
+          aria-hidden="true"
+          data-season-part="noel"
+          className="absolute top-2 left-4 z-10 rounded-full bg-[var(--season-accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--season-accent-soft-fg)] lg:top-5 lg:left-16"
+        >
+          Mùa Giáng Sinh
+        </span>
         <PitchLines
           circleRadius={150}
           className="pointer-events-none absolute inset-0 -z-10 hidden stroke-2 opacity-60 lg:block"

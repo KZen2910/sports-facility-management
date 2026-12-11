@@ -29,7 +29,7 @@ var NEVER_CACHE_PREFIXES = [
   "/login",
   "/register",
 ];
-var STATIC_PREFIXES = ["/_next/static/", "/icons/"];
+var STATIC_PREFIXES = ["/_next/static/", "/icons/", "/themes/"];
 var VENUE_IMAGE = /^\/venues\/[a-z]+-[0-9]+\.webp$/;
 
 function isNeverCache(pathname) {

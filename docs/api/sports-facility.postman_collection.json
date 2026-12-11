@@ -9163,6 +9163,267 @@
       ]
     },
     {
+      "name": "Quản lý – Chủ đề theo mùa",
+      "description": "Chủ đề theo mùa (seasonal-themes, ADR-0025): 1 GET công khai (cache 60 giây, không cần đăng nhập) + GET / PUT cho Quản lý. PUT khoá lạc quan bằng `version` (0 = chưa có dòng; lệch → 409 `SEASONAL_THEME_CHANGED`); Quản lý demo bị chặn 403 `DEMO_ACCOUNT_READONLY`. Chạy tuần tự: đăng nhập → GET admin (lưu `seasonalVersion`) → PUT → GET công khai. Request cuối đăng nhập `staff@` để thử 403.",
+      "item": [
+        {
+          "name": "Đăng nhập admin@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đăng nhập Quản lý demo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Công khai – cấu hình chủ đề đang có hiệu lực",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/seasonal-themes",
+            "description": "Công khai, không đọc cookie. `{ data: { themes: [{ id, mode, scope, start, end, priority }] } }`, `Cache-Control: public, max-age=60`. Không có tên, version, người sửa."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Cache 60 giây', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('public, max-age=60'));",
+                  "pm.test('Không lộ version', () => pm.expect(pm.response.json().data.themes[0]).to.not.have.property('version'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin – danh sách chủ đề → lưu seasonalVersion",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/seasonal-themes",
+            "description": "Kèm `name`, `defaults`, `version` (0 = chưa có dòng, đang dùng mặc định), `updatedAt`, `updatedBy`. Lưu `version` của Noel vào `seasonalVersion`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const noel = pm.response.json().data.themes.find((t) => t.id === 'noel');",
+                  "pm.test('Có chủ đề Noel', () => pm.expect(noel).to.be.an('object'));",
+                  "pm.collectionVariables.set('seasonalVersion', String(noel.version));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin – lưu Noel (SITE_FX) → cập nhật seasonalVersion",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/seasonal-themes/noel",
+            "description": "Body strict `{ mode: AUTO|ON|OFF, scope: TOGGLE|SITE|SITE_FX, start: {month, day}, end: {month, day}, version }`. Ngày có thật trong năm thường, khoảng 1–62 ngày (vắt năm được). Lỗi: 400 `BAD_REQUEST`, 404 `SEASONAL_THEME_NOT_FOUND`, 403 `DEMO_ACCOUNT_READONLY`, 409 `SEASONAL_THEME_CHANGED`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"AUTO\",\n  \"scope\": \"SITE_FX\",\n  \"start\": { \"month\": 12, \"day\": 1 },\n  \"end\": { \"month\": 1, \"day\": 6 },\n  \"version\": {{seasonalVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const theme = pm.response.json().data.theme;",
+                  "pm.test('Đã lưu SITE_FX', () => pm.expect(theme.scope).to.eql('SITE_FX'));",
+                  "pm.collectionVariables.set('seasonalVersion', String(theme.version));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin – lưu với version cũ → 409",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/seasonal-themes/noel",
+            "description": "Gửi `version: 0` khi đã có dòng → 409 `SEASONAL_THEME_CHANGED` (khoá lạc quan).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"AUTO\",\n  \"scope\": \"SITE\",\n  \"start\": {\n    \"month\": 12,\n    \"day\": 1\n  },\n  \"end\": {\n    \"month\": 1,\n    \"day\": 6\n  },\n  \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Mã lỗi', () => pm.expect(pm.response.json().error.code).to.eql('SEASONAL_THEME_CHANGED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin – scope sai → 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/seasonal-themes/noel",
+            "description": "`scope: \"site_fx\"` (sai chữ hoa) → 400 `BAD_REQUEST` \"Mức độ không hợp lệ\".",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"AUTO\",\n  \"scope\": \"site_fx\",\n  \"start\": {\n    \"month\": 12,\n    \"day\": 1\n  },\n  \"end\": {\n    \"month\": 1,\n    \"day\": 6\n  },\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập staff@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Để thử 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nhân viên – GET admin → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/seasonal-themes",
+            "description": "Nhân viên không được xem cấu hình admin → 403 `FORBIDDEN`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Live chat",
       "item": [
         {
@@ -11227,6 +11488,10 @@
     {
       "key": "mcpTokenId",
       "value": ""
+    },
+    {
+      "key": "seasonalVersion",
+      "value": "0"
     }
   ]
 }

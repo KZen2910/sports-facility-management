@@ -57,7 +57,11 @@ export function VenueCardMedia({
   const cover = venueImage(coverImage);
   if (cover) {
     return (
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted" data-cover="photo">
+      <div
+        className="relative aspect-[16/10] w-full overflow-hidden bg-muted"
+        data-cover="photo"
+        data-season-slot="venue-cover"
+      >
         <Image
           src={venueImageSrc(cover.key)}
           alt={cover.alt}
@@ -74,7 +78,11 @@ export function VenueCardMedia({
   }
   const image = sportImage(sportName);
   return (
-    <div className="aspect-[16/10] w-full overflow-hidden bg-muted" data-cover="illustration">
+    <div
+      className="relative aspect-[16/10] w-full overflow-hidden bg-muted"
+      data-cover="illustration"
+      data-season-slot="venue-cover"
+    >
       <SportIllustration
         imageKey={image.key}
         label={image.alt}
@@ -88,65 +96,69 @@ export function VenueCardMedia({
 export function VenueCard({ venue, date, layout = "home", priority = false }: VenueCardProps) {
   const href = date ? `/venues/${venue.slug}?date=${date}` : `/venues/${venue.slug}`;
   return (
-    <article
-      {...tourAttr("venue-card")}
-      className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color,transform] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none"
-    >
-      <VenueCardMedia
-        sportName={venue.sports[0]?.name}
-        coverImage={venue.coverImage}
-        sizes={VENUE_CARD_SIZES[layout]}
-        priority={priority}
-      />
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <h3 className="font-heading text-[1.375rem] leading-7 font-semibold">
-          {/* Lớp phủ after: cả thẻ bấm được nhưng chỉ có một link trong cây truy cập */}
-          <Link
-            href={href}
-            className="outline-none after:absolute after:inset-0 after:content-[''] group-hover:text-primary"
-          >
-            {venue.name}
-          </Link>
-        </h3>
-        <div className="flex flex-col gap-1 text-sm text-muted-foreground">
-          <p className="flex min-w-0 items-center gap-1.5">
-            <MapPin className="size-4 shrink-0" aria-hidden="true" />
-            <span className="truncate" title={venue.address}>
-              {venue.address}
-            </span>
-          </p>
-          <p className="flex items-center gap-1.5">
-            <Clock className="size-4 shrink-0" aria-hidden="true" />
-            <span className="tabular-nums">
-              <span className="sr-only">Mở cửa </span>
-              {formatOpeningHours(venue.openTime, venue.closeTime)}
-            </span>
+    // Lớp bọc ngoài cho mũ Santa của chủ đề Noel (tràn ra ngoài viền thẻ nên không đặt trong article
+    // đang overflow-hidden). Không thêm nội dung đọc được.
+    <div data-season-slot="venue-card" className="relative h-full">
+      <article
+        {...tourAttr("venue-card")}
+        className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color,transform] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none"
+      >
+        <VenueCardMedia
+          sportName={venue.sports[0]?.name}
+          coverImage={venue.coverImage}
+          sizes={VENUE_CARD_SIZES[layout]}
+          priority={priority}
+        />
+        <div className="flex flex-1 flex-col gap-2 p-4">
+          <h3 className="font-heading text-[1.375rem] leading-7 font-semibold">
+            {/* Lớp phủ after: cả thẻ bấm được nhưng chỉ có một link trong cây truy cập */}
+            <Link
+              href={href}
+              className="outline-none after:absolute after:inset-0 after:content-[''] group-hover:text-primary"
+            >
+              {venue.name}
+            </Link>
+          </h3>
+          <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+            <p className="flex min-w-0 items-center gap-1.5">
+              <MapPin className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate" title={venue.address}>
+                {venue.address}
+              </span>
+            </p>
+            <p className="flex items-center gap-1.5">
+              <Clock className="size-4 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">
+                <span className="sr-only">Mở cửa </span>
+                {formatOpeningHours(venue.openTime, venue.closeTime)}
+              </span>
+            </p>
+          </div>
+          {venue.sports.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label="Môn">
+              {venue.sports.map((sport) => (
+                <li key={sport.id}>
+                  <Badge variant="secondary">{sport.name}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+          <TonightLine free={venue.freeCourtsTonight} />
+          <p className="mt-auto border-t pt-3 text-sm">
+            {venue.fromPrice === null ? (
+              <span className="text-muted-foreground">Chưa có giá</span>
+            ) : (
+              <>
+                Từ{" "}
+                <span className="text-base font-semibold text-foreground tabular-nums">
+                  {formatPricePerHour(venue.fromPrice)}
+                </span>
+              </>
+            )}
           </p>
         </div>
-        {venue.sports.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5" aria-label="Môn">
-            {venue.sports.map((sport) => (
-              <li key={sport.id}>
-                <Badge variant="secondary">{sport.name}</Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-        <TonightLine free={venue.freeCourtsTonight} />
-        <p className="mt-auto border-t pt-3 text-sm">
-          {venue.fromPrice === null ? (
-            <span className="text-muted-foreground">Chưa có giá</span>
-          ) : (
-            <>
-              Từ{" "}
-              <span className="text-base font-semibold text-foreground tabular-nums">
-                {formatPricePerHour(venue.fromPrice)}
-              </span>
-            </>
-          )}
-        </p>
-      </div>
-    </article>
+      </article>
+    </div>
   );
 }
 

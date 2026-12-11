@@ -203,7 +203,7 @@ export function VenueFilters({ search, sports }: Props) {
         </Sheet>
       </div>
       <aside aria-label="Bộ lọc" className="hidden lg:block" data-filter-aside>
-        <div className="sticky top-4 rounded-xl border p-4">
+        <div data-season-slot="filters" className="sticky top-4 rounded-xl border p-4">
           <FilterForm search={search} sports={sports} idPrefix="filter" />
         </div>
       </aside>

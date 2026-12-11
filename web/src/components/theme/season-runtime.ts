@@ -1,0 +1,177 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import {
+  SEASON_CONFIG_ELEMENT_ID,
+  SEASON_CSS_LINK_ID,
+  SEASON_PREVIEW_KEY,
+  seasonCssHref,
+  safeJson,
+} from "@/lib/season-keys";
+import {
+  SCOPE_ATTR,
+  SEASON_CATALOG_WEB,
+  resolveSeason,
+  sanitizeSeasons,
+  seasonArea,
+  type SeasonArea,
+  type SeasonConfig,
+  type SeasonId,
+  type SeasonScope,
+  type SeasonScopeAttr,
+} from "@/lib/seasonal-theme";
+
+// Phần chạy ở trình duyệt của chủ đề theo mùa (design 4.2): áp lại thuộc tính trên <html> khi Quản lý
+// xem trước hoặc vừa lưu, không cần tải lại trang. Cùng quy tắc với SEASON_INIT_SCRIPT (lib/season-init.ts).
+
+type Preview = { id: SeasonId; scope: SeasonScope };
+
+/** Cấu hình do server nhúng vào `#sfc-seasons` (hỏng / thiếu thì mặc định). */
+export function readEmbeddedSeasons(): SeasonConfig[] {
+  try {
+    const element = document.getElementById(SEASON_CONFIG_ELEMENT_ID);
+    return sanitizeSeasons(JSON.parse(element?.textContent ?? "null"));
+  } catch {
+    return sanitizeSeasons(null);
+  }
+}
+
+/** Xem trước đang bật trong tab này (sessionStorage), hoặc null. */
+export function readPreview(): Preview | null {
+  try {
+    const raw = sessionStorage.getItem(SEASON_PREVIEW_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as { id?: unknown; scope?: unknown };
+    const known = SEASON_CATALOG_WEB.some((entry) => entry.id === value.id);
+    const scope = value.scope;
+    if (known && (scope === "TOGGLE" || scope === "SITE" || scope === "SITE_FX")) {
+      return { id: value.id as SeasonId, scope };
+    }
+  } catch {
+    // sessionStorage bị chặn / JSON hỏng: coi như không xem trước
+  }
+  return null;
+}
+
+function ensureCss(id: SeasonId, scope: SeasonScope) {
+  if (scope === "TOGGLE" || document.getElementById(SEASON_CSS_LINK_ID)) return;
+  const link = document.createElement("link");
+  link.id = SEASON_CSS_LINK_ID;
+  link.rel = "stylesheet";
+  link.href = seasonCssHref(id, process.env.NEXT_PUBLIC_BUILD_ID ?? "dev");
+  link.setAttribute("blocking", "render");
+  document.head.appendChild(link);
+}
+
+/** Tính lại chủ đề đang hiện (xem trước thắng cấu hình) rồi gắn / gỡ thuộc tính trên <html>. */
+export function applySeason(
+  seasons: readonly SeasonConfig[] = readEmbeddedSeasons(),
+  now: Date = new Date(),
+) {
+  const root = document.documentElement;
+  const preview = readPreview();
+  const active = preview ?? resolveSeason(now, seasons);
+  if (active) {
+    root.setAttribute("data-season", active.id);
+    root.setAttribute("data-season-scope", SCOPE_ATTR[active.scope]);
+    ensureCss(active.id, active.scope);
+  } else {
+    root.removeAttribute("data-season");
+    root.removeAttribute("data-season-scope");
+  }
+  if (preview) root.setAttribute("data-season-preview", "");
+  else root.removeAttribute("data-season-preview");
+  root.setAttribute("data-season-area", seasonArea(location.pathname));
+}
+
+/** Bật xem trước theo mức đang chọn trên form (không gọi API, chỉ trong tab này – BR-05). */
+export function startPreview(id: SeasonId, scope: SeasonScope) {
+  try {
+    sessionStorage.setItem(SEASON_PREVIEW_KEY, JSON.stringify({ id, scope }));
+  } catch {
+    // Không lưu được: vẫn áp cho trang đang mở
+  }
+  applySeason();
+  if (!readPreview()) {
+    const root = document.documentElement;
+    root.setAttribute("data-season", id);
+    root.setAttribute("data-season-scope", SCOPE_ATTR[scope]);
+    root.setAttribute("data-season-preview", "");
+    ensureCss(id, scope);
+  }
+}
+
+/** Tắt xem trước: trở về theo cấu hình thật, không tải lại trang. */
+export function stopPreview() {
+  try {
+    sessionStorage.removeItem(SEASON_PREVIEW_KEY);
+  } catch {
+    // bỏ qua
+  }
+  applySeason();
+}
+
+/** Quản lý vừa lưu: cập nhật JSON nhúng và áp ngay cho tab này (TQ-5). */
+export function applySavedConfig(saved: SeasonConfig) {
+  const seasons = readEmbeddedSeasons().filter((config) => config.id !== saved.id);
+  seasons.push(saved);
+  const element = document.getElementById(SEASON_CONFIG_ELEMENT_ID);
+  if (element) element.textContent = safeJson(seasons);
+  applySeason(seasons);
+}
+
+// ---------------------------------------------------------------------------------------------
+
+export type SeasonAttrs = {
+  season: SeasonId | null;
+  scope: SeasonScopeAttr | null;
+  area: SeasonArea | null;
+  preview: boolean;
+  dark: boolean;
+};
+
+const SERVER_KEY = "|||0|0";
+const WATCHED = [
+  "class",
+  "data-season",
+  "data-season-scope",
+  "data-season-area",
+  "data-season-preview",
+];
+
+function snapshot(): string {
+  const root = document.documentElement;
+  return [
+    root.getAttribute("data-season") ?? "",
+    root.getAttribute("data-season-scope") ?? "",
+    root.getAttribute("data-season-area") ?? "",
+    root.hasAttribute("data-season-preview") ? "1" : "0",
+    root.classList.contains("dark") ? "1" : "0",
+  ].join("|");
+}
+
+function subscribe(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: WATCHED });
+  return () => observer.disconnect();
+}
+
+function parse(key: string): SeasonAttrs {
+  const [season, scope, area, preview, dark] = key.split("|");
+  return {
+    season: (season || null) as SeasonId | null,
+    scope: (scope || null) as SeasonScopeAttr | null,
+    area: (area || null) as SeasonArea | null,
+    preview: preview === "1",
+    dark: dark === "1",
+  };
+}
+
+/**
+ * Thuộc tính chủ đề trên <html> (script <head> và applySeason gắn). Server trả rỗng nên không lệch
+ * hydration; trình duyệt cập nhật qua MutationObserver. "Tối" = lớp `dark` đã quy đổi (Q16).
+ */
+export function useSeasonAttrs(): SeasonAttrs {
+  const key = useSyncExternalStore(subscribe, snapshot, () => SERVER_KEY);
+  return parse(key);
+}

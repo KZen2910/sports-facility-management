@@ -1,0 +1,2131 @@
+<!doctype html>
+<html lang="vi" data-season="noel" data-season-scope="SITE" data-area="public" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Thiết kế Noel (Sáng / Tối) – Đặt Sân Thể Thao</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ============================================================================
+     * 1. DESIGN TOKENS — GIỮ NGUYÊN --primary & MÀU TRẠNG THÁI, THÊM BIẾN NOEL
+     * ============================================================================ */
+      :root {
+        --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+        --font-heading: "Barlow Condensed", "Be Vietnam Pro", sans-serif;
+
+        /* Core tokens (KHÔNG ĐỔI --primary và màu trạng thái) */
+        --background: #ffffff;
+        --foreground: #10231a;
+        --card: #ffffff;
+        --card-foreground: #10231a;
+        --popover: #ffffff;
+        --primary: #0f6b3a;
+        --primary-hover: #0a4a28;
+        --primary-foreground: #ffffff;
+        --turf: #0f6b3a;
+        --turf-strong: #0a4a28;
+        --chalk: #f3f1e7;
+        --flag: #e3a008;
+        --secondary: #eef4f0;
+        --secondary-foreground: #0a4a28;
+        --muted: #eef4f0;
+        --muted-foreground: #56655c;
+        --accent: #eef4f0;
+        --accent-foreground: #0a4a28;
+        --border: #dbe5df;
+        --input: #cbd8d0;
+        --ring: #0f6b3a;
+        --destructive: #b91c1c;
+        --chart-4: #d97706;
+        --chart-4-fg: #92400e;
+
+        /* Seasonal Noel Accents (Light) */
+        --season-accent: #b91c1c;
+        --season-accent-hover: #991b1b;
+        --season-accent-fg: #ffffff;
+        --season-accent-soft: #fef2f2;
+        --season-accent-soft-fg: #991b1b;
+        --season-gold: #92400e;
+        --season-gold-soft: #fef3c7;
+        --season-title: #991b1b;
+        --season-border: #e7c6c6;
+        --season-sidebar-bg: #fbf7f5;
+        --header-bg: rgba(255, 255, 255, 0.96);
+
+        /* Slot status tokens (GIỮ NGUYÊN) */
+        --slot-avail-bg: #ecfdf5;
+        --slot-avail-border: #047857;
+        --slot-avail-fg: #065f46;
+        --slot-booked-bg: #404040;
+        --slot-booked-fg: #ffffff;
+        --slot-off-bg: #eef4f0;
+        --slot-off-fg: #525252;
+      }
+
+      html.dark {
+        color-scheme: dark;
+        --background: #0a130e;
+        --foreground: #e8efe9;
+        --card: #101c15;
+        --card-foreground: #e8efe9;
+        --popover: #14231a;
+        --primary: #3fbf7a;
+        --primary-hover: #66d597;
+        --primary-foreground: #06140c;
+        --turf: #0f5a32;
+        --turf-strong: #a5e0be;
+        --chalk: #f3f1e7;
+        --flag: #e3a008;
+        --secondary: #172a1f;
+        --secondary-foreground: #cdebda;
+        --muted: #172a1f;
+        --muted-foreground: #a3b5aa;
+        --accent: #1b3326;
+        --accent-foreground: #cdebda;
+        --border: #243a2d;
+        --input: #2e4838;
+        --ring: #3fbf7a;
+        --destructive: #f87171;
+        --chart-4: #f59e0b;
+        --chart-4-fg: #fcd34d;
+
+        /* Seasonal Noel Accents (Dark) */
+        --season-accent: #f87171;
+        --season-accent-hover: #fca5a5;
+        --season-accent-fg: #06140c;
+        --season-accent-soft: #2a1417;
+        --season-accent-soft-fg: #fca5a5;
+        --season-gold: #fcd34d;
+        --season-gold-soft: #2b2109;
+        --season-title: #fca5a5;
+        --season-border: #4b2629;
+        --season-sidebar-bg: #111815;
+        --header-bg: rgba(10, 19, 14, 0.94);
+
+        --slot-avail-bg: #0f291c;
+        --slot-avail-border: #3fbf7a;
+        --slot-avail-fg: #a5e0be;
+        --slot-booked-bg: #26312b;
+        --slot-booked-fg: #d1dbd4;
+        --slot-off-bg: #15221b;
+        --slot-off-fg: #9aaea2;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: var(--font-sans);
+        background: var(--background);
+        color: var(--foreground);
+        line-height: 1.5;
+        min-height: 100dvh;
+        overflow-x: hidden;
+        transition:
+          background-color 0.25s ease,
+          color 0.25s ease;
+      }
+      .font-heading {
+        font-family: var(--font-heading);
+      }
+      .tabular {
+        font-variant-numeric: tabular-nums;
+      }
+      button {
+        font-family: inherit;
+      }
+
+      /* ============================================================================
+     * 2. PROTOTYPE REVIEWER BAR (CHỈ ĐỂ DUYỆT THIẾT KẾ)
+     * ============================================================================ */
+      .proto-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 95;
+        background: #0c1410;
+        color: #e8efe9;
+        border-bottom: 1px solid #243a2d;
+        padding: 8px 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+      }
+      .proto-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .proto-label {
+        color: #9ab0a2;
+        font-weight: 600;
+        margin-right: 2px;
+      }
+      .proto-btn {
+        background: #15241c;
+        color: #dce9e1;
+        border: 1px solid #2b4435;
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .proto-btn:hover {
+        background: #1e3328;
+      }
+      .proto-btn[aria-pressed="true"] {
+        background: #3fbf7a;
+        color: #06140c;
+        border-color: #3fbf7a;
+        font-weight: 600;
+      }
+      .proto-btn.red[aria-pressed="true"] {
+        background: #f87171;
+        border-color: #f87171;
+        color: #06140c;
+      }
+
+      .stage-shell {
+        position: relative;
+        margin: 0 auto;
+        background: var(--background);
+        min-height: calc(100dvh - 48px);
+        display: flex;
+        flex-direction: column;
+      }
+      body[data-viewport="mobile"] {
+        background: #181c1a;
+      }
+      body[data-viewport="mobile"] .stage-shell {
+        max-width: 375px;
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+        overflow-x: hidden;
+      }
+
+      /* ============================================================================
+     * 3. TUYẾT RƠI & CONFETTI (CHỈ DARK MODE, KHÔNG CÓ Ở /admin & /staff, KHÔNG NÚT TẮT)
+     * ============================================================================ */
+      .snow-overlay {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 60;
+        overflow: hidden;
+        opacity: 0;
+        transition: opacity 0.4s ease;
+      }
+      /* ĐÃ CHỐT: Sáng không tuyết; /admin và /staff không tuyết */
+      html.dark[data-season="noel"][data-area="public"] .snow-overlay,
+      html.dark[data-season="noel"][data-area="account"] .snow-overlay {
+        opacity: 1;
+      }
+      body[data-viewport="mobile"] .snow-overlay {
+        left: 50%;
+        width: 375px;
+        transform: translateX(-50%);
+      }
+      .snowflake {
+        position: absolute;
+        top: -20px;
+        border-radius: 50%;
+        background: rgba(248, 250, 252, 0.92);
+        will-change: transform;
+        animation:
+          snow-fall linear infinite,
+          snow-sway ease-in-out infinite;
+      }
+      .snowflake.near {
+        box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
+      }
+      @keyframes snow-fall {
+        from {
+          transform: translate3d(0, -20px, 0);
+        }
+        to {
+          transform: translate3d(0, 105dvh, 0);
+        }
+      }
+      @keyframes snow-sway {
+        0%,
+        100% {
+          margin-left: 0;
+        }
+        50% {
+          margin-left: var(--sway, 16px);
+        }
+      }
+
+      .confetti-layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 80;
+        overflow: hidden;
+      }
+      .confetti-bit {
+        position: absolute;
+        border-radius: 2px;
+        will-change: transform, opacity;
+        animation: confetti-burst 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      @keyframes confetti-burst {
+        0% {
+          transform: translate(0, 0) rotate(0deg) scale(0.8);
+          opacity: 1;
+        }
+        100% {
+          transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(1);
+          opacity: 0;
+        }
+      }
+
+      /* ============================================================================
+     * 4. HEADER + LOGO MŨ SANTA + DÂY ĐÈN + TẤT GIÁNG SINH
+     * ============================================================================ */
+      .site-header {
+        position: relative;
+        background: var(--header-bg);
+        border-bottom: 1px solid var(--border);
+        z-index: 40;
+      }
+      .container {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 0 16px;
+        width: 100%;
+      }
+      @media (min-width: 1024px) {
+        .container {
+          padding: 0 32px;
+        }
+      }
+      body[data-viewport="mobile"] .container {
+        padding: 0 16px;
+      }
+
+      .header-inner {
+        height: 56px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .logo-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        text-decoration: none;
+        color: inherit;
+        min-height: 44px;
+        position: relative;
+      }
+      .logo-mark-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+      }
+      .logo-hat {
+        position: absolute;
+        top: -11px;
+        left: -6px;
+        width: 22px;
+        height: 17px;
+        transform: rotate(-16deg);
+        pointer-events: none;
+      }
+      html:not([data-season="noel"]) .noel-only {
+        display: none !important;
+      }
+      .logo-title {
+        font-family: var(--font-heading);
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .logo-sub {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--muted-foreground);
+      }
+      body[data-viewport="mobile"] .logo-sub {
+        display: none;
+      }
+
+      /* Dây đèn + tất treo đầu/cuối dưới header */
+      .header-garland {
+        position: relative;
+        height: 16px;
+        width: 100%;
+        overflow: hidden;
+        pointer-events: none;
+        margin-bottom: -16px;
+        z-index: 41;
+      }
+      .garland-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        width: 100%;
+        min-width: 680px;
+        padding: 0 14px;
+        position: relative;
+      }
+      .garland-row::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: #1a472e;
+        opacity: 0.7;
+      }
+      .bulb {
+        width: 8px;
+        height: 11px;
+        border-radius: 40% 40% 50% 50%;
+        margin-top: 2px;
+        position: relative;
+        animation: bulb-pulse 2.4s ease-in-out infinite alternate;
+      }
+      .bulb.r {
+        background: #dc2626;
+      }
+      .bulb.g {
+        background: #f59e0b;
+        animation-delay: 0.6s;
+      }
+      .bulb.e {
+        background: #16a34a;
+        animation-delay: 1.2s;
+      }
+      .bulb.i {
+        background: #38bdf8;
+        animation-delay: 1.8s;
+      }
+      html.dark .bulb.r {
+        box-shadow: 0 2px 10px 2px rgba(248, 113, 113, 0.7);
+      }
+      html.dark .bulb.g {
+        box-shadow: 0 2px 10px 2px rgba(252, 211, 77, 0.7);
+      }
+      html.dark .bulb.e {
+        box-shadow: 0 2px 10px 2px rgba(63, 191, 122, 0.7);
+      }
+      html.dark .bulb.i {
+        box-shadow: 0 2px 10px 2px rgba(125, 211, 252, 0.7);
+      }
+      @keyframes bulb-pulse {
+        from {
+          opacity: 0.6;
+          transform: scale(0.95);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1.06);
+        }
+      }
+
+      /* ThemeToggle */
+      .tt-root {
+        --s: 0.42;
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+        padding: 0;
+      }
+      .tt-frame {
+        display: block;
+        width: calc(176px * var(--s));
+        height: calc(74px * var(--s));
+        position: relative;
+      }
+      .tt-pill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 176px;
+        height: 74px;
+        border-radius: 37px;
+        overflow: hidden;
+        background: #4aa8f8;
+        transform: scale(var(--s));
+        transform-origin: 0 0;
+        box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.28);
+      }
+      .tt-sky {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, #439df0 0%, #d9f0ff 100%);
+      }
+      .tt-night {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        background: linear-gradient(180deg, #0d1234 0%, #2b3373 100%);
+        transition: opacity 0.5s;
+      }
+      html.dark .tt-night {
+        opacity: 1;
+      }
+      .tt-thumb {
+        position: absolute;
+        left: 6px;
+        top: 6px;
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        background: #ffd43b;
+        transition: transform 0.6s cubic-bezier(0.34, 1.45, 0.64, 1);
+      }
+      html.dark .tt-thumb {
+        transform: translateX(102px);
+        background: #e2e8f0;
+      }
+
+      /* ============================================================================
+     * 5. BỐ CỤC CHÍNH & CHI TIẾT TRANG TRÍ NOEL (KHÔNG ĐỔI BỐ CỤC 5 MÀN HÌNH)
+     * ============================================================================ */
+      .view-panel {
+        display: none;
+        flex: 1;
+      }
+      .view-panel.active {
+        display: block;
+      }
+      .main-stack {
+        padding: 28px 0 64px;
+        display: flex;
+        flex-direction: column;
+        gap: 36px;
+      }
+      @media (min-width: 1024px) {
+        .main-stack {
+          padding: 40px 0 72px;
+          gap: 48px;
+        }
+      }
+      body[data-viewport="mobile"] .main-stack {
+        padding: 24px 0 64px;
+        gap: 32px;
+      }
+
+      .h1-title {
+        font-family: var(--font-heading);
+        font-size: 32px;
+        line-height: 1.1;
+        font-weight: 700;
+        margin: 0;
+      }
+      @media (min-width: 1024px) {
+        .h1-title {
+          font-size: 46px;
+        }
+      }
+      body[data-viewport="mobile"] .h1-title {
+        font-size: 32px;
+      }
+
+      .h2-title {
+        font-family: var(--font-heading);
+        font-size: 26px;
+        font-weight: 600;
+        margin: 0;
+      }
+      .muted-text {
+        font-size: 13px;
+        color: var(--muted-foreground);
+        margin: 0;
+      }
+
+      /* Buttons (GIỮ NGUYÊN --primary) */
+      .btn-primary {
+        height: 44px;
+        padding: 0 18px;
+        border-radius: 8px;
+        border: 0;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      .btn-primary:hover {
+        background: var(--primary-hover);
+      }
+      .btn-outline {
+        height: 40px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--foreground);
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      html[data-season="noel"] .btn-outline-noel {
+        border-color: var(--season-border);
+      }
+      html[data-season="noel"] .btn-outline-noel:hover {
+        background: var(--season-accent-soft);
+        color: var(--season-accent-soft-fg);
+        border-color: var(--season-accent);
+      }
+
+      /* Hero */
+      .hero {
+        position: relative;
+        overflow: hidden;
+        background: var(--turf);
+        color: var(--chalk);
+      }
+      .pitch-svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        opacity: 0.55;
+        stroke: var(--chalk);
+        fill: none;
+      }
+      body[data-viewport="mobile"] .pitch-svg {
+        display: none;
+      }
+      .hero-tree-art {
+        position: absolute;
+        right: 24px;
+        bottom: 12px;
+        width: 170px;
+        height: auto;
+        pointer-events: none;
+        opacity: 0.92;
+        display: none;
+      }
+      @media (min-width: 1024px) {
+        .hero-tree-art {
+          display: block;
+        }
+      }
+      body[data-viewport="mobile"] .hero-tree-art {
+        display: none;
+      }
+
+      .hero-inner {
+        position: relative;
+        z-index: 2;
+        padding: 32px 0 40px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      @media (min-width: 1024px) {
+        .hero-inner {
+          min-height: 460px;
+          justify-content: space-between;
+          padding: 48px 0 56px;
+        }
+      }
+      body[data-viewport="mobile"] .hero-inner {
+        min-height: auto;
+        padding: 28px 0 32px;
+      }
+
+      .holiday-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        width: fit-content;
+        padding: 5px 12px;
+        border-radius: 9999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--season-accent);
+        color: var(--season-accent-fg);
+        margin-bottom: 10px;
+      }
+
+      /* SearchForm + Candy-cane top accent */
+      .search-card {
+        position: relative;
+        background: var(--card);
+        color: var(--card-foreground);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.18);
+        display: grid;
+        gap: 14px;
+        grid-template-columns: 1fr 1fr 1fr 160px;
+        align-items: end;
+        max-width: 900px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      body[data-viewport="mobile"] .search-card {
+        grid-template-columns: 1fr;
+      }
+      html[data-season="noel"] .candy-top::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 12px;
+        right: 12px;
+        height: 3px;
+        border-radius: 0 0 3px 3px;
+        background: repeating-linear-gradient(
+          -45deg,
+          #dc2626 0 10px,
+          #ffffff 10px 18px,
+          #0f6b3a 18px 28px
+        );
+        pointer-events: none;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .field label {
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .field select,
+      .field input {
+        height: 44px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid var(--input);
+        background: var(--background);
+        color: var(--foreground);
+        font-size: 14px;
+      }
+
+      /* Grids & Cards */
+      .grid-3 {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      body[data-viewport="mobile"] .grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .venues-layout {
+        display: grid;
+        gap: 24px;
+        grid-template-columns: 240px 1fr;
+        align-items: start;
+      }
+      body[data-viewport="mobile"] .venues-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .card {
+        position: relative;
+        background: var(--card);
+        color: var(--card-foreground);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      html[data-season="noel"] .card {
+        border-color: var(--season-border);
+      }
+
+      /* Cụm sân: MŨ NOEL + TUYẾT Ở CÁC GÓC (KHÔNG RIBBON CHỮ; TUYẾT CHỈ Ở DARK MODE) */
+      .venue-media {
+        position: relative;
+        aspect-ratio: 16 / 10;
+        background: linear-gradient(135deg, #0f6b3a 0%, #165e3b 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--chalk);
+        overflow: hidden;
+      }
+      .corner-hat {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        width: 44px;
+        height: 36px;
+        transform: rotate(-14deg);
+        pointer-events: none;
+        filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
+        z-index: 3;
+      }
+      .corner-snow {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 96px;
+        height: 44px;
+        pointer-events: none;
+        z-index: 2;
+        display: none;
+      }
+      /* ĐÃ CHỐT: Sáng không có tuyết -> tuyết góc chỉ hiện khi Dark mode */
+      html.dark[data-season="noel"][data-area="public"] .corner-snow {
+        display: block;
+      }
+
+      .card-body {
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .venue-name {
+        font-family: var(--font-heading);
+        font-size: 21px;
+        font-weight: 700;
+        margin: 0;
+      }
+      .venue-name-festive {
+        color: var(--season-title);
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 8px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--secondary);
+        color: var(--secondary-foreground);
+      }
+
+      /* Detail page 7/12 - 5/12 */
+      .detail-grid {
+        display: grid;
+        gap: 24px;
+        grid-template-columns: 7fr 5fr;
+        align-items: start;
+      }
+      body[data-viewport="mobile"] .detail-grid {
+        grid-template-columns: 1fr;
+      }
+
+      /* Booking Page (Khớp Ảnh 1 & Ảnh 2) */
+      .stepper {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        max-width: 560px;
+        margin: 0 auto 24px;
+        position: relative;
+      }
+      .stepper::before {
+        content: "";
+        position: absolute;
+        top: 14px;
+        left: 40px;
+        right: 40px;
+        height: 2px;
+        background: var(--primary);
+      }
+      .step-item {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        background: var(--background);
+        padding: 0 8px;
+      }
+      .step-dot {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 12px;
+      }
+      .step-done {
+        background: var(--card);
+        border: 2px solid var(--primary);
+        color: var(--primary);
+      }
+      .step-active {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        box-shadow: 0 0 0 3px var(--season-gold-soft);
+      }
+      .step-idle {
+        background: var(--card);
+        border: 1.5px solid var(--border);
+        color: var(--muted-foreground);
+      }
+
+      .booking-grid {
+        display: grid;
+        gap: 24px;
+        grid-template-columns: 1fr 340px;
+        align-items: start;
+      }
+      body[data-viewport="mobile"] .booking-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .slot-grid {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      body[data-viewport="mobile"] .slot-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .slot {
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .slot-avail {
+        background: var(--slot-avail-bg);
+        border: 1.5px solid var(--slot-avail-border);
+        color: var(--slot-avail-fg);
+      }
+      .slot-selected {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        font-weight: 600;
+      }
+      .slot-booked {
+        background: var(--slot-booked-bg);
+        color: var(--slot-booked-fg);
+      }
+      .slot-past {
+        background: var(--card);
+        border: 1px solid var(--border);
+        color: var(--muted-foreground);
+      }
+
+      /* Admin / Staff Shell (TUYỆT ĐỐI KHÔNG CÓ TUYẾT) */
+      .admin-shell {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        gap: 24px;
+        min-height: 520px;
+      }
+      body[data-viewport="mobile"] .admin-shell {
+        grid-template-columns: 1fr;
+      }
+      .admin-sidebar {
+        border-right: 1px solid var(--season-border);
+        background: var(--season-sidebar-bg);
+        padding: 20px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        border-radius: 12px;
+      }
+      body[data-viewport="mobile"] .admin-sidebar {
+        border-right: 0;
+        border-bottom: 1px solid var(--season-border);
+      }
+      .nav-pill {
+        padding: 10px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--foreground);
+      }
+      .nav-pill.active {
+        background: var(--season-accent-soft);
+        color: var(--season-accent-soft-fg);
+        border-left: 3px solid var(--season-accent);
+        font-weight: 600;
+      }
+
+      /* Kanban 3 cols */
+      .kanban-grid {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      body[data-viewport="mobile"] .kanban-grid {
+        grid-template-columns: 1fr;
+      }
+      .kanban-col {
+        background: var(--muted);
+        border: 1px solid var(--season-border);
+        border-radius: 10px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      /* Skeleton & State blocks */
+      .skel {
+        background: linear-gradient(90deg, var(--muted) 25%, var(--accent) 50%, var(--muted) 75%);
+        background-size: 200% 100%;
+        border-radius: 8px;
+        animation: shimmer 1.4s infinite;
+      }
+      @keyframes shimmer {
+        from {
+          background-position: 200% 0;
+        }
+        to {
+          background-position: -200% 0;
+        }
+      }
+
+      /* Otter FAB + 7 Poses */
+      .otter-fab {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 70;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: 2px solid var(--season-accent);
+        background: #f1dcb9;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .otter-pop {
+        position: fixed;
+        right: 20px;
+        bottom: 90px;
+        z-index: 70;
+        width: 310px;
+        background: var(--popover);
+        border: 1px solid var(--season-border);
+        border-radius: 14px;
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+        display: none;
+      }
+      .otter-pop.open {
+        display: block;
+      }
+
+      /* Footer */
+      .site-footer {
+        position: relative;
+        overflow: hidden;
+        border-top: 1px solid var(--season-border);
+        background: var(--muted);
+        padding: 24px 0;
+        font-size: 13px;
+        color: var(--muted-foreground);
+        margin-top: auto;
+      }
+      .footer-art {
+        width: 78px;
+        height: auto;
+        pointer-events: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .snowflake,
+        .bulb,
+        .confetti-bit,
+        .skel {
+          animation: none !important;
+        }
+        .snow-overlay {
+          display: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body data-viewport="desktop">
+    <!-- THANH XEM TRƯỚC BẢN THIẾT KẾ (KHÔNG PHẢI UI THẬT) -->
+    <div class="proto-toolbar" role="region" aria-label="Điều khiển bản mẫu thiết kế">
+      <div class="proto-group">
+        <span class="proto-label">Màn hình:</span>
+        <button class="proto-btn" data-view="home" data-area="public" aria-pressed="true">
+          1. Trang chủ
+        </button>
+        <button class="proto-btn" data-view="venues" data-area="public" aria-pressed="false">
+          2. /venues (4 trạng thái)
+        </button>
+        <button class="proto-btn" data-view="detail" data-area="public" aria-pressed="false">
+          3. Chi tiết sân
+        </button>
+        <button class="proto-btn" data-view="booking" data-area="public" aria-pressed="false">
+          4. Đặt sân (Ảnh 1 &amp; 2)
+        </button>
+        <button class="proto-btn" data-view="account" data-area="account" aria-pressed="false">
+          5. /account
+        </button>
+        <button class="proto-btn" data-view="staffadmin" data-area="admin" aria-pressed="false">
+          6. /admin &amp; /staff (Không tuyết)
+        </button>
+        <button class="proto-btn" data-view="settings" data-area="admin" aria-pressed="false">
+          7. /admin/settings + Rái Cá
+        </button>
+      </div>
+      <div class="proto-group">
+        <button class="proto-btn" id="btn-mode" aria-pressed="true">Chế độ: Tối (Có tuyết)</button>
+        <button class="proto-btn red" id="btn-season" aria-pressed="true">Noel: Bật</button>
+        <button class="proto-btn" id="btn-vp" aria-pressed="false">Khung 375px</button>
+      </div>
+    </div>
+
+    <!-- LỚP TUYẾT RƠI (CHỈ DARK MODE Ở TRANG KHÁCH & /account; KHÔNG CÓ NÚT TẮT) -->
+    <div class="snow-overlay" id="snow-overlay" aria-hidden="true"></div>
+    <div class="confetti-layer" id="confetti-layer" aria-hidden="true"></div>
+
+    <div class="stage-shell">
+      <!-- HEADER DÙNG CHUNG -->
+      <header class="site-header">
+        <div class="container header-inner">
+          <a href="#top" class="logo-link">
+            <span class="logo-mark-wrap">
+              <img src="./assets/noel-santa-hat.svg" alt="" class="logo-hat noel-only" />
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="var(--primary)"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14 5H5a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-5" />
+                <path d="M12 5v16" />
+                <circle cx="12" cy="13" r="3" />
+                <path d="M16 3h6v6h-6zM17.5 1.5v2M20.5 1.5v2" stroke-width="1.5" />
+                <path d="m17.3 6 1.2 1.2 2.2-2.4" stroke-width="1.5" />
+              </svg>
+            </span>
+            <span class="logo-title">Đặt Sân</span>
+            <span class="logo-sub">Thể Thao</span>
+          </a>
+
+          <div style="display: flex; align-items: center; gap: 10px">
+            <button
+              type="button"
+              role="switch"
+              aria-checked="true"
+              aria-label="Giao diện tối"
+              class="tt-root"
+              id="header-toggle"
+            >
+              <span class="tt-frame" aria-hidden="true">
+                <span class="tt-pill">
+                  <span class="tt-sky"></span>
+                  <span class="tt-night"></span>
+                  <svg
+                    style="position: absolute; inset: 0; width: 176px; height: 74px"
+                    viewBox="0 0 176 74"
+                  >
+                    <path fill="#1d7a49" d="M0 64 Q44 50 88 58 T176 56 L176 74 L0 74 Z" />
+                    <g class="noel-only">
+                      <rect x="83" y="56" width="5" height="7" rx="1" fill="#7A4B2A" />
+                      <polygon fill="#166534" points="85.5,33 72,57 99,57" />
+                      <polygon fill="#22c55e" points="85.5,20 76,43 95,43" />
+                      <circle cx="85.5" cy="15" r="2.2" fill="#fde047" />
+                    </g>
+                  </svg>
+                  <span class="tt-thumb"></span>
+                </span>
+              </span>
+            </button>
+            <button type="button" class="btn-outline btn-outline-noel" style="height: 36px">
+              Tài khoản
+            </button>
+          </div>
+        </div>
+
+        <!-- Dây đèn mảnh + tất Giáng Sinh nhỏ ở đầu dây -->
+        <div class="header-garland noel-only" aria-hidden="true">
+          <div class="garland-row" id="garland-row"></div>
+        </div>
+      </header>
+
+      <!-- =======================================================================
+         VIEW 1: TRANG CHỦ (/)
+         ======================================================================= -->
+      <main id="view-home" class="view-panel active">
+        <section class="hero">
+          <svg class="pitch-svg" aria-hidden="true" stroke-width="2">
+            <rect x="1.5%" y="5%" width="97%" height="90%" rx="6" />
+            <line x1="50%" y1="5%" x2="50%" y2="95%" />
+            <circle cx="50%" cy="50%" r="140" />
+          </svg>
+          <img src="./assets/noel-tree-gifts.svg" alt="" class="hero-tree-art noel-only" />
+
+          <div class="container hero-inner">
+            <div>
+              <div class="holiday-pill noel-only">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M12 2L6 10h3l-4 7h6v5h2v-5h6l-4-7h3z" />
+                </svg>
+                <span>Mùa Giáng Sinh 2026</span>
+              </div>
+              <h1 class="h1-title">Tối nay chơi ở đâu?</h1>
+              <p style="max-width: 460px; margin: 6px 0 0; color: rgba(243, 241, 231, 0.92)">
+                Xem giờ trống bóng đá mini, pickleball, cầu lông và đặt sân trong một phút.
+              </p>
+            </div>
+
+            <form class="search-card candy-top" onsubmit="event.preventDefault()">
+              <div class="field">
+                <label for="s1">Môn</label
+                ><select id="s1">
+                  <option>Tất cả môn</option>
+                  <option>Bóng đá mini</option>
+                  <option>Pickleball</option>
+                  <option>Cầu lông</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="s2">Ngày</label
+                ><select id="s2">
+                  <option>Hôm nay · 11/12</option>
+                  <option>Đêm Giáng Sinh · 24/12</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="s3">Giờ</label
+                ><select id="s3">
+                  <option>Giờ bất kỳ</option>
+                  <option>19:30</option>
+                </select>
+              </div>
+              <button type="submit" class="btn-primary">Tìm sân</button>
+            </form>
+          </div>
+        </section>
+
+        <div class="container main-stack">
+          <section>
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                margin-bottom: 16px;
+              "
+            >
+              <h2 class="h2-title">Cụm sân nổi bật</h2>
+              <span style="color: var(--primary); font-size: 14px; font-weight: 600"
+                >Xem tất cả cụm sân</span
+              >
+            </div>
+            <div class="grid-3">
+              <article class="card">
+                <div class="venue-media">
+                  <img src="./assets/noel-santa-hat.svg" alt="" class="corner-hat noel-only" />
+                  <svg class="corner-snow" viewBox="0 0 96 44" aria-hidden="true">
+                    <path
+                      d="M10 0 H96 V26 C82 28 74 16 62 18 C50 20 44 10 30 12 C20 13 14 4 10 0 Z"
+                      fill="#F8FAFC"
+                      opacity="0.9"
+                    />
+                  </svg>
+                  <span class="font-heading" style="font-size: 22px">SÂN CỎ THẢO ĐIỀN</span>
+                </div>
+                <div class="card-body">
+                  <h3 class="venue-name venue-name-festive">Cụm sân Thảo Điền Arena</h3>
+                  <p class="muted-text">TP. Thủ Đức · Mở cửa 06:00 – 23:00</p>
+                  <div style="display: flex; gap: 6px"><span class="chip">Bóng đá mini</span></div>
+                  <strong class="tabular" style="color: var(--turf-strong)"
+                    >Từ 180.000 đ/giờ</strong
+                  >
+                </div>
+              </article>
+
+              <article class="card">
+                <div
+                  class="venue-media"
+                  style="background: linear-gradient(135deg, #134e4a, #0f6b3a)"
+                >
+                  <img src="./assets/noel-santa-hat.svg" alt="" class="corner-hat noel-only" />
+                  <svg class="corner-snow" viewBox="0 0 96 44" aria-hidden="true">
+                    <path
+                      d="M10 0 H96 V26 C82 28 74 16 62 18 C50 20 44 10 30 12 C20 13 14 4 10 0 Z"
+                      fill="#F8FAFC"
+                      opacity="0.9"
+                    />
+                  </svg>
+                  <span class="font-heading" style="font-size: 22px">PICKLEBALL AN PHÚ</span>
+                </div>
+                <div class="card-body">
+                  <h3 class="venue-name venue-name-festive">CLB Pickleball An Phú</h3>
+                  <p class="muted-text">Quận 2 · Mở cửa 05:30 – 22:30</p>
+                  <div style="display: flex; gap: 6px"><span class="chip">Pickleball</span></div>
+                  <strong class="tabular" style="color: var(--turf-strong)"
+                    >Từ 120.000 đ/giờ</strong
+                  >
+                </div>
+              </article>
+
+              <article class="card">
+                <div
+                  class="venue-media"
+                  style="background: linear-gradient(135deg, #1e3a2f, #14532d)"
+                >
+                  <img src="./assets/noel-santa-hat.svg" alt="" class="corner-hat noel-only" />
+                  <svg class="corner-snow" viewBox="0 0 96 44" aria-hidden="true">
+                    <path
+                      d="M10 0 H96 V26 C82 28 74 16 62 18 C50 20 44 10 30 12 C20 13 14 4 10 0 Z"
+                      fill="#F8FAFC"
+                      opacity="0.9"
+                    />
+                  </svg>
+                  <span class="font-heading" style="font-size: 22px">NHÀ THI ĐẤU BÌNH MINH</span>
+                </div>
+                <div class="card-body">
+                  <h3 class="venue-name venue-name-festive">Nhà thi đấu Bình Minh</h3>
+                  <p class="muted-text">Số 4 Đường Mẫu · Mở cửa 05:00 – 22:00</p>
+                  <div style="display: flex; gap: 6px">
+                    <span class="chip">Cầu lông</span><span class="chip">Pickleball</span>
+                  </div>
+                  <strong class="tabular" style="color: var(--turf-strong)">Từ 70.000 đ/giờ</strong>
+                </div>
+              </article>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- =======================================================================
+         VIEW 2: TRANG KẾT QUẢ TÌM KIẾM (/venues) + 4 TRẠNG THÁI
+         ======================================================================= -->
+      <main id="view-venues" class="view-panel">
+        <div class="container main-stack">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 12px;
+            "
+          >
+            <h1 class="h1-title">Tìm sân thể thao</h1>
+            <div class="proto-group">
+              <button class="proto-btn" data-vstate="data" aria-pressed="true">Có dữ liệu</button>
+              <button class="proto-btn" data-vstate="loading" aria-pressed="false">Đang tải</button>
+              <button class="proto-btn" data-vstate="error" aria-pressed="false">Lỗi</button>
+              <button class="proto-btn" data-vstate="empty" aria-pressed="false">Rỗng</button>
+            </div>
+          </div>
+
+          <div class="venues-layout">
+            <aside
+              class="card candy-top"
+              style="padding: 16px; display: flex; flex-direction: column; gap: 14px"
+            >
+              <div style="display: flex; justify-content: space-between; align-items: center">
+                <strong style="font-size: 15px">Bộ lọc tìm kiếm</strong>
+                <img
+                  src="./assets/noel-stocking-candy.svg"
+                  alt=""
+                  style="width: 42px; height: auto"
+                  class="noel-only"
+                />
+              </div>
+              <div class="field">
+                <label>Môn thể thao</label
+                ><select>
+                  <option>Tất cả môn</option>
+                  <option>Cầu lông</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Khoảng giá tối đa</label
+                ><select>
+                  <option>Mọi mức giá</option>
+                  <option>Dưới 150.000 đ</option>
+                </select>
+              </div>
+              <button type="button" class="btn-primary">Áp dụng bộ lọc</button>
+            </aside>
+
+            <section id="venues-results-box">
+              <!-- JS renders 4 states cleanly -->
+            </section>
+          </div>
+        </div>
+      </main>
+
+      <!-- =======================================================================
+         VIEW 3: CHI TIẾT CỤM SÂN (/venues/[slug])
+         ======================================================================= -->
+      <main id="view-detail" class="view-panel">
+        <div class="container main-stack">
+          <p class="muted-text">Trang chủ / Tìm sân / Nhà thi đấu Bình Minh</p>
+          <div class="detail-grid">
+            <div class="card">
+              <div class="venue-media">
+                <img
+                  src="./assets/noel-santa-hat.svg"
+                  alt=""
+                  class="corner-hat noel-only"
+                  style="width: 54px; height: 44px"
+                />
+                <svg class="corner-snow" viewBox="0 0 96 44" aria-hidden="true">
+                  <path
+                    d="M10 0 H96 V26 C82 28 74 16 62 18 C50 20 44 10 30 12 C20 13 14 4 10 0 Z"
+                    fill="#F8FAFC"
+                    opacity="0.9"
+                  />
+                </svg>
+                <span class="font-heading" style="font-size: 28px">NHÀ THI ĐẤU BÌNH MINH</span>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 12px">
+              <h1 class="h1-title venue-name-festive">Nhà thi đấu Bình Minh</h1>
+              <p class="muted-text">Số 4 Đường Mẫu, Phường Demo · Mở cửa 05:00 – 22:00</p>
+              <div style="display: flex; gap: 8px">
+                <span class="chip">Cầu lông</span><span class="chip">Pickleball</span>
+              </div>
+              <p style="margin: 0">Giá từ <strong class="tabular">70.000 đ/giờ</strong></p>
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 12px;
+                  padding: 10px 12px;
+                  border-radius: 10px;
+                  background: var(--season-accent-soft);
+                  color: var(--season-accent-soft-fg);
+                  border: 1px solid var(--season-border);
+                "
+                class="noel-only"
+              >
+                <img
+                  src="./assets/noel-stocking-candy.svg"
+                  alt=""
+                  style="width: 36px; height: auto"
+                />
+                <span style="font-size: 13px; font-weight: 500"
+                  >Không khí Giáng Sinh: giữ nguyên bảng giờ rõ nét theo chuẩn tương phản AA.</span
+                >
+              </div>
+            </div>
+          </div>
+
+          <section>
+            <h2 class="h2-title" style="margin-bottom: 12px">Lịch sân hôm nay</h2>
+            <div class="slot-grid tabular">
+              <div class="slot slot-avail"><strong>16:30</strong><span>Trống · 70.000 đ</span></div>
+              <div class="slot slot-avail"><strong>17:00</strong><span>Trống · 70.000 đ</span></div>
+              <div class="slot slot-booked"><strong>18:30</strong><span>Đã đặt</span></div>
+              <div class="slot slot-past"><strong>15:00</strong><span>Đã qua</span></div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- =======================================================================
+         VIEW 4: ĐẶT SÂN BƯỚC 2 & BƯỚC 3 (KHỚP ẢNH 1 & ẢNH 2 USER GỬI)
+         ======================================================================= -->
+      <main id="view-booking" class="view-panel">
+        <div class="container main-stack">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 10px;
+            "
+          >
+            <div>
+              <p class="muted-text">Tìm sân / Nhà thi đấu Bình Minh / Đặt sân</p>
+              <h1 class="h1-title venue-name-festive">Đặt sân</h1>
+              <p class="muted-text">
+                Nhà thi đấu Bình Minh · Số 4 Đường Mẫu, Phường Demo · Mở cửa 05:00 – 22:00
+              </p>
+            </div>
+            <div class="proto-group">
+              <button class="proto-btn" data-bstep="2" aria-pressed="true">
+                Bước 2: Xác nhận (Ảnh 1)
+              </button>
+              <button class="proto-btn" data-bstep="3" aria-pressed="false">
+                Bước 3: Thành công (Ảnh 2 + Confetti)
+              </button>
+            </div>
+          </div>
+
+          <!-- Bước 2 (Ảnh 1) -->
+          <div id="booking-step-2">
+            <div class="stepper">
+              <div class="step-item">
+                <span class="step-dot step-done">1</span><span>Chọn giờ</span>
+              </div>
+              <div class="step-item">
+                <span class="step-dot step-active">2</span><strong>Xác nhận</strong>
+              </div>
+              <div class="step-item">
+                <span class="step-dot step-idle">3</span><span>Xong</span>
+              </div>
+            </div>
+
+            <div class="booking-grid">
+              <div style="display: flex; flex-direction: column; gap: 20px">
+                <div>
+                  <h2 class="h2-title" style="margin-bottom: 10px">Sân con</h2>
+                  <div style="display: flex; flex-wrap: wrap; gap: 8px">
+                    <button type="button" class="btn-primary" style="height: 40px">
+                      Sân cầu lông 1
+                    </button>
+                    <button type="button" class="btn-outline btn-outline-noel">
+                      Sân cầu lông 2
+                    </button>
+                    <button type="button" class="btn-outline btn-outline-noel">
+                      Sân pickleball 1
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <h2 class="h2-title" style="margin-bottom: 10px">Giờ bắt đầu</h2>
+                  <div class="slot-grid tabular">
+                    <div class="slot slot-selected"><strong>15:30</strong><span>Đã chọn</span></div>
+                    <div class="slot slot-avail"><strong>16:00</strong><span>Cùng lượt</span></div>
+                    <div class="slot slot-avail"><strong>16:30</strong><span>Trống</span></div>
+                    <div class="slot slot-booked"><strong>18:30</strong><span>Đã đặt</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 14px">
+                <div
+                  class="card candy-top"
+                  style="padding: 18px; display: flex; flex-direction: column; gap: 12px"
+                >
+                  <div style="display: flex; justify-content: space-between; align-items: center">
+                    <strong style="font-size: 16px">Chi phí</strong>
+                    <img
+                      src="./assets/noel-stocking-candy.svg"
+                      alt=""
+                      style="width: 34px; height: auto"
+                      class="noel-only"
+                    />
+                  </div>
+                  <p class="muted-text">
+                    15:30 – 16:30, Thứ Sáu 11/12/2026<br />Sân cầu lông 1 · 1 giờ
+                  </p>
+                  <div
+                    style="
+                      display: flex;
+                      justify-content: space-between;
+                      border-top: 1px solid var(--border);
+                      padding-top: 10px;
+                    "
+                  >
+                    <strong>Tổng</strong>
+                    <strong class="tabular" style="font-size: 18px">70.000 đ</strong>
+                  </div>
+                  <button type="button" class="btn-primary" id="btn-confirm-go">
+                    Xác nhận đặt sân
+                  </button>
+                </div>
+
+                <div
+                  class="card"
+                  style="padding: 16px; display: flex; flex-direction: column; gap: 6px"
+                >
+                  <strong style="font-size: 15px">Thông tin liên hệ</strong>
+                  <span class="muted-text">Khách hàng Demo</span>
+                  <span class="muted-text">customer@demo.local</span>
+                  <span class="muted-text">0900000000</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bước 3 (Ảnh 2) -->
+          <div id="booking-step-3" style="display: none">
+            <div class="stepper">
+              <div class="step-item">
+                <span class="step-dot step-done">1</span><span>Chọn giờ</span>
+              </div>
+              <div class="step-item">
+                <span class="step-dot step-done">2</span><span>Xác nhận</span>
+              </div>
+              <div class="step-item">
+                <span class="step-dot step-active">3</span><strong>Xong</strong>
+              </div>
+            </div>
+
+            <div
+              class="card candy-top"
+              style="
+                max-width: 520px;
+                margin: 0 auto;
+                padding: 24px;
+                text-align: center;
+                position: relative;
+              "
+            >
+              <img
+                src="./assets/noel-tree-gifts.svg"
+                alt=""
+                style="
+                  position: absolute;
+                  right: 10px;
+                  bottom: 10px;
+                  width: 72px;
+                  opacity: 0.22;
+                  pointer-events: none;
+                "
+                class="noel-only"
+              />
+              <div
+                style="
+                  width: 48px;
+                  height: 48px;
+                  border-radius: 50%;
+                  background: var(--slot-avail-bg);
+                  border: 2px solid var(--primary);
+                  color: var(--primary);
+                  display: grid;
+                  place-items: center;
+                  margin: 0 auto 12px;
+                "
+              >
+                <svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  aria-hidden="true"
+                >
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
+              </div>
+              <h2 class="h2-title">Đặt sân thành công</h2>
+              <p class="muted-text" style="margin-bottom: 16px">
+                Mã đơn <strong style="color: var(--foreground)">#454782</strong>
+              </p>
+
+              <div
+                style="
+                  background: var(--muted);
+                  border: 1px solid var(--season-border);
+                  border-radius: 10px;
+                  padding: 14px;
+                  text-align: left;
+                  display: flex;
+                  flex-direction: column;
+                  gap: 8px;
+                  font-size: 13px;
+                  margin-bottom: 16px;
+                "
+              >
+                <div style="display: flex; justify-content: space-between">
+                  <span class="muted-text">Cụm sân</span><strong>Nhà thi đấu Bình Minh</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between">
+                  <span class="muted-text">Sân</span><strong>Sân cầu lông 1 · Cầu lông</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between">
+                  <span class="muted-text">Giờ</span
+                  ><strong class="tabular">15:30 – 16:30 (1 giờ)</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between">
+                  <span class="muted-text">Tổng</span><strong class="tabular">70.000 đ</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center">
+                  <span class="muted-text">Trạng thái</span
+                  ><span class="chip" style="border: 1px solid var(--primary)">Đã xác nhận</span>
+                </div>
+              </div>
+
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+                <button type="button" class="btn-outline btn-outline-noel">Thêm vào lịch</button>
+                <button type="button" class="btn-outline btn-outline-noel">Chỉ đường</button>
+                <button type="button" class="btn-primary">Xem đơn của tôi</button>
+                <button type="button" class="btn-outline btn-outline-noel" id="btn-replay-confetti">
+                  Bắn lại confetti
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- =======================================================================
+         VIEW 5: KHU /account
+         ======================================================================= -->
+      <main id="view-account" class="view-panel">
+        <div class="container main-stack">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 12px;
+            "
+          >
+            <div>
+              <h1 class="h1-title venue-name-festive">Đơn của tôi</h1>
+              <p class="muted-text">
+                Khu /account mang sắc nhấn Giáng Sinh, có tuyết rơi ở Chế độ Tối.
+              </p>
+            </div>
+            <img
+              src="./assets/noel-stocking-candy.svg"
+              alt=""
+              style="width: 68px; height: auto"
+              class="noel-only"
+            />
+          </div>
+          <div class="grid-3">
+            <article class="card candy-top card-body">
+              <div style="display: flex; justify-content: space-between; align-items: center">
+                <strong class="tabular">#454782</strong>
+                <span class="chip" style="border: 1px solid var(--primary)">Đã xác nhận</span>
+              </div>
+              <h3 class="venue-name venue-name-festive">Nhà thi đấu Bình Minh</h3>
+              <p class="muted-text">Thứ Sáu 11/12/2026 · 15:30 – 16:30</p>
+              <strong class="tabular">70.000 đ</strong>
+            </article>
+          </div>
+        </div>
+      </main>
+
+      <!-- =======================================================================
+         VIEW 6: KHU /admin & /staff (TUYỆT ĐỐI KHÔNG CÓ TUYẾT, GIỮ BỐ CỤC)
+         ======================================================================= -->
+      <main id="view-staffadmin" class="view-panel">
+        <div class="container main-stack">
+          <div class="admin-shell">
+            <aside class="admin-sidebar">
+              <span
+                style="
+                  font-size: 11px;
+                  font-weight: 700;
+                  letter-spacing: 0.06em;
+                  color: var(--season-title);
+                  text-transform: uppercase;
+                "
+                >Quản trị · Noel</span
+              >
+              <div class="nav-pill active">Tổng quan</div>
+              <div class="nav-pill">Công việc (Kanban)</div>
+              <div class="nav-pill">Lịch đặt sân</div>
+              <div class="nav-pill">Cài đặt chủ đề</div>
+              <div
+                style="
+                  margin-top: auto;
+                  padding-top: 16px;
+                  display: flex;
+                  align-items: center;
+                  gap: 10px;
+                "
+                class="noel-only"
+              >
+                <img src="./assets/noel-tree-gifts.svg" alt="" style="width: 56px; height: auto" />
+                <span class="muted-text" style="font-size: 11px"
+                  >Không bật tuyết ở /admin và /staff để giữ bảng dữ liệu rõ nét.</span
+                >
+              </div>
+            </aside>
+
+            <div style="display: flex; flex-direction: column; gap: 24px">
+              <div>
+                <h1 class="h1-title venue-name-festive">Tổng quan &amp; Kanban</h1>
+                <p class="muted-text">
+                  Giữ nguyên bố cục 5 màn hình chính, `--primary`, và màu trạng thái/cột "Vắng"
+                  (`--chart-4`).
+                </p>
+              </div>
+              <div class="kanban-grid">
+                <div class="kanban-col">
+                  <strong style="font-size: 13px">Cần làm (2)</strong>
+                  <div class="card card-body" style="padding: 12px">
+                    <strong style="font-size: 13px">Kiểm tra đèn sân số 2</strong>
+                    <span class="muted-text">Hạn 17:30 · Sân Thảo Điền</span>
+                  </div>
+                </div>
+                <div class="kanban-col">
+                  <strong style="font-size: 13px">Đang xử lý (1)</strong>
+                  <div class="card card-body" style="padding: 12px">
+                    <strong style="font-size: 13px">Thay lưới cầu lông sân 1</strong>
+                    <span class="muted-text">Nhân viên An · Bình Minh</span>
+                  </div>
+                </div>
+                <div class="kanban-col">
+                  <strong style="font-size: 13px">Hoàn tất (3)</strong>
+                  <div class="card card-body" style="padding: 12px">
+                    <strong style="font-size: 13px">Vệ sinh sân trước giờ tối</strong>
+                    <span class="chip">Xong</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- =======================================================================
+         VIEW 7: /admin/settings (4 TRẠNG THÁI) + RÁI CÁ 7 TƯ THẾ
+         ======================================================================= -->
+      <main id="view-settings" class="view-panel">
+        <div class="container main-stack">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 12px;
+            "
+          >
+            <h1 class="h1-title venue-name-festive">Cài đặt · Chủ đề theo mùa</h1>
+            <div class="proto-group">
+              <button class="proto-btn" data-astate="data" aria-pressed="true">Có dữ liệu</button>
+              <button class="proto-btn" data-astate="loading" aria-pressed="false">Đang tải</button>
+              <button class="proto-btn" data-astate="error" aria-pressed="false">Lỗi</button>
+              <button class="proto-btn" data-astate="empty" aria-pressed="false">Rỗng</button>
+            </div>
+          </div>
+
+          <section id="admin-settings-box" style="max-width: 720px"></section>
+
+          <section class="card card-body" style="max-width: 720px">
+            <h2 class="h2-title">Xem trước Rái Cá mũ Santa ôm hộp quà (7 tư thế)</h2>
+            <p class="muted-text">Bấm để đổi tư thế của Rái Cá ở nút nổi &amp; khung chat:</p>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px" id="pose-buttons"></div>
+          </section>
+        </div>
+      </main>
+
+      <!-- FOOTER -->
+      <footer class="site-footer">
+        <div
+          class="container"
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+          "
+        >
+          <div style="display: flex; align-items: center; gap: 12px">
+            <img src="./assets/noel-tree-gifts.svg" alt="" class="footer-art noel-only" />
+            <span>© 2026 Đặt Sân Thể Thao · Thiết kế mùa Giáng Sinh</span>
+          </div>
+          <img src="./assets/noel-stocking-candy.svg" alt="" class="footer-art noel-only" />
+        </div>
+      </footer>
+    </div>
+
+    <!-- RÁI CÁ NỔI (MŨ SANTA + KHĂN QUÀNG ĐỎ + ÔM HỘP QUÀ) -->
+    <button type="button" class="otter-fab" id="otter-fab" aria-label="Mở trợ lý Rái Cá Giáng Sinh">
+      <img src="./assets/noel-otter-gift.svg" alt="" width="52" height="52" />
+    </button>
+    <div class="otter-pop" id="otter-pop" role="dialog" aria-label="Trợ lý Rái Cá">
+      <div
+        style="
+          background: var(--turf);
+          color: var(--chalk);
+          padding: 10px 14px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          font-size: 13px;
+          font-weight: 600;
+        "
+      >
+        <span>Rái Cá · Tư thế: <strong id="pose-label">idle</strong></span>
+        <button
+          type="button"
+          id="btn-close-otter"
+          style="background: none; border: 0; color: inherit; cursor: pointer"
+        >
+          Đóng
+        </button>
+      </div>
+      <div style="padding: 14px; display: flex; gap: 12px; align-items: center">
+        <img
+          src="./assets/noel-otter-gift.svg"
+          alt=""
+          id="otter-stage-img"
+          width="84"
+          height="84"
+          style="transition: transform 0.25s ease"
+        />
+        <p style="margin: 0; font-size: 13px">
+          Rái Cá đang ôm hộp quà Giáng Sinh. Bạn muốn tìm sân trống tối nay không?
+        </p>
+      </div>
+    </div>
+
+    <script>
+      // 1. Garland bulbs + stocking
+      const gRow = document.getElementById("garland-row");
+      const cls = ["r", "g", "e", "i"];
+      for (let i = 0; i < 34; i++) {
+        const b = document.createElement("span");
+        b.className = "bulb " + cls[i % cls.length];
+        gRow.appendChild(b);
+      }
+
+      // 2. Snowflakes (Only visible in Dark Mode on public & /account)
+      const snowEl = document.getElementById("snow-overlay");
+      for (let i = 0; i < 40; i++) {
+        const f = document.createElement("span");
+        const near = i % 3 === 0;
+        const sz = near ? 5.5 : i % 3 === 1 ? 3.5 : 2.2;
+        f.className = "snowflake " + (near ? "near" : "");
+        f.style.width = sz + "px";
+        f.style.height = sz + "px";
+        f.style.left = ((i * 23) % 100) + "%";
+        f.style.opacity = near ? "0.9" : "0.55";
+        f.style.setProperty("--sway", (i % 2 === 0 ? 16 : -16) + "px");
+        f.style.animationDuration = (near ? 7 : 11) + (i % 4) + "s, " + (3 + (i % 3)) + "s";
+        f.style.animationDelay = "-" + i * 0.5 + "s, -" + i * 0.2 + "s";
+        snowEl.appendChild(f);
+      }
+
+      // 3. View switching & area attribute (ensures NO snow on /admin and /staff)
+      const root = document.documentElement;
+      document.querySelectorAll("[data-view]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const v = btn.getAttribute("data-view");
+          const area = btn.getAttribute("data-area");
+          root.setAttribute("data-area", area);
+          document
+            .querySelectorAll("[data-view]")
+            .forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
+          document.getElementById("view-" + v).classList.add("active");
+        });
+      });
+
+      // 4. Light / Dark Mode
+      const btnMode = document.getElementById("btn-mode");
+      const hToggle = document.getElementById("header-toggle");
+      function syncMode() {
+        const dark = root.classList.contains("dark");
+        btnMode.setAttribute("aria-pressed", String(dark));
+        btnMode.textContent = dark ? "Chế độ: Tối (Có tuyết)" : "Chế độ: Sáng (Không tuyết)";
+        hToggle.setAttribute("aria-checked", String(dark));
+      }
+      btnMode.addEventListener("click", () => {
+        root.classList.toggle("dark");
+        syncMode();
+      });
+      hToggle.addEventListener("click", () => {
+        root.classList.toggle("dark");
+        syncMode();
+      });
+
+      // 5. Noel On / Off & Viewport 375px
+      const btnSeason = document.getElementById("btn-season");
+      btnSeason.addEventListener("click", () => {
+        const on = root.getAttribute("data-season") === "noel";
+        if (on) {
+          root.removeAttribute("data-season");
+          btnSeason.textContent = "Noel: Tắt";
+          btnSeason.setAttribute("aria-pressed", "false");
+        } else {
+          root.setAttribute("data-season", "noel");
+          btnSeason.textContent = "Noel: Bật";
+          btnSeason.setAttribute("aria-pressed", "true");
+        }
+      });
+      const btnVp = document.getElementById("btn-vp");
+      btnVp.addEventListener("click", () => {
+        const m = document.body.getAttribute("data-viewport") === "mobile";
+        document.body.setAttribute("data-viewport", m ? "desktop" : "mobile");
+        btnVp.setAttribute("aria-pressed", String(!m));
+      });
+
+      // 6. Venues 4 States
+      const vBox = document.getElementById("venues-results-box");
+      function renderVenuesState(st) {
+        if (st === "loading") {
+          vBox.innerHTML = `<div class="grid-3">${[1, 2, 3].map(() => `<div class="card card-body"><div class="skel" style="height:120px"></div><div class="skel" style="height:20px;width:75%"></div><div class="skel" style="height:14px;width:50%"></div></div>`).join("")}</div>`;
+        } else if (st === "error") {
+          vBox.innerHTML = `<div class="card card-body" style="text-align:center;padding:32px"><strong>Không tải được danh sách cụm sân</strong><p class="muted-text">Vui lòng kiểm tra kết nối và thử lại.</p><div><button type="button" class="btn-primary" onclick="renderVenuesState('data')">Thử lại</button></div></div>`;
+        } else if (st === "empty") {
+          vBox.innerHTML = `<div class="card card-body" style="text-align:center;padding:32px"><img src="./assets/noel-tree-gifts.svg" alt="" style="width:120px;margin:0 auto" /><strong>Không tìm thấy cụm sân phù hợp</strong><p class="muted-text">Thử đổi môn thể thao hoặc khung giờ khác.</p></div>`;
+        } else {
+          vBox.innerHTML = `<div class="grid-3">${["Nhà thi đấu Bình Minh", "Thảo Điền Arena", "CLB Pickleball An Phú"].map((n) => `<article class="card"><div class="venue-media"><img src="./assets/noel-santa-hat.svg" alt="" class="corner-hat noel-only" /><svg class="corner-snow" viewBox="0 0 96 44" aria-hidden="true"><path d="M10 0 H96 V26 C82 28 74 16 62 18 C50 20 44 10 30 12 C20 13 14 4 10 0 Z" fill="#F8FAFC" opacity="0.9"/></svg><span class="font-heading" style="font-size:20px">${n}</span></div><div class="card-body"><h3 class="venue-name venue-name-festive">${n}</h3><p class="muted-text">Mở cửa 05:00 – 22:00</p><strong class="tabular" style="color:var(--turf-strong)">Từ 70.000 đ/giờ</strong></div></article>`).join("")}</div>`;
+        }
+      }
+      renderVenuesState("data");
+      document.querySelectorAll("[data-vstate]").forEach((b) => {
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll("[data-vstate]")
+            .forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+          renderVenuesState(b.getAttribute("data-vstate"));
+        });
+      });
+
+      // 7. Booking Step 2 <-> Step 3 + Confetti
+      const step2 = document.getElementById("booking-step-2");
+      const step3 = document.getElementById("booking-step-3");
+      const confLayer = document.getElementById("confetti-layer");
+      function fireConfetti() {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const cols = ["#dc2626", "#16a34a", "#fbbf24", "#ffffff"];
+        for (let i = 0; i < 36; i++) {
+          const p = document.createElement("span");
+          p.className = "confetti-bit";
+          p.style.width = 6 + (i % 5) + "px";
+          p.style.height = 6 + (i % 5) + "px";
+          p.style.left = "50%";
+          p.style.top = "36%";
+          p.style.background = cols[i % cols.length];
+          const a = (Math.PI * 2 * i) / 36;
+          const d = 110 + (i % 4) * 50;
+          p.style.setProperty("--tx", Math.cos(a) * d + "px");
+          p.style.setProperty("--ty", Math.sin(a) * d + 130 + "px");
+          p.style.setProperty("--rot", i * 42 + "deg");
+          confLayer.appendChild(p);
+          setTimeout(() => p.remove(), 1900);
+        }
+      }
+      function setBStep(s) {
+        document
+          .querySelectorAll("[data-bstep]")
+          .forEach((x) =>
+            x.setAttribute("aria-pressed", String(x.getAttribute("data-bstep") === s)),
+          );
+        step2.style.display = s === "2" ? "block" : "none";
+        step3.style.display = s === "3" ? "block" : "none";
+        if (s === "3") fireConfetti();
+      }
+      document
+        .querySelectorAll("[data-bstep]")
+        .forEach((b) => b.addEventListener("click", () => setBStep(b.getAttribute("data-bstep"))));
+      document.getElementById("btn-confirm-go").addEventListener("click", () => setBStep("3"));
+      document.getElementById("btn-replay-confetti").addEventListener("click", fireConfetti);
+
+      // 8. Admin Settings 4 States
+      const aBox = document.getElementById("admin-settings-box");
+      function renderAdminState(st) {
+        if (st === "loading") {
+          aBox.innerHTML = `<div class="card card-body"><div class="skel" style="height:24px;width:45%"></div><div class="skel" style="height:44px"></div><div class="skel" style="height:44px"></div></div>`;
+        } else if (st === "error") {
+          aBox.innerHTML = `<div class="card card-body"><strong>Không tải được cấu hình chủ đề</strong><p class="muted-text">Vui lòng thử lại.</p><div><button type="button" class="btn-primary" onclick="renderAdminState('data')">Thử lại</button></div></div>`;
+        } else if (st === "empty") {
+          aBox.innerHTML = `<div class="card card-body"><strong>Chưa có chủ đề nào</strong><p class="muted-text">Danh mục chủ đề theo mùa hiện đang trống.</p></div>`;
+        } else {
+          aBox.innerHTML = `<div class="card candy-top card-body" style="gap:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h2 class="h2-title">Chủ đề Noel</h2>
+            <span class="chip">Đang hiện từ 01/12 đến 06/01 năm sau</span>
+          </div>
+          <div class="field"><label>Chế độ</label><select><option>Tự động theo lịch (VN)</option><option>Luôn bật</option><option>Tắt</option></select></div>
+          <div class="field"><label>Mức độ</label><select><option>Cả trang</option><option>Chỉ nút gạt</option></select></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="field"><label>Ngày bắt đầu</label><input type="text" value="01/12" class="tabular" /></div>
+            <div class="field"><label>Ngày kết thúc</label><input type="text" value="06/01" class="tabular" /></div>
+          </div>
+          <p class="muted-text">Sửa gần nhất: Quản lý lúc 11/12/2026 15:30</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn-primary">Lưu</button>
+            <button type="button" class="btn-outline btn-outline-noel">Xem trước</button>
+            <button type="button" class="btn-outline">Khôi phục mặc định</button>
+          </div>
+        </div>`;
+        }
+      }
+      renderAdminState("data");
+      document.querySelectorAll("[data-astate]").forEach((b) => {
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll("[data-astate]")
+            .forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+          renderAdminState(b.getAttribute("data-astate"));
+        });
+      });
+
+      // 9. Otter 7 poses
+      const otterPop = document.getElementById("otter-pop");
+      document
+        .getElementById("otter-fab")
+        .addEventListener("click", () => otterPop.classList.toggle("open"));
+      document
+        .getElementById("btn-close-otter")
+        .addEventListener("click", () => otterPop.classList.remove("open"));
+      const poses = {
+        idle: "translateY(0) rotate(0deg)",
+        thinking: "rotate(-6deg)",
+        talking: "scale(1.03)",
+        happy: "translateY(-6px) scale(1.06)",
+        sorry: "translateY(4px) rotate(4deg)",
+        wave: "rotate(-10deg)",
+        point: "translateX(-4px) rotate(6deg)",
+      };
+      const poseWrap = document.getElementById("pose-buttons");
+      Object.keys(poses).forEach((k) => {
+        const b = document.createElement("button");
+        b.className = "proto-btn";
+        b.textContent = k;
+        b.addEventListener("click", () => {
+          otterPop.classList.add("open");
+          document.getElementById("pose-label").textContent = k;
+          document.getElementById("otter-stage-img").style.transform = poses[k];
+        });
+        poseWrap.appendChild(b);
+      });
+    </script>
+  </body>
+</html>

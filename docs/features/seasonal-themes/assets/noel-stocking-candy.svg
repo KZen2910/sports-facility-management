@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 200" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="sockRed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EF4444" />
+      <stop offset="100%" stop-color="#991B1B" />
+    </linearGradient>
+    <linearGradient id="cuffCream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F1E8D6" />
+    </linearGradient>
+    <linearGradient id="goldRibbon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+  </defs>
+
+  <ellipse cx="110" cy="176" rx="74" ry="10" fill="#06140C" opacity="0.18" />
+
+  <!-- Cành thông nền sau -->
+  <path d="M46 66 Q72 44 104 52" stroke="#15803D" stroke-width="8" stroke-linecap="round" />
+  <path d="M54 80 Q80 60 112 68" stroke="#16A34A" stroke-width="7" stroke-linecap="round" />
+  <circle cx="76" cy="54" r="5" fill="#DC2626" />
+  <circle cx="88" cy="60" r="4.5" fill="#B91C1C" />
+
+  <!-- Kẹo gậy ló ra từ tất -->
+  <g transform="translate(116, 16) rotate(16)">
+    <path d="M14 70 V20 C14 7, 34 7, 34 20" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" />
+    <path d="M14 70 V20 C14 7, 34 7, 34 20" stroke="#DC2626" stroke-width="11" stroke-linecap="round" stroke-dasharray="7 8" />
+  </g>
+
+  <!-- Tất Giáng Sinh -->
+  <g transform="translate(52, 42)">
+    <!-- Quai treo -->
+    <path d="M20 10 C12 -4 30 -6 32 8" stroke="#FCD34D" stroke-width="4" stroke-linecap="round" />
+    <!-- Thân tất -->
+    <path d="M18 22 H74 V86 C74 106, 98 110, 108 118 C118 126, 114 146, 94 146 H38 C20 146, 14 130, 18 106 Z" fill="url(#sockRed)" />
+    <!-- Gót và mũi tất màu kem ấm -->
+    <path d="M18 90 C28 92, 34 102, 30 114 C22 114, 16 106, 18 90 Z" fill="#F3E8D2" opacity="0.85" />
+    <path d="M92 114 C112 118, 114 144, 94 146 H80 C84 134, 88 122, 92 114 Z" fill="#F3E8D2" opacity="0.85" />
+    <!-- Cổ lông trắng -->
+    <rect x="12" y="6" width="68" height="24" rx="11" fill="url(#cuffCream)" stroke="#E5DDD0" stroke-width="1.5" />
+  </g>
+
+  <!-- Hộp quà nhỏ phía trước bên phải -->
+  <g transform="translate(132, 128)">
+    <rect x="0" y="10" width="46" height="36" rx="5" fill="#0F6B3A" />
+    <rect x="-2" y="4" width="50" height="10" rx="3.5" fill="#16A34A" />
+    <rect x="19" y="4" width="8" height="42" fill="url(#goldRibbon)" />
+    <rect x="0" y="24" width="46" height="6" fill="url(#goldRibbon)" />
+    <path d="M23 4 C15 -6 7 2 19 4 M23 4 C31 -6 39 2 27 4" stroke="#FDE047" stroke-width="3" stroke-linecap="round" />
+  </g>
+</svg>

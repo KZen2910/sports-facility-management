@@ -59,7 +59,10 @@ export function Logo({
 }) {
   return (
     <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
-      <LogoMark className={tone === "turf" ? "text-primary" : "text-chalk"} />
+      {/* Móc cho mũ Noel (noel.css): khung relative, mũ là ::before tuyệt đối nên không đổi kích thước */}
+      <span data-season-slot="logo" className="relative inline-flex shrink-0">
+        <LogoMark className={tone === "turf" ? "text-primary" : "text-chalk"} />
+      </span>
       <span className="flex min-w-0 items-baseline gap-1.5 leading-none">
         <span
           className={cn(
