@@ -448,7 +448,16 @@ test.describe("Cấu hình, script <head>, ba mức độ (khách chưa đăng n
     await fx.page.waitForLoadState("networkidle");
     const after = await measure(fx.page);
     await fx.context.close();
-    expect(after).toEqual(before);
+    // Cho phép lệch ≤ 1px do làm tròn toạ độ lẻ (vd 264,5); lệch bố cục thật lớn hơn nhiều.
+    for (const key of ["h1", "search", "nav"] as const) {
+      expect(after[key], `${key} có mặt`).not.toBeNull();
+      after[key]?.forEach((value, i) => {
+        expect(
+          Math.abs(value - (before[key]?.[i] ?? Number.NaN)),
+          `${key}[${i}]`,
+        ).toBeLessThanOrEqual(1);
+      });
+    }
   });
 
   test("TC-377: đổi Sáng ↔ Tối bằng nút gạt: tuyết gỡ / gắn lại, không tải lại trang", async ({
