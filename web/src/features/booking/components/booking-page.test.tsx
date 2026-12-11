@@ -417,6 +417,27 @@ describe("BookingPage – đợt 3", () => {
     expect(calls("/api/bookings", "POST")).toHaveLength(1);
   });
 
+  it("TC-393 (seasonal-themes): 409 ở mức SITE_FX không hiện màn thành công, không confetti, không ghi khoá", async () => {
+    const html = document.documentElement;
+    html.setAttribute("data-season", "noel");
+    html.setAttribute("data-season-scope", "site_fx");
+    sessionStorage.clear();
+    try {
+      routeWithConflict({ value: false });
+      renderPage(ONCE);
+      fireEvent.click((await readyButtons(/^Xác nhận đặt sân$/))[0]);
+      await waitFor(() =>
+        expect(screen.getAllByText(/Khung giờ này đã có người đặt/).length).toBeGreaterThan(0),
+      );
+      expect(screen.queryByText(/^Mã đơn #/)).toBeNull();
+      expect(document.querySelector("[data-season-confetti]")).toBeNull();
+      expect(Object.keys(sessionStorage).filter((k) => k.startsWith("sfc-confetti:"))).toEqual([]);
+    } finally {
+      html.removeAttribute("data-season");
+      html.removeAttribute("data-season-scope");
+    }
+  });
+
   it("409 mà không còn giờ trống: giữ thông báo cũ + link Xem lịch sân", async () => {
     const state = { value: false };
     // Kín hết ngày
