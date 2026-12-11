@@ -6,7 +6,7 @@ import { clearHintedThisSession } from "@/features/guided-tours/hint-policy";
 import { clearAllRecent } from "./clear-recent-search";
 import { startChatSession } from "@/features/live-chat/unread-store";
 import { apiFetch, isApiError } from "@/lib/api";
-import { SEASON_PREVIEW_KEY } from "@/lib/season-init";
+import { SEASON_PREVIEW_KEY } from "@/lib/season-keys";
 import type { LoginInput, RegisterInput } from "@/lib/validation/auth";
 import type { CurrentUser } from "./types";
 

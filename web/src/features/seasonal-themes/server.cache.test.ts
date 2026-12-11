@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// TC-341 (design 5, rủi ro): một lượt render gọi getSeasonConfig nhiều lần (layout + trang) chỉ được tạo
+// Memo trong một lượt render (liên quan TC-341, phạm vi hẹp): một lượt render gọi getSeasonConfig nhiều lần (layout + trang) chỉ được tạo
 // 1 request tới API. `cache` của React chỉ có hiệu lực trong ngữ cảnh Server Component nên ở đây giả lập
 // đúng hợp đồng của nó: hàm bọc bởi `cache()` trả lại cùng một kết quả trong cùng một "request"; qua
 // request mới (xoá bộ nhớ) thì gọi lại. Khẳng định: getSeasonConfig PHẢI được bọc bởi `cache`.
+// KHÔNG kiểm data cache 60 giây của Next (xem ADR-0025, phần hệ quả): file này chỉ chứng minh memo trong
+// một lượt render, bằng mock.
 
 const publicApiGet = vi.hoisted(() => vi.fn());
 const wrapped = vi.hoisted(() => ({ calls: 0 }));
@@ -38,12 +40,12 @@ beforeEach(() => {
   requestMemo = new Map();
 });
 
-describe("getSeasonConfig: cache theo request", () => {
-  it("TC-341 được bọc bởi React cache (tại lúc nạp module)", () => {
+describe("getSeasonConfig: memo trong một lượt render", () => {
+  it("memo một lượt render: được bọc bởi React cache (tại lúc nạp module)", () => {
     expect(wrapped.calls).toBe(1);
   });
 
-  it("TC-341 gọi hai lần (và song song) trong cùng một lượt chỉ có 1 request tới API", async () => {
+  it("memo một lượt render: gọi hai lần (và song song) trong cùng một lượt chỉ có 1 request tới API", async () => {
     const [a, b] = await Promise.all([getSeasonConfig(), getSeasonConfig()]);
     const c = await getSeasonConfig();
     expect(a).toEqual([noel]);
@@ -52,7 +54,7 @@ describe("getSeasonConfig: cache theo request", () => {
     expect(publicApiGet).toHaveBeenCalledTimes(1);
   });
 
-  it("TC-341 lượt render mới (request mới) thì gọi lại API", async () => {
+  it("memo một lượt render: lượt render mới (request mới) thì gọi lại API", async () => {
     await getSeasonConfig();
     requestMemo = new Map();
     await getSeasonConfig();

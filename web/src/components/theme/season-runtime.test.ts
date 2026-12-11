@@ -4,7 +4,7 @@ import {
   SEASON_CONFIG_ELEMENT_ID,
   SEASON_CSS_LINK_ID,
   SEASON_PREVIEW_KEY,
-} from "@/lib/season-init";
+} from "@/lib/season-keys";
 import type { SeasonConfig } from "@/lib/seasonal-theme";
 import {
   applySavedConfig,

@@ -26,7 +26,7 @@ describe("móc chủ đề theo mùa (TC-363, TC-473)", () => {
     ["features/booking/components/price-summary.tsx", "cost"],
     ["features/booking/components/booking-success.tsx", "success-card"],
     ["features/booking/components/recurring-success.tsx", "success-card"],
-    ["app/account/layout.tsx", "account-head"],
+    ["features/account/components/profile-page.tsx", "account-head"],
     ["components/layout/admin/admin-shell.tsx", "sidebar"],
   ])("%s có móc %s", (file, slot) => {
     expect(src(file)).toContain(`data-season-slot="${slot}"`);

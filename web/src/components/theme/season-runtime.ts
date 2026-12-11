@@ -6,7 +6,8 @@ import {
   SEASON_CSS_LINK_ID,
   SEASON_PREVIEW_KEY,
   seasonCssHref,
-} from "@/lib/season-init";
+  safeJson,
+} from "@/lib/season-keys";
 import {
   SCOPE_ATTR,
   SEASON_CATALOG_WEB,
@@ -115,7 +116,7 @@ export function applySavedConfig(saved: SeasonConfig) {
   const seasons = readEmbeddedSeasons().filter((config) => config.id !== saved.id);
   seasons.push(saved);
   const element = document.getElementById(SEASON_CONFIG_ELEMENT_ID);
-  if (element) element.textContent = JSON.stringify(seasons).replace(/</g, "\\u003c");
+  if (element) element.textContent = safeJson(seasons);
   applySeason(seasons);
 }
 

@@ -1,12 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  SEASON_CONFIG_ELEMENT_ID,
-  SEASON_CSS_LINK_ID,
-  SEASON_INIT_SCRIPT,
-  SEASON_PREVIEW_KEY,
-} from "./season-init";
-import type { SeasonConfig } from "./seasonal-theme";
+import { SEASON_INIT_SCRIPT, buildSeasonInitScript } from "./season-init";
+import { SEASON_CONFIG_ELEMENT_ID, SEASON_CSS_LINK_ID, SEASON_PREVIEW_KEY } from "./season-keys";
+import { parseSeasonConfig, type SeasonConfig } from "./seasonal-theme";
 
 const config = (over: Partial<SeasonConfig> = {}): SeasonConfig => ({
   id: "noel",
@@ -125,5 +121,48 @@ describe("SEASON_INIT_SCRIPT", () => {
   it("TC-351 là chuỗi cố định, không chứa dữ liệu người dùng", () => {
     expect(typeof SEASON_INIT_SCRIPT).toBe("string");
     expect(SEASON_INIT_SCRIPT).not.toMatch(/<\/script/i);
+  });
+});
+
+// Review T-1: mọi giá trị ghép vào script đều qua safeJson; tên build chứa `</script>` không đóng được thẻ.
+describe("SEASON_INIT_SCRIPT an toàn khi nhúng vào HTML", () => {
+  it("mã build chứa </script> hoặc dấu nháy: không còn '<' thô, vẫn chạy được", () => {
+    const evil = 'x</script><img src=x onerror=alert(1)>" ';
+    const script = buildSeasonInitScript(evil);
+    expect(script).not.toContain("</script>");
+    expect(script).not.toContain("<img");
+    expect(script).not.toContain(" ");
+    embed([config()]);
+    new Function(script)();
+    const href = document.getElementById(SEASON_CSS_LINK_ID)?.getAttribute("href");
+    expect(href).toBe(`/themes/noel.css?v=${encodeURIComponent(evil)}`);
+  });
+
+  it("chuỗi chính thức không chứa '<' ngoài các toán tử so sánh của logic", () => {
+    expect(SEASON_INIT_SCRIPT).not.toMatch(/<\/?[a-z!]/i);
+  });
+});
+
+// Hợp đồng parity: parseSeasonConfig (viết tay) và ok() trong script chấp nhận / bỏ cùng tập cấu hình.
+describe("parity parseSeasonConfig và script <head>", () => {
+  const cases: Array<[string, unknown]> = [
+    ["hợp lệ", config()],
+    ["mode lạ", config({ mode: "MAYBE" as never })],
+    ["scope lạ", config({ scope: "ALL" as never })],
+    ["id lạ", config({ id: "tet" as never })],
+    ["29/02", config({ start: { month: 2, day: 29 } })],
+    ["tháng 13", config({ end: { month: 13, day: 1 } })],
+    ["ngày thập phân", config({ start: { month: 12, day: 1.5 } })],
+    ["priority thập phân", config({ priority: 1.5 })],
+    ["priority chuỗi", { ...config(), priority: "1" }],
+    ["thiếu start", { ...config(), start: undefined }],
+    ["null", null],
+  ];
+  it.each(cases)("%s", (_name, value) => {
+    const accepted = parseSeasonConfig(value) !== null;
+    embed([value, config({ id: "noel", mode: "OFF", priority: 9 })]);
+    new Function(SEASON_INIT_SCRIPT)();
+    // Phần tử thứ hai (OFF) luôn hợp lệ nên không rơi về DEF; nếu phần tử đầu hợp lệ thì chủ đề hiện.
+    expect(html.hasAttribute("data-season")).toBe(accepted);
   });
 });

@@ -37,6 +37,7 @@ describe("getSeasonConfig", () => {
 
   it("TC-340 lỗi mạng / 500 / sai dạng → mặc định, không ném", async () => {
     publicApiGet.mockRejectedValue(new Error("down"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(await getSeasonConfig()).toEqual([...DEFAULT_SEASONS]);
     publicApiGet.mockResolvedValue(null);
     expect(await getSeasonConfig()).toEqual([...DEFAULT_SEASONS]);
@@ -44,6 +45,17 @@ describe("getSeasonConfig", () => {
     expect(await getSeasonConfig()).toEqual([...DEFAULT_SEASONS]);
     publicApiGet.mockResolvedValue({ bad: 1 });
     expect(await getSeasonConfig()).toEqual([...DEFAULT_SEASONS]);
+    // Lỗi được ghi cảnh báo phía server (chỉ loại lỗi, không có nội dung phản hồi)
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain("Error");
+    warn.mockRestore();
+  });
+
+  it("serializeSeasons: không còn '<' thô (an toàn trong <script>)", () => {
+    const evil = [{ ...DEFAULT_SEASONS[0], id: "a</script>" }] as never;
+    const out = serializeSeasons(evil);
+    expect(out).not.toContain("<");
+    expect(JSON.parse(out)[0].id).toBe("a</script>");
   });
 
   it("TC-340 scope lạ bị bỏ, phần tử hợp lệ giữ lại", async () => {

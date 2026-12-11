@@ -4,7 +4,6 @@
 //
 // Thêm chủ đề mới (TQ-4), 3 bước: (1) thêm vào danh mục API; (2) thêm khối `season:<id>` trong
 // globals.css (≤ 2 KB) và file `public/themes/<id>.css`; (3) thêm vào SEASON_CATALOG_WEB bên dưới.
-import { z } from "zod";
 
 export type SeasonId = "noel";
 
@@ -142,6 +141,12 @@ export function inWindow(today: MonthDay, window: SeasonWindow): boolean {
 const isShowing = (config: SeasonConfig, today: MonthDay) =>
   config.mode === "ON" || (config.mode === "AUTO" && inWindow(today, config));
 
+/** Thứ tự thắng khi hai chủ đề cùng hiện: `ON` trước `AUTO`, rồi `priority` nhỏ hơn (BR-04). */
+export const compareSeasonPriority = (
+  a: Pick<SeasonConfig, "mode" | "priority">,
+  b: Pick<SeasonConfig, "mode" | "priority">,
+): number => (a.mode === "ON" ? 0 : 1) - (b.mode === "ON" ? 0 : 1) || a.priority - b.priority;
+
 /**
  * Chủ đề đang hiện (tối đa 1, BR-04): `ON` thắng `AUTO`; cùng chế độ thì `priority` nhỏ hơn thắng.
  * `OFF` không bao giờ hiện.
@@ -151,10 +156,7 @@ export function resolveSeason(
   seasons: readonly SeasonConfig[] = DEFAULT_SEASONS,
 ): SeasonConfig | null {
   const today = vnMonthDay(now);
-  const rank = (config: SeasonConfig) => (config.mode === "ON" ? 0 : 1);
-  const showing = seasons
-    .filter((config) => isShowing(config, today))
-    .sort((a, b) => rank(a) - rank(b) || a.priority - b.priority);
+  const showing = seasons.filter((config) => isShowing(config, today)).sort(compareSeasonPriority);
   return showing[0] ?? null;
 }
 
@@ -249,27 +251,28 @@ export function shouldFireConfetti(
 // ---------------------------------------------------------------------------------------------
 // Đọc cấu hình từ nguồn bên ngoài (API, JSON nhúng, sessionStorage)
 
-const monthDaySchema = z.custom<MonthDay>(isValidMonthDay);
-
-const seasonConfigSchema = z.object({
-  // Mã chủ đề chỉ gồm a–z và "-" (BR-01), và phải có trong danh mục web
-  id: z
-    .string()
-    .regex(/^[a-z-]{1,32}$/)
-    .refine((id) => SEASON_CATALOG_WEB.some((entry) => entry.id === id)),
-  mode: z.enum(["AUTO", "ON", "OFF"]),
-  scope: z.enum(["TOGGLE", "SITE", "SITE_FX"]),
-  start: monthDaySchema,
-  end: monthDaySchema,
-  priority: z.number().int(),
-});
-
-/** Một phần tử cấu hình hợp lệ (mã trong danh mục, scope / chế độ / ngày đúng), hoặc null. */
+/**
+ * Một phần tử cấu hình hợp lệ (mã trong danh mục, scope / chế độ / ngày đúng), hoặc null. Viết tay (không
+ * zod, để không vào bundle chung) và cùng quy tắc với `ok()` trong SEASON_INIT_SCRIPT; test so khớp
+ * (season-init.test.ts).
+ */
 export function parseSeasonConfig(item: unknown): SeasonConfig | null {
-  const parsed = seasonConfigSchema.safeParse(item);
-  if (!parsed.success) return null;
-  const { id, mode, scope, start, end, priority } = parsed.data;
-  return { id: id as SeasonId, mode, scope, start, end, priority };
+  if (typeof item !== "object" || item === null) return null;
+  const c = item as Record<string, unknown>;
+  const entry = SEASON_CATALOG_WEB.find((e) => e.id === c.id);
+  if (!entry) return null;
+  if (!SEASON_MODES.includes(c.mode as SeasonMode)) return null;
+  if (!SEASON_SCOPES.includes(c.scope as SeasonScope)) return null;
+  if (!isValidMonthDay(c.start) || !isValidMonthDay(c.end)) return null;
+  if (!Number.isInteger(c.priority)) return null;
+  return {
+    id: entry.id,
+    mode: c.mode as SeasonMode,
+    scope: c.scope as SeasonScope,
+    start: { month: c.start.month, day: c.start.day },
+    end: { month: c.end.month, day: c.end.day },
+    priority: c.priority as number,
+  };
 }
 
 /**

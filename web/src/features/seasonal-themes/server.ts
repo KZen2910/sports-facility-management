@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { publicApiGet } from "@/features/browse/server";
+import { safeJson } from "@/lib/season-keys";
 import { DEFAULT_SEASONS, sanitizeSeasons, type SeasonConfig } from "@/lib/seasonal-theme";
 
 // Cấu hình chủ đề theo mùa cho root layout (ADR-0025). Gọi API công khai qua data cache 60 giây (tag
@@ -22,11 +23,13 @@ export const getSeasonConfig = cache(async (): Promise<SeasonConfig[]> => {
       signal: AbortSignal.timeout(SEASON_TIMEOUT_MS),
     });
     return sanitizeSeasons(body?.data?.themes);
-  } catch {
+  } catch (error) {
+    // Chỉ ghi loại lỗi, không ghi nội dung phản hồi. Vẫn trả mặc định để trang render được.
+    const reason = error instanceof Error ? error.name : "unknown";
+    console.warn(`[seasonal-themes] không đọc được cấu hình từ API (${reason}), dùng mặc định`);
     return [...DEFAULT_SEASONS];
   }
 });
 
-/** Chuỗi JSON an toàn để nhúng vào `<script type="application/json">`: `<` thành `<`. */
-export const serializeSeasons = (seasons: readonly SeasonConfig[]): string =>
-  JSON.stringify(seasons).replace(/</g, "\\u003c");
+/** JSON an toàn để nhúng vào <script type="application/json"> (escape `<`, xem safeJson). */
+export const serializeSeasons = (seasons: readonly SeasonConfig[]): string => safeJson(seasons);

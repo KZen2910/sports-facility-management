@@ -1,0 +1,28 @@
+// Hằng và hàm nhỏ dùng chung giữa script `<head>` (lib/season-init.ts), runtime trình duyệt và trang
+// cài đặt. KHÔNG import gì (đặc biệt không zod): file này nằm trong bundle chung của mọi trang
+// (test: season-bundle.test.ts).
+
+/** Khoá sessionStorage của xem trước (theo tab, xoá khi đăng xuất – Q4). Giá trị: `{ id, scope }`. */
+export const SEASON_PREVIEW_KEY = "sfc-season-preview";
+/** id của `<script type="application/json">` mang cấu hình do server nhúng. */
+export const SEASON_CONFIG_ELEMENT_ID = "sfc-seasons";
+/** id của `<link>` CSS nặng của chủ đề (chỉ chèn một lần). */
+export const SEASON_CSS_LINK_ID = "sfc-season-css";
+
+/** Mã build để URL `/themes/<id>.css?v=` đổi theo mỗi bản build (cache 1 năm). */
+export const SEASON_BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
+
+export const seasonCssHref = (id: string, buildId: string = SEASON_BUILD_ID): string =>
+  `/themes/${id}.css?v=${encodeURIComponent(buildId)}`;
+
+/**
+ * JSON an toàn để nhúng vào HTML (`<script>` hoặc `<script type="application/json">`): `<` thành
+ * \u003c (không đóng được thẻ script bằng `</script>`); U+2028 / U+2029 cũng được escape.
+ */
+const LINE_SEP = String.fromCharCode(0x2028);
+const PARA_SEP = String.fromCharCode(0x2029);
+export const safeJson = (value: unknown): string =>
+  JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replaceAll(LINE_SEP, "\\u2028")
+    .replaceAll(PARA_SEP, "\\u2029");

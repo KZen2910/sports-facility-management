@@ -112,6 +112,7 @@ describe("ảnh trang trí Noel", () => {
   const dir = join(themesDir, "noel");
   const files = readdirSync(dir);
 
+  // Sửa nội dung một SVG thì PHẢI tăng hậu tố vN (đổi tên file + url() trong noel.css): /themes/* cache 1 năm, immutable (T-4).
   it("TC-474 mọi url() trỏ tới file có thật, tên *.vN.svg, vài KB", () => {
     const urls = [...css.matchAll(/url\(["']?([^"')]+)["']?\)/g)].map((m) => m[1]);
     expect(urls.length).toBeGreaterThan(0);
