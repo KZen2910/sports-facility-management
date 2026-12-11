@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
-import { ThemeSwitcher } from "./theme-switcher";
 import { ThemeToggle } from "./theme-toggle";
 
 let systemDark = false;
@@ -59,14 +58,12 @@ describe("ThemeToggle", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(false);
   });
 
-  it("đổi ở footer thì nút gạt đổi theo (cùng một kho)", () => {
-    render(
-      <>
-        <ThemeToggle />
-        <ThemeSwitcher />
-      </>,
-    );
-    fireEvent.click(screen.getByRole("radio", { name: "Tối" }));
+  it("tab khác đổi giao diện (sự kiện storage) thì nút gạt đổi theo", () => {
+    render(<ThemeToggle />);
+    localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: THEME_STORAGE_KEY }));
+    });
     expect(toggle().getAttribute("aria-checked")).toBe("true");
   });
 

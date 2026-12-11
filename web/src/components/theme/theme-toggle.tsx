@@ -13,8 +13,8 @@ const clientSeason = (): SeasonId | null => activeSeason(new Date());
 const serverSeason = (): SeasonId | null => null;
 
 /**
- * Nút gạt Sáng ↔ Tối trên thanh điều hướng (role="switch"). Bấm là chọn hẳn Sáng hoặc Tối; lựa chọn
- * "Theo hệ thống" vẫn ở footer (ThemeSwitcher). Hình theo class `dark` trên <html> nên không nháy khi
+ * Nút gạt Sáng ↔ Tối trên thanh điều hướng (role="switch"), nơi duy nhất đổi giao diện. Chưa bấm lần
+ * nào thì theo hệ điều hành; bấm là chọn hẳn Sáng hoặc Tối. Hình theo class `dark` trên <html> nên không nháy khi
  * tải trang; trang trí Noel chỉ hiện trong mùa (lib/seasonal-theme).
  */
 export function ThemeToggle() {
