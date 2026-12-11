@@ -1073,11 +1073,14 @@ test.describe("Đặt sân và confetti (khách đăng nhập)", () => {
       Object.keys(sessionStorage).filter((k) => k.startsWith("sfc-confetti:booking:")),
     );
     expect(keys).toHaveLength(1);
-    await page.reload();
-    await expect(confetti(page)).toHaveCount(0);
+    // Màn hình thành công chỉ sống trong bộ nhớ trang: bấm link trước, F5 sau (F5 làm mất link).
     await link.click();
     await expect(page).toHaveURL(/\/account\/bookings/);
     await page.goBack();
+    await settle(page);
+    await expect(confetti(page)).toHaveCount(0);
+    await page.reload();
+    await settle(page);
     await expect(confetti(page)).toHaveCount(0);
   });
 
