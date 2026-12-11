@@ -39,6 +39,14 @@ function applyTheme(preference: ThemePreference) {
   root.style.colorScheme = resolved;
 }
 
+/**
+ * Gắn lại lớp `dark` / color-scheme theo lựa chọn đã lưu. Dùng sau khi React dựng lại cây gốc do lỗi
+ * hydration (singleton <html> bị xoá thuộc tính do script <head> gắn).
+ */
+export function reapplyStoredTheme() {
+  applyTheme(readPreference());
+}
+
 function subscribe(onChange: () => void): () => void {
   const media = window.matchMedia(DARK_QUERY);
   const onMedia = () => {

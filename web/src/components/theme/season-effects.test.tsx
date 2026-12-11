@@ -9,6 +9,17 @@ vi.mock("./season-snow", () => {
   return { default: () => <div data-testid="snow" /> };
 });
 
+// Các ca ở đây đặt thuộc tính <html> bằng tay: tắt việc gắn lại khi mount (có test riêng ở
+// season-effects.restore.test.tsx)
+vi.mock("./season-runtime", async (orig) => ({
+  ...(await orig<typeof import("./season-runtime")>()),
+  applySeason: vi.fn(),
+}));
+vi.mock("./use-theme", async (orig) => ({
+  ...(await orig<typeof import("./use-theme")>()),
+  reapplyStoredTheme: vi.fn(),
+}));
+
 import { SeasonEffects } from "./season-effects";
 
 const html = document.documentElement;

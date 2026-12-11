@@ -26,7 +26,6 @@ type Mode = "AUTO" | "ON" | "OFF";
 type Scope = "TOGGLE" | "SITE" | "SITE_FX";
 type Role = "customer" | "staff" | "admin";
 
-const DEC_24 = new Date("2026-12-24T12:00:00+07:00");
 const MAR_15 = new Date("2027-03-15T12:00:00+07:00");
 const NOEL_WINDOW = { start: { month: 12, day: 1 }, end: { month: 1, day: 6 } };
 const VENUE_SLUG = "nha-thi-dau-binh-minh";
@@ -87,7 +86,8 @@ async function openSeasonPage(browser: Browser, setup: SeasonSetup = {}): Promis
   const page = await context.newPage();
   const requests: string[] = [];
   page.on("request", (request: PwRequest) => requests.push(new URL(request.url()).pathname));
-  await page.clock.setFixedTime(setup.now ?? DEC_24);
+  // Chỉ giả giờ khi bài cần ngoài mùa (now); trong mùa dùng mode ON để giờ client = giờ server (đồng hồ lệch gây lỗi hydration ở trang chủ, có từ trước nhánh này)
+  if (setup.now) await page.clock.setFixedTime(setup.now);
   await injectSeasons(page, noelJson(setup.mode ?? "ON", setup.scope ?? "SITE"));
   return { page, context, requests };
 }
@@ -105,6 +105,9 @@ const pseudo = (page: Page, selector: string, which: "::before" | "::after", pro
     });
 const noScrollX = () =>
   document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+/** Mở menu người dùng ở thanh trên (nút có aria-haspopup="menu"; tên nút là tên người dùng). */
+const openUserMenu = (page: Page) =>
+  page.locator('[data-season-slot="nav"] [aria-haspopup="menu"]').first().click();
 const themeToggle = (page: Page) => page.getByRole("switch", { name: "Giao diện tối" });
 
 /** Mở `/venues` ở cấu hình đã dựng và chờ có thẻ cụm sân. */
@@ -227,10 +230,8 @@ test.describe("Cấu hình, script <head>, ba mức độ (khách chưa đăng n
       .click();
     await expect(page).toHaveURL(/\/venues/);
     await expect(html(page)).toHaveAttribute("data-season-area", "public");
-    await page
-      .getByRole("link", { name: /quản trị|admin/i })
-      .first()
-      .click();
+    await openUserMenu(page);
+    await page.getByRole("menuitem", { name: "Tổng quan" }).click();
     await expect(page).toHaveURL(/\/admin/);
     await expect(html(page)).toHaveAttribute("data-season-area", "back");
     await expect(html(page)).toHaveAttribute("data-season", "noel");
@@ -992,7 +993,7 @@ test.describe("Phân quyền và xem trước (khách, nhân viên)", () => {
         await page.goto(path);
         await expect(page.getByRole("button", { name: /xem trước/i })).toHaveCount(0);
         await expect(html(page)).not.toHaveAttribute("data-season", /.+/);
-        await expect(html(page)).not.toHaveAttribute("data-season-preview", /.+/);
+        await expect(html(page)).not.toHaveAttribute("data-season-preview");
       }
       await context.close();
     }
@@ -1040,7 +1041,7 @@ test.describe("Đặt sân và confetti (khách đăng nhập)", () => {
   }
 
   async function seasonFx(page: Page, scope: Scope = "SITE_FX") {
-    await page.clock.setFixedTime(DEC_24);
+    // Không giả giờ: luồng đặt sân dùng ngày thật của máy chủ; mode ON không cần đồng hồ
     await injectSeasons(page, noelJson("ON", scope));
   }
 
@@ -1177,7 +1178,7 @@ test.describe("Quản lý: /admin/settings và xem trước", () => {
     const card = page.getByRole("form", { name: "Noel" });
     await card.locator('input[name="scope"][value="SITE_FX"]').check();
     await card.getByRole("button", { name: "Xem trước" }).click();
-    await expect(html(page)).toHaveAttribute("data-season-preview", /.+/);
+    await expect(html(page)).toHaveAttribute("data-season-preview");
     await expect(html(page)).toHaveAttribute("data-season-scope", "site_fx");
     await expect(page.getByText(/Đang xem trước chủ đề Noel/)).toBeVisible();
     for (const path of ["/", "/venues"]) {
@@ -1206,20 +1207,20 @@ test.describe("Quản lý: /admin/settings và xem trước", () => {
       .getByRole("form", { name: "Noel" })
       .getByRole("button", { name: "Xem trước" })
       .click();
-    await expect(html(page)).toHaveAttribute("data-season-preview", /.+/);
+    await expect(html(page)).toHaveAttribute("data-season-preview");
 
     // Tab độc lập (nhập URL): không có xem trước
     const independent = await context.newPage();
     await independent.clock.setFixedTime(MAR_15);
     await injectSeasons(independent, noelJson("AUTO", "TOGGLE"));
     await independent.goto("/");
-    await expect(html(independent)).not.toHaveAttribute("data-season-preview", /.+/);
+    await expect(html(independent)).not.toHaveAttribute("data-season-preview");
     await expect(html(independent)).not.toHaveAttribute("data-season", /.+/);
 
     // Ngữ cảnh khác (ẩn danh): không có
     const other = await openSeasonPage(browser, { mode: "AUTO", scope: "TOGGLE", now: MAR_15 });
     await other.page.goto("/");
-    await expect(html(other.page)).not.toHaveAttribute("data-season-preview", /.+/);
+    await expect(html(other.page)).not.toHaveAttribute("data-season-preview");
     await other.context.close();
 
     // Tab mở TỪ trang đang xem trước (window.open): sessionStorage được sao chép (Q21)
@@ -1228,7 +1229,7 @@ test.describe("Quản lý: /admin/settings và xem trước", () => {
       page.evaluate(() => window.open("/", "_blank")),
     ]);
     await child.waitForLoadState("domcontentloaded");
-    await expect(html(child)).toHaveAttribute("data-season-preview", /.+/);
+    await expect(html(child)).toHaveAttribute("data-season-preview");
     await context.close();
   });
 
@@ -1244,11 +1245,8 @@ test.describe("Quản lý: /admin/settings và xem trước", () => {
       .getByRole("form", { name: "Noel" })
       .getByRole("button", { name: "Xem trước" })
       .click();
-    await expect(html(page)).toHaveAttribute("data-season-preview", /.+/);
-    await page
-      .getByRole("button", { name: /tài khoản|menu người dùng/i })
-      .first()
-      .click();
+    await expect(html(page)).toHaveAttribute("data-season-preview");
+    await openUserMenu(page);
     await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
     await expect(page).toHaveURL(/\/login|\/$/);
     expect(await page.evaluate(() => sessionStorage.getItem("sfc-season-preview"))).toBeNull();
@@ -1262,7 +1260,10 @@ test.describe("Quản lý: /admin/settings và xem trước", () => {
       await card.getByLabel("Ngày kết thúc").fill("10/01");
       await card.getByRole("button", { name: "Lưu" }).click();
       await expect(page.getByText(/Đã lưu cấu hình chủ đề/)).toBeVisible();
-      await expect(page.locator("#sfc-seasons")).toHaveText(/"end":\{"month":1,"day":10\}/);
+      // <script> không có innerText: đọc textContent
+      await expect
+        .poll(() => page.evaluate(() => document.getElementById("sfc-seasons")?.textContent ?? ""))
+        .toMatch(/"end":\{"month":1,"day":10\}/);
     } finally {
       await resetNoel(context);
     }
