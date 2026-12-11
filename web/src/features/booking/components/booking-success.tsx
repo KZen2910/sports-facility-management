@@ -14,7 +14,9 @@ import {
 } from "@/lib/format";
 import { bookingIcsEvent } from "../calendar-events";
 import type { Booking, BookingStatus } from "../types";
+import { confettiKey } from "@/lib/seasonal-theme";
 import { SuccessActions } from "./success-actions";
+import { useSeasonConfetti } from "./use-season-confetti";
 import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Khối kết quả sau 201 (hoặc 409 ALREADY_BOOKED, tiêu đề "Bạn đã đặt khung giờ này rồi") – design
@@ -36,6 +38,9 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
     headingRef.current?.focus();
   }, [booking.id]);
 
+  // Confetti Noel (chỉ mức Cả trang + hiệu ứng, một lần mỗi đơn mới trong tab)
+  const confetti = useSeasonConfetti(confettiKey("booking", booking.id), already);
+
   const minutes = Math.round(
     (new Date(booking.endAt).getTime() - new Date(booking.startAt).getTime()) / 60_000,
   );
@@ -52,6 +57,7 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
       data-season-slot="success-card"
       className="relative flex w-full flex-col items-center gap-6 rounded-xl border bg-background p-4 lg:max-w-[560px] lg:p-6"
     >
+      {confetti}
       <div className="flex flex-col items-center gap-2 text-center">
         <span className="flex size-16 items-center justify-center rounded-full bg-accent">
           <CircleCheck className="size-8 text-primary" aria-hidden="true" />
