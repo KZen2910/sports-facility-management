@@ -77,7 +77,10 @@ describe("updateSeasonalThemeSchema (TC-317)", () => {
   it("version, kiểu ngày và trường lạ bị từ chối", () => {
     const { version: _v, ...noVersion } = base;
     fail(noVersion);
-    for (const version of [-1, 1.5, "1", null]) fail({ ...base, version });
+    for (const version of [-1, 1.5, "1", null, 2_147_483_648]) fail({ ...base, version });
+    expect(updateSeasonalThemeSchema.safeParse({ ...base, version: 2_147_483_647 }).success).toBe(
+      true,
+    );
     fail({ ...base, start: { month: "1", day: 1 } });
     fail({ ...base, start: { month: 1.5, day: 1 } });
     fail({ ...base, start: { month: 1, day: 1, year: 2026 } });

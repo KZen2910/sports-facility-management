@@ -18,9 +18,9 @@ describe("TC-450: seasonal-themes.routes.ts", () => {
     );
   });
 
-  it("PUT: demoGuard → validate(params) → validate(body) → controller", () => {
+  it("PUT: demoGuard → writeLimiter → validate(params) → validate(body) → controller", () => {
     expect(code).toMatch(
-      /admin\.put\(\s*"\/:themeId",\s*demoGuard,\s*validate\(themeIdParamSchema,\s*"params"\),\s*validate\(updateSeasonalThemeSchema\),\s*controller\.update,?\s*\)/,
+      /admin\.put\(\s*"\/:themeId",\s*demoGuard,\s*writeLimiter,\s*validate\(themeIdParamSchema,\s*"params"\),\s*validate\(updateSeasonalThemeSchema\),\s*controller\.update,?\s*\)/,
     );
   });
 

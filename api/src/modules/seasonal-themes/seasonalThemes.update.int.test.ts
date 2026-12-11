@@ -213,7 +213,8 @@ describe("PUT /api/admin/seasonal-themes/:themeId – dữ liệu sai (400)", ()
   it("TC-316: thiếu / sai version, ngày sai kiểu, trường lạ → 400, không ghi", async () => {
     const { version: _omit, ...noVersion } = noelBody();
     const bodies: unknown[] = [noVersion];
-    for (const version of [-1, 1.5, "1", null]) bodies.push(noelBody({ version }));
+    for (const version of [-1, 1.5, "1", null, 2_147_483_648, 1e12])
+      bodies.push(noelBody({ version }));
     bodies.push(
       noelBody({ start: { month: "1", day: 1 } }),
       noelBody({ start: { month: 1.5, day: 1 } }),

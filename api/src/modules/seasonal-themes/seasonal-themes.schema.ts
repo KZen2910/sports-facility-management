@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  SEASON_MAX_DAYS,
-  type MonthDay,
-  isValidMonthDay,
-  seasonLength,
-} from "./seasonal-themes.catalog";
+import { SEASON_MAX_DAYS, isValidMonthDay, seasonLength } from "./seasonal-themes.catalog";
 
 // Mã chủ đề: chỉ a-z và "-" (BR-01)
 export const themeIdParamSchema = z.object({
@@ -34,7 +29,8 @@ export const updateSeasonalThemeSchema = z
     version: z
       .number("Phiên bản không hợp lệ")
       .int("Phiên bản không hợp lệ")
-      .min(0, "Phiên bản không hợp lệ"),
+      .min(0, "Phiên bản không hợp lệ")
+      .max(2_147_483_647, "Phiên bản không hợp lệ"),
   })
   .superRefine((value, ctx) => {
     const startOk = isValidMonthDay(value.start.month, value.start.day);
@@ -42,7 +38,7 @@ export const updateSeasonalThemeSchema = z
     if (!startOk) ctx.addIssue({ code: "custom", path: ["start"], message: "Ngày không hợp lệ" });
     if (!endOk) ctx.addIssue({ code: "custom", path: ["end"], message: "Ngày không hợp lệ" });
     if (!startOk || !endOk) return;
-    if (seasonLength(value.start as MonthDay, value.end as MonthDay) > SEASON_MAX_DAYS) {
+    if (seasonLength(value.start, value.end) > SEASON_MAX_DAYS) {
       ctx.addIssue({
         code: "custom",
         path: ["end"],

@@ -80,7 +80,7 @@ export const listAdmin = async (): Promise<{ themes: AdminSeasonalTheme[] }> => 
   return { themes: sorted().map((def) => toAdmin(def, byId.get(def.id))) };
 };
 
-// Khoá lạc quan bằng `version`, mỗi nhánh một câu ghi có điều kiện (ADR-0009, không transaction).
+// Khoá lạc quan bằng `version`, mỗi nhánh một câu ghi có điều kiện (ADR-0009).
 export const updateTheme = async (
   themeId: string,
   body: UpdateSeasonalThemeInput,
@@ -99,26 +99,29 @@ export const updateTheme = async (
     updatedById: userId,
   };
 
-  if (body.version === 0) {
-    try {
-      await prisma.seasonalTheme.create({ data: { themeId, ...fields, version: 1 } });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw seasonalThemeChanged();
+  // Ghi và đọc lại trong MỘT transaction: dòng vừa ghi đang bị khoá tới lúc commit nên bản đọc lại
+  // chắc chắn là của chính request này (không lẫn version / dữ liệu của người sửa sau).
+  const row = await prisma.$transaction(async (tx) => {
+    if (body.version === 0) {
+      try {
+        await tx.seasonalTheme.create({ data: { themeId, ...fields, version: 1 } });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          throw seasonalThemeChanged();
+        }
+        throw error;
       }
-      throw error;
+    } else {
+      const { count } = await tx.seasonalTheme.updateMany({
+        where: { themeId, version: body.version },
+        data: { ...fields, version: { increment: 1 } },
+      });
+      if (count === 0) throw seasonalThemeChanged();
     }
-  } else {
-    const { count } = await prisma.seasonalTheme.updateMany({
-      where: { themeId, version: body.version },
-      data: { ...fields, version: { increment: 1 } },
+    return tx.seasonalTheme.findUnique({
+      where: { themeId },
+      include: { updatedBy: { select: { id: true, name: true } } },
     });
-    if (count === 0) throw seasonalThemeChanged();
-  }
-
-  const row = await prisma.seasonalTheme.findUnique({
-    where: { themeId },
-    include: { updatedBy: { select: { id: true, name: true } } },
   });
   return { theme: toAdmin(def, row ?? undefined) };
 };
