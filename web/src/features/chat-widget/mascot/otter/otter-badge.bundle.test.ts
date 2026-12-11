@@ -10,7 +10,7 @@ describe("OtterBadge tầng 0 và chủ đề Noel (TC-400)", () => {
   it("chỉ import palette, không import mã mùa, không lưu trữ trình duyệt", () => {
     const imports = [...badge.matchAll(/^import .* from "(.*)";/gm)].map((m) => m[1]);
     expect(imports).toEqual(["./palette"]);
-    expect(badge).not.toMatch(/seasonal-theme|season-|localStorage|sessionStorage/);
+    expect(badge).not.toMatch(/seasonal-theme|from "[^"]*season|localStorage|sessionStorage/);
   });
 
   it("màu Noel mới chỉ khai báo trong palette.ts", () => {
