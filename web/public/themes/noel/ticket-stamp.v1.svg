@@ -1,4 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" aria-hidden="true"><!-- PLACEHOLDER: hình tạm do Frontend dựng, thay bằng hình Antigravity (giữ tên + viewBox, tăng .vN) -->
-<path d="M4 4h6l2 3 4-3 4 3 4-3 4 3 4-3 4 3 2-3h6v6l-3 2 3 4-3 4 3 4-3 4 3 4-3 4 3 4-3 2v6h-6l-2-3-4 3-4-3-4 3-4-3-4 3-4-3-2 3H4v-6l3-2-3-4 3-4-3-4 3-4-3-4 3-4-3-2Z" fill="#fef3c7" stroke="#b91c1c" stroke-width="1.5"/>
-<path d="M24 11l7 11h-4l6 9H15l6-9h-4Z" fill="#15803d"/><rect x="22" y="31" width="4" height="5" fill="#7c4a21"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<defs><mask id="ts-m"><rect x="4" y="4" width="40" height="40" fill="#FFFFFF"/><g fill="#000000"><circle cx="9" cy="4" r="2"/><circle cx="9" cy="44" r="2"/><circle cx="4" cy="9" r="2"/><circle cx="44" cy="9" r="2"/><circle cx="14" cy="4" r="2"/><circle cx="14" cy="44" r="2"/><circle cx="4" cy="14" r="2"/><circle cx="44" cy="14" r="2"/><circle cx="19" cy="4" r="2"/><circle cx="19" cy="44" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="44" cy="19" r="2"/><circle cx="24" cy="4" r="2"/><circle cx="24" cy="44" r="2"/><circle cx="4" cy="24" r="2"/><circle cx="44" cy="24" r="2"/><circle cx="29" cy="4" r="2"/><circle cx="29" cy="44" r="2"/><circle cx="4" cy="29" r="2"/><circle cx="44" cy="29" r="2"/><circle cx="34" cy="4" r="2"/><circle cx="34" cy="44" r="2"/><circle cx="4" cy="34" r="2"/><circle cx="44" cy="34" r="2"/><circle cx="39" cy="4" r="2"/><circle cx="39" cy="44" r="2"/><circle cx="4" cy="39" r="2"/><circle cx="44" cy="39" r="2"/></g></mask></defs>
+<rect x="4" y="4" width="40" height="40" fill="#FEF3C7" mask="url(#ts-m)"/>
+<rect x="9.5" y="9.5" width="29" height="29" rx="1.5" stroke="#B91C1C" stroke-width="1.5"/>
+<path d="M24 14l7 10h-3.5l5.5 8H15l5.5-8H17z" fill="#15803D"/>
+<path d="M24 14l7 10h-3.5l5.5 8H24z" fill="#166534"/>
+<path d="M22.5 32h3v3.5h-3z" fill="#7C4A2D"/>
+<path d="M24 10.5l1 2.2 2.3.2-1.7 1.5.5 2.3-2.1-1.2-2.1 1.2.5-2.3-1.7-1.5 2.3-.2z" fill="#F59E0B"/>
+<g fill="#DC2626"><circle cx="21" cy="25" r="1.2"/><circle cx="27" cy="29" r="1.2"/><circle cx="25" cy="21" r="1"/></g>
 </svg>

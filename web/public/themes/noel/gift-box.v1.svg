@@ -1,3 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" fill="none" aria-hidden="true"><!-- PLACEHOLDER: hình tạm do Frontend dựng, thay bằng hình Antigravity (giữ tên + viewBox, tăng .vN) -->
-<path d="M12 22h96l-4 54H16Z" fill="#b91c1c"/><path d="M12 22h96l-2 10H14Z" fill="#7f1d1d"/><path d="M54 22h12v54H54Z" fill="#fbbf24"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" fill="none">
+<defs>
+<linearGradient id="gb-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EF4444"/><stop offset="1" stop-color="#991B1B"/></linearGradient>
+<linearGradient id="gb-g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FDE68A"/><stop offset="1" stop-color="#D97706"/></linearGradient>
+<radialGradient id="gb-l" cx=".5" cy="1" r=".9"><stop offset="0" stop-color="#FEF3C7" stop-opacity=".95"/><stop offset="1" stop-color="#FEF3C7" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="60" cy="22" rx="46" ry="22" fill="url(#gb-l)"/>
+<path d="M60 22L45 3l6-1zM60 22l6-21 6 1zM60 22l26-15 3 5zM60 22L31 9l2-5z" fill="#FDE68A" opacity=".75"/>
+<path d="M36 12l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM92 2l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8zM100 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="#FEF3C7"/>
+<path d="M12 22h96l-5 7H17z" fill="#5B1414"/>
+<path d="M55 22h10l1 7H54z" fill="#B45309"/>
+<path d="M17 29h86l-3 47H20z" fill="url(#gb-r)"/>
+<path d="M82 29h21l-3 47H82z" fill="#000000" opacity=".12"/>
+<g fill="#FFFFFF" opacity=".3"><circle cx="30" cy="40" r="2"/><circle cx="40" cy="58" r="2"/><circle cx="28" cy="66" r="2"/><circle cx="80" cy="44" r="2"/><circle cx="92" cy="62" r="2"/></g>
+<path d="M54 29h12v47H54z" fill="url(#gb-g)"/>
+<path d="M17 29h86" stroke="#FCA5A5" stroke-width="1.5" opacity=".6"/>
 </svg>
