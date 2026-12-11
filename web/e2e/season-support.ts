@@ -1,0 +1,190 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import {
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type Request as PwRequest,
+} from "@playwright/test";
+import { ACCOUNTS } from "./env";
+
+// Hàm dùng chung cho e2e chủ đề Noel nâng cao (noel-nang-cao.spec.ts): dựng cấu hình mùa bằng cách thay
+// JSON `<script id="sfc-seasons">` trong HTML (cùng cách seasonal-themes.spec.ts), đặt Sáng / Tối, giảm
+// chuyển động, kích thước màn hình. KHÔNG chạy cục bộ: chỉ chạy ở CI.
+
+export type Mode = "AUTO" | "ON" | "OFF";
+export type Scope = "TOGGLE" | "SITE" | "SITE_FX";
+export type Role = "customer" | "staff" | "admin";
+
+export const NOEL_WINDOW = { start: { month: 12, day: 1 }, end: { month: 1, day: 6 } };
+export const VENUE_SLUG = "nha-thi-dau-binh-minh";
+
+export type SeasonSetup = {
+  mode?: Mode;
+  scope?: Scope;
+  now?: Date;
+  role?: Role;
+  dark?: boolean;
+  reducedMotion?: boolean;
+  width?: number;
+  height?: number;
+  /** Múi giờ của trình duyệt (mặc định Asia/Ho_Chi_Minh) */
+  timezoneId?: string;
+};
+
+export type Opened = { page: Page; context: BrowserContext; requests: string[] };
+
+function noelJson(mode: Mode, scope: Scope): string {
+  const config = { id: "noel", mode, scope, ...NOEL_WINDOW, priority: 1 };
+  return JSON.stringify([config]).replace(/</g, "\\u003c");
+}
+
+async function injectSeasons(page: Page, json: string) {
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback();
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(<script[^>]*id="sfc-seasons"[^>]*>)[\s\S]*?(<\/script>)/,
+      (_all, open: string, close: string) => `${open}${json}${close}`,
+    );
+    const headers = { ...response.headers() };
+    delete headers["content-encoding"];
+    delete headers["transfer-encoding"];
+    headers["content-length"] = String(Buffer.byteLength(body));
+    return route.fulfill({ response, body, headers });
+  });
+}
+
+/** Mở một trang mới với cấu hình Noel đã dựng (mặc định mode ON, mức SITE, Sáng, 1280 x 800). */
+export async function openSeasonPage(browser: Browser, setup: SeasonSetup = {}): Promise<Opened> {
+  const context = await browser.newContext({
+    storageState: setup.role ? ACCOUNTS[setup.role].file : undefined,
+    colorScheme: setup.dark ? "dark" : "light",
+    reducedMotion: setup.reducedMotion ? "reduce" : "no-preference",
+    viewport: { width: setup.width ?? 1280, height: setup.height ?? 800 },
+    locale: "vi-VN",
+    timezoneId: setup.timezoneId ?? "Asia/Ho_Chi_Minh",
+    // Service worker trả HTML qua fetch của chính nó, không đi qua page.route: chặn để route luôn có hiệu lực
+    serviceWorkers: "block",
+  });
+  await context.addInitScript(
+    (value) => {
+      try {
+        localStorage.setItem("sfc-theme", value);
+      } catch {
+        // bỏ qua
+      }
+    },
+    setup.dark ? "dark" : "light",
+  );
+  const page = await context.newPage();
+  const requests: string[] = [];
+  page.on("request", (request: PwRequest) => requests.push(new URL(request.url()).pathname));
+  if (setup.now) await page.clock.setFixedTime(setup.now);
+  await injectSeasons(page, noelJson(setup.mode ?? "ON", setup.scope ?? "SITE"));
+  return { page, context, requests };
+}
+
+export const html = (page: Page) => page.locator("html");
+
+/** Chờ trang yên: mạng rảnh rồi hai khung hình vẽ liên tiếp. */
+export async function settle(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+}
+
+/** Giá trị computed của một pseudo-element của phần tử đầu tiên khớp `selector`. */
+export const pseudo = (page: Page, selector: string, which: "::before" | "::after", prop: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el, args) => getComputedStyle(el, args.which).getPropertyValue(args.prop), {
+      which,
+      prop,
+    });
+
+export const noScrollX = () =>
+  document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+
+export type Box = { left: number; top: number; right: number; bottom: number };
+
+/** Hai hộp có giao nhau không (cạnh chạm nhau không tính). */
+export const overlaps = (a: Box, b: Box): boolean =>
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+/** Hộp của phần tử trong viewport (rỗng nếu không có / không hiện). */
+export async function boxOf(page: Page, selector: string): Promise<Box | null> {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width === 0 && r.height === 0
+        ? null
+        : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    })
+    .catch(() => null);
+}
+
+/** Hộp của pseudo-element, tính từ vị trí / kích thước CSS (giả định `position:absolute` với top/left/width/height). */
+export async function pseudoBox(
+  page: Page,
+  selector: string,
+  which: "::before" | "::after",
+): Promise<Box | null> {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((el, w) => {
+      const s = getComputedStyle(el, w);
+      if (s.content === "none" || s.content === "normal" || s.display === "none") return null;
+      const host = el.getBoundingClientRect();
+      const px = (v: string) => Number.parseFloat(v);
+      const left = host.left + (Number.isNaN(px(s.left)) ? 0 : px(s.left));
+      const top = host.top + (Number.isNaN(px(s.top)) ? 0 : px(s.top));
+      return { left, top, right: left + px(s.width), bottom: top + px(s.height) };
+    }, which);
+}
+
+/** Đo CLS (bỏ lần dịch có thao tác người dùng gần đó) trong lúc `action` chạy. */
+export async function measureCls(page: Page, action: () => Promise<void>): Promise<number> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __cls: number };
+    w.__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as Array<{
+        value: number;
+        hadRecentInput: boolean;
+      }>)
+        if (!entry.hadRecentInput) w.__cls += entry.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await action();
+  await settle(page);
+  return page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+}
+
+/** Chạy axe-core trên trang, trả "id:impact" của các vi phạm serious / critical. */
+export async function axeSerious(page: Page): Promise<string[]> {
+  const require = createRequire(path.resolve(__dirname, "..", "package.json"));
+  const source = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+  await page.evaluate(source);
+  return page.evaluate(async () => {
+    const axe = (window as unknown as { axe: { run: (c: unknown) => Promise<unknown> } }).axe;
+    const result = (await axe.run(document)) as {
+      violations: Array<{ id: string; impact: string | null }>;
+    };
+    return result.violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => `${v.id}:${v.impact}`);
+  });
+}
+
+export async function expectNoHorizontalScroll(page: Page, label: string) {
+  expect(await page.evaluate(noScrollX), `${label}: không cuộn ngang`).toBe(true);
+}
