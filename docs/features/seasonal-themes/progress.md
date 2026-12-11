@@ -14,10 +14,10 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt (2026-12-11) | 3 endpoint, bảng seasonal_themes, ADR-0025, TQ-1..8; duyệt 3 lần (lần 3: bỏ nút tắt tuyết, Sáng không tuyết, Q14 confetti) |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không đổi bố cục màn hình chính; nguồn thiết kế là Antigravity: ui-design.md + noel-prototype.html |
 | 4 | QA – viết test case | Xong (2026-12-11) | 184 TC (TC-293..476); Q16–Q23 đã chốt |
-| 5 | Backend | Đang làm | BE-1..7 |
-| 6 | Frontend | | |
-| 7 | QA – chạy test | | |
-| 8 | Review code + bảo mật | | |
+| 5 | Backend | Xong (2026-12-11) | a4fab3e, ee82302, 61849ad; 5042 test pass; TC-293..326 |
+| 6 | Frontend | Xong (2026-12-11) | 13 commit; web 4583 test pass, lint/typecheck/build pass; FE-15, FE-16 (thủ công, Lighthouse) để nghiệm thu |
+| 7 | QA – chạy test | Xong (2026-12-11) | bebd8a8; web 4601, api 5049 pass; 0 bug; 51 E2E + 1 build chờ CI, 10 thủ công |
+| 8 | Review code + bảo mật | Đang làm | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
