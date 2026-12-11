@@ -4,9 +4,9 @@
 <linearGradient id="bb-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDE68A"/><stop offset=".55" stop-color="#F59E0B"/><stop offset="1" stop-color="#B45309"/></linearGradient>
 <path id="bb-b" d="M-9 18Q-9 2 0 0Q9 2 9 18l2 3h-22z"/>
 </defs>
-<path d="M41 15l-8 9M41 15l9 11" stroke="#B91C1C" stroke-width="1.5"/>
-<g transform="rotate(-12 33 24)"><use href="#bb-b" x="33" y="24" fill="url(#bb-g)"/><circle cx="33" cy="46.5" r="2.6" fill="#92400E"/></g>
-<g transform="rotate(10 50 26)"><use href="#bb-b" x="50" y="26" fill="url(#bb-g)"/><circle cx="50" cy="48.5" r="2.6" fill="#92400E"/></g>
+<path d="M41 15l-11 9M41 15l11 11" stroke="#B91C1C" stroke-width="1.5"/>
+<g transform="rotate(-14 30 24)"><use href="#bb-b" x="30" y="24" fill="url(#bb-g)"/><circle cx="30" cy="46.5" r="2.6" fill="#92400E"/></g>
+<g transform="rotate(12 52 26)"><use href="#bb-b" x="52" y="26" fill="url(#bb-g)"/><circle cx="52" cy="48.5" r="2.6" fill="#92400E"/></g>
 <path d="M2 10Q40 0 78 12" stroke="#6B4423" stroke-width="2.5" stroke-linecap="round"/>
 <g fill="#166534"><use href="#bb-n" x="9.6" y="8.2"/><use href="#bb-n" x="32.4" y="5.5"/><use href="#bb-n" x="55.2" y="6.8"/></g>
 <g fill="#22803F"><use href="#bb-n" x="21" y="6.4"/><use href="#bb-n" x="43.8" y="5.7"/><use href="#bb-n" x="66.6" y="8.9"/></g>
