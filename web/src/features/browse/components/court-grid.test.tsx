@@ -113,3 +113,37 @@ describe("realtime-slots giữ focus ở lưới", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("noel-nang-cao gift-grid (TC-518/520)", () => {
+  it("lưới và bảng có slot gift-grid, ô mang data-slot-status chữ thường và relative", () => {
+    const c = court({ "07:00": "BOOKED", "08:00": "PAST" });
+    const { container } = render(grid(c));
+    expect(container.querySelector('[data-season-slot="gift-grid"]')).toBeTruthy();
+    const statuses = new Set(
+      [...container.querySelectorAll("[data-slot-status]")].map((e) =>
+        e.getAttribute("data-slot-status"),
+      ),
+    );
+    expect(statuses.has("available")).toBe(true);
+    expect(statuses.has("booked")).toBe(true);
+    for (const s of statuses) expect(s).toBe(s?.toLowerCase());
+    expect(cellEl("07:00").className).toContain("relative");
+    cleanup();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    const table = render(
+      <CourtTable
+        courts={[c]}
+        sportName={() => "Pickleball"}
+        date={DATE}
+        isToday={false}
+        ready
+        selectedId={5}
+        onSelect={() => undefined}
+      />,
+    );
+    expect(table.container.querySelector('[data-season-slot="gift-grid"]')).toBeTruthy();
+  });
+});

@@ -29,3 +29,23 @@ describe("realtime-slots StartTimePicker", () => {
     expect(document.activeElement).toBe(after);
   });
 });
+
+describe("noel-nang-cao gift-grid (TC-519)", () => {
+  it("radiogroup có slot gift-grid; mỗi nút có data-slot-view", () => {
+    const { container } = render(
+      <StartTimePicker
+        options={startOptions(makeCells({ "19:00": "BOOKED" }))}
+        selection={null}
+        onSelect={() => undefined}
+      />,
+    );
+    expect(
+      container.querySelector('[role="radiogroup"][data-season-slot="gift-grid"]'),
+    ).toBeTruthy();
+    const views = new Set(
+      screen.getAllByRole("radio").map((r) => r.getAttribute("data-slot-view")),
+    );
+    expect(views.has("available")).toBe(true);
+    expect([...views].every(Boolean)).toBe(true);
+  });
+});

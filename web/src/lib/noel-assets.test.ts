@@ -130,7 +130,7 @@ describe("noel.css", () => {
   it("TC-491 phần chỉ SITE_FX dùng đúng [data-season-scope=site_fx]", () => {
     const fx = rules.filter((r) => splitTop(r.selector).some((p) => p.startsWith(FX_PREFIX)));
     expect(fx.length).toBeGreaterThan(0);
-    for (const rule of fx) expect(rule.selector).toMatch(/hero-/);
+    for (const rule of fx) expect(rule.selector).toMatch(/hero-|gift-/);
   });
 
   it("TC-458 mũ thẻ cụm sân 42-48 px, chồi ≤ 24, ở lớp bọc ngoài, luôn trên thẻ", () => {
@@ -427,6 +427,107 @@ describe("noel.css", () => {
   });
 });
 
+/** Tổng (trễ + thời lượng) lớn nhất của một khai báo animation: `name 0.6s ease-out 0.4s both`. */
+function animationEnd(body: string): number {
+  const m = /animation:\s*[\w-]+\s+([\d.]+m?s)\s+[\w-]+(?:\s+([\d.]+m?s))?/.exec(body)!;
+  return seconds(m[1]) + (m[2] ? seconds(m[2]) : 0);
+}
+
+describe("noel.css đợt 2", () => {
+  const GIFT = '[data-season-slot="gift-grid"]';
+
+  it("TC-488 ô giờ hộp quà: mọi luật chỉ dưới site_fx; nơ đổi ≤ 0.3s; không đổi nền / viền / chữ / cỡ của ô", () => {
+    const gift = rules.filter((r) => r.selector.includes(GIFT));
+    expect(gift.length).toBeGreaterThan(4);
+    for (const rule of gift) {
+      for (const part of splitTop(rule.selector)) {
+        expect(part.startsWith(FX_PREFIX), part).toBe(true);
+        // Chỉ pseudo của ô (hoặc ô chú giải), không phải chính ô
+        expect(part, part).toMatch(/::(before|after)$/);
+      }
+      expect(rule.body, rule.selector).not.toMatch(
+        /\b(border|color|font[\w-]*|margin|padding|min-height|outline)\s*:/,
+      );
+      const transition = /transition:\s*transform\s+([\d.]+m?s)/.exec(rule.body);
+      if (transition) expect(seconds(transition[1])).toBeLessThanOrEqual(0.3);
+    }
+    // Ô Nghỉ, Đã qua, < 1 giờ không có hình
+    expect(gift.map((r) => r.selector).join(" ")).not.toMatch(/unavailable|past|too-short/);
+    // Đã chọn: nơ nghiêng mở
+    const selected = gift.find((r) => r.body.includes("rotate(-10deg)"))!;
+    expect(selected.body).toContain("translateY(-3px)");
+    expect(selected.selector).toContain('[data-slot-view="selected"]');
+  });
+
+  it("TC-489 hoạt cảnh mở quà: chỉ site_fx + [data-gift-play], ≤ 1.2 s, chỉ transform; trạng thái mặc định là trạng thái cuối", () => {
+    const play = rules.filter((r) => !r.inMedia && r.selector.includes("[data-gift-play]"));
+    expect(play).toHaveLength(2);
+    for (const rule of play) {
+      expect(rule.selector.startsWith(FX_PREFIX)).toBe(true);
+      expect(animationEnd(rule.body)).toBeLessThanOrEqual(1.2);
+    }
+    expect(Math.max(...play.map((r) => animationEnd(r.body)))).toBeCloseTo(1.0, 5);
+    // Keyframes chỉ đổi transform (phiếu giữ opacity 1 từ khung đầu)
+    for (const name of ["season-lid-open", "season-ticket-rise"]) {
+      const block = new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\}`).exec(css)![1];
+      expect(block, name).toContain("transform");
+      expect(block, name).not.toMatch(/opacity|visibility|display/);
+    }
+    // Trạng thái cuối nằm ở luật mặc định (không [data-gift-play]): nắp đã nghiêng mở
+    const lid = ruleFor(
+      '[data-season-deco="gift-lid"]',
+      (r) => !r.inMedia && r.body.includes("rotate"),
+    )!;
+    expect(lid.selector).not.toContain("[data-gift-play]");
+    expect(lid.body).toContain("rotate(-24deg)");
+    const ticket = ruleFor('[data-season-slot="gift-ticket"]', (r) => r.body.includes("mask"));
+    expect(ticket).toBeDefined();
+  });
+
+  it("tem thẻ đơn nằm hẳn trong khung thẻ: right:0, top 50%, 24 px, không toạ độ âm", () => {
+    const stamp = ruleFor('[data-season-slot="ticket-stamp"]::after');
+    expect(stamp.body).toMatch(/width:\s*24px/);
+    expect(stamp.body).toMatch(/height:\s*24px/);
+    expect(stamp.body).toMatch(/right:\s*0\b/);
+    expect(stamp.body).toMatch(/top:\s*50%/);
+    expect(stamp.body).toContain("translateY(-50%) rotate(8deg)");
+    expect(stamp.body).not.toMatch(/(top|right|left|bottom):\s*-/);
+    expect(stamp.body).toContain("ticket-stamp.v1.svg");
+  });
+
+  it("vé: mask khuyết bán nguyệt 6px hai mép, không ảnh", () => {
+    const ticket = ruleFor('[data-season-deco="ticket-body"]');
+    expect(ticket.body).toContain("radial-gradient(circle 6px at 0 50%");
+    expect(ticket.body).toContain("radial-gradient(circle 6px at 100% 50%");
+    expect(ticket.body).not.toContain("url(");
+  });
+
+  it("minh họa đầu trang: chỉ ≥ lg, cao 32 px trong dải đệm phía trên, không toạ độ ngang âm", () => {
+    const holly = rules.find(
+      (r) => r.inMedia && r.selector.endsWith('[data-season-slot="page-head"]::after'),
+    )!;
+    expect(holly.media).toContain("min-width: 1024px");
+    expect(holly.body).toMatch(/height:\s*32px/);
+    expect(holly.body).toContain("bottom: calc(100% + 4px)");
+    expect(holly.body).toMatch(/right:\s*0\b/);
+    expect(holly.body).toContain("header-holly.v1.svg");
+  });
+
+  it("trạng thái rỗng: ẩn SVG gốc, vẽ ảnh cùng khung (không width / height ở luật ảnh)", () => {
+    for (const name of ["empty-otter-gift", "empty-gift"]) {
+      const rule = ruleFor(`[data-season-deco="${name}"]`, (r) => r.body.includes("url("));
+      expect(rule.body).not.toMatch(/\b(width|height)\s*:/);
+    }
+    const hide = ruleFor("> svg");
+    expect(hide.body).toContain("visibility: hidden");
+  });
+
+  it("confetti: keyframes có điểm giữa (bung lên rồi rơi)", () => {
+    const block = /@keyframes season-confetti\s*\{([\s\S]*?)\n\}/.exec(css)![1];
+    expect(block).toMatch(/\b30%/);
+  });
+});
+
 describe("ảnh trang trí Noel", () => {
   const dir = join(themesDir, "noel");
   const files = readdirSync(dir);
@@ -484,6 +585,14 @@ describe("ảnh trang trí Noel", () => {
       "bough-bell": "0 0 80 60",
       "qr-corner-ribbon": "0 0 48 48",
       "qr-corner-bough": "0 0 48 48",
+      "gift-bow": "0 0 28 20",
+      "gift-bow-booked": "0 0 28 20",
+      "gift-box": "0 0 120 80",
+      "gift-lid": "0 0 120 40",
+      "ticket-stamp": "0 0 48 48",
+      "header-holly": "0 0 120 40",
+      "empty-gift": "0 0 160 120",
+      "otter-gift": "0 0 200 200",
     };
     for (const [name, viewBox] of Object.entries(viewBoxes)) {
       const file = `${name}.v1.svg`;
@@ -511,8 +620,7 @@ describe("ảnh trang trí Noel", () => {
     // Fixture: thiếu hero-tree-day → công cụ kiểm phải bắt được, và test sẽ fail khi ai đó xoá hình
     const without = files.filter((f) => f !== "hero-tree-day.v1.svg");
     expect(missingUrls(css, without)).toContain("hero-tree-day.v1.svg");
-    // Hình ô giờ / hộp quà (đợt 2) chưa có thì không được khai báo
-    expect(css).not.toMatch(/gift-bow|gift-box|gift-lid/);
+    // Mọi hình đợt 2 được khai báo trong CSS đều phải có file thật (đã kiểm ở missingUrls)
   });
 
   it("TC-493 pngjs + @types/pngjs ở devDependencies; có jsqr; không sharp", () => {

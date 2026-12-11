@@ -55,3 +55,15 @@ describe("PageHeader", () => {
     expect(PAGE_SPACING).toContain("lg:gap-8");
   });
 });
+
+describe("noel-nang-cao PageHeader season (TC-556)", () => {
+  it("season thêm data-season-slot=page-head + relative, không thêm chữ", () => {
+    const { container, rerender } = render(<PageHeader title="Hồ sơ" />);
+    expect(container.querySelector("[data-season-slot]")).toBeNull();
+    const text = container.textContent;
+    rerender(<PageHeader title="Hồ sơ" season />);
+    const el = container.querySelector('[data-season-slot="page-head"]')!;
+    expect(el.className).toContain("relative");
+    expect(container.textContent).toBe(text);
+  });
+});

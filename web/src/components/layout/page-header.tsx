@@ -22,6 +22,11 @@ type PageHeaderProps = {
   /** Cho trang cần đưa focus về tiêu đề (đổi trang, đóng sheet); h1 luôn có tabIndex -1. */
   headingRef?: RefObject<HTMLHeadingElement | null>;
   className?: string;
+  /**
+   * Chủ đề Noel: đánh dấu đầu trang để CSS vẽ nhành nhựa ruồi vào dải đệm phía trên (chỉ ≥ lg). Chỉ thêm
+   * thuộc tính + lớp `relative`, không thêm chữ.
+   */
+  season?: boolean;
 };
 
 /**
@@ -36,9 +41,17 @@ export function PageHeader({
   size = "sm",
   headingRef,
   className,
+  season = false,
 }: PageHeaderProps) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-x-4 gap-y-3", className)}>
+    <div
+      data-season-slot={season ? "page-head" : undefined}
+      className={cn(
+        "flex flex-wrap items-end justify-between gap-x-4 gap-y-3",
+        season && "relative",
+        className,
+      )}
+    >
       <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
         {breadcrumbs}
         <h1

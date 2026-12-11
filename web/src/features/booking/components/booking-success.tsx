@@ -16,7 +16,7 @@ import { bookingIcsEvent } from "../calendar-events";
 import type { Booking, BookingStatus } from "../types";
 import { confettiKey } from "@/lib/seasonal-theme";
 import { SuccessActions } from "./success-actions";
-import { useSeasonConfetti } from "./use-season-confetti";
+import { useSeasonCelebration } from "./use-season-celebration";
 import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Khối kết quả sau 201 (hoặc 409 ALREADY_BOOKED, tiêu đề "Bạn đã đặt khung giờ này rồi") – design
@@ -39,7 +39,7 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
   }, [booking.id]);
 
   // Confetti Noel (chỉ mức Cả trang + hiệu ứng, một lần mỗi đơn mới trong tab)
-  const confetti = useSeasonConfetti(confettiKey("booking", booking.id), already);
+  const { confetti, play } = useSeasonCelebration(confettiKey("booking", booking.id), already);
 
   const minutes = Math.round(
     (new Date(booking.endAt).getTime() - new Date(booking.startAt).getTime()) / 60_000,
@@ -55,9 +55,13 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
     <section
       aria-labelledby="booking-result-title"
       data-season-slot="success-card"
+      data-gift-play={play ? "" : undefined}
       className="relative flex w-full flex-col items-center gap-6 rounded-xl border bg-background p-4 lg:max-w-[560px] lg:p-6"
     >
       {confetti}
+      {/* Hộp quà + nắp của chủ đề Noel (phần tử rỗng; CSS vẽ, ngoài mùa ẩn) */}
+      <span aria-hidden="true" data-season-part="noel" data-season-deco="gift-box" />
+      <span aria-hidden="true" data-season-part="noel" data-season-deco="gift-lid" />
       <div className="flex flex-col items-center gap-2 text-center">
         <span className="flex size-16 items-center justify-center rounded-full bg-accent">
           <CircleCheck className="size-8 text-primary" aria-hidden="true" />
@@ -80,7 +84,10 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
       </div>
 
       {/* BUG-02: nhãn dt dùng text-foreground/75 (≈ 6:1 trên bg-muted), không dùng muted-foreground (4.34:1) */}
-      <dl className="flex w-full flex-col rounded-lg bg-muted px-4 py-1 text-sm">
+      <dl
+        data-season-slot="gift-ticket"
+        className="flex w-full flex-col rounded-lg bg-muted px-4 py-1 text-sm"
+      >
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-4 py-2.5">
             <dt className="text-foreground/75">{label}</dt>

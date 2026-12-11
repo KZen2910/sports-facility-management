@@ -67,15 +67,21 @@ const LEGEND: Array<[SlotView, string]> = [
 
 export function StartLegend() {
   return (
-    <ul aria-label="Chú giải" className="flex flex-wrap gap-x-3 gap-y-2 text-xs font-medium">
+    <ul
+      aria-label="Chú giải"
+      data-season-slot="gift-grid"
+      className="flex flex-wrap gap-x-3 gap-y-2 text-xs font-medium"
+    >
       {LEGEND.map(([view, label]) => {
         const { icon: Icon, className, iconClassName } = VIEW_STYLE[view];
         return (
           <li key={view} className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
+              data-slot-view={view}
+              data-slot-legend=""
               className={cn(
-                "pointer-events-none flex size-[18px] items-center justify-center rounded ring-0",
+                "pointer-events-none relative flex size-[18px] items-center justify-center rounded ring-0",
                 className,
               )}
             >
@@ -126,6 +132,7 @@ export function StartTimePicker({ options, selection, onSelect, dimmed = false }
       role="radiogroup"
       {...tourAttr("booking-start-time")}
       aria-label="Chọn giờ bắt đầu"
+      data-season-slot="gift-grid"
       className={cn(
         "grid grid-cols-4 gap-2 transition-opacity lg:grid-cols-8",
         dimmed && "opacity-50",
@@ -149,6 +156,7 @@ export function StartTimePicker({ options, selection, onSelect, dimmed = false }
             role="radio"
             aria-checked={checked}
             aria-disabled={enabled ? undefined : true}
+            data-slot-view={view}
             tabIndex={index === tabIdx ? 0 : -1}
             onClick={() => enabled && onSelect(option.start)}
             onKeyDown={(event) => move(event, index)}

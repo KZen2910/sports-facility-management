@@ -153,6 +153,7 @@ export function InboxList({ selectedId }: { selectedId: number | null }) {
           </div>
         ) : query.data.data.length === 0 ? (
           <EmptyState
+            season="gift"
             title={
               status === "OPEN"
                 ? "Chưa có tin nhắn nào từ khách"

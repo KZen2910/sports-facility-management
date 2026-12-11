@@ -6,7 +6,7 @@ import { makeRecurringView } from "../test-fixtures";
 import type { Booking } from "../types";
 import { BookingSuccess } from "./booking-success";
 import { RecurringSuccess } from "./recurring-success";
-import SeasonConfetti from "./season-confetti";
+import SeasonConfetti, { CONFETTI_DURATION_MS, CONFETTI_FALLBACK_MS } from "./season-confetti";
 
 const html = document.documentElement;
 let reduced = false;
@@ -129,14 +129,18 @@ describe("confetti đặt sân thành công", () => {
 });
 
 describe("SeasonConfetti (TC-394)", () => {
-  it("24 mảnh, aria-hidden, pointer-events none, gỡ sau ≤ 2 giây", () => {
+  it("32 mảnh, aria-hidden, pointer-events none, còn ở 3 giây, gỡ sau ≤ 4 giây", () => {
     vi.useFakeTimers();
     const { container } = render(<SeasonConfetti />);
     const layer = container.querySelector("[data-season-confetti]") as HTMLElement;
     expect(layer.getAttribute("aria-hidden")).toBe("true");
     expect(layer.className).toContain("pointer-events-none");
-    expect(layer.children).toHaveLength(24);
-    act(() => void vi.advanceTimersByTime(2000));
+    expect(layer.children).toHaveLength(32);
+    expect(CONFETTI_DURATION_MS).toBe(3500);
+    expect(CONFETTI_FALLBACK_MS).toBe(4000);
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(container.querySelector("[data-season-confetti]")).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(1000));
     expect(container.querySelector("[data-season-confetti]")).toBeNull();
     act(() => void vi.advanceTimersByTime(5000));
     expect(container.querySelector("[data-season-confetti]")).toBeNull();

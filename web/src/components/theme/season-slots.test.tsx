@@ -24,12 +24,37 @@ describe("móc chủ đề theo mùa (TC-363, TC-473)", () => {
     ["features/browse/components/featured-venues.tsx", "venue-grid"],
     ["features/browse/components/venue-photos.tsx", "venue-hero-cover"],
     ["features/booking/components/price-summary.tsx", "cost"],
+    ["features/my-bookings/components/booking-card.tsx", "ticket"],
+    ["features/my-bookings/components/booking-card.tsx", "ticket-stamp"],
+    ["features/browse/components/court-grid.tsx", "gift-grid"],
+    ["features/browse/components/court-table.tsx", "gift-grid"],
+    ["features/booking/components/start-time-picker.tsx", "gift-grid"],
     ["features/booking/components/booking-success.tsx", "success-card"],
     ["features/booking/components/recurring-success.tsx", "success-card"],
-    ["features/account/components/profile-page.tsx", "account-head"],
     ["components/layout/admin/admin-shell.tsx", "sidebar"],
   ])("%s có móc %s", (file, slot) => {
     expect(src(file)).toContain(`data-season-slot="${slot}"`);
+  });
+
+  it.each([
+    "features/account/components/profile-page.tsx",
+    "features/staff-schedule/components/staff-schedule-page.tsx",
+    "features/check-in/components/scan-page.tsx",
+    "features/tasks/components/my-tasks-page.tsx",
+    "features/my-bookings/components/my-bookings-heading.tsx",
+  ])("TC-566 %s đánh dấu tiêu đề trang bằng season", (file) => {
+    expect(src(file)).toMatch(/<PageHeader[\s\S]*?\bseason\b/);
+  });
+
+  it("TC-566 dashboard admin có page-head; empty gift ở việc của tôi và hộp thư", () => {
+    expect(src("features/admin-dashboard/components/dashboard-header.tsx")).toContain(
+      'data-season-slot="page-head"',
+    );
+    expect(src("features/tasks/components/my-tasks-page.tsx")).toContain('season="gift"');
+    expect(src("features/live-chat/components/inbox-list.tsx")).toContain('season="gift"');
+    expect(src("features/my-bookings/components/my-bookings-page.tsx")).toContain(
+      'season="otter-gift"',
+    );
   });
 
   it("pill Hero: aria-hidden, data-season-part=noel, đúng chữ, không có năm", () => {

@@ -164,18 +164,6 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
   pointer-events: none;
 }
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-slot="success-card"]::before {
-  content: "";
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 88px;
-  height: 80px;
-  background: url("noel/tree-gifts.v1.svg") center / contain no-repeat;
-  opacity: 0.25;
-  pointer-events: none;
-}
-html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-slot="footer"]::after {
   content: "";
   position: absolute;
@@ -207,17 +195,6 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
   right: 12px;
   width: 34px;
   height: 31px;
-  background: url("noel/stocking-candy.v1.svg") center / contain no-repeat;
-  pointer-events: none;
-}
-html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-slot="account-head"]::before {
-  content: "";
-  position: absolute;
-  top: -6px;
-  right: 12px;
-  width: 28px;
-  height: 26px;
   background: url("noel/stocking-candy.v1.svg") center / contain no-repeat;
   pointer-events: none;
 }
@@ -532,10 +509,246 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
   }
 }
 
-/* Confetti đặt sân thành công (chỉ dùng ở mức Cả trang + hiệu ứng, ~1,8 giây một lần) */
+/* ===== Ô giờ hộp quà (noel-nang-cao FE-11, chỉ SITE_FX; Q4, Q5) =====
+ * CHỈ vẽ bằng ::before (dải ruy băng 3px sát mép trên) và ::after (nơ 14x10 góc trên phải) của ô; không
+ * đổi nền, viền, chữ, cỡ, biểu tượng. Ô Nghỉ, Đã qua, < 1 giờ: không hình. Đã đặt dùng dải xám + nơ bạc.
+ */
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-status="available"]::before,
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-view="available"]::before,
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-view="in-range"]::before,
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-view="selected"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(90deg, #dc2626 0 38%, #fbbf24 38% 62%, #dc2626 62%);
+  pointer-events: none;
+}
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-status="booked"]::before,
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-view="booked"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(#d4d4d8 0 0);
+  pointer-events: none;
+}
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-status="available"]::after,
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-view="available"]::after,
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-view="in-range"]::after,
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-view="selected"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 14px;
+  height: 10px;
+  background: url("noel/gift-bow.v1.svg") center / contain no-repeat;
+  transition: transform 0.25s;
+  pointer-events: none;
+}
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-status="booked"]::after,
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-view="booked"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 14px;
+  height: 10px;
+  background: url("noel/gift-bow-booked.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+/* Đã chọn: nơ nghiêng mở */
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-view="selected"]::after {
+  transform: translateY(-3px) rotate(-10deg);
+}
+/* Chú giải: ô nhỏ hơn nên dải và nơ nhỏ theo */
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-legend]::before {
+  left: 3px;
+  right: 3px;
+  height: 2px;
+}
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-season-slot="gift-grid"]
+  [data-slot-legend]::after {
+  top: 1px;
+  right: 1px;
+  width: 10px;
+  height: 7px;
+}
+
+/* ===== Thành công mở quà (FE-12): trạng thái cuối là CSS tĩnh; hoạt cảnh chỉ khi [data-gift-play] ===== */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-deco="gift-box"] {
+  position: absolute;
+  top: 24px;
+  right: 8px;
+  width: 96px;
+  height: 64px;
+  background: url("noel/gift-box.v1.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-deco="gift-lid"] {
+  position: absolute;
+  top: 20px;
+  right: 8px;
+  width: 96px;
+  height: 32px;
+  background: url("noel/gift-lid.v1.svg") center / contain no-repeat;
+  transform: translate(10px, -16px) rotate(-24deg);
+  pointer-events: none;
+}
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-gift-play]
+  [data-season-deco="gift-lid"] {
+  animation: season-lid-open 0.45s ease-out both;
+}
+html[data-season="noel"][data-season-scope="site_fx"]
+  [data-gift-play]
+  [data-season-slot="gift-ticket"] {
+  animation: season-ticket-rise 0.6s ease-out 0.4s both;
+}
+@keyframes season-lid-open {
+  from {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate(10px, -16px) rotate(-24deg);
+  }
+}
+@keyframes season-ticket-rise {
+  from {
+    transform: translateY(16px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* ===== Vé: khuyết bán nguyệt hai mép (thẻ đơn, phiếu thành công) bằng mask, không ảnh (FE-14) ===== */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  :is([data-season-deco="ticket-body"], [data-season-slot="gift-ticket"]) {
+  -webkit-mask:
+    radial-gradient(circle 6px at 0 50%, transparent 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 6px at 100% 50%, transparent 97%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 6px at 0 50%, transparent 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 6px at 100% 50%, transparent 97%, #000) right / 51% 100% no-repeat;
+}
+/* Tem: NẰM HẲN trong khung thẻ (right:0 trong vùng p-4), căn giữa dọc hàng ngày / giờ */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="ticket-stamp"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 24px;
+  height: 24px;
+  background: url("noel/ticket-stamp.v1.svg") center / contain no-repeat;
+  transform: translateY(-50%) rotate(8deg);
+  pointer-events: none;
+}
+
+/* ===== Minh họa đầu trang (>= lg, dải đệm phía trên) và trạng thái rỗng (FE-13..15) ===== */
+@media (min-width: 1024px) {
+  html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-slot="page-head"]::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    width: 96px;
+    height: 32px;
+    background: url("noel/header-holly.v1.svg") center / contain no-repeat;
+    pointer-events: none;
+  }
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-deco="empty-otter-gift"] {
+  background: url("noel/otter-gift.v1.svg") center / contain no-repeat;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-deco="empty-gift"] {
+  background: url("noel/empty-gift.v1.svg") center / contain no-repeat;
+}
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  :is([data-season-deco="empty-otter-gift"], [data-season-deco="empty-gift"])
+  > svg {
+  visibility: hidden;
+}
+
+/* ===== Giảm chuyển động (đợt 2) ===== */
+@media (prefers-reduced-motion: reduce) {
+  html[data-season="noel"][data-season-scope="site_fx"]
+    [data-season-slot="gift-grid"]
+    [data-slot-status="available"]::after,
+  html[data-season="noel"][data-season-scope="site_fx"]
+    [data-season-slot="gift-grid"]
+    [data-slot-view="available"]::after,
+  html[data-season="noel"][data-season-scope="site_fx"]
+    [data-season-slot="gift-grid"]
+    [data-slot-view="in-range"]::after,
+  html[data-season="noel"][data-season-scope="site_fx"]
+    [data-season-slot="gift-grid"]
+    [data-slot-view="selected"]::after {
+    transition: none;
+  }
+  html[data-season="noel"][data-season-scope="site_fx"]
+    [data-gift-play]
+    [data-season-deco="gift-lid"] {
+    animation: none;
+  }
+  html[data-season="noel"][data-season-scope="site_fx"]
+    [data-gift-play]
+    [data-season-slot="gift-ticket"] {
+    animation: none;
+  }
+}
+
+/* Confetti đặt sân thành công (chỉ dùng ở mức Cả trang + hiệu ứng, 3,5 giây một lần) */
 @keyframes season-confetti {
   0% {
     transform: translate3d(0, 0, 0) rotate(0deg) scale(0.8);
+    opacity: 1;
+  }
+  30% {
+    transform: translate3d(calc(var(--tx, 0px) * 0.5), -90px, 0)
+      rotate(calc(var(--rot, 0deg) * 0.4)) scale(1);
     opacity: 1;
   }
   100% {

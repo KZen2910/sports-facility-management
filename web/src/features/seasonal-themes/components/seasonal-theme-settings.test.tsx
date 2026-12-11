@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TOO_MANY_REQUESTS } from "@/lib/api";
 import { SEASON_CATALOG_WEB, type SeasonCatalogEntry } from "@/lib/seasonal-theme";
 import { SCOPE_FX_DESCRIPTION } from "../schema";
+
+const Q10 =
+  "Gồm Cả trang, thêm màu Noel đậm, tuyết rơi khi xem ở giao diện Tối (trang khách), chuyển cảnh trang chủ, ô giờ hộp quà, mở quà và pháo giấy khi đặt sân thành công. Người bật giảm chuyển động sẽ không thấy chuyển động.";
 import { SeasonalThemeSettings, overlapWarnings } from "./seasonal-theme-settings";
 
 // TC-365, 405, 411..423: 4 trạng thái, form theo chủ đề, kiểm ngày, lưu + lỗi theo error.code, xem trước,
@@ -68,6 +71,10 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+it("TC-419 đúng câu mô tả mức Hiệu ứng (Q10)", () => {
+  expect(SCOPE_FX_DESCRIPTION).toBe(Q10);
 });
 
 describe("/admin/settings", () => {

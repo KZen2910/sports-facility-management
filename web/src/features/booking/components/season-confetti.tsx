@@ -2,15 +2,15 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 
-// Confetti Noel khi đặt sân thành công (seasonal-themes, design 4.6, BR-15): ~24 mảnh 3 màu trong lớp
-// fixed pointer-events none z-30, chạy MỘT lần ~1,8 giây rồi tự gỡ khỏi DOM. Keyframes `season-confetti`
+// Confetti Noel khi đặt sân thành công (seasonal-themes, design 4.6, BR-15): ~32 mảnh 3 màu trong lớp
+// fixed pointer-events none z-30, chạy MỘT lần 3,5 giây (noel-nang-cao 4.9) rồi tự gỡ khỏi DOM. Keyframes `season-confetti`
 // nằm trong public/themes/noel.css (đã tải ở mức Cả trang trở lên). Chunk riêng, chỉ nạp ở SITE_FX.
 
-const COUNT = 24;
+const COUNT = 32;
 const COLORS = ["#dc2626", "#16a34a", "#fbbf24"] as const;
 /** Thời gian chạy (ms) và hẹn giờ dự phòng gỡ khỏi DOM. */
-export const CONFETTI_DURATION_MS = 1800;
-export const CONFETTI_FALLBACK_MS = 2000;
+export const CONFETTI_DURATION_MS = 3500;
+export const CONFETTI_FALLBACK_MS = 4000;
 
 type Piece = { left: number; tx: number; ty: number; rot: number; size: number; color: string };
 
