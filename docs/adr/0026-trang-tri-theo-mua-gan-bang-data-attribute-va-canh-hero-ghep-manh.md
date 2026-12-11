@@ -12,7 +12,7 @@ Chức năng `noel-nang-cao` cần thêm:
 
 1. Trang trí **phụ thuộc trạng thái** của component (ô giờ Trống / Đã chọn / Đã đặt, bước tiến trình xong / hiện tại / chưa tới) mà không đổi chữ, màu, tên đọc.
 2. Cảnh Hero **nhiều lớp** (trời, cây, đèn nhấp nháy riêng, trăng / mặt trời, 2 biến thể Sáng / Tối chuyển dần) – vượt quá 2 pseudo-element của một phần tử.
-3. Hero không được thành phần tử LCP, chữ trắng trên cảnh phải đạt AA, Lighthouse ≥ 90.
+3. Hero không được thành phần tử LCP, chữ trắng trên cảnh phải đạt AA, Lighthouse ≥ 90 (trung vị 3 lần đo trên production).
 4. Một ngoại lệ sản phẩm: cây trong Hero Sáng có tuyết đọng (trước đây "Sáng không có tuyết ở đâu").
 
 ## Các phương án

@@ -165,9 +165,9 @@ Mọi selector bắt đầu bằng tiền tố mùa như cũ: `html[data-season=
 
 - `PageHeader` thêm prop `season?: boolean` → `data-season-slot="page-head"` + `relative`. Dùng ở `my-bookings-heading.tsx`, `profile-page.tsx` (thay móc `account-head` + `stocking-candy`, BR-02.6).
 - Minh họa đầu trang: `header-holly.v1.svg`, `::after` tuyệt đối ở **dải đệm phía trên** khối đầu trang (`bottom: calc(100% + 4px); right: 0`, cao 32 px), chỉ ≥ lg (`PAGE_SPACING` có `lg:pt-10` = 40 px); < lg ẩn (BR-10 cho phép ẩn, TQ-9). Không đè nút ở vùng `actions`.
-- **Thẻ đơn kiểu vé** (`booking-card.tsx`): `li` thêm `relative` + `data-season-slot="ticket"`; `article` thêm `data-season-deco="ticket-body"`:
+- **Thẻ đơn kiểu vé** (`booking-card.tsx`): `article` thêm `data-season-deco="ticket-body"`:
   - Răng cưa: `mask` trên `article` (`radial-gradient` khuyết bán nguyệt bán kính 6 px ở mép trái / phải, giữa thẻ, kiểu cuống vé; hoặc răng cưa mép dưới sâu ≤ 4 px). Nội dung có `p-4` (16 px) → không bị cắt; vòng focus của nút nằm trong `p-4` → không bị cắt. Không ảnh.
-  - Tem: `li::after` `ticket-stamp.v1.svg` 24 px, `top:-12px; right:-8px`, `rotate(8deg)` – chỉ chạm tới mép vùng đệm, không đè nhãn trạng thái (cách mép trên / phải 16 px). E2E đo hộp tem không giao nhãn, nút.
+  - Tem (chốt 2026-12-12): **nằm hẳn trong khung thẻ**, không toạ độ âm, không tràn ra ngoài viền → không cuộn ngang ở 375px. Hàng ngày / giờ (`ul` trong thẻ) thêm `relative` + `data-season-slot="ticket-stamp"`; `::after` `ticket-stamp.v1.svg` 24 px, `top:50%; right:0; transform: translateY(-50%) rotate(8deg)` (góc xoay 8° nằm gọn trong hộp 24 px nhờ `right:0` trong vùng `p-4` của thẻ). Hàng này chỉ có chữ ngắn ở bên trái nên góc phải trống; không đặt ở góc trên phải (nhãn trạng thái) hay hàng nút. Mask răng cưa không cắt tem (tem cách mép thẻ ≥ 16 px). E2E: hộp tem nằm trong hộp `article`, không giao chữ ngày / giờ, nhãn, nút; `scrollWidth <= innerWidth` ở 375px. Phiếu quà ở màn hình thành công (`gift-ticket`) không có tem; nếu sau này thêm thì cùng quy tắc nằm trong khung.
 - **Rỗng**: `EmptyState` thêm prop `season?: "otter-gift" | "gift"` → khung hình có `data-season-deco="empty-<tên>"`; trong mùa `noel.css` ẩn SVG gốc (`> svg { visibility:hidden }`) và vẽ ảnh nền **cùng kích thước khung** → không CLS. `my-bookings-page.tsx` dùng `"otter-gift"` (chép `seasonal-themes/assets/noel-otter-gift.svg` → `public/themes/noel/otter-gift.v1.svg`). Chữ, nút "Tìm sân" không đổi.
 
 **Đợt 1 – Khung QR thiệp (Q8):**
@@ -248,7 +248,7 @@ Quy ước chung (gửi kèm): SVG tự vẽ, không nhân vật / logo thương
 
 ## 6. Kế hoạch test
 
-Unit / component chạy local + CI (`npm test`); E2E (Playwright) và Lighthouse **chỉ chạy CI** (và lần đo ghi `docs/lighthouse.md`).
+Unit / component chạy local + CI (`npm test`); E2E (Playwright) **chỉ chạy CI**. **Lighthouse (chốt 2026-12-12): đạt khi trung vị 3 lần đo trên bản production (deploy thật) ≥ 90** ở mỗi hạng mục; ghi cả 3 lần + trung vị vào `docs/lighthouse.md`. Đo local / CI chỉ để tham khảo sớm.
 
 | Mức | Test |
 | --- | --- |
@@ -263,7 +263,7 @@ Unit / component chạy local + CI (`npm test`); E2E (Playwright) và Lighthouse
 | E2E – ô giờ | `SITE_FX`: ô Trống / Đã đặt có `::before` (dải) + `::after` (nơ); hộp pseudo (từ `getComputedStyle`) không giao hộp chữ; `SITE`: không có. Ẩn hết trang trí (`addStyleTag` `display:none` cho pseudo) → mỗi ô vẫn có chữ trạng thái + biểu tượng; ảnh chụp thang xám đính kèm cho QA (AC-03.2) |
 | E2E – QR | Mở "Mã check-in" ở 375 và 1280, Sáng và Tối, `SITE`: chụp `[data-season-slot="qr-frame"]` (gồm khung), giải mã bằng `jsqr` (đã có) + `pngjs` để đọc PNG (TQ-7) → đúng chuỗi ở `[data-testid=check-in-code-text]`; dialog không cuộn ngang. Quét bằng `/staff/scan` trên điện thoại thật: QA làm tay (AC-06.4b) |
 | E2E – thành công | `SITE_FX`: đặt sân → `data-gift-play`, nút "Xem đơn của tôi" bấm được ngay (click trong 100 ms đầu), confetti gỡ khỏi DOM trong 4,5 s; F5 / quay lại → không `data-gift-play`, không confetti; `SITE` → trạng thái cuối, không chunk confetti trong Network |
-| Lighthouse (CI / lần đo) | `/` và `/venues/[slug]`, `SITE` và `SITE_FX`, Sáng và Tối, ≥ 90 cả 4 hạng mục; ghi `docs/lighthouse.md` |
+| Lighthouse (production) | `/` và `/venues/[slug]`, `SITE` và `SITE_FX`, Sáng và Tối; mỗi tổ hợp đo 3 lần trên production, **trung vị ≥ 90** cả 4 hạng mục (Performance, Accessibility, Best Practices, SEO); ghi 3 lần + trung vị vào `docs/lighthouse.md` |
 | Tay (QA) | Quét QR bằng `/staff/scan` trên điện thoại thật Sáng / Tối; nhìn nhấp nháy ≤ 1 lần/giây và dừng sau 5 s; ảnh chụp lưới giờ thang xám |
 
 ## 7. Danh sách task
@@ -283,7 +283,7 @@ Không có.
 - [ ] **FE-7** Tiến trình dây đèn (mục 4.7) + test component.
 - [ ] **FE-8** Minh họa thẻ Chi phí / Liên hệ (mục 4.8).
 - [ ] **FE-9** Khung QR thiệp (mục 4.10) + E2E giải mã QR (cần `pngjs` devDependency – TQ-7).
-- [ ] **FE-10** E2E đợt 1 (Hero, mũ, bảng giá, tiến trình, QR, 375px, CLS, LCP, Network ngoài mùa) + Lighthouse `/`, `/venues/[slug]` 4 tổ hợp.
+- [ ] **FE-10** E2E đợt 1 (Hero, mũ, bảng giá, tiến trình, QR, 375px, CLS, LCP, Network ngoài mùa) + Lighthouse `/`, `/venues/[slug]` 4 tổ hợp (tham khảo local / CI; kết luận đạt bằng trung vị 3 lần trên production sau deploy).
 
 ### Frontend – đợt 2 (mục tiêu merge 23/12)
 
@@ -293,7 +293,7 @@ Không có.
 - [ ] **FE-14** Đơn của tôi / Hồ sơ: vé răng cưa, tem, đầu trang, Rái Cá rỗng (mục 4.10).
 - [ ] **FE-15** `/admin`, `/staff*`: đầu trang + rỗng inbox / tasks (mục 4.11).
 - [ ] **FE-16** Câu mô tả Q10 + test (mục 4.12).
-- [ ] **FE-17** E2E đợt 2 + Lighthouse lại 4 tổ hợp, ghi `docs/lighthouse.md`.
+- [ ] **FE-17** E2E đợt 2 + Lighthouse 4 tổ hợp trên production, 3 lần mỗi tổ hợp, trung vị ≥ 90; ghi `docs/lighthouse.md`.
 
 Phần đợt 2 chưa xong trước 24/12 → để mùa sau (Q9); mỗi đợt merge riêng, đủ test, không để luật CSS trỏ tới ảnh chưa có.
 
@@ -301,7 +301,7 @@ Phần đợt 2 chưa xong trước 24/12 → để mùa sau (Q9); mỗi đợt 
 
 | Rủi ro | Cách xử lý |
 | --- | --- |
-| Lighthouse Mobile `/` vốn dao động 86–96 (`docs/lighthouse.md`); thêm ảnh Hero kéo tụt Performance | Trời / sao là gradient; chỉ tải biến thể đang hiện; biến thể kia tải sau idle; mảnh nhỏ, ≤ 20 KB gzip / biến thể. Vẫn < 90 → gắn ảnh mảnh Hero sau `load` (cùng cơ chế `data-season-warm`, khung đầu chỉ có trời gradient đúng Sáng / Tối) |
+| Lighthouse Mobile `/` vốn dao động 86–96 (`docs/lighthouse.md`); thêm ảnh Hero kéo tụt Performance (tiêu chí: trung vị 3 lần trên production ≥ 90) | Trời / sao là gradient; chỉ tải biến thể đang hiện; biến thể kia tải sau idle; mảnh nhỏ, ≤ 20 KB gzip / biến thể. Vẫn < 90 → gắn ảnh mảnh Hero sau `load` (cùng cơ chế `data-season-warm`, khung đầu chỉ có trời gradient đúng Sáng / Tối) |
 | Ảnh Hero thành phần tử LCP | Mỗi mảnh là phần tử riêng, diện tích < 1/2 ảnh thẻ đầu; E2E kiểm LCP entry |
 | Chữ Hero không đạt AA trên trời Sáng | Trời Sáng xanh đậm, test tự động chalk / màu trời; không vật sáng trong vùng chữ |
 | Mũ to đè thẻ hàng trên / vòng focus | Đệm lưới trong `globals.css` (có từ lần vẽ đầu); vòng focus vẽ lại trên mũ; E2E hộp + ảnh chụp |
