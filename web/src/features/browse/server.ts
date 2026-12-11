@@ -25,6 +25,8 @@ export type PublicApiOptions = {
   forwardClientIp: boolean;
   /** Tag của data cache (chỉ khi có revalidate), để sau này revalidateTag khi Quản lý sửa cụm. */
   tags?: string[];
+  /** Huỷ request khi quá hạn (vd `AbortSignal.timeout(3000)`); lỗi huỷ được ném thành ApiError mạng. */
+  signal?: AbortSignal;
 };
 
 type ErrorBody = { error?: { code?: unknown; message?: unknown } };
@@ -41,6 +43,7 @@ export async function publicApiGet<T>(path: string, options: PublicApiOptions): 
     : internalApiHeaders(new Headers());
   const init: RequestInit & { next?: { revalidate: number; tags?: string[] } } = {
     headers: { accept: "application/json", ...internal },
+    ...(options.signal && { signal: options.signal }),
     ...(options.revalidate === false
       ? { cache: "no-store" }
       : { next: { revalidate: options.revalidate, ...(options.tags && { tags: options.tags }) } }),

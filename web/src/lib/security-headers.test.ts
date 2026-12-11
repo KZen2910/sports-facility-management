@@ -10,6 +10,14 @@ describe("securityHeaders", () => {
     expect(rule?.headers).toContainEqual({ key: "Referrer-Policy", value: "same-origin" });
   });
 
+  it("TC-435 /themes/:path* cache 1 năm, immutable", () => {
+    const rule = securityHeaders().find((r) => r.source === "/themes/:path*");
+    expect(rule?.headers).toContainEqual({
+      key: "Cache-Control",
+      value: "public, max-age=31536000, immutable",
+    });
+  });
+
   it("next.config.ts trả đúng danh sách này trong headers()", async () => {
     expect(nextConfig.headers).toBeTypeOf("function");
     expect(await nextConfig.headers?.()).toEqual(securityHeaders());
