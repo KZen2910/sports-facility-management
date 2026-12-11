@@ -15,7 +15,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không đổi bố cục màn hình chính; minh họa do Antigravity vẽ (17 SVG, design.md mục 5) |
 | 4 | QA – viết test case | Xong (2026-12-12) | TC-477..580 (104 mới) + sửa 6 test cũ; 6 câu hỏi cho BA chờ chủ dự án |
 | 5 | Backend | BỎ QUA | Không đổi API/DB |
-| 6 | Frontend | | |
+| 6 | Frontend | Đang làm | Đợt 1 FE-1..10 xong 2026-12-12 (953b1fd, cd47d04, 653093d), 9 hình placeholder chờ Antigravity; đợt 2 FE-11..17 đang làm |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
