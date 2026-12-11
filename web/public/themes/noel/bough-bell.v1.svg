@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 60" fill="none" aria-hidden="true"><!-- PLACEHOLDER: hình tạm do Frontend dựng, thay bằng hình Antigravity (giữ tên + viewBox, tăng .vN) -->
+<path d="M4 18Q28 10 48 16 66 22 78 14" stroke="#166534" stroke-width="6" stroke-linecap="round"/>
+<path d="M14 16l-3-9M28 14l-1-10M44 15l1-10M60 20l3-9" stroke="#15803d" stroke-width="4" stroke-linecap="round"/>
+<path d="M40 24a10 10 0 0 1 10 10v8l4 4H26l4-4v-8a10 10 0 0 1 10-10Z" fill="#eab308"/><circle cx="40" cy="52" r="4" fill="#a16207"/>
+</svg>

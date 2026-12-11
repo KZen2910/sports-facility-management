@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" fill="none" aria-hidden="true"><!-- PLACEHOLDER: hình tạm do Frontend dựng, thay bằng hình Antigravity (giữ tên + viewBox, tăng .vN) -->
+<defs><radialGradient id="g"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></radialGradient></defs>
+<circle cx="100" cy="22" r="22" fill="url(#g)"/>
+<rect x="90" y="195" width="20" height="30" fill="#3b2410"/>
+<path d="M100 28 140 95H60Z" fill="#0f4a2a"/><path d="M100 62 155 140H45Z" fill="#0c3d22"/><path d="M100 104 172 196H28Z" fill="#0a3019"/>
+<g fill="#1f2937"><circle cx="85" cy="80" r="3"/><circle cx="115" cy="88" r="3"/><circle cx="70" cy="125" r="3"/><circle cx="100" cy="118" r="3"/><circle cx="130" cy="128" r="3"/><circle cx="55" cy="170" r="3"/><circle cx="85" cy="160" r="3"/><circle cx="115" cy="168" r="3"/><circle cx="145" cy="172" r="3"/><circle cx="100" cy="185" r="3"/></g>
+<path d="M100 14l4 9 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1Z" fill="#fde68a"/>
+<rect x="34" y="206" width="30" height="26" rx="2" fill="#7f1d1d"/><rect x="46" y="206" width="6" height="26" fill="#a16207"/>
+<rect x="138" y="210" width="28" height="22" rx="2" fill="#1e3a8a"/><rect x="149" y="210" width="6" height="22" fill="#a16207"/>
+</svg>
