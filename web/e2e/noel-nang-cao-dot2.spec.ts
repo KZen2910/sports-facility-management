@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { ACCOUNTS, E2E_WEB_URL } from "./env";
 import {
   VENUE_SLUG,
@@ -31,6 +31,62 @@ const AVAILABLE = `${GRID} [data-slot-status="available"]`;
 const confetti = (page: Page) => page.locator("[data-season-confetti]");
 const giftKeys = (page: Page) =>
   page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("sfc-confetti:")));
+
+/**
+ * Khách demo chỉ được 10 đơn sắp tới và 3 chuỗi đang hoạt động (BOOKING_LIMIT_REACHED, 422). Mọi test đặt
+ * sân thật của file này đi qua `openBooker`: ghi lại id đơn / chuỗi từ response POST rồi HUỶ ở afterEach,
+ * để không làm các spec khác dùng chung tài khoản khách bị 422.
+ */
+type Tracked = {
+  context: BrowserContext;
+  ids: number[];
+  seriesIds: number[];
+  reads: Array<Promise<void>>;
+};
+const tracked: Tracked[] = [];
+
+async function openBooker(browser: Browser, setup: SeasonSetup) {
+  const opened = await openSeasonPage(browser, { role: "customer", ...setup });
+  const entry: Tracked = { context: opened.context, ids: [], seriesIds: [], reads: [] };
+  tracked.push(entry);
+  opened.page.on("response", (response) => {
+    if (response.request().method() !== "POST") return;
+    const path = new URL(response.url()).pathname;
+    const isSeries = path === "/api/recurring-bookings";
+    if (path !== "/api/bookings" && !isSeries) return;
+    entry.reads.push(
+      response
+        .json()
+        .then(
+          (body: {
+            data?: { id?: number };
+            error?: { details?: Record<string, { id?: number }> };
+          }) => {
+            const id =
+              body.data?.id ?? body.error?.details?.[isSeries ? "recurring" : "booking"]?.id;
+            if (typeof id === "number") (isSeries ? entry.seriesIds : entry.ids).push(id);
+          },
+        )
+        .catch(() => undefined),
+    );
+  });
+  return opened;
+}
+
+async function cancelTracked() {
+  for (const entry of tracked.splice(0)) {
+    await Promise.all(entry.reads);
+    for (const id of new Set(entry.ids))
+      await entry.context.request
+        .post(`${E2E_WEB_URL}/api/me/bookings/${id}/cancel`, { data: {} })
+        .catch(() => undefined);
+    for (const id of new Set(entry.seriesIds))
+      await entry.context.request
+        .post(`${E2E_WEB_URL}/api/me/recurring-bookings/${id}/cancel`, { data: {} })
+        .catch(() => undefined);
+    await entry.context.close();
+  }
+}
 
 async function pickAndConfirm(page: Page, days = DAYS_AHEAD) {
   await openVenueFromSearch(page, VENUE);
@@ -80,11 +136,18 @@ async function textBoxes(page: Page, selector: string): Promise<Box[]> {
     .locator(selector)
     .first()
     .evaluate((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      return [...range.getClientRects()]
-        .filter((r) => r.width > 0 && r.height > 0)
-        .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
+      // Chỉ chữ NHÌN THẤY: bỏ phần sr-only (hộp tuyệt đối 1px, chữ bị cắt)
+      const out: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim() || node.parentElement?.closest(".sr-only")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const r of range.getClientRects())
+          if (r.width > 0 && r.height > 0)
+            out.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+      return out;
     });
 }
 
@@ -151,28 +214,32 @@ test.describe("US-05 ô giờ hộp quà", () => {
       const { page, context } = await openSeasonPage(browser, setup);
       await page.goto(`/venues/${VENUE_SLUG}`);
       await settle(page);
-      await expect(page.locator(`${GRID} [data-slot-status]`).first()).toBeVisible();
-      const cells = await page.locator(`${GRID} [data-slot-status]`).evaluateAll((els) =>
-        els.slice(0, 40).map((el) => {
-          const s = getComputedStyle(el);
-          const r = el.getBoundingClientRect();
-          return [
-            el.getAttribute("data-slot-status"),
-            s.backgroundColor,
-            s.borderTopColor,
-            s.borderTopWidth,
-            s.color,
-            s.fontSize,
-            Math.round(r.width),
-            Math.round(r.height),
-          ].join("|");
-        }),
-      );
+      await expect(
+        page.locator(`${GRID} [data-slot-status]:not([data-slot-legend])`).first(),
+      ).toBeVisible();
+      const cells = await page
+        .locator(`${GRID} [data-slot-status]:not([data-slot-legend])`)
+        .evaluateAll((els) =>
+          els.slice(0, 40).map((el) => {
+            const s = getComputedStyle(el);
+            const r = el.getBoundingClientRect();
+            return [
+              el.getAttribute("data-slot-status"),
+              s.backgroundColor,
+              s.borderTopColor,
+              s.borderTopWidth,
+              s.color,
+              s.fontSize,
+              Math.round(r.width),
+              Math.round(r.height),
+            ].join("|");
+          }),
+        );
       await page.addStyleTag({
         content: `${GRID} *::before, ${GRID} *::after { display: none !important; }`,
       });
       const texts = await page
-        .locator(`${GRID} [data-slot-status]`)
+        .locator(`${GRID} [data-slot-status]:not([data-slot-legend])`)
         .evaluateAll((els) => els.slice(0, 40).map((el) => (el.textContent ?? "").trim()));
       await context.close();
       return { cells, texts };
@@ -260,10 +327,20 @@ test.describe("US-05 ô giờ hộp quà", () => {
 
 // ---------------------------------------------------------------------------------------------
 test.describe("US-06 mở quà khi đặt sân thành công", () => {
+  test.afterEach(cancelTracked);
+
   test("TC-544, 545: hoạt cảnh ≤ 1,2 s; confetti ≥ 3 s và gỡ ≤ 4,5 s; link bấm được ngay, focus ở tiêu đề, không CLS", async ({
     browser,
   }) => {
-    const { page, context } = await openSeasonPage(browser, { scope: "SITE_FX", role: "customer" });
+    const { page } = await openBooker(browser, { scope: "SITE_FX" });
+    // CLS nền: cùng luồng khi TẮT mùa (màn hình thành công thay form có thể tự dịch vài phần nghìn)
+    const plain = await openBooker(browser, { mode: "OFF" });
+    await pickAndConfirm(plain.page);
+    const baseCls = await measureCls(plain.page, async () => {
+      await plain.page.getByRole("button", { name: "Xác nhận đặt sân" }).click();
+      await expect(plain.page.getByRole("heading", { name: "Đặt sân thành công" })).toBeVisible();
+    });
+
     await pickAndConfirm(page);
     let toggled = 0;
     const cls = await measureCls(page, async () => {
@@ -287,7 +364,7 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
     ).toBe("none");
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("booking-result-title");
     await expect(page.getByText(/^Mã đơn #\d+$/)).toBeVisible();
-    expect(cls).toBeLessThanOrEqual(0.001);
+    expect(cls - baseCls, "CLS so với tắt mùa").toBeLessThanOrEqual(0.001);
 
     // TC-544: thời lượng THẬT của hoạt cảnh (endTime gồm cả độ trễ) ≤ 1,2 s
     const ends = await page.evaluate(() =>
@@ -318,13 +395,12 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
     // bấm link chuyển trang đúng
     await link.click();
     await expect(page).toHaveURL(/\/account\/bookings/);
-    await context.close();
   });
 
   test("TC-546: F5, quay lại và đặt lại (ALREADY_BOOKED) đều không hoạt cảnh / confetti, khoá không ghi thêm", async ({
     browser,
   }) => {
-    const { page, context } = await openSeasonPage(browser, { scope: "SITE_FX", role: "customer" });
+    const { page } = await openBooker(browser, { scope: "SITE_FX" });
     await book(page);
     await expect(confetti(page)).toHaveCount(0, { timeout: 4500 });
     const keys = await giftKeys(page);
@@ -354,13 +430,12 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
       await expect(confetti(page)).toHaveCount(0);
     }
     expect(await giftKeys(page)).toEqual(keys);
-    await context.close();
   });
 
   test("TC-547: đặt định kỳ: hoạt cảnh và confetti một lần, khoá series:<id>; F5 không chạy lại", async ({
     browser,
   }) => {
-    const { page, context } = await openSeasonPage(browser, { scope: "SITE_FX", role: "customer" });
+    const { page } = await openBooker(browser, { scope: "SITE_FX" });
     await openVenueFromSearch(page, "Sân cầu lông Đêm Xanh");
     await pickFirstFreeSlot(page, DAYS_AHEAD);
     await page.getByRole("radio", { name: "Định kỳ hằng tuần" }).click();
@@ -377,7 +452,6 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
     await settle(page);
     await expect(page.locator("[data-gift-play]")).toHaveCount(0);
     await expect(confetti(page)).toHaveCount(0);
-    await context.close();
   });
 
   test("TC-548: SITE và giảm chuyển động: hộp quà tĩnh, không confetti, không request chunk confetti", async ({
@@ -387,7 +461,7 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
       { scope: "SITE" as const },
       { scope: "SITE_FX" as const, reducedMotion: true },
     ]) {
-      const { page, context, requests } = await openSeasonPage(browser, {
+      const { page, requests } = await openBooker(browser, {
         role: "customer",
         ...variant,
       });
@@ -396,14 +470,13 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
       await expect(page.locator('[data-season-deco="gift-box"]')).toBeVisible();
       await expect(confetti(page)).toHaveCount(0);
       expect(requests.filter((p) => /season-confetti/.test(p))).toEqual([]);
-      await context.close();
     }
   });
 
   test("TC-549: 409 BOOKING_CONFLICT: không hộp quà, không confetti, báo lỗi tiếng Việt, không ghi khoá", async ({
     browser,
   }) => {
-    const { page, context } = await openSeasonPage(browser, { scope: "SITE_FX", role: "customer" });
+    const { page } = await openBooker(browser, { scope: "SITE_FX" });
     await page.route("**/api/bookings", async (route) => {
       if (route.request().method() !== "POST") return route.fallback();
       return route.fulfill({
@@ -419,13 +492,12 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
     await expect(page.locator('[data-season-deco="gift-box"]')).toHaveCount(0);
     await expect(confetti(page)).toHaveCount(0);
     expect(await giftKeys(page)).toEqual([]);
-    await context.close();
   });
 
   test("hộp quà ở 375px không giao tiêu đề kết quả và nút (đơn mới và đã đặt)", async ({
     browser,
   }) => {
-    const { page, context } = await openSeasonPage(browser, {
+    const { page } = await openBooker(browser, {
       scope: "SITE",
       role: "customer",
       width: 375,
@@ -462,7 +534,6 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
       ).toBeVisible();
       await check("đã đặt 375px");
     }
-    await context.close();
   });
 });
 
@@ -805,7 +876,7 @@ test.describe("US-08 xem trước chỉ trong tab", () => {
     await expect(html(page)).toHaveAttribute("data-season-scope", "site");
     expect(
       await page
-        .locator('[data-season-deco="hero-day"]')
+        .locator('[data-season-deco="hero-scene"] [data-season-deco="hero-day"]')
         .evaluate((el) => getComputedStyle(el).transitionDuration),
     ).toBe("0s");
     await page.goto(`/venues/${VENUE_SLUG}`);
@@ -825,7 +896,7 @@ test.describe("US-08 xem trước chỉ trong tab", () => {
     await expect(html(page)).toHaveAttribute("data-season-scope", "site_fx");
     expect(
       await page
-        .locator('[data-season-deco="hero-day"]')
+        .locator('[data-season-deco="hero-scene"] [data-season-deco="hero-day"]')
         .evaluate((el) => getComputedStyle(el).transitionDuration),
     ).toBe("0.6s");
     await page.goto(`/venues/${VENUE_SLUG}`);
