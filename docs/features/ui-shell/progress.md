@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Chủ dự án chọn không vẽ Figma (2026-12-12) |
 | 4 | QA – viết test case | Xong | TC-581..678 (98 TC); QA-1..7 theo đề xuất mặc định |
 | 5 | Backend | BỎ QUA | Không đổi API/DB |
-| 6 | Frontend | Đang làm | |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong code | FE-1..12, 13 commit; lint/typecheck/test (4799)/build pass; size +2,7 KB / +2,0 KB |
+| 7 | QA – chạy test | Đang làm | Draft PR #91 để CI chạy E2E |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |

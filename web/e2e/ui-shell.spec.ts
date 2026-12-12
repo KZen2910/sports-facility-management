@@ -278,6 +278,101 @@ test.describe("B. nút Sáng / Tối (TC-594..608)", () => {
     });
   }
 
+  test("có mùa Noel: nút cũ đổi Sáng / Tối (thumb sang phải), chuyển cảnh khai báo 0,6 s / 0,75 s, đổi môn không xảy ra", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, { mode: "ON", scope: "SITE" });
+    try {
+      await page.goto("/login");
+      const thumbX = async () => {
+        const box = await page.locator(".tt-thumb").boundingBox();
+        return (box?.x ?? 0) + (box?.width ?? 0) / 2;
+      };
+      const frameX = async () => {
+        const box = await page.locator(".tt-frame").boundingBox();
+        return (box?.x ?? 0) + (box?.width ?? 0) / 2;
+      };
+      expect(await thumbX()).toBeLessThan(await frameX());
+      await toggle(page).click();
+      await expect(page.locator("html")).toHaveClass(/dark/);
+      await expect.poll(async () => (await thumbX()) > (await frameX())).toBe(true);
+      expect(
+        await page.locator(".tt-night").evaluate((el) => getComputedStyle(el).transitionDuration),
+      ).toBe("0.6s");
+      expect(
+        await page.locator(".tt-thumb").evaluate((el) => getComputedStyle(el).transitionDuration),
+      ).toBe("0.75s");
+      // Trong mùa nút Noel cũ không đổi môn bóng (bóng sân mini bị ẩn)
+      await expect(page.locator(".tp-frame")).toBeHidden();
+      // Tuyết chỉ chạy ở Tối
+      expect(
+        await page
+          .locator(".tt-flake")
+          .first()
+          .evaluate((el) => getComputedStyle(el).animationPlayState),
+      ).toBe("running");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("có mùa Noel, tải lại ở Tối: thumb bên phải ngay khung đầu, CLS 0 (TC-601 ca Noel)", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, {
+      mode: "ON",
+      scope: "SITE",
+      dark: true,
+    });
+    try {
+      await page.goto("/login");
+      const cls = await measureCls(page, async () => {
+        await page.reload({ waitUntil: "domcontentloaded" });
+      });
+      expect(cls).toBeLessThan(0.005);
+      await expect(page.locator(".tt-frame")).toBeVisible();
+      const night = await page.locator(".tt-night").evaluate((el) => getComputedStyle(el).opacity);
+      expect(night).toBe("1");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("TC-679: xem trước mùa Noel (sessionStorage) tải lại → nút cũ ngay; tắt xem trước → sân mini", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, NO_SEASON);
+    try {
+      await page.goto("/login");
+      await expect(page.locator(".tp-frame")).toBeVisible();
+      await expect(page.locator(".tt-frame")).toBeHidden();
+
+      await page.evaluate(() =>
+        sessionStorage.setItem(
+          "sfc-season-preview",
+          JSON.stringify({ id: "noel", scope: "SITE_FX" }),
+        ),
+      );
+      await page.reload({ waitUntil: "domcontentloaded" });
+      // Khung hình đầu: data-season đã gắn trước lần vẽ, không cần chờ hydrate
+      await expect(page.locator("html")).toHaveAttribute("data-season", "noel");
+      const displays = await page.evaluate(() => ({
+        old: getComputedStyle(document.querySelector(".tt-frame") as Element).display,
+        mini: getComputedStyle(document.querySelector(".tp-frame") as Element).display,
+      }));
+      expect(displays).toEqual({ old: "block", mini: "none" });
+      await expect(page.locator(".tt-frame")).toBeVisible();
+
+      await page.evaluate(() => sessionStorage.removeItem("sfc-season-preview"));
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.locator("html")).not.toHaveAttribute("data-season", /.+/);
+      await expect(page.locator(".tp-frame")).toBeVisible();
+      await expect(page.locator(".tt-frame")).toBeHidden();
+    } finally {
+      await context.close();
+    }
+  });
+
   test("ngoài mùa: không có phần tử Noel nào hiện trong nút", async ({ browser }) => {
     const { page, context } = await openSeasonPage(browser, NO_SEASON);
     try {

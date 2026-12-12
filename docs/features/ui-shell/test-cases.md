@@ -2,7 +2,8 @@
 
 - **Slug:** `ui-shell`
 - **Yêu cầu:** [requirements.md](requirements.md) · **Thiết kế:** [design.md](design.md)
-- **Lần chạy gần nhất:** chưa chạy
+- **Lần chạy gần nhất:** 2026-12-12 – lint, typecheck, Vitest (367 file, 4801 test) pass; E2E chưa chạy (chỉ CI)
+- **Thay đổi 2026-12-12 (Q10):** trong mùa Noel dùng nguyên nút Noel cũ (`.tt-frame`), ngoài mùa dùng sân mini (`.tp-frame`); CSS chọn theo `html[data-season]`. TC-594..607 viết lại, thêm TC-679.
 - **Phạm vi:** chỉ `web/` (không đổi API / database nên không có test API, không bảo mật mức API). Số TC tiếp theo sau TC-580 (số lớn nhất hiện có là `admin-bookings`).
 
 **Quy ước cột "Loại":** `V` = Vitest (jsdom / test tĩnh) · `E` = E2E Playwright chạy trên CI (build production, không chạy local) · `CI` = bước của CI (build / size) · `T` = Thủ công, chờ nghiệm thu.
@@ -33,21 +34,22 @@ Lighthouse chỉ đo **trên production** (sau deploy), không đo local.
 
 | Mã | Tiêu chí | Loại | Bước thực hiện | Kết quả mong đợi | Tự động? (file test) | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-594 | AC-02.1 | E | Sáng: đo vị trí `.tt-ball` so với `.tt-pill`; bấm sang Tối rồi đo lại | Sáng: bóng ở nửa trái; Tối: nửa phải; `html.dark` đổi theo | `e2e/ui-shell.spec.ts` | Chưa chạy |
-| TC-595 | AC-02.1 | T | So nút ở Sáng / Tối / 3 môn bóng / Noel Sáng / Noel Tối với mô tả nút sân mini trong `design.md` (không có Figma) ở 375px và 1280px | Sáng: cỏ xanh, vạch trắng, trời sáng; Tối: nền tối, quầng đèn pha; hình đúng thiết kế, nhận ra được môn | Thủ công – chờ nghiệm thu | Thủ công – chờ nghiệm thu |
-| TC-596 | AC-02.2 | E | Bấm nút; đọc `getAnimations()` / computed `transition-duration` của `.tt-ball` và `.tt-night` | Bóng dịch ngang kèm xoay; thời lượng 500 ms ± 100; cảnh ngày ↔ đêm đổi cùng lúc; cả trang đổi Sáng / Tối | `e2e/ui-shell.spec.ts` | Chưa chạy |
+| TC-594 | AC-02.1 | E | Ngoài mùa: đo vị trí `.tp-ball` so với `.tp-frame`; bấm sang Tối rồi đo lại. Mùa Noel (mode ON, SITE): đo `.tt-thumb` so với `.tt-frame` ở Sáng rồi Tối | Ngoài mùa: bóng nửa trái → nửa phải, `html.dark` đổi theo, `.tt-frame` ẩn. Mùa Noel: thumb nửa trái → nửa phải, `.tp-frame` ẩn | `e2e/ui-shell.spec.ts` | Chưa chạy |
+| TC-595 | AC-02.1 | T | So nút ở Sáng / Tối / 3 môn bóng (ngoài mùa, sân mini) và nút Noel cũ Sáng / Tối (trong mùa) với mô tả trong `design.md` (không có Figma) ở 375px và 1280px | Ngoài mùa: sân cỏ sọc, vạch trắng; Tối: nền tối, quầng đèn pha; trong mùa: giống hệt nút Noel trước ui-shell | Thủ công – chờ nghiệm thu | Thủ công – chờ nghiệm thu |
+| TC-596 | AC-02.2 | E | Ngoài mùa: đọc computed `transition-duration` của `.tp-ball`. Mùa Noel: của `.tt-night` và `.tt-thumb`. Bấm nút | Ngoài mùa: 500 ms (`0.5s`), bóng dịch ngang kèm xoay; Noel: `.tt-night` 0.6s, `.tt-thumb` 0.75s như cũ; cả trang đổi Sáng / Tối | `e2e/ui-shell.spec.ts` | Chưa chạy |
 | TC-597 | AC-02.3, BR-05 | V | `ball-sport`: gọi `nextSport()` 4 lần; `getServerSnapshot`; render `SportBall` 3 môn | Xoay vòng bóng đá → pickleball → cầu lông → bóng đá; snapshot server luôn `football`; mỗi SVG `aria-hidden` | `lib/ball-sport.test.ts`, `components/brand/sport-ball.test.tsx` | Pass (Vitest, 2026-12-12) |
 | TC-598 | BR-05 | E | Bấm nút 3 lần, quan sát `data-sport`; tải lại | Đổi theo thứ tự cố định; tải lại luôn là `football` (không lưu, không nháy hydration) | `e2e/ui-shell.spec.ts` | Chưa chạy |
-| TC-599 | AC-02.4 | V | Render `ThemeToggle` | `role="switch"`, `aria-label="Giao diện tối"`, `aria-checked` = đang Tối; không có vùng `aria-live`; bóng `aria-hidden`; đổi môn không đổi nội dung đọc được | `components/theme/theme-toggle.test.tsx` | Pass (Vitest, 2026-12-12) |
-| TC-600 | AC-02.4, BR-09 | E | Tab tới nút, Space rồi Enter ở Sáng và Tối; đọc outline `:focus-visible` | Đổi giao diện bằng cả hai phím; vòng focus (outline 2px) hiện ở cả Sáng và Tối | `e2e/ui-shell.spec.ts` | Chưa chạy |
-| TC-601 | AC-02.5, BR-02 | E | Chọn Tối, `page.goto` tải lại, đo vị trí bóng ở khung hình đầu (trước hydrate) | Cảnh Tối và bóng bên phải ngay khung đầu, không chạy transition lúc tải; CLS = 0 | `e2e/ui-shell.spec.ts` | Chưa chạy |
-| TC-602 | AC-02.5, BR-11 | E | Đo `boundingBox` nút ở 375px (kỳ vọng ≤ 56×24 vẽ, vùng bấm cao 44px) và 1280px (≤ 88×37); so chiều cao header; kiểm `scrollWidth` | Không lớn hơn nút cũ; header cao 56px, không xê dịch; không thanh cuộn ngang ở 375px | `e2e/ui-shell.mobile.spec.ts` | Chưa chạy |
-| TC-603 | AC-02.6 | E | Mùa Noel, lần lượt mức `TOGGLE`, `SITE`, `SITE_FX`; ở Sáng rồi Tối | `.tt-noel` hiện (cây thông, đèn ở cả hai; tuyết `.tt-flake` chỉ ở Tối); bóng vẫn là bóng thể thao, không thành đồ Noel | `e2e/ui-shell.spec.ts` | Chưa chạy |
-| TC-604 | AC-02.6 | E | Ngoài mùa / mùa tắt: kiểm `.tt-noel`; bật Noel rồi bấm nút mới | Ngoài mùa không có phần tử Noel nào hiện (computed `display:none`); trong mùa, chuyển cảnh Hero 0,6 s của noel-nang-cao vẫn chạy khi bấm nút | `e2e/ui-shell.spec.ts` | Chưa chạy |
-| TC-605 | AC-02.6, BR-01 | V | Đọc chuỗi `theme-toggle.css` / `globals.css` | Còn luật `html:not([data-season="noel"]) .tt-noel { display: none; }` và luật cũ `html[data-season] .tt-root *`; có `@media (prefers-reduced-motion: reduce)` cho `.tt-root *`; không dùng thuộc tính gây reflow | `components/theme/theme-toggle.test.tsx` | Pass (Vitest, 2026-12-12) |
+| TC-599 | AC-02.4 | V | Render `ThemeToggle` | Một `button` `role="switch"`, `aria-label="Giao diện tối"`, `aria-checked` = đang Tối; không có vùng `aria-live`; cả `.tt-frame` và `.tp-frame` `aria-hidden`; đổi môn không đổi nội dung đọc được | `components/theme/theme-toggle.test.tsx` | Pass (Vitest, 2026-12-12) |
+| TC-600 | AC-02.4, BR-09 | E | Ngoài mùa: Tab/focus tới nút, Space rồi Enter; đọc outline `:focus-visible` | Đổi giao diện bằng cả hai phím; vòng focus 2px (luật `.tt-root:focus-visible` dùng chung cả hai hình, kiểm thêm bằng Vitest) | `e2e/ui-shell.spec.ts`, `components/theme/theme-toggle.test.tsx` | Chưa chạy (E) / Pass (V) |
+| TC-601 | AC-02.5, BR-02 | E | Ca 1 ngoài mùa: chọn Tối, tải lại, đo `.tp-ball` khung đầu. Ca 2 mùa Noel (ON, SITE): chọn Tối, tải lại, kiểm `.tt-night` opacity 1 | Ngoài mùa: cảnh Tối, bóng bên phải ngay khung đầu, không `getAnimations()`, CLS 0. Noel: nút Noel Tối ngay khung đầu, CLS < 0,005 | `e2e/ui-shell.spec.ts` | Chưa chạy |
+| TC-602 | AC-02.5, BR-11 | E | Ngoài mùa: đo `boundingBox` `.tp-frame` ở 375px (≤ 56×24) và 1280px (≤ 88×37), vùng bấm cao ≤ 44px; header ≤ 57px; kiểm `scrollWidth` | Không lớn hơn nút cũ (hai khung cùng kích thước nên đổi theo mùa không xê dịch); không thanh cuộn ngang ở 375px | `e2e/ui-shell.mobile.spec.ts`, `e2e/ui-shell.spec.ts` | Chưa chạy |
+| TC-603 | AC-02.6 | E | Mùa Noel, lần lượt mức `TOGGLE`, `SITE`, `SITE_FX`, `/login` | `html[data-season="noel"]`; `.tt-frame` hiện, `.tp-frame` ẩn (không hiện sân mini); `.tt-noel` còn trong DOM; `.tt-thumb` hiện; ở Tối `.tt-flake` chạy (`animation-play-state: running`) | `e2e/ui-shell.spec.ts` | Chưa chạy |
+| TC-604 | AC-02.6 | E | Ngoài mùa (mode OFF): kiểm `.tt-root .tt-noel`. Trong mùa: bấm nút | Ngoài mùa không có phần tử Noel nào hiện (computed `display:none`), `.tt-frame` ẩn; trong mùa: chuyển cảnh Noel 0,6 s / 0,75 s như cũ (kiểm trong TC-596) | `e2e/ui-shell.spec.ts` | Chưa chạy |
+| TC-605 | AC-02.6, BR-01 | V | Đọc chuỗi `theme-toggle.css` / `globals.css` | Còn luật `html:not([data-season="noel"]) .tt-noel { display: none; }`, `html[data-season] .tt-root *` (globals), `html.dark .tt-thumb/.tt-night`; có `@media (prefers-reduced-motion: reduce)` cho `.tp-pill *` và `.tt-root *`; luật chọn hình theo `html[data-season]`; hai khung cùng kích thước; bóng lăn bằng `transform`, `--roll: 500ms` | `components/theme/theme-toggle.test.tsx` | Pass (Vitest, 2026-12-12) |
 | TC-606 | BR-06 | V | Bấm nút, đọc `localStorage`; kiểm `THEME_INIT_SCRIPT` | Vẫn lưu khoá `sfc-theme`; chỉ 2 trạng thái Sáng / Tối (không có "Theo hệ thống"); `THEME_INIT_SCRIPT` không đổi | `components/theme/theme-toggle.test.tsx` | Pass (Vitest, 2026-12-12) |
-| TC-607 | BR-06 | V | Quét mã nguồn `web/src` | Không còn nút Sáng / Tối cũ; header dùng `HeaderThemeToggle`; ngăn kéo dùng `ThemeToggle`; `ThemeToggle` nhận `className` | `features/ui-shell/public-isolation.test.ts` | Pass (Vitest, 2026-12-12) |
+| TC-607 | BR-06 | V | Quét mã nguồn `web/src` | Không còn nút Sáng / Tối cũ tách riêng; header dùng `HeaderThemeToggle`; ngăn kéo dùng `ThemeToggle`; `ThemeToggle` nhận `className` (một component chứa cả hai hình) | `features/ui-shell/public-isolation.test.ts`, `components/theme/theme-toggle.test.tsx` | Pass (Vitest, 2026-12-12) |
 | TC-608 | BR-01 | E | `emulateMedia({ reducedMotion: "reduce" })`, bấm nút | Không có animation / transition đang chạy (`getAnimations().length === 0`); bóng nhảy sang vị trí mới không lăn; đổi giao diện vẫn đúng | `e2e/ui-shell.spec.ts` | Chưa chạy |
+| TC-679 | AC-02.7, BR-07 (biên) | E | Ngoài mùa: `sessionStorage["sfc-season-preview"] = {"id":"noel","scope":"SITE_FX"}` rồi tải lại (`domcontentloaded`); sau đó xoá khoá và tải lại | Khi xem trước: `html[data-season="noel"]`, ngay khung đầu `.tt-frame` `display:block`, `.tp-frame` `display:none`; tắt xem trước: `.tp-frame` hiện, `.tt-frame` ẩn | `e2e/ui-shell.spec.ts` | Chưa chạy |
 
 ### C. Ngăn kéo tài khoản trên điện thoại (US-03)
 
@@ -144,12 +146,12 @@ Lighthouse chỉ đo **trên production** (sau deploy), không đo local.
 | TC-677 | Hồi quy | E | Chạy nguyên trạng `view-transitions.spec.ts`, `quick-search.spec.ts` và các spec project mobile (`mobile`, `guided-tours`, `excel-import`) | Qua; spec nào mở menu tài khoản ở 375px đã đổi sang helper `openAccountMenu(page)` | `e2e/*.spec.ts` | Chưa chạy |
 | TC-678 | BR-11, BR-09 | T | Thiết bị thật (Android / iPhone, 375px): ngăn kéo, nút sân mini, thanh tải, hiện dần, thu gọn sidebar trên tablet nếu có | Mượt, bấm trúng bằng một tay, không giật / chớp | Thủ công – chờ nghiệm thu | Thủ công – chờ nghiệm thu |
 
-## Thống kê (tổng 98 test case: TC-581 → TC-678)
+## Thống kê (tổng 99 test case: TC-581 → TC-679)
 
 | Loại | Số lượng |
 | --- | --- |
 | V – Vitest | 32 |
-| E – E2E Playwright (CI) | 59 |
+| E – E2E Playwright (CI) | 60 |
 | CI – build / size | 1 |
 | T – Thủ công | 6 |
 
@@ -166,12 +168,13 @@ Kèm đề xuất mặc định; không trả lời thì làm theo đề xuất.
 - [ ] **QA-7 – BR-01: ngăn kéo khi giảm chuyển động "được mờ ≤ 100 ms".** Đề xuất: chấp nhận cả hiện tức thì lẫn mờ ≤ 100 ms; test kiểm "không có chuyển động trượt" và thời lượng ≤ 100 ms.
 
 ## Bug
-Chưa có (chưa chạy test).
+Chưa phát hiện bug ở Vitest / lint / typecheck. E2E chưa được chạy; spec đã đối chiếu tay với markup và CSS thật (không thấy lỗi selector).
 
 ## Kết quả lệnh
 ```
 cd web && npm run lint      → pass
-cd web && npm test          → pass (367 file, 4799 test, 2026-12-12)
+cd web && npm run typecheck → pass
+cd web && npm test          → pass (367 file, 4801 test, 2026-12-12)
 cd web && npm run build     → pass
 cd web && npm run size      → / +2.687 B, venue +2.031 B (≤ 3 KB), xem docs/lighthouse.md
 E2E (CI)                    → chưa chạy

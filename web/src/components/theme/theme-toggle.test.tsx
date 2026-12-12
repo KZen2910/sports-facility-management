@@ -148,6 +148,27 @@ describe("ThemeToggle", () => {
     expect(container.querySelector(".tp-frame")?.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("TC-605: luật cũ của nút Noel trong globals.css còn; Noel Tối vẫn dùng html.dark; sân mini có thời lượng 500ms", () => {
+    const globals = readFileSync(join(__dirname, "..", "..", "app", "globals.css"), "utf8");
+    expect(globals).toContain("html[data-season] .tt-root *");
+    const css = readFileSync(join(__dirname, "theme-toggle.css"), "utf8");
+    expect(css).toContain("html.dark .tt-thumb");
+    expect(css).toContain("html.dark .tt-night");
+    expect(css).toContain("--roll: 500ms");
+    expect(css).toMatch(/\.tp-ball \{[^}]*transition: transform var\(--roll\)/);
+    // hai khung cùng kích thước nên đổi theo mùa không gây CLS
+    expect(css).toMatch(/\.tt-frame \{[^}]*width: calc\(176px \* var\(--s\)\)/);
+    expect(css).toMatch(/\.tp-frame \{[^}]*width: calc\(176px \* var\(--s\)\)/);
+  });
+
+  it("TC-599/600: Noel và sân mini chỉ là hình; vòng focus ở .tt-root dùng chung cho cả hai", () => {
+    const css = readFileSync(join(__dirname, "theme-toggle.css"), "utf8");
+    expect(css).toMatch(/\.tt-root:focus-visible \{\s*outline: 2px solid var\(--ring\)/);
+    const { container } = render(<ThemeToggle />);
+    expect(container.querySelectorAll("button").length).toBe(1);
+    expect(container.querySelectorAll("[aria-hidden='true']").length).toBeGreaterThanOrEqual(2);
+  });
+
   it("chỉ hai trạng thái Sáng / Tối và khoá lưu cũ; THEME_INIT_SCRIPT không đổi", () => {
     render(<ThemeToggle />);
     fireEvent.click(toggle());
