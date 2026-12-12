@@ -183,6 +183,27 @@ export async function measureCls(page: Page, action: () => Promise<void>): Promi
   return page.evaluate(() => (window as unknown as { __cls?: number }).__cls ?? 0);
 }
 
+/**
+ * CLS nền của một trang khi TẮT chủ đề (mode OFF, cùng khung nhìn / giao diện): phần dịch chuyển có sẵn
+ * của trang (ví dụ thanh điều hướng đổi chỗ sau khi biết trạng thái đăng nhập) không do Noel gây ra.
+ * Test Noel so sánh `CLS bật mùa - CLS nền <= 0.001` thay vì đòi tuyệt đối 0 (xem measureCls).
+ */
+export async function baselineCls(
+  browser: Browser,
+  setup: SeasonSetup,
+  path: string,
+): Promise<number> {
+  const { page, context } = await openSeasonPage(browser, { ...setup, mode: "OFF" });
+  try {
+    await page.goto(path);
+    return await measureCls(page, async () => {
+      await page.reload();
+    });
+  } finally {
+    await context.close();
+  }
+}
+
 /** Chạy axe-core trên trang, trả "id:impact" của các vi phạm serious / critical. */
 export async function axeSerious(page: Page): Promise<string[]> {
   const require = createRequire(path.resolve(__dirname, "..", "package.json"));

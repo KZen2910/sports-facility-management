@@ -8,6 +8,7 @@ import {
   boxOf,
   expectNoHorizontalScroll,
   html,
+  baselineCls,
   measureCls,
   noScrollX,
   openSeasonPage,
@@ -234,7 +235,11 @@ test.describe("US-01 Hero trang chủ", () => {
         expect(strip!.bottom - strip!.top).toBeCloseTo(64, 0);
         await expect(page.locator('[data-season-deco="hero-scene-sm"]')).toBeVisible();
         await expectNoHorizontalScroll(page, `${scope} ${dark ? "Tối" : "Sáng"}`);
-        expect(cls, `CLS ${scope} ${dark ? "Tối" : "Sáng"}`).toBeLessThanOrEqual(0.001);
+        const base = await baselineCls(browser, { dark, width: 375, height: 812 }, "/");
+        expect(
+          cls - base,
+          `CLS ${scope} ${dark ? "Tối" : "Sáng"} (so với tắt mùa)`,
+        ).toBeLessThanOrEqual(0.001);
         await context.close();
       }
     }
@@ -442,7 +447,8 @@ test.describe("US-02 Mũ Santa", () => {
     const cls = await measureCls(page, async () => {
       await page.reload();
     });
-    expect(cls).toBeLessThanOrEqual(0.001);
+    const base = await baselineCls(browser, { width: 375, height: 812 }, "/venues");
+    expect(cls - base, "CLS so với tắt mùa").toBeLessThanOrEqual(0.001);
     await context.close();
   });
 
@@ -487,7 +493,8 @@ test.describe("US-02 Mũ Santa", () => {
       const cls = await measureCls(page, async () => {
         await page.reload();
       });
-      expect(cls).toBeLessThanOrEqual(0.001);
+      const base = await baselineCls(browser, { width, height: 812 }, `/venues/${VENUE_SLUG}`);
+      expect(cls - base, `CLS so với tắt mùa ở ${width}px`).toBeLessThanOrEqual(0.001);
       await context.close();
     }
   });
@@ -668,7 +675,26 @@ test.describe("US-06 Khung thiệp quanh mã QR check-in", () => {
       const img = document.querySelector<HTMLImageElement>('[data-season-slot="qr-frame"] img');
       return !!img && img.complete && img.naturalWidth > 0;
     });
-    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    // Chỉ chờ hoạt ảnh HỮU HẠN trong hộp thoại (dây đèn, tuyết... chạy vô hạn nên `finished` không bao giờ xong)
+    await page.evaluate(() =>
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => {
+              const target = (a.effect as KeyframeEffect | null)?.target;
+              const iterations = a.effect?.getComputedTiming().iterations;
+              return (
+                target instanceof Element &&
+                !!target.closest('[role="dialog"]') &&
+                iterations !== Infinity
+              );
+            })
+            .map((a) => a.finished.catch(() => undefined)),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]),
+    );
     const png = PNG.sync.read(
       await page
         .locator('[data-season-slot="qr-frame"]')
@@ -842,7 +868,8 @@ test.describe("Quy tắc chung (đợt 1)", () => {
             const cls = await measureCls(page, async () => {
               await page.reload();
             });
-            expect(cls, `${label}: CLS`).toBeLessThanOrEqual(0.001);
+            const base = await baselineCls(browser, { dark, width: 375, height: 812 }, path);
+            expect(cls - base, `${label}: CLS so với tắt mùa`).toBeLessThanOrEqual(0.001);
           }
           expect(await axeSerious(page), `${label}: axe`).toEqual([]);
         }
