@@ -77,7 +77,12 @@ export function CourtGrid({
 }) {
   const { scopeProps, announceLabel } = useCellFocus([court]);
   return (
-    <ul aria-label={`Giờ của ${court.name}`} className="grid grid-cols-4 gap-2" {...scopeProps}>
+    <ul
+      aria-label={`Giờ của ${court.name}`}
+      data-season-slot="gift-grid"
+      className="grid grid-cols-4 gap-2"
+      {...scopeProps}
+    >
       {court.cells.map((cell) => (
         <li key={cell.start} className="grid">
           <SlotCell

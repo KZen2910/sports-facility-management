@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 64" fill="none">
+<defs>
+<g id="sb-n"><ellipse cx="3" cy="-3.5" rx="8" ry="2.8" transform="rotate(-28)"/><ellipse cx="3" cy="3.5" rx="8" ry="2.8" transform="rotate(24)"/></g>
+<linearGradient id="sb-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EF4444"/><stop offset="1" stop-color="#B91C1C"/></linearGradient>
+</defs>
+<path d="M53 6v9" stroke="#92400E" stroke-width="1.5"/>
+<path d="M43 22h18v20q0 10-10 12l-12 2q-9 1-9-6 0-6 8-7l5-1z" fill="url(#sb-r)"/>
+<path d="M43 31h18v4H43z" fill="#FFFFFF" opacity=".85"/>
+<path d="M30 50q0-5 6-6 -3 6 2 11q-8 1-8-5z" fill="#991B1B"/>
+<rect x="40" y="13" width="24" height="10" rx="4" fill="#F8FAFC" stroke="#E2E8F0"/>
+<path d="M4 12Q44 0 84 12" stroke="#6B4423" stroke-width="2.5" stroke-linecap="round"/>
+<g fill="#166534"><use href="#sb-n" x="12" y="9.8"/><use href="#sb-n" x="36" y="6.2"/><use href="#sb-n" x="60" y="7"/></g>
+<g fill="#22803F"><use href="#sb-n" x="24" y="7.5"/><use href="#sb-n" x="48" y="6.1"/><use href="#sb-n" x="72" y="8.9"/></g>
+<g fill="#DC2626"><circle cx="30" cy="12" r="2.2"/><circle cx="33.5" cy="14" r="2.2"/><circle cx="68" cy="13" r="2.2"/></g>
+</svg>

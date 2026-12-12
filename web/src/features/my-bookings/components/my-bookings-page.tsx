@@ -182,6 +182,7 @@ export function MyBookingsBody({
   if (data.data.length === 0) {
     return (
       <EmptyState
+        season="otter-gift"
         illustration="calendar"
         title={EMPTY_TITLE[tab]}
         description={EMPTY_DESCRIPTION[tab]}

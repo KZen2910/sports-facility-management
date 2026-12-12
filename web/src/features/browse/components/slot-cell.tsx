@@ -54,15 +54,21 @@ const ORDER: CellStatus[] = ["AVAILABLE", "BOOKED", "UNAVAILABLE", "PAST"];
 
 export function SlotLegend() {
   return (
-    <ul aria-label="Chú giải" className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
+    <ul
+      aria-label="Chú giải"
+      data-season-slot="gift-grid"
+      className="flex flex-wrap gap-x-4 gap-y-2 text-xs"
+    >
       {ORDER.map((status) => {
         const { icon: Icon, className, iconClassName } = STATUS_STYLE[status];
         return (
           <li key={status} className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
+              data-slot-status={status.toLowerCase()}
+              data-slot-legend=""
               className={cn(
-                "pointer-events-none flex size-5 items-center justify-center rounded",
+                "pointer-events-none relative flex size-5 items-center justify-center rounded",
                 className,
               )}
             >
@@ -122,7 +128,9 @@ function CellShell({
     </>
   );
   const shared = {
-    className: cn(className, STATUS_STYLE[cell.status].className),
+    // relative + data-slot-status: chỗ bám cho dải ruy băng / nơ của ô giờ hộp quà (mùa Noel, chỉ CSS)
+    className: cn("relative", className, STATUS_STYLE[cell.status].className),
+    "data-slot-status": cell.status.toLowerCase(),
     "data-key": cellKey(courtId, cell.start),
     "data-slot-changed": changed ? "true" : undefined,
   };

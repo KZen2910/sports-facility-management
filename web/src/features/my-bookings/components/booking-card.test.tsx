@@ -369,3 +369,15 @@ describe("TC-162 ghi chú đổi lịch", () => {
     expect(screen.queryByText(/Sân đã đổi lịch đơn này/)).toBeNull();
   });
 });
+
+describe("noel-nang-cao vé (TC-557)", () => {
+  it("article ticket-body, ul ngày/giờ ticket-stamp; nút vẫn đủ", () => {
+    const { container } = renderCard();
+    const li = container.querySelector("li")!;
+    expect(li.querySelector('article[data-season-slot="ticket-body"]')).toBeTruthy();
+    const stamp = li.querySelector('[data-season-slot="ticket-stamp"]')!;
+    expect(stamp.className).toContain("relative");
+    expect(stamp.textContent).toContain("18:00 – 19:00");
+    expect(screen.getByRole("button", { name: /Huỷ/ })).toBeTruthy();
+  });
+});

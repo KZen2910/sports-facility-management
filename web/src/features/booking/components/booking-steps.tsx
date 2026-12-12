@@ -17,7 +17,7 @@ export function currentBookingStep(input: { hasStart: boolean; done: boolean }):
 
 export function BookingSteps({ current }: { current: BookingStep }) {
   return (
-    <nav aria-label="Tiến trình đặt sân">
+    <nav aria-label="Tiến trình đặt sân" data-season-slot="booking-steps">
       <ol className="flex items-start">
         {STEPS.map((label, i) => {
           const number = (i + 1) as BookingStep;
@@ -26,11 +26,13 @@ export function BookingSteps({ current }: { current: BookingStep }) {
             <li
               key={label}
               aria-current={state === "current" ? "step" : undefined}
+              data-step-state={state}
               className="relative flex min-w-0 flex-1 flex-col items-center gap-1 text-center"
             >
               {i > 0 && (
                 <span
                   aria-hidden="true"
+                  data-step-wire=""
                   className={cn(
                     "absolute top-3.5 right-1/2 h-0.5 w-full -translate-y-1/2",
                     number <= current ? "bg-primary" : "bg-border",
@@ -38,6 +40,7 @@ export function BookingSteps({ current }: { current: BookingStep }) {
                 />
               )}
               <span
+                data-step-bulb=""
                 className={cn(
                   "relative flex size-7 items-center justify-center rounded-full border-2 text-xs font-semibold tabular-nums",
                   state === "todo" && "border-border bg-background text-muted-foreground",

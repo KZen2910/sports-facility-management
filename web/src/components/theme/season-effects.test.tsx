@@ -109,3 +109,77 @@ describe("SeasonEffects (TC-367, 368, 370..372, 454)", () => {
     expect(html.getAttribute("data-season-area")).toBe("public");
   });
 });
+
+// TC-495 (noel-nang-cao TQ-5): tải trước biến thể Hero còn lại, chỉ site_fx + trang chủ, sau load + lúc rảnh
+describe("SeasonEffects data-season-warm (TC-495)", () => {
+  let readyState: DocumentReadyState = "complete";
+  const warm = () => html.hasAttribute("data-season-warm");
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    readyState = "complete";
+    vi.spyOn(document, "readyState", "get").mockImplementation(() => readyState);
+    html.removeAttribute("data-season-warm");
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    html.removeAttribute("data-season-warm");
+  });
+
+  it("gắn sau lúc rảnh khi site_fx + '/' (đã load)", () => {
+    setHtml({ scope: "site_fx" });
+    render(<SeasonEffects />);
+    expect(warm()).toBe(false);
+    act(() => void vi.runAllTimers());
+    expect(warm()).toBe(true);
+  });
+
+  it("chưa load xong thì chờ sự kiện load rồi mới đến lúc rảnh", () => {
+    readyState = "loading";
+    setHtml({ scope: "site_fx" });
+    render(<SeasonEffects />);
+    act(() => void vi.runAllTimers());
+    expect(warm()).toBe(false);
+    readyState = "complete";
+    act(() => {
+      window.dispatchEvent(new Event("load"));
+      vi.runAllTimers();
+    });
+    expect(warm()).toBe(true);
+  });
+
+  it("không gắn ở site, toggle, ngoài mùa, /venues, /admin", () => {
+    const cases: [{ scope?: string }, string][] = [
+      [{ scope: "site" }, "/"],
+      [{ scope: "toggle" }, "/"],
+      [{}, "/"],
+      [{ scope: "site_fx" }, "/venues"],
+      [{ scope: "site_fx" }, "/admin"],
+    ];
+    for (const [attrs, path] of cases) {
+      state.pathname = path;
+      setHtml(attrs);
+      const { unmount } = render(<SeasonEffects />);
+      act(() => void vi.runAllTimers());
+      expect(warm(), `${attrs.scope} ${path}`).toBe(false);
+      unmount();
+    }
+  });
+
+  it("gỡ khi rời trang chủ và khi unmount", () => {
+    setHtml({ scope: "site_fx" });
+    const { rerender, unmount } = render(<SeasonEffects />);
+    act(() => void vi.runAllTimers());
+    expect(warm()).toBe(true);
+    state.pathname = "/venues";
+    rerender(<SeasonEffects />);
+    expect(warm()).toBe(false);
+    state.pathname = "/";
+    rerender(<SeasonEffects />);
+    act(() => void vi.runAllTimers());
+    expect(warm()).toBe(true);
+    unmount();
+    expect(warm()).toBe(false);
+  });
+});

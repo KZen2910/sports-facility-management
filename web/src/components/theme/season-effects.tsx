@@ -50,6 +50,36 @@ export function SeasonEffects() {
     document.documentElement.setAttribute("data-season-area", area);
   }, [area]);
 
+  // Tải trước ảnh của biến thể Sáng / Tối còn lại của cảnh Hero (noel-nang-cao TQ-5): chỉ mức Cả trang
+  // + hiệu ứng, chỉ ở trang chủ, sau sự kiện load + lúc rảnh để không đụng LCP. CSS (noel.css) khai báo
+  // luôn ảnh biến thể kia khi có data-season-warm, nên chuyển cảnh 0,6 giây có sẵn hình. Mức Cả trang:
+  // không tải trước, ảnh tải khi bấm.
+  useEffect(() => {
+    if (scope !== "site_fx" || pathname !== "/") return;
+    const root = document.documentElement;
+    let cancelled = false;
+    let cancelIdle: (() => void) | undefined;
+    const mark = () => {
+      if (cancelled) return;
+      const set = () => root.setAttribute("data-season-warm", "");
+      if (typeof window.requestIdleCallback === "function") {
+        const id = window.requestIdleCallback(set, { timeout: 2000 });
+        cancelIdle = () => window.cancelIdleCallback(id);
+      } else {
+        const id = setTimeout(set, 1);
+        cancelIdle = () => clearTimeout(id);
+      }
+    };
+    if (document.readyState === "complete") mark();
+    else window.addEventListener("load", mark, { once: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", mark);
+      cancelIdle?.();
+      root.removeAttribute("data-season-warm");
+    };
+  }, [scope, pathname]);
+
   const snowing = scope === "site_fx" && dark && area === "public" && !reduced;
   if (!snowing) return null;
   return (

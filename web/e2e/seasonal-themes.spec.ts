@@ -776,15 +776,17 @@ test.describe("Rái Cá, màu, trợ năng, thẻ cụm sân (khách chưa đăn
     await context.close();
   });
 
-  test("TC-461: bàn phím tới thẻ: vòng focus không bị mũ che; hover mũ đi theo thẻ", async ({
+  test("TC-461 (sửa theo noel-nang-cao TC-458, 511): bàn phím tới thẻ: mũ vẫn trên thẻ, vòng focus vẽ đè lên mũ; hover mũ đi theo thẻ", async ({
     browser,
   }) => {
     const { page, context } = await openSeasonPage(browser, { scope: "SITE" });
     await gotoWithCards(page, "/venues");
     const card = page.locator('[data-season-slot="venue-card"]').first();
     await card.getByRole("link").first().focus();
-    expect(await pseudo(page, '[data-season-slot="venue-card"]', "::before", "z-index")).toBe(
-      "auto",
+    expect(await pseudo(page, '[data-season-slot="venue-card"]', "::before", "z-index")).toBe("1");
+    expect(await pseudo(page, '[data-season-slot="venue-card"]', "::after", "z-index")).toBe("2");
+    expect(await pseudo(page, '[data-season-slot="venue-card"]', "::after", "content")).not.toBe(
+      "none",
     );
     await card.hover();
     const transform = await pseudo(
@@ -797,27 +799,18 @@ test.describe("Rái Cá, màu, trợ năng, thẻ cụm sân (khách chưa đăn
     await context.close();
   });
 
-  test("TC-462: mũ nằm trọn trong góc trên trái ảnh bìa /venues/<slug>", async ({ browser }) => {
+  test("TC-462 (sửa theo noel-nang-cao TC-514): mũ lớn ở lớp bọc venue-hero-hat, không còn mũ trong góc ảnh bìa", async ({
+    browser,
+  }) => {
     const { page, context } = await openSeasonPage(browser, { scope: "SITE" });
     await page.goto(`/venues/${VENUE_SLUG}`);
-    const cover = page.locator('[data-season-slot="venue-hero-cover"]');
-    await expect(cover).toBeVisible();
-    const style = await cover.evaluate((el) => {
-      const s = getComputedStyle(el, "::before");
-      return {
-        top: Number.parseFloat(s.top),
-        left: Number.parseFloat(s.left),
-        width: Number.parseFloat(s.width),
-        height: Number.parseFloat(s.height),
-        image: s.backgroundImage,
-        box: el.getBoundingClientRect().toJSON(),
-      };
-    });
-    expect(style.image).toContain("santa-hat");
-    expect(style.top).toBeGreaterThanOrEqual(0);
-    expect(style.left).toBeGreaterThanOrEqual(0);
-    expect(style.left + style.width).toBeLessThanOrEqual(style.box.width);
-    expect(style.top + style.height).toBeLessThanOrEqual(style.box.height);
+    await expect(page.locator('[data-season-slot="venue-hero-cover"]')).toBeVisible();
+    expect(await pseudo(page, '[data-season-slot="venue-hero-cover"]', "::before", "content")).toBe(
+      "none",
+    );
+    expect(
+      await pseudo(page, '[data-season-slot="venue-hero-hat"]', "::before", "background-image"),
+    ).toContain("santa-hat");
     await context.close();
   });
 
@@ -863,14 +856,13 @@ test.describe("Rái Cá, màu, trợ năng, thẻ cụm sân (khách chưa đăn
     }
   });
 
-  test("TC-466: cây thông + hộp quà ở Hero (≥ lg), trạng thái rỗng /venues, footer; không cuộn ngang", async ({
+  test("TC-466 (sửa theo noel-nang-cao): cảnh Hero (≥ lg) thay cây thông cũ, trạng thái rỗng /venues, footer; không cuộn ngang", async ({
     browser,
   }) => {
     const wide = await openSeasonPage(browser, { scope: "SITE" });
     await wide.page.goto("/");
-    expect(await pseudo(wide.page, '[data-season-slot="hero"]', "::after", "content")).not.toBe(
-      "none",
-    );
+    await expect(wide.page.locator('[data-season-deco="hero-scene"]')).toBeVisible();
+    expect(await pseudo(wide.page, '[data-season-slot="hero"]', "::after", "content")).toBe("none");
     expect(await pseudo(wide.page, '[data-season-slot="footer"]', "::after", "content")).not.toBe(
       "none",
     );
@@ -888,14 +880,12 @@ test.describe("Rái Cá, màu, trợ năng, thẻ cụm sân (khách chưa đăn
 
     const narrow = await openSeasonPage(browser, { scope: "SITE", width: 375, height: 667 });
     await narrow.page.goto("/");
-    expect(await pseudo(narrow.page, '[data-season-slot="hero"]', "::after", "display")).toBe(
-      "none",
-    );
+    await expect(narrow.page.locator('[data-season-deco="hero-scene"]')).toBeHidden();
     expect(await narrow.page.evaluate(noScrollX)).toBe(true);
     await narrow.context.close();
   });
 
-  test("TC-467: tất + kẹo gậy ở bộ lọc /venues, đầu trang /account; không ở /venues/<slug>", async ({
+  test("TC-467 (sửa theo noel-nang-cao): tất + kẹo gậy ở bộ lọc /venues, nhành nhựa ruồi đầu trang /account (≥ lg); không ở /venues/<slug>", async ({
     browser,
   }) => {
     const { page, context } = await openSeasonPage(browser, { scope: "SITE", role: "customer" });
@@ -904,8 +894,8 @@ test.describe("Rái Cá, màu, trợ năng, thẻ cụm sân (khách chưa đăn
       "none",
     );
     await page.goto("/account");
-    await expect(page.locator('[data-season-slot="account-head"]')).toBeAttached();
-    expect(await pseudo(page, '[data-season-slot="account-head"]', "::before", "content")).not.toBe(
+    await expect(page.locator('[data-season-slot="page-head"]')).toBeAttached();
+    expect(await pseudo(page, '[data-season-slot="page-head"]', "::after", "content")).not.toBe(
       "none",
     );
     await page.goto(`/venues/${VENUE_SLUG}`);
@@ -1073,7 +1063,7 @@ test.describe("Đặt sân và confetti (khách đăng nhập)", () => {
     const link = page.getByRole("link", { name: "Xem đơn của tôi" });
     await expect(link).toBeVisible();
     expect(await confetti(page).evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
-    await expect(confetti(page)).toHaveCount(0, { timeout: 3500 });
+    await expect(confetti(page)).toHaveCount(0, { timeout: 4500 });
     await settle(page);
     await expect(confetti(page)).toHaveCount(0);
 
@@ -1108,7 +1098,7 @@ test.describe("Đặt sân và confetti (khách đăng nhập)", () => {
     );
     expect(keys).toHaveLength(1);
     expect(keys[0]).toMatch(/^sfc-confetti:series:\d+$/);
-    await expect(confetti(page)).toHaveCount(0, { timeout: 3500 });
+    await expect(confetti(page)).toHaveCount(0, { timeout: 4500 });
     await page.reload();
     await expect(confetti(page)).toHaveCount(0);
   });

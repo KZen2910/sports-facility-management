@@ -31,3 +31,28 @@ export function priceGroupLabel(days: readonly number[]): string {
 
 /** Nhóm không có khung giá nào (AC-03.2). */
 export const NO_PRICE_LABEL = "Chưa nhận đặt";
+
+/** Số tiền VND dạng chuỗi ("120000", "120000.00") → BigInt; chuỗi sai dạng → null. Không dùng Number / Float. */
+function vndToBigInt(value: string): bigint | null {
+  const match = /^(\d+)(?:\.0+)?$/.exec(value.trim());
+  return match ? BigInt(match[1]) : null;
+}
+
+/**
+ * Các khung giờ CAO ĐIỂM của một nhóm ngày (nhãn "Cao điểm" mùa Noel, Q6): khung có giá/giờ CAO NHẤT,
+ * chỉ khi cao hơn khung rẻ nhất; nhiều khung cùng giá cao nhất thì đánh dấu cả. Nhóm 1 khung hoặc
+ * mọi khung cùng giá → rỗng. Trả về tập `startTime` của các khung đó.
+ */
+export function peakSlotStarts(
+  slots: readonly { startTime: string; pricePerHour: string }[],
+): Set<string> {
+  const priced = slots.flatMap((slot) => {
+    const price = vndToBigInt(slot.pricePerHour);
+    return price === null ? [] : [{ startTime: slot.startTime, price }];
+  });
+  if (priced.length < 2) return new Set();
+  const max = priced.reduce((a, b) => (b.price > a ? b.price : a), priced[0].price);
+  const min = priced.reduce((a, b) => (b.price < a ? b.price : a), priced[0].price);
+  if (max === min) return new Set();
+  return new Set(priced.filter((slot) => slot.price === max).map((slot) => slot.startTime));
+}

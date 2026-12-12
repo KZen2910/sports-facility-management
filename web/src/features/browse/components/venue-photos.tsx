@@ -39,27 +39,31 @@ export function VenuePhotos({ coverImage, gallery, sportName, className }: Venue
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-2", className)}>
-      {cover ? (
-        <div
-          className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border bg-muted"
-          data-cover="photo"
-          data-season-slot="venue-hero-cover"
-        >
-          <Image
-            src={venueImageSrc(cover.key)}
-            alt={cover.alt}
-            fill
-            sizes={COVER_SIZES}
-            quality={VENUE_PRIORITY_IMAGE_QUALITY}
-            preload
-            fetchPriority="high"
-            loading="eager"
-            className="object-cover"
-          />
-        </div>
-      ) : (
-        <CoverIllustration sportName={sportName} />
-      )}
+      {/* Lớp bọc ngoài khung ảnh (đang overflow-hidden) cho mũ Santa lớn của chủ đề Noel: mũ tràn ra
+          ngoài khung nên không đặt trong khung. Cùng kích thước với khung ảnh, không đổi bố cục. */}
+      <div className="relative" data-season-slot="venue-hero-hat">
+        {cover ? (
+          <div
+            className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border bg-muted"
+            data-cover="photo"
+            data-season-slot="venue-hero-cover"
+          >
+            <Image
+              src={venueImageSrc(cover.key)}
+              alt={cover.alt}
+              fill
+              sizes={COVER_SIZES}
+              quality={VENUE_PRIORITY_IMAGE_QUALITY}
+              preload
+              fetchPriority="high"
+              loading="eager"
+              className="object-cover"
+            />
+          </div>
+        ) : (
+          <CoverIllustration sportName={sportName} />
+        )}
+      </div>
       {photos.length > 0 && (
         <ul aria-label="Bộ ảnh cụm sân" className="grid grid-cols-4 gap-2">
           {photos.map((photo) => (

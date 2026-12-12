@@ -76,6 +76,7 @@ export function CourtTable({
       ref={setScroller}
       onFocus={scopeProps.onFocus}
       onBlur={scopeProps.onBlur}
+      data-season-slot="gift-grid"
       className="relative overflow-x-auto rounded-xl border"
     >
       <table className="border-separate border-spacing-1 text-sm">

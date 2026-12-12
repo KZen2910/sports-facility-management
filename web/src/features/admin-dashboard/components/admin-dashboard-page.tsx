@@ -34,7 +34,9 @@ export function AdminDashboardPage() {
   if (noVenues) {
     return (
       <DashboardShell>
-        <DashboardTitle />
+        <div data-season-slot="page-head" className="relative">
+          <DashboardTitle />
+        </div>
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-12 text-center">
           <Inbox className="size-10 text-muted-foreground" aria-hidden="true" />
           <h2 className="text-base font-semibold">Chưa có cụm sân</h2>

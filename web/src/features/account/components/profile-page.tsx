@@ -14,12 +14,9 @@ import { ProfileForm } from "./profile-form";
 
 export function ProfilePage({ user, siteUrl }: { user: CurrentUser; siteUrl: string }) {
   return (
-    // Móc trang trí chủ đề Noel (tất + kẹo gậy ở góc trên phải khung nội dung, không phải mép màn hình)
-    <div
-      data-season-slot="account-head"
-      className={`relative mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 ${PAGE_SPACING}`}
-    >
+    <div className={`mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
       <PageHeader
+        season
         title="Hồ sơ"
         actions={
           user.role === "CUSTOMER" && (

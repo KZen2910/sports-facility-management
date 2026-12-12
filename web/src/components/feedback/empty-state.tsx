@@ -13,7 +13,10 @@ export function EmptyState({
   title,
   description,
   action,
+  season,
 }: {
+  /** Chủ đề Noel: thay hình bằng hình mùa Noel cùng khung (CSS ẩn SVG gốc trong mùa). */
+  season?: "otter-gift" | "gift";
   illustration?: EmptyIllustration;
   title: string;
   description?: string;
@@ -25,7 +28,16 @@ export function EmptyState({
       data-tour-state="empty"
       className="flex flex-col items-center gap-3 px-4 py-10 text-center"
     >
-      <EmptyIllustrationSvg name={illustration} />
+      {season ? (
+        <div
+          data-season-slot={`empty-${season}`}
+          className="flex h-24 w-32 items-center justify-center"
+        >
+          <EmptyIllustrationSvg name={illustration} />
+        </div>
+      ) : (
+        <EmptyIllustrationSvg name={illustration} />
+      )}
       <p className="font-medium">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action}

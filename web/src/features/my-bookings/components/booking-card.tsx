@@ -110,6 +110,7 @@ export function BookingCard({
     <li>
       <article
         {...tourAttr("my-booking-card")}
+        data-season-slot="ticket-body"
         aria-labelledby={titleId}
         className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
       >
@@ -157,7 +158,10 @@ export function BookingCard({
           )}
         </div>
 
-        <ul className="flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-4">
+        <ul
+          data-season-slot="ticket-stamp"
+          className="relative flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-4"
+        >
           <li className="flex items-center gap-1.5">
             <CalendarDays className="size-4 shrink-0 text-foreground/60" aria-hidden="true" />
             <span>

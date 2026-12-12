@@ -61,6 +61,27 @@ const sportHref = (name: string, sports: readonly PublicSport[]): string => {
   return sport ? `/venues?sport=${sport.id}` : "/venues";
 };
 
+/**
+ * Cảnh Hero mùa Noel (noel-nang-cao, ADR-0026): phần tử RỖNG chỉ để CSS vẽ (noel.css); ngoài mùa
+ * bị ẩn bởi [data-season-part] trong globals.css. Hai nhóm Sáng / Tối chồng nhau, CSS chọn nhóm theo
+ * html.dark nên khung hình đầu đã đúng cảnh, không cần JS.
+ */
+function HeroScenePieces() {
+  return (
+    <>
+      <span data-season-deco="hero-day">
+        <span data-season-deco="hero-sun" />
+        <span data-season-deco="hero-tree-day" />
+      </span>
+      <span data-season-deco="hero-night">
+        <span data-season-deco="hero-moon" />
+        <span data-season-deco="hero-tree-night" />
+        <span data-season-deco="hero-lights" />
+      </span>
+    </>
+  );
+}
+
 export default async function HomePage() {
   const sports = await loadSports();
 
@@ -86,6 +107,15 @@ export default async function HomePage() {
         >
           Mùa Giáng Sinh
         </span>
+        {/* Cảnh lớn (>= lg): đặt TRƯỚC PitchLines để vạch sân vẽ đè lên */}
+        <div
+          aria-hidden="true"
+          data-season-part="noel"
+          data-season-deco="hero-scene"
+          className="pointer-events-none absolute inset-0 -z-10"
+        >
+          <HeroScenePieces />
+        </div>
         <PitchLines
           circleRadius={150}
           className="pointer-events-none absolute inset-0 -z-10 hidden stroke-2 opacity-60 lg:block"
@@ -96,16 +126,29 @@ export default async function HomePage() {
             "flex flex-col gap-5 py-8 lg:grid lg:min-h-[520px] lg:grid-rows-[1fr_auto_1fr] lg:gap-0 lg:py-0",
           )}
         >
-          <div className="flex flex-col gap-2 text-chalk lg:self-start lg:pt-14 lg:pl-8">
+          {/* lg:w-fit + justify-self-start: cột chữ chỉ rộng bằng chữ, để hộp h1 / mô tả không phủ lên mặt
+              trời / trăng của cảnh Noel (ô lưới mặc định kéo giãn hết bề ngang). */}
+          <div className="flex flex-col gap-2 text-chalk lg:w-fit lg:max-w-full lg:self-start lg:justify-self-start lg:pt-14 lg:pl-8">
             <h1 id="hero-title" className="type-h1 text-balance">
               Tối nay chơi ở đâu?
             </h1>
             <p className="max-w-md text-base">{HERO_SUBTITLE}</p>
           </div>
-          <PitchLines
-            circleRadius={22}
-            className="pointer-events-none h-16 w-full stroke-[1.5] opacity-70 lg:hidden"
-          />
+          {/* Dải vạch sân < lg: bọc để làm khung cho cảnh rút gọn mùa Noel (cùng cỡ h-16 w-full) */}
+          <div data-season-slot="hero-strip" className="relative h-16 w-full lg:hidden">
+            <span
+              aria-hidden="true"
+              data-season-part="noel"
+              data-season-deco="hero-scene-sm"
+              className="pointer-events-none absolute inset-0"
+            >
+              <HeroScenePieces />
+            </span>
+            <PitchLines
+              circleRadius={22}
+              className="pointer-events-none relative h-16 w-full stroke-[1.5] opacity-70"
+            />
+          </div>
           <div className="hero-rise lg:mx-auto lg:w-full lg:max-w-4xl">
             <SearchForm sports={sports} />
           </div>

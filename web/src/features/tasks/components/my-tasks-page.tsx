@@ -127,6 +127,7 @@ export function MyTasksPage() {
   } else if (STAFF_STATUSES.every((s) => data.data[s].length === 0) && data.data.doneTotal === 0) {
     body = (
       <EmptyState
+        season="gift"
         illustration="tasks"
         title="Bạn chưa có việc nào được giao"
         description="Khi Quản lý giao việc, việc sẽ hiện ở đây. Bấm Làm mới để kiểm tra."
@@ -187,6 +188,7 @@ export function MyTasksPage() {
   return (
     <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
       <PageHeader
+        season
         title={MY_TASKS_TITLE}
         actions={
           <Button

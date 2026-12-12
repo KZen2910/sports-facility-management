@@ -73,7 +73,7 @@ export const SCOPE_OPTIONS: readonly { value: SeasonScope; label: string }[] = [
 
 /** Mô tả hiện khi chọn mức thứ ba (AC-01.9). */
 export const SCOPE_FX_DESCRIPTION =
-  "Gồm Cả trang, thêm màu Noel đậm, tuyết rơi toàn trang khi xem ở chế độ Tối (trang khách) và pháo giấy khi đặt sân thành công. Chế độ Sáng hoặc người bật giảm chuyển động sẽ không thấy tuyết";
+  "Gồm Cả trang, thêm màu Noel đậm, tuyết rơi khi xem ở giao diện Tối (trang khách), chuyển cảnh trang chủ, ô giờ hộp quà, mở quà và pháo giấy khi đặt sân thành công. Người bật giảm chuyển động sẽ không thấy chuyển động.";
 
 export const DATE_ERROR = "Ngày không hợp lệ";
 export const RANGE_ERROR = `Khoảng hiện chủ đề tối đa ${SEASON_MAX_DAYS} ngày`;

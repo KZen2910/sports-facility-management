@@ -11,6 +11,7 @@ export function MyBookingsHeading({
   return (
     <PageHeader
       headingRef={headingRef}
+      season
       title="Đơn của tôi"
       breadcrumbs={
         <Breadcrumbs items={[{ label: "Tài khoản", href: "/account" }, { label: "Đơn của tôi" }]} />

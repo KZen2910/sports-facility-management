@@ -169,6 +169,7 @@ export function ScanPage() {
         Lịch sân hôm nay
       </Link>
       <PageHeader
+        season
         title={SCAN_PAGE_TITLE}
         description="Quét mã QR trên điện thoại của khách, kiểm tra đơn rồi bấm Check-in."
       />

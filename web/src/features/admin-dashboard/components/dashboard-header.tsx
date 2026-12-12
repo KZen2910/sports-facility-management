@@ -91,7 +91,7 @@ export function DashboardHeader({
   const options = venueOptions(venues ?? [], venueId);
 
   return (
-    <div className="flex flex-col gap-3 lg:gap-4">
+    <div data-season-slot="page-head" className="relative flex flex-col gap-3 lg:gap-4">
       <DashboardTitle />
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3 lg:grid-cols-[17.5rem_12.5rem_minmax(0,1fr)_auto]">
         <div className="col-span-2 flex flex-col gap-1.5 lg:col-span-1">

@@ -175,6 +175,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     return (
       <Shell venue={venue} step={3}>
         <RecurringSuccess
+          key={series.result.recurring.id}
           recurring={series.result.recurring}
           already={series.result.already}
           onBookMore={() => {
@@ -190,6 +191,7 @@ function BookingForm({ context, user, initial, today }: FormProps) {
     return (
       <Shell venue={venue} step={3}>
         <BookingSuccess
+          key={booking.result.booking.id}
           booking={booking.result.booking}
           already={booking.result.already}
           onBookMore={() => {
