@@ -380,15 +380,22 @@ html.dark .tt-lights circle:nth-child(2n) {
 /* ======================= Nút sân mini (giao diện mặc định, KHÔNG có mùa) =======================
  * Sân bóng nhìn từ trên xuống: cỏ sọc + vạch kẻ trắng; Tối = đèn pha bật, bóng lăn sang phải bằng
  * transform. Khi <html> có data-season (mùa đang bật ở bất kỳ mức nào) nút này bị ẩn và hiện lại đúng nút
- * Noel cũ (.tt-pill): chọn bằng CSS theo thuộc tính script <head> gắn trước lần vẽ đầu nên CLS = 0.
- * Lớp tiền tố tm- để không đụng lớp tt- của nút Noel. */
+ * Noel cũ (.tt-frame): chọn bằng CSS theo thuộc tính script <head> gắn trước lần vẽ đầu nên CLS = 0.
+ * Lớp tiền tố tp- để không đụng lớp tt- của nút Noel. */
 .tt-root {
   --roll: 500ms;
 }
-html[data-season] .tm-pill {
+.tp-frame {
+  position: relative;
+  display: block;
+  width: calc(176px * var(--s));
+  height: calc(74px * var(--s));
+}
+/* Chọn hình theo mùa: data-season do script <head> gắn trước lần vẽ đầu; hai khung cùng kích thước */
+html:not([data-season]) .tt-root > .tt-frame {
   display: none;
 }
-html:not([data-season]) .tt-pill {
+html[data-season] .tt-root > .tp-frame {
   display: none;
 }
 /* Cỡ vừa (88×37) cho hàng "Giao diện tối" trong ngăn kéo tài khoản */
@@ -396,7 +403,7 @@ html:not([data-season]) .tt-pill {
   --s: 0.5;
 }
 
-.tm-pill {
+.tp-pill {
   position: absolute;
   left: 0;
   top: 0;
@@ -415,16 +422,16 @@ html:not([data-season]) .tt-pill {
   transform-origin: 0 0;
   transition: transform 0.45s var(--spring);
 }
-.tt-root:active .tm-pill {
+.tt-root:active .tp-pill {
   transform: scale(calc(var(--s) * 0.97));
 }
-.tm-pill > * {
+.tp-pill > * {
   position: absolute;
   pointer-events: none;
 }
 
 /* Ngày: cỏ cắt sọc hai tông xanh (8 sọc rộng 22px), nắng nhẹ từ trên */
-.tm-sky {
+.tp-sky {
   inset: 0;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%),
@@ -432,7 +439,7 @@ html:not([data-season]) .tt-pill {
 }
 
 /* Đêm: cỏ tối + hai đèn pha ở mép trên, mỗi đèn một quầng chiếu xuống sân */
-.tm-night {
+.tp-night {
   inset: 0;
   opacity: 0;
   overflow: hidden;
@@ -441,24 +448,24 @@ html:not([data-season]) .tt-pill {
     repeating-linear-gradient(90deg, #14402b 0 22px, #103724 22px 44px);
   transition: opacity var(--roll) var(--ease);
 }
-.tm-night i {
+.tp-night i {
   position: absolute;
   display: block;
 }
-.tm-beam {
+.tp-beam {
   top: 4px;
   width: 78px;
   height: 66px;
   background: linear-gradient(180deg, rgba(255, 244, 190, 0.62), rgba(255, 244, 190, 0) 92%);
   clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
 }
-.tm-beam-a {
+.tp-beam-a {
   left: 6px;
 }
-.tm-beam-b {
+.tp-beam-b {
   left: 92px;
 }
-.tm-lamp {
+.tp-lamp {
   top: 0;
   width: 16px;
   height: 6px;
@@ -469,26 +476,26 @@ html:not([data-season]) .tt-pill {
     radial-gradient(circle at 75% 60%, #fffbe0 0 1.7px, transparent 2px), #2a3140;
   box-shadow: 0 2px 7px 1px rgba(255, 240, 170, 0.75);
 }
-.tm-lamp-a {
+.tp-lamp-a {
   left: 37px;
 }
-.tm-lamp-b {
+.tp-lamp-b {
   left: 123px;
 }
 
-.tm-pitch {
+.tp-pitch {
   left: 0;
   top: 0;
   width: 176px;
   height: 74px;
 }
-.tm-pitch {
+.tp-pitch {
   opacity: 0.92;
   transition: opacity var(--roll) var(--ease);
 }
 
 /* Quả bóng: lăn bằng transform. 132px ≈ 1,5 vòng của bóng 28px nên xoay 540° là lăn không trượt. */
-.tm-ball {
+.tp-ball {
   left: 8px;
   top: 23px;
   width: 28px;
@@ -497,26 +504,26 @@ html:not([data-season]) .tt-pill {
   transition: transform var(--roll) var(--ease);
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
 }
-.tm-ball svg {
+.tp-ball svg {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-html.dark .tm-night {
+html.dark .tp-night {
   opacity: 1;
 }
-html.dark .tm-pitch {
+html.dark .tp-pitch {
   opacity: 0.7;
 }
-html.dark .tm-ball {
+html.dark .tp-ball {
   transform: translateX(132px) rotate(540deg);
 }
 
 /* Nút sân mini, giảm chuyển động: bóng nhảy sang vị trí mới, cảnh đổi tức thì */
 @media (prefers-reduced-motion: reduce) {
-  .tm-pill,
-  .tm-pill * {
+  .tp-pill,
+  .tp-pill * {
     transition: none !important;
     animation: none !important;
   }

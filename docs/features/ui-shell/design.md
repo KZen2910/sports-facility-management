@@ -1,5 +1,7 @@
 # Thiết kế: Khung giao diện chung (ui-shell)
 
+> **Thay đổi 2026-12-12 (chủ dự án, Q10):** giữ nguyên nút Sáng / Tối Noel cũ (markup + lớp `tt-*` của commit trước `3d1318c`) khi `<html>` có `data-season`; nút sân mini chỉ cho giao diện mặc định, đổi tiền tố lớp sang `tp-*`, bỏ phần Noel (`tt-deco` / `tt-noel` trên sân). Chọn nút bằng CSS theo `html[data-season]` (gắn trước lần vẽ đầu), CLS = 0. Sửa: mục 1 (ý 2), 4.0, 4.2, 4.7, 4.8, 4.9, 4.10, FE-3, chiến lược test.
+
 - **Slug:** `ui-shell`
 - **Trạng thái:** Đã duyệt (2026-12-12, đồng ý mọi đề xuất TQ-1..6; không vẽ Figma, FE-3 làm thẳng theo mục nút sân mini)
 - **Yêu cầu:** [requirements.md](requirements.md) (thiết kế theo **đề xuất mặc định** của Q1–Q12; chỗ phụ thuộc câu trả lời ghi `[Qn]`)
@@ -12,7 +14,7 @@
 Chỉ sửa `web/`. Sáu mảnh, mỗi mảnh tự đứng được và có đường lui khi không có JavaScript:
 
 1. **Sidebar `/admin` thu gọn** 240 ↔ 64px. Trạng thái lưu trong **cookie `sfc-sidebar`** (không phải localStorage + script `<head>`): khu `/admin` đã `force-dynamic` nên server đọc cookie và render đúng bề rộng ngay trong HTML → không nháy, CLS 0, **không thêm byte nào cho trang công khai** (mục 4.1, TQ-2).
-2. **Nút Sáng / Tối "sân mini"** vẽ lại bên trong `ThemeToggle` cũ (giữ tên, `role="switch"`, lớp `tt-root`, `tt-noel`). Vị trí bóng và cảnh ngày / đêm theo lớp `html.dark` mà `THEME_INIT_SCRIPT` đã gắn trước lần vẽ đầu → không cần script mới. Môn bóng là một kho nhỏ dùng chung với bóng của thanh tải.
+2. **Nút Sáng / Tối "sân mini"** thêm vào bên trong `ThemeToggle` (giữ tên, `role="switch"`, lớp `tt-root`) **cạnh** hình nút Noel cũ giữ nguyên; CSS chọn hình theo `html[data-season]`: có mùa → hình Noel cũ, không có → sân mini (Q10, 2026-12-12). Vị trí bóng và cảnh ngày / đêm theo lớp `html.dark` mà `THEME_INIT_SCRIPT` đã gắn trước lần vẽ đầu → không cần script mới. Môn bóng là một kho nhỏ dùng chung với bóng của thanh tải.
 3. **Dropdown dùng chung** = `components/ui/dropdown-menu.tsx` + `select.tsx` (Radix, sẵn có), chỉ đổi lớp CSS (thời lượng, độ trượt, phóng 96%, chiều cao mục) ở **một chỗ**.
 4. **Ngăn kéo tài khoản** (< 640px) = `Sheet` (Radix Dialog) cạnh phải, nằm trong chunk `user-menu` đã tải lười → khách chưa đăng nhập không tải thêm gì.
 5. **Thanh tải chuyển trang** bắt đầu từ hook `onRouterTransitionStart` của `instrumentation-client.ts` (Next 16), kết thúc khi `usePathname` / `useSearchParams` đổi. **Không** đặt `loading.tsx` ở gốc `app/`.
@@ -34,7 +36,7 @@ Không thêm thư viện hiệu ứng. Thêm một primitive Radix có sẵn tro
 
 | Màn hình / khung | Đường dẫn | Server / Client | API dùng | Figma | Ghi chú |
 | --- | --- | --- | --- | --- | --- |
-| Header chung (nút sân mini, nút tài khoản) | mọi trang | `SiteHeader` server, nút là client | `GET /api/auth/me` (sẵn có) | **Có** – nút sân mini (Sáng, Tối, Noel Sáng, Noel Tối, 3 môn bóng); header nằm trên **Trang chủ `/` (màn hình chính)** | Không đổi HTML ngoài nút; `h-14` cố định |
+| Header chung (nút sân mini, nút tài khoản) | mọi trang | `SiteHeader` server, nút là client | `GET /api/auth/me` (sẵn có) | ~~Có~~ Không (Q12) – nút sân mini (Sáng, Tối, 3 môn bóng; trong mùa dùng nút Noel cũ, không vẽ lại); header nằm trên **Trang chủ `/` (màn hình chính)** | Không đổi HTML ngoài nút; `h-14` cố định |
 | Ngăn kéo tài khoản 375px | mọi trang, đã đăng nhập, < 640px | Client (chunk lười) | `me`, `logout` (sẵn có) | **Có** – khung 375px | `role="dialog"`, focus trap |
 | Dropdown tài khoản ≥ 640px, menu nhân viên, menu thẻ Kanban, `Select` | `/`, `/admin/staff`, `/admin/tasks` (**màn hình chính Kanban**), các bộ lọc | Client | không đổi | Không (dựng bằng code) | Chỉ đổi hình thức + hiệu ứng |
 | Sidebar `/admin` thu gọn | `/admin/*` (gồm **Tổng quan admin**, **Kanban** – màn hình chính) | Shell client, trạng thái đầu từ server | không | Không (dựng bằng code, Q12) | Chỉ ≥ 1024px |
@@ -82,33 +84,51 @@ Bốn trạng thái dữ liệu: chức năng này không thêm màn hình lấy
 - Noel: cây `tree-gifts` 56×51px ở `::after` sẽ tràn khi aside 64px. Thêm vào `public/themes/noel.css` một luật cùng tiền tố mùa: `[data-season-slot="sidebar"][data-collapsed]::after { width: 40px; height: 36px; right: 12px; }`. Không đổi luật cũ (test seasonal-themes so nền sidebar vẫn qua).
 - [Q1] Không thêm sidebar cho `/staff`. [Q11] Không phím tắt.
 
-### 4.2 Nút Sáng / Tối "sân mini" (US-02)
+### 4.2 Nút Sáng / Tối: sân mini (mặc định) + nút Noel cũ (trong mùa) (US-02)
 
 **Giữ nguyên (hợp đồng với test và chức năng khác)**
 
-- File `components/theme/theme-toggle.tsx` + `.css`, export `ThemeToggle`; `<button type="button" role="switch" aria-checked={dark} aria-label="Giao diện tối" class="tt-root">`; logic `useThemePreference` / `useResolvedTheme`, khoá `sfc-theme`, `THEME_INIT_SCRIPT` (BR-06).
-- Khung vẽ gốc 176×74 thu bằng `--s` (0,32 dưới 640px = 56×24px; 0,5 từ 640px = 88×37px), vùng bấm cao 44px (36px ≥ 1024px) → **không lớn hơn nút cũ**, header không xê dịch (AC-02.5).
-- Mọi trang trí Noel nằm trong phần tử lớp `tt-noel`; luật `html:not([data-season="noel"]) .tt-noel { display: none; }` giữ nguyên chuỗi (test `theme-toggle.test.tsx` đọc CSS).
+- File `components/theme/theme-toggle.tsx` + `.css`, export `ThemeToggle`; **một** `<button type="button" role="switch" aria-checked={dark} aria-label="Giao diện tối" class="tt-root">` (không render hai nút → không có hai switch); logic `useThemePreference` / `useResolvedTheme`, khoá `sfc-theme`, `THEME_INIT_SCRIPT` (BR-06).
+- **Hình nút Noel cũ giữ nguyên văn**: khối `<span class="tt-frame" aria-hidden="true">…</span>` và toàn bộ luật CSS `tt-*` lấy lại đúng như bản trước commit `3d1318c` (`git show 3d1318c^:web/src/components/theme/theme-toggle.tsx` / `.css`): `.tt-pill`, `.tt-sky`, `.tt-night`, `.tt-stars`, `.tt-halo`, `.tt-day-drift`, `.tt-scene`, `.tt-noel`, `.tt-flake`, `.tt-lights`, `.tt-thumb`..., kể cả luật `html:not([data-season="noel"]) .tt-noel { display: none; }` (test `theme-toggle.test.tsx` đọc CSS). Không đổi markup, lớp, hình, thời lượng (AC-02.6).
+- Khung vẽ gốc 176×74 thu bằng `--s` (0,32 dưới 640px = 56×24px; 0,5 từ 640px = 88×37px), vùng bấm cao 44px (36px ≥ 1024px). **Hai hình cùng khung** `.tt-frame` / `.tp-frame` cùng kích thước → đổi hình không đổi bố cục, header không xê dịch (AC-02.5).
 - Trạng thái hình chỉ dựa vào `html.dark` (không dựa vào `aria-checked`), để khung hình đầu đúng trước khi React chạy.
 
-**Cấu trúc mới** (thay nội dung bên trong `.tt-pill`; chi tiết hình theo Figma)
+**Chọn hình theo mùa – CSS, không nhánh React** (BR-06)
 
 ```
-.tt-pill
-  .tt-sky            trời ngày (gradient xanh)            ── ẩn dần ở Tối (opacity)
-  .tt-night          nền đêm + 2 cột đèn pha + quầng sáng   ── hiện ở Tối (opacity)
-  svg.tt-pitch       cỏ sọc 2 tông, vạch biên, vạch giữa, vòng giữa (trắng)
-  g.tt-noel          cây thông nhỏ cạnh sân, dây đèn mép trên, tuyết (.tt-flake chỉ ở Tối)  [Q10]
-  .tt-ball[data-sport="football|pickleball|badminton"]
-     svg  <use href> một trong 3 hình bóng (components/brand/sport-ball.tsx)
+button.tt-root[role=switch]
+  span.tt-frame   (aria-hidden)  hình Noel cũ, nguyên văn        ── hiện khi html[data-season]
+  span.tp-frame   (aria-hidden)  sân mini                          ── hiện khi html:not([data-season])
 ```
 
-- **Bóng lăn**: `.tt-ball { transform: translateX(0) rotate(0); transition: transform 500ms var(--ease) }`, `html.dark .tt-ball { transform: translateX(<rộng làn>) rotate(360deg) }`. Cảnh ngày / đêm đổi bằng `opacity` cùng 500ms (AC-02.2). Lúc tải trang lớp `dark` đã có trước khi CSS áp nên không chạy hiệu ứng (transition chỉ chạy khi đổi).
-- **Môn bóng** [Q2 → BR-05]: kho `lib/ball-sport.ts` (`useSyncExternalStore`, biến module, **không lưu**): `getSport()`, `nextSport()`, `useBallSport()`; thứ tự bóng đá → pickleball → cầu lông. Server và lần hydrate đầu luôn `football` → không lệch hydration. `onClick` của nút: `nextSport()` rồi `setPreference(...)`. Hình bóng đổi ngay lúc bấm (bóng đang lăn). Bóng là `aria-hidden`, không có vùng `aria-live` → không đọc khi đổi môn (AC-02.4).
+```css
+html:not([data-season]) .tt-root > .tt-frame { display: none; }
+html[data-season] .tt-root > .tp-frame { display: none; }
+```
+
+- `data-season` do `SEASON_INIT_SCRIPT` gắn trong `<head>` **trước lần vẽ đầu** (cùng cơ chế `.tt-noel` đang dùng), ở mọi mức `TOGGLE` / `SITE` / `SITE_FX` và khi xem trước mùa. Server render **cả hai** hình (server không biết mùa: khoảng ngày theo giờ VN và xem trước nằm ở client) → HTML giống nhau ở server và client, không lệch hydration, không có lần đổi sau JS → CLS 0. Phần tử `display:none` không vào cây a11y; cả hai đều `aria-hidden`, tên truy cập vẫn từ `aria-label` của nút.
+- Hiện chỉ có mùa `noel` trong danh mục (`SeasonId = "noel"`), nên "có `data-season`" = "mùa Noel bật". Mùa mới sau này (nếu có) cũng dùng hình cũ (đồi, trời) không trang trí, cho tới khi có quyết định riêng.
+- Tốn thêm: markup + CSS của hình cũ (~vài trăm byte gzip HTML/CSS, 0 JS) – ghi vào mục 4.9.
+
+**Cấu trúc sân mini** (lớp tiền tố **`tp-`** để không đụng lớp `tt-*` của hình cũ; **không** có phần Noel)
+
+```
+.tp-frame
+  .tp-pill
+    .tp-sky            trời ngày (gradient xanh)            ── ẩn dần ở Tối (opacity)
+    .tp-night          nền đêm + 2 cột đèn pha + quầng sáng   ── hiện ở Tối (opacity)
+    svg.tp-pitch       cỏ sọc 2 tông, vạch biên, vạch giữa, vòng giữa (trắng)
+    .tp-ball[data-sport="football|pickleball|badminton"]
+       svg  <use href> một trong 3 hình bóng (components/brand/sport-ball.tsx)
+```
+
+- Bỏ `svg.tt-deco` / `g.tt-noel` (cây thông, dây đèn, tuyết) khỏi sân mini (Q10 2026-12-12). Code hiện tại (commit `3d1318c`) dùng `tt-sky`, `tt-night`, `tt-pitch`, `tt-ball`, `tt-beam`, `tt-lamp`... cho sân mini → đổi sang `tp-*`.
+- **Bóng lăn**: `.tp-ball { transform: translateX(0) rotate(0); transition: transform 500ms var(--ease) }`, `html.dark .tp-ball { transform: translateX(<rộng làn>) rotate(360deg) }`. Cảnh ngày / đêm đổi bằng `opacity` cùng 500ms (AC-02.2). Lúc tải trang lớp `dark` đã có trước khi CSS áp nên không chạy hiệu ứng (transition chỉ chạy khi đổi).
+- **Môn bóng** [Q2 → BR-05]: kho `lib/ball-sport.ts` (`useSyncExternalStore`, biến module, **không lưu**): `getSport()`, `nextSport()`, `useBallSport()`; thứ tự bóng đá → pickleball → cầu lông. Server và lần hydrate đầu luôn `football` → không lệch hydration. `onClick` của nút: `nextSport()` rồi `setPreference(...)` – gọi ở cả hai hình (trong mùa không thấy bóng trên nút nhưng bóng tải US-05 vẫn xoay vòng). Hình bóng đổi ngay lúc bấm (bóng đang lăn). Bóng là `aria-hidden`, không có vùng `aria-live` → không đọc khi đổi môn (AC-02.4).
 - **Hero Noel 0,6 s** (noel-nang-cao AC-01.4) chạy theo `html.dark` bằng CSS trong `noel.css`, không phụ thuộc DOM của nút → vẫn chạy.
-- **Giảm chuyển động**: trong `theme-toggle.css` thêm `@media (prefers-reduced-motion: reduce) { .tt-root * { transition: none !important; animation: none !important; } }` → bóng nhảy sang vị trí mới. Luật cũ trong `globals.css` (`html[data-season] .tt-root * { animation: none }`) giữ nguyên.
-- Focus: `.tt-root:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }` giữ; kiểm tương phản viền focus trên nền header Sáng và Tối.
-- **Q3 – vị trí nút**: thêm `components/layout/header-theme-toggle.tsx` (client) dùng `useMe()` (cùng query với `UserNav`, không thêm request): đã đăng nhập → `<ThemeToggle className="max-sm:hidden" />`, còn lại hiện. `ThemeToggle` nhận thêm prop `className` (nối vào `tt-root`). Nút biến mất là phần tử bị gỡ (không tính CLS); nút tài khoản ở mép phải nên logo và phần tử khác không dịch. E2E đo CLS xác nhận (mục 6).
+- **Giảm chuyển động**: trong `theme-toggle.css` thêm `@media (prefers-reduced-motion: reduce) { .tt-root * { transition: none !important; animation: none !important; } }` (áp cho cả hai hình) → bóng nhảy sang vị trí mới. Luật cũ trong `globals.css` (`html[data-season] .tt-root * { animation: none }`) giữ nguyên.
+- Focus: `.tt-root:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }` giữ; kiểm tương phản viền focus trên nền header Sáng và Tối, cả trong và ngoài mùa.
+- **Q3 – vị trí nút**: thêm `components/layout/header-theme-toggle.tsx` (client) dùng `useMe()` (cùng query với `UserNav`, không thêm request): đã đăng nhập → `<ThemeToggle className="max-sm:hidden" />`, còn lại hiện. `ThemeToggle` nhận thêm prop `className` (nối vào `tt-root`). Nút biến mất là phần tử bị gỡ (không tính CLS); nút tài khoản ở mép phải nên logo và phần tử khác không dịch. E2E đo CLS xác nhận (mục 6). Ngăn kéo tài khoản dùng cùng `ThemeToggle` nên tự theo mùa.
 
 ### 4.3 Dropdown dùng chung (US-04)
 
@@ -217,7 +237,8 @@ Không thêm / sửa / xoá thuộc tính nào trên `<html>` (`class="dark"`, `
 
 | Selector | File | Phải giữ | Liên quan |
 | --- | --- | --- | --- |
-| `.tt-root`, `.tt-noel`, `.tt-flake`, luật `html:not([data-season="noel"]) .tt-noel { display:none }` | `theme-toggle.css` | Giữ tên lớp; đặt trang trí Noel mới vào `.tt-noel` | `theme-toggle.test.tsx`, `seasonal-themes.spec.ts` (`.tt-noel` attached), mức `TOGGLE` |
+| `.tt-root`, `.tt-frame` và mọi lớp `tt-*` của hình Noel cũ (`.tt-noel`, `.tt-flake`, `.tt-lights`, `.tt-scene`, `.tt-thumb`...), luật `html:not([data-season="noel"]) .tt-noel { display:none }` | `theme-toggle.css` | Giữ **nguyên văn** markup + CSS của bản trước `3d1318c`; sân mini dùng `tp-*`, không đặt gì Noel vào sân mini | `theme-toggle.test.tsx`, `seasonal-themes.spec.ts` (`.tt-noel` attached), mức `TOGGLE` |
+| `html:not([data-season]) .tt-root > .tt-frame`, `html[data-season] .tt-root > .tp-frame` (`display:none`) | `theme-toggle.css` | Luật mới chọn hình theo mùa; chỉ đọc `data-season`, không ghi | US-02, AC-02.6 / AC-02.7 |
 | `html[data-season] .tt-root *` trong `@media (prefers-reduced-motion: reduce)` | `globals.css` khối `season:noel` | Không sửa (khối ≤ 2048 B) | BR-01 |
 | `[data-season-slot="nav"]` + `::after` dây đèn (`top:100%`, `z-index:20`), `.dark` drop-shadow | `noel.css` | Header giữ `relative`, `data-season-slot="nav"`; thanh tải `z-[60]`, bóng đặt dưới dây đèn | US-05 |
 | `[data-season-slot="logo"]::before` (mũ) | `noel.css` | `Logo` không đổi | Header |
@@ -225,7 +246,7 @@ Không thêm / sửa / xoá thuộc tính nào trên `<html>` (`class="dark"`, `
 | `[data-season-slot="venue-card"]::before` (mũ, `transform` + hover), `:focus-within::after` | `noel.css` | Hiện dần dùng `translate` (không đè `transform`) và `opacity` (mũ mờ cùng thẻ) | US-06 |
 | `[data-season-slot="venue-grid"]` (`padding-top`, `row-gap`) | `globals.css` | Không gắn `data-reveal` lên lưới, chỉ lên thẻ | US-06 |
 | `[data-season-deco="hero-*"]` (cảnh Hero, chuyển 0,6 s theo `html.dark`) | `noel.css` | Không gắn `data-reveal` vào Hero | AC-02.6, AC-06.2 |
-| `[data-season-part="noel"]` / `[data-season-part="off"]` | `globals.css` | Không dùng lại tên này cho nút mới (nút dùng `.tt-noel`) | |
+| `[data-season-part="noel"]` / `[data-season-part="off"]` | `globals.css` | Không dùng lại tên này cho nút Sáng / Tối (hình Noel cũ dùng `.tt-noel`) | |
 | `[data-season-snow]` (tuyết toàn trang, `SITE_FX`) | `globals.css`, `SeasonEffects` | Thanh tải nằm trên tuyết (`z-[60]`) nhưng `pointer-events-none` | |
 
 ### 4.8 Giữ CLS = 0 (BR-02)
@@ -233,7 +254,8 @@ Không thêm / sửa / xoá thuộc tính nào trên `<html>` (`class="dark"`, `
 | Nguồn có thể dịch | Cách chặn |
 | --- | --- |
 | Sidebar rộng rồi co | Server render đúng bề rộng từ cookie; không có lần đổi sau hydrate |
-| Nút sân mini đổi cảnh / vị trí bóng | Chỉ dựa `html.dark` (gắn trước lần vẽ); kích thước `.tt-frame` cố định theo `--s` |
+| Nút sân mini đổi cảnh / vị trí bóng | Chỉ dựa `html.dark` (gắn trước lần vẽ); kích thước `.tp-frame` cố định theo `--s` |
+| Đổi giữa nút Noel cũ ↔ sân mini | Cả hai hình có sẵn trong HTML server, CSS chọn theo `html[data-season]` gắn trước lần vẽ; `.tt-frame` và `.tp-frame` cùng kích thước |
 | Nút Sáng / Tối biến mất khi đã đăng nhập (< 640px) | Phần tử bị gỡ không tính CLS; phần tử còn lại (logo bên trái, nút tài khoản mép phải) không đổi vị trí. E2E đo |
 | Nút tài khoản dropdown ↔ ngăn kéo | Cùng `AccountTrigger`, cùng kích thước |
 | Thanh tải, bóng | `position: fixed`, chỉ `transform` / `opacity` |
@@ -250,7 +272,7 @@ Ngoại lệ có giới hạn của BR-19 [Q7] – ghi trong ADR-0027:
 | `NavProgress` (thanh, bóng, vùng trạng thái) | Có | ~0,8 KB | Render rỗng ở server |
 | `RevealObserver` + `lib/reveal.ts` | Có (3 trang) | ~0,6 KB | |
 | `ball-sport` + `SportBall` SVG | Có (nút Sáng / Tối vốn đã có) | ~0,5 KB | Dùng chung nút và thanh tải |
-| Nút sân mini (SVG thay SVG cũ) | Có | ≈ 0 so với nút cũ | HTML + CSS thay thế, không cộng thêm |
+| Nút sân mini (SVG, cạnh hình Noel cũ) | Có | 0 JS; HTML + CSS tăng (giữ cả hai hình) | Không tính vào ngân sách JS; kiểm Lighthouse như mục dưới |
 | Ngăn kéo, Tooltip, dropdown mới | **Không** (chunk lười / chỉ `/admin`) | 0 | |
 
 - **Ngân sách**: JS ban đầu của `/` và `/venues/[slug]` tăng **≤ 3 KB gzip** so với `main` (đo bằng `npm run size` như guided-tours, ghi `docs/lighthouse.md`).
@@ -285,7 +307,7 @@ Ngoại lệ có giới hạn của BR-19 [Q7] – ghi trong ADR-0027:
 | `web/src/app/layout.tsx` | Thêm `<Suspense fallback={null}><NavProgress /></Suspense>`; header không đổi |
 | `web/src/instrumentation-client.ts` | Export `onRouterTransitionStart` |
 | `web/src/components/layout/site-header.tsx` | `ThemeToggle` → `HeaderThemeToggle` |
-| `web/src/components/theme/theme-toggle.tsx`, `theme-toggle.css`, `theme-toggle.test.tsx` | Vẽ lại sân mini, bóng lăn, prop `className`, luật giảm chuyển động |
+| `web/src/components/theme/theme-toggle.tsx`, `theme-toggle.css`, `theme-toggle.test.tsx` | Khôi phục nguyên văn hình + CSS Noel cũ (`tt-*`, bản trước `3d1318c`); sân mini đổi lớp sang `tp-*`, bỏ phần Noel trên sân; luật chọn hình theo `html[data-season]`; bóng lăn, prop `className`, luật giảm chuyển động |
 | `web/src/app/admin/layout.tsx` | Đọc cookie, truyền `initialCollapsed` |
 | `web/src/components/layout/admin/admin-shell.tsx`, `admin-nav.tsx`, `admin-policy-links.tsx` | Thu gọn, nút, tooltip |
 | `web/src/components/ui/dropdown-menu.tsx`, `select.tsx` | Hiệu ứng + hình thức dùng chung |
@@ -324,7 +346,7 @@ Không có.
 
 - [ ] **FE-1** `lib/motion.ts` + sửa `dropdown-menu.tsx`, `select.tsx` (hiệu ứng, hình thức, chiều cao mục) + `variant="destructive"` cho mục nguy hiểm. Test: chuỗi lớp có `duration-150` / `duration-100` / `motion-reduce:animate-none`; test hiện có của `staff-page`, `tasks-board-page` vẫn qua (AC-04.5).
 - [ ] **FE-2** `lib/ball-sport.ts` + `components/brand/sport-ball.tsx`. Test: xoay vòng 3 môn, server snapshot `football`, SVG `aria-hidden`.
-- [ ] **FE-3** Vẽ lại `ThemeToggle` sân mini (sau khi Figma được duyệt) + prop `className` + luật giảm chuyển động + `.tt-noel`. Test: role / tên / `aria-checked`, bấm đổi `data-sport`, CSS chứa luật `.tt-noel` và `prefers-reduced-motion`.
+- [ ] **FE-3** `ThemeToggle` hai hình trong một nút (mục 4.2): khôi phục nguyên văn `.tt-frame` + CSS Noel cũ; sân mini trong `.tp-frame` (lớp `tp-*`, không có Noel) + luật chọn hình theo `html[data-season]` + prop `className` + luật giảm chuyển động. Test: đúng một `role="switch"`, tên / `aria-checked`; bấm đổi `data-sport` của `.tp-ball`; có cả `.tt-frame` và `.tp-frame` (`aria-hidden`); `.tp-frame` không chứa `.tt-noel` / phần tử Noel; CSS chứa hai luật chọn hình, luật `.tt-noel` cũ và `prefers-reduced-motion`; markup `.tt-frame` khớp bản cũ (snapshot).
 - [ ] **FE-4** `HeaderThemeToggle` [Q3] + sửa `site-header.tsx`. Test: chưa đăng nhập không có `max-sm:hidden`; đã đăng nhập có.
 - [ ] **FE-5** Tách `AccountTrigger`, `useAccountMenu`, `AccountDropdown` (giữ hành vi cũ ≥ 640px). Test: menu theo vai trò, huy hiệu Hộp thư, "Đang đăng xuất...".
 - [ ] **FE-6** `AccountDrawer` + chọn hình thức trong `UserMenu` (mốc 640px [Q4], đóng khi qua mốc). Test (jsdom, giả `matchMedia`): `role="dialog"` tên "Tài khoản", Esc trả focus về nút, chọn link đóng, đăng xuất lỗi vẫn mở, có switch "Giao diện tối".
@@ -340,7 +362,8 @@ Không có.
 - **Vitest (jsdom)**: như từng task ở trên; logic thời gian / trạng thái đặt trong hàm thuần (`nav-progress`, `reveal`, `sidebar-state`, `ball-sport`) để test không cần trình duyệt.
 - **E2E Playwright (chạy trên CI, build production như các spec hiện có)**:
   - Sidebar: thu gọn → tải lại → `aside` rộng 64px ngay sau `page.goto` (đo `boundingBox` trước khi chờ hydrate) và `measureCls` = 0; Tab tới icon → tooltip hiện, Esc đóng; mở rộng lại; khách / nhân viên vào `/admin` không có nút.
-  - Nút sân mini: bấm → `html.dark`, `data-sport` đổi; tải lại ở Tối → bóng ở phải ngay khung đầu; `emulateMedia({ reducedMotion: "reduce" })` → không có transition đang chạy (`getAnimations().length === 0`); Noel (`season-support.ts`) → `.tt-noel` hiện, ngoài mùa không hiện.
+  - Nút sân mini (ngoài mùa): bấm → `html.dark`, `data-sport` đổi; tải lại ở Tối → bóng ở phải ngay khung đầu; `emulateMedia({ reducedMotion: "reduce" })` → không có transition đang chạy (`getAnimations().length === 0`); `.tt-frame` `display:none`, không phần tử Noel nào hiện.
+  - Nút Noel cũ (`season-support.ts`, mức `TOGGLE` / `SITE` / `SITE_FX`): `.tt-frame` hiện, `.tp-frame` `display:none`; `.tt-noel` hiện, tuyết chỉ ở Tối; tải lại → đúng hình ngay khung đầu, CLS = 0; kích thước nút bằng nút sân mini; header và ngăn kéo 375px cùng hình.
   - Ngăn kéo 375px: mở, Tab vòng trong, Esc trả focus, bấm lớp phủ đóng, chọn link đóng + chuyển trang, đổi viewport 375 → 800 khi đang mở → không còn lớp phủ, cuộn được; không thanh cuộn ngang.
   - Dropdown desktop: mở bằng bàn phím, mũi tên, Esc trả focus (hồi quy).
   - Thanh tải: chặn / trễ request RSC bằng `page.route` 1 s → thanh hiện sau ~300ms, ẩn khi xong; trễ 100ms → không hiện; request lỗi 500 → `error.tsx`, thanh ẩn; đang ở `/login` bấm link khu riêng (redirect về `/login`) → thanh ẩn trong ≤ 15 s.

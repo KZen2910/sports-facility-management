@@ -9,9 +9,9 @@ import { useResolvedTheme, useThemePreference } from "./use-theme";
 /**
  * Nút gạt Sáng ↔ Tối (role="switch"), nơi duy nhất đổi giao diện. Hai kiểu hình trong cùng một nút, CSS chọn
  * theo <html data-season> (script <head> lib/season-init.ts gắn TRƯỚC lần vẽ đầu, ADR-0025) nên không nháy / CLS 0:
- *  - Không có mùa: "sân mini" (.tm-pill): sân bóng có vạch kẻ, ban ngày cỏ sọc, ban đêm đèn pha; quả bóng lăn
+ *  - Không có mùa: "sân mini" (.tp-frame): sân bóng có vạch kẻ, ban ngày cỏ sọc, ban đêm đèn pha; quả bóng lăn
  *    sang phải bằng transform. Mỗi lần bấm đổi môn của quả bóng (bóng đá → pickleball → cầu lông, lib/ball-sport).
- *  - Có mùa (Noel, mọi mức): nút bầu trời / đồi / cây thông cũ (.tt-pill, .tt-noel), giữ nguyên như trước ui-shell.
+ *  - Có mùa (Noel, mọi mức): nút bầu trời / đồi / cây thông cũ (.tt-frame, .tt-noel), giữ nguyên như trước ui-shell.
  * Hình theo class `dark` trên <html> chứ không theo aria-checked.
  */
 export function ThemeToggle({ className }: { className?: string }) {
@@ -119,16 +119,18 @@ export function ThemeToggle({ className }: { className?: string }) {
             </svg>
           </span>
         </span>
-        <span className="tm-pill">
-          <span className="tm-sky" />
-          <span className="tm-night">
-            <i className="tm-beam tm-beam-a" />
-            <i className="tm-beam tm-beam-b" />
-            <i className="tm-lamp tm-lamp-a" />
-            <i className="tm-lamp tm-lamp-b" />
+      </span>
+      <span className="tp-frame" aria-hidden="true">
+        <span className="tp-pill">
+          <span className="tp-sky" />
+          <span className="tp-night">
+            <i className="tp-beam tp-beam-a" />
+            <i className="tp-beam tp-beam-b" />
+            <i className="tp-lamp tp-lamp-a" />
+            <i className="tp-lamp tp-lamp-b" />
           </span>
 
-          <svg className="tm-pitch" viewBox="0 0 176 74">
+          <svg className="tp-pitch" viewBox="0 0 176 74">
             <g fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round">
               <rect x="6" y="6" width="164" height="62" rx="26" />
               <path d="M88 6V68" />
@@ -138,7 +140,7 @@ export function ThemeToggle({ className }: { className?: string }) {
             <circle cx="88" cy="37" r="1.7" fill="#fff" />
           </svg>
 
-          <span className="tm-ball" data-sport={sport}>
+          <span className="tp-ball" data-sport={sport}>
             <SportBall sport={sport} />
           </span>
         </span>
