@@ -442,8 +442,12 @@ test.describe("C/D. dropdown tài khoản trên máy tính (TC-615, TC-628..634)
       expect(await item.evaluate((el) => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(
         36,
       );
+      // Mở bằng bàn phím: Radix đưa focus vào mục đầu; chờ focus ổn định rồi mới bấm phím mũi tên
+      // (bấm sớm làm focus nhảy thẳng sang mục 2 hoặc rơi khỏi menu – chập chờn ở CI run 49011776678).
+      const items = page.getByRole("menuitem");
+      await expect(items.first()).toBeFocused();
       await page.keyboard.press("ArrowDown");
-      await expect(page.getByRole("menuitem").first()).toBeFocused();
+      await expect(items.nth(1)).toBeFocused();
       const logout = page.getByRole("menuitem", { name: "Đăng xuất" });
       await expect(logout).toHaveAttribute("data-variant", "destructive");
       // Đã mở 150ms, đóng 100ms (khai báo)
