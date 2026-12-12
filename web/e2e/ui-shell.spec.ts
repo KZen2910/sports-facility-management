@@ -840,7 +840,9 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
       await expect(page.locator("[data-reveal]").first()).toBeAttached();
       const pending = page.locator('[data-reveal-state="pending"]');
       await expect.poll(() => pending.count()).toBeGreaterThan(0);
-      const target = pending.last();
+      // Đánh dấu đúng khối đã chọn: `pending.last()` tự tìm lại mỗi lần và sẽ trỏ sang khối pending khác khi khối này hiện ra
+      await pending.last().evaluate((el) => el.setAttribute("data-test-target", ""));
+      const target = page.locator("[data-test-target]");
       expect(await target.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
       await target.scrollIntoViewIfNeeded();
       await expect(target).toHaveAttribute("data-reveal-state", /shown|done/);
@@ -919,7 +921,8 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
             attributeFilter: ["data-reveal-state"],
           });
         });
-        await page.mouse.wheel(0, 6000);
+        // Khung nhìn đột ngột cao: mọi khối pending cắt khung cùng lúc = một lô (cuộn nhảy sẽ bỏ qua khối ở giữa)
+        await page.setViewportSize({ width: 375, height: 4000 });
         await expect
           .poll(() => page.locator('[data-reveal-state="pending"]').count(), { timeout: 5000 })
           .toBe(0);
@@ -940,6 +943,7 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
           expect(delays).toContain(60);
         }
         // cuộn lên rồi xuống: không có khối nào quay lại pending
+        await page.setViewportSize({ width: 375, height: 420 });
         await page.mouse.wheel(0, -6000);
         await page.mouse.wheel(0, 6000);
         await settle(page);
@@ -1010,7 +1014,8 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
           '[data-reveal-state="pending"][data-season-slot="venue-card"]',
         );
         await expect.poll(() => pending.count(), path).toBeGreaterThan(0);
-        const card = pending.last();
+        await pending.last().evaluate((el) => el.setAttribute("data-test-target", ""));
+        const card = page.locator("[data-test-target]");
         const grid = page.locator('[data-season-slot="venue-grid"]').first();
         const gridBefore = await grid.evaluate((el) => {
           const c = getComputedStyle(el);
