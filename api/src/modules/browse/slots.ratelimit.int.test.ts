@@ -134,6 +134,9 @@ describe("realtime-slots rate limit riêng", () => {
       stream: createSlotsStreamLimiter(60),
     });
     const agent = request(a);
+    // Lưới so ngày D với "bây giờ": phải giả đồng hồ trước khi gọi lưới
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(SLOTS_NOW);
     const statuses: number[] = [];
     for (let i = 0; i < 5; i++) statuses.push((await agent.get(gridPath())).status);
     expect(statuses).toEqual([200, 200, 200, 429, 429]);
@@ -141,8 +144,6 @@ describe("realtime-slots rate limit riêng", () => {
     expect(last.body.error.code).toBe("TOO_MANY_REQUESTS");
     expect(last.headers["cache-control"]).toBe("no-store");
 
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(SLOTS_NOW);
     const ka = await createCustomer();
     const booked = await agent
       .post("/api/bookings")

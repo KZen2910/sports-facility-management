@@ -118,7 +118,8 @@ describe("excel-import TC-H01..H05: ghi đúng, một lần", () => {
     expect(after.status).toBe(201);
     const rows = await prisma.booking.findMany({
       where: { courtId: w.venue.c1.id },
-      orderBy: { startAt: "asc" },
+      // Theo thứ tự tạo (không theo startAt): thứ Hai và thứ Ba gần nhất đổi chỗ nhau tuỳ hôm nay là thứ mấy
+      orderBy: { id: "asc" },
     });
     expect(rows.map((b) => b.totalPrice.toString())).toEqual(["200000", "180000"]);
   });
