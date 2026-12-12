@@ -58,6 +58,9 @@
       "name": "Quản trị – nhập Excel"
     },
     {
+      "name": "Quản trị – tải ảnh"
+    },
+    {
       "name": "Quản trị – tổng quan"
     },
     {
@@ -12333,7 +12336,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách cụm (kèm coverImage, gallery) + meta",
+            "description": "Danh sách cụm + meta. coverImage / gallery: key ảnh mẫu (chuỗi) hoặc ảnh tải lên { mediaId, url, width, height, alt }",
             "content": {
               "application/json": {
                 "schema": {
@@ -12522,13 +12525,16 @@
                     "pattern": "^(?:(?:0[1-9]|1\\d|2[0-3]):(?:00|30)|24:00)$"
                   },
                   "coverImage": {
-                    "type": ["string", "null"]
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "gallery": {
                     "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
+                    "items": {}
                   }
                 },
                 "required": ["name", "slug", "address", "openTime", "closeTime"]
@@ -12538,7 +12544,7 @@
         },
         "responses": {
           "201": {
-            "description": "Cụm vừa tạo (kèm coverImage, gallery)",
+            "description": "Cụm vừa tạo. coverImage / gallery nhận key ảnh mẫu hoặc { mediaId, alt? } (ảnh phải do chính người gọi tải lên và chưa gắn); sai → 400 BAD_REQUEST (details field coverImage / gallery), không tạo cụm",
             "content": {
               "application/json": {
                 "schema": {
@@ -12743,7 +12749,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Chi tiết cụm (kèm coverImage, gallery)",
+            "description": "Chi tiết cụm. coverImage / gallery: key ảnh mẫu (chuỗi) hoặc ảnh tải lên { mediaId, url, width, height, alt }",
             "content": {
               "application/json": {
                 "schema": {
@@ -12972,13 +12978,16 @@
                     "pattern": "^(?:(?:0[1-9]|1\\d|2[0-3]):(?:00|30)|24:00)$"
                   },
                   "coverImage": {
-                    "type": ["string", "null"]
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "gallery": {
                     "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
+                    "items": {}
                   },
                   "confirmOutsideHours": {
                     "default": false,
@@ -12992,7 +13001,7 @@
         },
         "responses": {
           "200": {
-            "description": "Cụm sau khi sửa (kèm coverImage, gallery)",
+            "description": "Cụm sau khi sửa. coverImage / gallery nhận key ảnh mẫu hoặc { mediaId, alt? }, thứ tự bộ ảnh là thứ tự hiển thị; ảnh không còn trong danh sách được gỡ (dọn sau 24 giờ, gắn lại được trong thời gian đó); ảnh không hợp lệ → 400 BAD_REQUEST (details field coverImage / gallery), không đổi gì",
             "content": {
               "application/json": {
                 "schema": {
@@ -19620,7 +19629,7 @@
             }
           },
           "413": {
-            "description": "Lỗi. Mã lỗi: IMPORT_FILE_TOO_LARGE",
+            "description": "Dữ liệu gửi lên quá lớn. Mã lỗi: IMPORT_FILE_TOO_LARGE",
             "content": {
               "application/json": {
                 "schema": {
@@ -19648,7 +19657,7 @@
             }
           },
           "415": {
-            "description": "Lỗi. Mã lỗi: IMPORT_NOT_XLSX",
+            "description": "Định dạng không được hỗ trợ. Mã lỗi: IMPORT_NOT_XLSX",
             "content": {
               "application/json": {
                 "schema": {
@@ -20077,6 +20086,495 @@
                             "code": {
                               "type": "string",
                               "enum": ["SERVER_BUSY"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/media/status": {
+      "get": {
+        "tags": ["Quản trị – tải ảnh"],
+        "summary": "Tải ảnh có dùng được không (chưa cấu hình / tài khoản demo) và giới hạn file",
+        "description": "Cần đăng nhập, vai trò: ADMIN.",
+        "operationId": "getApiAdminMediaStatus",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ data: { uploadEnabled, reason: null | \"DISABLED\" | \"DEMO_READONLY\", limits: { maxBytes, minWidth, minHeight, maxSide, accept[] } } }. Không trả tên dịch vụ lưu ảnh hay khoá. Ảnh mẫu vẫn dùng được khi uploadEnabled = false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc phiên hết hạn. Mã lỗi: UNAUTHORIZED, SESSION_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["UNAUTHORIZED", "SESSION_EXPIRED"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền. Mã lỗi: FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["FORBIDDEN"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quá nhiều request. Mã lỗi: TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["TOO_MANY_REQUESTS"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống. Mã lỗi: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["INTERNAL_ERROR"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/media/venue-photos": {
+      "post": {
+        "tags": ["Quản trị – tải ảnh"],
+        "summary": "Tải 1 ảnh cụm sân (chưa gắn vào cụm)",
+        "description": "Cần đăng nhập, vai trò: ADMIN.",
+        "operationId": "postApiAdminMediaVenuePhotos",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "multipart/form-data, đúng MỘT phần tên `file` (không có field chữ khác). Chỉ nhận JPEG, PNG, WebP tĩnh theo NỘI DUNG file (tên file và MIME client bị bỏ qua), tối đa 5 MB, 800×500 đến 6000×6000 px (sau khi xoay theo EXIF). Ảnh được mã hoá lại thành WebP, bỏ EXIF / GPS, cạnh dài ≤ 2560 px. Không nhận URL.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "additionalProperties": false,
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "{ data: { mediaId, url, width, height, bytes, format: \"webp\" } }. url là URL hiển thị đã có transform 16:10. Ảnh ở trạng thái chờ gắn; gắn vào cụm bằng { mediaId } trong coverImage / gallery của POST / PUT /api/admin/venues. Ảnh không được gắn bị dọn sau 24 giờ. 30 lần / 15 phút / tài khoản (kể cả lượt lỗi); 1 lần xử lý đồng thời / tài khoản, 2 toàn hệ thống. Tài khoản demo bị chặn.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ. Mã lỗi: MEDIA_FILE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["MEDIA_FILE_REQUIRED"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc phiên hết hạn. Mã lỗi: UNAUTHORIZED, SESSION_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["UNAUTHORIZED", "SESSION_EXPIRED"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền. Mã lỗi: FORBIDDEN, DEMO_ACCOUNT_READONLY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["FORBIDDEN", "DEMO_ACCOUNT_READONLY"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Hết thời gian chờ nhận dữ liệu. Mã lỗi: MEDIA_UPLOAD_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["MEDIA_UPLOAD_TIMEOUT"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Dữ liệu gửi lên quá lớn. Mã lỗi: MEDIA_FILE_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["MEDIA_FILE_TOO_LARGE"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Định dạng không được hỗ trợ. Mã lỗi: MEDIA_UNSUPPORTED_TYPE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["MEDIA_UNSUPPORTED_TYPE"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Vi phạm quy tắc nghiệp vụ. Mã lỗi: MEDIA_DIMENSIONS_TOO_LARGE, MEDIA_DIMENSIONS_TOO_SMALL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["MEDIA_DIMENSIONS_TOO_LARGE", "MEDIA_DIMENSIONS_TOO_SMALL"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quá nhiều request. Mã lỗi: MEDIA_UPLOAD_IN_PROGRESS, TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["MEDIA_UPLOAD_IN_PROGRESS", "TOO_MANY_REQUESTS"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống. Mã lỗi: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["INTERNAL_ERROR"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Dịch vụ bên ngoài (lưu ảnh) lỗi. Mã lỗi: MEDIA_STORAGE_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["MEDIA_STORAGE_FAILED"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hệ thống đang bận, thử lại sau. Mã lỗi: MEDIA_DISABLED, SERVER_BUSY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["MEDIA_DISABLED", "SERVER_BUSY"]
                             }
                           }
                         }

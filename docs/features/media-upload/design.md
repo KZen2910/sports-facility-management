@@ -385,3 +385,22 @@ Không màn hình nào cần Figma mới: form `/admin/venues` **không** thuộ
 - [ ] **TQ-10 – Không có route xoá ngay ảnh vừa tải:** gỡ ô trước khi lưu → ảnh nằm PENDING tới khi job dọn (24 giờ). *Đề xuất: đồng ý* (ít API hơn; hạn mức không đáng kể).
 
 **Ghi chú về requirements (không tự sửa):** AC-01.5 nói "tải 1 file đầu" khi còn 1 chỗ – thiết kế áp theo thứ tự file trong hộp chọn; BR-02 "800×500" chưa nói ảnh dọc (TQ-2); AC-01.1 "thêm vào cuối bộ ảnh" chưa nói trường hợp bộ ảnh đủ mà thiếu bìa (TQ-3).
+
+## 10. Ghi chú hiện thực backend (2026-12-13)
+
+Chốt khi viết code, áp đề xuất mặc định của câu hỏi BA trong `test-cases.md`:
+
+- **BA-1 (bom giải nén):** kích thước đọc từ **header** bằng `sharp().metadata()` (không giải mã pixel) trước mọi bước khác; cạnh > 6000 hoặc tổng điểm ảnh > 36 MP → 422 `MEDIA_DIMENSIONS_TOO_LARGE`. Khi mới giải mã để mã hoá lại mới đặt `limitInputPixels` = 36 MP (lớp chặn thứ hai). Lưu ý: `limitInputPixels` của sharp cũng áp cho `metadata()`, nên bước đọc header **không** đặt giới hạn đó (nếu đặt, ảnh quá lớn rơi vào 415 thay vì 422).
+- **BA-2 (CSRF multipart):** cookie phiên đặt `SameSite=Lax` (`api/src/lib/authCookie.ts`), nên `POST` từ trang ở **site khác** (form multipart, không qua preflight CORS) không được gửi cookie → 401, không tải được gì. Không thêm kiểm `Origin` riêng cho route tải ảnh. Giới hạn cần biết: "same-site" bỏ qua cổng, nên trên máy dev một trang `localhost:<cổng khác>` vẫn là same-site (chỉ ảnh hưởng dev; production web và API đi chung một origin qua rewrites của Vercel). TC-830 vẫn là kiểm tay.
+- **BA-3 (Strict transformations):** không bật Strict ở bản này; README mục "Tải ảnh cụm sân" ghi cách bật và chuỗi phải thêm vào *Allowed strict transformations*: `c_fill,g_center,ar_16:10,w_1600,f_auto,q_auto`.
+- **BA-4:** thiếu phần `file` / không phải multipart / field lạ → 400 `MEDIA_FILE_REQUIRED`; file 0 byte → 415 `MEDIA_UNSUPPORTED_TYPE`.
+- **BA-5:** `POST` / `PUT /api/admin/venues` giữ nguyên chính sách demo hiện có của venues (không chặn demo, không ngoại lệ cho ảnh); chỉ `POST /api/admin/media/venue-photos` chặn demo.
+
+Lệch nhỏ so với bản thiết kế phía trên (không đổi API, không đổi mã lỗi):
+
+- Mốc thời gian trong SQL dùng `UTC_TIMESTAMP(3)` thay cho `NOW()`: cột `DateTime` do Prisma ghi UTC, còn `NOW()` theo múi giờ phiên của MySQL nên có thể lệch. Vẫn là giờ của DB, không phải giờ máy API.
+- `media.maintenance` không nhận tham số `now` giả; test dựng `created_at` / `detached_at` / `updated_at` lùi so với giờ hiện tại.
+- Trang công khai `/api/venues` tối đa 12 cụm / trang (`browse.schema`), nên TC-751 đếm câu SQL ở 12 cụm (công khai) và 20 cụm (`/api/admin/venues`, 20 / trang): mỗi nơi đúng 1 câu `media_assets`; dữ liệu chỉ có ảnh mẫu thì **không** thêm câu nào.
+- Ảnh đang lưu ở cột nhưng không còn `ATTACHED` đúng cụm (dữ liệu rác) mà client không gửi lại: khi PUT chỉ gửi một trường ảnh, phần rác đó bị bỏ và cột được ghi lại sạch thay vì trả 400 cho thứ client không gửi.
+- `drainThenFail` nằm ở `api/src/lib/drainBody.ts`; `imports.routes.ts` vẫn export lại `DRAIN_MS`, `drainThenFail` để import cũ và test cũ không đổi.
+- Câu lỗi `galleryTooMany` đổi tên `tooMany` (câu mới theo design 2.4); web dùng cùng câu ở `web/src/lib/validation/venues.ts` (FE-3).

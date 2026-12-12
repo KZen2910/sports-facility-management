@@ -112,6 +112,8 @@ export type RouteDoc = {
   body?: ZodType;
   // Body là file nhị phân thô (không phải JSON): Content-Type = XLSX, schema { type: string, format: binary }
   binaryBody?: { description: string };
+  // Body multipart/form-data có đúng một phần file ảnh (tải ảnh, media-upload): tên phần là `field`
+  multipartBody?: { description: string; field: string };
   success: { status: 200 | 201 | 204; description: string };
   // Mặc định application/json; luồng SSE là text/event-stream
   successContentType?:
@@ -925,7 +927,9 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Danh sách cụm sân (lọc trạng thái, tìm kiếm)",
     access: ADMIN,
     query: adminVenuesQuery,
-    success: ok("Danh sách cụm (kèm coverImage, gallery) + meta"),
+    success: ok(
+      "Danh sách cụm + meta. coverImage / gallery: key ảnh mẫu (chuỗi) hoặc ảnh tải lên { mediaId, url, width, height, alt }",
+    ),
   },
   {
     method: "post",
@@ -934,7 +938,9 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Tạo cụm sân",
     access: ADMIN,
     body: createVenueSchema,
-    success: created("Cụm vừa tạo (kèm coverImage, gallery)"),
+    success: created(
+      "Cụm vừa tạo. coverImage / gallery nhận key ảnh mẫu hoặc { mediaId, alt? } (ảnh phải do chính người gọi tải lên và chưa gắn); sai → 400 BAD_REQUEST (details field coverImage / gallery), không tạo cụm",
+    ),
     errors: [{ status: 409, codes: ["SLUG_TAKEN"] }],
   },
   {
@@ -944,7 +950,9 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Chi tiết cụm sân và sân con",
     access: ADMIN,
     params: commonIdParam,
-    success: ok("Chi tiết cụm (kèm coverImage, gallery)"),
+    success: ok(
+      "Chi tiết cụm. coverImage / gallery: key ảnh mẫu (chuỗi) hoặc ảnh tải lên { mediaId, url, width, height, alt }",
+    ),
     errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
   },
   {
@@ -955,7 +963,9 @@ export const ROUTES: readonly RouteDoc[] = [
     access: ADMIN,
     params: commonIdParam,
     body: updateVenueSchema,
-    success: ok("Cụm sau khi sửa (kèm coverImage, gallery)"),
+    success: ok(
+      "Cụm sau khi sửa. coverImage / gallery nhận key ảnh mẫu hoặc { mediaId, alt? }, thứ tự bộ ảnh là thứ tự hiển thị; ảnh không còn trong danh sách được gỡ (dọn sau 24 giờ, gắn lại được trong thời gian đó); ảnh không hợp lệ → 400 BAD_REQUEST (details field coverImage / gallery), không đổi gì",
+    ),
     errors: [
       { status: 404, codes: ["VENUE_NOT_FOUND"] },
       { status: 409, codes: ["SLUG_TAKEN", "HOURS_CONFLICT_BOOKINGS"] },
@@ -1361,6 +1371,44 @@ export const ROUTES: readonly RouteDoc[] = [
       { status: 409, codes: ["IMPORT_STALE", "IMPORT_IN_PROGRESS"] },
       { status: 410, codes: ["IMPORT_PREVIEW_EXPIRED"] },
       BUSY,
+    ],
+  },
+
+  // ----- Quản trị: tải ảnh lên (media-upload) -----
+  {
+    method: "get",
+    path: "/api/admin/media/status",
+    tag: "Quản trị – tải ảnh",
+    summary: "Tải ảnh có dùng được không (chưa cấu hình / tài khoản demo) và giới hạn file",
+    access: ADMIN,
+    success: ok(
+      '{ data: { uploadEnabled, reason: null | "DISABLED" | "DEMO_READONLY", limits: { maxBytes, minWidth, minHeight, maxSide, accept[] } } }. Không trả tên dịch vụ lưu ảnh hay khoá. Ảnh mẫu vẫn dùng được khi uploadEnabled = false.',
+    ),
+  },
+  {
+    method: "post",
+    path: "/api/admin/media/venue-photos",
+    tag: "Quản trị – tải ảnh",
+    summary: "Tải 1 ảnh cụm sân (chưa gắn vào cụm)",
+    access: ADMIN,
+    multipartBody: {
+      description:
+        "multipart/form-data, đúng MỘT phần tên `file` (không có field chữ khác). Chỉ nhận JPEG, PNG, WebP tĩnh theo NỘI DUNG file (tên file và MIME client bị bỏ qua), tối đa 5 MB, 800×500 đến 6000×6000 px (sau khi xoay theo EXIF). Ảnh được mã hoá lại thành WebP, bỏ EXIF / GPS, cạnh dài ≤ 2560 px. Không nhận URL.",
+      field: "file",
+    },
+    success: created(
+      '{ data: { mediaId, url, width, height, bytes, format: "webp" } }. url là URL hiển thị đã có transform 16:10. Ảnh ở trạng thái chờ gắn; gắn vào cụm bằng { mediaId } trong coverImage / gallery của POST / PUT /api/admin/venues. Ảnh không được gắn bị dọn sau 24 giờ. 30 lần / 15 phút / tài khoản (kể cả lượt lỗi); 1 lần xử lý đồng thời / tài khoản, 2 toàn hệ thống. Tài khoản demo bị chặn.',
+    ),
+    errors: [
+      DEMO,
+      { status: 400, codes: ["MEDIA_FILE_REQUIRED"] },
+      { status: 408, codes: ["MEDIA_UPLOAD_TIMEOUT"] },
+      { status: 413, codes: ["MEDIA_FILE_TOO_LARGE"] },
+      { status: 415, codes: ["MEDIA_UNSUPPORTED_TYPE"] },
+      { status: 422, codes: ["MEDIA_DIMENSIONS_TOO_LARGE", "MEDIA_DIMENSIONS_TOO_SMALL"] },
+      { status: 429, codes: ["MEDIA_UPLOAD_IN_PROGRESS"] },
+      { status: 502, codes: ["MEDIA_STORAGE_FAILED"] },
+      { status: 503, codes: ["MEDIA_DISABLED", "SERVER_BUSY"] },
     ],
   },
 

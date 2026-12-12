@@ -110,6 +110,8 @@ Cả hai: **Source** Root Directory `/api`, Branch `main`; **Build** để mặc
 | `ALLOWED_ORIGINS` | `https://datsan-demo.vercel.app` | Nên có | Origin web, nhiều giá trị tách dấu phẩy, không có `/` cuối |
 | `DEMO_READONLY_EMAILS` | `admin@demo.local,staff@demo.local,staff2@demo.local,customer@demo.local,khach2@demo.local` | Có (bản demo) | Các tài khoản thử đăng nhập được (mục 7) |
 | `API_DOCS_ENABLED` | `true` | Đặt `true` (đã chốt) | `true` = Swagger UI ở `/api/docs` trên production. Để trống = tắt khi production |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | *(từ Cloudinary → Settings → API Keys)* | Không (tải ảnh cụm sân) | Đủ **cả ba** hoặc bỏ trống cả ba: bỏ trống = tắt tải ảnh (ảnh mẫu và ảnh đã tải vẫn hiện); thiếu một phần = API **không khởi động** (log chỉ nêu tên biến). `API_KEY` / `API_SECRET` đánh dấu Sensitive, không có trong web. Cần thêm `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` ở Vercel (chỉ tên cloud, không bí mật). Hướng dẫn bật Strict transformations: README mục "Tải ảnh cụm sân" |
+| `MEDIA_FOLDER` | `sfm/production` | Không | Thư mục gốc trên Cloudinary; mặc định `sfm/<NODE_ENV>` |
 | `LOG_LEVEL` | `info` | Tuỳ chọn | Mặc định `info` |
 | `SENTRY_DSN` | `https://<key>@o<org>.ingest.sentry.io/<id>` | Tuỳ chọn | Coi như secret; để trống = tắt Sentry (mục 8) |
 | `SENTRY_ENVIRONMENT` | `demo` | Tuỳ chọn | Mặc định = `NODE_ENV` |

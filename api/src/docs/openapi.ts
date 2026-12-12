@@ -49,10 +49,14 @@ const STATUS_TEXT: Record<number, string> = {
   401: "Chưa đăng nhập hoặc phiên hết hạn",
   403: "Không có quyền",
   404: "Không tìm thấy",
+  408: "Hết thời gian chờ nhận dữ liệu",
   409: "Xung đột dữ liệu",
+  413: "Dữ liệu gửi lên quá lớn",
+  415: "Định dạng không được hỗ trợ",
   422: "Vi phạm quy tắc nghiệp vụ",
   429: "Quá nhiều request",
   500: "Lỗi hệ thống",
+  502: "Dịch vụ bên ngoài (lưu ảnh) lỗi",
   503: "Hệ thống đang bận, thử lại sau",
 };
 
@@ -145,6 +149,24 @@ const operationOf = (route: RouteDoc) => {
             required: true,
             description: route.binaryBody.description,
             content: { [XLSX_CONTENT_TYPE]: { schema: { type: "string", format: "binary" } } },
+          },
+        }
+      : {}),
+    ...(route.multipartBody
+      ? {
+          requestBody: {
+            required: true,
+            description: route.multipartBody.description,
+            content: {
+              "multipart/form-data": {
+                schema: {
+                  type: "object",
+                  required: [route.multipartBody.field],
+                  additionalProperties: false,
+                  properties: { [route.multipartBody.field]: { type: "string", format: "binary" } },
+                },
+              },
+            },
           },
         }
       : {}),
