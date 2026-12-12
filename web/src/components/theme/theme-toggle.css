@@ -37,6 +37,10 @@
     min-height: 2.25rem;
   }
 }
+/* Cỡ vừa (88×37) cho hàng "Giao diện tối" trong ngăn kéo tài khoản */
+.tt-root.tt-lg {
+  --s: 0.5;
+}
 .tt-root:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
