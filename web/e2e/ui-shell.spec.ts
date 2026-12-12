@@ -1159,7 +1159,7 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
         };
       }, keys);
       const decode = (v: string | undefined) =>
-        (v ?? "").replaceAll("&amp;", "&").replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
+        (v ?? "").replaceAll("&#x27;", "'").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
       for (const k of ["title", ...keys]) expect(live.values[k], k).toBe(decode(fromHtml[k]));
       expect(live.h1).toBe(1);
       const ld = JSON.parse(live.ld) as Record<string, unknown>;
