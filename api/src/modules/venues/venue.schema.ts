@@ -2,6 +2,7 @@ import { z } from "zod";
 import { nfcText, optionalNfcText, toNfc } from "../../lib/zodText";
 import {
   VENUE_IMAGE_MESSAGES,
+  type VenueImageInput,
   coverImageSchema,
   galleryExcludesCover,
   gallerySchema,
@@ -86,8 +87,8 @@ const venueFields = {
 // Bộ ảnh không chứa ảnh bìa khi gửi cả hai. PUT chỉ gửi một trong hai: service kiểm với giá trị
 // đang lưu (venue.service.ts).
 const checkImages = (v: { coverImage?: unknown; gallery?: unknown }, ctx: z.RefinementCtx) => {
-  if (typeof v.coverImage !== "string" || !Array.isArray(v.gallery)) return;
-  if (!galleryExcludesCover(v.coverImage, v.gallery as string[])) {
+  if (v.coverImage === null || v.coverImage === undefined || !Array.isArray(v.gallery)) return;
+  if (!galleryExcludesCover(v.coverImage as VenueImageInput, v.gallery as VenueImageInput[])) {
     ctx.addIssue({
       code: "custom",
       message: VENUE_IMAGE_MESSAGES.galleryHasCover,

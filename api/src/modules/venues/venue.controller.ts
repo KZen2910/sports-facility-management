@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { unauthorized } from "../../lib/errors";
 import type { IdParam, StatusInput } from "../../lib/commonSchemas";
 import type { CreateVenueInput, ListVenuesQuery, UpdateVenueInput } from "./venue.schema";
 import * as venueService from "./venue.service";
@@ -11,7 +12,8 @@ export const list = async (req: Request, res: Response) => {
 };
 
 export const create = async (req: Request, res: Response) => {
-  const venue = await venueService.createVenue(req.body as CreateVenueInput);
+  if (!req.user) throw unauthorized();
+  const venue = await venueService.createVenue(req.body as CreateVenueInput, req.user.id);
   res.status(201).json({ data: venue });
 };
 
@@ -21,8 +23,11 @@ export const getById = async (req: Request, res: Response) => {
 };
 
 export const update = async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
   const { id } = req.validated?.params as IdParam;
-  res.json({ data: await venueService.updateVenue(id, req.body as UpdateVenueInput) });
+  res.json({
+    data: await venueService.updateVenue(id, req.body as UpdateVenueInput, req.user.id),
+  });
 };
 
 export const setStatus = async (req: Request, res: Response) => {
