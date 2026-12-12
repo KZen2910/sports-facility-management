@@ -132,13 +132,13 @@ html[data-season] .tt-root > .tp-frame { display: none; }
 
 ### 4.3 Dropdown dùng chung (US-04)
 
-Sửa **chỉ** `components/ui/dropdown-menu.tsx` và `components/ui/select.tsx` (Q9: có `Select`). Không sửa `staff-list`, `task-actions-menu`, `move-booking-dialog`, `dashboard-header`, `select-field` (trừ thêm `variant="destructive"` cho mục nguy hiểm, mục 4.3 cuối).
+Sửa **chỉ** `components/ui/dropdown-menu.tsx` và `components/ui/select.tsx` (Q9: có `Select`). Không sửa `staff-list`, `task-actions-menu`, `move-booking-dialog`, `dashboard-header`, `select-field` (trừ thêm `variant="destructive"` cho mục nguy hiểm, mục 4.3 cuối). Lệch thiết kế có chủ đích: `dashboard-header` đổi lưới bộ lọc từ `lg` sang `xl` vì tràn ngang ở 1024px khi sidebar mở (CI lần 1).
 
 - Hằng chung `lib/motion.ts`:
   - `MENU_CONTENT_MOTION` = `origin-(--radix-…-transform-origin) data-open:animate-in data-open:fade-in-0 data-open:zoom-in-96 data-open:duration-150 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-96 data-closed:duration-100 data-[side=bottom]:slide-in-from-top-1.5 data-[side=top]:slide-in-from-bottom-1.5 data-[side=left]:slide-in-from-right-1.5 data-[side=right]:slide-in-from-left-1.5 motion-reduce:animate-none` (6px, 96%, 150 / 100ms; `tw-animate-css` chỉ dùng `opacity` / `transform`). Nếu `zoom-in-96` không sinh lớp thì dùng `zoom-in-[0.96]` – FE kiểm khi build.
   - Gốc phóng: Radix đã đặt `--radix-dropdown-menu-content-transform-origin` / `--radix-select-content-transform-origin` theo nút bấm.
 - Hình thức `DropdownMenuContent` / `SelectContent`: `rounded-xl`, `shadow-lg`, `ring-1 ring-foreground/10`, `p-1`.
-- Mục (`DropdownMenuItem`, `CheckboxItem`, `RadioItem`, `SubTrigger`, `SelectItem`): `min-h-11 lg:pointer-fine:min-h-9` (44px cảm ứng / 36px chuột ≥ 1024px), `gap-2 px-2.5`, icon 16px bên trái; hover / focus `bg-accent text-accent-foreground`; `data-[variant=destructive]` dùng `text-destructive` (đã có). Kiểm AA cho chữ đỏ trên `bg-destructive/10` ở Sáng và Tối (test tương phản như people FE-9).
+- Mục (`DropdownMenuItem`, `CheckboxItem`, `RadioItem`, `SubTrigger`, `SelectItem`): `min-h-11 lg:min-h-9` (theo bề rộng, quy ước `lib/touch.ts`: 44px dưới 1024px / 36px từ 1024px), `gap-2 px-2.5`, icon 16px bên trái; hover / focus `bg-accent text-accent-foreground`; `data-[variant=destructive]` dùng `text-destructive` (đã có). Kiểm AA cho chữ đỏ trên `bg-destructive/10` ở Sáng và Tối (test tương phản như people FE-9).
 - Bàn phím: giữ nguyên Radix (AC-04.4); không đổi `onSelect`, `asChild`, nhãn.
 - Mục nguy hiểm: `UserMenu` "Đăng xuất" thêm `variant="destructive"`; `task-actions-menu` / `staff-list` thêm `variant="destructive"` cho mục Xoá / Ngừng nếu chưa có (chỉ đổi màu, AC-04.5).
 

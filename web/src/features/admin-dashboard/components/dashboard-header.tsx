@@ -149,11 +149,11 @@ export function DashboardHeader({
           </Select>
         </div>
         <div
-          className="order-last col-span-2 text-sm text-muted-foreground lg:order-none lg:col-span-1 lg:pb-3 lg:text-right"
+          className="order-last col-span-2 text-sm text-muted-foreground xl:order-none xl:col-span-1 xl:pb-3 xl:text-right"
           aria-live="polite"
         >
           {updatedText ?? (
-            <Skeleton className="h-4 w-35 lg:ml-auto" data-testid="updated-skeleton" />
+            <Skeleton className="h-4 w-35 xl:ml-auto" data-testid="updated-skeleton" />
           )}
         </div>
         <div className="flex items-center gap-2">
