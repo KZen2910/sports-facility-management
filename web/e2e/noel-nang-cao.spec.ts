@@ -695,27 +695,13 @@ test.describe("US-06 Khung thiệp quanh mã QR check-in", () => {
         new Promise((resolve) => setTimeout(resolve, 1500)),
       ]),
     );
-    // Chụp cả khung nhìn rồi cắt quanh khung QR (thêm lề 16 px), thử lại tối đa ~5 s:
-    // ảnh chụp riêng phần tử trong hộp thoại cuộn đôi khi ra khung chưa vẽ xong, còn cảnh thật vẫn quét được.
-    const frame = page.locator('[data-season-slot="qr-frame"]');
+    // Quét cả khung nhìn như máy quét thật (khung thiệp Noel, viền, góc trang trí đều nằm trong ảnh),
+    // thử lại tối đa ~5 s. Không cắt theo boundingBox: toạ độ clip lệch khi trang phía sau đã cuộn (1280px).
+    await page.locator('[data-season-slot="qr-frame"]').scrollIntoViewIfNeeded();
     let decoded: string | null = null;
     for (let attempt = 0; attempt < 10 && decoded === null; attempt++) {
       if (attempt > 0) await page.waitForTimeout(500);
-      await frame.scrollIntoViewIfNeeded();
-      const box = await frame.boundingBox();
-      if (!box) continue;
-      const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
-      const x = Math.max(0, Math.floor(box.x - 16));
-      const y = Math.max(0, Math.floor(box.y - 16));
-      const clip = {
-        x,
-        y,
-        width: Math.min(viewport.width - x, Math.ceil(box.width + 32)),
-        height: Math.min(viewport.height - y, Math.ceil(box.height + 32)),
-      };
-      const png = PNG.sync.read(
-        await page.screenshot({ clip, scale: "css", animations: "disabled" }),
-      );
+      const png = PNG.sync.read(await page.screenshot({ scale: "css", animations: "disabled" }));
       decoded = jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data ?? null;
     }
     return decoded;
