@@ -6,7 +6,7 @@
 - **Kế thừa:** [seasonal-themes/design.md](../seasonal-themes/design.md) mục 1, 4.4–4.8 (giữ nguyên mọi quy tắc trừ chỗ ghi ở đây), [ADR-0025](../../adr/0025-cau-hinh-chu-de-theo-mua-nhung-vao-html-isr.md)
 - **ADR mới:** [ADR-0026](../../adr/0026-trang-tri-theo-mua-gan-bang-data-attribute-va-canh-hero-ghep-manh.md)
 - **Google Doc:** không xuất (chỉ khi chủ dự án yêu cầu)
-- **Giao diện:** **Figma BỎ QUA.** 4 màn hình chính bị đụng (Trang chủ, Chi tiết cụm sân, Đặt sân, Tổng quan admin) chỉ thêm lớp trang trí, không đổi bố cục / chữ / thứ tự. Nguồn hình là SVG do Antigravity vẽ (mục 5), đặt ở `docs/features/noel-nang-cao/assets/`.
+- **Giao diện:** **Figma BỎ QUA.** 4 màn hình chính bị đụng (Trang chủ, Chi tiết cụm sân, Đặt sân, Tổng quan admin) chỉ thêm lớp trang trí, không đổi bố cục / chữ / thứ tự. Nguồn hình là SVG do Claude vẽ (mục 5; chủ dự án đổi từ Antigravity sang Claude ngày 2026-12-12), đặt ở `docs/features/noel-nang-cao/assets/`.
 
 ## 1. Tóm tắt giải pháp
 
@@ -173,7 +173,7 @@ Mọi selector bắt đầu bằng tiền tố mùa như cũ: `html[data-season=
 **Đợt 1 – Khung QR thiệp (Q8):**
 
 - `check-in-code-dialog.tsx`: bọc hộp trắng hiện có (`rounded-lg bg-white p-2 ring-1`) bằng `<div className="relative" data-season-slot="qr-frame">`. **Hộp trắng, ảnh QR 256 px, `qrDataUrl` (margin 2, mức M, đen / trắng) giữ nguyên.**
-- Trang trí chỉ **ngoài** hộp trắng: `::before` dải viền thiệp `inset:-8px` (8 px đỏ / xanh kẻ chéo, vẽ bằng `mask` chỉ phần vành, phần trong trong suốt), `::after` hai ảnh góc `qr-corner-ribbon` (trên trái) + `qr-corner-bough` (dưới phải) 36 px, **đặt sao cho mép trong không vượt quá viền ngoài hộp trắng**. Không phủ bán trong suốt lên hộp trắng.
+- Trang trí chỉ **ngoài** hộp trắng: `::before` dải viền thiệp `inset:-8px` (8 px đỏ / xanh kẻ chéo, vẽ bằng `mask` chỉ phần vành, phần trong trong suốt), `::after` hai ảnh góc `qr-corner-ribbon` (trên trái) + `qr-corner-bough` (dưới phải) 32 px (đổi từ 36 px: ở 375px phía ngoài hộp trắng chỉ còn khoảng 35 px), **đặt sao cho mép trong không vượt quá viền ngoài hộp trắng**. Không phủ bán trong suốt lên hộp trắng.
 - Dialog 375px: nội dung rộng ≈ 311 px, hộp trắng 272 px → còn ≈ 19 px mỗi bên, vành 8 px vừa; `DialogContent` có `overflow-y-auto` (kéo theo cuộn ngang nếu tràn) → E2E kiểm `scrollWidth <= clientWidth` của dialog.
 - Không áp ở `/staff/scan` (khung camera).
 
@@ -217,7 +217,7 @@ Mọi selector bắt đầu bằng tiền tố mùa như cũ: `html[data-season=
 | `web/e2e/seasonal-themes.spec.ts` (hoặc `noel-nang-cao.spec.ts` mới) | 1, 2 | E2E mục 6 |
 | `docs/lighthouse.md` | 2 | Kết quả đo |
 
-## 5. Hình cần Antigravity vẽ
+## 5. Hình cần vẽ (Claude vẽ – đổi từ Antigravity ngày 2026-12-12, đủ 16 hình)
 
 Quy ước chung (gửi kèm): SVG tự vẽ, không nhân vật / logo thương hiệu; **không** `<text>`, `<image>`, `<script>`, `<foreignObject>`, font, `filter` nặng (blur lớn); màu phẳng hoặc gradient đơn giản (được dùng `id` vì ảnh dùng làm `background-image`); không vùng trắng nền (trong suốt). Đặt ở `docs/features/noel-nang-cao/assets/`, tên **không** có `.vN` (Frontend thêm `.v1` khi chép). Ngân sách sau SVGO, gzip: mỗi biến thể Hero (tổng các mảnh của biến thể) ≤ **20 KB**, mỗi file khác ≤ **8 KB** (Q11).
 
@@ -231,8 +231,8 @@ Quy ước chung (gửi kèm): SVG tự vẽ, không nhân vật / logo thương
 | 6 | `santa-hat-lg.svg` | `0 0 96 80` | chung | Mũ Santa nét hơn cho cỡ lớn, viền tối mảnh để nổi trên ảnh sáng; nghiêng do CSS | Thẻ cụm sân 45 px; ảnh bìa trang chi tiết 72 / 48 px. Chưa có thì dùng lại `santa-hat.v1.svg` | 1 (không bắt buộc) |
 | 7 | `stocking-bough.svg` | `0 0 88 64` | chung | Tất Noel + cành thông | Thẻ "Chi phí" góc trên phải (44 × 32 px) | 1 |
 | 8 | `bough-bell.svg` | `0 0 80 60` | chung | Cành thông + chuông vàng | Thẻ "Thông tin liên hệ" góc trên phải (40 × 30 px) | 1 |
-| 9 | `qr-corner-ribbon.svg` | `0 0 48 48` | chung | Nơ + đuôi ruy băng ôm **góc ngoài** (góc trên trái); phần hình nằm trong tam giác góc, mép trong để trống 12 px | Khung QR góc trên trái (36 px) | 1 |
-| 10 | `qr-corner-bough.svg` | `0 0 48 48` | chung | Nhành thông + quả châu ôm góc ngoài (góc dưới phải), quy tắc như 9 | Khung QR góc dưới phải (36 px) | 1 |
+| 9 | `qr-corner-ribbon.svg` | `0 0 48 48` | chung | Nơ + đuôi ruy băng ôm **góc ngoài** (góc trên trái); phần hình nằm trong tam giác góc, mép trong để trống 12 px | Khung QR góc trên trái (32 px) | 1 |
+| 10 | `qr-corner-bough.svg` | `0 0 48 48` | chung | Nhành thông + quả châu ôm góc ngoài (góc dưới phải), quy tắc như 9 | Khung QR góc dưới phải (32 px) | 1 |
 | 11 | `gift-bow.svg` | `0 0 28 20` | chung | Nơ đỏ – vàng nhỏ, nét đơn giản (đọc được ở 14 × 10 px) | Ô giờ Trống / Cùng lượt / Đã chọn + chú giải | 2 |
 | 12 | `gift-bow-booked.svg` | `0 0 28 20` | chung | Nơ bạc / xám sáng cho nền ô Đã đặt (`neutral-700`) | Ô giờ Đã đặt + chú giải | 2 |
 | 13 | `gift-box.svg` | `0 0 120 80` | chung | Thân hộp quà đã mở (không nắp), nhìn nghiêng nhẹ | Thẻ thành công góc trên phải (96 px rộng) | 2 |

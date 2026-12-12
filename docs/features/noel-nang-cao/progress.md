@@ -15,9 +15,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không đổi bố cục màn hình chính; minh họa do Antigravity vẽ (17 SVG, design.md mục 5) |
 | 4 | QA – viết test case | Xong (2026-12-12) | TC-477..580 (104 mới) + sửa 6 test cũ; 6 câu hỏi cho BA chờ chủ dự án |
 | 5 | Backend | BỎ QUA | Không đổi API/DB |
-| 6 | Frontend | Xong code (2026-12-12) | Đợt 1 + đợt 2 FE-1..17; 9 SVG đợt 1 Claude vẽ (b168b11); 7 SVG đợt 2 còn placeholder; PR nháp #89 |
-| 7 | QA – chạy test | | |
-| 8 | Review code + bảo mật | | |
+| 6 | Frontend | Xong code (2026-12-12) | Đợt 1 + đợt 2 FE-1..17; 16 SVG do Claude vẽ (b168b11, 0ef0e4a); PR nháp #89; Lighthouse chờ đo trên production sau deploy (docs/lighthouse.md) |
+| 7 | QA – chạy test | Đang làm | E2E chạy trên CI; vòng 1: 10 lỗi, vòng 2: 5, vòng 3: 1 (QR) |
+| 8 | Review code + bảo mật | Đang sửa | Bảo mật: 0 Nghiêm trọng/Cao/Trung bình, 1 Thấp (script chép hình); Code: 2 Phải sửa (page-head /staff/inbox, E2E đợt 2) |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
