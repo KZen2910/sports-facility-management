@@ -402,10 +402,11 @@ html[data-season] .tt-root > .tp-frame {
 .tt-root.tt-lg {
   --s: 0.5;
 }
-/* Header đã đăng nhập, dưới 640px: nút nằm trong ngăn kéo tài khoản nên ẩn hẳn ở header (HeaderThemeToggle) */
+/* Header đã đăng nhập, dưới 640px: nút nằm trong ngăn kéo tài khoản nên ẩn ở header nhưng GIỮ CHỖ (không
+   display:none) để phần tử bên trái không dịch khi biết đã đăng nhập (CLS 0, HeaderThemeToggle) */
 @media (width < 40rem) {
   .tt-root.tt-hide-sm {
-    display: none;
+    visibility: hidden;
   }
 }
 

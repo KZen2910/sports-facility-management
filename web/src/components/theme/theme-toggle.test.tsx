@@ -129,7 +129,7 @@ describe("ThemeToggle", () => {
     expect(css).toContain("0.001ms");
     // ẩn ở header dưới 640px phải bằng luật CSS thường (display của .tt-root không bị utilities ghi đè)
     expect(css).toMatch(
-      /@media \(width < 40rem\)\s*\{\s*\.tt-root\.tt-hide-sm\s*\{\s*display: none;/,
+      /@media \(width < 40rem\)\s*\{\s*\.tt-root\.tt-hide-sm\s*\{\s*visibility: hidden;/,
     );
     const { container } = render(<ThemeToggle />);
     // markup Noel cũ còn đủ lớp cho spec seasonal-themes / noel-nang-cao

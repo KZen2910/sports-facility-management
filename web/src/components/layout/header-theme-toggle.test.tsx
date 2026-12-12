@@ -30,13 +30,12 @@ describe("HeaderThemeToggle (Q3)", () => {
   it("chưa đăng nhập: nút luôn hiện ở mọi cỡ màn", () => {
     meState.data = null;
     render(<HeaderThemeToggle />);
-    expect(toggle().className).not.toContain("max-sm:hidden");
+    expect(toggle().className).not.toContain("tt-hide-sm");
   });
 
-  it("đã đăng nhập: ẩn dưới 640px (nút nằm trong ngăn kéo tài khoản)", () => {
+  it("đã đăng nhập: ẩn dưới 640px nhưng giữ chỗ (nút nằm trong ngăn kéo tài khoản)", () => {
     meState.data = { id: "u1", name: "An", role: "CUSTOMER", email: "a@x.vn" };
     render(<HeaderThemeToggle />);
-    expect(toggle().className).toContain("max-sm:hidden");
     expect(toggle().className).toContain("tt-hide-sm");
     expect(toggle().className).toContain("tt-root");
   });
