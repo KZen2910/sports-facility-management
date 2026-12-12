@@ -19,7 +19,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 7 | QA – chạy test | Xong | CI xanh sau 6 vòng (run cuối xác nhận sau 6d55f94); lỗi code tìm ra: Back/Forward, reduced motion menu, 2 nút ở 375px, tràn /admin 1024px, CLS header |
 | 8 | Review code + bảo mật | Xong | Code: vòng 2 Đạt; Bảo mật: 0 Nghiêm trọng/Cao/Trung bình, 2 Thấp |
 | 9 | Nghiệm thu | Đạt | 2026-12-13 |
-| 10 | Pull Request | Mở, CI xanh, Ready (chờ merge) | [#91](https://github.com/KZen2910/sports-facility-management/pull/91) |
+| 10 | Pull Request | Đã merge (2026-12-13) | [#91](https://github.com/KZen2910/sports-facility-management/pull/91); test chập chờn chữ logo sửa sau merge ở PR riêng |
 
 ## Đồng bộ công cụ
 
