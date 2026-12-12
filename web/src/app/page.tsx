@@ -9,6 +9,7 @@ import { normalizeSportName } from "@/features/browse/sport-image";
 import type { PublicSport } from "@/features/browse/types";
 import { siteConfig } from "@/lib/site";
 import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
+import { RevealObserver } from "@/components/layout/reveal-observer";
 import { cn } from "@/lib/utils";
 
 // Trang chủ (design venue-browse 4.2, Figma trang-chu). Không ISR: CI build không có API (TL-3) nên
@@ -87,6 +88,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-10 pb-10 lg:gap-14 lg:pb-14">
+      <RevealObserver />
       {/*
         Hero "vạch sân" (design-direction mục 4): nền mặt sân, khung sân nét phấn. Desktop: ô tìm nằm
         đúng vòng tròn giữa (lưới 3 hàng 1fr / auto / 1fr giữ ô tìm ở giữa khối). Mobile: vạch sân thu
@@ -164,7 +166,7 @@ export default async function HomePage() {
           </h2>
           <ul className="grid gap-4 sm:grid-cols-3">
             {SPORT_CARDS.map(({ name, description, icon: Icon }) => (
-              <li key={name}>
+              <li key={name} data-reveal="">
                 <Link
                   href={sportHref(name, sports)}
                   className="flex h-full flex-col gap-2 rounded-xl border bg-card p-4 transition-shadow hover:shadow-md focus-ring"

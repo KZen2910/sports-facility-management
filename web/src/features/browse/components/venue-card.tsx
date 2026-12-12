@@ -98,7 +98,12 @@ export function VenueCard({ venue, date, layout = "home", priority = false }: Ve
   return (
     // Lớp bọc ngoài cho mũ Santa của chủ đề Noel (tràn ra ngoài viền thẻ nên không đặt trong article
     // đang overflow-hidden). Không thêm nội dung đọc được.
-    <div data-season-slot="venue-card" className="relative h-full">
+    // data-reveal: hiện dần khi cuộn tới (RevealObserver). Thẻ ưu tiên (ảnh LCP) không gắn.
+    <div
+      data-season-slot="venue-card"
+      data-reveal={priority ? undefined : ""}
+      className="relative h-full"
+    >
       <article
         {...tourAttr("venue-card")}
         className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color,transform] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none"
