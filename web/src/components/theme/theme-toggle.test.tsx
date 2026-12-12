@@ -3,13 +3,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { THEME_STORAGE_KEY } from "@/lib/theme";
+import { resetSport } from "@/lib/ball-sport";
+import { THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "@/lib/theme";
 import { ThemeToggle } from "./theme-toggle";
 
 let systemDark = false;
 
 beforeEach(() => {
   systemDark = false;
+  resetSport();
   localStorage.clear();
   document.documentElement.classList.remove("dark");
   vi.stubGlobal(
@@ -81,5 +83,50 @@ describe("ThemeToggle", () => {
     expect(container.querySelectorAll(".tt-noel").length).toBeGreaterThan(0);
     const css = readFileSync(join(__dirname, "theme-toggle.css"), "utf8");
     expect(css).toContain('html:not([data-season="noel"]) .tt-noel');
+  });
+
+  it("bóng: bấm là đổi môn theo vòng (bóng đá → pickleball → cầu lông → bóng đá), bóng aria-hidden", () => {
+    const { container } = render(<ThemeToggle />);
+    const sport = () => container.querySelector(".tt-ball")?.getAttribute("data-sport");
+    expect(sport()).toBe("football");
+    fireEvent.click(toggle());
+    expect(sport()).toBe("pickleball");
+    fireEvent.click(toggle());
+    expect(sport()).toBe("badminton");
+    fireEvent.click(toggle());
+    expect(sport()).toBe("football");
+    expect(container.querySelector(".tt-frame")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("không có vùng aria-live; tên đọc được luôn là 'Giao diện tối' dù đổi môn", () => {
+    const { container } = render(<ThemeToggle />);
+    fireEvent.click(toggle());
+    expect(container.querySelector("[aria-live], [role='status'], [role='alert']")).toBeNull();
+    expect(toggle().textContent).toBe("");
+    expect(toggle().getAttribute("aria-label")).toBe("Giao diện tối");
+  });
+
+  it("nhận className và giữ lớp tt-root", () => {
+    render(<ThemeToggle className="max-sm:hidden" />);
+    expect(toggle().className).toBe("tt-root max-sm:hidden");
+  });
+
+  it("CSS: giảm chuyển động tắt transition / animation; bóng lăn bằng transform; giữ luật ngoài mùa", () => {
+    const css = readFileSync(join(__dirname, "theme-toggle.css"), "utf8");
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[^{]*\{[^}]*\.tt-root \*/);
+    expect(css).toContain("transition: none !important");
+    expect(css).toContain("animation: none !important");
+    expect(css).toMatch(/html\.dark \.tt-ball \{\s*transform: translateX\(/);
+    expect(css).toContain('html:not([data-season="noel"]) .tt-noel');
+    // Chỉ animate transform / opacity: không đổi left / top / width / height
+    expect(css).not.toMatch(/transition:[^;]*\b(left|top|width|height|margin)\b/);
+  });
+
+  it("chỉ hai trạng thái Sáng / Tối và khoá lưu cũ; THEME_INIT_SCRIPT không đổi", () => {
+    render(<ThemeToggle />);
+    fireEvent.click(toggle());
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(THEME_INIT_SCRIPT).toContain(THEME_STORAGE_KEY);
+    expect(THEME_INIT_SCRIPT).toContain("dark");
   });
 });
