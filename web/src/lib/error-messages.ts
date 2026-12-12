@@ -51,6 +51,8 @@ export const MEDIA_ERROR_MESSAGES: ErrorMessages = {
   SERVER_BUSY: "Hệ thống đang bận, vui lòng thử lại",
   DEMO_ACCOUNT_READONLY: "Tài khoản demo không được thực hiện thao tác này",
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này",
+  UNAUTHORIZED: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại",
+  SESSION_EXPIRED: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại",
   [NETWORK_ERROR]: MEDIA_FALLBACK_MESSAGE,
 };
 
