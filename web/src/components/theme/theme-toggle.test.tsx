@@ -87,7 +87,7 @@ describe("ThemeToggle", () => {
 
   it("bóng: bấm là đổi môn theo vòng (bóng đá → pickleball → cầu lông → bóng đá), bóng aria-hidden", () => {
     const { container } = render(<ThemeToggle />);
-    const sport = () => container.querySelector(".tt-ball")?.getAttribute("data-sport");
+    const sport = () => container.querySelector(".tm-ball")?.getAttribute("data-sport");
     expect(sport()).toBe("football");
     fireEvent.click(toggle());
     expect(sport()).toBe("pickleball");
@@ -111,15 +111,37 @@ describe("ThemeToggle", () => {
     expect(toggle().className).toBe("tt-root max-sm:hidden");
   });
 
-  it("CSS: giảm chuyển động tắt transition / animation; bóng lăn bằng transform; giữ luật ngoài mùa", () => {
+  it("CSS sân mini: giảm chuyển động tắt transition / animation; bóng lăn bằng transform", () => {
     const css = readFileSync(join(__dirname, "theme-toggle.css"), "utf8");
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[^{]*\{[^}]*\.tt-root \*/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[^{]*\{[^}]*\.tm-pill \*/);
     expect(css).toContain("transition: none !important");
     expect(css).toContain("animation: none !important");
-    expect(css).toMatch(/html\.dark \.tt-ball \{\s*transform: translateX\(/);
-    expect(css).toContain('html:not([data-season="noel"]) .tt-noel');
-    // Chỉ animate transform / opacity: không đổi left / top / width / height
+    expect(css).toMatch(/html\.dark \.tm-ball \{\s*transform: translateX\(/);
     expect(css).not.toMatch(/transition:[^;]*\b(left|top|width|height|margin)\b/);
+  });
+
+  it("có mùa → nút Noel cũ nguyên trạng; không mùa → sân mini (chọn bằng CSS theo html[data-season])", () => {
+    const css = readFileSync(join(__dirname, "theme-toggle.css"), "utf8");
+    expect(css).toContain("html[data-season] .tm-pill");
+    expect(css).toContain("html:not([data-season]) .tt-pill");
+    // luật cũ của nút Noel còn nguyên
+    expect(css).toContain('html:not([data-season="noel"]) .tt-noel');
+    expect(css).toContain("0.001ms");
+    const { container } = render(<ThemeToggle />);
+    // markup Noel cũ còn đủ lớp cho spec seasonal-themes / noel-nang-cao
+    for (const cls of [
+      ".tt-frame",
+      ".tt-pill",
+      ".tt-sky",
+      ".tt-night",
+      ".tt-thumb",
+      ".tt-noel",
+      ".tt-flake",
+    ]) {
+      expect(container.querySelector(cls), cls).not.toBeNull();
+    }
+    // sân mini không có trang trí Noel nào
+    expect(container.querySelector(".tm-pill .tt-noel, .tm-pill .tt-flake")).toBeNull();
   });
 
   it("chỉ hai trạng thái Sáng / Tối và khoá lưu cũ; THEME_INIT_SCRIPT không đổi", () => {

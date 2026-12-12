@@ -1,5 +1,7 @@
 # Yêu cầu: Khung giao diện chung (ui-shell)
 
+> **Thay đổi 2026-12-12 (chủ dự án):** giữ nút Sáng / Tối Noel cũ; nút sân mini chỉ dùng cho giao diện mặc định (không có mùa nào bật). Bỏ biến thể Noel của nút sân mini. Sửa: US-02 (AC-02.1, AC-02.5, AC-02.6), AC-03.1, BR-06, BR-07, Q10, sơ đồ luồng.
+
 - **Slug:** `ui-shell` · **Trạng thái:** Đã duyệt (2026-12-12, chủ dự án đồng ý mọi đề xuất Q1–Q11; Q12: không vẽ Figma) · **Màn hình:** khung chung của mọi trang (header, menu tài khoản), `/admin/*` (sidebar), trang công khai `/`, `/venues`, `/venues/[slug]` (hiện dần khi cuộn)
 - **Loại:** chỉ frontend (`web/`), không đổi API, không đổi database.
 
@@ -25,20 +27,21 @@
 - **AC-01.6** (lỗi lưu) Given trình duyệt chặn lưu dữ liệu (ẩn danh, chặn cookie / storage) When thu gọn Then vẫn thu gọn trong phiên đó, không báo lỗi; tải lại thì về mặc định **mở rộng**.
 - **AC-01.7** (không có quyền) Given Khách hàng hoặc Nhân viên mở `/admin/*` Then thấy màn "Không có quyền" như hiện tại, **không** có sidebar hay nút thu gọn.
 
-### US-02: Nút Sáng / Tối "sân mini có quả bóng lăn"
-**Là** Khách hàng, **tôi muốn** nút đổi Sáng / Tối là một sân mini có quả bóng lăn **để** giao diện mang chất thể thao và vui hơn khi bấm.
+### US-02: Nút Sáng / Tối "sân mini có quả bóng lăn" (giao diện mặc định)
+**Là** Khách hàng, **tôi muốn** nút đổi Sáng / Tối là một sân mini có quả bóng lăn **khi web đang ở giao diện mặc định (không có mùa trang trí nào bật)** **để** giao diện mang chất thể thao và vui hơn khi bấm; khi đang mùa Noel thì vẫn là nút Noel quen thuộc.
 
-- **AC-02.1** Given giao diện Sáng Then nút là sân cỏ ban ngày (cỏ xanh, vạch sân trắng, trời sáng), quả bóng nằm bên trái. Given giao diện Tối Then sân dưới đèn pha (nền tối, quầng sáng đèn pha), quả bóng nằm bên phải.
+- **AC-02.1** Given không có mùa nào bật (`<html>` không có `data-season`) và giao diện Sáng Then nút là sân cỏ ban ngày (cỏ xanh, vạch sân trắng, trời sáng), quả bóng nằm bên trái. Given giao diện Tối Then sân dưới đèn pha (nền tối, quầng sáng đèn pha), quả bóng nằm bên phải.
 - **AC-02.2** Given không bật giảm chuyển động When bấm nút Then quả bóng **lăn** (dịch ngang kèm xoay) sang phía còn lại trong **500 ms (±100 ms)**, cảnh chuyển ngày ↔ đêm cùng lúc; cả trang đổi Sáng / Tối như hiện nay.
 - **AC-02.3** (đổi môn) Quả bóng là một trong 3 môn: bóng đá, pickleball, cầu lông (quả cầu). Quy tắc chọn môn theo BR-05.
 - **AC-02.4** (bàn phím, đọc màn hình) Nút giữ `role="switch"`, `aria-checked` = đang Tối, tên "Giao diện tối"; Tab tới được, Space / Enter đổi; vòng focus nhìn rõ ở cả Sáng và Tối. Đổi môn bóng **không** được đọc thành thông báo (thuần trang trí).
-- **AC-02.5** (không nháy, không CLS) When tải lại trang ở chế độ đã chọn Then nút hiện đúng cảnh Sáng / Tối và đúng vị trí bóng ngay từ khung hình đầu; nút có **kích thước cố định, không lớn hơn nút hiện tại**, header không xê dịch; 375px không có thanh cuộn ngang.
-- **AC-02.6** (mùa Noel) Given `<html data-season="noel">` (mọi mức `TOGGLE`, `SITE`, `SITE_FX`) Then nút mới có trang trí Noel (theo BR-07) và **chỉ** khi đó; ngoài mùa / tắt thì không có phần tử Noel nào hiện. Chuyển cảnh Hero 0,6 s của noel-nang-cao (AC-01.4 bên đó) vẫn chạy khi bấm nút mới.
+- **AC-02.5** (không nháy, không CLS) When tải lại trang ở chế độ đã chọn Then **đúng loại nút** (sân mini hay nút Noel cũ, theo AC-02.6) và đúng cảnh Sáng / Tối, đúng vị trí bóng hiện ngay từ khung hình đầu, không thấy nút này rồi đổi sang nút kia; hai loại nút có **cùng kích thước cố định, không lớn hơn nút hiện tại**, header không xê dịch (CLS = 0); 375px không có thanh cuộn ngang.
+- **AC-02.6** (mùa Noel – giữ nút cũ) Given `<html data-season="noel">` ở mọi mức `TOGGLE`, `SITE`, `SITE_FX` (kể cả xem trước mùa) Then header và ngăn kéo tài khoản hiện **nguyên nút Sáng / Tối Noel hiện có** (trời ngày / đêm sao, đồi, cây thông, đèn, quà; tuyết chỉ ở Tối) – không đổi markup, lớp CSS, hình, hiệu ứng; **không** hiện sân mini, không có quả bóng trên nút. Bấm nút vẫn đổi Sáng / Tối, chuyển cảnh Hero 0,6 s của noel-nang-cao (AC-01.4 bên đó) vẫn chạy.
+- **AC-02.7** (ngoài mùa) Given không có mùa nào bật (mùa tắt, ngoài khoảng ngày, chế độ `OFF`) Then chỉ hiện nút sân mini; **không** có phần tử Noel nào hiện trên nút (sân mini không có biến thể Noel).
 
 ### US-03: Menu tài khoản dạng ngăn kéo trên điện thoại
 **Là** Khách hàng dùng điện thoại, **tôi muốn** bấm vào tài khoản thì một ngăn kéo trượt ra chứa các link tài khoản, nút Sáng / Tối và Đăng xuất **để** thao tác dễ bằng một tay thay vì một dropdown nhỏ.
 
-- **AC-03.1** Given đã đăng nhập, màn < 640px When bấm nút tài khoản ở header Then ngăn kéo trượt từ **cạnh phải** trong **250 ms**, rộng **85% màn, tối đa 320px**, có lớp phủ mờ phía sau. Nội dung từ trên xuống: tên, vai trò · email; các link theo vai trò (như `menuItemsFor` hiện nay, giữ huy hiệu "Hộp thư" của Nhân viên); nút Sáng / Tối mới (US-02) kèm nhãn "Giao diện tối"; "Đăng xuất" ở cuối.
+- **AC-03.1** Given đã đăng nhập, màn < 640px When bấm nút tài khoản ở header Then ngăn kéo trượt từ **cạnh phải** trong **250 ms**, rộng **85% màn, tối đa 320px**, có lớp phủ mờ phía sau. Nội dung từ trên xuống: tên, vai trò · email; các link theo vai trò (như `menuItemsFor` hiện nay, giữ huy hiệu "Hộp thư" của Nhân viên); nút Sáng / Tối (US-02: sân mini, hoặc nút Noel cũ khi đang mùa Noel) kèm nhãn "Giao diện tối"; "Đăng xuất" ở cuối.
 - **AC-03.2** (bàn phím, a11y) Khi mở: focus vào phần tử đầu tiên trong ngăn kéo; Tab / Shift+Tab **chỉ vòng trong ngăn kéo** (focus trap); ngăn kéo có `role="dialog"`, `aria-modal="true"`, tiêu đề "Tài khoản"; nút mở có `aria-expanded`, `aria-controls`. Trang phía sau không cuộn được.
 - **AC-03.3** (đóng) Đóng được bằng: Esc, bấm lớp phủ, nút "Đóng" (icon X có `aria-label="Đóng"`), chọn một link. Đóng bằng Esc / lớp phủ / X → focus về nút tài khoản. Chọn link → chuyển trang, ngăn kéo đóng.
 - **AC-03.4** Given màn ≥ 640px Then vẫn là dropdown (US-04), không phải ngăn kéo. Xoay ngang / đổi cỡ cửa sổ qua mốc 640px khi đang mở → đóng menu, không kẹt lớp phủ.
@@ -82,8 +85,8 @@
 | BR-03 | **Thời lượng:** sidebar 200 ms; ngăn kéo 250 ms mở / 200 ms đóng; dropdown 150 ms mở / 100 ms đóng; bóng lăn 500 ms ±100; ngưỡng hiện hiệu ứng tải 300 ms, thanh mờ đi 200 ms, tự ẩn sau 15 s; hiện dần 400 ms, lệch 60 ms, tối đa 6 bậc. Mọi hiệu ứng chỉ dùng `opacity` / `transform`. |
 | BR-04 | **Sidebar:** mở rộng 240px, thu gọn 64px, chỉ ở màn ≥ 1024px của `/admin`. Mặc định mở rộng. Lưu theo **trình duyệt** (không theo tài khoản, không gọi API). Giữ `data-season-slot="sidebar"` ở cả hai trạng thái; trang trí mùa không che icon / tooltip. |
 | BR-05 | **Môn của quả bóng** (đề xuất, chờ chốt Q2): xoay vòng mỗi lần bấm nút Sáng / Tối theo thứ tự bóng đá → pickleball → cầu lông → bóng đá; tải trang luôn bắt đầu bằng bóng đá; không lưu. Bóng ở hiệu ứng tải (US-05) dùng cùng môn đang hiện trên nút. |
-| BR-06 | **Nút Sáng / Tối mới thay nút cũ ở mọi nơi** có nút (header chung ở cả khu khách, nhân viên, quản lý; ngăn kéo tài khoản). Giữ nguyên cách lưu (`sfc-theme`), script `<head>` chống nháy, 2 trạng thái Sáng / Tối (không thêm "Theo hệ thống" vào nút). |
-| BR-07 | **Không phá trang trí mùa:** không đổi, không xoá thuộc tính `data-season*` trên `<html>` và các `data-season-slot` hiện có (`nav`, `sidebar`, `logo`, `footer`, `page-head`...). Ở mùa Noel, nút mới có trang trí Noel tương đương nút cũ (cây thông cạnh sân, đèn, tuyết **chỉ ở Tối**, theo seasonal-themes / noel-nang-cao BR-01); ngoài mùa không có phần tử Noel nào. Test hiện có của seasonal-themes, noel-nang-cao vẫn qua. |
+| BR-06 | **Chọn nút theo mùa** ở mọi nơi có nút (header chung ở cả khu khách, nhân viên, quản lý; ngăn kéo tài khoản): `<html>` **có** `data-season` (mùa đang bật, mọi mức `TOGGLE` / `SITE` / `SITE_FX`, kể cả xem trước) → nút Sáng / Tối Noel cũ giữ nguyên; **không có** → nút sân mini. Việc chọn dựa vào dữ liệu mùa đã có trên `<html>` trước lần vẽ đầu (không chờ JavaScript, không gọi API), CLS = 0. Vẫn là **một** công tắc "Giao diện tối" (không hai switch cùng lúc). Giữ nguyên cách lưu (`sfc-theme`), script `<head>` chống nháy, 2 trạng thái Sáng / Tối (không thêm "Theo hệ thống" vào nút). |
+| BR-07 | **Không phá trang trí mùa:** không đổi, không xoá thuộc tính `data-season*` trên `<html>` và các `data-season-slot` hiện có (`nav`, `sidebar`, `logo`, `footer`, `page-head`...). Ở mùa Noel dùng **nguyên nút Noel cũ** (BR-06: không đổi markup, lớp `tt-*`, hình, hiệu ứng; mức `TOGGLE` của seasonal-themes vẫn hiện trang trí trên nút như trước); nút sân mini **không có** biến thể Noel; ngoài mùa không có phần tử Noel nào trên nút. Test hiện có của seasonal-themes, noel-nang-cao vẫn qua. |
 | BR-08 | **Ngăn kéo tài khoản:** chỉ khi đã đăng nhập và màn < 640px; mọi vai trò dùng chung (Khách hàng, Nhân viên, Quản lý) vì cùng một menu tài khoản. Cạnh phải; ngăn kéo menu quản trị (`/admin` < 1024px) vẫn ở cạnh trái. Không mở hai ngăn kéo cùng lúc. |
 | BR-09 | **Bàn phím và đọc màn hình:** mọi nút mới Tab tới được, có tên tiếng Việt; nút chỉ có icon có `aria-label`; vòng focus thấy rõ ở Sáng và Tối; vùng chạm tối thiểu 44×44px trên cảm ứng. |
 | BR-10 | **Trang công khai:** Lighthouse `/` và `/venues/[slug]` giữ **≥ 90** cả 4 hạng mục (trung vị 3 lần đo trên production). HTML server, metadata, JSON-LD không đổi. Mã ngăn kéo tài khoản chỉ tải khi đã đăng nhập (như `UserMenu` hiện nay). Phần JS thêm cho trang công khai (thanh tải, hiện dần) là ngoại lệ có giới hạn của ux-power BR-19, chờ chốt Q7. |
@@ -103,8 +106,11 @@ flowchart TD
     D -- Có --> E{Đã lưu trạng thái thu gọn?}
     E -- Có --> E1[Sidebar 64px ngay khung hình đầu]
     E -- Không / không đọc được --> E2[Sidebar 240px mặc định]
-    B -- Công khai / account / staff --> F[Header: nút Sáng/Tối sân mini]
-    F --> G{Đã đăng nhập?}
+    B -- Công khai / account / staff --> F{html có data-season?}
+    F -- Có, mùa Noel --> F1[Header: nút Sáng/Tối Noel cũ]
+    F -- Không --> F2[Header: nút Sáng/Tối sân mini]
+    F1 --> G{Đã đăng nhập?}
+    F2 --> G
     G -- Chưa --> G1[Nút Đăng nhập, Đăng ký]
     G -- Rồi --> H{Màn < 640px?}
     H -- Có --> H1[Bấm tài khoản: ngăn kéo phải, focus trap, Esc đóng]
@@ -135,6 +141,6 @@ Mỗi câu kèm **đề xuất mặc định**; nếu chủ dự án không đ�
 - [x] **Q7 – Cho phép thêm JS ở trang công khai?** ux-power BR-19 cấm thêm JS khung chuyển trang ở `/`, `/venues`, `/venues/[slug]`. Đề xuất: **cho phép ngoại lệ nhỏ** cho thanh tải + hiện dần, điều kiện Lighthouse vẫn ≥ 90 (BR-10); nếu tụt dưới 90 thì bỏ hiện dần ở trang công khai trước. Phương án khác: chỉ làm thanh tải ở khu riêng tư, trang công khai không có US-05 / US-06.
 - [x] **Q8 – Thanh tiến trình hiện ngay hay sau 300 ms?** Mô tả gốc có thể hiểu "chỉ bóng chờ 300 ms". Đề xuất: **cả thanh và bóng** chỉ hiện sau 300 ms (tránh chớp khi chuyển trang nhanh). Phương án khác: thanh hiện ngay, chỉ bóng chờ 300 ms.
 - [x] **Q9 – Dropdown "toàn bộ" có gồm ô chọn `Select` (lọc môn, lọc trạng thái...) không?** Đề xuất: **có**, áp cùng hiệu ứng mở / đóng cho `Select` để thống nhất; không đổi hành vi chọn. Phương án khác: chỉ `DropdownMenu`.
-- [x] **Q10 – Trang trí Noel trên nút mới.** Đề xuất: giữ ý của nút cũ, chuyển vào cảnh sân: cây thông nhỏ cạnh sân + đèn ở cả Sáng / Tối, tuyết rơi chỉ ở Tối; quả bóng không đổi thành đồ Noel. Phương án khác: bỏ trang trí Noel khỏi nút (khi đó mức `TOGGLE` của seasonal-themes không còn gì để hiện – phải sửa chức năng đó).
+- [x] **Q10 – Trang trí Noel trên nút mới.** **Quyết định 2026-12-12 (thay đề xuất cũ):** giữ nguyên nút Sáng / Tối Noel cũ khi mùa Noel bật ở mọi mức (`TOGGLE`, `SITE`, `SITE_FX`); nút sân mini chỉ dùng cho giao diện mặc định và **không** có biến thể Noel (bỏ cây thông / đèn / tuyết trên sân). Chọn nút theo `data-season` trên `<html>` có trước lần vẽ đầu, CLS = 0 (BR-06, BR-07). ~~Đề xuất cũ: giữ ý của nút cũ, chuyển vào cảnh sân: cây thông nhỏ cạnh sân + đèn ở cả Sáng / Tối, tuyết rơi chỉ ở Tối; quả bóng không đổi thành đồ Noel. Phương án khác: bỏ trang trí Noel khỏi nút (khi đó mức `TOGGLE` của seasonal-themes không còn gì để hiện – phải sửa chức năng đó).~~
 - [x] **Q11 – Phím tắt thu gọn sidebar** (ví dụ Ctrl+B)? Đề xuất: **không** làm ở bản này (tránh đụng phím tắt của khung tìm nhanh / trình duyệt).
-- [x] **Q12 – Có cần Figma cho chức năng này không?** Đề xuất: vẽ Figma **chỉ cho nút sân mini** (Sáng, Tối, Noel Sáng, Noel Tối, 3 môn bóng) và **ngăn kéo tài khoản 375px**; sidebar thu gọn, dropdown, thanh tải, hiện dần làm thẳng bằng code.
+- [x] **Q12 – Có cần Figma cho chức năng này không?** (Đã chốt: không vẽ Figma.) Đề xuất cũ: vẽ Figma **chỉ cho nút sân mini** (Sáng, Tối, 3 môn bóng; biến thể Noel đã bỏ theo Q10 ngày 2026-12-12) và **ngăn kéo tài khoản 375px**; sidebar thu gọn, dropdown, thanh tải, hiện dần làm thẳng bằng code.
