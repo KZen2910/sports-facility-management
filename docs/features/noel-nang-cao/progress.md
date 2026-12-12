@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong code (2026-12-12) | Đợt 1 + đợt 2 FE-1..17; 16 SVG do Claude vẽ (b168b11, 0ef0e4a); PR nháp #89; Lighthouse chờ đo trên production sau deploy (docs/lighthouse.md) |
 | 7 | QA – chạy test | Xong (2026-12-12) | CI run 48957437649 xanh 11/11 sau 7 vòng; web 4708 test; CLS kiểm theo nguồn dịch (test-cases.md) |
 | 8 | Review code + bảo mật | Xong (2026-12-12) | Bảo mật: 0 Nghiêm trọng/Cao/Trung bình, 1 Thấp đã sửa; Code: 2 Phải sửa + Nên sửa đã sửa |
-| 9 | Nghiệm thu | Chờ chủ dự án | |
-| 10 | Pull Request | | link PR |
+| 9 | Nghiệm thu | Đạt (2026-12-12) | Chủ dự án xác nhận "đạt" |
+| 10 | Pull Request | Mở, CI xanh, Ready (chờ merge) | [#89](https://github.com/KZen2910/sports-facility-management/pull/89) |
 
 ## Đồng bộ công cụ
 
