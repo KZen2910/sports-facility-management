@@ -22,6 +22,7 @@ export function PriceTable({ courts }: { courts: readonly PublicCourt[] }) {
         <section
           key={court.id}
           {...tourAttr("venue-price-table")}
+          data-reveal=""
           aria-labelledby={`price-title-${court.id}`}
           hidden={court.id !== shownId}
           className="flex flex-col gap-3"

@@ -93,8 +93,8 @@ export function DashboardHeader({
   return (
     <div data-season-slot="page-head" className="relative flex flex-col gap-3 lg:gap-4">
       <DashboardTitle />
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3 lg:grid-cols-[17.5rem_12.5rem_minmax(0,1fr)_auto]">
-        <div className="col-span-2 flex flex-col gap-1.5 lg:col-span-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3 xl:grid-cols-[17.5rem_12.5rem_minmax(0,1fr)_auto]">
+        <div className="col-span-2 flex flex-col gap-1.5 xl:col-span-1">
           <Label htmlFor={selectId}>Cụm sân</Label>
           {venuesLoading ? (
             <Skeleton className="h-11 w-full" data-testid="venue-select-skeleton" />
@@ -149,11 +149,11 @@ export function DashboardHeader({
           </Select>
         </div>
         <div
-          className="order-last col-span-2 text-sm text-muted-foreground lg:order-none lg:col-span-1 lg:pb-3 lg:text-right"
+          className="order-last col-span-2 text-sm text-muted-foreground xl:order-none xl:col-span-1 xl:pb-3 xl:text-right"
           aria-live="polite"
         >
           {updatedText ?? (
-            <Skeleton className="h-4 w-35 lg:ml-auto" data-testid="updated-skeleton" />
+            <Skeleton className="h-4 w-35 xl:ml-auto" data-testid="updated-skeleton" />
           )}
         </div>
         <div className="flex items-center gap-2">

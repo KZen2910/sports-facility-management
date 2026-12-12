@@ -11,6 +11,7 @@ import { searchVenues } from "@/features/browse/server";
 import { loadVenueSearch } from "@/features/browse/venues-page-data";
 import { OG_IMAGE } from "@/lib/site";
 import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
+import { RevealObserver } from "@/components/layout/reveal-observer";
 import { cn } from "@/lib/utils";
 
 // Kết quả tìm kiếm (design venue-browse 4.3): Server Component động (đọc searchParams), gọi API
@@ -45,6 +46,7 @@ export default async function VenuesPage({ searchParams }: PageProps<"/venues">)
 
   return (
     <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-6 py-6 lg:py-10")}>
+      <RevealObserver />
       <h1 className="type-h1">{TITLE}</h1>
       <SearchTransitionProvider>
         <div className="grid gap-6 lg:grid-cols-[240px_1fr] lg:items-start">
