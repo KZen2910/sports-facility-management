@@ -7,6 +7,7 @@ import { hub } from "./lib/realtime/hub";
 import { publicHub } from "./lib/realtime/public-hub";
 import { prisma } from "./lib/prisma";
 import { startChatMaintenance } from "./modules/chat/chat.maintenance";
+import { startMediaMaintenance } from "./modules/media/media.maintenance";
 
 const server = app.listen(env.PORT, () => {
   logger.info(`API chạy tại http://localhost:${env.PORT}/api/health`);
@@ -15,6 +16,8 @@ const server = app.listen(env.PORT, () => {
 
 // Job tự kết thúc cuộc chat 24 giờ, xoá 90 ngày (chat.maintenance.ts). Chạy trong API, chỉ 1 instance.
 const maintenance = startChatMaintenance();
+// Job dọn ảnh tải lên mồ côi / đã gỡ sau 24 giờ (media.maintenance.ts); không làm gì khi chưa bật Cloudinary.
+const mediaMaintenance = startMediaMaintenance();
 
 // Tắt gọn gàng: báo `rotate` cho mọi luồng SSE TRƯỚC server.close() (nếu không close chờ luồng tới
 // 90 giây), ngừng nhận request mới rồi đóng kết nối DB.
@@ -24,6 +27,7 @@ const shutdown = () => {
   if (shuttingDown) return;
   shuttingDown = true;
   maintenance.stop();
+  mediaMaintenance.stop();
   hub.shutdown();
   publicHub.shutdown();
   server.close(async () => {
