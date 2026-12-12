@@ -24,9 +24,14 @@ test.describe("ngăn kéo tài khoản (TC-609..625)", () => {
       await trigger.click();
       await expect(drawer(page)).toBeVisible();
       await expect(drawer(page)).toHaveAttribute("aria-modal", "true");
-      const box = await drawer(page).boundingBox();
-      expect(Math.round(box?.width ?? 0)).toBe(319);
-      expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(375);
+      // Đợi hết hiệu ứng trượt (250ms) rồi mới đo: boundingBox lúc đang trượt có mép phải > 375
+      await expect
+        .poll(async () => {
+          const b = await drawer(page).boundingBox();
+          return Math.round((b?.x ?? 0) + (b?.width ?? 0));
+        })
+        .toBe(375);
+      expect(Math.round((await drawer(page).boundingBox())?.width ?? 0)).toBe(319);
       await expect(page.locator('[data-slot="sheet-overlay"]')).toBeVisible();
       // Thời lượng khai báo 250ms (QA-1)
       expect(await drawer(page).evaluate((el) => getComputedStyle(el).animationDuration)).toMatch(

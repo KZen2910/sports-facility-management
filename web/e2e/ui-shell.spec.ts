@@ -239,7 +239,12 @@ test.describe("B. nút Sáng / Tối (TC-594..608)", () => {
         await page.reload({ waitUntil: "domcontentloaded" });
       });
       expect(await ownShifts(page)).toEqual([]);
-      expect(await headerShifts(page), "lần dịch trong vùng header").toEqual([]);
+      // Bỏ dịch ngang thuần: khung phải header đổi bề rộng khi ô UserNav (skeleton 112px) thành nút Đăng nhập / Đăng ký,
+      // có sẵn từ main và không do ui-shell; kích thước / vị trí dọc của nút Sáng / Tối vẫn bị kiểm
+      expect(
+        await headerShifts(page, { ignoreHorizontalOnly: true }),
+        "lần dịch dọc / đổi kích thước trong vùng header",
+      ).toEqual([]);
       const transform = await page
         .locator(".tp-ball")
         .evaluate((el) => getComputedStyle(el).transform);
@@ -357,7 +362,12 @@ test.describe("B. nút Sáng / Tối (TC-594..608)", () => {
       });
       expect(cls).toBeLessThan(0.005);
       // Theo vùng: không có lần dịch nào trong header (nơi đặt nút) dù CLS tổng có nền nhiễu
-      expect(await headerShifts(page), "lần dịch trong vùng header").toEqual([]);
+      // Bỏ dịch ngang thuần: khung phải header đổi bề rộng khi ô UserNav (skeleton 112px) thành nút Đăng nhập / Đăng ký,
+      // có sẵn từ main và không do ui-shell; kích thước / vị trí dọc của nút Sáng / Tối vẫn bị kiểm
+      expect(
+        await headerShifts(page, { ignoreHorizontalOnly: true }),
+        "lần dịch dọc / đổi kích thước trong vùng header",
+      ).toEqual([]);
       await expect(page.locator(".tt-frame")).toBeVisible();
       const night = await page.locator(".tt-night").evaluate((el) => getComputedStyle(el).opacity);
       expect(night).toBe("1");
@@ -479,13 +489,15 @@ test.describe("E. thanh tải chuyển trang (TC-636..649)", () => {
       w.__phases = [];
       const bar = document.querySelector(".nav-progress-bar");
       if (!bar) return;
-      new MutationObserver(() => w.__phases.push(bar.getAttribute("data-phase") ?? "")).observe(
-        bar,
-        {
-          attributes: true,
-          attributeFilter: ["data-phase"],
-        },
-      );
+      // Ghi cả giá trị CŨ của từng lần đổi: pending → idle trong cùng một nhịp (trang từ cache) vẫn thấy "pending"
+      new MutationObserver((records) => {
+        for (const r of records) w.__phases.push(r.oldValue ?? "");
+        w.__phases.push(bar.getAttribute("data-phase") ?? "");
+      }).observe(bar, {
+        attributes: true,
+        attributeFilter: ["data-phase"],
+        attributeOldValue: true,
+      });
     });
   const phases = (page: Page) =>
     page.evaluate(() => (window as unknown as { __phases: string[] }).__phases);
@@ -593,18 +605,17 @@ test.describe("E. thanh tải chuyển trang (TC-636..649)", () => {
         return route.continue();
       });
       await page.goto("/account/bookings");
-      await expect(page.getByRole("heading", { name: "Không tải được danh sách đơn" })).toBeVisible(
-        {
-          timeout: 15000,
-        },
-      );
+      // SectionError hiện tiêu đề bằng <p> trong role="alert" (không phải heading)
+      const alert = page.getByRole("alert").filter({ hasText: "Không tải được danh sách đơn" });
+      await expect(alert).toBeVisible({ timeout: 15000 });
+      await expect(alert.getByRole("button", { name: "Thử lại" })).toBeVisible();
       await expect(page.locator('.nav-progress-bar[data-phase="visible"]')).toHaveCount(0);
-      await expect(page.locator(".nav-progress-ball")).toBeHidden();
+      await expect(page.locator('.nav-progress-ball[data-phase="visible"]')).toHaveCount(0);
       fail = false;
       await page.getByRole("button", { name: "Thử lại" }).click();
-      await expect(page.getByRole("heading", { name: "Không tải được danh sách đơn" })).toHaveCount(
-        0,
-      );
+      await expect(
+        page.getByRole("alert").filter({ hasText: "Không tải được danh sách đơn" }),
+      ).toHaveCount(0);
     } finally {
       await context.close();
     }
@@ -628,7 +639,8 @@ test.describe("E. thanh tải chuyển trang (TC-636..649)", () => {
       await expect(skeleton).toBeVisible();
       // Theo TQ-3: URL đã đổi nên thanh kết thúc ngay, không hiện "visible" song song với skeleton
       await expect(page.locator('.nav-progress-bar[data-phase="visible"]')).toHaveCount(0);
-      await expect(page.locator(".nav-progress-ball")).toBeHidden();
+      // Bóng chỉ ẩn bằng opacity (Playwright vẫn coi là "visible"): kiểm theo pha
+      await expect(page.locator('.nav-progress-ball[data-phase="visible"]')).toHaveCount(0);
       await expect(skeleton).toBeHidden({ timeout: 10000 });
     } finally {
       await context.close();
@@ -698,9 +710,28 @@ test.describe("E. thanh tải chuyển trang (TC-636..649)", () => {
   });
 
   for (const area of [
-    { role: "customer" as const, from: "/account", to: "/account/bookings", label: "/account" },
-    { role: "staff" as const, from: "/staff", to: "/staff/tasks", label: "/staff" },
-    { role: "admin" as const, from: "/admin", to: "/admin/bookings", label: "/admin" },
+    // /account có loading.tsx: URL đổi ngay nên thanh kết thúc trước khi hiện (TQ-3, QA-3), chỉ kiểm có lượt bắt đầu
+    {
+      role: "customer" as const,
+      from: "/account",
+      to: "/account/bookings",
+      label: "/account",
+      hasLoadingUi: true,
+    },
+    {
+      role: "staff" as const,
+      from: "/staff",
+      to: "/staff/tasks",
+      label: "/staff",
+      hasLoadingUi: false,
+    },
+    {
+      role: "admin" as const,
+      from: "/admin",
+      to: "/admin/bookings",
+      label: "/admin",
+      hasLoadingUi: false,
+    },
   ]) {
     test(`TC-647: khu ${area.label}: chuyển trang chậm có thanh; Back / Forward có bắt đầu lượt; F5 không có thanh`, async ({
       browser,
@@ -718,9 +749,13 @@ test.describe("E. thanh tải chuyển trang (TC-636..649)", () => {
           },
         );
         await routerPush(page, area.to);
-        await expect(page.locator('.nav-progress-bar[data-phase="visible"]')).toBeAttached({
-          timeout: 2500,
-        });
+        if (area.hasLoadingUi) {
+          await expect.poll(async () => (await phases(page)).includes("pending")).toBe(true);
+        } else {
+          await expect(page.locator('.nav-progress-bar[data-phase="visible"]')).toBeAttached({
+            timeout: 2500,
+          });
+        }
         await expect(page).toHaveURL(new RegExp(area.to));
         await expect(page.locator('.nav-progress-bar[data-phase="idle"]')).toBeAttached({
           timeout: 5000,
@@ -793,7 +828,11 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
     browser,
   }) => {
     // Khung nhìn thấp (400px) để chắc chắn có thẻ nằm dưới màn hình
-    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 400 });
+    const { page, context } = await openSeasonPage(browser, {
+      ...NO_SEASON,
+      width: 375,
+      height: 420,
+    });
     try {
       await page.goto("/venues");
       await expect(page.locator("h1")).toHaveCount(1);
@@ -818,7 +857,8 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
     const scrollCls = async (reducedMotion: boolean) => {
       const { page, context } = await openSeasonPage(browser, {
         ...NO_SEASON,
-        height: 400,
+        width: 375,
+        height: 420,
         reducedMotion,
       });
       try {
@@ -839,7 +879,11 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
   test("TC-653: khai báo hiện dần: mờ + trồi 16px, 400 ms, thẻ cùng lô lệch 60 ms, cuộn lên xuống không chạy lại", async ({
     browser,
   }) => {
-    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 400 });
+    const { page, context } = await openSeasonPage(browser, {
+      ...NO_SEASON,
+      width: 375,
+      height: 420,
+    });
     try {
       for (const path of ["/venues", "/"]) {
         await page.goto(path);
@@ -909,7 +953,11 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
   test("TC-662: thẻ mới thêm vào danh sách (MutationObserver): dưới màn hình hiện dần, trên màn hình hiện ngay", async ({
     browser,
   }) => {
-    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 400 });
+    const { page, context } = await openSeasonPage(browser, {
+      ...NO_SEASON,
+      width: 375,
+      height: 420,
+    });
     try {
       await page.goto("/venues");
       const first = page.locator('[data-season-slot="venue-card"]').first();
@@ -917,7 +965,8 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
       await settle(page);
       // Mô phỏng thẻ mới của trang kết quả khác: nhân bản thẻ, bỏ trạng thái cũ, thêm vào danh sách
       await page.evaluate(() => {
-        const card = document.querySelector('[data-season-slot="venue-card"]');
+        // thẻ đầu là thẻ ưu tiên (không gắn data-reveal): lấy thẻ có data-reveal
+        const card = document.querySelector('[data-season-slot="venue-card"][data-reveal]');
         const item = card?.closest("li");
         const list = item?.parentElement;
         if (!item || !list) throw new Error("không có danh sách thẻ");
@@ -951,7 +1000,8 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
     const { page, context } = await openSeasonPage(browser, {
       mode: "ON",
       scope: "SITE",
-      height: 400,
+      width: 375,
+      height: 420,
     });
     try {
       for (const path of ["/venues", "/"]) {
@@ -1006,7 +1056,11 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
   });
 
   test("bàn phím Tab tới thẻ cuối: hiện ngay (focusin)", async ({ browser }) => {
-    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 400 });
+    const { page, context } = await openSeasonPage(browser, {
+      ...NO_SEASON,
+      width: 375,
+      height: 420,
+    });
     try {
       await page.goto("/venues");
       const links = page.locator("[data-reveal] a");
@@ -1074,7 +1128,11 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
     expect(fromHtml.title, "title").toBeTruthy();
     for (const k of keys) expect(fromHtml[k], k).toBeTruthy();
     // Sau khi hydrate và cuộn hết trang (RevealObserver đã chạy), phần đầu trang vẫn y nguyên
-    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 400 });
+    const { page, context } = await openSeasonPage(browser, {
+      ...NO_SEASON,
+      width: 375,
+      height: 420,
+    });
     try {
       await page.goto(slug);
       await page.mouse.wheel(0, 6000);
