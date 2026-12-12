@@ -136,7 +136,8 @@ describe("excel-import TC-I03, I04: đặt sân song song", () => {
     expect(after.status, JSON.stringify(after.body)).toBe(201);
     const rows = await prisma.booking.findMany({
       where: { courtId: w.venue.c1.id },
-      orderBy: { startAt: "asc" },
+      // Theo thứ tự tạo (không theo startAt): thứ của at(2) và at(3) đổi chỗ nhau tuỳ hôm nay là thứ mấy
+      orderBy: { id: "asc" },
     });
     expect(rows.map((x) => x.totalPrice.toString())).toEqual(["200000", "180000"]);
     expect(getDeadlockRetryCount()).toBe(0);
