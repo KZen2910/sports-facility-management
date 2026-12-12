@@ -55,5 +55,7 @@ export const cleanupTestUsers = async () => {
   await prisma.task.deleteMany({ where: { OR: [{ createdBy: where }, { assignee: where }] } });
   await deleteBookings({ where: { user: where } });
   await prisma.recurringBooking.deleteMany({ where: { user: where } });
+  // media_assets.uploaded_by_id là RESTRICT (media-upload)
+  await prisma.mediaAsset.deleteMany({ where: { uploadedBy: where } });
   await prisma.user.deleteMany({ where });
 };
