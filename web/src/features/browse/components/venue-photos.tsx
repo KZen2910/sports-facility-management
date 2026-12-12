@@ -1,9 +1,10 @@
 import Image from "next/image";
 import {
   VENUE_PRIORITY_IMAGE_QUALITY,
-  venueImage,
-  venueImageSrc,
-  type VenueImage,
+  resolveVenueImage,
+  venueImageIdentity,
+  type ResolvedVenueImage,
+  type VenueImageRef,
 } from "@/lib/venue-images";
 import { cn } from "@/lib/utils";
 import { sportImage } from "../sport-image";
@@ -24,18 +25,31 @@ export const COVER_SIZES =
 export const GALLERY_SIZES = "(min-width: 1280px) 168px, (min-width: 1024px) 14vw, 25vw";
 
 type VenuePhotosProps = {
-  coverImage: string | null;
-  gallery: readonly string[];
+  coverImage: VenueImageRef | null;
+  gallery: readonly VenueImageRef[];
+  /** Tên cụm: sinh alt cho ảnh tải lên không có mô tả (BR-07). */
+  venueName: string;
   /** Môn đầu tiên của cụm: chọn minh hoạ khi không có ảnh bìa. */
   sportName: string | undefined;
   className?: string;
 };
 
-export function VenuePhotos({ coverImage, gallery, sportName, className }: VenuePhotosProps) {
-  const cover = venueImage(coverImage);
+export function VenuePhotos({
+  coverImage,
+  gallery,
+  venueName,
+  sportName,
+  className,
+}: VenuePhotosProps) {
+  const cover = resolveVenueImage(coverImage, { venueName });
+  const coverId = coverImage === null ? null : venueImageIdentity(coverImage);
+  // Ảnh không hiển thị được (URL lạ, key lạ) bị bỏ khỏi lưới, không để ô trống (AC-03.4); alt theo vị trí đã lưu
   const photos = gallery
-    .map((key) => venueImage(key))
-    .filter((image): image is VenueImage => image !== undefined && image.key !== cover?.key);
+    .map((ref, i) => ({ ref, image: resolveVenueImage(ref, { venueName, index: i + 1 }) }))
+    .filter(
+      (p): p is { ref: VenueImageRef; image: ResolvedVenueImage } =>
+        p.image !== null && venueImageIdentity(p.ref) !== coverId,
+    );
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-2", className)}>
@@ -49,7 +63,7 @@ export function VenuePhotos({ coverImage, gallery, sportName, className }: Venue
             data-season-slot="venue-hero-cover"
           >
             <Image
-              src={venueImageSrc(cover.key)}
+              src={cover.src}
               alt={cover.alt}
               fill
               sizes={COVER_SIZES}
@@ -66,14 +80,14 @@ export function VenuePhotos({ coverImage, gallery, sportName, className }: Venue
       </div>
       {photos.length > 0 && (
         <ul aria-label="Bộ ảnh cụm sân" className="grid grid-cols-4 gap-2">
-          {photos.map((photo) => (
+          {photos.map(({ ref, image }) => (
             <li
-              key={photo.key}
+              key={venueImageIdentity(ref)}
               className="relative aspect-[16/10] overflow-hidden rounded-lg border bg-muted"
             >
               <Image
-                src={venueImageSrc(photo.key)}
-                alt={photo.alt}
+                src={image.src}
+                alt={image.alt}
                 fill
                 sizes={GALLERY_SIZES}
                 loading="lazy"

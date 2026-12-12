@@ -205,6 +205,44 @@ const VENUE_CASES: Case[] = [
   ["ảnh: bộ ảnh trùng", v({ gallery: ["football-1", "football-1"] })],
   ["ảnh: bộ ảnh chứa bìa", v({ coverImage: "football-1", gallery: ["football-2", "football-1"] })],
   ["ảnh: bìa null + bộ ảnh bất kỳ", v({ coverImage: null, gallery: ["football-1"] })],
+  // media-upload (TC-774): ảnh tải lên { mediaId, alt }
+  ["ảnh tải lên: bìa", v({ coverImage: { mediaId: 7 } })],
+  ["ảnh tải lên: bìa có alt", v({ coverImage: { mediaId: 7, alt: "Cổng chính" } })],
+  ["ảnh tải lên: alt null / rỗng / khoảng trắng", v({ coverImage: { mediaId: 7, alt: "   " } })],
+  ["ảnh tải lên: alt null", v({ gallery: [{ mediaId: 3, alt: null }] })],
+  ["ảnh tải lên: alt 150 ký tự", v({ coverImage: { mediaId: 7, alt: "a".repeat(150) } })],
+  ["ảnh tải lên: alt 151 ký tự", v({ coverImage: { mediaId: 7, alt: "a".repeat(151) } })],
+  [
+    "ảnh tải lên: alt NFD dài 150 ký tự NFC",
+    v({ coverImage: { mediaId: 7, alt: "ệ".normalize("NFD").repeat(150) } }),
+  ],
+  ["ảnh tải lên: alt là số", v({ coverImage: { mediaId: 7, alt: 5 } })],
+  ["ảnh tải lên: có url", v({ coverImage: { mediaId: 7, url: "https://evil.example/x.jpg" } })],
+  ["ảnh tải lên: mediaId 0", v({ coverImage: { mediaId: 0 } })],
+  ["ảnh tải lên: mediaId âm", v({ gallery: [{ mediaId: -1 }] })],
+  ["ảnh tải lên: mediaId lẻ", v({ gallery: [{ mediaId: 1.5 }] })],
+  ["ảnh tải lên: mediaId là chuỗi", v({ gallery: [{ mediaId: "7" }] })],
+  ["ảnh tải lên: object không mediaId", v({ gallery: [{ alt: "x" }] })],
+  [
+    "ảnh tải lên: trộn hai nguồn đúng thứ tự",
+    v({
+      coverImage: "football-1",
+      gallery: [{ mediaId: 2, alt: "A" }, "football-3", { mediaId: 4 }],
+    }),
+  ],
+  [
+    "ảnh tải lên: bộ ảnh 5",
+    v({ gallery: [{ mediaId: 1 }, { mediaId: 2 }, { mediaId: 3 }, "football-1", "football-2"] }),
+  ],
+  ["ảnh tải lên: bộ ảnh trùng mediaId", v({ gallery: [{ mediaId: 1 }, { mediaId: 1, alt: "x" }] })],
+  [
+    "ảnh tải lên: bìa nằm trong bộ ảnh",
+    v({ coverImage: { mediaId: 1 }, gallery: [{ mediaId: 1 }] }),
+  ],
+  [
+    "ảnh tải lên: bìa tải lên, bộ ảnh mẫu",
+    v({ coverImage: { mediaId: 1 }, gallery: ["football-1"] }),
+  ],
 ];
 
 const COURT_CASES: Case[] = [

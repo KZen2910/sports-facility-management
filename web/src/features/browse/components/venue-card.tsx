@@ -4,7 +4,11 @@ import { Clock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatOpeningHours, formatPricePerHour } from "@/lib/format";
-import { VENUE_PRIORITY_IMAGE_QUALITY, venueImage, venueImageSrc } from "@/lib/venue-images";
+import {
+  VENUE_PRIORITY_IMAGE_QUALITY,
+  resolveVenueImage,
+  type VenueImageRef,
+} from "@/lib/venue-images";
 import { sportImage } from "../sport-image";
 import { SportIllustration } from "./sport-illustration";
 import type { PublicVenueCard } from "../types";
@@ -39,22 +43,25 @@ export const VENUE_CARD_SIZES = {
 export type VenueCardLayout = keyof typeof VENUE_CARD_SIZES;
 
 /**
- * Vùng ảnh 16:10: ảnh bìa thật (next/image, public/venues) khi có `coverImage` trong thư viện; không
- * có (null, key lạ) → minh hoạ SVG theo môn đầu tiên. Ảnh lazy, trừ thẻ được đánh dấu `priority`
+ * Vùng ảnh 16:10: ảnh bìa thật (next/image) khi `coverImage` dùng được, từ thư viện (public/venues)
+ * hoặc ảnh tải lên (resolveVenueImage); không có (null, key lạ, URL ngoài phạm vi) → minh hoạ SVG theo
+ * môn đầu tiên. Ảnh lazy, trừ thẻ được đánh dấu `priority`
  * (thẻ đầu tiên khi nó là LCP).
  */
 export function VenueCardMedia({
   sportName,
+  venueName,
   coverImage,
   sizes = VENUE_CARD_SIZES.home,
   priority = false,
 }: {
   sportName: string | undefined;
-  coverImage: string | null;
+  venueName: string;
+  coverImage: VenueImageRef | null;
   sizes?: string;
   priority?: boolean;
 }) {
-  const cover = venueImage(coverImage);
+  const cover = resolveVenueImage(coverImage, { venueName });
   if (cover) {
     return (
       <div
@@ -63,7 +70,7 @@ export function VenueCardMedia({
         data-season-slot="venue-cover"
       >
         <Image
-          src={venueImageSrc(cover.key)}
+          src={cover.src}
           alt={cover.alt}
           fill
           sizes={sizes}
@@ -110,6 +117,7 @@ export function VenueCard({ venue, date, layout = "home", priority = false }: Ve
       >
         <VenueCardMedia
           sportName={venue.sports[0]?.name}
+          venueName={venue.name}
           coverImage={venue.coverImage}
           sizes={VENUE_CARD_SIZES[layout]}
           priority={priority}

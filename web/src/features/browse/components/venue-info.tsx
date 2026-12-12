@@ -17,6 +17,7 @@ export function VenueInfo({ venue }: { venue: PublicVenue }) {
       <VenuePhotos
         coverImage={venue.coverImage}
         gallery={venue.gallery}
+        venueName={venue.name}
         sportName={venue.sports[0]?.name}
       />
       <div className="flex min-w-0 flex-col gap-3">

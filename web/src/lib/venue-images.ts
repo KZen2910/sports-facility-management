@@ -3,14 +3,31 @@
 // so hai bên); câu mô tả lấy từ public/venues/CREDITS.md. File ảnh: public/venues/<key>.webp,
 // 1600×1000 (16:10). KHÔNG import Zod: file này dùng ở proxy.ts và thẻ cụm sân của trang công khai.
 
+import { isAllowedMediaUrl } from "./media-config";
+
+export { isAllowedMediaUrl };
+
 export type VenueImageSport = "football" | "pickleball" | "badminton";
+
+/** Ảnh tải lên trong response API (media-upload design 2.1). `url` là https Cloudinary đã có transform 16:10. */
+export type UploadedVenueImage = {
+  mediaId: number;
+  url: string;
+  width: number;
+  height: number;
+  /** null → web tự sinh theo tên cụm (BR-07). */
+  alt: string | null;
+};
+
+/** Ảnh mẫu là chuỗi key ("football-1"); ảnh tải lên là object. Phân biệt bằng typeof. */
+export type VenueImageRef = string | UploadedVenueImage;
 
 /**
  * Ảnh của một cụm sân trong response API (GET /api/venues, /api/venues/:slug, /api/admin/venues…).
- * API bỏ key lạ: `coverImage` null = chưa có ảnh bìa (web vẽ minh hoạ theo môn); `gallery` luôn là
- * mảng (≤ 4, không trùng, không chứa ảnh bìa).
+ * API bỏ ảnh lạ / đã gỡ: `coverImage` null = chưa có ảnh bìa (web vẽ minh hoạ theo môn); `gallery`
+ * luôn là mảng (≤ 4, không trùng, không chứa ảnh bìa, thứ tự là thứ tự hiển thị).
  */
-export type VenueImages = { coverImage: string | null; gallery: string[] };
+export type VenueImages = { coverImage: VenueImageRef | null; gallery: VenueImageRef[] };
 
 export type VenueImage = {
   key: string;
@@ -122,6 +139,39 @@ export const venueImageSrc = (key: string): string => `/venues/${key}.webp`;
 
 /** Câu alt của ảnh; key lạ → câu chung. */
 export const venueImageAlt = (key: string): string => BY_KEY.get(key)?.alt ?? "Ảnh cụm sân";
+
+/** Ảnh hiển thị đã giải quyết từ một `VenueImageRef` (cả hai nguồn). */
+export type ResolvedVenueImage = {
+  src: string;
+  alt: string;
+  source: "library" | "upload";
+};
+
+/**
+ * MỘT chỗ duy nhất biết hai nguồn ảnh (thẻ cụm, ảnh lớn, JSON-LD). `index` = vị trí 1 trong bộ ảnh
+ * để sinh alt ("Ảnh cụm sân <tên> – 2"); bỏ trống = ảnh bìa ("Ảnh cụm sân <tên>").
+ * Trả null khi không hiển thị được: key lạ, URL ngoài phạm vi cho phép (AC-03.4: không ô vỡ).
+ */
+export function resolveVenueImage(
+  ref: VenueImageRef | null | undefined,
+  { venueName, index }: { venueName: string; index?: number },
+  cloudName?: string | null,
+): ResolvedVenueImage | null {
+  if (ref === null || ref === undefined) return null;
+  if (typeof ref === "string") {
+    const image = venueImage(ref);
+    return image ? { src: venueImageSrc(image.key), alt: image.alt, source: "library" } : null;
+  }
+  if (typeof ref !== "object" || !isAllowedMediaUrl(ref.url, cloudName)) return null;
+  const custom = typeof ref.alt === "string" ? ref.alt.trim() : "";
+  const generated =
+    index === undefined ? `Ảnh cụm sân ${venueName}` : `Ảnh cụm sân ${venueName} – ${index}`;
+  return { src: ref.url, alt: custom || generated, source: "upload" };
+}
+
+/** Khoá so sánh / React key của một ảnh: key mẫu hoặc "m:<mediaId>". */
+export const venueImageIdentity = (ref: VenueImageRef): string =>
+  typeof ref === "string" ? ref : `m:${ref.mediaId}`;
 
 /** Tên file ảnh trong public/venues ("football-1.webp") có thuộc thư viện không (proxy.ts). */
 export const isVenueImageFile = (fileName: string): boolean =>
