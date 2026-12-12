@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Role } from "../../generated/prisma/enums";
+import { demoAccountReadonly } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { ensureTestDatabase } from "../../../test/db";
 import { fake, jpegImage, mediaApp, photoReq } from "../../../test/mediaFixtures";
@@ -55,7 +56,6 @@ describe("TC-713: 401 / 403 / demo / 503 không tốn lượt limiter", () => {
       next,
     ) => {
       if (req.headers.cookie === demo) {
-        const { demoAccountReadonly } = await import("../../lib/errors");
         throw demoAccountReadonly();
       }
       next();

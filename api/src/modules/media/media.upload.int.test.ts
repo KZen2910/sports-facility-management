@@ -2,6 +2,7 @@ import http from "node:http";
 import request from "supertest";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { app } from "../../app";
 import { MediaPurpose, MediaStatus } from "../../generated/prisma/enums";
 import { captureLogs } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
@@ -12,6 +13,7 @@ import {
   apng,
   countAssets,
   createAdmin,
+  createAsset,
   fake,
   gifImage,
   heicHeader,
@@ -168,13 +170,13 @@ describe("TC-692, TC-694..698, TC-700, TC-701: request và nội dung sai", () =
   });
 
   it("TC-700: không bao giờ nhận URL: JSON, field text, file là chuỗi URL", async () => {
-    const jsonRes = await request((await import("../../app")).app)
+    const jsonRes = await request(app)
       .post("/api/admin/media/venue-photos")
       .set("Cookie", admin.cookie)
       .send({ url: "https://evil.example/x.jpg" });
     await expectRejected(jsonRes, 400, "MEDIA_FILE_REQUIRED");
 
-    const withField = await request((await import("../../app")).app)
+    const withField = await request(app)
       .post("/api/admin/media/venue-photos")
       .set("Cookie", admin.cookie)
       .field("url", "https://evil.example/x.jpg")
@@ -187,7 +189,6 @@ describe("TC-692, TC-694..698, TC-700, TC-701: request và nội dung sai", () =
   });
 
   it("TC-701: form sai (thiếu file, tên field khác, 2 file, field lạ) → 400, request kế tiếp vẫn 201", async () => {
-    const { app } = await import("../../app");
     const jpeg = await jpegImage();
     const post = () =>
       request(app).post("/api/admin/media/venue-photos").set("Cookie", admin.cookie);
@@ -314,7 +315,6 @@ describe("TC-702..705, TC-718: hạn giờ, lỗi dịch vụ ảnh, log", () =>
   });
 
   it("TC-705: dòng UPLOADING (tiến trình chết giữa chừng) không bị coi là ảnh dùng được", async () => {
-    const { createAsset } = await import("../../../test/mediaFixtures");
     const row = await createAsset({ uploadedById: admin.user.id, status: MediaStatus.UPLOADING });
     expect(row.status).toBe(MediaStatus.UPLOADING);
     // lưu cụm gắn ảnh UPLOADING bị từ chối được kiểm ở venue.images.int.test.ts (TC-728)

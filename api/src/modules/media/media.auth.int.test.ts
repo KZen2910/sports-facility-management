@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { app } from "../../app";
 import { createDemoReadonlyGuard } from "../../lib/demoGuard";
 import { Role } from "../../generated/prisma/enums";
+import { demoAccountReadonly } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { ensureTestDatabase, createUser } from "../../../test/db";
 import { listen } from "../../../test/exportFixtures";
@@ -47,7 +48,6 @@ const demoApp = () => {
     isDemo,
     demoGuard: async (req, _res, next) => {
       if (req.user && (await isDemo(req.user.id))) {
-        const { demoAccountReadonly } = await import("../../lib/errors");
         throw demoAccountReadonly("Tài khoản demo không được thực hiện thao tác này");
       }
       next();

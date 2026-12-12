@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MediaStatus, Role } from "../../generated/prisma/enums";
 import { captureLogs } from "../../lib/logger";
@@ -225,9 +227,8 @@ describe("TC-762, TC-763: chưa bật dịch vụ ảnh, khởi động", () => 
     });
 
     it("app.ts không tự khởi động job (chỉ server.ts)", async () => {
-      const fs = await import("node:fs");
-      const appSrc = fs.readFileSync(new URL("../../app.ts", import.meta.url), "utf8");
-      const serverSrc = fs.readFileSync(new URL("../../server.ts", import.meta.url), "utf8");
+      const appSrc = readFileSync(path.resolve(__dirname, "../../app.ts"), "utf8");
+      const serverSrc = readFileSync(path.resolve(__dirname, "../../server.ts"), "utf8");
       expect(appSrc).not.toMatch(/startMediaMaintenance|media\.maintenance/);
       expect(serverSrc).toMatch(/startMediaMaintenance\(\)/);
     });

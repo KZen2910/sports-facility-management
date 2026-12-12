@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
@@ -208,9 +210,7 @@ describe("TC-752, TC-753: URL dựng từ cột url; không lộ trường nội
       expect(text).not.toContain(hidden);
     }
     // Ảnh đã có vẫn hiện khi không có ImageStorage: đường đọc không phụ thuộc lớp lưu ảnh
-    const src = await import("node:fs").then((fs) =>
-      fs.readFileSync(new URL("../../lib/venueImages.ts", import.meta.url), "utf8"),
-    );
+    const src = readFileSync(path.resolve(__dirname, "../../lib/venueImages.ts"), "utf8");
     expect(src).not.toMatch(/from "\.\/media(\/imageStorage|\/index)?"/);
   });
 });

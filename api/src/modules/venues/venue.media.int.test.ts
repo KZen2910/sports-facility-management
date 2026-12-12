@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app } from "../../app";
@@ -8,9 +10,13 @@ import { ensureTestDatabase } from "../../../test/db";
 import { createAsset, createStoredAsset, fake } from "../../../test/mediaFixtures";
 import {
   cleanupVenueData,
+  createBookingRow,
+  createCourt,
+  createSport,
   createUserWithCookie,
   createVenue,
   uid,
+  vnTime,
 } from "../../../test/venueFixtures";
 
 // media-upload: lưu cụm sân với ảnh tải lên (TC-722..741). Cần MySQL test; storage là bản giả.
@@ -313,6 +319,19 @@ describe("TC-735, TC-736: gỡ ảnh và hoàn tác trong 24 giờ", () => {
   });
 });
 
+describe("dữ liệu rác đang lưu không làm hỏng lần lưu khác", () => {
+  it("PUT chỉ gửi bìa khi bộ ảnh có m:<id> không còn dùng được → 200, cột bộ ảnh được ghi lại sạch", async () => {
+    const v = await createVenue();
+    await prisma.venue.update({
+      where: { id: v.id },
+      data: { gallery: ["m:999999", "football-2"] },
+    });
+    const res = await put(v, { coverImage: "football-1" });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await columns(v.id)).toEqual({ coverImage: "football-1", gallery: ["football-2"] });
+  });
+});
+
 describe("TC-737: alt", () => {
   it("lưu theo NFC, null / rỗng → null, không gửi alt giữ alt cũ, giữ nguyên văn bản có thẻ", async () => {
     const v = await createVenue();
@@ -373,8 +392,6 @@ describe("TC-738, TC-739: POST trong transaction, rollback", () => {
     expect((await asset(m1.id)).status).toBe(MediaStatus.PENDING);
 
     // PUT đổi giờ gây xung đột + đổi ảnh: cả transaction rollback
-    const { createCourt, createSport, createBookingRow, vnTime } =
-      await import("../../../test/venueFixtures");
     const v = await createVenue({ openTime: "06:00", closeTime: "23:00" });
     const sport = await createSport();
     const court = await createCourt(v.id, sport.id);
@@ -410,9 +427,7 @@ describe("TC-740, TC-741: quyền", () => {
 
   it("TC-741 (BA-5): PUT / POST cụm giữ chính sách demo hiện có, không có ngoại lệ riêng cho ảnh", async () => {
     // Route cụm sân hiện KHÔNG chặn tài khoản demo (venues giữ nguyên); ảnh không đổi điều đó.
-    const src = await import("node:fs").then((fs) =>
-      fs.readFileSync(new URL("./venue.routes.ts", import.meta.url), "utf8"),
-    );
+    const src = readFileSync(path.resolve(__dirname, "venue.routes.ts"), "utf8");
     expect(src).not.toMatch(/demo/i);
   });
 });
