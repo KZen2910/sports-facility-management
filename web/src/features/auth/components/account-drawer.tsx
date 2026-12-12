@@ -43,6 +43,7 @@ export function AccountDrawer({ user }: { user: CurrentUser }) {
       </SheetTrigger>
       <SheetContent
         side="right"
+        aria-modal="true"
         className="gap-0 data-[side=right]:w-[85vw] data-[side=right]:max-w-80 data-[side=right]:data-open:slide-in-from-right-full data-[side=right]:data-open:duration-250 data-[side=right]:data-closed:slide-out-to-right-full data-[side=right]:data-closed:duration-200 motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none"
         onCloseAutoFocus={(event) => {
           if (closedByNavigation.current) event.preventDefault();
@@ -87,6 +88,7 @@ export function AccountDrawer({ user }: { user: CurrentUser }) {
           <Button
             type="button"
             variant="ghost"
+            // red-800 / red-200 thay cho text-destructive (≈ 4,0:1, không đủ AA trên nền popover): cùng lý do biến thể destructive của Button
             className="h-11 w-full justify-start gap-2 px-3 text-red-800 hover:text-red-800 dark:text-red-200 dark:hover:text-red-200"
             disabled={logout.isPending}
             onClick={() => logout.mutate()}

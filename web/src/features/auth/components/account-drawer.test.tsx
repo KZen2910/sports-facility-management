@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { admin, customer, installMatchMedia, staff } from "./test-support";
+import { admin, customer, installMatchMedia, staff } from "./account-menu.test-utils";
 
 const logoutState = { isPending: false, mutate: vi.fn() };
 const unread = { value: 0 };
@@ -38,6 +38,7 @@ describe("AccountDrawer (US-03)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Tài khoản" });
     expect(opener.getAttribute("aria-expanded")).toBe("true");
     expect(opener.getAttribute("aria-controls")).toBe(dialog.id);
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
     // Tên người dùng hiện nguyên văn, không thành thẻ HTML
     expect(within(dialog).getByText("Nguyễn An <b>")).toBeTruthy();
     expect(within(dialog).getByText("Khách hàng · an@example.com")).toBeTruthy();
