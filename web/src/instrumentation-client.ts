@@ -15,6 +15,6 @@ void initSentry(
  * Không thay bằng loading.tsx ở gốc app/ (làm mất redirect 307, commit 499e945). Nếu sau này dùng
  * Sentry.captureRouterTransitionStart thì gọi cả hai trong hàm này.
  */
-export function onRouterTransitionStart(url: string): void {
-  start(url);
+export function onRouterTransitionStart(url: string, type?: string): void {
+  start(url, type);
 }

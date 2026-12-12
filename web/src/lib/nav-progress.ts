@@ -55,9 +55,20 @@ function armGiveUp() {
   }, GIVE_UP_MS);
 }
 
-/** Bắt đầu một lượt chuyển trang. Bỏ qua khi đích trùng trang hiện tại. */
-export function start(url: string): void {
-  if (typeof window !== "undefined" && isSameTarget(url, window.location.href)) return;
+/**
+ * Địa chỉ của trang đã vào xong gần nhất. Back / Forward (type "traverse") được Next báo SAU khi trình duyệt đã
+ * đổi `window.location` sang trang đích, nên so đích với `window.location` luôn trùng và bỏ nhầm lượt: phải
+ * so với trang đang rời đi.
+ */
+let settledHref: string | undefined;
+
+/** Bắt đầu một lượt chuyển trang. Bỏ qua khi đích trùng trang đang rời đi. */
+export function start(url: string, type?: string): void {
+  if (typeof window !== "undefined") {
+    const leaving = type === "traverse" ? settledHref : window.location.href;
+    if (leaving !== undefined && isSameTarget(url, leaving)) return;
+    if (type !== "traverse") settledHref = window.location.href;
+  }
   if (state.phase === "visible") {
     armGiveUp(); // đang hiện: giữ nguyên, chỉ đặt lại hạn 15 giây
     return;
@@ -76,6 +87,7 @@ export function start(url: string): void {
 
 /** Trang mới đã vào (pathname / search đổi). */
 export function done(): void {
+  if (typeof window !== "undefined") settledHref = window.location.href;
   if (state.phase === "pending") {
     clearTimers();
     set("idle"); // nhanh hơn 300ms: chưa từng hiện
@@ -99,6 +111,7 @@ export function subscribe(listener: () => void): () => void {
 
 /** Chỉ cho test. */
 export function reset(): void {
+  settledHref = undefined;
   clearTimers();
   state = { phase: "idle" };
   listeners.forEach((listener) => listener());

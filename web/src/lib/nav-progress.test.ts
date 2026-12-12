@@ -120,3 +120,30 @@ describe("isSameTarget", () => {
     expect(isSameTarget("http://[bad", here)).toBe(false);
   });
 });
+
+describe("Back / Forward (type traverse, AC-05.6)", () => {
+  it("Next báo traverse sau khi window.location đã sang trang đích: vẫn bắt đầu lượt", () => {
+    window.history.pushState({}, "", "/staff");
+    done(); // đã ở /staff
+    window.history.pushState({}, "", "/staff/tasks");
+    done(); // đã sang /staff/tasks
+    // Back: trình duyệt đổi location về /staff TRƯỚC khi Next gọi hook
+    window.history.pushState({}, "", "/staff");
+    start(`${window.location.origin}/staff`, "traverse");
+    expect(phase()).toBe("pending");
+  });
+
+  it("traverse về đúng trang đang rời đi (chỉ khác hash) thì bỏ qua", () => {
+    window.history.pushState({}, "", "/staff");
+    done();
+    window.history.pushState({}, "", "/staff#a");
+    start(`${window.location.origin}/staff#a`, "traverse");
+    expect(phase()).toBe("idle");
+  });
+
+  it("chưa biết trang đang rời đi: vẫn bắt đầu lượt (không bỏ nhầm)", () => {
+    window.history.pushState({}, "", "/venues");
+    start(`${window.location.origin}/venues`, "traverse");
+    expect(phase()).toBe("pending");
+  });
+});
