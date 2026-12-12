@@ -25,7 +25,8 @@ describe("hằng chuyển động chung (BR-03)", () => {
     expect(MENU_CONTENT_MOTION).toContain("zoom-in-96");
     expect(MENU_CONTENT_MOTION).toContain("zoom-out-96");
     expect(MENU_CONTENT_MOTION).toContain("slide-in-from-top-[6px]");
-    expect(MENU_CONTENT_MOTION).toContain("motion-reduce:animate-none");
+    expect(MENU_CONTENT_MOTION).toContain("motion-reduce:data-open:animate-none");
+    expect(MENU_CONTENT_MOTION).toContain("motion-reduce:data-closed:animate-none");
   });
 
   it("mục menu: 44px trên điện thoại, 36px từ 1024px", () => {

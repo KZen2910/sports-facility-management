@@ -34,7 +34,7 @@ describe("DropdownMenu dùng chung (US-04)", () => {
     const menu = screen.getByRole("menu");
     expect(menu.className).toContain("data-open:duration-150");
     expect(menu.className).toContain("data-closed:duration-100");
-    expect(menu.className).toContain("motion-reduce:animate-none");
+    expect(menu.className).toContain("motion-reduce:data-open:animate-none");
     expect(menu.className).toContain("rounded-xl");
     const items = screen.getAllByRole("menuitem");
     expect(items[0]?.className).toContain("min-h-11");

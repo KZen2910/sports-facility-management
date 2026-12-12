@@ -37,6 +37,7 @@ describe("HeaderThemeToggle (Q3)", () => {
     meState.data = { id: "u1", name: "An", role: "CUSTOMER", email: "a@x.vn" };
     render(<HeaderThemeToggle />);
     expect(toggle().className).toContain("max-sm:hidden");
+    expect(toggle().className).toContain("tt-hide-sm");
     expect(toggle().className).toContain("tt-root");
   });
 });

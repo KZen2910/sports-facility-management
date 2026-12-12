@@ -36,7 +36,7 @@ describe("Select dùng chung (Q9)", () => {
     const list = screen.getByRole("listbox");
     const content = list.closest('[data-slot="select-content"]');
     expect(content?.className).toContain("data-open:duration-150");
-    expect(content?.className).toContain("motion-reduce:animate-none");
+    expect(content?.className).toContain("motion-reduce:data-open:animate-none");
     const option = screen.getAllByRole("option")[0];
     expect(option?.className).toContain("min-h-11");
     expect(option?.className).toContain("lg:min-h-9");

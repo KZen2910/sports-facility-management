@@ -11,5 +11,7 @@ import { useMe } from "@/features/auth/hooks";
  */
 export function HeaderThemeToggle() {
   const me = useMe();
-  return <ThemeToggle className={me.data ? "max-sm:hidden" : undefined} />;
+  // tt-hide-sm: .tt-root đặt display bằng CSS thường (không nằm trong layer) nên lớp `max-sm:hidden` của
+  // Tailwind không thắng được; luật `.tt-root.tt-hide-sm` trong theme-toggle.css mới thật sự ẩn.
+  return <ThemeToggle className={me.data ? "tt-hide-sm max-sm:hidden" : undefined} />;
 }

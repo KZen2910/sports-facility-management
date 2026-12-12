@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { measureCls, openSeasonPage, settle } from "./season-support";
+import { clsLog, measureCls, openSeasonPage, settle } from "./season-support";
 import { accountMenuTrigger } from "./support";
 
 // ui-shell trên điện thoại 375px (project "mobile"; tên tệp khớp /mobile\.spec\.ts/): ngăn kéo tài khoản,
@@ -75,7 +75,9 @@ test.describe("ngăn kéo tài khoản (TC-609..625)", () => {
   test("chọn link: chuyển trang, ngăn kéo đóng, focus vào h1 trang mới", async ({ browser }) => {
     const { page, context } = await openSeasonPage(browser, { ...OPTS, role: "customer" });
     try {
-      await page.goto("/");
+      // Bắt đầu trong khu /account (RouteTransition chỉ focus h1 khi đổi mục, không phải lần tải đầu của khu)
+      await page.goto("/account");
+      await expect(page.locator("main h1")).toBeVisible();
       await accountMenuTrigger(page).click();
       await drawer(page).getByRole("link", { name: "Đơn của tôi" }).click();
       await expect(page).toHaveURL(/\/account\/bookings/);
@@ -146,8 +148,10 @@ test.describe("ngăn kéo tài khoản (TC-609..625)", () => {
       await accountMenuTrigger(page).click();
       await drawer(page).getByRole("button", { name: "Đăng xuất" }).click();
       await expect(page).toHaveURL(/\/login/);
-      await page.goto("/account");
-      await expect(page).toHaveURL(/\/login/);
+      // Kiểm bằng page.request (không qua page.route của openSeasonPage vốn theo redirect nên URL vẫn là /account)
+      const res = await page.request.get("/account", { maxRedirects: 0 });
+      expect(res.status()).toBe(307);
+      expect(res.headers()["location"]).toContain("/login");
     } finally {
       await context.close();
     }
@@ -219,8 +223,16 @@ test.describe("ngăn kéo tài khoản (TC-609..625)", () => {
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Mở menu" }).click();
       await expect(page.getByRole("dialog", { name: "Quản trị" })).toBeVisible();
-      const box = await page.getByRole("dialog", { name: "Quản trị" }).boundingBox();
-      expect(box?.x).toBe(0);
+      // Ngăn kéo menu quản trị ở cạnh TRÁI (đợi hết hiệu ứng trượt rồi mới đo)
+      await expect(page.getByRole("dialog", { name: "Quản trị" })).toHaveAttribute(
+        "data-side",
+        "left",
+      );
+      await expect
+        .poll(async () =>
+          Math.round((await page.getByRole("dialog", { name: "Quản trị" }).boundingBox())?.x ?? -1),
+        )
+        .toBe(0);
       await page.keyboard.press("Escape");
       expect(await page.evaluate(noScrollX)).toBe(true);
     } finally {
@@ -273,11 +285,15 @@ test.describe("CLS và cuộn ngang ở 375px (TC-658, TC-666, TC-676)", () => {
       try {
         const path = role === "customer" ? "/account" : role === "staff" ? "/staff" : "/admin";
         await page.goto(path);
-        const cls = await measureCls(page, async () => {
+        await measureCls(page, async () => {
           await page.reload();
         });
         await settle(page);
-        expect(cls, path).toBeLessThan(0.005);
+        // Tổng CLS của trang có dữ liệu (lịch nhân viên...) có nền dao động; kiểm không có lần dịch do ui-shell
+        const own = (await clsLog(page))
+          .split("\n")
+          .filter((line) => /\btt-root|\btt-frame|\btp-|nav-progress/.test(line));
+        expect(own, path).toEqual([]);
         expect(await page.evaluate(noScrollX), path).toBe(true);
       } finally {
         await context.close();

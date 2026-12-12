@@ -402,6 +402,12 @@ html[data-season] .tt-root > .tp-frame {
 .tt-root.tt-lg {
   --s: 0.5;
 }
+/* Header đã đăng nhập, dưới 640px: nút nằm trong ngăn kéo tài khoản nên ẩn hẳn ở header (HeaderThemeToggle) */
+@media (width < 40rem) {
+  .tt-root.tt-hide-sm {
+    display: none;
+  }
+}
 
 .tp-pill {
   position: absolute;

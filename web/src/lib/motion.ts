@@ -28,7 +28,8 @@ export const MENU_CONTENT_MOTION = [
   "data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-96 data-closed:duration-100",
   "data-[side=bottom]:slide-in-from-top-[6px] data-[side=top]:slide-in-from-bottom-[6px]",
   "data-[side=left]:slide-in-from-right-[6px] data-[side=right]:slide-in-from-left-[6px]",
-  "motion-reduce:animate-none",
+  // Phải kèm data-open / data-closed: `data-open:animate-in` có độ ưu tiên cao hơn `motion-reduce:animate-none` trơn
+  "motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none",
 ].join(" ");
 
 /** Hình thức chung của khung menu thả xuống. */

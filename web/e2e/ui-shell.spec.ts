@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { measureCls, openSeasonPage, settle } from "./season-support";
+import { clsLog, measureCls, openSeasonPage, settle } from "./season-support";
 import { openAccountMenu } from "./support";
 
 // ui-shell (desktop, project chromium): sidebar /admin thu gọn, nút Sáng / Tối sân mini, dropdown tài khoản,
@@ -10,6 +10,17 @@ import { openAccountMenu } from "./support";
 const NO_SEASON = { mode: "OFF" as const };
 const aside = (page: Page) => page.locator('[data-season-slot="sidebar"]');
 const toggle = (page: Page) => page.getByRole("switch", { name: "Giao diện tối" });
+/** Vùng nội dung bên phải sidebar (không dùng `main`: ở /admin nó gồm cả sidebar nên rộng đúng 1280px). */
+const content = (page: Page) => page.locator('[data-season-slot="sidebar"] ~ .min-w-0');
+/**
+ * Các lần dịch bố cục do CHÍNH nút Sáng / Tối hoặc thanh tải gây ra. Tổng CLS của cả trang có nền 0,001 – 0,02
+ * (header đổi chỗ khi biết đăng nhập, dữ liệu về; cùng lý do `expectNoNoelShift` trong season-support.ts) nên
+ * không đòi tổng tuyệt đối 0: kiểm không có lần dịch nào mà nguồn là phần tử của ui-shell.
+ */
+const ownShifts = async (page: Page) =>
+  (await clsLog(page))
+    .split("\n")
+    .filter((line) => /\btt-root|\btt-frame|\btp-|nav-progress/.test(line));
 const sidebarWidth = async (page: Page) =>
   Math.round((await aside(page).boundingBox())?.width ?? 0);
 
@@ -22,11 +33,11 @@ test.describe("A. sidebar /admin thu gọn (TC-581..593)", () => {
       await page.goto("/admin");
       await expect(aside(page)).toBeVisible();
       expect(await sidebarWidth(page)).toBe(240);
-      const before = (await page.locator("main").boundingBox())?.width ?? 0;
+      const before = (await content(page).boundingBox())?.width ?? 0;
 
       await page.getByRole("button", { name: "Thu gọn menu" }).click();
       await expect.poll(() => sidebarWidth(page)).toBe(64);
-      expect((await page.locator("main").boundingBox())?.width ?? 0).toBeGreaterThan(before + 150);
+      expect((await content(page).boundingBox())?.width ?? 0).toBeGreaterThan(before + 150);
       await expect(page.getByRole("link", { name: "Tổng quan" }).first()).toHaveAttribute(
         "aria-current",
         "page",
@@ -46,11 +57,11 @@ test.describe("A. sidebar /admin thu gọn (TC-581..593)", () => {
 
       await page.goto("/admin/bookings");
       expect(await sidebarWidth(page)).toBe(64);
-      expect(
-        await measureCls(page, async () => {
-          await page.reload();
-        }),
-      ).toBeLessThan(0.001);
+      await measureCls(page, async () => {
+        await page.reload();
+      });
+      // Bề rộng đúng ngay từ HTML: sidebar và nội dung không dịch chỗ sau khi tải lại
+      expect((await clsLog(page)).split("\n").filter((l) => /aside|sidebar/.test(l))).toEqual([]);
 
       await page.getByRole("button", { name: "Mở rộng menu" }).click();
       await expect.poll(() => sidebarWidth(page)).toBe(240);
@@ -212,10 +223,10 @@ test.describe("B. nút Sáng / Tối (TC-594..608)", () => {
     const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, dark: true });
     try {
       await page.goto("/login");
-      const cls = await measureCls(page, async () => {
+      await measureCls(page, async () => {
         await page.reload({ waitUntil: "domcontentloaded" });
       });
-      expect(cls).toBeLessThan(0.001);
+      expect(await ownShifts(page)).toEqual([]);
       const transform = await page
         .locator(".tp-ball")
         .evaluate((el) => getComputedStyle(el).transform);
@@ -400,7 +411,10 @@ test.describe("C/D. dropdown tài khoản trên máy tính (TC-615, TC-628..634)
       await expect(page.getByRole("menu")).toBeVisible();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       const item = page.getByRole("menuitem", { name: "Đơn của tôi" });
-      expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(36);
+      // offsetHeight (không bị phép phóng 96% của hiệu ứng mở đang chạy làm lệch như boundingBox)
+      expect(await item.evaluate((el) => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(
+        36,
+      );
       await page.keyboard.press("ArrowDown");
       await expect(page.getByRole("menuitem").first()).toBeFocused();
       const logout = page.getByRole("menuitem", { name: "Đăng xuất" });
@@ -593,11 +607,24 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
         await expect(target).toHaveAttribute("data-reveal-state", /shown|done/);
         await expect.poll(() => target.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
       }
-      expect(
-        await measureCls(page, async () => {
-          await page.mouse.wheel(0, 4000);
-        }),
-      ).toBeLessThan(0.001);
+      // Hiện dần chỉ đổi opacity / translate: so với cùng thao tác khi giảm chuyển động (không hiện dần)
+      const withReveal = await measureCls(page, async () => {
+        await page.mouse.wheel(0, 4000);
+      });
+      const base = await openSeasonPage(browser, {
+        ...NO_SEASON,
+        height: 600,
+        reducedMotion: true,
+      });
+      try {
+        await base.page.goto("/venues");
+        const baseline = await measureCls(base.page, async () => {
+          await base.page.mouse.wheel(0, 4000);
+        });
+        expect(withReveal - baseline).toBeLessThan(0.002);
+      } finally {
+        await base.context.close();
+      }
     } finally {
       await context.close();
     }
