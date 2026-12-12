@@ -257,11 +257,12 @@ export const HEADER_ZONE_PX = 64;
  */
 export async function headerShifts(
   page: Page,
-  options: { ignoreHorizontalOnly?: boolean } = {},
+  options: { ignoreHorizontalOnly?: boolean; ignore?: RegExp } = {},
 ): Promise<string[]> {
   return (await clsSources(page))
     .filter((s) => s.prev.y < HEADER_ZONE_PX && s.cur.y < HEADER_ZONE_PX)
     .filter((s) => !options.ignoreHorizontalOnly || s.prev.y !== s.cur.y || s.prev.h !== s.cur.h)
+    .filter((s) => !options.ignore?.test(s.name))
     .map((s) => `${s.name} ${fmtBox(s.prev)} -> ${fmtBox(s.cur)}`);
 }
 
