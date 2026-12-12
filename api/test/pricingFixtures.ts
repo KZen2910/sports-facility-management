@@ -81,6 +81,8 @@ export const dayRules = async (courtId: number, dayOfWeek: number): Promise<Rule
 
 // Số ngày tính từ hôm nay (lịch VN) tới thứ `dow` gần nhất, luôn ≥ 2 (sau ngày mai).
 // `weeksLater` lùi thêm n tuần để mỗi vòng test dùng một ngày khác nhau.
+// Lưu ý: thứ tự giữa các thứ khác nhau phụ thuộc hôm nay là thứ mấy (thứ gần hơn 2 ngày bị đẩy
+// sang tuần sau), nên đừng dùng `startAt` để suy ra thứ tự tạo đơn – sắp theo `id`.
 export const dayOffsetFor = (dow: number, weeksLater = 0): number => {
   const todayVn = new Date(Date.now() + 7 * 60 * 60_000).getUTCDay();
   let offset = (dow - todayVn + 7) % 7;
