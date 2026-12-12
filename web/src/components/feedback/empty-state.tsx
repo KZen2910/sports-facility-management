@@ -30,7 +30,7 @@ export function EmptyState({
     >
       {season ? (
         <div
-          data-season-deco={`empty-${season}`}
+          data-season-slot={`empty-${season}`}
           className="flex h-24 w-32 items-center justify-center"
         >
           <EmptyIllustrationSvg name={illustration} />

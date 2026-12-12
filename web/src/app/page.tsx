@@ -126,6 +126,8 @@ export default async function HomePage() {
             "flex flex-col gap-5 py-8 lg:grid lg:min-h-[520px] lg:grid-rows-[1fr_auto_1fr] lg:gap-0 lg:py-0",
           )}
         >
+          {/* lg:w-fit + justify-self-start: cột chữ chỉ rộng bằng chữ, để hộp h1 / mô tả không phủ lên mặt
+              trời / trăng của cảnh Noel (ô lưới mặc định kéo giãn hết bề ngang). */}
           <div className="flex flex-col gap-2 text-chalk lg:w-fit lg:max-w-full lg:self-start lg:justify-self-start lg:pt-14 lg:pl-8">
             <h1 id="hero-title" className="type-h1 text-balance">
               Tối nay chơi ở đâu?

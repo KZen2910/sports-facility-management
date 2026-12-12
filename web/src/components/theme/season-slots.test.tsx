@@ -24,7 +24,7 @@ describe("móc chủ đề theo mùa (TC-363, TC-473)", () => {
     ["features/browse/components/featured-venues.tsx", "venue-grid"],
     ["features/browse/components/venue-photos.tsx", "venue-hero-cover"],
     ["features/booking/components/price-summary.tsx", "cost"],
-    ["features/my-bookings/components/booking-card.tsx", "ticket"],
+    ["features/my-bookings/components/booking-card.tsx", "ticket-body"],
     ["features/my-bookings/components/booking-card.tsx", "ticket-stamp"],
     ["features/browse/components/court-grid.tsx", "gift-grid"],
     ["features/browse/components/court-table.tsx", "gift-grid"],
@@ -48,6 +48,9 @@ describe("móc chủ đề theo mùa (TC-363, TC-473)", () => {
 
   it("TC-566 dashboard admin có page-head; empty gift ở việc của tôi và hộp thư", () => {
     expect(src("features/admin-dashboard/components/dashboard-header.tsx")).toContain(
+      'data-season-slot="page-head"',
+    );
+    expect(src("features/live-chat/components/inbox-shell.tsx")).toContain(
       'data-season-slot="page-head"',
     );
     expect(src("features/tasks/components/my-tasks-page.tsx")).toContain('season="gift"');

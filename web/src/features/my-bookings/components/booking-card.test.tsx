@@ -371,11 +371,10 @@ describe("TC-162 ghi chú đổi lịch", () => {
 });
 
 describe("noel-nang-cao vé (TC-557)", () => {
-  it("li ticket + relative, article ticket-body, ul ngày/giờ ticket-stamp; nút vẫn đủ", () => {
+  it("article ticket-body, ul ngày/giờ ticket-stamp; nút vẫn đủ", () => {
     const { container } = renderCard();
-    const li = container.querySelector('li[data-season-slot="ticket"]')!;
-    expect(li.className).toContain("relative");
-    expect(li.querySelector('article[data-season-deco="ticket-body"]')).toBeTruthy();
+    const li = container.querySelector("li")!;
+    expect(li.querySelector('article[data-season-slot="ticket-body"]')).toBeTruthy();
     const stamp = li.querySelector('[data-season-slot="ticket-stamp"]')!;
     expect(stamp.className).toContain("relative");
     expect(stamp.textContent).toContain("18:00 – 19:00");

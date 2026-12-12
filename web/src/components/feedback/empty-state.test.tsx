@@ -48,9 +48,9 @@ describe("noel-nang-cao EmptyState season (TC-556)", () => {
     const { container, rerender } = render(<EmptyState title="Rỗng" />);
     expect(container.querySelector("[data-season-deco]")).toBeNull();
     rerender(<EmptyState title="Rỗng" season="otter-gift" />);
-    expect(container.querySelector('[data-season-deco="empty-otter-gift"]')).toBeTruthy();
+    expect(container.querySelector('[data-season-slot="empty-otter-gift"]')).toBeTruthy();
     rerender(<EmptyState title="Rỗng" season="gift" />);
-    expect(container.querySelector('[data-season-deco="empty-gift"]')).toBeTruthy();
+    expect(container.querySelector('[data-season-slot="empty-gift"]')).toBeTruthy();
     expect(screen.getByText("Rỗng")).toBeTruthy();
   });
 });

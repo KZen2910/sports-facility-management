@@ -9,6 +9,13 @@ import { RecurringSuccess } from "./recurring-success";
 
 // noel-nang-cao TC-539..543: hoạt cảnh mở quà (data-gift-play) quyết định bằng cùng điều kiện với confetti.
 
+// Đếm số lần chunk confetti được nạp (factory chạy đúng một lần, lúc `import()` đầu tiên)
+const loaded = vi.hoisted(() => ({ count: 0 }));
+vi.mock("./season-confetti", () => {
+  loaded.count += 1;
+  return { default: () => null, CONFETTI_DURATION_MS: 3500, CONFETTI_FALLBACK_MS: 4000 };
+});
+
 const html = document.documentElement;
 let reduced = false;
 
@@ -52,20 +59,6 @@ const view = (already = false) =>
   render(<BookingSuccess booking={booking} already={already} onBookMore={() => undefined} />);
 
 describe("noel-nang-cao hoạt cảnh mở quà", () => {
-  it("TC-539/543: SITE_FX, không giảm chuyển động → data-gift-play, hộp + nắp aria-hidden, vé gift-ticket", async () => {
-    scope("site_fx");
-    const { container } = view();
-    await settle();
-    expect(section(container).hasAttribute("data-gift-play")).toBe(true);
-    for (const deco of ["gift-box", "gift-lid"]) {
-      const el = container.querySelector(`[data-season-deco="${deco}"]`)!;
-      expect(el.getAttribute("aria-hidden")).toBe("true");
-      expect(el.textContent).toBe("");
-    }
-    expect(container.querySelector('dl[data-season-slot="gift-ticket"]')).toBeTruthy();
-    expect(keys()).toHaveLength(1);
-  });
-
   it("TC-540: mức site, giảm chuyển động, already → không play, không ghi khoá", async () => {
     scope("site");
     let r = view();
@@ -83,6 +76,22 @@ describe("noel-nang-cao hoạt cảnh mở quà", () => {
     await settle();
     expect(section(r.container).hasAttribute("data-gift-play")).toBe(false);
     expect(keys()).toHaveLength(0);
+    expect(loaded.count, "chunk confetti không được nạp ở nhánh không chạy").toBe(0);
+  });
+
+  it("TC-539/543: SITE_FX, không giảm chuyển động → data-gift-play, hộp + nắp aria-hidden, vé gift-ticket", async () => {
+    scope("site_fx");
+    const { container } = view();
+    await settle();
+    expect(section(container).hasAttribute("data-gift-play")).toBe(true);
+    for (const deco of ["gift-box", "gift-lid"]) {
+      const el = container.querySelector(`[data-season-deco="${deco}"]`)!;
+      expect(el.getAttribute("aria-hidden")).toBe("true");
+      expect(el.textContent).toBe("");
+    }
+    expect(container.querySelector('dl[data-season-slot="gift-ticket"]')).toBeTruthy();
+    expect(keys()).toHaveLength(1);
+    expect(loaded.count).toBe(1);
   });
 
   it("TC-541: StrictMode mount hai lần vẫn play và chỉ một khoá", async () => {

@@ -123,6 +123,12 @@ describe("noel.css", () => {
     }
   });
 
+  it("TC-434 [data-season-deco] chỉ dành cho phần tử RỖNG (hero-*, gift-box, gift-lid, qr-gap); phần tử có nội dung dùng data-season-slot", () => {
+    const names = new Set([...css.matchAll(/\[data-season-deco="([^"]+)"\]/g)].map((m) => m[1]));
+    for (const name of names)
+      expect(name, name).toMatch(/^(hero-[a-z-]+|gift-box|gift-lid|qr-gap)$/);
+  });
+
   it("TC-375, TC-491 không có luật tuyết rơi mới", () => {
     expect(css).not.toMatch(/snowfall|snowflake|season-snow/i);
   });
@@ -496,7 +502,7 @@ describe("noel.css đợt 2", () => {
   });
 
   it("vé: mask khuyết bán nguyệt 6px hai mép, không ảnh", () => {
-    const ticket = ruleFor('[data-season-deco="ticket-body"]');
+    const ticket = ruleFor('[data-season-slot="ticket-body"]');
     expect(ticket.body).toContain("radial-gradient(circle 6px at 0 50%");
     expect(ticket.body).toContain("radial-gradient(circle 6px at 100% 50%");
     expect(ticket.body).not.toContain("url(");
@@ -515,7 +521,7 @@ describe("noel.css đợt 2", () => {
 
   it("trạng thái rỗng: ẩn SVG gốc, vẽ ảnh cùng khung (không width / height ở luật ảnh)", () => {
     for (const name of ["empty-otter-gift", "empty-gift"]) {
-      const rule = ruleFor(`[data-season-deco="${name}"]`, (r) => r.body.includes("url("));
+      const rule = ruleFor(`[data-season-slot="${name}"]`, (r) => r.body.includes("url("));
       expect(rule.body).not.toMatch(/\b(width|height)\s*:/);
     }
     const hide = ruleFor("> svg");

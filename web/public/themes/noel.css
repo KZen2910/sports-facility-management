@@ -492,6 +492,14 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
   pointer-events: none;
 }
 
+/* Đệm quanh khung QR: góc nhô 32 px (::after) không đè mô tả phía trên và dòng hết hạn phía dưới.
+   Phần tử rỗng là mục flex của hộp cột nên height có hiệu lực: 16 (khoảng hộp thoại) + 8 + 12 >= 32. */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-deco="qr-gap"] {
+  display: block;
+  height: 8px;
+}
+
 /* ===== Giảm chuyển động: tắt mọi animation / transition của phần tử và pseudo mới ===== */
 @media (prefers-reduced-motion: reduce) {
   html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"]).dark
@@ -662,7 +670,7 @@ html[data-season="noel"][data-season-scope="site_fx"]
 
 /* ===== Vé: khuyết bán nguyệt hai mép (thẻ đơn, phiếu thành công) bằng mask, không ảnh (FE-14) ===== */
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  :is([data-season-deco="ticket-body"], [data-season-slot="gift-ticket"]) {
+  :is([data-season-slot="ticket-body"], [data-season-slot="gift-ticket"]) {
   -webkit-mask:
     radial-gradient(circle 6px at 0 50%, transparent 97%, #000) left / 51% 100% no-repeat,
     radial-gradient(circle 6px at 100% 50%, transparent 97%, #000) right / 51% 100% no-repeat;
@@ -699,15 +707,15 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
   }
 }
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-deco="empty-otter-gift"] {
+  [data-season-slot="empty-otter-gift"] {
   background: url("noel/otter-gift.v1.svg") center / contain no-repeat;
 }
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-deco="empty-gift"] {
+  [data-season-slot="empty-gift"] {
   background: url("noel/empty-gift.v1.svg") center / contain no-repeat;
 }
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  :is([data-season-deco="empty-otter-gift"], [data-season-deco="empty-gift"])
+  :is([data-season-slot="empty-otter-gift"], [data-season-slot="empty-gift"])
   > svg {
   visibility: hidden;
 }

@@ -107,10 +107,10 @@ export function BookingCard({
   const hasButtons = footer?.kind === "cancel" || seriesId !== null || showCode;
 
   return (
-    <li data-season-slot="ticket" className="relative">
+    <li>
       <article
         {...tourAttr("my-booking-card")}
-        data-season-deco="ticket-body"
+        data-season-slot="ticket-body"
         aria-labelledby={titleId}
         className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
       >
