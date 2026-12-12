@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clsLog, measureCls, openSeasonPage, settle } from "./season-support";
+import {
+  clsLog,
+  clsSources,
+  headerShifts,
+  measureCls,
+  openSeasonPage,
+  settle,
+} from "./season-support";
 import { openAccountMenu } from "./support";
 
 // ui-shell (desktop, project chromium): sidebar /admin thu gọn, nút Sáng / Tối sân mini, dropdown tài khoản,
@@ -60,8 +67,13 @@ test.describe("A. sidebar /admin thu gọn (TC-581..593)", () => {
       await measureCls(page, async () => {
         await page.reload();
       });
-      // Bề rộng đúng ngay từ HTML: sidebar và nội dung không dịch chỗ sau khi tải lại
+      // Bề rộng đúng ngay từ HTML: sidebar không dịch chỗ, vùng nội dung (`min-w-0`) không đổi vị trí ngang / bề rộng
       expect((await clsLog(page)).split("\n").filter((l) => /aside|sidebar/.test(l))).toEqual([]);
+      const horizontal = (await clsSources(page)).filter(
+        (src) =>
+          /min-w-0|aside/.test(src.name) && (src.prev.x !== src.cur.x || src.prev.w !== src.cur.w),
+      );
+      expect(horizontal, "nội dung / sidebar đổi vị trí ngang sau khi tải lại").toEqual([]);
 
       await page.getByRole("button", { name: "Mở rộng menu" }).click();
       await expect.poll(() => sidebarWidth(page)).toBe(240);
@@ -227,6 +239,7 @@ test.describe("B. nút Sáng / Tối (TC-594..608)", () => {
         await page.reload({ waitUntil: "domcontentloaded" });
       });
       expect(await ownShifts(page)).toEqual([]);
+      expect(await headerShifts(page), "lần dịch trong vùng header").toEqual([]);
       const transform = await page
         .locator(".tp-ball")
         .evaluate((el) => getComputedStyle(el).transform);
@@ -289,7 +302,7 @@ test.describe("B. nút Sáng / Tối (TC-594..608)", () => {
     });
   }
 
-  test("có mùa Noel: nút cũ đổi Sáng / Tối (thumb sang phải), chuyển cảnh khai báo 0,6 s / 0,75 s, đổi môn không xảy ra", async ({
+  test("có mùa Noel: nút cũ đổi Sáng / Tối (thumb sang phải), chuyển cảnh khai báo 0,6 s / 0,75 s, mỗi lần bấm vẫn đổi môn của bóng ẩn (BR-05)", async ({
     browser,
   }) => {
     const { page, context } = await openSeasonPage(browser, { mode: "ON", scope: "SITE" });
@@ -313,8 +326,10 @@ test.describe("B. nút Sáng / Tối (TC-594..608)", () => {
       expect(
         await page.locator(".tt-thumb").evaluate((el) => getComputedStyle(el).transitionDuration),
       ).toBe("0.75s");
-      // Trong mùa nút Noel cũ không đổi môn bóng (bóng sân mini bị ẩn)
+      // BR-05: trong mùa mỗi lần bấm vẫn đổi môn (bóng sân mini bị ẩn nên không thấy, nhưng trạng thái đổi:
+      // bóng đá → bóng pickleball sau một lần bấm), để hết mùa / vào ngăn kéo thì môn vẫn nối tiếp vòng
       await expect(page.locator(".tp-frame")).toBeHidden();
+      await expect(page.locator(".tp-ball")).toHaveAttribute("data-sport", "pickleball");
       // Tuyết chỉ chạy ở Tối
       expect(
         await page
@@ -341,6 +356,8 @@ test.describe("B. nút Sáng / Tối (TC-594..608)", () => {
         await page.reload({ waitUntil: "domcontentloaded" });
       });
       expect(cls).toBeLessThan(0.005);
+      // Theo vùng: không có lần dịch nào trong header (nơi đặt nút) dù CLS tổng có nền nhiễu
+      expect(await headerShifts(page), "lần dịch trong vùng header").toEqual([]);
       await expect(page.locator(".tt-frame")).toBeVisible();
       const night = await page.locator(".tt-night").evaluate((el) => getComputedStyle(el).opacity);
       expect(night).toBe("1");
@@ -479,6 +496,15 @@ test.describe("E. thanh tải chuyển trang (TC-636..649)", () => {
       await route.continue();
     });
 
+  /** Chuyển trang mềm qua router của Next (cùng đường với <Link>, gọi onRouterTransitionStart). */
+  const routerPush = (page: Page, url: string) =>
+    page.evaluate((target) => {
+      const router = (window as unknown as { next?: { router?: { push: (u: string) => void } } })
+        .next?.router;
+      if (!router) throw new Error("window.next.router không có");
+      router.push(target);
+    }, url);
+
   test("trễ 1s: thanh 3px hiện sau ~300ms, tới 100% rồi ẩn; focus không bị lấy", async ({
     browser,
   }) => {
@@ -527,7 +553,10 @@ test.describe("E. thanh tải chuyển trang (TC-636..649)", () => {
     }
   });
 
-  test("RSC lỗi 500: có error.tsx với nút thử lại, thanh ẩn", async ({ browser }) => {
+  test("RSC lỗi 500 khi chuyển trang: Next tải lại đầy đủ, trang đích dùng được, thanh về idle (TC-641 phần điều hướng)", async ({
+    browser,
+  }) => {
+    // Yêu cầu RSC 500 làm Next bỏ chuyển trang mềm và tải cả tài liệu; tài liệu (không có header rsc) vẫn đi qua
     const { page, context } = await openSeasonPage(browser, NO_SEASON);
     try {
       await page.goto("/");
@@ -540,7 +569,8 @@ test.describe("E. thanh tải chuyển trang (TC-636..649)", () => {
         .getByRole("link", { name: /Xem tất cả cụm sân|Tìm sân/ })
         .first()
         .click();
-      // Next chuyển sang tải trang đầy đủ hoặc hiện error.tsx: thanh phải về idle trong hạn 15 giây
+      await expect(page).toHaveURL(/\/venues/, { timeout: 10000 });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(page.locator('.nav-progress-bar[data-phase="idle"]')).toBeAttached({
         timeout: 16000,
       });
@@ -548,6 +578,175 @@ test.describe("E. thanh tải chuyển trang (TC-636..649)", () => {
       await context.close();
     }
   });
+
+  test("TC-641: API lỗi 500 ở /account/bookings: hiện lỗi tiếng Việt + nút Thử lại, thanh ẩn; Thử lại tải được", async ({
+    browser,
+  }) => {
+    // error.tsx do lỗi render Server Component (API chết ở phía server) không giả lập được từ trình duyệt:
+    // ghi "Hoãn" trong test-cases.md. Ở đây kiểm khối lỗi có nút Thử lại của chính trang (SectionError).
+    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, role: "customer" });
+    try {
+      let fail = true;
+      await page.route(/\/api\/me\/bookings\?/, async (route) => {
+        if (fail)
+          return route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
+        return route.continue();
+      });
+      await page.goto("/account/bookings");
+      await expect(page.getByRole("heading", { name: "Không tải được danh sách đơn" })).toBeVisible(
+        {
+          timeout: 15000,
+        },
+      );
+      await expect(page.locator('.nav-progress-bar[data-phase="visible"]')).toHaveCount(0);
+      await expect(page.locator(".nav-progress-ball")).toBeHidden();
+      fail = false;
+      await page.getByRole("button", { name: "Thử lại" }).click();
+      await expect(page.getByRole("heading", { name: "Không tải được danh sách đơn" })).toHaveCount(
+        0,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("TC-640: vào /account/bookings khi API chậm: skeleton hiện như cũ, không bị thanh / bóng thay thế", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, role: "customer" });
+    try {
+      await page.goto("/account");
+      await settle(page);
+      await page.route(/\/api\/me\/bookings\?/, async (route) => {
+        await new Promise((r) => setTimeout(r, 1500));
+        await route.continue();
+      });
+      await openAccountMenu(page);
+      await page.getByRole("menuitem", { name: "Đơn của tôi" }).click();
+      await expect(page).toHaveURL(/\/account\/bookings/);
+      const skeleton = page.getByRole("status").filter({ hasText: "Đang tải danh sách đơn" });
+      await expect(skeleton).toBeVisible();
+      // Theo TQ-3: URL đã đổi nên thanh kết thúc ngay, không hiện "visible" song song với skeleton
+      await expect(page.locator('.nav-progress-bar[data-phase="visible"]')).toHaveCount(0);
+      await expect(page.locator(".nav-progress-ball")).toBeHidden();
+      await expect(skeleton).toBeHidden({ timeout: 10000 });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("TC-643: bấm link bị redirect về đúng trang đang ở: thanh không kẹt (tự ẩn ≤ 15 s), trang vẫn dùng được", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, NO_SEASON);
+    try {
+      await page.goto("/login");
+      await settle(page);
+      await recordPhases(page);
+      // /account chưa đăng nhập → 307 về /login: pathname không đổi nên NavProgress.done() không chạy
+      await routerPush(page, "/account");
+      await expect.poll(async () => (await phases(page)).includes("pending")).toBe(true);
+      await expect(page.locator('.nav-progress-bar[data-phase="idle"]')).toBeAttached({
+        timeout: 16000,
+      });
+      await expect(page).toHaveURL(/\/login/);
+      await expect(page.getByLabel("Email")).toBeVisible();
+      await page.getByLabel("Email").fill("a@b.c");
+      await expect(page.getByLabel("Email")).toHaveValue("a@b.c");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("TC-645: khu có RouteTransition khi trễ: focus vào h1 trang mới, thanh không lấy focus, trạng thái đọc đúng một lần", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, role: "admin" });
+    try {
+      await page.goto("/admin");
+      await settle(page);
+      await page.evaluate(() => {
+        const w = window as unknown as { __status: string[] };
+        w.__status = [];
+        const el = document.querySelector('[role="status"].sr-only');
+        if (!el) return;
+        new MutationObserver(() => {
+          const text = el.textContent ?? "";
+          if (text) w.__status.push(text);
+        }).observe(el, { childList: true, characterData: true, subtree: true });
+      });
+      await page.route(/\/admin\/bookings(\?.*)?$/, async (route) => {
+        if (route.request().headers()["rsc"]) await new Promise((r) => setTimeout(r, 1200));
+        await route.continue();
+      });
+      await aside(page).getByRole("link", { name: "Đơn đặt sân" }).click();
+      await expect(page.locator('.nav-progress-bar[data-phase="visible"]')).toBeAttached({
+        timeout: 2500,
+      });
+      // Thanh không lấy focus
+      expect(
+        await page.evaluate(() => !!document.activeElement?.closest(".nav-progress-bar")),
+      ).toBe(false);
+      await expect(page).toHaveURL(/\/admin\/bookings/, { timeout: 8000 });
+      await expect(page.locator("main h1").first()).toBeFocused({ timeout: 8000 });
+      expect(
+        await page.evaluate(() => (window as unknown as { __status: string[] }).__status),
+      ).toEqual(["Đang tải trang"]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  for (const area of [
+    { role: "customer" as const, from: "/account", to: "/account/bookings", label: "/account" },
+    { role: "staff" as const, from: "/staff", to: "/staff/tasks", label: "/staff" },
+    { role: "admin" as const, from: "/admin", to: "/admin/bookings", label: "/admin" },
+  ]) {
+    test(`TC-647: khu ${area.label}: chuyển trang chậm có thanh; Back / Forward có bắt đầu lượt; F5 không có thanh`, async ({
+      browser,
+    }) => {
+      const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, role: area.role });
+      try {
+        await page.goto(area.from);
+        await settle(page);
+        await recordPhases(page);
+        await page.route(
+          new RegExp(`${area.to.replaceAll("/", "\\/")}(\\?.*)?$`),
+          async (route) => {
+            if (route.request().headers()["rsc"]) await new Promise((r) => setTimeout(r, 900));
+            await route.continue();
+          },
+        );
+        await routerPush(page, area.to);
+        await expect(page.locator('.nav-progress-bar[data-phase="visible"]')).toBeAttached({
+          timeout: 2500,
+        });
+        await expect(page).toHaveURL(new RegExp(area.to));
+        await expect(page.locator('.nav-progress-bar[data-phase="idle"]')).toBeAttached({
+          timeout: 5000,
+        });
+
+        // Back / Forward: lượt chuyển trang vẫn đi qua bộ theo dõi (có thể từ cache nên không đòi "visible")
+        await page.evaluate(() => ((window as unknown as { __phases: string[] }).__phases = []));
+        await page.goBack();
+        await expect(page).toHaveURL(new RegExp(`${area.from}$`));
+        await expect.poll(async () => (await phases(page)).includes("pending")).toBe(true);
+        await page.evaluate(() => ((window as unknown as { __phases: string[] }).__phases = []));
+        await page.goForward();
+        await expect(page).toHaveURL(new RegExp(area.to));
+        await expect.poll(async () => (await phases(page)).includes("pending")).toBe(true);
+
+        // F5: tải lại cả tài liệu, thanh luôn ở idle (đã có skeleton / loading.tsx của khu)
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(page.locator('.nav-progress-bar[data-phase="idle"]')).toBeAttached();
+        await recordPhases(page);
+        await settle(page);
+        expect(await phases(page)).not.toContain("visible");
+      } finally {
+        await context.close();
+      }
+    });
+  }
 
   test("chưa đăng nhập mở /account vẫn redirect 307 về /login (không có app/loading.tsx)", async ({
     playwright,
@@ -593,37 +792,213 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
   test("/venues: thẻ dưới màn hình hiện dần khi cuộn tới; thẻ đầu và h1 không gắn data-reveal", async ({
     browser,
   }) => {
-    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 600 });
+    // Khung nhìn thấp (400px) để chắc chắn có thẻ nằm dưới màn hình
+    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 400 });
     try {
       await page.goto("/venues");
       await expect(page.locator("h1")).toHaveCount(1);
       await expect(page.locator("h1")).not.toHaveAttribute("data-reveal", /.*/);
       await expect(page.locator("[data-reveal]").first()).toBeAttached();
       const pending = page.locator('[data-reveal-state="pending"]');
-      if ((await pending.count()) > 0) {
-        const target = pending.last();
-        expect(await target.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
-        await target.scrollIntoViewIfNeeded();
-        await expect(target).toHaveAttribute("data-reveal-state", /shown|done/);
-        await expect.poll(() => target.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
-      }
-      // Hiện dần chỉ đổi opacity / translate: so với cùng thao tác khi giảm chuyển động (không hiện dần)
-      const withReveal = await measureCls(page, async () => {
-        await page.mouse.wheel(0, 4000);
-      });
-      const base = await openSeasonPage(browser, {
+      await expect.poll(() => pending.count()).toBeGreaterThan(0);
+      const target = pending.last();
+      expect(await target.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+      await target.scrollIntoViewIfNeeded();
+      await expect(target).toHaveAttribute("data-reveal-state", /shown|done/);
+      await expect.poll(() => target.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("hiện dần chỉ đổi opacity / translate: CLS khi cuộn /venues bằng với khi giảm chuyển động (cùng thao tác)", async ({
+    browser,
+  }) => {
+    // Hai lượt làm Y HỆT nhau (tải /venues rồi cuộn xuống 4000px); chỉ khác prefers-reduced-motion
+    const scrollCls = async (reducedMotion: boolean) => {
+      const { page, context } = await openSeasonPage(browser, {
         ...NO_SEASON,
-        height: 600,
-        reducedMotion: true,
+        height: 400,
+        reducedMotion,
       });
       try {
-        await base.page.goto("/venues");
-        const baseline = await measureCls(base.page, async () => {
-          await base.page.mouse.wheel(0, 4000);
+        await page.goto("/venues");
+        await settle(page);
+        return await measureCls(page, async () => {
+          await page.mouse.wheel(0, 4000);
         });
-        expect(withReveal - baseline).toBeLessThan(0.002);
       } finally {
-        await base.context.close();
+        await context.close();
+      }
+    };
+    const withReveal = await scrollCls(false);
+    const baseline = await scrollCls(true);
+    expect(withReveal - baseline).toBeLessThan(0.002);
+  });
+
+  test("TC-653: khai báo hiện dần: mờ + trồi 16px, 400 ms, thẻ cùng lô lệch 60 ms, cuộn lên xuống không chạy lại", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 400 });
+    try {
+      for (const path of ["/venues", "/"]) {
+        await page.goto(path);
+        const pending = page.locator('[data-reveal-state="pending"]');
+        await expect.poll(() => pending.count(), path).toBeGreaterThan(0);
+        // khi còn ẩn: mờ 0 và trồi 16px (thuộc tính translate riêng, không đụng transform)
+        const hidden = await pending.last().evaluate((el) => {
+          const c = getComputedStyle(el);
+          return { opacity: c.opacity, translate: c.translate, transform: c.transform };
+        });
+        expect(hidden, path).toEqual({ opacity: "0", translate: "0px 16px", transform: "none" });
+        // ghi lại khai báo ngay lúc mỗi khối chuyển sang "shown" (trước khi transitionend đưa về "done")
+        await page.evaluate(() => {
+          const w = window as unknown as {
+            __shown: { duration: string; props: string; delay: string }[];
+          };
+          w.__shown = [];
+          new MutationObserver((records) => {
+            for (const r of records) {
+              const el = r.target;
+              if (el instanceof HTMLElement && el.getAttribute("data-reveal-state") === "shown") {
+                const c = getComputedStyle(el);
+                w.__shown.push({
+                  duration: c.transitionDuration,
+                  props: c.transitionProperty,
+                  delay: el.style.getPropertyValue("--reveal-delay"),
+                });
+              }
+            }
+          }).observe(document.body, {
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["data-reveal-state"],
+          });
+        });
+        await page.mouse.wheel(0, 6000);
+        await expect
+          .poll(() => page.locator('[data-reveal-state="pending"]').count(), { timeout: 5000 })
+          .toBe(0);
+        const shown = await page.evaluate(
+          () =>
+            (window as unknown as { __shown: { duration: string; props: string; delay: string }[] })
+              .__shown,
+        );
+        expect(shown.length, path).toBeGreaterThan(0);
+        for (const item of shown) {
+          expect(item.props, path).toBe("opacity, translate");
+          expect(item.duration, path).toBe("0.4s, 0.4s");
+        }
+        if (path === "/venues" && shown.length >= 2) {
+          // thẻ trong cùng một lô lệch nhau 60 ms (bậc 0, 60, 120...)
+          const delays = shown.map((x) => Number.parseInt(x.delay, 10)).sort((a, b) => a - b);
+          expect(delays[0]).toBe(0);
+          expect(delays).toContain(60);
+        }
+        // cuộn lên rồi xuống: không có khối nào quay lại pending
+        await page.mouse.wheel(0, -6000);
+        await page.mouse.wheel(0, 6000);
+        await settle(page);
+        await expect(page.locator('[data-reveal-state="pending"]')).toHaveCount(0);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("TC-662: thẻ mới thêm vào danh sách (MutationObserver): dưới màn hình hiện dần, trên màn hình hiện ngay", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 400 });
+    try {
+      await page.goto("/venues");
+      const first = page.locator('[data-season-slot="venue-card"]').first();
+      await expect(first).toBeVisible();
+      await settle(page);
+      // Mô phỏng thẻ mới của trang kết quả khác: nhân bản thẻ, bỏ trạng thái cũ, thêm vào danh sách
+      await page.evaluate(() => {
+        const card = document.querySelector('[data-season-slot="venue-card"]');
+        const item = card?.closest("li");
+        const list = item?.parentElement;
+        if (!item || !list) throw new Error("không có danh sách thẻ");
+        const make = (marker: string, below: boolean) => {
+          const li = item.cloneNode(true) as HTMLElement;
+          li.querySelector("[data-reveal]")?.removeAttribute("data-reveal-state");
+          li.querySelector("[data-reveal]")?.setAttribute("data-test-new", marker);
+          if (below) li.style.marginTop = "2000px";
+          return li;
+        };
+        list.append(make("below", true));
+        list.prepend(make("above", false));
+      });
+      const below = page.locator('[data-test-new="below"]');
+      const above = page.locator('[data-test-new="above"]');
+      await expect(below).toHaveAttribute("data-reveal-state", "pending");
+      expect(await below.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+      await expect(above).toHaveAttribute("data-reveal-state", "done");
+      expect(await above.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+      await below.scrollIntoViewIfNeeded();
+      await expect(below).toHaveAttribute("data-reveal-state", /shown|done/);
+      await expect.poll(() => below.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("TC-664: mùa Noel: mũ Santa và hiện dần cùng lúc, mũ / vòng focus đúng vị trí, lưới không đổi khoảng cách", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, {
+      mode: "ON",
+      scope: "SITE",
+      height: 400,
+    });
+    try {
+      for (const path of ["/venues", "/"]) {
+        await page.goto(path);
+        const pending = page.locator(
+          '[data-reveal-state="pending"][data-season-slot="venue-card"]',
+        );
+        await expect.poll(() => pending.count(), path).toBeGreaterThan(0);
+        const card = pending.last();
+        const grid = page.locator('[data-season-slot="venue-grid"]').first();
+        const gridBefore = await grid.evaluate((el) => {
+          const c = getComputedStyle(el);
+          return { paddingTop: c.paddingTop, rowGap: c.rowGap };
+        });
+        const hat = async () =>
+          card.evaluate((el) => {
+            const c = getComputedStyle(el, "::before");
+            return {
+              content: c.content,
+              top: c.top,
+              left: c.left,
+              width: c.width,
+              transform: c.transform,
+            };
+          });
+        const hatPending = await hat();
+        expect(hatPending.content, path).not.toBe("none");
+        // Mũ là con của thẻ nên mờ cùng thẻ khi còn ẩn
+        expect(await card.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+        await card.scrollIntoViewIfNeeded();
+        await expect.poll(() => card.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+        // Sau khi hiện: mũ vẫn đúng chỗ, cùng transform xoay -17° (không bị translate của hiện dần đè)
+        expect(await hat(), path).toEqual(hatPending);
+        // hover: mũ nhấc lên 2px (transform đổi so với lúc đầu)
+        await card.hover();
+        await expect.poll(() => hat().then((h) => h.transform)).not.toBe(hatPending.transform);
+        // bàn phím: vòng focus ::after vẽ đè lên mũ
+        await card.getByRole("link").first().focus();
+        expect(await card.evaluate((el) => getComputedStyle(el, "::after").content), path).not.toBe(
+          "none",
+        );
+        expect(
+          await grid.evaluate((el) => {
+            const c = getComputedStyle(el);
+            return { paddingTop: c.paddingTop, rowGap: c.rowGap };
+          }),
+        ).toEqual(gridBefore);
       }
     } finally {
       await context.close();
@@ -631,12 +1006,12 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
   });
 
   test("bàn phím Tab tới thẻ cuối: hiện ngay (focusin)", async ({ browser }) => {
-    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 500 });
+    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 400 });
     try {
       await page.goto("/venues");
       const links = page.locator("[data-reveal] a");
-      const count = await links.count();
-      test.skip(count < 2, "không đủ thẻ để thử");
+      await expect.poll(() => links.count()).toBeGreaterThanOrEqual(2);
+      await expect(page.locator('[data-reveal-state="pending"]').last()).toBeAttached();
       await links.last().focus();
       const block = page.locator("[data-reveal]").last();
       await expect(block).toHaveAttribute("data-reveal-state", "done");
@@ -679,13 +1054,56 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
     }
   });
 
-  test("SEO: HTML server của trang chi tiết không có trạng thái hiện dần, một h1, JSON-LD còn", async ({
+  test("TC-657 SEO: HTML server của trang chi tiết không có trạng thái hiện dần; title, description, Open Graph, JSON-LD không đổi sau hydrate; một h1", async ({
+    browser,
     request,
   }) => {
-    const html = await (await request.get("/venues/nha-thi-dau-binh-minh")).text();
+    const slug = "/venues/nha-thi-dau-binh-minh";
+    const html = await (await request.get(slug)).text();
     expect(html).not.toContain("data-reveal-state");
     expect(html).toContain("application/ld+json");
     expect(html.match(/<h1[\s>]/g)?.length).toBe(1);
+    const meta = (source: string, key: string) =>
+      new RegExp(`<meta[^>]+(?:name|property)="${key}"[^>]+content="([^"]*)"`).exec(source)?.[1] ??
+      new RegExp(`<meta[^>]+content="([^"]*)"[^>]+(?:name|property)="${key}"`).exec(source)?.[1];
+    const keys = ["description", "og:title", "og:description", "og:image"];
+    const fromHtml: Record<string, string | undefined> = {
+      title: /<title[^>]*>([^<]*)<\/title>/.exec(html)?.[1],
+      ...Object.fromEntries(keys.map((k) => [k, meta(html, k)])),
+    };
+    expect(fromHtml.title, "title").toBeTruthy();
+    for (const k of keys) expect(fromHtml[k], k).toBeTruthy();
+    // Sau khi hydrate và cuộn hết trang (RevealObserver đã chạy), phần đầu trang vẫn y nguyên
+    const { page, context } = await openSeasonPage(browser, { ...NO_SEASON, height: 400 });
+    try {
+      await page.goto(slug);
+      await page.mouse.wheel(0, 6000);
+      await settle(page);
+      const live = await page.evaluate((metaKeys) => {
+        const content = (k: string) =>
+          document
+            .querySelector(`meta[name="${k}"], meta[property="${k}"]`)
+            ?.getAttribute("content");
+        const values: Record<string, string | null | undefined> = {
+          title: document.title,
+          ...Object.fromEntries(metaKeys.map((k) => [k, content(k)])),
+        };
+        return {
+          values,
+          ld: document.querySelector('script[type="application/ld+json"]')?.textContent ?? "",
+          h1: document.querySelectorAll("h1").length,
+        };
+      }, keys);
+      const decode = (v: string | undefined) =>
+        (v ?? "").replaceAll("&amp;", "&").replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
+      for (const k of ["title", ...keys]) expect(live.values[k], k).toBe(decode(fromHtml[k]));
+      expect(live.h1).toBe(1);
+      const ld = JSON.parse(live.ld) as Record<string, unknown>;
+      expect(ld.name).toBeTruthy();
+      expect(ld.address).toBeTruthy();
+    } finally {
+      await context.close();
+    }
   });
 
   test("CLS = 0 khi tải trang công khai ở Sáng và Tối", async ({ browser }) => {
