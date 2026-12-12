@@ -59,6 +59,7 @@ model User {
   staffVenues        StaffVenue[]
   chatConversations  ChatConversation[]
   mcpTokens          McpToken[]
+  mediaAssets        MediaAsset[]
   seasonalThemeEdits SeasonalTheme[]    @relation("SeasonalThemeEditor")
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
@@ -79,9 +80,10 @@ model Venue {
   openTime          String             @map("open_time") @db.Char(5) // "06:00" giờ Việt Nam
   closeTime         String             @map("close_time") @db.Char(5) // "23:00" giờ Việt Nam, tối đa "24:00" (ADR-0004)
   isActive          Boolean            @default(true) @map("is_active") // ngừng hoạt động thay vì xoá (ADR-0003)
-  // Ảnh từ thư viện cố định (src/lib/venueImages.ts), lưu key không lưu URL (ui-polish design-api)
+  // Ảnh: hoặc key thư viện cố định (src/lib/venueImages.ts, "football-1") hoặc tham chiếu ảnh tải lên
+  // "m:<id>" tới media_assets (media-upload, ADR-0028). Không bao giờ lưu URL.
   coverImage        String?            @map("cover_image") @db.VarChar(40)
-  gallery           Json? // mảng tối đa 4 key, không trùng, không chứa coverImage
+  gallery           Json? // mảng tối đa 4 phần tử (key | "m:<id>"), theo thứ tự hiển thị, không trùng, không chứa coverImage
   courts            Court[]
   staff             StaffVenue[]
   chatConversations ChatConversation[]
@@ -494,4 +496,47 @@ model SeasonalTheme {
   updatedAt   DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("seasonal_themes")
+}
+
+// media-upload (ADR-0028): ảnh người dùng tải lên, lưu file ở Cloudinary (sau interface ImageStorage).
+// Vòng đời UPLOADING -> PENDING -> ATTACHED <-> DETACHED -> DELETING (job dọn xoá dòng).
+enum MediaPurpose {
+  VENUE_PHOTO
+  USER_AVATAR // khai sẵn cho account-tabs, chưa có route nào dùng
+  PROFILE_COVER // như trên
+}
+
+enum MediaStatus {
+  UPLOADING
+  PENDING
+  ATTACHED
+  DETACHED
+  DELETING
+}
+
+model MediaAsset {
+  id           Int          @id @default(autoincrement())
+  purpose      MediaPurpose
+  status       MediaStatus  @default(UPLOADING)
+  provider     String       @db.VarChar(20) // cloudinary | fake
+  storageKey   String       @unique @map("storage_key") @db.VarChar(191)
+  url          String       @db.VarChar(500) // URL gốc, chưa có transform
+  width        Int
+  height       Int
+  bytes        Int
+  format       String       @db.VarChar(10)
+  alt          String?      @db.VarChar(150)
+  // venues.id (VENUE_PHOTO) hoặc users.id (avatar). Đa hình nên KHÔNG có khoá ngoại; toàn vẹn do service.
+  ownerId      Int?         @map("owner_id")
+  uploadedById Int          @map("uploaded_by_id")
+  uploadedBy   User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  attachedAt   DateTime?    @map("attached_at") @db.DateTime(3)
+  detachedAt   DateTime?    @map("detached_at") @db.DateTime(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([purpose, ownerId, status])
+  @@index([status, createdAt])
+  @@index([uploadedById, createdAt])
+  @@map("media_assets")
 }
