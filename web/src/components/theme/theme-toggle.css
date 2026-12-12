@@ -376,3 +376,162 @@ html.dark .tt-lights circle:nth-child(2n) {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ======================= Nút sân mini (giao diện mặc định, KHÔNG có mùa) =======================
+ * Sân bóng nhìn từ trên xuống: cỏ sọc + vạch kẻ trắng; Tối = đèn pha bật, bóng lăn sang phải bằng
+ * transform. Khi <html> có data-season (mùa đang bật ở bất kỳ mức nào) nút này bị ẩn và hiện lại đúng nút
+ * Noel cũ (.tt-frame): chọn bằng CSS theo thuộc tính script <head> gắn trước lần vẽ đầu nên CLS = 0.
+ * Lớp tiền tố tp- để không đụng lớp tt- của nút Noel. */
+.tt-root {
+  --roll: 500ms;
+}
+.tp-frame {
+  position: relative;
+  display: block;
+  width: calc(176px * var(--s));
+  height: calc(74px * var(--s));
+}
+/* Chọn hình theo mùa: data-season do script <head> gắn trước lần vẽ đầu; hai khung cùng kích thước */
+html:not([data-season]) .tt-root > .tt-frame {
+  display: none;
+}
+html[data-season] .tt-root > .tp-frame {
+  display: none;
+}
+/* Cỡ vừa (88×37) cho hàng "Giao diện tối" trong ngăn kéo tài khoản */
+.tt-root.tt-lg {
+  --s: 0.5;
+}
+/* Header đã đăng nhập, dưới 640px: nút nằm trong ngăn kéo tài khoản nên ẩn ở header nhưng GIỮ CHỖ (không
+   display:none) để phần tử bên trái không dịch khi biết đã đăng nhập (CLS 0, HeaderThemeToggle) */
+@media (width < 40rem) {
+  .tt-root.tt-hide-sm {
+    visibility: hidden;
+  }
+}
+
+.tp-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 176px;
+  height: 74px;
+  border-radius: 37px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #36a053;
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.3),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.25),
+    0 0 0 1px rgba(0, 0, 0, 0.08),
+    0 10px 24px -14px rgba(10, 40, 20, 0.6);
+  transform: scale(var(--s));
+  transform-origin: 0 0;
+  transition: transform 0.45s var(--spring);
+}
+.tt-root:active .tp-pill {
+  transform: scale(calc(var(--s) * 0.97));
+}
+.tp-pill > * {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* Ngày: cỏ cắt sọc hai tông xanh (8 sọc rộng 22px), nắng nhẹ từ trên */
+.tp-sky {
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%),
+    repeating-linear-gradient(90deg, #44b560 0 22px, #3aa655 22px 44px);
+}
+
+/* Đêm: cỏ tối + hai đèn pha ở mép trên, mỗi đèn một quầng chiếu xuống sân */
+.tp-night {
+  inset: 0;
+  opacity: 0;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(4, 12, 26, 0.5), rgba(4, 12, 26, 0.1) 70%),
+    repeating-linear-gradient(90deg, #14402b 0 22px, #103724 22px 44px);
+  transition: opacity var(--roll) var(--ease);
+}
+.tp-night i {
+  position: absolute;
+  display: block;
+}
+.tp-beam {
+  top: 4px;
+  width: 78px;
+  height: 66px;
+  background: linear-gradient(180deg, rgba(255, 244, 190, 0.62), rgba(255, 244, 190, 0) 92%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+}
+.tp-beam-a {
+  left: 6px;
+}
+.tp-beam-b {
+  left: 92px;
+}
+.tp-lamp {
+  top: 0;
+  width: 16px;
+  height: 6px;
+  border-radius: 0 0 3px 3px;
+  background:
+    radial-gradient(circle at 25% 60%, #fffbe0 0 1.7px, transparent 2px),
+    radial-gradient(circle at 50% 60%, #fffbe0 0 1.7px, transparent 2px),
+    radial-gradient(circle at 75% 60%, #fffbe0 0 1.7px, transparent 2px), #2a3140;
+  box-shadow: 0 2px 7px 1px rgba(255, 240, 170, 0.75);
+}
+.tp-lamp-a {
+  left: 37px;
+}
+.tp-lamp-b {
+  left: 123px;
+}
+
+.tp-pitch {
+  left: 0;
+  top: 0;
+  width: 176px;
+  height: 74px;
+}
+.tp-pitch {
+  opacity: 0.92;
+  transition: opacity var(--roll) var(--ease);
+}
+
+/* Quả bóng: lăn bằng transform. 132px ≈ 1,5 vòng của bóng 28px nên xoay 540° là lăn không trượt. */
+.tp-ball {
+  left: 8px;
+  top: 23px;
+  width: 28px;
+  height: 28px;
+  transform: translateX(0) rotate(0deg);
+  transition: transform var(--roll) var(--ease);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
+}
+.tp-ball svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+html.dark .tp-night {
+  opacity: 1;
+}
+html.dark .tp-pitch {
+  opacity: 0.7;
+}
+html.dark .tp-ball {
+  transform: translateX(132px) rotate(540deg);
+}
+
+/* Nút sân mini, giảm chuyển động: bóng nhảy sang vị trí mới, cảnh đổi tức thì */
+@media (prefers-reduced-motion: reduce) {
+  .tp-pill,
+  .tp-pill * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

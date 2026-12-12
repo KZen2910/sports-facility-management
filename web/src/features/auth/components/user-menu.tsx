@@ -1,73 +1,23 @@
 "use client";
 
-import Link from "next/link";
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ROLE_LABEL } from "@/lib/roles";
-import { TOUCH_TARGET } from "@/lib/touch";
-import { cn } from "@/lib/utils";
-import { badgeText, useStaffUnread } from "@/features/live-chat/unread-store";
-import { useLogout } from "../hooks";
-import { menuItemsFor } from "../nav";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import type { CurrentUser } from "../types";
+import { AccountDrawer } from "./account-drawer";
+import { AccountDropdown } from "./account-dropdown";
 
-// Menu tài khoản khi đã đăng nhập (Radix DropdownMenu). Tách khỏi UserNav và tải sau (next/dynamic)
-// để khách chưa đăng nhập – phần lớn lượt xem trang công khai – không phải tải / hydrate Radix
-// DropdownMenu (bước 14, Lighthouse Mobile).
+/** Dưới 640px dùng ngăn kéo, từ 640px dùng dropdown (ui-shell Q4). */
+export const NARROW_QUERY = "(max-width: 639.98px)";
+
+// Menu tài khoản khi đã đăng nhập. Tách khỏi UserNav và tải sau (next/dynamic) để khách chưa đăng nhập
+// – phần lớn lượt xem trang công khai – không phải tải / hydrate Radix DropdownMenu hay Dialog (bước 14,
+// Lighthouse Mobile). UserMenu là ssr:false nên lần render đầu đã dùng giá trị thật của matchMedia
+// (không lệch hydration). Qua mốc 640px khi đang mở: hình thức cũ bị gỡ nên menu tự đóng, Radix gỡ
+// khoá cuộn / lớp phủ khi unmount; `key` bắt buộc đổi cây để không giữ trạng thái mở.
 export function UserMenu({ user }: { user: CurrentUser }) {
-  const logout = useLogout();
-  const inboxUnread = useStaffUnread();
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className={cn("max-w-[40vw] sm:max-w-xs", TOUCH_TARGET)}>
-          <UserRound aria-hidden="true" />
-          {/* React tự escape chuỗi: tên có thẻ HTML vẫn hiện nguyên văn (TC-229) */}
-          <span className="truncate">{user.name}</span>
-          <ChevronDown aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="flex flex-col gap-0.5">
-          <span className="truncate">{user.name}</span>
-          <span className="truncate text-xs font-normal text-muted-foreground">
-            {ROLE_LABEL[user.role]} · {user.email}
-          </span>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {menuItemsFor(user.role).map((item) => (
-          <DropdownMenuItem key={item.href} asChild>
-            <Link href={item.href}>
-              {item.label}
-              {item.href === "/staff/inbox" && inboxUnread > 0 ? (
-                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
-                  <span aria-hidden="true">{badgeText(inboxUnread)}</span>
-                  <span className="sr-only">{inboxUnread} cuộc chưa đọc</span>
-                </span>
-              ) : null}
-            </Link>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          disabled={logout.isPending}
-          onSelect={(event) => {
-            event.preventDefault();
-            logout.mutate();
-          }}
-        >
-          <LogOut aria-hidden="true" />
-          {logout.isPending ? "Đang đăng xuất..." : "Đăng xuất"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+  const narrow = useMediaQuery(NARROW_QUERY);
+  return narrow ? (
+    <AccountDrawer key="drawer" user={user} />
+  ) : (
+    <AccountDropdown key="dropdown" user={user} />
   );
 }

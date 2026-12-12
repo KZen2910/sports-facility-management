@@ -201,3 +201,16 @@ export async function createCustomerBooking(
     throw error;
   }
 }
+
+/**
+ * Mở menu tài khoản ở thanh trên. Từ 640px là dropdown (aria-haspopup="menu"); dưới 640px là ngăn
+ * kéo (aria-haspopup="dialog", ui-shell). Dùng helper này thay cho selector `[aria-haspopup="menu"]`.
+ */
+export const accountMenuTrigger = (page: Page) =>
+  page
+    .locator('[data-season-slot="nav"] :is([aria-haspopup="menu"], [aria-haspopup="dialog"])')
+    .first();
+
+export async function openAccountMenu(page: Page): Promise<void> {
+  await accountMenuTrigger(page).click();
+}

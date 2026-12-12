@@ -286,3 +286,16 @@ Chi tiết Mobile (khoảng giá trị qua các lần đo):
 | Gợi ý lần đầu | `tour-hint` + `hint-store` + `primary-tours` (10,3 → **4,9 KB** sau khi bỏ `config` khỏi chunk) | **4,9 KB** | ≤ 3 KB: vượt vì tính cả phần lặp (SVG Rái Cá) |
 
 Trang công khai khi chưa đăng nhập chỉ thêm tầng 0; các chunk lười không tải trước khi người dùng mở bài (E2E `guided-tours.spec.ts` canh).
+
+## Khung giao diện chung (ui-shell, ADR-0027): ngân sách JS
+
+Đo ngày 2026-12-12 bằng `npm run size` trên bản build `next start -p 3110` (`SITE_URL=http://localhost:3110`, `API_URL=http://localhost:5100` không có API chạy nên trang chi tiết là trang lỗi / 404 của cụm mẫu; số này chỉ so trước / sau cùng cách đo). Số gzip -9, khách chưa đăng nhập.
+
+| Trang | Trước (main, `4c056c7`) | Sau (ui-shell) | Tăng | Ngân sách |
+| --- | --- | --- | --- | --- |
+| `/` | 233.937 B | **236.624 B** | **+2.687 B (2,6 KB)** | ≤ 3 KB: **đạt** |
+| `/venues/nha-thi-dau-binh-minh` | 222.451 B | **224.482 B** | **+2.031 B (2,0 KB)** | ≤ 3 KB: **đạt** |
+
+Phần thêm ở trang công khai: `lib/nav-progress` + `NavProgress`, `RevealObserver` + `lib/reveal`, `ball-sport` + `SportBall`, nút sân mini thay cho nút cũ (nút Noel cũ vẫn nằm trong cùng nút). Ngăn kéo tài khoản, Tooltip, dropdown mới ở chunk lười / chỉ `/admin` (kiểm tĩnh `features/ui-shell/public-isolation.test.ts`).
+
+Lighthouse Mobile (3 lần, trung vị) cho `/` và `/venues/[slug]`: **chưa đo**, chỉ đo trên production sau deploy (TC-675). Nếu < 90: cắt hiện dần trước (gỡ `RevealObserver` khỏi 3 trang), rồi chỉ mount `NavProgress` ở 3 layout riêng tư.

@@ -10,7 +10,7 @@ import {
   type Request as PwRequest,
 } from "@playwright/test";
 import { ACCOUNTS } from "./env";
-import { openVenueFromSearch, pickFirstFreeSlot } from "./support";
+import { openAccountMenu, openVenueFromSearch, pickFirstFreeSlot } from "./support";
 
 // Chủ đề theo mùa (seasonal-themes): TC-344, 352..362, 366, 377..384, 395..398, 402, 406..410, 425..428,
 // 436..440, 460..469, 472, 475. Viết theo docs/features/seasonal-themes/test-cases.md.
@@ -108,9 +108,8 @@ const pseudo = (page: Page, selector: string, which: "::before" | "::after", pro
     });
 const noScrollX = () =>
   document.documentElement.scrollWidth <= document.documentElement.clientWidth;
-/** Mở menu người dùng ở thanh trên (nút có aria-haspopup="menu"; tên nút là tên người dùng). */
-const openUserMenu = (page: Page) =>
-  page.locator('[data-season-slot="nav"] [aria-haspopup="menu"]').first().click();
+/** Mở menu người dùng ở thanh trên (dropdown ≥ 640px, ngăn kéo dưới 640px: helper chung của ui-shell). */
+const openUserMenu = (page: Page) => openAccountMenu(page);
 const themeToggle = (page: Page) => page.getByRole("switch", { name: "Giao diện tối" });
 
 /** Mở `/venues` ở cấu hình đã dựng và chờ có thẻ cụm sân. */

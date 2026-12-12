@@ -1,17 +1,23 @@
 "use client";
 
 import "./theme-toggle.css";
+import { SportBall } from "@/components/brand/sport-ball";
+import { nextSport, useBallSport } from "@/lib/ball-sport";
+import { cn } from "@/lib/utils";
 import { useResolvedTheme, useThemePreference } from "./use-theme";
 
 /**
- * Nút gạt Sáng ↔ Tối trên thanh điều hướng (role="switch"), nơi duy nhất đổi giao diện. Chưa bấm lần
- * nào thì theo hệ điều hành; bấm là chọn hẳn Sáng hoặc Tối. Hình theo class `dark` trên <html> nên không nháy khi
- * tải trang; trang trí Noel chỉ hiện khi <html data-season="noel"> (script <head> lib/season-init.ts
- * gắn theo cấu hình Quản lý, ADR-0025): thuần CSS nên server và client render giống nhau.
+ * Nút gạt Sáng ↔ Tối (role="switch"), nơi duy nhất đổi giao diện. Hai kiểu hình trong cùng một nút, CSS chọn
+ * theo <html data-season> (script <head> lib/season-init.ts gắn TRƯỚC lần vẽ đầu, ADR-0025) nên không nháy / CLS 0:
+ *  - Không có mùa: "sân mini" (.tp-frame): sân bóng có vạch kẻ, ban ngày cỏ sọc, ban đêm đèn pha; quả bóng lăn
+ *    sang phải bằng transform. Mỗi lần bấm đổi môn của quả bóng (bóng đá → pickleball → cầu lông, lib/ball-sport).
+ *  - Có mùa (Noel, mọi mức): nút bầu trời / đồi / cây thông cũ (.tt-frame, .tt-noel), giữ nguyên như trước ui-shell.
+ * Hình theo class `dark` trên <html> chứ không theo aria-checked.
  */
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const [, setPreference] = useThemePreference();
   const resolved = useResolvedTheme();
+  const sport = useBallSport();
   const dark = resolved === "dark";
 
   return (
@@ -20,8 +26,11 @@ export function ThemeToggle() {
       role="switch"
       aria-checked={dark}
       aria-label="Giao diện tối"
-      className="tt-root"
-      onClick={() => setPreference(dark ? "light" : "dark")}
+      className={cn("tt-root", className)}
+      onClick={() => {
+        nextSport();
+        setPreference(dark ? "light" : "dark");
+      }}
     >
       <span className="tt-frame" aria-hidden="true">
         <span className="tt-pill">
@@ -108,6 +117,31 @@ export function ThemeToggle() {
               <circle cx="40" cy="38" r="8" />
               <circle cx="39" cy="18" r="3.6" />
             </svg>
+          </span>
+        </span>
+      </span>
+      <span className="tp-frame" aria-hidden="true">
+        <span className="tp-pill">
+          <span className="tp-sky" />
+          <span className="tp-night">
+            <i className="tp-beam tp-beam-a" />
+            <i className="tp-beam tp-beam-b" />
+            <i className="tp-lamp tp-lamp-a" />
+            <i className="tp-lamp tp-lamp-b" />
+          </span>
+
+          <svg className="tp-pitch" viewBox="0 0 176 74">
+            <g fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round">
+              <rect x="6" y="6" width="164" height="62" rx="26" />
+              <path d="M88 6V68" />
+              <circle cx="88" cy="37" r="13" />
+              <path d="M6 22H24V52H6M170 22H152V52H170" />
+            </g>
+            <circle cx="88" cy="37" r="1.7" fill="#fff" />
+          </svg>
+
+          <span className="tp-ball" data-sport={sport}>
+            <SportBall sport={sport} />
           </span>
         </span>
       </span>

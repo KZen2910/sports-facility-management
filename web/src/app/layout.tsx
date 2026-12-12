@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Be_Vietnam_Pro } from "next/font/google";
+import { Suspense } from "react";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { HideInAdmin } from "@/components/layout/hide-in-admin";
+import { NavProgress } from "@/components/layout/nav-progress";
 import { SkipLink, MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -100,6 +102,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <SkipLink />
+        {/* Thanh tải chuyển trang (ui-shell): useSearchParams cần Suspense riêng ở trang tĩnh / ISR; chỉ cây con này render phía trình duyệt */}
+        <Suspense fallback={null}>
+          <NavProgress />
+        </Suspense>
         <QueryProvider>
           <SiteHeader />
           <main

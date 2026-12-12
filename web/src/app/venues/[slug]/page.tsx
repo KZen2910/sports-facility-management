@@ -12,6 +12,7 @@ import {
 import { CourtSelectionProvider } from "@/features/browse/components/court-selection";
 import { JsonLd } from "@/features/browse/components/json-ld";
 import { PriceTable } from "@/features/browse/components/price-table";
+import { RevealObserver } from "@/components/layout/reveal-observer";
 import { VenueInfo } from "@/features/browse/components/venue-info";
 import { venueDescription, venueJsonLd, venueTitle } from "@/features/browse/seo";
 import { getVenue } from "@/features/browse/server";
@@ -59,6 +60,7 @@ export default async function VenueDetailPage({ params }: PageProps<"/venues/[sl
 
   return (
     <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-8 py-6 lg:gap-14 lg:py-10")}>
+      <RevealObserver />
       <JsonLd data={venueJsonLd(venue, getSiteUrl())} />
       <JsonLd data={breadcrumbJsonLd(crumbs, getSiteUrl())} />
       <Breadcrumbs items={crumbs} />

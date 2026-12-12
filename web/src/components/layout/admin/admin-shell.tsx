@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Menu } from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -18,6 +18,9 @@ import { WIDE_FRAME_CLASS } from "../site-width";
 import { activeNavItem } from "./nav-items";
 import { AdminNav } from "./admin-nav";
 import { AdminPolicyLinks } from "./admin-policy-links";
+import { writeSidebarCookie } from "./sidebar-state";
+
+const NAV_ID = "admin-sidebar-nav";
 
 /**
  * Khung khu vực quản trị (design 4, AC-01.1): màn ≥ 1024px có menu cột trái; màn nhỏ hơn có thanh
@@ -26,8 +29,23 @@ import { AdminPolicyLinks } from "./admin-policy-links";
  * dung giãn hết phần còn lại. Khu này không có chân trang của khách; ba link chính sách nằm cuối menu
  * (AdminPolicyLinks, wave2 điểm 9). Menu lề px-5 + mục px-3 = 32px, thẳng hàng logo (header lg:px-8).
  */
-export function AdminShell({ children }: { children: ReactNode }) {
+export function AdminShell({
+  children,
+  initialCollapsed = false,
+}: {
+  children: ReactNode;
+  /** Đọc từ cookie ở server (layout /admin) nên HTML đầu đã đúng bề rộng, không nháy */
+  initialCollapsed?: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [animateLabels, setAnimateLabels] = useState(false);
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    setAnimateLabels(!next);
+    writeSidebarCookie(next);
+  };
   // Đóng ngăn kéo vì bấm một link menu: để RouteTransition đưa focus vào h1 trang mới, Radix không trả
   // focus về nút "Mở menu" (ux-power PR-3 T1)
   const closedByNavigation = useRef(false);
@@ -42,15 +60,46 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className={cn(WIDE_FRAME_CLASS, "flex flex-1 flex-col lg:flex-row")}>
       <aside
         data-season-slot="sidebar"
-        className="relative hidden w-60 shrink-0 flex-col border-r px-5 py-6 lg:flex"
+        data-collapsed={collapsed ? "" : undefined}
+        className={cn(
+          "relative hidden shrink-0 flex-col border-r py-6 lg:flex",
+          collapsed ? "w-16 px-2" : "w-60 px-5",
+        )}
       >
-        <p className="px-3 pb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          Quản trị
-        </p>
-        <AdminNav />
-        <div className="mt-auto pt-6">
-          <AdminPolicyLinks />
+        <div
+          className={cn("flex items-center pb-3", collapsed ? "justify-center" : "justify-between")}
+        >
+          <p
+            className={cn(
+              "px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase",
+              collapsed && "sr-only",
+            )}
+          >
+            Quản trị
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-11 lg:size-9"
+            aria-expanded={!collapsed}
+            aria-controls={NAV_ID}
+            aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+            onClick={toggleCollapsed}
+          >
+            {collapsed ? (
+              <PanelLeftOpen aria-hidden="true" />
+            ) : (
+              <PanelLeftClose aria-hidden="true" />
+            )}
+          </Button>
         </div>
+        <AdminNav id={NAV_ID} collapsed={collapsed} animateLabels={animateLabels} />
+        {collapsed ? null : (
+          <div className="mt-auto pt-6">
+            <AdminPolicyLinks />
+          </div>
+        )}
       </aside>
 
       <div className="flex items-center gap-2 border-b px-4 py-2 lg:hidden">

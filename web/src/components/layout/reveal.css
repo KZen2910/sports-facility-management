@@ -1,0 +1,17 @@
+/*
+ * Hiện dần khi cuộn (ui-shell US-06). Chỉ opacity và thuộc tính `translate` riêng (KHÔNG dùng
+ * `transform`, để không đè transform sẵn có của thẻ / mũ Noel). HTML server luôn hiện đủ: các trạng thái
+ * dưới đây chỉ do JS (RevealObserver) gắn, và chỉ cho khối đang ở dưới màn hình. Giảm chuyển động: bỏ hết.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal-state="pending"] {
+    opacity: 0;
+    translate: 0 16px;
+  }
+  [data-reveal-state="shown"] {
+    transition:
+      opacity 400ms ease-out,
+      translate 400ms ease-out;
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+}

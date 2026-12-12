@@ -163,6 +163,14 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
   background: url("noel/tree-gifts.v1.svg") center / contain no-repeat;
   pointer-events: none;
 }
+
+/* Thanh bên thu gọn (64px, ui-shell): thu cây cho khỏi tràn */
+html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="sidebar"][data-collapsed]::after {
+  right: 12px;
+  width: 40px;
+  height: 36px;
+}
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-slot="footer"]::after {
   content: "";
