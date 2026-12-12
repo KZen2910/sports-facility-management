@@ -62,8 +62,11 @@ function armGiveUp() {
  */
 let settledHref: string | undefined;
 
+/** Loại lượt chuyển trang Next báo cho `onRouterTransitionStart`. */
+export type RouterTransitionType = "push" | "replace" | "traverse";
+
 /** Bắt đầu một lượt chuyển trang. Bỏ qua khi đích trùng trang đang rời đi. */
-export function start(url: string, type?: string): void {
+export function start(url: string, type?: RouterTransitionType): void {
   if (typeof window !== "undefined") {
     const leaving = type === "traverse" ? settledHref : window.location.href;
     if (leaving !== undefined && isSameTarget(url, leaving)) return;

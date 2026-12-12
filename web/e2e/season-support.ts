@@ -250,7 +250,11 @@ const fmtBox = (b: ShiftSource["prev"]) => `${b.x},${b.y},${b.w},${b.h}`;
 /** Chiều cao vùng header (px) dùng để chia vùng khi đọc lần dịch bố cục. */
 export const HEADER_ZONE_PX = 64;
 
-/** Lần dịch của phần tử nằm trong vùng header (cả trước lẫn sau khi dịch), dạng chữ để đưa vào thông báo lỗi. */
+/**
+ * Lần dịch của phần tử nằm trong vùng header (cả trước lẫn sau khi dịch), dạng chữ để đưa vào thông báo lỗi.
+ * `ignoreHorizontalOnly`: bỏ qua lần dịch mà y và chiều cao giữ nguyên, tức mọi thay đổi chỉ ở x và / hoặc
+ * bề rộng (dịch ngang, đổi bề rộng). Dịch dọc hoặc đổi chiều cao vẫn bị tính.
+ */
 export async function headerShifts(
   page: Page,
   options: { ignoreHorizontalOnly?: boolean } = {},

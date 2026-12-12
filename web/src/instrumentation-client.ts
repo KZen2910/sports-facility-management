@@ -1,4 +1,4 @@
-import { start } from "@/lib/nav-progress";
+import { start, type RouterTransitionType } from "@/lib/nav-progress";
 import { initSentry } from "@/lib/sentry";
 
 // Chạy trong trình duyệt trước khi trang hydrate (Next 16). Sentry chỉ được tải (import động, chunk
@@ -15,6 +15,6 @@ void initSentry(
  * Không thay bằng loading.tsx ở gốc app/ (làm mất redirect 307, commit 499e945). Nếu sau này dùng
  * Sentry.captureRouterTransitionStart thì gọi cả hai trong hàm này.
  */
-export function onRouterTransitionStart(url: string, type?: string): void {
+export function onRouterTransitionStart(url: string, type?: RouterTransitionType): void {
   start(url, type);
 }

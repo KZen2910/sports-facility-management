@@ -936,8 +936,9 @@ test.describe("F. hiện dần khi cuộn (TC-653..664)", () => {
           expect(item.props, path).toBe("opacity, translate");
           expect(item.duration, path).toBe("0.4s, 0.4s");
         }
-        if (path === "/venues" && shown.length >= 2) {
+        if (path === "/venues") {
           // thẻ trong cùng một lô lệch nhau 60 ms (bậc 0, 60, 120...)
+          expect(shown.length).toBeGreaterThanOrEqual(2);
           const delays = shown.map((x) => Number.parseInt(x.delay, 10)).sort((a, b) => a - b);
           expect(delays[0]).toBe(0);
           expect(delays).toContain(60);
