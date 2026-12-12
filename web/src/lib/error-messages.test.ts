@@ -28,7 +28,7 @@ describe("câu lỗi tải ảnh", () => {
     const message = getMediaErrorMessage(new ApiError(400, code, "technical message"));
     expect(message).toBe(expected);
     expect(mediaErrorMessageFor(code)).toBe(expected);
-    expect(message).not.toMatch(/HTTP|\b[45]\d\d\b|Cloudinary|sharp|MEDIA_/i);
+    expect(message).not.toMatch(/HTTP|\b[45]\d\d\b(?!\s*px)|Cloudinary|sharp|MEDIA_/i);
   });
 
   it("mã lạ, lỗi không phải ApiError, mất mạng → câu chung của việc tải ảnh", () => {

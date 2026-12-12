@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeXhr } from "@/test/fake-xhr";
@@ -288,7 +290,16 @@ describe("ô đang tải, ô lỗi, alt (TC-793, TC-801)", () => {
     const altInput = screen.getByLabelText("Mô tả ảnh (không bắt buộc)") as HTMLInputElement;
     expect(altInput.value).toBe(evil);
     expect(container.querySelectorAll("img[src='x']")).toHaveLength(0);
-    expect(container.innerHTML).not.toContain("dangerouslySetInnerHTML");
+    // Kiểm tĩnh: không component ảnh nào dùng dangerouslySetInnerHTML
+    for (const file of [
+      "./venue-media-field.tsx",
+      "./venue-image-picker.tsx",
+      "../../browse/components/venue-photos.tsx",
+      "../../browse/components/venue-card.tsx",
+    ]) {
+      const source = readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8");
+      expect(source, file).not.toContain("dangerouslySetInnerHTML");
+    }
   });
 
   it("lỗi từ form hiện dưới phần ảnh", () => {

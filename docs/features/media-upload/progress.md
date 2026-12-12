@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-13: đồng ý mọi đề xuất (Q1–Q11, TQ-1..10); ADR-0028 Chấp nhận |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không có màn hình chính thay đổi giao diện; chủ dự án đồng ý |
 | 4 | QA – viết test case | Xong | TC-680..830 (151 TC); BA-1..5 theo đề xuất mặc định |
-| 5 | Backend | Đang làm | |
-| 6 | Frontend | | |
+| 5 | Backend | Xong | 7 commit (25fe3b4..0106400); migration media_assets; 5198 test pass |
+| 6 | Frontend | Xong | FE-1..FE-7: web/src/features/venues, lib/venue-images, e2e/media-upload*.spec.ts (E2E chờ CI); build chưa chạy local |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
