@@ -2,6 +2,7 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { NETWORK_ERROR } from "@/lib/api";
+import { FakeXhr } from "@/test/fake-xhr";
 import {
   ImageUploadQueue,
   UPLOAD_ENDPOINT,
@@ -12,52 +13,7 @@ import {
 
 // TC-782..TC-786 (media-upload): hàng đợi tải ảnh với XHR giả.
 
-class FakeXhr {
-  static all: FakeXhr[] = [];
-  method = "";
-  url = "";
-  withCredentials = false;
-  timeout = 0;
-  headers: Record<string, string> = {};
-  status = 0;
-  responseText = "";
-  body: FormData | null = null;
-  aborted = false;
-  upload: { onprogress: ((e: ProgressEvent) => void) | null } = { onprogress: null };
-  onload: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  ontimeout: (() => void) | null = null;
-
-  constructor() {
-    FakeXhr.all.push(this);
-  }
-  open(method: string, url: string) {
-    this.method = method;
-    this.url = url;
-  }
-  setRequestHeader(name: string, value: string) {
-    this.headers[name] = value;
-  }
-  send(body: FormData) {
-    this.body = body;
-  }
-  abort() {
-    this.aborted = true;
-  }
-  progress(loaded: number, total: number) {
-    this.upload.onprogress?.({ lengthComputable: true, loaded, total } as ProgressEvent);
-  }
-  respond(status: number, body: unknown) {
-    this.status = status;
-    this.responseText = JSON.stringify(body);
-    this.onload?.();
-  }
-}
-
-const factory = () => {
-  FakeXhr.all = [];
-  return () => new FakeXhr() as unknown as XMLHttpRequest;
-};
+const factory = () => FakeXhr.factory();
 const media = (id: number) => ({
   data: {
     mediaId: id,
@@ -74,11 +30,11 @@ const jpg = (name: string, size = 10) => {
   Object.defineProperty(file, "size", { value: size });
   return file;
 };
-const callbacks = (): UploadCallbacks & {
-  onProgress: ReturnType<typeof vi.fn>;
-  onDone: ReturnType<typeof vi.fn>;
-  onError: ReturnType<typeof vi.fn>;
-} => ({ onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn() });
+const callbacks = () => ({
+  onProgress: vi.fn<UploadCallbacks["onProgress"]>(),
+  onDone: vi.fn<UploadCallbacks["onDone"]>(),
+  onError: vi.fn<UploadCallbacks["onError"]>(),
+});
 
 describe("ImageUploadQueue", () => {
   it("TC-782: gửi NỐI TIẾP, có tiến độ, field `file`, withCredentials, xong báo mediaId + url", () => {
@@ -122,7 +78,7 @@ describe("ImageUploadQueue", () => {
     const cb = callbacks();
     const queue = new ImageUploadQueue(() => cb, factory());
     queue.enqueue([
-      ...codes.map(([, code], i) => ({ uid: `f${i}`, file: jpg(`${i}.jpg`) })),
+      ...codes.map((_, i) => ({ uid: `f${i}`, file: jpg(`${i}.jpg`) })),
       { uid: "ok", file: jpg("ok.jpg") },
     ]);
     codes.forEach(([status, code], i) => {

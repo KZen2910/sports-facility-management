@@ -11,6 +11,7 @@ import type {
 import { isUnauthenticated } from "./errors";
 import type {
   CourtItem,
+  MediaStatus,
   CourtStatusResult,
   Paginated,
   SportItem,
@@ -38,6 +39,7 @@ export const adminKeys = {
   venueDetails: () => ["admin", "venue"] as const,
   venue: (id: number) => ["admin", "venue", id] as const,
   sports: () => ["admin", "sports"] as const,
+  mediaStatus: () => ["admin", "media-status"] as const,
 };
 
 /**
@@ -256,5 +258,21 @@ export function useSetSportStatus() {
       return data;
     },
     onSettled: () => afterSportChanged(queryClient),
+  });
+}
+
+// ---- Tải ảnh lên (media-upload design 2.2) ----
+
+/** Tải ảnh có dùng được không (chưa cấu hình / tài khoản demo) + giới hạn file. Ít đổi: giữ 5 phút. */
+export function useMediaStatus() {
+  return useQuery({
+    queryKey: adminKeys.mediaStatus(),
+    staleTime: 5 * 60 * 1000,
+    queryFn: async ({ signal }) => {
+      const { data } = await adminFetch<DataResponse<MediaStatus>>("/api/admin/media/status", {
+        signal,
+      });
+      return data;
+    },
   });
 }

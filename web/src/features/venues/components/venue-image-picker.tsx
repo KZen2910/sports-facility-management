@@ -1,209 +1,106 @@
 "use client";
 
 import Image from "next/image";
-import { Check, ImageOff } from "lucide-react";
-import { FieldDescription, FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Check, Images } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
-  MAX_GALLERY_IMAGES,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
   VENUE_IMAGES,
+  VENUE_IMAGE_SPORT_LABELS,
   venueImageSrc,
-  type VenueImage,
-  type VenueImages,
+  type VenueImageSport,
 } from "@/lib/venue-images";
 import { cn } from "@/lib/utils";
-import { isGalleryFull, selectCover, toggleGalleryImage } from "../image-picker";
+import { TOUCH_BUTTON } from "./shared";
 
-// Bộ chọn ảnh cụm sân từ thư viện 15 ảnh (ui-polish đợt 1b). Không tải ảnh lên.
-// - Ảnh bìa: nhóm radio gốc (phím mũi tên đổi lựa chọn, Tab ra khỏi nhóm), có lựa chọn "Không dùng".
-// - Bộ ảnh: checkbox gốc, tối đa 4; ảnh đang là ảnh bìa bị khoá; đủ 4 ảnh thì các ảnh chưa chọn bị
-//   khoá kèm câu hướng dẫn.
-// Trạng thái đã chọn hiện bằng viền + dấu tích + chữ "Đã chọn"/"Ảnh bìa" (không chỉ bằng màu).
+// Bộ chọn ảnh mẫu (thư viện 15 ảnh) ở chế độ CHỌN MỘT: bấm một ảnh là thêm vào danh sách chung của form
+// (media-upload AC-02.5); ảnh đã có trong danh sách bị khoá, danh sách đủ ảnh thì khoá hết. Hộp thoại
+// mở được cả khi tải ảnh lên bị khoá (BR-09). Trạng thái "Đã chọn" hiện bằng chữ, không chỉ bằng màu.
 
-/** Ô ảnh nhỏ: 3 cột trên điện thoại, 4 cột từ 640px, 5 cột từ 1024px (form rộng tối đa 672px). */
-const THUMB_SIZES = "(min-width: 1024px) 128px, (min-width: 640px) 25vw, 33vw";
-const GRID = "grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5";
-
-type ErrorMessage = { message?: string } | undefined;
+const THUMB_SIZES = "(min-width: 640px) 140px, 30vw";
+const SPORTS: VenueImageSport[] = ["football", "pickleball", "badminton"];
 
 type VenueImagePickerProps = {
-  value: VenueImages;
-  onChange: (value: VenueImages) => void;
-  coverError?: ErrorMessage;
-  galleryError?: ErrorMessage;
-  disabled?: boolean;
+  /** Key ảnh mẫu đang có trong danh sách. */
+  selectedKeys: ReadonlySet<string>;
+  /** Danh sách đã đủ 1 bìa + 4 ảnh. */
+  full: boolean;
+  onPick: (key: string) => void;
 };
 
-export function VenueImagePicker({
-  value,
-  onChange,
-  coverError,
-  galleryError,
-  disabled = false,
-}: VenueImagePickerProps) {
-  const full = isGalleryFull(value.gallery);
+export function VenueImagePicker({ selectedKeys, full, onPick }: VenueImagePickerProps) {
   return (
-    <div className="flex flex-col gap-6">
-      <FieldSet
-        aria-describedby="venue-cover-desc venue-cover-error"
-        aria-invalid={coverError?.message ? true : undefined}
-        disabled={disabled}
-      >
-        <FieldLegend>Ảnh bìa</FieldLegend>
-        <FieldDescription id="venue-cover-desc" className="-mt-3">
-          Hiện trên thẻ cụm sân và đầu trang chi tiết. Không chọn thì dùng hình minh hoạ theo môn.
-        </FieldDescription>
-        <div className={GRID}>
-          <Tile
-            type="radio"
-            name="venue-cover"
-            value=""
-            checked={value.coverImage === null}
-            onChange={() => onChange(selectCover(value, null))}
-            badge="Đã chọn"
-          >
-            <span className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-1 bg-muted px-1 text-center text-xs text-muted-foreground">
-              <ImageOff className="size-4" aria-hidden="true" />
-              Không dùng ảnh bìa
-            </span>
-          </Tile>
-          {VENUE_IMAGES.map((image) => (
-            <Tile
-              key={image.key}
-              type="radio"
-              name="venue-cover"
-              value={image.key}
-              checked={value.coverImage === image.key}
-              onChange={() => onChange(selectCover(value, image.key))}
-              badge="Ảnh bìa"
-            >
-              <Thumb image={image} />
-            </Tile>
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" className={TOUCH_BUTTON}>
+          <Images aria-hidden="true" />
+          Chọn ảnh mẫu
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Chọn ảnh mẫu</DialogTitle>
+          <DialogDescription>
+            Bấm một ảnh để thêm vào danh sách. Có thể chọn nhiều ảnh, đóng hộp thoại khi xong.
+            {full && " Danh sách đã đủ ảnh, hãy gỡ bớt một ảnh trước."}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          {SPORTS.map((sport) => (
+            <section key={sport} aria-label={VENUE_IMAGE_SPORT_LABELS[sport]}>
+              <h3 className="mb-2 text-sm font-semibold">{VENUE_IMAGE_SPORT_LABELS[sport]}</h3>
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {VENUE_IMAGES.filter((image) => image.sport === sport).map((image) => {
+                  const selected = selectedKeys.has(image.key);
+                  return (
+                    <li key={image.key}>
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        disabled={selected || full}
+                        onClick={() => onPick(image.key)}
+                        className={cn(
+                          "relative block w-full overflow-hidden rounded-lg border-2 border-transparent outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed",
+                          selected && "border-primary",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "relative block aspect-[16/10] w-full bg-muted",
+                            !selected && full && "opacity-45",
+                          )}
+                        >
+                          <Image
+                            src={venueImageSrc(image.key)}
+                            alt={image.alt}
+                            fill
+                            sizes={THUMB_SIZES}
+                            loading="lazy"
+                            className="object-cover"
+                          />
+                        </span>
+                        {selected && (
+                          <span className="absolute top-1 left-1 inline-flex items-center gap-0.5 rounded-sm bg-primary px-1 py-0.5 text-[11px] leading-none font-semibold text-primary-foreground shadow-sm">
+                            <Check className="size-3" aria-hidden="true" />
+                            Đã chọn
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           ))}
         </div>
-        <FieldError id="venue-cover-error" errors={[coverError]} />
-      </FieldSet>
-
-      <FieldSet
-        aria-describedby="venue-gallery-desc venue-gallery-count venue-gallery-error"
-        aria-invalid={galleryError?.message ? true : undefined}
-        disabled={disabled}
-      >
-        <FieldLegend>Bộ ảnh (không bắt buộc)</FieldLegend>
-        <FieldDescription id="venue-gallery-desc" className="-mt-3">
-          Tối đa {MAX_GALLERY_IMAGES} ảnh, hiện dưới ảnh bìa ở trang chi tiết. Ảnh bìa không chọn
-          lại được ở đây.
-        </FieldDescription>
-        <p id="venue-gallery-count" role="status" className="-mt-2 text-sm font-medium">
-          Đã chọn {value.gallery.length}/{MAX_GALLERY_IMAGES} ảnh
-          {full && (
-            <span className="font-normal text-muted-foreground">
-              {" "}
-              · Bỏ chọn một ảnh để chọn ảnh khác
-            </span>
-          )}
-        </p>
-        <div className={GRID}>
-          {VENUE_IMAGES.map((image) => {
-            const checked = value.gallery.includes(image.key);
-            const isCover = value.coverImage === image.key;
-            return (
-              <Tile
-                key={image.key}
-                type="checkbox"
-                name="venue-gallery"
-                value={image.key}
-                checked={checked}
-                // Ảnh bìa và ảnh chưa chọn khi đã đủ 4 ảnh: khoá (vẫn hiện để người dùng hiểu lý do)
-                disabled={isCover || (!checked && full)}
-                note={isCover ? "Đang là ảnh bìa" : undefined}
-                onChange={() => onChange(toggleGalleryImage(value, image.key))}
-                badge="Đã chọn"
-              >
-                <Thumb image={image} />
-              </Tile>
-            );
-          })}
-        </div>
-        <FieldError id="venue-gallery-error" errors={[galleryError]} />
-      </FieldSet>
-    </div>
-  );
-}
-
-function Thumb({ image }: { image: VenueImage }) {
-  return (
-    <span className="relative block aspect-[16/10] w-full bg-muted">
-      <Image
-        src={venueImageSrc(image.key)}
-        alt={image.alt}
-        fill
-        sizes={THUMB_SIZES}
-        loading="lazy"
-        className="object-cover"
-      />
-    </span>
-  );
-}
-
-type TileProps = {
-  type: "radio" | "checkbox";
-  name: string;
-  value: string;
-  checked: boolean;
-  disabled?: boolean;
-  /** Chữ hiện khi ô đang được chọn (không chỉ báo bằng màu). */
-  badge: string;
-  /** Lý do ô bị khoá, hiện đè lên ảnh. */
-  note?: string;
-  onChange: () => void;
-  children: React.ReactNode;
-};
-
-/**
- * Một ô chọn: input gốc ẩn bằng sr-only (vẫn nhận Tab / phím cách / mũi tên), label bọc ảnh nên tên
- * đọc được của ô là `alt` của ảnh. Viền dày + vòng focus theo trạng thái của input (has-[]).
- */
-function Tile({
-  type,
-  name,
-  value,
-  checked,
-  disabled = false,
-  badge,
-  note,
-  onChange,
-  children,
-}: TileProps) {
-  return (
-    <label
-      className={cn(
-        "relative block cursor-pointer overflow-hidden rounded-lg border-2 border-transparent ring-offset-2 ring-offset-background transition-[border-color]",
-        "hover:border-primary/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-        "has-[:checked]:border-primary",
-        "has-[:disabled]:cursor-not-allowed has-[:disabled]:hover:border-transparent",
-      )}
-    >
-      <input
-        type={type}
-        name={name}
-        value={value}
-        checked={checked}
-        disabled={disabled}
-        onChange={onChange}
-        className="peer sr-only"
-      />
-      <span className={cn("block", disabled && !checked && "opacity-45")}>{children}</span>
-      {checked && (
-        <span className="absolute top-1 left-1 inline-flex items-center gap-0.5 rounded-sm bg-primary px-1 py-0.5 text-[11px] leading-none font-semibold text-primary-foreground shadow-sm">
-          <Check className="size-3" aria-hidden="true" />
-          {badge}
-        </span>
-      )}
-      {note && (
-        <span className="absolute inset-x-0 bottom-0 bg-foreground/80 px-1 py-0.5 text-center text-[11px] leading-tight text-background">
-          {note}
-        </span>
-      )}
-    </label>
+      </DialogContent>
+    </Dialog>
   );
 }

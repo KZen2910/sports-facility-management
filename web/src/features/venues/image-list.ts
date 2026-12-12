@@ -236,6 +236,11 @@ const toInput = (item: ImageItem): VenueImageInput | null => {
   return { mediaId: item.mediaId, alt: alt === "" ? null : alt };
 };
 
+/** Dữ liệu gửi API của ảnh đã lưu trên cụm (giá trị mặc định của form, để so "đã sửa chưa"). */
+export function imagesToPayload(images: VenueImages): ReturnType<typeof toPayload> {
+  return toPayload(fromImages(images, () => ""));
+}
+
 /**
  * Dữ liệu gửi API: chỉ ảnh mẫu và ảnh tải lên đã xong; ảnh lỗi / đang tải bị bỏ (AC-05.3). Thứ tự giữ
  * nguyên. Ảnh bìa không gửi được → null.

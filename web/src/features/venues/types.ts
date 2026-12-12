@@ -72,3 +72,17 @@ export type ApiErrorBody =
   | { error: { code: "BAD_REQUEST"; message: string; details: FieldErrorDetails } }
   | { error: { code: "HOURS_CONFLICT_BOOKINGS"; message: string; details: HoursConflictDetails } }
   | { error: { code: string; message: string; details?: unknown } };
+
+/** GET /api/admin/media/status (media-upload design 2.2). */
+export type MediaStatus = {
+  uploadEnabled: boolean;
+  /** DISABLED: chưa cấu hình dịch vụ lưu ảnh; DEMO_READONLY: tài khoản demo. */
+  reason: null | "DISABLED" | "DEMO_READONLY";
+  limits: {
+    maxBytes: number;
+    minWidth: number;
+    minHeight: number;
+    maxSide: number;
+    accept: string[];
+  };
+};
