@@ -13,9 +13,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Xong | Q1–Q12 kèm đề xuất |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-12: đồng ý mọi đề xuất (Q1–Q11, TQ-1..6); ADR-0027 Chấp nhận |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Chủ dự án chọn không vẽ Figma (2026-12-12) |
-| 4 | QA – viết test case | | |
-| 5 | Backend | | |
-| 6 | Frontend | | |
+| 4 | QA – viết test case | Xong | TC-581..678 (98 TC); QA-1..7 theo đề xuất mặc định |
+| 5 | Backend | BỎ QUA | Không đổi API/DB |
+| 6 | Frontend | Đang làm | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
