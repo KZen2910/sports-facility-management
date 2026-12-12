@@ -1,4 +1,4 @@
-import { MOTION_MS } from "./motion";
+import { MOTION_MS } from "./motion-timing";
 
 // Kho thuần (không React) cho thanh tải chuyển trang (ui-shell US-05). Máy trạng thái:
 //   idle     không hiện gì
@@ -103,5 +103,3 @@ export function reset(): void {
   state = { phase: "idle" };
   listeners.forEach((listener) => listener());
 }
-
-export const navProgress = { start, done, getState, subscribe };

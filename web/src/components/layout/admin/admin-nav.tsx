@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { MOTION_MS } from "@/lib/motion";
+import { MOTION_MS } from "@/lib/motion-timing";
 import { cn } from "@/lib/utils";
 import { adminNavIcon } from "./nav-icons";
 import { ADMIN_NAV, isNavItemActive } from "./nav-items";

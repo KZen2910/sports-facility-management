@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { customer, installMatchMedia, staff } from "./test-support";
+import { customer, installMatchMedia, staff } from "./account-menu.test-utils";
 
 const logoutState = { isPending: false, mutate: vi.fn() };
 const unread = { value: 0 };

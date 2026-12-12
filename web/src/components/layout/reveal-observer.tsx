@@ -24,11 +24,12 @@ export function RevealObserver() {
         const entering = entries
           .filter((entry) => entry.isIntersecting && stateOf(entry.target) === "pending")
           .map((entry) => entry.target)
+          .filter((el): el is HTMLElement => el instanceof HTMLElement)
           .sort((a, b) =>
             a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
           );
         entering.forEach((el, index) => {
-          (el as HTMLElement).style.setProperty("--reveal-delay", `${staggerDelay(index)}ms`);
+          el.style.setProperty("--reveal-delay", `${staggerDelay(index)}ms`);
           el.setAttribute("data-reveal-state", "shown");
           io.unobserve(el); // chỉ một lần
         });

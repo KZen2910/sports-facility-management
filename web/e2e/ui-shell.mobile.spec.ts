@@ -23,9 +23,7 @@ test.describe("ngăn kéo tài khoản (TC-609..625)", () => {
       await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
       await trigger.click();
       await expect(drawer(page)).toBeVisible();
-      await expect(drawer(page))
-        .toHaveAttribute("aria-modal", "true")
-        .catch(() => undefined);
+      await expect(drawer(page)).toHaveAttribute("aria-modal", "true");
       const box = await drawer(page).boundingBox();
       expect(Math.round(box?.width ?? 0)).toBe(319);
       expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(375);

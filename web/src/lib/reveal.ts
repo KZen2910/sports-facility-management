@@ -1,4 +1,4 @@
-import { MOTION_MS, REVEAL_MAX_STEPS } from "./motion";
+import { MOTION_MS, REVEAL_MAX_STEPS } from "./motion-timing";
 
 // Hàm thuần cho hiệu ứng hiện dần khi cuộn (ui-shell US-06), tách khỏi DOM để test không cần trình duyệt.
 

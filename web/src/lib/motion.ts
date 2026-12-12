@@ -1,23 +1,7 @@
 // Hằng số chuyển động dùng chung của khung giao diện (ui-shell, BR-03). Giữ ở một chỗ để CSS / TS / test
 // cùng một con số. Chỉ dùng opacity và transform: không đổi bố cục nên không gây CLS.
 
-/** Thời lượng (ms). */
-export const MOTION_MS = {
-  menuOpen: 150,
-  menuClose: 100,
-  drawerOpen: 250,
-  drawerClose: 200,
-  ballRoll: 500,
-  progressDelay: 300,
-  progressFade: 200,
-  progressTimeout: 15000,
-  revealDuration: 400,
-  revealStagger: 60,
-  sidebarText: 200,
-} as const;
-
-/** Số bậc trễ tối đa khi hiện dần theo lô (thẻ thứ 7 trở đi dùng chung mức trễ cao nhất). */
-export const REVEAL_MAX_STEPS = 5;
+export { MOTION_MS, REVEAL_MAX_STEPS } from "./motion-timing";
 
 /**
  * Lớp chuyển động của mọi menu thả xuống (DropdownMenu, Select): mở 150ms, đóng 100ms, trượt 6px,
