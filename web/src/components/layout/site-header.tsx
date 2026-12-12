@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { UserNav } from "@/features/auth/components/user-nav";
+import { HeaderThemeToggle } from "./header-theme-toggle";
 import { SiteWidthFrame } from "./site-width-frame";
 
 // Thanh điều hướng chung. Phần tài khoản (UserNav) là client component. Khổ ngang theo khu vực
@@ -21,7 +21,7 @@ export function SiteHeader() {
           {/* Ô trống cho nút "Tìm nhanh" (QuickSearchRoot đưa vào bằng portal, chỉ Quản lý / Nhân viên).
               Trang công khai để trống nên không thêm JS (ux-power BR-19). */}
           <div id="header-actions" className="flex items-center empty:hidden" />
-          <ThemeToggle />
+          <HeaderThemeToggle />
           <UserNav />
         </div>
       </SiteWidthFrame>
