@@ -9,7 +9,7 @@ import {
   expectNoHorizontalScroll,
   html,
   baselineCls,
-  measureCls,
+  stableCls,
   noScrollX,
   openSeasonPage,
   overlaps,
@@ -226,9 +226,7 @@ test.describe("US-01 Hero trang chủ", () => {
         });
         const cls = await (async () => {
           await page.goto("/");
-          return measureCls(page, async () => {
-            await page.reload();
-          });
+          return (await stableCls(page)).cls;
         })();
         await expect(page.locator('[data-season-deco="hero-scene"]')).toBeHidden();
         const strip = await boxOf(page, '[data-season-slot="hero-strip"]');
@@ -444,9 +442,7 @@ test.describe("US-02 Mũ Santa", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.reload();
     await expectNoHorizontalScroll(page, "/venues 375px");
-    const cls = await measureCls(page, async () => {
-      await page.reload();
-    });
+    const cls = (await stableCls(page)).cls;
     const base = await baselineCls(browser, { width: 375, height: 812 }, "/venues");
     expect(cls - base, "CLS so với tắt mùa").toBeLessThanOrEqual(0.001);
     await context.close();
@@ -490,9 +486,7 @@ test.describe("US-02 Mũ Santa", () => {
         if (hat && box) expect(overlaps(hat, box), `mũ giao ${other} ở ${width}px`).toBe(false);
       }
       await expectNoHorizontalScroll(page, `chi tiết ${width}px`);
-      const cls = await measureCls(page, async () => {
-        await page.reload();
-      });
+      const cls = (await stableCls(page)).cls;
       const base = await baselineCls(browser, { width, height: 812 }, `/venues/${VENUE_SLUG}`);
       expect(cls - base, `CLS so với tắt mùa ở ${width}px`).toBeLessThanOrEqual(0.001);
       await context.close();
@@ -868,9 +862,7 @@ test.describe("Quy tắc chung (đợt 1)", () => {
           expect(await page.evaluate(noScrollX), `${label}: không cuộn ngang`).toBe(true);
           await expect(page.getByRole("heading", { level: 1 }), label).toHaveCount(1);
           if (path !== "/venues") {
-            const cls = await measureCls(page, async () => {
-              await page.reload();
-            });
+            const cls = (await stableCls(page)).cls;
             const base = await baselineCls(browser, { dark, width: 375, height: 812 }, path);
             expect(cls - base, `${label}: CLS so với tắt mùa`).toBeLessThanOrEqual(0.001);
           }

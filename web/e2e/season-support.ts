@@ -153,34 +153,76 @@ export async function pseudoBox(
 
 /** Gắn bộ đo CLS vào tài liệu hiện tại (một lần mỗi tài liệu). Chạy được cả trong addInitScript. */
 function installClsObserver() {
-  const w = window as unknown as { __cls?: number; __clsObserver?: boolean };
+  const w = window as unknown as { __cls?: number; __clsLog?: string[]; __clsObserver?: boolean };
   if (w.__clsObserver) return;
   w.__clsObserver = true;
   w.__cls = 0;
+  w.__clsLog = [];
+  type Rect = { x: number; y: number; width: number; height: number };
+  const name = (node: Node | null) => {
+    if (!(node instanceof Element)) return "?";
+    const hook =
+      node.getAttribute("data-season-slot") ?? node.getAttribute("data-season-deco") ?? "";
+    return `${node.tagName.toLowerCase()}${hook ? `[${hook}]` : ""}.${String(node.className).slice(0, 40)}`;
+  };
+  const box = (r: Rect) => [r.x, r.y, r.width, r.height].map(Math.round).join(",");
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries() as unknown as Array<{
       value: number;
       hadRecentInput: boolean;
-    }>)
-      if (!entry.hadRecentInput) w.__cls = (w.__cls ?? 0) + entry.value;
+      sources: Array<{ node: Node | null; previousRect: Rect; currentRect: Rect }>;
+    }>) {
+      if (entry.hadRecentInput) continue;
+      w.__cls = (w.__cls ?? 0) + entry.value;
+      const where = entry.sources
+        .map((s) => `${name(s.node)} ${box(s.previousRect)} -> ${box(s.currentRect)}`)
+        .join(" | ");
+      w.__clsLog?.push(`${entry.value.toFixed(4)} ${where}`);
+    }
   }).observe({ type: "layout-shift", buffered: true });
 }
 
 /**
  * Đo CLS (bỏ lần dịch có thao tác người dùng gần đó) trong lúc `action` chạy. Bộ đo được cài bằng
  * addInitScript nên vẫn sống khi `action` điều hướng sang trang mới (page.goto tạo tài liệu mới và
- * làm mất bộ đo cài bằng evaluate: kết quả khi đó là undefined).
+ * làm mất bộ đo cài bằng evaluate: kết quả khi đó là undefined). `clsLog(page)` trả danh sách lần dịch
+ * (nút nào, từ đâu tới đâu) của lượt đo gần nhất để đưa vào thông báo lỗi.
  */
 export async function measureCls(page: Page, action: () => Promise<void>): Promise<number> {
   await page.addInitScript(installClsObserver);
   await page.evaluate(() => {
-    const w = window as unknown as { __cls?: number };
+    const w = window as unknown as { __cls?: number; __clsLog?: string[] };
     w.__cls = 0; // tài liệu hiện tại: đo lại từ 0
+    w.__clsLog = [];
   });
   await page.evaluate(installClsObserver);
   await action();
   await settle(page);
   return page.evaluate(() => (window as unknown as { __cls?: number }).__cls ?? 0);
+}
+
+/** Các lần dịch bố cục của lượt `measureCls` gần nhất (để báo lỗi có dữ liệu). */
+export const clsLog = (page: Page): Promise<string> =>
+  page.evaluate(() => ((window as unknown as { __clsLog?: string[] }).__clsLog ?? []).join("\n"));
+
+/**
+ * CLS ổn định: tải lại trang `runs` lần và lấy GIÁ TRỊ NHỎ NHẤT. Một lần tải có thể dịch 1 hay 2 đợt tuỳ
+ * thời điểm dữ liệu về (skeleton -> nội dung, chân trang), dao động vài phần nghìn không liên quan tới
+ * chủ đề; lấy min của vài lượt loại bỏ nhiễu đó khi so sánh bật / tắt mùa.
+ */
+export async function stableCls(page: Page, runs = 3): Promise<{ cls: number; log: string }> {
+  let best = Number.POSITIVE_INFINITY;
+  let log = "";
+  for (let i = 0; i < runs; i += 1) {
+    const value = await measureCls(page, async () => {
+      await page.reload();
+    });
+    if (value < best) {
+      best = value;
+      log = await clsLog(page);
+    }
+  }
+  return { cls: best, log };
 }
 
 /**
@@ -196,9 +238,7 @@ export async function baselineCls(
   const { page, context } = await openSeasonPage(browser, { ...setup, mode: "OFF" });
   try {
     await page.goto(path);
-    return await measureCls(page, async () => {
-      await page.reload();
-    });
+    return (await stableCls(page)).cls;
   } finally {
     await context.close();
   }
