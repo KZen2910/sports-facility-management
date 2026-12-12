@@ -38,3 +38,8 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **Thời gian:**
 - **Đã xong:**
 - **Còn lại:**
+
+## Quyết định chủ dự án (2026-12-12)
+
+- Hoãn tự động hoá phần `error.tsx` của TC-641, kiểm tay lúc nghiệm thu.
+- Chấp nhận khoảng trống vô hình 56×44 px ở header < 640px khi đã đăng nhập (giữ chỗ nút Sáng/Tối để CLS = 0).
