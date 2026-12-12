@@ -16,9 +16,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong (2026-12-12) | TC-477..580 (104 mới) + sửa 6 test cũ; 6 câu hỏi cho BA chờ chủ dự án |
 | 5 | Backend | BỎ QUA | Không đổi API/DB |
 | 6 | Frontend | Xong code (2026-12-12) | Đợt 1 + đợt 2 FE-1..17; 16 SVG do Claude vẽ (b168b11, 0ef0e4a); PR nháp #89; Lighthouse chờ đo trên production sau deploy (docs/lighthouse.md) |
-| 7 | QA – chạy test | Đang làm | E2E chạy trên CI; vòng 1: 10 lỗi, vòng 2: 5, vòng 3: 1 (QR) |
-| 8 | Review code + bảo mật | Đang sửa | Bảo mật: 0 Nghiêm trọng/Cao/Trung bình, 1 Thấp (script chép hình); Code: 2 Phải sửa (page-head /staff/inbox, E2E đợt 2) |
-| 9 | Nghiệm thu | | |
+| 7 | QA – chạy test | Xong (2026-12-12) | CI run 48957437649 xanh 11/11 sau 7 vòng; web 4708 test; CLS kiểm theo nguồn dịch (test-cases.md) |
+| 8 | Review code + bảo mật | Xong (2026-12-12) | Bảo mật: 0 Nghiêm trọng/Cao/Trung bình, 1 Thấp đã sửa; Code: 2 Phải sửa + Nên sửa đã sửa |
+| 9 | Nghiệm thu | Chờ chủ dự án | |
 | 10 | Pull Request | | link PR |
 
 ## Đồng bộ công cụ
