@@ -16,8 +16,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong | TC-581..678 (98 TC); QA-1..7 theo đề xuất mặc định |
 | 5 | Backend | BỎ QUA | Không đổi API/DB |
 | 6 | Frontend | Xong code | FE-1..12, 13 commit; lint/typecheck/test (4799)/build pass; size +2,7 KB / +2,0 KB |
-| 7 | QA – chạy test | Đang làm | Draft PR #91 để CI chạy E2E |
-| 8 | Review code + bảo mật | | |
+| 7 | QA – chạy test | Xong | CI run 48987637539 xanh (vòng 2; vòng 1: 3 lỗi code + 8 test sai kỳ vọng, đã sửa b4b68a6) |
+| 8 | Review code + bảo mật | Đang làm | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
