@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clsLog, measureCls, openSeasonPage, settle } from "./season-support";
+import { clsLog, headerShifts, measureCls, openSeasonPage, settle } from "./season-support";
 import { accountMenuTrigger } from "./support";
 
 // ui-shell trên điện thoại 375px (project "mobile"; tên tệp khớp /mobile\.spec\.ts/): ngăn kéo tài khoản,
@@ -81,6 +81,33 @@ test.describe("ngăn kéo tài khoản (TC-609..625)", () => {
       await expect(page).toHaveURL(/\/account\/bookings/);
       await expect(drawer(page)).toHaveCount(0);
       await expect(page.locator("main h1")).toBeFocused();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("TC-614 (bắt đầu từ /): chọn link trong ngăn kéo: focus không kẹt ở phần tử đã bị gỡ", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, { ...OPTS, role: "customer" });
+    try {
+      await page.goto("/");
+      await accountMenuTrigger(page).click();
+      await drawer(page).getByRole("link", { name: "Đơn của tôi" }).click();
+      await expect(page).toHaveURL(/\/account\/bookings/);
+      await expect(drawer(page)).toHaveCount(0);
+      // Khu /account vừa vào lần đầu nên không bắt buộc focus h1, nhưng không được kẹt ở phần tử đã gỡ
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const el = document.activeElement;
+            return el === document.body || (el !== null && el.isConnected && el.tagName === "H1");
+          }),
+        )
+        .toBe(true);
+      expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(
+        false,
+      );
     } finally {
       await context.close();
     }
@@ -287,7 +314,10 @@ test.describe("CLS và cuộn ngang ở 375px (TC-658, TC-666, TC-676)", () => {
           await page.reload();
         });
         await settle(page);
-        // Tổng CLS của trang có dữ liệu (lịch nhân viên...) có nền dao động; kiểm không có lần dịch do ui-shell
+        // Tổng CLS của trang có dữ liệu (lịch nhân viên...) có nền dao động nên không đòi tổng 0; kiểm theo VÙNG:
+        // header (logo, ô Tìm nhanh, nút tài khoản, chỗ giữ của nút Sáng / Tối) không có lần dịch nào,
+        // và không có lần dịch nào do phần tử của ui-shell
+        expect(await headerShifts(page), `${path}: lần dịch trong vùng header`).toEqual([]);
         const own = (await clsLog(page))
           .split("\n")
           .filter((line) => /\btt-root|\btt-frame|\btp-|nav-progress/.test(line));

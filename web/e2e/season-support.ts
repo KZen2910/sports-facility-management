@@ -218,6 +218,45 @@ export async function measureCls(page: Page, action: () => Promise<void>): Promi
 export const clsLog = (page: Page): Promise<string> =>
   page.evaluate(() => ((window as unknown as { __clsLog?: string[] }).__clsLog ?? []).join("\n"));
 
+/** Một nguồn của lần dịch bố cục (phần tử, hộp trước, hộp sau) đọc từ dòng của `clsLog`. */
+export type ShiftSource = {
+  name: string;
+  prev: { x: number; y: number; w: number; h: number };
+  cur: { x: number; y: number; w: number; h: number };
+};
+
+/** Tách `clsLog` thành các nguồn dịch chỗ (mỗi dòng có thể có nhiều nguồn, ngăn bởi " | "). */
+export async function clsSources(page: Page): Promise<ShiftSource[]> {
+  const re = /^(.*) (-?\d+),(-?\d+),(-?\d+),(-?\d+) -> (-?\d+),(-?\d+),(-?\d+),(-?\d+)$/;
+  const out: ShiftSource[] = [];
+  for (const line of (await clsLog(page)).split("\n")) {
+    const where = line.slice(line.indexOf(" ") + 1);
+    for (const part of where.split(" | ")) {
+      const m = re.exec(part);
+      if (!m) continue;
+      const n = m.slice(2).map(Number);
+      out.push({
+        name: m[1],
+        prev: { x: n[0], y: n[1], w: n[2], h: n[3] },
+        cur: { x: n[4], y: n[5], w: n[6], h: n[7] },
+      });
+    }
+  }
+  return out;
+}
+
+const fmtBox = (b: ShiftSource["prev"]) => `${b.x},${b.y},${b.w},${b.h}`;
+
+/** Chiều cao vùng header (px) dùng để chia vùng khi đọc lần dịch bố cục. */
+export const HEADER_ZONE_PX = 64;
+
+/** Lần dịch của phần tử nằm trong vùng header (cả trước lẫn sau khi dịch), dạng chữ để đưa vào thông báo lỗi. */
+export async function headerShifts(page: Page): Promise<string[]> {
+  return (await clsSources(page))
+    .filter((s) => s.prev.y < HEADER_ZONE_PX && s.cur.y < HEADER_ZONE_PX)
+    .map((s) => `${s.name} ${fmtBox(s.prev)} -> ${fmtBox(s.cur)}`);
+}
+
 /**
  * "CLS 0" của chức năng Noel = KHÔNG có lần dịch bố cục nào do phần tử Noel gây ra. Tổng CLS của cả trang
  * (thanh header đổi chỗ, chân trang, số đếm ở tab khi dữ liệu về) là nền của app, dao động 0,002 – 0,006 giữa
