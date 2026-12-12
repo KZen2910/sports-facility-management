@@ -196,3 +196,11 @@ Theo đợt: đợt 1 (FE-1..10) = TC-477..517 và TC-529..538, 551..555, 569..5
 ## Câu hỏi cho BA
 
 Đã chốt 2026-12-12 (chủ dự án đồng ý cả 6 đề xuất): (1) TC-570 kiểm bằng DOM, bỏ so ảnh baseline; (2) TC-500/501 giữ theo TQ-1, BA sửa câu AC-01.4 cho khớp; (3) tem TC-559 nằm hẳn trong khung thẻ, kiểm không cuộn ngang 375px; (4) TC-517 giữ bước nhìn bằng mắt khi nghiệm thu; (5) Lighthouse đạt theo trung vị 3 lần đo trên production; (6) TC-524 kiểm hình học + axe, không đo pixel. Hiện không còn câu hỏi mở.
+
+## Ghi chú cách kiểm CLS (chốt 2026-12-12, sau CI PR #89)
+
+"CLS 0" trong TC-512, 514, 544/545, 559, 561, 571/574 nghĩa là **không có lần dịch bố cục nào do phần tử Noel gây ra**: không nguồn dịch (`layout-shift` sources) nào là, hoặc nằm trong, `[data-season-deco]`, `[data-season-part]`, `[data-season-slot="ticket-stamp"]`, `[data-season-slot^="empty-"]`, `[data-season-slot="venue-hero-hat"]`, `[data-season-slot="qr-frame"]`. Đo một lượt (`expectNoNoelShift` trong `web/e2e/season-support.ts`).
+
+Lý do: các trang có dữ liệu có sẵn CLS nền của app kể cả khi tắt mùa (thanh header – nút gạt Sáng/Tối, chân trang khi dữ liệu về ~0,024, số đếm ở tab), dao động giữa các lần tải lớn hơn ngưỡng 0,001 nên so tổng bật/tắt không ổn định. CLS nền này ngoài phạm vi chức năng, theo dõi bằng bugfix riêng.
+
+Ngoại lệ: TC-503 (Hero `/` 375px) vẫn giữ ngưỡng tuyệt đối: CLS bật mùa − CLS tắt mùa ≤ 0,001.
