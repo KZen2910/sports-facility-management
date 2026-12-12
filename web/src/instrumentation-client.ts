@@ -1,3 +1,4 @@
+import { start } from "@/lib/nav-progress";
 import { initSentry } from "@/lib/sentry";
 
 // Chạy trong trình duyệt trước khi trang hydrate (Next 16). Sentry chỉ được tải (import động, chunk
@@ -7,3 +8,13 @@ void initSentry(
   process.env.NODE_ENV,
   () => import("@sentry/nextjs"),
 );
+
+/**
+ * Hook chính thức của Next 16: chạy khi bắt đầu mọi lượt chuyển trang của router (Link, router.push /
+ * replace, Back / Forward). Bật thanh tải (ui-shell US-05); <NavProgress> tắt khi trang mới vào.
+ * Không thay bằng loading.tsx ở gốc app/ (làm mất redirect 307, commit 499e945). Nếu sau này dùng
+ * Sentry.captureRouterTransitionStart thì gọi cả hai trong hàm này.
+ */
+export function onRouterTransitionStart(url: string): void {
+  start(url);
+}
