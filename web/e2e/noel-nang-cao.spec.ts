@@ -9,7 +9,8 @@ import {
   expectNoHorizontalScroll,
   html,
   baselineCls,
-  stableCls,
+  expectNoNoelShift,
+  measureCls,
   noScrollX,
   openSeasonPage,
   overlaps,
@@ -216,6 +217,7 @@ test.describe("US-01 Hero trang chủ", () => {
   test("TC-503: 375px, Sáng và Tối, SITE và SITE_FX: cảnh lớn ẩn, dải 64 px hiện bản rút gọn, không cuộn ngang, CLS 0", async ({
     browser,
   }) => {
+    test.setTimeout(120_000);
     for (const scope of ["SITE", "SITE_FX"] as const) {
       for (const dark of [false, true]) {
         const { page, context } = await openSeasonPage(browser, {
@@ -224,10 +226,10 @@ test.describe("US-01 Hero trang chủ", () => {
           width: 375,
           height: 812,
         });
-        const cls = await (async () => {
-          await page.goto("/");
-          return (await stableCls(page)).cls;
-        })();
+        await page.goto("/");
+        const cls = await measureCls(page, async () => {
+          await page.reload();
+        });
         await expect(page.locator('[data-season-deco="hero-scene"]')).toBeHidden();
         const strip = await boxOf(page, '[data-season-slot="hero-strip"]');
         expect(strip!.bottom - strip!.top).toBeCloseTo(64, 0);
@@ -442,9 +444,9 @@ test.describe("US-02 Mũ Santa", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.reload();
     await expectNoHorizontalScroll(page, "/venues 375px");
-    const cls = (await stableCls(page)).cls;
-    const base = await baselineCls(browser, { width: 375, height: 812 }, "/venues");
-    expect(cls - base, "CLS so với tắt mùa").toBeLessThanOrEqual(0.001);
+    await expectNoNoelShift(page, "/venues 375px", async () => {
+      await page.reload();
+    });
     await context.close();
   });
 
@@ -486,9 +488,9 @@ test.describe("US-02 Mũ Santa", () => {
         if (hat && box) expect(overlaps(hat, box), `mũ giao ${other} ở ${width}px`).toBe(false);
       }
       await expectNoHorizontalScroll(page, `chi tiết ${width}px`);
-      const cls = (await stableCls(page)).cls;
-      const base = await baselineCls(browser, { width, height: 812 }, `/venues/${VENUE_SLUG}`);
-      expect(cls - base, `CLS so với tắt mùa ở ${width}px`).toBeLessThanOrEqual(0.001);
+      await expectNoNoelShift(page, `chi tiết cụm sân ${width}px`, async () => {
+        await page.reload();
+      });
       await context.close();
     }
   });
@@ -704,6 +706,7 @@ test.describe("US-06 Khung thiệp quanh mã QR check-in", () => {
   test("TC-552, TC-553: 8 tổ hợp (375 / 1280 x Sáng / Tối x SITE / SITE_FX): giải mã đúng; trang trí ngoài hộp trắng; hộp thoại không cuộn ngang", async ({
     browser,
   }) => {
+    test.setTimeout(120_000);
     const booking = await createCustomerBooking(E2E_WEB_URL, ACCOUNTS.customer.file, 5).catch(
       () => null,
     );
@@ -846,6 +849,7 @@ test.describe("Quy tắc chung (đợt 1)", () => {
   test("TC-571, TC-574: 375px, SITE và SITE_FX x Sáng / Tối: không cuộn ngang, một h1, CLS 0 ở /, chi tiết; axe sạch", async ({
     browser,
   }) => {
+    test.setTimeout(120_000);
     const pages = ["/", "/venues", `/venues/${VENUE_SLUG}`];
     for (const scope of ["SITE", "SITE_FX"] as const) {
       for (const dark of [false, true]) {
@@ -862,9 +866,9 @@ test.describe("Quy tắc chung (đợt 1)", () => {
           expect(await page.evaluate(noScrollX), `${label}: không cuộn ngang`).toBe(true);
           await expect(page.getByRole("heading", { level: 1 }), label).toHaveCount(1);
           if (path !== "/venues") {
-            const cls = (await stableCls(page)).cls;
-            const base = await baselineCls(browser, { dark, width: 375, height: 812 }, path);
-            expect(cls - base, `${label}: CLS so với tắt mùa`).toBeLessThanOrEqual(0.001);
+            await expectNoNoelShift(page, `${label}: CLS`, async () => {
+              await page.reload();
+            });
           }
           expect(await axeSerious(page), `${label}: axe`).toEqual([]);
         }

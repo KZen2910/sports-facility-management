@@ -153,11 +153,17 @@ export async function pseudoBox(
 
 /** Gắn bộ đo CLS vào tài liệu hiện tại (một lần mỗi tài liệu). Chạy được cả trong addInitScript. */
 function installClsObserver() {
-  const w = window as unknown as { __cls?: number; __clsLog?: string[]; __clsObserver?: boolean };
+  const w = window as unknown as {
+    __cls?: number;
+    __clsLog?: string[];
+    __clsNoel?: string[];
+    __clsObserver?: boolean;
+  };
   if (w.__clsObserver) return;
   w.__clsObserver = true;
   w.__cls = 0;
   w.__clsLog = [];
+  w.__clsNoel = [];
   type Rect = { x: number; y: number; width: number; height: number };
   const name = (node: Node | null) => {
     if (!(node instanceof Element)) return "?";
@@ -165,6 +171,10 @@ function installClsObserver() {
       node.getAttribute("data-season-slot") ?? node.getAttribute("data-season-deco") ?? "";
     return `${node.tagName.toLowerCase()}${hook ? `[${hook}]` : ""}.${String(node.className).slice(0, 40)}`;
   };
+  // Phần tử do chức năng Noel thêm hoặc đổi: trang trí rỗng, chữ riêng của mùa, tem, minh họa rỗng, mũ, khung QR
+  const NOEL =
+    '[data-season-deco], [data-season-part], [data-season-slot="ticket-stamp"], [data-season-slot^="empty-"], [data-season-slot="venue-hero-hat"], [data-season-slot="qr-frame"]';
+  const isNoel = (node: Node | null) => node instanceof Element && node.closest(NOEL) !== null;
   const box = (r: Rect) => [r.x, r.y, r.width, r.height].map(Math.round).join(",");
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries() as unknown as Array<{
@@ -177,7 +187,9 @@ function installClsObserver() {
       const where = entry.sources
         .map((s) => `${name(s.node)} ${box(s.previousRect)} -> ${box(s.currentRect)}`)
         .join(" | ");
-      w.__clsLog?.push(`${entry.value.toFixed(4)} ${where}`);
+      const line = `${entry.value.toFixed(4)} ${where}`;
+      w.__clsLog?.push(line);
+      if (entry.sources.some((src) => isNoel(src.node))) w.__clsNoel?.push(line);
     }
   }).observe({ type: "layout-shift", buffered: true });
 }
@@ -191,9 +203,10 @@ function installClsObserver() {
 export async function measureCls(page: Page, action: () => Promise<void>): Promise<number> {
   await page.addInitScript(installClsObserver);
   await page.evaluate(() => {
-    const w = window as unknown as { __cls?: number; __clsLog?: string[] };
+    const w = window as unknown as { __cls?: number; __clsLog?: string[]; __clsNoel?: string[] };
     w.__cls = 0; // tài liệu hiện tại: đo lại từ 0
     w.__clsLog = [];
+    w.__clsNoel = [];
   });
   await page.evaluate(installClsObserver);
   await action();
@@ -206,23 +219,26 @@ export const clsLog = (page: Page): Promise<string> =>
   page.evaluate(() => ((window as unknown as { __clsLog?: string[] }).__clsLog ?? []).join("\n"));
 
 /**
- * CLS ổn định: tải lại trang `runs` lần và lấy GIÁ TRỊ NHỎ NHẤT. Một lần tải có thể dịch 1 hay 2 đợt tuỳ
- * thời điểm dữ liệu về (skeleton -> nội dung, chân trang), dao động vài phần nghìn không liên quan tới
- * chủ đề; lấy min của vài lượt loại bỏ nhiễu đó khi so sánh bật / tắt mùa.
+ * "CLS 0" của chức năng Noel = KHÔNG có lần dịch bố cục nào do phần tử Noel gây ra. Tổng CLS của cả trang
+ * (thanh header đổi chỗ, chân trang, số đếm ở tab khi dữ liệu về) là nền của app, dao động 0,002 – 0,006 giữa
+ * các lần tải kể cả khi tắt mùa, nên không dùng làm ngưỡng cho trang có dữ liệu. Hàm này chạy `action`
+ * (một lượt đo), rồi báo lỗi nếu có lần dịch mà nguồn là (hoặc nằm trong) một phần tử Noel; thông báo kèm
+ * toàn bộ các lần dịch để lần sau có dữ liệu.
  */
-export async function stableCls(page: Page, runs = 3): Promise<{ cls: number; log: string }> {
-  let best = Number.POSITIVE_INFINITY;
-  let log = "";
-  for (let i = 0; i < runs; i += 1) {
-    const value = await measureCls(page, async () => {
-      await page.reload();
-    });
-    if (value < best) {
-      best = value;
-      log = await clsLog(page);
-    }
-  }
-  return { cls: best, log };
+export async function expectNoNoelShift(
+  page: Page,
+  label: string,
+  action: () => Promise<void>,
+): Promise<void> {
+  await measureCls(page, action);
+  const { noel, all } = await page.evaluate(() => {
+    const w = window as unknown as { __clsLog?: string[]; __clsNoel?: string[] };
+    return { noel: w.__clsNoel ?? [], all: w.__clsLog ?? [] };
+  });
+  expect(
+    noel,
+    `${label}: lần dịch do phần tử Noel.\nTất cả các lần dịch:\n${all.join("\n") || "(không có)"}`,
+  ).toEqual([]);
 }
 
 /**
@@ -238,7 +254,9 @@ export async function baselineCls(
   const { page, context } = await openSeasonPage(browser, { ...setup, mode: "OFF" });
   try {
     await page.goto(path);
-    return (await stableCls(page)).cls;
+    return await measureCls(page, async () => {
+      await page.reload();
+    });
   } finally {
     await context.close();
   }

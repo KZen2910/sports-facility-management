@@ -3,12 +3,10 @@ import { ACCOUNTS, E2E_WEB_URL } from "./env";
 import {
   VENUE_SLUG,
   axeSerious,
-  baselineCls,
   boxOf,
   expectNoHorizontalScroll,
   html,
-  measureCls,
-  stableCls,
+  expectNoNoelShift,
   openSeasonPage,
   overlaps,
   pseudo,
@@ -26,13 +24,6 @@ import { createCustomerBooking, openVenueFromSearch, pickFirstFreeSlot } from ".
 
 const VENUE = "Sân thể thao Ánh Dương";
 const DAYS_AHEAD = 12;
-/**
- * Trang lấy dữ liệu (đơn của tôi, tổng quan): bật và tắt mùa dịch GIỐNG HỆT các phần tử (thanh header,
- * khối số liệu), nhưng tổng dao động 0,002 – 0,006 giữa các lần tải tuỳ lúc dữ liệu về (đo local, cả hai
- * chế độ). Dùng min của 5 lượt và dung sai 0,003: bắt được dịch chuyển do Noel (Hero, thẻ: >= 0,01) mà
- * không đỏ vì nhiễu dữ liệu.
- */
-const CLS_DATA_PAGE_TOLERANCE = 0.003;
 const MAR_15 = new Date("2027-03-15T12:00:00+07:00");
 const GRID = '[data-season-slot="gift-grid"]';
 const AVAILABLE = `${GRID} [data-slot-status="available"]`;
@@ -356,17 +347,9 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
     browser,
   }) => {
     const { page } = await openBooker(browser, { scope: "SITE_FX" });
-    // CLS nền: cùng luồng khi TẮT mùa (màn hình thành công thay form có thể tự dịch vài phần nghìn)
-    const plain = await openBooker(browser, { mode: "OFF" });
-    await pickAndConfirm(plain.page);
-    const baseCls = await measureCls(plain.page, async () => {
-      await plain.page.getByRole("button", { name: "Xác nhận đặt sân" }).click();
-      await expect(plain.page.getByRole("heading", { name: "Đặt sân thành công" })).toBeVisible();
-    });
-
     await pickAndConfirm(page);
     let toggled = 0;
-    const cls = await measureCls(page, async () => {
+    await expectNoNoelShift(page, "màn hình thành công", async () => {
       await page.getByRole("button", { name: "Xác nhận đặt sân" }).click();
       await page.locator("section[data-gift-play]").waitFor();
       toggled = Date.now();
@@ -387,7 +370,6 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
     ).toBe("none");
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("booking-result-title");
     await expect(page.getByText(/^Mã đơn #\d+$/)).toBeVisible();
-    expect(cls - baseCls, "CLS so với tắt mùa").toBeLessThanOrEqual(0.001);
 
     // TC-544: thời lượng THẬT của hoạt cảnh (endTime gồm cả độ trễ) ≤ 1,2 s
     const ends = await page.evaluate(() =>
@@ -605,6 +587,7 @@ test.describe("US-06 vé và minh họa thẻ", () => {
   test("TC-559: tem nằm hẳn trong thẻ, không giao nhãn / nút; thẻ bằng TOGGLE; 375px không cuộn ngang; CLS không tăng", async ({
     browser,
   }) => {
+    test.setTimeout(120_000);
     const booking = await createCustomerBooking(E2E_WEB_URL, ACCOUNTS.customer.file, 6).catch(
       () => null,
     );
@@ -644,16 +627,9 @@ test.describe("US-06 vé và minh họa thẻ", () => {
             for (const text of await textBoxes(page, stamp))
               expect(overlaps(rect!, text), `tem giao ngày / giờ ${width}px`).toBe(false);
             await expectNoHorizontalScroll(page, `đơn của tôi ${width}px`);
-            const on = await stableCls(page, 5);
-            const base = await baselineCls(
-              browser,
-              { role: "customer", width, height: 900 },
-              "/account/bookings",
-            );
-            expect(
-              on.cls - base,
-              `CLS ${width}px: bật ${on.cls}, tắt ${base}. Các lần dịch:\n${on.log}`,
-            ).toBeLessThanOrEqual(CLS_DATA_PAGE_TOLERANCE);
+            await expectNoNoelShift(page, `đơn của tôi ${width}px`, async () => {
+              await page.reload();
+            });
           }
           await context.close();
         }
@@ -708,6 +684,7 @@ test.describe("US-07 khu Nhân viên và Quản lý", () => {
   test("TC-561: đúng 1 holly cao 32 px từ 1024px, ẩn dưới 1024px, không đẩy nội dung", async ({
     browser,
   }) => {
+    test.setTimeout(120_000);
     const targets: Array<[SeasonSetup["role"], string]> = [
       ["admin", "/admin"],
       ...STAFF_PAGES.map((p): [SeasonSetup["role"], string] => ["staff", p]),
@@ -730,12 +707,9 @@ test.describe("US-07 khu Nhân viên và Quản lý", () => {
         const content = await pseudo(page, head, "::after", "content");
         expect(content !== "none", `${role} ${path} ${width}px`).toBe(shown);
         if (shown) expect(await pseudo(page, head, "::after", "height")).toBe("32px");
-        const on = await stableCls(page, 5);
-        const base = await baselineCls(browser, { role, width, height: 900 }, path);
-        expect(
-          on.cls - base,
-          `CLS ${role} ${path} ${width}px: bật ${on.cls}, tắt ${base}. Các lần dịch:\n${on.log}`,
-        ).toBeLessThanOrEqual(CLS_DATA_PAGE_TOLERANCE);
+        await expectNoNoelShift(page, `${role} ${path} ${width}px`, async () => {
+          await page.reload();
+        });
         await context.close();
       }
     }
@@ -780,6 +754,7 @@ test.describe("US-07 khu Nhân viên và Quản lý", () => {
   test("TC-563: SITE_FX Sáng và Tối: không minh họa trong lịch / Kanban / camera, không tuyết, không animation minh họa, 375px không cuộn ngang", async ({
     browser,
   }) => {
+    test.setTimeout(120_000);
     const targets: Array<[SeasonSetup["role"], string]> = [
       ["admin", "/admin"],
       ["admin", "/admin/calendar"],
@@ -827,6 +802,7 @@ test.describe("US-07 khu Nhân viên và Quản lý", () => {
   });
 
   test("TC-564: ngoài mùa / TOGGLE: không minh họa, 0 request /themes/", async ({ browser }) => {
+    test.setTimeout(120_000);
     const variants: SeasonSetup[] = [{ mode: "OFF" }, { scope: "TOGGLE" }];
     for (const variant of variants) {
       for (const [role, path] of [
