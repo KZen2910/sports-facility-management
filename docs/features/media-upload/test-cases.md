@@ -183,21 +183,21 @@ CI **không có khoá Cloudinary**. Luồng tải lên giả lập bằng `page.
 
 | Mã | Tiêu chí | Loại | Bước thực hiện | Kết quả mong đợi | Tự động? (file test) | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-802 | AC-01.7, BR-09 | E | ADMIN mở `/admin/venues` → "Thêm cụm sân" (API thật, CI không khoá) | Vùng tải ảnh khoá + "Chức năng tải ảnh chưa được bật"; ảnh mẫu vẫn thêm được | `web/e2e/media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-803 | AC-02.1..2.5, AC-03.2 | E | Không khoá: ADMIN chọn 3 ảnh mẫu, đặt 1 ảnh làm bìa, đổi thứ tự (Đưa lên / Đưa xuống), Lưu; mở lại form sửa; gọi `GET /api/venues/:slug` | Thứ tự và bìa lưu đúng, form sửa hiện lại đúng danh sách, API công khai đúng thứ tự | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-804 | AC-01.1 | E | Giả lập `status` bật; chọn 3 file hợp lệ (`setInputFiles`); route trả chậm có tiến độ | Mỗi ô có xem trước + thanh tiến độ, tải nối tiếp, xong ô hiện ảnh thật, thêm cuối bộ ảnh; Lưu → body `PUT` chứa `{ mediaId, alt }` đúng thứ tự | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-805 | AC-01.3, AC-01.4 | E | Route trả 415 cho file 1, 413 cho file 2, 422 cho file 3, 201 cho file 4 | Từng ô báo đúng câu tiếng Việt; file 4 vẫn tải xong; không hiện mã số HTTP | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-806 | AC-01.6 | E | Route `abort` request (mất mạng) cho 1 file, rồi cho phép lại; bấm "Thử lại" | Ô hiện "Không tải được ảnh, vui lòng thử lại"; Thử lại thành công; dữ liệu form giữ nguyên | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-807 | AC-05.3 | E | Route giữ response `POST` chưa trả | "Lưu" khoá + "Đang tải ảnh, vui lòng chờ"; trả response → "Lưu" mở khoá | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-808 | AC-01.5 | E | Cụm đã đủ 5 ảnh; chọn thêm file | Không gửi request tải nào; hiện câu "tối đa 1 ảnh bìa và 4 ảnh" | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-809 | AC-04.4, Q6 | E | Đăng nhập DEMO, mở form | Vùng tải khoá + "Tài khoản demo không được thực hiện thao tác này"; chọn ảnh mẫu vẫn dùng được | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-810 | AC-02.2 (kéo thả desktop) | E | Desktop: kéo ảnh thứ 3 lên vị trí 1 bằng chuột (dnd-kit), Lưu | Thứ tự mới được lưu và trang công khai theo thứ tự đó | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-811 | AC-01.2, AC-02.2 (375px) | E | Mobile 375px: mở form; chạm dropzone (`waitForEvent("filechooser")`); dùng Đưa lên / Đưa xuống | Mở được hộp chọn file; không tràn ngang (`scrollWidth ≤ 375`); nút thao tác cao ≥ 44px; không phụ thuộc kéo thả | `web/e2e/media-upload.mobile.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.mobile.spec.ts |
-| TC-812 | AC-01.2 (bàn phím) | E | Chỉ dùng bàn phím: Tab tới dropzone, Enter (rồi Space) | Hộp chọn file mở; focus nhìn thấy; Tab tiếp tới nút ô ảnh theo thứ tự hợp lý | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-813 | AC-02.4 | E | Gỡ một ảnh trong form rồi Huỷ; mở lại | Cụm giữ nguyên ảnh cũ; gỡ + Lưu mới thật sự bỏ ảnh; gỡ bìa + Lưu → trang công khai vẽ minh hoạ theo môn | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-814 | AC-03.1, AC-03.4 | E | Mở `/`, `/venues`, `/venues/[slug]` (dữ liệu seed trộn ảnh mẫu) và kiểm mọi `<img>` | Mọi ảnh `complete` và `naturalWidth > 0`; console không có lỗi "hostname not configured" / ảnh 4xx | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-815 | AC-05.1, AC-02.2 (mẫu, 4 trạng thái) | E | Form sửa: chặn `GET /api/admin/venues/:id` trả 500 rồi cho qua; cụm rỗng ảnh | Skeleton → câu lỗi + "Thử lại" → có dữ liệu; cụm không ảnh hiện trạng thái rỗng đúng chữ | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
-| TC-816 | AC-04.1, AC-04.2 | E | Khách chưa đăng nhập vào `/admin/venues`; CUSTOMER vào `/admin/venues` | Chuyển `/login`; CUSTOMER bị chặn như hiện nay; không thấy vùng tải ảnh | `media-upload.spec.ts` | Đã viết, chờ CI (không chạy E2E local) – e2e/media-upload.spec.ts |
+| TC-802 | AC-01.7, BR-09 | E | ADMIN mở `/admin/venues` → "Thêm cụm sân" (API thật, CI không khoá) | Vùng tải ảnh khoá + "Chức năng tải ảnh chưa được bật"; ảnh mẫu vẫn thêm được | `web/e2e/media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
+| TC-803 | AC-02.1..2.5, AC-03.2 | E | Không khoá: ADMIN chọn 3 ảnh mẫu, đặt 1 ảnh làm bìa, đổi thứ tự (Đưa lên / Đưa xuống), Lưu; mở lại form sửa; gọi `GET /api/venues/:slug` | Thứ tự và bìa lưu đúng, form sửa hiện lại đúng danh sách, API công khai đúng thứ tự | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
+| TC-804 | AC-01.1 | E | Giả lập `status` bật; chọn 3 file hợp lệ (`setInputFiles`); route trả chậm có tiến độ | Mỗi ô có xem trước + thanh tiến độ, tải nối tiếp, xong ô hiện ảnh thật, thêm cuối bộ ảnh; Lưu → body `PUT` chứa `{ mediaId, alt }` đúng thứ tự | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
+| TC-805 | AC-01.3, AC-01.4 | E | Route trả 415 cho file 1, 413 cho file 2, 422 cho file 3, 201 cho file 4 | Từng ô báo đúng câu tiếng Việt; file 4 vẫn tải xong; không hiện mã số HTTP | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
+| TC-806 | AC-01.6 | E | Route `abort` request (mất mạng) cho 1 file, rồi cho phép lại; bấm "Thử lại" | Ô hiện "Không tải được ảnh, vui lòng thử lại"; Thử lại thành công; dữ liệu form giữ nguyên | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
+| TC-807 | AC-05.3 | E | Route giữ response `POST` chưa trả | "Lưu" khoá + "Đang tải ảnh, vui lòng chờ"; trả response → "Lưu" mở khoá | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
+| TC-808 | AC-01.5 | E | Cụm đã đủ 5 ảnh; chọn thêm file | Không gửi request tải nào; hiện câu "tối đa 1 ảnh bìa và 4 ảnh" | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
+| TC-809 | AC-04.4, Q6 | E | Đăng nhập DEMO, mở form | Vùng tải khoá + "Tài khoản demo không được thực hiện thao tác này"; chọn ảnh mẫu vẫn dùng được | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
+| TC-810 | AC-02.2 (kéo thả desktop) | E | Desktop: kéo ảnh thứ 3 lên vị trí 1 bằng chuột (dnd-kit), Lưu | Thứ tự mới được lưu và trang công khai theo thứ tự đó | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts. Ghi chú: phần trang công khai kiểm qua `GET /api/venues/:slug` + unit test `venue-photos` / `venue-card`; E2E không mở trang vì cụm mới tạo chưa có trong cache 5 phút |
+| TC-811 | AC-01.2, AC-02.2 (375px) | E | Mobile 375px: mở form; chạm dropzone (`waitForEvent("filechooser")`); dùng Đưa lên / Đưa xuống | Mở được hộp chọn file; không tràn ngang (`scrollWidth ≤ 375`); nút thao tác cao ≥ 44px; không phụ thuộc kéo thả | `web/e2e/media-upload.mobile.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.mobile.spec.ts |
+| TC-812 | AC-01.2 (bàn phím) | E | Chỉ dùng bàn phím: Tab tới dropzone, Enter (rồi Space) | Hộp chọn file mở; focus nhìn thấy; Tab tiếp tới nút ô ảnh theo thứ tự hợp lý | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
+| TC-813 | AC-02.4 | E | Gỡ một ảnh trong form rồi Huỷ; mở lại | Cụm giữ nguyên ảnh cũ; gỡ + Lưu mới thật sự bỏ ảnh; gỡ bìa + Lưu → trang công khai vẽ minh hoạ theo môn | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts. Ghi chú: phần trang công khai kiểm qua `GET /api/venues/:slug` + unit test `venue-photos` / `venue-card`; E2E không mở trang vì cụm mới tạo chưa có trong cache 5 phút |
+| TC-814 | AC-03.1, AC-03.4 | E | Mở `/`, `/venues`, `/venues/[slug]` (dữ liệu seed trộn ảnh mẫu) và kiểm mọi `<img>` | Mọi ảnh `complete` và `naturalWidth > 0`; console không có lỗi "hostname not configured" / ảnh 4xx | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
+| TC-815 | AC-05.1, AC-02.2 (mẫu, 4 trạng thái) | E | Form sửa: chặn `GET /api/admin/venues/:id` trả 500 rồi cho qua; cụm rỗng ảnh | Skeleton → câu lỗi + "Thử lại" → có dữ liệu; cụm không ảnh hiện trạng thái rỗng đúng chữ | `media-upload.spec.ts` | Đã sửa chập chờn (mảng resolver, chờ request được giữ rồi mới nhả); chờ CI chạy lại – e2e/media-upload.spec.ts |
+| TC-816 | AC-04.1, AC-04.2 | E | Khách chưa đăng nhập vào `/admin/venues`; CUSTOMER vào `/admin/venues` | Chuyển `/login`; CUSTOMER bị chặn như hiện nay; không thấy vùng tải ảnh | `media-upload.spec.ts` | Đạt – CI run 49067870199 – e2e/media-upload.spec.ts |
 
 ## 11. Thủ công khi nghiệm thu (T)
 
@@ -235,9 +235,11 @@ Mỗi câu kèm đề xuất mặc định (test case đang viết theo đề xu
 
 ## Bug
 
-(Chưa có – điền khi chạy test.)
+- **TC-815 E2E chập chờn (đã sửa):** `let release = () => {}` làm `expect.poll(typeof release)` qua ngay, test có thể nhả trước khi route giữ request, hoặc GET thứ hai ghi đè `release` khiến request đầu treo. Sửa bằng mảng resolver, poll tới khi có >= 1 request đang giữ rồi nhả tất cả (TC-807 cùng mẫu, sửa luôn). Chờ CI xác nhận.
+- Review web: `DEMO_ACCOUNT_READONLY` khi lưu cụm có câu riêng (`venues/errors.ts`); "Thử lại" ở ô ảnh chỉ hiện với lỗi có thể thử lại (`isRetryableMediaError`).
 
 ## Kết quả lệnh
 ```
-Chưa chạy (chế độ viết test case).
+Web (2026-12-13): `npm run lint` sạch; `npx tsc --noEmit` sạch; `npx vitest run` 372 file, 4960 test pass, 0 fail (gồm `venue-media-field.test.tsx`, `error-messages.test.ts`, `venues/errors.test.ts` – loại V/T phần unit).
+E2E: theo CI gần nhất (run 49067870199) mọi E2E media-upload đạt trừ TC-815 (đã sửa, chờ CI chạy lại). Không chạy E2E local.
 ```
