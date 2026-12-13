@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Chủ dự án: không cần Figma (không phải màn hình chính) |
 | 4 | QA – viết test case | Xong | test-cases.md: 119 TC (TC-984..1102), 3 câu hỏi cho BA kèm đề xuất |
 | 5 | Backend | Xong | BE-1..BE-11 trên branch (2026-12-14, theo QD-1: mã cũ không bị huỷ, 5 mã / 1 giờ). Migration `20261213130000_password_reset_codes`; 2 route `/api/auth/forgot-password` (202) và `/reset-password` (204); thư OTP + "đã đổi mật khẩu"; job dọn; script E2E `api/scripts/e2e-reset-code.ts`; openapi.json, Postman, README đã cập nhật |
-| 6 | Frontend | | |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong | FE-1..FE-7 (worktree, 5 commit, đã merge vào branch 2026-12-14): trang `/forgot-password` 2 bước, link ở `/login` và `/account/password`, chính sách bảo mật; E2E TC-1095..1100 dùng script `e2e-reset-code.ts` |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
