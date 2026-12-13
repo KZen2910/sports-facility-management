@@ -59,6 +59,24 @@ export const createNotificationPrefsLimiter = (limit: number = NOTIFICATION_PREF
 
 export const notificationPrefsLimiter = createNotificationPrefsLimiter();
 
+// Thu hồi phiên đăng nhập (account-tabs design 9.2.4, BR-15): 20 lần / 15 phút / TÀI KHOẢN, MỘT bộ đếm
+// chung cho DELETE /sessions/:id và DELETE /sessions. Đặt SAU demo guard (403 không tốn lượt).
+export const SESSION_REVOKE_USER_LIMIT = 20;
+
+export const SESSION_REVOKE_LIMIT = {
+  windowMs: 15 * 60_000,
+  limit: env.NODE_ENV === "test" ? TEST_LIMIT : SESSION_REVOKE_USER_LIMIT,
+  message: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
+} as const;
+
+export const sessionRevokeRateKey = (req: Request): string =>
+  req.user ? `session-revoke:user:${req.user.id}` : clientKey(req);
+
+export const createSessionRevokeLimiter = (limit: number = SESSION_REVOKE_LIMIT.limit) =>
+  createRateLimiter({ ...SESSION_REVOKE_LIMIT, limit, keyGenerator: sessionRevokeRateKey });
+
+export const sessionRevokeLimiter = createSessionRevokeLimiter();
+
 // Khách huỷ đơn (review bảo mật M-1, ux-power PR-1): 20 lần / 15 phút / TÀI KHOẢN, MỘT bộ đếm chung
 // cho POST /me/bookings/:id/cancel và /cancel/undo (huỷ → hoàn tác → huỷ… không lặp vô hạn, và không
 // bắt 20 email huỷ / 15 phút vào hàng đợi hẹn giờ). Đặt SAU requireRole, TRƯỚC validate; đếm mọi kết quả.

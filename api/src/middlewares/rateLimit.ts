@@ -65,6 +65,24 @@ export const clientKey = (
   return ipKeyGenerator(req.ip ?? "", ipv6Subnet);
 };
 
+// IP người dùng theo đúng luật tin cậy của clientKey (account-tabs design 9.4.7): khoá nội bộ đúng +
+// x-client-ip hợp lệ → IP đó; còn lại req.ip (đã theo app.set("trust proxy")). undefined khi không có IP
+// đáng tin (request render nội bộ không gửi x-client-ip, hoặc x-client-ip sai định dạng).
+export const clientIp = (
+  req: Request,
+  internalApiKey: string | undefined = env.INTERNAL_API_KEY,
+): string | undefined => {
+  if (internalApiKey) {
+    const key = singleHeader(req, INTERNAL_KEY_HEADER);
+    if (key !== undefined && sameSecret(key, internalApiKey)) {
+      const raw = req.headers[CLIENT_IP_HEADER];
+      const value = typeof raw === "string" ? raw.trim() : "";
+      return value && isIP(value) !== 0 ? value : undefined;
+    }
+  }
+  return req.ip || undefined;
+};
+
 type RateLimiterOptions = {
   windowMs: number;
   limit: number;

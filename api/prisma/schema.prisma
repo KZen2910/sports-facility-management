@@ -77,6 +77,7 @@ model User {
   avatar                 MediaAsset?        @relation("UserAvatar", fields: [avatarMediaId], references: [id], onDelete: SetNull)
   coverMediaId           Int?               @unique @map("cover_media_id")
   cover                  MediaAsset?        @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull) // chỉ ADMIN / STAFF ghi
+  sessions               Session[]
   seasonalThemeEdits     SeasonalTheme[]    @relation("SeasonalThemeEditor")
   createdAt              DateTime           @default(now()) @map("created_at")
   updatedAt              DateTime           @updatedAt @map("updated_at")
@@ -558,4 +559,36 @@ model MediaAsset {
   @@index([status, createdAt])
   @@index([uploadedById, createdAt])
   @@map("media_assets")
+}
+
+// account-tabs (ADR-0030): phiên đăng nhập. JWT mang claim `sid` = sessions.id; requireAuth tra một câu
+// sessions JOIN users theo khoá chính. `public_id` là mã khác, chỉ dùng ở API danh sách / thu hồi.
+// IP chỉ lưu dạng rút gọn (BR-18); không bao giờ lưu IP đầy đủ hay UA đầy đủ.
+enum SessionRevokeReason {
+  LOGOUT // đăng xuất, hoặc bị thay bởi lần đăng nhập mới trên cùng trình duyệt
+  USER_REVOKED // thu hồi một phiên từ danh sách
+  OTHERS_REVOKED // "Đăng xuất mọi thiết bị khác"
+  PASSWORD_CHANGED
+  ADMIN // Quản lý ngừng tài khoản / đặt lại mật khẩu, seed
+  LIMIT // vượt trần 10 phiên
+}
+
+model Session {
+  id           String               @id @db.Char(22)
+  publicId     String               @unique @map("public_id") @db.Char(22)
+  userId       Int                  @map("user_id")
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  browser      String?              @db.VarChar(30)
+  os           String?              @db.VarChar(30)
+  ipPrefix     String?              @map("ip_prefix") @db.VarChar(45)
+  createdAt    DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  lastSeenAt   DateTime             @default(now()) @map("last_seen_at") @db.DateTime(3)
+  expiresAt    DateTime             @map("expires_at") @db.DateTime(3)
+  revokedAt    DateTime?            @map("revoked_at") @db.DateTime(3)
+  revokeReason SessionRevokeReason? @map("revoke_reason")
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([expiresAt])
+  @@index([revokedAt])
+  @@map("sessions")
 }

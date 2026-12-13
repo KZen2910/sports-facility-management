@@ -1,7 +1,5 @@
-import { createHash } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { env } from "../../config/env";
-import { ACCESS_TOKEN_COOKIE } from "../../lib/authCookie";
 import { emailSet } from "../../lib/demoViewer";
 import { prisma } from "../../lib/prisma";
 import { SEED_ACCOUNT_EMAILS } from "../../lib/seedAccounts";
@@ -57,9 +55,5 @@ export const isSharedAccountCached = (userId: number): boolean => {
 export const accountKey = (userId: number, shared: boolean, req: Request): string =>
   shared ? `user:${userId}:${clientKey(req)}` : `user:${userId}`;
 
-// Mã băm JWT phiên (không lưu token thô trong bộ nhớ hub), T-3
-export const sessionKeyOf = (req: Request): string | undefined => {
-  const token: unknown = req.cookies?.[ACCESS_TOKEN_COOKIE];
-  if (typeof token !== "string" || token === "") return undefined;
-  return createHash("sha256").update(token).digest("hex");
-};
+// Mã phiên `sid` (sessions.id, ADR-0030) do requireAuth gán; đã là mã ngẫu nhiên nên không băm lại.
+export const sessionKeyOf = (req: Request): string | undefined => req.user?.sessionId;

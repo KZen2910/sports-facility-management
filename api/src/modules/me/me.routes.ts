@@ -6,17 +6,20 @@ import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
 import { undoEventBodySchema } from "../bookings/booking.undo.schema";
 import * as controller from "./me.controller";
+import { createDemoCheck } from "../../lib/demoGuard";
 import { createDemoReadonlyGuard } from "./me.demo";
 import {
   customerCancelLimiter as defaultCancelLimiter,
   notificationPrefsLimiter as defaultNotificationPrefsLimiter,
   passwordLimiter as defaultPasswordLimiter,
+  sessionRevokeLimiter as defaultSessionRevokeLimiter,
 } from "./me.rateLimit";
 import {
   bookingIdParamSchema,
   changePasswordSchema,
   recurringIdParamSchema,
   myBookingsQuerySchema,
+  sessionIdParamSchema,
   updateNotificationPrefSchema,
   updateProfileSchema,
 } from "./me.schema";
@@ -29,11 +32,13 @@ export const createMeRouter = ({
   passwordLimiter = defaultPasswordLimiter,
   cancelLimiter = defaultCancelLimiter,
   notificationPrefsLimiter = defaultNotificationPrefsLimiter,
+  sessionRevokeLimiter = defaultSessionRevokeLimiter,
   demoReadonlyEmails = env.DEMO_READONLY_EMAILS,
 }: {
   passwordLimiter?: RequestHandler;
   cancelLimiter?: RequestHandler;
   notificationPrefsLimiter?: RequestHandler;
+  sessionRevokeLimiter?: RequestHandler;
   demoReadonlyEmails?: readonly string[];
 } = {}) => {
   const router = Router();
@@ -106,6 +111,18 @@ export const createMeRouter = ({
     validate(updateNotificationPrefSchema),
     controller.updateNotificationPref,
   );
+
+  // Phiên đăng nhập (account-tabs 9.2.3, 9.2.4): mọi vai trò. Demo chỉ xem phiên của mình, không thu hồi
+  // [Q18]; demo guard TRƯỚC limiter và validate (403 không tốn lượt). Không đọc body.
+  router.get("/sessions", controller.listSessions(createDemoCheck(demoReadonlyEmails)));
+  router.delete(
+    "/sessions/:id",
+    demoBlocked,
+    sessionRevokeLimiter,
+    validate(sessionIdParamSchema, "params"),
+    controller.revokeSession,
+  );
+  router.delete("/sessions", demoBlocked, sessionRevokeLimiter, controller.revokeOtherSessions);
 
   // Hồ sơ: mọi vai trò [Q14]. Tài khoản demo chỉ đọc → 403 trước validate (M1).
   router.patch("/", demoReadonly, validate(updateProfileSchema), controller.updateProfile);

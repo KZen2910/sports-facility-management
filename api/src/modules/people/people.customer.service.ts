@@ -24,7 +24,7 @@ import {
   type CustomerStatusBody,
   PEOPLE_PAGE_SIZE,
 } from "./people.schema";
-import { assertStatusChanged, setAccountStatus } from "./people.status";
+import { assertStatusChanged, setAccountStatus, setAccountStatusAtomic } from "./people.status";
 import {
   type CustomerDetailStats,
   type CustomerItem,
@@ -270,7 +270,7 @@ export const setCustomerStatus = async (
 ): Promise<{ customer: CustomerItem; cancelledCount: number }> => {
   let cancelledCount = 0;
   if (body.isActive || !body.cancelUpcoming) {
-    const changed = await setAccountStatus(prisma, customerId, Role.CUSTOMER, body.isActive);
+    const changed = await setAccountStatusAtomic(customerId, Role.CUSTOMER, body.isActive);
     if (!changed) {
       await assertStatusChanged(customerId, Role.CUSTOMER, customerNotFound);
     }

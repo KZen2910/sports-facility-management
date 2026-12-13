@@ -12,6 +12,8 @@ declare global {
         role: Role;
         // users.token_version lúc requireAuth đọc (ADR-0008): đổi mật khẩu dùng để ghi có điều kiện
         tokenVersion: number;
+        // sessions.id (claim `sid`, ADR-0030) của phiên đang dùng
+        sessionId: string;
       };
       validated?: {
         query?: unknown;

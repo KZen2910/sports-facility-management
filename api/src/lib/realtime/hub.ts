@@ -67,7 +67,7 @@ export type StreamIdentity = {
   groupKey?: string;
   // IP (clientKey) tính trần luồng theo IP (TB-2)
   ipKey?: string;
-  // Mã băm của JWT phiên: đăng xuất đóng đúng các luồng của phiên đó (T-3)
+  // Mã phiên `sid` (sessions.id, ADR-0030): thu hồi / đăng xuất đóng đúng các luồng của phiên đó (T-3)
   sessionKey?: string;
 };
 
@@ -201,6 +201,26 @@ export class Hub {
   // Đăng xuất (T-3): đóng mọi luồng của đúng phiên đó bằng `session-expired`
   closeSession(sessionKey: string): number {
     const matched = this.clients().filter((c) => c.sessionKey === sessionKey);
+    for (const client of matched) this.close(client, { event: "session-expired" });
+    return matched.length;
+  }
+
+  // Thu hồi nhiều phiên (trần 10, đăng nhập thay phiên cũ): đóng luồng của mọi phiên trong danh sách
+  closeSessions(sessionKeys: Iterable<string>): number {
+    const keys = new Set(sessionKeys);
+    if (keys.size === 0) return 0;
+    const matched = this.clients().filter(
+      (c) => c.sessionKey !== undefined && keys.has(c.sessionKey),
+    );
+    for (const client of matched) this.close(client, { event: "session-expired" });
+    return matched.length;
+  }
+
+  // Đổi mật khẩu / ngừng tài khoản / "đăng xuất thiết bị khác": đóng mọi luồng của tài khoản, trừ phiên `except`
+  closeUserSessions(userId: number, { except }: { except?: string | undefined } = {}): number {
+    const matched = this.clientsOf(userId).filter(
+      (c) => except === undefined || c.sessionKey !== except,
+    );
     for (const client of matched) this.close(client, { event: "session-expired" });
     return matched.length;
   }

@@ -1,7 +1,9 @@
 import bcrypt from "bcryptjs";
 import { Prisma } from "../../generated/prisma/client";
-import { Role } from "../../generated/prisma/enums";
+import { Role, SessionRevokeReason } from "../../generated/prisma/enums";
 import { venueNotFound } from "../../lib/errors";
+import { hub } from "../../lib/realtime/hub";
+import { revokeUserSessions } from "../../lib/sessions/sessions";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { isUniqueViolation } from "../../lib/prismaErrors";
 import { isTrue } from "../../lib/rawSql";
@@ -16,7 +18,7 @@ import {
   PEOPLE_PAGE_SIZE,
   type StaffListQuery,
 } from "./people.schema";
-import { assertStatusChanged, setAccountStatus } from "./people.status";
+import { assertStatusChanged, setAccountStatusAtomic } from "./people.status";
 import { type StaffItem, staffSelect, toStaffItem, userSearchWhere } from "./people.view";
 import { generateTempPassword } from "./tempPassword";
 
@@ -184,7 +186,10 @@ export const resetStaffPassword = async (
     });
     if (count === 0) throw staffNotFound();
     await revokeAllTokens(tx, staffId);
+    // ADR-0030: thu hồi mọi phiên (thứ tự khoá users → mcp_tokens → sessions)
+    await revokeUserSessions(tx, staffId, { reason: SessionRevokeReason.ADMIN });
   }, LOCKING_TX_OPTIONS);
+  hub.closeUserSessions(staffId);
   return { id: staffId, temporaryPassword };
 };
 
@@ -194,7 +199,7 @@ export const setStaffStatus = async (
   isActive: boolean,
   adminId: number,
 ): Promise<StaffItem> => {
-  const changed = await setAccountStatus(prisma, staffId, Role.STAFF, isActive);
+  const changed = await setAccountStatusAtomic(staffId, Role.STAFF, isActive);
   if (!changed) await assertStatusChanged(staffId, Role.STAFF, staffNotFound);
   return loadStaffItem(staffId, adminId);
 };

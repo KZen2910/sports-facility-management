@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Gender } from "../../generated/prisma/enums";
 import { isRealDateString, vietnamDateString } from "../../utils/time";
+import { SESSION_ID_PATTERN } from "../../lib/sessions/sessions";
 import { positiveIntId } from "../../lib/commonSchemas";
 import { MY_BOOKING_TABS } from "../bookings/booking.mine.rules";
 import {
@@ -117,6 +118,13 @@ export const updateNotificationPrefSchema = z.object(
   { error: AUTH_MESSAGES.bodyInvalid },
 );
 
+// DELETE /api/me/sessions/:id – `public_id` 22 ký tự base64url; sai dạng → 400 trước khi tra DB
+export const sessionIdParamSchema = z.object({
+  id: z
+    .string({ error: ME_MESSAGES.genderInvalid })
+    .regex(SESSION_ID_PATTERN, ME_MESSAGES.genderInvalid),
+});
+
 // POST /api/me/password
 export const changePasswordSchema = z
   .object(
@@ -142,4 +150,5 @@ export type MyBookingsQuery = z.infer<typeof myBookingsQuerySchema>;
 export type BookingIdParam = z.infer<typeof bookingIdParamSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type UpdateNotificationPrefInput = z.infer<typeof updateNotificationPrefSchema>;
+export type SessionIdParam = z.infer<typeof sessionIdParamSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
