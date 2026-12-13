@@ -165,7 +165,12 @@ test.describe("ảnh hồ sơ (API ảnh giả lập)", () => {
         status: 200,
         contentType: "application/json",
         json: {
-          data: { uploadEnabled: true, reason: null, coverAllowed: role !== "CUSTOMER" },
+          data: {
+            uploadEnabled: true,
+            reason: null,
+            readonly: false,
+            coverAllowed: role !== "CUSTOMER",
+          },
         },
       }),
     );
