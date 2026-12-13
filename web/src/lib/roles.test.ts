@@ -107,6 +107,13 @@ describe("safeNext (TC-223, BR-12)", () => {
     expect(safeNext("/%61dmin", "ADMIN")).toBe("/%61dmin");
   });
 
+  it("forgot-password-otp: không chuyển người dùng về /forgot-password sau khi đăng nhập", () => {
+    expect(safeNext("/forgot-password", "CUSTOMER")).toBe("/");
+    expect(safeNext("/forgot-password?x=1", "ADMIN")).toBe("/admin");
+    expect(safeNext("/%66orgot-password", "STAFF")).toBe("/staff");
+    expect(canAccess(null, "/forgot-password")).toBe(true);
+  });
+
   it("không có next → trang mặc định", () => {
     expect(safeNext(null, "STAFF")).toBe("/staff");
     expect(safeNext(undefined, "CUSTOMER")).toBe("/");
