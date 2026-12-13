@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { accountLoginUrl } from "../../login-url";
 import { FormAlert } from "@/components/form/form-alert";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +32,7 @@ export function McpTokenList({ tokens }: { tokens: McpTokenView[] }) {
   const [target, setTarget] = useState<McpTokenView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const pathname = usePathname();
   const revoke = useRevokeMcpToken();
 
   const confirm = () => {
@@ -45,7 +47,7 @@ export function McpTokenList({ tokens }: { tokens: McpTokenView[] }) {
       onError: (err) => {
         setTarget(null);
         if (isAuthError(err)) {
-          router.push("/login?next=/account");
+          router.push(accountLoginUrl(pathname));
           return;
         }
         setError(mcpErrorMessage(err));

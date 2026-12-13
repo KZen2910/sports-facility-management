@@ -154,7 +154,7 @@ describe("admin-dashboard TC-095: 10.000 đơn – trung vị 5 lần đo < 1.00
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(N0);
     // performance.now() không bị giả (chỉ giả Date)
-    const cookie = cookieFor(w.QL.user);
+    const cookie = await cookieFor(w.QL.user);
     const version = await prisma.$queryRaw<Array<{ v: string }>>`SELECT VERSION() AS v`;
     const total = await prisma.booking.count();
     const lines: string[] = [];
@@ -202,7 +202,7 @@ const bookingRows = (plan: PlanRow[]) =>
 
 // Chạy EXPLAIN cho mọi câu đọc bookings của các API (trừ OT), trả kế hoạch theo nhãn
 const plansOf = async () => {
-  const cookie = cookieFor(w.QL.user);
+  const cookie = await cookieFor(w.QL.user);
   const out: Array<{ label: string; sql: string; plan: PlanRow[] }> = [];
   for (const [label, p, q] of CASES()) {
     if (p === "overdue-tasks") continue;

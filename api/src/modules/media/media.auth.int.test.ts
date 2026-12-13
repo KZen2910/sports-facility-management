@@ -26,7 +26,7 @@ beforeAll(async () => {
   customer = (await createUserWithCookie(Role.CUSTOMER)).cookie;
   staff = (await createUserWithCookie(Role.STAFF)).cookie;
   const demoUser = await createUser({ role: Role.ADMIN });
-  demoAdmin = { user: demoUser, cookie: cookieFor(demoUser) };
+  demoAdmin = { user: demoUser, cookie: await cookieFor(demoUser) };
   demoCookie = demoAdmin.cookie;
 });
 beforeEach(async () => {

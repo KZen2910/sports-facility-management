@@ -213,7 +213,8 @@ describe("tuỳ chọn keyGenerator (booking TC-105, design booking 2.3)", () =>
     app.set("trust proxy", 1);
     app.use((req, _res, next) => {
       const id = req.get("x-test-user");
-      if (id) req.user = { id: Number(id), role: "CUSTOMER", tokenVersion: 0 };
+      if (id)
+        req.user = { id: Number(id), role: "CUSTOMER", tokenVersion: 0, sessionId: "s".repeat(22) };
       next();
     });
     app.get(

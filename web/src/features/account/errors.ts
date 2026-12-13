@@ -29,7 +29,7 @@ export const PASSWORD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
 };
 
 export type AccountFormOutcome<F extends string> =
-  /** 401: chuyển /login?next=/account (AC-04.5, AC-05.5). */
+  /** 401: chuyển /login?next=/account/<tab> (AC-04.5, AC-05.5). */
   | { kind: "login" }
   | {
       kind: "form";

@@ -25,12 +25,28 @@ const input = {
   password: "abcd1234",
   confirmPassword: "abcd1234",
 };
+// Dòng DB theo publicUserSelect (chưa có ảnh, ngày sinh, giới tính) và dạng PublicUser tương ứng
+const userRow = {
+  id: 1,
+  name: input.name,
+  email: input.email,
+  phone: null,
+  role: Role.CUSTOMER,
+  birthDate: null,
+  gender: null,
+  avatar: null,
+  cover: null,
+};
 const publicUser = {
   id: 1,
   name: input.name,
   email: input.email,
   phone: null,
   role: Role.CUSTOMER,
+  birthDate: null,
+  gender: null,
+  avatarUrl: null,
+  coverUrl: null,
 };
 
 const p2002 = () =>
@@ -47,7 +63,7 @@ beforeEach(() => {
 
 describe("register", () => {
   it("băm bcrypt cost 10, gán cứng CUSTOMER, chỉ select cột công khai", async () => {
-    db.user.create.mockResolvedValue({ ...publicUser, tokenVersion: 0 });
+    db.user.create.mockResolvedValue({ ...userRow, tokenVersion: 0 });
     await expect(register({ ...input, phone: "0912345678" })).resolves.toEqual({
       user: publicUser,
       tokenVersion: 0,
@@ -70,7 +86,7 @@ describe("register", () => {
   });
 
   it("không có phone thì lưu null", async () => {
-    db.user.create.mockResolvedValue({ ...publicUser, tokenVersion: 0 });
+    db.user.create.mockResolvedValue({ ...userRow, tokenVersion: 0 });
     await register(input);
     expect(db.user.create.mock.calls[0]?.[0].data.phone).toBeNull();
   });
@@ -95,7 +111,7 @@ describe("register", () => {
 
 describe("login", () => {
   const stored = async (password = "abcd1234", isActive = true) => ({
-    ...publicUser,
+    ...userRow,
     tokenVersion: 2,
     isActive,
     passwordHash: await bcrypt.hash(password, 4),
@@ -160,7 +176,7 @@ describe("login", () => {
 
 describe("getMe", () => {
   it("trả thông tin công khai", async () => {
-    db.user.findUnique.mockResolvedValue(publicUser);
+    db.user.findUnique.mockResolvedValue(userRow);
     await expect(getMe(1)).resolves.toEqual(publicUser);
     expect(db.user.findUnique).toHaveBeenCalledWith({
       where: { id: 1 },

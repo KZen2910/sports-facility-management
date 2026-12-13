@@ -29,7 +29,12 @@ const start = new Date("2026-11-28T11:00:00.000Z");
 let nextUserId = 1;
 const data = (email = "an@test.local", userId = nextUserId++): EmailData => ({
   kind: "BOOKING_CONFIRMED",
-  recipient: { email, userId, isActive: true },
+  recipient: {
+    email,
+    userId,
+    isActive: true,
+    prefs: { bookingConfirmation: true, selfCancellation: true },
+  },
   booking: {
     id: 1,
     startAt: start,

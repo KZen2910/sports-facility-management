@@ -33,6 +33,10 @@ const user = (role: CurrentUser["role"]): CurrentUser => ({
   email: "u@example.com",
   phone: null,
   role,
+  birthDate: null,
+  gender: null,
+  avatarUrl: null,
+  coverUrl: null,
 });
 
 function setup(me: CurrentUser | null) {

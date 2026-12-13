@@ -1,5 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Page } from "@playwright/test";
-import { ACCOUNTS, DEMO_PASSWORD } from "./env";
+import { ACCOUNTS, DEMO_PASSWORD, NO_SESSION } from "./env";
 import { vnDate } from "./support";
 
 // Lưới giờ trống real-time (realtime-slots, roadmap bước 18), 2 trình duyệt: A là khách vãng lai xem
@@ -167,7 +167,10 @@ test.describe.serial("lưới real-time", () => {
     const bApi = await request.newContext({ baseURL, storageState: "e2e/.auth/customer.json" });
     const free = await firstFreeHour(bApi);
     // A là khách thứ hai (khach2@): đăng nhập qua API trong chính context (cookie phiên nằm ở context)
-    const context = await browser.newContext({ viewport: { width: 375, height: 667 } });
+    const context = await browser.newContext({
+      storageState: NO_SESSION,
+      viewport: { width: 375, height: 667 },
+    });
     const login = await context.request.post(`${baseURL}/api/auth/login`, {
       data: { email: "khach2@demo.local", password: DEMO_PASSWORD },
     });

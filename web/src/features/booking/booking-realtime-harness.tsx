@@ -25,6 +25,10 @@ export const USER: CurrentUser = {
   email: "khach@example.com",
   phone: "0900000000",
   role: "CUSTOMER",
+  birthDate: null,
+  gender: null,
+  avatarUrl: null,
+  coverUrl: null,
 };
 
 export const DATE = "2026-11-17";

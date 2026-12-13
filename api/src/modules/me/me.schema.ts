@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { Gender } from "../../generated/prisma/enums";
+import { isRealDateString, vietnamDateString } from "../../utils/time";
+import { SESSION_ID_PATTERN } from "../../lib/sessions/sessionId";
 import { positiveIntId } from "../../lib/commonSchemas";
 import { MY_BOOKING_TABS } from "../bookings/booking.mine.rules";
 import {
@@ -18,6 +21,11 @@ export const ME_MESSAGES = {
   tabInvalid: "Tab không hợp lệ",
   pageInvalid: "Trang không hợp lệ",
   sameAsCurrent: "Mật khẩu mới phải khác mật khẩu hiện tại",
+  birthDateInvalid: "Ngày sinh không hợp lệ",
+  ageRange: "Tuổi phải từ 10 đến 100",
+  genderInvalid: "Dữ liệu không hợp lệ",
+  dataInvalid: "Dữ liệu không hợp lệ",
+  sessionIdInvalid: "Mã phiên không hợp lệ",
 } as const;
 
 // GET /api/me/bookings – query. Danh sách tab nằm ở module bookings (booking.mine.rules.ts).
@@ -47,11 +55,77 @@ export const bookingIdParamSchema = z.object({ id: positiveIntId });
 // /api/me/recurring-bookings/:id và /:id/cancel – cùng quy tắc (recurring.schema.ts)
 export { type RecurringIdParam, recurringIdParamSchema } from "../recurring/recurring.schema";
 
-// PATCH /api/me – thay cả hai trường [TL-8]: thiếu / null / "" phone → xoá số (AC-04.3)
+export const AGE_MIN = 10;
+export const AGE_MAX = 100;
+
+const isLeapYear = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+// Tuổi tròn năm của người sinh `birth` ("YYYY-MM-DD") vào ngày `today` (ngày VN). Sinh 29/02: năm không
+// nhuận tính sinh nhật là 28/02 (design 2.2).
+export const ageOn = (birth: string, today: string): number => {
+  const [by, bm, bd] = birth.split("-").map(Number) as [number, number, number];
+  const [ty, tm, td] = today.split("-").map(Number) as [number, number, number];
+  const day = bm === 2 && bd === 29 && !isLeapYear(ty) ? 28 : bd;
+  return ty - by - (tm < bm || (tm === bm && td < day) ? 1 : 0);
+};
+
+const emptyToNull = (v: unknown) => (v === "" ? null : v);
+
+// "" → null (xoá). Chuỗi phải đúng dạng, là ngày có thật, không ở tương lai (theo ngày VN hôm nay,
+// đọc lúc parse), tuổi 10–100. Thiếu trường = giữ nguyên (TQ-3).
+export const birthDateSchema = z.preprocess(
+  emptyToNull,
+  z
+    .string({ error: ME_MESSAGES.birthDateInvalid })
+    .superRefine((value, ctx) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !isRealDateString(value)) {
+        ctx.addIssue({ code: "custom", message: ME_MESSAGES.birthDateInvalid });
+        return;
+      }
+      const today = vietnamDateString(new Date());
+      if (value > today) {
+        ctx.addIssue({ code: "custom", message: ME_MESSAGES.birthDateInvalid });
+        return;
+      }
+      const age = ageOn(value, today);
+      if (age < AGE_MIN || age > AGE_MAX) {
+        ctx.addIssue({ code: "custom", message: ME_MESSAGES.ageRange });
+      }
+    })
+    .nullable()
+    .optional(),
+);
+
+export const genderSchema = z.preprocess(
+  emptyToNull,
+  z.enum(Gender, { error: ME_MESSAGES.genderInvalid }).nullable().optional(),
+);
+
+// PATCH /api/me – thay cả họ tên và số điện thoại [TL-8]: thiếu / null / "" phone → xoá số (AC-04.3).
+// account-tabs: thêm birthDate, gender (thiếu = giữ nguyên, null / "" = xoá)
 export const updateProfileSchema = z.object(
-  { name: nameSchema, phone: phoneSchema },
+  { name: nameSchema, phone: phoneSchema, birthDate: birthDateSchema, gender: genderSchema },
   { error: AUTH_MESSAGES.bodyInvalid },
 );
+
+// PATCH /api/me/notification-preferences – một nhóm tắt được mỗi request (design 9.2.2). Nhóm bắt buộc
+// (venueChanges), nhóm lạ, enabled sai kiểu → 400; trường lạ (userId…) bị bỏ.
+export const updateNotificationPrefSchema = z.object(
+  {
+    group: z.enum(["bookingConfirmation", "selfCancellation"], {
+      error: ME_MESSAGES.dataInvalid,
+    }),
+    enabled: z.boolean({ error: ME_MESSAGES.dataInvalid }),
+  },
+  { error: AUTH_MESSAGES.bodyInvalid },
+);
+
+// DELETE /api/me/sessions/:id – `public_id` 22 ký tự base64url; sai dạng → 400 trước khi tra DB
+export const sessionIdParamSchema = z.object({
+  id: z
+    .string({ error: ME_MESSAGES.sessionIdInvalid })
+    .regex(SESSION_ID_PATTERN, ME_MESSAGES.sessionIdInvalid),
+});
 
 // POST /api/me/password
 export const changePasswordSchema = z
@@ -77,4 +151,6 @@ export const changePasswordSchema = z
 export type MyBookingsQuery = z.infer<typeof myBookingsQuerySchema>;
 export type BookingIdParam = z.infer<typeof bookingIdParamSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type UpdateNotificationPrefInput = z.infer<typeof updateNotificationPrefSchema>;
+export type SessionIdParam = z.infer<typeof sessionIdParamSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

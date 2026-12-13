@@ -11,6 +11,7 @@ import bcrypt from "bcryptjs";
 import { databaseNameOf, isE2eDatabaseUrl } from "../src/config/databaseName";
 import { BookingStatus, Role } from "../src/generated/prisma/enums";
 import { MINUTE_MS } from "../src/utils/time";
+import { DEMO_PASSWORD } from "../prisma/seedUsers";
 
 const E2E_CHECKIN_CUSTOMER = {
   email: "khach-e2e@demo.local",
@@ -42,12 +43,34 @@ const main = async (): Promise<void> => {
   const { prisma } = await import("../src/lib/prisma.js");
   try {
     await seedCheckInBooking(prisma);
+    await seedCustomerPool(prisma);
   } finally {
     await prisma.$disconnect();
   }
 };
 
 type Db = typeof import("../src/lib/prisma.js").prisma;
+
+// Khách dùng một lần cho test đổi mật khẩu / thu hồi phiên / token (web/e2e/account-pool.ts). Không đăng
+// ký trong test vì /api/auth/register chỉ cho 5 lần / giờ / IP và limiter này không được nới cho E2E.
+// Số lượng khớp POOL_SIZE trong web/e2e/account-pool.ts. Mỗi lần chạy đặt lại mật khẩu demo, bỏ khoá
+// hiện có và thu hồi phiên cũ để database dùng lại cho nhiều lần chạy cục bộ vẫn như mới.
+const E2E_POOL_SIZE = 40;
+
+const seedCustomerPool = async (prisma: Db): Promise<void> => {
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  for (let n = 1; n <= E2E_POOL_SIZE; n += 1) {
+    const email = `e2e-pool-${String(n).padStart(2, "0")}@e2e.local`;
+    const user = await prisma.user.upsert({
+      where: { email },
+      update: { passwordHash, isActive: true, name: "Khách Thử E2E" },
+      create: { email, name: "Khách Thử E2E", passwordHash, role: Role.CUSTOMER },
+      select: { id: true },
+    });
+    await prisma.session.deleteMany({ where: { userId: user.id } });
+  }
+  console.log(`[e2e] Đã tạo ${E2E_POOL_SIZE} khách dùng một lần (e2e-pool-NN@e2e.local)`);
+};
 
 // Đơn dành cho test check-in của nhân viên: seed demo chỉ có đơn nằm trong cửa sổ check-in khi chạy
 // đúng khung 08:00–19:00 giờ VN, còn test E2E phải chạy được lúc nào cũng được (CI chạy ban đêm).

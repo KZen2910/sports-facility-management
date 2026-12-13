@@ -16,6 +16,8 @@ export type Recipient = {
   userId: number;
   // users.is_active lúc dựng thư: false → thư báo huỷ không có link "Xem đơn của tôi" [Q-QA-04]
   isActive: boolean;
+  // Tuỳ chọn nhận email (account-tabs BR-14); chỉ dispatcher dùng, không vào thư
+  prefs: { bookingConfirmation: boolean; selfCancellation: boolean };
 };
 
 export type Place = {

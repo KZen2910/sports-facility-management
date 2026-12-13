@@ -40,7 +40,7 @@ const asAdmin = {
 beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
-  admin = cookieFor(await createUser({ role: Role.ADMIN }));
+  admin = await cookieFor(await createUser({ role: Role.ADMIN }));
   sportId = (await createSport()).id;
 });
 

@@ -9,7 +9,10 @@ import { ChangePasswordForm } from "./change-password-form";
 // "Tải lại trang", không đăng xuất, xoá 3 ô), 422 sai mật khẩu hiện tại, 204 thành công.
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/account/password",
+  useRouter: () => ({ push }),
+}));
 const toastSuccess = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (m: string) => toastSuccess(m) } }));
 
@@ -58,7 +61,9 @@ describe("ChangePasswordForm", () => {
         <ChangePasswordForm />
       </QueryClientProvider>,
     );
-    expect(screen.getByText("Đổi mật khẩu sẽ thu hồi mọi token MCP.")).toBeTruthy();
+    // account-tabs AC-01.7: thêm câu báo các thiết bị khác sẽ bị đăng xuất
+    const note = screen.getByText(/Đổi mật khẩu sẽ thu hồi mọi token MCP\./);
+    expect(note.textContent).toContain("Các thiết bị khác sẽ bị đăng xuất");
   });
 
   it("3 ô type=password có autoComplete đúng", () => {
@@ -141,10 +146,10 @@ describe("ChangePasswordForm", () => {
     expect([next.value, confirm.value]).toEqual(["Matkhau2026", "Matkhau2026"]);
   });
 
-  it("401: chuyển /login?next=/account", async () => {
+  it("401: chuyển /login?next=<tab đang mở>", async () => {
     fetchMock.mockResolvedValue(errorResponse(401, "SESSION_EXPIRED"));
     setup();
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=%2Faccount"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=%2Faccount%2Fpassword"));
   });
 
   it("204: xoá 3 ô, toast Đã đổi mật khẩu", async () => {

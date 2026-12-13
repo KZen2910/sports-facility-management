@@ -1,4 +1,5 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { addDays, vnToday } from "@/features/browse/dates";
 import { apiParityReady } from "@/test/api-parity";
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_MESSAGES, changePasswordFormSchema, profileFormSchema } from "./account";
@@ -65,6 +66,38 @@ const PROFILE_CASES: Array<[string, Record<string, unknown>]> = [
   ["trường lạ bị bỏ", { ...profile, email: "x@test.local", role: "ADMIN", tokenVersion: 9 }],
 ];
 
+// account-tabs TC (V): ngày sinh / giới tính cùng kết quả với API (tuổi tính theo ngày VN hôm nay)
+const todayVn = vnToday(new Date());
+const yearsAgo = (years: number, dayShift = 0) => {
+  const [y, m, d] = todayVn.split("-").map(Number) as [number, number, number];
+  return addDays(
+    `${String(y - years).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
+    dayShift,
+  );
+};
+const dateOf = (birthDate: unknown) => ({ ...profile, birthDate });
+
+const PROFILE_FIELD_CASES: Array<[string, Record<string, unknown>]> = [
+  ["ngày sinh hợp lệ", dateOf("2000-02-29")],
+  ["ngày sinh 31/02", dateOf("2000-02-31")],
+  ["ngày sinh sai dạng d/m", dateOf("2000-2-9")],
+  ["ngày sinh tương lai", dateOf("2999-01-01")],
+  ["ngày sinh năm 1800 (tuổi > 100)", dateOf("1800-01-01")],
+  ["ngày sinh null", dateOf(null)],
+  ["ngày sinh rỗng", dateOf("")],
+  ["ngày sinh là số", dateOf(20000101)],
+  ["đúng 10 tuổi hôm nay", dateOf(yearsAgo(10))],
+  ["10 tuổi vào ngày mai (9 tuổi)", dateOf(yearsAgo(10, 1))],
+  ["đúng 100 tuổi hôm nay", dateOf(yearsAgo(100))],
+  ["100 tuổi + 1 ngày (101 tuổi)", dateOf(yearsAgo(100, -1))],
+  ["giới tính MALE", { ...profile, gender: "MALE" }],
+  ["giới tính UNDISCLOSED", { ...profile, gender: "UNDISCLOSED" }],
+  ["giới tính ngoài enum", { ...profile, gender: "ROBOT" }],
+  ["giới tính chữ thường", { ...profile, gender: "male" }],
+  ["giới tính null", { ...profile, gender: null }],
+  ["giới tính rỗng", { ...profile, gender: "" }],
+];
+
 const pw = {
   currentPassword: "Demo@12345",
   newPassword: "Matkhau2026",
@@ -99,6 +132,18 @@ describe.skipIf(!apiAvailable)("TC-114: schema /account web và API cho cùng k�
   it.each(PROFILE_CASES)("hồ sơ – %s", async (_, input) => {
     const api = await loadApiSchemas();
     expect(outcome(profileFormSchema, input)).toEqual(outcome(api.updateProfileSchema, input));
+  });
+
+  it.each(PROFILE_FIELD_CASES)("hồ sơ – %s", async (_, input) => {
+    const api = await loadApiSchemas();
+    expect(outcome(profileFormSchema, input)).toEqual(outcome(api.updateProfileSchema, input));
+  });
+
+  it("cùng câu ngày sinh / tuổi / giới tính", async () => {
+    const api = await loadApiSchemas();
+    expect(ACCOUNT_MESSAGES.birthDateInvalid).toBe(api.ME_MESSAGES.birthDateInvalid);
+    expect(ACCOUNT_MESSAGES.ageRange).toBe(api.ME_MESSAGES.ageRange);
+    expect(ACCOUNT_MESSAGES.genderInvalid).toBe(api.ME_MESSAGES.genderInvalid);
   });
 
   it.each(PASSWORD_CASES)("đổi mật khẩu – %s", async (_, input) => {

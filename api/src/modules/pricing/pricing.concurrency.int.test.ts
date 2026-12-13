@@ -68,7 +68,7 @@ const stripCourt = (rows: Awaited<ReturnType<typeof rulesOf>>) =>
 beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
-  admin = cookieFor(await createUser({ role: Role.ADMIN }));
+  admin = await cookieFor(await createUser({ role: Role.ADMIN }));
 });
 
 beforeEach(() => resetDeadlockRetryCount());

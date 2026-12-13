@@ -47,7 +47,7 @@ export const slotsWorld = async () => {
     b1,
     o1,
     admin,
-    adminCookie: cookieFor(admin),
+    adminCookie: await cookieFor(admin),
   };
 };
 export type SlotsWorld = Awaited<ReturnType<typeof slotsWorld>>;

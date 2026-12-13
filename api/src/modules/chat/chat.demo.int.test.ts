@@ -63,8 +63,8 @@ beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
   w = await chatWorld();
-  nv = cookieFor(await withEmail(w.NVA.user.id, DEMO_NV));
-  ql = cookieFor(await withEmail(w.QL.user.id, DEMO_QL));
+  nv = await cookieFor(await withEmail(w.NVA.user.id, DEMO_NV));
+  ql = await cookieFor(await withEmail(w.QL.user.id, DEMO_QL));
   k1 = await createCustomer({ name: "Khách demo" });
   await withEmail(k1.user.id, DEMO_K1);
   k2 = await createCustomer({ name: "Khách seed", phone: "0911222333" });

@@ -31,7 +31,7 @@ const TAKEN = { code: "SPORT_NAME_TAKEN", message: "Môn này đã có" };
 beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
-  admin = cookieFor(await createUser({ role: Role.ADMIN }));
+  admin = await cookieFor(await createUser({ role: Role.ADMIN }));
 });
 
 afterAll(async () => {

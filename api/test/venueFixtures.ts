@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "../src/generated/prisma/client";
 import { BookingStatus, Role } from "../src/generated/prisma/enums";
 import { prisma } from "../src/lib/prisma";
-import { signAccessToken } from "../src/modules/auth/auth.token";
+import { sessionCookieFor } from "./sessionFixtures";
 import { cleanupTestUsers, createUser, drainNotifications } from "./db";
 
 // Dữ liệu cho test tích hợp của chức năng venues (cụm sân, sân con, môn, đặt sân).
@@ -11,14 +11,13 @@ import { cleanupTestUsers, createUser, drainNotifications } from "./db";
 
 export const uid = () => randomUUID().replace(/-/g, "").slice(0, 8);
 
-// Cookie phiên ký trực tiếp (không đi qua /login để test nhanh). requireAuth vẫn đọc vai trò từ DB.
-// `tokenVersion` mặc định 0 (user mới tạo); truyền user từ Prisma thì dùng giá trị thật (ADR-0008).
-export const cookieFor = (user: { id: number; role: Role; tokenVersion?: number }) =>
-  `access_token=${signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion ?? 0 })}`;
+// Cookie phiên ký trực tiếp (không đi qua /login để test nhanh), kèm dòng `sessions` thật (ADR-0030).
+// BẤT ĐỒNG BỘ: phải `await`. requireAuth vẫn đọc vai trò từ DB.
+export const cookieFor = sessionCookieFor;
 
 export const createUserWithCookie = async (role: Role) => {
   const user = await createUser({ role });
-  return { user, cookie: cookieFor(user) };
+  return { user, cookie: await cookieFor(user) };
 };
 
 export const createSport = (data: { name?: string; isActive?: boolean } = {}) =>

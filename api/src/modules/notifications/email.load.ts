@@ -30,7 +30,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const recipientSelect = {
   // Không đọc họ tên: thư chào "Chào bạn," (M-2)
   // id chỉ làm khoá hạn mức theo tài khoản (recipientGuard), không vào thư
-  select: { id: true, email: true, isActive: true },
+  select: {
+    id: true,
+    email: true,
+    isActive: true,
+    notifyBookingConfirmed: true,
+    notifySelfCancelled: true,
+  },
 } as const satisfies Prisma.UserDefaultArgs;
 
 const placeSelect = {
@@ -170,10 +176,20 @@ const cancelledIdsOf = async (
   });
 };
 
-const recipientOf = (user: { id: number; email: string; isActive: boolean }): Recipient => ({
+const recipientOf = (user: {
+  id: number;
+  email: string;
+  isActive: boolean;
+  notifyBookingConfirmed: boolean;
+  notifySelfCancelled: boolean;
+}): Recipient => ({
   email: user.email,
   userId: user.id,
   isActive: user.isActive,
+  prefs: {
+    bookingConfirmation: user.notifyBookingConfirmed,
+    selfCancellation: user.notifySelfCancelled,
+  },
 });
 
 type BookingTime = { startAt: Date; endAt: Date; status: BookingStatus };

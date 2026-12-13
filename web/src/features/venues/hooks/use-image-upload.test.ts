@@ -7,8 +7,10 @@ import {
   ImageUploadQueue,
   UPLOAD_ENDPOINT,
   precheckImageFile,
+  VENUE_PHOTO_UPLOAD,
   useImageUpload,
   type UploadCallbacks,
+  type UploadedMedia,
 } from "./use-image-upload";
 
 // TC-782..TC-786 (media-upload): hàng đợi tải ảnh với XHR giả.
@@ -31,15 +33,15 @@ const jpg = (name: string, size = 10) => {
   return file;
 };
 const callbacks = () => ({
-  onProgress: vi.fn<UploadCallbacks["onProgress"]>(),
-  onDone: vi.fn<UploadCallbacks["onDone"]>(),
-  onError: vi.fn<UploadCallbacks["onError"]>(),
+  onProgress: vi.fn<UploadCallbacks<UploadedMedia>["onProgress"]>(),
+  onDone: vi.fn<UploadCallbacks<UploadedMedia>["onDone"]>(),
+  onError: vi.fn<UploadCallbacks<UploadedMedia>["onError"]>(),
 });
 
 describe("ImageUploadQueue", () => {
   it("TC-782: gửi NỐI TIẾP, có tiến độ, field `file`, withCredentials, xong báo mediaId + url", () => {
     const cb = callbacks();
-    const queue = new ImageUploadQueue(() => cb, factory());
+    const queue = new ImageUploadQueue(() => cb, factory(), VENUE_PHOTO_UPLOAD);
     queue.enqueue([
       { uid: "a", file: jpg("a.jpg") },
       { uid: "b", file: jpg("b.jpg") },
@@ -76,7 +78,7 @@ describe("ImageUploadQueue", () => {
       [403, "DEMO_ACCOUNT_READONLY"],
     ] as const;
     const cb = callbacks();
-    const queue = new ImageUploadQueue(() => cb, factory());
+    const queue = new ImageUploadQueue(() => cb, factory(), VENUE_PHOTO_UPLOAD);
     queue.enqueue([
       ...codes.map((_, i) => ({ uid: `f${i}`, file: jpg(`${i}.jpg`) })),
       { uid: "ok", file: jpg("ok.jpg") },
@@ -91,7 +93,7 @@ describe("ImageUploadQueue", () => {
 
   it("phản hồi không đúng dạng → INVALID_RESPONSE (không lộ nội dung)", () => {
     const cb = callbacks();
-    const queue = new ImageUploadQueue(() => cb, factory());
+    const queue = new ImageUploadQueue(() => cb, factory(), VENUE_PHOTO_UPLOAD);
     queue.enqueue([{ uid: "a", file: jpg("a.jpg") }]);
     FakeXhr.all[0].status = 502;
     FakeXhr.all[0].responseText = "<html>Bad gateway</html>";
@@ -101,7 +103,7 @@ describe("ImageUploadQueue", () => {
 
   it("TC-784: onerror / ontimeout → NETWORK_ERROR; Thử lại đưa file vào hàng đợi, lần này thành công", () => {
     const cb = callbacks();
-    const queue = new ImageUploadQueue(() => cb, factory());
+    const queue = new ImageUploadQueue(() => cb, factory(), VENUE_PHOTO_UPLOAD);
     queue.enqueue([
       { uid: "a", file: jpg("a.jpg") },
       { uid: "b", file: jpg("b.jpg") },
@@ -124,7 +126,7 @@ describe("ImageUploadQueue", () => {
 
   it("cancel: ngắt request đang chạy và đi tiếp file kế; file chờ bị huỷ không bao giờ gửi", () => {
     const cb = callbacks();
-    const queue = new ImageUploadQueue(() => cb, factory());
+    const queue = new ImageUploadQueue(() => cb, factory(), VENUE_PHOTO_UPLOAD);
     queue.enqueue([
       { uid: "a", file: jpg("a.jpg") },
       { uid: "b", file: jpg("b.jpg") },
@@ -140,7 +142,7 @@ describe("ImageUploadQueue", () => {
 
   it("TC-785: dispose huỷ request đang chạy, không gửi file chờ, không callback nữa", () => {
     const cb = callbacks();
-    const queue = new ImageUploadQueue(() => cb, factory());
+    const queue = new ImageUploadQueue(() => cb, factory(), VENUE_PHOTO_UPLOAD);
     queue.enqueue([
       { uid: "a", file: jpg("a.jpg") },
       { uid: "b", file: jpg("b.jpg") },
@@ -156,7 +158,7 @@ describe("ImageUploadQueue", () => {
 
   it("TC-786: file .gif / > 5 MB / MIME lạ báo ngay, không gửi XHR; .jpg đúng MIME luôn được gửi", () => {
     const cb = callbacks();
-    const queue = new ImageUploadQueue(() => cb, factory());
+    const queue = new ImageUploadQueue(() => cb, factory(), VENUE_PHOTO_UPLOAD);
     queue.enqueue([
       { uid: "gif", file: new File(["x"], "a.gif", { type: "image/gif" }) },
       { uid: "big", file: jpg("big.jpg", 5 * 1024 * 1024 + 1) },
@@ -189,7 +191,7 @@ describe("precheckImageFile", () => {
 describe("useImageUpload", () => {
   it("rời form (unmount) → huỷ request đang chạy, không gọi callback sau đó", () => {
     const cb = callbacks();
-    const { result, unmount } = renderHook(() => useImageUpload(cb, factory()));
+    const { result, unmount } = renderHook(() => useImageUpload(cb, factory(), VENUE_PHOTO_UPLOAD));
     result.current.enqueue([
       { uid: "a", file: jpg("a.jpg") },
       { uid: "b", file: jpg("b.jpg") },
@@ -200,5 +202,55 @@ describe("useImageUpload", () => {
     FakeXhr.all[0].respond(201, media(1));
     expect(cb.onDone).not.toHaveBeenCalled();
     expect(FakeXhr.all).toHaveLength(1);
+  });
+});
+
+describe("ImageUploadQueue với tuỳ chọn ảnh hồ sơ (account-tabs 4.2)", () => {
+  const user = { id: 1, name: "An", email: "a@x.vn", phone: null, role: "ADMIN" };
+  const options = {
+    endpoint: "/api/me/media/cover",
+    successStatus: 200,
+    parse: (data: unknown) =>
+      typeof data === "object" && data !== null && "id" in data ? (data as typeof user) : null,
+  };
+
+  it("gửi tới endpoint riêng, 200 + PublicUser → onDone nhận người dùng", () => {
+    const cb = { onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn() };
+    const queue = new ImageUploadQueue<typeof user>(() => cb, factory(), options);
+    queue.enqueue([{ uid: "a", file: jpg("a.jpg") }]);
+    expect(FakeXhr.all[0].url).toBe("/api/me/media/cover");
+    FakeXhr.all[0].respond(200, { data: user });
+    expect(cb.onDone).toHaveBeenCalledWith("a", user);
+    expect(cb.onError).not.toHaveBeenCalled();
+  });
+
+  it("201 không phải mã thành công của ảnh hồ sơ → lỗi INVALID_RESPONSE", () => {
+    const cb = { onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn() };
+    const queue = new ImageUploadQueue<typeof user>(() => cb, factory(), options);
+    queue.enqueue([{ uid: "a", file: jpg("a.jpg") }]);
+    FakeXhr.all[0].respond(201, { data: user });
+    expect(cb.onDone).not.toHaveBeenCalled();
+    expect(cb.onError).toHaveBeenCalledWith("a", "INVALID_RESPONSE");
+  });
+
+  it("body sai dạng → INVALID_RESPONSE; lỗi API → error.code", () => {
+    const cb = { onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn() };
+    const queue = new ImageUploadQueue<typeof user>(() => cb, factory(), options);
+    queue.enqueue([
+      { uid: "a", file: jpg("a.jpg") },
+      { uid: "b", file: jpg("b.jpg") },
+    ]);
+    FakeXhr.all[0].respond(200, { data: { nope: 1 } });
+    expect(cb.onError).toHaveBeenCalledWith("a", "INVALID_RESPONSE");
+    FakeXhr.all[1].respond(403, error("FORBIDDEN"));
+    expect(cb.onError).toHaveBeenCalledWith("b", "FORBIDDEN");
+  });
+
+  it("không truyền tuỳ chọn: vẫn là ảnh cụm sân (endpoint cũ, 201)", () => {
+    const cb = callbacks();
+    new ImageUploadQueue(() => cb, factory(), VENUE_PHOTO_UPLOAD).enqueue([
+      { uid: "a", file: jpg("a.jpg") },
+    ]);
+    expect(FakeXhr.all[0].url).toBe(UPLOAD_ENDPOINT);
   });
 });

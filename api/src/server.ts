@@ -7,6 +7,7 @@ import { hub } from "./lib/realtime/hub";
 import { publicHub } from "./lib/realtime/public-hub";
 import { prisma } from "./lib/prisma";
 import { startChatMaintenance } from "./modules/chat/chat.maintenance";
+import { startSessionMaintenance } from "./lib/sessions/sessions.maintenance";
 import { startMediaMaintenance } from "./modules/media/media.maintenance";
 
 const server = app.listen(env.PORT, () => {
@@ -18,6 +19,8 @@ const server = app.listen(env.PORT, () => {
 const maintenance = startChatMaintenance();
 // Job dọn ảnh tải lên mồ côi / đã gỡ sau 24 giờ (media.maintenance.ts); không làm gì khi chưa bật Cloudinary.
 const mediaMaintenance = startMediaMaintenance();
+// Job xoá phiên đăng nhập hết hạn / thu hồi quá 30 ngày (lib/sessions/sessions.maintenance.ts)
+const sessionMaintenance = startSessionMaintenance();
 
 // Tắt gọn gàng: báo `rotate` cho mọi luồng SSE TRƯỚC server.close() (nếu không close chờ luồng tới
 // 90 giây), ngừng nhận request mới rồi đóng kết nối DB.
@@ -28,6 +31,7 @@ const shutdown = () => {
   shuttingDown = true;
   maintenance.stop();
   mediaMaintenance.stop();
+  sessionMaintenance.stop();
   hub.shutdown();
   publicHub.shutdown();
   server.close(async () => {

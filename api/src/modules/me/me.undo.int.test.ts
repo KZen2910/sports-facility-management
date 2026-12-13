@@ -233,7 +233,7 @@ describe("TC-035..TC-039: quyền và vai trò", () => {
       expect((await postMeUndoCancel(w.KA.cookie, d.id, body)).status).toBe(400);
     }
     const stranger = await createCustomer();
-    expect(cookieFor(stranger.user)).toBeTruthy();
+    expect(await cookieFor(stranger.user)).toBeTruthy();
   });
 });
 

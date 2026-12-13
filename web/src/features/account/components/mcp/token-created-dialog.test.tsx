@@ -8,7 +8,10 @@ import { fakeSecret, json, listBody, newClient, tokenView } from "./mcp-test-uti
 
 // mcp-server FE-5: TC-172, TC-173, TC-174, TC-175.
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/account/ai",
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const SITE = "http://localhost:3000";

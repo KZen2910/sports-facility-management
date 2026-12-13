@@ -54,7 +54,7 @@ export const person = async (
   const c = await createCustomer({ role, name, phone: opts.phone ?? null });
   if (opts.isActive === false) {
     const user = await prisma.user.update({ where: { id: c.user.id }, data: { isActive: false } });
-    return { user, cookie: cookieFor(user) };
+    return { user, cookie: await cookieFor(user) };
   }
   return c;
 };

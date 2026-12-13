@@ -1,10 +1,18 @@
 import bcrypt from "bcryptjs";
-import type { Role } from "../../generated/prisma/enums";
+import { type Role, SessionRevokeReason } from "../../generated/prisma/enums";
+import { hub } from "../../lib/realtime/hub";
+import { revokeUserSessions } from "../../lib/sessions/sessions";
 import { AppError, conflict, sessionExpired } from "../../lib/errors";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound } from "../../lib/prismaErrors";
-import { BCRYPT_ROUNDS, type PublicUser, publicUserSelect } from "../auth/auth.service";
+import {
+  BCRYPT_ROUNDS,
+  type PublicUser,
+  publicUserSelect,
+  toPublicUser,
+} from "../auth/auth.service";
 import { revokeAllTokens } from "../mcp/mcpTokens.service";
+import { toDbDate } from "../../utils/time";
 import type { ChangePasswordInput, UpdateProfileInput } from "./me.schema";
 
 // Hồ sơ và đổi mật khẩu của người đang đăng nhập (design my-account 2.4, 2.5). Mọi vai trò.
@@ -16,18 +24,28 @@ export const invalidCurrentPassword = () =>
 export const passwordChangeConflict = () =>
   conflict("PASSWORD_CHANGE_CONFLICT", "Mật khẩu vừa được đổi ở nơi khác, vui lòng tải lại trang");
 
-// PATCH /api/me – thay cả họ tên và số điện thoại [TL-8]; thiếu số → xoá (AC-04.3).
-// Một câu theo khoá chính. Chỉ ghi 2 cột này: email, vai trò, mật khẩu không đổi qua route này.
+// PATCH /api/me – thay cả họ tên và số điện thoại [TL-8]; thiếu số → xoá (AC-04.3). Ngày sinh, giới
+// tính: thiếu = giữ. Một câu theo khoá chính. Chỉ ghi các cột này: email, vai trò, mật khẩu, ảnh không
+// đổi qua route này.
 export const updateProfile = async (
   userId: number,
   input: UpdateProfileInput,
 ): Promise<PublicUser> => {
   try {
-    return await prisma.user.update({
+    const row = await prisma.user.update({
       where: { id: userId },
-      data: { name: input.name, phone: input.phone ?? null },
+      data: {
+        name: input.name,
+        phone: input.phone ?? null,
+        // Thiếu = giữ nguyên (TQ-3); null = xoá; chuỗi → nửa đêm UTC của ngày lịch
+        ...(input.birthDate === undefined
+          ? {}
+          : { birthDate: input.birthDate === null ? null : toDbDate(input.birthDate) }),
+        ...(input.gender === undefined ? {} : { gender: input.gender }),
+      },
       select: publicUserSelect,
     });
+    return toPublicUser(row);
   } catch (err) {
     // Tài khoản bị xoá giữa lúc requireAuth và lúc ghi → mất phiên (errorHandler xoá cookie)
     if (isRecordNotFound(err)) throw sessionExpired();
@@ -35,7 +53,7 @@ export const updateProfile = async (
   }
 };
 
-export type ChangedSession = { id: number; role: Role; tokenVersion: number };
+export type ChangedSession = { id: number; role: Role; tokenVersion: number; sessionId: string };
 
 // POST /api/me/password (ADR-0008). `user.tokenVersion` là giá trị requireAuth vừa đọc (= `tv` của
 // cookie đang dùng).
@@ -51,7 +69,7 @@ export type ChangedSession = { id: number; role: Role; tokenVersion: number };
 //      (giữ khoá dòng), thu hồi token sau: xếp hàng đúng với POST /api/me/mcp-tokens (khoá users)
 //   6. trả tokenVersion mới để controller cấp cookie mới cho phiên hiện tại
 export const changePassword = async (
-  user: { id: number; role: Role; tokenVersion: number },
+  user: { id: number; role: Role; tokenVersion: number; sessionId: string },
   input: ChangePasswordInput,
 ): Promise<ChangedSession> => {
   const stored = await prisma.user.findUnique({
@@ -72,9 +90,22 @@ export const changePassword = async (
     });
     if (count === 0) return false;
     await revokeAllTokens(tx, user.id);
+    // ADR-0030: thu hồi mọi phiên KHÁC (cookie mới giữ `sid` cũ nên phiên hiện tại vẫn là một dòng).
+    // Thứ tự khoá users → mcp_tokens → sessions.
+    await revokeUserSessions(tx, user.id, {
+      except: user.sessionId,
+      reason: SessionRevokeReason.PASSWORD_CHANGED,
+    });
     return true;
   }, LOCKING_TX_OPTIONS);
   if (!changed) throw passwordChangeConflict();
 
-  return { id: user.id, role: user.role, tokenVersion: user.tokenVersion + 1 };
+  // Sau commit: đóng luồng SSE của các phiên khác
+  hub.closeUserSessions(user.id, { except: user.sessionId });
+  return {
+    id: user.id,
+    role: user.role,
+    tokenVersion: user.tokenVersion + 1,
+    sessionId: user.sessionId,
+  };
 };

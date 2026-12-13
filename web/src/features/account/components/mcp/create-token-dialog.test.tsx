@@ -8,7 +8,10 @@ import { apiError, fakeSecret, json, renderWithClient, tokenView } from "./mcp-t
 // mcp-server FE-5: TC-169, TC-170, TC-171, TC-176.
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/account/ai",
+  useRouter: () => ({ push }),
+}));
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -153,11 +156,14 @@ describe("CreateTokenDialog", () => {
     );
   });
 
-  it.each(["UNAUTHORIZED", "SESSION_EXPIRED"])("%s: chuyển /login?next=/account", async (code) => {
-    fetchMock.mockResolvedValue(apiError(401, code));
-    setup();
-    typeName("Máy A");
-    submit();
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=/account"));
-  });
+  it.each(["UNAUTHORIZED", "SESSION_EXPIRED"])(
+    "%s: chuyển /login?next=<tab đang mở>",
+    async (code) => {
+      fetchMock.mockResolvedValue(apiError(401, code));
+      setup();
+      typeName("Máy A");
+      submit();
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=%2Faccount%2Fai"));
+    },
+  );
 });

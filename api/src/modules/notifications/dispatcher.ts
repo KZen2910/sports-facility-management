@@ -4,6 +4,7 @@ import { env } from "../../config/env";
 import { fromAddressOf } from "../../config/envSchema";
 import { buildQrPart } from "./checkInQr";
 import { clearDelayed } from "./delayed";
+import { isOptedOut } from "./emailGroups";
 import { loadEmailData } from "./email.load";
 import { type EmailKind, type NotificationEvent, isAdminTriggered, refOf } from "./events";
 import { errorCodeOf, logAttemptFailed, logEmail } from "./log";
@@ -61,6 +62,12 @@ const dispatch = async (
   }
   const to = data.recipient.email;
   ctx.to = to;
+  // Tuỳ chọn của khách (BR-14): kiểm NGAY SAU khi nạp dữ liệu, TRƯỚC recipientGuard (thư bị bỏ không
+  // tính hạn mức) và trước khi dựng QR / gọi SMTP
+  if (isOptedOut(kind, data.recipient.prefs)) {
+    logEmail({ kind, ref, to, result: "skipped", reason: "opted_out" });
+    return;
+  }
   const verdict = guard.admit(to, {
     accountId: data.recipient.userId,
     byAdmin: isAdminTriggered(kind),
@@ -187,6 +194,9 @@ export const getMemoryTransport = (): MemoryTransport => {
   }
   return transport;
 };
+
+// Email có đang được gửi không (account-tabs AC-06.6): transport khác null (NODE_ENV=test luôn có)
+export const isEmailDeliveryEnabled = (): boolean => transport !== null;
 
 // Thay guard (vd. giả lập NODE_ENV=production cho kiểm demo.local); reset trả về guard mặc định
 export const setRecipientGuardForTest = (next: RecipientGuard): void => {

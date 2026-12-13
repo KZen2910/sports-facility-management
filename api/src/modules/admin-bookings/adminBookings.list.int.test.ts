@@ -611,7 +611,7 @@ describe("TC-014, TC-015: cụm / sân ngừng, cụm không hợp lệ, SĐT r�
 describe("TC-062: vai trò đọc lại mỗi request", () => {
   it("ADMIN 200 → đổi CUSTOMER 403 ngay → đổi lại 200", async () => {
     const ql = await createCustomer({ role: Role.ADMIN });
-    const cookie = cookieFor(ql.user);
+    const cookie = await cookieFor(ql.user);
     expect((await getList(cookie)).status).toBe(200);
     await prisma.user.update({ where: { id: ql.user.id }, data: { role: Role.CUSTOMER } });
     const denied = await getList(cookie);

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { accountLoginUrl } from "../../login-url";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -82,6 +83,7 @@ export function CreateTokenDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [error, setError] = useState<string | null>(null);
   // Chặn bấm đúp: isPending chỉ đổi sau lần render kế, còn handleSubmit chạy bất đồng bộ
   const sending = useRef(false);
@@ -101,7 +103,7 @@ export function CreateTokenDialog({
     create.mutate(toCreateInput(values), {
       onError: (err) => {
         if (isAuthError(err)) {
-          router.push("/login?next=/account");
+          router.push(accountLoginUrl(pathname));
           return;
         }
         const fieldErrors =

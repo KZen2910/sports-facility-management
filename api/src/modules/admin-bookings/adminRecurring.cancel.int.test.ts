@@ -104,7 +104,7 @@ describe("TC-040, TC-044, TC-042(b): huỷ 6 buổi còn lại; khách thấy l�
     expect(again.body).toEqual(NOTHING);
 
     // TC-044: khách xem
-    const cookie = cookieFor(kb.user);
+    const cookie = await cookieFor(kb.user);
     const tab = await listMine(cookie, { tab: "cancelled" });
     expect(tab.status).toBe(200);
     const byId = new Map(
@@ -228,12 +228,12 @@ describe("TC-043: hạn mức 3 chuỗi trả lại (TL-15)", () => {
 
   it("(a) huỷ hết buổi tương lai của chuỗi 1 → khách đặt chuỗi mới 201", async () => {
     const { ka, s1, newSeries } = await setup({ date: "2026-11-24", start: "18:00" });
-    const blocked = await postRecurring(cookieFor(ka.user), newSeries);
+    const blocked = await postRecurring(await cookieFor(ka.user), newSeries);
     expect(blocked.status).toBe(422);
     expect(blocked.body.error.code).toBe("RECURRING_LIMIT_REACHED");
     const res = await postCancelSeries(w.QL.cookie, s1.series.id, { reason: SERIES_REASON });
     expect(res.body.data.cancelledCount).toBe(4);
-    expect((await postRecurring(cookieFor(ka.user), newSeries)).status).toBe(201);
+    expect((await postRecurring(await cookieFor(ka.user), newSeries)).status).toBe(201);
   });
 
   it("(b) chuỗi 1 có buổi đang diễn ra → vẫn 422 tới khi buổi đó kết thúc, rồi 201", async () => {
@@ -242,10 +242,10 @@ describe("TC-043: hạn mức 3 chuỗi trả lại (TL-15)", () => {
     const res = await postCancelSeries(w.QL.cookie, s1.series.id, { reason: SERIES_REASON });
     expect(res.status).toBe(200);
     expect(res.body.data.cancelledCount).toBe(2); // 30/11, 07/12
-    const still = await postRecurring(cookieFor(ka.user), newSeries);
+    const still = await postRecurring(await cookieFor(ka.user), newSeries);
     expect(still.status).toBe(422);
     expect(still.body.error.code).toBe("RECURRING_LIMIT_REACHED");
     vi.setSystemTime(vn("2026-11-23", "09:30"));
-    expect((await postRecurring(cookieFor(ka.user), newSeries)).status).toBe(201);
+    expect((await postRecurring(await cookieFor(ka.user), newSeries)).status).toBe(201);
   });
 });

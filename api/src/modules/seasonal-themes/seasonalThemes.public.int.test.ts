@@ -13,7 +13,7 @@ beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
   await clearThemes();
-  admin = cookieFor(await createUser({ role: Role.ADMIN }));
+  admin = await cookieFor(await createUser({ role: Role.ADMIN }));
 });
 
 beforeEach(clearThemes);

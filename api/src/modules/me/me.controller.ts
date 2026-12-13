@@ -1,5 +1,10 @@
-import type { Request, Response } from "express";
-import { setAuthCookie } from "../../lib/authCookie";
+import type { Request, RequestHandler, Response } from "express";
+import { clearAuthCookie, setAuthCookie } from "../../lib/authCookie";
+import {
+  listSessions as listUserSessions,
+  revokeOtherSessions as revokeOthers,
+  revokeSessionByPublicId,
+} from "../../lib/sessions/sessions";
 import { unauthorized } from "../../lib/errors";
 import { signAccessToken } from "../auth/auth.token";
 import { getMyCheckInCode as getCode } from "../check-in-codes/checkInCode.service";
@@ -15,8 +20,11 @@ import type {
   ChangePasswordInput,
   MyBookingsQuery,
   RecurringIdParam,
+  SessionIdParam,
+  UpdateNotificationPrefInput,
   UpdateProfileInput,
 } from "./me.schema";
+import * as prefsService from "./me.notificationPrefs.service";
 import * as meService from "./me.service";
 
 // Controller chỉ đọc request (đã qua requireAuth + validate) và trả response; logic ở service.
@@ -84,6 +92,43 @@ export const cancelMyRecurring = async (req: Request, res: Response) => {
     now,
   });
   res.json({ data: view, meta: { serverTime: now, cancelledCount } });
+};
+
+// GET /api/me/notification-preferences
+export const getNotificationPrefs = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  res.json({ data: await prefsService.getNotificationPrefs(user.id) });
+};
+
+// PATCH /api/me/notification-preferences – chỉ { group, enabled }, userId luôn từ phiên
+export const updateNotificationPref = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  const { group, enabled } = req.body as UpdateNotificationPrefInput;
+  res.json({ data: await prefsService.setNotificationPref(user.id, group, enabled) });
+};
+
+// GET /api/me/sessions – tài khoản demo chỉ thấy phiên hiện tại (lọc ở máy chủ) [Q18]
+export const listSessions =
+  (isDemo: (userId: number) => Promise<boolean>): RequestHandler =>
+  async (req, res) => {
+    const user = currentUser(req);
+    const restricted = await isDemo(user.id);
+    res.json({ data: await listUserSessions(user.id, user.sessionId, restricted) });
+  };
+
+// DELETE /api/me/sessions/:id – 204. Phiên hiện tại (gọi thẳng API) thì xoá luôn cookie như đăng xuất.
+export const revokeSession = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  const { id } = req.validated?.params as SessionIdParam;
+  const { current } = await revokeSessionByPublicId(user.id, id, user.sessionId);
+  if (current) clearAuthCookie(res);
+  res.status(204).end();
+};
+
+// DELETE /api/me/sessions – mọi phiên KHÁC; token MCP giữ nguyên [Q20b]
+export const revokeOtherSessions = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  res.json({ data: { revoked: await revokeOthers(user.id, user.sessionId) } });
 };
 
 // PATCH /api/me

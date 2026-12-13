@@ -2009,6 +2009,633 @@
       ]
     },
     {
+      "name": "Hồ sơ – ảnh đại diện và ảnh bìa",
+      "description": "account-tabs: /api/me/media. Tải lên là áp dụng ngay (không có bước gắn riêng). Tài khoản demo bị chặn upload (403 DEMO_ACCOUNT_READONLY); cần khoá Cloudinary mới tải được (không có → 503 MEDIA_DISABLED).",
+      "item": [
+        {
+          "name": "Đăng nhập khách",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đăng nhập customer@demo.local (mật khẩu demo Demo@12345). Mỗi lần đăng nhập tạo một phiên mới; cookie cũ trong Postman (nếu còn hợp lệ) bị thu hồi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trạng thái tải ảnh hồ sơ",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/media/status",
+            "description": "200: { data: { uploadEnabled, reason, coverAllowed, readonly, limits } }. Khách có coverAllowed = false; readonly = true với tài khoản demo. 401 nếu chưa đăng nhập."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có uploadEnabled và limits.avatar', () => {",
+                  "  pm.expect(d).to.have.property('uploadEnabled');",
+                  "  pm.expect(d.limits.avatar.minWidth).to.eql(256);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tải ảnh đại diện",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/me/media/avatar",
+            "description": "Tab Body → form-data, key `file` kiểu File (JPG / PNG / WebP ≤ 5 MB, tối thiểu 256×256 px). 200 { data: PublicUser } với avatarUrl mới. Lỗi: 400 MEDIA_FILE_REQUIRED, 413, 415, 422, 429, 502, 503 MEDIA_DISABLED, 403 DEMO_ACCOUNT_READONLY."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 403, 408, 413, 415, 422, 429, 502, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gỡ ảnh đại diện",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/me/media/avatar",
+            "description": "200 { data: PublicUser } với avatarUrl = null (gọi lại vẫn 200)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 403]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tải ảnh bìa (khách → 403)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/me/media/cover",
+            "description": "Ảnh bìa chỉ cho Nhân viên và Quản lý; khách nhận 403 FORBIDDEN, không đọc body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Hồ sơ – tuỳ chọn nhận email",
+      "description": "account-tabs: /api/me/notification-preferences. Hai nhóm tuỳ chọn: booking_confirmed, self_cancelled; các nhóm khác bắt buộc.",
+      "item": [
+        {
+          "name": "Đăng nhập khách",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đăng nhập customer@demo.local (mật khẩu demo Demo@12345). Mỗi lần đăng nhập tạo một phiên mới; cookie cũ trong Postman (nếu còn hợp lệ) bị thu hồi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem tuỳ chọn email",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/notification-preferences",
+            "description": "200 { data: { emailDeliveryEnabled, groups: [{ key, enabled, required }] } }."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có danh sách nhóm', () => pm.expect(d.groups).to.be.an('array').that.is.not.empty);",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tắt email xác nhận đặt sân",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"group\": \"booking_confirmed\",\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/me/notification-preferences",
+            "description": "200 trả lại cùng dạng GET. 400 nếu group không thuộc nhóm tuỳ chọn."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bật lại email xác nhận đặt sân",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"group\": \"booking_confirmed\",\n  \"enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/me/notification-preferences",
+            "description": "Khôi phục mặc định."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nhóm không hợp lệ → 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"group\": \"khong-co\",\n  \"enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/me/notification-preferences",
+            "description": "group phải là booking_confirmed hoặc self_cancelled."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Hồ sơ – phiên đăng nhập",
+      "description": "account-tabs, ADR-0030: danh sách và thu hồi phiên. Chạy từ trên xuống; request cuối thu hồi phiên hiện tại (cookie bị xoá, đăng nhập lại để dùng tiếp). Tài khoản demo chỉ xem được phiên hiện tại và không thu hồi được (403 DEMO_ACCOUNT_READONLY).",
+      "item": [
+        {
+          "name": "Đăng nhập khách",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Đăng nhập customer@demo.local (mật khẩu demo Demo@12345). Mỗi lần đăng nhập tạo một phiên mới; cookie cũ trong Postman (nếu còn hợp lệ) bị thu hồi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách phiên",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/sessions",
+            "description": "200 { data: { restricted, items: [{ id, current, browser, os, ipPrefix, createdAt, lastSeenAt, activeNow }] } }. Phiên hiện tại đứng đầu. Lưu id phiên hiện tại vào biến sessionCurrentId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Phiên đầu tiên là phiên hiện tại', () => pm.expect(d.items[0].current).to.eql(true));",
+                  "pm.test('Không lộ mã phiên nội bộ', () => pm.expect(pm.response.text()).to.not.include('\"sid\"'));",
+                  "pm.collectionVariables.set('sessionCurrentId', d.items[0].id);",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thu hồi phiên không tồn tại → 404",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/me/sessions/AAAAAAAAAAAAAAAAAAAAAA",
+            "description": "404 SESSION_NOT_FOUND (phiên của người khác cũng trả đúng như vậy)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mã phiên sai định dạng → 400",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/me/sessions/abc",
+            "description": "400 VALIDATION_ERROR."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thu hồi mọi phiên khác",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/me/sessions",
+            "description": "200 { data: { revoked } } – giữ phiên hiện tại, token MCP giữ nguyên."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Có số phiên đã thu hồi', () => pm.expect(pm.response.json().data.revoked).to.be.a('number'));",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thu hồi phiên hiện tại (đăng xuất)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/me/sessions/{{sessionCurrentId}}",
+            "description": "204, cookie bị xoá; request kế tiếp 401 SESSION_EXPIRED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sau khi thu hồi → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/sessions",
+            "description": "Cookie đã bị xoá nên 401 UNAUTHORIZED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([401]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code >= 400 && pm.response.code !== 401 && pm.response.code !== 204) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Khách – Đặt định kỳ",
       "description": "Đặt sân định kỳ hằng tuần (recurring-booking): xem trước, đặt chuỗi (tất cả hoặc không), gửi lại, trùng, xem / huỷ chuỗi. Chạy ngay sau `npm run db:seed`, từ trên xuống; mã sân, thời điểm, mã chuỗi lấy động (không ghi cứng ngày). Chuỗi tạo trong thư mục được huỷ hết ở cuối nên khách demo không bị kẹt giới hạn 3 chuỗi; nhưng chuỗi đã huỷ vẫn tính vào giới hạn 5 chuỗi tạo trong 24 giờ – chạy thư mục quá 4 lần trong 24 giờ thì \"Đặt chuỗi\" trả 422 RECURRING_DAILY_LIMIT_REACHED, chạy lại `npm run db:seed` (xoá chuỗi của customer) để làm mới.",
       "item": [
@@ -11727,6 +12354,10 @@
     },
     {
       "key": "mediaId",
+      "value": ""
+    },
+    {
+      "key": "sessionCurrentId",
       "value": ""
     }
   ]

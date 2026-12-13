@@ -3,7 +3,12 @@
 import { deleteBookings } from "./seedCleanup";
 import bcrypt from "bcryptjs";
 import { Prisma } from "../src/generated/prisma/client";
-import { BookingMoveKind, BookingStatus, CancelActor } from "../src/generated/prisma/enums";
+import {
+  BookingMoveKind,
+  BookingStatus,
+  CancelActor,
+  SessionRevokeReason,
+} from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { SEED_ACCOUNT_EMAILS } from "../src/lib/seedAccounts";
@@ -742,13 +747,17 @@ async function main() {
   for (const u of SEED_USERS) {
     const passwordHash = u.demoLogin ? demoPasswordHash : await bcrypt.hash(seedPasswordOf(u), 10);
     const data = { name: u.name, role: u.role, phone: u.phone, isActive: u.isActive, passwordHash };
-    accounts.push(
-      await prisma.user.upsert({
-        where: { email: u.email },
-        update: { ...data, tokenVersion: { increment: 1 } },
-        create: { ...data, email: u.email },
-      }),
-    );
+    const account = await prisma.user.upsert({
+      where: { email: u.email },
+      update: { ...data, tokenVersion: { increment: 1 } },
+      create: { ...data, email: u.email },
+    });
+    // tokenVersion tăng → thu hồi luôn phiên đăng nhập của tài khoản (account-tabs ADR-0030)
+    await prisma.session.updateMany({
+      where: { userId: account.id, revokedAt: null },
+      data: { revokedAt: new Date(), revokeReason: SessionRevokeReason.ADMIN },
+    });
+    accounts.push(account);
   }
 
   // Bản demo (DEMO_READONLY_EMAILS) chỉ hiện đủ liên hệ và cho huỷ hộ đơn của tài khoản trong

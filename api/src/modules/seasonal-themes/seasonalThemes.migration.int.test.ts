@@ -48,7 +48,7 @@ describe("TC-452: bảng seasonal_themes", () => {
 
   it("xoá người sửa → updated_by_id thành NULL, dòng chủ đề còn nguyên", async () => {
     const editor = await createUser({ role: Role.ADMIN });
-    expect((await putTheme(cookieFor(editor), "noel", noelBody())).status).toBe(200);
+    expect((await putTheme(await cookieFor(editor), "noel", noelBody())).status).toBe(200);
     expect((await themeRows())[0]?.updatedById).toBe(editor.id);
 
     await prisma.user.delete({ where: { id: editor.id } });

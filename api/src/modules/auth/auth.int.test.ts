@@ -110,7 +110,17 @@ describe("POST /api/auth/register – thành công", () => {
     const body = registerBody({ phone: "0912345678" });
     const res = await register(body);
     expect(res.status).toBe(201);
-    expect(Object.keys(res.body.data).sort()).toEqual(["email", "id", "name", "phone", "role"]);
+    expect(Object.keys(res.body.data).sort()).toEqual([
+      "avatarUrl",
+      "birthDate",
+      "coverUrl",
+      "email",
+      "gender",
+      "id",
+      "name",
+      "phone",
+      "role",
+    ]);
     expect(res.body.data).toMatchObject({
       name: "Nguyễn Văn A",
       email: body.email,
@@ -315,6 +325,10 @@ describe("POST /api/auth/login", () => {
         email: user.email,
         phone: null,
         role,
+        birthDate: null,
+        gender: null,
+        avatarUrl: null,
+        coverUrl: null,
       });
       const cookie = accessCookie(res) ?? "";
       expect(cookie).toMatch(/HttpOnly/);
@@ -389,20 +403,32 @@ describe("Đăng xuất (US-03)", () => {
     expect(after.body.error.code).toBe("UNAUTHORIZED");
   });
 
-  it("TC-074 (hành vi đã biết, ADR-0002): token chép trước khi đăng xuất vẫn dùng được tới khi hết hạn", async () => {
+  it("TC-074 (ADR-0030 thay hành vi cũ của ADR-0002): token chép trước khi đăng xuất bị 401 ngay", async () => {
     const user = await createUser();
     const token = await loginToken(user.email);
     await request(app).post("/api/auth/logout").set("Cookie", `access_token=${token}`);
-    expect((await me(token)).status).toBe(200);
+    const res = await me(token);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("SESSION_EXPIRED");
   });
 });
 
 describe("GET /api/auth/me và requireAuth với DB (US-04, BR-18, D-1)", () => {
-  it("TC-080: trả đúng 5 khoá công khai", async () => {
+  it("TC-080: trả đúng 9 khoá công khai", async () => {
     const user = await createUser();
     const res = await me(await loginToken(user.email));
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body.data).sort()).toEqual(["email", "id", "name", "phone", "role"]);
+    expect(Object.keys(res.body.data).sort()).toEqual([
+      "avatarUrl",
+      "birthDate",
+      "coverUrl",
+      "email",
+      "gender",
+      "id",
+      "name",
+      "phone",
+      "role",
+    ]);
     expectNoSecrets(res.body);
   });
 

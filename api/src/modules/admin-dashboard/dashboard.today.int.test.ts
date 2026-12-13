@@ -73,7 +73,7 @@ afterAll(async () => {
 });
 
 const td = async (query: Record<string, unknown> = {}, user = w.QL.user): Promise<Body> => {
-  const res = await getDash("today", cookieFor(user), query);
+  const res = await getDash("today", await cookieFor(user), query);
   expect(res.status).toBe(200);
   expect(res.headers["cache-control"]).toBe("no-store");
   return res.body as Body;

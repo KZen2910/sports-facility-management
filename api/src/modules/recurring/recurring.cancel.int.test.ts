@@ -74,9 +74,9 @@ const snapshot = (recurringId: number) =>
   });
 
 // Đổi "bây giờ" và ký lại cookie (phiên 7 ngày)
-const at = (when: Date, user: { id: number; role: Role }) => {
+const at = async (when: Date, user: { id: number; role: Role }) => {
   vi.setSystemTime(when);
-  return cookieFor(user);
+  return await cookieFor(user);
 };
 
 describe("8. Huỷ cả chuỗi", () => {
@@ -84,7 +84,7 @@ describe("8. Huỷ cả chuỗi", () => {
     const { ka, id, sessionIds } = await s8Series();
     const kb = await createCustomer();
     const seriesBefore = await prisma.recurringBooking.findUniqueOrThrow({ where: { id } });
-    const cookie = at(MON_20, ka.user);
+    const cookie = await at(MON_20, ka.user);
     const res = await cancelSeries(cookie, id, { userId: kb.user.id, cancelledBy: "ADMIN" });
     expect(res.status).toBe(200);
     expect(res.get("Cache-Control")).toBe("no-store");
@@ -125,7 +125,7 @@ describe("8. Huỷ cả chuỗi", () => {
     "TC-061: biên 24 giờ – now %s Thứ Hai 23/11 → cancelledCount %d (khớp cancellable của G)",
     async (time, n) => {
       const { ka, id } = await s8Series();
-      const cookie = at(vn("2026-11-23", time), ka.user);
+      const cookie = await at(vn("2026-11-23", time), ka.user);
       const view = await getSeries(cookie, id);
       expect(view.body.data.cancellableCount).toBe(n);
       const res = await cancelSeries(cookie, id);
@@ -205,7 +205,7 @@ describe("8. Huỷ cả chuỗi", () => {
     }
     // (d)
     const { ka: kd, id } = await s8Series();
-    const cookie = at(MON_20, kd.user);
+    const cookie = await at(MON_20, kd.user);
     expect((await cancelSeries(cookie, id)).status).toBe(200);
     const before = await snapshot(id);
     const again = await cancelSeries(cookie, id);
@@ -261,7 +261,7 @@ describe("8. Huỷ cả chuỗi", () => {
 
   it("TC-066: sau huỷ chuỗi, khung trống lại; KB đặt chuỗi đúng 6 buổi vừa huỷ → 201; buổi giữ lại vẫn chặn KC", async () => {
     const { ka, a, id } = await s8Series();
-    const cookie = at(MON_20, ka.user);
+    const cookie = await at(MON_20, ka.user);
     expect((await cancelSeries(cookie, id)).status).toBe(200);
     // 08/12 nằm ngoài 14 ngày của 23/11 → xem lưới ngày 01/12 (buổi 3, cũng vừa huỷ)
     const grid = await request(app)
@@ -311,7 +311,7 @@ describe("9. Huỷ một buổi trong chuỗi (API my-account)", () => {
 
   it("TC-071: buổi còn 22 giờ → 422 CANCEL_DEADLINE_PASSED, không đổi", async () => {
     const { ka, id, sessionIds } = await s8Series();
-    const cookie = at(MON_20, ka.user);
+    const cookie = await at(MON_20, ka.user);
     const before = await snapshot(id);
     const res = await cancelMine(cookie, sessionIds[1]!);
     expect(res.status).toBe(422);
@@ -325,7 +325,7 @@ describe("9. Huỷ một buổi trong chuỗi (API my-account)", () => {
   it("TC-072: buổi đã huỷ không đặt lại vào chuỗi – đơn mới là đơn một lần", async () => {
     const { ka, a, id, sessionIds } = await s8Series();
     expect((await cancelMine(ka.cookie, sessionIds[5]!)).status).toBe(200);
-    const cookie = at(vn("2026-12-13", "18:00"), ka.user);
+    const cookie = await at(vn("2026-12-13", "18:00"), ka.user);
     const res = await postBookingBody(cookie, bookingBody(a.s1.id, "2026-12-22", "18:00", 90));
     expect(res.status).toBe(201);
     const row = await prisma.booking.findUniqueOrThrow({ where: { id: res.body.data.id } });

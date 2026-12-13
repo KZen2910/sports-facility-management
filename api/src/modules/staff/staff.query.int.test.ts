@@ -134,7 +134,7 @@ describe("TC-006: danh sách cụm – một câu SQL", () => {
   it("ngoài câu users của requireAuth: đúng 1 SELECT venues, không khoá", async () => {
     const { res, auth, rest } = await capture(() => getStaffVenues(w.NV.cookie));
     expect(res.status).toBe(200);
-    expect(selectsFrom(auth, "users")).toBe(true);
+    expect(auth).toMatch(/FROM sessions s JOIN users u ON/i); // requireAuth: 1 câu sessions JOIN users (ADR-0030)
     expect(rest).toHaveLength(1);
     expect(selectsFrom(rest[0]!.sql, "venues")).toBe(true);
     expect(rest[0]!.sql).not.toMatch(/FOR UPDATE|FOR SHARE/i);
@@ -146,7 +146,7 @@ describe("TC-051: check-in là transaction ngắn chỉ khoá một dòng đơn,
     const d = await mkD101(w);
     const { res, auth, rest } = await capture(() => postCheckIn(w.NV.cookie, d.id));
     expect(res.status).toBe(200);
-    expect(selectsFrom(auth, "users")).toBe(true);
+    expect(auth).toMatch(/FROM sessions s JOIN users u ON/i); // requireAuth: 1 câu sessions JOIN users (ADR-0030)
     const sqls = rest.map((q) => q.sql);
     // (1) câu đọc quyền, không khoá
     expect(selectsFrom(sqls[0]!, "bookings")).toBe(true);

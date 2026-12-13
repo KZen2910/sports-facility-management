@@ -8,6 +8,7 @@ import {
   bookingIdParamSchema,
   changePasswordSchema,
   myBookingsQuerySchema,
+  sessionIdParamSchema,
   updateProfileSchema,
 } from "./me.schema";
 
@@ -224,4 +225,17 @@ describe("changePasswordSchema (my-account TC-054, TC-055)", () => {
       ).toEqual([]);
     }
   });
+});
+
+describe("sessionIdParamSchema", () => {
+  it("nhận mã phiên 22 ký tự base64url", () => {
+    expect(errorsOf(sessionIdParamSchema, { id: "A".repeat(22) })).toEqual([]);
+  });
+
+  it.each([{ id: "abc" }, { id: "A".repeat(23) }, { id: "!".repeat(22) }, { id: 5 }, {}])(
+    "id sai dạng %j → câu về mã phiên (không phải câu giới tính)",
+    (input) => {
+      expect(errorsOf(sessionIdParamSchema, input)).toEqual([["id", M.sessionIdInvalid]]);
+    },
+  );
 });

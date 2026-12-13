@@ -48,6 +48,8 @@ import {
   changePasswordSchema,
   myBookingsQuerySchema,
   updateProfileSchema,
+  sessionIdParamSchema,
+  updateNotificationPrefSchema,
 } from "../modules/me/me.schema";
 import {
   assignVenuesBodySchema,
@@ -159,7 +161,8 @@ export const ROUTES: readonly RouteDoc[] = [
     method: "post",
     path: "/api/auth/register",
     tag: "Auth",
-    summary: "Đăng ký tài khoản khách hàng (đặt cookie đăng nhập)",
+    summary:
+      "Đăng ký tài khoản khách hàng (đặt cookie đăng nhập, tạo một phiên trong bảng sessions)",
     access: "public",
     body: registerSchema,
     success: created("Người dùng vừa tạo"),
@@ -172,7 +175,9 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Đăng nhập (đặt cookie httpOnly access_token)",
     access: "public",
     body: loginSchema,
-    success: ok("Người dùng đã đăng nhập"),
+    success: ok(
+      "PublicUser { id, name, email, phone, role, birthDate, gender, avatarUrl, coverUrl }. Cookie JWT mang claim sid (phiên) và tv. Trình duyệt đang có cookie phiên hợp lệ (cùng hoặc khác tài khoản) thì phiên của cookie đó bị thu hồi. Tối đa 10 phiên còn sống (phiên cũ nhất bị đẩy ra), tài khoản demo miễn trần.",
+    ),
     errors: [
       { status: 401, codes: ["INVALID_CREDENTIALS"] },
       { status: 403, codes: ["ACCOUNT_DISABLED"] },
@@ -182,7 +187,7 @@ export const ROUTES: readonly RouteDoc[] = [
     method: "post",
     path: "/api/auth/logout",
     tag: "Auth",
-    summary: "Đăng xuất (xoá cookie)",
+    summary: "Đăng xuất: thu hồi phiên của cookie (nếu chữ ký hợp lệ) và xoá cookie; luôn 204",
     access: "public",
     success: noContent("Đã xoá cookie"),
   },
@@ -192,7 +197,9 @@ export const ROUTES: readonly RouteDoc[] = [
     tag: "Auth",
     summary: "Người dùng đang đăng nhập",
     access: "auth",
-    success: ok("Thông tin người dùng"),
+    success: ok(
+      "PublicUser { id, name, email, phone, role, birthDate, gender, avatarUrl, coverUrl }. Cookie thiếu sid / tv, phiên bị thu hồi hoặc hết hạn → 401 SESSION_EXPIRED",
+    ),
   },
 
   // ----- Tra cứu công khai -----
@@ -507,17 +514,20 @@ export const ROUTES: readonly RouteDoc[] = [
     method: "patch",
     path: "/api/me",
     tag: "Tài khoản",
-    summary: "Sửa hồ sơ (họ tên, số điện thoại)",
+    summary: "Sửa hồ sơ (họ tên, số điện thoại, ngày sinh, giới tính)",
     access: "auth",
     body: updateProfileSchema,
-    success: ok("Hồ sơ sau khi sửa"),
+    success: ok(
+      "PublicUser sau khi sửa. Ngày sinh yyyy-MM-dd (đủ 13 tuổi, không ở tương lai); gửi null để xoá",
+    ),
     errors: [DEMO],
   },
   {
     method: "post",
     path: "/api/me/password",
     tag: "Tài khoản",
-    summary: "Đổi mật khẩu",
+    summary:
+      "Đổi mật khẩu (giữ phiên hiện tại với cookie mới, thu hồi mọi phiên khác và token MCP, đóng SSE của phiên khác)",
     access: "auth",
     body: changePasswordSchema,
     success: noContent("Đã đổi mật khẩu (cookie mới)"),
@@ -526,6 +536,140 @@ export const ROUTES: readonly RouteDoc[] = [
       { status: 409, codes: ["PASSWORD_CHANGE_CONFLICT"] },
       { status: 422, codes: ["INVALID_CURRENT_PASSWORD"] },
     ],
+  },
+
+  // ----- Hồ sơ: ảnh đại diện / ảnh bìa, tuỳ chọn email, phiên đăng nhập (account-tabs) -----
+  {
+    method: "get",
+    path: "/api/me/media/status",
+    tag: "Tài khoản – ảnh hồ sơ",
+    summary: "Trạng thái tải ảnh hồ sơ và giới hạn",
+    access: "auth",
+    success: ok(
+      '{ data: { uploadEnabled, reason: null | "DISABLED" | "DEMO_READONLY", coverAllowed, readonly (tài khoản demo, không phụ thuộc kho ảnh bật / tắt), limits: { maxBytes, maxSide, accept[], avatar: { minWidth, minHeight }, cover: { minWidth, minHeight } } } }. Cache-Control: no-store',
+    ),
+  },
+  {
+    method: "post",
+    path: "/api/me/media/avatar",
+    tag: "Tài khoản – ảnh hồ sơ",
+    summary: "Tải ảnh đại diện (tải lên là áp dụng ngay, ảnh cũ chuyển sang chờ dọn)",
+    access: "auth",
+    multipartBody: {
+      description:
+        "multipart/form-data, đúng MỘT phần tên `file`. JPEG, PNG, WebP tĩnh theo NỘI DUNG, tối đa 5 MB, tối thiểu 256×256 px; cắt vuông giữa ảnh 1:1, cạnh ≤ 512 px, mã hoá lại WebP, bỏ EXIF.",
+      field: "file",
+    },
+    success: ok(
+      "{ data: PublicUser } với avatarUrl mới. 10 lần / 15 phút / tài khoản; 1 lần xử lý đồng thời / tài khoản. Tài khoản demo bị chặn.",
+    ),
+    errors: [
+      DEMO,
+      { status: 400, codes: ["MEDIA_FILE_REQUIRED"] },
+      { status: 408, codes: ["MEDIA_UPLOAD_TIMEOUT"] },
+      { status: 413, codes: ["MEDIA_FILE_TOO_LARGE"] },
+      { status: 415, codes: ["MEDIA_UNSUPPORTED_TYPE"] },
+      { status: 422, codes: ["MEDIA_DIMENSIONS_TOO_LARGE", "MEDIA_DIMENSIONS_TOO_SMALL"] },
+      { status: 429, codes: ["MEDIA_UPLOAD_IN_PROGRESS", "TOO_MANY_REQUESTS"] },
+      { status: 502, codes: ["MEDIA_STORAGE_FAILED"] },
+      { status: 503, codes: ["MEDIA_DISABLED", "SERVER_BUSY"] },
+    ],
+  },
+  {
+    method: "delete",
+    path: "/api/me/media/avatar",
+    tag: "Tài khoản – ảnh hồ sơ",
+    summary: "Gỡ ảnh đại diện (idempotent)",
+    access: "auth",
+    success: ok("{ data: PublicUser } với avatarUrl = null"),
+    errors: [DEMO],
+  },
+  {
+    method: "post",
+    path: "/api/me/media/cover",
+    tag: "Tài khoản – ảnh hồ sơ",
+    summary: "Tải ảnh bìa (chỉ Nhân viên và Quản lý; khách 403)",
+    access: STAFF_OR_ADMIN,
+    multipartBody: {
+      description:
+        "multipart/form-data, đúng MỘT phần tên `file`. Tối thiểu 1200×400 px; cắt 3:1, tối đa 1800×600 px, mã hoá lại WebP.",
+      field: "file",
+    },
+    success: ok("{ data: PublicUser } với coverUrl mới"),
+    errors: [
+      DEMO,
+      { status: 400, codes: ["MEDIA_FILE_REQUIRED"] },
+      { status: 408, codes: ["MEDIA_UPLOAD_TIMEOUT"] },
+      { status: 413, codes: ["MEDIA_FILE_TOO_LARGE"] },
+      { status: 415, codes: ["MEDIA_UNSUPPORTED_TYPE"] },
+      { status: 422, codes: ["MEDIA_DIMENSIONS_TOO_LARGE", "MEDIA_DIMENSIONS_TOO_SMALL"] },
+      { status: 429, codes: ["MEDIA_UPLOAD_IN_PROGRESS", "TOO_MANY_REQUESTS"] },
+      { status: 502, codes: ["MEDIA_STORAGE_FAILED"] },
+      { status: 503, codes: ["MEDIA_DISABLED", "SERVER_BUSY"] },
+    ],
+  },
+  {
+    method: "delete",
+    path: "/api/me/media/cover",
+    tag: "Tài khoản – ảnh hồ sơ",
+    summary: "Gỡ ảnh bìa (Nhân viên, Quản lý)",
+    access: STAFF_OR_ADMIN,
+    success: ok("{ data: PublicUser } với coverUrl = null"),
+    errors: [DEMO],
+  },
+  {
+    method: "get",
+    path: "/api/me/notification-preferences",
+    tag: "Tài khoản – thông báo",
+    summary: "Tuỳ chọn nhận email",
+    access: "auth",
+    success: ok(
+      "{ data: { emailDeliveryEnabled, groups: [{ key, enabled, required }] } }. Nhóm required luôn bật. Cache-Control: no-store",
+    ),
+  },
+  {
+    method: "patch",
+    path: "/api/me/notification-preferences",
+    tag: "Tài khoản – thông báo",
+    summary: "Bật / tắt một nhóm email tuỳ chọn (booking_confirmed, self_cancelled)",
+    access: "auth",
+    body: updateNotificationPrefSchema,
+    success: ok("Tuỳ chọn sau khi đổi (cùng dạng GET). 30 lần / 15 phút / tài khoản"),
+    errors: [DEMO, { status: 429, codes: ["TOO_MANY_REQUESTS"] }],
+  },
+  {
+    method: "get",
+    path: "/api/me/sessions",
+    tag: "Tài khoản – phiên đăng nhập",
+    summary: "Danh sách phiên đăng nhập còn hiệu lực của chính mình",
+    access: "auth",
+    success: ok(
+      "{ data: { restricted, items: [{ id (mã công khai), current, browser, os, ipPrefix, createdAt, lastSeenAt, activeNow }] } }. Phiên hiện tại đứng đầu, tối đa 50. Tài khoản demo: restricted = true, chỉ phiên hiện tại. Không lộ sid. Cache-Control: no-store",
+    ),
+  },
+  {
+    method: "delete",
+    path: "/api/me/sessions/{id}",
+    tag: "Tài khoản – phiên đăng nhập",
+    summary:
+      "Thu hồi một phiên (idempotent). Thu hồi phiên hiện tại: 204 và xoá cookie như đăng xuất. Phiên của người khác và phiên không tồn tại cùng 404",
+    access: "auth",
+    params: sessionIdParamSchema,
+    success: noContent("Đã thu hồi (có hiệu lực ngay, đóng SSE của phiên đó)"),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["SESSION_NOT_FOUND"] },
+      { status: 429, codes: ["TOO_MANY_REQUESTS"] },
+    ],
+  },
+  {
+    method: "delete",
+    path: "/api/me/sessions",
+    tag: "Tài khoản – phiên đăng nhập",
+    summary: "Thu hồi mọi phiên khác (giữ phiên hiện tại; token MCP giữ nguyên)",
+    access: "auth",
+    success: ok("{ data: { revoked: số phiên đã thu hồi } }"),
+    errors: [DEMO, { status: 429, codes: ["TOO_MANY_REQUESTS"] }],
   },
 
   // ----- MCP server (bước 25, ADR-0024) -----

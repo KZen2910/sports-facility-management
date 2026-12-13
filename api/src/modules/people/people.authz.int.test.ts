@@ -163,7 +163,7 @@ describe("people TC-073, TC-077: requireAuth kiểm is_active", () => {
   // TL-5, không requireAuth) → khách ngừng vẫn báo giá được như khách chưa đăng nhập (ghi ở design 10).
   it("people TC-077: route công khai (venues, quote) vẫn dùng được với cookie khách ngừng; ME 401", async () => {
     const kn = await person(Role.CUSTOMER, "KN77");
-    const cookie = cookieFor(kn.user);
+    const cookie = await cookieFor(kn.user);
     await prisma.user.update({ where: { id: kn.user.id }, data: { isActive: false } });
     expect((await request(app).get("/api/venues")).status).toBe(200);
     expect((await request(app).get("/api/venues").set("Cookie", cookie)).status).toBe(200);

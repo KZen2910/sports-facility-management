@@ -218,17 +218,20 @@ describe("people TC-115, TC-116: migration và bất biến index", () => {
 describe("people TC-074, TC-076: requireAuth 1 câu; câu khoá khách dùng chung", () => {
   it("people TC-074: ME → đúng 1 câu users lấy role, token_version, is_active", async () => {
     const { all } = await capture(() => ME(w.KA.cookie));
-    const users = all.filter((q) => /FROM `users`/i.test(q.sql));
-    expect(users[0]?.sql).toMatch(/`role`.*`token_version`.*`is_active`/);
-    // requireAuth (1) + getMe (1)
-    expect(users).toHaveLength(2);
+    // ADR-0030: requireAuth = 1 câu sessions JOIN users, getMe = 1 câu users
+    const auth = all.filter((q) => /FROM\s+sessions s JOIN users u/i.test(q.sql));
+    expect(auth).toHaveLength(1);
+    expect(auth[0]?.sql).toMatch(/u\.role.*u\.is_active.*u\.token_version/i);
+    expect(all.filter((q) => /FROM `users`/i.test(q.sql))).toHaveLength(1);
   });
 
   it("people TC-076: B và RB – câu khoá khách SELECT id, is_active … FOR UPDATE ngay sau khoá sân", async () => {
     const ka = await person(Role.CUSTOMER, "KA76");
     for (const send of [
-      () => postBookingBody(cookieFor(ka.user), bookingBody(w.A1.id, "2026-11-27", "20:00")),
-      () => postRecurring(cookieFor(ka.user), seriesBody(w.B1.id, "2026-11-27", "20:00", 60, 2)),
+      async () =>
+        postBookingBody(await cookieFor(ka.user), bookingBody(w.A1.id, "2026-11-27", "20:00")),
+      async () =>
+        postRecurring(await cookieFor(ka.user), seriesBody(w.B1.id, "2026-11-27", "20:00", 60, 2)),
     ]) {
       const { res, all } = await capture(send);
       expect(res.status).toBe(201);
@@ -294,21 +297,25 @@ describe("people TC-117: ngừng kèm huỷ – đúng 3 câu theo thứ tự, k
     debugSql("CS", sqls);
     // Adapter MariaDB không ghi BEGIN / COMMIT vào log query: 3 câu đầu sau requireAuth là phần
     // transaction (các câu sau là đọc lại CustomerItem ngoài transaction)
-    const inTx = sqls.slice(1, 4);
-    expect(inTx).toHaveLength(3);
+    const inTx = sqls.slice(1, 5);
+    expect(inTx).toHaveLength(4);
     expect(inTx[0]).toMatch(
       /^UPDATE `users` SET `is_active` = \?, `token_version` = .* WHERE .*`id` = \?.*`role` = .*`is_active` = \?/,
     );
+    // ADR-0030: ngừng tăng token_version nên thu hồi dòng sessions trong cùng transaction
     expect(inTx[1]).toMatch(
+      /^UPDATE sessions SET revoked_at = UTC_TIMESTAMP\(3\).*WHERE user_id = \? AND revoked_at IS NULL/i,
+    );
+    expect(inTx[2]).toMatch(
       /^SELECT `bookings`\.`id` FROM `bookings` WHERE .*`user_id` = \?.*`status` IN .*`start_at` > \?/,
     );
-    expect(inTx[1]).not.toMatch(/FOR UPDATE|FOR SHARE/i);
-    expect(inTx[2]).toMatch(
+    expect(inTx[2]).not.toMatch(/FOR UPDATE|FOR SHARE/i);
+    expect(inTx[3]).toMatch(
       /^UPDATE `bookings` SET .* WHERE .*`id` IN \(\?,\?\).*`user_id` = \?.*`status` IN .*`start_at` > \?/,
     );
     expect(sqls.some((q) => /courts/i.test(q))).toBe(false);
 
-    const upd = all.find((q) => q.sql === inTx[2]);
+    const upd = all.find((q) => q.sql === inTx[3]);
     const plan = await explain(upd!.sql, upd!.params);
     debugSql("EXPLAIN UPDATE bookings", JSON.stringify(plan, noBigInt));
     expect(plan[0]).toMatchObject({ key: "PRIMARY", type: "range" });

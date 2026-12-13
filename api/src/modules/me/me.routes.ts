@@ -6,32 +6,45 @@ import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
 import { undoEventBodySchema } from "../bookings/booking.undo.schema";
 import * as controller from "./me.controller";
+import { createDemoCheck } from "../../lib/demoGuard";
 import { createDemoReadonlyGuard } from "./me.demo";
 import {
   customerCancelLimiter as defaultCancelLimiter,
+  notificationPrefsLimiter as defaultNotificationPrefsLimiter,
   passwordLimiter as defaultPasswordLimiter,
+  sessionRevokeLimiter as defaultSessionRevokeLimiter,
 } from "./me.rateLimit";
 import {
   bookingIdParamSchema,
   changePasswordSchema,
   recurringIdParamSchema,
   myBookingsQuerySchema,
+  sessionIdParamSchema,
+  updateNotificationPrefSchema,
   updateProfileSchema,
 } from "./me.schema";
+
+const DEMO_BLOCKED_MESSAGE = "Tài khoản demo không được thực hiện thao tác này";
 
 // /api/me – dữ liệu của người đang đăng nhập (design my-account 2.8).
 // Nhận limiter và danh sách email demo làm tham số để test dựng router riêng (TC-070..TC-073, M1).
 export const createMeRouter = ({
   passwordLimiter = defaultPasswordLimiter,
   cancelLimiter = defaultCancelLimiter,
+  notificationPrefsLimiter = defaultNotificationPrefsLimiter,
+  sessionRevokeLimiter = defaultSessionRevokeLimiter,
   demoReadonlyEmails = env.DEMO_READONLY_EMAILS,
 }: {
   passwordLimiter?: RequestHandler;
   cancelLimiter?: RequestHandler;
+  notificationPrefsLimiter?: RequestHandler;
+  sessionRevokeLimiter?: RequestHandler;
   demoReadonlyEmails?: readonly string[];
 } = {}) => {
   const router = Router();
   const demoReadonly = createDemoReadonlyGuard(demoReadonlyEmails);
+  // Câu chung cho các route mới của account-tabs (tuỳ chọn email, thu hồi phiên)
+  const demoBlocked = createDemoReadonlyGuard(demoReadonlyEmails, DEMO_BLOCKED_MESSAGE);
 
   // noStore ĐẦU TIÊN: mọi response (kể cả 401 / 403 / 400) không được cache (TC-001, TC-017).
   // requireAuth cho mọi route con.
@@ -82,6 +95,34 @@ export const createMeRouter = ({
     validate(recurringIdParamSchema, "params"),
     controller.cancelMyRecurring,
   );
+
+  // Tuỳ chọn email (account-tabs 9.2): chỉ khách [Q17]; demo xem được, không ghi [Q18]. Vai trò và demo
+  // TRƯỚC limiter và validate: 403 không tốn lượt.
+  router.get(
+    "/notification-preferences",
+    requireRole(Role.CUSTOMER),
+    controller.getNotificationPrefs,
+  );
+  router.patch(
+    "/notification-preferences",
+    requireRole(Role.CUSTOMER),
+    demoBlocked,
+    notificationPrefsLimiter,
+    validate(updateNotificationPrefSchema),
+    controller.updateNotificationPref,
+  );
+
+  // Phiên đăng nhập (account-tabs 9.2.3, 9.2.4): mọi vai trò. Demo chỉ xem phiên của mình, không thu hồi
+  // [Q18]; demo guard TRƯỚC limiter và validate (403 không tốn lượt). Không đọc body.
+  router.get("/sessions", controller.listSessions(createDemoCheck(demoReadonlyEmails)));
+  router.delete(
+    "/sessions/:id",
+    demoBlocked,
+    sessionRevokeLimiter,
+    validate(sessionIdParamSchema, "params"),
+    controller.revokeSession,
+  );
+  router.delete("/sessions", demoBlocked, sessionRevokeLimiter, controller.revokeOtherSessions);
 
   // Hồ sơ: mọi vai trò [Q14]. Tài khoản demo chỉ đọc → 403 trước validate (M1).
   router.patch("/", demoReadonly, validate(updateProfileSchema), controller.updateProfile);

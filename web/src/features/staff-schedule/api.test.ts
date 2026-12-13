@@ -25,7 +25,17 @@ describe("key và phiên", () => {
     expect(staffScheduleKey(SLUG)).toEqual(["staff", "schedule", SLUG]);
     const qc = new QueryClient();
     qc.setQueryData(staffScheduleKey(SLUG), scheduleResponse());
-    startSession(qc, { id: 9, name: "B", email: "b@x.vn", phone: null, role: "STAFF" });
+    startSession(qc, {
+      id: 9,
+      name: "B",
+      email: "b@x.vn",
+      phone: null,
+      role: "STAFF",
+      birthDate: null,
+      gender: null,
+      avatarUrl: null,
+      coverUrl: null,
+    });
     expect(qc.getQueryData(staffScheduleKey(SLUG))).toBeUndefined();
     expect(qc.getQueryData(ME_QUERY_KEY)).toMatchObject({ id: 9 });
   });

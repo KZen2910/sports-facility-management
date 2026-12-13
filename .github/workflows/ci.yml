@@ -148,6 +148,8 @@ jobs:
   e2e:
     name: E2E – Playwright (Chromium)
     runs-on: ubuntu-latest
+    # Lần chạy bình thường ~20 phút; trần 45 để lỗi hàng loạt (mỗi test chờ hết hạn) không treo job 6 giờ
+    timeout-minutes: 45
     # Database riêng "*_e2e" (api/scripts/e2e-prepare.ts từ chối tên khác): playwright.config.ts khởi động
     # API (node dist/server.js) và web (next start) ở cổng 5100 / 3100, migrate + seed trước khi API chạy.
     services:

@@ -55,7 +55,7 @@ export const mkUser = async (
       passwordHash: await hashed,
     },
   });
-  return { user, cookie: cookieFor(user) };
+  return { user, cookie: await cookieFor(user) };
 };
 
 export const assign = (userId: number, venueIds: number[]) =>

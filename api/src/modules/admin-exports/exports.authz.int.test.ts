@@ -62,7 +62,7 @@ describe("excel-export TC-E01..E04: 401 / 403 là JSON, không byte của file, 
   });
 
   it("token bị tăng tokenVersion → 401", async () => {
-    const stale = cookieFor({ id: w.QL.user.id, role: Role.ADMIN, tokenVersion: 99 });
+    const stale = await cookieFor({ id: w.QL.user.id, role: Role.ADMIN, tokenVersion: 99 });
     expect((await getExport(stale, RANGE)).status).toBe(401);
   });
 
@@ -102,7 +102,7 @@ describe("excel-export TC-E07: vai trò đọc từ DB", () => {
         role: Role.ADMIN,
       },
     });
-    const cookie = cookieFor(admin);
+    const cookie = await cookieFor(admin);
     expect((await getExport(cookie, RANGE)).status).toBe(200);
     await prisma.user.update({ where: { id: admin.id }, data: { role: Role.CUSTOMER } });
     expect([401, 403]).toContain((await getExport(cookie, RANGE)).status);

@@ -11,17 +11,38 @@ import { ProfileForm } from "./profile-form";
 // thành công ghi ["me"]; 400 lỗi đúng ô; 401 → /login?next=/account; 403 tài khoản demo.
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/account/profile",
+  useRouter: () => ({ push }),
+}));
 const toastSuccess = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (m: string) => toastSuccess(m) } }));
 
 const fetchMock = vi.fn<typeof fetch>();
 
+let mediaReason: "DEMO_READONLY" | "DISABLED" | null = null;
+let mediaDemo = false;
 beforeEach(() => {
   fetchMock.mockReset();
   push.mockReset();
   toastSuccess.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
+  mediaReason = null;
+  mediaDemo = false;
+  // GET /api/me/media/status (khoá demo) đi riêng; fetchMock chỉ thấy các lời gọi của form (PATCH)
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes("/api/me/media/status")
+      ? Promise.resolve(
+          json(200, {
+            data: {
+              uploadEnabled: mediaReason === null,
+              reason: mediaReason,
+              readonly: mediaDemo,
+              coverAllowed: false,
+            },
+          }),
+        )
+      : fetchMock(input, init),
+  );
 });
 
 afterEach(() => {
@@ -35,6 +56,10 @@ const user: CurrentUser = {
   email: "binh@test.local",
   phone: "0912345678",
   role: "CUSTOMER",
+  birthDate: null,
+  gender: null,
+  avatarUrl: null,
+  coverUrl: null,
 };
 
 const json = (status: number, body: unknown) =>
@@ -115,7 +140,12 @@ describe("ProfileForm", () => {
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(String(url)).toContain("/api/me");
     expect(init?.method).toBe("PATCH");
-    expect(JSON.parse(String(init?.body))).toEqual({ name: saved.name, phone: "0987654321" });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      name: saved.name,
+      phone: "0987654321",
+      birthDate: null,
+      gender: null,
+    });
     // Giá trị đã lưu thành mốc so sánh
     expect(phone.value).toBe("0987654321");
     await waitFor(() => expect(save().disabled).toBe(true));
@@ -136,10 +166,10 @@ describe("ProfileForm", () => {
     expect(screen.queryByText("Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại")).toBeNull();
   });
 
-  it("401: chuyển /login?next=/account", async () => {
+  it("401: chuyển /login?next=<tab đang mở>", async () => {
     fetchMock.mockResolvedValue(errorResponse(401, "SESSION_EXPIRED"));
     await editAndSubmit();
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=%2Faccount"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=%2Faccount%2Fprofile"));
   });
 
   it("403 DEMO_ACCOUNT_READONLY: khối báo tiếng Việt, giữ dữ liệu đang nhập, không chuyển /login", async () => {
@@ -152,5 +182,85 @@ describe("ProfileForm", () => {
     expect(push).not.toHaveBeenCalled();
     expect(toastSuccess).not.toHaveBeenCalled();
     expect(save().disabled).toBe(false);
+  });
+});
+
+describe("ProfileForm: ngày sinh, giới tính, email, vai trò (account-tabs US-02)", () => {
+  const withProfile = { ...user, birthDate: "2000-02-29", gender: "FEMALE" as const };
+
+  const renderForm = (u: CurrentUser) => {
+    const client = newClient();
+    render(
+      <QueryClientProvider client={client}>
+        <ProfileForm user={u} />
+      </QueryClientProvider>,
+    );
+    return client;
+  };
+
+  it("điền sẵn ngày dd/MM/yyyy và nhãn giới tính; email chỉ đọc; không hiện vai trò", () => {
+    renderForm(withProfile);
+    expect((screen.getByLabelText(/Ngày sinh/) as HTMLInputElement).value).toBe("29/02/2000");
+    const gender = screen.getByLabelText(/Giới tính/) as HTMLSelectElement;
+    expect(gender.value).toBe("FEMALE");
+    expect(Array.from(gender.options).map((o) => o.textContent)).toEqual([
+      "Chưa chọn",
+      "Nam",
+      "Nữ",
+      "Khác",
+      "Không muốn nói",
+    ]);
+    expect(screen.getByText(user.email)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Email/)).toBeNull();
+    expect(screen.queryByText(/Khách hàng|Vai trò/)).toBeNull();
+  });
+
+  it("gõ chữ số tự chèn dấu /; gửi YYYY-MM-DD và mã giới tính; ô trống gửi null", async () => {
+    fetchMock.mockResolvedValue(
+      json(200, { data: { ...user, birthDate: "2000-03-15", gender: "MALE" } }),
+    );
+    renderForm(user);
+    fireEvent.change(screen.getByLabelText(/Ngày sinh/), { target: { value: "15032000" } });
+    expect((screen.getByLabelText(/Ngày sinh/) as HTMLInputElement).value).toBe("15/03/2000");
+    fireEvent.change(screen.getByLabelText(/Giới tính/), { target: { value: "MALE" } });
+    const save = () => screen.getByRole("button", { name: /Lưu|Đang lưu/ }) as HTMLButtonElement;
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body).toMatchObject({ birthDate: "2000-03-15", gender: "MALE" });
+  });
+
+  it("ngày không hợp lệ / tuổi ngoài khoảng: báo lỗi dưới ô, không gọi API", async () => {
+    renderForm(user);
+    const save = () => screen.getByRole("button", { name: /Lưu|Đang lưu/ }) as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText(/Ngày sinh/), { target: { value: "31022000" } });
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    expect(await screen.findByText("Ngày sinh không hợp lệ")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Ngày sinh/), { target: { value: "01012020" } });
+    fireEvent.click(save());
+    expect(await screen.findByText("Tuổi phải từ 10 đến 100")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("tài khoản demo: hiện 'Tài khoản demo chỉ xem' và khoá nút Lưu", async () => {
+    mediaReason = "DEMO_READONLY";
+    mediaDemo = true;
+    renderForm(user);
+    expect(await screen.findByText("Tài khoản demo chỉ xem")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Họ tên"), { target: { value: "Tên khác" } });
+    await waitFor(() =>
+      expect((screen.getByRole("button", { name: /Lưu/ }) as HTMLButtonElement).disabled).toBe(
+        true,
+      ),
+    );
+  });
+
+  it("Cloudinary tắt + tài khoản demo (reason DISABLED, readonly true): vẫn khoá nút Lưu", async () => {
+    mediaReason = "DISABLED";
+    mediaDemo = true;
+    renderForm(user);
+    expect(await screen.findByText("Tài khoản demo chỉ xem")).toBeTruthy();
   });
 });

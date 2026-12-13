@@ -16,7 +16,8 @@ const appWith = (guard: RequestHandler, userId: number | null) => {
   a.post(
     "/x",
     (req, _res, next) => {
-      if (userId !== null) req.user = { id: userId, role: "ADMIN", tokenVersion: 0 };
+      if (userId !== null)
+        req.user = { id: userId, role: "ADMIN", tokenVersion: 0, sessionId: "s".repeat(22) };
       next();
     },
     guard,

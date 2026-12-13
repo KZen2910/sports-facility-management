@@ -31,6 +31,7 @@ import {
   sessionCookieOf,
   vn,
 } from "../../../test/meFixtures";
+import { sessionCookieFor } from "../../../test/sessionFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 import { createPasswordLimiter } from "./me.rateLimit";
 import { createMeRouter } from "./me.routes";
@@ -281,7 +282,7 @@ describe("POST /api/me/password", () => {
       where: { id: user.id },
       data: { passwordHash: otherHash, tokenVersion: { increment: 1 } },
     });
-    const session = { id: user.id, role: user.role, tokenVersion: 0 };
+    const session = { id: user.id, role: user.role, tokenVersion: 0, sessionId: "s".repeat(22) };
 
     for (const current of [OLD, "SaiMatkhau1"]) {
       const err: unknown = await meService.changePassword(session, pwBody(current)).then(
@@ -303,14 +304,17 @@ describe("POST /api/me/password", () => {
 
 // ---------------------------------------------------------------------------------------------
 describe("token_version trong requireAuth (API)", () => {
-  it("TC-060: token không có tv – DB 0 → 200; DB 1 → 401 + xoá cookie", async () => {
+  it("TC-060: token không có tv / sid → 401 (ADR-0030); token đủ claim – DB 0 → 200; DB 1 → 401 + xoá cookie", async () => {
     const user = await mkUser();
-    const token = jwt.sign({ role: "CUSTOMER" }, SECRET, {
+    const legacy = jwt.sign({ role: "CUSTOMER" }, SECRET, {
       subject: String(user.id),
       expiresIn: "7d",
       algorithm: "HS256",
     });
-    const cookie = `access_token=${token}`;
+    const old = await me(`access_token=${legacy}`);
+    expect(old.status).toBe(401);
+    expect(old.body).toEqual(EXPIRED);
+    const cookie = await sessionCookieFor({ id: user.id, role: Role.CUSTOMER });
     expect((await me(cookie)).status).toBe(200);
     await prisma.user.update({ where: { id: user.id }, data: { tokenVersion: 1 } });
     const res = await me(cookie);

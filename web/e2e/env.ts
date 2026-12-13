@@ -7,6 +7,13 @@ export const E2E_WEB_PORT = 3100;
 export const E2E_API_URL = `http://localhost:${E2E_API_PORT}`;
 export const E2E_WEB_URL = `http://localhost:${E2E_WEB_PORT}`;
 
+/**
+ * storageState rỗng. BẮT BUỘC cho mọi context dùng để ĐĂNG NHẬP: `browser.newContext()` và
+ * `request.newContext()` (cả bản import từ @playwright/test) kế thừa `use.storageState` của test
+ * (cookie phiên dùng chung); đăng nhập khi cookie đó đang gửi kèm sẽ thu hồi phiên dùng chung (AC-07.4b).
+ */
+export const NO_SESSION = { cookies: [], origins: [] };
+
 export const DEMO_PASSWORD = "Demo@12345";
 
 export const ACCOUNTS = {

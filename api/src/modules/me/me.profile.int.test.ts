@@ -10,7 +10,17 @@ import { cleanupVenueData } from "../../../test/venueFixtures";
 
 // my-account PATCH /api/me (test-cases mục 5: TC-040..TC-046). Cần MySQL test.
 
-const PUBLIC_KEYS = ["email", "id", "name", "phone", "role"];
+const PUBLIC_KEYS = [
+  "avatarUrl",
+  "birthDate",
+  "coverUrl",
+  "email",
+  "gender",
+  "id",
+  "name",
+  "phone",
+  "role",
+];
 
 const patchMe = (cookie: string | undefined, body: unknown) => {
   const req = request(app).patch("/api/me");
@@ -34,7 +44,7 @@ afterAll(async () => {
 });
 
 describe("PATCH /api/me", () => {
-  it("TC-040: lưu họ tên, số chuẩn hoá; đúng 5 khoá; GET /api/auth/me thấy ngay; không Set-Cookie", async () => {
+  it("TC-040: lưu họ tên, số chuẩn hoá; đúng 9 khoá; GET /api/auth/me thấy ngay; không Set-Cookie", async () => {
     const ka = await createCustomer({ name: "Nguyễn Văn An" });
     const res = await patchMe(ka.cookie, { name: "Nguyễn Văn Bình", phone: "+84 912 345 678" });
     expect(res.status).toBe(200);
@@ -46,6 +56,10 @@ describe("PATCH /api/me", () => {
       name: "Nguyễn Văn Bình",
       phone: "0912345678",
       role: "CUSTOMER",
+      birthDate: null,
+      gender: null,
+      avatarUrl: null,
+      coverUrl: null,
     });
     expect(res.get("Set-Cookie")).toBeUndefined();
     expectNoSecrets(res.body);

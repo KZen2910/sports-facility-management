@@ -348,7 +348,7 @@ describe("people TC-060, TC-061, TC-063", () => {
       startAt: vn("2026-11-30", "18:00"),
     });
     expect((await CD(w.QL.cookie, kf.user.id)).body.data.stats.upcomingCount).toBe(1);
-    expect((await cancelMine(cookieFor(kf.user), d.id)).status).toBe(200);
+    expect((await cancelMine(await cookieFor(kf.user), d.id)).status).toBe(200);
     const mineRow = await rowOf(d.id);
     const c = await CS(w.QL.cookie, kf.user.id, deactivateBody());
     expect(c.status).toBe(200);

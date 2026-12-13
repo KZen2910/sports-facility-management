@@ -82,7 +82,7 @@ beforeAll(async () => {
   await cleanupVenueData();
   w = await peopleWorld();
   const demo = await person(Role.ADMIN, "Quản lý Demo");
-  qld = cookieFor(await withEmail(demo.user.id, DEMO_ADMIN));
+  qld = await cookieFor(await withEmail(demo.user.id, DEMO_ADMIN));
   nv2 = await withEmail(w.NV2.user.id, SEED_NV2);
   kb = await withEmail(w.KB.user.id, SEED_KB);
 });

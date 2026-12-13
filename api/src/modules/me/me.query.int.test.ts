@@ -76,7 +76,7 @@ describe("TC-030: lệnh huỷ là transaction ngắn chỉ khoá một dòng đ
     });
     const { res, auth, rest } = await callCancel(ka.cookie, row.id);
     expect(res.status).toBe(200);
-    expect(selectsFrom(auth, "users")).toBe(true);
+    expect(auth).toMatch(/FROM sessions s JOIN users u ON/i); // requireAuth: 1 câu sessions JOIN users (ADR-0030)
 
     // Câu đầu của lệnh huỷ: khoá đúng MỘT dòng bookings theo khoá chính (Prisma không ghi BEGIN / COMMIT)
     expect(rest[0]).toMatch(/^select id from bookings where id = \? for update$/i);

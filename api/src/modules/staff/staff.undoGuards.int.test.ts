@@ -38,7 +38,7 @@ const courtIds = () => [w.A1.id, w.A2.id, w.A3.id, w.A4.id, w.A5.id, w.B1.id];
 const withEmail = async (role: Role, email: string, name: string) => {
   const c = await createCustomer({ role, name });
   const user = await prisma.user.update({ where: { id: c.user.id }, data: { email } });
-  return { user, cookie: cookieFor(user) };
+  return { user, cookie: await cookieFor(user) };
 };
 
 beforeAll(async () => {

@@ -49,7 +49,7 @@ const REASON = "Sân 1 hỏng lưới";
 const withEmail = async (role: Role, email: string, name: string) => {
   const c = await createCustomer({ role, name });
   const user = await prisma.user.update({ where: { id: c.user.id }, data: { email } });
-  return { user, cookie: cookieFor(user) };
+  return { user, cookie: await cookieFor(user) };
 };
 
 beforeAll(async () => {

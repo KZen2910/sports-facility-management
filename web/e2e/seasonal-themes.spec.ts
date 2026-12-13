@@ -10,6 +10,7 @@ import {
   type Request as PwRequest,
 } from "@playwright/test";
 import { ACCOUNTS } from "./env";
+import { ownSessionState } from "./season-support";
 import { openAccountMenu, openVenueFromSearch, pickFirstFreeSlot } from "./support";
 
 // Chủ đề theo mùa (seasonal-themes): TC-344, 352..362, 366, 377..384, 395..398, 402, 406..410, 425..428,
@@ -40,6 +41,8 @@ type SeasonSetup = {
   reducedMotion?: boolean;
   width?: number;
   height?: number;
+  /** Đăng nhập phiên riêng (test đăng xuất không được giết phiên storageState dùng chung) */
+  ownSession?: boolean;
 };
 
 type Opened = { page: Page; context: BrowserContext; requests: string[] };
@@ -68,7 +71,11 @@ async function injectSeasons(page: Page, json: string) {
 
 async function openSeasonPage(browser: Browser, setup: SeasonSetup = {}): Promise<Opened> {
   const context = await browser.newContext({
-    storageState: setup.role ? ACCOUNTS[setup.role].file : undefined,
+    storageState: setup.role
+      ? setup.ownSession
+        ? await ownSessionState(setup.role)
+        : ACCOUNTS[setup.role].file
+      : undefined,
     colorScheme: setup.dark ? "dark" : "light",
     reducedMotion: setup.reducedMotion ? "reduce" : "no-preference",
     viewport: { width: setup.width ?? 1280, height: setup.height ?? 800 },
@@ -1242,6 +1249,7 @@ test.describe("Quản lý: /admin/settings và xem trước", () => {
   test("TC-408: đăng xuất xoá khoá xem trước", async ({ browser }) => {
     const { page, context } = await openSeasonPage(browser, {
       role: "admin",
+      ownSession: true,
       mode: "AUTO",
       scope: "TOGGLE",
       now: MAR_15,

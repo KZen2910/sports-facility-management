@@ -41,28 +41,46 @@ enum TaskStatus {
   DONE
 }
 
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNDISCLOSED
+}
+
 model User {
-  id                 Int                @id @default(autoincrement())
-  email              String             @unique @db.VarChar(191)
-  passwordHash       String             @map("password_hash")
-  name               String             @db.VarChar(100)
-  phone              String?            @db.VarChar(20)
-  role               Role               @default(CUSTOMER)
-  tokenVersion       Int                @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu, ngừng hoạt động (ADR-0008, ADR-0012)
+  id                     Int                @id @default(autoincrement())
+  email                  String             @unique @db.VarChar(191)
+  passwordHash           String             @map("password_hash")
+  name                   String             @db.VarChar(100)
+  phone                  String?            @db.VarChar(20)
+  role                   Role               @default(CUSTOMER)
+  tokenVersion           Int                @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu, ngừng hoạt động (ADR-0008, ADR-0012)
   // people (ADR-0012): ngừng hoạt động thay vì xoá (ADR-0003). Ngừng = MỘT câu UPDATE có điều kiện đặt
   // false VÀ tăng token_version; requireAuth, đăng nhập, câu khoá khách khi đặt sân đều kiểm cột này.
-  isActive           Boolean            @default(true) @map("is_active")
-  bookings           Booking[]
-  recurringBookings  RecurringBooking[]
-  assignedTasks      Task[]             @relation("TaskAssignee")
-  createdTasks       Task[]             @relation("TaskCreator")
-  staffVenues        StaffVenue[]
-  chatConversations  ChatConversation[]
-  mcpTokens          McpToken[]
-  mediaAssets        MediaAsset[]
-  seasonalThemeEdits SeasonalTheme[]    @relation("SeasonalThemeEditor")
-  createdAt          DateTime           @default(now()) @map("created_at")
-  updatedAt          DateTime           @updatedAt @map("updated_at")
+  isActive               Boolean            @default(true) @map("is_active")
+  bookings               Booking[]
+  recurringBookings      RecurringBooking[]
+  assignedTasks          Task[]             @relation("TaskAssignee")
+  createdTasks           Task[]             @relation("TaskCreator")
+  staffVenues            StaffVenue[]
+  chatConversations      ChatConversation[]
+  mcpTokens              McpToken[]
+  // account-tabs (ADR-0029): ảnh hồ sơ là cột FK trên users (UNIQUE, SetNull); quan hệ tải lên đặt tên
+  // account-tabs (design 9.5): tuỳ chọn nhận email, nhóm tắt được N1 / N2 (N3 bắt buộc nên không có cột)
+  notifyBookingConfirmed Boolean            @default(true) @map("notify_booking_confirmed")
+  notifySelfCancelled    Boolean            @default(true) @map("notify_self_cancelled")
+  mediaAssets            MediaAsset[]       @relation("MediaUploader")
+  birthDate              DateTime?          @map("birth_date") @db.Date // ngày lịch, ghi toDbDate (nửa đêm UTC)
+  gender                 Gender?
+  avatarMediaId          Int?               @unique @map("avatar_media_id")
+  avatar                 MediaAsset?        @relation("UserAvatar", fields: [avatarMediaId], references: [id], onDelete: SetNull)
+  coverMediaId           Int?               @unique @map("cover_media_id")
+  cover                  MediaAsset?        @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull) // chỉ ADMIN / STAFF ghi
+  sessions               Session[]
+  seasonalThemeEdits     SeasonalTheme[]    @relation("SeasonalThemeEditor")
+  createdAt              DateTime           @default(now()) @map("created_at")
+  updatedAt              DateTime           @updatedAt @map("updated_at")
 
   // Danh sách khách mặc định "Mới đăng ký nhất" và đếm nhân viên / khách (people 2.3, 2.9)
   @@index([role, createdAt])
@@ -502,8 +520,8 @@ model SeasonalTheme {
 // Vòng đời UPLOADING -> PENDING -> ATTACHED <-> DETACHED -> DELETING (job dọn xoá dòng).
 enum MediaPurpose {
   VENUE_PHOTO
-  USER_AVATAR // khai sẵn cho account-tabs, chưa có route nào dùng
-  PROFILE_COVER // như trên
+  USER_AVATAR // account-tabs: ảnh đại diện (users.avatar_media_id)
+  PROFILE_COVER // account-tabs: ảnh bìa của ADMIN / STAFF (users.cover_media_id)
 }
 
 enum MediaStatus {
@@ -529,7 +547,9 @@ model MediaAsset {
   // venues.id (VENUE_PHOTO) hoặc users.id (avatar). Đa hình nên KHÔNG có khoá ngoại; toàn vẹn do service.
   ownerId      Int?         @map("owner_id")
   uploadedById Int          @map("uploaded_by_id")
-  uploadedBy   User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  uploadedBy   User         @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  avatarOf     User?        @relation("UserAvatar")
+  coverOf      User?        @relation("UserCover")
   attachedAt   DateTime?    @map("attached_at") @db.DateTime(3)
   detachedAt   DateTime?    @map("detached_at") @db.DateTime(3)
   createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(3)
@@ -539,4 +559,36 @@ model MediaAsset {
   @@index([status, createdAt])
   @@index([uploadedById, createdAt])
   @@map("media_assets")
+}
+
+// account-tabs (ADR-0030): phiên đăng nhập. JWT mang claim `sid` = sessions.id; requireAuth tra một câu
+// sessions JOIN users theo khoá chính. `public_id` là mã khác, chỉ dùng ở API danh sách / thu hồi.
+// IP chỉ lưu dạng rút gọn (BR-18); không bao giờ lưu IP đầy đủ hay UA đầy đủ.
+enum SessionRevokeReason {
+  LOGOUT // đăng xuất, hoặc bị thay bởi lần đăng nhập mới trên cùng trình duyệt
+  USER_REVOKED // thu hồi một phiên từ danh sách
+  OTHERS_REVOKED // "Đăng xuất mọi thiết bị khác"
+  PASSWORD_CHANGED
+  ADMIN // Quản lý ngừng tài khoản / đặt lại mật khẩu, seed
+  LIMIT // vượt trần 10 phiên
+}
+
+model Session {
+  id           String               @id @db.Char(22)
+  publicId     String               @unique @map("public_id") @db.Char(22)
+  userId       Int                  @map("user_id")
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  browser      String?              @db.VarChar(30)
+  os           String?              @db.VarChar(30)
+  ipPrefix     String?              @map("ip_prefix") @db.VarChar(45)
+  createdAt    DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  lastSeenAt   DateTime             @default(now()) @map("last_seen_at") @db.DateTime(3)
+  expiresAt    DateTime             @map("expires_at") @db.DateTime(3)
+  revokedAt    DateTime?            @map("revoked_at") @db.DateTime(3)
+  revokeReason SessionRevokeReason? @map("revoke_reason")
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([expiresAt])
+  @@index([revokedAt])
+  @@map("sessions")
 }

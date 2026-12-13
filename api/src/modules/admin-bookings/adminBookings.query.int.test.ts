@@ -198,7 +198,7 @@ describe("TC-076: huỷ hộ là MỘT transaction ngắn chỉ khoá đúng dò
       postCancel(w.QL.cookie, d.id, { reason: REASON }),
     );
     expect(res.status).toBe(200);
-    expect(selectsFrom(auth, "users")).toBe(true);
+    expect(auth).toMatch(/FROM sessions s JOIN users u ON/i); // requireAuth: 1 câu sessions JOIN users (ADR-0030)
     const sqls = rest.map((q) => q.sql);
     // Prisma không ghi BEGIN / COMMIT vào log query; transaction kết thúc ở câu INSERT lịch sử
     const insertAt = sqls.findIndex((q) => /^insert into/i.test(q));

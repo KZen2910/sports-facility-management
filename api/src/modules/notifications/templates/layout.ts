@@ -23,6 +23,8 @@ export type EmailContent = {
   subject: string;
   heading: string;
   blocks: readonly Block[];
+  // Dòng hướng dẫn tắt loại email này (BR-14); in trước FOOTER
+  footerNote?: string;
 };
 
 export type RenderedEmail = { subject: string; html: string; text: string };
@@ -160,7 +162,7 @@ export const toHtml = (content: EmailContent): string =>
               <p
                 style="margin:12px 0 0 0;font-family:${trusted(FONT)};font-size:12px;color:#71717a;"
               >
-                ${FOOTER}
+                ${content.footerNote ?? ""}${content.footerNote ? trusted("<br />") : ""}${FOOTER}
               </p>
             </td>
           </tr>
@@ -196,12 +198,12 @@ export const toText = (content: EmailContent): string =>
     "",
     ...content.blocks.flatMap((block) => [...blockText(block), ""]),
     "--",
+    ...(content.footerNote ? [content.footerNote] : []),
     FOOTER,
     "",
   ].join("\n");
 
-export const renderContent = (content: EmailContent): RenderedEmail => ({
-  subject: content.subject,
-  html: toHtml(content),
-  text: toText(content),
-});
+export const renderContent = (content: EmailContent, footerNote?: string): RenderedEmail => {
+  const withNote = footerNote === undefined ? content : { ...content, footerNote };
+  return { subject: content.subject, html: toHtml(withNote), text: toText(withNote) };
+};
