@@ -1,3 +1,4 @@
+import { env } from "../../config/env";
 import { Prisma } from "../../generated/prisma/client";
 import { logger } from "../../lib/logger";
 import { imageStorage as defaultStorage } from "../../lib/media";
@@ -12,6 +13,7 @@ import { createExclusiveRunner } from "../chat/chat.maintenance";
 
 export const MEDIA_MAINTENANCE_INTERVAL_MS = 60 * 60_000;
 export const MEDIA_MAINTENANCE_BATCH = 50;
+const DEFAULT_FIRST_RUN_DELAY_MS = env.NODE_ENV === "test" ? null : 3 * 60_000;
 
 type Candidate = { id: number; storageKey: string; status: string };
 
@@ -86,10 +88,21 @@ export const startMediaMaintenance = (
   storage: ImageStorage | null = defaultStorage,
   intervalMs = MEDIA_MAINTENANCE_INTERVAL_MS,
   run: () => Promise<unknown> = () => runMediaMaintenance(storage),
+  firstRunDelayMs: number | null = DEFAULT_FIRST_RUN_DELAY_MS,
 ) => {
   if (storage === null) return { stop: () => {}, tick: async () => false };
   const tick = createExclusiveRunner(run);
   const timer = setInterval(() => void tick(), intervalMs);
   timer.unref();
-  return { stop: () => clearInterval(timer), tick };
+  // Chạy một lần sau khi khởi động: API trên Railway hay khởi động lại, nếu chỉ chờ đủ 60 phút thì job
+  // có thể không bao giờ tới lượt. Test không chạy (NODE_ENV=test → null) để không đụng DB test.
+  const first =
+    firstRunDelayMs === null ? null : setTimeout(() => void tick(), firstRunDelayMs).unref();
+  return {
+    stop: () => {
+      clearInterval(timer);
+      if (first) clearTimeout(first);
+    },
+    tick,
+  };
 };

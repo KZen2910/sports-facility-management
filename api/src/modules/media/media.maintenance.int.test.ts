@@ -226,6 +226,23 @@ describe("TC-762, TC-763: chưa bật dịch vụ ảnh, khởi động", () => 
       setIntervalSpy.mockRestore();
     });
 
+    it("chạy một lần sau firstRunDelayMs khi khởi động; null thì không chạy", async () => {
+      vi.useFakeTimers();
+      const run = vi.fn().mockResolvedValue(undefined);
+      const job = startMediaMaintenance(fake, MEDIA_MAINTENANCE_INTERVAL_MS, run, 3 * 60_000);
+      await vi.advanceTimersByTimeAsync(3 * 60_000 - 1);
+      expect(run).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(run).toHaveBeenCalledTimes(1);
+      job.stop();
+
+      const none = vi.fn().mockResolvedValue(undefined);
+      const job2 = startMediaMaintenance(fake, MEDIA_MAINTENANCE_INTERVAL_MS, none, null);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(none).not.toHaveBeenCalled();
+      job2.stop();
+    });
+
     it("app.ts không tự khởi động job (chỉ server.ts)", async () => {
       const appSrc = readFileSync(path.resolve(__dirname, "../../app.ts"), "utf8");
       const serverSrc = readFileSync(path.resolve(__dirname, "../../server.ts"), "utf8");
