@@ -114,7 +114,7 @@ describe("email design 2.3 – notify() / notifyAfter() chỉ được gọi ở
       return name.endsWith(".ts") && !name.endsWith(".test.ts") ? [full] : [];
     });
 
-  it("đúng 5 lời gọi notify({ kind: … }) (gửi ngay) và 2 + 2 notifyAfter (huỷ một đơn, đổi lịch)", () => {
+  it("đúng 7 lời gọi notify({ kind: … }) (gửi ngay) và 2 + 2 notifyAfter (huỷ một đơn, đổi lịch)", () => {
     const calls = files(root)
       .filter((f) => !f.includes(`${path.sep}notifications${path.sep}`))
       .flatMap((f) =>
@@ -130,6 +130,9 @@ describe("email design 2.3 – notify() / notifyAfter() chỉ được gọi ở
         "recurring/recurring.cancel.service.ts SERIES_CANCELLED_BY_CUSTOMER",
         "recurring/recurring.cancel.service.ts SERIES_CANCELLED_BY_ADMIN",
         "people/people.customer.service.ts CUSTOMER_BOOKINGS_CANCELLED",
+        // forgot-password-otp (ADR-0031): sau commit của việc nền / đặt lại
+        "auth/passwordReset.service.ts PASSWORD_RESET_CODE",
+        "auth/passwordReset.service.ts PASSWORD_CHANGED",
       ].sort(),
     );
     // Gửi trễ (ux-power BR-14: huỷ một đơn, 45 giây; admin-calendar-dnd: đổi lịch, 45 giây)

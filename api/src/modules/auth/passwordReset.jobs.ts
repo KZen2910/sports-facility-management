@@ -21,6 +21,22 @@ const logRequest = (fields: {
   logger.info({ event: "passwordReset.request", ...fields }, "passwordReset.request");
 };
 
+// Bản lỗi gửi Sentry: KHÔNG message gốc (có thể chứa email, tham số truy vấn, mã). Chỉ giữ tên lỗi, mã lỗi
+// (vd. P2028) và các dòng stack ("at ...", chỉ đường dẫn file).
+const safeToReport = (err: unknown): Error => {
+  const name = err instanceof Error ? err.name : typeof err;
+  const code =
+    typeof err === "object" && err !== null && "code" in err && typeof err.code === "string"
+      ? ` ${err.code}`
+      : "";
+  const safe = new Error(`passwordReset.request lỗi: ${name}${code}`);
+  if (err instanceof Error && err.stack) {
+    const frames = err.stack.split("\n").filter((line) => /^\s+at /.test(line));
+    safe.stack = [`Error: ${safe.message}`, ...frames].join("\n");
+  }
+  return safe;
+};
+
 const run = async (email: string): Promise<void> => {
   try {
     const outcome = await requestResetCode(email);
@@ -44,7 +60,7 @@ const run = async (email: string): Promise<void> => {
         },
         "passwordReset.request lỗi",
       );
-      reportError(err);
+      reportError(safeToReport(err));
     } catch {
       // bỏ qua: không còn chỗ nào an toàn để báo
     }

@@ -29,6 +29,7 @@
     "db:seed": "prisma db seed",
     "db:seed:prod": "node dist/seed/prisma/seed.js",
     "e2e:prepare": "tsx scripts/e2e-prepare.ts",
+    "e2e:reset-code": "tsx scripts/e2e-reset-code.ts",
     "e2e:serve": "npm run e2e:prepare && node dist/server.js"
   },
   "dependencies": {

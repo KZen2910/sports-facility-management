@@ -22,7 +22,7 @@ import { type SkipReason, logGlobalLimitReached } from "./log";
 //   chặn và KHÔNG được tính vào (b), (e), (d) – khách không tự kích hoạt được, nên kẻ xấu không tiêu
 //   hộ được "ngân sách" này (quyết định PM 2026-11-26).
 //   Thư BẢO MẬT (OTP đặt lại mật khẩu, báo đã đổi mật khẩu – `quota = "security"`, ADR-0031): kiểm (c),
-//   (a) và (d); KHÔNG kiểm và KHÔNG tính (b), (e). Hạn mức riêng nằm ở nguồn (5 mã / tài khoản / 24 giờ).
+//   (a) và (d); KHÔNG kiểm và KHÔNG tính (b), (e). Hạn mức riêng nằm ở nguồn (5 mã / tài khoản / 1 giờ).
 //       Mỗi việc VƯỢT guard tính đúng 1 lần ở cả (b), (e) và (d) (dù kết quả cuối là sent hay failed, thử
 //       lại không tính thêm); việc bị skipped không tính. Đếm trong bộ nhớ (TL-2): đặt lại khi API
 //       khởi động lại.

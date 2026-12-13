@@ -2,7 +2,7 @@
 
 - **Slug:** `forgot-password-otp`
 - **Branch:** `feature/forgot-password-otp`
-- **Cập nhật lần cuối:** 2026-12-13
+- **Cập nhật lần cuối:** 2026-12-14
 
 PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
 
@@ -14,7 +14,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-13: TQ-1..6 theo đề xuất, BR-13 sửa theo TQ-1, ADR-0031 Chấp nhận. design.md: 2 endpoint, bảng `password_reset_codes`, biến `PASSWORD_RESET_SECRET`, 11 task BE / 7 task FE, TQ-1..6; ADR-0031 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Chủ dự án: không cần Figma (không phải màn hình chính) |
 | 4 | QA – viết test case | Xong | test-cases.md: 119 TC (TC-984..1102), 3 câu hỏi cho BA kèm đề xuất |
-| 5 | Backend | | |
+| 5 | Backend | Xong | BE-1..BE-11 trên branch (2026-12-14, theo QD-1: mã cũ không bị huỷ, 5 mã / 1 giờ). Migration `20261213130000_password_reset_codes`; 2 route `/api/auth/forgot-password` (202) và `/reset-password` (204); thư OTP + "đã đổi mật khẩu"; job dọn; script E2E `api/scripts/e2e-reset-code.ts`; openapi.json, Postman, README đã cập nhật |
 | 6 | Frontend | | |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |

@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   AUTH_MESSAGES as M,
+  RESET_MESSAGES,
   confirmSchema,
+  forgotPasswordSchema,
   loginSchema,
   nameSchema,
   newPasswordSchema,
   phoneSchema,
   registerSchema,
   requiredPassword,
+  resetCodeSchema,
+  resetPasswordSchema,
 } from "./auth.schema";
 
 // Unit test cho schema đăng ký / đăng nhập (test-cases.md nhóm 2, TC-043, TC-060, TC-061).
@@ -312,5 +316,100 @@ describe("registerSchema – họ tên NFC (my-account TL-6)", () => {
     expect(newPasswordSchema.safeParse("abcdefgh").success).toBe(false);
     expect(requiredPassword.safeParse("abc").success).toBe(true);
     expect(confirmSchema.safeParse("").success).toBe(false);
+  });
+});
+
+// forgot-password-otp BE-4: TC-1015, TC-1016, TC-1017 (phần schema), AC-01.4
+describe("forgotPasswordSchema", () => {
+  it("chuẩn hoá email (trim, chữ thường); trường lạ → lỗi; thiếu / sai định dạng → câu của auth", () => {
+    expect(forgotPasswordSchema.parse({ email: " An@Gmail.com " })).toEqual({
+      email: "an@gmail.com",
+    });
+    expect(forgotPasswordSchema.safeParse({ email: "a@b.vn", role: "ADMIN" }).success).toBe(false);
+    expect(errorsOf({}, forgotPasswordSchema as never)).toEqual([["email", M.emailRequired]]);
+    expect(errorsOf({ email: "abc" }, forgotPasswordSchema as never)).toEqual([
+      ["email", M.emailInvalid],
+    ]);
+    expect(forgotPasswordSchema.safeParse(undefined).success).toBe(false);
+  });
+
+  it("TC-992: email đúng 191 ký tự hợp lệ; 192 ký tự → sai", () => {
+    const at = "@test.local";
+    const ok = `${"a".repeat(191 - at.length)}${at}`;
+    expect(ok).toHaveLength(191);
+    expect(forgotPasswordSchema.safeParse({ email: ok }).success).toBe(true);
+    expect(forgotPasswordSchema.safeParse({ email: `a${ok}` }).success).toBe(false);
+  });
+});
+
+describe("resetCodeSchema", () => {
+  it("TC-1003: bỏ khoảng trắng và dấu '-', giữ số 0 ở đầu", () => {
+    for (const raw of ["012345", "012 345", "012-345", " 012 - 345 "]) {
+      expect(resetCodeSchema.parse(raw)).toBe("012345");
+    }
+  });
+
+  it.each(["12345", "1234567", "12a456", "", "      "])("TC-1015: %j → câu 6 chữ số", (raw) => {
+    const r = resetCodeSchema.safeParse(raw);
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.message).toBe(RESET_MESSAGES.codeInvalid);
+  });
+
+  it("TC-1015: thiếu, null, số (không phải chuỗi) → cùng câu", () => {
+    for (const v of [undefined, null, 123456]) {
+      expect(resetCodeSchema.safeParse(v).error?.issues[0]?.message).toBe(
+        RESET_MESSAGES.codeInvalid,
+      );
+    }
+  });
+});
+
+describe("resetPasswordSchema", () => {
+  const ok = {
+    email: "An@Test.local ",
+    code: "012-345",
+    newPassword: "MatKhau2026",
+    confirmPassword: "MatKhau2026",
+  };
+  const reset = (input: unknown) => errorsOf(input, resetPasswordSchema as never);
+
+  it("hợp lệ: chuẩn hoá email và mã", () => {
+    expect(resetPasswordSchema.parse(ok)).toEqual({
+      email: "an@test.local",
+      code: "012345",
+      newPassword: "MatKhau2026",
+      confirmPassword: "MatKhau2026",
+    });
+  });
+
+  it("TC-1017: trường lạ → lỗi (strictObject)", () => {
+    expect(resetPasswordSchema.safeParse({ ...ok, role: "ADMIN" }).success).toBe(false);
+  });
+
+  it("TC-1017: mật khẩu đúng 8 và đúng 64 ký tự hợp lệ", () => {
+    const eight = "abcdefg1";
+    const sixtyFour = `${"a".repeat(63)}1`;
+    for (const pw of [eight, sixtyFour]) {
+      expect(reset({ ...ok, newPassword: pw, confirmPassword: pw })).toEqual([]);
+    }
+  });
+
+  it("TC-1016: câu mật khẩu đúng AUTH_MESSAGES của form đăng ký", () => {
+    const pwErr = (newPassword: unknown, confirmPassword: unknown = newPassword) =>
+      reset({ ...ok, newPassword, confirmPassword });
+    expect(pwErr("", "x")).toEqual([["newPassword", M.passwordRequired]]);
+    expect(pwErr("abc1234")).toEqual([["newPassword", M.passwordPolicy]]);
+    expect(pwErr("a".repeat(63) + "12")).toEqual([["newPassword", M.passwordMax]]);
+    expect(pwErr("abcdefghij")).toEqual([["newPassword", M.passwordPolicy]]);
+    expect(pwErr("1234567890")).toEqual([["newPassword", M.passwordPolicy]]);
+    // Như form đăng ký: ô nhập lại trống báo "Vui lòng nhập lại mật khẩu" trước (câu so khớp đến sau)
+    expect(pwErr("MatKhau2026", "")[0]).toEqual(["confirmPassword", M.confirmRequired]);
+    const { confirmPassword: _omit, ...noConfirm } = ok;
+    expect(reset(noConfirm)[0]).toEqual(["confirmPassword", M.confirmRequired]);
+    expect(pwErr("MatKhau2026", "MatKhau2027")).toEqual([["confirmPassword", M.confirmMismatch]]);
+  });
+
+  it("không bắt mật khẩu mới khác mật khẩu cũ (Q9): schema không có trường mật khẩu cũ", () => {
+    expect(reset({ ...ok, currentPassword: "MatKhau2026" })).not.toEqual([]);
   });
 });

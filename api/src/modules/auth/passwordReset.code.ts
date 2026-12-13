@@ -18,13 +18,17 @@ export const hashCode = (userId: number, code: string): string =>
     .update(`pwreset:v1:${userId}:${code}`)
     .digest("hex");
 
-// storedHex sai độ dài / không phải hex → false, không ném lỗi
-export const verifyCode = (userId: number, code: string, storedHex: string): boolean => {
-  const expected = Buffer.from(hashCode(userId, code), "hex");
+// So băm đã tính (computedHex) với băm lưu: hằng thời gian. storedHex sai độ dài / không phải hex → false,
+// không ném lỗi. Tách khỏi hashCode để đặt lại tính HMAC của mã nhập MỘT lần rồi so với mọi dòng còn hiệu lực.
+export const hashMatches = (computedHex: string, storedHex: string): boolean => {
+  const expected = Buffer.from(computedHex, "hex");
   const stored = Buffer.from(storedHex, "hex");
   if (stored.length !== expected.length) return false;
   return timingSafeEqual(expected, stored);
 };
+
+export const verifyCode = (userId: number, code: string, storedHex: string): boolean =>
+  hashMatches(hashCode(userId, code), storedHex);
 
 // 32 byte ngẫu nhiên sinh khi khởi động: băm thật không bao giờ bằng giá trị này
 const DUMMY_CODE_HASH = randomBytes(32);
