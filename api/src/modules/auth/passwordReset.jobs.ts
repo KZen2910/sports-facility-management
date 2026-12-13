@@ -11,7 +11,22 @@ import { requestResetCode } from "./passwordReset.service";
 
 export const MAX_PENDING_RESET_JOBS = 100;
 
+// Trần số việc đang chờ + đang chạy là 100; nhưng chỉ tối đa MAX_CONCURRENT_RESET_JOBS việc chạy cùng
+// lúc (mỗi việc giữ một kết nối DB trong transaction), phần còn lại xếp hàng để không chiếm hết pool.
+export const MAX_CONCURRENT_RESET_JOBS = 2;
+
 const inflight = new Set<Promise<void>>();
+const waiting: (() => void)[] = [];
+let running = 0;
+
+const startNext = (): void => {
+  while (running < MAX_CONCURRENT_RESET_JOBS) {
+    const next = waiting.shift();
+    if (!next) return;
+    running += 1;
+    next();
+  }
+};
 
 const logRequest = (fields: {
   result: "created" | "skipped";
@@ -77,13 +92,18 @@ export const scheduleCodeRequest = (email: string): void => {
     return;
   }
   const job: Promise<void> = new Promise<void>((resolve) => {
-    setImmediate(() => {
-      void run(email).finally(resolve);
+    waiting.push(() => {
+      void run(email).finally(() => {
+        running -= 1;
+        startNext();
+        resolve();
+      });
     });
   }).finally(() => {
     inflight.delete(job);
   });
   inflight.add(job);
+  setImmediate(startNext);
 };
 
 // Chỉ dùng khi NODE_ENV=test (như drain() của email): chờ mọi việc nền xong rồi chờ hàng đợi email.
