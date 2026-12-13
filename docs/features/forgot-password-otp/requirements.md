@@ -121,3 +121,8 @@ Mỗi câu có **đề xuất**; nếu đồng ý tất cả, chỉ cần trả 
 - [x] **Q11 – Mã có nằm trong tiêu đề email?** Đề xuất: **không** (tiêu đề "Mã đặt lại mật khẩu"), tránh lộ mã trên thông báo màn hình khoá. Phương án khác: "123456 là mã đặt lại mật khẩu của bạn" (tiện, nhiều dịch vụ làm vậy).
 - [x] **Q12 – SEO trang `/forgot-password`.** Đề xuất: `robots: { index: false }`, không đưa vào sitemap, không cần chặn trong `robots.ts` (không phải khu vực riêng tư). Phương án khác: để như `/login` (chỉ có `title`).
 - [x] **Q13 – Đã có mã nhưng tải lại trang.** Đề xuất: bước 1 có thêm link phụ "Tôi đã có mã" → sang bước 2 sau khi nhập email (không gọi API gửi mã), để người lỡ tải lại trang hoặc mở email trên máy khác không phải chờ mã mới. Phương án khác: không có link này, người dùng bấm "Gửi mã" lại (bị chờ 60 giây nếu vừa gửi, mã cũ vẫn dùng được nhưng giao diện khó hiểu).
+
+### Câu hỏi của QA (chốt 2026-12-13, theo đề xuất)
+- [x] **QB-1 – "Thời gian phản hồi tương đương" (AC-01.3, BR-05c).** Kiểm bằng cấu trúc (202 trả trước mọi truy vấn phụ thuộc tài khoản; bcrypt và so băm giả chạy ở mọi nhánh), không viết test đo ms trên CI.
+- [x] **QB-2 – Ranh giới lần sai (AC-02.4).** Sau 4 lần sai, lần nhập đúng thứ 5 vẫn được chấp nhận; mã chỉ bị huỷ khi đủ 5 lần sai, lần thứ 6 bị từ chối dù đúng.
+- [x] **QB-3 – Tài khoản ngừng rồi mở lại trong 10 phút.** Chỉ test trạng thái ngừng tại lúc đặt lại; nhánh "mở lại" là rủi ro đã chấp nhận (design mục 5), không viết test.
