@@ -15,10 +15,10 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không có màn hình chính thay đổi giao diện; chủ dự án đồng ý |
 | 4 | QA – viết test case | Xong | TC-680..830 (151 TC); BA-1..5 theo đề xuất mặc định |
 | 5 | Backend | Xong | 7 commit (25fe3b4..0106400); migration media_assets; 5198 test pass |
-| 6 | Frontend | Xong code | 6 commit (2d70353..63263b7) |
-| 7 | QA – chạy test | Đang làm | Draft PR #94; CI vòng 2: chỉ guided-tours:394 (flaky có sẵn) đỏ; CodeQL #91/#92 trong fixture test chờ chủ dự án dismiss |
-| 8 | Review code + bảo mật | | |
-| 9 | Nghiệm thu | | |
+| 6 | Frontend | Xong | 6 commit (2d70353..63263b7) + 4 commit sửa review |
+| 7 | QA – chạy test | Xong | CI run 49078317934 xanh toàn bộ (API 5214 test, web 4960 test, E2E); CodeQL #91/#92 (fixture test) đã dismiss "used in tests" theo đồng ý của chủ dự án |
+| 8 | Review code + bảo mật | Xong | Vòng 1: 1 Phải sửa (timeout giữ dòng UPLOADING), M-1 demo chạm ảnh tải lên (chọn cách a), L-1/L-2 – đã sửa; vòng 2: Đạt, không còn mức Trung bình trở lên; gợi ý + Thấp đã sửa ở 4b6784c |
+| 9 | Nghiệm thu | Đang chờ | Gửi checklist 2026-12-13; TC thủ công TC-817..830 |
 | 10 | Pull Request | | link PR |
 
 ## Đồng bộ công cụ
