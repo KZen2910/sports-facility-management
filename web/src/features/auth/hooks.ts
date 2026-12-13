@@ -7,7 +7,7 @@ import { clearAllRecent } from "./clear-recent-search";
 import { startChatSession } from "@/features/live-chat/unread-store";
 import { apiFetch, isApiError } from "@/lib/api";
 import { SEASON_PREVIEW_KEY } from "@/lib/season-keys";
-import type { LoginInput, RegisterInput } from "@/lib/validation/auth";
+import type { LoginInput, RegisterInput, ResetPasswordInput } from "@/lib/validation/auth";
 import { withProfileDefaults, type CurrentUser } from "./types";
 
 // Gọi API xác thực từ trình duyệt (qua Next rewrites, cookie httpOnly đi kèm tự động).
@@ -95,6 +95,37 @@ export function useRegister() {
       return data;
     },
     onSuccess: (user) => startSession(queryClient, user),
+  });
+}
+
+/**
+ * Gửi mã đặt lại mật khẩu (cũng dùng cho "Gửi lại mã"). API luôn trả 202 cho mọi email đúng định dạng
+ * (không lộ email có tồn tại), nên thành công không cho biết mã đã được gửi thật hay chưa.
+ */
+export function useRequestResetCode() {
+  return useMutation({
+    mutationFn: (email: string) =>
+      apiFetch<DataResponse<{ accepted: true }>>("/api/auth/forgot-password", {
+        method: "POST",
+        json: { email },
+      }),
+  });
+}
+
+/**
+ * Đặt lại mật khẩu bằng mã. Thành công (204): API đã thu hồi MỌI phiên kể cả phiên của trình duyệt này
+ * và xoá cookie, nên bỏ người dùng khỏi cache và xoá dữ liệu riêng tư; không đăng nhập tự động.
+ */
+export function useResetPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ResetPasswordInput) =>
+      apiFetch<undefined>("/api/auth/reset-password", { method: "POST", json: input }),
+    onSuccess: () => {
+      queryClient.removeQueries({ predicate: (query) => !isMeQueryKey(query.queryKey) });
+      queryClient.setQueryData(ME_QUERY_KEY, null);
+      clearChatHistory();
+    },
   });
 }
 

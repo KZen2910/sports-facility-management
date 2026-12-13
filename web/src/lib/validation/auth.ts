@@ -154,3 +154,59 @@ export type LoginFormValues = { email: string; password: string };
 /** Dữ liệu đã qua kiểm tra, gửi lên API. */
 export type RegisterInput = z.output<typeof registerSchema>;
 export type LoginInput = z.output<typeof loginSchema>;
+
+// ----- Quên mật khẩu bằng OTP (forgot-password-otp, ADR-0031). Cùng quy tắc và câu với
+// api/src/modules/auth/auth.schema.ts; auth.parity.test.ts so hai bên. -----
+export const RESET_MESSAGES = {
+  codeInvalid: "Mã xác nhận gồm 6 chữ số",
+} as const;
+
+/** Mã OTP dài 6 chữ số. */
+export const RESET_CODE_LENGTH = 6;
+
+/** Bỏ ký tự không phải số và cắt còn 6 (ô mã: gõ, dán "012 345", "012-345"). Giữ số 0 ở đầu. */
+export const sanitizeResetCode = (value: string): string =>
+  value.replace(/\D/g, "").slice(0, RESET_CODE_LENGTH);
+
+// Mã 6 số: bỏ khoảng trắng và dấu "-" rồi kiểm; giữ nguyên chuỗi (không ép số) để không mất số 0 đầu.
+export const resetCodeSchema = z.preprocess(
+  (value) => (typeof value === "string" ? value.replace(/[\s-]/g, "") : value),
+  z
+    .string({ error: RESET_MESSAGES.codeInvalid })
+    .regex(/^\d{6}$/, { message: RESET_MESSAGES.codeInvalid }),
+);
+
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+
+const matchPasswords = (v: { newPassword: string; confirmPassword: string }) =>
+  v.newPassword === v.confirmPassword;
+const MISMATCH = { message: AUTH_MESSAGES.confirmMismatch, path: ["confirmPassword"] };
+
+/** Body gửi API đặt lại mật khẩu. */
+export const resetPasswordSchema = z
+  .object({
+    email: emailSchema,
+    code: resetCodeSchema,
+    newPassword: newPasswordSchema,
+    confirmPassword: confirmSchema,
+  })
+  .refine(matchPasswords, MISMATCH);
+
+/** Form bước 2: email đã có từ bước 1 (giữ trong state), form chỉ có 3 ô. */
+export const resetPasswordFormSchema = z
+  .object({
+    code: resetCodeSchema,
+    newPassword: newPasswordSchema,
+    confirmPassword: confirmSchema,
+  })
+  .refine(matchPasswords, MISMATCH);
+
+export type ForgotPasswordFormValues = { email: string };
+export type ForgotPasswordInput = z.output<typeof forgotPasswordSchema>;
+export type ResetPasswordFormValues = {
+  code: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+export type ResetPasswordFormInput = z.output<typeof resetPasswordFormSchema>;
+export type ResetPasswordInput = z.output<typeof resetPasswordSchema>;

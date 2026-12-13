@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -14,7 +14,9 @@ import { loginSchema, type LoginFormValues, type LoginInput } from "@/lib/valida
 import { LOGIN_ERROR_MESSAGES, toFormError } from "../errors";
 import { useLogin } from "../hooks";
 import { FormAlert } from "@/components/form/form-alert";
+import { clearAuthFlash, peekAuthFlash, setAuthFlash } from "../auth-flash";
 import { authLink } from "./auth-link";
+import { FormNotice } from "./form-notice";
 import { PasswordField } from "@/components/form/password-field";
 import { TextField } from "@/components/form/text-field";
 import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
@@ -26,10 +28,14 @@ export function LoginForm({ next }: { next: string | null }) {
   const router = useRouter();
   const login = useLogin();
   const [banner, setBanner] = useState<string | null>(null);
+  // Sau khi đặt lại mật khẩu (forgot-password-otp AC-02.1): thông báo + email điền sẵn, chỉ có khi
+  // điều hướng phía client (bộ nhớ module, không URL / storage); đọc một lần rồi xoá.
+  const [flash] = useState(peekAuthFlash);
+  useEffect(() => clearAuthFlash(), []);
 
   const form = useForm<LoginFormValues, unknown, LoginInput>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: flash.email ?? "", password: "" },
   });
   const { errors } = form.formState;
 
@@ -64,6 +70,7 @@ export function LoginForm({ next }: { next: string | null }) {
       onSubmit={form.handleSubmit(onSubmit)}
       className="flex flex-col gap-6"
     >
+      {flash.notice && <FormNotice message={flash.notice} />}
       {banner && <FormAlert message={banner} />}
       <FieldGroup className="gap-5">
         <TextField
@@ -82,6 +89,19 @@ export function LoginForm({ next }: { next: string | null }) {
           error={errors.password}
           registration={form.register("password")}
         />
+        <div className="-mt-3 flex justify-end">
+          <Link
+            href="/forgot-password"
+            // Email đang gõ đi sang trang quên mật khẩu qua bộ nhớ (không lên URL, BR-15)
+            onClick={() => setAuthFlash({ email: form.getValues("email").trim() })}
+            className={cn(
+              "inline-flex items-center px-1 text-sm font-medium text-primary underline-offset-4 hover:underline",
+              TOUCH_MIN,
+            )}
+          >
+            Quên mật khẩu?
+          </Link>
+        </div>
       </FieldGroup>
       <Button type="submit" size="lg" disabled={busy} aria-busy={busy} className={TOUCH_TARGET}>
         {busy && <Loader2 className="animate-spin" aria-hidden="true" />}

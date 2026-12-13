@@ -55,6 +55,16 @@ function setup() {
 }
 
 describe("ChangePasswordForm", () => {
+  it("TC-1093 (forgot-password-otp BR-14): có link 'Quên mật khẩu hiện tại?' tới /forgot-password", () => {
+    render(
+      <QueryClientProvider client={newClient()}>
+        <ChangePasswordForm />
+      </QueryClientProvider>,
+    );
+    const link = screen.getByRole("link", { name: "Quên mật khẩu hiện tại?" });
+    expect(link.getAttribute("href")).toBe("/forgot-password");
+  });
+
   it("TC-179 (mcp-server BR-04): báo trước đổi mật khẩu sẽ thu hồi mọi token MCP", () => {
     render(
       <QueryClientProvider client={newClient()}>

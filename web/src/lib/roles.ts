@@ -53,7 +53,7 @@ export function canAccess(role: Role | null, pathname: string): boolean {
 
 // Gốc giả chỉ để phân tích đường dẫn tương đối; kết quả khác gốc này nghĩa là trỏ ra ngoài.
 const PARSE_BASE = "http://web.invalid";
-const AUTH_PAGES = ["/login", "/register"];
+const AUTH_PAGES = ["/login", "/register", "/forgot-password"];
 
 /**
  * Trang được chuyển tới sau khi đăng nhập / đăng ký (BR-12, chống open redirect).
