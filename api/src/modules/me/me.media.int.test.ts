@@ -1,13 +1,20 @@
 import cookieParser from "cookie-parser";
 import express from "express";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
 import { MediaPurpose, MediaStatus, Role } from "../../generated/prisma/enums";
 import { createDemoCheck, createDemoReadonlyGuard } from "../../lib/demoGuard";
 import { prisma } from "../../lib/prisma";
 import { errorHandler, notFoundHandler } from "../../middlewares/errorHandler";
-import { createUser, ensureTestDatabase } from "../../../test/db";
+import {
+  bookingBody,
+  clusterA,
+  createCustomer,
+  postBookingBody,
+} from "../../../test/bookingFixtures";
+import { TEST_PASSWORD, createUser, ensureTestDatabase } from "../../../test/db";
+import { sessionWithCookie } from "../../../test/sessionFixtures";
 import {
   createAsset,
   fake,
@@ -411,4 +418,79 @@ describe("TC-885: API khác không lộ dữ liệu hồ sơ", () => {
     const res = await request(app).get("/api/venues");
     expect(JSON.stringify(res.body)).not.toMatch(/avatarUrl|birthDate|coverUrl|gender/);
   });
+});
+
+describe("TC-889: ảnh PENDING mất trước transaction gắn", () => {
+  it("job dọn nhận ảnh giữa chừng → 502 MEDIA_STORAGE_FAILED, rollback, avatar cũ giữ nguyên", async () => {
+    await upload(customer.cookie, "avatar", await jpegImage(600, 600));
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: customer.user.id } });
+    const original = prisma.$transaction.bind(prisma) as (...a: unknown[]) => Promise<unknown>;
+    const spy = vi.spyOn(prisma, "$transaction").mockImplementationOnce((async (
+      ...args: unknown[]
+    ) => {
+      // Ảnh mới vừa lên PENDING; job dọn "nhận" mất nó trước khi transaction gắn chạy
+      await prisma.mediaAsset.updateMany({
+        where: { uploadedById: customer.user.id, status: MediaStatus.PENDING },
+        data: { status: MediaStatus.DELETING },
+      });
+      return original(...args);
+    }) as never);
+    try {
+      const res = await upload(customer.cookie, "avatar", await jpegImage(500, 500));
+      expect(res.status).toBe(502);
+      expect(res.body.error.code).toBe("MEDIA_STORAGE_FAILED");
+    } finally {
+      spy.mockRestore();
+    }
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: customer.user.id } });
+    expect(after.avatarMediaId).toBe(before.avatarMediaId);
+    const rows = await assetsOf(customer.user.id);
+    expect(rows.filter((r) => r.status === MediaStatus.ATTACHED).map((r) => r.id)).toEqual([
+      before.avatarMediaId,
+    ]);
+  });
+});
+
+describe("TC-902: không deadlock khi tải avatar song song với việc khác của cùng khách", () => {
+  it("POST avatar ‖ PATCH /api/me ‖ đổi mật khẩu ‖ đặt sân × 20 vòng: không 500, không 1213", async () => {
+    const a = await clusterA();
+    const jpeg = await jpegImage(300, 300);
+    for (let round = 0; round < 20; round++) {
+      const c = await createCustomer();
+      const me = await sessionWithCookie(c.user);
+      const day = new Date(Date.now() + (2 + (round % 10)) * 86_400_000 + 7 * 3_600_000);
+      const results = await Promise.all([
+        upload(me.cookie, "avatar", jpeg),
+        request(app)
+          .patch("/api/me")
+          .set("Cookie", me.cookie)
+          .send({ name: `Khách ${round}` }),
+        request(app)
+          .post("/api/me/password")
+          .set("Cookie", me.cookie)
+          .send({
+            currentPassword: TEST_PASSWORD,
+            newPassword: `${TEST_PASSWORD}${round}`,
+            confirmPassword: `${TEST_PASSWORD}${round}`,
+          }),
+        postBookingBody(
+          me.cookie,
+          bookingBody(
+            a.s1.id,
+            day.toISOString().slice(0, 10),
+            `${String(6 + (round % 12)).padStart(2, "0")}:00`,
+          ),
+        ),
+      ]);
+      for (const r of results) {
+        expect(r.status, JSON.stringify(r.body)).toBeLessThan(500);
+      }
+      // Cuối vòng: tối đa 1 ảnh ATTACHED và cột trỏ đúng ảnh đó
+      const rows = await prisma.mediaAsset.findMany({ where: { uploadedById: c.user.id } });
+      const attached = rows.filter((r) => r.status === MediaStatus.ATTACHED);
+      expect(attached.length).toBeLessThanOrEqual(1);
+      const row = await prisma.user.findUniqueOrThrow({ where: { id: c.user.id } });
+      expect(row.avatarMediaId).toBe(attached[0]?.id ?? null);
+    }
+  }, 180_000);
 });
