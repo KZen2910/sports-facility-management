@@ -221,6 +221,15 @@ Trợ lý AI trong widget chat (bước 24, [ADR-0023](../adr/0023-tro-ly-ai-chi
 - **Chạy test:** `npm test` chỉ dùng mô hình giả, không bao giờ gọi Anthropic. Eval thật (≈ 0,08–0,15 USD mỗi lần, tự dừng ở 0,50 USD): `cd api && npm run eval:ai` trên DB đã seed, cần khoá API; hoặc workflow GitHub **AI Eval** (bằng tay / thứ Hai hằng tuần, secret `ANTHROPIC_API_KEY`).
 - **Mã lỗi cho web:** `AI_UNAVAILABLE` (`details.reason`: `OFF` | `BUDGET` | `UPSTREAM`), `AI_QUOTA_EXCEEDED` (`details.resetAt`), `TOO_MANY_REQUESTS`, `PROPOSAL_EXPIRED` (410), `PROPOSAL_BUSY` (409), và mã của service đặt / huỷ giữ nguyên (`BOOKING_CONFLICT`, `PRICE_CHANGED` kèm `details.card`, `BOOKING_LIMIT_REACHED`, `CANCEL_DEADLINE_PASSED`…).
 
+## Thư mục Hồ sơ (account-tabs)
+
+Ba thư mục mới sau "Khách – Tài khoản": **Hồ sơ – ảnh đại diện và ảnh bìa**, **Hồ sơ – tuỳ chọn nhận email**, **Hồ sơ – phiên đăng nhập** ([ADR-0029](../adr/0029-anh-ho-so-cot-fk-tren-users-va-tai-la-ap-dung.md), [ADR-0030](../adr/0030-bang-phien-dang-nhap-sessions-va-claim-sid.md)).
+
+- **PublicUser** (login, register, `GET /api/auth/me`, `PATCH /api/me`, ảnh hồ sơ) có 9 trường: `id, name, email, phone, role, birthDate (yyyy-MM-dd | null), gender (MALE | FEMALE | OTHER | null), avatarUrl, coverUrl`. `coverUrl` luôn `null` với khách.
+- **Ảnh:** `POST /api/me/media/avatar` (mọi vai trò) và `/cover` (chỉ Nhân viên / Quản lý) nhận multipart một phần `file`; tải lên là áp dụng ngay và trả PublicUser. `DELETE` gỡ ảnh. Cần Cloudinary; tài khoản demo bị chặn.
+- **Tuỳ chọn email:** `GET|PATCH /api/me/notification-preferences`, nhóm tuỳ chọn `booking_confirmed`, `self_cancelled`. Thư tắt nhóm bị bỏ qua (log `skipped reason=opted_out`).
+- **Phiên:** mỗi lần đăng nhập / đăng ký tạo một dòng `sessions`; cookie mang claim `sid`. `GET /api/me/sessions`, `DELETE /api/me/sessions/{id}` (204; chính phiên hiện tại thì xoá cookie), `DELETE /api/me/sessions` (thu hồi mọi phiên khác, `{ data: { revoked } }`). Lỗi: `404 SESSION_NOT_FOUND` (phiên của người khác cũng trả đúng như vậy), `400` id sai, `403 DEMO_ACCOUNT_READONLY`, `429 TOO_MANY_REQUESTS` (20 lần / 15 phút). Tối đa 10 phiên còn sống mỗi tài khoản. **Sau lần deploy này mọi cookie cũ bị `401 SESSION_EXPIRED`: đăng nhập lại một lần.**
+
 ## Thư mục MCP – Kết nối ứng dụng AI
 
 MCP server (bước 25, [ADR-0024](../adr/0024-mcp-token-ca-nhan-http-khong-trang-thai-va-tool-ghi.md)): cho Claude Code, VS Code (Copilot), Claude Desktop hỏi và làm việc với dữ liệu của chính mình bằng **token cá nhân**. Máy chủ KHÔNG gọi dịch vụ AI nào (chi phí AI do ứng dụng của người dùng chịu).

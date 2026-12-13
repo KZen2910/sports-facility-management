@@ -31,3 +31,7 @@ Chọn **phương án 3** và **đường đi b**.
 - Rate limit theo IP phải đặt `trust proxy` đúng số lớp proxy (Railway, cộng Vercel khi đi qua `rewrites`), nếu không mọi người dùng chung một IP. Ghi trong `design.md` mục Rủi ro.
 - Bản 2 nếu cần "đăng xuất mọi thiết bị" hoặc thu hồi token: thêm cột `token_version` vào `users` và đưa vào payload; không phải đổi kiến trúc.
 - Nếu sau này bỏ `rewrites` và gọi thẳng API khác domain: đổi `sameSite` thành `"none"` (bắt buộc `secure`) và chấp nhận Safari chặn.
+
+## Bổ sung bởi ADR-0030 (account-tabs, 2026-12-13)
+- Cookie nay mang thêm claim `sid` trỏ tới một dòng bảng `sessions`; `requireAuth` tra phiên và tài khoản bằng MỘT câu `sessions JOIN users` (vẫn kiểm DB mỗi request, vẫn đọc vai trò từ DB). Cookie thiếu `sid` hoặc `tv` → 401 `SESSION_EXPIRED`.
+- Đăng xuất nay thu hồi phiên ở máy chủ (cookie chép trước đó bị 401 ngay), thay cho hành vi cũ "token chép trước vẫn dùng được tới hết hạn" ở mục Hệ quả. Chi tiết: [ADR-0030](0030-bang-phien-dang-nhap-sessions-va-claim-sid.md).

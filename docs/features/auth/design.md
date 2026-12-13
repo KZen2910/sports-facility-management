@@ -433,3 +433,6 @@ Chủ dự án duyệt ngày 2026-11-06, đồng ý cả 3 đề xuất.
 | Sau review code (2026-11-07) | Tách `lib/authCookie.ts`, `middlewares/rateLimit.ts`; `errorHandler` thêm 415, xoá cookie khi `SESSION_EXPIRED`, log Prisma tóm tắt; ràng buộc biến môi trường và `ALLOW_DEMO_SEED`; `DUMMY_HASH` sinh lúc khởi động; checklist deploy | Mục 2.5, 2.7, 2.8, 2.11, 2.12 |
 
 **Ghi chú quy trình:** bước UI/UX Figma bỏ qua lần này; làm cùng frontend sau khi khởi tạo `web/` (FE-0).
+
+#### Bổ sung bởi account-tabs (ADR-0030, 2026-12-13)
+- [ ] **Sau deploy account-tabs mọi người phải đăng nhập lại một lần**: cookie cũ không có claim `sid` / `tv` nên `requireAuth` trả 401 `SESSION_EXPIRED`. Báo trước trên bản demo; hạn "7 ngày rồi gỡ đường thiếu `tv`" ở mục review L4 coi như đã thực hiện. Chạy `prisma migrate deploy` (có bảng `sessions`) trước khi bật API mới; job dọn `sessions` chạy mỗi 6 giờ trong tiến trình API.
