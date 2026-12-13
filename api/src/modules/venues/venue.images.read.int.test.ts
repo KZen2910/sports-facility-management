@@ -136,7 +136,7 @@ describe("TC-750: dữ liệu rác trong cột", () => {
     });
     const data = await publicVenue(v.slug);
     expect(data.coverImage).toMatchObject({ mediaId: a.id });
-    expect(data.gallery).toEqual(["football-1", "football-2", "football-3"]);
+    expect(data.gallery).toEqual(["football-1", "football-2", "football-3", "football-4"]);
   });
 });
 

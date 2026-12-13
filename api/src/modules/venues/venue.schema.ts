@@ -86,9 +86,12 @@ const venueFields = {
 
 // Bộ ảnh không chứa ảnh bìa khi gửi cả hai. PUT chỉ gửi một trong hai: service kiểm với giá trị
 // đang lưu (venue.service.ts).
-const checkImages = (v: { coverImage?: unknown; gallery?: unknown }, ctx: z.RefinementCtx) => {
-  if (v.coverImage === null || v.coverImage === undefined || !Array.isArray(v.gallery)) return;
-  if (!galleryExcludesCover(v.coverImage as VenueImageInput, v.gallery as VenueImageInput[])) {
+const checkImages = (
+  v: { coverImage?: VenueImageInput | null | undefined; gallery?: VenueImageInput[] | undefined },
+  ctx: z.RefinementCtx,
+) => {
+  if (v.coverImage === null || v.coverImage === undefined || v.gallery === undefined) return;
+  if (!galleryExcludesCover(v.coverImage, v.gallery)) {
     ctx.addIssue({
       code: "custom",
       message: VENUE_IMAGE_MESSAGES.galleryHasCover,

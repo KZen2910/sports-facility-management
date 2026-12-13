@@ -14,10 +14,6 @@ export function apiParityReady(
 ): boolean {
   const missing = paths.filter((p) => !existsSync(p));
   if (missing.length === 0) {
-    // api/src/lib/venueImages.ts (media-upload) import `lib/prisma` để đọc ảnh tải lên; module đó tạo
-    // client ngay khi nạp và đòi DATABASE_URL, nhưng chỉ kết nối khi có truy vấn đầu tiên. Test parity
-    // không truy vấn DB: đặt địa chỉ giả (không đè biến đã có) để nạp được file.
-    process.env["DATABASE_URL"] ??= "mysql://parity:parity@127.0.0.1:3306/parity";
     return true;
   }
   if (env.CI) {

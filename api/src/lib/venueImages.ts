@@ -1,9 +1,6 @@
 import { z } from "zod";
 
 import { toNfc } from "./zodText";
-import { prisma } from "./prisma";
-import { MediaPurpose, MediaStatus } from "../generated/prisma/enums";
-import { mediaDisplayUrl } from "./media/mediaDisplayUrl";
 
 // Ảnh cụm sân. Hai nguồn dùng chung chỗ lưu (media-upload design 2.1, ADR-0028):
 //   - thư viện cố định 15 ảnh (ui-polish design-api.md): lưu KEY ("football-1"), file ở
@@ -118,25 +115,6 @@ export const galleryExcludesCover = (
   gallery: readonly VenueImageInput[],
 ) => !cover || !gallery.some((g) => imageIdentity(g) === imageIdentity(cover));
 
-// Đọc cột JSON `gallery` an toàn: chỉ giữ key còn trong thư viện (dữ liệu cũ / sửa tay trong DB
-// không làm hỏng response), luôn trả mảng. Nhận cả chuỗi JSON (cột JSON đọc qua $queryRaw).
-export const readGallery = (value: unknown): string[] => {
-  let parsed = value;
-  if (typeof value === "string") {
-    try {
-      parsed = JSON.parse(value);
-    } catch {
-      return [];
-    }
-  }
-  if (!Array.isArray(parsed)) return [];
-  return [...new Set(parsed.filter(isVenueImageKey))].slice(0, MAX_GALLERY_IMAGES);
-};
-
-// Đọc cột `cover_image`: key không còn trong thư viện → null.
-export const readCoverImage = (value: string | null): string | null =>
-  isVenueImageKey(value) ? value : null;
-
 // Đọc cột thành tham chiếu có kiểu (design 2.5): chỉ key thư viện hợp lệ và "m:<id>" đúng dạng, bỏ thứ
 // lạ, tối đa 4, không trùng, bỏ ảnh bìa khỏi bộ ảnh. Thuần, không truy vấn.
 export type VenueImageRef = { kind: "library"; key: string } | { kind: "media"; id: number };
@@ -182,84 +160,9 @@ export const parseVenueImageRefs = (row: {
     gallery.push(ref);
   }
   const coverStored = cover ? refToStored(cover) : null;
+  // Bỏ ảnh trùng ảnh bìa TRƯỚC rồi mới cắt còn 4, để ảnh bìa không chiếm mất một chỗ trong bộ ảnh
   return {
     cover,
-    gallery: gallery.slice(0, MAX_GALLERY_IMAGES).filter((r) => refToStored(r) !== coverStored),
-  };
-};
-
-// ----- Đọc: ghép với media_assets -----
-
-// Ảnh tải lên trong response: chỉ các trường công khai, KHÔNG có storage_key, provider, owner, status
-export type UploadedVenueImage = {
-  mediaId: number;
-  url: string;
-  width: number;
-  height: number;
-  alt: string | null;
-};
-export type VenueImageOut = string | UploadedVenueImage;
-export type VenueImages = { coverImage: VenueImageOut | null; gallery: VenueImageOut[] };
-
-type ImageRow = { id: number; coverImage: string | null; gallery: unknown };
-
-// MỘT câu SELECT cho cả danh sách (không N+1), chỉ khi có ít nhất một "m:<id>". Ảnh phải ATTACHED
-// VÀ thuộc đúng cụm này; còn lại (không tồn tại, đã gỡ, đang xoá, của cụm khác) → bỏ (AC-03.4): ảnh
-// bìa → null, ảnh bộ ảnh → bỏ khỏi lưới. URL dựng từ cột `url` nên không cần ImageStorage (BR-09).
-export const resolveVenueImages = async (
-  rows: readonly ImageRow[],
-): Promise<Map<number, VenueImages>> => {
-  const parsed = rows.map((row) => ({ row, ...parseVenueImageRefs(row) }));
-  const ids = new Set<number>();
-  for (const p of parsed) {
-    for (const ref of [p.cover, ...p.gallery]) if (ref?.kind === "media") ids.add(ref.id);
-  }
-  const assets =
-    ids.size === 0
-      ? []
-      : await prisma.mediaAsset.findMany({
-          where: {
-            id: { in: [...ids] },
-            purpose: MediaPurpose.VENUE_PHOTO,
-            status: MediaStatus.ATTACHED,
-          },
-          select: { id: true, ownerId: true, url: true, width: true, height: true, alt: true },
-        });
-  const byId = new Map(assets.map((a) => [a.id, a]));
-
-  const out = new Map<number, VenueImages>();
-  for (const { row, cover, gallery } of parsed) {
-    const resolve = (ref: VenueImageRef | null): VenueImageOut | null => {
-      if (!ref) return null;
-      if (ref.kind === "library") return ref.key;
-      const asset = byId.get(ref.id);
-      if (!asset || asset.ownerId !== row.id) return null;
-      return {
-        mediaId: asset.id,
-        url: mediaDisplayUrl(asset.url),
-        width: asset.width,
-        height: asset.height,
-        alt: asset.alt,
-      };
-    };
-    out.set(row.id, {
-      coverImage: resolve(cover),
-      gallery: gallery.map(resolve).filter((v): v is VenueImageOut => v !== null),
-    });
-  }
-  return out;
-};
-
-export const emptyVenueImages = (): VenueImages => ({ coverImage: null, gallery: [] });
-
-// Chỉ ảnh thư viện (dữ liệu cũ, không truy vấn): giữ cho test cũ và nơi không cần ảnh tải lên
-export const toVenueImages = (row: {
-  coverImage: string | null;
-  gallery: unknown;
-}): { coverImage: string | null; gallery: string[] } => {
-  const coverImage = readCoverImage(row.coverImage);
-  return {
-    coverImage,
-    gallery: readGallery(row.gallery).filter((k) => k !== coverImage),
+    gallery: gallery.filter((r) => refToStored(r) !== coverStored).slice(0, MAX_GALLERY_IMAGES),
   };
 };

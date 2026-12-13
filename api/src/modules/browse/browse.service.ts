@@ -6,7 +6,11 @@ import { byCourtOrder, viCollator } from "../../lib/courtOrder";
 import { clampPage } from "../../lib/pagination";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
-import { type VenueImages, emptyVenueImages, resolveVenueImages } from "../../lib/venueImages";
+import {
+  type VenueImages,
+  emptyVenueImages,
+  resolveVenueImages,
+} from "../../lib/venueImages.reader";
 import {
   MINUTES_PER_DAY,
   MINUTE_MS,
