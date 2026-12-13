@@ -5,6 +5,8 @@ import {
   getMediaErrorMessage,
   isRetryableMediaError,
   mediaErrorMessageFor,
+  getErrorMessage,
+  profileMediaErrorMessage,
 } from "./error-messages";
 
 // TC-775 (AC-05.4): mỗi mã trong bảng 2.6 ra đúng câu tiếng Việt, không lộ kỹ thuật
@@ -67,5 +69,36 @@ describe("isRetryableMediaError", () => {
     undefined,
   ])("%s → không thử lại", (code) => {
     expect(isRetryableMediaError(code)).toBe(false);
+  });
+});
+
+describe("câu lỗi ảnh hồ sơ và phiên (account-tabs 2.6, 9.2.5)", () => {
+  it("MEDIA_DIMENSIONS_TOO_SMALL theo loại ảnh", () => {
+    expect(profileMediaErrorMessage("MEDIA_DIMENSIONS_TOO_SMALL", "avatar")).toBe(
+      "Ảnh quá nhỏ (tối thiểu 256×256 px)",
+    );
+    expect(profileMediaErrorMessage("MEDIA_DIMENSIONS_TOO_SMALL", "cover")).toBe(
+      "Ảnh quá nhỏ (tối thiểu 1200×400 px)",
+    );
+  });
+
+  it("mã khác dùng bảng ảnh chung; mã lạ / không có → câu chung", () => {
+    expect(profileMediaErrorMessage("MEDIA_FILE_TOO_LARGE", "avatar")).toBe(
+      "Ảnh quá lớn (tối đa 5 MB)",
+    );
+    expect(profileMediaErrorMessage("WHATEVER", "cover")).toBe(MEDIA_FALLBACK_MESSAGE);
+    expect(profileMediaErrorMessage(undefined, "cover")).toBe(MEDIA_FALLBACK_MESSAGE);
+  });
+
+  it("SESSION_NOT_FOUND và các mã hồ sơ có câu tiếng Việt", () => {
+    expect(getErrorMessage(new ApiError(404, "SESSION_NOT_FOUND", "x"))).toBe(
+      "Phiên không tồn tại hoặc đã đăng xuất",
+    );
+    expect(getErrorMessage(new ApiError(403, "FORBIDDEN", "x"))).toBe(
+      "Bạn không có quyền thực hiện thao tác này",
+    );
+    expect(getErrorMessage(new ApiError(403, "DEMO_ACCOUNT_READONLY", "x"))).toBe(
+      "Tài khoản demo không được thực hiện thao tác này",
+    );
   });
 });

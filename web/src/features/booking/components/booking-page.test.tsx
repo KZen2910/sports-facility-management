@@ -40,6 +40,10 @@ const USER: CurrentUser = {
   email: "khach@example.com",
   phone: "0900000000",
   role: "CUSTOMER",
+  birthDate: null,
+  gender: null,
+  avatarUrl: null,
+  coverUrl: null,
 };
 
 const CONTEXT = {

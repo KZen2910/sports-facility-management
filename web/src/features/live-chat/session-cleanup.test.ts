@@ -17,7 +17,17 @@ describe("dọn cache chat khi đổi phiên", () => {
     client.setQueryData(chatKeys.history(), { pages: [] });
     expect(client.getQueryCache().getAll()).toHaveLength(6);
 
-    startSession(client, { id: 9, name: "B", email: "b@x.vn", phone: null, role: "CUSTOMER" });
+    startSession(client, {
+      id: 9,
+      name: "B",
+      email: "b@x.vn",
+      phone: null,
+      role: "CUSTOMER",
+      birthDate: null,
+      gender: null,
+      avatarUrl: null,
+      coverUrl: null,
+    });
 
     const keys = client
       .getQueryCache()

@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
-import { isCurrentUser, type CurrentUser } from "@/features/auth/types";
+import { isCurrentUser, withProfileDefaults, type CurrentUser } from "@/features/auth/types";
 import { ApiError, TOO_MANY_REQUESTS } from "./api";
 import { resolveApiUrl } from "./env-config";
 import { browserProxyHeaders } from "./internal-api";
@@ -43,5 +43,5 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   const body = (await response.json()) as { data?: unknown };
   if (!isCurrentUser(body.data)) throw new Error("Dữ liệu người dùng không đúng định dạng");
-  return body.data;
+  return withProfileDefaults(body.data);
 });

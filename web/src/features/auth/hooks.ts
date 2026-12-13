@@ -8,7 +8,7 @@ import { startChatSession } from "@/features/live-chat/unread-store";
 import { apiFetch, isApiError } from "@/lib/api";
 import { SEASON_PREVIEW_KEY } from "@/lib/season-keys";
 import type { LoginInput, RegisterInput } from "@/lib/validation/auth";
-import type { CurrentUser } from "./types";
+import { withProfileDefaults, type CurrentUser } from "./types";
 
 // Gọi API xác thực từ trình duyệt (qua Next rewrites, cookie httpOnly đi kèm tự động).
 
@@ -32,7 +32,7 @@ type DataResponse<T> = { data: T };
 export async function fetchMe(): Promise<CurrentUser | null> {
   try {
     const { data } = await apiFetch<DataResponse<CurrentUser | null>>("/api/auth/me");
-    return data ?? null;
+    return data ? withProfileDefaults(data) : null;
   } catch (error) {
     if (isApiError(error) && error.status === 401) {
       // Phiên đã hết: không để lịch sử "Gần đây" của người này lại cho người dùng sau

@@ -382,3 +382,30 @@ export function formatRangeFromCompact(start: string, minutes: number): string {
 export function formatBookingCode(id: number): string {
   return `#${String(id).padStart(6, "0")}`;
 }
+
+const VN_DATE_INPUT = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+
+/** Ô nhập "dd/MM/yyyy" → "yyyy-MM-dd" khi là ngày có thật; khác → null. Không qua Date theo giờ máy. */
+export function parseVnDateInput(text: string): string | null {
+  const match = VN_DATE_INPUT.exec(text.trim());
+  if (!match) return null;
+  const [, day, month, year] = match;
+  const iso = `${year}-${month}-${day}`;
+  const parsed = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return parsed.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+/** "yyyy-MM-dd" → chuỗi cho ô nhập "dd/MM/yyyy"; rỗng / sai dạng → "" (ô trống, không hiện "—"). */
+export function formatVnDateInput(date: string | null | undefined): string {
+  if (!date) return "";
+  const text = formatDateString(date);
+  return text === EMPTY_VALUE ? "" : text;
+}
+
+/** Gõ dần chữ số thành "dd/MM/yyyy": giữ tối đa 8 chữ số, tự chèn "/" sau ngày và tháng. */
+export function maskVnDateInput(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
