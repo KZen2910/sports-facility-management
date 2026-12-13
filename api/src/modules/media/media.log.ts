@@ -5,6 +5,7 @@ import { logger } from "../../lib/logger";
 // error.code. KHÔNG log tên file, nội dung, khoá Cloudinary, URL ký.
 export type UploadLog = {
   userId: number | null;
+  purpose?: string;
   mediaId?: number;
   bytesIn?: number;
   bytesOut?: number;

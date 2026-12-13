@@ -33,6 +33,7 @@ import { mcpTokensRouter } from "./modules/mcp/mcpTokens.routes";
 import { adminCourtRouter } from "./modules/courts/court.routes";
 import { adminPricingRouter } from "./modules/pricing/pricing.routes";
 import { adminSportRouter } from "./modules/sports/sport.routes";
+import { profileMediaRouter } from "./modules/me/me.media.routes";
 import { meRouter } from "./modules/me/me.routes";
 import { adminCustomerRouter, adminStaffRouter } from "./modules/people/people.routes";
 import { recurringRouter } from "./modules/recurring/recurring.routes";
@@ -99,6 +100,10 @@ app.use("/api/recurring-bookings", recurringRouter);
 // Token MCP cá nhân gắn TRƯỚC /api/me (cùng lý do với /api/staff/tasks: gắn sau thì requireAuth chạy hai
 // lần); router tự chặn bằng requireAuth, no-store, 10 lần tạo / thu hồi / giờ / tài khoản.
 app.use("/api/me/mcp-tokens", mcpTokensRouter);
+// Ảnh đại diện / ảnh bìa hồ sơ (account-tabs, ADR-0029): gắn TRƯỚC /api/me vì router /api/me chạy
+// requireAuth cho mọi đường dẫn con; router tự chặn, no-store, chặn demo, 10 lần / 15 phút / tài khoản,
+// dùng chung khoá "đang xử lý ảnh" với /api/admin/media.
+app.use("/api/me/media", profileMediaRouter);
 // Tài khoản của người đang đăng nhập (my-account): đơn của tôi, huỷ đơn, hồ sơ, đổi mật khẩu.
 // Router tự chặn bằng requireAuth và đặt Cache-Control: no-store.
 app.use("/api/me", meRouter);
