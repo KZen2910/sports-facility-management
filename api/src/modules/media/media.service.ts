@@ -9,6 +9,7 @@ import { MEDIA_LIMITS } from "../../lib/media/mediaLimits";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { env } from "../../config/env";
+import { MEDIA_MESSAGES } from "./media.messages";
 
 // Dùng chung cho mọi loại ảnh (BR-10): venue-photos hôm nay, avatar / ảnh bìa hồ sơ của account-tabs
 // sau này chỉ khác `purpose` và quy tắc quyền ở route.
@@ -35,8 +36,7 @@ export type UploadImageInput = {
   storageTimeoutMs?: number;
 };
 
-const storageFailed = () =>
-  new AppError(502, "MEDIA_STORAGE_FAILED", "Không tải được ảnh, vui lòng thử lại");
+const storageFailed = () => new AppError(502, "MEDIA_STORAGE_FAILED", MEDIA_MESSAGES.storageFailed);
 
 // Sơ đồ 2.7: kiểm + mã hoá lại → INSERT UPLOADING → upload → UPDATE PENDING. INSERT TRƯỚC upload để
 // file nào lên Cloudinary cũng có dòng theo dõi (job dọn xoá theo key nếu tiến trình chết giữa chừng).
@@ -82,7 +82,19 @@ export const uploadImage = async ({
       },
       "media.storage upload lỗi",
     );
-    await prisma.mediaAsset.deleteMany({ where: { id: row.id } }).catch(() => undefined);
+    // TIMEOUT: yêu cầu upload có thể vẫn hoàn tất ở phía dịch vụ ảnh sau khi ta bỏ chờ. Xoá dòng lúc
+    // này sẽ để lại file mồ côi không ai theo dõi, nên GIỮ dòng UPLOADING; job dọn (UPLOADING > 1 giờ)
+    // xoá theo key, `not_found` coi là xong. Lỗi khác (dịch vụ trả lỗi rõ ràng, file không lên) → xoá dòng.
+    const timedOut = err instanceof StorageError && err.kind === "TIMEOUT";
+    if (!timedOut) {
+      await prisma.mediaAsset.deleteMany({ where: { id: row.id } }).catch(() => {
+        // Dòng UPLOADING còn lại sẽ được job dọn xử lý sau 1 giờ
+        logger.warn(
+          { event: "media.storage", op: "cleanup", mediaId: row.id },
+          "media.storage dọn dòng UPLOADING lỗi",
+        );
+      });
+    }
     throw storageFailed();
   }
 

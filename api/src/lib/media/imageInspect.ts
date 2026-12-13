@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { MEDIA_MESSAGES } from "../../modules/media/media.messages";
 import { AppError } from "../errors";
 import { MEDIA_LIMITS } from "./mediaLimits";
 
@@ -12,15 +13,11 @@ sharp.concurrency(1);
 
 export const MEDIA_ERRORS = {
   unsupportedType: () =>
-    new AppError(415, "MEDIA_UNSUPPORTED_TYPE", "Chỉ nhận ảnh JPG, PNG hoặc WebP"),
+    new AppError(415, "MEDIA_UNSUPPORTED_TYPE", MEDIA_MESSAGES.unsupportedType),
   tooLarge: () =>
-    new AppError(
-      422,
-      "MEDIA_DIMENSIONS_TOO_LARGE",
-      "Ảnh có kích thước quá lớn (tối đa 6000 px mỗi cạnh)",
-    ),
+    new AppError(422, "MEDIA_DIMENSIONS_TOO_LARGE", MEDIA_MESSAGES.dimensionsTooLarge),
   tooSmall: () =>
-    new AppError(422, "MEDIA_DIMENSIONS_TOO_SMALL", "Ảnh quá nhỏ (tối thiểu 800×500 px)"),
+    new AppError(422, "MEDIA_DIMENSIONS_TOO_SMALL", MEDIA_MESSAGES.dimensionsTooSmall),
 } as const;
 
 type DetectedFormat = "jpeg" | "png" | "webp";
@@ -114,7 +111,10 @@ export const inspectAndReencode = async (input: Buffer): Promise<InspectedImage>
   }
 
   try {
+    // timeout: ảnh giải mã quá chậm (ảnh dị dạng) bị cắt sau MEDIA_LIMITS.sharpTimeoutSeconds, lỗi rơi vào
+    // catch bên dưới → 415 như mọi ảnh không xử lý được (không thêm mã lỗi mới cho web)
     const { data, info } = await open(MAX_PIXELS)
+      .timeout({ seconds: MEDIA_LIMITS.sharpTimeoutSeconds })
       .rotate()
       .resize({
         width: MEDIA_LIMITS.storedMaxSide,

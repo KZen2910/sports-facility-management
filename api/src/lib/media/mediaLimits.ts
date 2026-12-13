@@ -10,6 +10,8 @@ export const MEDIA_LIMITS = {
   // Ảnh lưu lại: cạnh dài tối đa
   storedMaxSide: 2560,
   webpQuality: 85,
+  // Hạn xử lý ảnh của sharp (giải mã + mã hoá lại); quá hạn → coi là ảnh không xử lý được
+  sharpTimeoutSeconds: 15,
   accept: ["image/jpeg", "image/png", "image/webp"],
   bodyTimeoutMs: 30_000,
   storageTimeoutMs: 20_000,

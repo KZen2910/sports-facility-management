@@ -4,7 +4,7 @@ import { AppError, unauthorized } from "../../lib/errors";
 import { takeInFlightLock } from "../../lib/inFlightLock";
 import type { ImageStorage } from "../../lib/media/imageStorage";
 import { logUpload } from "./media.log";
-import { MEDIA_STATUS_LIMITS, type MediaStatusBody } from "./media.messages";
+import { MEDIA_MESSAGES, MEDIA_STATUS_LIMITS, type MediaStatusBody } from "./media.messages";
 import { uploadImage } from "./media.service";
 
 export type MediaDeps = {
@@ -37,7 +37,10 @@ export const createVenuePhotoHandler =
     const userId = req.user?.id ?? null;
     const buffer = req.file?.buffer;
     try {
-      if (!req.user || !storage || !buffer) throw unauthorized();
+      if (!req.user) throw unauthorized();
+      // Chưa bật dịch vụ đã bị requireMediaEnabled chặn ở route; thiếu file → 400, không phải 401
+      if (!storage) throw new AppError(503, "MEDIA_DISABLED", MEDIA_MESSAGES.disabled);
+      if (!buffer) throw new AppError(400, "MEDIA_FILE_REQUIRED", MEDIA_MESSAGES.fileRequired);
       const data = await uploadImage({
         file: buffer,
         userId: req.user.id,

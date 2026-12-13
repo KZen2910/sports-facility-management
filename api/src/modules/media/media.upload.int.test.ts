@@ -1,7 +1,7 @@
 import http from "node:http";
 import request from "supertest";
 import sharp from "sharp";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
 import { MediaPurpose, MediaStatus } from "../../generated/prisma/enums";
 import { captureLogs } from "../../lib/logger";
@@ -30,6 +30,7 @@ import {
 import { sleep } from "../../../test/pricingFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 import { createMediaLock } from "./media.lock";
+import { runMediaMaintenance } from "./media.maintenance";
 
 // media-upload: POST /api/admin/media/venue-photos. Cần MySQL test. Storage là bản giả (không gọi
 // Cloudinary). TC-680..705, 718.
@@ -302,7 +303,7 @@ describe("TC-702..705, TC-718: hạn giờ, lỗi dịch vụ ảnh, log", () =>
     await ok(await jpegImage());
   });
 
-  it("TC-704: dịch vụ ảnh treo quá timeoutMs → 502, không để lại dòng", async () => {
+  it("TC-704: dịch vụ ảnh treo quá timeoutMs → 502, KHÔNG xoá dòng UPLOADING (file có thể đã lên), không thành PENDING", async () => {
     fake.delayNextUpload(5_000);
     const res = await photoReq(
       admin.cookie,
@@ -311,7 +312,49 @@ describe("TC-702..705, TC-718: hạn giờ, lỗi dịch vụ ảnh, log", () =>
     );
     expect(res.status).toBe(502);
     expect(res.body.error.code).toBe("MEDIA_STORAGE_FAILED");
+    const rows = await prisma.mediaAsset.findMany({});
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.status).toBe(MediaStatus.UPLOADING);
+    expect(await prisma.mediaAsset.count({ where: { status: MediaStatus.PENDING } })).toBe(0);
+  });
+
+  it("TC-832: dòng UPLOADING sau timeout được job dọn xoá khi quá 1 giờ (not_found coi là xong)", async () => {
+    fake.delayNextUpload(5_000);
+    await photoReq(admin.cookie, await jpegImage(), mediaApp({ storageTimeoutMs: 100 }));
+    const row = await prisma.mediaAsset.findFirstOrThrow({});
+    // Chưa quá 1 giờ: job không đụng
+    expect(await runMediaMaintenance(fake)).toMatchObject({ deleted: 0 });
+    await prisma.mediaAsset.update({
+      where: { id: row.id },
+      data: { createdAt: new Date(Date.now() - 2 * 3_600_000) },
+    });
+    expect(await runMediaMaintenance(fake)).toMatchObject({ deleted: 1, failed: 0 });
     expect(await countAssets()).toBe(0);
+  });
+
+  it("TC-833: lỗi upload khác + xoá dòng cũng lỗi → vẫn 502, ghi log cleanup (không lộ gì thêm)", async () => {
+    fake.failNext("upload");
+    const spy = vi
+      .spyOn(prisma.mediaAsset, "deleteMany")
+      .mockRejectedValueOnce(new Error("DB secret-detail"));
+    const logs = captureLogs();
+    let res: request.Response;
+    try {
+      res = await photoReq(admin.cookie, await jpegImage());
+    } finally {
+      logs.stop();
+      spy.mockRestore();
+    }
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe("MEDIA_STORAGE_FAILED");
+    const cleanup = logs
+      .entries()
+      .filter((e) => e["event"] === "media.storage" && e["op"] === "cleanup");
+    expect(cleanup).toHaveLength(1);
+    expect(typeof cleanup[0]?.["mediaId"]).toBe("number");
+    expect(JSON.stringify(logs.entries())).not.toContain("secret-detail");
+    // dòng còn lại là UPLOADING, để job dọn xử lý
+    expect(await prisma.mediaAsset.count({ where: { status: MediaStatus.UPLOADING } })).toBe(1);
   });
 
   it("TC-705: dòng UPLOADING (tiến trình chết giữa chừng) không bị coi là ảnh dùng được", async () => {

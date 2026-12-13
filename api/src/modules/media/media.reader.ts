@@ -24,6 +24,7 @@ const parser = multer({
   },
 }).single("file");
 
+// Regex theo message của busboy (multer): có test TC-701 bảo vệ khi nâng cấp thư viện
 const MALFORMED = /multipart|unexpected end of form|malformed|boundary/i;
 
 const mapReadError = (err: unknown): unknown => {
