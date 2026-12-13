@@ -3,8 +3,6 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import jwt from "jsonwebtoken";
-import { env } from "../../config/env";
 import { captureLogs } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { hub } from "../../lib/realtime/hub";
@@ -24,6 +22,7 @@ import {
 } from "../../../test/chatFixtures";
 import { ensureTestDatabase } from "../../../test/db";
 import { type StreamHandle, openStream, startServer, stopServer } from "../../../test/sse";
+import { sessionCookieFor } from "../../../test/sessionFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 import { CHAT_CUSTOMER_PER_15_MIN, CHAT_USER_PER_15_MIN } from "./chat.config";
 import { runChatMaintenance } from "./chat.maintenance";
@@ -126,11 +125,7 @@ describe("live-chat review bảo mật", () => {
 
   it("live-chat T-3: phiên khác của cùng tài khoản không bị đóng khi một phiên đăng xuất", async () => {
     const k = await createCustomer();
-    const second = `access_token=${jwt.sign({ tv: 0 }, env.JWT_SECRET, {
-      algorithm: "HS256",
-      subject: String(k.user.id),
-      expiresIn: "1h",
-    })}`;
+    const second = await sessionCookieFor(k.user);
     expect(second).not.toBe(k.cookie);
     const a = await stream(k.cookie);
     const b = await stream(second);

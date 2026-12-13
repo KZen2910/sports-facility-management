@@ -2,6 +2,8 @@ import { deleteBookings } from "../../../test/bookingCleanup";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
+import { newSessionCode } from "../../lib/sessions/sessions";
+import { signAccessToken } from "../auth/auth.token";
 import { ensureTestDatabase } from "../../../test/db";
 import {
   N0,
@@ -16,7 +18,7 @@ import {
   unassign,
   vn,
 } from "../../../test/staffFixtures";
-import { cleanupVenueData, cookieFor } from "../../../test/venueFixtures";
+import { cleanupVenueData } from "../../../test/venueFixtures";
 
 // staff-schedule TC-001..TC-006: GET /api/staff/venues (design 2.5, US-02, BR-01, BR-10).
 
@@ -151,7 +153,9 @@ describe("TC-005: 401 / 403, no-store trên mọi response", () => {
     const broken = await getStaffVenues("access_token=abc.def.ghi");
     expect(broken.status).toBe(401);
     expect(broken.body.error.code).toBe("SESSION_EXPIRED");
-    const gone = await getStaffVenues(cookieFor({ id: 2_000_000_000, role: w.NV.user.role }));
+    const gone = await getStaffVenues(
+      `access_token=${signAccessToken({ id: 2_000_000_000, role: w.NV.user.role, tokenVersion: 0, sessionId: newSessionCode() })}`,
+    );
     expect(gone.status).toBe(401);
     expect(gone.body.error.code).toBe("SESSION_EXPIRED");
     const customer = await getStaffVenues(w.KA.cookie);

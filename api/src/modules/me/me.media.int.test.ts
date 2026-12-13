@@ -262,7 +262,7 @@ describe("ảnh bìa", () => {
 describe("tài khoản demo, chưa bật, giới hạn", () => {
   it("TC-886: demo bị 403 trước khi đọc body, không tốn lượt, không gọi kho", async () => {
     const demo = await createUser({ role: Role.ADMIN });
-    const cookie = cookieFor(demo);
+    const cookie = await cookieFor(demo);
     const a = miniApp({
       isDemo: createDemoCheck([demo.email]),
       demoGuard: createDemoReadonlyGuard([demo.email], MEDIA_MESSAGES.demoReadonly),

@@ -79,7 +79,7 @@ beforeAll(async () => {
   await cleanupVenueData();
   w = await peopleWorld();
   const d = await person(Role.ADMIN, "Quản lý Demo tìm");
-  demo = cookieFor(
+  demo = await cookieFor(
     await prisma.user.update({ where: { id: d.user.id }, data: { email: DEMO_ADMIN } }),
   );
   const seedStaff = await seedPerson(

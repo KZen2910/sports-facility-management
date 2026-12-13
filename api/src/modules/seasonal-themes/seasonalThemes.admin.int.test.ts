@@ -29,10 +29,10 @@ beforeAll(async () => {
   await clearThemes();
   const a = await createUser({ role: Role.ADMIN });
   adminUser = a;
-  admin = cookieFor(a);
-  customer = cookieFor(await createUser({ role: Role.CUSTOMER }));
-  staff = cookieFor(await createUser({ role: Role.STAFF }));
-  demo = cookieFor(await createUser({ role: Role.ADMIN, email: DEMO_ADMIN }));
+  admin = await cookieFor(a);
+  customer = await cookieFor(await createUser({ role: Role.CUSTOMER }));
+  staff = await cookieFor(await createUser({ role: Role.STAFF }));
+  demo = await cookieFor(await createUser({ role: Role.ADMIN, email: DEMO_ADMIN }));
 });
 
 beforeEach(clearThemes);

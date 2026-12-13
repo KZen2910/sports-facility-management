@@ -44,7 +44,7 @@ afterAll(async () => {
 type Body = { data: { venueId: number | null; periods: RevenuePeriodBody[] } };
 
 const rv = async (query: Record<string, unknown> = {}): Promise<Body> => {
-  const res = await getDash("revenue", cookieFor(w.QL.user), query);
+  const res = await getDash("revenue", await cookieFor(w.QL.user), query);
   expect(res.status).toBe(200);
   return res.body as Body;
 };

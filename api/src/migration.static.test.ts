@@ -54,3 +54,16 @@ describe("migration user_email_preferences (TC-932)", () => {
     expect(sql).not.toMatch(/ALTER TABLE `(?!users`)/i);
   });
 });
+
+describe("migration user_sessions (TC-975)", () => {
+  const sql = sqlOf("user_sessions");
+
+  it("tạo bảng sessions mới: public_id UNIQUE, 3 index, khoá ngoại CASCADE, không đụng bảng cũ", () => {
+    expectAdditiveOnly(sql);
+    expect(sql).toMatch(/CREATE TABLE `sessions`/);
+    expect(sql).toMatch(/UNIQUE INDEX `sessions_public_id_key`\(`public_id`\)/);
+    expect(sql.match(/^\s+INDEX `sessions_/gm)).toHaveLength(3);
+    expect(sql).toMatch(/FOREIGN KEY \(`user_id`\) REFERENCES `users`\(`id`\) ON DELETE CASCADE/);
+    expect(sql).not.toMatch(/ALTER TABLE `(?!sessions`)/i);
+  });
+});

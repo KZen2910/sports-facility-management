@@ -51,7 +51,7 @@ const mkPwUser = async () => {
       passwordHash: oldHash,
     },
   });
-  return { user, cookie: cookieFor(user) };
+  return { user, cookie: await cookieFor(user) };
 };
 
 const changePw = (cookie: string, newPassword: string) =>

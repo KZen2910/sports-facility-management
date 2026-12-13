@@ -196,7 +196,7 @@ describe("tasks TC-114, TC-128: mọi transaction ghi việc bắt đầu bằng
       expect(tx[0]).toMatch(BOARD_LOCK);
       // Trước câu khoá chỉ có requireAuth (và loadDemoViewer khi bật demo – ở đây tắt)
       expect(c.sqls.indexOf(tx[0]!)).toBe(1);
-      expect(c.sqls[0]).toMatch(/`users`/);
+      expect(c.sqls[0]).toMatch(/FROM\s+sessions s JOIN users u/i);
       expect(c.sqls.filter((q) => LOCKING.test(q))).toEqual([tx[0]]);
       for (const q of c.sqls.filter((x) => /^UPDATE `?tasks`?/i.test(x))) {
         expect(q.slice(q.indexOf("WHERE"))).not.toMatch(/\(\s*SELECT/i);
@@ -279,9 +279,7 @@ describe("tasks TC-089, TC-096: requireAuth chạy 1 lần; demo tắt không th
   it("tasks TC-089: MY chạy requireAuth đúng 1 lần (gắn trước /api/staff); Quản lý MY → 403; route cũ giữ quyền", async () => {
     const authCount = (sqls: string[]) =>
       sqls.filter(
-        (q) =>
-          /^SELECT .*`token_version`.* FROM `[^`]*`?\.?`?users/i.test(q) ||
-          /`users`\.`token_version`/.test(q),
+        (q) => /FROM\s+sessions s JOIN users u/i.test(q) || /`users`\.`token_version`/.test(q),
       ).length;
     const mine = await capture(() => MY(w.NV1.cookie));
     expect(mine.res.status).toBe(200);
@@ -316,7 +314,7 @@ describe("tasks TC-089, TC-096: requireAuth chạy 1 lần; demo tắt không th
 
   it("tasks TC-193: đường dẫn không khớp dưới /api/staff/tasks, /api/admin/tasks → 404 ngay, requireAuth 1 lần (L-3)", async () => {
     const authCount = (sqls: string[]) =>
-      sqls.filter((q) => /`users`\.`token_version`|`token_version`.* FROM .*users/i.test(q)).length;
+      sqls.filter((q) => /FROM\s+sessions s JOIN users u/i.test(q)).length;
     const cases = [
       ["get", "/api/staff/tasks/khong-co", w.NV1.cookie],
       ["post", "/api/staff/tasks/5", w.NV1.cookie],

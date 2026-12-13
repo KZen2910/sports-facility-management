@@ -313,7 +313,7 @@ describe("realtime-slots luồng công khai: trần và song song", () => {
       const staff = await createUser({ role: Role.STAFF });
       const chat = [
         await openStream(own.url, ka.cookie),
-        await openStream(own.url, cookieFor({ id: staff.id, role: "STAFF" })),
+        await openStream(own.url, await cookieFor({ id: staff.id, role: "STAFF" })),
       ];
       for (const s of chat) await s.waitFor((e) => e.event === "ready");
       const t0 = Date.now();

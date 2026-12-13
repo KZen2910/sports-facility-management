@@ -46,7 +46,7 @@ type Body = { data: { venueId: number | null; periods: RevenuePeriodBody[] }; me
 
 const rv = async (query: Record<string, unknown> = {}): Promise<Body> => {
   // Ký cookie theo giờ đã giả (năm 2028 / 2031: cookie ký lúc beforeAll đã hết hạn)
-  const res = await getDash("revenue", cookieFor(w.QL.user), query);
+  const res = await getDash("revenue", await cookieFor(w.QL.user), query);
   expect(res.status).toBe(200);
   expect(res.headers["cache-control"]).toBe("no-store");
   return res.body as Body;

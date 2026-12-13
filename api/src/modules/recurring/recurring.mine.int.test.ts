@@ -104,7 +104,7 @@ describe("6. GET /api/me/bookings – khối recurring", () => {
   it("TC-052: sau khi huỷ lẻ buổi 6, lúc 20:00 23/11: cancellableCount 5 ở mọi buổi, index không đổi", async () => {
     const { ka, sessions } = await s8Series();
     vi.setSystemTime(vn("2026-11-23", "20:00"));
-    const cookie = cookieFor(ka.user);
+    const cookie = await cookieFor(ka.user);
     expect((await cancelMine(cookie, sessions[5]!.id)).status).toBe(200);
 
     const up = itemsOf(await listMine(cookie, { tab: "upcoming" }));
@@ -122,11 +122,11 @@ describe("6. GET /api/me/bookings – khối recurring", () => {
   it("TC-053: biên 24 giờ so tới mili giây (7 rồi 6); chuỗi 00:00 Thứ Tư → index 1, 2, 3", async () => {
     const { ka } = await s8Series();
     vi.setSystemTime(vn("2026-11-23", "18:00:00.000"));
-    let cookie = cookieFor(ka.user);
+    let cookie = await cookieFor(ka.user);
     let up = itemsOf(await listMine(cookie, { tab: "upcoming" }));
     expect(up[0]?.recurring?.cancellableCount).toBe(7);
     vi.setSystemTime(vn("2026-11-23", "18:00:00.001"));
-    cookie = cookieFor(ka.user);
+    cookie = await cookieFor(ka.user);
     up = itemsOf(await listMine(cookie, { tab: "upcoming" }));
     expect(up[0]?.recurring?.cancellableCount).toBe(6);
 
@@ -163,7 +163,7 @@ describe("7. GET /api/me/recurring-bookings/:id", () => {
     expect(text).not.toContain("createdAt");
 
     vi.setSystemTime(vn("2026-11-23", "20:00"));
-    const cookie = cookieFor(ka.user);
+    const cookie = await cookieFor(ka.user);
     expect((await cancelMine(cookie, sessions[5]!.id)).status).toBe(200);
     const partial = await getSeries(cookie, id);
     expect(partial.body.data).toMatchObject({

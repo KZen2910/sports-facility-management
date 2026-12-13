@@ -48,7 +48,7 @@ beforeAll(async () => {
   w = await emailWorld();
   const c = await createCustomer({ role: Role.ADMIN, name: "Quản lý Demo" });
   const user = await prisma.user.update({ where: { id: c.user.id }, data: { email: DEMO_ADMIN } });
-  qld = cookieFor(user);
+  qld = await cookieFor(user);
 });
 
 beforeEach(async () => {

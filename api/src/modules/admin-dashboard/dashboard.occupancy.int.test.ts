@@ -79,7 +79,7 @@ afterAll(async () => {
 });
 
 const oc = async (query: Record<string, unknown> = {}): Promise<Occ> => {
-  const res = await getDash("occupancy", cookieFor(w.QL.user), query);
+  const res = await getDash("occupancy", await cookieFor(w.QL.user), query);
   expect(res.status).toBe(200);
   expect(res.headers["cache-control"]).toBe("no-store");
   expect(res.body.meta).toEqual({ serverTime: new Date().toISOString() });

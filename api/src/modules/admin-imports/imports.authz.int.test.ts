@@ -52,7 +52,7 @@ const rowsCount = async () => ({
 
 describe("excel-import TC-F01: chưa đăng nhập", () => {
   it("không cookie / cookie hỏng / tokenVersion cũ → 401 JSON no-store", async () => {
-    const stale = cookieFor({ id: w.QL.user.id, role: Role.ADMIN, tokenVersion: 99 });
+    const stale = await cookieFor({ id: w.QL.user.id, role: Role.ADMIN, tokenVersion: 99 });
     for (const cookie of [undefined, "access_token=khong-phai-token", stale]) {
       const calls = [
         await templateReq(cookie, w.venue.id),

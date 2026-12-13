@@ -75,7 +75,7 @@ describe("admin-dashboard TC-065: 400 venueId", () => {
     "venueId=1&venueId=2",
   ];
   it.each(WITH_VENUE.flatMap((p) => bad.map((q) => [p, q] as const)))("%s ?%s", async (p, q) => {
-    const res = await getDash(p, ql(), q);
+    const res = await getDash(p, await ql(), q);
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("BAD_REQUEST");
     expect((res.body.error.details as Detail[])[0]).toEqual({
@@ -98,7 +98,7 @@ describe("admin-dashboard TC-066: 400 range", () => {
     "range=7&range=30",
     "range=30&range=30",
   ])("occupancy ?%s", async (q) => {
-    const res = await getDash("occupancy", ql(), q);
+    const res = await getDash("occupancy", await ql(), q);
     expect(res.status).toBe(400);
     expect((res.body.error.details as Detail[])[0]).toEqual({
       field: "range",
@@ -108,14 +108,14 @@ describe("admin-dashboard TC-066: 400 range", () => {
   });
 
   it("vắng range → 200 range 7; range=30 → 30", async () => {
-    expect((await getDash("occupancy", ql())).body.data.range).toBe(7);
-    expect((await getDash("occupancy", ql(), "range=30")).body.data.range).toBe(30);
+    expect((await getDash("occupancy", await ql())).body.data.range).toBe(7);
+    expect((await getDash("occupancy", await ql(), "range=30")).body.data.range).toBe(30);
   });
 });
 
 describe("admin-dashboard TC-067: 404 VENUE_NOT_FOUND", () => {
   it.each(WITH_VENUE)("%s ?venueId=2147483647", async (p) => {
-    const res = await getDash(p, ql(), { venueId: MAX_INT });
+    const res = await getDash(p, await ql(), { venueId: MAX_INT });
     expect(res.status).toBe(404);
     expect(res.body).toEqual({
       error: { code: "VENUE_NOT_FOUND", message: "Không tìm thấy cụm sân" },
@@ -124,22 +124,22 @@ describe("admin-dashboard TC-067: 404 VENUE_NOT_FOUND", () => {
   });
 
   it("validate trước tra cụm: occupancy ?venueId=2147483647&range=15 → 400", async () => {
-    const res = await getDash("occupancy", ql(), `venueId=${MAX_INT}&range=15`);
+    const res = await getDash("occupancy", await ql(), `venueId=${MAX_INT}&range=15`);
     expect(res.status).toBe(400);
   });
 });
 
 describe("admin-dashboard TC-068: tham số lạ bị bỏ", () => {
   it("RV ?range=30&foo=1, TD ?range=abc, OC ?venueId=A&foo[]=1 → 200 như không có", async () => {
-    const rv = await getDash("revenue", ql(), "range=30&foo=1");
+    const rv = await getDash("revenue", await ql(), "range=30&foo=1");
     expect(rv.status).toBe(200);
-    expect(rv.body).toEqual((await getDash("revenue", ql())).body);
-    const td = await getDash("today", ql(), "range=abc");
+    expect(rv.body).toEqual((await getDash("revenue", await ql())).body);
+    const td = await getDash("today", await ql(), "range=abc");
     expect(td.status).toBe(200);
-    expect(td.body).toEqual((await getDash("today", ql())).body);
-    const oc = await getDash("occupancy", ql(), `venueId=${w.A.id}&foo[]=1`);
+    expect(td.body).toEqual((await getDash("today", await ql())).body);
+    const oc = await getDash("occupancy", await ql(), `venueId=${w.A.id}&foo[]=1`);
     expect(oc.status).toBe(200);
-    expect(oc.body).toEqual((await getDash("occupancy", ql(), { venueId: w.A.id })).body);
+    expect(oc.body).toEqual((await getDash("occupancy", await ql(), { venueId: w.A.id })).body);
   });
 });
 
@@ -151,12 +151,12 @@ describe("admin-dashboard TC-069: cụm ngừng vẫn xem được", () => {
       startAt: vn("2026-11-26", "19:00"),
       price: 222_000,
     });
-    const rv = await getDash("revenue", ql(), { venueId: w.X.id });
+    const rv = await getDash("revenue", await ql(), { venueId: w.X.id });
     expect(rv.status).toBe(200);
     expect(rv.body.data.periods[0]).toMatchObject({ amount: "222000", count: 1 });
-    const td = await getDash("today", ql(), { venueId: w.X.id });
+    const td = await getDash("today", await ql(), { venueId: w.X.id });
     expect(td.body.data.counts.playing).toBe(1);
-    const oc = await getDash("occupancy", ql(), { venueId: w.X.id });
+    const oc = await getDash("occupancy", await ql(), { venueId: w.X.id });
     expect(oc.body.data).toMatchObject({ hasActiveCourts: false, hours: [] });
   });
 });
@@ -187,7 +187,7 @@ describe("admin-dashboard TC-070: route không khớp, không có route ghi", ()
   it("QL → 404 NOT_FOUND no-store; chưa đăng nhập → 401", async () => {
     const bookingsBefore = await prisma.booking.count();
     for (const call of calls) {
-      const res = await call(ql());
+      const res = await call(await ql());
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe("NOT_FOUND");
       expect(res.body.error.message).toMatch(/^Không có route /);
@@ -211,10 +211,10 @@ describe("admin-dashboard TC-075: 401", () => {
       algorithm: "HS256",
     });
     const bumped = (await createCustomer({ role: Role.ADMIN })).user;
-    const bumpedCookie = cookieFor(bumped);
+    const bumpedCookie = await cookieFor(bumped);
     await prisma.user.update({ where: { id: bumped.id }, data: { tokenVersion: 1 } });
     const inactive = (await createCustomer({ role: Role.ADMIN })).user;
-    const inactiveCookie = cookieFor(inactive);
+    const inactiveCookie = await cookieFor(inactive);
     await prisma.user.update({ where: { id: inactive.id }, data: { isActive: false } });
 
     for (const p of ALL) {
@@ -242,7 +242,7 @@ describe("admin-dashboard TC-076: 403 trước validate", () => {
     for (const p of ALL) {
       for (const who of [w.NV.user, w.KA.user]) {
         for (const q of ["", "venueId=abc", `venueId=${MAX_INT}`, "range=15"]) {
-          const res = await getDash(p, cookieFor(who), q);
+          const res = await getDash(p, await cookieFor(who), q);
           expect(res.status, `${p} ${who.role} ${q}`).toBe(403);
           expect(res.body).toEqual({
             error: { code: "FORBIDDEN", message: "Bạn không có quyền thực hiện thao tác này" },
@@ -256,14 +256,14 @@ describe("admin-dashboard TC-076: 403 trước validate", () => {
 
 describe("admin-dashboard TC-077: vai trò đọc lại mỗi request", () => {
   it("200 → đổi thành STAFF → 403 → đổi lại ADMIN → 200", async () => {
-    expect((await getDash("revenue", ql())).status).toBe(200);
+    expect((await getDash("revenue", await ql())).status).toBe(200);
     await prisma.user.update({ where: { id: w.QL.user.id }, data: { role: Role.STAFF } });
     try {
-      expect((await getDash("revenue", ql())).status).toBe(403);
+      expect((await getDash("revenue", await ql())).status).toBe(403);
     } finally {
       await prisma.user.update({ where: { id: w.QL.user.id }, data: { role: Role.ADMIN } });
     }
-    expect((await getDash("revenue", ql())).status).toBe(200);
+    expect((await getDash("revenue", await ql())).status).toBe(200);
   });
 });
 
@@ -271,13 +271,13 @@ describe("admin-dashboard TC-078: no-store ở mọi response", () => {
   it("200, 400, 401, 403, 404 × 4 API", async () => {
     for (const p of ALL) {
       const cases: Array<[number, request.Test]> = [
-        [200, getDash(p, ql())],
+        [200, getDash(p, await ql())],
         [401, getDash(p, undefined)],
-        [403, getDash(p, cookieFor(w.NV.user))],
+        [403, getDash(p, await cookieFor(w.NV.user))],
       ];
       if (p !== "overdue-tasks") {
-        cases.push([400, getDash(p, ql(), "venueId=abc")]);
-        cases.push([404, getDash(p, ql(), { venueId: MAX_INT })]);
+        cases.push([400, getDash(p, await ql(), "venueId=abc")]);
+        cases.push([404, getDash(p, await ql(), { venueId: MAX_INT })]);
       }
       for (const [status, call] of cases) {
         const res = await call;
@@ -290,10 +290,10 @@ describe("admin-dashboard TC-078: no-store ở mọi response", () => {
 
 describe("admin-dashboard TC-079: Quản lý demo xem như Quản lý thường", () => {
   it("4 API: số liệu giống hệt QL; customerName họ tên thật; không email / SĐT", async () => {
-    const demo = cookieFor(w.QLD.user);
+    const demo = await cookieFor(w.QLD.user);
     for (const p of ALL) {
       for (const q of p === "overdue-tasks" ? [""] : ["", `venueId=${w.A.id}`]) {
-        const a = await getDash(p, ql(), q);
+        const a = await getDash(p, await ql(), q);
         const d = await getDash(p, demo, q);
         expect(d.status).toBe(200);
         expect(d.body).toEqual(a.body);
@@ -309,11 +309,13 @@ describe("admin-dashboard TC-079: Quản lý demo xem như Quản lý thường"
 
 describe("admin-dashboard TC-080: rate limit chung (không limiter riêng)", () => {
   it("header RateLimit-Policy giống route quản trị khác", async () => {
-    const other = await request(app).get("/api/admin/venues").set("Cookie", ql());
+    const other = await request(app)
+      .get("/api/admin/venues")
+      .set("Cookie", await ql());
     const policy = other.headers["ratelimit-policy"];
     expect(policy).toBeDefined();
     for (const p of ALL) {
-      const res = await getDash(p, ql());
+      const res = await getDash(p, await ql());
       expect(res.headers["ratelimit-policy"]).toBe(policy);
     }
   });
@@ -325,7 +327,7 @@ describe("admin-dashboard: chỉ đọc", () => {
     const snapshot = () =>
       prisma.booking.groupBy({ by: ["status"], _count: true, orderBy: { status: "asc" } });
     const before = await snapshot();
-    for (const p of ALL) await getDash(p, ql(), {});
+    for (const p of ALL) await getDash(p, await ql(), {});
     expect(await snapshot()).toEqual(before);
     expect(Object.values(BookingStatus)).toContain("CONFIRMED");
   });

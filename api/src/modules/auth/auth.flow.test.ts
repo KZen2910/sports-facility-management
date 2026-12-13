@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import request from "supertest";
@@ -26,6 +27,45 @@ const db = vi.hoisted(() => ({
   user: { create: vi.fn(), findUnique: vi.fn() },
 }));
 vi.mock("../../lib/prisma", () => ({ prisma: db }));
+
+// Phiên đăng nhập (ADR-0030): bảng `sessions` giả trong bộ nhớ. createSession / findSessionAuth /
+// revokeOwnSession thật cần SQL thô và transaction nên được thay; việc ghi / đọc `sessions` thật được
+// kiểm ở lib/sessions/sessions.int.test.ts.
+const sess = vi.hoisted(() => ({
+  rows: new Map<string, { userId: number; revoked: boolean }>(),
+  getUser: (
+    _id: number,
+  ): { id: number; role: Role; tokenVersion: number; isActive: boolean } | undefined => undefined,
+}));
+vi.mock("../../lib/sessions/sessions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/sessions/sessions")>();
+  return {
+    ...actual,
+    createSession: async (userId: number) => {
+      const sid = actual.newSessionCode();
+      sess.rows.set(sid, { userId, revoked: false });
+      return { sid, publicId: actual.newSessionCode(), expiresAt: new Date() };
+    },
+    findSessionAuth: async (sid: string) => {
+      const row = sess.rows.get(sid);
+      const user = row ? sess.getUser(row.userId) : undefined;
+      if (!row || !user) return null;
+      return {
+        userId: user.id,
+        role: user.role,
+        tokenVersion: user.tokenVersion,
+        isActive: user.isActive,
+        expiresAt: new Date(Date.now() + 3_600_000),
+        revoked: row.revoked,
+        lastSeenAt: new Date(),
+      };
+    },
+    revokeOwnSession: async (_userId: number, sid: string) => {
+      const row = sess.rows.get(sid);
+      if (row) row.revoked = true;
+    },
+  };
+});
 
 const PASSWORD = "abcd1234";
 const SECRET = process.env["JWT_SECRET"] ?? "";
@@ -56,6 +96,7 @@ type StoredUser = {
 
 let passwordHash = "";
 const users = new Map<number, StoredUser>();
+sess.getUser = (id) => users.get(id);
 const seenTokens: string[] = [];
 const consoleSpies: MockInstance[] = [];
 // Log pino (bước 14) – kiểm cùng đầu ra console
@@ -79,8 +120,16 @@ const tokenOf = (res: request.Response): string => {
   return token;
 };
 
-const signFor = (id: number, role: Role = Role.CUSTOMER) =>
-  jwt.sign({ role }, SECRET, { subject: String(id), expiresIn: "7d", algorithm: "HS256" });
+// Cookie ký tay cho user `id` kèm một dòng phiên giả (token phải có `tv` và `sid`, ADR-0030)
+const signFor = (id: number, role: Role = Role.CUSTOMER) => {
+  const sid = randomBytes(16).toString("base64url");
+  sess.rows.set(sid, { userId: id, revoked: false });
+  return jwt.sign({ role, tv: 0, sid }, SECRET, {
+    subject: String(id),
+    expiresIn: "7d",
+    algorithm: "HS256",
+  });
+};
 
 const me = (token: string) =>
   request(app).get("/api/auth/me").set("Cookie", `access_token=${token}`);
@@ -156,6 +205,7 @@ beforeEach(() => {
     role: Role.ADMIN,
   });
 
+  sess.rows.clear();
   db.user.create.mockReset();
   db.user.findUnique.mockReset();
   // Giả lập findUnique theo id hoặc email, áp đúng `select` (chỉ trả cột được chọn)
@@ -438,9 +488,8 @@ describe("Đăng xuất và /me (luồng HTTP, Prisma giả)", () => {
   it("TC-148 / BUG-03: tài khoản bị xoá giữa requireAuth và getMe → 401 SESSION_EXPIRED và xoá cookie", async () => {
     const token = signFor(1);
     // Lần 1 (requireAuth) còn user, lần 2 (getMe) đã bị xoá
-    db.user.findUnique
-      .mockResolvedValueOnce({ id: 1, role: Role.CUSTOMER })
-      .mockResolvedValueOnce(null);
+    // (requireAuth đọc bảng phiên giả; getMe là lần đọc users duy nhất)
+    db.user.findUnique.mockResolvedValueOnce(null);
     const res = await me(token);
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe("SESSION_EXPIRED");

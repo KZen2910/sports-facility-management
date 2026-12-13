@@ -55,7 +55,7 @@ const book = async (courtId: number, start: string, end: string) =>
 beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
-  admin = cookieFor(await createUser({ role: Role.ADMIN }));
+  admin = await cookieFor(await createUser({ role: Role.ADMIN }));
   customerId = (await createUser({ role: Role.CUSTOMER })).id;
 });
 

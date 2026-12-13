@@ -295,7 +295,7 @@ describe("TC-067: huỷ chuỗi = đọc thường + đúng 1 UPDATE theo khoá 
     await seedNoise(a.s1.id, ka.user.id);
     const created = await postRecurring(ka.cookie, s8(a.s1.id));
     vi.setSystemTime(vn("2026-11-23", "20:00"));
-    const cookie = cookieFor(ka.user);
+    const cookie = await cookieFor(ka.user);
     queries.length = 0;
     const res = await cancelSeries(cookie, created.body.data.id);
     expect(res.status).toBe(200);

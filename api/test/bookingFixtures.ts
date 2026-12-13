@@ -34,7 +34,7 @@ export const createCustomer = async (
       passwordHash: await hashed,
     },
   });
-  return { user, cookie: cookieFor(user) };
+  return { user, cookie: await cookieFor(user) };
 };
 
 export const customerCookie = async () => (await createCustomer()).cookie;

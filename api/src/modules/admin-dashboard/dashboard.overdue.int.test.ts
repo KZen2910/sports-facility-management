@@ -38,7 +38,7 @@ afterAll(async () => {
 });
 
 const ot = async (query: Record<string, unknown> | string = {}): Promise<number> => {
-  const res = await getDash("overdue-tasks", cookieFor(w.QL.user), query);
+  const res = await getDash("overdue-tasks", await cookieFor(w.QL.user), query);
   expect(res.status).toBe(200);
   expect(res.headers["cache-control"]).toBe("no-store");
   expect(Object.keys(res.body.data)).toEqual(["count"]);
@@ -48,7 +48,7 @@ const ot = async (query: Record<string, unknown> | string = {}): Promise<number>
 
 // Số việc của bảng Kanban với bộ lọc due=overdue (tasks BR-08) – cột Xong bị loại theo định nghĩa
 const boardOverdue = async (): Promise<number> => {
-  const res = await BL(cookieFor(w.QL.user), { due: "overdue" });
+  const res = await BL(await cookieFor(w.QL.user), { due: "overdue" });
   expect(res.status).toBe(200);
   return [TaskStatus.NEW, TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS, TaskStatus.DONE].reduce(
     (n, s) => n + allIds(res, s).length,

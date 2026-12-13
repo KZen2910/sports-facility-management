@@ -40,7 +40,7 @@ const chat = async (cookie: string) => {
   opened.push(s);
   return s;
 };
-const staffCookie = async () => cookieFor(await createUser({ role: Role.STAFF }));
+const staffCookie = async () => await cookieFor(await createUser({ role: Role.STAFF }));
 
 beforeAll(async () => {
   await ensureTestDatabase();

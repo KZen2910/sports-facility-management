@@ -403,11 +403,13 @@ describe("Đăng xuất (US-03)", () => {
     expect(after.body.error.code).toBe("UNAUTHORIZED");
   });
 
-  it("TC-074 (hành vi đã biết, ADR-0002): token chép trước khi đăng xuất vẫn dùng được tới khi hết hạn", async () => {
+  it("TC-074 (ADR-0030 thay hành vi cũ của ADR-0002): token chép trước khi đăng xuất bị 401 ngay", async () => {
     const user = await createUser();
     const token = await loginToken(user.email);
     await request(app).post("/api/auth/logout").set("Cookie", `access_token=${token}`);
-    expect((await me(token)).status).toBe(200);
+    const res = await me(token);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("SESSION_EXPIRED");
   });
 });
 

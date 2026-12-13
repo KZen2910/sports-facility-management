@@ -51,7 +51,7 @@ const setup = async (hours: { openTime?: string; closeTime?: string } = {}) => {
 beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
-  admin = cookieFor(await createUser({ role: Role.ADMIN }));
+  admin = await cookieFor(await createUser({ role: Role.ADMIN }));
 });
 
 afterAll(async () => {

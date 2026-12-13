@@ -44,11 +44,11 @@ beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
   const a = await createCustomer({ role: Role.ADMIN });
-  demoAdmin = cookieFor(
+  demoAdmin = await cookieFor(
     await prisma.user.update({ where: { id: a.user.id }, data: { email: DEMO_ADMIN } }),
   );
   const s = await createCustomer({ role: Role.STAFF });
-  demoStaff = cookieFor(
+  demoStaff = await cookieFor(
     await prisma.user.update({ where: { id: s.user.id }, data: { email: DEMO_STAFF } }),
   );
   real = await createCustomer({ name: `Khách ${T} Thật`, phone: `${P}${digits().slice(0, 4)}` });

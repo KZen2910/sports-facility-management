@@ -73,8 +73,9 @@ const touches = (q: string, table: string) => new RegExp("`?\\b" + table + "\\b`
 const capture = async (
   p: DashboardPath,
   query: Record<string, unknown> | string = {},
-  cookie = cookieFor(w.QL.user),
+  cookieArg?: string,
 ) => {
+  const cookie = cookieArg ?? (await cookieFor(w.QL.user));
   queries.length = 0;
   const res = await getDash(p, cookie, query);
   const all = queries.map((q) => norm(q.query));
@@ -219,7 +220,7 @@ describe("admin-dashboard TC-014, TC-044, TC-065, TC-025: phần log query", () 
 describe("admin-dashboard TC-099: không chờ khoá của đặt sân", () => {
   it("transaction giữ courts A1 FOR UPDATE; RV, TD, OC ?venueId=A vẫn 200 ngay", async () => {
     vi.useRealTimers(); // transaction / timeout dùng giờ thật
-    const cookie = cookieFor(w.QL.user);
+    const cookie = await cookieFor(w.QL.user);
     const elapsed = await prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM courts WHERE id = ${w.A1.id} FOR UPDATE`;

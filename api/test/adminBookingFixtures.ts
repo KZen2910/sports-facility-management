@@ -160,7 +160,7 @@ const createWithEmail = async (local: string, name: string) => {
     where: { id: c.user.id },
     data: { email: `${TEST_EMAIL_PREFIX}${local}-${uid()}@test.local` },
   });
-  return { user, cookie: cookieFor(user) };
+  return { user, cookie: await cookieFor(user) };
 };
 
 // Thế giới test: cụm A, B, X, E, N; QL, QL2, NV, KA, KB, KP, KC. Tên cụm có tiền tố riêng của lần

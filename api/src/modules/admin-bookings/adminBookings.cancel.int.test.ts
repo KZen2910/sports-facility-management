@@ -352,7 +352,7 @@ describe("TC-039 (sửa theo TB-1): Quản lý demo (DEMO_READONLY_EMAILS) khôn
       where: { id: c.user.id },
       data: { email: DEMO_EMAIL },
     });
-    const cookie = cookieFor(demo);
+    const cookie = await cookieFor(demo);
     const patch = await request(app)
       .patch("/api/me")
       .set("Cookie", cookie)

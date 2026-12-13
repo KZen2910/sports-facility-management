@@ -248,3 +248,37 @@ describe("hub", () => {
     hub.closeAll();
   });
 });
+
+// account-tabs (ADR-0030): đóng luồng theo danh sách phiên / theo tài khoản (trừ một phiên)
+describe("hub – thu hồi phiên (account-tabs)", () => {
+  it("closeSessions đóng đúng các phiên trong danh sách, bỏ qua luồng không có sessionKey", () => {
+    const hub = new Hub();
+    const [a, b, c, d] = [fakeSink(), fakeSink(), fakeSink(), fakeSink()] as const;
+    hub.add(a, { ...id(1), sessionKey: "sa" });
+    hub.add(b, { ...id(1), sessionKey: "sb" });
+    hub.add(c, { ...id(2), sessionKey: "sc" });
+    hub.add(d, id(3));
+    expect(hub.closeSessions([])).toBe(0);
+    expect(hub.closeSessions(["sa", "sc", "khong-co"])).toBe(2);
+    expect(a.chunks.join("")).toContain("event: session-expired");
+    expect(c.chunks.join("")).toContain("event: session-expired");
+    expect(b.ended).toBe(false);
+    expect(d.ended).toBe(false);
+    hub.closeAll();
+  });
+
+  it("closeUserSessions đóng mọi luồng của tài khoản, trừ phiên `except`", () => {
+    const hub = new Hub();
+    const [a, b, other] = [fakeSink(), fakeSink(), fakeSink()] as const;
+    hub.add(a, { ...id(1), sessionKey: "sa" });
+    hub.add(b, { ...id(1), sessionKey: "sb" });
+    hub.add(other, { ...id(2), sessionKey: "sc" });
+    expect(hub.closeUserSessions(1, { except: "sb" })).toBe(1);
+    expect(a.ended).toBe(true);
+    expect(b.ended).toBe(false);
+    expect(other.ended).toBe(false);
+    expect(hub.closeUserSessions(1)).toBe(1);
+    expect(b.ended).toBe(true);
+    hub.closeAll();
+  });
+});

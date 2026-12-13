@@ -36,11 +36,11 @@ beforeAll(async () => {
   await cleanupVenueData();
   await clearThemes();
   adminUser = await createUser({ role: Role.ADMIN });
-  admin = cookieFor(adminUser);
-  admin2 = cookieFor(await createUser({ role: Role.ADMIN }));
-  customer = cookieFor(await createUser({ role: Role.CUSTOMER }));
-  staff = cookieFor(await createUser({ role: Role.STAFF }));
-  demo = cookieFor(await createUser({ role: Role.ADMIN, email: DEMO_ADMIN }));
+  admin = await cookieFor(adminUser);
+  admin2 = await cookieFor(await createUser({ role: Role.ADMIN }));
+  customer = await cookieFor(await createUser({ role: Role.CUSTOMER }));
+  staff = await cookieFor(await createUser({ role: Role.STAFF }));
+  demo = await cookieFor(await createUser({ role: Role.ADMIN, email: DEMO_ADMIN }));
 });
 
 beforeEach(clearThemes);

@@ -51,8 +51,8 @@ const countRules = (courtIds: number[]) =>
 beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
-  admin = cookieFor(await createUser({ role: Role.ADMIN }));
-  customer = cookieFor(await createUser({ role: Role.CUSTOMER }));
+  admin = await cookieFor(await createUser({ role: Role.ADMIN }));
+  customer = await cookieFor(await createUser({ role: Role.CUSTOMER }));
 
   const sport = await createSport();
   const venue = await createVenue({ openTime: "00:00", closeTime: "24:00" });

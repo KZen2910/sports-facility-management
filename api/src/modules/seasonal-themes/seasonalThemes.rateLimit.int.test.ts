@@ -34,8 +34,8 @@ const appWith = (limit: number) => {
 beforeAll(async () => {
   await ensureTestDatabase();
   await cleanupVenueData();
-  a = cookieFor(await createUser({ role: Role.ADMIN }));
-  b = cookieFor(await createUser({ role: Role.ADMIN }));
+  a = await cookieFor(await createUser({ role: Role.ADMIN }));
+  b = await cookieFor(await createUser({ role: Role.ADMIN }));
 });
 beforeEach(clearThemes);
 afterAll(async () => {
