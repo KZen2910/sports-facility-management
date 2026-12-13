@@ -180,7 +180,9 @@ const uploadedInputSchema = z
   .strict();
 
 const imageInput = (invalidMessage: string) =>
-  z.unknown().transform((value, ctx): VenueImageInput => {
+  // z.custom không kiểm gì lúc chạy (chỉ gán kiểu input = VenueImageInput cho form); mọi kiểm tra thật nằm
+  // trong transform bên dưới, nên giá trị sai kiểu vẫn bị bắt đúng một câu lỗi.
+  z.custom<VenueImageInput>().transform((value, ctx): VenueImageInput => {
     if (typeof value === "string" && isVenueImageKey(value)) return value;
     if (
       typeof value === "object" &&
@@ -201,7 +203,7 @@ const imageInput = (invalidMessage: string) =>
     }
     ctx.addIssue({ code: "custom", message: invalidMessage });
     return z.NEVER;
-  }) as unknown as z.ZodType<VenueImageInput, VenueImageInput>;
+  });
 
 // Ảnh bìa: ảnh mẫu, ảnh tải lên hoặc null (bỏ ảnh). Giống coverImageSchema của API.
 const coverImageSchema = imageInput(VENUE_IMAGE_MESSAGES.coverInvalid).nullable();

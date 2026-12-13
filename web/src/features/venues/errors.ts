@@ -7,6 +7,8 @@ import type { HoursConflictDetails } from "./types";
 export const VENUE_ERROR_MESSAGES: ErrorMessages = {
   VENUE_NOT_FOUND: "Không tìm thấy cụm sân",
   SLUG_TAKEN: "Đường dẫn này đã được dùng cho cụm sân khác",
+  // 403 khi tài khoản demo gỡ / đổi thứ tự / sửa alt / thêm ảnh tải lên (ảnh mẫu vẫn đổi được)
+  DEMO_ACCOUNT_READONLY: "Tài khoản demo chỉ đổi được ảnh mẫu, không sửa được ảnh đã tải lên",
 };
 
 export const COURT_ERROR_MESSAGES: ErrorMessages = {
