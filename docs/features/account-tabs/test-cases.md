@@ -190,10 +190,12 @@ Thư mục dự kiến (BE-7, BE-15): "Hồ sơ – ảnh", "Hồ sơ – phiên
 
 ## Câu hỏi cho BA
 
-- [ ] **QB-1 – Thu hồi phiên hiện tại qua `DELETE /api/me/sessions/:id` (publicId của chính phiên đang dùng).** Design 9.2.4 nói thêm `clearAuthCookie` giống đăng xuất, nhưng requirements (AC-07.2 – AC-07.4) chỉ mô tả web dùng `POST /api/auth/logout` cho dòng "Thiết bị này". Chưa rõ API có phải trả 204 + xoá cookie (như design) hay từ chối. QA đang viết test theo design (204, cookie bị xoá, request kế tiếp 401); nếu BA muốn khác thì cho biết. Hiện chưa có dòng TC riêng, sẽ bổ sung sau khi BA xác nhận.
-- [ ] **QB-2 – Tuổi đúng 10 / đúng 100 và sinh 29/02.** Test (TC-857, TC-858) hiểu "từ 10 đến 100" là tuổi tròn năm tính theo ngày VN, bao gồm cả hai đầu mút; sinh 29/02 đủ tuổi vào 28/02 năm không nhuận (design 2.2). Requirements chưa nêu rõ 29/02; mong BA xác nhận.
-- [ ] **QB-3 – Thư gửi lại sau lỗi SMTP không đọc lại tuỳ chọn** (design 9.3 ghi là giới hạn chấp nhận). AC-06.4 nói "kiểm ngay trước khi gửi" nên có thể mâu thuẫn nhẹ: khách tắt N1 trong 30 giây – 2 phút giữa lần thử đầu lỗi và lần thử lại vẫn nhận thư. QA không viết test cho ca này (ghi nhận là giới hạn); xin BA xác nhận chấp nhận.
-- [ ] **QB-4 – Cờ demo khi gọi `GET /api/me/sessions`**: AC-07.7 nói demo chỉ thấy "Thiết bị này", nhưng nhiều người dùng chung 1 tài khoản demo cùng lúc thì "Thiết bị này" là phiên của từng người (đúng theo `sid`). QA hiểu đây là hành vi mong muốn; xin xác nhận.
+> **Đã chốt 2026-12-13:** chủ dự án đồng ý cả 4 đề xuất (ghi ở requirements.md mục 4). QB-1: 204 + xoá cookie; QB-2: như TC-857/858; QB-3: chấp nhận; QB-4: theo `sid`.
+
+- [x] **QB-1 – Thu hồi phiên hiện tại qua `DELETE /api/me/sessions/:id` (publicId của chính phiên đang dùng).** Design 9.2.4 nói thêm `clearAuthCookie` giống đăng xuất, nhưng requirements (AC-07.2 – AC-07.4) chỉ mô tả web dùng `POST /api/auth/logout` cho dòng "Thiết bị này". Chưa rõ API có phải trả 204 + xoá cookie (như design) hay từ chối. QA đang viết test theo design (204, cookie bị xoá, request kế tiếp 401); nếu BA muốn khác thì cho biết. Hiện chưa có dòng TC riêng, sẽ bổ sung sau khi BA xác nhận.
+- [x] **QB-2 – Tuổi đúng 10 / đúng 100 và sinh 29/02.** Test (TC-857, TC-858) hiểu "từ 10 đến 100" là tuổi tròn năm tính theo ngày VN, bao gồm cả hai đầu mút; sinh 29/02 đủ tuổi vào 28/02 năm không nhuận (design 2.2). Requirements chưa nêu rõ 29/02; mong BA xác nhận.
+- [x] **QB-3 – Thư gửi lại sau lỗi SMTP không đọc lại tuỳ chọn** (design 9.3 ghi là giới hạn chấp nhận). AC-06.4 nói "kiểm ngay trước khi gửi" nên có thể mâu thuẫn nhẹ: khách tắt N1 trong 30 giây – 2 phút giữa lần thử đầu lỗi và lần thử lại vẫn nhận thư. QA không viết test cho ca này (ghi nhận là giới hạn); xin BA xác nhận chấp nhận.
+- [x] **QB-4 – Cờ demo khi gọi `GET /api/me/sessions`**: AC-07.7 nói demo chỉ thấy "Thiết bị này", nhưng nhiều người dùng chung 1 tài khoản demo cùng lúc thì "Thiết bị này" là phiên của từng người (đúng theo `sid`). QA hiểu đây là hành vi mong muốn; xin xác nhận.
 
 ## Bug
 

@@ -164,3 +164,8 @@ flowchart TD
 - [x] **Q18 – Tài khoản demo ở 2 tab mới** (demo dùng chung nhiều người): **Chốt:** Thông báo – xem được, công tắc khoá. Phiên – chỉ thấy "Thiết bị này", không thấy IP / trình duyệt của người khác, không thu hồi được phiên khác (tránh một người đá mọi người đang thử demo ra), vẫn tự đăng xuất được; **không** áp trần 10 phiên cho demo (nếu áp, người đăng nhập thứ 11 sẽ đá người cũ nhất ra).
 - [x] **Q19 – Quyền riêng tư và trần số phiên:** **Chốt:** như BR-16, BR-18 – chỉ lưu IP rút gọn (không bao giờ lưu IP đầy đủ, nên không cần hạn xoá riêng cho IP), không vị trí địa lý, xoá phiên hết hạn / thu hồi sau 30 ngày; tối đa 10 phiên / tài khoản, quá thì thu hồi phiên có `last_seen_at` nhỏ nhất.
 - [x] **Q20 – Khi triển khai và token MCP:** (a) cookie đăng nhập cấp **trước** khi có bảng phiên không gắn với phiên nào. **Chốt:** coi là hết hạn – mọi người đăng nhập lại **một lần** sau khi triển khai (đơn giản, phiên nào cũng hiện trong danh sách). (b) "Đăng xuất mọi thiết bị khác" có thu hồi luôn token MCP không? **Chốt:** không (token MCP có tab riêng để thu hồi; đổi mật khẩu vẫn thu hồi cả hai).
+- [x] **QB-1 → QB-4 (câu hỏi của QA, chốt 2026-12-13 theo đề xuất):**
+  - QB-1: `DELETE /api/me/sessions/:id` với phiên đang dùng → 204, thu hồi phiên và xoá cookie như đăng xuất; giao diện vẫn dùng `POST /api/auth/logout` cho dòng "Thiết bị này".
+  - QB-2: tuổi tính tròn năm theo ngày VN, chấp nhận cả 10 và 100; người sinh 29/02 đủ tuổi vào 28/02 ở năm không nhuận.
+  - QB-3: lần gửi lại SMTP (30 giây, 2 phút) không đọc lại tuỳ chọn – chấp nhận.
+  - QB-4: tài khoản demo – "Thiết bị này" là phiên của từng trình duyệt (theo `sid`), mỗi người chỉ thấy phiên của mình.
