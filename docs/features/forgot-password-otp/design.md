@@ -5,7 +5,7 @@
 - **Yêu cầu:** [requirements.md](requirements.md). Thiết kế này đi theo **đề xuất** của Q1–Q13.
 - **Google Doc:** không dùng
 - **Giao diện:** không làm Figma (không thuộc 5 màn hình chính). Bố cục theo thẻ form của `/login` (`AuthShell`).
-- **ADR:** [ADR-0031](../../adr/0031-otp-dat-lai-mat-khau-bam-hmac-va-xu-ly-sau-response.md) (Đề xuất)
+- **ADR:** [ADR-0031](../../adr/0031-otp-dat-lai-mat-khau-bam-hmac-va-xu-ly-sau-response.md) (Chấp nhận)
 
 ## 1. Tóm tắt giải pháp
 Thêm bảng `password_reset_codes`. Mã 6 số chỉ lưu dạng băm **HMAC-SHA256** với bí mật máy chủ mới `PASSWORD_RESET_SECRET`. Có hai route công khai trong module `auth`:
