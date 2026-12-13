@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Không có màn hình chính thay đổi giao diện; chủ dự án đồng ý |
 | 4 | QA – viết test case | Xong | TC-680..830 (151 TC); BA-1..5 theo đề xuất mặc định |
 | 5 | Backend | Xong | 7 commit (25fe3b4..0106400); migration media_assets; 5198 test pass |
-| 6 | Frontend | Xong | FE-1..FE-7: web/src/features/venues, lib/venue-images, e2e/media-upload*.spec.ts (E2E chờ CI); build chưa chạy local |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong code | 6 commit (2d70353..63263b7) |
+| 7 | QA – chạy test | Đang làm | Draft PR #94; CI vòng 2: chỉ guided-tours:394 (flaky có sẵn) đỏ; CodeQL #91/#92 trong fixture test chờ chủ dự án dismiss |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
