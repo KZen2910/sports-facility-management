@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { AppError } from "../errors";
-import { MEDIA_LIMITS } from "./mediaLimits";
+import { MediaPurpose } from "../../generated/prisma/enums";
+import { MEDIA_LIMITS, MEDIA_PROFILES, type MediaProfile } from "./mediaLimits";
 import { IMAGE_INSPECT_MESSAGES } from "./mediaMessages";
 
 // Kiểm file ảnh theo NỘI DUNG và mã hoá lại (media-upload design 2.3, BR-02, BR-03). Không tin tên
@@ -16,8 +17,8 @@ export const MEDIA_ERRORS = {
     new AppError(415, "MEDIA_UNSUPPORTED_TYPE", IMAGE_INSPECT_MESSAGES.unsupportedType),
   tooLarge: () =>
     new AppError(422, "MEDIA_DIMENSIONS_TOO_LARGE", IMAGE_INSPECT_MESSAGES.dimensionsTooLarge),
-  tooSmall: () =>
-    new AppError(422, "MEDIA_DIMENSIONS_TOO_SMALL", IMAGE_INSPECT_MESSAGES.dimensionsTooSmall),
+  tooSmall: (message: string = IMAGE_INSPECT_MESSAGES.dimensionsTooSmall) =>
+    new AppError(422, "MEDIA_DIMENSIONS_TOO_SMALL", message),
 } as const;
 
 type DetectedFormat = "jpeg" | "png" | "webp";
@@ -73,7 +74,21 @@ export type InspectedImage = {
 
 const MAX_PIXELS = MEDIA_LIMITS.maxSide * MEDIA_LIMITS.maxSide;
 
-export const inspectAndReencode = async (input: Buffer): Promise<InspectedImage> => {
+// Cạnh ra của ảnh cắt giữa theo tỉ lệ (account-tabs 2.4): không bao giờ phóng to, chia hết cho tỉ lệ.
+const cropSize = (
+  width: number,
+  height: number,
+  { ratioW, ratioH, maxWidth }: { ratioW: number; ratioH: number; maxWidth: number },
+): { width: number; height: number } => {
+  const unit = Math.floor(Math.min(maxWidth / ratioW, width / ratioW, height / ratioH));
+  return { width: unit * ratioW, height: unit * ratioH };
+};
+
+// `profile` mặc định = ảnh cụm sân (test và route cũ không đổi).
+export const inspectAndReencode = async (
+  input: Buffer,
+  profile: MediaProfile = MEDIA_PROFILES[MediaPurpose.VENUE_PHOTO],
+): Promise<InspectedImage> => {
   const detected = detectFormat(input);
   if (!detected) throw MEDIA_ERRORS.unsupportedType();
   if (detected === "png" && isAnimatedPng(input)) throw MEDIA_ERRORS.unsupportedType();
@@ -106,22 +121,30 @@ export const inspectAndReencode = async (input: Buffer): Promise<InspectedImage>
   ) {
     throw MEDIA_ERRORS.tooLarge();
   }
-  if (width < MEDIA_LIMITS.minWidth || height < MEDIA_LIMITS.minHeight) {
-    throw MEDIA_ERRORS.tooSmall();
+  if (width < profile.minWidth || height < profile.minHeight) {
+    throw MEDIA_ERRORS.tooSmall(profile.tooSmallMessage);
   }
 
   try {
     // timeout: ảnh giải mã quá chậm (ảnh dị dạng) bị cắt sau MEDIA_LIMITS.sharpTimeoutSeconds, lỗi rơi vào
     // catch bên dưới → 415 như mọi ảnh không xử lý được (không thêm mã lỗi mới cho web)
-    const { data, info } = await open(MAX_PIXELS)
+    const pipeline = open(MAX_PIXELS)
       .timeout({ seconds: MEDIA_LIMITS.sharpTimeoutSeconds })
-      .rotate()
-      .resize({
-        width: MEDIA_LIMITS.storedMaxSide,
-        height: MEDIA_LIMITS.storedMaxSide,
-        fit: "inside",
-        withoutEnlargement: true,
-      })
+      .rotate();
+    const resized =
+      profile.resize.kind === "inside"
+        ? pipeline.resize({
+            width: profile.resize.maxSide,
+            height: profile.resize.maxSide,
+            fit: "inside",
+            withoutEnlargement: true,
+          })
+        : pipeline.resize({
+            ...cropSize(width, height, profile.resize),
+            fit: "cover",
+            position: "centre",
+          });
+    const { data, info } = await resized
       .webp({ quality: MEDIA_LIMITS.webpQuality })
       .toBuffer({ resolveWithObject: true });
     return { data, width: info.width, height: info.height, bytes: data.length, format: "webp" };

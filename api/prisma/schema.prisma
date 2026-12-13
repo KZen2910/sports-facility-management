@@ -41,6 +41,13 @@ enum TaskStatus {
   DONE
 }
 
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNDISCLOSED
+}
+
 model User {
   id                 Int                @id @default(autoincrement())
   email              String             @unique @db.VarChar(191)
@@ -59,7 +66,14 @@ model User {
   staffVenues        StaffVenue[]
   chatConversations  ChatConversation[]
   mcpTokens          McpToken[]
-  mediaAssets        MediaAsset[]
+  // account-tabs (ADR-0029): ảnh hồ sơ là cột FK trên users (UNIQUE, SetNull); quan hệ tải lên đặt tên
+  mediaAssets        MediaAsset[]       @relation("MediaUploader")
+  birthDate          DateTime?          @map("birth_date") @db.Date // ngày lịch, ghi toDbDate (nửa đêm UTC)
+  gender             Gender?
+  avatarMediaId      Int?               @unique @map("avatar_media_id")
+  avatar             MediaAsset?        @relation("UserAvatar", fields: [avatarMediaId], references: [id], onDelete: SetNull)
+  coverMediaId       Int?               @unique @map("cover_media_id")
+  cover              MediaAsset?        @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull) // chỉ ADMIN / STAFF ghi
   seasonalThemeEdits SeasonalTheme[]    @relation("SeasonalThemeEditor")
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
@@ -502,8 +516,8 @@ model SeasonalTheme {
 // Vòng đời UPLOADING -> PENDING -> ATTACHED <-> DETACHED -> DELETING (job dọn xoá dòng).
 enum MediaPurpose {
   VENUE_PHOTO
-  USER_AVATAR // khai sẵn cho account-tabs, chưa có route nào dùng
-  PROFILE_COVER // như trên
+  USER_AVATAR // account-tabs: ảnh đại diện (users.avatar_media_id)
+  PROFILE_COVER // account-tabs: ảnh bìa của ADMIN / STAFF (users.cover_media_id)
 }
 
 enum MediaStatus {
@@ -529,7 +543,9 @@ model MediaAsset {
   // venues.id (VENUE_PHOTO) hoặc users.id (avatar). Đa hình nên KHÔNG có khoá ngoại; toàn vẹn do service.
   ownerId      Int?         @map("owner_id")
   uploadedById Int          @map("uploaded_by_id")
-  uploadedBy   User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  uploadedBy   User         @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  avatarOf     User?        @relation("UserAvatar")
+  coverOf      User?        @relation("UserCover")
   attachedAt   DateTime?    @map("attached_at") @db.DateTime(3)
   detachedAt   DateTime?    @map("detached_at") @db.DateTime(3)
   createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(3)

@@ -3,8 +3,14 @@ import type { Role } from "../../generated/prisma/enums";
 import { AppError, conflict, sessionExpired } from "../../lib/errors";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound } from "../../lib/prismaErrors";
-import { BCRYPT_ROUNDS, type PublicUser, publicUserSelect } from "../auth/auth.service";
+import {
+  BCRYPT_ROUNDS,
+  type PublicUser,
+  publicUserSelect,
+  toPublicUser,
+} from "../auth/auth.service";
 import { revokeAllTokens } from "../mcp/mcpTokens.service";
+import { toDbDate } from "../../utils/time";
 import type { ChangePasswordInput, UpdateProfileInput } from "./me.schema";
 
 // Hồ sơ và đổi mật khẩu của người đang đăng nhập (design my-account 2.4, 2.5). Mọi vai trò.
@@ -16,18 +22,28 @@ export const invalidCurrentPassword = () =>
 export const passwordChangeConflict = () =>
   conflict("PASSWORD_CHANGE_CONFLICT", "Mật khẩu vừa được đổi ở nơi khác, vui lòng tải lại trang");
 
-// PATCH /api/me – thay cả họ tên và số điện thoại [TL-8]; thiếu số → xoá (AC-04.3).
-// Một câu theo khoá chính. Chỉ ghi 2 cột này: email, vai trò, mật khẩu không đổi qua route này.
+// PATCH /api/me – thay cả họ tên và số điện thoại [TL-8]; thiếu số → xoá (AC-04.3). Ngày sinh, giới
+// tính: thiếu = giữ. Một câu theo khoá chính. Chỉ ghi các cột này: email, vai trò, mật khẩu, ảnh không
+// đổi qua route này.
 export const updateProfile = async (
   userId: number,
   input: UpdateProfileInput,
 ): Promise<PublicUser> => {
   try {
-    return await prisma.user.update({
+    const row = await prisma.user.update({
       where: { id: userId },
-      data: { name: input.name, phone: input.phone ?? null },
+      data: {
+        name: input.name,
+        phone: input.phone ?? null,
+        // Thiếu = giữ nguyên (TQ-3); null = xoá; chuỗi → nửa đêm UTC của ngày lịch
+        ...(input.birthDate === undefined
+          ? {}
+          : { birthDate: input.birthDate === null ? null : toDbDate(input.birthDate) }),
+        ...(input.gender === undefined ? {} : { gender: input.gender }),
+      },
       select: publicUserSelect,
     });
+    return toPublicUser(row);
   } catch (err) {
     // Tài khoản bị xoá giữa lúc requireAuth và lúc ghi → mất phiên (errorHandler xoá cookie)
     if (isRecordNotFound(err)) throw sessionExpired();

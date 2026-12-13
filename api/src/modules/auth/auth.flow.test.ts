@@ -29,7 +29,17 @@ vi.mock("../../lib/prisma", () => ({ prisma: db }));
 
 const PASSWORD = "abcd1234";
 const SECRET = process.env["JWT_SECRET"] ?? "";
-const PUBLIC_KEYS = ["email", "id", "name", "phone", "role"];
+const PUBLIC_KEYS = [
+  "avatarUrl",
+  "birthDate",
+  "coverUrl",
+  "email",
+  "gender",
+  "id",
+  "name",
+  "phone",
+  "role",
+];
 
 type StoredUser = {
   id: number;
@@ -37,6 +47,8 @@ type StoredUser = {
   email: string;
   phone: string | null;
   role: Role;
+  birthDate: Date | null;
+  gender: string | null;
   passwordHash: string;
   tokenVersion: number;
   isActive: boolean;
@@ -123,6 +135,8 @@ beforeEach(() => {
     email: "cus@test.local",
     phone: null,
     role: Role.CUSTOMER,
+    birthDate: null,
+    gender: null,
     passwordHash,
     tokenVersion: 0,
     isActive: true,
@@ -168,7 +182,7 @@ beforeEach(() => {
       data,
       select,
     }: {
-      data: Omit<StoredUser, "id" | "tokenVersion" | "isActive">;
+      data: Omit<StoredUser, "id" | "tokenVersion" | "isActive" | "birthDate" | "gender">;
       select: Record<string, boolean>;
     }) => {
       if ([...users.values()].some((u) => u.email === data.email)) {
@@ -178,7 +192,14 @@ beforeEach(() => {
         );
       }
       // token_version có DEFAULT 0 trong DB (ADR-0008)
-      const created: StoredUser = { id: users.size + 1, tokenVersion: 0, isActive: true, ...data };
+      const created: StoredUser = {
+        id: users.size + 1,
+        tokenVersion: 0,
+        isActive: true,
+        birthDate: null,
+        gender: null,
+        ...data,
+      };
       users.set(created.id, created);
       return Object.fromEntries(Object.entries(created).filter(([k]) => select[k]));
     },
@@ -186,7 +207,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/auth/register (luồng HTTP, Prisma giả)", () => {
-  it("TC-001 / TC-002 / TC-110 / TC-114 / TC-140: 201, đúng 5 khoá, cookie đúng, /me dùng được ngay", async () => {
+  it("TC-001 / TC-002 / TC-110 / TC-114 / TC-140: 201, đúng 9 khoá, cookie đúng, /me dùng được ngay", async () => {
     const res = await request(app).post("/api/auth/register").send(validRegister());
     expect(res.status).toBe(201);
     expect(Object.keys(res.body.data).sort()).toEqual(PUBLIC_KEYS);
@@ -396,7 +417,7 @@ describe("Đăng xuất và /me (luồng HTTP, Prisma giả)", () => {
     expect(after.body.error.code).toBe("UNAUTHORIZED");
   });
 
-  it("TC-080 / TC-093: /me trả đúng 5 khoá, đọc từ DB (tên mới)", async () => {
+  it("TC-080 / TC-093: /me trả đúng 9 khoá, đọc từ DB (tên mới)", async () => {
     users.set(1, { ...users.get(1)!, name: "Tên mới" });
     const res = await me(signFor(1));
     expect(res.status).toBe(200);

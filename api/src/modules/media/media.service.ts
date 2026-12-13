@@ -5,14 +5,14 @@ import { inspectAndReencode, MEDIA_ERRORS } from "../../lib/media/imageInspect";
 import type { ImageStorage } from "../../lib/media/imageStorage";
 import { StorageError } from "../../lib/media/imageStorage";
 import { mediaDisplayUrl } from "../../lib/media/mediaDisplayUrl";
-import { MEDIA_LIMITS } from "../../lib/media/mediaLimits";
+import { MEDIA_LIMITS, MEDIA_PROFILES } from "../../lib/media/mediaLimits";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { env } from "../../config/env";
 import { MEDIA_MESSAGES } from "./media.messages";
 
-// Dùng chung cho mọi loại ảnh (BR-10): venue-photos hôm nay, avatar / ảnh bìa hồ sơ của account-tabs
-// sau này chỉ khác `purpose` và quy tắc quyền ở route.
+// Dùng chung cho mọi loại ảnh (BR-10): ảnh cụm sân, avatar, ảnh bìa hồ sơ (account-tabs) chỉ khác
+// `purpose` (hồ sơ kiểm / cắt / transform theo MEDIA_PROFILES) và quy tắc quyền ở route.
 const PURPOSE_FOLDER: Record<MediaPurpose, string> = {
   VENUE_PHOTO: "venue-photo",
   USER_AVATAR: "user-avatar",
@@ -48,7 +48,7 @@ export const uploadImage = async ({
   storageTimeoutMs = MEDIA_LIMITS.storageTimeoutMs,
 }: UploadImageInput): Promise<UploadedImage> => {
   if (file.length === 0) throw MEDIA_ERRORS.unsupportedType(); // BA-4: file 0 byte → 415
-  const image = await inspectAndReencode(file);
+  const image = await inspectAndReencode(file, MEDIA_PROFILES[purpose]);
 
   const storageKey = `${env.MEDIA_FOLDER}/${PURPOSE_FOLDER[purpose]}/${randomUUID()}`;
   const row = await prisma.mediaAsset.create({
@@ -112,7 +112,7 @@ export const uploadImage = async ({
 
   return {
     mediaId: row.id,
-    url: mediaDisplayUrl(row.url),
+    url: mediaDisplayUrl(row.url, purpose),
     width: image.width,
     height: image.height,
     bytes: image.bytes,
