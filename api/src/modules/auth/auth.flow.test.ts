@@ -60,9 +60,17 @@ vi.mock("../../lib/sessions/sessions", async (importOriginal) => {
         lastSeenAt: new Date(),
       };
     },
-    revokeOwnSession: async (_userId: number, sid: string) => {
-      const row = sess.rows.get(sid);
-      if (row) row.revoked = true;
+    cookieMatchesSession: async (claims: { id: number; sid: string; tv: number }) => {
+      const row = sess.rows.get(claims.sid);
+      const user = row ? sess.getUser(row.userId) : undefined;
+      return !!row && !!user && user.id === claims.id && user.tokenVersion === claims.tv;
+    },
+    revokeOwnSession: async (claims: { id: number; sid: string; tv: number }) => {
+      const row = sess.rows.get(claims.sid);
+      const user = row ? sess.getUser(row.userId) : undefined;
+      if (!row || !user || user.tokenVersion !== claims.tv) return false;
+      row.revoked = true;
+      return true;
     },
   };
 });

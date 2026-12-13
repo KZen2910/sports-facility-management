@@ -3,7 +3,12 @@
 import { deleteBookings } from "./seedCleanup";
 import bcrypt from "bcryptjs";
 import { Prisma } from "../src/generated/prisma/client";
-import { BookingMoveKind, BookingStatus, CancelActor } from "../src/generated/prisma/enums";
+import {
+  BookingMoveKind,
+  BookingStatus,
+  CancelActor,
+  SessionRevokeReason,
+} from "../src/generated/prisma/enums";
 // Dùng chung PrismaClient (đã cấu hình driver adapter) với ứng dụng
 import { prisma } from "../src/lib/prisma";
 import { SEED_ACCOUNT_EMAILS } from "../src/lib/seedAccounts";
@@ -750,7 +755,7 @@ async function main() {
     // tokenVersion tăng → thu hồi luôn phiên đăng nhập của tài khoản (account-tabs ADR-0030)
     await prisma.session.updateMany({
       where: { userId: account.id, revokedAt: null },
-      data: { revokedAt: new Date(), revokeReason: "ADMIN" },
+      data: { revokedAt: new Date(), revokeReason: SessionRevokeReason.ADMIN },
     });
     accounts.push(account);
   }

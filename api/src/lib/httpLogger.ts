@@ -12,9 +12,13 @@ import { pinoHttp } from "pino-http";
 
 const pathOnly = (url: string | undefined): string => (url ?? "").split("?")[0] ?? "";
 
+// `public_id` phiên (DELETE /api/me/sessions/:id) là định danh để thu hồi, không để lại trong log (L-5)
+const SESSION_PUBLIC_ID_PATH = /^(\/api\/me\/sessions\/)[^/]+/i;
+export const redactPath = (path: string): string => path.replace(SESSION_PUBLIC_ID_PATH, "$1:id");
+
 // Router con của Express sửa req.url (bỏ tiền tố mount); originalUrl giữ đường dẫn đầy đủ
 const fullPath = (req: IncomingMessage): string =>
-  pathOnly((req as IncomingMessage & { originalUrl?: string }).originalUrl ?? req.url);
+  redactPath(pathOnly((req as IncomingMessage & { originalUrl?: string }).originalUrl ?? req.url));
 
 // Luồng SSE công khai của lưới giờ: mỗi lần mở / xoay (~90 giây) sinh một dòng 200 cho mỗi tab, ghi
 // info sẽ ngập log và cho thấy ai đang xem cụm nào (T-2): hạ xuống debug; lỗi vẫn warn / error.
@@ -40,7 +44,7 @@ export const createHttpLogger = (logger: Logger) =>
       req: (req: { id: unknown; method: string; url: string; headers: unknown }) => ({
         id: req.id,
         method: req.method,
-        url: pathOnly(req.url),
+        url: redactPath(pathOnly(req.url)),
         headers: req.headers,
       }),
       // Chỉ mã trạng thái: header response (Helmet, CSP, set-cookie...) dài và không cần cho vận hành

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app } from "../../app";
 import { Role, SessionRevokeReason } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
-import { createSession } from "../../lib/sessions/sessions";
+import { DEMO_MAX_ACTIVE_SESSIONS, createSession } from "../../lib/sessions/sessions";
 import { runSessionMaintenance } from "../../lib/sessions/sessions.maintenance";
 import { errorHandler } from "../../middlewares/errorHandler";
 import {
@@ -434,13 +434,13 @@ describe("trần 10 phiên (TC-966..TC-968)", () => {
     expect(await active(user.id)).toBe(10);
   });
 
-  it("tài khoản miễn trần (capExempt) không bị đẩy phiên", async () => {
+  it("tài khoản demo (trần riêng 200) không bị đẩy phiên ở mức 12", async () => {
     const { user } = await fresh();
     for (let i = 0; i < 12; i++) {
       await createSession(
         user.id,
         { browser: null, os: null, ipPrefix: null },
-        { capExempt: true },
+        { maxActive: DEMO_MAX_ACTIVE_SESSIONS },
       );
     }
     expect(await active(user.id)).toBe(12);

@@ -16,6 +16,9 @@ import { SESSION_ID_PATTERN } from "./sessionId";
 // Thu hồi, job dọn, last_seen chỉ chạm sessions; không đường nào khoá users khi đang giữ sessions.
 
 export const MAX_ACTIVE_SESSIONS = 10;
+// Tài khoản demo dùng chung nên không bị trần 10 (người thứ 11 sẽ đá người đang thử ra), nhưng vẫn có
+// trần riêng để số dòng `sessions` không tăng vô hạn (ADR-0030, L-4)
+export const DEMO_MAX_ACTIVE_SESSIONS = 200;
 export const LAST_SEEN_INTERVAL_MINUTES = 5;
 export const ACTIVE_NOW_MS = LAST_SEEN_INTERVAL_MINUTES * 60_000;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
@@ -35,17 +38,20 @@ export type CreatedSession = { sid: string; publicId: string; expiresAt: Date };
 
 // ----- Tạo phiên (đăng nhập / đăng ký) -----
 // BEGIN; khoá users (xếp hàng các lần đăng nhập cùng tài khoản → trần 10 đúng khi song song); INSERT;
-// thu hồi phiên cũ của cookie đang gửi kèm (`replaceSid`, cùng hoặc khác tài khoản); áp trần 10 theo
-// last_seen_at (phiên mới luôn nằm trong 10); COMMIT; đóng SSE của các phiên bị thu hồi.
+// thu hồi phiên cũ CÙNG tài khoản của cookie đang gửi kèm (`replaceSid`); áp trần `maxActive` theo
+// last_seen_at (phiên mới luôn nằm trong trần); COMMIT; rồi thu hồi `replaceSid` của tài khoản KHÁC bằng
+// một câu tự commit NGOÀI transaction (hai trình duyệt đăng nhập chéo cookie không thể khoá vòng, L-2);
+// đóng SSE của các phiên bị thu hồi.
 export const createSession = async (
   userId: number,
   meta: SessionMeta,
-  { capExempt, replaceSid }: { capExempt: boolean; replaceSid?: string | undefined },
+  { maxActive, replaceSid }: { maxActive: number; replaceSid?: string | undefined },
 ): Promise<CreatedSession> => {
   const sid = newSessionCode();
   const publicId = newSessionCode();
   const expiresAt = new Date(Date.now() + SESSION_MS);
   const closed: string[] = [];
+  const replaceValid = replaceSid !== undefined && SESSION_ID_PATTERN.test(replaceSid);
 
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
@@ -61,27 +67,33 @@ export const createSession = async (
       },
       select: { id: true },
     });
-    if (replaceSid !== undefined && SESSION_ID_PATTERN.test(replaceSid)) {
+    if (replaceValid) {
       const replaced = await tx.$executeRaw`
         UPDATE sessions SET revoked_at = UTC_TIMESTAMP(3), revoke_reason = 'LOGOUT'
-        WHERE id = ${replaceSid} AND revoked_at IS NULL`;
+        WHERE id = ${replaceSid} AND user_id = ${userId} AND revoked_at IS NULL`;
       if (replaced > 0) closed.push(replaceSid);
     }
-    if (!capExempt) {
-      const extra = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM sessions
-        WHERE user_id = ${userId} AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP(3)
-        ORDER BY last_seen_at DESC, created_at DESC
-        LIMIT 1000 OFFSET ${MAX_ACTIVE_SESSIONS}`;
-      if (extra.length > 0) {
-        const ids = extra.map((r) => r.id);
-        await tx.$executeRaw`
-          UPDATE sessions SET revoked_at = UTC_TIMESTAMP(3), revoke_reason = 'LIMIT'
-          WHERE id IN (${Prisma.join(ids)}) AND revoked_at IS NULL`;
-        closed.push(...ids);
-      }
+    const extra = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM sessions
+      WHERE user_id = ${userId} AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP(3)
+      ORDER BY last_seen_at DESC, created_at DESC
+      LIMIT 1000 OFFSET ${maxActive}`;
+    if (extra.length > 0) {
+      const ids = extra.map((r) => r.id);
+      await tx.$executeRaw`
+        UPDATE sessions SET revoked_at = UTC_TIMESTAMP(3), revoke_reason = 'LIMIT'
+        WHERE id IN (${Prisma.join(ids)}) AND revoked_at IS NULL`;
+      closed.push(...ids);
     }
   }, LOCKING_TX_OPTIONS);
+
+  // Phiên của tài khoản khác (đã qua kiểm `tv`): một câu tự commit, không giữ khoá users / sessions nào
+  if (replaceValid && !closed.includes(replaceSid)) {
+    const other = await prisma.$executeRaw`
+      UPDATE sessions SET revoked_at = UTC_TIMESTAMP(3), revoke_reason = 'LOGOUT'
+      WHERE id = ${replaceSid} AND revoked_at IS NULL`;
+    if (other > 0) closed.push(replaceSid);
+  }
 
   hub.closeSessions(closed);
   return { sid, publicId, expiresAt };
@@ -129,12 +141,30 @@ export const revokeOtherSessions = async (userId: number, currentSid: string): P
   return revoked;
 };
 
-// Đăng xuất: chỉ thu hồi khi `sid` thuộc đúng `userId` trong cookie đã qua kiểm chữ ký
-export const revokeOwnSession = async (userId: number, sid: string): Promise<void> => {
-  await prisma.$executeRaw`
+// Cookie còn "đúng thế hệ": phiên tồn tại, thuộc `userId` và `tv` khớp users.token_version. Cookie cũ sau
+// khi đổi mật khẩu vẫn có chữ ký hợp lệ và cùng `sid` nên chỉ kiểm chữ ký là chưa đủ (M-1). Tách khỏi câu
+// UPDATE (không JOIN users) để câu ghi chỉ khoá sessions, đúng thứ tự khoá của file này.
+export const cookieMatchesSession = async (claims: {
+  id: number;
+  sid: string;
+  tv: number;
+}): Promise<boolean> => {
+  const auth = await findSessionAuth(claims.sid);
+  return auth !== null && auth.userId === claims.id && auth.tokenVersion === claims.tv;
+};
+
+// Đăng xuất: chỉ thu hồi khi cookie khớp phiên (`cookieMatchesSession`); không đóng SSE ở đây (controller
+// đóng, để DB lỗi vẫn đóng luồng). Trả true khi có dòng bị thu hồi.
+export const revokeOwnSession = async (claims: {
+  id: number;
+  sid: string;
+  tv: number;
+}): Promise<boolean> => {
+  if (!(await cookieMatchesSession(claims))) return false;
+  const n = await prisma.$executeRaw`
     UPDATE sessions SET revoked_at = UTC_TIMESTAMP(3), revoke_reason = 'LOGOUT'
-    WHERE id = ${sid} AND user_id = ${userId} AND revoked_at IS NULL`;
-  hub.closeSession(sid);
+    WHERE id = ${claims.sid} AND user_id = ${claims.id} AND revoked_at IS NULL`;
+  return n > 0;
 };
 
 // ----- requireAuth: một câu sessions JOIN users theo khoá chính -----

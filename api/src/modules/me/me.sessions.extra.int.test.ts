@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { app } from "../../app";
 import { SessionRevokeReason } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
-import { newSessionCode } from "../../lib/sessions/sessions";
+import { DEMO_MAX_ACTIVE_SESSIONS, newSessionCode } from "../../lib/sessions/sessions";
 import { runSessionMaintenance } from "../../lib/sessions/sessions.maintenance";
 import { errorHandler } from "../../middlewares/errorHandler";
 import { createCustomer } from "../../../test/bookingFixtures";
@@ -90,7 +90,7 @@ describe("TC-955: đăng ký kèm cookie phiên đang đăng nhập", () => {
 });
 
 describe("TC-962 / TC-951: tài khoản trong DEMO_READONLY_EMAILS", () => {
-  it("TC-962: đăng nhập 12 lần qua /login → 12 phiên còn hiệu lực, không phiên nào bị LIMIT", async () => {
+  it("TC-962: đăng nhập 12 lần qua /login → 12 phiên (không bị trần 10); vượt trần riêng 200 thì đẩy cũ nhất", async () => {
     const { user } = await demoUser();
     for (let i = 0; i < 12; i++) expect((await login(user.email)).status).toBe(200);
     expect(await activeCount(user.id)).toBe(12);
@@ -99,7 +99,27 @@ describe("TC-962 / TC-951: tài khoản trong DEMO_READONLY_EMAILS", () => {
         where: { userId: user.id, revokeReason: SessionRevokeReason.LIMIT },
       }),
     ).toBe(0);
-  });
+
+    // Đủ 200 phiên (cũ hơn các phiên vừa tạo) rồi đăng nhập thêm → vẫn 200, phiên cũ nhất bị LIMIT
+    const oldest = new Date(Date.now() - 3_600_000);
+    await prisma.session.createMany({
+      data: Array.from({ length: DEMO_MAX_ACTIVE_SESSIONS - 12 }, (_, i) => ({
+        id: newSessionCode(),
+        publicId: newSessionCode(),
+        userId: user.id,
+        lastSeenAt: new Date(oldest.getTime() + i),
+        expiresAt: new Date(Date.now() + 7 * DAY),
+      })),
+    });
+    expect(await activeCount(user.id)).toBe(DEMO_MAX_ACTIVE_SESSIONS);
+    expect((await login(user.email)).status).toBe(200);
+    expect(await activeCount(user.id)).toBe(DEMO_MAX_ACTIVE_SESSIONS);
+    expect(
+      await prisma.session.count({
+        where: { userId: user.id, revokeReason: SessionRevokeReason.LIMIT },
+      }),
+    ).toBe(1);
+  }, 60_000);
 
   it("đối chứng: tài khoản thường đăng nhập 12 lần qua /login chỉ còn 10 phiên", async () => {
     const { user } = await fresh();
@@ -234,4 +254,67 @@ describe("TC-969: khoá phiên của SSE theo sid", () => {
       await stopServer(server);
     }
   });
+});
+
+describe("M-1: cookie cũ (tv lỗi thời) không thu hồi được phiên hiện tại", () => {
+  const changePassword = async (cookie: string) => {
+    const res = await request(app)
+      .post("/api/me/password")
+      .set("Cookie", cookie)
+      .send({
+        currentPassword: TEST_PASSWORD,
+        newPassword: `${TEST_PASSWORD}9`,
+        confirmPassword: `${TEST_PASSWORD}9`,
+      });
+    expect(res.status).toBe(204);
+    return sessionCookieOf(res) ?? "";
+  };
+
+  it("đổi mật khẩu rồi logout bằng cookie cũ → 204 nhưng cookie mới vẫn 200", async () => {
+    const { user } = await fresh();
+    const me = await sessionWithCookie(user);
+    const renewed = await changePassword(me.cookie);
+    expect((await request(app).post("/api/auth/logout").set("Cookie", me.cookie)).status).toBe(204);
+    expect(
+      (await prisma.session.findUniqueOrThrow({ where: { id: me.sid } })).revokedAt,
+    ).toBeNull();
+    expect((await request(app).get("/api/auth/me").set("Cookie", renewed)).status).toBe(200);
+  });
+
+  it("đổi mật khẩu rồi đăng nhập kèm cookie cũ → 200, phiên hiện tại không bị thu hồi", async () => {
+    const { user } = await fresh();
+    const me = await sessionWithCookie(user);
+    const renewed = await changePassword(me.cookie);
+    const res = await request(app)
+      .post("/api/auth/login")
+      .set("Cookie", me.cookie)
+      .send({ email: user.email, password: `${TEST_PASSWORD}9` });
+    expect(res.status).toBe(200);
+    expect(
+      (await prisma.session.findUniqueOrThrow({ where: { id: me.sid } })).revokedAt,
+    ).toBeNull();
+    expect((await request(app).get("/api/auth/me").set("Cookie", renewed)).status).toBe(200);
+  });
+});
+
+describe("L-2: đăng nhập chéo cookie song song không deadlock", () => {
+  it("A đăng nhập kèm cookie của B và B kèm cookie của A cùng lúc → luôn 200", async () => {
+    for (let round = 0; round < 5; round++) {
+      const a = await fresh();
+      const b = await fresh();
+      const ca = await sessionWithCookie(a.user);
+      const cb = await sessionWithCookie(b.user);
+      const [ra, rb] = await Promise.all([
+        login(a.user.email, cb.cookie),
+        login(b.user.email, ca.cookie),
+      ]);
+      expect([ra.status, rb.status]).toEqual([200, 200]);
+      // cookie đã ký hợp lệ của tài khoản khác vẫn thu hồi được phiên đó (PM 2026-12-13)
+      for (const sid of [ca.sid, cb.sid]) {
+        expect(
+          (await prisma.session.findUniqueOrThrow({ where: { id: sid } })).revokedAt,
+        ).not.toBeNull();
+      }
+    }
+  }, 60_000);
 });
