@@ -47,7 +47,17 @@ describe("myBookingsKey", () => {
     const qc = new QueryClient();
     qc.setQueryData(myBookingsKey("upcoming", 1), list([booking()]));
     qc.setQueryData(myBookingsKey("past", 2), list([booking({ id: 9 })]));
-    startSession(qc, { id: 2, name: "Khách B", email: "b@x.vn", phone: null, role: "CUSTOMER" });
+    startSession(qc, {
+      id: 2,
+      name: "Khách B",
+      email: "b@x.vn",
+      phone: null,
+      role: "CUSTOMER",
+      birthDate: null,
+      gender: null,
+      avatarUrl: null,
+      coverUrl: null,
+    });
     expect(qc.getQueryData(myBookingsKey("upcoming", 1))).toBeUndefined();
     expect(qc.getQueryData(myBookingsKey("past", 2))).toBeUndefined();
     expect(qc.getQueryData(ME_QUERY_KEY)).toMatchObject({ id: 2 });
@@ -58,7 +68,17 @@ describe("myBookingsKey", () => {
     qc.setQueryData(ME_QUERY_KEY, { id: 1 });
     qc.setQueryData(["me", "bookings"], { secret: true });
     qc.setQueryData(["me", 1], { secret: true });
-    startSession(qc, { id: 2, name: "Khách B", email: "b@x.vn", phone: null, role: "CUSTOMER" });
+    startSession(qc, {
+      id: 2,
+      name: "Khách B",
+      email: "b@x.vn",
+      phone: null,
+      role: "CUSTOMER",
+      birthDate: null,
+      gender: null,
+      avatarUrl: null,
+      coverUrl: null,
+    });
     expect(qc.getQueryData(["me", "bookings"])).toBeUndefined();
     expect(qc.getQueryData(["me", 1])).toBeUndefined();
     expect(qc.getQueryData(ME_QUERY_KEY)).toMatchObject({ id: 2 });

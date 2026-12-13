@@ -202,3 +202,51 @@ describe("useImageUpload", () => {
     expect(FakeXhr.all).toHaveLength(1);
   });
 });
+
+describe("ImageUploadQueue với tuỳ chọn ảnh hồ sơ (account-tabs 4.2)", () => {
+  const user = { id: 1, name: "An", email: "a@x.vn", phone: null, role: "ADMIN" };
+  const options = {
+    endpoint: "/api/me/media/cover",
+    successStatus: 200,
+    parse: (data: unknown) =>
+      typeof data === "object" && data !== null && "id" in data ? (data as typeof user) : null,
+  };
+
+  it("gửi tới endpoint riêng, 200 + PublicUser → onDone nhận người dùng", () => {
+    const cb = { onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn() };
+    const queue = new ImageUploadQueue<typeof user>(() => cb, factory(), options);
+    queue.enqueue([{ uid: "a", file: jpg("a.jpg") }]);
+    expect(FakeXhr.all[0].url).toBe("/api/me/media/cover");
+    FakeXhr.all[0].respond(200, { data: user });
+    expect(cb.onDone).toHaveBeenCalledWith("a", user);
+    expect(cb.onError).not.toHaveBeenCalled();
+  });
+
+  it("201 không phải mã thành công của ảnh hồ sơ → lỗi INVALID_RESPONSE", () => {
+    const cb = { onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn() };
+    const queue = new ImageUploadQueue<typeof user>(() => cb, factory(), options);
+    queue.enqueue([{ uid: "a", file: jpg("a.jpg") }]);
+    FakeXhr.all[0].respond(201, { data: user });
+    expect(cb.onDone).not.toHaveBeenCalled();
+    expect(cb.onError).toHaveBeenCalledWith("a", "INVALID_RESPONSE");
+  });
+
+  it("body sai dạng → INVALID_RESPONSE; lỗi API → error.code", () => {
+    const cb = { onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn() };
+    const queue = new ImageUploadQueue<typeof user>(() => cb, factory(), options);
+    queue.enqueue([
+      { uid: "a", file: jpg("a.jpg") },
+      { uid: "b", file: jpg("b.jpg") },
+    ]);
+    FakeXhr.all[0].respond(200, { data: { nope: 1 } });
+    expect(cb.onError).toHaveBeenCalledWith("a", "INVALID_RESPONSE");
+    FakeXhr.all[1].respond(403, error("FORBIDDEN"));
+    expect(cb.onError).toHaveBeenCalledWith("b", "FORBIDDEN");
+  });
+
+  it("không truyền tuỳ chọn: vẫn là ảnh cụm sân (endpoint cũ, 201)", () => {
+    const cb = callbacks();
+    new ImageUploadQueue(() => cb, factory()).enqueue([{ uid: "a", file: jpg("a.jpg") }]);
+    expect(FakeXhr.all[0].url).toBe(UPLOAD_ENDPOINT);
+  });
+});

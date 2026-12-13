@@ -26,6 +26,7 @@ export const defaultPathFor = (role: Role): string => DEFAULT_PATH[role];
 /** Khu vực cần đăng nhập, xếp từ cụ thể tới chung (đường dẫn con đứng trước đường dẫn cha). */
 const PROTECTED_AREAS: ReadonlyArray<{ prefix: string; roles: readonly Role[] }> = [
   { prefix: "/account/bookings", roles: ["CUSTOMER"] },
+  { prefix: "/account/notifications", roles: ["CUSTOMER"] },
   { prefix: "/account", roles: ROLES },
   { prefix: "/booking", roles: ["CUSTOMER"] },
   { prefix: "/staff", roles: ["STAFF", "ADMIN"] },

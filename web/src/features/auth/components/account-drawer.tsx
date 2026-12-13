@@ -14,6 +14,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { UserAvatar } from "@/components/user-avatar";
 import type { CurrentUser } from "../types";
 import { AccountBadge } from "./account-badge";
 import { useAccountMenu } from "./account-menu-items";
@@ -39,7 +40,7 @@ export function AccountDrawer({ user }: { user: CurrentUser }) {
       }}
     >
       <SheetTrigger asChild>
-        <AccountTrigger name={user.name} />
+        <AccountTrigger user={user} />
       </SheetTrigger>
       <SheetContent
         side="right"
@@ -52,7 +53,10 @@ export function AccountDrawer({ user }: { user: CurrentUser }) {
       >
         <SheetHeader className="pr-14">
           <SheetTitle>Tài khoản</SheetTitle>
-          <p className="truncate pt-2 text-sm font-semibold text-foreground">{user.name}</p>
+          <div className="flex items-center gap-3 pt-2">
+            <UserAvatar user={user} size={32} />
+            <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
+          </div>
           <SheetDescription className="truncate">{roleLine}</SheetDescription>
         </SheetHeader>
 

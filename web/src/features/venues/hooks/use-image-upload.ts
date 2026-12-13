@@ -24,10 +24,10 @@ export type UploadedMedia = {
   format: string;
 };
 
-export type UploadCallbacks = {
+export type UploadCallbacks<T = UploadedMedia> = {
   /** 0–100; chỉ tới 99 cho tới khi máy chủ trả kết quả. */
   onProgress: (uid: string, percent: number) => void;
-  onDone: (uid: string, media: UploadedMedia) => void;
+  onDone: (uid: string, media: T) => void;
   /** `code` là error.code của API, hoặc NETWORK_ERROR khi mất mạng / quá hạn. */
   onError: (uid: string, code: string) => void;
 };
@@ -45,6 +45,18 @@ export function precheckImageFile(file: Pick<File, "name" | "type" | "size">): s
   return null;
 }
 
+/**
+ * Tuỳ chọn theo loại ảnh (mặc định = ảnh cụm sân, hành vi cũ giữ nguyên). Ảnh hồ sơ (account-tabs 4.2)
+ * dùng endpoint `/api/me/media/{avatar|cover}`, mã thành công 200 và `parse` nhận PublicUser.
+ */
+export type UploadOptions<T = UploadedMedia> = {
+  endpoint?: string;
+  /** Mã HTTP coi là thành công (cụm sân: 201; ảnh hồ sơ: 200). */
+  successStatus?: number;
+  /** Đọc `data` của response; trả null nếu sai dạng (→ INVALID_RESPONSE). */
+  parse?: (data: unknown) => T | null;
+};
+
 const isUploadedMedia = (value: unknown): value is UploadedMedia =>
   typeof value === "object" &&
   value !== null &&
@@ -61,15 +73,16 @@ function parseBody(text: string): unknown {
 
 export type XhrFactory = () => XMLHttpRequest;
 
-export class ImageUploadQueue {
+export class ImageUploadQueue<T = UploadedMedia> {
   private readonly files = new Map<string, File>();
   private readonly waiting: string[] = [];
   private active: { uid: string; xhr: XMLHttpRequest } | null = null;
   private disposed = false;
 
   constructor(
-    private readonly callbacks: () => UploadCallbacks,
+    private readonly callbacks: () => UploadCallbacks<T>,
     private readonly createXhr: XhrFactory = () => new XMLHttpRequest(),
+    private readonly options: UploadOptions<T> = {},
   ) {}
 
   /** Đưa file vào hàng đợi (gửi lần lượt). File không qua kiểm nhanh báo lỗi ngay, không gửi. */
@@ -131,7 +144,7 @@ export class ImageUploadQueue {
   private send(uid: string, file: File): void {
     const xhr = this.createXhr();
     this.active = { uid, xhr };
-    xhr.open("POST", UPLOAD_ENDPOINT);
+    xhr.open("POST", this.options.endpoint ?? UPLOAD_ENDPOINT);
     xhr.withCredentials = true;
     xhr.timeout = REQUEST_TIMEOUT_MS;
     xhr.setRequestHeader("Accept", "application/json");
@@ -146,11 +159,21 @@ export class ImageUploadQueue {
     xhr.onload = () => {
       if (!this.finish(uid)) return;
       const body = parseBody(xhr.responseText);
-      if (xhr.status === 201 && typeof body === "object" && body !== null && "data" in body) {
+      if (
+        xhr.status === (this.options.successStatus ?? 201) &&
+        typeof body === "object" &&
+        body !== null &&
+        "data" in body
+      ) {
         const { data } = body as { data: unknown };
-        if (isUploadedMedia(data)) {
+        const parsed = this.options.parse
+          ? this.options.parse(data)
+          : isUploadedMedia(data)
+            ? (data as unknown as T)
+            : null;
+        if (parsed !== null) {
           this.files.delete(uid);
-          this.callbacks().onDone(uid, data);
+          this.callbacks().onDone(uid, parsed);
         } else this.callbacks().onError(uid, INVALID_RESPONSE);
       } else {
         this.callbacks().onError(uid, isErrorBody(body) ? body.error.code : INVALID_RESPONSE);
@@ -172,17 +195,23 @@ export class ImageUploadQueue {
 }
 
 /** Hàng đợi tải ảnh gắn với vòng đời component: rời form là huỷ hết. Callback luôn là bản mới nhất. */
-export function useImageUpload(callbacks: UploadCallbacks, createXhr?: XhrFactory) {
+export function useImageUpload<T = UploadedMedia>(
+  callbacks: UploadCallbacks<T>,
+  createXhr?: XhrFactory,
+  options?: UploadOptions<T>,
+) {
   const latest = useRef(callbacks);
   useEffect(() => {
     latest.current = callbacks;
   });
-  const queue = useRef<ImageUploadQueue | null>(null);
+  const queue = useRef<ImageUploadQueue<T> | null>(null);
+  // Tuỳ chọn là hằng số theo loại ảnh: đọc lúc tạo hàng đợi, đổi giữa chừng không tạo lại hàng đợi
+  const optionsRef = useRef(options);
 
   // Chỉ tạo lại hàng đợi khi `createXhr` đổi; nơi gọi phải truyền tham chiếu ổn định (hằng số hoặc
   // useCallback), nếu không mỗi lần render sẽ huỷ hàng đợi và các request đang chạy.
   useEffect(() => {
-    const created = new ImageUploadQueue(() => latest.current, createXhr);
+    const created = new ImageUploadQueue<T>(() => latest.current, createXhr, optionsRef.current);
     queue.current = created;
     return () => {
       created.dispose();

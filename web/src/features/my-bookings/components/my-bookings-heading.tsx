@@ -14,7 +14,9 @@ export function MyBookingsHeading({
       season
       title="Đơn của tôi"
       breadcrumbs={
-        <Breadcrumbs items={[{ label: "Tài khoản", href: "/account" }, { label: "Đơn của tôi" }]} />
+        <Breadcrumbs
+          items={[{ label: "Tài khoản", href: "/account/profile" }, { label: "Đơn của tôi" }]}
+        />
       }
     />
   );

@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
-import { ChevronDown, UserRound } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -9,10 +10,13 @@ import { cn } from "@/lib/utils";
  * không làm nút đổi kích thước (CLS 0). Nhận ref / props của Radix Trigger qua asChild.
  */
 export function AccountTrigger({
-  name,
+  user,
   className,
   ...props
-}: { name: string } & Omit<ComponentProps<typeof Button>, "children" | "variant" | "size">) {
+}: { user: { id: number; name: string; avatarUrl: string | null } } & Omit<
+  ComponentProps<typeof Button>,
+  "children" | "variant" | "size"
+>) {
   return (
     <Button
       variant="ghost"
@@ -20,9 +24,10 @@ export function AccountTrigger({
       className={cn("max-w-[40vw] sm:max-w-xs", TOUCH_TARGET, className)}
       {...props}
     >
-      <UserRound aria-hidden="true" />
+      {/* Ô 32px cố định: ảnh tải xong hay lỗi đều không đổi kích thước nút (CLS 0) */}
+      <UserAvatar user={user} size={32} />
       {/* React tự escape chuỗi: tên có thẻ HTML vẫn hiện nguyên văn (TC-229) */}
-      <span className="truncate">{name}</span>
+      <span className="truncate">{user.name}</span>
       <ChevronDown aria-hidden="true" />
     </Button>
   );

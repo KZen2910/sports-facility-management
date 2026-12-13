@@ -34,6 +34,10 @@ export const KhachHangDaDangNhap: Story = {
       email: "customer@demo.local",
       phone: null,
       role: "CUSTOMER",
+      birthDate: null,
+      gender: null,
+      avatarUrl: null,
+      coverUrl: null,
     }),
   ],
 };
@@ -46,6 +50,10 @@ export const NhanVien: Story = {
       email: "staff@demo.local",
       phone: null,
       role: "STAFF",
+      birthDate: null,
+      gender: null,
+      avatarUrl: null,
+      coverUrl: null,
     }),
   ],
 };
@@ -58,6 +66,10 @@ export const QuanLy: Story = {
       email: "admin@demo.local",
       phone: null,
       role: "ADMIN",
+      birthDate: null,
+      gender: null,
+      avatarUrl: null,
+      coverUrl: null,
     }),
   ],
 };

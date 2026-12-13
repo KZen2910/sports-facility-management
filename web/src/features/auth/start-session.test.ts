@@ -14,7 +14,17 @@ describe("startSession", () => {
       JSON.stringify({ v: 1, owner: "guest", messages: [] }),
     );
     const client = new QueryClient();
-    const user = { id: 5, name: "An", email: "a@x.vn", phone: null, role: "CUSTOMER" } as const;
+    const user = {
+      id: 5,
+      name: "An",
+      email: "a@x.vn",
+      phone: null,
+      role: "CUSTOMER",
+      birthDate: null,
+      gender: null,
+      avatarUrl: null,
+      coverUrl: null,
+    } as const;
     startSession(client, user);
     expect(sessionStorage.getItem(HISTORY_STORAGE_KEY)).toBeNull();
     expect(client.getQueryData(["me"])).toEqual(user);

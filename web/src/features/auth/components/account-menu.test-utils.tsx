@@ -9,6 +9,10 @@ export const customer: CurrentUser = {
   email: "an@example.com",
   phone: null,
   role: "CUSTOMER",
+  birthDate: null,
+  gender: null,
+  avatarUrl: null,
+  coverUrl: null,
 };
 export const staff: CurrentUser = { ...customer, id: 2, name: "Bình", role: "STAFF" };
 export const admin: CurrentUser = { ...customer, id: 3, name: "Chi", role: "ADMIN" };

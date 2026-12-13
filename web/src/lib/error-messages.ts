@@ -14,6 +14,9 @@ const COMMON_MESSAGES: ErrorMessages = {
   SESSION_EXPIRED: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại",
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này",
   NOT_FOUND: "Không tìm thấy dữ liệu",
+  // Phiên đăng nhập (account-tabs 9.2.5)
+  SESSION_NOT_FOUND: "Phiên không tồn tại hoặc đã đăng xuất",
+  DEMO_ACCOUNT_READONLY: "Tài khoản demo không được thực hiện thao tác này",
   // Chủ đề theo mùa (seasonal-themes design 2.5)
   SEASONAL_THEME_CHANGED: "Cấu hình vừa được người khác thay đổi, vui lòng tải lại",
   SEASONAL_THEME_NOT_FOUND: "Chủ đề không còn được hỗ trợ, vui lòng tải lại",
@@ -81,3 +84,22 @@ const RETRYABLE_MEDIA_CODES: ReadonlySet<string> = new Set([
 
 export const isRetryableMediaError = (code: string | undefined): boolean =>
   code !== undefined && RETRYABLE_MEDIA_CODES.has(code);
+
+export type ProfileImageKind = "avatar" | "cover";
+
+/** Tối thiểu theo loại ảnh hồ sơ (khớp MEDIA_PROFILES của API). */
+const PROFILE_MIN_TEXT: Record<ProfileImageKind, string> = {
+  avatar: "256×256",
+  cover: "1200×400",
+};
+
+/**
+ * Câu lỗi tải / gỡ ảnh hồ sơ (account-tabs 2.6): như ảnh cụm sân nhưng câu "ảnh quá nhỏ" theo loại ảnh.
+ * Nhận mã lỗi (chuỗi) vì hàng đợi tải ảnh trả mã, không trả đối tượng lỗi.
+ */
+export function profileMediaErrorMessage(code: string | undefined, kind: ProfileImageKind): string {
+  if (code === "MEDIA_DIMENSIONS_TOO_SMALL") {
+    return `Ảnh quá nhỏ (tối thiểu ${PROFILE_MIN_TEXT[kind]} px)`;
+  }
+  return mediaErrorMessageFor(code);
+}

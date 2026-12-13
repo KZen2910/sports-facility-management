@@ -41,10 +41,33 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => undefined }),
 }));
 
+const EMPTY_PROFILE = { birthDate: null, gender: null, avatarUrl: null, coverUrl: null } as const;
+
 const USERS = {
-  CUSTOMER: { id: 2, name: "Khách", email: "c@demo.local", phone: null, role: "CUSTOMER" },
-  STAFF: { id: 1, name: "Nhân viên", email: "s@demo.local", phone: null, role: "STAFF" },
-  ADMIN: { id: 3, name: "Quản lý", email: "a@demo.local", phone: null, role: "ADMIN" },
+  CUSTOMER: {
+    id: 2,
+    name: "Khách",
+    email: "c@demo.local",
+    phone: null,
+    role: "CUSTOMER",
+    ...EMPTY_PROFILE,
+  },
+  STAFF: {
+    id: 1,
+    name: "Nhân viên",
+    email: "s@demo.local",
+    phone: null,
+    role: "STAFF",
+    ...EMPTY_PROFILE,
+  },
+  ADMIN: {
+    id: 3,
+    name: "Quản lý",
+    email: "a@demo.local",
+    phone: null,
+    role: "ADMIN",
+    ...EMPTY_PROFILE,
+  },
 } as const;
 
 const jsonResponse = (status: number, body: unknown) =>
