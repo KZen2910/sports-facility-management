@@ -9,6 +9,7 @@ import * as controller from "./me.controller";
 import { createDemoReadonlyGuard } from "./me.demo";
 import {
   customerCancelLimiter as defaultCancelLimiter,
+  notificationPrefsLimiter as defaultNotificationPrefsLimiter,
   passwordLimiter as defaultPasswordLimiter,
 } from "./me.rateLimit";
 import {
@@ -16,22 +17,29 @@ import {
   changePasswordSchema,
   recurringIdParamSchema,
   myBookingsQuerySchema,
+  updateNotificationPrefSchema,
   updateProfileSchema,
 } from "./me.schema";
+
+const DEMO_BLOCKED_MESSAGE = "Tài khoản demo không được thực hiện thao tác này";
 
 // /api/me – dữ liệu của người đang đăng nhập (design my-account 2.8).
 // Nhận limiter và danh sách email demo làm tham số để test dựng router riêng (TC-070..TC-073, M1).
 export const createMeRouter = ({
   passwordLimiter = defaultPasswordLimiter,
   cancelLimiter = defaultCancelLimiter,
+  notificationPrefsLimiter = defaultNotificationPrefsLimiter,
   demoReadonlyEmails = env.DEMO_READONLY_EMAILS,
 }: {
   passwordLimiter?: RequestHandler;
   cancelLimiter?: RequestHandler;
+  notificationPrefsLimiter?: RequestHandler;
   demoReadonlyEmails?: readonly string[];
 } = {}) => {
   const router = Router();
   const demoReadonly = createDemoReadonlyGuard(demoReadonlyEmails);
+  // Câu chung cho các route mới của account-tabs (tuỳ chọn email, thu hồi phiên)
+  const demoBlocked = createDemoReadonlyGuard(demoReadonlyEmails, DEMO_BLOCKED_MESSAGE);
 
   // noStore ĐẦU TIÊN: mọi response (kể cả 401 / 403 / 400) không được cache (TC-001, TC-017).
   // requireAuth cho mọi route con.
@@ -81,6 +89,22 @@ export const createMeRouter = ({
     requireRole(Role.CUSTOMER),
     validate(recurringIdParamSchema, "params"),
     controller.cancelMyRecurring,
+  );
+
+  // Tuỳ chọn email (account-tabs 9.2): chỉ khách [Q17]; demo xem được, không ghi [Q18]. Vai trò và demo
+  // TRƯỚC limiter và validate: 403 không tốn lượt.
+  router.get(
+    "/notification-preferences",
+    requireRole(Role.CUSTOMER),
+    controller.getNotificationPrefs,
+  );
+  router.patch(
+    "/notification-preferences",
+    requireRole(Role.CUSTOMER),
+    demoBlocked,
+    notificationPrefsLimiter,
+    validate(updateNotificationPrefSchema),
+    controller.updateNotificationPref,
   );
 
   // Hồ sơ: mọi vai trò [Q14]. Tài khoản demo chỉ đọc → 403 trước validate (M1).

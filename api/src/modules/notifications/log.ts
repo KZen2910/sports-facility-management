@@ -25,7 +25,9 @@ export type SkipReason =
   | "superseded"
   | "unchanged"
   // Email huỷ (ux-power 2.8): đơn đã được hoàn tác huỷ trong 30 giây
-  | "undone";
+  | "undone"
+  // Khách tắt nhóm email này ở Hồ sơ → Thông báo (account-tabs BR-14); không tính hạn mức
+  | "opted_out";
 
 // Lý do kèm theo dòng failed: timeout_unknown = hết 10 giây phía mình, thư có thể đã được giao nên
 // không thử lại (at-most-once, BUG-01)

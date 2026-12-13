@@ -105,6 +105,18 @@ export const updateProfileSchema = z.object(
   { error: AUTH_MESSAGES.bodyInvalid },
 );
 
+// PATCH /api/me/notification-preferences – một nhóm tắt được mỗi request (design 9.2.2). Nhóm bắt buộc
+// (venueChanges), nhóm lạ, enabled sai kiểu → 400; trường lạ (userId…) bị bỏ.
+export const updateNotificationPrefSchema = z.object(
+  {
+    group: z.enum(["bookingConfirmation", "selfCancellation"], {
+      error: ME_MESSAGES.genderInvalid,
+    }),
+    enabled: z.boolean({ error: ME_MESSAGES.genderInvalid }),
+  },
+  { error: AUTH_MESSAGES.bodyInvalid },
+);
+
 // POST /api/me/password
 export const changePasswordSchema = z
   .object(
@@ -129,4 +141,5 @@ export const changePasswordSchema = z
 export type MyBookingsQuery = z.infer<typeof myBookingsQuerySchema>;
 export type BookingIdParam = z.infer<typeof bookingIdParamSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type UpdateNotificationPrefInput = z.infer<typeof updateNotificationPrefSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

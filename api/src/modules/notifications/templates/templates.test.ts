@@ -23,7 +23,12 @@ const placeB: Place = {
   courtName: "Sân B1",
   sportName: "Cầu lông",
 };
-const recipient = { email: "an@test.local", userId: 1, isActive: true };
+const recipient = {
+  email: "an@test.local",
+  userId: 1,
+  isActive: true,
+  prefs: { bookingConfirmation: true, selfCancellation: true },
+};
 
 const D1: BookingInfo = {
   id: 123,
@@ -424,5 +429,28 @@ describe("design 3.1 – các dòng riêng từng sự kiện", () => {
     const lineB = "- Nhà thi đấu Bình Minh – 5 Trần Phú, Quận 5";
     expect(out.text).toContain(`Mọi thắc mắc vui lòng liên hệ sân:\n${lineB}\n${lineA}`);
     expect(out.text.split(lineA)).toHaveLength(2);
+  });
+});
+
+// account-tabs TC-927 (BR-14): chân thư có hướng dẫn tắt email chỉ ở nhóm tắt được (N1, N2)
+describe("footerNote theo nhóm email", () => {
+  const NOTE = "Bạn có thể tắt loại email này trong Hồ sơ → Thông báo";
+  const OPTIONAL = [
+    "BOOKING_CONFIRMED",
+    "SERIES_CONFIRMED",
+    "BOOKING_CANCELLED_BY_CUSTOMER",
+    "SERIES_CANCELLED_BY_CUSTOMER",
+  ];
+
+  it.each(samples().map((d) => [d.kind, d] as const))("%s", (kind, data) => {
+    const out = renderEmail(data, CTX);
+    if (OPTIONAL.includes(kind)) {
+      expect(out.html).toContain(NOTE);
+      expect(out.text).toContain(NOTE);
+      expect(out.text.indexOf(NOTE)).toBeLessThan(out.text.indexOf(FOOTER));
+    } else {
+      expect(out.html).not.toContain(NOTE);
+      expect(out.text).not.toContain(NOTE);
+    }
   });
 });

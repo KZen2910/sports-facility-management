@@ -49,34 +49,37 @@ enum Gender {
 }
 
 model User {
-  id                 Int                @id @default(autoincrement())
-  email              String             @unique @db.VarChar(191)
-  passwordHash       String             @map("password_hash")
-  name               String             @db.VarChar(100)
-  phone              String?            @db.VarChar(20)
-  role               Role               @default(CUSTOMER)
-  tokenVersion       Int                @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu, ngừng hoạt động (ADR-0008, ADR-0012)
+  id                     Int                @id @default(autoincrement())
+  email                  String             @unique @db.VarChar(191)
+  passwordHash           String             @map("password_hash")
+  name                   String             @db.VarChar(100)
+  phone                  String?            @db.VarChar(20)
+  role                   Role               @default(CUSTOMER)
+  tokenVersion           Int                @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu, ngừng hoạt động (ADR-0008, ADR-0012)
   // people (ADR-0012): ngừng hoạt động thay vì xoá (ADR-0003). Ngừng = MỘT câu UPDATE có điều kiện đặt
   // false VÀ tăng token_version; requireAuth, đăng nhập, câu khoá khách khi đặt sân đều kiểm cột này.
-  isActive           Boolean            @default(true) @map("is_active")
-  bookings           Booking[]
-  recurringBookings  RecurringBooking[]
-  assignedTasks      Task[]             @relation("TaskAssignee")
-  createdTasks       Task[]             @relation("TaskCreator")
-  staffVenues        StaffVenue[]
-  chatConversations  ChatConversation[]
-  mcpTokens          McpToken[]
+  isActive               Boolean            @default(true) @map("is_active")
+  bookings               Booking[]
+  recurringBookings      RecurringBooking[]
+  assignedTasks          Task[]             @relation("TaskAssignee")
+  createdTasks           Task[]             @relation("TaskCreator")
+  staffVenues            StaffVenue[]
+  chatConversations      ChatConversation[]
+  mcpTokens              McpToken[]
   // account-tabs (ADR-0029): ảnh hồ sơ là cột FK trên users (UNIQUE, SetNull); quan hệ tải lên đặt tên
-  mediaAssets        MediaAsset[]       @relation("MediaUploader")
-  birthDate          DateTime?          @map("birth_date") @db.Date // ngày lịch, ghi toDbDate (nửa đêm UTC)
-  gender             Gender?
-  avatarMediaId      Int?               @unique @map("avatar_media_id")
-  avatar             MediaAsset?        @relation("UserAvatar", fields: [avatarMediaId], references: [id], onDelete: SetNull)
-  coverMediaId       Int?               @unique @map("cover_media_id")
-  cover              MediaAsset?        @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull) // chỉ ADMIN / STAFF ghi
-  seasonalThemeEdits SeasonalTheme[]    @relation("SeasonalThemeEditor")
-  createdAt          DateTime           @default(now()) @map("created_at")
-  updatedAt          DateTime           @updatedAt @map("updated_at")
+  // account-tabs (design 9.5): tuỳ chọn nhận email, nhóm tắt được N1 / N2 (N3 bắt buộc nên không có cột)
+  notifyBookingConfirmed Boolean            @default(true) @map("notify_booking_confirmed")
+  notifySelfCancelled    Boolean            @default(true) @map("notify_self_cancelled")
+  mediaAssets            MediaAsset[]       @relation("MediaUploader")
+  birthDate              DateTime?          @map("birth_date") @db.Date // ngày lịch, ghi toDbDate (nửa đêm UTC)
+  gender                 Gender?
+  avatarMediaId          Int?               @unique @map("avatar_media_id")
+  avatar                 MediaAsset?        @relation("UserAvatar", fields: [avatarMediaId], references: [id], onDelete: SetNull)
+  coverMediaId           Int?               @unique @map("cover_media_id")
+  cover                  MediaAsset?        @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull) // chỉ ADMIN / STAFF ghi
+  seasonalThemeEdits     SeasonalTheme[]    @relation("SeasonalThemeEditor")
+  createdAt              DateTime           @default(now()) @map("created_at")
+  updatedAt              DateTime           @updatedAt @map("updated_at")
 
   // Danh sách khách mặc định "Mới đăng ký nhất" và đếm nhân viên / khách (people 2.3, 2.9)
   @@index([role, createdAt])

@@ -14,6 +14,8 @@ import {
   type RenderedEmail,
   renderContent,
 } from "./layout";
+import { EMAIL_GROUP_OF, OPT_OUT_NOTE, isOptionalGroup } from "../emailGroups";
+import type { EmailKind } from "../events";
 import type {
   BookingInfo,
   EmailData,
@@ -140,6 +142,10 @@ const adminCancelLinks = (recipient: Recipient, ctx: RenderContext): Block[] =>
 // Lời chào cố định "Chào bạn," (layout.ts) – không chèn họ tên (M-2): đăng ký không xác minh email,
 // người lạ đặt tên tài khoản là đoạn quảng cáo / lừa đảo rồi dùng email người khác thì thư (gửi từ
 // tên miền của sân) mang nội dung đó tới nạn nhân.
+// Dòng hướng dẫn tắt email ở chân thư của nhóm tắt được (BR-14): suy từ bảng nhóm, không liệt kê tay
+export const footerNoteOf = (kind: EmailKind): string | undefined =>
+  isOptionalGroup(EMAIL_GROUP_OF[kind]) ? OPT_OUT_NOTE : undefined;
+
 const content = (subject: string, heading: string, blocks: Block[]): EmailContent => ({
   subject,
   heading,
@@ -172,6 +178,7 @@ export const renderBookingConfirmed = (
         ...linksBlock([myBookingsLink(ctx)]),
       ],
     ),
+    footerNoteOf(data.kind),
   );
 };
 
@@ -203,6 +210,7 @@ export const renderSeriesConfirmed = (
         ...linksBlock([myBookingsLink(ctx)]),
       ],
     ),
+    footerNoteOf(data.kind),
   );
 };
 
@@ -220,6 +228,7 @@ export const renderBookingCancelledByCustomer = (
       { type: "p", text: "Không phát sinh phí" },
       ...linksBlock([venuesLink(ctx)]),
     ]),
+    footerNoteOf(data.kind),
   );
 
 // ----- 4. Khách huỷ cả chuỗi -----
@@ -241,6 +250,7 @@ export const renderSeriesCancelledByCustomer = (
       { type: "p", text: "Không phát sinh phí" },
       ...linksBlock([myBookingsLink(ctx), venuesLink(ctx)]),
     ]),
+    footerNoteOf(data.kind),
   );
 };
 
@@ -258,6 +268,7 @@ export const renderBookingCancelledByAdmin = (
       contactLine(data.booking),
       ...adminCancelLinks(data.recipient, ctx),
     ]),
+    footerNoteOf(data.kind),
   );
 
 // ----- 6. Quản lý huỷ phần còn lại của chuỗi -----
@@ -281,6 +292,7 @@ export const renderSeriesCancelledByAdmin = (
         ...adminCancelLinks(data.recipient, ctx),
       ],
     ),
+    footerNoteOf(data.kind),
   );
 
 // ----- 7. Ngừng tài khoản khách kèm huỷ đơn sắp tới -----
@@ -313,6 +325,7 @@ export const renderCustomerBookingsCancelled = (
       contact,
       { type: "p", text: CONTACT_VENUE },
     ]),
+    footerNoteOf(data.kind),
   );
 };
 
@@ -344,6 +357,7 @@ export const renderBookingRescheduled = (
       contactLine(booking),
       ...linksBlock([myBookingsLink(ctx)]),
     ]),
+    footerNoteOf(data.kind),
   );
 };
 

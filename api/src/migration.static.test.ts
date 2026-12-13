@@ -43,3 +43,14 @@ describe("migration account_profile_fields (TC-900)", () => {
     expect(sql).not.toMatch(/ALTER TABLE `(?!users`)/i);
   });
 });
+
+describe("migration user_email_preferences (TC-932)", () => {
+  const sql = sqlOf("user_email_preferences");
+
+  it("hai cột BOOLEAN NOT NULL DEFAULT true, không đụng dữ liệu cũ", () => {
+    expectAdditiveOnly(sql);
+    expect(sql).toMatch(/ADD COLUMN `notify_booking_confirmed` BOOLEAN NOT NULL DEFAULT true/);
+    expect(sql).toMatch(/ADD COLUMN `notify_self_cancelled` BOOLEAN NOT NULL DEFAULT true/);
+    expect(sql).not.toMatch(/ALTER TABLE `(?!users`)/i);
+  });
+});

@@ -15,8 +15,10 @@ import type {
   ChangePasswordInput,
   MyBookingsQuery,
   RecurringIdParam,
+  UpdateNotificationPrefInput,
   UpdateProfileInput,
 } from "./me.schema";
+import * as prefsService from "./me.notificationPrefs.service";
 import * as meService from "./me.service";
 
 // Controller chỉ đọc request (đã qua requireAuth + validate) và trả response; logic ở service.
@@ -84,6 +86,19 @@ export const cancelMyRecurring = async (req: Request, res: Response) => {
     now,
   });
   res.json({ data: view, meta: { serverTime: now, cancelledCount } });
+};
+
+// GET /api/me/notification-preferences
+export const getNotificationPrefs = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  res.json({ data: await prefsService.getNotificationPrefs(user.id) });
+};
+
+// PATCH /api/me/notification-preferences – chỉ { group, enabled }, userId luôn từ phiên
+export const updateNotificationPref = async (req: Request, res: Response) => {
+  const user = currentUser(req);
+  const { group, enabled } = req.body as UpdateNotificationPrefInput;
+  res.json({ data: await prefsService.setNotificationPref(user.id, group, enabled) });
 };
 
 // PATCH /api/me
