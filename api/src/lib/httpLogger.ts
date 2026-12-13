@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
+import { redactSessionIds } from "./redact";
 
 // Log mỗi request một dòng khi response xong (pino-http): method, đường dẫn, mã trạng thái, thời gian.
 // - Không log body (có thể có mật khẩu): serializer chuẩn của pino-http không đọc body.
@@ -13,8 +14,7 @@ import { pinoHttp } from "pino-http";
 const pathOnly = (url: string | undefined): string => (url ?? "").split("?")[0] ?? "";
 
 // `public_id` phiên (DELETE /api/me/sessions/:id) là định danh để thu hồi, không để lại trong log (L-5)
-const SESSION_PUBLIC_ID_PATH = /^(\/api\/me\/sessions\/)[^/]+/i;
-export const redactPath = (path: string): string => path.replace(SESSION_PUBLIC_ID_PATH, "$1:id");
+export const redactPath = (path: string): string => redactSessionIds(path);
 
 // Router con của Express sửa req.url (bỏ tiền tố mount); originalUrl giữ đường dẫn đầy đủ
 const fullPath = (req: IncomingMessage): string =>

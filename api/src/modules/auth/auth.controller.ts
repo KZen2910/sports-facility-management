@@ -39,7 +39,14 @@ const replaceSidOf = async (req: Request): Promise<string | undefined> => {
   if (!claims) return undefined;
   try {
     return (await cookieMatchesSession(claims)) ? claims.sid : undefined;
-  } catch {
+  } catch (error) {
+    logger.warn(
+      {
+        event: "sessions.replaceSid",
+        causeName: error instanceof Error ? error.name : typeof error,
+      },
+      "Không kiểm tra được cookie cũ khi đăng nhập, bỏ qua việc thay phiên",
+    );
     return undefined;
   }
 };

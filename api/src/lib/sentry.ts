@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/node";
 import type { ErrorEvent, NodeOptions } from "@sentry/node";
 import { setErrorReporter } from "./errorReporter";
+import { redactSessionIds } from "./redact";
 
 // Sentry cho API (plan 6.5, bước 14). Chỉ bật khi có SENTRY_DSN; không có thì không làm gì (máy dev,
 // CI, test không cần secret). Chỉ gửi lỗi 5xx do errorHandler báo (reportError, lib/errorReporter.ts) và lỗi không bắt
@@ -45,7 +46,8 @@ export const SENTRY_DATA_COLLECTION = {
 } satisfies NonNullable<NodeOptions["dataCollection"]>;
 
 // Bỏ query string và fragment khỏi URL: query có thể chứa email / SĐT khách (vd ?q= ở /api/admin/bookings).
-export const stripUrlQuery = (url: string): string => url.split(/[?#]/)[0] ?? "";
+// Cũng che `public_id` phiên trong đường dẫn (/api/me/sessions/:id), cùng quy tắc với log (T-1).
+export const stripUrlQuery = (url: string): string => redactSessionIds(url.split(/[?#]/)[0] ?? "");
 
 // Xoá dữ liệu nhạy cảm trước khi gửi. Trả về chính event (đã sửa).
 export const scrubEvent = (event: ErrorEvent): ErrorEvent => {

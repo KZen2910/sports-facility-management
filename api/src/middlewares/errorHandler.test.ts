@@ -252,3 +252,32 @@ describe("errorHandler – đã gửi header (headersSent)", () => {
     expect(res.body.error.code).toBe("NOT_FOUND");
   });
 });
+
+// T-1: log đường dẫn che public_id phiên và bỏ query, kể cả khi lỗi ném từ router con (originalUrl)
+describe("errorHandler – che public_id phiên trong log (T-1)", () => {
+  const SECRET_ID = "AbCdEf0123456789xyzAAA";
+
+  it("500 và 503 log đường dẫn đã che, không chứa public_id hay query", async () => {
+    const sub = express.Router();
+    sub.delete("/sessions/:id", (_req, _res, next) => {
+      next(new Error("boom"));
+    });
+    sub.patch("/sessions/:id", (_req, _res, next) => {
+      next(
+        new Prisma.PrismaClientKnownRequestError("closed", {
+          code: "P2028",
+          clientVersion: "7.10.1",
+        }),
+      );
+    });
+    const app = express();
+    app.use("/api/me", sub);
+    app.use(errorHandler);
+
+    await request(app).delete(`/api/me/sessions/${SECRET_ID}?q=a@b.c`);
+    await request(app).patch(`/api/me/sessions/${SECRET_ID}`);
+    expect(logs.messages("error")).toEqual(["Lỗi không lường trước: DELETE /api/me/sessions/:id"]);
+    expect(logs.lines.join("\n")).not.toContain(SECRET_ID);
+    expect(logs.lines.join("\n")).not.toContain("a@b.c");
+  });
+});

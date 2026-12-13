@@ -318,3 +318,33 @@ describe("L-2: đăng nhập chéo cookie song song không deadlock", () => {
     }
   }, 60_000);
 });
+
+describe("T-2: lỗi khi thu hồi phiên cũ của tài khoản khác không làm hỏng đăng nhập", () => {
+  it("câu UPDATE sau commit lỗi → đăng nhập vẫn 200, cookie mới được đặt", async () => {
+    const a = await fresh();
+    const b = await fresh();
+    const cb = await sessionWithCookie(b.user);
+    const original = prisma.$executeRaw.bind(prisma);
+    // Chỉ câu thu hồi ngoài transaction (không có "revoke_reason = 'LIMIT'" / user_id) bị lỗi
+    const spy = vi.spyOn(prisma, "$executeRaw").mockImplementation(((
+      query: TemplateStringsArray,
+      ...values: unknown[]
+    ) => {
+      if (query.join("?").includes("WHERE id = ? AND revoked_at IS NULL")) {
+        return Promise.reject(new Error("mất kết nối"));
+      }
+      return original(query, ...values);
+    }) as typeof prisma.$executeRaw);
+    try {
+      const res = await login(a.user.email, cb.cookie);
+      expect(res.status).toBe(200);
+      expect(sessionCookieOf(res)).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
+    // phiên của B chưa bị thu hồi (câu lỗi), phiên mới dùng được
+    expect(
+      (await prisma.session.findUniqueOrThrow({ where: { id: cb.sid } })).revokedAt,
+    ).toBeNull();
+  });
+});

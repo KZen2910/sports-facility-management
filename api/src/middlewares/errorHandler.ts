@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { clearAuthCookie } from "../lib/authCookie";
 import { AppError, serverBusy } from "../lib/errors";
 import { reportError } from "../lib/errorReporter";
+import { redactPath } from "../lib/httpLogger";
 import { logger } from "../lib/logger";
 import { isLockWaitTimeout, isTransactionTimeout } from "../lib/prismaErrors";
 
@@ -88,6 +89,9 @@ const busyReason = (err: unknown): string | undefined => {
   return undefined;
 };
 
+// Đường dẫn đầy đủ (originalUrl: router con sửa req.path), bỏ query, che public_id phiên (T-1)
+const logPath = (req: Request): string => redactPath(req.originalUrl.split("?")[0] ?? "");
+
 // Middleware xử lý lỗi tập trung: phải có đủ 4 tham số để Express nhận ra.
 export const errorHandler = (err: unknown, req: Request, res: Response, _next: NextFunction) => {
   // Lưới an toàn (excel-export 2.5 bước 6): đã gửi header (luồng file đang chạy dở) thì không còn
@@ -104,7 +108,7 @@ export const errorHandler = (err: unknown, req: Request, res: Response, _next: N
         errorName: err instanceof Error ? err.name : typeof err,
         ...(code === undefined ? {} : { errorCode: code }),
         method: req.method,
-        path: req.path,
+        path: logPath(req),
       },
       "Lỗi sau khi đã gửi header, phá kết nối",
     );
@@ -131,7 +135,7 @@ export const errorHandler = (err: unknown, req: Request, res: Response, _next: N
   const busy = busyReason(err);
   if (busy) {
     // Log gọn: lý do + method + đường dẫn (không query string, không message gốc chứa tham số)
-    logger.warn(`[server-busy] ${busy}: ${req.method} ${req.path}`);
+    logger.warn(`[server-busy] ${busy}: ${req.method} ${logPath(req)}`);
     const e = serverBusy();
     return res.status(e.status).json({ error: { code: e.code, message: e.message } });
   }
@@ -141,7 +145,7 @@ export const errorHandler = (err: unknown, req: Request, res: Response, _next: N
   const reported = isPrismaError(err) ? sanitizedPrismaError(err) : err;
   logger.error(
     { err: isPrismaError(err) ? summarizePrismaError(err) : err },
-    `Lỗi không lường trước: ${req.method} ${req.path}`,
+    `Lỗi không lường trước: ${req.method} ${logPath(req)}`,
   );
   reportError(reported);
   res.status(500).json({

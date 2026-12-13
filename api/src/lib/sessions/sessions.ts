@@ -3,6 +3,7 @@ import { Prisma } from "../../generated/prisma/client";
 import type { Role, SessionRevokeReason } from "../../generated/prisma/enums";
 import { SESSION_DAYS } from "../authCookie";
 import { AppError } from "../errors";
+import { logger } from "../logger";
 import { hub } from "../realtime/hub";
 import { LOCKING_TX_OPTIONS, prisma } from "../prisma";
 import { isTrue, rawUtcDate } from "../rawSql";
@@ -89,10 +90,21 @@ export const createSession = async (
 
   // Phiên của tài khoản khác (đã qua kiểm `tv`): một câu tự commit, không giữ khoá users / sessions nào
   if (replaceValid && !closed.includes(replaceSid)) {
-    const other = await prisma.$executeRaw`
-      UPDATE sessions SET revoked_at = UTC_TIMESTAMP(3), revoke_reason = 'LOGOUT'
-      WHERE id = ${replaceSid} AND revoked_at IS NULL`;
-    if (other > 0) closed.push(replaceSid);
+    // Phiên mới đã commit: câu này lỗi thì chỉ ghi log (không log sid), không làm hỏng đăng nhập (T-2)
+    try {
+      const other = await prisma.$executeRaw`
+        UPDATE sessions SET revoked_at = UTC_TIMESTAMP(3), revoke_reason = 'LOGOUT'
+        WHERE id = ${replaceSid} AND revoked_at IS NULL`;
+      if (other > 0) closed.push(replaceSid);
+    } catch (error) {
+      logger.warn(
+        {
+          event: "sessions.replaceSid",
+          causeName: error instanceof Error ? error.name : typeof error,
+        },
+        "Không thu hồi được phiên cũ của tài khoản khác",
+      );
+    }
   }
 
   hub.closeSessions(closed);

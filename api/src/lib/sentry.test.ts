@@ -119,6 +119,19 @@ describe("scrubEvent / beforeSend", () => {
     expect(event.breadcrumbs?.[0]?.data?.["url"]).toBe("https://x.test/a");
   });
 
+  it("che public_id phiên trong request.url và transaction (T-1)", () => {
+    const options = buildSentryOptions(config);
+    const event = options.beforeSend?.(
+      {
+        transaction: "DELETE /api/me/sessions/SecretPublicId123",
+        request: { url: "https://api.example/api/me/sessions/SecretPublicId123?x=1" },
+      } as ErrorEvent,
+      {},
+    ) as ErrorEvent;
+    expect(event.request?.url).toBe("https://api.example/api/me/sessions/:id");
+    expect(event.transaction).toBe("DELETE /api/me/sessions/:id");
+  });
+
   it("event không có request / user vẫn chạy", () => {
     const event = { message: "x" } as ErrorEvent;
     expect(scrubEvent(event)).toEqual({ message: "x" });

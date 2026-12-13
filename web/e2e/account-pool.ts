@@ -32,17 +32,19 @@ export function nextPoolEmail(): string {
     // Chỉ bỏ qua "chưa có file" (bắt đầu từ 0); lỗi khác (quyền, đĩa) phải nổi lên.
     // Đọc rồi ghi con trỏ không nguyên tử, an toàn vì playwright.config.ts đặt `workers: 1` (một
     // tiến trình gọi tuần tự) và `reuseExistingServer: false` (không có lần chạy khác dùng chung).
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    const missing = error instanceof Error && "code" in error && error.code === "ENOENT";
+    if (!missing) throw error;
   }
   if (used >= POOL_SIZE) throw new Error(`Hết ${POOL_SIZE} tài khoản khách thử (e2e-prepare.ts)`);
   writeFileSync(CURSOR_FILE, String(used + 1), "utf8");
   return poolEmail(used + 1);
 }
 
-// storageState rỗng BẮT BUỘC: browser.newContext() trong test kế thừa `use.storageState` của describe
-// (cookie khách demo dùng chung); đăng nhập khi cookie đang gửi kèm sẽ thu hồi phiên đó (AC-07.4b)
-
-/** Context mới, chưa có cookie, đăng nhập bằng `email` (API, như trình duyệt). */
+/**
+ * Context mới, chưa có cookie, đăng nhập bằng `email` (API, như trình duyệt).
+ * storageState rỗng BẮT BUỘC: browser.newContext() kế thừa `use.storageState` của describe (cookie khách
+ * demo dùng chung); đăng nhập khi cookie đang gửi kèm sẽ thu hồi phiên đó (AC-07.4b).
+ */
 export async function loginContext(browser: Browser, email: string): Promise<BrowserContext> {
   const context = await browser.newContext({
     storageState: NO_SESSION,
