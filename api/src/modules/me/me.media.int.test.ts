@@ -321,6 +321,46 @@ describe("tài khoản demo, chưa bật, giới hạn", () => {
     expect((await photoReq(admin.cookie, jpeg)).status).toBe(201);
   });
 
+  it("L-3: DELETE avatar / cover qua limiter chung (sau demoGuard): vượt giới hạn → 429, demo không tốn lượt", async () => {
+    const a = miniApp({ limiter: createProfileMediaLimiter(2) });
+    expect(
+      (await request(a).delete("/api/me/media/avatar").set("Cookie", staff.cookie)).status,
+    ).toBe(200);
+    expect(
+      (await request(a).delete("/api/me/media/cover").set("Cookie", staff.cookie)).status,
+    ).toBe(200);
+    const third = await request(a).delete("/api/me/media/avatar").set("Cookie", staff.cookie);
+    expect(third.status).toBe(429);
+    expect(third.body.error.code).toBe("TOO_MANY_REQUESTS");
+
+    const demo = miniApp({
+      limiter: createProfileMediaLimiter(1),
+      isDemo: async () => true,
+      demoGuard: (_req, res) => {
+        res.status(403).json({ error: { code: "DEMO_ACCOUNT_READONLY", message: "x" } });
+      },
+    });
+    for (let i = 0; i < 3; i++) {
+      const r = await request(demo).delete("/api/me/media/avatar").set("Cookie", customer.cookie);
+      expect(r.status).toBe(403);
+    }
+  });
+
+  it("review #2: status có readonly = tài khoản demo, kể cả khi kho ảnh tắt", async () => {
+    const get = async (a: express.Express) =>
+      (await request(a).get("/api/me/media/status").set("Cookie", customer.cookie)).body.data;
+    expect((await get(app)).readonly).toBe(false);
+    expect(await get(miniApp({ isDemo: async () => true }))).toMatchObject({
+      readonly: true,
+      reason: "DEMO_READONLY",
+    });
+    expect(await get(miniApp({ storage: null, isDemo: async () => true }))).toMatchObject({
+      readonly: true,
+      uploadEnabled: false,
+      reason: "DISABLED",
+    });
+  });
+
   it("TC-892: đang tải ảnh khác (khoá chung) → 429 MEDIA_UPLOAD_IN_PROGRESS", async () => {
     const lock = createMediaLock();
     const a = miniApp({ lock });

@@ -5670,7 +5670,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ data: { uploadEnabled, reason: null | \"DISABLED\" | \"DEMO_READONLY\", coverAllowed, limits: { maxBytes, maxSide, accept[], avatar: { minWidth, minHeight }, cover: { minWidth, minHeight } } } }. Cache-Control: no-store",
+            "description": "{ data: { uploadEnabled, reason: null | \"DISABLED\" | \"DEMO_READONLY\", coverAllowed, readonly (tài khoản demo, không phụ thuộc kho ảnh bật / tắt), limits: { maxBytes, maxSide, accept[], avatar: { minWidth, minHeight }, cover: { minWidth, minHeight } } } }. Cache-Control: no-store",
             "content": {
               "application/json": {
                 "schema": {

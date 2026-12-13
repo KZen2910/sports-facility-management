@@ -19,6 +19,8 @@ export type ProfileMediaStatusBody = {
   uploadEnabled: boolean;
   reason: MediaStatusReason | null;
   coverAllowed: boolean;
+  // Tài khoản demo (chỉ đọc), không phụ thuộc kho ảnh bật / tắt: web dùng để ẩn nút xoá / tải ảnh
+  readonly: boolean;
   limits: {
     maxBytes: number;
     maxSide: number;
@@ -36,12 +38,14 @@ export const createStatusHandler =
   ({ storage, isDemo }: ProfileMediaDeps): RequestHandler =>
   async (req, res) => {
     if (!req.user) throw unauthorized();
-    const demo = storage === null ? false : await isDemo(req.user.id);
+    const readonly = await isDemo(req.user.id);
+    const demo = storage === null ? false : readonly;
     const reason = storage === null ? "DISABLED" : demo ? "DEMO_READONLY" : null;
     const data: ProfileMediaStatusBody = {
       uploadEnabled: reason === null,
       reason,
       coverAllowed: req.user.role === Role.ADMIN || req.user.role === Role.STAFF,
+      readonly,
       limits: {
         maxBytes: MEDIA_LIMITS.maxBytes,
         maxSide: MEDIA_LIMITS.maxSide,

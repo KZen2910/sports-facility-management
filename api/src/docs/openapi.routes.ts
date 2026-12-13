@@ -546,7 +546,7 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Trạng thái tải ảnh hồ sơ và giới hạn",
     access: "auth",
     success: ok(
-      '{ data: { uploadEnabled, reason: null | "DISABLED" | "DEMO_READONLY", coverAllowed, limits: { maxBytes, maxSide, accept[], avatar: { minWidth, minHeight }, cover: { minWidth, minHeight } } } }. Cache-Control: no-store',
+      '{ data: { uploadEnabled, reason: null | "DISABLED" | "DEMO_READONLY", coverAllowed, readonly (tài khoản demo, không phụ thuộc kho ảnh bật / tắt), limits: { maxBytes, maxSide, accept[], avatar: { minWidth, minHeight }, cover: { minWidth, minHeight } } } }. Cache-Control: no-store',
     ),
   },
   {

@@ -60,6 +60,7 @@ type PublicUser = {
   { "data": {
       "uploadEnabled": true, "reason": null,          // reason: null | "DISABLED" | "DEMO_READONLY"
       "coverAllowed": true,                           // role ∈ {ADMIN, STAFF}
+      "readonly": false,                              // true = tài khoản demo (kể cả khi kho ảnh tắt); web dùng để ẩn nút đổi / xoá ảnh
       "limits": { "maxBytes": 5242880, "maxSide": 6000, "accept": ["image/jpeg","image/png","image/webp"],
                   "avatar": { "minWidth": 256, "minHeight": 256 },
                   "cover":  { "minWidth": 1200, "minHeight": 400 } } } }
@@ -303,7 +304,7 @@ Không màn hình nào thuộc **5 màn hình chính** → **không Figma** (ch�
 - [ ] **BE-3** `toPublicUser` + `publicUserSelect` mới; áp vào register / login / getMe / updateProfile. Test: dạng response đủ 10 trường, không có `storageKey` / `mediaId`; `coverUrl` null với CUSTOMER; ảnh không `ATTACHED` → `null`.
 - [ ] **BE-4** `PATCH /api/me`: `birthDateSchema`, `genderSchema` (fake timer cho tuổi 10 / 100, 29/02, tương lai, 31/02, sai dạng), thiếu = giữ / `null` / `""` = xoá; demo 403 giữ nguyên. Round-trip ngày qua 2 múi giờ.
 - [ ] **BE-5** Tách `createImageUploadChain` khỏi `media.routes.ts`; `profileMediaLimiter` (10 / 15 phút, khoá riêng). Toàn bộ test media / venue cũ xanh không sửa.
-- [ ] **BE-6** `modules/me/me.media.routes.ts`, `.controller.ts`, `.service.ts` (`setProfileImage`, `removeProfileImage`); mount `app.use("/api/me/media", ...)` **trước** `/api/me`. Test int: 401; khách → cover 403 không đọc body; demo 403 (cả DELETE) không tốn lượt; 503 chưa bật; 429 (limiter nhỏ, và độc lập với bộ đếm venue); 400/408/413/415/422; 502 (fake `failNext`) → ảnh cũ giữ `ATTACHED`; 200 → ảnh mới `ATTACHED owner_id = user`, ảnh cũ `DETACHED`; DELETE → `DETACHED`, cột NULL, DELETE lần hai 200; 2 POST avatar song song (`Promise.all`, lock nới) → đúng 1 ảnh `ATTACHED`; job dọn xoá ảnh `DETACHED` > 24 giờ của avatar nhưng không đụng ảnh đang dùng; `GET /status` (coverAllowed theo vai trò, reason).
+- [ ] **BE-6** `modules/me/me.media.routes.ts`, `.controller.ts`, `.service.ts` (`setProfileImage`, `removeProfileImage`); mount `app.use("/api/me/media", ...)` **trước** `/api/me`. Test int: 401; khách → cover 403 không đọc body; demo 403 (cả DELETE) không tốn lượt; 503 chưa bật; 429 (limiter nhỏ, và độc lập với bộ đếm venue); 400/408/413/415/422; 502 (fake `failNext`) → ảnh cũ giữ `ATTACHED`; 200 → ảnh mới `ATTACHED owner_id = user`, ảnh cũ `DETACHED`; DELETE → `DETACHED`, cột NULL (DELETE cũng qua limiter `profile-media:user:<id>` sau demoGuard, L-3), DELETE lần hai 200; 2 POST avatar song song (`Promise.all`, lock nới) → đúng 1 ảnh `ATTACHED`; job dọn xoá ảnh `DETACHED` > 24 giờ của avatar nhưng không đụng ảnh đang dùng; `GET /status` (coverAllowed theo vai trò, reason).
 - [ ] **BE-7** OpenAPI (`openapi.routes.ts`, `npm run openapi`), Postman thư mục "Hồ sơ – ảnh", README (transform Strict mới). Typecheck + lint + test.
 
 ### Frontend
@@ -460,23 +461,25 @@ Mount: các route mới gắn **trong** `createMeRouter` (router đã có `noSto
 `lib/sessions/sessions.ts` (đặt ở `lib/` vì middleware, auth, me, people cùng dùng; tránh import ngược `lib → modules`):
 
 ```text
-createSession(userId, { browser, os, ipPrefix }, { capExempt, replaceSid? }) → { sid }
+createSession(userId, { browser, os, ipPrefix }, { maxActive, replaceSid? }) → { sid }
   BEGIN (LOCKING_TX_OPTIONS)
     SELECT id FROM users WHERE id = ? FOR UPDATE      -- xếp hàng các lần đăng nhập cùng tài khoản (trần 10)
     INSERT INTO sessions (id, public_id, user_id, browser, os, ip_prefix, created_at, last_seen_at, expires_at)
-    [replaceSid hợp lệ (cùng hoặc khác user)]
+    [replaceSid hợp lệ, CÙNG user]
       UPDATE sessions SET revoked_at = NOW(3), revoke_reason = 'LOGOUT'
-      WHERE id = :replaceSid AND revoked_at IS NULL
-    [không capExempt]
+      WHERE id = :replaceSid AND user_id = ? AND revoked_at IS NULL
+    [luôn áp trần maxActive]
       SELECT id FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > NOW(3)
-      ORDER BY last_seen_at DESC, created_at DESC LIMIT 1000 OFFSET 10   -- phiên mới luôn nằm trong 10
+      ORDER BY last_seen_at DESC, created_at DESC LIMIT 1000 OFFSET :maxActive   -- phiên mới luôn nằm trong trần
       → UPDATE sessions SET revoked_at = NOW(3), revoke_reason = 'LIMIT' WHERE id IN (...)
-  COMMIT → hub.closeSessions(các phiên bị đẩy ra)
+  COMMIT
+  [replaceSid của user KHÁC] UPDATE sessions ... WHERE id = :replaceSid AND revoked_at IS NULL   -- NGOÀI transaction, tự commit (L-2: tránh deadlock khi hai trình duyệt đăng nhập chéo cookie)
+  → hub.closeSessions(các phiên bị thu hồi)
 ```
 
 - Gọi trong `auth.controller` sau khi `authService.login` / `register` thành công. Đăng ký gồm 2 bước (`prisma.user.create` rồi tạo phiên); nếu bước 2 lỗi → 500, tài khoản đã tạo và người dùng đăng nhập lại được. Chấp nhận, không gộp transaction để `register` giữ đơn giản.
-- `replaceSid`: nếu request **đang gửi kèm** cookie có `sid` hợp lệ (đăng nhập lại / đăng ký khi đang đăng nhập) thì thu hồi phiên đó. Nếu không, cookie bị ghi đè sẽ để lại "thiết bị ma" trong danh sách. Thu hồi cả khi cookie thuộc **tài khoản khác** (đăng nhập sang tài khoản khác trên cùng trình duyệt): cookie đã ký hợp lệ là bằng chứng sở hữu, và phiên đó không còn dùng được từ trình duyệt này (PM chốt 2026-12-13, an toàn hơn; không lộ gì cho tài khoản mới).
-- `capExempt` = tài khoản demo (`DEMO_READONLY_EMAILS`, cùng hàm kiểm với `createDemoReadonlyGuard`) [Q18, TQ-10]. Không áp trần, vì nếu áp thì người đăng nhập thứ 11 sẽ đá người đang thử demo ra. Số dòng vẫn bị chặn bởi rate limit đăng nhập và job dọn.
+- `replaceSid`: nếu request **đang gửi kèm** cookie có `sid` hợp lệ (đăng nhập lại / đăng ký khi đang đăng nhập) thì thu hồi phiên đó. Nếu không, cookie bị ghi đè sẽ để lại "thiết bị ma" trong danh sách. Thu hồi cả khi cookie thuộc **tài khoản khác** (đăng nhập sang tài khoản khác trên cùng trình duyệt): cookie đã ký hợp lệ là bằng chứng sở hữu, và phiên đó không còn dùng được từ trình duyệt này (PM chốt 2026-12-13, an toàn hơn; không lộ gì cho tài khoản mới). **Chỉ khi `tv` của cookie còn khớp `users.token_version`** (`cookieMatchesSession`, M-1): cookie cũ sau đổi mật khẩu (cùng `sid`, `tv` lỗi thời) không phải bằng chứng sở hữu nên không thu hồi được phiên hiện tại; `POST /api/auth/logout` áp cùng quy tắc (vẫn 204). `hub.closeSession` chỉ gọi ở controller (một chỗ).
+- `maxActive` = 10 (`MAX_ACTIVE_SESSIONS`); tài khoản demo (`DEMO_READONLY_EMAILS`, cùng hàm kiểm với `createDemoReadonlyGuard`) có trần riêng 200 (`DEMO_MAX_ACTIVE_SESSIONS`) [Q18, TQ-10, L-4]: không để người đăng nhập thứ 11 đá người đang thử demo ra, nhưng số dòng không tăng vô hạn; vượt 200 thì đẩy phiên cũ nhất (`LIMIT`).
 - **Thứ tự khoá: `users → sessions`**; `sessions` luôn khoá **sau cùng** (mục 9.8).
 - `browser`, `os` lấy từ `parseUserAgent(req.get("user-agent"))` (9.4.6); `ipPrefix` từ `truncateIp(clientIp(req))` (9.4.7).
 
@@ -776,3 +779,9 @@ Hai màn hình không thuộc **5 màn hình chính** → không Figma (như m�
 - BR-16 "thu hồi phiên hoạt động cũ nhất" được hiểu là phiên có `last_seen_at` nhỏ nhất (không phải `created_at`).
 - AC-07.4 "Đăng xuất" ở dòng "Thiết bị này": web gọi `POST /api/auth/logout`, không qua `DELETE /api/me/sessions/:id`, vì route đó chặn demo trong khi AC-07.7 cho demo tự đăng xuất.
 - Đăng nhập lại khi đang có cookie: thiết kế thu hồi phiên cũ (requirements chưa nêu) để danh sách không có "thiết bị ma".
+
+
+## Ghi chú review (2026-12-13)
+
+- **L-5:** `public_id` phiên nằm trong URL `DELETE /api/me/sessions/:id` và pino-http có ghi đường dẫn → `httpLogger` rút gọn thành `/api/me/sessions/:id` (`redactPath`). `public_id` chỉ thu hồi được phiên khi kèm cookie của đúng chủ nên rủi ro thấp, nhưng không để lại trong log.
+- **L-1:** `hub.closeUserSessions` chỉ gọi sau khi transaction ngừng tài khoản commit (`setAccountStatusAtomic`, `setCustomerStatus`), không gọi trong `setAccountStatus`.

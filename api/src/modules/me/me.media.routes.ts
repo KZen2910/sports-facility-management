@@ -51,14 +51,20 @@ export const createProfileMediaRouter = ({
   router.use(noStore, requireAuth);
   router.get("/status", createStatusHandler(deps));
   router.post("/avatar", ...uploadChain, createUploadHandler(MediaPurpose.USER_AVATAR, deps));
-  router.delete("/avatar", demoGuard, createRemoveHandler(MediaPurpose.USER_AVATAR));
+  router.delete("/avatar", demoGuard, limiter, createRemoveHandler(MediaPurpose.USER_AVATAR));
   router.post(
     "/cover",
     coverOnly,
     ...uploadChain,
     createUploadHandler(MediaPurpose.PROFILE_COVER, deps),
   );
-  router.delete("/cover", coverOnly, demoGuard, createRemoveHandler(MediaPurpose.PROFILE_COVER));
+  router.delete(
+    "/cover",
+    coverOnly,
+    demoGuard,
+    limiter,
+    createRemoveHandler(MediaPurpose.PROFILE_COVER),
+  );
   router.use(drainThenFail);
   return router;
 };

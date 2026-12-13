@@ -24,6 +24,7 @@ export const ME_MESSAGES = {
   birthDateInvalid: "Ngày sinh không hợp lệ",
   ageRange: "Tuổi phải từ 10 đến 100",
   genderInvalid: "Dữ liệu không hợp lệ",
+  dataInvalid: "Dữ liệu không hợp lệ",
   sessionIdInvalid: "Mã phiên không hợp lệ",
 } as const;
 
@@ -112,9 +113,9 @@ export const updateProfileSchema = z.object(
 export const updateNotificationPrefSchema = z.object(
   {
     group: z.enum(["bookingConfirmation", "selfCancellation"], {
-      error: ME_MESSAGES.genderInvalid,
+      error: ME_MESSAGES.dataInvalid,
     }),
-    enabled: z.boolean({ error: ME_MESSAGES.genderInvalid }),
+    enabled: z.boolean({ error: ME_MESSAGES.dataInvalid }),
   },
   { error: AUTH_MESSAGES.bodyInvalid },
 );

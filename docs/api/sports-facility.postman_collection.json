@@ -2061,7 +2061,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/me/media/status",
-            "description": "200: { data: { uploadEnabled, reason, coverAllowed, limits } }. Khách có coverAllowed = false. 401 nếu chưa đăng nhập."
+            "description": "200: { data: { uploadEnabled, reason, coverAllowed, readonly, limits } }. Khách có coverAllowed = false; readonly = true với tài khoản demo. 401 nếu chưa đăng nhập."
           },
           "event": [
             {
