@@ -65,3 +65,19 @@ export function getMediaErrorMessage(error: unknown): string {
 /** Câu theo mã lỗi (chuỗi) cho ô ảnh đã lưu `errorCode` trong state. */
 export const mediaErrorMessageFor = (code: string | undefined): string =>
   (code && MEDIA_ERROR_MESSAGES[code]) || MEDIA_FALLBACK_MESSAGE;
+
+// Lỗi tải ảnh có thể khỏi khi gửi lại cùng file: mạng, 5xx, 408 (timeout), 429, hệ thống bận. Lỗi do chính
+// file (415, 413, 422, kiểm nhanh phía client) hay do quyền thì gửi lại vẫn lỗi nên không có nút "Thử lại".
+const RETRYABLE_MEDIA_CODES: ReadonlySet<string> = new Set([
+  NETWORK_ERROR,
+  INVALID_RESPONSE,
+  TOO_MANY_REQUESTS,
+  "INTERNAL_ERROR",
+  "SERVER_BUSY",
+  "MEDIA_UPLOAD_TIMEOUT",
+  "MEDIA_STORAGE_FAILED",
+  "MEDIA_UPLOAD_IN_PROGRESS",
+]);
+
+export const isRetryableMediaError = (code: string | undefined): boolean =>
+  code !== undefined && RETRYABLE_MEDIA_CODES.has(code);

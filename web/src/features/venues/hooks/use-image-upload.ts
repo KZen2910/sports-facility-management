@@ -179,6 +179,8 @@ export function useImageUpload(callbacks: UploadCallbacks, createXhr?: XhrFactor
   });
   const queue = useRef<ImageUploadQueue | null>(null);
 
+  // Chỉ tạo lại hàng đợi khi `createXhr` đổi; nơi gọi phải truyền tham chiếu ổn định (hằng số hoặc
+  // useCallback), nếu không mỗi lần render sẽ huỷ hàng đợi và các request đang chạy.
   useEffect(() => {
     const created = new ImageUploadQueue(() => latest.current, createXhr);
     queue.current = created;

@@ -3,6 +3,7 @@ import { ApiError, NETWORK_ERROR } from "./api";
 import {
   MEDIA_FALLBACK_MESSAGE,
   getMediaErrorMessage,
+  isRetryableMediaError,
   mediaErrorMessageFor,
 } from "./error-messages";
 
@@ -40,5 +41,31 @@ describe("câu lỗi tải ảnh", () => {
       MEDIA_FALLBACK_MESSAGE,
     );
     expect(mediaErrorMessageFor(undefined)).toBe(MEDIA_FALLBACK_MESSAGE);
+  });
+});
+
+describe("isRetryableMediaError", () => {
+  it.each([
+    NETWORK_ERROR,
+    "TOO_MANY_REQUESTS",
+    "SERVER_BUSY",
+    "INTERNAL_ERROR",
+    "MEDIA_UPLOAD_TIMEOUT",
+    "MEDIA_STORAGE_FAILED",
+  ])("%s → có thể thử lại", (code) => {
+    expect(isRetryableMediaError(code)).toBe(true);
+  });
+
+  it.each([
+    "MEDIA_UNSUPPORTED_TYPE",
+    "MEDIA_FILE_TOO_LARGE",
+    "MEDIA_DIMENSIONS_TOO_SMALL",
+    "MEDIA_DIMENSIONS_TOO_LARGE",
+    "MEDIA_FILE_REQUIRED",
+    "DEMO_ACCOUNT_READONLY",
+    "FORBIDDEN",
+    undefined,
+  ])("%s → không thử lại", (code) => {
+    expect(isRetryableMediaError(code)).toBe(false);
   });
 });

@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { mediaErrorMessageFor } from "@/lib/error-messages";
+import { isRetryableMediaError, mediaErrorMessageFor } from "@/lib/error-messages";
 import { MAX_ALT_LENGTH, VENUE_IMAGE_MESSAGES } from "@/lib/validation/venues";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -239,7 +239,7 @@ function Dropzone({
           multiple
           accept="image/jpeg,image/png,image/webp"
           disabled={disabled}
-          aria-describedby="venue-media-hint venue-media-blocked"
+          aria-describedby={blocked ? "venue-media-hint venue-media-blocked" : "venue-media-hint"}
           className="sr-only"
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []);
@@ -388,15 +388,17 @@ function ImageTile({
       {upload?.status === "error" && (
         <div role="alert" className="flex flex-col gap-2 text-sm text-destructive">
           <p>{mediaErrorMessageFor(upload.errorCode)}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className={cn(TOUCH_BUTTON, "self-start")}
-            onClick={() => actions.retry(item.uid)}
-          >
-            <RotateCcw aria-hidden="true" />
-            Thử lại
-          </Button>
+          {isRetryableMediaError(upload.errorCode) && (
+            <Button
+              type="button"
+              variant="outline"
+              className={cn(TOUCH_BUTTON, "self-start")}
+              onClick={() => actions.retry(item.uid)}
+            >
+              <RotateCcw aria-hidden="true" />
+              Thử lại
+            </Button>
+          )}
         </div>
       )}
 
@@ -481,7 +483,11 @@ function ImageTile({
   );
 }
 
-/** Hình trong ô: ảnh mẫu / ảnh tải lên đã xong (next/image) hoặc xem trước tức thì (blob) khi đang tải. */
+/**
+ * Hình trong ô: ảnh mẫu / ảnh tải lên đã xong (next/image) hoặc xem trước tức thì (blob) khi đang tải.
+ * Không dùng `resolveVenueImage`: hàm đó chỉ biết key thư viện / URL đã lưu, còn ô này có thể đang giữ
+ * blob xem trước chưa có URL.
+ */
 function TileImage({ item }: { item: ImageItem }) {
   if (item.source === "library") {
     const image = venueImage(item.key);

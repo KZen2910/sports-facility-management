@@ -140,6 +140,8 @@ describe("vùng tải ảnh (TC-788, TC-790, TC-791)", () => {
     render(<Harness status={ready({ uploadEnabled: false, reason: "DEMO_READONLY" })} />);
     expect(input().disabled).toBe(true);
     expect(screen.getByText("Tài khoản demo không được thực hiện thao tác này")).toBeTruthy();
+    expect(input().getAttribute("aria-describedby")).toContain("venue-media-blocked");
+    expect(document.getElementById("venue-media-blocked")).not.toBeNull();
   });
 
   it("status đang tải → skeleton vùng tải, không có input; ảnh mẫu dùng được", () => {
@@ -163,6 +165,7 @@ describe("vùng tải ảnh (TC-788, TC-790, TC-791)", () => {
   it("uploadEnabled true → input mở, không có câu khoá", () => {
     render(<Harness />);
     expect(input().disabled).toBe(false);
+    expect(input().getAttribute("aria-describedby")).toBe("venue-media-hint");
     expect(screen.queryByText("Chức năng tải ảnh chưa được bật")).toBeNull();
   });
 });
@@ -263,7 +266,7 @@ describe("ô đang tải, ô lỗi, alt (TC-793, TC-801)", () => {
     expect(screen.queryByLabelText("Mô tả ảnh (không bắt buộc)")).toBeNull();
   });
 
-  it("ô lỗi: câu tiếng Việt theo error.code + Thử lại + Gỡ ảnh; Thử lại tải lại", () => {
+  it("ô lỗi 415: câu tiếng Việt, không có Thử lại (gửi lại vẫn lỗi), vẫn Gỡ ảnh được", () => {
     render(<Harness />);
     choose(jpg("a.jpg"));
     act(() =>
@@ -272,14 +275,35 @@ describe("ô đang tải, ô lỗi, alt (TC-793, TC-801)", () => {
     expect(screen.getByText("Chỉ nhận ảnh JPG, PNG hoặc WebP")).toBeTruthy();
     expect(screen.queryByText(/415/)).toBeNull();
     expect(screen.queryByLabelText("Mô tả ảnh (không bắt buộc)")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(FakeXhr.all).toHaveLength(2);
-    expect(screen.getByRole("progressbar")).toBeTruthy();
-    act(() => FakeXhr.all[1].onerror?.());
-    expect(screen.getByText("Không tải được ảnh, vui lòng thử lại")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Gỡ ảnh" }));
     expect(screen.getByText(EMPTY_MESSAGE)).toBeTruthy();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
+  });
+
+  it.each([
+    [413, "MEDIA_FILE_TOO_LARGE"],
+    [422, "MEDIA_DIMENSIONS_TOO_SMALL"],
+  ])("ô lỗi %i %s: không có Thử lại", (status, code) => {
+    render(<Harness />);
+    choose(jpg("a.jpg"));
+    act(() => FakeXhr.all[0].respond(status, { error: { code, message: "x" } }));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  });
+
+  it("ô lỗi mạng / 5xx: có Thử lại và bấm thì tải lại", () => {
+    render(<Harness />);
+    choose(jpg("a.jpg"));
+    act(() => FakeXhr.all[0].onerror?.());
+    expect(screen.getByText("Không tải được ảnh, vui lòng thử lại")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(FakeXhr.all).toHaveLength(2);
+    expect(screen.getByRole("progressbar")).toBeTruthy();
+    act(() =>
+      FakeXhr.all[1].respond(503, { error: { code: "MEDIA_STORAGE_FAILED", message: "x" } }),
+    );
+    expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
   });
 
   it("TC-801: alt có HTML hiển thị như văn bản, không tạo phần tử", () => {
