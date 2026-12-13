@@ -1,7 +1,7 @@
 import sharp from "sharp";
-import { MEDIA_MESSAGES } from "../../modules/media/media.messages";
 import { AppError } from "../errors";
 import { MEDIA_LIMITS } from "./mediaLimits";
+import { IMAGE_INSPECT_MESSAGES } from "./mediaMessages";
 
 // Kiểm file ảnh theo NỘI DUNG và mã hoá lại (media-upload design 2.3, BR-02, BR-03). Không tin tên
 // file hay MIME của client. Thứ tự: chữ ký đầu file → giải mã header bằng sharp (định dạng, ảnh động)
@@ -13,11 +13,11 @@ sharp.concurrency(1);
 
 export const MEDIA_ERRORS = {
   unsupportedType: () =>
-    new AppError(415, "MEDIA_UNSUPPORTED_TYPE", MEDIA_MESSAGES.unsupportedType),
+    new AppError(415, "MEDIA_UNSUPPORTED_TYPE", IMAGE_INSPECT_MESSAGES.unsupportedType),
   tooLarge: () =>
-    new AppError(422, "MEDIA_DIMENSIONS_TOO_LARGE", MEDIA_MESSAGES.dimensionsTooLarge),
+    new AppError(422, "MEDIA_DIMENSIONS_TOO_LARGE", IMAGE_INSPECT_MESSAGES.dimensionsTooLarge),
   tooSmall: () =>
-    new AppError(422, "MEDIA_DIMENSIONS_TOO_SMALL", MEDIA_MESSAGES.dimensionsTooSmall),
+    new AppError(422, "MEDIA_DIMENSIONS_TOO_SMALL", IMAGE_INSPECT_MESSAGES.dimensionsTooSmall),
 } as const;
 
 type DetectedFormat = "jpeg" | "png" | "webp";

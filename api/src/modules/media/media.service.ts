@@ -87,10 +87,15 @@ export const uploadImage = async ({
     // xoá theo key, `not_found` coi là xong. Lỗi khác (dịch vụ trả lỗi rõ ràng, file không lên) → xoá dòng.
     const timedOut = err instanceof StorageError && err.kind === "TIMEOUT";
     if (!timedOut) {
-      await prisma.mediaAsset.deleteMany({ where: { id: row.id } }).catch(() => {
-        // Dòng UPLOADING còn lại sẽ được job dọn xử lý sau 1 giờ
+      await prisma.mediaAsset.deleteMany({ where: { id: row.id } }).catch((cleanupErr: unknown) => {
+        // Dòng UPLOADING còn lại sẽ được job dọn xử lý sau 1 giờ; chỉ log TÊN lỗi, không log message
         logger.warn(
-          { event: "media.storage", op: "cleanup", mediaId: row.id },
+          {
+            event: "media.storage",
+            op: "cleanup",
+            mediaId: row.id,
+            causeName: cleanupErr instanceof Error ? cleanupErr.name : "unknown",
+          },
           "media.storage dọn dòng UPLOADING lỗi",
         );
       });

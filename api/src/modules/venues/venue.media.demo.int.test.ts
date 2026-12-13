@@ -176,6 +176,18 @@ describe("TC-831: tài khoản demo và ảnh tải lên (M-1)", () => {
     expect(await prisma.venue.count({ where: { slug } })).toBe(0);
   });
 
+  it("demo gửi mediaId không hợp lệ (không tồn tại / của người khác) → vẫn 403, không phân biệt với 400", async () => {
+    const v = await createVenue();
+    const other = await createAsset({ uploadedById: demo.user.id });
+    for (const id of [other.id, 2147483000]) {
+      const res = await put(v, { gallery: [{ mediaId: id }] }, demo);
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe("DEMO_ACCOUNT_READONLY");
+    }
+    // admin thật gửi cùng ảnh của người khác → 400 như cũ
+    expect((await put(v, { gallery: [{ mediaId: other.id }] }, admin)).status).toBe(400);
+  });
+
   it("admin thật vẫn gỡ, đổi thứ tự, sửa alt, thêm ảnh tải lên", async () => {
     const s = await setup();
     const extra = await createAsset({ uploadedById: admin.user.id });

@@ -395,6 +395,7 @@ Chốt khi viết code, áp đề xuất mặc định của câu hỏi BA trong
 - **BA-3 (Strict transformations):** không bật Strict ở bản này; README mục "Tải ảnh cụm sân" ghi cách bật và chuỗi phải thêm vào *Allowed strict transformations*: `c_fill,g_center,ar_16:10,w_1600,f_auto,q_auto`.
 - **BA-4:** thiếu phần `file` / không phải multipart / field lạ → 400 `MEDIA_FILE_REQUIRED`; file 0 byte → 415 `MEDIA_UNSUPPORTED_TYPE`.
 - **BA-5 (sửa theo review M-1):** route `POST` / `PUT /api/admin/venues` vẫn không chặn demo; nhưng trong `applyVenueImages` (`venue.media.ts`) tài khoản demo (`createDemoCheck`) được đổi **ảnh mẫu** thoải mái, còn lần lưu nào làm đổi danh sách **ảnh tải lên** (gỡ, thêm, đổi thứ tự, đổi alt, đổi vai trò bìa / bộ ảnh) → 403 `DEMO_ACCOUNT_READONLY`, rollback cả lần lưu (TC-831). So sánh chữ ký `[vai trò, mediaId, alt]` của ảnh tải lên trước / sau; chỉ hỏi DB "có phải demo không" khi hai chữ ký khác nhau. `POST /api/admin/media/venue-photos` vẫn chặn demo.
+- **Review vòng 2 (bảo mật Thấp #1-#3):** cờ demo lấy TRƯỚC `$transaction` (service) và truyền vào `applyVenueImages` như boolean bắt buộc, không còn truy vấn `prisma` toàn cục trong transaction. Demo gửi `mediaId` mới (không có trong ảnh đang lưu) → 403 `DEMO_ACCOUNT_READONLY` ngay, trước kiểm 400 và khoá (demo không phân biệt được 400 / 403); POST cụm của demo kèm ảnh tải lên → 403 trước `INSERT`. Câu message giữ nguyên.
 
 Lệch nhỏ so với bản thiết kế phía trên (không đổi API, không đổi mã lỗi):
 

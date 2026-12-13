@@ -1,7 +1,7 @@
 import { env } from "../../config/env";
 import type { Prisma } from "../../generated/prisma/client";
 import { createDemoCheck } from "../../lib/demoGuard";
-import { AppError, conflict, venueNotFound } from "../../lib/errors";
+import { AppError, conflict, demoAccountReadonly, venueNotFound } from "../../lib/errors";
 import { escapeLike } from "../../lib/like";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
@@ -10,15 +10,23 @@ import {
   emptyVenueImages,
   resolveVenueImages,
 } from "../../lib/venueImages.reader";
+import { MEDIA_MESSAGES } from "../media/media.messages";
 import type { CourtItem } from "../courts/court.policy";
 import { listCourtItems, upcomingBookingWhere } from "../courts/court.service";
 import { countOutsideHours } from "./venue.hours";
-import { applyVenueImages } from "./venue.media";
+import { applyVenueImages, inputMediaIds } from "./venue.media";
 import type { CreateVenueInput, ListVenuesQuery, UpdateVenueInput } from "./venue.schema";
 import { publishSlots } from "../browse/slots.events";
 
-// Kiểm tài khoản demo cho phần ảnh tải lên (venue.media.ts, M-1); chỉ gọi khi lần lưu đụng ảnh tải lên.
-const isDemo = createDemoCheck(env.DEMO_READONLY_EMAILS);
+const isDemoUser = createDemoCheck(env.DEMO_READONLY_EMAILS);
+
+// Cờ demo cho phần ảnh tải lên (venue.media.ts, M-1). Lấy TRƯỚC khi mở transaction (không chiếm thêm
+// kết nối pool khi đang giữ khoá); chỉ hỏi DB khi lần lưu có gửi trường ảnh.
+const demoFlag = async (
+  userId: number,
+  input: { coverImage?: unknown; gallery?: unknown },
+): Promise<boolean> =>
+  input.coverImage !== undefined || input.gallery !== undefined ? isDemoUser(userId) : false;
 
 const SLUG_INDEX = "venues_slug_key";
 
@@ -149,6 +157,11 @@ export const createVenue = async (
   input: CreateVenueInput,
   userId: number,
 ): Promise<VenueDetail> => {
+  const demo = await demoFlag(userId, input);
+  // Demo gửi ảnh tải lên → 403 trước khi tạo dòng cụm
+  if (demo && inputMediaIds(input).length > 0) {
+    throw demoAccountReadonly(MEDIA_MESSAGES.demoReadonly);
+  }
   try {
     const id = await prisma.$transaction(async (tx) => {
       const created = await tx.venue.create({
@@ -161,7 +174,7 @@ export const createVenue = async (
         userId,
         input,
         { coverImage: null, gallery: null },
-        isDemo,
+        demo,
       );
       if (columns.coverImage !== undefined || columns.gallery !== undefined) {
         await tx.venue.update({ where: { id: created.id }, data: columns, select: { id: true } });
@@ -184,6 +197,7 @@ export const updateVenue = async (
   input: UpdateVenueInput,
   userId: number,
 ): Promise<VenueDetail> => {
+  const demo = await demoFlag(userId, input);
   try {
     await prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<
@@ -193,7 +207,7 @@ export const updateVenue = async (
           gallery FROM venues WHERE id = ${id} FOR UPDATE`;
       const current = locked[0];
       if (!current) throw venueNotFound();
-      const imageColumns = await applyVenueImages(tx, id, userId, input, current, isDemo);
+      const imageColumns = await applyVenueImages(tx, id, userId, input, current, demo);
 
       const hoursChanged =
         current.openTime !== input.openTime || current.closeTime !== input.closeTime;

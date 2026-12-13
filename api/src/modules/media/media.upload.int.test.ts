@@ -352,6 +352,7 @@ describe("TC-702..705, TC-718: hạn giờ, lỗi dịch vụ ảnh, log", () =>
       .filter((e) => e["event"] === "media.storage" && e["op"] === "cleanup");
     expect(cleanup).toHaveLength(1);
     expect(typeof cleanup[0]?.["mediaId"]).toBe("number");
+    expect(cleanup[0]?.["causeName"]).toBe("Error");
     expect(JSON.stringify(logs.entries())).not.toContain("secret-detail");
     // dòng còn lại là UPLOADING, để job dọn xử lý
     expect(await prisma.mediaAsset.count({ where: { status: MediaStatus.UPLOADING } })).toBe(1);

@@ -70,17 +70,64 @@ const uploadedSignature = (
   items: { slot: Entry["slot"]; id: number | null; alt: string | null }[],
 ) => JSON.stringify(items.filter((i) => i.id !== null).map((i) => [i.slot, i.id, i.alt]));
 
+type SignatureItem = { slot: Entry["slot"]; id: number | null; alt: string | null };
+
+// Chữ ký ảnh tải lên đang lưu: chỉ tính ảnh còn ATTACHED đúng cụm này (ảnh hỏng đọc ra cũng không hiện)
+const uploadedSignatureBefore = (
+  storedRefs: { cover: VenueImageRef | null; gallery: VenueImageRef[] },
+  byId: Map<number, LockedAsset>,
+  venueId: number,
+): string =>
+  uploadedSignature(
+    [
+      { slot: "coverImage" as const, ref: storedRefs.cover },
+      ...storedRefs.gallery.map((ref) => ({ slot: "gallery" as const, ref })),
+    ].map(({ slot, ref }): SignatureItem => {
+      const a = ref?.kind === "media" ? byId.get(ref.id) : undefined;
+      const ok = a !== undefined && a.status === MediaStatus.ATTACHED && a.ownerId === venueId;
+      return { slot, id: ok ? a.id : null, alt: ok ? a.alt : null };
+    }),
+  );
+
+// Chữ ký ảnh tải lên sẽ lưu: alt lấy từ input nếu có gửi, không thì giữ alt đang lưu
+const uploadedSignatureAfter = (finals: (Entry | null)[], byId: Map<number, LockedAsset>): string =>
+  uploadedSignature(
+    finals.map((e): SignatureItem => {
+      const id = e ? mediaId(e) : null;
+      const a = id === null ? undefined : byId.get(id);
+      return {
+        slot: e?.slot ?? "gallery",
+        id,
+        alt: e && id !== null ? (e.hasAlt ? e.alt : (a?.alt ?? null)) : null,
+      };
+    }),
+  );
+
+// Id ảnh tải lên do client gửi trong lần lưu này (không tính ảnh mẫu)
+export const inputMediaIds = (input: ImageInput): number[] =>
+  [input.coverImage, ...(input.gallery ?? [])].flatMap((v) =>
+    v !== null && v !== undefined && typeof v !== "string" ? [v.mediaId] : [],
+  );
+
 export const applyVenueImages = async (
   tx: Prisma.TransactionClient,
   venueId: number,
   userId: number,
   input: ImageInput,
   stored: Stored,
-  isDemo: (userId: number) => Promise<boolean> = async () => false,
+  isDemo: boolean,
 ): Promise<ImageColumns> => {
   if (input.coverImage === undefined && input.gallery === undefined) return {};
 
   const storedRefs = parseVenueImageRefs(stored);
+  const storedMediaIds = [storedRefs.cover, ...storedRefs.gallery].flatMap((r) =>
+    r?.kind === "media" ? [r.id] : [],
+  );
+  // Demo gửi ảnh tải lên mới (không có trong ảnh đang lưu) → 403 ngay, trước mọi kiểm 400 và khoá,
+  // để demo không phân biệt được ảnh hợp lệ / không hợp lệ
+  if (isDemo && inputMediaIds(input).some((id) => !storedMediaIds.includes(id))) {
+    throw demoAccountReadonly(MEDIA_MESSAGES.demoReadonly);
+  }
   const coverEntry: Entry | null =
     input.coverImage !== undefined
       ? input.coverImage === null
@@ -107,9 +154,6 @@ export const applyVenueImages = async (
     ]);
   }
 
-  const storedMediaIds = [storedRefs.cover, ...storedRefs.gallery].flatMap((r) =>
-    r?.kind === "media" ? [r.id] : [],
-  );
   const entries = [coverEntry, ...galleryEntries].filter((e): e is Entry => e !== null);
   const lockIds = [
     ...new Set([...entries.flatMap((e) => mediaId(e) ?? []), ...storedMediaIds]),
@@ -169,31 +213,13 @@ export const applyVenueImages = async (
   const finalGallery = galleryEntries.filter(keep);
   if (details.length > 0) throw badRequest("Dữ liệu không hợp lệ", details);
 
-  // Tài khoản demo (M-1): đổi ảnh mẫu thoải mái, nhưng KHÔNG được đụng ảnh tải lên (ảnh thật của
-  // Quản lý thật, tốn dung lượng Cloudinary). So ảnh tải lên trước / sau; chỉ hỏi DB "có phải demo
-  // không" khi hai bên khác nhau. Ném TRƯỚC mọi câu ghi; cả transaction rollback.
-  const beforeUploaded = uploadedSignature(
-    [
-      { slot: "coverImage" as const, ref: storedRefs.cover },
-      ...storedRefs.gallery.map((ref) => ({ slot: "gallery" as const, ref })),
-    ].map(({ slot, ref }) => {
-      const a = ref?.kind === "media" ? byId.get(ref.id) : undefined;
-      const ok = a !== undefined && a.status === MediaStatus.ATTACHED && a.ownerId === venueId;
-      return { slot, id: ok ? a.id : null, alt: ok ? a.alt : null };
-    }),
-  );
-  const afterUploaded = uploadedSignature(
-    [finalCover, ...finalGallery].map((e) => {
-      const id = e ? mediaId(e) : null;
-      const a = id === null ? undefined : byId.get(id);
-      return {
-        slot: e?.slot ?? ("gallery" as const),
-        id,
-        alt: e && id !== null ? (e.hasAlt ? e.alt : (a?.alt ?? null)) : null,
-      };
-    }),
-  );
-  if (beforeUploaded !== afterUploaded && (await isDemo(userId))) {
+  // Tài khoản demo (M-1): đổi ảnh mẫu thoải mái, nhưng KHÔNG được đụng ảnh tải lên. So ảnh tải lên
+  // trước / sau. Ném TRƯỚC mọi câu ghi; cả transaction rollback. Cờ demo do service lấy trước transaction.
+  if (
+    isDemo &&
+    uploadedSignatureBefore(storedRefs, byId, venueId) !==
+      uploadedSignatureAfter([finalCover, ...finalGallery], byId)
+  ) {
     throw demoAccountReadonly(MEDIA_MESSAGES.demoReadonly);
   }
 
