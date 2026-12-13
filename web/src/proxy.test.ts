@@ -76,6 +76,15 @@ describe("proxy – phạm vi (matcher)", () => {
       "/venues/:slug",
     ]);
   });
+
+  // forgot-password-otp TC-1091 (Q8, AC-05.5): người đã đăng nhập vào /forgot-password không bị redirect
+  // vì trang không nằm trong matcher của proxy (trang này vẫn dùng được khi đang đăng nhập).
+  it("TC-1091: /forgot-password không khớp matcher nào (không bị proxy chặn / redirect)", () => {
+    const toRegex = (pattern: string) =>
+      new RegExp(`^${pattern.replace(/:path\*/g, ".*").replace(/:slug/g, "[^/]+")}$`);
+    const covered = config.matcher.some((pattern) => toRegex(pattern).test("/forgot-password"));
+    expect(covered).toBe(false);
+  });
 });
 
 // CAO-1: request từ trình duyệt tới /api/* đi qua rewrites sang API. proxy xoá header nội bộ do client
