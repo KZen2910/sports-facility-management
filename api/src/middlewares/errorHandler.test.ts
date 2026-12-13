@@ -255,7 +255,8 @@ describe("errorHandler – đã gửi header (headersSent)", () => {
 
 // T-1: log đường dẫn che public_id phiên và bỏ query, kể cả khi lỗi ném từ router con (originalUrl)
 describe("errorHandler – che public_id phiên trong log (T-1)", () => {
-  const SECRET_ID = "AbCdEf0123456789xyzAAA";
+  // Sinh lúc chạy để gitleaks không báo nhầm là secret; 22 ký tự đúng dạng public_id phiên.
+  const SECRET_ID = "Ab".repeat(11);
 
   it("500 và 503 log đường dẫn đã che, không chứa public_id hay query", async () => {
     const sub = express.Router();
