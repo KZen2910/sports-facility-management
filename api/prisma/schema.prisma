@@ -78,6 +78,7 @@ model User {
   coverMediaId           Int?               @unique @map("cover_media_id")
   cover                  MediaAsset?        @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull) // chỉ ADMIN / STAFF ghi
   sessions               Session[]
+  passwordResetCodes     PasswordResetCode[]
   seasonalThemeEdits     SeasonalTheme[]    @relation("SeasonalThemeEditor")
   createdAt              DateTime           @default(now()) @map("created_at")
   updatedAt              DateTime           @updatedAt @map("updated_at")
@@ -591,4 +592,22 @@ model Session {
   @@index([expiresAt])
   @@index([revokedAt])
   @@map("sessions")
+}
+
+// forgot-password-otp (ADR-0031): mã OTP 6 số đặt lại mật khẩu. Chỉ lưu HMAC-SHA256 hex, không lưu bản rõ.
+// Một dòng giữ trong DB khoảng 24 giờ sau khi tạo (cần cho luật "5 mã / 24 giờ"), job dọn xoá sau đó.
+model PasswordResetCode {
+  id             Int       @id @default(autoincrement())
+  userId         Int       @map("user_id")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash       String    @map("code_hash") @db.Char(64)
+  expiresAt      DateTime  @map("expires_at") @db.DateTime(3)
+  failedAttempts Int       @default(0) @map("failed_attempts") @db.UnsignedTinyInt
+  usedAt         DateTime? @map("used_at") @db.DateTime(3)
+  revokedAt      DateTime? @map("revoked_at") @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("password_reset_codes")
 }

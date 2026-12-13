@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { DEV_CHECKIN_QR_SECRET, parseEnv } from "./envSchema";
+import { DEV_CHECKIN_QR_SECRET, DEV_PASSWORD_RESET_SECRET, parseEnv } from "./envSchema";
 
 // M-2, M-3: kiểm tra biến môi trường, đặc biệt khi NODE_ENV=production.
 
@@ -8,6 +8,7 @@ import { DEV_CHECKIN_QR_SECRET, parseEnv } from "./envSchema";
 const STRONG_SECRET = randomBytes(32).toString("hex");
 const INTERNAL_KEY = randomBytes(32).toString("hex");
 const QR_SECRET = randomBytes(32).toString("hex");
+const RESET_SECRET = randomBytes(32).toString("hex");
 // Chuỗi mẫu trong api/.env.example
 const EXAMPLE_PLACEHOLDER = "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu";
 
@@ -21,6 +22,7 @@ const production = {
   TRUST_PROXY: "1",
   INTERNAL_API_KEY: INTERNAL_KEY,
   CHECKIN_QR_SECRET: QR_SECRET,
+  PASSWORD_RESET_SECRET: RESET_SECRET,
 };
 
 const errorsOf = (source: Record<string, string | undefined>) => {
@@ -441,6 +443,51 @@ describe("parseEnv – CHECKIN_QR_SECRET (ADR-0015)", () => {
   it("production có khoá mạnh → hợp lệ", () => {
     const r = parseEnv(production);
     expect(r.ok && r.env.CHECKIN_QR_SECRET).toBe(QR_SECRET);
+  });
+});
+
+describe("parseEnv – PASSWORD_RESET_SECRET (ADR-0031, TC-1036..1038)", () => {
+  const flagged = (source: Record<string, string | undefined>) =>
+    errorsOf(source).filter((e) => e.startsWith("PASSWORD_RESET_SECRET"));
+
+  it("development / test: không đặt hoặc để trống → dùng giá trị mặc định cố định", () => {
+    for (const NODE_ENV of ["development", "test"]) {
+      const r = parseEnv({ ...base, NODE_ENV });
+      expect(r.ok && r.env.PASSWORD_RESET_SECRET).toBe(DEV_PASSWORD_RESET_SECRET);
+      const empty = parseEnv({ ...base, NODE_ENV, PASSWORD_RESET_SECRET: "" });
+      expect(empty.ok && empty.env.PASSWORD_RESET_SECRET).toBe(DEV_PASSWORD_RESET_SECRET);
+    }
+  });
+
+  it("ngắn hơn 32 ký tự → lỗi ở mọi môi trường", () => {
+    expect(
+      flagged({ ...base, NODE_ENV: "development", PASSWORD_RESET_SECRET: "short" }),
+    ).toHaveLength(1);
+  });
+
+  it("production: thiếu hoặc rỗng → lỗi", () => {
+    const { PASSWORD_RESET_SECRET: _omit, ...noKey } = production;
+    expect(flagged(noKey)).toHaveLength(1);
+    expect(flagged({ ...production, PASSWORD_RESET_SECRET: "" })).toHaveLength(1);
+  });
+
+  it("production: giá trị mặc định dev, chuỗi mẫu, trùng JWT_SECRET hoặc CHECKIN_QR_SECRET → lỗi, không lộ giá trị", () => {
+    const bads = [
+      DEV_PASSWORD_RESET_SECRET,
+      EXAMPLE_PLACEHOLDER + "_xxxx",
+      production.JWT_SECRET,
+      production.CHECKIN_QR_SECRET,
+    ];
+    for (const bad of bads) {
+      const errors = flagged({ ...production, PASSWORD_RESET_SECRET: bad });
+      expect(errors).toHaveLength(1);
+      expect(errors.join(" ")).not.toContain(bad);
+    }
+  });
+
+  it("production có khoá mạnh, khác hai khoá kia → hợp lệ", () => {
+    const r = parseEnv(production);
+    expect(r.ok && r.env.PASSWORD_RESET_SECRET).toBe(RESET_SECRET);
   });
 });
 

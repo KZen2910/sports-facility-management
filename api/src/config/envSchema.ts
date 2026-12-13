@@ -6,8 +6,11 @@ import { isE2eDatabaseUrl } from "./databaseName";
 // JWT_SECRET (và chuỗi mẫu INTERNAL_API_KEY) đã xuất hiện công khai trong repo (.env.example, test, CI): không được dùng khi production.
 // Giá trị mặc định của CHECKIN_QR_SECRET khi dev / test (ADR-0015): cố định, nằm trong repo nên bị cấm ở production.
 export const DEV_CHECKIN_QR_SECRET = "dev_only_checkin_qr_secret_0123456789_abcdef";
+// Giá trị mặc định của PASSWORD_RESET_SECRET khi dev / test (ADR-0031): cố định, nằm trong repo nên bị cấm ở production.
+export const DEV_PASSWORD_RESET_SECRET = "dev_only_password_reset_secret_0123456789_abcdef";
 const KNOWN_SECRETS = new Set([
   DEV_CHECKIN_QR_SECRET,
+  DEV_PASSWORD_RESET_SECRET,
   "thay_bang_chuoi_ngau_nhien_it_nhat_32_ky_tu",
   "test_only_jwt_secret_do_not_use_in_production_0123456789",
   "ci_only_secret_with_at_least_32_characters",
@@ -95,6 +98,12 @@ const envSchema = z
     CHECKIN_QR_SECRET: z.preprocess(
       emptyToUndefined,
       z.string().min(32, "CHECKIN_QR_SECRET phải dài ít nhất 32 ký tự").optional(),
+    ),
+    // Khoá HMAC băm mã OTP đặt lại mật khẩu (ADR-0031), riêng với JWT_SECRET và CHECKIN_QR_SECRET.
+    // Dev / test: không đặt thì dùng giá trị mặc định cố định; production bắt buộc (superRefine).
+    PASSWORD_RESET_SECRET: z.preprocess(
+      emptyToUndefined,
+      z.string().min(32, "PASSWORD_RESET_SECRET phải dài ít nhất 32 ký tự").optional(),
     ),
     ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
     // Số lớp proxy đứng trước API (Railway, Nginx...). 0 = không tin X-Forwarded-For.
@@ -400,6 +409,31 @@ const envSchema = z
         message: `CHECKIN_QR_SECRET không được trùng JWT_SECRET. ${qrHint}`,
       });
     }
+    const resetHint =
+      "Sinh chuỗi mới: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\" " +
+      "(khác JWT_SECRET và CHECKIN_QR_SECRET)";
+    if (v.PASSWORD_RESET_SECRET === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PASSWORD_RESET_SECRET"],
+        message: `PASSWORD_RESET_SECRET bắt buộc khi production. ${resetHint}`,
+      });
+    } else if (isPublicSecret(v.PASSWORD_RESET_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PASSWORD_RESET_SECRET"],
+        message: `PASSWORD_RESET_SECRET đang là chuỗi mẫu / test, không dùng được khi production. ${resetHint}`,
+      });
+    } else if (
+      v.PASSWORD_RESET_SECRET === v.JWT_SECRET ||
+      v.PASSWORD_RESET_SECRET === v.CHECKIN_QR_SECRET
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PASSWORD_RESET_SECRET"],
+        message: `PASSWORD_RESET_SECRET không được trùng JWT_SECRET hay CHECKIN_QR_SECRET. ${resetHint}`,
+      });
+    }
     if (v.NODE_ENV === "production" && v.MCP_ENABLED === true) {
       if (v.WEB_URL === undefined || !v.WEB_URL.startsWith("https://")) {
         ctx.addIssue({
@@ -437,6 +471,7 @@ const envSchema = z
     ...v,
     TRUST_PROXY: v.TRUST_PROXY ?? 0,
     CHECKIN_QR_SECRET: v.CHECKIN_QR_SECRET ?? DEV_CHECKIN_QR_SECRET,
+    PASSWORD_RESET_SECRET: v.PASSWORD_RESET_SECRET ?? DEV_PASSWORD_RESET_SECRET,
     SMTP_PORT: v.SMTP_PORT ?? DEFAULT_SMTP_PORT,
     SMTP_SECURE: v.SMTP_SECURE ?? false,
     SMTP_FROM: v.SMTP_FROM ?? DEFAULT_SMTP_FROM,
