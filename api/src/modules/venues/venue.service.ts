@@ -1,15 +1,24 @@
+import { env } from "../../config/env";
 import type { Prisma } from "../../generated/prisma/client";
+import { createDemoCheck } from "../../lib/demoGuard";
 import { AppError, conflict, venueNotFound } from "../../lib/errors";
 import { escapeLike } from "../../lib/like";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
-import { type VenueImages, emptyVenueImages, resolveVenueImages } from "../../lib/venueImages";
+import {
+  type VenueImages,
+  emptyVenueImages,
+  resolveVenueImages,
+} from "../../lib/venueImages.reader";
 import type { CourtItem } from "../courts/court.policy";
 import { listCourtItems, upcomingBookingWhere } from "../courts/court.service";
 import { countOutsideHours } from "./venue.hours";
 import { applyVenueImages } from "./venue.media";
 import type { CreateVenueInput, ListVenuesQuery, UpdateVenueInput } from "./venue.schema";
 import { publishSlots } from "../browse/slots.events";
+
+// Kiểm tài khoản demo cho phần ảnh tải lên (venue.media.ts, M-1); chỉ gọi khi lần lưu đụng ảnh tải lên.
+const isDemo = createDemoCheck(env.DEMO_READONLY_EMAILS);
 
 const SLUG_INDEX = "venues_slug_key";
 
@@ -146,10 +155,14 @@ export const createVenue = async (
         data: { ...venueData(input), isActive: true },
         select: { id: true },
       });
-      const columns = await applyVenueImages(tx, created.id, userId, input, {
-        coverImage: null,
-        gallery: null,
-      });
+      const columns = await applyVenueImages(
+        tx,
+        created.id,
+        userId,
+        input,
+        { coverImage: null, gallery: null },
+        isDemo,
+      );
       if (columns.coverImage !== undefined || columns.gallery !== undefined) {
         await tx.venue.update({ where: { id: created.id }, data: columns, select: { id: true } });
       }
@@ -180,7 +193,7 @@ export const updateVenue = async (
           gallery FROM venues WHERE id = ${id} FOR UPDATE`;
       const current = locked[0];
       if (!current) throw venueNotFound();
-      const imageColumns = await applyVenueImages(tx, id, userId, input, current);
+      const imageColumns = await applyVenueImages(tx, id, userId, input, current, isDemo);
 
       const hoursChanged =
         current.openTime !== input.openTime || current.closeTime !== input.closeTime;

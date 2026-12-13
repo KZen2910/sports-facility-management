@@ -1,6 +1,6 @@
 import { Prisma } from "../../generated/prisma/client";
 import { MediaPurpose, MediaStatus } from "../../generated/prisma/enums";
-import { badRequest } from "../../lib/errors";
+import { badRequest, demoAccountReadonly } from "../../lib/errors";
 import {
   VENUE_IMAGE_MESSAGES,
   type VenueImageInput,
@@ -9,6 +9,7 @@ import {
   parseVenueImageRefs,
   refToStored,
 } from "../../lib/venueImages";
+import { MEDIA_MESSAGES } from "../media/media.messages";
 
 // Gắn / gỡ ảnh tải lên khi lưu cụm sân (media-upload design 2.4, sơ đồ 2.8). Chạy TRONG transaction
 // của createVenue / updateVenue: PUT đã giữ khoá dòng `venues`; ở đây khoá tiếp các dòng `media_assets`
@@ -31,6 +32,7 @@ type LockedAsset = {
   ownerId: number | null;
   uploadedById: number;
   attachedAt: Date | null;
+  alt: string | null;
 };
 
 export type ImageColumns = { coverImage?: string | null; gallery?: string[] };
@@ -62,12 +64,19 @@ const carried = (ref: VenueImageRef, slot: Entry["slot"]): Entry => ({
 
 const mediaId = (e: Entry): number | null => (e.ref.kind === "media" ? e.ref.id : null);
 
+// Chữ ký các ảnh TẢI LÊN của một cụm (bỏ ảnh mẫu): vai trò (bìa / bộ ảnh), id, alt, theo thứ tự hiển thị.
+// Hai chữ ký khác nhau = lần lưu này đụng tới ảnh tải lên (gỡ, thêm, đổi thứ tự, đổi alt, đổi bìa).
+const uploadedSignature = (
+  items: { slot: Entry["slot"]; id: number | null; alt: string | null }[],
+) => JSON.stringify(items.filter((i) => i.id !== null).map((i) => [i.slot, i.id, i.alt]));
+
 export const applyVenueImages = async (
   tx: Prisma.TransactionClient,
   venueId: number,
   userId: number,
   input: ImageInput,
   stored: Stored,
+  isDemo: (userId: number) => Promise<boolean> = async () => false,
 ): Promise<ImageColumns> => {
   if (input.coverImage === undefined && input.gallery === undefined) return {};
 
@@ -123,7 +132,7 @@ export const applyVenueImages = async (
 
   const locked = await tx.$queryRaw<LockedAsset[]>`
     SELECT id, purpose, status, owner_id AS ownerId, uploaded_by_id AS uploadedById,
-      attached_at AS attachedAt
+      attached_at AS attachedAt, alt
     FROM media_assets WHERE id IN (${Prisma.join(lockIds)}) ORDER BY id FOR UPDATE`;
   const byId = new Map(locked.map((a) => [a.id, a]));
 
@@ -159,6 +168,34 @@ export const applyVenueImages = async (
   const finalCover = coverEntry && keep(coverEntry) ? coverEntry : null;
   const finalGallery = galleryEntries.filter(keep);
   if (details.length > 0) throw badRequest("Dữ liệu không hợp lệ", details);
+
+  // Tài khoản demo (M-1): đổi ảnh mẫu thoải mái, nhưng KHÔNG được đụng ảnh tải lên (ảnh thật của
+  // Quản lý thật, tốn dung lượng Cloudinary). So ảnh tải lên trước / sau; chỉ hỏi DB "có phải demo
+  // không" khi hai bên khác nhau. Ném TRƯỚC mọi câu ghi; cả transaction rollback.
+  const beforeUploaded = uploadedSignature(
+    [
+      { slot: "coverImage" as const, ref: storedRefs.cover },
+      ...storedRefs.gallery.map((ref) => ({ slot: "gallery" as const, ref })),
+    ].map(({ slot, ref }) => {
+      const a = ref?.kind === "media" ? byId.get(ref.id) : undefined;
+      const ok = a !== undefined && a.status === MediaStatus.ATTACHED && a.ownerId === venueId;
+      return { slot, id: ok ? a.id : null, alt: ok ? a.alt : null };
+    }),
+  );
+  const afterUploaded = uploadedSignature(
+    [finalCover, ...finalGallery].map((e) => {
+      const id = e ? mediaId(e) : null;
+      const a = id === null ? undefined : byId.get(id);
+      return {
+        slot: e?.slot ?? ("gallery" as const),
+        id,
+        alt: e && id !== null ? (e.hasAlt ? e.alt : (a?.alt ?? null)) : null,
+      };
+    }),
+  );
+  if (beforeUploaded !== afterUploaded && (await isDemo(userId))) {
+    throw demoAccountReadonly(MEDIA_MESSAGES.demoReadonly);
+  }
 
   const finalIds = new Set(
     [finalCover, ...finalGallery].flatMap((e) => (e ? (mediaId(e) ?? []) : [])),
