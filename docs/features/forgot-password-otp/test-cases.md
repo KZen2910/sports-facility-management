@@ -18,15 +18,15 @@ Tài khoản: CUS/STAFF/ADMIN tạo trong test; DEMO = email trong `DEMO_READONL
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-984 | [TC] AC-01.2, BR-02, BR-03 | A | CUS hoạt động `an@gmail.com`; POST `{email:" An@Gmail.com "}` | 202 `{data:{accepted:true}}`, header `Cache-Control: no-store`; DB 1 dòng mã: `code_hash` 64 hex, `expires_at` ≈ +10 phút, `failed_attempts=0`; `MemoryTransport` có 1 thư gửi tới `an@gmail.com` (địa chỉ lưu trong DB) | `pr.request.int` | Chưa chạy |
 | TC-985 | [TC] BR-03, BR-09 | A | Như trên; lấy mã trong thư | Mã trong thư là 6 số; `hashCode(userId, mã)` khớp `code_hash` trong DB | `pr.request.int` | Chưa chạy |
-| TC-986 | [TC] BR-03 | A | Gửi mã, chỉnh `created_at` lùi 61 giây, gửi lần 2 | Mã cũ có `revoked_at`; mã mới tạo; chỉ 1 mã còn hiệu lực (`used_at`, `revoked_at` null, chưa hết hạn); mã cũ đặt lại → 400 `INVALID_RESET_CODE` | `pr.request.int` | Chưa chạy |
+| TC-986 | [TC] BR-03, QD-1 | A | Gửi mã, chỉnh `created_at` lùi 61 giây, gửi lần 2 | Mã mới tạo; mã cũ **không** bị huỷ (`revoked_at` null); 2 mã cùng còn hiệu lực; mã cũ đặt lại → 204 | `pr.request.int` | Chưa chạy |
 | TC-987 | [TC] AC-01.2, BR-05c | A | Transport giả chậm 2 giây; POST gửi mã | Response về dưới 500 ms (không chờ SMTP); thư vẫn tới sau khi `drainPasswordResetJobs()` | `pr.request.int` | Chưa chạy |
 | TC-988 | [TC] BR-05c, ADR-0031 | A | Spy `prisma.user.findUnique` và sự kiện `finish` của response | Response (202) được gửi **trước** mọi truy vấn phụ thuộc tài khoản (kiểm cấu trúc thay cho đo ms) | `pr.request.int` | Chưa chạy |
-| TC-989 | [BM] AC-01.3, BR-05a | A | Gửi mã cho 6 trường hợp: chưa đăng ký, ngừng hoạt động, DEMO, trong 60 giây, đã 5 mã/24 giờ, hợp lệ | Cả 6 cùng status 202, cùng body, cùng header (trừ `Date`); không nhánh nào trả `DEMO_ACCOUNT_READONLY` hay lỗi riêng | `pr.request.int` | Chưa chạy |
+| TC-989 | [BM] AC-01.3, BR-05a | A | Gửi mã cho 6 trường hợp: chưa đăng ký, ngừng hoạt động, DEMO, trong 60 giây, đã 5 mã/1 giờ, hợp lệ | Cả 6 cùng status 202, cùng body, cùng header (trừ `Date`); không nhánh nào trả `DEMO_ACCOUNT_READONLY` hay lỗi riêng | `pr.request.int` | Chưa chạy |
 | TC-990 | [BM] AC-01.3, BR-01 | A | Cùng 6 trường hợp, đếm `password_reset_codes` và thư trong `MemoryTransport` | Chỉ trường hợp hợp lệ tạo 1 dòng mã và 1 thư; 5 trường hợp còn lại: 0 dòng mới, 0 thư | `pr.request.int` | Chưa chạy |
 | TC-991 | [L] AC-01.4, BR-02 | A | POST: thiếu `email`; `""`; `"abc"`; 192 ký tự; body có trường lạ `{email, role:"ADMIN"}`; body không phải JSON | Tất cả 400 `BAD_REQUEST` (`details[].field`), không tạo mã, không thư | `pr.http` | Chưa chạy |
 | TC-992 | [B] AC-01.4 | A | `email` đúng 191 ký tự hợp lệ định dạng | 202 (không 400); chuẩn hoá chữ thường | `pr.http` | Chưa chạy |
-| TC-993 | [B] AC-03.2, BR-06 | A | Mã đầu tạo lúc t; gửi lại ở t+59s, rồi chỉnh t+61s và gửi lại | t+59s: 202 chung, không mã mới, mã cũ **vẫn đặt lại được**; t+61s: tạo mã mới, mã cũ bị huỷ | `pr.request.int` | Chưa chạy |
-| TC-994 | [B] AC-03.3, BR-06 | A | (a) 4 mã trong 24 giờ, gửi lần 5; (b) 5 mã trong 24 giờ, gửi lần 6; (c) 5 mã nhưng mã cũ nhất 24 giờ 1 phút trước | (a) tạo được; (b) không tạo, mã gần nhất còn hạn vẫn dùng được, response chung; (c) tạo được (cửa sổ trượt) | `pr.request.int` | Chưa chạy |
+| TC-993 | [B] AC-03.2, BR-06 | A | Mã đầu tạo lúc t; gửi lại ở t+59s, rồi chỉnh t+61s và gửi lại | t+59s: 202 chung, không mã mới, mã cũ **vẫn đặt lại được**; t+61s: tạo mã mới, mã cũ **vẫn còn hiệu lực** (QD-1) | `pr.request.int` | Chưa chạy |
+| TC-994 | [B] AC-03.3, BR-06 | A | (a) 4 mã trong 1 giờ, gửi lần 5; (b) 5 mã trong 1 giờ, gửi lần 6; (c) 5 mã nhưng mã cũ nhất 1 giờ 1 phút trước; (d) 5 mã, mã cũ nhất 59 phút trước | (a) tạo được; (b) không tạo, các mã còn hạn vẫn dùng được, response chung; (c) tạo được (cửa sổ trượt); (d) không tạo | `pr.request.int` | Chưa chạy |
 | TC-995 | [B] BR-06 | A | 2 request gửi mã song song `Promise.all` cùng email, `drain` | Đúng 1 mã mới và 1 thư (`users FOR UPDATE` xếp hàng, request sau thấy cooldown); cả 2 đều 202 | `pr.race.int` | Chưa chạy |
 | TC-996 | [B] BR-06 | A | CUS đã có 10 thư đặt sân trong ngày (chạm 10/tài khoản), rồi gửi 5 mã OTP; sau đó đặt `EMAIL_DAILY_LIMIT` đã cạn và gửi thêm | 5 thư OTP đều gửi được (không bị hạn 20 / 10); khi hạn mức tổng cạn → thư OTP không gửi, response vẫn 202 | `pr.email` | Chưa chạy |
 | TC-997 | [B] AC-01.6, TQ-4 | A | Không đặt `SMTP_HOST` (dispatcher tắt); gửi mã hợp lệ | 202 như bình thường (không lộ cấu hình); log có `passwordReset.request result=created`; không lỗi | `pr.request.int` | Chưa chạy |
@@ -48,7 +48,7 @@ Tài khoản: CUS/STAFF/ADMIN tạo trong test; DEMO = email trong `DEMO_READONL
 | TC-1008 | [TC] BR-10 | A | Tài khoản đã có bộ đếm đăng nhập sai, reset thành công | Bộ đếm đăng nhập sai không bị xoá | `pr.reset.int` | Chưa chạy |
 | TC-1009 | [BM] BR-10, ADR-0030 | V | Test tĩnh `sess.static`: file có `tokenVersion: { increment` phải có `revokeUserSessions`; danh sách `arrayContaining` có `passwordReset.service.ts` | Pass; xoá lời gọi `revokeUserSessions` khỏi service thì test Fail | `sess.static` | Chưa chạy |
 | TC-1010 | [L] AC-02.3, BR-05b | A | Reset với mã **sai** | 400 `INVALID_RESET_CODE`, câu "Mã xác nhận không đúng hoặc đã hết hạn…"; mật khẩu không đổi; `failed_attempts`=1; body không có số lần còn lại | `pr.reset.int` | Chưa chạy |
-| TC-1011 | [BM] AC-02.3, BR-05b | A | 8 lý do thất bại: mã sai; quá 10 phút; đã dùng; bị thay bằng mã mới; bị huỷ do sai 5 lần; email chưa đăng ký; DEMO (chèn tay dòng mã hợp lệ); ngừng hoạt động | Cả 8 cùng status 400, cùng `error.code`, cùng `message`, cùng cấu trúc body | `pr.reset.int` | Chưa chạy |
+| TC-1011 | [BM] AC-02.3, BR-05b | A | 8 lý do thất bại: mã sai; quá 10 phút; đã dùng; bị huỷ do mã khác của tài khoản đặt lại thành công; bị huỷ do sai 5 lần; email chưa đăng ký; DEMO (chèn tay dòng mã hợp lệ); ngừng hoạt động | Cả 8 cùng status 400, cùng `error.code`, cùng `message`, cùng cấu trúc body | `pr.reset.int` | Chưa chạy |
 | TC-1012 | [B] BR-03 | A | `expires_at` = now+2s dùng mã đúng; `expires_at` = now-1s dùng mã đúng | now+2s: 204; now-1s: 400 `INVALID_RESET_CODE` | `pr.reset.int` | Chưa chạy |
 | TC-1013 | [B] AC-02.4, BR-04 | A | Nhập sai 4 lần liên tiếp, lần 5 nhập **đúng** | Sau 4 lần sai `revoked_at` còn null, `failed_attempts`=4; lần 5 đúng → 204 (ranh giới: huỷ ở lần sai thứ 5, không phải thứ 4) | `pr.reset.int` | Chưa chạy |
 | TC-1014 | [B] AC-02.4, BR-04 | A | Nhập sai đúng 5 lần, rồi lần 6 nhập **đúng** mã | Lần sai thứ 5: `revoked_at` có giá trị; lần 6 đúng vẫn 400 `INVALID_RESET_CODE`, mật khẩu không đổi; sau đó gửi mã mới (lùi cooldown) thì đặt lại được | `pr.reset.int` | Chưa chạy |
@@ -57,7 +57,7 @@ Tài khoản: CUS/STAFF/ADMIN tạo trong test; DEMO = email trong `DEMO_READONL
 | TC-1017 | [B] AC-02.5 | A | Mật khẩu đúng 8 và đúng 64 ký tự hợp lệ; trường lạ trong body | 8 / 64 ký tự: 204; trường lạ: 400 | `pr.schema` | Chưa chạy |
 | TC-1018 | [BM] AC-02.3 | A | Mã của user A nhưng gửi kèm email user B (B có mã riêng) | 400 `INVALID_RESET_CODE`; `failed_attempts` mã B +1; mật khẩu hai bên không đổi (băm gắn `userId`) | `pr.reset.int` | Chưa chạy |
 | TC-1019 | [B] AC-02.3 | A | Reset thành công, rồi dùng lại chính mã đó | 400 `INVALID_RESET_CODE` (đã dùng) | `pr.reset.int` | Chưa chạy |
-| TC-1020 | [B] BR-03 | A | Gửi mã lần 1, lùi cooldown, gửi lần 2; dùng mã lần 1 rồi mã lần 2 | Mã 1: 400; mã 2: 204 | `pr.reset.int` | Chưa chạy |
+| TC-1020 | [B] BR-03, AC-02.9 | A | Gửi mã lần 1, lùi cooldown, gửi lần 2; dùng mã lần 1 rồi mã lần 2 | Mã 1: 204 (mã cũ vẫn hiệu lực); mã 2: 400 `INVALID_RESET_CODE` (bị huỷ khi mã 1 đặt lại thành công, `revoked_at` có giá trị) | `pr.reset.int` | Chưa chạy |
 | TC-1021 | [L] AC-02.8 | A | Nhận mã; Quản lý ngừng tài khoản (`is_active=false`); reset với mã đúng | 400 `INVALID_RESET_CODE`; mật khẩu và `token_version` không đổi | `pr.reset.int` | Chưa chạy |
 | TC-1022 | [BM] BR-12, BR-01 | A | DEMO: chèn tay dòng mã đúng cho email demo; reset | 400 `INVALID_RESET_CODE` (không phải 403 `DEMO_ACCOUNT_READONLY`); mật khẩu demo không đổi | `pr.reset.int` | Chưa chạy |
 | TC-1023 | [BM] BR-05c | A | Spy `bcrypt.hash` và `dummyVerify` khi reset email không tồn tại / không có mã còn hiệu lực | `bcrypt.hash` chạy ở **mọi** nhánh (1 lần, trước transaction); `dummyVerify` chạy ở nhánh không tài khoản và nhánh không có mã | `pr.reset.int` | Chưa chạy |
@@ -66,6 +66,16 @@ Tài khoản: CUS/STAFF/ADMIN tạo trong test; DEMO = email trong `DEMO_READONL
 | TC-1026 | [B] BR-04, BR-10 | A | 1 request mã đúng + 5 request mã sai song song | Kết quả nhất quán: đúng thắng khoá trước thì 204 và mã `used_at`; ngược lại mã bị huỷ và mọi request 400; không bao giờ cả hai | `pr.race.int` | Chưa chạy |
 | TC-1027 | [B] BR-10 | A | Ép lỗi giữa chừng (mock `revokeUserSessions` ném lỗi) | Rollback toàn bộ: mật khẩu cũ giữ, `token_version` giữ, token MCP chưa thu hồi, mã chưa `used_at`; không có thư | `pr.reset.int` | Chưa chạy |
 | TC-1028 | [L] design 2.2 | A | Mô phỏng lỗi chờ khoá 1205 / transaction quá giờ | 503 `SERVER_BUSY`, câu chung, không lộ chi tiết kỹ thuật | `pr.reset.int` | Chưa chạy |
+
+### 2b. Nhiều mã còn hiệu lực, chống khoá khôi phục (QD-1, 2026-12-14)
+
+| Mã | AC / BR | Loại | Bước | Kết quả mong đợi | Cách chạy | Kết quả |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-1103 | [B] BR-04, QD-1 | A | Mã A còn hiệu lực đã sai 4 lần; tạo mã B (lùi cooldown); nhập sai 1 lần; rồi nhập sai thêm 4 lần | Sau lần sai đầu: A `failed_attempts`=5, `revoked_at` có giá trị; B `failed_attempts`=1, còn hiệu lực (B đúng vẫn 204 nếu nhập lúc này). Sau 4 lần sai tiếp: B=5, bị huỷ; không mã nào còn hiệu lực | `pr.reset.int` | Chưa chạy |
+| TC-1104 | [TC] AC-02.9, BR-03, BR-10 | A | Có mã A và mã B cùng còn hiệu lực; (a) đặt lại bằng mã B; (b) dữ liệu mới, đặt lại bằng mã A | (a) 204; B có `used_at`, A có `revoked_at`; (b) 204; A có `used_at`, B có `revoked_at`; sau đó mã còn lại → 400 `INVALID_RESET_CODE` | `pr.reset.int` | Chưa chạy |
+| TC-1105 | [BM] QD-1, BR-06 | A | Nạn nhân nhận mã V; kẻ xấu gửi 4 yêu cầu gửi mã cho email nạn nhân (IP khác nhau, lùi cooldown giữa các lần); nạn nhân đặt lại bằng V; lặp lại kịch bản khi đã đủ 5 mã trong 1 giờ, rồi lùi mã cũ nhất quá 1 giờ và gửi lại | V vẫn còn hiệu lực sau 4 lần gửi của kẻ xấu, đặt lại bằng V → 204. Khi đủ 5 mã / giờ: không tạo mã mới (response chung), mã còn hạn vẫn dùng được; sau khi mã cũ nhất ra khỏi cửa sổ 1 giờ: tạo được mã mới | `pr.request.int` | Chưa chạy |
+| TC-1106 | [B] AC-02.6, QD-1 | A | Có 2 mã A, B cùng còn hiệu lực; 2 request đặt lại song song (`Promise.all`), một dùng A, một dùng B | Đúng 1 request 204, 1 request 400 `INVALID_RESET_CODE`; `token_version` +1 (không +2); một mã `used_at`, mã kia `revoked_at`; đúng 1 thư "đã thay đổi" | `pr.race.int` | Chưa chạy |
+| TC-1107 | [BM] BR-05c, design 2.2 | A | Spy `timingSafeEqual` khi đặt lại với 3 mã còn hiệu lực: mã khớp là dòng đầu tiên; mã khớp là dòng cuối; mã sai | Cả 3 lần đều so đủ 3 dòng (không dừng sớm khi gặp dòng khớp); HMAC của mã nhập chỉ tính 1 lần | `pr.reset.int` | Chưa chạy |
 
 ### 3. Mã OTP, băm HMAC, không lưu mã thật (BR-03)
 
@@ -109,7 +119,7 @@ Tài khoản: CUS/STAFF/ADMIN tạo trong test; DEMO = email trong `DEMO_READONL
 | TC-1054 | [B] BR-06, BR-11 | A | Hạng `security`: không bị hạn 20 người nhận / 10 tài khoản; **có** tính `EMAIL_DAILY_LIMIT`; hạng `admin` / customer giữ hành vi cũ | Đúng từng hạn mức; test dispatcher hiện có (hồi quy) vẫn pass | `pr.email`, test dispatcher hiện có | Chưa chạy |
 | TC-1055 | [B] BR-06 | A | Hàng đợi đầy 500 việc rồi gửi thư OTP | Thư OTP bị bỏ theo cơ chế hàng đợi hiện có; client vẫn nhận 202 | `pr.email` | Chưa chạy |
 | TC-1056 | [BM] BR-06, email BR-12a | A | `NODE_ENV=production`, người nhận `@demo.local` (tài khoản seed) | Thư không gửi (chặn `demo.local`); response gửi mã vẫn 202 | `pr.email` | Chưa chạy |
-| TC-1057 | [B] design 2.5 | A | Gửi mã; trước khi dispatcher nạp thì mã bị thay / đã dùng / hết hạn, hoặc tài khoản bị ngừng | Bỏ qua `skip: "superseded"` / `not_found`, không gửi mã cũ | `pr.email` | Chưa chạy |
+| TC-1057 | [B] design 2.5 | A | Gửi mã; trước khi dispatcher nạp thì mã bị huỷ / đã dùng / hết hạn, hoặc tài khoản bị ngừng; thêm ca: có mã mới hơn nhưng mã này vẫn còn hiệu lực | Huỷ / dùng / hết hạn → `skip: "superseded"`; ngừng → `not_found`, không gửi; có mã mới hơn → **vẫn gửi** thư của mã này (QD-1) | `pr.email` | Chưa chạy |
 | TC-1058 | [B] BR-09 | A | Transport ném lỗi SMTP | Không thử lại quá mức của email BR-04; không báo lỗi cho người dùng (202 / 204 không đổi); log không lộ mã | `pr.email` | Chưa chạy |
 | TC-1059 | [BM] design 2.5 | A | `refOf` của hai sự kiện mới; `Message-ID` và log dispatcher | `refOf` = `user:<id>`; Message-ID, subject log, ref không chứa mã | `pr.email` | Chưa chạy |
 | TC-1060 | [B] BR-11 | A | Đổi mật khẩu ở `/account/password` và Quản lý đặt lại mật khẩu nhân viên | **Không** gửi thư "đã thay đổi" (chỉ luồng OTP, Q4); test my-account / people hiện có vẫn pass | test hiện có (chạy lại) | Chưa chạy |
@@ -128,7 +138,7 @@ Tài khoản: CUS/STAFF/ADMIN tạo trong test; DEMO = email trong `DEMO_READONL
 | Mã | AC / BR | Loại | Bước | Kết quả mong đợi | Cách chạy | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-1065 | [TC] BR-03 | A | Chèn dòng mã `created_at` 25 giờ trước (đã dùng, đã huỷ, hết hạn); chạy job dọn | Các dòng bị xoá | `pr.maint` | Chưa chạy |
-| TC-1066 | [B] BR-03, BR-06 | A | Dòng `created_at` 23 giờ 59 phút trước và 24 giờ 1 phút trước | 23h59: giữ (vẫn tính luật 5 mã / 24 giờ); 24h01: xoá | `pr.maint` | Chưa chạy |
+| TC-1066 | [B] BR-03, BR-06 | A | Dòng `created_at` 23 giờ 59 phút trước và 24 giờ 1 phút trước | 23h59: giữ (giữ đủ 24 giờ dù luật chỉ đếm 1 giờ – QD-1); 24h01: xoá | `pr.maint` | Chưa chạy |
 | TC-1067 | [B] design 3 | A | 2.500 dòng quá hạn (lô 1000) | Xoá hết qua nhiều lô; không đụng bảng khác (`sessions`, `users`) | `pr.maint` | Chưa chạy |
 | TC-1068 | [B] design 3 | A | Chu kỳ 30 phút (fake timers); `NODE_ENV=test` không đăng ký job; dừng khi shutdown; lỗi DB trong lô | Đúng chu kỳ; không chạy ở test; không crash, có log lỗi | `pr.maint` | Chưa chạy |
 
@@ -180,7 +190,8 @@ Helper tính HMAC bằng `PASSWORD_RESET_SECRET` của E2E rồi INSERT dòng m�
 
 ## Thống kê
 
-Tổng **119** TC (TC-984..TC-1102). Theo nhóm: thành công 40 · lỗi 17 · biên 38 · bảo mật 24. Theo loại: A (API) 82 · V (web) 26 · E (E2E, chỉ CI) 6 · T (thủ công) 5.
+Tổng **124** TC (TC-984..TC-1107; TC-1103..1107 thêm 2026-12-14 theo QD-1). Theo nhóm: thành công 41 · lỗi 17 · biên 40 · bảo mật 26. Theo loại: A (API) 87 · V (web) 26 · E (E2E, chỉ CI) 6 · T (thủ công) 5.
+Sửa nội dung 2026-12-14 (QD-1, giữ số TC): TC-986, TC-989, TC-993, TC-994, TC-1011, TC-1020, TC-1057, TC-1066.
 
 ## Câu hỏi cho BA
 - [ ] **Hỏi 1 – "Thời gian phản hồi tương đương" (AC-01.3, BR-05c) không đo được ổn định.** Test đo mili-giây trên CI hay flaky. **Đề xuất:** kiểm bằng cấu trúc (response 202 gửi trước mọi truy vấn phụ thuộc tài khoản; bcrypt và so băm giả chạy ở mọi nhánh của reset), không có test đo ms. Đồng ý?

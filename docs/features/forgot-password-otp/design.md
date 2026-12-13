@@ -1,7 +1,7 @@
 # Thiết kế: Quên mật khẩu bằng mã OTP
 
 - **Slug:** `forgot-password-otp`
-- **Trạng thái:** Đã duyệt (2026-12-13, TQ-1..6 theo đề xuất)
+- **Trạng thái:** Đã duyệt (2026-12-13, TQ-1..6 theo đề xuất); sửa 2026-12-14 theo QD-1 của requirements (chống khoá khôi phục: không huỷ mã cũ khi gửi mã mới, 5 mã / 1 giờ, so với mọi mã còn hiệu lực)
 - **Yêu cầu:** [requirements.md](requirements.md). Thiết kế này đi theo **đề xuất** của Q1–Q13.
 - **Google Doc:** không dùng
 - **Giao diện:** không làm Figma (không thuộc 5 màn hình chính). Bố cục theo thẻ form của `/login` (`AuthShell`).
@@ -10,8 +10,8 @@
 ## 1. Tóm tắt giải pháp
 Thêm bảng `password_reset_codes`. Mã 6 số chỉ lưu dạng băm **HMAC-SHA256** với bí mật máy chủ mới `PASSWORD_RESET_SECRET`. Có hai route công khai trong module `auth`:
 
-- **Gửi mã:** trả **202 ngay** sau rate limit và `validate`. Mọi việc phụ thuộc tài khoản (tìm user, luật 60 giây / 5 mã, tạo mã, đưa email vào hàng đợi) chạy **nền sau response**, nên response và thời gian phản hồi không lộ email có tồn tại hay không.
-- **Đặt lại mật khẩu:** chạy trong một transaction. Khoá `users`, rồi khoá dòng mã `FOR UPDATE`, rồi so băm ở thời gian hằng. Đúng mã thì đổi mật khẩu, tăng `token_version`, thu hồi mọi phiên (`revokeUserSessions`) và mọi token MCP, đánh dấu mã đã dùng. Sau commit đóng SSE và gửi email "mật khẩu đã được thay đổi".
+- **Gửi mã:** trả **202 ngay** sau rate limit và `validate`. Mọi việc phụ thuộc tài khoản (tìm user, luật 60 giây / 5 mã trong 1 giờ, tạo mã – **không** huỷ mã cũ, đưa email vào hàng đợi) chạy **nền sau response**, nên response và thời gian phản hồi không lộ email có tồn tại hay không.
+- **Đặt lại mật khẩu:** chạy trong một transaction. Khoá `users`, rồi khoá **mọi** dòng mã còn hiệu lực của tài khoản `FOR UPDATE`, rồi so băm với từng dòng ở thời gian hằng. Sai thì mọi mã còn hiệu lực cùng +1 lần sai. Đúng mã thì đổi mật khẩu, tăng `token_version`, thu hồi mọi phiên (`revokeUserSessions`) và mọi token MCP, đánh dấu mã khớp đã dùng, huỷ các mã còn lại. Sau commit đóng SSE và gửi email "mật khẩu đã được thay đổi".
 
 Web có thêm một trang 2 bước `/forgot-password`.
 
@@ -38,13 +38,13 @@ Chung cho cả hai route:
   2. Dừng (không tạo mã) nếu: không có user, `!isActive`, hoặc là tài khoản demo (`isDemoAccount(user, emailSet(env.DEMO_READONLY_EMAILS), seed)`, cùng điều kiện với `demoGuard`).
   3. Transaction (`LOCKING_TX_OPTIONS`):
      - `SELECT id, is_active FROM users WHERE id = ? FOR UPDATE`, rồi kiểm lại `is_active`.
-     - `SELECT COUNT(*) AS n, MAX(created_at) AS last FROM password_reset_codes WHERE user_id = ? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 24 HOUR`.
-     - `n >= 5` → dừng (`daily_limit`). `last > UTC_TIMESTAMP(3) - INTERVAL 60 SECOND` → dừng (`cooldown`). Khi dừng, mã cũ vẫn giữ hiệu lực (AC-03.2, AC-03.3).
-     - `UPDATE password_reset_codes SET revoked_at = UTC_TIMESTAMP(3) WHERE user_id = ? AND used_at IS NULL AND revoked_at IS NULL`.
+     - `SELECT COUNT(*) AS n, MAX(created_at) AS last FROM password_reset_codes WHERE user_id = ? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 1 HOUR`.
+     - `n >= 5` → dừng (`hourly_limit`). `last > UTC_TIMESTAMP(3) - INTERVAL 60 SECOND` → dừng (`cooldown`). Khi dừng, các mã cũ vẫn giữ hiệu lực (AC-03.2, AC-03.3).
+     - **Không** huỷ mã cũ (QD-1): mã cũ còn hạn vẫn dùng được song song với mã mới. Nhờ cooldown 60 giây và 5 mã / giờ, một tài khoản có tối đa 5 mã cùng hiệu lực (thực tế ≤ 5 vì mã sống 10 phút).
      - `INSERT` mã mới, `expires_at = UTC_TIMESTAMP(3) + INTERVAL 10 MINUTE`.
      - COMMIT.
   4. Sau commit: `notify({ kind: "PASSWORD_RESET_CODE", userId, codeId, code })`. Bản rõ của mã chỉ nằm trong bộ nhớ của sự kiện.
-  5. Ghi log `{ event: "passwordReset.request", result: "created" | "skipped", reason?: "no_account" | "inactive" | "demo" | "cooldown" | "daily_limit" | "queue_full", userId? }`. **Không** có email, không có mã. Lỗi ngoài dự kiến: log `causeName` và báo Sentry (Sentry đã bỏ body).
+  5. Ghi log `{ event: "passwordReset.request", result: "created" | "skipped", reason?: "no_account" | "inactive" | "demo" | "cooldown" | "hourly_limit" | "queue_full", userId? }`. **Không** có email, không có mã. Lỗi ngoài dự kiến: log `causeName` và báo Sentry (Sentry đã bỏ body).
   - Trần `MAX_PENDING_RESET_JOBS = 100` việc nền đang chạy. Đầy thì bỏ việc và log `queue_full`. Client vẫn nhận 202.
   - Hàm `drainPasswordResetJobs()` chỉ dùng khi `NODE_ENV=test`, như `drain()` của email.
 - **Lỗi:**
@@ -71,7 +71,7 @@ Không còn mã lỗi nào khác. Lỗi DB hay SMTP xảy ra trong việc nền 
 | HTTP | `error.code` | Khi nào | Thông báo hiển thị (web) |
 | --- | --- | --- | --- |
 | 400 | `BAD_REQUEST` | Sai dữ liệu: mã sai dạng, mật khẩu sai quy tắc, nhập lại không khớp, trường lạ. Bị chặn ở `validate` nên **không** tính là một lần sai mã (BR-04) | Theo từng trường (`details[].field`) |
-| 400 | `INVALID_RESET_CODE` | Mã sai, hết hạn, đã dùng, đã bị thay, đã bị huỷ do sai 5 lần; email không có tài khoản, tài khoản demo hoặc ngừng hoạt động; thua request song song | "Mã xác nhận không đúng hoặc đã hết hạn. Nếu đã nhập sai nhiều lần, vui lòng gửi mã mới" |
+| 400 | `INVALID_RESET_CODE` | Mã không khớp mã nào còn hiệu lực, hết hạn, đã dùng, đã bị huỷ (sai 5 lần hoặc mã khác vừa đặt lại thành công); email không có tài khoản, tài khoản demo hoặc ngừng hoạt động; thua request song song | "Mã xác nhận không đúng hoặc đã hết hạn. Nếu đã nhập sai nhiều lần, vui lòng gửi mã mới" |
 | 429 | `TOO_MANY_REQUESTS` | Quá 5 request / 15 phút / IP | "Bạn thử quá nhiều lần. Vui lòng thử lại sau 15 phút" |
 | 503 | `SERVER_BUSY` | Chờ khoá quá lâu (1205) hoặc transaction quá giờ | Câu chung |
 
@@ -80,15 +80,15 @@ Không còn mã lỗi nào khác. Lỗi DB hay SMTP xảy ra trong việc nền 
   2. Tìm user bằng câu đọc thường theo email. Không có user, user ngừng hoạt động hoặc là demo → `dummyVerify(code)` (HMAC + `timingSafeEqual` với chuỗi băm giả) → ném `INVALID_RESET_CODE`.
   3. Transaction (`LOCKING_TX_OPTIONS`), thứ tự khoá `users → password_reset_codes → mcp_tokens → sessions`:
      - `SELECT id, is_active FROM users WHERE id = ? FOR UPDATE`. Lúc này `is_active = false` → kết quả `invalid` (AC-02.8).
-     - `SELECT id, code_hash, failed_attempts FROM password_reset_codes WHERE user_id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP(3) ORDER BY id DESC LIMIT 1 FOR UPDATE`. Không có dòng → `dummyVerify` → `invalid`.
-     - So `hmac(userId, code)` với `code_hash` bằng `timingSafeEqual`.
-     - **Sai:** `UPDATE … SET failed_attempts = failed_attempts + 1, revoked_at = IF(failed_attempts >= 5, UTC_TIMESTAMP(3), NULL) WHERE id = ?`. Lưu ý: MySQL gán các cột trong `SET` **từ trái sang phải**, nên `failed_attempts` trong `IF` đã là giá trị mới. Viết `+ 1` ở đây là sai (huỷ mã ngay từ lần sai thứ 4). Cần unit test cho đúng ranh giới này. Transaction trả `invalid` và **COMMIT**: số lần sai phải được lưu, nên không ném lỗi bên trong callback.
+     - `SELECT id, code_hash, failed_attempts FROM password_reset_codes WHERE user_id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP(3) ORDER BY id FOR UPDATE` (lấy **mọi** dòng, tối đa 5 – QD-1). Không có dòng → `dummyVerify` → `invalid`.
+     - Tính `hmac(userId, code)` **một lần**, so với `code_hash` của **từng** dòng bằng `timingSafeEqual`, **không dừng sớm** khi gặp dòng khớp (ghi lại `matchedId`). Số dòng ≤ 5, mỗi phép so vài µs.
+     - **Sai** (không dòng nào khớp): `UPDATE password_reset_codes SET failed_attempts = failed_attempts + 1, revoked_at = IF(failed_attempts >= 5, UTC_TIMESTAMP(3), NULL) WHERE id IN (<các id vừa khoá>)`. Mọi mã còn hiệu lực cùng +1; mã nào đủ 5 thì bị huỷ, mã mới hơn (ít lần sai hơn) vẫn sống. Lưu ý: MySQL gán các cột trong `SET` **từ trái sang phải**, nên `failed_attempts` trong `IF` đã là giá trị mới. Viết `+ 1` ở đây là sai (huỷ mã ngay từ lần sai thứ 4). Cần test cho đúng ranh giới này. Transaction trả `invalid` và **COMMIT**: số lần sai phải được lưu, nên không ném lỗi bên trong callback.
      - **Đúng:**
        - `tx.user.update({ where: { id }, data: { passwordHash, tokenVersion: { increment: 1 } } })`
        - `revokeAllTokens(tx, id)`: token MCP (Q5)
        - `revokeUserSessions(tx, id, { reason: SessionRevokeReason.PASSWORD_CHANGED })`: **không** có `except` (BR-10)
-       - `UPDATE password_reset_codes SET used_at = UTC_TIMESTAMP(3) WHERE id = ?`
-       - `UPDATE … SET revoked_at = … WHERE user_id = ? AND id <> ? AND used_at IS NULL AND revoked_at IS NULL`. Theo quy tắc "1 mã còn hiệu lực" thì câu này không đổi dòng nào, chỉ là lưới an toàn.
+       - `UPDATE password_reset_codes SET used_at = UTC_TIMESTAMP(3) WHERE id = <matchedId>`
+       - `UPDATE … SET revoked_at = UTC_TIMESTAMP(3) WHERE user_id = ? AND id <> <matchedId> AND used_at IS NULL AND revoked_at IS NULL`: huỷ các mã còn lại (BR-03, BR-10). Từ QD-1 câu này **thật sự** đổi dòng khi người dùng đã bấm gửi lại.
        - Trả `ok`.
   4. Ngoài transaction: `invalid` → ném `invalidResetCode()`. `ok` → `hub.closeUserSessions(id)` rồi `notify({ kind: "PASSWORD_CHANGED", userId: id, changedAt })`.
   - **Không** reset bộ đếm đăng nhập sai (BR-10).
@@ -121,11 +121,11 @@ sequenceDiagram
                 J->>J: log skipped (không email, không mã)
             else Có tài khoản
                 J->>D: BEGIN; SELECT users WHERE id=? FOR UPDATE
-                J->>D: COUNT + MAX(created_at) mã trong 24 giờ
+                J->>D: COUNT + MAX(created_at) mã trong 1 giờ
                 alt ≥ 5 mã hoặc < 60 giây
                     J->>D: ROLLBACK; log skipped
                 else Được tạo
-                    J->>D: UPDATE mã cũ SET revoked_at; INSERT mã mới (HMAC); COMMIT
+                    J->>D: INSERT mã mới (HMAC), giữ nguyên mã cũ; COMMIT
                     J->>M: notify(PASSWORD_RESET_CODE, code trong bộ nhớ)
                     M->>M: nạp dữ liệu, kiểm mã còn hiệu lực, recipientGuard (security), gửi có thử lại
                 end
@@ -153,18 +153,19 @@ sequenceDiagram
             A-->>C: 400 INVALID_RESET_CODE
         else Có tài khoản
             A->>D: BEGIN; SELECT users WHERE id=? FOR UPDATE
-            A->>D: SELECT mã còn hiệu lực ... FOR UPDATE
+            A->>D: SELECT mọi mã còn hiệu lực ... FOR UPDATE
+            A->>A: timingSafeEqual với từng dòng (không dừng sớm)
             alt Không có mã / tài khoản vừa bị ngừng
                 A->>D: ROLLBACK (sau so HMAC giả)
                 A-->>C: 400 INVALID_RESET_CODE
-            else Mã sai
-                A->>D: UPDATE failed_attempts+1 (lần 5 → revoked_at); COMMIT
+            else Không khớp dòng nào
+                A->>D: UPDATE mọi mã vừa khoá: failed_attempts+1 (đủ 5 → revoked_at); COMMIT
                 A-->>C: 400 INVALID_RESET_CODE
-            else Mã đúng
+            else Khớp một dòng
                 A->>D: UPDATE users (password_hash, token_version+1)
                 A->>D: UPDATE mcp_tokens SET revoked_at
                 A->>D: UPDATE sessions SET revoked_at (PASSWORD_CHANGED)
-                A->>D: UPDATE mã SET used_at; COMMIT
+                A->>D: UPDATE mã khớp SET used_at; UPDATE các mã còn lại SET revoked_at; COMMIT
                 A->>A: hub.closeUserSessions; notify(PASSWORD_CHANGED)
                 A-->>C: 204 + xoá cookie
             end
@@ -172,7 +173,7 @@ sequenceDiagram
     end
 ```
 
-Request song song cùng mã đúng (AC-02.6): request thứ hai chờ ở `users FOR UPDATE`. Khi được chạy tiếp, nó không còn thấy mã nào hiệu lực (`used_at` đã được đặt) nên nhận `INVALID_RESET_CODE`.
+Request song song cùng mã đúng (AC-02.6): request thứ hai chờ ở `users FOR UPDATE`. Khi được chạy tiếp, nó không còn thấy mã nào hiệu lực (mã khớp có `used_at`, các mã khác có `revoked_at`) nên nhận `INVALID_RESET_CODE`. Hai request đúng với **hai mã khác nhau** của cùng tài khoản cũng vậy: request sau thấy mã của mình đã bị huỷ.
 
 ### 2.4 Băm mã (`passwordReset.code.ts`)
 - `generateCode()`: `crypto.randomInt(0, 1_000_000).toString().padStart(6, "0")`.
@@ -192,7 +193,7 @@ Request song song cùng mã đúng (AC-02.6): request thứ hai chờ ở `users
   - Hàng đợi 500 việc vẫn áp cho cả hai sự kiện mới.
 - **Nhóm email:** `EMAIL_GROUP_OF` thêm nhóm `"security"` cho hai sự kiện. Nhóm này **không** có trong `OPTIONAL_GROUP_COLUMN` (bắt buộc) và **không** thêm vào `EMAIL_GROUPS`, danh sách mà tab Thông báo hiển thị (AC-04.3).
 - **Nạp dữ liệu** (`email.load.ts`):
-  - `PASSWORD_RESET_CODE`: đọc dòng mã theo `codeId` kèm `user { id, email, isActive }`. Mã không còn hiệu lực (đã dùng, bị thay, hết hạn) → `skip: "superseded"`. Tài khoản ngừng → `skip: "not_found"`.
+  - `PASSWORD_RESET_CODE`: đọc dòng mã theo `codeId` kèm `user { id, email, isActive }`. Mã không còn hiệu lực (đã dùng, bị huỷ, hết hạn) → `skip: "superseded"`. Từ QD-1 gửi mã mới không làm mã cũ thành `superseded`; thư của mã cũ đang chờ trong hàng đợi vẫn được gửi. Tài khoản ngừng → `skip: "not_found"`.
   - `PASSWORD_CHANGED`: đọc `user { id, email }`.
   - Recipient `prefs = null`.
 - **Mẫu thư** (`templates/render.ts` + `types.ts`, có bản HTML và text, lời chào "Chào bạn,"):
@@ -211,16 +212,16 @@ Request song song cùng mã đúng (AC-02.6): request thứ hai chờ ở `users
 | `expires_at` | `expiresAt` | DATETIME(3) | `created_at + 10 phút` (UTC) |
 | `failed_attempts` | `failedAttempts` | TINYINT UNSIGNED, mặc định 0 (`@db.UnsignedTinyInt`) | Lần sai thứ 5 → `revoked_at` |
 | `used_at` | `usedAt` | DATETIME(3) NULL | Đặt lại thành công |
-| `revoked_at` | `revokedAt` | DATETIME(3) NULL | Bị thay bằng mã mới hoặc sai 5 lần |
-| `created_at` | `createdAt` | DATETIME(3), mặc định `now()` | Dùng cho luật 60 giây, 5 mã / 24 giờ và dọn bảng |
+| `revoked_at` | `revokedAt` | DATETIME(3) NULL | Sai 5 lần, hoặc mã khác của tài khoản vừa đặt lại thành công |
+| `created_at` | `createdAt` | DATETIME(3), mặc định `now()` | Dùng cho luật 60 giây, 5 mã / 1 giờ và dọn bảng |
 
 - **Index:**
-  - `@@index([userId, createdAt])`: dùng cho đếm 24 giờ, `MAX(created_at)`, tìm mã còn hiệu lực theo user, câu huỷ mã cũ.
+  - `@@index([userId, createdAt])`: dùng cho đếm 1 giờ, `MAX(created_at)`, tìm mã còn hiệu lực theo user, câu huỷ các mã còn lại khi đặt lại thành công.
   - `@@index([createdAt])`: dùng cho job dọn.
 - `User` thêm quan hệ `passwordResetCodes PasswordResetCode[]`.
 - Không đổi enum. Dùng lại `SessionRevokeReason.PASSWORD_CHANGED`.
 - **Tên migration:** `password_reset_codes`. Thư mục dự kiến `2026121313xxxx_password_reset_codes`, đặt sau `20261213120000_user_sessions`.
-- **Job dọn** (`passwordReset.maintenance.ts`, theo mẫu `sessions.maintenance.ts`): mỗi **30 phút** chạy `DELETE FROM password_reset_codes WHERE created_at < UTC_TIMESTAMP(3) - INTERVAL 24 HOUR LIMIT 1000` (lặp theo lô). Bắt đầu chạy trong `server.ts`, không chạy khi `NODE_ENV=test`. Phải giữ đủ 24 giờ vì luật "5 mã / 24 giờ" cần đếm cả mã đã dùng hoặc đã huỷ. Mã hết hạn sau 10 phút nên một dòng nằm trong DB tối đa khoảng 24 giờ 30 phút kể từ lúc tạo (BR-03).
+- **Job dọn** (`passwordReset.maintenance.ts`, theo mẫu `sessions.maintenance.ts`): mỗi **30 phút** chạy `DELETE FROM password_reset_codes WHERE created_at < UTC_TIMESTAMP(3) - INTERVAL 24 HOUR LIMIT 1000` (lặp theo lô). Bắt đầu chạy trong `server.ts`, không chạy khi `NODE_ENV=test`. Luật "5 mã / 1 giờ" chỉ cần giữ 1 giờ, nhưng vẫn giữ 24 giờ (QD-1) để còn dấu vết điều tra khi có khiếu nại và không phải đổi job. Mã hết hạn sau 10 phút nên một dòng nằm trong DB tối đa khoảng 24 giờ 30 phút kể từ lúc tạo (BR-03).
 
 ```mermaid
 erDiagram
@@ -306,15 +307,17 @@ erDiagram
 | Rủi ro | Cách xử lý |
 | --- | --- |
 | Dò email đã đăng ký qua nội dung hoặc thời gian response | Gửi mã: trả 202 trước mọi truy vấn phụ thuộc tài khoản (ADR-0031). Đặt lại: cùng một mã lỗi cho mọi lý do, có so HMAC giả, bcrypt chạy ở mọi nhánh. Phần chênh lệch còn lại là vài ms truy vấn DB giữa nhánh có mã và nhánh không có mã; với 5 request / 15 phút / IP thì không đủ mẫu để đo. Chấp nhận |
-| Đoán mã (10^6 khả năng) | 5 lần sai / mã, 5 mã / 24 giờ (xác suất trúng ≈ 25 / 10^6 mỗi ngày mỗi tài khoản), 5 request đặt lại / 15 phút / IP, mã sống 10 phút |
+| Đoán mã (10^6 khả năng) | Mỗi mã chịu tối đa 5 lần sai; một lần sai tính cho **mọi** mã còn hiệu lực nên nhiều mã cùng sống không cho thêm lượt đoán (5 lần sai liên tiếp huỷ hết các mã đang có). Tối đa 5 mã / 1 giờ → trần ≈ 25 / 10^6 mỗi giờ mỗi tài khoản (trước QD-1 là mỗi ngày); thêm 5 request đặt lại / 15 phút / IP, mã sống 10 phút. Mức tăng này là đánh đổi đã chấp nhận ở QD-1 để chống khoá khôi phục |
+| Khoá khôi phục tài khoản (review bảo mật, mức Trung bình) – **đã xử lý** | Trước: kẻ xấu biết email, dùng nhiều IP gửi 5 yêu cầu là làm hết 5 mã / 24 giờ, mỗi lần gửi còn huỷ mã nạn nhân vừa nhận. Nay (QD-1): gửi mã mới không huỷ mã cũ; hạn mức 5 mã / 1 giờ nên bị chiếm lượt thì nạn nhân chờ tối đa 1 giờ, và mã nạn nhân đã nhận vẫn dùng được đến hết 10 phút |
+| Kẻ xấu cố ý nhập sai 5 lần để huỷ mã của nạn nhân – **rủi ro còn lại, chấp nhận** | Kẻ xấu chỉ cần email, không cần biết mã. Bị chặn bởi rate limit đặt lại 5 / 15 phút / IP (phải dùng nhiều IP để làm liên tục). Nạn nhân bấm "Gửi lại mã" sau 60 giây là có mã mới (trong hạn 5 mã / giờ). Không tách đếm sai theo từng mã vì như vậy nhiều mã cùng sống sẽ nhân số lượt đoán |
 | Lộ DB thì dò được mã | HMAC với `PASSWORD_RESET_SECRET`, bí mật này không nằm trong DB. Mã cũng chỉ sống 10 phút |
-| Hai request đặt lại song song vượt số lần sai hoặc dùng mã 2 lần | Khoá `users` theo id rồi khoá dòng mã `FOR UPDATE`. Ghi số lần sai bằng `failed_attempts + 1` trong transaction đang giữ khoá. Test song song bằng `Promise.all` (AC-02.6) |
+| Hai request đặt lại song song vượt số lần sai hoặc dùng mã 2 lần (kể cả hai mã khác nhau của cùng tài khoản) | Khoá `users` theo id rồi khoá mọi dòng mã còn hiệu lực `FOR UPDATE`. Ghi số lần sai bằng `failed_attempts + 1` trong transaction đang giữ khoá. Test song song bằng `Promise.all` (AC-02.6) |
 | Hai request gửi mã song song cùng tạo mã | `users FOR UPDATE` xếp hàng chúng. Request thứ hai thấy `MAX(created_at)` < 60 giây nên dừng |
 | Deadlock với ngừng tài khoản, đổi mật khẩu, đăng nhập | Thứ tự khoá `users → password_reset_codes → mcp_tokens → sessions`. Không khoá `users` bằng email không tồn tại (tránh gap lock với đăng ký) |
 | Quên thu hồi phiên khi tăng `token_version` | Gọi `revokeUserSessions` trong cùng transaction. Test tĩnh có sẵn tự bắt lỗi này, và phải thêm file vào danh sách đã biết |
 | Mã rõ lọt vào log, Sentry, response | Mã chỉ nằm trong sự kiện email trong bộ nhớ. `refOf` là `user:<id>`. Log dispatcher không có subject hay body. httpLogger không ghi body, Sentry đã xoá `request.data`. Thêm test: chạy luồng rồi quét log, không thấy chuỗi 6 số của mã |
 | Tài khoản bị ngừng rồi mở lại trong 10 phút, mã cũ dùng lại được | Chấp nhận: chỉ kiểm `is_active` lúc đặt lại (AC-02.8). Không sửa `people.status.ts` |
-| Kẻ xấu dùng nhiều IP làm cạn hạn mức email tổng 200 / ngày | Rủi ro đã được chấp nhận ở Q2. Mỗi tài khoản tối đa 5 mã / ngày, nên phải dùng nhiều email thật. Khi chạm hạn mức tổng, có log cảnh báo 1 dòng / giờ (đã có) |
+| Kẻ xấu dùng nhiều IP làm cạn hạn mức email tổng 200 / ngày | Rủi ro đã được chấp nhận ở Q2. Từ QD-1 mỗi tài khoản tối đa 5 mã / giờ (≤ 120 / ngày), nên một email biết trước cũng đủ làm cạn hạn mức tổng nhanh hơn trước; vẫn bị rate limit 5 / 15 phút / IP. Khi chạm hạn mức tổng, có log cảnh báo 1 dòng / giờ (đã có) |
 | Việc nền mất khi API khởi động lại, DB lỗi lúc tạo mã | Người dùng không nhận email và bấm "Gửi lại mã" sau 60 giây. Lỗi được log và báo Sentry. Chấp nhận như ADR-0014 |
 | Múi giờ | Mọi so sánh thời gian dùng `UTC_TIMESTAMP(3)` trong SQL. Email format giờ VN bằng hàm có sẵn trong `vnFormat.ts` |
 | Nhiều người chung IP (wifi quán) chặn nhau | Rủi ro đã được chấp nhận ở Q10 |
@@ -334,16 +337,17 @@ erDiagram
   - `EMAIL_GROUP_OF` thêm nhóm `security` (không vào `EMAIL_GROUPS`).
   - Loader + 2 mẫu thư HTML / text.
   - Test: guard không tính 20 / 10 nhưng tính hạn mức tổng; `demo.local` bị chặn khi production; tiêu đề không chứa mã; không có link chứa mã; tab Thông báo vẫn chỉ có 3 nhóm.
-- [ ] **BE-7** `auth/passwordReset.jobs.ts`: `scheduleCodeRequest` (`setImmediate`, trần 100, log không email / mã), `drainPasswordResetJobs` (chỉ test). Service `requestResetCode(email)`: transaction `users FOR UPDATE`, luật 60 giây / 5 mã trong 24 giờ, huỷ mã cũ, INSERT, `notify` sau commit.
+- [ ] **BE-7** `auth/passwordReset.jobs.ts`: `scheduleCodeRequest` (`setImmediate`, trần 100, log không email / mã), `drainPasswordResetJobs` (chỉ test). Service `requestResetCode(email)`: transaction `users FOR UPDATE`, luật 60 giây / 5 mã trong 1 giờ, **không** huỷ mã cũ (QD-1), INSERT, `notify` sau commit.
   - Test tích hợp: email có / không tồn tại / ngừng / demo → cùng 202, cùng body; chỉ trường hợp hợp lệ có thư trong `MemoryTransport`.
-  - Gửi lại trong 60 giây thì không có mã mới và mã cũ vẫn dùng được; mã thứ 6 trong 24 giờ không được tạo.
+  - Gửi lại trong 60 giây thì không có mã mới và mã cũ vẫn dùng được; gửi lại sau 60 giây thì mã cũ **vẫn** còn hiệu lực; mã thứ 6 trong 1 giờ không được tạo.
   - Hai request song song chỉ tạo 1 mã.
   - Thư chứa đúng mã khớp băm trong DB.
 - [ ] **BE-8** `auth/passwordReset.service.ts` `resetPassword`: bcrypt trước, transaction đúng mục 2.2, `revokeAllTokens` + `revokeUserSessions(PASSWORD_CHANGED)`, đóng SSE và `notify(PASSWORD_CHANGED)` sau commit. Thêm file vào danh sách của `sessions.static.test.ts`.
   - Test tích hợp: thành công thì đăng nhập được bằng mật khẩu mới, mật khẩu cũ bị 401, cả 3 cookie phiên cũ bị 401, token MCP bị thu hồi, mã có `used_at`.
   - Sai 5 lần thì mã bị huỷ, lần 6 dù đúng vẫn 400.
+  - Có 2 mã còn hiệu lực: một lần sai tăng `failed_attempts` của cả hai; dùng mã cũ thành công thì mã mới bị huỷ (và ngược lại).
   - Lỗi mật khẩu (400 `BAD_REQUEST`) không tăng `failed_attempts`.
-  - Mã hết hạn (chỉnh `expires_at`) → 400. Mã bị thay bằng mã mới → 400.
+  - Mã hết hạn (chỉnh `expires_at`) → 400. Mã đã bị huỷ do mã khác đặt lại thành công → 400.
   - Tài khoản bị ngừng sau khi nhận mã → 400.
   - 2 request đúng song song (`Promise.all`) → một 204, một 400.
   - Email "đã đổi mật khẩu" được gửi. Mã không xuất hiện trong log.
