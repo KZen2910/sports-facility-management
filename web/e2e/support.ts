@@ -68,6 +68,57 @@ export async function pickFirstFreeSlot(page: Page, days: number): Promise<void>
   await expect(page).toHaveURL(/\/booking\/new\?/);
 }
 
+/**
+ * Ở /booking/new, sau khi đã chọn "Định kỳ hằng tuần" và số tuần `weeks`: tìm lựa chọn (giờ bắt đầu,
+ * rồi đổi ngày bắt đầu nếu hết giờ) mà MỌI buổi của chuỗi đều trống, dừng khi nút "Xác nhận đặt N buổi"
+ * bật. Lý do: `pickFirstFreeSlot` chỉ nhìn lưới của buổi đầu, còn các buổi sau (+7, +14 ngày…) có thể
+ * trùng đơn mẫu dày của seed → preview báo "bị trùng", nút xác nhận bị khoá và test phụ thuộc ngày chạy.
+ * Dựa vào preview thật của trang, không tự tính lại giờ trống. Thử tối đa `MAX_DATES` ngày liên tiếp
+ * (ngày bắt đầu ≤ +13 ngày) và `MAX_TRIES` lựa chọn.
+ */
+export async function pickRecurringStartAllFree(page: Page, weeks: number): Promise<void> {
+  const MAX_DATES = 4;
+  const MAX_TRIES = 24;
+  const confirm = page.getByRole("button", { name: `Xác nhận đặt ${weeks} buổi` });
+  const startGroup = page.getByRole("radiogroup", { name: "Chọn giờ bắt đầu" });
+  const dayRadios = page
+    .getByRole("radiogroup", { name: "Chọn ngày xem lịch sân" })
+    .getByRole("radio");
+  const checked = await dayRadios.evaluateAll((els) =>
+    els.findIndex((el) => el.getAttribute("aria-checked") === "true"),
+  );
+  const firstDay = Math.max(checked, 0);
+  let tries = 0;
+
+  for (let day = firstDay; day < Math.min(firstDay + MAX_DATES, 14); day += 1) {
+    if (day !== checked) await dayRadios.nth(day).click();
+    // Giờ bắt đầu còn bật (ô bị khoá dùng aria-disabled); đọc chữ giờ "HH:mm" ở span đầu mỗi ô
+    const starts = await startGroup
+      .locator('button[role="radio"]:not([aria-disabled="true"])')
+      .evaluateAll((els) => els.map((el) => el.querySelector("span")?.textContent?.trim() ?? ""));
+    for (const start of starts.filter((text) => /^\d{2}:\d{2}$/.test(text))) {
+      if (tries >= MAX_TRIES) break;
+      tries += 1;
+      const radio = startGroup.locator('button[role="radio"]').filter({ hasText: start }).first();
+      await radio.click();
+      // Preview ổn định: ô vừa chọn đã được chọn, hết skeleton "Đang tải các buổi", hết mờ (aria-busy)
+      await expect(radio).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByRole("status", { name: "Đang tải các buổi" })).toHaveCount(0);
+      await expect(
+        page.locator('section[aria-labelledby="recurring-preview-title"] [aria-busy="true"]'),
+      ).toHaveCount(0);
+      const conflict = page.getByRole("status").filter({ hasText: "bị trùng" });
+      await expect
+        .poll(async () => (await confirm.isEnabled()) || (await conflict.count()) > 0)
+        .toBe(true);
+      if (await confirm.isEnabled()) return;
+    }
+  }
+  throw new Error(
+    `Không tìm được giờ nào mà cả ${weeks} buổi định kỳ đều trống (đã thử ${tries} lựa chọn, tối đa ${MAX_DATES} ngày từ ngày thứ ${firstDay})`,
+  );
+}
+
 /** Mã đơn "#004477" từ dòng "Mã đơn #004477" của màn hình đặt xong. */
 export async function bookingCodeFromSuccess(page: Page): Promise<string> {
   const line = page.getByText(/^Mã đơn #\d+$/);

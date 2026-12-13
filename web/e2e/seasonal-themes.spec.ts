@@ -11,7 +11,12 @@ import {
 } from "@playwright/test";
 import { ACCOUNTS } from "./env";
 import { ownSessionState } from "./season-support";
-import { openAccountMenu, openVenueFromSearch, pickFirstFreeSlot } from "./support";
+import {
+  openAccountMenu,
+  openVenueFromSearch,
+  pickFirstFreeSlot,
+  pickRecurringStartAllFree,
+} from "./support";
 
 // Chủ đề theo mùa (seasonal-themes): TC-344, 352..362, 366, 377..384, 395..398, 402, 406..410, 425..428,
 // 436..440, 460..469, 472, 475. Viết theo docs/features/seasonal-themes/test-cases.md.
@@ -1096,6 +1101,7 @@ test.describe("Đặt sân và confetti (khách đăng nhập)", () => {
     await openConfirm(page, DAYS_AHEAD, "Sân cầu lông Đêm Xanh");
     await page.getByRole("radio", { name: "Định kỳ hằng tuần" }).click();
     await page.getByLabel("Số tuần").selectOption({ label: "4 tuần" });
+    await pickRecurringStartAllFree(page, 4);
     await page.getByRole("button", { name: "Xác nhận đặt 4 buổi" }).click();
     await expect(page.getByRole("heading", { name: "Đặt chuỗi định kỳ thành công" })).toBeVisible();
     await expect(confetti(page)).toHaveCount(1);
