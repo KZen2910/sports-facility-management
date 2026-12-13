@@ -47,7 +47,7 @@ describe("runPasswordResetMaintenance", () => {
     expect(await countOf(user.id)).toBe(0);
   });
 
-  it("TC-1066: giữ dòng 23 giờ 59 phút (còn tính luật 5 mã / 24 giờ), xoá dòng 24 giờ 1 phút", async () => {
+  it("TC-1066: giữ dòng 23 giờ 59 phút (giữ 24 giờ để điều tra), xoá dòng 24 giờ 1 phút", async () => {
     const user = await mkAccount();
     await plantCode(user.id, "111111", { agoSeconds: 23 * HOUR + 59 * 60, used: true });
     await plantCode(user.id, "222222", { agoSeconds: 24 * HOUR + 60, used: true });

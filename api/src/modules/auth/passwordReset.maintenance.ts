@@ -2,8 +2,8 @@ import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 
 // Job dọn bảng password_reset_codes (forgot-password-otp design 3, BR-03): xoá dòng tạo quá 24 giờ, theo
-// lô 1000. Phải giữ đủ 24 giờ vì luật "5 mã / 24 giờ" đếm cả mã đã dùng hoặc đã huỷ; mã hết hạn sau 10
-// phút nên một dòng nằm trong DB tối đa ~24 giờ 30 phút. Log số dòng, không log id hay mã.
+// lô 1000. Luật giới hạn là 5 mã / 1 giờ (đếm cả mã đã dùng hoặc đã huỷ); dòng vẫn được giữ 24 giờ để
+// điều tra sự cố. Một dòng nằm trong DB tối đa ~24 giờ 30 phút. Log số dòng, không log id hay mã.
 export const PASSWORD_RESET_MAINTENANCE_INTERVAL_MS = 30 * 60 * 1000;
 const FIRST_RUN_DELAY_MS = 60_000;
 export const PASSWORD_RESET_PURGE_BATCH = 1000;

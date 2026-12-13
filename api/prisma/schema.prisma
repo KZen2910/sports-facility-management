@@ -595,7 +595,7 @@ model Session {
 }
 
 // forgot-password-otp (ADR-0031): mã OTP 6 số đặt lại mật khẩu. Chỉ lưu HMAC-SHA256 hex, không lưu bản rõ.
-// Một dòng giữ trong DB khoảng 24 giờ sau khi tạo (cần cho luật "5 mã / 24 giờ"), job dọn xoá sau đó.
+// Một dòng giữ trong DB khoảng 24 giờ sau khi tạo (luật giới hạn là 5 mã / 1 giờ; giữ 24 giờ để điều tra sự cố), job dọn xoá sau đó.
 model PasswordResetCode {
   id             Int       @id @default(autoincrement())
   userId         Int       @map("user_id")
