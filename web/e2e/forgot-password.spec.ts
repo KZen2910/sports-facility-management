@@ -18,6 +18,8 @@ import {
 // được dùng tài khoản demo dùng chung. Context chưa có cookie (NO_SESSION).
 
 test.use({ storageState: NO_SESSION });
+// Giới hạn 5 lần / 15 phút / IP không được nới cho E2E: retry sẽ gặp 429 và che lỗi thật, nên không retry.
+test.describe.configure({ retries: 0 });
 
 const fillReset = async (page: Page, code: string, password = NEW_PASSWORD) => {
   await page.getByLabel("Mã xác nhận").fill(code);
@@ -42,8 +44,6 @@ test.describe("quên mật khẩu bằng OTP", () => {
 
     await expect(page.getByRole("heading", { level: 1, name: "Nhập mã xác nhận" })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Gửi lại mã sau \d+ giây$/ })).toBeDisabled();
-    // Việc nền của API tạo mã ngẫu nhiên ngay sau response 202; đợi để mã đã biết chèn SAU nó (id lớn nhất)
-    await page.waitForTimeout(500);
     insertResetCode(email, KNOWN_CODE);
 
     // Mã sai: lỗi tiếng Việt, ở lại bước 2, xoá ô mã, focus ô mã, giữ mật khẩu

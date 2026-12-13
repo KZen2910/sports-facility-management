@@ -7,13 +7,13 @@ import { e2eDatabaseUrl, ensureSecrets } from "./env";
 // có endpoint "lộ mã". Thay vào đó chèn thẳng một dòng mã ĐÃ BIẾT vào DB *_e2e, băm HMAC bằng
 // PASSWORD_RESET_SECRET của lần chạy E2E (ensureSecrets, cùng giá trị API đang dùng).
 //
-// PHỤ THUỘC BACKEND (chưa có trong api/ khi viết file này): script `api/scripts/e2e-reset-code.ts`
+// Script `api/scripts/e2e-reset-code.ts` (npm run e2e:reset-code):
 //   npx tsx scripts/e2e-reset-code.ts <email> <code> [expiresInSeconds]
-//   - đọc DATABASE_URL (phải là *_e2e, như e2e-prepare.ts) và PASSWORD_RESET_SECRET từ biến môi trường;
-//   - tìm user theo email; INSERT 1 dòng password_reset_codes: code_hash = hashCode(userId, code) (hàm
-//     của passwordReset.code.ts), expires_at = UTC_TIMESTAMP(3) + expiresInSeconds (mặc định 600),
-//     failed_attempts = 0; thoát mã 0, không in mã ra stdout.
-// Dòng mới nhất (id lớn nhất) là dòng API dùng khi đặt lại, nên chèn SAU khi bấm "Gửi mã" cũng được.
+//   - DATABASE_URL phải là *_e2e (như e2e-prepare.ts); PASSWORD_RESET_SECRET lấy từ biến môi trường;
+//   - INSERT 1 dòng password_reset_codes: code_hash = hashCode(userId, code), expires_at = bây giờ +
+//     expiresInSeconds (mặc định 600), failed_attempts = 0; không in mã ra stdout.
+// API so mã nhập với TẤT CẢ mã còn hiệu lực của tài khoản (không chỉ dòng mới nhất), nên chèn trước hay
+// sau khi việc nền của "Gửi mã" tạo mã ngẫu nhiên đều được.
 
 const apiDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../api");
 

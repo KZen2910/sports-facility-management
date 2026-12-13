@@ -8,6 +8,8 @@ import { KNOWN_CODE, NEW_PASSWORD, RESET_DONE_NOTICE, insertResetCode } from "./
 // (limiter không nới, xem forgot-password.spec.ts).
 
 test.use({ storageState: NO_SESSION });
+// Giới hạn 5 lần / 15 phút / IP không được nới cho E2E: retry sẽ gặp 429 và che lỗi thật, nên không retry.
+test.describe.configure({ retries: 0 });
 
 const noScrollX = () =>
   document.documentElement.scrollWidth <= document.documentElement.clientWidth;
@@ -33,7 +35,6 @@ test("TC-1099: 375px, hoàn thành luồng bằng bàn phím, không cuộn ngan
   await expect(code).toHaveAttribute("inputmode", "numeric");
   await expect(code).toHaveAttribute("autocomplete", "one-time-code");
   expect(await page.evaluate(noScrollX)).toBe(true);
-  await page.waitForTimeout(500);
   insertResetCode(email, KNOWN_CODE);
 
   await page.keyboard.type(KNOWN_CODE);
