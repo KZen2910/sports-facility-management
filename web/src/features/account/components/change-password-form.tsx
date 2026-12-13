@@ -1,6 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { accountLoginUrl } from "../login-url";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -19,12 +21,13 @@ import {
   type ChangePasswordInput,
 } from "@/lib/validation/account";
 import { useChangePassword } from "../api";
+import { SESSIONS_KEY } from "../sessions/sessions-api";
 import { DEMO_ACCOUNT_READONLY, PASSWORD_ERROR_MESSAGES, accountFormOutcome } from "../errors";
 
 // Form "Đổi mật khẩu" (design my-account 4.2, US-05). 204 → xoá 3 ô + toast (API đã đặt cookie mới,
 // phiên này vẫn đăng nhập). 422 sai mật khẩu hiện tại → lỗi dưới ô đó + xoá trắng ô đó. 409 đổi song
 // song ở nơi khác [Q-QA-02] → khối báo + nút "Tải lại trang", KHÔNG đăng xuất. 429 → khối báo 15 phút.
-// 401 → /login?next=/account. 403 DEMO_ACCOUNT_READONLY → khối báo, xoá 3 ô (gửi lại cũng không
+// 401 → /login?next=<tab đang mở>. 403 DEMO_ACCOUNT_READONLY → khối báo, xoá 3 ô (gửi lại cũng không
 // được, không để mật khẩu nằm lại trong ô), không đăng xuất. Nút khoá cho tới khi hydrate
 // (review L2).
 
@@ -39,6 +42,8 @@ type Banner = { message: string; conflict: boolean };
 
 export function ChangePasswordForm() {
   const router = useRouter();
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
   const change = useChangePassword();
   const hydrated = useHydrated();
   const [banner, setBanner] = useState<Banner | null>(null);
@@ -57,6 +62,8 @@ export function ChangePasswordForm() {
       onSuccess: () => {
         form.reset(EMPTY);
         toast.success("Đã đổi mật khẩu");
+        // Các phiên khác đã bị thu hồi: danh sách phiên cũ không còn đúng
+        void queryClient.invalidateQueries({ queryKey: SESSIONS_KEY });
       },
       onError: (error) => {
         const outcome = accountFormOutcome(error, {
@@ -65,7 +72,7 @@ export function ChangePasswordForm() {
           fieldCodes: { INVALID_CURRENT_PASSWORD: "currentPassword" },
         });
         if (outcome.kind === "login") {
-          router.push(`/login?next=${encodeURIComponent("/account")}`);
+          router.push(accountLoginUrl(pathname));
           return;
         }
         // Mật khẩu vừa gõ không còn đúng sau khi nơi khác đã đổi / tài khoản demo không đổi được:
@@ -97,7 +104,9 @@ export function ChangePasswordForm() {
         ) : (
           <FormAlert message={banner.message} />
         ))}
-      <p className="text-sm text-muted-foreground">Đổi mật khẩu sẽ thu hồi mọi token MCP.</p>
+      <p className="text-sm text-muted-foreground">
+        Đổi mật khẩu sẽ thu hồi mọi token MCP. Các thiết bị khác sẽ bị đăng xuất.
+      </p>
       <FieldGroup className="gap-5">
         <PasswordField
           id="password-current"

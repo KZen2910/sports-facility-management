@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { accountLoginUrl } from "../../login-url";
 import { Plus } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
@@ -24,10 +25,11 @@ type Created = { secret: string; token: McpTokenView };
 export function McpSection({ role, siteUrl }: { role: Role; siteUrl: string }) {
   const query = useMcpTokens();
   const router = useRouter();
+  const pathname = usePathname();
   const sessionExpired = query.isError && isAuthError(query.error);
   useEffect(() => {
-    if (sessionExpired) router.push("/login?next=/account");
-  }, [sessionExpired, router]);
+    if (sessionExpired) router.push(accountLoginUrl(pathname));
+  }, [sessionExpired, router, pathname]);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
   // Hộp thoại render có điều kiện nên Radix không tự trả focus về nút mở: tự trả sau khi đóng hẳn

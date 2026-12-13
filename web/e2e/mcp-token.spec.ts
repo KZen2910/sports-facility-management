@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { DEMO_PASSWORD } from "./env";
 
-// Token MCP cá nhân ở /account (mcp-server, TC-181..TC-186). API chạy MCP_ENABLED=true trên database
+// Token MCP cá nhân ở /account/ai (mcp-server, TC-181..TC-186). API chạy MCP_ENABLED=true trên database
 // _e2e (playwright.config.ts). Mỗi test đăng ký một khách MỚI (không đụng tài khoản demo, không chạm
 // giới hạn 5 token, đổi mật khẩu không làm hỏng các test khác). TC-184 (tài khoản demo) không chạy ở
 // đây vì E2E đặt DEMO_READONLY_EMAILS rỗng cho mọi test; được cover ở test component.
@@ -46,7 +46,7 @@ test.describe("token MCP ở /account", () => {
   }) => {
     const context = await newCustomer(browser);
     const page = await context.newPage();
-    await page.goto("/account");
+    await page.goto("/account/ai");
     await expect(
       page.getByRole("heading", { level: 2, name: "Kết nối ứng dụng AI (MCP)" }),
     ).toBeVisible();
@@ -76,12 +76,15 @@ test.describe("token MCP ở /account", () => {
   test("TC-183: đổi mật khẩu thu hồi mọi token", async ({ browser }) => {
     const context = await newCustomer(browser);
     const page = await context.newPage();
-    await page.goto("/account");
-    await expect(page.getByText("Đổi mật khẩu sẽ thu hồi mọi token MCP.").first()).toBeVisible();
+    // account-tabs: token ở tab Kết nối ứng dụng AI, đổi mật khẩu ở tab Đổi mật khẩu
+    await page.goto("/account/password");
+    await expect(page.getByText(/Đổi mật khẩu sẽ thu hồi mọi token MCP\./).first()).toBeVisible();
+    await page.goto("/account/ai");
     const secret = await createTokenViaUi(page, "Trước khi đổi");
     await page.getByRole("button", { name: "Tôi đã lưu token" }).click();
     expect((await listTools(page, secret)).status()).toBe(200);
 
+    await page.goto("/account/password");
     await page.getByLabel("Mật khẩu hiện tại").fill(DEMO_PASSWORD);
     await page.getByLabel("Mật khẩu mới", { exact: true }).fill("Matkhau2026");
     await page.getByLabel("Nhập lại mật khẩu mới").fill("Matkhau2026");
@@ -89,7 +92,7 @@ test.describe("token MCP ở /account", () => {
     await expect(page.getByText("Đã đổi mật khẩu")).toBeVisible();
 
     expect((await listTools(page, secret)).status()).toBe(401);
-    await page.reload();
+    await page.goto("/account/ai");
     await expect(page.getByText("Chưa có token nào")).toBeVisible();
     await context.close();
   });
@@ -97,7 +100,7 @@ test.describe("token MCP ở /account", () => {
   test("TC-186: bàn phím mở hộp thoại bằng Enter, Esc đóng và trả focus", async ({ browser }) => {
     const context = await newCustomer(browser);
     const page = await context.newPage();
-    await page.goto("/account");
+    await page.goto("/account/ai");
     const open = page.getByRole("button", { name: "Tạo token" }).first();
     await expect(open).toBeVisible();
     await open.focus();
@@ -120,7 +123,7 @@ test.describe("token MCP ở /account", () => {
     }
     const page = await context.newPage();
     await page.setViewportSize({ width: 375, height: 667 });
-    await page.goto("/account");
+    await page.goto("/account/ai");
     await expect(page.getByText("Máy C", { exact: true })).toBeVisible();
     const noHScroll = () =>
       page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);

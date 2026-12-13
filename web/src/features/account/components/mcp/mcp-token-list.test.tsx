@@ -8,7 +8,10 @@ import { apiError, json, listBody, renderWithClient, tokenView } from "./mcp-tes
 // mcp-server FE-5: TC-166, TC-167, TC-177.
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/account/ai",
+  useRouter: () => ({ refresh: vi.fn(), push }),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -94,7 +97,7 @@ describe("McpTokenList: thu hồi (TC-177)", () => {
     await waitFor(() => expect(listCalls).toBeGreaterThanOrEqual(2));
   });
 
-  it("thu hồi gặp phiên hết hạn: chuyển /login?next=/account", async () => {
+  it("thu hồi gặp phiên hết hạn: chuyển /login?next=<tab đang mở>", async () => {
     fetchMock.mockImplementation((_input, init) =>
       Promise.resolve(
         init?.method === "DELETE"
@@ -106,6 +109,6 @@ describe("McpTokenList: thu hồi (TC-177)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Thu hồi token Laptop công ty" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Thu hồi" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=/account"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/login?next=%2Faccount%2Fai"));
   });
 });
