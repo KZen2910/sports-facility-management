@@ -4,12 +4,8 @@ import type { Role } from "../generated/prisma/enums";
 import { env } from "../config/env";
 import { forbidden, sessionExpired, unauthorized } from "../lib/errors";
 import { logger } from "../lib/logger";
-import {
-  SESSION_ID_PATTERN,
-  findSessionAuth,
-  needsTouch,
-  touchSession,
-} from "../lib/sessions/sessions";
+import { findSessionAuth, needsTouch, touchSession } from "../lib/sessions/sessions";
+import { SESSION_ID_PATTERN } from "../lib/sessions/sessionId";
 import { ACCESS_TOKEN_COOKIE } from "../lib/authCookie";
 
 type TokenClaims = { id: number; tv: number; sid: string };

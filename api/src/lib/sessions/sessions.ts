@@ -6,6 +6,7 @@ import { AppError } from "../errors";
 import { hub } from "../realtime/hub";
 import { LOCKING_TX_OPTIONS, prisma } from "../prisma";
 import { isTrue, rawUtcDate } from "../rawSql";
+import { SESSION_ID_PATTERN } from "./sessionId";
 
 // Phiên đăng nhập (account-tabs design 9.4, ADR-0030). JWT mang `sid` = sessions.id; `public_id` là mã
 // khác, chỉ dùng ở API danh sách / thu hồi. `token_version` giữ nguyên làm "thế hệ của cả tài khoản"
@@ -14,7 +15,6 @@ import { isTrue, rawUtcDate } from "../rawSql";
 // THỨ TỰ KHOÁ: `sessions` luôn khoá SAU CÙNG (users → mcp_tokens → sessions; courts → users → ...).
 // Thu hồi, job dọn, last_seen chỉ chạm sessions; không đường nào khoá users khi đang giữ sessions.
 
-export const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 export const MAX_ACTIVE_SESSIONS = 10;
 export const LAST_SEEN_INTERVAL_MINUTES = 5;
 export const ACTIVE_NOW_MS = LAST_SEEN_INTERVAL_MINUTES * 60_000;

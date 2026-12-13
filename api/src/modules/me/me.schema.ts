@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Gender } from "../../generated/prisma/enums";
 import { isRealDateString, vietnamDateString } from "../../utils/time";
-import { SESSION_ID_PATTERN } from "../../lib/sessions/sessions";
+import { SESSION_ID_PATTERN } from "../../lib/sessions/sessionId";
 import { positiveIntId } from "../../lib/commonSchemas";
 import { MY_BOOKING_TABS } from "../bookings/booking.mine.rules";
 import {
@@ -24,6 +24,7 @@ export const ME_MESSAGES = {
   birthDateInvalid: "Ngày sinh không hợp lệ",
   ageRange: "Tuổi phải từ 10 đến 100",
   genderInvalid: "Dữ liệu không hợp lệ",
+  sessionIdInvalid: "Mã phiên không hợp lệ",
 } as const;
 
 // GET /api/me/bookings – query. Danh sách tab nằm ở module bookings (booking.mine.rules.ts).
@@ -121,8 +122,8 @@ export const updateNotificationPrefSchema = z.object(
 // DELETE /api/me/sessions/:id – `public_id` 22 ký tự base64url; sai dạng → 400 trước khi tra DB
 export const sessionIdParamSchema = z.object({
   id: z
-    .string({ error: ME_MESSAGES.genderInvalid })
-    .regex(SESSION_ID_PATTERN, ME_MESSAGES.genderInvalid),
+    .string({ error: ME_MESSAGES.sessionIdInvalid })
+    .regex(SESSION_ID_PATTERN, ME_MESSAGES.sessionIdInvalid),
 });
 
 // POST /api/me/password
