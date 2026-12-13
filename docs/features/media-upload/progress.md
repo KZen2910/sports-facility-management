@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong | 6 commit (2d70353..63263b7) + 4 commit sửa review |
 | 7 | QA – chạy test | Xong | CI run 49078317934 xanh toàn bộ (API 5214 test, web 4960 test, E2E); CodeQL #91/#92 (fixture test) đã dismiss "used in tests" theo đồng ý của chủ dự án |
 | 8 | Review code + bảo mật | Xong | Vòng 1: 1 Phải sửa (timeout giữ dòng UPLOADING), M-1 demo chạm ảnh tải lên (chọn cách a), L-1/L-2 – đã sửa; vòng 2: Đạt, không còn mức Trung bình trở lên; gợi ý + Thấp đã sửa ở 4b6784c |
-| 9 | Nghiệm thu | Đang chờ | Gửi checklist 2026-12-13; TC thủ công TC-817..830 |
-| 10 | Pull Request | | link PR |
+| 9 | Nghiệm thu | Đạt | 2026-12-13 chủ dự án xác nhận đạt; TC-818/819/824/826/827/828 kiểm khi deploy |
+| 10 | Pull Request | Mở, CI xanh, Ready (chờ merge) | [#94](https://github.com/KZen2910/sports-facility-management/pull/94) |
 
 ## Đồng bộ công cụ
 
