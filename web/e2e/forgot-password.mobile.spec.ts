@@ -49,5 +49,7 @@ test("TC-1099: 375px, hoàn thành luồng bằng bàn phím, không cuộn ngan
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL((url) => url.pathname === "/login");
-  await expect(page.getByRole("status")).toHaveText(RESET_DONE_NOTICE);
+  await expect(page.getByRole("status").filter({ hasText: RESET_DONE_NOTICE })).toHaveText(
+    RESET_DONE_NOTICE,
+  );
 });

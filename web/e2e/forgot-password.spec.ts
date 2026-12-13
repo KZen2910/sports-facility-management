@@ -49,7 +49,9 @@ test.describe("quên mật khẩu bằng OTP", () => {
     // Mã sai: lỗi tiếng Việt, ở lại bước 2, xoá ô mã, focus ô mã, giữ mật khẩu
     await fillReset(page, WRONG_CODE);
     await page.getByRole("button", { name: "Đặt lại mật khẩu" }).click();
-    await expect(page.getByRole("alert")).toContainText(
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Mã xác nhận không đúng" }),
+    ).toContainText(
       "Mã xác nhận không đúng hoặc đã hết hạn. Nếu đã nhập sai nhiều lần, vui lòng gửi mã mới",
     );
     await expect(page.getByLabel("Mã xác nhận")).toHaveValue("");
@@ -62,7 +64,9 @@ test.describe("quên mật khẩu bằng OTP", () => {
     await page.getByRole("button", { name: "Đặt lại mật khẩu" }).click();
 
     await expect(page).toHaveURL((url) => url.pathname === "/login");
-    await expect(page.getByRole("status")).toHaveText(RESET_DONE_NOTICE);
+    await expect(page.getByRole("status").filter({ hasText: RESET_DONE_NOTICE })).toHaveText(
+      RESET_DONE_NOTICE,
+    );
     await expect(page.getByLabel("Email")).toHaveValue(email);
 
     // Mật khẩu mới vào được (không tự đăng nhập: phải gõ lại)
