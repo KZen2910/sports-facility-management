@@ -73,11 +73,18 @@ const SECTIONS: LegalSection[] = [
     id: "email",
     title: "Email giao dịch",
     content: (
-      <p>
-        Hệ thống gửi email tới địa chỉ tài khoản của bạn khi đặt sân, đặt chuỗi định kỳ thành công
-        và khi đơn bị huỷ (do bạn hoặc do sân huỷ hộ). Đây là email giao dịch, không phải email
-        quảng cáo; chúng tôi không gửi bản tin hay chia sẻ email cho bên khác.
-      </p>
+      <>
+        <p>
+          Hệ thống gửi email tới địa chỉ tài khoản của bạn khi đặt sân, đặt chuỗi định kỳ thành công
+          và khi đơn bị huỷ (do bạn hoặc do sân huỷ hộ). Đây là email giao dịch, không phải email
+          quảng cáo; chúng tôi không gửi bản tin hay chia sẻ email cho bên khác.
+        </p>
+        <p>
+          Khi bạn dùng chức năng quên mật khẩu, chúng tôi dùng email của bạn để gửi mã đặt lại mật
+          khẩu gồm 6 chữ số (có hiệu lực 10 phút) và một email báo khi mật khẩu đã được thay đổi. Mã
+          chỉ được lưu dưới dạng đã mã hoá một chiều và bị xoá sau tối đa 24 giờ.
+        </p>
+      </>
     ),
   },
   {

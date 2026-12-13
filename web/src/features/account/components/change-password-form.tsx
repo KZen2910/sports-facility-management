@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { accountLoginUrl } from "../login-url";
@@ -14,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { isApiError } from "@/lib/api";
-import { TOUCH_TARGET } from "@/lib/touch";
+import { TOUCH_MIN, TOUCH_TARGET } from "@/lib/touch";
 import {
   changePasswordFormSchema,
   type ChangePasswordFormValues,
@@ -115,6 +116,14 @@ export function ChangePasswordForm() {
           error={errors.currentPassword}
           registration={form.register("currentPassword")}
         />
+        <div className="-mt-3 flex justify-end">
+          <Link
+            href="/forgot-password"
+            className={`inline-flex items-center px-1 text-sm font-medium text-primary underline-offset-4 hover:underline ${TOUCH_MIN}`}
+          >
+            Quên mật khẩu hiện tại?
+          </Link>
+        </div>
         <PasswordField
           id="password-new"
           label="Mật khẩu mới"

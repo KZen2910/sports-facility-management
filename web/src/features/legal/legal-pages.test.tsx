@@ -67,6 +67,13 @@ describe("nội dung khớp quy tắc", () => {
     expect(screen.getByRole("heading", { name: /Quyền của bạn/ })).toBeDefined();
   });
 
+  it("bảo mật: dùng email để gửi mã đặt lại mật khẩu (forgot-password-otp TC-1093, BR-14)", () => {
+    const { container } = render(<PrivacyPage />);
+    const text = container.textContent ?? "";
+    expect(text).toContain("quên mật khẩu");
+    expect(text).toContain("mã đặt lại mật khẩu gồm 6 chữ số");
+  });
+
   it("huỷ đơn: 24 giờ, chuỗi định kỳ, sân huỷ hộ kèm lý do, không thanh toán online", () => {
     const { container } = render(<CancellationPage />);
     const text = container.textContent ?? "";
