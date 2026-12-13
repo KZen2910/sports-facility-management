@@ -7,6 +7,7 @@ import {
   dropzoneInput,
   mockMediaStatus,
   openVenueForm,
+  photoList,
   photoTiles,
   png,
   publicImageOrder,
@@ -130,8 +131,9 @@ test("TC-803, TC-813: ảnh mẫu thêm / đặt bìa / đổi thứ tự / lưu
     cover: null,
     gallery: ["football-2", "football-1"],
   });
-  await page.goto(`/venues/${venue.slug}`);
-  await expect(page.locator('[data-cover="illustration"]').first()).toBeVisible();
+  // Không mở trang công khai của cụm vừa tạo: getVenue chỉ phục vụ slug có trong danh sách sitemap, được
+  // cache 5 phút (design 5.1), nên cụm mới tạo trả 404 tới khi hết cache. Nhánh "không bìa → minh hoạ
+  // theo môn" do venue-photos.test.tsx và venue-card.test.tsx kiểm.
 });
 
 test("TC-804: chọn 3 file → xem trước + tiến độ, tải nối tiếp, Lưu gửi { mediaId, alt } đúng thứ tự", async ({
@@ -283,8 +285,12 @@ test("TC-810: kéo thả bằng chuột đổi thứ tự, Lưu và trang công 
     coverImage: null,
     gallery: ["football-1", "football-2", "football-3"],
   });
+  // Màn hình cao để cả hàng ảnh đầu và hàng ảnh thứ hai cùng nằm trong khung nhìn: toạ độ chuột ngoài
+  // khung nhìn sẽ không kéo được gì
+  await page.setViewportSize({ width: 1280, height: 2200 });
   await openVenueForm(page, venue);
   await expect(photoTiles(page)).toHaveCount(3);
+  await photoList(page).scrollIntoViewIfNeeded();
 
   const handle = photoTiles(page).nth(2).locator(".cursor-grab");
   const target = photoTiles(page).nth(0);
