@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { newPoolCustomer } from "./account-pool";
 import { DEMO_PASSWORD } from "./env";
 
 // Token MCP cá nhân ở /account/ai (mcp-server, TC-181..TC-186). API chạy MCP_ENABLED=true trên database
@@ -10,18 +10,7 @@ import { DEMO_PASSWORD } from "./env";
 const ACCEPT = "application/json, text/event-stream";
 
 async function newCustomer(browser: Browser): Promise<BrowserContext> {
-  const context = await browser.newContext({ locale: "vi-VN", timezoneId: "Asia/Ho_Chi_Minh" });
-  const email = `mcp-${randomUUID().slice(0, 8)}@e2e.local`;
-  const response = await context.request.post("/api/auth/register", {
-    data: {
-      name: "Khách MCP",
-      email,
-      password: DEMO_PASSWORD,
-      confirmPassword: DEMO_PASSWORD,
-    },
-  });
-  expect(response.status(), "đăng ký khách mới").toBe(201);
-  return context;
+  return (await newPoolCustomer(browser)).context;
 }
 
 async function createTokenViaUi(page: Page, name: string): Promise<string> {

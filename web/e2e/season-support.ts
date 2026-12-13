@@ -3,12 +3,13 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import {
   expect,
+  request,
   type Browser,
   type BrowserContext,
   type Page,
   type Request as PwRequest,
 } from "@playwright/test";
-import { ACCOUNTS } from "./env";
+import { ACCOUNTS, DEMO_PASSWORD, E2E_WEB_URL } from "./env";
 
 // Hàm dùng chung cho e2e chủ đề Noel nâng cao (noel-nang-cao.spec.ts): dựng cấu hình mùa bằng cách thay
 // JSON `<script id="sfc-seasons">` trong HTML (cùng cách seasonal-themes.spec.ts), đặt Sáng / Tối, giảm
@@ -32,7 +33,32 @@ export type SeasonSetup = {
   height?: number;
   /** Múi giờ của trình duyệt (mặc định Asia/Ho_Chi_Minh) */
   timezoneId?: string;
+  /**
+   * Đăng nhập một PHIÊN RIÊNG (API) thay vì dùng cookie trong storageState dùng chung. Bắt buộc cho test
+   * đăng xuất / đổi mật khẩu / thu hồi: đăng xuất thu hồi phiên ở máy chủ (ADR-0030), nên dùng cookie
+   * chung sẽ làm mọi spec chạy sau bị 401.
+   */
+  ownSession?: boolean;
 };
+
+type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
+/** Phiên mới của vai trò + localStorage (bỏ gợi ý hướng dẫn) lấy từ storageState dùng chung. */
+export async function ownSessionState(role: Role): Promise<StorageState> {
+  const account = ACCOUNTS[role];
+  const shared = JSON.parse(readFileSync(account.file, "utf8")) as StorageState;
+  const api = await request.newContext({ baseURL: E2E_WEB_URL });
+  try {
+    const login = await api.post("/api/auth/login", {
+      data: { email: account.email, password: DEMO_PASSWORD },
+    });
+    expect(login.status(), `đăng nhập phiên riêng ${account.email}`).toBe(200);
+    const own = await api.storageState();
+    return { cookies: own.cookies, origins: shared.origins };
+  } finally {
+    await api.dispose();
+  }
+}
 
 export type Opened = { page: Page; context: BrowserContext; requests: string[] };
 
@@ -60,7 +86,11 @@ async function injectSeasons(page: Page, json: string) {
 /** Mở một trang mới với cấu hình Noel đã dựng (mặc định mode ON, mức SITE, Sáng, 1280 x 800). */
 export async function openSeasonPage(browser: Browser, setup: SeasonSetup = {}): Promise<Opened> {
   const context = await browser.newContext({
-    storageState: setup.role ? ACCOUNTS[setup.role].file : undefined,
+    storageState: setup.role
+      ? setup.ownSession
+        ? await ownSessionState(setup.role)
+        : ACCOUNTS[setup.role].file
+      : undefined,
     colorScheme: setup.dark ? "dark" : "light",
     reducedMotion: setup.reducedMotion ? "reduce" : "no-preference",
     viewport: { width: setup.width ?? 1280, height: setup.height ?? 800 },

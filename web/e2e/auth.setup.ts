@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { expect, test as setup } from "@playwright/test";
+import { resetPoolCursor } from "./account-pool";
 import { ACCOUNTS, DEMO_PASSWORD, E2E_WEB_URL } from "./env";
 
 // Đăng nhập mỗi vai trò MỘT lần (gọi API qua web như trình duyệt) rồi lưu cookie phiên vào
@@ -11,6 +12,11 @@ import { ACCOUNTS, DEMO_PASSWORD, E2E_WEB_URL } from "./env";
 // `sfc-tours:v1` với noHint = true cho từng tài khoản (khoá "u:<id>", id lấy từ /api/auth/me). Chỉ
 // guided-tours.spec.ts tự xoá khoá này khi cần thử gợi ý.
 const TOURS_STORAGE_KEY = "sfc-tours:v1";
+
+// Con trỏ tài khoản khách dùng một lần (account-pool.ts) về 0 mỗi lần chạy
+setup("đặt lại bộ tài khoản khách thử", () => {
+  resetPoolCursor();
+});
 
 for (const [role, account] of Object.entries(ACCOUNTS)) {
   setup(`đăng nhập ${role}`, async ({ request }) => {

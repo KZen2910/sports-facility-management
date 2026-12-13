@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { ACCOUNTS, DEMO_PASSWORD } from "./env";
+import { newPoolCustomer, loginContext, nextPoolEmail } from "./account-pool";
+import { ACCOUNTS } from "./env";
 import { png } from "./media-support";
 import { accountMenuTrigger } from "./support";
 
@@ -10,18 +10,8 @@ import { accountMenuTrigger } from "./support";
 // nên nơi hiển thị vẫn là chữ cái đầu, trạng thái "đã có ảnh" kiểm qua nút "Đổi ảnh đại diện / Xoá ảnh".
 // Mỗi test cần ghi dữ liệu đăng ký một khách MỚI (không đụng tài khoản demo).
 
-async function newCustomer(browser: Browser, name = "Khách Hồ Sơ"): Promise<BrowserContext> {
-  const context = await browser.newContext({ locale: "vi-VN", timezoneId: "Asia/Ho_Chi_Minh" });
-  const response = await context.request.post("/api/auth/register", {
-    data: {
-      name,
-      email: `acct-${randomUUID().slice(0, 8)}@e2e.local`,
-      password: DEMO_PASSWORD,
-      confirmPassword: DEMO_PASSWORD,
-    },
-  });
-  expect(response.status(), "đăng ký khách mới").toBe(201);
-  return context;
+async function newCustomer(browser: Browser): Promise<BrowserContext> {
+  return (await newPoolCustomer(browser)).context;
 }
 
 const tabNames = (page: Page) =>
@@ -89,7 +79,8 @@ test.describe("khung hồ sơ và điều hướng tab", () => {
   test("TC-841: chưa đăng nhập mở /account/password → /login?next=/account/password", async ({
     browser,
   }) => {
-    const context = await browser.newContext();
+    // storageState rỗng: browser.newContext() kế thừa cookie khách của describe này
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     await page.goto("/account/password");
     await expect(page).toHaveURL(/\/login\?next=%2Faccount%2Fpassword/);
@@ -142,7 +133,7 @@ test.describe("thông tin cá nhân", () => {
   test("TC-868: sửa tên, ngày sinh, giới tính → toast, tên mới ở header không tải lại", async ({
     browser,
   }) => {
-    const context = await newCustomer(browser, "Khách Cũ");
+    const context = await newCustomer(browser);
     const page = await context.newPage();
     await page.goto("/account/profile");
     await page.getByLabel("Họ tên").fill("Khách Mới Tên");
@@ -272,22 +263,8 @@ test.describe("phiên đăng nhập (US-07)", () => {
   test("TC-979, TC-851: A thu hồi B → B bị chuyển /login?next=/account/sessions; A còn 1 thiết bị", async ({
     browser,
   }) => {
-    const email = `sess-${randomUUID().slice(0, 8)}@e2e.local`;
-    const register = await browser.newContext();
-    const res = await register.request.post("/api/auth/register", {
-      data: { name: "Khách Phiên", email, password: DEMO_PASSWORD, confirmPassword: DEMO_PASSWORD },
-    });
-    expect(res.status()).toBe(201);
-    await register.close();
-
-    const login = async () => {
-      const context = await browser.newContext();
-      const r = await context.request.post("/api/auth/login", {
-        data: { email, password: DEMO_PASSWORD },
-      });
-      expect(r.status()).toBe(200);
-      return context;
-    };
+    const email = nextPoolEmail();
+    const login = () => loginContext(browser, email);
     const ctxA = await login();
     const ctxB = await login();
     const a = await ctxA.newPage();

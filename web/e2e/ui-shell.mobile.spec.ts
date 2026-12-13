@@ -172,7 +172,11 @@ test.describe("ngăn kéo tài khoản (TC-609..625)", () => {
   });
 
   test("đăng xuất thành công: về /login, /account không còn dữ liệu", async ({ browser }) => {
-    const { page, context } = await openSeasonPage(browser, { ...OPTS, role: "customer" });
+    const { page, context } = await openSeasonPage(browser, {
+      ...OPTS,
+      role: "customer",
+      ownSession: true,
+    });
     try {
       await page.goto("/");
       await accountMenuTrigger(page).click();
@@ -188,7 +192,11 @@ test.describe("ngăn kéo tài khoản (TC-609..625)", () => {
   });
 
   test("mất mạng: đăng xuất không đóng ngăn kéo", async ({ browser }) => {
-    const { page, context } = await openSeasonPage(browser, { ...OPTS, role: "customer" });
+    const { page, context } = await openSeasonPage(browser, {
+      ...OPTS,
+      role: "customer",
+      ownSession: true,
+    });
     try {
       await page.goto("/");
       await accountMenuTrigger(page).click();
