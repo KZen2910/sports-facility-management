@@ -51,6 +51,28 @@ describe("logger – redact", () => {
     expect(entry["user"]?.["token"]).toBe(REDACT_CENSOR);
   });
 
+  it("che mã OTP trong object sự kiện nhưng giữ code ở gốc và err.code", () => {
+    const out = memory();
+    const log = createLogger("info", out.stream);
+    const otp = "13".repeat(3);
+    log.info(
+      {
+        event: { code: otp },
+        data: { code: otp },
+        input: { code: otp },
+        code: "P2028",
+        err: { code: "P2002" },
+      },
+      "otp",
+    );
+    const raw = out.lines.join("\n");
+    expect(raw).not.toContain(otp);
+    const [entry] = out.entries() as [Record<string, unknown>];
+    expect((entry["event"] as Record<string, unknown>)["code"]).toBe(REDACT_CENSOR);
+    expect(entry["code"]).toBe("P2028");
+    expect((entry["err"] as Record<string, unknown>)["code"]).toBe("P2002");
+  });
+
   it("logger chung khi NODE_ENV=test ghi vào bộ nhớ, đọc được bằng captureLogs", () => {
     const logs = captureLogs();
     logger.warn({ password: SECRET }, "dòng thử");
