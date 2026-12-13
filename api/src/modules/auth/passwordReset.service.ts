@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { env } from "../../config/env";
+import { Prisma } from "../../generated/prisma/client";
 import { SessionRevokeReason } from "../../generated/prisma/enums";
 import { AppError } from "../../lib/errors";
 import { emailSet, isDemoAccount } from "../../lib/demoViewer";
@@ -80,7 +81,11 @@ export const requestResetCode = async (email: string): Promise<RequestOutcome> =
       VALUES (${user.id}, ${hashCode(user.id, code)},
               UTC_TIMESTAMP(3) + INTERVAL ${CODE_TTL_MINUTES} MINUTE, UTC_TIMESTAMP(3))`;
     const inserted = await tx.$queryRaw<{ id: unknown }[]>`SELECT LAST_INSERT_ID() AS id`;
-    return { result: "created", userId: user.id, codeId: Number(inserted[0]?.id) } as const;
+    const codeId = Number(inserted[0]?.id);
+    if (!inserted[0] || !Number.isSafeInteger(codeId) || codeId <= 0) {
+      throw new Error("Không đọc được id mã vừa tạo (LAST_INSERT_ID)");
+    }
+    return { result: "created", userId: user.id, codeId } as const;
   }, LOCKING_TX_OPTIONS);
 
   if (outcome.result === "skipped") return outcome;
@@ -90,6 +95,20 @@ export const requestResetCode = async (email: string): Promise<RequestOutcome> =
 };
 
 type ResetOutcome = "ok" | "invalid";
+
+// Nhánh không có tài khoản / ngừng / demo chạy một transaction GIẢ cùng hình dạng với nhánh thật
+// (khoá users rồi khoá password_reset_codes, id = 0 không tồn tại), để thời gian không lộ email có tồn tại.
+const fakeResetTransaction = async (code: string): Promise<void> => {
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT is_active FROM users WHERE id = 0 FOR UPDATE`;
+    await tx.$queryRaw`
+      SELECT id, code_hash FROM password_reset_codes
+      WHERE user_id = 0 AND used_at IS NULL AND revoked_at IS NULL
+        AND expires_at > UTC_TIMESTAMP(3)
+      ORDER BY id DESC FOR UPDATE`;
+    dummyVerify(code);
+  }, LOCKING_TX_OPTIONS);
+};
 
 // POST /reset-password. Mọi nhánh thất bại cùng một lỗi INVALID_RESET_CODE và cùng chi phí (bcrypt +
 // HMAC), không phân biệt được: email không có tài khoản, demo, ngừng, không có mã, mã sai.
@@ -102,7 +121,7 @@ export const resetPassword = async (input: ResetPasswordInput): Promise<void> =>
     select: { id: true, email: true, role: true, isActive: true },
   });
   if (!user || !user.isActive || isDemo(user)) {
-    dummyVerify(input.code);
+    await fakeResetTransaction(input.code);
     throw invalidResetCode();
   }
 
@@ -142,8 +161,7 @@ export const resetPassword = async (input: ResetPasswordInput): Promise<void> =>
         UPDATE password_reset_codes
         SET failed_attempts = failed_attempts + 1,
             revoked_at = IF(failed_attempts >= ${MAX_FAILED_ATTEMPTS}, UTC_TIMESTAMP(3), NULL)
-        WHERE user_id = ${user.id} AND used_at IS NULL AND revoked_at IS NULL
-          AND expires_at > UTC_TIMESTAMP(3)`;
+        WHERE id IN (${Prisma.join(codes.map((row) => Number(row.id)))})`;
       return "invalid";
     }
     const codeId = matchedId;

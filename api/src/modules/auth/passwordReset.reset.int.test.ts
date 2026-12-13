@@ -508,6 +508,60 @@ describe("đặt lại thất bại – một lỗi chung (BR-05b)", () => {
     );
   });
 
+  it("T-1: nhánh không có tài khoản / demo / ngừng mở transaction cùng hình dạng (số truy vấn khoá) với nhánh thật", async () => {
+    // Cấu trúc, không đo ms (QB-1): mỗi nhánh mở đúng 1 transaction và chạy cùng số truy vấn khoá
+    const real = await withCode();
+    const demo = await mkAccount();
+    const txQueries: number[] = [];
+    const realTx = prisma.$transaction.bind(prisma) as (
+      fn: (tx: Prisma.TransactionClient) => Promise<unknown>,
+      opts?: unknown,
+    ) => Promise<unknown>;
+    vi.spyOn(prisma, "$transaction").mockImplementation(((
+      fn: (tx: Prisma.TransactionClient) => Promise<unknown>,
+      opts?: unknown,
+    ) => {
+      let count = 0;
+      txQueries.push(0);
+      const index = txQueries.length - 1;
+      return realTx(
+        (tx) =>
+          fn(
+            new Proxy(tx, {
+              get(target, prop, receiver) {
+                const value: unknown = Reflect.get(target, prop, receiver);
+                if (prop === "$queryRaw" && typeof value === "function") {
+                  return (...args: unknown[]) => {
+                    count++;
+                    txQueries[index] = count;
+                    return (value as (...a: unknown[]) => unknown).apply(target, args);
+                  };
+                }
+                return value;
+              },
+            }),
+          ),
+        opts,
+      );
+    }) as unknown as typeof prisma.$transaction);
+
+    // nhánh thật, có mã nhưng sai
+    await postReset(resetBody(real.user.email, WRONG));
+    const realShape = [...txQueries];
+    expect(realShape).toHaveLength(1);
+
+    // không có tài khoản
+    txQueries.length = 0;
+    await postReset(resetBody("khong-co-t1@test.local", CODE));
+    expect(txQueries).toEqual(realShape);
+
+    // tài khoản demo
+    txQueries.length = 0;
+    env.DEMO_READONLY_EMAILS = [demo.email];
+    await postReset(resetBody(demo.email, CODE));
+    expect(txQueries).toEqual(realShape);
+  });
+
   it("TC-1027: lỗi giữa chừng → rollback toàn bộ (mật khẩu, token_version, token MCP, mã), không thư", async () => {
     const { user, codeId } = await withCode();
     const { row: token } = await insertToken(user.id);
