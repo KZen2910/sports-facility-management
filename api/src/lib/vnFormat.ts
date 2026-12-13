@@ -144,6 +144,14 @@ export function formatDateTimeVn(input: DateInput): string {
   return `${hour}:${minute} ${day}/${month}/${year}`;
 }
 
+/** Thời điểm → "27/11/2026 18:00" (ngày trước giờ, dd/MM/yyyy HH:mm, giờ Việt Nam). */
+export function formatDateTimeDateFirst(input: DateInput): string {
+  const date = toDate(input);
+  if (!date) return EMPTY_VALUE;
+  const { day, month, year, hour, minute } = vnParts(date);
+  return `${day}/${month}/${year} ${hour}:${minute}`;
+}
+
 /** Ngày giờ một buổi: "Thứ Bảy 28/11/2026, 18:00 – 19:30" (chỉ phía API, ghép từ hai hàm trên). */
 export function formatSlot(startAt: DateInput, endAt: DateInput): string {
   return `${formatWeekdayDate(startAt)}, ${formatTimeRange(startAt, endAt)}`;

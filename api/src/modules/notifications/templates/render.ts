@@ -1,6 +1,7 @@
 import { Prisma } from "../../../generated/prisma/client";
 import {
   formatDate,
+  formatDateTimeDateFirst,
   formatDateTimeVn,
   formatRecurrence,
   formatSlot,
@@ -385,11 +386,10 @@ export const renderPasswordResetCode = (
 export const renderPasswordChanged = (
   data: Extract<EmailData, { kind: "PASSWORD_CHANGED" }>,
 ): RenderedEmail => {
-  const [time = "", date = ""] = formatDateTimeVn(data.changedAt).split(" ");
   return renderContent(
     content("Mật khẩu của bạn đã được thay đổi", "Mật khẩu của bạn đã được thay đổi", [
       { type: "p", text: "Mật khẩu tài khoản của bạn vừa được đặt lại bằng mã xác nhận." },
-      { type: "info", rows: [["Thời điểm", `${date} ${time}`]] },
+      { type: "info", rows: [["Thời điểm", formatDateTimeDateFirst(data.changedAt)]] },
       { type: "p", text: "Mọi thiết bị đang đăng nhập đã bị đăng xuất." },
       {
         type: "p",
