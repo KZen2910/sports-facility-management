@@ -15,11 +15,11 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Chủ dự án: không cần Figma |
 | 4 | QA – viết test case | Xong | TC-835..982 (148: A 99, V 29, E 15, T 5); QB-1..4 chốt theo đề xuất |
 | 5 | Backend | Xong | 8 commit (77f4ac8..2d36006); 3 migration chỉ thêm; API 5368 test pass |
-| 6 | Frontend | Xong code | 6 commit (worktree, merge f5e68753) |
-| 7 | QA – chạy test | Đang làm | Draft PR #96, CI run 49102351006 |
-| 8 | Review code + bảo mật | | |
-| 9 | Nghiệm thu | | |
-| 10 | Pull Request | | link PR |
+| 6 | Frontend | Xong | 6 commit (worktree, merge f5e68753) |
+| 7 | QA – chạy test | Xong | QA bổ sung 9 TC, không bug; CI run 49124414854 xanh (E2E 367 pass) |
+| 8 | Review code + bảo mật | Xong | Vòng 1: 1 Phải sửa (SSE sau commit), M-1 + L-1..5 bảo mật – đã sửa; vòng 2: Đạt, không mức Trung bình trở lên |
+| 9 | Nghiệm thu | Đạt | 2026-12-13 chủ dự án xác nhận đạt; TC-913, TC-981 kiểm khi deploy |
+| 10 | Pull Request | Mở, CI xanh, Ready (chờ merge) | [#96](https://github.com/KZen2910/sports-facility-management/pull/96) |
 
 ## Đồng bộ công cụ
 
