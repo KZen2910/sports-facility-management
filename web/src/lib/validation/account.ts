@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseVnDateInput } from "@/lib/format";
 import { isRealDate, vnToday } from "@/features/browse/dates";
 import {
   AUTH_MESSAGES,
@@ -36,13 +37,9 @@ export const ageOn = (birth: string, today: string): number => {
 
 const emptyToNull = (v: unknown) => (v === "" ? null : v);
 
-const VN_DATE_INPUT = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 /** Ô ngày nhập "dd/MM/yyyy" → "YYYY-MM-DD" (chuỗi khác dạng giữ nguyên để schema báo lỗi). */
-const vnInputToIso = (v: unknown): unknown => {
-  if (typeof v !== "string") return v;
-  const match = VN_DATE_INPUT.exec(v.trim());
-  return match ? `${match[3]}-${match[2]}-${match[1]}` : v.trim();
-};
+const vnInputToIso = (v: unknown): unknown =>
+  typeof v === "string" ? (parseVnDateInput(v) ?? v.trim()) : v;
 
 // Cùng quy tắc với API (me.schema.ts): "" → null; đúng dạng, ngày có thật, không ở tương lai (theo ngày
 // VN), tuổi 10–100. Nhận thêm "dd/MM/yyyy" từ ô nhập của form (đổi sang ISO trước khi kiểm).

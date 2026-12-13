@@ -15,6 +15,8 @@ export const PROFILE_MEDIA_STATUS_KEY = ["me", "media-status"] as const;
 export type ProfileMediaStatus = {
   uploadEnabled: boolean;
   reason: "DISABLED" | "DEMO_READONLY" | null;
+  /** Tài khoản demo chỉ xem: luôn đúng với demo, kể cả khi Cloudinary tắt (reason khi đó là DISABLED). */
+  readonly: boolean;
   coverAllowed: boolean;
   limits: {
     maxBytes: number;

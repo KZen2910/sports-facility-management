@@ -28,10 +28,12 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const err = (status: number, code: string) => json(status, { error: { code, message: "x" } });
 
-let reason: "DEMO_READONLY" | null = null;
+let reason: "DEMO_READONLY" | "DISABLED" | null = null;
+let readonly = false;
 const prefsFetch = vi.fn<typeof fetch>();
 beforeEach(() => {
   reason = null;
+  readonly = false;
   prefsFetch.mockReset();
   push.mockReset();
   toastError.mockReset();
@@ -39,7 +41,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
     String(input).includes("/media/status")
       ? Promise.resolve(
-          json(200, { data: { uploadEnabled: !reason, reason, coverAllowed: false } }),
+          json(200, { data: { uploadEnabled: !reason, reason, readonly, coverAllowed: false } }),
         )
       : prefsFetch(input, init),
   );
@@ -136,12 +138,22 @@ describe("NotificationPreferences", () => {
 
   it("tài khoản demo: khoá mọi công tắc, hiện 'Tài khoản demo chỉ xem'", async () => {
     reason = "DEMO_READONLY";
+    readonly = true;
     prefsFetch.mockResolvedValue(json(200, { data: PREFS }));
     setup();
     expect(await screen.findByText("Tài khoản demo chỉ xem")).toBeTruthy();
     for (const name of ["Xác nhận đặt sân", "Xác nhận huỷ đơn", "Thay đổi từ sân"]) {
       expect((sw(name) as HTMLButtonElement).disabled).toBe(true);
     }
+  });
+
+  it("Cloudinary tắt + tài khoản demo: vẫn khoá mọi công tắc", async () => {
+    reason = "DISABLED";
+    readonly = true;
+    prefsFetch.mockResolvedValue(json(200, { data: PREFS }));
+    setup();
+    expect(await screen.findByText("Tài khoản demo chỉ xem")).toBeTruthy();
+    expect((sw("Xác nhận đặt sân") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("401: chuyển /login?next=/account/notifications", async () => {

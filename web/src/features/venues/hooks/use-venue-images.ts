@@ -20,7 +20,7 @@ import {
   type ImageItem,
   type ImageListState,
 } from "../image-list";
-import { useImageUpload, type XhrFactory } from "./use-image-upload";
+import { VENUE_PHOTO_UPLOAD, useImageUpload, type XhrFactory } from "./use-image-upload";
 
 // Trạng thái ảnh của form cụm sân: danh sách chung (image-list.ts) + hàng đợi tải lên + câu thông báo.
 // Mỗi lần thay đổi, dữ liệu gửi API (toPayload) được đẩy cho form qua `onPayload`; ảnh đang tải / lỗi
@@ -71,6 +71,7 @@ export function useVenueImages(
         commit(patchUpload(listRef.current, uid, { status: "error", errorCode: code })),
     },
     createXhr,
+    VENUE_PHOTO_UPLOAD,
   );
 
   // Đẩy dữ liệu gửi API cho form khi thật sự đổi (tiến độ tải không đổi dữ liệu này)
