@@ -97,6 +97,17 @@ describe("AvatarField", () => {
     FakeXhr.all[0]?.respond(200, { data: updated });
     await waitFor(() => expect(client.getQueryData(ME_QUERY_KEY)).toEqual(updated));
     expect(screen.queryByRole("progressbar")).toBeNull();
+    // Áp dụng ngay: nút đổi thành "Đổi ảnh đại diện" (dù prop `user` từ server vẫn là bản cũ)
+    expect(await screen.findByRole("button", { name: "Đổi ảnh đại diện" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Xoá ảnh đại diện" })).toBeTruthy();
+  });
+
+  it("a11y: chỉ một nút tên 'Tải ảnh lên'; input file ẩn khỏi cây truy cập", async () => {
+    setup(<AvatarField user={user} />);
+    expect(await screen.findAllByRole("button", { name: "Tải ảnh lên" })).toHaveLength(1);
+    const input = screen.getByLabelText(/Tải ảnh lên/, { selector: "input" });
+    expect(input.getAttribute("aria-hidden")).toBe("true");
+    expect(input.getAttribute("tabindex")).toBe("-1");
   });
 
   it("ảnh quá nhỏ: câu theo loại ảnh (256×256), không có nút thử lại", async () => {

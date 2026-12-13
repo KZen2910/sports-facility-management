@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { Camera, ImageOff, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -11,6 +12,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CurrentUser } from "@/features/auth/types";
+import { ME_QUERY_KEY, fetchMe } from "@/features/auth/hooks";
 import { isApiError } from "@/lib/api";
 import { profileMediaErrorMessage, type ProfileImageKind } from "@/lib/error-messages";
 import { isAllowedMediaUrl } from "@/lib/media-config";
@@ -51,8 +53,17 @@ const LOCK_TEXT = {
   DEMO_READONLY: "Tài khoản demo chỉ xem",
 } as const;
 
-function ImageField({ kind, user }: { kind: ProfileImageKind; user: CurrentUser }) {
+function ImageField({ kind, user: serverUser }: { kind: ProfileImageKind; user: CurrentUser }) {
   const router = useRouter();
+  // `serverUser` chỉ là giá trị lúc server vẽ trang; sau khi tải / gỡ ảnh, ["me"] mới là nguồn thật
+  // (nếu không, nút vẫn là "Tải ảnh lên" dù ảnh đã áp dụng). staleTime vô hạn: không gọi API thêm.
+  const { data: me } = useQuery({
+    queryKey: ME_QUERY_KEY,
+    queryFn: fetchMe,
+    initialData: serverUser,
+    staleTime: Infinity,
+  });
+  const user = me ?? serverUser;
   const copy = COPY[kind];
   const status = useProfileMediaStatus();
   const remove = useRemoveProfileImage(kind);
@@ -203,14 +214,15 @@ function ImageActions({
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {/* Input ẩn khỏi cây truy cập (nút bên dưới mở nó): chỉ một phần tử có tên này; aria-label giữ để E2E / test chọn file */}
       <input
         ref={inputRef}
         type="file"
         accept={ACCEPT}
         className="sr-only"
         tabIndex={-1}
+        aria-hidden="true"
         aria-label={hasImage ? copy.change : copy.pick}
-        aria-describedby={hintId}
         disabled={uploading}
         onChange={(event) => {
           onPick(event.target.files?.[0]);
@@ -222,6 +234,7 @@ function ImageActions({
         variant="outline"
         className={TOUCH_TARGET}
         disabled={uploading}
+        aria-describedby={hintId}
         onClick={() => inputRef.current?.click()}
       >
         {uploading ? (

@@ -722,7 +722,7 @@ test.describe("E. thanh tải chuyển trang (TC-636..649)", () => {
     // /account có loading.tsx: URL đổi ngay nên thanh kết thúc trước khi hiện (TQ-3, QA-3), chỉ kiểm có lượt bắt đầu
     {
       role: "customer" as const,
-      from: "/account",
+      from: "/account/profile", // /account chuyển sang tab mặc định (account-tabs US-01)
       to: "/account/bookings",
       label: "/account",
       hasLoadingUi: true,

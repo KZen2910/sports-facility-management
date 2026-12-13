@@ -321,7 +321,8 @@ test.describe("CLS và cuộn ngang ở 375px (TC-658, TC-666, TC-676)", () => {
     test(`${role} đã đăng nhập: header không xê dịch, không cuộn ngang`, async ({ browser }) => {
       const { page, context } = await openSeasonPage(browser, { ...OPTS, role });
       try {
-        const path = role === "customer" ? "/account" : role === "staff" ? "/staff" : "/admin";
+        const path =
+          role === "customer" ? "/account/profile" : role === "staff" ? "/staff" : "/admin";
         await page.goto(path);
         await measureCls(page, async () => {
           await page.reload();
