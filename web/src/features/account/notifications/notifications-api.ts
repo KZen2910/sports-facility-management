@@ -8,9 +8,12 @@ import type { EmailGroupKey } from "./email-groups";
 
 export const NOTIFICATION_PREFS_KEY = ["me", "notification-prefs"] as const;
 
-export type NotificationGroup = { key: EmailGroupKey; enabled: boolean; required: boolean };
-export type NotificationPrefs = { emailDeliveryEnabled: boolean; groups: NotificationGroup[] };
 export type OptionalGroupKey = Exclude<EmailGroupKey, "venueChanges">;
+/** Union phân biệt theo `required`: nhóm bắt buộc (khoá) luôn là venueChanges, nhóm tuỳ chọn thì không. */
+export type NotificationGroup =
+  | { key: OptionalGroupKey; enabled: boolean; required: false }
+  | { key: "venueChanges"; enabled: boolean; required: true };
+export type NotificationPrefs = { emailDeliveryEnabled: boolean; groups: NotificationGroup[] };
 
 export function useNotificationPrefs() {
   return useQuery({

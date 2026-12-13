@@ -24,7 +24,7 @@ export type UploadedMedia = {
   format: string;
 };
 
-export type UploadCallbacks<T = UploadedMedia> = {
+export type UploadCallbacks<T> = {
   /** 0–100; chỉ tới 99 cho tới khi máy chủ trả kết quả. */
   onProgress: (uid: string, percent: number) => void;
   onDone: (uid: string, media: T) => void;
@@ -46,15 +46,16 @@ export function precheckImageFile(file: Pick<File, "name" | "type" | "size">): s
 }
 
 /**
- * Tuỳ chọn theo loại ảnh (mặc định = ảnh cụm sân, hành vi cũ giữ nguyên). Ảnh hồ sơ (account-tabs 4.2)
- * dùng endpoint `/api/me/media/{avatar|cover}`, mã thành công 200 và `parse` nhận PublicUser.
+ * Tuỳ chọn theo loại ảnh. `parse` bắt buộc để kiểu kết quả `T` luôn được kiểm lúc chạy (không ép kiểu).
+ * Ảnh cụm sân dùng `VENUE_PHOTO_UPLOAD`; ảnh hồ sơ (account-tabs 4.2) dùng endpoint
+ * `/api/me/media/{avatar|cover}`, mã thành công 200 và `parse` nhận PublicUser.
  */
-export type UploadOptions<T = UploadedMedia> = {
+export type UploadOptions<T> = {
   endpoint?: string;
   /** Mã HTTP coi là thành công (cụm sân: 201; ảnh hồ sơ: 200). */
   successStatus?: number;
   /** Đọc `data` của response; trả null nếu sai dạng (→ INVALID_RESPONSE). */
-  parse?: (data: unknown) => T | null;
+  parse: (data: unknown) => T | null;
 };
 
 const isUploadedMedia = (value: unknown): value is UploadedMedia =>
@@ -62,6 +63,11 @@ const isUploadedMedia = (value: unknown): value is UploadedMedia =>
   value !== null &&
   typeof (value as UploadedMedia).mediaId === "number" &&
   typeof (value as UploadedMedia).url === "string";
+
+/** Ảnh cụm sân: endpoint và mã 201 mặc định, `data` phải đúng dạng UploadedMedia. */
+export const VENUE_PHOTO_UPLOAD: UploadOptions<UploadedMedia> = {
+  parse: (data) => (isUploadedMedia(data) ? data : null),
+};
 
 function parseBody(text: string): unknown {
   try {
@@ -73,7 +79,7 @@ function parseBody(text: string): unknown {
 
 export type XhrFactory = () => XMLHttpRequest;
 
-export class ImageUploadQueue<T = UploadedMedia> {
+export class ImageUploadQueue<T> {
   private readonly files = new Map<string, File>();
   private readonly waiting: string[] = [];
   private active: { uid: string; xhr: XMLHttpRequest } | null = null;
@@ -82,7 +88,7 @@ export class ImageUploadQueue<T = UploadedMedia> {
   constructor(
     private readonly callbacks: () => UploadCallbacks<T>,
     private readonly createXhr: XhrFactory = () => new XMLHttpRequest(),
-    private readonly options: UploadOptions<T> = {},
+    private readonly options: UploadOptions<T>,
   ) {}
 
   /** Đưa file vào hàng đợi (gửi lần lượt). File không qua kiểm nhanh báo lỗi ngay, không gửi. */
@@ -166,11 +172,7 @@ export class ImageUploadQueue<T = UploadedMedia> {
         "data" in body
       ) {
         const { data } = body as { data: unknown };
-        const parsed = this.options.parse
-          ? this.options.parse(data)
-          : isUploadedMedia(data)
-            ? (data as unknown as T)
-            : null;
+        const parsed = this.options.parse(data);
         if (parsed !== null) {
           this.files.delete(uid);
           this.callbacks().onDone(uid, parsed);
@@ -195,10 +197,10 @@ export class ImageUploadQueue<T = UploadedMedia> {
 }
 
 /** Hàng đợi tải ảnh gắn với vòng đời component: rời form là huỷ hết. Callback luôn là bản mới nhất. */
-export function useImageUpload<T = UploadedMedia>(
+export function useImageUpload<T>(
   callbacks: UploadCallbacks<T>,
-  createXhr?: XhrFactory,
-  options?: UploadOptions<T>,
+  createXhr: XhrFactory | undefined,
+  options: UploadOptions<T>,
 ) {
   const latest = useRef(callbacks);
   useEffect(() => {

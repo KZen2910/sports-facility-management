@@ -21,17 +21,24 @@ vi.mock("sonner", () => ({ toast: { success: (m: string) => toastSuccess(m) } })
 const fetchMock = vi.fn<typeof fetch>();
 
 let mediaReason: "DEMO_READONLY" | "DISABLED" | null = null;
+let mediaDemo = false;
 beforeEach(() => {
   fetchMock.mockReset();
   push.mockReset();
   toastSuccess.mockReset();
   mediaReason = null;
+  mediaDemo = false;
   // GET /api/me/media/status (khoá demo) đi riêng; fetchMock chỉ thấy các lời gọi của form (PATCH)
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
     String(input).includes("/api/me/media/status")
       ? Promise.resolve(
           json(200, {
-            data: { uploadEnabled: mediaReason === null, reason: mediaReason, coverAllowed: false },
+            data: {
+              uploadEnabled: mediaReason === null,
+              reason: mediaReason,
+              readonly: mediaDemo,
+              coverAllowed: false,
+            },
           }),
         )
       : fetchMock(input, init),
@@ -239,6 +246,7 @@ describe("ProfileForm: ngày sinh, giới tính, email, vai trò (account-tabs U
 
   it("tài khoản demo: hiện 'Tài khoản demo chỉ xem' và khoá nút Lưu", async () => {
     mediaReason = "DEMO_READONLY";
+    mediaDemo = true;
     renderForm(user);
     expect(await screen.findByText("Tài khoản demo chỉ xem")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Họ tên"), { target: { value: "Tên khác" } });
@@ -247,5 +255,12 @@ describe("ProfileForm: ngày sinh, giới tính, email, vai trò (account-tabs U
         true,
       ),
     );
+  });
+
+  it("Cloudinary tắt + tài khoản demo (reason DISABLED, readonly true): vẫn khoá nút Lưu", async () => {
+    mediaReason = "DISABLED";
+    mediaDemo = true;
+    renderForm(user);
+    expect(await screen.findByText("Tài khoản demo chỉ xem")).toBeTruthy();
   });
 });

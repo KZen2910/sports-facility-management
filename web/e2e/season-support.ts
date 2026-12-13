@@ -9,7 +9,7 @@ import {
   type Page,
   type Request as PwRequest,
 } from "@playwright/test";
-import { ACCOUNTS, DEMO_PASSWORD, E2E_WEB_URL } from "./env";
+import { ACCOUNTS, DEMO_PASSWORD, E2E_WEB_URL, NO_SESSION } from "./env";
 
 // Hàm dùng chung cho e2e chủ đề Noel nâng cao (noel-nang-cao.spec.ts): dựng cấu hình mùa bằng cách thay
 // JSON `<script id="sfc-seasons">` trong HTML (cùng cách seasonal-themes.spec.ts), đặt Sáng / Tối, giảm
@@ -47,8 +47,11 @@ type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 export async function ownSessionState(role: Role): Promise<StorageState> {
   const account = ACCOUNTS[role];
   const shared = JSON.parse(readFileSync(account.file, "utf8")) as StorageState;
-  const api = await request.newContext({ baseURL: E2E_WEB_URL });
+  // storageState rỗng: không thì cookie phiên dùng chung bị gửi kèm và bị thu hồi khi đăng nhập
+  const api = await request.newContext({ baseURL: E2E_WEB_URL, storageState: NO_SESSION });
   try {
+    // Phòng vệ: ném lỗi nếu context đang mang cookie phiên
+    expect((await api.storageState()).cookies, "context đăng nhập phải chưa có cookie").toEqual([]);
     const login = await api.post("/api/auth/login", {
       data: { email: account.email, password: DEMO_PASSWORD },
     });

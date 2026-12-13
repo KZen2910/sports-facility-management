@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Browser, type BrowserContext } from "@playwright/test";
-import { DEMO_PASSWORD } from "./env";
+import { DEMO_PASSWORD, NO_SESSION } from "./env";
 
 // Bộ tài khoản khách DÙNG MỘT LẦN cho test cần "khách mới" (đổi mật khẩu, thu hồi phiên, tạo token...).
 //
@@ -28,8 +28,11 @@ export function nextPoolEmail(): string {
   let used = 0;
   try {
     used = Number.parseInt(readFileSync(CURSOR_FILE, "utf8"), 10) || 0;
-  } catch {
-    // chưa có file: bắt đầu từ 0
+  } catch (error) {
+    // Chỉ bỏ qua "chưa có file" (bắt đầu từ 0); lỗi khác (quyền, đĩa) phải nổi lên.
+    // Đọc rồi ghi con trỏ không nguyên tử, an toàn vì playwright.config.ts đặt `workers: 1` (một
+    // tiến trình gọi tuần tự) và `reuseExistingServer: false` (không có lần chạy khác dùng chung).
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   if (used >= POOL_SIZE) throw new Error(`Hết ${POOL_SIZE} tài khoản khách thử (e2e-prepare.ts)`);
   writeFileSync(CURSOR_FILE, String(used + 1), "utf8");
@@ -38,7 +41,6 @@ export function nextPoolEmail(): string {
 
 // storageState rỗng BẮT BUỘC: browser.newContext() trong test kế thừa `use.storageState` của describe
 // (cookie khách demo dùng chung); đăng nhập khi cookie đang gửi kèm sẽ thu hồi phiên đó (AC-07.4b)
-const NO_SESSION = { cookies: [], origins: [] };
 
 /** Context mới, chưa có cookie, đăng nhập bằng `email` (API, như trình duyệt). */
 export async function loginContext(browser: Browser, email: string): Promise<BrowserContext> {
@@ -47,6 +49,7 @@ export async function loginContext(browser: Browser, email: string): Promise<Bro
     locale: "vi-VN",
     timezoneId: "Asia/Ho_Chi_Minh",
   });
+  expect(await context.cookies(), "context đăng nhập phải chưa có cookie").toEqual([]);
   const response = await context.request.post("/api/auth/login", {
     data: { email, password: DEMO_PASSWORD },
   });

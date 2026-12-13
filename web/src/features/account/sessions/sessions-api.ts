@@ -3,8 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 
-// Phiên đăng nhập (account-tabs 9.2.3, 9.2.4, US-07). API đang được làm song song: kiểu và đường dẫn
-// theo hợp đồng trong design.md mục 9; cần đối chiếu lại khi API xong (xem báo cáo FE).
+// Phiên đăng nhập (account-tabs 9.2.3, 9.2.4, US-07): kiểu và đường dẫn theo design.md mục 9.
 
 export const SESSIONS_KEY = ["me", "sessions"] as const;
 

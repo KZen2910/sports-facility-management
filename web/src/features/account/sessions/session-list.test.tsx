@@ -5,8 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionList } from "./session-list";
 import { SESSIONS_KEY, onlyCurrent, withoutSession, type SessionItem } from "./sessions-api";
 
-// account-tabs FE-8 (US-07), dữ liệu GIẢ theo hợp đồng design 9.2.3 / 9.2.4: API phiên chưa có khi
-// viết test này, cần đối chiếu lại khi API xong.
+// account-tabs FE-8 (US-07), dữ liệu giả theo hợp đồng design 9.2.3 / 9.2.4.
 
 const push = vi.fn();
 const toastSuccess = vi.fn();

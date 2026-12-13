@@ -1,9 +1,8 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { Camera, ImageOff, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -16,6 +15,7 @@ import { isApiError } from "@/lib/api";
 import { profileMediaErrorMessage, type ProfileImageKind } from "@/lib/error-messages";
 import { isAllowedMediaUrl } from "@/lib/media-config";
 import { TOUCH_TARGET } from "@/lib/touch";
+import { accountLoginUrl } from "../login-url";
 import { useProfileMediaStatus, useRemoveProfileImage } from "../media-api";
 import { useProfileImage } from "./use-profile-image";
 
@@ -56,13 +56,12 @@ function ImageField({ kind, user }: { kind: ProfileImageKind; user: CurrentUser 
   const copy = COPY[kind];
   const status = useProfileMediaStatus();
   const remove = useRemoveProfileImage(kind);
-  const inputRef = useRef<HTMLInputElement>(null);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState("");
 
   const goLoginOnExpired = (code: string) => {
     if (code === "UNAUTHORIZED" || code === "SESSION_EXPIRED") {
-      router.push(`/login?next=${encodeURIComponent("/account/profile")}`);
+      router.push(accountLoginUrl("/account/profile"));
     }
   };
   const upload = useProfileImage(kind, (code) => {
@@ -74,8 +73,13 @@ function ImageField({ kind, user }: { kind: ProfileImageKind; user: CurrentUser 
   const hasImage = current !== null;
   const uploading = upload.state.status === "uploading";
   const preview = upload.state.status === "uploading" ? upload.state.previewUrl : null;
-  const lock = status.data && !status.data.uploadEnabled ? status.data.reason : null;
-  const ready = status.data?.uploadEnabled === true;
+  const readonly = status.data?.readonly === true;
+  const lock = readonly
+    ? "DEMO_READONLY"
+    : status.data && !status.data.uploadEnabled
+      ? status.data.reason
+      : null;
+  const ready = status.data?.uploadEnabled === true && !readonly;
 
   const onPick = (file: File | undefined) => {
     if (!file) return;
@@ -136,76 +140,21 @@ function ImageField({ kind, user }: { kind: ProfileImageKind; user: CurrentUser 
             </p>
           )}
           {ready && (
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={inputRef}
-                type="file"
-                accept={ACCEPT}
-                className="sr-only"
-                tabIndex={-1}
-                aria-label={hasImage ? copy.change : copy.pick}
-                aria-describedby={hintId}
-                disabled={uploading}
-                onChange={(event) => {
-                  onPick(event.target.files?.[0]);
-                  event.target.value = "";
-                }}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className={TOUCH_TARGET}
-                disabled={uploading}
-                onClick={() => inputRef.current?.click()}
-              >
-                {uploading ? (
-                  <Loader2 className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Camera aria-hidden="true" />
-                )}
-                {hasImage ? copy.change : copy.pick}
-              </Button>
-              {hasImage && !uploading && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={`${TOUCH_TARGET} text-red-800 hover:text-red-800 dark:text-red-200 dark:hover:text-red-200`}
-                  aria-label={copy.remove}
-                  onClick={() => setConfirming(true)}
-                >
-                  <Trash2 aria-hidden="true" />
-                  Xoá ảnh
-                </Button>
-              )}
-            </div>
+            <ImageActions
+              copy={copy}
+              hasImage={hasImage}
+              uploading={uploading}
+              hintId={hintId}
+              onPick={onPick}
+              onRemove={() => setConfirming(true)}
+            />
           )}
-          {uploading && (
-            <div className="flex items-center gap-2">
-              <div
-                role="progressbar"
-                aria-label={`Đang tải ${copy.title.toLowerCase()}`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={upload.state.status === "uploading" ? upload.state.progress : 0}
-                className="h-2 w-40 overflow-hidden rounded-full bg-muted"
-              >
-                <div
-                  className="h-full bg-primary transition-[width]"
-                  style={{
-                    width: `${upload.state.status === "uploading" ? upload.state.progress : 0}%`,
-                  }}
-                />
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="min-h-11 lg:min-h-8"
-                onClick={upload.cancel}
-              >
-                Huỷ
-              </Button>
-            </div>
+          {upload.state.status === "uploading" && (
+            <UploadProgress
+              label={`Đang tải ${copy.title.toLowerCase()}`}
+              progress={upload.state.progress}
+              onCancel={upload.cancel}
+            />
           )}
           {upload.state.status === "error" && (
             <p role="alert" className="text-sm text-destructive">
@@ -231,6 +180,104 @@ function ImageField({ kind, user }: { kind: ProfileImageKind; user: CurrentUser 
         onConfirm={onRemove}
       />
     </section>
+  );
+}
+
+type ImageCopy = (typeof COPY)[ProfileImageKind];
+
+function ImageActions({
+  copy,
+  hasImage,
+  uploading,
+  hintId,
+  onPick,
+  onRemove,
+}: {
+  copy: ImageCopy;
+  hasImage: boolean;
+  uploading: boolean;
+  hintId: string;
+  onPick: (file: File | undefined) => void;
+  onRemove: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        aria-label={hasImage ? copy.change : copy.pick}
+        aria-describedby={hintId}
+        disabled={uploading}
+        onChange={(event) => {
+          onPick(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        className={TOUCH_TARGET}
+        disabled={uploading}
+        onClick={() => inputRef.current?.click()}
+      >
+        {uploading ? (
+          <Loader2 className="animate-spin" aria-hidden="true" />
+        ) : (
+          <Camera aria-hidden="true" />
+        )}
+        {hasImage ? copy.change : copy.pick}
+      </Button>
+      {hasImage && !uploading && (
+        <Button
+          type="button"
+          variant="ghost"
+          className={`${TOUCH_TARGET} text-red-800 hover:text-red-800 dark:text-red-200 dark:hover:text-red-200`}
+          aria-label={copy.remove}
+          onClick={onRemove}
+        >
+          <Trash2 aria-hidden="true" />
+          Xoá ảnh
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function UploadProgress({
+  label,
+  progress,
+  onCancel,
+}: {
+  label: string;
+  progress: number;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={progress}
+        className="h-2 w-40 overflow-hidden rounded-full bg-muted"
+      >
+        <div className="h-full bg-primary transition-[width]" style={{ width: `${progress}%` }} />
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="min-h-11 lg:min-h-8"
+        onClick={onCancel}
+      >
+        Huỷ
+      </Button>
+    </div>
   );
 }
 

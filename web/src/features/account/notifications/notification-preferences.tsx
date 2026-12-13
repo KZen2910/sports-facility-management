@@ -17,7 +17,6 @@ import {
   useNotificationPrefs,
   useUpdateNotificationPref,
   type NotificationGroup,
-  type OptionalGroupKey,
 } from "./notifications-api";
 
 // Tab "Thông báo" (account-tabs 9.7, US-06): công tắc từng nhóm email, lưu ngay; lỗi thì công tắc trở về
@@ -28,7 +27,7 @@ export function NotificationPreferences() {
   const prefs = useNotificationPrefs();
   const update = useUpdateNotificationPref();
   const mediaStatus = useProfileMediaStatus();
-  const demo = mediaStatus.data?.reason === "DEMO_READONLY";
+  const demo = mediaStatus.data?.readonly === true;
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
 
   const expired = prefs.isError && isApiError(prefs.error) && prefs.error.status === 401;
@@ -57,7 +56,7 @@ export function NotificationPreferences() {
 
   const toggle = (group: NotificationGroup, enabled: boolean) => {
     if (group.required) return;
-    const key = group.key as OptionalGroupKey;
+    const key = group.key;
     setPending((prev) => new Set(prev).add(key));
     update.mutate(
       { group: key, enabled },

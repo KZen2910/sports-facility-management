@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { SectionError } from "@/components/feedback/section-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,7 +14,7 @@ import { toast } from "@/lib/toast";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { accountLoginUrl } from "../login-url";
 import { SessionCard } from "./session-card";
-import { deviceLabel } from "./session-label";
+import { RevokeOthersDialog, RevokeSessionDialog } from "./session-dialogs";
 import {
   SESSIONS_KEY,
   useRevokeOtherSessions,
@@ -159,28 +158,16 @@ export function SessionList() {
         </Link>
         .
       </p>
-      <ConfirmDialog
-        open={target !== null}
-        onOpenChange={(open) => !open && setTarget(null)}
-        title="Đăng xuất thiết bị này?"
-        description={
-          target
-            ? `${deviceLabel(target)} sẽ bị đăng xuất. Người dùng thiết bị đó cần đăng nhập lại.`
-            : ""
-        }
-        confirmLabel="Đăng xuất"
-        destructive
+      <RevokeSessionDialog
+        target={target}
         pending={revoke.isPending}
+        onClose={() => setTarget(null)}
         onConfirm={onRevokeOne}
       />
-      <ConfirmDialog
+      <RevokeOthersDialog
         open={confirmAll}
-        onOpenChange={setConfirmAll}
-        title="Đăng xuất mọi thiết bị khác?"
-        description="Tất cả thiết bị khác sẽ bị đăng xuất. Thiết bị này vẫn đăng nhập."
-        confirmLabel="Đăng xuất mọi thiết bị khác"
-        destructive
         pending={revokeOthers.isPending}
+        onOpenChange={setConfirmAll}
         onConfirm={onRevokeAll}
       />
     </div>

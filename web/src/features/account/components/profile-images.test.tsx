@@ -43,7 +43,7 @@ let statusBody: unknown;
 const deleteMock = vi.fn<(url: string) => Response>();
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "democloud");
-  statusBody = { uploadEnabled: true, reason: null, coverAllowed: true };
+  statusBody = { uploadEnabled: true, reason: null, readonly: false, coverAllowed: true };
   FakeXhr.all = [];
   push.mockReset();
   toastSuccess.mockReset();
@@ -129,14 +129,26 @@ describe("AvatarField", () => {
   });
 
   it("tài khoản demo: khoá, hiện 'Tài khoản demo chỉ xem', không có nút tải", async () => {
-    statusBody = { uploadEnabled: false, reason: "DEMO_READONLY", coverAllowed: true };
+    statusBody = {
+      uploadEnabled: false,
+      reason: "DEMO_READONLY",
+      readonly: true,
+      coverAllowed: true,
+    };
+    setup(<AvatarField user={user} />);
+    expect(await screen.findByText("Tài khoản demo chỉ xem")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Tải ảnh lên" })).toBeNull();
+  });
+
+  it("Cloudinary tắt + tài khoản demo: hiện câu demo, không có nút tải", async () => {
+    statusBody = { uploadEnabled: false, reason: "DISABLED", readonly: true, coverAllowed: true };
     setup(<AvatarField user={user} />);
     expect(await screen.findByText("Tài khoản demo chỉ xem")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Tải ảnh lên" })).toBeNull();
   });
 
   it("chưa bật tải ảnh: hiện câu theo reason DISABLED", async () => {
-    statusBody = { uploadEnabled: false, reason: "DISABLED", coverAllowed: true };
+    statusBody = { uploadEnabled: false, reason: "DISABLED", readonly: false, coverAllowed: true };
     setup(<AvatarField user={user} />);
     expect(await screen.findByText("Chức năng tải ảnh chưa được bật")).toBeTruthy();
   });

@@ -48,7 +48,7 @@ export function ProfileForm({ user }: { user: CurrentUser }) {
   const router = useRouter();
   const pathname = usePathname();
   const mediaStatus = useProfileMediaStatus();
-  const demo = mediaStatus.data?.reason === "DEMO_READONLY";
+  const demo = mediaStatus.data?.readonly === true;
   const update = useUpdateProfile();
   const hydrated = useHydrated();
   const [banner, setBanner] = useState<string | null>(null);
