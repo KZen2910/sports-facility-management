@@ -4,6 +4,7 @@ import { HOLDING_STATUSES } from "../../lib/bookingStatus";
 import type { DemoViewer } from "../../lib/demoViewer";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { logger } from "../../lib/logger";
+import { hub } from "../../lib/realtime/hub";
 import { isTrue, rawUtcDate } from "../../lib/rawSql";
 import { LOCKING_TX_OPTIONS, prisma } from "../../lib/prisma";
 import { withDeadlockRetry } from "../../lib/transaction";
@@ -295,6 +296,8 @@ export const setCustomerStatus = async (
       }
       throw err;
     }
+    // Sau commit (L-1): đóng mọi luồng SSE của khách vừa bị ngừng
+    hub.closeUserSessions(customerId);
     // 1 email tổng hợp (email BR-01 sự kiện 7): SAU withDeadlockRetry (đã commit), chỉ khi có đơn
     // thực sự bị huỷ; cancelledCount 0 hoặc không chọn huỷ → không email (BR-02)
     if (cancelledCount > 0) {

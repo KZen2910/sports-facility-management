@@ -12,6 +12,7 @@ import { accountStatusChanged } from "./people.errors";
 //   mở lại: SET is_active = true WHERE id = ? AND role = ? AND is_active = false
 //           (KHÔNG tăng token_version, KHÔNG đổi mật khẩu – phiên cũ vẫn hỏng, AC-07.3)
 // `role` nằm trong câu ghi: Quản lý (kể cả chính mình) không bao giờ bị khoá (BR-07).
+// KHÔNG đóng SSE ở đây (đang trong transaction, có thể rollback): người gọi đóng SAU commit (L-1).
 // Trả true khi đổi đúng 1 dòng. `client`: prisma (autocommit) hoặc tx (ngừng kèm huỷ đơn).
 export const setAccountStatus = async (
   client: Prisma.TransactionClient,
@@ -27,19 +28,25 @@ export const setAccountStatus = async (
   // tài khoản giữ nguyên: phiên cũ đã bị thu hồi.
   if (count === 1 && !isActive) {
     await revokeUserSessions(client, id, { reason: SessionRevokeReason.ADMIN });
-    hub.closeUserSessions(id);
   }
   return count === 1;
 };
 
 // Ngừng / mở lại ngoài transaction của người gọi: bọc trong MỘT transaction để câu ghi users và câu thu
 // hồi sessions cùng khoá theo thứ tự users → sessions (tránh deadlock với đặt lại mật khẩu, ADR-0030).
-export const setAccountStatusAtomic = (
+export const setAccountStatusAtomic = async (
   id: number,
   role: Role,
   isActive: boolean,
-): Promise<boolean> =>
-  prisma.$transaction((tx) => setAccountStatus(tx, id, role, isActive), LOCKING_TX_OPTIONS);
+): Promise<boolean> => {
+  const changed = await prisma.$transaction(
+    (tx) => setAccountStatus(tx, id, role, isActive),
+    LOCKING_TX_OPTIONS,
+  );
+  // Sau commit (L-1): rollback thì không đóng luồng của người dùng vẫn đang hoạt động
+  if (changed && !isActive) hub.closeUserSessions(id);
+  return changed;
+};
 
 // Câu ghi khớp 0 dòng → phân loại (đọc SAU câu ghi, thấy bản mới nhất): không có / sai vai trò →
 // 404 của route; còn lại (trạng thái đã là giá trị muốn đặt) → 409 ACCOUNT_STATUS_CHANGED. Luôn ném.
