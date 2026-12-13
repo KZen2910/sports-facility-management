@@ -21,6 +21,7 @@ const envOf = (source: Record<string, string>) => {
     TRUST_PROXY: "1",
     INTERNAL_API_KEY: "k".repeat(40) + "-mailer-test-key",
     CHECKIN_QR_SECRET: "q".repeat(40) + "-mailer-test-qr",
+    PASSWORD_RESET_SECRET: "r".repeat(40) + "-mailer-test-reset",
     ...source,
   });
   if (!r.ok) throw new Error(r.errors.join("; "));

@@ -141,5 +141,43 @@ export const loginSchema = z.object(
   { error: AUTH_MESSAGES.bodyInvalid },
 );
 
+// ----- Quên mật khẩu bằng OTP (forgot-password-otp, ADR-0031) -----
+export const RESET_MESSAGES = {
+  codeInvalid: "Mã xác nhận gồm 6 chữ số",
+} as const;
+
+// Mã 6 số: bỏ khoảng trắng và dấu "-" (dán "012 345", "012-345"), giữ nguyên số 0 ở đầu (chuỗi, không ép
+// số). Thiếu / sai kiểu / sai dạng đều dùng một câu.
+export const resetCodeSchema = z.preprocess(
+  (value) => (typeof value === "string" ? value.replace(/[\s-]/g, "") : value),
+  z
+    .string({ error: RESET_MESSAGES.codeInvalid })
+    .regex(/^\d{6}$/, { message: RESET_MESSAGES.codeInvalid }),
+);
+
+// strictObject (khác registerSchema): trường lạ → 400 (AC-01.4, BR-02).
+export const forgotPasswordSchema = z.strictObject(
+  { email: emailSchema },
+  { error: AUTH_MESSAGES.bodyInvalid },
+);
+
+// Tên trường giống changePasswordSchema của my-account. KHÔNG bắt mật khẩu mới khác mật khẩu cũ (Q9).
+export const resetPasswordSchema = z
+  .strictObject(
+    {
+      email: emailSchema,
+      code: resetCodeSchema,
+      newPassword: newPasswordSchema,
+      confirmPassword: confirmSchema,
+    },
+    { error: AUTH_MESSAGES.bodyInvalid },
+  )
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    message: AUTH_MESSAGES.confirmMismatch,
+    path: ["confirmPassword"],
+  });
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

@@ -8,6 +8,7 @@ import { publicHub } from "./lib/realtime/public-hub";
 import { prisma } from "./lib/prisma";
 import { startChatMaintenance } from "./modules/chat/chat.maintenance";
 import { startSessionMaintenance } from "./lib/sessions/sessions.maintenance";
+import { startPasswordResetMaintenance } from "./modules/auth/passwordReset.maintenance";
 import { startMediaMaintenance } from "./modules/media/media.maintenance";
 
 const server = app.listen(env.PORT, () => {
@@ -21,6 +22,8 @@ const maintenance = startChatMaintenance();
 const mediaMaintenance = startMediaMaintenance();
 // Job xoá phiên đăng nhập hết hạn / thu hồi quá 30 ngày (lib/sessions/sessions.maintenance.ts)
 const sessionMaintenance = startSessionMaintenance();
+// Job xoá mã OTP đặt lại mật khẩu quá 24 giờ (modules/auth/passwordReset.maintenance.ts)
+const passwordResetMaintenance = startPasswordResetMaintenance();
 
 // Tắt gọn gàng: báo `rotate` cho mọi luồng SSE TRƯỚC server.close() (nếu không close chờ luồng tới
 // 90 giây), ngừng nhận request mới rồi đóng kết nối DB.
@@ -32,6 +35,7 @@ const shutdown = () => {
   maintenance.stop();
   mediaMaintenance.stop();
   sessionMaintenance.stop();
+  passwordResetMaintenance.stop();
   hub.shutdown();
   publicHub.shutdown();
   server.close(async () => {

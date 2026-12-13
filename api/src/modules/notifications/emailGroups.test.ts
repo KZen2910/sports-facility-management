@@ -7,8 +7,8 @@ const ALL_OFF = { bookingConfirmation: false, selfCancellation: false };
 const KINDS = Object.keys(EMAIL_GROUP_OF) as EmailKind[];
 
 describe("EMAIL_GROUP_OF / isOptedOut", () => {
-  it("có đủ 8 loại email", () => {
-    expect(KINDS).toHaveLength(8);
+  it("có đủ 10 loại email (8 đặt sân + 2 thư bảo mật)", () => {
+    expect(KINDS).toHaveLength(10);
   });
 
   it("tắt mọi nhóm: N1, N2 bị bỏ; N3 (Quản lý gây ra) vẫn gửi", () => {
@@ -19,6 +19,10 @@ describe("EMAIL_GROUP_OF / isOptedOut", () => {
       "SERIES_CANCELLED_BY_CUSTOMER",
       "SERIES_CONFIRMED",
     ]);
+    // Thư bảo mật (OTP, đã đổi mật khẩu) luôn gửi (forgot-password-otp TC-1052)
+    for (const k of ["PASSWORD_RESET_CODE", "PASSWORD_CHANGED"] as const) {
+      expect(isOptedOut(k, ALL_OFF)).toBe(false);
+    }
     for (const k of [
       "BOOKING_CANCELLED_BY_ADMIN",
       "SERIES_CANCELLED_BY_ADMIN",

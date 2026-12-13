@@ -17,7 +17,8 @@ export type Recipient = {
   // users.is_active lúc dựng thư: false → thư báo huỷ không có link "Xem đơn của tôi" [Q-QA-04]
   isActive: boolean;
   // Tuỳ chọn nhận email (account-tabs BR-14); chỉ dispatcher dùng, không vào thư
-  prefs: { bookingConfirmation: boolean; selfCancellation: boolean };
+  // null: thư bảo mật (OTP, đã đổi mật khẩu) không có tuỳ chọn tắt
+  prefs: { bookingConfirmation: boolean; selfCancellation: boolean } | null;
 };
 
 export type Place = {
@@ -100,4 +101,7 @@ export type EmailData =
       recipient: Recipient;
       booking: BookingInfo;
       before: { courtName: string; startAt: Date; endAt: Date; totalPrice: Money };
-    };
+    }
+  // Quên mật khẩu bằng OTP (ADR-0031). `code` là mã RÕ, chỉ dùng để dựng thân thư; `expiresAt` = expires_at của dòng mã
+  | { kind: "PASSWORD_RESET_CODE"; recipient: Recipient; code: string; expiresAt: Date }
+  | { kind: "PASSWORD_CHANGED"; recipient: Recipient; changedAt: Date };

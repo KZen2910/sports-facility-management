@@ -15,7 +15,7 @@ import { logger } from "../../lib/logger";
 // Mỗi lần gọi một tài khoản mới: các ca cũ (hạn mức người nhận / tổng) không vướng hạn mức tài
 // khoản 10 / 24 giờ – ca riêng của hạn mức tài khoản truyền accountId cố định.
 let nextAccount = 1;
-const anyAccount = () => ({ accountId: nextAccount++, byAdmin: false });
+const anyAccount = () => ({ accountId: nextAccount++, quota: "customer" as const });
 
 // email TC-075, TC-077, TC-078, TC-044 (unit): demo.local khi production [Q-QA-09], hạn mức 20 / 24
 // giờ cửa sổ trượt [Q-QA-10], kiểm định dạng địa chỉ.
@@ -212,23 +212,29 @@ describe("email TC-079 – hạn mức tài khoản 10 / 24 giờ (M-2 bổ sung
     const guard = createRecipientGuard({ nodeEnv: "development", now: () => now });
     const first = now;
     expect(ACCOUNT_LIMIT).toBe(10);
-    const acc7 = { accountId: 7, byAdmin: false };
+    const acc7 = { accountId: 7, quota: "customer" } as const;
     // 10 viết thẳng để đột biến hằng số bị bắt
     for (let i = 0; i < 10; i++) {
       expect(guard.admit(`a${i}@test.local`, acc7)).toEqual({ ok: true });
       now += 1_000;
     }
     expect(guard.admit("z@test.local", acc7)).toEqual({ ok: false, reason: "account_limit" });
-    expect(guard.admit("z@test.local", { accountId: 8, byAdmin: false })).toEqual({ ok: true });
+    expect(guard.admit("z@test.local", { accountId: 8, quota: "customer" as const })).toEqual({
+      ok: true,
+    });
     now = first + RECIPIENT_WINDOW_MS + 1;
     expect(guard.admit("z2@test.local", acc7)).toEqual({ ok: true });
   });
 
   it("việc bị account_limit không tính vào hạn mức tổng", () => {
     const guard = createRecipientGuard({ nodeEnv: "development", accountLimit: 1, globalLimit: 2 });
-    expect(guard.admit("a@b.vn", { accountId: 1, byAdmin: false })).toEqual({ ok: true });
-    expect(guard.admit("b@b.vn", { accountId: 1, byAdmin: false }).ok).toBe(false);
-    expect(guard.admit("c@b.vn", { accountId: 2, byAdmin: false })).toEqual({ ok: true });
+    expect(guard.admit("a@b.vn", { accountId: 1, quota: "customer" as const })).toEqual({
+      ok: true,
+    });
+    expect(guard.admit("b@b.vn", { accountId: 1, quota: "customer" as const }).ok).toBe(false);
+    expect(guard.admit("c@b.vn", { accountId: 2, quota: "customer" as const })).toEqual({
+      ok: true,
+    });
   });
 });
 
@@ -267,7 +273,7 @@ describe("email TC-074b – chạm hạn mức tổng: cảnh báo người vậ
 });
 
 describe("email TC-080b – thư do Quản lý gây ra (sự kiện 5, 6, 7) không bị chặn / không bị tính", () => {
-  const admin = { accountId: 1, byAdmin: true };
+  const admin = { accountId: 1, quota: "admin" } as const;
   it("đã chạm hạn mức người nhận, tài khoản, tổng → vẫn ok; vẫn kiểm định dạng và demo.local", () => {
     const guard = createRecipientGuard({
       nodeEnv: "production",
@@ -275,8 +281,10 @@ describe("email TC-080b – thư do Quản lý gây ra (sự kiện 5, 6, 7) kh�
       accountLimit: 1,
       globalLimit: 1,
     });
-    expect(guard.admit("an@b.vn", { accountId: 1, byAdmin: false })).toEqual({ ok: true });
-    expect(guard.admit("an@b.vn", { accountId: 1, byAdmin: false }).ok).toBe(false);
+    expect(guard.admit("an@b.vn", { accountId: 1, quota: "customer" as const })).toEqual({
+      ok: true,
+    });
+    expect(guard.admit("an@b.vn", { accountId: 1, quota: "customer" as const }).ok).toBe(false);
     for (let i = 0; i < 3; i++) expect(guard.admit("an@b.vn", admin)).toEqual({ ok: true });
     expect(guard.admit("x@demo.local", admin)).toEqual({ ok: false, reason: "demo_domain" });
     expect(guard.admit("a b@b.vn", admin)).toEqual({ ok: false, reason: "invalid_recipient" });
@@ -285,6 +293,8 @@ describe("email TC-080b – thư do Quản lý gây ra (sự kiện 5, 6, 7) kh�
   it("thư Quản lý không tiêu hạn mức của khách", () => {
     const guard = createRecipientGuard({ nodeEnv: "development", limit: 1, globalLimit: 1 });
     for (let i = 0; i < 5; i++) expect(guard.admit("an@b.vn", admin)).toEqual({ ok: true });
-    expect(guard.admit("an@b.vn", { accountId: 1, byAdmin: false })).toEqual({ ok: true });
+    expect(guard.admit("an@b.vn", { accountId: 1, quota: "customer" as const })).toEqual({
+      ok: true,
+    });
   });
 });

@@ -1,6 +1,11 @@
 import type { Request, Response } from "express";
 import { unauthorized } from "../../lib/errors";
-import type { LoginInput, RegisterInput } from "./auth.schema";
+import type {
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+} from "./auth.schema";
 import * as authService from "./auth.service";
 import type { PublicUser } from "./auth.service";
 import { ACCESS_TOKEN_COOKIE, clearAuthCookie, setAuthCookie } from "../../lib/authCookie";
@@ -18,6 +23,8 @@ import {
 import { claimsFromToken } from "../../middlewares/auth";
 import { signAccessToken } from "./auth.token";
 import { hub } from "../../lib/realtime/hub";
+import { scheduleCodeRequest } from "./passwordReset.jobs";
+import { resetPassword } from "./passwordReset.service";
 
 // Tài khoản demo có trần riêng 200 thay cho 10 (TQ-10, L-4): cùng hàm kiểm với guard chặn ghi
 const isDemoAccountId = createDemoCheck(env.DEMO_READONLY_EMAILS);
@@ -107,4 +114,24 @@ export const me = async (req: Request, res: Response) => {
   if (!req.user) throw unauthorized();
   const user = await authService.getMe(req.user.id);
   res.json({ data: user });
+};
+
+// Gửi mã OTP đặt lại mật khẩu (forgot-password-otp, ADR-0031): 202 + cùng một body cho MỌI email đúng
+// định dạng, gửi TRƯỚC mọi truy vấn phụ thuộc tài khoản; việc tìm user / tạo mã / gửi email chạy nền
+// sau đó nên thời gian phản hồi không lộ email có tồn tại hay không.
+export const forgotPassword = (req: Request, res: Response) => {
+  const { email } = req.body as ForgotPasswordInput;
+  res
+    .set("Cache-Control", "no-store")
+    .status(202)
+    .json({ data: { accepted: true } });
+  scheduleCodeRequest(email);
+};
+
+// Đặt lại mật khẩu: 204 + xoá cookie (như /logout). Không tự đăng nhập, không cấp cookie mới (Q3). Nếu
+// trình duyệt đang đăng nhập thì phiên đó đã bị thu hồi ở DB nên xoá luôn cookie.
+export const resetPasswordHandler = async (req: Request, res: Response) => {
+  await resetPassword(req.body as ResetPasswordInput);
+  clearAuthCookie(res);
+  res.status(204).end();
 };
