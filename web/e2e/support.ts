@@ -74,48 +74,74 @@ export async function pickFirstFreeSlot(page: Page, days: number): Promise<void>
  * bật. Lý do: `pickFirstFreeSlot` chỉ nhìn lưới của buổi đầu, còn các buổi sau (+7, +14 ngày…) có thể
  * trùng đơn mẫu dày của seed → preview báo "bị trùng", nút xác nhận bị khoá và test phụ thuộc ngày chạy.
  * Dựa vào preview thật của trang, không tự tính lại giờ trống. Thử tối đa `MAX_DATES` ngày liên tiếp
- * (ngày bắt đầu ≤ +13 ngày) và `MAX_TRIES` lựa chọn.
+ * (ngày bắt đầu ≤ +13 ngày), mỗi ngày `TRIES_PER_DATE` giờ.
  */
 export async function pickRecurringStartAllFree(page: Page, weeks: number): Promise<void> {
-  const MAX_DATES = 4;
-  const MAX_TRIES = 24;
+  const MAX_DATES = 4; // số ngày bắt đầu thử, tính từ ngày đang chọn
+  const TRIES_PER_DATE = 8; // giới hạn theo ngày để các ngày dự phòng cũng được thử trong 45 s/test
   const confirm = page.getByRole("button", { name: `Xác nhận đặt ${weeks} buổi` });
   const startGroup = page.getByRole("radiogroup", { name: "Chọn giờ bắt đầu" });
+  const preview = page.locator('section[aria-labelledby="recurring-preview-title"]');
   const dayRadios = page
     .getByRole("radiogroup", { name: "Chọn ngày xem lịch sân" })
     .getByRole("radio");
+  const dayCount = await dayRadios.count();
   const checked = await dayRadios.evaluateAll((els) =>
     els.findIndex((el) => el.getAttribute("aria-checked") === "true"),
   );
+  // Ngày bắt đầu tối đa MAX_DAYS_AHEAD (+13) nên dải có 14 ô; với DAYS_AHEAD=12 chỉ còn ngày 12 và 13
   const firstDay = Math.max(checked, 0);
-  let tries = 0;
+  const tried: string[] = [];
 
-  for (let day = firstDay; day < Math.min(firstDay + MAX_DATES, 14); day += 1) {
-    if (day !== checked) await dayRadios.nth(day).click();
-    // Giờ bắt đầu còn bật (ô bị khoá dùng aria-disabled); đọc chữ giờ "HH:mm" ở span đầu mỗi ô
-    const starts = await startGroup
-      .locator('button[role="radio"]:not([aria-disabled="true"])')
-      .evaluateAll((els) => els.map((el) => el.querySelector("span")?.textContent?.trim() ?? ""));
-    for (const start of starts.filter((text) => /^\d{2}:\d{2}$/.test(text))) {
-      if (tries >= MAX_TRIES) break;
-      tries += 1;
-      const radio = startGroup.locator('button[role="radio"]').filter({ hasText: start }).first();
+  for (let day = firstDay; day < Math.min(dayCount, firstDay + MAX_DATES); day += 1) {
+    const dayRadio = dayRadios.nth(day);
+    if (day !== checked) await dayRadio.click();
+    // Lưới giờ của ngày mới (giữ dữ liệu cũ khi đang tải, làm mờ opacity-50) phải sẵn sàng rồi mới đọc
+    await expect(dayRadio).toHaveAttribute("aria-checked", "true");
+    await expect(startGroup).not.toHaveClass(/opacity-50/);
+    const dayLabel = vnDate(day);
+    // Giờ còn bật (ô khoá dùng aria-disabled); ưu tiên giờ chẵn rồi tới giờ :30, cách quãng cho rộng
+    const starts = (
+      await startGroup
+        .locator('button[role="radio"]:not([aria-disabled="true"])')
+        .evaluateAll((els) => els.map((el) => el.querySelector("span")?.textContent?.trim() ?? ""))
+    ).filter((text) => /^\d{2}:\d{2}$/.test(text));
+    const candidates = [
+      ...starts.filter((t) => t.endsWith(":00")),
+      ...starts.filter((t) => !t.endsWith(":00")),
+    ].slice(0, TRIES_PER_DATE);
+
+    for (const start of candidates) {
+      const radio = startGroup
+        .locator('button[role="radio"]')
+        .filter({ has: page.locator("span", { hasText: new RegExp(`^${start}$`) }) })
+        .first();
       await radio.click();
       // Preview ổn định: ô vừa chọn đã được chọn, hết skeleton "Đang tải các buổi", hết mờ (aria-busy)
       await expect(radio).toHaveAttribute("aria-checked", "true");
       await expect(page.getByRole("status", { name: "Đang tải các buổi" })).toHaveCount(0);
-      await expect(
-        page.locator('section[aria-labelledby="recurring-preview-title"] [aria-busy="true"]'),
-      ).toHaveCount(0);
-      const conflict = page.getByRole("status").filter({ hasText: "bị trùng" });
+      await expect(preview.locator('[aria-busy="true"]')).toHaveCount(0);
+      const conflict = preview.getByRole("status").filter({ hasText: "bị trùng" });
+      const failed = preview
+        .getByRole("alert")
+        .or(preview.getByRole("button", { name: "Thử lại" }));
+      const result: { outcome: "ok" | "trùng" | "lỗi preview" | "chờ" } = { outcome: "chờ" };
       await expect
-        .poll(async () => (await confirm.isEnabled()) || (await conflict.count()) > 0)
-        .toBe(true);
-      if (await confirm.isEnabled()) return;
+        .poll(async () => {
+          if (await confirm.isEnabled()) result.outcome = "ok";
+          else if ((await conflict.count()) > 0) result.outcome = "trùng";
+          else if ((await failed.count()) > 0) result.outcome = "lỗi preview";
+          else result.outcome = "chờ";
+          return result.outcome;
+        })
+        .not.toBe("chờ");
+      const { outcome } = result;
+      if (outcome === "ok") return;
+      tried.push(`${dayLabel} ${start} (${outcome})`);
     }
   }
   throw new Error(
-    `Không tìm được giờ nào mà cả ${weeks} buổi định kỳ đều trống (đã thử ${tries} lựa chọn, tối đa ${MAX_DATES} ngày từ ngày thứ ${firstDay})`,
+    `Không tìm được giờ nào mà cả ${weeks} buổi định kỳ đều trống. Đã thử: ${tried.join(", ") || "không có giờ nào còn bật"}`,
   );
 }
 
