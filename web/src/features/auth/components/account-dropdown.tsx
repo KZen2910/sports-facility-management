@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { UserAvatar } from "@/components/user-avatar";
 import type { CurrentUser } from "../types";
 import { AccountBadge } from "./account-badge";
 import { useAccountMenu } from "./account-menu-items";
@@ -21,12 +22,15 @@ export function AccountDropdown({ user }: { user: CurrentUser }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <AccountTrigger name={user.name} />
+        <AccountTrigger user={user} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuLabel className="flex flex-col gap-0.5">
-          <span className="truncate">{user.name}</span>
-          <span className="truncate text-xs font-normal text-muted-foreground">{roleLine}</span>
+        <DropdownMenuLabel className="flex items-center gap-3">
+          <UserAvatar user={user} size={32} />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate">{user.name}</span>
+            <span className="truncate text-xs font-normal text-muted-foreground">{roleLine}</span>
+          </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {items.map((item) => (

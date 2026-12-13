@@ -2,7 +2,7 @@ import type { Role } from "@/lib/roles";
 
 export type NavItem = { href: string; label: string };
 
-const PROFILE: NavItem = { href: "/account", label: "Hồ sơ" };
+const PROFILE: NavItem = { href: "/account/profile", label: "Hồ sơ" };
 const STAFF_ITEMS: NavItem[] = [
   { href: "/staff", label: "Lịch sân hôm nay" },
   { href: "/staff/inbox", label: "Hộp thư" },
