@@ -27,18 +27,20 @@ import {
   type VenueFormValues,
   type VenueInput,
 } from "@/lib/validation/venues";
-import { useCreateVenue, useUpdateVenue } from "../api";
-import { withImageFieldErrors } from "../image-picker";
+import { useCreateVenue, useMediaStatus, useUpdateVenue } from "../api";
+import { imagesToPayload, withImageFieldErrors } from "../image-list";
+import { useVenueImages, type VenueImagesController } from "../hooks/use-venue-images";
 import {
   VENUE_ERROR_MESSAGES,
   VENUE_FIELD_CODES,
   hoursConflictMessage,
   isHoursConflict,
 } from "../errors";
+import type { VenueImages } from "@/lib/venue-images";
 import type { VenueDetail } from "../types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { TOUCH_BUTTON } from "./shared";
-import { VenueImagePicker } from "./venue-image-picker";
+import { SAVING_BLOCKED_MESSAGE, VenueMediaField } from "./venue-media-field";
 
 const FIELDS = [
   "name",
@@ -66,6 +68,8 @@ const EMPTY_VALUES: VenueFormValues = {
   gallery: [],
 };
 
+const EMPTY_IMAGES: VenueImages = { coverImage: null, gallery: [] };
+
 const valuesOf = (venue: VenueDetail): VenueFormValues => ({
   name: venue.name,
   slug: venue.slug,
@@ -73,8 +77,7 @@ const valuesOf = (venue: VenueDetail): VenueFormValues => ({
   description: venue.description ?? "",
   openTime: venue.openTime,
   closeTime: venue.closeTime,
-  coverImage: venue.coverImage,
-  gallery: venue.gallery,
+  ...imagesToPayload(venue),
 });
 
 /** Thêm cụm sân (không truyền `venue`) hoặc sửa thông tin cụm sân (US-03). */
@@ -82,12 +85,18 @@ export function VenueForm({ venue }: { venue?: VenueDetail }) {
   return venue ? <EditVenueForm venue={venue} /> : <CreateVenueForm />;
 }
 
-function useVenueForm(defaultValues: VenueFormValues) {
+function useVenueForm(defaultValues: VenueFormValues, initialImages: VenueImages) {
   const form = useForm<VenueFormValues, unknown, VenueInput>({
     resolver: zodResolver(venueSchema),
     defaultValues,
   });
   const [banner, setBanner] = useState<string | null>(null);
+  // Danh sách ảnh (kể cả ảnh đang tải) nằm ngoài form; form chỉ nhận phần gửi được lên API (AC-05.3)
+  const images = useVenueImages(initialImages, (payload) => {
+    const options = { shouldDirty: true, shouldValidate: form.formState.isSubmitted };
+    form.setValue("coverImage", payload.coverImage, options);
+    form.setValue("gallery", payload.gallery, options);
+  });
 
   const showServerError = (error: unknown) => {
     // 400 lỗi từng ảnh (`gallery.<i>`) → hiện dưới ô bộ ảnh
@@ -102,19 +111,22 @@ function useVenueForm(defaultValues: VenueFormValues) {
     setBanner(result.banner);
   };
 
-  return { form, banner, setBanner, showServerError };
+  return { form, images, banner, setBanner, showServerError };
 }
 
 function CreateVenueForm() {
   const router = useRouter();
   const create = useCreateVenue();
-  const { form, banner, setBanner, showServerError } = useVenueForm(EMPTY_VALUES);
+  const { form, images, banner, setBanner, showServerError } = useVenueForm(
+    EMPTY_VALUES,
+    EMPTY_IMAGES,
+  );
   // Slug tự gợi ý từ tên cho tới khi người dùng tự sửa ô slug (Q1, TC-209). Gợi ý ghi bằng setValue
   // (không đánh dấu "đã sửa"); người dùng gõ vào ô slug thì ô thành dirty, xoá trắng thì hết dirty.
   const slugEdited = !!form.formState.dirtyFields.slug;
 
   const onSubmit = (input: VenueInput) => {
-    if (create.isPending) return;
+    if (create.isPending || images.pending) return;
     setBanner(null);
     create.mutate(input, {
       onSuccess: (venue) => {
@@ -140,6 +152,7 @@ function CreateVenueForm() {
   return (
     <VenueFields
       form={form}
+      images={images}
       banner={banner}
       nameField={nameField}
       slugField={form.register("slug")}
@@ -156,12 +169,12 @@ function CreateVenueForm() {
 
 function EditVenueForm({ venue }: { venue: VenueDetail }) {
   const update = useUpdateVenue(venue.id);
-  const { form, banner, setBanner, showServerError } = useVenueForm(valuesOf(venue));
+  const { form, images, banner, setBanner, showServerError } = useVenueForm(valuesOf(venue), venue);
   // Đổi giờ làm N đơn sắp tới nằm ngoài khung mới (409 HOURS_CONFLICT_BOOKINGS, BR-05, TL-6)
   const [conflict, setConflict] = useState<{ count: number; input: VenueInput } | null>(null);
 
   const save = (input: VenueInput, confirmOutsideHours = false) => {
-    if (update.isPending) return;
+    if (update.isPending || images.pending) return;
     setBanner(null);
     update.mutate(
       { input, confirmOutsideHours },
@@ -169,6 +182,7 @@ function EditVenueForm({ venue }: { venue: VenueDetail }) {
         onSuccess: (saved) => {
           setConflict(null);
           form.reset(valuesOf(saved));
+          images.actions.reset(saved);
           toast.success(`Đã lưu cụm sân "${shortName(saved.name)}"`);
         },
         onError: (error) => {
@@ -190,6 +204,7 @@ function EditVenueForm({ venue }: { venue: VenueDetail }) {
     <>
       <VenueFields
         form={form}
+        images={images}
         banner={banner}
         nameField={form.register("name")}
         slugField={form.register("slug")}
@@ -205,6 +220,7 @@ function EditVenueForm({ venue }: { venue: VenueDetail }) {
               disabled={update.isPending}
               onClick={() => {
                 form.reset(valuesOf(venue));
+                images.actions.reset(venue);
                 setBanner(null);
               }}
             >
@@ -228,6 +244,7 @@ function EditVenueForm({ venue }: { venue: VenueDetail }) {
 
 type VenueFieldsProps = {
   form: UseFormReturn<VenueFormValues, unknown, VenueInput>;
+  images: VenueImagesController;
   banner: string | null;
   nameField: UseFormRegisterReturn<"name">;
   slugField: UseFormRegisterReturn<"slug">;
@@ -239,6 +256,7 @@ type VenueFieldsProps = {
 
 function VenueFields({
   form,
+  images,
   banner,
   nameField,
   slugField,
@@ -248,8 +266,7 @@ function VenueFields({
   secondaryAction,
 }: VenueFieldsProps) {
   const { errors } = form.formState;
-  const coverImage = form.watch("coverImage") ?? null;
-  const gallery = form.watch("gallery") ?? [];
+  const mediaStatus = useMediaStatus();
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
       {banner && <FormAlert message={banner} />}
@@ -337,24 +354,57 @@ function VenueFields({
         <p className="-mt-2 text-sm text-muted-foreground">
           Giờ Việt Nam, áp dụng cho mọi ngày trong tuần. Chọn 24:00 nếu sân mở tới nửa đêm.
         </p>
-        <VenueImagePicker
-          value={{ coverImage, gallery }}
-          onChange={(next) => {
-            const options = { shouldDirty: true, shouldValidate: form.formState.isSubmitted };
-            form.setValue("coverImage", next.coverImage, options);
-            form.setValue("gallery", next.gallery, options);
-          }}
-          coverError={errors.coverImage}
-          galleryError={errors.gallery?.message ? errors.gallery : errors.gallery?.root}
+        <VenueMediaField
+          media={images}
+          status={mediaStatus}
+          errors={imageErrors(errors.coverImage, errors.gallery)}
         />
       </FieldGroup>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {secondaryAction}
-        <Button type="submit" className={TOUCH_BUTTON} disabled={busy} aria-busy={busy}>
+        <Button
+          type="submit"
+          className={TOUCH_BUTTON}
+          disabled={busy || images.pending}
+          aria-busy={busy}
+          aria-describedby={images.pending ? "venue-save-blocked" : undefined}
+        >
           {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
           {busy ? "Đang lưu..." : "Lưu"}
         </Button>
       </div>
+      {images.pending && (
+        <p
+          id="venue-save-blocked"
+          role="status"
+          className="-mt-3 text-sm text-muted-foreground sm:text-right"
+        >
+          {SAVING_BLOCKED_MESSAGE}
+        </p>
+      )}
     </form>
   );
+}
+
+type MessageHolder = { message?: string };
+
+/**
+ * Lỗi của phần ảnh: ảnh bìa, và bộ ảnh ở mọi dạng RHF có thể trả (lỗi gắn thẳng vào ô `gallery` từ API,
+ * `root`, hoặc lỗi từng ảnh `gallery.<i>` từ Zod).
+ */
+function imageErrors(cover: unknown, gallery: unknown): MessageHolder[] {
+  const holders: MessageHolder[] = [];
+  const add = (value: unknown) => {
+    if (typeof value === "object" && value !== null && "message" in value) {
+      const { message } = value as MessageHolder;
+      if (typeof message === "string" && message !== "") holders.push({ message });
+    }
+  };
+  add(cover);
+  if (Array.isArray(gallery)) gallery.forEach(add);
+  else if (typeof gallery === "object" && gallery !== null) {
+    add(gallery);
+    add((gallery as { root?: unknown }).root);
+  }
+  return holders;
 }

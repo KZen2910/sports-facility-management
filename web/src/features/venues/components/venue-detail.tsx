@@ -20,6 +20,7 @@ import { CourtList } from "./court-list";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { StatusBadge, TOUCH_BUTTON } from "./shared";
 import { VenueForm } from "./venue-form";
+import { VenueMediaSkeleton } from "./venue-media-field";
 
 /** /admin/venues/[id]: thông tin cụm sân, ngừng hoạt động / mở lại, sân con (US-03..US-05). */
 export function VenueDetailView({ id }: { id: number | null }) {
@@ -211,6 +212,7 @@ function VenueDetailSkeleton() {
             <Skeleton className="h-8 w-full" />
           </div>
         ))}
+        <VenueMediaSkeleton />
       </div>
       <div className="flex flex-col divide-y rounded-lg border">
         {Array.from({ length: 3 }, (_, i) => (

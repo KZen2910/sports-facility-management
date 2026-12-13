@@ -13,7 +13,9 @@ export function apiParityReady(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   const missing = paths.filter((p) => !existsSync(p));
-  if (missing.length === 0) return true;
+  if (missing.length === 0) {
+    return true;
+  }
   if (env.CI) {
     throw new Error(
       "Test parity cần thư mục api/ đã cài (cd api && npm ci && npx prisma generate). Thiếu: " +

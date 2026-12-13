@@ -109,7 +109,7 @@ describe("POST /api/admin/venues – ảnh", () => {
       "bộ ảnh 5 ảnh",
       { gallery: ["football-1", "football-2", "football-3", "football-4", "football-5"] },
       "gallery",
-      MSG.galleryTooMany,
+      MSG.tooMany,
     ],
     ["bộ ảnh trùng", { gallery: ["football-1", "football-1"] }, "gallery", MSG.galleryDuplicate],
     [

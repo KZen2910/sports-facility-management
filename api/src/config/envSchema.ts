@@ -267,8 +267,51 @@ const envSchema = z
         .transform((v) => v === "true")
         .optional(),
     ),
+    // Tải ảnh lên Cloudinary (media-upload, ADR-0028). Đủ cả 3 biến hoặc không có biến nào (kiểm ở
+    // superRefine): thiếu một phần → dừng khởi động, tránh "bật nửa vời". Không có → MEDIA_DISABLED.
+    // NODE_ENV=test luôn dùng bản giả. Không bao giờ in giá trị.
+    CLOUDINARY_CLOUD_NAME: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(
+          /^[a-z0-9_-]{1,64}$/,
+          "CLOUDINARY_CLOUD_NAME chỉ gồm a-z, 0-9, _ và - (tối đa 64 ký tự)",
+        )
+        .optional(),
+    ),
+    CLOUDINARY_API_KEY: optionalText(),
+    CLOUDINARY_API_SECRET: optionalText(),
+    // Thư mục gốc trên Cloudinary; mặc định sfm/<NODE_ENV> để tách ảnh dev / prod
+    MEDIA_FOLDER: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(
+          /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/,
+          "MEDIA_FOLDER chỉ gồm chữ, số, _ - và dấu /",
+        )
+        .max(60)
+        .optional(),
+    ),
   })
   .superRefine((v, ctx) => {
+    const cloudinary = [
+      ["CLOUDINARY_CLOUD_NAME", v.CLOUDINARY_CLOUD_NAME],
+      ["CLOUDINARY_API_KEY", v.CLOUDINARY_API_KEY],
+      ["CLOUDINARY_API_SECRET", v.CLOUDINARY_API_SECRET],
+    ] as const;
+    const missing = cloudinary.filter(([, value]) => value === undefined);
+    if (missing.length > 0 && missing.length < cloudinary.length) {
+      for (const [name] of missing) {
+        ctx.addIssue({
+          code: "custom",
+          path: [name],
+          message:
+            "CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET phải có đủ cả ba hoặc để trống cả ba",
+        });
+      }
+    }
     if (v.AI_FAKE_MODEL === true && !isE2eDatabaseUrl(v.DATABASE_URL)) {
       ctx.addIssue({
         code: "custom",
@@ -407,6 +450,7 @@ const envSchema = z
     E2E_RELAX_RATE_LIMIT: v.E2E_RELAX_RATE_LIMIT ?? false,
     AI_ENABLED: v.AI_ENABLED ?? false,
     MCP_ENABLED: v.MCP_ENABLED ?? false,
+    MEDIA_FOLDER: v.MEDIA_FOLDER ?? `sfm/${v.NODE_ENV}`,
     AI_FAKE_MODEL: v.AI_FAKE_MODEL ?? false,
     AI_DAILY_BUDGET_USD: v.AI_DAILY_BUDGET_USD ?? DEFAULT_AI_DAILY_BUDGET_USD,
     // Ngân sách ngày, micro-USD số nguyên (1 USD = 1.000.000)

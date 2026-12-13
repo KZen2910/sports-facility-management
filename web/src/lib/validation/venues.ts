@@ -40,10 +40,18 @@ export const VENUE_IMAGE_MESSAGES = {
   coverInvalid: "Ảnh bìa không có trong thư viện ảnh",
   galleryInvalid: "Bộ ảnh phải là danh sách ảnh trong thư viện",
   galleryItemInvalid: "Ảnh không có trong thư viện ảnh",
-  galleryTooMany: `Bộ ảnh tối đa ${MAX_GALLERY_IMAGES} ảnh`,
+  tooMany: `Cụm sân tối đa 1 ảnh bìa và ${MAX_GALLERY_IMAGES} ảnh trong bộ ảnh. Hãy xoá bớt ảnh trước`,
   galleryDuplicate: "Bộ ảnh có ảnh bị trùng",
   galleryHasCover: "Bộ ảnh không được chứa ảnh bìa",
+  mediaInvalid: "Ảnh không hợp lệ hoặc đã bị gỡ, vui lòng chọn lại",
+  altLength: "Mô tả ảnh tối đa 150 ký tự",
 } as const;
+
+/** Độ dài tối đa của mô tả (alt) ảnh tải lên (giống MAX_ALT_LENGTH của API). */
+export const MAX_ALT_LENGTH = 150;
+
+/** Ảnh gửi lên API: key ảnh mẫu hoặc ảnh tải lên `{ mediaId, alt }` (không bao giờ là URL). */
+export type VenueImageInput = string | { mediaId: number; alt?: string | null | undefined };
 
 export const COURT_MESSAGES = {
   nameRequired: "Vui lòng nhập tên sân con",
@@ -150,25 +158,80 @@ const checkOpeningHours = (v: { openTime?: unknown; closeTime?: unknown }, ctx: 
   }
 };
 
-// Ảnh bìa: key trong thư viện hoặc null (bỏ ảnh). Giống coverImageSchema của API.
-const coverImageSchema = z
-  .string({ error: VENUE_IMAGE_MESSAGES.coverInvalid })
-  .refine(isVenueImageKey, VENUE_IMAGE_MESSAGES.coverInvalid)
-  .nullable();
+// Ảnh gửi lên: key thư viện hoặc { mediaId, alt? } (giống imageInput của API). z.unknown + transform để
+// mỗi loại sai chỉ có đúng MỘT câu lỗi. Object lạ / có `url` → mediaInvalid, không bao giờ nhận URL.
+const uploadedInputSchema = z
+  .object({
+    mediaId: z
+      .number({ error: VENUE_IMAGE_MESSAGES.mediaInvalid })
+      .int(VENUE_IMAGE_MESSAGES.mediaInvalid)
+      .positive(VENUE_IMAGE_MESSAGES.mediaInvalid),
+    alt: z
+      .string({ error: VENUE_IMAGE_MESSAGES.altLength })
+      .nullable()
+      .transform((v) => {
+        if (v === null) return null;
+        const text = toNfc(v);
+        return text === "" ? null : text;
+      })
+      .pipe(z.string().max(MAX_ALT_LENGTH, VENUE_IMAGE_MESSAGES.altLength).nullable())
+      .optional(),
+  })
+  .strict();
 
-// Bộ ảnh: mảng key trong thư viện, tối đa 4, không trùng; [] = bỏ hết. Giống gallerySchema của API.
+const imageInput = (invalidMessage: string) =>
+  // z.custom không kiểm gì lúc chạy (chỉ gán kiểu input = VenueImageInput cho form); mọi kiểm tra thật nằm
+  // trong transform bên dưới, nên giá trị sai kiểu vẫn bị bắt đúng một câu lỗi.
+  z.custom<VenueImageInput>().transform((value, ctx): VenueImageInput => {
+    if (typeof value === "string" && isVenueImageKey(value)) return value;
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      !Array.isArray(value) &&
+      "mediaId" in value
+    ) {
+      const parsed = uploadedInputSchema.safeParse(value);
+      if (parsed.success) return parsed.data;
+      for (const issue of parsed.error.issues) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            issue.code === "unrecognized_keys" ? VENUE_IMAGE_MESSAGES.mediaInvalid : issue.message,
+        });
+      }
+      return z.NEVER;
+    }
+    ctx.addIssue({ code: "custom", message: invalidMessage });
+    return z.NEVER;
+  });
+
+// Ảnh bìa: ảnh mẫu, ảnh tải lên hoặc null (bỏ ảnh). Giống coverImageSchema của API.
+const coverImageSchema = imageInput(VENUE_IMAGE_MESSAGES.coverInvalid).nullable();
+
+/** Danh tính để so trùng: key thư viện hoặc "m:<id>"; giá trị không nhận dạng được → null. */
+const identityOf = (value: unknown): string | null => {
+  if (typeof value === "string") return value;
+  if (typeof value === "object" && value !== null && "mediaId" in value) {
+    const { mediaId } = value;
+    return typeof mediaId === "number" ? `m:${mediaId}` : null;
+  }
+  return null;
+};
+
+// Bộ ảnh: mảng ảnh mẫu / ảnh tải lên, tối đa 4, không trùng, thứ tự là thứ tự hiển thị; [] = bỏ hết.
+// Giống gallerySchema của API.
 const gallerySchema = z
-  .array(
-    z
-      .string({ error: VENUE_IMAGE_MESSAGES.galleryItemInvalid })
-      .refine(isVenueImageKey, VENUE_IMAGE_MESSAGES.galleryItemInvalid),
-    { error: VENUE_IMAGE_MESSAGES.galleryInvalid },
-  )
+  .array(imageInput(VENUE_IMAGE_MESSAGES.galleryItemInvalid), {
+    error: VENUE_IMAGE_MESSAGES.galleryInvalid,
+  })
   .pipe(
     z
-      .array(z.string())
-      .max(MAX_GALLERY_IMAGES, VENUE_IMAGE_MESSAGES.galleryTooMany)
-      .refine((v) => new Set(v).size === v.length, VENUE_IMAGE_MESSAGES.galleryDuplicate),
+      .array(z.custom<VenueImageInput>())
+      .max(MAX_GALLERY_IMAGES, VENUE_IMAGE_MESSAGES.tooMany)
+      .refine(
+        (v) => new Set(v.map(identityOf)).size === v.length,
+        VENUE_IMAGE_MESSAGES.galleryDuplicate,
+      ),
   );
 
 // Các ô của form cụm sân, chưa kiểm quan hệ giữa giờ mở và giờ đóng.
@@ -188,17 +251,18 @@ const venueFieldsSchema = z.object({
   }),
   openTime: timeSchema(OPEN_TIME_PATTERN, VENUE_MESSAGES.openTimeInvalid),
   closeTime: timeSchema(CLOSE_TIME_PATTERN, VENUE_MESSAGES.closeTimeInvalid),
-  // Ảnh từ thư viện (ui-polish design-api): thiếu trường = POST không ảnh, PUT giữ nguyên. Form web
-  // luôn gửi cả hai.
+  // Ảnh mẫu hoặc ảnh tải lên (media-upload design 2.4): thiếu trường = POST không ảnh, PUT giữ nguyên.
+  // Form web luôn gửi cả hai.
   coverImage: coverImageSchema.optional(),
   gallery: gallerySchema.optional(),
 });
 
-// Bộ ảnh không chứa ảnh bìa (giống checkImages của API): chỉ khi ảnh bìa là chuỗi và bộ ảnh là mảng.
-// Lỗi gắn vào ô `gallery`.
+// Bộ ảnh không chứa ảnh bìa (giống checkImages của API, so theo danh tính): chỉ khi có ảnh bìa và bộ ảnh
+// là mảng. Lỗi gắn vào ô `gallery`.
 const checkImages = (v: { coverImage?: unknown; gallery?: unknown }, ctx: IssueCtx) => {
-  if (typeof v.coverImage !== "string" || !Array.isArray(v.gallery)) return;
-  if (v.gallery.includes(v.coverImage)) {
+  if (v.coverImage === null || v.coverImage === undefined || !Array.isArray(v.gallery)) return;
+  const coverId = identityOf(v.coverImage);
+  if (coverId !== null && v.gallery.some((item) => identityOf(item) === coverId)) {
     ctx.addIssue({
       code: "custom",
       message: VENUE_IMAGE_MESSAGES.galleryHasCover,

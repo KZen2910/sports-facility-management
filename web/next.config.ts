@@ -2,6 +2,7 @@ import path from "node:path";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import { assertSiteUrl, parseDevOrigins, resolveApiUrl } from "./src/lib/env-config";
+import { configuredCloudName, mediaRemotePatterns } from "./src/lib/media-config";
 import { securityHeaders } from "./src/lib/security-headers";
 
 // Địa chỉ API chỉ dùng ở server (rewrites, server component); trình duyệt không thấy biến này.
@@ -51,8 +52,10 @@ const nextConfig: NextConfig = {
     },
   },
   // next/image: 60 cho ảnh cụm sân tải ưu tiên (LCP điện thoại, VENUE_PRIORITY_IMAGE_QUALITY), 75 mặc định
+  // Ảnh cụm sân tải lên (media-upload): chỉ cho tối ưu ảnh từ cloud của dự án; thiếu biến thì [] (không sập build)
   images: {
     qualities: [60, 75],
+    remotePatterns: mediaRemotePatterns(configuredCloudName()),
   },
   // Header theo đường dẫn (T-1 admin-bookings: Referrer-Policy same-origin cho /admin).
   async headers() {

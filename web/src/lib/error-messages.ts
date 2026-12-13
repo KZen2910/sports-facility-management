@@ -29,3 +29,55 @@ export function getErrorMessage(error: unknown, messages: ErrorMessages = {}): s
   if (!isApiError(error)) return DEFAULT_ERROR_MESSAGE;
   return messages[error.code] ?? COMMON_MESSAGES[error.code] ?? DEFAULT_ERROR_MESSAGE;
 }
+
+/** Câu mặc định khi tải ảnh lên lỗi mà không có mã nào khớp (mất mạng, mã lạ). */
+export const MEDIA_FALLBACK_MESSAGE = "Không tải được ảnh, vui lòng thử lại";
+
+/**
+ * Lỗi tải ảnh cụm sân (media-upload design 2.6, AC-05.4): câu tiếng Việt theo `error.code`, không hiện
+ * mã HTTP, tên dịch vụ lưu ảnh hay lỗi kỹ thuật.
+ */
+export const MEDIA_ERROR_MESSAGES: ErrorMessages = {
+  MEDIA_FILE_REQUIRED: "Vui lòng chọn một ảnh",
+  MEDIA_FILE_TOO_LARGE: "Ảnh quá lớn (tối đa 5 MB)",
+  MEDIA_UNSUPPORTED_TYPE: "Chỉ nhận ảnh JPG, PNG hoặc WebP",
+  MEDIA_DIMENSIONS_TOO_LARGE: "Ảnh có kích thước quá lớn (tối đa 6000 px mỗi cạnh)",
+  MEDIA_DIMENSIONS_TOO_SMALL: "Ảnh quá nhỏ (tối thiểu 800×500 px)",
+  MEDIA_UPLOAD_TIMEOUT: MEDIA_FALLBACK_MESSAGE,
+  MEDIA_STORAGE_FAILED: MEDIA_FALLBACK_MESSAGE,
+  MEDIA_DISABLED: "Chức năng tải ảnh chưa được bật",
+  MEDIA_UPLOAD_IN_PROGRESS: "Đang tải một ảnh khác, vui lòng chờ",
+  TOO_MANY_REQUESTS: "Bạn tải ảnh quá nhanh, vui lòng thử lại sau ít phút",
+  SERVER_BUSY: "Hệ thống đang bận, vui lòng thử lại",
+  DEMO_ACCOUNT_READONLY: "Tài khoản demo không được thực hiện thao tác này",
+  FORBIDDEN: "Bạn không có quyền thực hiện thao tác này",
+  UNAUTHORIZED: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại",
+  SESSION_EXPIRED: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại",
+  [NETWORK_ERROR]: MEDIA_FALLBACK_MESSAGE,
+};
+
+/** Câu lỗi cho một lần tải ảnh; lỗi không biết (kể cả mã lạ) → câu chung của việc tải ảnh. */
+export function getMediaErrorMessage(error: unknown): string {
+  if (!isApiError(error)) return MEDIA_FALLBACK_MESSAGE;
+  return MEDIA_ERROR_MESSAGES[error.code] ?? MEDIA_FALLBACK_MESSAGE;
+}
+
+/** Câu theo mã lỗi (chuỗi) cho ô ảnh đã lưu `errorCode` trong state. */
+export const mediaErrorMessageFor = (code: string | undefined): string =>
+  (code && MEDIA_ERROR_MESSAGES[code]) || MEDIA_FALLBACK_MESSAGE;
+
+// Lỗi tải ảnh có thể khỏi khi gửi lại cùng file: mạng, 5xx, 408 (timeout), 429, hệ thống bận. Lỗi do chính
+// file (415, 413, 422, kiểm nhanh phía client) hay do quyền thì gửi lại vẫn lỗi nên không có nút "Thử lại".
+const RETRYABLE_MEDIA_CODES: ReadonlySet<string> = new Set([
+  NETWORK_ERROR,
+  INVALID_RESPONSE,
+  TOO_MANY_REQUESTS,
+  "INTERNAL_ERROR",
+  "SERVER_BUSY",
+  "MEDIA_UPLOAD_TIMEOUT",
+  "MEDIA_STORAGE_FAILED",
+  "MEDIA_UPLOAD_IN_PROGRESS",
+]);
+
+export const isRetryableMediaError = (code: string | undefined): boolean =>
+  code !== undefined && RETRYABLE_MEDIA_CODES.has(code);

@@ -7,9 +7,9 @@ import {
   galleryExcludesCover,
   gallerySchema,
   isVenueImageKey,
-  readCoverImage,
-  readGallery,
-  toVenueImages,
+  parseImageRef,
+  parseVenueImageRefs,
+  refToStored,
 } from "./venueImages";
 
 // Thư viện ảnh cụm sân (ui-polish design-api.md): danh sách key cố định + Zod schema.
@@ -64,7 +64,7 @@ describe("gallerySchema", () => {
 
   it("5 ảnh → câu tối đa", () => {
     const five = VENUE_IMAGE_KEYS.slice(0, MAX_GALLERY_IMAGES + 1);
-    expect(messagesOf(gallerySchema.safeParse(five))).toContain(MSG.galleryTooMany);
+    expect(messagesOf(gallerySchema.safeParse(five))).toContain(MSG.tooMany);
   });
 
   it("trùng ảnh → câu trùng", () => {
@@ -93,32 +93,71 @@ describe("galleryExcludesCover", () => {
   });
 });
 
-describe("đọc cột ảnh từ DB", () => {
-  it("readGallery: null / không phải mảng → []; bỏ key lạ, trùng; nhận chuỗi JSON", () => {
-    expect(readGallery(null)).toEqual([]);
-    expect(readGallery({ a: 1 })).toEqual([]);
-    expect(readGallery("không phải JSON")).toEqual([]);
-    expect(readGallery(["football-1", "x", 3, "football-1", "pickleball-2"])).toEqual([
-      "football-1",
-      "pickleball-2",
+describe("parseVenueImageRefs: bỏ ảnh bìa rồi mới cắt còn 4", () => {
+  it("bộ ảnh có ảnh bìa ở đầu + 4 ảnh khác → vẫn giữ đủ 4 ảnh khác", () => {
+    const out = parseVenueImageRefs({
+      coverImage: "football-1",
+      gallery: ["football-1", "football-2", "football-3", "football-4", "football-5"],
+    });
+    expect(out.gallery.map(refToStored)).toEqual([
+      "football-2",
+      "football-3",
+      "football-4",
+      "football-5",
     ]);
-    expect(readGallery('["badminton-1","badminton-2"]')).toEqual(["badminton-1", "badminton-2"]);
-    expect(readGallery(VENUE_IMAGE_KEYS)).toHaveLength(MAX_GALLERY_IMAGES);
   });
 
-  it("readCoverImage: key không còn trong thư viện → null", () => {
-    expect(readCoverImage("football-2")).toBe("football-2");
-    expect(readCoverImage("old-key")).toBeNull();
-    expect(readCoverImage(null)).toBeNull();
+  it("cột gallery null → mảng rỗng", () => {
+    expect(parseVenueImageRefs({ coverImage: null, gallery: null }).gallery).toEqual([]);
+  });
+});
+
+describe("parseImageRef / parseVenueImageRefs (media-upload)", () => {
+  it("nhận key thư viện và m:<id> đúng dạng, bỏ phần còn lại", () => {
+    expect(parseImageRef("football-1")).toEqual({ kind: "library", key: "football-1" });
+    expect(parseImageRef("m:12")).toEqual({ kind: "media", id: 12 });
+    for (const bad of [
+      "m:0",
+      "m:-1",
+      "m:abc",
+      "m:01",
+      "m:12 ",
+      "m:99999999999",
+      "M:1",
+      "football-99",
+      5,
+      null,
+    ]) {
+      expect(parseImageRef(bad)).toBeNull();
+    }
   });
 
-  it("toVenueImages: luôn có gallery là mảng, bỏ ảnh trùng ảnh bìa", () => {
-    expect(toVenueImages({ coverImage: null, gallery: null })).toEqual({
-      coverImage: null,
+  it("gộp, bỏ trùng, bỏ ảnh bìa rồi mới cắt còn 4, giữ thứ tự", () => {
+    const parsed = parseVenueImageRefs({
+      coverImage: "m:5",
+      gallery: ["football-1", "m:5", "m:6", "football-1", "x", "m:7", "football-2", "football-3"],
+    });
+    expect(parsed.cover).toEqual({ kind: "media", id: 5 });
+    expect(parsed.gallery.map(refToStored)).toEqual(["football-1", "m:6", "m:7", "football-2"]);
+  });
+
+  it("nhận chuỗi JSON, cột rỗng → rỗng", () => {
+    expect(
+      parseVenueImageRefs({ coverImage: null, gallery: '["m:1","football-2"]' }).gallery,
+    ).toHaveLength(2);
+    expect(parseVenueImageRefs({ coverImage: null, gallery: null })).toEqual({
+      cover: null,
       gallery: [],
     });
-    expect(
-      toVenueImages({ coverImage: "football-1", gallery: ["football-1", "football-2"] }),
-    ).toEqual({ coverImage: "football-1", gallery: ["football-2"] });
+  });
+});
+
+describe("mediaInvalid / tooMany / altLength", () => {
+  it("câu thông báo đúng design 2.4", () => {
+    expect(MSG.mediaInvalid).toBe("Ảnh không hợp lệ hoặc đã bị gỡ, vui lòng chọn lại");
+    expect(MSG.tooMany).toBe(
+      "Cụm sân tối đa 1 ảnh bìa và 4 ảnh trong bộ ảnh. Hãy xoá bớt ảnh trước",
+    );
+    expect(MSG.altLength).toBe("Mô tả ảnh tối đa 150 ký tự");
   });
 });

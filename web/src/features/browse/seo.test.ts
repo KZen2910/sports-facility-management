@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DESCRIPTION_MAX,
   serializeJsonLd,
@@ -113,6 +113,31 @@ describe("TC-114 venueJsonLd", () => {
     ]);
     // key không còn trong thư viện → như không có ảnh bìa
     expect(venueJsonLd({ ...base, coverImage: "badminton-9" }, site).image).toBe(og);
+  });
+
+  // TC-771
+  describe("ảnh bìa tải lên", () => {
+    const og = "https://datsan.vn/venues/nha-thi-dau-binh-minh/opengraph-image";
+    const cover = (host = "res.cloudinary.com") => ({
+      mediaId: 9,
+      url: `https://${host}/demo-cloud/image/upload/c_fill,ar_16:10,w_1600/sfm/x.webp`,
+      width: 1600,
+      height: 1000,
+      alt: null,
+    });
+    beforeEach(() => vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "demo-cloud"));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("image[0] là URL tuyệt đối https của ảnh bìa, rồi tới ảnh Open Graph; JSON hợp lệ", () => {
+      const data = venueJsonLd({ ...base, coverImage: cover() }, site);
+      expect(data.image).toEqual([cover().url, og]);
+      expect((data.image as string[])[0]).toMatch(/^https:\/\//);
+      expect(() => JSON.parse(serializeJsonLd(data))).not.toThrow();
+    });
+
+    it("URL lạ → bỏ, chỉ còn ảnh Open Graph", () => {
+      expect(venueJsonLd({ ...base, coverImage: cover("evil.example") }, site).image).toBe(og);
+    });
   });
 
   it("24:00 → closes 23:59; không giá → không có priceRange", () => {

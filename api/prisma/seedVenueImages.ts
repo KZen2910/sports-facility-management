@@ -1,4 +1,5 @@
-import type { VenueImages } from "../src/lib/venueImages";
+// Seed chỉ dùng ảnh thư viện (key chuỗi), không có ảnh tải lên
+type VenueImages = { coverImage: string; gallery: string[] };
 
 // Ảnh của các cụm sân mẫu (ui-polish design-api.md): ảnh bìa + 3 ảnh bộ ảnh theo môn chính của cụm,
 // mỗi cụm một ảnh bìa khác nhau để trang danh sách không lặp ảnh. Key phải có trong

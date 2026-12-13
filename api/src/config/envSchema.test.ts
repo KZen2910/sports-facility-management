@@ -597,3 +597,61 @@ describe("parseEnv – MCP server (bước 25, TC-061)", () => {
     expect(errorsOf(production)).toEqual([]);
   });
 });
+
+// TC-717: cấu hình Cloudinary (media-upload): đủ cả 3 biến hoặc không có biến nào
+describe("parseEnv – Cloudinary (media-upload)", () => {
+  const dev = { ...base, NODE_ENV: "development" };
+  const keys = {
+    CLOUDINARY_CLOUD_NAME: "demo-cloud",
+    CLOUDINARY_API_KEY: "123456",
+    CLOUDINARY_API_SECRET: "not-a-real-secret",
+  };
+
+  it("không có biến nào → hợp lệ (tải ảnh tắt), MEDIA_FOLDER mặc định theo NODE_ENV", () => {
+    const r = parseEnv(dev);
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.env.MEDIA_FOLDER).toBe("sfm/development");
+    expect(r.ok && r.env.CLOUDINARY_API_KEY).toBeUndefined();
+  });
+
+  it("chuỗi rỗng coi như không đặt (.env.example để trống)", () => {
+    const r = parseEnv({
+      ...dev,
+      CLOUDINARY_CLOUD_NAME: "",
+      CLOUDINARY_API_KEY: "",
+      CLOUDINARY_API_SECRET: "",
+      MEDIA_FOLDER: "",
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("đủ 3 biến → hợp lệ; MEDIA_FOLDER đặt rõ thì dùng", () => {
+    const r = parseEnv({ ...dev, ...keys, MEDIA_FOLDER: "sfm/demo" });
+    expect(r.ok && r.env.MEDIA_FOLDER).toBe("sfm/demo");
+  });
+
+  it.each([
+    ["chỉ có tên cloud", { CLOUDINARY_CLOUD_NAME: keys.CLOUDINARY_CLOUD_NAME }],
+    ["thiếu secret", { ...keys, CLOUDINARY_API_SECRET: undefined }],
+    ["chỉ có key", { CLOUDINARY_API_KEY: keys.CLOUDINARY_API_KEY }],
+  ])("thiếu một phần (%s) → lỗi cấu hình, không in giá trị", (_name, partial) => {
+    const errors = errorsOf({ ...dev, ...partial });
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors.join("\n")).toContain("CLOUDINARY_");
+    expect(errors.join("\n")).not.toContain(keys.CLOUDINARY_API_SECRET);
+    expect(errors.join("\n")).not.toContain(keys.CLOUDINARY_API_KEY);
+  });
+
+  it("thiếu một phần cũng bị chặn ở production", () => {
+    expect(errorsOf({ ...production, CLOUDINARY_CLOUD_NAME: "demo" }).join("\n")).toContain(
+      "CLOUDINARY_",
+    );
+  });
+
+  it("tên cloud sai định dạng và MEDIA_FOLDER sai → lỗi", () => {
+    expect(errorsOf({ ...dev, ...keys, CLOUDINARY_CLOUD_NAME: "A/b c" }).join()).toContain(
+      "CLOUDINARY_CLOUD_NAME",
+    );
+    expect(errorsOf({ ...dev, MEDIA_FOLDER: "../x" }).join()).toContain("MEDIA_FOLDER");
+  });
+});

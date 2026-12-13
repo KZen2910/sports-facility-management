@@ -6,7 +6,11 @@ import { byCourtOrder, viCollator } from "../../lib/courtOrder";
 import { clampPage } from "../../lib/pagination";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
-import { type VenueImages, toVenueImages } from "../../lib/venueImages";
+import {
+  type VenueImages,
+  emptyVenueImages,
+  resolveVenueImages,
+} from "../../lib/venueImages.reader";
 import {
   MINUTES_PER_DAY,
   MINUTE_MS,
@@ -90,7 +94,7 @@ export const listSports = async (): Promise<{ data: SportItem[] }> => {
 
 // ----- GET /api/venues (design 2.4) -----
 
-// coverImage / gallery: key thư viện ảnh (ui-polish design-api), web ghép thành /venues/<key>.webp
+// coverImage / gallery: key thư viện ảnh (web ghép /venues/<key>.webp) hoặc object ảnh tải lên có url (media-upload)
 export type VenueCard = {
   id: number;
   slug: string;
@@ -171,6 +175,7 @@ const toCandidate = (venue: ListVenueRow, sport: number | undefined): Candidate 
 const toVenueCard = (
   { venue, fromPrice }: Candidate,
   freeCourtsTonight: number | null,
+  images: VenueImages,
 ): VenueCard => ({
   id: venue.id,
   slug: venue.slug,
@@ -181,7 +186,7 @@ const toVenueCard = (
   sports: uniqueSports(venue.courts),
   fromPrice: decimalString(fromPrice),
   freeCourtsTonight,
-  ...toVenueImages(venue),
+  ...images,
 });
 
 // Số sân trống tối nay cho các cụm của một trang kết quả. Đúng 1 câu bookings cho mọi sân con của
@@ -235,8 +240,14 @@ export const tonightCounts = async (
 };
 
 const toVenueCards = async (candidates: Candidate[], now: Date): Promise<VenueCard[]> => {
-  const counts = await tonightCounts(candidates, now);
-  return candidates.map((m) => toVenueCard(m, counts.get(m.venue.id) ?? null));
+  const [counts, images] = await Promise.all([
+    tonightCounts(candidates, now),
+    // Ảnh tải lên (media-upload): thêm MỘT câu cho cả trang, chỉ khi có ảnh "m:<id>"
+    resolveVenueImages(candidates.map((m) => m.venue)),
+  ]);
+  return candidates.map((m) =>
+    toVenueCard(m, counts.get(m.venue.id) ?? null, images.get(m.venue.id) ?? emptyVenueImages()),
+  );
 };
 
 // Lọc giá theo "giá từ"; cụm chưa có giá bị loại khi có lọc giá (AC-02.3). Giữ thứ tự.
@@ -456,6 +467,7 @@ export const getVenueBySlug = async (slug: string): Promise<{ data: PublicVenue 
     },
   });
   if (!venue) throw venueNotFound();
+  const images = await resolveVenueImages([venue]);
 
   const open = hhmmToMinutes(venue.openTime);
   const close = hhmmToMinutes(venue.closeTime);
@@ -478,7 +490,7 @@ export const getVenueBySlug = async (slug: string): Promise<{ data: PublicVenue 
       openTime: venue.openTime,
       closeTime: venue.closeTime,
       updatedAt: venue.updatedAt,
-      ...toVenueImages(venue),
+      ...(images.get(venue.id) ?? emptyVenueImages()),
       fromPrice: decimalString(minDecimal(courts.map((c) => c.fromPrice))),
       sports: uniqueSports(venue.courts),
       courts: courts.map(({ court, fromPrice, priceTable }) => ({

@@ -20,6 +20,11 @@ describe("bảng câu thông báo theo error.code (design 2.10)", () => {
   it.each([
     [VENUE_ERROR_MESSAGES, "VENUE_NOT_FOUND", "Không tìm thấy cụm sân"],
     [VENUE_ERROR_MESSAGES, "SLUG_TAKEN", "Đường dẫn này đã được dùng cho cụm sân khác"],
+    [
+      VENUE_ERROR_MESSAGES,
+      "DEMO_ACCOUNT_READONLY",
+      "Tài khoản demo chỉ đổi được ảnh mẫu, không sửa được ảnh đã tải lên",
+    ],
     [COURT_ERROR_MESSAGES, "COURT_NOT_FOUND", "Không tìm thấy sân con"],
     [COURT_ERROR_MESSAGES, "COURT_NAME_TAKEN", "Tên sân con đã có trong cụm sân này"],
     [

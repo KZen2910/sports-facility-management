@@ -1,7 +1,7 @@
 import { imageConfigDefault } from "next/dist/shared/lib/image-config";
 import { ImageConfigContext } from "next/dist/shared/lib/image-config-context.shared-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VENUE_PRIORITY_IMAGE_QUALITY, venueImageAlt } from "@/lib/venue-images";
 import nextConfig from "../../../../next.config";
 import type { PublicVenueCard } from "../types";
@@ -22,6 +22,17 @@ const venue: PublicVenueCard = {
   coverImage: "football-1",
   gallery: ["football-2"],
 };
+
+beforeEach(() => vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "demo-cloud"));
+afterEach(() => vi.unstubAllEnvs());
+
+const uploaded = (host = "res.cloudinary.com") => ({
+  mediaId: 5,
+  url: `https://${host}/demo-cloud/image/upload/c_fill,ar_16:10,w_1600/sfm/venue-photo/x.webp`,
+  width: 1600,
+  height: 1000,
+  alt: null,
+});
 
 const parse = (html: string) => {
   const imgs = [...html.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
@@ -68,6 +79,31 @@ describe("VenueCard – ảnh bìa", () => {
     );
     expect(attr(imgs[0], "src")).toContain(`q=${VENUE_PRIORITY_IMAGE_QUALITY}`);
     expect(attr(imgs[1], "src")).toContain("q=75");
+  });
+
+  // TC-769
+  it("bìa tải lên (URL hợp lệ): next/image với URL Cloudinary, khung 16:10, alt sinh theo tên cụm", () => {
+    const { imgs, html } = parse(
+      renderToStaticMarkup(<VenueCard venue={{ ...venue, coverImage: uploaded() }} />),
+    );
+    expect(imgs).toHaveLength(1);
+    expect(attr(imgs[0], "src")).toContain(encodeURIComponent("res.cloudinary.com/demo-cloud"));
+    expect(attr(imgs[0], "alt")).toBe("Ảnh cụm sân Sân bóng Hoà Bình");
+    expect(html).toContain("aspect-[16/10]");
+    expect(html).toContain('data-cover="photo"');
+    expect(html).toContain('data-season-slot="venue-cover"');
+  });
+
+  it("bìa tải lên URL lạ hoặc chưa cấu hình cloud → minh hoạ theo môn, không <img> hỏng", () => {
+    const evil = renderToStaticMarkup(
+      <VenueCard venue={{ ...venue, coverImage: uploaded("evil.example") }} />,
+    );
+    expect(parse(evil).imgs).toHaveLength(0);
+    expect(evil).toContain('data-cover="illustration"');
+    vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "");
+    const unset = renderToStaticMarkup(<VenueCard venue={{ ...venue, coverImage: uploaded() }} />);
+    expect(parse(unset).imgs).toHaveLength(0);
+    expect(unset).toContain('data-cover="illustration"');
   });
 
   it.each([null, "football-9"])("ảnh bìa %s → minh hoạ SVG theo môn, không có <img>", (cover) => {

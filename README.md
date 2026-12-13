@@ -247,6 +247,12 @@ claude mcp add --transport http san-the-thao http://localhost:3000/api/mcp --hea
 
 VS Code (Copilot) và Claude Desktop (connector tuỳ chỉnh hoặc cầu nối `mcp-remote`) cũng dùng được; mẫu cấu hình hiện trên trang Tài khoản. Khách hỏi được tìm sân, giờ trống, báo giá, chính sách và đơn của mình; nhân viên xem lịch hôm nay và việc của mình; quản lý xem lịch tổng, báo cáo ngày, bảng việc. Token loại "Đọc và ghi" (nhân viên, quản lý) cho phép thêm tạo / cập nhật công việc. **Không có tool đặt, huỷ hay sửa đơn.** **Không hỗ trợ OAuth** (ứng dụng chỉ nhận OAuth không kết nối được); connector của Claude Desktop chạy từ cloud nên chỉ dùng với bản deploy HTTPS, không dùng được `localhost`. Máy chủ MCP không gọi dịch vụ AI nào. Tài khoản demo không tạo được token. Chi tiết, giới hạn tần suất và mã lỗi: [docs/api/README.md](docs/api/README.md#thư-mục-mcp--kết-nối-ứng-dụng-ai), quyết định kiến trúc: [ADR-0024](docs/adr/0024-mcp-token-ca-nhan-http-khong-trang-thai-va-tool-ghi.md).
 
+### Tải ảnh cụm sân lên (Cloudinary, tuỳ chọn)
+
+Mặc định **tắt**: form cụm sân báo "Chức năng tải ảnh chưa được bật", ảnh mẫu (15 ảnh) vẫn dùng được. Để bật, tạo tài khoản [Cloudinary](https://cloudinary.com) (gói miễn phí) và trong `api/.env` đặt **đủ cả ba** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (bí mật, không commit; thiếu một phần thì API không khởi động), rồi chạy lại API. Web cần `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` (chỉ tên cloud) trong `web/.env.local` để hiển thị ảnh. API nhận JPG / PNG / WebP (≤ 5 MB, 800×500 đến 6000 px), mã hoá lại thành WebP, bỏ EXIF / GPS, rồi lưu lên Cloudinary; ảnh không được gắn vào cụm tự bị dọn sau 24 giờ. Test và CI không bao giờ gọi Cloudinary thật. **Bản demo công khai:** tài khoản Quản lý demo bị chặn tải ảnh (`403 DEMO_ACCOUNT_READONLY`, vẫn chọn được ảnh mẫu); muốn thử tải ảnh hãy dùng một tài khoản Quản lý riêng.
+
+Khuyến nghị khi deploy ([ADR-0028](docs/adr/0028-luu-tru-anh-tai-len-media-assets-va-cloudinary.md)): mọi ảnh dùng một biến thể hiển thị cố định, nên có thể chặn người lạ tự đổi transform trên URL công khai. Ở Cloudinary Console → Settings → Security → **Restricted image types / Strict transformations**: bật *Strict transformations* rồi thêm **đúng chuỗi** `c_fill,g_center,ar_16:10,w_1600,f_auto,q_auto` vào *Allowed strict transformations*. Bản đầu **không bật Strict** (bỏ qua nếu không muốn cấu hình thêm); nếu bật mà chưa thêm chuỗi trên thì ảnh sẽ không hiện.
+
 ## Test
 
 | Phần | Lệnh | Nội dung |

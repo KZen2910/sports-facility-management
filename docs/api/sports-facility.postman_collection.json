@@ -3759,7 +3759,7 @@
               }
             ],
             "url": "{{baseUrl}}/admin/venues/{{adminVenueId}}",
-            "description": "Gửi đủ trường. Đổi giờ làm đơn sắp tới nằm ngoài khung → 409 HOURS_CONFLICT_BOOKINGS với details.count; gửi lại với confirmOutsideHours: true để vẫn lưu. 409 SLUG_TAKEN, 404 VENUE_NOT_FOUND, 400. 401 khi chưa đăng nhập, 403 khi không phải ADMIN. coverImage (key thư viện hoặc null) và gallery (tối đa 4 key, không trùng, không chứa ảnh bìa) tuỳ chọn; ở PUT thiếu trường thì giữ ảnh đang lưu.",
+            "description": "Gửi đủ trường. Đổi giờ làm đơn sắp tới nằm ngoài khung → 409 HOURS_CONFLICT_BOOKINGS với details.count; gửi lại với confirmOutsideHours: true để vẫn lưu. 409 SLUG_TAKEN, 404 VENUE_NOT_FOUND, 400. 401 khi chưa đăng nhập, 403 khi không phải ADMIN. coverImage (key thư viện, { mediaId, alt? } của ảnh đã tải lên, hoặc null) và gallery (tối đa 4 phần tử key / { mediaId, alt? }, không trùng, không chứa ảnh bìa, thứ tự là thứ tự hiển thị) tuỳ chọn; ví dụ ảnh tải lên: xem thư mục \"Admin – Tải ảnh lên\"; ở PUT thiếu trường thì giữ ảnh đang lưu.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Sân Pickleball Postman (đã sửa)\",\n  \"slug\": \"san-pickleball-postman-sua-{{$randomInt}}\",\n  \"address\": \"Số 9 Đường Mẫu, Phường Demo\",\n  \"description\": null,\n  \"openTime\": \"07:00\",\n  \"closeTime\": \"22:00\",\n  \"confirmOutsideHours\": false,\n  \"coverImage\": \"pickleball-2\",\n  \"gallery\": [\"pickleball-1\"]\n}",
@@ -4319,6 +4319,238 @@
               ],
               "cookie": [],
               "body": "{\n  \"error\": {\n    \"code\": \"IMPORT_PREVIEW_EXPIRED\",\n    \"message\": \"Bản xem trước đã hết hạn, vui lòng tải lại file\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin – Tải ảnh lên",
+      "item": [
+        {
+          "name": "Trạng thái tải ảnh",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/media/status",
+            "description": "200 { data: { uploadEnabled, reason: null | DISABLED | DEMO_READONLY, limits } }. Chưa cấu hình Cloudinary → uploadEnabled false, reason DISABLED; tài khoản demo → DEMO_READONLY. Không trả tên dịch vụ / khoá. 401 chưa đăng nhập, 403 không phải ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 401, 403]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('Có uploadEnabled và limits', () => {",
+                  "    pm.expect(data.uploadEnabled).to.be.a('boolean');",
+                  "    pm.expect(data.limits.maxBytes).to.eql(5242880);",
+                  "    pm.expect(data.limits.accept).to.include('image/webp');",
+                  "  });",
+                  "}",
+                  "if (![200, 201].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tải ảnh cụm sân",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/admin/media/venue-photos",
+            "description": "Tab Body → form-data, key `file` kiểu File, chọn ảnh JPG / PNG / WebP (≤ 5 MB, tối thiểu 800×500 px, tối đa 6000 px mỗi cạnh). KHÔNG gửi field chữ khác. 201 { data: { mediaId, url, width, height, bytes, format: \"webp\" } }; mediaId được lưu vào biến `mediaId` để dùng ở request sửa cụm bên dưới. Ảnh được mã hoá lại thành WebP (bỏ EXIF / GPS). Lỗi: 400 MEDIA_FILE_REQUIRED (thiếu file / không phải multipart), 408 MEDIA_UPLOAD_TIMEOUT, 413 MEDIA_FILE_TOO_LARGE, 415 MEDIA_UNSUPPORTED_TYPE (GIF, SVG, HEIC, PDF, ảnh động, file hỏng), 422 MEDIA_DIMENSIONS_TOO_LARGE / MEDIA_DIMENSIONS_TOO_SMALL, 429 TOO_MANY_REQUESTS (30 lần / 15 phút) hoặc MEDIA_UPLOAD_IN_PROGRESS, 502 MEDIA_STORAGE_FAILED, 503 MEDIA_DISABLED (chưa có khoá Cloudinary) hoặc SERVER_BUSY, 403 DEMO_ACCOUNT_READONLY (cần tài khoản Quản lý riêng để thử)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201, 400, 401, 403, 408, 413, 415, 422, 429, 502, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('Có mediaId, url https, format webp', () => {",
+                  "    pm.expect(data.mediaId).to.be.a('number');",
+                  "    pm.expect(data.url).to.match(/^https:\\/\\//);",
+                  "    pm.expect(data.format).to.eql('webp');",
+                  "  });",
+                  "  pm.collectionVariables.set('mediaId', String(data.mediaId));",
+                  "}",
+                  "if (![200, 201].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tải ảnh – sai định dạng (415)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/admin/media/venue-photos",
+            "description": "Chọn file .gif, .svg, .pdf hoặc file đổi đuôi thành .jpg. Máy chủ kiểm theo NỘI DUNG, không tin đuôi file hay MIME. Mong đợi 415 MEDIA_UNSUPPORTED_TYPE."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([415, 401, 403, 503, 400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('415 khi file không phải JPG / PNG / WebP tĩnh (hoặc 401/403/503)', () => {",
+                  "  pm.expect([415, 401, 403, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (![200, 201].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sửa cụm sân với ảnh trộn (ảnh tải lên + ảnh mẫu)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/venues/{{adminVenueId}}",
+            "description": "Chạy sau \"Tải ảnh cụm sân\". coverImage / gallery nhận key ảnh mẫu (chuỗi) hoặc { mediaId, alt? } do máy chủ cấp; KHÔNG nhận URL. Thứ tự gallery là thứ tự hiển thị, tối đa 4, không trùng, không chứa ảnh bìa. alt tuỳ chọn (≤ 150 ký tự; không gửi = giữ alt cũ; null hoặc rỗng = xoá). Ảnh không còn trong danh sách bị gỡ (dọn sau 24 giờ, gắn lại được trong thời gian đó). Ảnh không tồn tại / của người khác / thuộc cụm khác → 400 BAD_REQUEST, details field coverImage hoặc gallery, không đổi gì. Response: ảnh mẫu là chuỗi, ảnh tải lên là { mediaId, url, width, height, alt }.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sân Pickleball Postman (ảnh trộn)\",\n  \"slug\": \"san-pickleball-postman-anh-{{$randomInt}}\",\n  \"address\": \"Số 9 Đường Mẫu, Phường Demo\",\n  \"description\": null,\n  \"openTime\": \"07:00\",\n  \"closeTime\": \"22:00\",\n  \"confirmOutsideHours\": false,\n  \"coverImage\": { \"mediaId\": {{mediaId}}, \"alt\": \"Mặt sân chính\" },\n  \"gallery\": [\"pickleball-1\", \"football-2\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 400, 401, 403, 404, 409]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('Ảnh bìa tải lên là object có url; ảnh mẫu giữ dạng chuỗi', () => {",
+                  "    pm.expect(data.coverImage.mediaId).to.be.a('number');",
+                  "    pm.expect(data.coverImage.url).to.match(/^https:\\/\\//);",
+                  "    pm.expect(data.gallery[0]).to.eql('pickleball-1');",
+                  "  });",
+                  "}",
+                  "if (![200, 201].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sửa cụm sân – ảnh không hợp lệ (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/venues/{{adminVenueId}}",
+            "description": "mediaId không tồn tại hoặc không phải ảnh của bạn → 400 BAD_REQUEST, details [{ field: \"coverImage\", message: \"Ảnh không hợp lệ hoặc đã bị gỡ, vui lòng chọn lại\" }]; cụm không đổi. Gửi kèm url ngoài → 400 (không bao giờ nhận URL).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sân Pickleball Postman\",\n  \"slug\": \"san-pickleball-postman-{{$randomInt}}\",\n  \"address\": \"Số 9 Đường Mẫu, Phường Demo\",\n  \"openTime\": \"07:00\",\n  \"closeTime\": \"22:00\",\n  \"coverImage\": { \"mediaId\": 999999999 }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400, 401, 403, 404]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 400) {",
+                  "  pm.test('details trỏ tới coverImage', () => {",
+                  "    const fields = pm.response.json().error.details.map((x) => x.field);",
+                  "    pm.expect(fields).to.include('coverImage');",
+                  "  });",
+                  "}",
+                  "if (![200, 201].includes(pm.response.code)) {",
+                  "  pm.test('Lỗi có dạng { error: { code, message } }', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.have.property('code');",
+                  "    pm.expect(body.error).to.have.property('message');",
+                  "  });",
+                  "}"
+                ]
+              }
             }
           ]
         }
@@ -11492,6 +11724,10 @@
     {
       "key": "seasonalVersion",
       "value": "0"
+    },
+    {
+      "key": "mediaId",
+      "value": ""
     }
   ]
 }

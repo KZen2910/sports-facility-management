@@ -14,6 +14,7 @@ import {
   adminRecurringRouter,
 } from "./modules/admin-bookings/adminBookings.routes";
 import { adminExportRouter } from "./modules/admin-exports/exports.routes";
+import { adminMediaRouter } from "./modules/media/media.routes";
 import { adminImportRouter } from "./modules/admin-imports/imports.routes";
 import { adminDashboardRouter } from "./modules/admin-dashboard/dashboard.routes";
 import { aiRouter } from "./modules/ai/ai.routes";
@@ -137,6 +138,10 @@ app.use("/api/admin/exports", adminExportRouter);
 // Nhập sân con và bảng giá từ Excel (excel-import): template, xem trước (không ghi), xác nhận (1 transaction);
 // router tự chặn ADMIN, no-store, 20 lần / 15 phút / tài khoản, khoá đọc 1 / tài khoản và 2 toàn hệ thống (ADR-0020)
 app.use("/api/admin/imports", adminImportRouter);
+// Tải ảnh lên (media-upload, ADR-0028): GET /status, POST /venue-photos (multipart, 1 file ≤ 5 MB, ảnh được
+// mã hoá lại thành WebP); router tự chặn ADMIN, no-store, chặn demo, 30 lần / 15 phút / tài khoản, khoá
+// 1 / tài khoản và 2 toàn hệ thống. Gắn TRƯỚC /api/admin/venues không cần: đường dẫn khác tiền tố.
+app.use("/api/admin/media", adminMediaRouter);
 // Nhân viên, khách hàng (people): 2 router, mỗi router tự chặn ADMIN và no-store; route ghi chặn
 // Quản lý demo và có bộ đếm ghi chung 30 / 15 phút / tài khoản. Không phải /api/staff (lịch nhân viên).
 app.use("/api/admin/staff", adminStaffRouter);
