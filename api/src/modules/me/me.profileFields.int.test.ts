@@ -205,4 +205,32 @@ describe("PATCH /api/me: ngày sinh và giới tính", () => {
   it("TC-866: chưa đăng nhập → 401", async () => {
     expect((await patchMe(undefined, { name: "An" })).status).toBe(401);
   });
+
+  it("TC-864: họ tên 1 / 101 ký tự, SĐT sai → 400, hồ sơ không đổi", async () => {
+    const ka = await createCustomer({ name: "Tên cũ", phone: "0912345678" });
+    for (const body of [
+      { name: "A" },
+      { name: "A".repeat(101) },
+      { name: "Hợp lệ", phone: "12345" },
+    ]) {
+      const res = await patchMe(ka.cookie, body);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("BAD_REQUEST");
+    }
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: ka.user.id } });
+    expect(row).toMatchObject({ name: "Tên cũ", phone: "0912345678" });
+  });
+
+  it("TC-866: cookie thiếu sid → 401 SESSION_EXPIRED", async () => {
+    const ka = await createCustomer();
+    const jwt = (await import("jsonwebtoken")).default;
+    const token = jwt.sign({ role: "CUSTOMER", tv: 0 }, process.env["JWT_SECRET"] ?? "", {
+      subject: String(ka.user.id),
+      algorithm: "HS256",
+      expiresIn: "1h",
+    });
+    const res = await patchMe(`access_token=${token}`, { name: "An" });
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("SESSION_EXPIRED");
+  });
 });

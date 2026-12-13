@@ -485,6 +485,29 @@ describe("tài khoản demo (TC-969..TC-970)", () => {
   });
 });
 
+describe("tài khoản demo – không tốn lượt rate limit (TC-964)", () => {
+  it("thu hồi bị chặn 403 trước limiter: 25 lần liên tiếp vẫn 403, không 429", async () => {
+    const { user } = await fresh();
+    const me = await sessionWithCookie(user);
+    const a = express();
+    a.use(cookieParser());
+    a.use(
+      "/api/me",
+      createMeRouter({
+        demoReadonlyEmails: [user.email],
+        sessionRevokeLimiter: createSessionRevokeLimiter(2),
+      }),
+    );
+    a.use(errorHandler);
+    for (let i = 0; i < 25; i++) {
+      const r = await request(a)
+        .delete(`/api/me/sessions/${"C".repeat(22)}`)
+        .set("Cookie", me.cookie);
+      expect(r.status).toBe(403);
+    }
+  });
+});
+
 describe("last_seen_at và hiệu năng requireAuth (TC-971)", () => {
   it("chỉ cập nhật khi cũ hơn 5 phút và tối đa một lần", async () => {
     const { user } = await fresh();

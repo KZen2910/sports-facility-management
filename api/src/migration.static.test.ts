@@ -55,7 +55,7 @@ describe("migration user_email_preferences (TC-932)", () => {
   });
 });
 
-describe("migration user_sessions (TC-975)", () => {
+describe("migration user_sessions (TC-973)", () => {
   const sql = sqlOf("user_sessions");
 
   it("tạo bảng sessions mới: public_id UNIQUE, 3 index, khoá ngoại CASCADE, không đụng bảng cũ", () => {
