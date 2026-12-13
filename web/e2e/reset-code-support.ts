@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { e2eDatabaseUrl, ensureSecrets } from "./env";
 
 // forgot-password-otp TQ-6: E2E không đọc được mã từ email (API chạy production, SMTP tắt) và API không
@@ -15,7 +14,8 @@ import { e2eDatabaseUrl, ensureSecrets } from "./env";
 // API so mã nhập với TẤT CẢ mã còn hiệu lực của tài khoản (không chỉ dòng mới nhất), nên chèn trước hay
 // sau khi việc nền của "Gửi mã" tạo mã ngẫu nhiên đều được.
 
-const apiDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../api");
+// Playwright nạp e2e dạng CommonJS (có __dirname, không có import.meta) – giống import-support.ts.
+const apiDir = path.resolve(__dirname, "..", "..", "api");
 
 /** Chèn mã đã biết cho `email`. Chạy tuần tự (workers: 1), mỗi lần vài trăm ms. */
 export function insertResetCode(email: string, code: string, expiresInSeconds = 600): void {
