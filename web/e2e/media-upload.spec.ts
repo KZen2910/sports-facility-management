@@ -224,9 +224,11 @@ test("TC-806: mất mạng → 'Không tải được ảnh', Thử lại thành
 test("TC-807: đang tải thì Lưu bị khoá kèm câu hướng dẫn; xong thì mở khoá", async ({ page }) => {
   const venue = await newVenue();
   await mockMediaStatus(page);
-  let release: () => void = () => {};
+  // Mỗi request đang bị giữ đẩy một resolver vào mảng; test chờ có ít nhất một rồi nhả tất cả.
+  const held: Array<() => void> = [];
+  let released = false;
   await page.route(UPLOAD_URL, async (route) => {
-    await new Promise<void>((resolve) => (release = resolve));
+    if (!released) await new Promise<void>((resolve) => held.push(resolve));
     await uploadOk(route, 400);
   });
   await openVenueForm(page, venue);
@@ -234,8 +236,9 @@ test("TC-807: đang tải thì Lưu bị khoá kèm câu hướng dẫn; xong th
   await dropzoneInput(page).setInputFiles(png("a.png"));
   await expect(saveButton(page)).toBeDisabled();
   await expect(page.getByText("Đang tải ảnh, vui lòng chờ")).toBeVisible();
-  await expect.poll(() => typeof release).toBe("function");
-  release();
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  released = true;
+  held.splice(0).forEach((resolve) => resolve());
   await expect(saveButton(page)).toBeEnabled();
   await expect(page.getByText("Đang tải ảnh, vui lòng chờ")).toHaveCount(0);
 });
@@ -373,13 +376,14 @@ test("TC-815: form sửa — skeleton → lỗi + Thử lại → có dữ liệ
 }) => {
   const venue = await newVenue();
   let mode: "hold" | "fail" | "ok" = "hold";
-  let release: () => void = () => {};
+  // Giữ mọi GET đến trước khi nhả (trang có thể gọi nhiều lần); request đến sau khi nhả đi thẳng nhánh fail.
+  const held: Array<() => void> = [];
   await page.route(new RegExp(`/api/admin/venues/${venue.id}$`), async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     if (mode === "hold") {
-      await new Promise<void>((resolve) => (release = resolve));
-      mode = "fail";
+      await new Promise<void>((resolve) => held.push(resolve));
     }
+    if (mode === "hold") mode = "fail";
     if (mode === "fail") {
       return route.fulfill({
         status: 500,
@@ -391,8 +395,9 @@ test("TC-815: form sửa — skeleton → lỗi + Thử lại → có dữ liệ
   });
   await page.goto(`/admin/venues/${venue.id}`);
   await expect(page.getByText("Đang tải thông tin cụm sân")).toBeAttached();
-  await expect.poll(() => typeof release).toBe("function");
-  release();
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  mode = "fail";
+  held.splice(0).forEach((resolve) => resolve());
   await expect(page.getByRole("button", { name: "Thử lại" })).toBeVisible({ timeout: 20_000 });
   mode = "ok";
   await page.getByRole("button", { name: "Thử lại" }).click();
