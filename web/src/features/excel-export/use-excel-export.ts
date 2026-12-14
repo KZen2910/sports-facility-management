@@ -17,6 +17,8 @@ import { fallbackFileName } from "./filename";
 export const EXPORT_CLIENT_TIMEOUT_MS = 90_000;
 
 export type ExportPhase = "idle" | "running" | "done" | "error";
+/** Xuất loại file khác (admin-analytics A6): URL và tên dự phòng riêng, cùng cơ chế chống bấm đôi / huỷ / timeout. */
+export type ExportTarget = { url: string; fallbackName: string };
 export type StartResult = { kind: "done" | "busy" | "aborted" } | { kind: "error"; error: unknown };
 
 export function useExcelExport() {
@@ -42,44 +44,47 @@ export function useExcelExport() {
     if (forbidden) router.refresh();
   }, [forbidden, router]);
 
-  const start = useCallback(async (filters: ExportFilters): Promise<StartResult> => {
-    if (runningRef.current) return { kind: "busy" };
-    runningRef.current = true;
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, EXPORT_CLIENT_TIMEOUT_MS);
-    setStatus("running");
-    setError(null);
-    try {
-      const file = await fetchXlsx(buildExportUrl(filters), {
-        signal: controller.signal,
-        fallbackName: fallbackFileName(filters.from, filters.to),
-      });
-      saveBlob(file);
-      if (mountedRef.current) {
-        setDoneAt(new Date());
-        setStatus("done");
+  const start = useCallback(
+    async (filters: ExportFilters, target?: ExportTarget): Promise<StartResult> => {
+      if (runningRef.current) return { kind: "busy" };
+      runningRef.current = true;
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, EXPORT_CLIENT_TIMEOUT_MS);
+      setStatus("running");
+      setError(null);
+      try {
+        const file = await fetchXlsx(target?.url ?? buildExportUrl(filters), {
+          signal: controller.signal,
+          fallbackName: target?.fallbackName ?? fallbackFileName(filters.from, filters.to),
+        });
+        saveBlob(file);
+        if (mountedRef.current) {
+          setDoneAt(new Date());
+          setStatus("done");
+        }
+        return { kind: "done" };
+      } catch (cause) {
+        const aborted = cause instanceof DOMException && cause.name === "AbortError";
+        if (aborted && !timedOut) return { kind: "aborted" }; // rời trang: im lặng
+        const failure = aborted ? new ApiError(0, NETWORK_ERROR, "Quá thời gian chờ") : cause;
+        if (mountedRef.current) {
+          setError(failure);
+          setStatus("error");
+        }
+        return { kind: "error", error: failure };
+      } finally {
+        clearTimeout(timer);
+        runningRef.current = false;
+        controllerRef.current = null;
       }
-      return { kind: "done" };
-    } catch (cause) {
-      const aborted = cause instanceof DOMException && cause.name === "AbortError";
-      if (aborted && !timedOut) return { kind: "aborted" }; // rời trang: im lặng
-      const failure = aborted ? new ApiError(0, NETWORK_ERROR, "Quá thời gian chờ") : cause;
-      if (mountedRef.current) {
-        setError(failure);
-        setStatus("error");
-      }
-      return { kind: "error", error: failure };
-    } finally {
-      clearTimeout(timer);
-      runningRef.current = false;
-      controllerRef.current = null;
-    }
-  }, []);
+    },
+    [],
+  );
 
   const reset = useCallback(() => {
     if (runningRef.current) return;

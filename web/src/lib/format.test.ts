@@ -1,6 +1,11 @@
 import { afterAll, describe, expect, it } from "vitest";
 import {
   EMPTY_VALUE,
+  formatMonthKey,
+  formatPoints,
+  formatSignedPercent,
+  formatSignedVnd,
+  formatSoldHours,
   formatDate,
   formatDeadline,
   formatDateString,
@@ -418,5 +423,29 @@ describe("formatWeekdayDateOf (ux-power, TC-170)", () => {
     // 17:30Z = 00:30 ngày hôm sau (giờ VN)
     expect(formatWeekdayDateOf("2026-12-12T17:30:00Z")).toBe("Chủ nhật 13/12/2026");
     expect(formatWeekdayDateOf("không phải ngày")).toBe("—");
+  });
+});
+
+// admin-analytics TC-1217 (BR-17, AC-04.3): tiền có dấu âm U+2212, BigInt, tháng, giờ đã bán, điểm %
+describe("định dạng thống kê (TC-1217)", () => {
+  const nbsp = "\u00a0";
+  it("formatSignedVnd dùng dấu trừ U+2212 và BigInt", () => {
+    expect(formatSignedVnd("-3800000")).toBe(`\u22123.800.000${nbsp}₫`);
+    expect(formatSignedVnd("3800000")).toBe(`3.800.000${nbsp}₫`);
+    expect(formatSignedVnd("0")).toBe(`0${nbsp}₫`);
+    expect(formatSignedVnd("-120000000000000000001")).toBe(
+      `\u2212120.000.000.000.000.000.001${nbsp}₫`.replace("001", "001"),
+    );
+    expect(formatSignedVnd("-3800000")).not.toContain("-");
+  });
+  it("formatMonthKey, formatSoldHours, formatPoints, formatSignedPercent", () => {
+    expect(formatMonthKey("2026-12")).toBe("12/2026");
+    expect(formatMonthKey("2026-13")).toBe(EMPTY_VALUE);
+    expect(formatSoldHours(7290)).toBe("121,5 giờ");
+    expect(formatSoldHours(Number.NaN)).toBe(EMPTY_VALUE);
+    expect(formatPoints(-3)).toBe("\u22123 điểm %");
+    expect(formatPoints(2)).toBe("2 điểm %");
+    expect(formatSignedPercent(-119)).toBe("\u2212119%");
+    expect(formatSignedPercent(42)).toBe("42%");
   });
 });

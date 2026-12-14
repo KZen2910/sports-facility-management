@@ -19,6 +19,7 @@ export const EXPORT_IN_PROGRESS_MESSAGE = "Đang tạo một file khác, vui lò
 const MESSAGES: ErrorMessages = {
   FORBIDDEN: "Bạn không có quyền xuất báo cáo",
   VENUE_NOT_FOUND: "Không tìm thấy cụm sân",
+  SPORT_NOT_FOUND: "Không tìm thấy môn",
   EXPORT_TOO_LARGE: EXPORT_TOO_LARGE_MESSAGE,
   [TOO_MANY_REQUESTS]: EXPORT_RATE_LIMIT_MESSAGE,
   EXPORT_IN_PROGRESS: EXPORT_IN_PROGRESS_MESSAGE,

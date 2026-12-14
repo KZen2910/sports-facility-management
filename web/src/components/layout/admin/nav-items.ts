@@ -10,6 +10,7 @@ export type AdminNavItem = {
 /** 8 mục theo mục 3 docs/plan.md, thêm "Cài đặt" (seasonal-themes). Mục có trang thật bỏ `comingSoon` khi làm xong. */
 export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin", label: "Tổng quan" },
+  { href: "/admin/analytics", label: "Thống kê" },
   { href: "/admin/venues", label: "Cụm sân" },
   { href: "/admin/pricing", label: "Bảng giá" },
   { href: "/admin/bookings", label: "Đơn đặt sân" },
