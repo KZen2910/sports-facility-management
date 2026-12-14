@@ -409,3 +409,54 @@ export function maskVnDateInput(raw: string): string {
   if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }
+
+// --- Thống kê, chi phí (design admin-analytics 4.3, BR-17) -----------------------------------------
+
+const MINUS = "−";
+
+/**
+ * Tiền có dấu âm đúng kiểu thống kê: "-3800000" → "−3.800.000 ₫" (dấu trừ U+2212, không phải gạch
+ * nối). Số dương / 0 như `formatVnd`. Chuỗi số nguyên đi qua BigInt nên tổng rất lớn vẫn đúng.
+ */
+export function formatSignedVnd(amount: MoneyInput): string {
+  const text = formatVnd(amount);
+  return text.startsWith("-") ? `${MINUS}${text.slice(1)}` : text;
+}
+
+/** Khoá tháng "2026-12" → "12/2026". Sai định dạng → "—". */
+export function formatMonthKey(month: string): string {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
+  return match ? `${match[2]}/${match[1]}` : EMPTY_VALUE;
+}
+
+/** Số phút đã bán → "121,5 giờ" (1 chữ số thập phân kiểu Việt Nam). */
+export function formatSoldHours(minutes: number): string {
+  const text = formatHours(minutes);
+  return text === EMPTY_VALUE ? EMPTY_VALUE : `${text} giờ`;
+}
+
+/** Chênh lệch điểm phần trăm: -3 → "−3 điểm %", 2 → "2 điểm %". */
+export function formatPoints(points: number): string {
+  if (!Number.isFinite(points)) return EMPTY_VALUE;
+  const body = integerFormatter.format(Math.abs(points));
+  return `${points < 0 ? MINUS : ""}${body} điểm %`;
+}
+
+/** Phần trăm có dấu âm U+2212: -119 → "−119%", 42 → "42%". */
+export function formatSignedPercent(value: number): string {
+  if (!Number.isFinite(value)) return EMPTY_VALUE;
+  return `${value < 0 ? MINUS : ""}${integerFormatter.format(Math.abs(value))}%`;
+}
+
+const compactFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+
+/** Nhãn rút gọn trên trục biểu đồ: 1.500.000 → "1,5 tr", 2.000.000.000 → "2 tỷ", −5.000 → "−5 k". */
+export function formatCompactNumber(value: number): string {
+  if (!Number.isFinite(value)) return EMPTY_VALUE;
+  const abs = Math.abs(value);
+  const sign = value < 0 ? MINUS : "";
+  if (abs >= 1e9) return `${sign}${compactFormatter.format(abs / 1e9)} tỷ`;
+  if (abs >= 1e6) return `${sign}${compactFormatter.format(abs / 1e6)} tr`;
+  if (abs >= 1e3) return `${sign}${compactFormatter.format(abs / 1e3)} k`;
+  return `${sign}${abs}`;
+}
