@@ -10,10 +10,92 @@ on:
 permissions:
   contents: read
 
+# Push mới lên cùng một Pull Request thì huỷ lần chạy cũ (không chờ kết quả đã lỗi thời).
+# Trên main mỗi commit một nhóm riêng nên vẫn chạy đủ.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
-  api:
-    name: API – lint, typecheck và test
+  # Push mới lên PR chỉ sửa file .md (ví dụ cập nhật tài liệu sau khi nghiệm thu) và lần chạy trước của
+  # PR đã xanh → bỏ qua các job nặng (báo "skipped", PR vẫn xanh). Có đổi code, lần trước lỗi / bị huỷ /
+  # chưa xong, push lên main, PR mới mở, hoặc không so được (force-push) → chạy đủ.
+  changes:
+    name: Phát hiện thay đổi
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      code: ${{ steps.check.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+        run: |
+          code=true
+          if [ "$EVENT" = "pull_request" ] && [ "$ACTION" = "synchronize" ] \
+            && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files="$(git diff --name-only "$BEFORE" "$AFTER")"
+            echo "File đổi so với lần push trước:"; echo "$files"
+            if [ -n "$files" ] && ! echo "$files" | grep -qvE '\.md$'; then
+              # Kết luận các job GitHub Actions trên commit trước (bỏ qua chính job này)
+              bad="$(gh api "repos/$REPO/commits/$BEFORE/check-runs" --paginate \
+                -q '.check_runs[] | select(.app.slug == "github-actions" and .name != "Phát hiện thay đổi")
+                    | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")
+                    | .name')"
+              total="$(gh api "repos/$REPO/commits/$BEFORE/check-runs" --paginate \
+                -q '[.check_runs[] | select(.app.slug == "github-actions")] | length')"
+              if [ -z "$bad" ] && [ "$total" -gt 0 ]; then
+                code=false
+              else
+                echo "Lần chạy trước chưa xanh hết:"; echo "$bad"
+              fi
+            fi
+          fi
+          echo "Chạy job nặng: $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  api-lint:
+    name: API – lint và typecheck
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run typecheck
+
+  api:
+    # Chia test API thành 4 phần chạy song song (vitest --shard, theo file). Mỗi phần một runner và
+    # một MySQL riêng nên không dẫm dữ liệu của nhau; trong một phần vẫn chạy tuần tự (vitest.config.ts).
+    name: API – test (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # Test tích hợp (*.int.test.ts) cần MySQL thật, database riêng tên "*_test"
     services:
       mysql:
@@ -38,16 +120,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      # Đổi thành "npm ci" sau khi commit api/package-lock.json
-      - run: npm install
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
       - run: npx prisma generate
-      - run: npm run lint
-      - run: npm run typecheck
       - run: npm run test:db:prepare
-      - run: npm test
+      - run: npm test -- --shard=${{ matrix.shard }}/4
 
   database:
     name: Database – schema và seed
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -108,6 +191,8 @@ jobs:
 
   web:
     name: Web – lint, typecheck, test và build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -147,10 +232,18 @@ jobs:
       - run: npm run build-storybook
 
   e2e:
-    name: E2E – Playwright (Chromium)
+    # Chia E2E thành 4 phần chạy song song (playwright --shard, theo file). Mỗi phần một runner, một
+    # MySQL riêng, tự build và seed; project "setup" (đăng nhập) chạy lại ở mọi phần.
+    name: E2E – Playwright (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Lần chạy bình thường ~20 phút; trần 45 để lỗi hàng loạt (mỗi test chờ hết hạn) không treo job 6 giờ
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # Mỗi phần bình thường ~8 phút; trần 30 để lỗi hàng loạt (mỗi test chờ hết hạn) không treo job 6 giờ
+    timeout-minutes: 30
     # Database riêng "*_e2e" (api/scripts/e2e-prepare.ts từ chối tên khác): playwright.config.ts khởi động
     # API (node dist/server.js) và web (next start) ở cổng 5100 / 3100, migrate + seed trước khi API chạy.
     services:
@@ -195,12 +288,12 @@ jobs:
       # playwright.config.ts sinh ngẫu nhiên mỗi lần chạy, không có giá trị nào nằm trong repo.
       - name: Chạy test E2E
         working-directory: web
-        run: npm run e2e
+        run: npm run e2e -- --shard=${{ matrix.shard }}/4
       - name: Tải báo cáo Playwright lên khi lỗi
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             web/playwright-report
             web/test-results
