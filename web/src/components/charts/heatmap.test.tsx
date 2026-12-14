@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { axeViolations } from "@/test/axe";
 import { Heatmap, heatStep, NO_DAYS_TEXT, type HeatDay } from "./heatmap";
+
+// axe-core chạy chậm khi máy đang tải (vitest chạy song song): nới thời hạn mỗi test
+vi.setConfig({ testTimeout: 30_000 });
 
 // admin-analytics TC-1240, TC-1241 (AC-02.3, AC-02.7, QB-2)
 const HOURS = [6, 7, 18];

@@ -51,17 +51,10 @@ export function useAnalyticsState() {
   const fetching =
     useIsFetching({ queryKey: ANALYTICS_KEY }) > 0 || blocks.some((q) => q.isFetching);
 
+  const canonicalHref = analyticsHref(filters);
   useEffect(() => {
-    if (needsCleanup) replaceUrl(analyticsHref(filters));
-  }, [
-    needsCleanup,
-    filters.from,
-    filters.to,
-    filters.group,
-    filters.venueId,
-    filters.sportId,
-    filters.compare,
-  ]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (needsCleanup) replaceUrl(canonicalHref);
+  }, [needsCleanup, canonicalHref]);
 
   const errors = [...blocks.map((q) => q.error), venues.error, sports.error];
   const authRedirect = useAuthRedirect(errors.find((e) => e !== null) ?? null);
@@ -73,16 +66,17 @@ export function useAnalyticsState() {
   const filterMissing =
     (filters.venueId !== null || filters.sportId !== null) &&
     blocks.some((q) => isFilterNotFound(q.error));
+  const withoutFilters = analyticsHref({ ...filters, venueId: null, sportId: null });
+  const filterMarker = `${filters.venueId}-${filters.sportId}`;
   const notified = useRef<string | null>(null);
   useEffect(() => {
     if (!filterMissing) return;
-    const marker = `${filters.venueId}-${filters.sportId}`;
-    if (notified.current !== marker) {
-      notified.current = marker;
+    if (notified.current !== filterMarker) {
+      notified.current = filterMarker;
       toast.error(FILTER_NOT_FOUND_TOAST);
     }
-    replaceUrl(analyticsHref({ ...filters, venueId: null, sportId: null }));
-  }, [filterMissing, filters.venueId, filters.sportId]); // eslint-disable-line react-hooks/exhaustive-deps
+    replaceUrl(withoutFilters);
+  }, [filterMissing, filterMarker, withoutFilters]);
 
   const change = (patch: Partial<AnalyticsParams>) =>
     pushUrl(analyticsHref({ ...filters, ...patch }));

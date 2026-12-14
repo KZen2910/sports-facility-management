@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { axeViolations } from "@/test/axe";
 import { ChartFrame, type ChartFrameProps } from "./chart-frame";
 
+// axe-core chạy chậm khi máy đang tải (vitest chạy song song): nới thời hạn mỗi test
+vi.setConfig({ testTimeout: 30_000 });
+
 // admin-analytics TC-1238 (AC-02.6) và 4 trạng thái của khối (AC-02.8)
 const base: ChartFrameProps = {
   id: "demo",

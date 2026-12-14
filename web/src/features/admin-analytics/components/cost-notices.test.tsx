@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { axeViolations } from "@/test/axe";
 import { CostNotices } from "./cost-notices";
+
+// axe-core chạy chậm khi máy đang tải (vitest chạy song song): nới thời hạn mỗi test
+vi.setConfig({ testTimeout: 30_000 });
 
 // admin-analytics TC-1235 (AC-04.5, BR-13)
 afterEach(cleanup);

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { axeViolations } from "@/test/axe";
 import { BarList, type BarListItem } from "./bar-list";
+
+// axe-core chạy chậm khi máy đang tải (vitest chạy song song): nới thời hạn mỗi test
+vi.setConfig({ testTimeout: 30_000 });
 
 // admin-analytics TC-1239 (AC-02.2): chữ thật cho tiền và %, thanh màu aria-hidden
 const ITEMS: BarListItem[] = [

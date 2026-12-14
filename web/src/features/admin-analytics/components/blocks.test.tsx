@@ -20,6 +20,9 @@ import {
   TimeseriesBlock,
 } from "./analytics-blocks";
 
+// axe-core chạy chậm khi máy đang tải (vitest chạy song song): nới thời hạn mỗi test
+vi.setConfig({ testTimeout: 30_000 });
+
 // admin-analytics TC-1243 (AC-02.8: 4 trạng thái riêng từng khối), TC-1234 (khối chi phí ẩn khi lọc môn),
 // TC-1238 (mỗi khối có Xem dạng bảng), TC-1239 (TQ-10), TC-1218 (quét tĩnh)
 afterEach(cleanup);

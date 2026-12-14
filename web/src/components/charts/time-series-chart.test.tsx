@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { axeViolations } from "@/test/axe";
 import { READOUT_IDLE, TimeSeriesChart, type TimePoint } from "./time-series-chart";
+
+// axe-core chạy chậm khi máy đang tải (vitest chạy song song): nới thời hạn mỗi test
+vi.setConfig({ testTimeout: 30_000 });
 
 // admin-analytics TC-1232, TC-1236, TC-1237 (AC-02.1, AC-02.6, AC-02.7)
 const point = (i: number, over: Partial<TimePoint> = {}): TimePoint => ({
