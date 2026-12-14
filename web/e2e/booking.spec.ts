@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { ACCOUNTS } from "./env";
-import { bookingCodeFromSuccess, openVenueFromSearch, pickFirstFreeSlot } from "./support";
+import {
+  bookingCodeFromSuccess,
+  openVenueFromSearch,
+  pickFirstFreeSlot,
+  pickRecurringStartAllFree,
+} from "./support";
 
 // Khách: tìm sân → chi tiết cụm → chọn giờ trống → đặt → thấy ở Đơn của tôi → huỷ; đặt định kỳ.
 // Dùng cụm "Nhà thi đấu Bình Minh": dữ liệu mẫu không có đơn / chuỗi của khách demo ở cụm này.
@@ -37,6 +42,7 @@ test.describe("khách đặt sân", () => {
 
     await page.getByRole("radio", { name: "Định kỳ hằng tuần" }).click();
     await page.getByLabel("Số tuần").selectOption({ label: "2 tuần" });
+    await pickRecurringStartAllFree(page, 2);
     await page.getByRole("button", { name: "Xác nhận đặt 2 buổi" }).click();
 
     await expect(page.getByRole("heading", { name: "Đặt chuỗi định kỳ thành công" })).toBeVisible();

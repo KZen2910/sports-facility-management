@@ -14,7 +14,12 @@ import {
   type Box,
   type SeasonSetup,
 } from "./season-support";
-import { createCustomerBooking, openVenueFromSearch, pickFirstFreeSlot } from "./support";
+import {
+  createCustomerBooking,
+  openVenueFromSearch,
+  pickFirstFreeSlot,
+  pickRecurringStartAllFree,
+} from "./support";
 
 // Noel nâng cao, ĐỢT 2 (FE-11..17), mã TC theo docs/features/noel-nang-cao/test-cases.md:
 // US-05 ô giờ hộp quà TC-521..527, US-06 mở quà TC-544..549, vé TC-558..560, khu NV / QL TC-561..565,
@@ -447,6 +452,7 @@ test.describe("US-06 mở quà khi đặt sân thành công", () => {
     await pickFirstFreeSlot(page, DAYS_AHEAD);
     await page.getByRole("radio", { name: "Định kỳ hằng tuần" }).click();
     await page.getByLabel("Số tuần").selectOption({ label: "4 tuần" });
+    await pickRecurringStartAllFree(page, 4);
     await page.getByRole("button", { name: "Xác nhận đặt 4 buổi" }).click();
     await expect(page.getByRole("heading", { name: "Đặt chuỗi định kỳ thành công" })).toBeVisible();
     await expect(page.locator("section[data-gift-play]")).toHaveCount(1);
