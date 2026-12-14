@@ -36,6 +36,7 @@ import {
   todaySlotProblem,
 } from "./seedBookings";
 import { seedChat } from "./seedChat";
+import { planVenueExpenses } from "./seedExpenses";
 import { seedPolicy } from "./seedPolicy";
 import { seedVenueImagesFor } from "./seedVenueImages";
 import { taskSeedRows } from "./seedTasks";
@@ -725,6 +726,47 @@ async function seedDashboardBookings(customerIds: number[], staffId: number, ven
   console.log(`Đơn mẫu trang tổng quan (khach3–5): ${rows.length} đơn từ ${from} tới ${to}`);
 }
 
+// Chi phí mẫu của MỌI cụm seed ở tháng trước và tháng này (admin-analytics design 3.3, BR-16, Q10):
+// trang Thống kê của bản demo có lợi nhuận ngay khi mở, không có cảnh báo "chưa nhập chi phí". Chạy lại
+// nhiều lần được: xoá khoản chi và dấu "không có chi phí" của các cụm seed trong 2 tháng đó rồi tạo lại,
+// không đụng chi phí của cụm không phải seed. Người tạo / người sửa là Quản lý seed.
+async function seedVenueExpenses(adminId: number, venueSlugs: string[]) {
+  const now = new Date();
+  const venues = await prisma.venue.findMany({
+    where: { slug: { in: venueSlugs } },
+    select: { id: true, name: true, courts: { where: { isActive: true }, select: { id: true } } },
+    orderBy: { id: "asc" },
+  });
+  const plan = planVenueExpenses({
+    now,
+    venues: venues.map((v) => ({ id: v.id, name: v.name, activeCourtCount: v.courts.length })),
+  });
+  const months = [...new Set(plan.map((r) => toDbDate(`${r.month}-01`).getTime()))].map(
+    (t) => new Date(t),
+  );
+  const venueIds = venues.map((v) => v.id);
+  await prisma.venueExpense.deleteMany({
+    where: { venueId: { in: venueIds }, month: { in: months } },
+  });
+  await prisma.venueExpenseFreeMonth.deleteMany({
+    where: { venueId: { in: venueIds }, month: { in: months } },
+  });
+  await prisma.venueExpense.createMany({
+    data: plan.map((r) => ({
+      venueId: r.venueId,
+      month: toDbDate(`${r.month}-01`),
+      category: r.category,
+      amount: new Prisma.Decimal(r.amount),
+      note: r.note,
+      createdById: adminId,
+      updatedById: adminId,
+    })),
+  });
+  console.log(
+    `Chi phí mẫu: ${plan.length} khoản cho ${venues.length} cụm, tháng ${[...new Set(plan.map((r) => r.month))].join(", ")}`,
+  );
+}
+
 async function main() {
   // Kiểm tra sau khi import (lib/prisma đã nạp .env) để đọc đúng NODE_ENV
   const policy = seedPolicy(process.env);
@@ -1062,6 +1104,12 @@ async function main() {
   await seedDashboardBookings(
     dashboardOwners,
     staff.id,
+    venues.map((v) => v.slug),
+  );
+
+  // 4f. Chi phí mẫu cho trang thống kê (admin-analytics): mọi cụm seed, tháng trước và tháng này
+  await seedVenueExpenses(
+    admin.id,
     venues.map((v) => v.slug),
   );
 

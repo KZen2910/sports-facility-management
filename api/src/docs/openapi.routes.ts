@@ -20,6 +20,20 @@ import {
   occupancyQuerySchema,
   venueQuerySchema,
 } from "../modules/admin-dashboard/dashboard.schema";
+import {
+  exportQuerySchema as analyticsExportQuerySchema,
+  groupedQuerySchema as analyticsGroupedQuerySchema,
+  rangeQuerySchema as analyticsRangeQuerySchema,
+  timeseriesQuerySchema as analyticsTimeseriesQuerySchema,
+} from "../modules/admin-analytics/analytics.schema";
+import {
+  createBodySchema as createExpenseBodySchema,
+  deleteQuerySchema as deleteExpenseQuerySchema,
+  expenseIdParamSchema,
+  listQuerySchema as expenseListQuerySchema,
+  noExpenseSchema,
+  updateBodySchema as updateExpenseBodySchema,
+} from "../modules/admin-expenses/expenses.schema";
 import { askSchema, emptyBody, proposalIdParam } from "../modules/ai/ai.schema";
 import {
   forgotPasswordSchema,
@@ -1623,6 +1637,161 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Công việc quá hạn",
     access: ADMIN,
     success: ok("Danh sách việc quá hạn"),
+  },
+
+  // ----- Quản trị: thống kê, chi phí (admin-analytics) -----
+  {
+    method: "get",
+    path: "/api/admin/analytics/summary",
+    tag: "Quản trị – thống kê",
+    summary: "Chỉ số kỳ này và kỳ trước: doanh thu, đơn, giờ, huỷ, chi phí, lợi nhuận, biên",
+    access: ADMIN,
+    query: analyticsRangeQuerySchema,
+    success: ok(
+      "{ data: { from, to, days, includesFuture, previous | null, revenue, bookings, soldMinutes, averageOrder, cancellation, cost | null, profit | null, margin | null } }. Tiền là chuỗi số nguyên (có thể có dấu -). cost / profit / margin là null khi lọc môn (chi phí nhập theo cụm). cost.byCategory và cost.notices (cụm – tháng chưa nhập chi phí). Kỳ trước suy ra từ hình dạng khoảng ngày (trọn tháng → tháng trước, trọn năm → năm trước, còn lại cùng số ngày liền trước).",
+    ),
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }],
+  },
+  {
+    method: "get",
+    path: "/api/admin/analytics/timeseries",
+    tag: "Quản trị – thống kê",
+    summary: "Doanh thu, chi phí, lợi nhuận theo ngày / tuần / tháng",
+    access: ADMIN,
+    query: analyticsTimeseriesQuerySchema,
+    success: ok(
+      "{ data: { group, previous | null, points: [{ key, from, to, partial, count, minutes, revenue, cost | null, profit | null, previousRevenue | null }], totals } }. Mọi điểm đều có mặt (điểm không có đơn ghi 0); totals bằng /summary. group thiếu → tự chọn theo số ngày (≤ 31 ngày, 32–92 tuần, > 92 tháng); group = day chỉ cho khoảng ≤ 92 ngày.",
+    ),
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }],
+  },
+  {
+    method: "get",
+    path: "/api/admin/analytics/breakdown",
+    tag: "Quản trị – thống kê",
+    summary: "Doanh thu theo cụm, theo môn, theo sân con (top 10 + Khác)",
+    access: ADMIN,
+    query: analyticsRangeQuerySchema,
+    success: ok(
+      "{ data: { total, venues, sports, courts, otherCourts | null } }. Chỉ trả mục có doanh thu > 0; Σ mỗi danh sách (gồm Khác) = total = doanh thu của /summary.",
+    ),
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }],
+  },
+  {
+    method: "get",
+    path: "/api/admin/analytics/occupancy",
+    tag: "Quản trị – thống kê",
+    summary: "Tỷ lệ lấp đầy của kỳ và bảng nhiệt thứ × khung giờ",
+    access: ADMIN,
+    query: analyticsRangeQuerySchema,
+    success: ok(
+      "{ data: { hasActiveCourts, activeCourtCount, rate | null, previousRate | null, diffPoints | null, hours, days: [{ dayOfWeek, dayCount, cells: [{ hour, bookedMinutes, capacityMinutes, rate | null }] }] } }. Hàng Thứ Hai … Chủ Nhật; rate null = Đóng cửa; dayCount = 0 = không có ngày nào của thứ đó trong kỳ.",
+    ),
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }],
+  },
+  {
+    method: "get",
+    path: "/api/admin/analytics/customers",
+    tag: "Quản trị – thống kê",
+    summary: "Khách mới / khách quay lại theo điểm và cả kỳ",
+    access: ADMIN,
+    query: analyticsGroupedQuerySchema,
+    success: ok(
+      "{ data: { group, points: [{ key, from, to, partial, newCustomers, returningCustomers }], totals: { newCustomers, returningCustomers } } }. Chỉ có số đếm, không trả tên hay mã khách.",
+    ),
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }],
+  },
+  {
+    method: "get",
+    path: "/api/admin/analytics/export",
+    tag: "Quản trị – thống kê",
+    summary: "Xuất thống kê ra Excel (.xlsx, 4 sheet)",
+    access: ADMIN,
+    query: analyticsExportQuerySchema,
+    success: ok(
+      "File .xlsx thong-ke_<slug cụm|tat-ca>_<from>_<to>.xlsx (Content-Disposition: attachment; Cache-Control: no-store), 4 sheet: Thông tin, Chỉ số, Theo thời gian, Chi phí. Số khớp /summary và /timeseries cùng bộ lọc (một snapshot REPEATABLE READ). Dùng chung giới hạn 10 lượt / 15 phút / tài khoản và khoá 1 file / tài khoản (2 file toàn hệ thống) với /api/admin/exports/bookings. Tham số lạ → 400.",
+    ),
+    successContentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    errors: [
+      { status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] },
+      { status: 429, codes: ["EXPORT_IN_PROGRESS"] },
+      BUSY,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/admin/expenses",
+    tag: "Quản trị – thống kê",
+    summary: "Khoản chi phí của một tháng, nhóm theo cụm sân",
+    access: ADMIN,
+    query: expenseListQuerySchema,
+    success: ok(
+      '{ data: { month, total, venues: [{ id, name, isActive, status: ENTERED | NO_EXPENSE | MISSING, total, items: [{ id, category, amount, note, version, updatedAt, updatedBy: { id, name } }] }] } }. Cụm ngừng chỉ hiện khi có khoản hoặc dấu "không có chi phí" trong tháng. Không trả email người sửa.',
+    ),
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
+  },
+  {
+    method: "post",
+    path: "/api/admin/expenses",
+    tag: "Quản trị – thống kê",
+    summary: 'Thêm khoản chi phí (tự bỏ đánh dấu "không có chi phí" của cụm – tháng)',
+    access: ADMIN,
+    body: createExpenseBodySchema,
+    success: created("{ data: item } (version = 1)"),
+    errors: [DEMO, { status: 404, codes: ["VENUE_NOT_FOUND"] }],
+  },
+  {
+    method: "put",
+    path: "/api/admin/expenses/no-expense",
+    tag: "Quản trị – thống kê",
+    summary: "Đánh dấu cụm – tháng không có chi phí (gọi lại vẫn 200)",
+    access: ADMIN,
+    body: noExpenseSchema,
+    success: ok('{ data: { month, venueId, status: "NO_EXPENSE" } }'),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["VENUE_NOT_FOUND"] },
+      { status: 409, codes: ["EXPENSE_MONTH_HAS_ITEMS"] },
+    ],
+  },
+  {
+    method: "delete",
+    path: "/api/admin/expenses/no-expense",
+    tag: "Quản trị – thống kê",
+    summary: "Bỏ đánh dấu không có chi phí (gọi lại vẫn 204)",
+    access: ADMIN,
+    query: noExpenseSchema,
+    success: noContent("Đã bỏ đánh dấu"),
+    errors: [DEMO],
+  },
+  {
+    method: "put",
+    path: "/api/admin/expenses/{id}",
+    tag: "Quản trị – thống kê",
+    summary: "Sửa khoản chi phí (khoá lạc quan bằng version)",
+    access: ADMIN,
+    params: expenseIdParamSchema,
+    body: updateExpenseBodySchema,
+    success: ok("{ data: item } (version tăng 1)"),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["EXPENSE_NOT_FOUND"] },
+      { status: 409, codes: ["EXPENSE_CHANGED"] },
+    ],
+  },
+  {
+    method: "delete",
+    path: "/api/admin/expenses/{id}",
+    tag: "Quản trị – thống kê",
+    summary: "Xoá khoản chi phí (?version=)",
+    access: ADMIN,
+    params: expenseIdParamSchema,
+    query: deleteExpenseQuerySchema,
+    success: noContent("Đã xoá"),
+    errors: [
+      DEMO,
+      { status: 404, codes: ["EXPENSE_NOT_FOUND"] },
+      { status: 409, codes: ["EXPENSE_CHANGED"] },
+    ],
   },
 
   // ----- Quản trị: nhân viên, khách hàng -----
