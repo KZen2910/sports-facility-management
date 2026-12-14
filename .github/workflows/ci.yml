@@ -10,10 +10,40 @@ on:
 permissions:
   contents: read
 
+# Push mới lên cùng một Pull Request thì huỷ lần chạy cũ (không chờ kết quả đã lỗi thời).
+# Trên main mỗi commit một nhóm riêng nên vẫn chạy đủ.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
-  api:
-    name: API – lint, typecheck và test
+  api-lint:
+    name: API – lint và typecheck
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run typecheck
+
+  api:
+    # Chia test API thành 4 phần chạy song song (vitest --shard, theo file). Mỗi phần một runner và
+    # một MySQL riêng nên không dẫm dữ liệu của nhau; trong một phần vẫn chạy tuần tự (vitest.config.ts).
+    name: API – test (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # Test tích hợp (*.int.test.ts) cần MySQL thật, database riêng tên "*_test"
     services:
       mysql:
@@ -38,13 +68,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      # Đổi thành "npm ci" sau khi commit api/package-lock.json
-      - run: npm install
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
       - run: npx prisma generate
-      - run: npm run lint
-      - run: npm run typecheck
       - run: npm run test:db:prepare
-      - run: npm test
+      - run: npm test -- --shard=${{ matrix.shard }}/4
 
   database:
     name: Database – schema và seed
@@ -146,10 +175,16 @@ jobs:
       - run: npm run build-storybook
 
   e2e:
-    name: E2E – Playwright (Chromium)
+    # Chia E2E thành 4 phần chạy song song (playwright --shard, theo file). Mỗi phần một runner, một
+    # MySQL riêng, tự build và seed; project "setup" (đăng nhập) chạy lại ở mọi phần.
+    name: E2E – Playwright (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    # Lần chạy bình thường ~20 phút; trần 45 để lỗi hàng loạt (mỗi test chờ hết hạn) không treo job 6 giờ
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # Mỗi phần bình thường ~8 phút; trần 30 để lỗi hàng loạt (mỗi test chờ hết hạn) không treo job 6 giờ
+    timeout-minutes: 30
     # Database riêng "*_e2e" (api/scripts/e2e-prepare.ts từ chối tên khác): playwright.config.ts khởi động
     # API (node dist/server.js) và web (next start) ở cổng 5100 / 3100, migrate + seed trước khi API chạy.
     services:
@@ -194,12 +229,12 @@ jobs:
       # playwright.config.ts sinh ngẫu nhiên mỗi lần chạy, không có giá trị nào nằm trong repo.
       - name: Chạy test E2E
         working-directory: web
-        run: npm run e2e
+        run: npm run e2e -- --shard=${{ matrix.shard }}/4
       - name: Tải báo cáo Playwright lên khi lỗi
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             web/playwright-report
             web/test-results
