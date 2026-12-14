@@ -1,0 +1,37 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { axeViolations } from "@/test/axe";
+import { CostNotices } from "./cost-notices";
+
+// admin-analytics TC-1235 (AC-04.5, BR-13)
+afterEach(cleanup);
+
+describe("CostNotices (TC-1235)", () => {
+  const notices = [
+    { venueId: 4, venueName: "Cụm B", month: "2026-11", level: "warning" as const },
+    { venueId: 4, venueName: "Cụm B", month: "2026-12", level: "info" as const },
+  ];
+
+  it("warning có chữ, biểu tượng ẩn và link Nhập chi phí đúng URL; info là nhãn trung tính", () => {
+    const { container } = render(<CostNotices notices={notices} />);
+    const [warning, info] = screen.getAllByRole("listitem");
+    expect(warning.getAttribute("data-level")).toBe("warning");
+    expect(warning.textContent).toContain(
+      "Chưa nhập chi phí: Cụm B tháng 11/2026 – lợi nhuận có thể cao hơn thực tế",
+    );
+    expect(warning.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    const links = screen.getAllByRole("link", { name: "Nhập chi phí" });
+    expect(links[0].getAttribute("href")).toBe("/admin/analytics/expenses?month=2026-11&venueId=4");
+    expect(info.textContent).toContain("Tháng 12/2026 chưa nhập chi phí");
+    expect(info.className).not.toContain("destructive");
+    expect(container.querySelectorAll("svg")).toHaveLength(2);
+  });
+
+  it("không có cảnh báo → không render gì; không lỗi axe", async () => {
+    const { container, rerender } = render(<CostNotices notices={[]} />);
+    expect(container.innerHTML).toBe("");
+    rerender(<CostNotices notices={notices} />);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});

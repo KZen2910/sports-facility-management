@@ -42,6 +42,7 @@ export function metricCompare(
   lowerIsBetter = false,
 ): CompareResult {
   const { direction, changePercent } = metric;
+  if (direction === null) return { text: `Kỳ trước chưa có ${noun}`, tone: "neutral" };
   if (direction === "same") return { text: "Không đổi", tone: "neutral" };
   if (changePercent === null) {
     return direction === "up"

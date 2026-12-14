@@ -14,7 +14,8 @@ export type PeriodRange = { from: string; to: string };
 export type Metric<T> = {
   value: T | null;
   previous: T | null;
-  direction: Direction;
+  /** null khi không có kỳ trước, hoặc một bên của giá trị trung bình không tính được (API averageMetric). */
+  direction: Direction | null;
   changePercent: number | null;
 };
 
