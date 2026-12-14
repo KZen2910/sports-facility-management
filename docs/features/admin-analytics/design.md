@@ -586,7 +586,7 @@ erDiagram
 | Thống kê | `/admin/analytics?from&to&group&venueId&sportId&compare` | `page.tsx` là Server (`requireArea("/admin")`, `metadata.title = "Thống kê"`), bọc `<Suspense>` quanh `AnalyticsPage` (Client) | A1–A6, danh sách cụm, môn | `noindex` đã có ở layout `/admin`. Mỗi khối có 4 trạng thái riêng. **Không cần Figma** |
 | Chi phí | `/admin/analytics/expenses?month&venueId` | Server + `ExpensesPage` (Client) | E1–E6, danh sách cụm | Như trên |
 
-- **Menu:** thêm `{ href: "/admin/analytics", label: "Thống kê" }` vào `ADMIN_NAV` ngay sau "Tổng quan". `isNavItemActive` đã khớp cả trang con, nên `/admin/analytics/expenses` vẫn sáng mục "Thống kê". Khối "Truy cập nhanh" của `/admin` lấy từ `ADMIN_NAV` nên sẽ tự có thêm link này (TQ-7).
+- **Menu:** thêm `{ href: "/admin/analytics", label: "Thống kê" }` vào `ADMIN_NAV` ngay sau "Tổng quan". `isNavItemActive` đã khớp cả trang con, nên `/admin/analytics/expenses` vẫn sáng mục "Thống kê". Khối "Truy cập nhanh" của `/admin` lấy từ `ADMIN_NAV` nên sẽ tự có thêm link này (TQ-7). **Ghi chú hiện thực:** khối này trước đó đã đổi thành "Lối tắt" với 3 hành động cố định, không còn lấy từ `ADMIN_NAV`, nên link không tự xuất hiện; `/admin` giữ nguyên, chờ chủ dự án xác nhận khi nghiệm thu.
 - **`app/admin/analytics/layout.tsx`:** thanh tab `<nav aria-label="Thống kê và chi phí">` gồm 2 `Link` "Thống kê" / "Chi phí", tab đang mở có `aria-current="page"` và `min-h-11`. Mỗi trang có một `h1` riêng: "Thống kê" và "Chi phí".
 
 ### 4.1 Thư viện biểu đồ: tự vẽ, không thêm thư viện (ADR-0033, TQ-1)

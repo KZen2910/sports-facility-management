@@ -15,8 +15,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Chủ dự án: không cần Figma cho lộ trình nâng cấp |
 | 4 | QA – viết test case | Xong | test-cases.md: 161 TC (TC-1108..TC-1268): A 110 · V 39 · E 7 · T 5; QB-1..7 theo đề xuất (2026-12-14) |
 | 5 | Backend | Xong | 2026-12-14: BE-1..BE-14 xong; 12 route (A1–A6, E1–E6), migration `admin_analytics_expenses`; lint, typecheck, test (406 file, 5855 pass, 4 skip) đều xanh; hiệu năng BR-18 đạt (ghi chú hiện thực trong design.md) |
-| 6 | Frontend | Đang làm | Song song với backend, worktree riêng (chủ dự án đồng ý 2026-12-14) |
-| 7 | QA – chạy test | | |
+| 6 | Frontend | Xong | FE-1..FE-10 (worktree riêng, đã merge vào branch): `/admin/analytics`, `/admin/analytics/expenses`, `components/charts/`; E2E TC-1256..1262 chỉ chạy trên CI |
+| 7 | QA – chạy test | Đang làm | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
