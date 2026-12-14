@@ -5,6 +5,7 @@ import { sportNotFound, venueNotFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { fromDbDate, toDbDate, vietnamDateString, vnDateRange } from "../../utils/time";
 import {
+  bookedMinutesByHour,
   bookedMinutesByWeekdayHour,
   dailyRevenue,
   rawCount,
@@ -17,11 +18,7 @@ import {
   capacityByHour,
   hourAxis,
 } from "../admin-dashboard/dashboard.calc";
-import {
-  computeOccupancy,
-  courtIdsOf,
-  loadOccupancyScope,
-} from "../admin-dashboard/dashboard.service";
+import { courtIdsOf, loadOccupancyScope } from "../admin-dashboard/dashboard.service";
 import {
   type Breakdown,
   average,
@@ -55,6 +52,7 @@ import {
 import type { GroupedQuery, RangeQuery, TimeseriesQuery } from "./analytics.schema";
 import {
   cancelStats,
+  courtInfos,
   customerPoints,
   customerTotals,
   venueMonthsWithRevenue,
@@ -475,20 +473,21 @@ export const getBreakdown = async (query: RangeQuery, db: Db = prisma) => {
   const courtIds = await courtIdsOf({ venueId, sportId }, db);
   const empty = courtIds !== null && courtIds.length === 0;
   const rows = empty ? [] : await revenueByCourt(vnDateRange(from, to), courtIds, db);
-  const ids = rows.map((r) => Number(r.id));
-  const courts =
-    ids.length === 0
-      ? []
-      : await db.court.findMany({
-          where: { id: { in: ids } },
-          select: {
-            id: true,
-            name: true,
-            isActive: true,
-            venue: { select: { id: true, name: true, isActive: true } },
-            sport: { select: { id: true, name: true } },
-          },
-        });
+  const infos = await courtInfos(
+    rows.map((r) => Number(r.id)),
+    db,
+  );
+  const courts = infos.map((c) => ({
+    id: Number(c.id),
+    name: String(c.name),
+    isActive: Boolean(Number(c.is_active)),
+    venue: {
+      id: Number(c.venue_id),
+      name: String(c.venue_name),
+      isActive: Boolean(Number(c.venue_is_active)),
+    },
+    sport: { id: Number(c.sport_id), name: String(c.sport_name) },
+  }));
   return toBreakdown(
     rollUpCourts(
       rows.map((r) => ({
@@ -577,10 +576,25 @@ export const getOccupancy = async (query: RangeQuery, db: Db = prisma) => {
     };
   });
 
+  // Kỳ trước: cùng cụm, cùng giờ mở cửa, cùng sân con (không lưu lịch sử – dashboard Q6) nên chỉ cần
+  // thêm câu phút đã đặt, không đọc lại cụm. Cùng công thức với computeOccupancy của /admin.
   const prev = previousPeriod(from, to);
-  const previousRate = prev
-    ? (await computeOccupancy({ from: prev.from, to: prev.to, venueId, sportId }, db)).total.rate
-    : null;
+  let previousRate: number | null = null;
+  if (prev) {
+    const prevRows = await bookedMinutesByHour(
+      vnDateRange(prev.from, prev.to),
+      axis[0] ?? 0,
+      (axis[axis.length - 1] ?? 0) + 1,
+      activeCourtIds,
+      db,
+    );
+    const prevBooked = new Map(prevRows.map((r) => [rawCount(r.hour), rawCount(r.booked_minutes)]));
+    previousRate = buildOccupancy(
+      axis,
+      capacityByHour(venues, daysBetween(prev.from, prev.to)),
+      prevBooked,
+    ).total.rate;
+  }
   return {
     hasActiveCourts: true,
     activeCourtCount: activeCourtIds.length,

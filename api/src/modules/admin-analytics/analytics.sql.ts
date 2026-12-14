@@ -158,3 +158,29 @@ export const customerTotals = async (
   if (!row) throw new Error("Câu đếm khách không trả dòng nào");
   return row;
 };
+
+// ----- Tên sân con, cụm, môn của các sân có doanh thu (A3): MỘT câu JOIN thay cho findMany lồng
+// (Prisma tách quan hệ lồng thành 3 câu) -----
+
+export type CourtInfoRow = {
+  id: unknown;
+  name: unknown;
+  is_active: unknown;
+  venue_id: unknown;
+  venue_name: unknown;
+  venue_is_active: unknown;
+  sport_id: unknown;
+  sport_name: unknown;
+};
+
+export const courtInfos = (courtIds: readonly number[], db: DbClient): Promise<CourtInfoRow[]> =>
+  courtIds.length === 0
+    ? Promise.resolve([])
+    : db.$queryRaw<CourtInfoRow[]>`
+    SELECT c.id AS id, c.name AS name, c.is_active AS is_active,
+           v.id AS venue_id, v.name AS venue_name, v.is_active AS venue_is_active,
+           s.id AS sport_id, s.name AS sport_name
+    FROM courts c
+    JOIN venues v ON v.id = c.venue_id
+    JOIN sports s ON s.id = c.sport_id
+    WHERE c.id IN (${Prisma.join(courtIds)})`;
