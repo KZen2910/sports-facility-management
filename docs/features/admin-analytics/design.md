@@ -155,7 +155,7 @@ Web dùng **cùng** các câu báo lỗi qua test parity: nạp thẳng `expense
 | `analytics.cost.ts` | `allocatedCost(C, monthStart, from, to)` | Chi phí của một cụm – tháng rơi vào `[from, to]`. Gọi `n` = số ngày của tháng, `base = C.divToInt(n)`, `rem = C − base × n`, `k` = số ngày của tháng nằm trong `[from, to]`. Kết quả = `base × k`, cộng thêm `rem` nếu `[from, to]` chứa ngày cuối tháng (BR-10, ADR-0032). `Decimal`, không `Float`. |
 | | `costByBucket(monthTotals, buckets)` | Gọi `allocatedCost` cho từng (cụm – tháng, điểm). Vì chia theo ngày có tính cộng dồn, Σ các điểm = chi phí của cả kỳ. |
 | | `apportionByCategory(periodShare, categoryAmounts)` | Chia phần chi phí của một cụm – tháng trong kỳ cho từng danh mục theo tỷ lệ, dùng phương pháp **phần dư lớn nhất** (largest remainder): mỗi danh mục lấy phần nguyên `floor(P × c_k ÷ C)`, phần còn thiếu chia cho các danh mục có phần lẻ lớn nhất, hoà thì theo thứ tự `EXPENSE_CATEGORIES`. Σ danh mục = `P` đúng tới từng đồng (ADR-0032). Kỳ trọn tháng → đúng số đã nhập của từng danh mục. |
-| | `missingCostNotices({ months, venues, entered, revenueVenueMonths, currentMonth })` | Theo BR-13. Tháng < tháng hiện tại → `warning`, chỉ báo cho cụm đang hoạt động hoặc cụm có doanh thu trong tháng đó. Tháng = tháng hiện tại → `info`. Tháng tương lai → không báo. |
+| | `missingCostNotices({ months, venues, entered, revenueVenueMonths, currentMonth })` | Theo BR-13. Tháng < tháng hiện tại → `warning`, chỉ báo cho cụm đang hoạt động có `createdAt` không muộn hơn cuối tháng đó (giờ VN), hoặc cụm có doanh thu trong tháng đó (QB-1). Tháng = tháng hiện tại → `info`. Tháng tương lai → không báo. |
 | `analytics.calc.ts` | `metric(cur, prev)` | `{ value, previous, direction, changePercent }`, dùng lại `comparePeriods` của dashboard (BR-04 / AC-04.4). `prev = null` → không so. |
 | | `rateDiff(cur, prev)` | Chênh lệch điểm % giữa hai số **đã làm tròn** (`null` khi một bên là `null`) |
 | | `average(amount, count)` | `amount ÷ count`, `ROUND_HALF_UP` tới đồng; `count = 0` → `null` |
@@ -234,7 +234,7 @@ Mọi thay đổi chỉ là **thêm**, và test cũ của dashboard / exports ph
   2. Đọc cụm đang hoạt động và sân con đang hoạt động (theo môn nếu có), giống phần đầu của `computeOccupancy`. Có `axis = hourAxis(venues)`.
   3. `bookedMinutesByWeekdayHour(vnDateRange(from,to), axis, activeCourtIds)` trả tối đa 7 × 24 dòng.
   4. **Thẻ tỷ lệ của kỳ:** cộng phút đã đặt của các thứ theo từng khung giờ. Kết quả bằng đúng `bookedMinutesByHour` vì dùng cùng `spans`. Sau đó gọi `buildOccupancy(axis, capacityByHour(venues, days), booked)`, tức đúng công thức và đúng phép kẹp của dashboard.
-  5. **Ô bảng nhiệt (thứ `d`, giờ `h`):** `buildOccupancy` cho riêng một thứ, với `capacityByHour(venues, weekdayCounts[d])`. Ô có `rate: null` hiện "Đóng cửa".
+  5. **Ô bảng nhiệt (thứ `d`, giờ `h`):** `buildOccupancy` cho riêng một thứ, với `capacityByHour(venues, weekdayCounts[d])`. Ô có `rate: null` hiện "Đóng cửa"; hàng có `dayCount = 0` hiện "Không có ngày trong kỳ" (QB-2).
   6. **Kỳ trước:** `computeOccupancy({ from: prev.from, to: prev.to, venueId, sportId }).total.rate`.
 - **200:** `{ data: { hasActiveCourts, activeCourtCount, rate, previousRate, diffPoints, hours: [6,…,22], days: [{ dayOfWeek: 1, dayCount: 5, cells: [{ hour, bookedMinutes, capacityMinutes, rate|null }] }, … dayOfWeek 0 cuối] } }`. Thứ tự hàng: Thứ Hai … Chủ Nhật. Không có sân con phù hợp → `hasActiveCourts: false`, `days: []` (AC-03.4).
 
@@ -599,7 +599,7 @@ erDiagram
 | `ChartFrame` | `<figure>` + `<figcaption>`, chú giải bằng chữ, nút "Xem dạng bảng" (`aria-expanded`) mở `<table>` (có `<caption>`, `<th scope>`), cùng 4 trạng thái: skeleton / lỗi + "Thử lại" / rỗng / có dữ liệu | Dùng lại kiểu `BlockError` / `BlockEmpty` của admin-dashboard (chuyển hai component này sang `components/charts/` và re-export ở chỗ cũ để không đổi hành vi) |
 | `TimeSeriesChart` | Hai cột Doanh thu / Chi phí cạnh nhau, đường Lợi nhuận, đường nét đứt Doanh thu kỳ trước, có đường 0 khi có số âm | SVG theo `viewBox`, mỗi điểm rộng tối thiểu 44 px. Quá 14 điểm trên màn hẹp thì cuộn ngang **bên trong** khung (`overflow-x-auto`, có `tabIndex=0` và `aria-label`). Mỗi điểm là một `<g tabIndex=0>` có `aria-label` đủ câu AC-02.6; tooltip hiện khi hover hoặc focus |
 | `BarList` | Thanh ngang kèm tiền và % (theo cụm / môn / sân, chi phí theo danh mục) | `div` + Tailwind, chữ là văn bản thật, thanh màu có `aria-hidden` |
-| `Heatmap` | Lưới 7 × khung giờ, chữ % trong ô, màu theo 5 bậc | CSS grid. Ô "Đóng cửa" chỉ có chữ, không tô. Dưới `md` chuyển thành ô chọn "Thứ" + `BarList` theo khung giờ (AC-02.7) |
+| `Heatmap` | Lưới 7 × khung giờ, chữ % trong ô, màu theo 5 bậc | CSS grid. Ô "Đóng cửa" và hàng "Không có ngày trong kỳ" (`dayCount = 0`, QB-2) chỉ có chữ, không tô. Dưới `md` chuyển thành ô chọn "Thứ" + `BarList` theo khung giờ (AC-02.7) |
 | `StackedBars` | Khách mới / quay lại theo điểm | SVG giống `TimeSeriesChart` (dùng chung `scale.ts`), mỗi cột có số chữ |
 
 Màu lấy từ token `--chart-1..5` của theme, không mã màu cứng. Chi phí và lợi nhuận âm luôn có thêm dấu "−" và chữ "Lỗ" (AC-02.6).

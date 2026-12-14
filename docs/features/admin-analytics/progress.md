@@ -13,9 +13,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 1 | BA – yêu cầu (bản gọn) | Xong | requirements.md: 6 US, BR-01..18, Q1–Q14 kèm đề xuất |
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-14: Q1–Q14, TQ-1..10 theo đề xuất; design.md: 12 endpoint, 2 bảng mới, 14 BE / 10 FE task, TQ-1..10; ADR-0032, ADR-0033 |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Chủ dự án: không cần Figma cho lộ trình nâng cấp |
-| 4 | QA – viết test case | Xong | test-cases.md: 160 TC (TC-1108..TC-1267): A 109 · V 39 · E 7 · T 5; 7 câu hỏi cho BA |
-| 5 | Backend | | |
-| 6 | Frontend | | |
+| 4 | QA – viết test case | Xong | test-cases.md: 161 TC (TC-1108..TC-1268): A 110 · V 39 · E 7 · T 5; QB-1..7 theo đề xuất (2026-12-14) |
+| 5 | Backend | Đang làm | |
+| 6 | Frontend | Đang làm | Song song với backend, worktree riêng (chủ dự án đồng ý 2026-12-14) |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
