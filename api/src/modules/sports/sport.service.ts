@@ -1,4 +1,4 @@
-import { AppError, conflict } from "../../lib/errors";
+import { conflict, sportNotFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { isRecordNotFound, isUniqueViolation } from "../../lib/prismaErrors";
 import type { SportInput } from "./sport.schema";
@@ -14,7 +14,7 @@ export type SportItem = {
 
 const SPORT_NAME_INDEX = "sports_name_key";
 
-export const sportNotFound = () => new AppError(404, "SPORT_NOT_FOUND", "Không tìm thấy môn");
+export { sportNotFound }; // định nghĩa ở lib/errors (dùng chung với admin-analytics)
 const sportNameTaken = () => conflict("SPORT_NAME_TAKEN", "Môn này đã có");
 
 // Đếm sân con theo môn bằng một câu groupBy (không N+1). activeCourtCount chỉ theo cờ sân con.
