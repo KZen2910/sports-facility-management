@@ -1,7 +1,15 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { apiParityReady } from "@/test/api-parity";
 import { describe, expect, it } from "vitest";
-import { AUTH_MESSAGES, loginSchema, registerSchema } from "./auth";
+import {
+  AUTH_MESSAGES,
+  RESET_MESSAGES,
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetCodeSchema,
+  resetPasswordSchema,
+} from "./auth";
 
 // TC-204 (BR-13): chạy CÙNG bộ dữ liệu TC-012..TC-026, TC-060..TC-063 qua schema của web và của API,
 // so sánh kết quả hợp lệ / không hợp lệ, giá trị sau parse và câu thông báo từng ô.
@@ -23,6 +31,10 @@ type Schemas = {
   AUTH_MESSAGES: Record<string, string>;
   registerSchema: { safeParse: SafeParse };
   loginSchema: { safeParse: SafeParse };
+  RESET_MESSAGES: Record<string, string>;
+  resetCodeSchema: { safeParse: SafeParse };
+  forgotPasswordSchema: { safeParse: SafeParse };
+  resetPasswordSchema: { safeParse: SafeParse };
 };
 
 async function loadApiSchemas(): Promise<Schemas> {
@@ -122,6 +134,47 @@ const LOGIN_CASES: Array<[string, Record<string, unknown>]> = [
   ["TC-063 password injection", { email: "a@test.local", password: "' OR '1'='1" }],
 ];
 
+// forgot-password-otp (TC-1015..TC-1017, TC-1080): cùng bộ dữ liệu cho schema quên mật khẩu.
+const resetValid = {
+  email: "an@gmail.com",
+  code: "012345",
+  newPassword: "MatKhau2026",
+  confirmPassword: "MatKhau2026",
+};
+const CODE_CASES: Array<[string, unknown]> = [
+  ["012345", "012345"],
+  ["có khoảng trắng", "012 345"],
+  ["có gạch", "012-345"],
+  ["5 số", "12345"],
+  ["7 số", "1234567"],
+  ["có chữ", "12a456"],
+  ["rỗng", ""],
+  ["thiếu", undefined],
+  ["số (không phải chuỗi)", 123456],
+];
+const FORGOT_CASES: Array<[string, Record<string, unknown>]> = [
+  ["hợp lệ", { email: " An@Gmail.com " }],
+  ["thiếu email", {}],
+  ["email rỗng", { email: "" }],
+  ["email abc", { email: "abc" }],
+  ["email 191", { email: `${"a".repeat(179)}@test.local` }],
+  ["email 192", { email: `${"a".repeat(180)}@test.local` }],
+];
+const RESET_CASES: Array<[string, Record<string, unknown>]> = [
+  ["hợp lệ", resetValid],
+  ["mã 012 345", { ...resetValid, code: "012 345" }],
+  ["mã 5 số", { ...resetValid, code: "12345" }],
+  ["mật khẩu rỗng", { ...resetValid, newPassword: "", confirmPassword: "" }],
+  ["mật khẩu 7", { ...resetValid, newPassword: "abcd123", confirmPassword: "abcd123" }],
+  ["mật khẩu 8", { ...resetValid, newPassword: "abcd1234", confirmPassword: "abcd1234" }],
+  ["mật khẩu 65", { ...resetValid, newPassword: `${"a1".repeat(32)}a`, confirmPassword: "x" }],
+  ["chỉ chữ", { ...resetValid, newPassword: "abcdefgh", confirmPassword: "abcdefgh" }],
+  ["chỉ số", { ...resetValid, newPassword: "12345678", confirmPassword: "12345678" }],
+  ["nhập lại lệch", { ...resetValid, confirmPassword: "MatKhau2027" }],
+  ["thiếu nhập lại", { email: resetValid.email, code: "012345", newPassword: "MatKhau2026" }],
+  ["body rỗng", {}],
+];
+
 describe.skipIf(!apiAvailable)("TC-204: schema web và API cho cùng kết quả (BR-13)", () => {
   it("cùng bộ câu thông báo (trừ câu body không phải JSON chỉ API có)", async () => {
     const api = await loadApiSchemas();
@@ -138,5 +191,25 @@ describe.skipIf(!apiAvailable)("TC-204: schema web và API cho cùng kết quả
   it.each(LOGIN_CASES)("đăng nhập – %s", async (_, input) => {
     const api = await loadApiSchemas();
     expect(outcome(loginSchema, input)).toEqual(outcome(api.loginSchema, input));
+  });
+
+  it("forgot-password-otp: cùng câu thông báo mã", async () => {
+    const api = await loadApiSchemas();
+    expect(RESET_MESSAGES).toEqual(api.RESET_MESSAGES);
+  });
+
+  it.each(CODE_CASES)("mã xác nhận – %s", async (_, input) => {
+    const api = await loadApiSchemas();
+    expect(outcome(resetCodeSchema, input)).toEqual(outcome(api.resetCodeSchema, input));
+  });
+
+  it.each(FORGOT_CASES)("quên mật khẩu – %s", async (_, input) => {
+    const api = await loadApiSchemas();
+    expect(outcome(forgotPasswordSchema, input)).toEqual(outcome(api.forgotPasswordSchema, input));
+  });
+
+  it.each(RESET_CASES)("đặt lại mật khẩu – %s", async (_, input) => {
+    const api = await loadApiSchemas();
+    expect(outcome(resetPasswordSchema, input)).toEqual(outcome(api.resetPasswordSchema, input));
   });
 });

@@ -27,6 +27,27 @@ export const loginLimiter = createRateLimiter({ ...LOGIN_LIMIT, skipSuccessfulRe
 
 export const registerLimiter = createRateLimiter(REGISTER_LIMIT);
 
+// ----- Quên mật khẩu bằng OTP (forgot-password-otp BR-07, ADR-0031) -----
+// Hai bộ đếm RIÊNG, 5 request / 15 phút / IP, đếm MỌI request (thành công lẫn thất bại), đứng TRƯỚC
+// validate để request sai dữ liệu cũng bị đếm. Chốt bảo mật nên KHÔNG được nới cho E2E: E2E giữ số
+// request mỗi route <= 4 mỗi lần chạy. NODE_ENV=test nới 1000; test 429 dựng limiter nhỏ riêng.
+const RESET_RATE_MESSAGE = "Bạn thử quá nhiều lần. Vui lòng thử lại sau 15 phút";
+
+export const FORGOT_PASSWORD_LIMIT = {
+  windowMs: 15 * 60_000,
+  limit: isTest ? TEST_LIMIT : 5,
+  message: RESET_RATE_MESSAGE,
+} as const;
+
+export const RESET_PASSWORD_LIMIT = {
+  windowMs: 15 * 60_000,
+  limit: isTest ? TEST_LIMIT : 5,
+  message: RESET_RATE_MESSAGE,
+} as const;
+
+export const forgotPasswordLimiter = createRateLimiter(FORGOT_PASSWORD_LIMIT);
+export const resetPasswordLimiter = createRateLimiter(RESET_PASSWORD_LIMIT);
+
 // ----- Giới hạn theo EMAIL (people review L-1, 2026-11-24) -----
 // Bổ sung cho loginLimiter (theo IP): kẻ đoán mật khẩu đổi IP liên tục (botnet, proxy) vẫn chỉ thử
 // được 5 lần sai / 15 phút cho MỘT email.

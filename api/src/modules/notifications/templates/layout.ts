@@ -17,6 +17,8 @@ export type Block =
   | { type: "table"; head: readonly string[]; rows: readonly (readonly string[])[]; more?: string }
   | { type: "list"; title: string; items: readonly string[] }
   | { type: "links"; links: readonly Link[] }
+  // Mã xác nhận in to, dễ đọc (OTP đặt lại mật khẩu)
+  | { type: "code"; label: string; code: string }
   | { type: "qr"; title: string; items: readonly QrItem[] };
 
 export type EmailContent = {
@@ -110,6 +112,13 @@ const blockHtml = (block: Block): TrustedHtml => {
                 ${item.code}
               </p>`,
         )}`;
+    case "code":
+      return html`<p style="margin:0 0 4px 0;">${block.label}</p>
+        <p
+          style="margin:0 0 16px 0;font-family:monospace;font-size:32px;font-weight:700;letter-spacing:6px;"
+        >
+          ${block.code}
+        </p>`;
     case "links":
       return html`<p style="margin:8px 0 16px 0;">
         ${block.links.map(
@@ -183,6 +192,8 @@ const blockText = (block: Block): string[] => {
       ];
     case "list":
       return [block.title, ...block.items.map((item) => `- ${item}`)];
+    case "code":
+      return [`${block.label}: ${block.code}`];
     case "links":
       return block.links.map((link) => `${link.label}: ${link.href}`);
     case "qr":

@@ -1,4 +1,4 @@
-// Tám sự kiện gửi email (requirements email BR-01, design 2.3). Service gọi notify(event) SAU khi
+// Mười sự kiện gửi email (requirements email BR-01, design 2.3). Service gọi notify(event) SAU khi
 // transaction / câu UPDATE đã commit, chỉ trên nhánh thành công (ADR-0014).
 //
 // Sự kiện huỷ nhiều buổi (4, 6, 7) mang `candidateIds` + `cancelledAt` (= `now` của câu UPDATE):
@@ -34,7 +34,11 @@ export type NotificationEvent =
       candidateIds: number[];
       cancelledAt: Date;
       adminId: number;
-    };
+    }
+  // Quên mật khẩu bằng OTP (forgot-password-otp, ADR-0031). `code` là mã RÕ, chỉ nằm trong bộ nhớ của
+  // sự kiện (không vào log, ref, Message-ID, DB); loader chỉ đọc dòng mã theo `codeId` để kiểm còn hiệu lực.
+  | { kind: "PASSWORD_RESET_CODE"; userId: number; codeId: number; code: string }
+  | { kind: "PASSWORD_CHANGED"; userId: number; changedAt: Date };
 
 export type EmailKind = NotificationEvent["kind"];
 
@@ -52,20 +56,30 @@ export const refOf = (event: NotificationEvent): string => {
       return `recurring:${event.recurringId}`;
     case "CUSTOMER_BOOKINGS_CANCELLED":
       return `customer:${event.customerId}`;
+    case "PASSWORD_RESET_CODE":
+    case "PASSWORD_CHANGED":
+      return `user:${event.userId}`;
   }
 };
 
-// Thư do Quản lý gây ra (huỷ hộ đơn / chuỗi, ngừng khách kèm huỷ): không tính / không bị chặn bởi
-// các hạn mức chống lạm dụng (recipientGuard). Bảng có kiểu: thêm sự kiện mới phải chọn rõ.
-const BY_ADMIN: { [K in EmailKind]: boolean } = {
-  BOOKING_CONFIRMED: false,
-  SERIES_CONFIRMED: false,
-  BOOKING_CANCELLED_BY_CUSTOMER: false,
-  SERIES_CANCELLED_BY_CUSTOMER: false,
-  BOOKING_CANCELLED_BY_ADMIN: true,
-  SERIES_CANCELLED_BY_ADMIN: true,
-  CUSTOMER_BOOKINGS_CANCELLED: true,
-  BOOKING_RESCHEDULED: true,
+// Hạng hạn mức của từng loại thư (recipientGuard). Bảng có kiểu: thêm sự kiện mới phải chọn rõ.
+//   customer: do khách / luồng đặt sân gây ra, chịu đủ hạn mức (b) 20 / người nhận, (e) 10 / tài khoản, (d) tổng.
+//   admin: Quản lý gây ra (huỷ hộ, đổi lịch): không chặn, không tính hạn mức nào.
+//   security: thư bảo mật (OTP, đã đổi mật khẩu): không bị / không tính (b) và (e) để khách vừa đặt nhiều
+//   đơn vẫn nhận được mã; CÓ tính hạn mức tổng (d) để bảo vệ hạn mức nhà cung cấp SMTP (BR-06, BR-11).
+export type MailQuota = "customer" | "admin" | "security";
+
+const QUOTA_OF: { [K in EmailKind]: MailQuota } = {
+  BOOKING_CONFIRMED: "customer",
+  SERIES_CONFIRMED: "customer",
+  BOOKING_CANCELLED_BY_CUSTOMER: "customer",
+  SERIES_CANCELLED_BY_CUSTOMER: "customer",
+  BOOKING_CANCELLED_BY_ADMIN: "admin",
+  SERIES_CANCELLED_BY_ADMIN: "admin",
+  CUSTOMER_BOOKINGS_CANCELLED: "admin",
+  BOOKING_RESCHEDULED: "admin",
+  PASSWORD_RESET_CODE: "security",
+  PASSWORD_CHANGED: "security",
 };
 
-export const isAdminTriggered = (kind: EmailKind): boolean => BY_ADMIN[kind];
+export const quotaOf = (kind: EmailKind): MailQuota => QUOTA_OF[kind];

@@ -59,6 +59,7 @@ describe("accessCookieOptions khi NODE_ENV=production (TC-111)", () => {
     vi.stubEnv("TRUST_PROXY", "1");
     vi.stubEnv("INTERNAL_API_KEY", randomBytes(32).toString("hex"));
     vi.stubEnv("CHECKIN_QR_SECRET", randomBytes(32).toString("hex"));
+    vi.stubEnv("PASSWORD_RESET_SECRET", randomBytes(32).toString("hex"));
     vi.resetModules();
     const mod = await vi.importActual<typeof AuthCookieModule>("./authCookie");
     expect(mod.accessCookieOptions).toMatchObject({

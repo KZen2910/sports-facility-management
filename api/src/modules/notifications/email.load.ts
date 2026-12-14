@@ -192,6 +192,18 @@ const recipientOf = (user: {
   },
 });
 
+// Người nhận thư bảo mật: không có tuỳ chọn tắt (prefs = null)
+const securityRecipientOf = (user: {
+  id: number;
+  email: string;
+  isActive: boolean;
+}): Recipient => ({
+  email: user.email,
+  userId: user.id,
+  isActive: user.isActive,
+  prefs: null,
+});
+
 type BookingTime = { startAt: Date; endAt: Date; status: BookingStatus };
 
 // Buổi "vẫn giữ" khi khách huỷ cả chuỗi (AC-03.2, recurring-booking BR-12): còn giữ chỗ (PENDING /
@@ -419,6 +431,42 @@ const loadBookingRescheduled: Loader<"BOOKING_RESCHEDULED"> = async (event) => {
   };
 };
 
+// Mã OTP (ADR-0031): đọc dòng mã theo codeId. Không còn hiệu lực (đã dùng, bị thay, hết hạn) → superseded;
+// tài khoản ngừng / không còn → not_found. Mã rõ lấy từ sự kiện (DB chỉ có băm). prefs = null: bắt buộc.
+const loadPasswordResetCode: Loader<"PASSWORD_RESET_CODE"> = async (event) => {
+  const row = await prisma.passwordResetCode.findUnique({
+    where: { id: event.codeId },
+    select: {
+      userId: true,
+      expiresAt: true,
+      usedAt: true,
+      revokedAt: true,
+      user: { select: { id: true, email: true, isActive: true } },
+    },
+  });
+  if (!row || row.userId !== event.userId) return null;
+  if (!row.user.isActive) return { skip: "not_found" };
+  if (row.usedAt !== null || row.revokedAt !== null || row.expiresAt.getTime() <= Date.now()) {
+    return { skip: "superseded" };
+  }
+  return {
+    kind: event.kind,
+    recipient: securityRecipientOf(row.user),
+    code: event.code,
+    expiresAt: row.expiresAt,
+  };
+};
+
+// Báo đã đổi mật khẩu: gửi cho địa chỉ đã lưu của tài khoản
+const loadPasswordChanged: Loader<"PASSWORD_CHANGED"> = async (event) => {
+  const user = await prisma.user.findUnique({
+    where: { id: event.userId },
+    select: { id: true, email: true, isActive: true },
+  });
+  if (!user) return null;
+  return { kind: event.kind, recipient: securityRecipientOf(user), changedAt: event.changedAt };
+};
+
 // Bảng ánh xạ có kiểu: thiếu / thừa một EmailKind là lỗi biên dịch (thêm sự kiện mới phải thêm hàm)
 const LOADERS: { [K in EmailKind]: Loader<K> } = {
   BOOKING_CONFIRMED: loadBookingConfirmed,
@@ -429,6 +477,8 @@ const LOADERS: { [K in EmailKind]: Loader<K> } = {
   SERIES_CANCELLED_BY_ADMIN: loadSeriesCancelledByAdmin,
   CUSTOMER_BOOKINGS_CANCELLED: loadCustomerBookingsCancelled,
   BOOKING_RESCHEDULED: loadBookingRescheduled,
+  PASSWORD_RESET_CODE: loadPasswordResetCode,
+  PASSWORD_CHANGED: loadPasswordChanged,
 };
 
 // Gọi đúng hàm nạp theo kind. TypeScript không nối được kiểu event ↔ loader qua chỉ số tổng quát

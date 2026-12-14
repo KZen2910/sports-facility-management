@@ -1,6 +1,7 @@
 import { Prisma } from "../../../generated/prisma/client";
 import {
   formatDate,
+  formatDateTimeDateFirst,
   formatDateTimeVn,
   formatRecurrence,
   formatSlot,
@@ -361,6 +362,43 @@ export const renderBookingRescheduled = (
   );
 };
 
+// ----- 9. Mã OTP đặt lại mật khẩu (ADR-0031, BR-09) -----
+// Tiêu đề cố định, KHÔNG chứa mã (mã không hiện trên thông báo màn hình khoá). Thân thư in mã rõ. Không
+// có link nào (không link chứa mã, không link đăng nhập tự động).
+export const renderPasswordResetCode = (
+  data: Extract<EmailData, { kind: "PASSWORD_RESET_CODE" }>,
+): RenderedEmail =>
+  renderContent(
+    content("Mã đặt lại mật khẩu", "Mã đặt lại mật khẩu", [
+      { type: "p", text: "Bạn vừa yêu cầu đặt lại mật khẩu tài khoản. Mã xác nhận của bạn:" },
+      { type: "code", label: "Mã xác nhận", code: data.code },
+      { type: "p", text: `Mã có hiệu lực 10 phút, đến ${formatDateTimeVn(data.expiresAt)}.` },
+      { type: "p", text: "Không chia sẻ mã này cho bất kỳ ai, kể cả nhân viên sân." },
+      {
+        type: "p",
+        text: "Nếu bạn không yêu cầu, hãy bỏ qua email này – mật khẩu của bạn không thay đổi.",
+      },
+    ]),
+  );
+
+// ----- 10. Đã đặt lại mật khẩu (BR-11) -----
+// Không có mật khẩu, mã, hay link đăng nhập tự động.
+export const renderPasswordChanged = (
+  data: Extract<EmailData, { kind: "PASSWORD_CHANGED" }>,
+): RenderedEmail => {
+  return renderContent(
+    content("Mật khẩu của bạn đã được thay đổi", "Mật khẩu của bạn đã được thay đổi", [
+      { type: "p", text: "Mật khẩu tài khoản của bạn vừa được đặt lại bằng mã xác nhận." },
+      { type: "info", rows: [["Thời điểm", formatDateTimeDateFirst(data.changedAt)]] },
+      { type: "p", text: "Mọi thiết bị đang đăng nhập đã bị đăng xuất." },
+      {
+        type: "p",
+        text: "Nếu không phải bạn, hãy dùng Quên mật khẩu để đặt lại ngay và liên hệ sân.",
+      },
+    ]),
+  );
+};
+
 export const renderEmail = (data: EmailData, ctx: RenderContext): RenderedEmail => {
   switch (data.kind) {
     case "BOOKING_CONFIRMED":
@@ -379,5 +417,9 @@ export const renderEmail = (data: EmailData, ctx: RenderContext): RenderedEmail 
       return renderCustomerBookingsCancelled(data);
     case "BOOKING_RESCHEDULED":
       return renderBookingRescheduled(data, ctx);
+    case "PASSWORD_RESET_CODE":
+      return renderPasswordResetCode(data);
+    case "PASSWORD_CHANGED":
+      return renderPasswordChanged(data);
   }
 };

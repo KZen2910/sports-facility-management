@@ -1,3 +1,4 @@
+import type { MailQuota } from "./events";
 import { type SkipReason, logGlobalLimitReached } from "./log";
 
 // Kiểm người nhận trước khi gửi (requirements BR-12, design 3 `recipientGuard.ts`):
@@ -17,9 +18,11 @@ import { type SkipReason, logGlobalLimitReached } from "./log";
 //       tổng. Đánh đổi đã chấp nhận: kẻ xấu dùng NHIỀU tài khoản vẫn có thể làm cạn hạn mức tổng
 //       và thư của khách thật bị bỏ qua (giữ hạn mức / uy tín nhà cung cấp SMTP quan trọng hơn);
 //       khi chạm hạn mức tổng, log warn tối đa 1 dòng / giờ để người vận hành biết.
-//   Thư do QUẢN LÝ gây ra (sự kiện 5, 6, 7 – `source.byAdmin`): chỉ kiểm (c) và (a); KHÔNG bị chặn
-//   và KHÔNG được tính vào (b), (e), (d) – khách không tự kích hoạt được, nên kẻ xấu không tiêu
+//   Thư do QUẢN LÝ gây ra (sự kiện 5, 6, 7, 8 – `source.quota = "admin"`): chỉ kiểm (c) và (a); KHÔNG bị
+//   chặn và KHÔNG được tính vào (b), (e), (d) – khách không tự kích hoạt được, nên kẻ xấu không tiêu
 //   hộ được "ngân sách" này (quyết định PM 2026-11-26).
+//   Thư BẢO MẬT (OTP đặt lại mật khẩu, báo đã đổi mật khẩu – `quota = "security"`, ADR-0031): kiểm (c),
+//   (a) và (d); KHÔNG kiểm và KHÔNG tính (b), (e). Hạn mức riêng nằm ở nguồn (5 mã / tài khoản / 1 giờ).
 //       Mỗi việc VƯỢT guard tính đúng 1 lần ở cả (b), (e) và (d) (dù kết quả cuối là sent hay failed, thử
 //       lại không tính thêm); việc bị skipped không tính. Đếm trong bộ nhớ (TL-2): đặt lại khi API
 //       khởi động lại.
@@ -61,8 +64,8 @@ export const recipientKey = (email: string): string => {
   return `${local}@${domain}`;
 };
 
-// Ai gây ra thư: accountId = userId chủ đơn (khoá của (e)); byAdmin = sự kiện 5, 6, 7
-export type MailSource = { accountId: number; byAdmin: boolean };
+// Ai gây ra thư: accountId = userId chủ đơn (khoá của (e)); quota = hạng hạn mức (events.ts)
+export type MailSource = { accountId: number; quota: MailQuota };
 
 export type GuardVerdict = { ok: true } | { ok: false; reason: SkipReason };
 
@@ -119,14 +122,21 @@ export const createRecipientGuard = (opts: {
   };
 
   return {
-    admit(email, { accountId, byAdmin }) {
+    admit(email, { accountId, quota }) {
       if (!isValidRecipient(email)) return { ok: false, reason: "invalid_recipient" };
       if (opts.nodeEnv === "production" && isDemoDomain(email)) {
         return { ok: false, reason: "demo_domain" };
       }
-      if (byAdmin) return { ok: true }; // không chặn, không tính hạn mức
+      if (quota === "admin") return { ok: true }; // không chặn, không tính hạn mức
       const at = now();
       sweep(at);
+      if (quota === "security") {
+        // Chỉ hạn mức tổng (d); không (b), (e)
+        all = all.filter((t) => at - t < windowMs);
+        if (all.length >= globalLimit) return globalLimitHit(at);
+        all.push(at);
+        return { ok: true };
+      }
       const key = recipientKey(email);
       const times = recent(key, at);
       if (times.length >= limit) return { ok: false, reason: "recipient_limit" };

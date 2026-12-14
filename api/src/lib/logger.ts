@@ -48,6 +48,12 @@ export const REDACT_PATHS: readonly string[] = [
   'headers["set-cookie"]',
   'headers["content-disposition"]',
   'headers["x-file-name"]',
+  // Mã OTP đặt lại mật khẩu (forgot-password-otp): chỉ che `code` bên trong object sự kiện / dữ liệu,
+  // KHÔNG che `code` ở gốc hay `err.code` (mã lỗi như P2028 vẫn cần để chẩn đoán)
+  "event.code",
+  "data.code",
+  "input.code",
+  "body.code",
   ...SENSITIVE_KEYS,
   ...SENSITIVE_KEYS.map((key) => `*.${key}`),
 ];

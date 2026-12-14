@@ -34,14 +34,17 @@ export function ensureSecrets(): {
   JWT_SECRET: string;
   INTERNAL_API_KEY: string;
   CHECKIN_QR_SECRET: string;
+  PASSWORD_RESET_SECRET: string;
 } {
   process.env["E2E_JWT_SECRET"] ??= randomBytes(48).toString("hex");
   process.env["E2E_INTERNAL_API_KEY"] ??= randomBytes(32).toString("hex");
   process.env["E2E_CHECKIN_QR_SECRET"] ??= randomBytes(32).toString("hex");
+  process.env["E2E_PASSWORD_RESET_SECRET"] ??= randomBytes(32).toString("hex");
   return {
     JWT_SECRET: process.env["E2E_JWT_SECRET"],
     INTERNAL_API_KEY: process.env["E2E_INTERNAL_API_KEY"],
     CHECKIN_QR_SECRET: process.env["E2E_CHECKIN_QR_SECRET"],
+    PASSWORD_RESET_SECRET: process.env["E2E_PASSWORD_RESET_SECRET"],
   };
 }
 

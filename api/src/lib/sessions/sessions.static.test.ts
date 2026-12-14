@@ -25,6 +25,7 @@ describe("tokenVersion ↔ revokeUserSessions", () => {
     const names = incrementing.map((f) => f.slice(resolve(API).length + 1).replaceAll("\\", "/"));
     expect(names).toEqual(
       expect.arrayContaining([
+        "src/modules/auth/passwordReset.service.ts",
         "src/modules/me/me.service.ts",
         "src/modules/people/people.staff.service.ts",
         "src/modules/people/people.status.ts",

@@ -3,9 +3,11 @@ import type { EmailKind } from "./events";
 
 // Nhóm email và tuỳ chọn nhận (account-tabs design 9.3, BR-13, BR-14). Bảng có kiểu: thêm EmailKind
 // mới mà quên xếp nhóm thì lỗi biên dịch.
-export type EmailGroup = "bookingConfirmation" | "selfCancellation" | "venueChanges";
+// "security" (OTP, báo đã đổi mật khẩu – forgot-password-otp, BR-09, BR-11) luôn bắt buộc và KHÔNG nằm
+// trong EMAIL_GROUPS nên không hiện ở tab Thông báo.
+export type EmailGroup = "bookingConfirmation" | "selfCancellation" | "venueChanges" | "security";
 
-export const EMAIL_GROUPS: readonly EmailGroup[] = [
+export const EMAIL_GROUPS: readonly Exclude<EmailGroup, "security">[] = [
   "bookingConfirmation",
   "selfCancellation",
   "venueChanges",
@@ -20,6 +22,8 @@ export const EMAIL_GROUP_OF: { [K in EmailKind]: EmailGroup } = {
   SERIES_CANCELLED_BY_ADMIN: "venueChanges",
   BOOKING_RESCHEDULED: "venueChanges",
   CUSTOMER_BOOKINGS_CANCELLED: "venueChanges",
+  PASSWORD_RESET_CODE: "security",
+  PASSWORD_CHANGED: "security",
 };
 
 // Nhóm tắt được ↔ cột users. Nhóm không có ở đây = bắt buộc (venueChanges). [Q16]

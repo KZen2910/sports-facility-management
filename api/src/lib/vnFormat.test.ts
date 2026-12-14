@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Prisma } from "../generated/prisma/client";
 import {
   formatDate,
+  formatDateTimeDateFirst,
   formatDateTimeVn,
   formatRecurrence,
   formatSlot,
@@ -89,6 +90,12 @@ describe("email TC-095 – vnFormat", () => {
   it("formatDateTimeVn: hạn huỷ / huỷ lúc '18:00 27/11/2026'", () => {
     expect(formatDateTimeVn(vn("2026-11-27", "18:00"))).toBe("18:00 27/11/2026");
     expect(formatDateTimeVn(new Date("2026-12-31T16:30:00.000Z"))).toBe("23:30 31/12/2026");
+  });
+
+  it("formatDateTimeDateFirst: '27/11/2026 18:00', sai → '—'", () => {
+    expect(formatDateTimeDateFirst(vn("2026-11-27", "18:00"))).toBe("27/11/2026 18:00");
+    expect(formatDateTimeDateFirst(new Date("2026-12-31T16:30:00.000Z"))).toBe("31/12/2026 23:30");
+    expect(formatDateTimeDateFirst("không phải ngày")).toBe("—");
   });
 
   it("formatRecurrence: 'Thứ Ba hằng tuần, 18:00 – 19:30'", () => {

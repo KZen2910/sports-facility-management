@@ -156,6 +156,83 @@
               }
             }
           ]
+        },
+        {
+          "name": "Quên mật khẩu – gửi mã",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/forgot-password",
+            "description": "Bước 1: nhập email để nhận mã OTP 6 số (hiệu lực 10 phút). Luôn 202 cùng một body cho mọi email đúng định dạng (không lộ email có tồn tại). Mã tạo và gửi nền sau response: lấy mã ở Mailpit http://localhost:8025 (dev, cần SMTP_HOST=localhost). Dùng email tự đăng ký (biến resetEmail), KHÔNG dùng tài khoản demo (không nhận mã). Cách nhau tối thiểu 60 giây, tối đa 5 mã / tài khoản / 1 giờ (mã cũ còn hạn vẫn dùng được). Giới hạn 5 request / 15 phút / IP (bộ đếm trong bộ nhớ: khởi động lại API để reset). Lỗi: 400 BAD_REQUEST, 429 TOO_MANY_REQUESTS.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{resetEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả về 202 { accepted: true }, không lộ email có tồn tại', () => {",
+                  "  pm.response.to.have.status(202);",
+                  "  pm.expect(pm.response.json()).to.eql({ data: { accepted: true } });",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đặt lại mật khẩu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/reset-password",
+            "description": "Bước 2: nhập mã nhận qua email (biến resetCode) và mật khẩu mới. 204: đã đổi mật khẩu, mọi phiên và token MCP bị thu hồi, xoá cookie (không tự đăng nhập). Mã sai / hết hạn / đã dùng / email không có mã đều trả cùng 400 INVALID_RESET_CODE; mỗi lần nhập sai tăng bộ đếm của mọi mã còn hạn, đủ 5 lần thì mã bị huỷ. Giới hạn 5 request / 15 phút / IP (bộ đếm riêng). Lỗi: 400 BAD_REQUEST | INVALID_RESET_CODE, 429 TOO_MANY_REQUESTS, 503 SERVER_BUSY.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetCode}}\",\n  \"newPassword\": \"Matkhau2026\",\n  \"confirmPassword\": \"Matkhau2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả về 204 (mã đúng) hoặc 400 INVALID_RESET_CODE / BAD_REQUEST (chưa nhập mã đúng vào biến resetCode)', () => {",
+                  "  pm.expect([204, 400]).to.include(pm.response.code);",
+                  "  if (pm.response.code === 400) {",
+                  "    pm.expect(['INVALID_RESET_CODE', 'BAD_REQUEST']).to.include(pm.response.json().error.code);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -12358,6 +12435,14 @@
     },
     {
       "key": "sessionCurrentId",
+      "value": ""
+    },
+    {
+      "key": "resetEmail",
+      "value": ""
+    },
+    {
+      "key": "resetCode",
       "value": ""
     }
   ]

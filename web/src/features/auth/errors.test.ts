@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, NETWORK_ERROR } from "@/lib/api";
 import {
+  FORGOT_ERROR_MESSAGES,
+  RESET_ERROR_MESSAGES,
   LOGIN_ERROR_MESSAGES,
   REGISTER_ERROR_MESSAGES,
   parseFieldErrors,
@@ -114,5 +116,65 @@ describe("parseFieldErrors", () => {
       ),
     ).toEqual([]);
     expect(parseFieldErrors(undefined, LOGIN_FIELDS)).toEqual([]);
+  });
+});
+
+describe("toFormError – quên mật khẩu (forgot-password-otp)", () => {
+  const forgot = (error: unknown) =>
+    toFormError(error, { fields: ["email"], messages: FORGOT_ERROR_MESSAGES });
+  const reset = (error: unknown) =>
+    toFormError(error, {
+      fields: ["code", "newPassword", "confirmPassword"],
+      messages: RESET_ERROR_MESSAGES,
+    });
+
+  it("TC-1082: INVALID_RESET_CODE → một câu chung, không lộ mã lỗi", () => {
+    const result = reset(new ApiError(400, "INVALID_RESET_CODE", "x"));
+    expect(result).toEqual({
+      fieldErrors: [],
+      banner:
+        "Mã xác nhận không đúng hoặc đã hết hạn. Nếu đã nhập sai nhiều lần, vui lòng gửi mã mới",
+    });
+  });
+
+  it("TC-1083: 429 ở cả hai bước → câu 15 phút", () => {
+    const message = "Bạn thử quá nhiều lần. Vui lòng thử lại sau 15 phút";
+    expect(forgot(new ApiError(429, "TOO_MANY_REQUESTS", "x")).banner).toBe(message);
+    expect(reset(new ApiError(429, "TOO_MANY_REQUESTS", "x")).banner).toBe(message);
+  });
+
+  it("TC-1084: lỗi mạng, 5xx, phản hồi lạ → câu riêng của trang", () => {
+    const message = "Không kết nối được máy chủ, vui lòng thử lại";
+    for (const code of [NETWORK_ERROR, "INVALID_RESPONSE", "INTERNAL_ERROR"]) {
+      expect(forgot(new ApiError(0, code, "x")).banner).toBe(message);
+      expect(reset(new ApiError(500, code, "x")).banner).toBe(message);
+    }
+  });
+
+  it("503 SERVER_BUSY dùng câu chung của hệ thống", () => {
+    expect(reset(new ApiError(503, "SERVER_BUSY", "x")).banner).toBe(
+      "Hệ thống đang bận, vui lòng thử lại",
+    );
+  });
+
+  it("BAD_REQUEST có details → lỗi dưới từng ô", () => {
+    const error = new ApiError(400, "BAD_REQUEST", "x", [
+      { field: "code", message: "Mã xác nhận gồm 6 chữ số" },
+      { field: "confirmPassword", message: "Mật khẩu nhập lại không khớp" },
+    ]);
+    expect(reset(error)).toEqual({
+      fieldErrors: [
+        { field: "code", message: "Mã xác nhận gồm 6 chữ số" },
+        { field: "confirmPassword", message: "Mật khẩu nhập lại không khớp" },
+      ],
+      banner: null,
+    });
+  });
+
+  it("không có câu nào nói 'mã cũ mất hiệu lực'", () => {
+    for (const table of [FORGOT_ERROR_MESSAGES, RESET_ERROR_MESSAGES]) {
+      for (const message of Object.values(table))
+        expect(message).not.toMatch(/mất hiệu lực|mã cũ/i);
+    }
   });
 });

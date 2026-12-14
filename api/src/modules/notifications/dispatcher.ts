@@ -6,7 +6,7 @@ import { buildQrPart } from "./checkInQr";
 import { clearDelayed } from "./delayed";
 import { isOptedOut } from "./emailGroups";
 import { loadEmailData } from "./email.load";
-import { type EmailKind, type NotificationEvent, isAdminTriggered, refOf } from "./events";
+import { type EmailKind, type NotificationEvent, quotaOf, refOf } from "./events";
 import { errorCodeOf, logAttemptFailed, logEmail } from "./log";
 import { type MailTransport, MemoryTransport, type OutgoingMail, createMailer } from "./mailer";
 import { type RecipientGuard, createRecipientGuard } from "./recipientGuard";
@@ -70,7 +70,7 @@ const dispatch = async (
   }
   const verdict = guard.admit(to, {
     accountId: data.recipient.userId,
-    byAdmin: isAdminTriggered(kind),
+    quota: quotaOf(kind),
   });
   if (!verdict.ok) {
     logEmail({ kind, ref, to, result: "skipped", reason: verdict.reason });

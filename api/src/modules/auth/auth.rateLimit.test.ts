@@ -1,9 +1,16 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GLOBAL_LIMIT, TOO_MANY_REQUESTS, createRateLimiter } from "../../middlewares/rateLimit";
 import type * as GlobalLimitModule from "../../middlewares/rateLimit";
-import { LOGIN_LIMIT, REGISTER_LIMIT } from "./auth.rateLimit";
+import {
+  FORGOT_PASSWORD_LIMIT,
+  LOGIN_LIMIT,
+  REGISTER_LIMIT,
+  RESET_PASSWORD_LIMIT,
+} from "./auth.rateLimit";
 import type * as RateLimitModule from "./auth.rateLimit";
 
 // App Express riêng với limiter nhỏ, không phụ thuộc giá trị nới khi NODE_ENV=test (TC-120..128).
@@ -117,5 +124,24 @@ describe("cấu hình limiter (TC-123)", () => {
     expect(mod.REGISTER_LIMIT).toMatchObject({ windowMs: 3_600_000, limit: 5 });
     const global = await vi.importActual<typeof GlobalLimitModule>("../../middlewares/rateLimit");
     expect(global.GLOBAL_LIMIT).toMatchObject({ windowMs: 900_000, limit: 300 });
+  });
+
+  // forgot-password-otp TC-1046 (BR-07): 5 / 15 phút, nới 1000 khi NODE_ENV=test, KHÔNG bị E2E nới
+  it("TC-1046: quên mật khẩu / đặt lại: production 5 / 15 phút; NODE_ENV=test 1000; E2E_RELAX_RATE_LIMIT không nới", async () => {
+    expect(FORGOT_PASSWORD_LIMIT).toMatchObject({ windowMs: 900_000, limit: 1000 });
+    expect(RESET_PASSWORD_LIMIT).toMatchObject({ windowMs: 900_000, limit: 1000 });
+    vi.stubEnv("NODE_ENV", "development");
+    vi.resetModules();
+    const mod = await vi.importActual<typeof RateLimitModule>("./auth.rateLimit");
+    const expected = { windowMs: 900_000, limit: 5 };
+    expect(mod.FORGOT_PASSWORD_LIMIT).toMatchObject(expected);
+    expect(mod.RESET_PASSWORD_LIMIT).toMatchObject(expected);
+    // Chốt bảo mật: file limiter không dùng relaxedLimit nên E2E_RELAX_RATE_LIMIT không nới được
+    expect(
+      readFileSync(join(process.cwd(), "src/modules/auth/auth.rateLimit.ts"), "utf8"),
+    ).not.toContain("relaxedLimit");
+    expect(mod.FORGOT_PASSWORD_LIMIT.message).toBe(
+      "Bạn thử quá nhiều lần. Vui lòng thử lại sau 15 phút",
+    );
   });
 });

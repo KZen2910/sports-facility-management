@@ -21,7 +21,12 @@ import {
   venueQuerySchema,
 } from "../modules/admin-dashboard/dashboard.schema";
 import { askSchema, emptyBody, proposalIdParam } from "../modules/ai/ai.schema";
-import { loginSchema, registerSchema } from "../modules/auth/auth.schema";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "../modules/auth/auth.schema";
 import { createBookingSchema, quoteQuerySchema } from "../modules/bookings/booking.schema";
 import {
   availabilityQuery,
@@ -116,7 +121,7 @@ export type RouteDoc = {
   binaryBody?: { description: string };
   // Body multipart/form-data có đúng một phần file ảnh (tải ảnh, media-upload): tên phần là `field`
   multipartBody?: { description: string; field: string };
-  success: { status: 200 | 201 | 204; description: string };
+  success: { status: 200 | 201 | 202 | 204; description: string };
   // Mặc định application/json; luồng SSE là text/event-stream
   successContentType?:
     | "application/json"
@@ -132,6 +137,7 @@ const STAFF_OR_ADMIN = ["STAFF", "ADMIN"] as const;
 
 const ok = (description: string) => ({ status: 200, description }) as const;
 const created = (description: string) => ({ status: 201, description }) as const;
+const accepted = (description: string) => ({ status: 202, description }) as const;
 const noContent = (description: string) => ({ status: 204, description }) as const;
 
 const BUSY: ErrorDoc = { status: 503, codes: ["SERVER_BUSY"] };
@@ -190,6 +196,27 @@ export const ROUTES: readonly RouteDoc[] = [
     summary: "Đăng xuất: thu hồi phiên của cookie (nếu chữ ký hợp lệ) và xoá cookie; luôn 204",
     access: "public",
     success: noContent("Đã xoá cookie"),
+  },
+  {
+    method: "post",
+    path: "/api/auth/forgot-password",
+    tag: "Auth",
+    summary:
+      "Quên mật khẩu bước 1: yêu cầu mã OTP 6 số qua email. Luôn 202 cùng một body cho mọi email đúng định dạng (không lộ email có tồn tại); việc tạo mã và gửi thư chạy nền sau response. Mã hiệu lực 10 phút, cách nhau tối thiểu 60 giây, tối đa 5 mã / tài khoản / 1 giờ (mã cũ còn hạn vẫn dùng được). Tài khoản demo, ngừng hoạt động hoặc không tồn tại không nhận mã. Giới hạn 5 request / 15 phút / IP (bộ đếm riêng)",
+    access: "public",
+    body: forgotPasswordSchema,
+    success: accepted("{ data: { accepted: true } }, Cache-Control: no-store"),
+  },
+  {
+    method: "post",
+    path: "/api/auth/reset-password",
+    tag: "Auth",
+    summary:
+      "Quên mật khẩu bước 2: nhập mã + mật khẩu mới. Đổi mật khẩu, thu hồi mọi phiên và token MCP, đóng SSE, gửi email báo đã đổi; không tự đăng nhập, xoá cookie. Mã sai / hết hạn / đã dùng / email không có mã đều trả cùng INVALID_RESET_CODE; mỗi lần nhập sai tăng bộ đếm của mọi mã còn hạn, đủ 5 lần thì mã bị huỷ; đặt lại xong huỷ mọi mã còn lại. Giới hạn 5 request / 15 phút / IP (bộ đếm riêng)",
+    access: "public",
+    body: resetPasswordSchema,
+    success: noContent("Đã đặt lại mật khẩu (xoá cookie đăng nhập)"),
+    errors: [{ status: 400, codes: ["INVALID_RESET_CODE"] }, BUSY],
   },
   {
     method: "get",
