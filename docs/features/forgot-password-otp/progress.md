@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong | FE-1..FE-7 (worktree, 5 commit, đã merge vào branch 2026-12-14): trang `/forgot-password` 2 bước, link ở `/login` và `/account/password`, chính sách bảo mật; E2E TC-1095..1100 dùng script `e2e-reset-code.ts` |
 | 7 | QA – chạy test | Xong | 2026-12-14: api lint, typecheck OK, 5520 pass / 0 fail / 2 skipped; web lint, typecheck OK, 5204 pass / 0 fail. 113 / 124 TC Pass; 6 TC E2E (TC-1095..1100) có spec, chỉ chạy trên CI; 5 TC thủ công chờ nghiệm thu. Bổ sung TC-1091. Không có bug chức năng. Build web bỏ qua (CI) |
 | 8 | Review code + bảo mật | Xong | Code review: Đạt (0 Phải sửa, 4 Nên sửa đã sửa); bảo mật: không Trung bình trở lên, T-1..T-3 Thấp đã sửa (6 commit 10fda672..84a74c1d); API 5525 pass |
-| 9 | Nghiệm thu | Chờ chủ dự án | |
-| 10 | Pull Request | | link PR |
+| 9 | Nghiệm thu | Đạt | 2026-12-14: chủ dự án nghiệm thu đạt; TC-1039, 1061, 1094 Pass; TC-1101, 1102 (thiết bị thật, trình đọc màn hình) để sau |
+| 10 | Pull Request | Mở (chờ merge) | [#97](https://github.com/KZen2910/sports-facility-management/pull/97); deploy: migration `20261213130000_password_reset_codes`, biến `PASSWORD_RESET_SECRET` trên Railway |
 
 ## Đồng bộ công cụ
 

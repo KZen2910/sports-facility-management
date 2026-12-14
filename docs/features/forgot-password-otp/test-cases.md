@@ -91,7 +91,7 @@ Tài khoản: CUS/STAFF/ADMIN tạo trong test; DEMO = email trong `DEMO_READONL
 | TC-1036 | [TC] BR-03 | A | Không đặt `PASSWORD_RESET_SECRET`, `NODE_ENV=development/test` | Dùng hằng `DEV_PASSWORD_RESET_SECRET`, không lỗi | `env` | Pass |
 | TC-1037 | [L] BR-03 | A | `NODE_ENV=production`: thiếu secret; chuỗi mẫu / chứa `dev_only`; < 32 ký tự; trùng `JWT_SECRET`; trùng `CHECKIN_QR_SECRET` | Mỗi trường hợp: validate env thất bại (process không khởi động) | `env` | Pass |
 | TC-1038 | [TC] BR-03 | A | `NODE_ENV=production`: secret ≥ 32 ký tự, khác hai khoá kia | Hợp lệ | `env` | Pass |
-| TC-1039 | [TC] design 3 (biến mới) | T | Kiểm `api/.env.example` có `PASSWORD_RESET_SECRET` (để trống, kèm lệnh sinh khoá); `web/playwright.config.ts` và job production-smoke trong `.github/workflows/ci.yml` có biến; đặt biến trên Railway khi deploy | Có đủ 4 nơi | Thủ công (đọc file; Railway khi deploy) | Thủ công – chờ nghiệm thu |
+| TC-1039 | [TC] design 3 (biến mới) | T | Kiểm `api/.env.example` có `PASSWORD_RESET_SECRET` (để trống, kèm lệnh sinh khoá); `web/playwright.config.ts` và job production-smoke trong `.github/workflows/ci.yml` có biến; đặt biến trên Railway khi deploy | Có đủ 4 nơi | Thủ công (đọc file; Railway khi deploy) | Pass (nghiệm thu 2026-12-14) |
 
 ### 4. Rate limit 5 / 15 phút / IP (BR-07)
 
@@ -123,7 +123,7 @@ Tài khoản: CUS/STAFF/ADMIN tạo trong test; DEMO = email trong `DEMO_READONL
 | TC-1058 | [B] BR-09 | A | Transport ném lỗi SMTP | Không thử lại quá mức của email BR-04; không báo lỗi cho người dùng (202 / 204 không đổi); log không lộ mã | `pr.email` | Pass |
 | TC-1059 | [BM] design 2.5 | A | `refOf` của hai sự kiện mới; `Message-ID` và log dispatcher | `refOf` = `user:<id>`; Message-ID, subject log, ref không chứa mã | `pr.email` | Pass |
 | TC-1060 | [B] BR-11 | A | Đổi mật khẩu ở `/account/password` và Quản lý đặt lại mật khẩu nhân viên | **Không** gửi thư "đã thay đổi" (chỉ luồng OTP, Q4); test my-account / people hiện có vẫn pass | test hiện có (chạy lại) | Pass |
-| TC-1061 | [TC] BR-09 | T | Dev + Mailpit: gửi mã tới email tự đăng ký, mở thư trên điện thoại và máy tính | Tiêu đề không có mã; mã dễ đọc, HTML và text hiển thị đúng; giờ hết hạn đúng giờ VN; thông báo màn hình khoá không lộ mã | Thủ công (Mailpit `localhost:8025`) | Thủ công – chờ nghiệm thu |
+| TC-1061 | [TC] BR-09 | T | Dev + Mailpit: gửi mã tới email tự đăng ký, mở thư trên điện thoại và máy tính | Tiêu đề không có mã; mã dễ đọc, HTML và text hiển thị đúng; giờ hết hạn đúng giờ VN; thông báo màn hình khoá không lộ mã | Thủ công (Mailpit `localhost:8025`) | Pass (nghiệm thu 2026-12-14) |
 
 ### 6. Log, Sentry (BR-05d)
 
@@ -171,7 +171,7 @@ Tài khoản: CUS/STAFF/ADMIN tạo trong test; DEMO = email trong `DEMO_READONL
 | TC-1091 | [B] Q8, AC-05.5 | V | Người đã đăng nhập vào `/forgot-password` (test middleware / proxy) | Không bị redirect; trang hiển thị | test middleware hiện có (thêm ca) | Pass |
 | TC-1092 | [TC] AC-01.1, BR-14 | V | `/login`: kiểm link "Quên mật khẩu?" dưới ô mật khẩu; gõ email rồi bấm | `href="/forgot-password"` không kèm email; email chuyển qua flash; sau reset: `/login` hiện thông báo và điền sẵn email | `auth-forms.test.ts` / test `login-form` (thêm ca) | Pass |
 | TC-1093 | [TC] BR-14 | V | `/account/password` và `/chinh-sach-bao-mat` | Có link "Quên mật khẩu hiện tại?" → `/forgot-password`; trang chính sách có câu về dùng email gửi mã đặt lại | test tab password / test trang pháp lý (thêm ca) | Pass |
-| TC-1094 | [TC] BR-14 | T | Postman (`docs/api/`): 2 request mới ("Quên mật khẩu – gửi mã", "Đặt lại mật khẩu"); `docs/api/README.md` ghi giới hạn BR-06, BR-07 và cách lấy mã bằng Mailpit; chạy `npm run openapi` | Collection có 2 request chạy được; README đủ; `openapi.json` không đổi sau khi sinh lại | Thủ công (Postman + Mailpit; dùng email tự đăng ký, không dùng tài khoản DEMO vì bị chặn) | Thủ công – chờ nghiệm thu |
+| TC-1094 | [TC] BR-14 | T | Postman (`docs/api/`): 2 request mới ("Quên mật khẩu – gửi mã", "Đặt lại mật khẩu"); `docs/api/README.md` ghi giới hạn BR-06, BR-07 và cách lấy mã bằng Mailpit; chạy `npm run openapi` | Collection có 2 request chạy được; README đủ; `openapi.json` không đổi sau khi sinh lại | Thủ công (Postman + Mailpit; dùng email tự đăng ký, không dùng tài khoản DEMO vì bị chặn) | Pass (nghiệm thu 2026-12-14) |
 
 ### 9. E2E (chạy trên CI; DB `*_e2e`, helper INSERT mã đã biết – TQ-6)
 
@@ -179,14 +179,14 @@ Helper tính HMAC bằng `PASSWORD_RESET_SECRET` của E2E rồi INSERT dòng m�
 
 | Mã | AC / BR | Loại | Bước | Kết quả mong đợi | Cách chạy | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-1095 | [TC] US-01..04 | E | `/login` → "Quên mật khẩu?" → nhập email (ô điền sẵn) → "Gửi mã" → helper INSERT mã → nhập mã + mật khẩu mới + nhập lại → "Đặt lại mật khẩu" | Về `/login` có "Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới", ô email điền sẵn; đăng nhập bằng mật khẩu mới thành công; mật khẩu cũ báo lỗi | `fp.e2e` | Chưa chạy local – spec E2E đã có, chạy trên CI |
-| TC-1096 | [L] AC-02.3 | E | Nhập mã sai | Lỗi tiếng Việt, ở lại bước 2, ô mã được xoá và focus | `fp.e2e` | Chưa chạy local – spec E2E đã có, chạy trên CI |
-| TC-1097 | [B] Q13 | E | Ở bước 1 chọn "Tôi đã có mã" (không gửi mã), dùng mã do helper INSERT | Đặt lại thành công, không gọi API gửi mã | `fp.e2e` | Chưa chạy local – spec E2E đã có, chạy trên CI |
-| TC-1098 | [B] AC-05.5 | E | Đăng nhập trên 2 ngữ cảnh trình duyệt; ở ngữ cảnh 1 mở `/forgot-password` và đặt lại | Về `/login`; tải lại ở cả 2 ngữ cảnh → phải đăng nhập lại (phiên bị thu hồi) | `fp.e2e` | Chưa chạy local – spec E2E đã có, chạy trên CI |
-| TC-1099 | [B] AC-05.2 | E | Viewport 375px: đi hết luồng chỉ bằng bàn phím (Tab, Enter); kiểm không cuộn ngang, nút ≥ 44 px, ô mã có `inputmode="numeric"` | Hoàn thành luồng bằng bàn phím; không tràn ngang; kích thước nút đạt | `fp.e2e` | Chưa chạy local – spec E2E đã có, chạy trên CI |
-| TC-1100 | [TC] AC-03.1 | E | Bước 2: "Gửi lại mã" bị khoá, hiện đếm ngược (dùng `page.clock`) | Khoá, số giây giảm; sau 60 giây bật | `fp.e2e` | Chưa chạy local – spec E2E đã có, chạy trên CI |
-| TC-1101 | [TC] AC-05.2 | T | Trình đọc màn hình (NVDA / VoiceOver): đọc nhãn ô, lỗi, đổi bước, nút hiện / ẩn mật khẩu | Lỗi được đọc tự động; tiêu đề đổi theo bước; thứ tự Tab hợp lý | Thủ công | Thủ công – chờ nghiệm thu |
-| TC-1102 | [TC] US-05 | T | Chrome Android / Safari iOS thật: bố cục giống thẻ `/login`, bàn phím số bật khi nhập mã, gợi ý tự điền mã từ thư | Dùng được thoải mái, không lỗi hiển thị | Thủ công (điện thoại thật) | Thủ công – chờ nghiệm thu |
+| TC-1095 | [TC] US-01..04 | E | `/login` → "Quên mật khẩu?" → nhập email (ô điền sẵn) → "Gửi mã" → helper INSERT mã → nhập mã + mật khẩu mới + nhập lại → "Đặt lại mật khẩu" | Về `/login` có "Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới", ô email điền sẵn; đăng nhập bằng mật khẩu mới thành công; mật khẩu cũ báo lỗi | `fp.e2e` | Pass (E2E trên CI, 2026-12-14) |
+| TC-1096 | [L] AC-02.3 | E | Nhập mã sai | Lỗi tiếng Việt, ở lại bước 2, ô mã được xoá và focus | `fp.e2e` | Pass (E2E trên CI, 2026-12-14) |
+| TC-1097 | [B] Q13 | E | Ở bước 1 chọn "Tôi đã có mã" (không gửi mã), dùng mã do helper INSERT | Đặt lại thành công, không gọi API gửi mã | `fp.e2e` | Pass (E2E trên CI, 2026-12-14) |
+| TC-1098 | [B] AC-05.5 | E | Đăng nhập trên 2 ngữ cảnh trình duyệt; ở ngữ cảnh 1 mở `/forgot-password` và đặt lại | Về `/login`; tải lại ở cả 2 ngữ cảnh → phải đăng nhập lại (phiên bị thu hồi) | `fp.e2e` | Pass (E2E trên CI, 2026-12-14) |
+| TC-1099 | [B] AC-05.2 | E | Viewport 375px: đi hết luồng chỉ bằng bàn phím (Tab, Enter); kiểm không cuộn ngang, nút ≥ 44 px, ô mã có `inputmode="numeric"` | Hoàn thành luồng bằng bàn phím; không tràn ngang; kích thước nút đạt | `fp.e2e` | Pass (E2E trên CI, 2026-12-14) |
+| TC-1100 | [TC] AC-03.1 | E | Bước 2: "Gửi lại mã" bị khoá, hiện đếm ngược (dùng `page.clock`) | Khoá, số giây giảm; sau 60 giây bật | `fp.e2e` | Pass (E2E trên CI, 2026-12-14) |
+| TC-1101 | [TC] AC-05.2 | T | Trình đọc màn hình (NVDA / VoiceOver): đọc nhãn ô, lỗi, đổi bước, nút hiện / ẩn mật khẩu | Lỗi được đọc tự động; tiêu đề đổi theo bước; thứ tự Tab hợp lý | Thủ công | Thủ công – để sau (cần thiết bị thật / trình đọc màn hình) |
+| TC-1102 | [TC] US-05 | T | Chrome Android / Safari iOS thật: bố cục giống thẻ `/login`, bàn phím số bật khi nhập mã, gợi ý tự điền mã từ thư | Dùng được thoải mái, không lỗi hiển thị | Thủ công (điện thoại thật) | Thủ công – để sau (cần thiết bị thật / trình đọc màn hình) |
 
 ## Thống kê
 
