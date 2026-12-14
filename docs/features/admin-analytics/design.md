@@ -724,46 +724,64 @@ Màu lấy từ token `--chart-1..5` của theme, không mã màu cứng. Chi ph
 
 ### Backend (14 task)
 
-- [ ] **BE-1** Schema và migration.
+- [x] **BE-1** Schema và migration.
   - Thêm enum `ExpenseCategory`, model `VenueExpense`, `VenueExpenseFreeMonth`, các quan hệ ngược.
   - Migration `admin_analytics_expenses`, thêm tay CHECK, kiểm `migrate diff` không drift.
   - Tạo `lib/expenseCategory.ts` (nhãn tiếng Việt).
   - *File:* `api/prisma/schema.prisma`, `api/prisma/migrations/*_admin_analytics_expenses/`, `api/src/lib/expenseCategory.ts`.
   - *Test:* `expenses.db.int.test.ts` (CHECK chặn `month` ngày 2 và `amount` 0 nếu giữ CHECK).
-- [ ] **BE-2** Mở rộng code dùng chung của dashboard theo mục 2.4.
+- [x] **BE-2** Mở rộng code dùng chung của dashboard theo mục 2.4.
   - *File:* `dashboard.sql.ts`, `dashboard.service.ts`, `lib/errors.ts`.
   - *Test:* toàn bộ test `admin-dashboard` và `admin-exports` cũ phải xanh; thêm `dashboard.weekday.int.test.ts` (Σ theo thứ = `bookedMinutesByHour`), `courtIdsOf` theo môn, `computeOccupancy` theo môn.
-- [ ] **BE-3** Hàm thuần `analytics.periods.ts`.
+- [x] **BE-3** Hàm thuần `analytics.periods.ts`.
   - *Test:* `analytics.periods.test.ts`.
-- [ ] **BE-4** Hàm thuần `analytics.cost.ts` và `analytics.calc.ts`.
+- [x] **BE-4** Hàm thuần `analytics.cost.ts` và `analytics.calc.ts`.
   - *Test:* `analytics.cost.test.ts`, `analytics.calc.test.ts` (đủ các ví dụ ở mục 6).
-- [ ] **BE-5** `analytics.schema.ts`, router và controller khung, gắn vào `app.ts`.
+- [x] **BE-5** `analytics.schema.ts`, router và controller khung, gắn vào `app.ts`.
   - *Test:* `analytics.schema.test.ts` (đủ các câu ở AC-01.5), `analytics.authz.int.test.ts` (401 / 403 trước 400, `no-store`).
-- [ ] **BE-6** A1 summary, gồm `cancelStats`, `expenseTotals`, `venueMonthsWithRevenue`.
+- [x] **BE-6** A1 summary, gồm `cancelStats`, `expenseTotals`, `venueMonthsWithRevenue`.
   - *File:* `analytics.sql.ts`, `analytics.service.ts`.
   - *Test:* `analytics.summary.int.test.ts` (AC-01.3, AC-01.6, AC-03.x, AC-04.1–04.5, parity với `getRevenue`).
-- [ ] **BE-7** A2 timeseries.
+- [x] **BE-7** A2 timeseries.
   - *Test:* `analytics.timeseries.int.test.ts` (5 điểm tuần một phần, Σ = A1, `compare=0`, đơn 23:30 / 00:00 VN).
-- [ ] **BE-8** A3 breakdown và A4 occupancy.
+- [x] **BE-8** A3 breakdown và A4 occupancy.
   - *Test:* `analytics.breakdown.int.test.ts` (top 10 + Khác, Σ = A1, sắp theo tên tiếng Việt); `analytics.occupancy.int.test.ts` (ô "Đóng cửa", mẫu số theo số ngày cùng thứ, tỷ lệ = dashboard khi cùng kỳ 7 ngày).
-- [ ] **BE-9** A5 customers.
+- [x] **BE-9** A5 customers.
   - *Test:* `analytics.customers.int.test.ts` (mới / quay lại theo điểm, tổng kỳ đếm mỗi khách một lần, bộ lọc cụm, đơn huỷ không tính, parity điểm bắt đầu tuần / tháng).
-- [ ] **BE-10** Module `admin-expenses` (E1–E6, `demoGuard`, `version`).
+- [x] **BE-10** Module `admin-expenses` (E1–E6, `demoGuard`, `version`).
   - *Test:* `expenses.schema.test.ts`, `expenses.authz.int.test.ts`, `expenses.crud.int.test.ts` (AC-05.1–05.6, tự bỏ dấu, 409 `EXPENSE_MONTH_HAS_ITEMS`), `expenses.concurrency.int.test.ts` (2 PUT song song → 200 + 409; PUT sau DELETE → 404).
-- [ ] **BE-11** A6 export.
+- [x] **BE-11** A6 export.
   - *File:* `analytics.export.ts`, `analytics.export.view.ts`.
   - *Test:* `analytics.export.view.test.ts` (ô số, ô ngày, ghi chú `=…`), `analytics.export.int.test.ts` (4 sheet, số khớp A1 / A2, tên file, limiter và khoá dùng chung với `/exports/bookings`, 403 khách).
-- [ ] **BE-12** Seed `seedExpenses.ts`, gọi trong `seed.ts`.
+- [x] **BE-12** Seed `seedExpenses.ts`, gọi trong `seed.ts`.
   - *Test:* `seedExpenses.test.ts`.
-- [ ] **BE-13** Hiệu năng và bảo mật tĩnh.
+- [x] **BE-13** Hiệu năng và bảo mật tĩnh.
   - `analytics.perf.int.test.ts`: 10.000 đơn rải 366 ngày, 1 lần khởi động + 5 lần đo, lấy trung vị ≤ 1.500 ms cho từng API A1–A5.
   - Ghi kết quả EXPLAIN vào mục ghi chú hiện thực.
   - Mở rộng test quét tĩnh (`$queryRawUnsafe` / `Prisma.raw`) sang 2 module mới.
-- [ ] **BE-14** Tài liệu API.
+- [x] **BE-14** Tài liệu API.
   - Thêm 12 route vào `api/src/docs/openapi.routes.ts`, chạy `npm run openapi` để cập nhật `docs/api/openapi.json`.
   - Postman: thêm thư mục "Quản lý – Thống kê, chi phí" (ví dụ cho từng route, gồm 409 / 403 demo).
   - `docs/api/README.md`: thêm mục "Thư mục Quản lý – Thống kê, chi phí", ghi chú dữ liệu chi phí seed 2 tháng.
   - *Test:* `openapi.test.ts` xanh.
+
+
+### Ghi chú hiện thực backend (2026-12-14)
+
+- **Migration:** `20261214100000_admin_analytics_expenses` (2 `CREATE TABLE`, khoá ngoại, 3 CHECK viết tay). `prisma migrate diff --from-config-datasource --to-schema` sau khi áp cho DB dev: "empty migration", tức CHECK không gây drift nên giữ cả 3. Áp bằng `prisma migrate deploy` (dev) và `npm run test:db:prepare` (test), không reset.
+- **Lệch nhỏ so với thiết kế (không đổi contract response):**
+  - `computeOccupancy` không trả thêm `venues` (sẽ lọt vào response `/admin`). Thay vào đó có `loadOccupancyScope` và `computeOccupancyDetail` (trả `{ core, venues }`); `computeOccupancy` gọi lại và chỉ trả `core`, có thêm tham số `sportId`.
+  - `sportNotFound()` chuyển vào `lib/errors.ts`; `sport.service.ts` re-export nên chỗ cũ không đổi.
+  - A3: tên sân con, cụm, môn lấy bằng **một câu JOIN** (`courtInfos`) thay cho `court.findMany` lồng, vì Prisma tách quan hệ lồng thành 3 câu. Mục `courts` đúng như design (không có `isActive`).
+  - A4: kỳ trước dùng `bookedMinutesByHour` trên **cùng** cụm / sân con của kỳ này (cấu hình giờ mở cửa hiện tại, không có lịch sử) thay vì gọi lại `computeOccupancy`, nên A4 còn 4 câu; test so với `computeOccupancy` kỳ trước ra cùng số.
+  - A5 trả thêm trường `group` (đã chọn sau `autoGroup`), A2 giữ `group` như design.
+  - `metric()`: không có kỳ trước → `previous`, `direction`, `changePercent` đều `null`. `averageOrder` có `previous = null` khi kỳ trước 0 đơn.
+  - Số tiền `"abc"` ở form chi phí báo "Số tiền phải là số nguyên (đồng)"; thiếu / rỗng / ≤ 0 báo "Số tiền phải lớn hơn 0".
+  - `getTimeseries(query, db)` không nhận `now`.
+- **Số câu SQL mỗi request** (không tính xác thực, đo bằng test TC-1214; `findUnique` + `include` của Prisma tính 2 câu): A1 ≤ 7 (8 khi lọc cụm), A2 ≤ 4, A3 = 2, A4 = 4, A5 = 2 (+ câu kiểm cụm khi có `venueId`). Bằng nhau giữa 100 và 10.000 đơn.
+- **Hiệu năng BR-18** (`RUN_PERF=1`, MySQL 8.4.13 cài trực tiếp, 10.000 đơn rải 365 ngày, 20 sân, 50 khách, 104 khoản chi; kỳ 15/12/2025 – 14/12/2026; 1 lần khởi động + 5 lần đo, ms): A1 tất cả cụm 168, 147, 178, 205, 190 (trung vị **178**); A1 một cụm **150**; A2 tuần 956, 615, 388, 479, 148 (**479**); A2 tháng **135**; A3 **68**; A4 tất cả cụm 796, 799, 1125, 829, 862 (**829**); A4 một cụm **197**; A5 tuần **143**; A5 tháng **99**. Mọi trung vị ≤ 1.500 ms; A4 là câu nặng nhất (đúng như dự kiến).
+- **EXPLAIN** (cùng dữ liệu): các câu doanh thu theo ngày, đếm huỷ (A1, A2) và hai câu của A5 là `ALL` trên `bookings` vì kỳ 366 ngày phủ ≈ 97% bảng (đúng như `RV` của dashboard, MySQL chọn quét bảng rẻ hơn tra index); `venueMonthsWithRevenue` và hai câu lấp đầy của A4 dùng index (`ref` trên `bookings_court_id_start_at_end_at_status_idx`, `range` trên `bookings_start_at_idx`); A3 `index` trên `bookings_court_id_idx`. Không thêm index (BR-18 đạt).
+- **Chưa chạy:** các test thuần với `TZ=America/Los_Angeles` / `TZ=Asia/Tokyo` (hàm chỉ dùng `Date.UTC` / `getUTC*` và chuỗi ngày, không đọc múi giờ máy). TC-1157 ở mức API dùng tổng ≈ 1,2 × 10^13 (giới hạn `Decimal(12,0)` nên không đạt `MAX_SAFE_INTEGER` với số đơn hợp lý); phần vượt `MAX_SAFE_INTEGER` được kiểm ở test thuần TC-1123.
 
 ### Frontend (10 task)
 

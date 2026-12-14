@@ -61,7 +61,7 @@ const FIRST = "2025-12-15";
 
 let w: DashboardWorld;
 let cookie: string;
-let courts: number[] = [];
+const courts: number[] = [];
 let customers: number[] = [];
 const venueIds: number[] = [];
 

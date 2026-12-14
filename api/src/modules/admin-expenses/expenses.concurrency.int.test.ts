@@ -4,6 +4,7 @@ import { dashboardWorld, type DashboardWorld } from "../../../test/dashboardFixt
 import { ensureTestDatabase } from "../../../test/db";
 import {
   NOW_A,
+  getAnalytics,
   getExpenses,
   mkExpense,
   sendExpense,
@@ -122,9 +123,7 @@ describe("TC-1200: đánh dấu song song với thêm khoản", () => {
       const res = await getExpenses(ql, { month: "2026-12", venueId: w.A.id });
       expect(res.body.data.venues[0].status).toBe("ENTERED");
       // A1 coi cụm – tháng là đã nhập (không cảnh báo thiếu)
-      const s = await (
-        await import("../../../test/analyticsFixtures")
-      ).getAnalytics("summary", ql, {
+      const s = await getAnalytics("summary", ql, {
         from: "2026-12-01",
         to: "2026-12-14",
         venueId: w.A.id,
