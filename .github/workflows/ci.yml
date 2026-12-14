@@ -17,8 +17,58 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Push mới lên PR chỉ sửa file .md (ví dụ cập nhật tài liệu sau khi nghiệm thu) và lần chạy trước của
+  # PR đã xanh → bỏ qua các job nặng (báo "skipped", PR vẫn xanh). Có đổi code, lần trước lỗi / bị huỷ /
+  # chưa xong, push lên main, PR mới mở, hoặc không so được (force-push) → chạy đủ.
+  changes:
+    name: Phát hiện thay đổi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      code: ${{ steps.check.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+        run: |
+          code=true
+          if [ "$EVENT" = "pull_request" ] && [ "$ACTION" = "synchronize" ] \
+            && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files="$(git diff --name-only "$BEFORE" "$AFTER")"
+            echo "File đổi so với lần push trước:"; echo "$files"
+            if [ -n "$files" ] && ! echo "$files" | grep -qvE '\.md$'; then
+              # Kết luận các job GitHub Actions trên commit trước (bỏ qua chính job này)
+              bad="$(gh api "repos/$REPO/commits/$BEFORE/check-runs" --paginate \
+                -q '.check_runs[] | select(.app.slug == "github-actions" and .name != "Phát hiện thay đổi")
+                    | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")
+                    | .name')"
+              total="$(gh api "repos/$REPO/commits/$BEFORE/check-runs" --paginate \
+                -q '[.check_runs[] | select(.app.slug == "github-actions")] | length')"
+              if [ -z "$bad" ] && [ "$total" -gt 0 ]; then
+                code=false
+              else
+                echo "Lần chạy trước chưa xanh hết:"; echo "$bad"
+              fi
+            fi
+          fi
+          echo "Chạy job nặng: $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   api-lint:
     name: API – lint và typecheck
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -39,6 +89,8 @@ jobs:
     # Chia test API thành 4 phần chạy song song (vitest --shard, theo file). Mỗi phần một runner và
     # một MySQL riêng nên không dẫm dữ liệu của nhau; trong một phần vẫn chạy tuần tự (vitest.config.ts).
     name: API – test (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -77,6 +129,8 @@ jobs:
 
   database:
     name: Database – schema và seed
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -136,6 +190,8 @@ jobs:
 
   web:
     name: Web – lint, typecheck, test và build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -178,6 +234,8 @@ jobs:
     # Chia E2E thành 4 phần chạy song song (playwright --shard, theo file). Mỗi phần một runner, một
     # MySQL riêng, tự build và seed; project "setup" (đăng nhập) chạy lại ở mọi phần.
     name: E2E – Playwright (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
