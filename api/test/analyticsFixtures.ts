@@ -1,5 +1,10 @@
+import cookieParser from "cookie-parser";
+import express from "express";
 import request from "supertest";
 import { app } from "../src/app";
+import { errorHandler, notFoundHandler } from "../src/middlewares/errorHandler";
+import { createAdminAnalyticsRouter } from "../src/modules/admin-analytics/analytics.routes";
+import { binaryParser } from "./xlsx";
 import { Prisma } from "../src/generated/prisma/client";
 import type { ExpenseCategory } from "../src/generated/prisma/enums";
 import { prisma } from "../src/lib/prisma";
@@ -72,4 +77,41 @@ export const mkFreeMonth = (venueId: number, month: string, userId: number) =>
 export const wipeExpenses = async (venueIds: number[]) => {
   await prisma.venueExpense.deleteMany({ where: { venueId: { in: venueIds } } });
   await prisma.venueExpenseFreeMonth.deleteMany({ where: { venueId: { in: venueIds } } });
+};
+
+// ----- Xuất Excel thống kê (A6) -----
+
+export const analyticsExportApp = (
+  options: Parameters<typeof createAdminAnalyticsRouter>[0] = {},
+  extra?: (small: express.Express) => void,
+) => {
+  const small = express();
+  small.use(express.json());
+  small.use(cookieParser());
+  small.use("/api/admin/analytics", createAdminAnalyticsRouter(options));
+  extra?.(small);
+  small.use(notFoundHandler);
+  small.use(errorHandler);
+  return small;
+};
+
+// GET /api/admin/analytics/export, trả Buffer ở res.body khi 200, JSON khi lỗi
+export const getAnalyticsFile = (
+  cookie: string | undefined,
+  query: Record<string, unknown> | string = {},
+  target: express.Express = app,
+) => {
+  const req = request(target).get("/api/admin/analytics/export").query(query);
+  if (cookie) req.set("Cookie", cookie);
+  return req.buffer(true).parse((res, cb) => {
+    const type = String(res.headers["content-type"] ?? "");
+    if (type.includes("application/json")) {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (c: string) => (text += c));
+      res.on("end", () => cb(null, JSON.parse(text)));
+      return;
+    }
+    binaryParser(res as unknown as NodeJS.ReadableStream, cb);
+  });
 };
