@@ -18,8 +18,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 6 | Frontend | Xong | FE-1..FE-10 (worktree riêng, đã merge vào branch): `/admin/analytics`, `/admin/analytics/expenses`, `components/charts/`; E2E TC-1256..1262 chỉ chạy trên CI |
 | 7 | QA – chạy test | Xong, còn 3 E2E đỏ trên CI | 2026-12-15, commit f752538a: api 5.881 pass (1 flaky ngoài phạm vi), web 5.440 pass, 0 skip; 176 TC: 168 Pass, 3 Fail (E2E TC-1257, 1260, 1283: nghi lỗi kịch bản, B-1..B-3), 5 thủ công; 0 bug code chức năng; thêm test hợp đồng API-web, khoá đồng thời, seed |
 | 8 | Review code + bảo mật | Xong | Code review: Chưa đạt (3 Phải sửa P1–P3) → đã sửa cùng N1–N12, G1–G6, G8 (749fcf2c..5079390c, 7429eb96); bảo mật: 0 Nghiêm trọng/Cao, TB-1 (trần đồng thời A1–A5) + T-1..T-5 đã sửa (aacf0d83..b3780855); T-1 theo quyết định chủ dự án 2026-12-15; CodeQL #119–#121 đóng (used in tests, chủ dự án đồng ý) |
-| 9 | Nghiệm thu | Chờ chủ dự án | |
-| 10 | Pull Request | | link PR |
+| 9 | Nghiệm thu | Đạt | 2026-12-15: chủ dự án nghiệm thu đạt; TC-1263, 1264 Pass; TC-1265..1267 (thiết bị thật, trình đọc màn hình, Postman) để sau; `/admin` giữ nguyên (TQ-7) |
+| 10 | Pull Request | Mở (chờ merge) | [#101](https://github.com/KZen2910/sports-facility-management/pull/101); deploy: migration `20261214100000_admin_analytics_expenses` |
 
 ## Đồng bộ công cụ
 
