@@ -371,3 +371,33 @@ test.describe("SEO không đổi (BR-02)", () => {
     expect(ld).toContain(JSON.stringify(venue.address).slice(1, -1));
   });
 });
+
+// TC-1324 (QA): tuyết đọng góc ảnh thẻ cụm sân chỉ có ở Noel (SITE / SITE_FX) VÀ chế độ Tối;
+// OFF / TOGGLE và Noel Sáng không có. Lưới /venues không chừa chỗ mũ ở OFF / TOGGLE.
+test.describe("US-02 Tuyết đọng góc ảnh thẻ (chỉ Noel Tối)", () => {
+  for (const combo of COMBOS) {
+    test(`${combo.name}: tuyết góc ảnh ${combo.noel && combo.setup.dark ? "có" : "không có"}`, async ({
+      browser,
+    }) => {
+      const { page, context } = await openSeasonPage(browser, { ...combo.setup, width: 1280 });
+      for (const path of ["/", "/venues"]) {
+        await page.goto(path);
+        await expect(page.locator('[data-tour="venue-card"]').first()).toBeVisible();
+        await settle(page);
+        const after = await pseudo(page, '[data-season-slot="venue-cover"]', "::after", "content");
+        const hasSnow = after !== "none" && after !== "normal";
+        expect(hasSnow, `${combo.name} ${path}`).toBe(combo.noel && Boolean(combo.setup.dark));
+      }
+      if (!combo.noel) {
+        await page.goto("/venues");
+        await settle(page);
+        const paddingTop = await page
+          .locator('[data-season-slot="venue-grid"]')
+          .first()
+          .evaluate((el) => getComputedStyle(el).paddingTop);
+        expect(paddingTop, `${combo.name} lưới không chừa chỗ mũ`).toBe("0px");
+      }
+      await context.close();
+    });
+  }
+});

@@ -206,6 +206,26 @@ describe("VenueCard – bố cục mới (ui-polish-2)", () => {
   });
 });
 
+// TC-1317 (QA ui-polish-2): giá sai dạng không được hiện "NaN" / "0 ₫"
+describe("VenueCard – giá sai dạng (TC-1317)", () => {
+  const html = (fromPrice: string | null) =>
+    renderToStaticMarkup(<VenueCard venue={{ ...venue, fromPrice }} />);
+
+  it.each(["abc", "", "12,5"])("fromPrice %j: không hiện NaN, Infinity hay '0 ₫'", (price) => {
+    const out = html(price);
+    expect(out).not.toMatch(/NaN|Infinity/);
+    expect(out).not.toContain("0 ₫");
+  });
+
+  // Bug B-1: code chỉ xử lý `fromPrice === null`; chuỗi sai dạng đi vào formatVnd → "—" kèm "Từ" và "/giờ".
+  // `it.fails`: xanh khi còn lỗi; khi developer sửa, test này đỏ để nhắc đổi thành `it.each`.
+  it.fails.each(["abc", "", "12,5"])("fromPrice %j: hiện 'Chưa có giá' (B-1)", (price) => {
+    const out = html(price);
+    expect(out).toContain("Chưa có giá");
+    expect(out).not.toContain("/giờ");
+  });
+});
+
 describe("VenueCardSkeleton (AC-02.4)", () => {
   it("cùng khung với thẻ: ảnh 16:10, tên h-7, hàng cuối border-t pt-3 có h-8, aria-hidden", () => {
     const out = renderToStaticMarkup(<VenueCardSkeleton />);
@@ -215,5 +235,25 @@ describe("VenueCardSkeleton (AC-02.4)", () => {
     expect(out).toContain("h-7");
     expect(out).toMatch(/border-t pt-3/);
     expect(out).toContain("h-8");
+  });
+
+  // TC-1319 / TC-1325: jsdom không có bố cục nên so lớp chiều cao của khối giả với phần thật.
+  it("mỗi khối giả cao bằng phần thật: tên h-7 = leading-7, chip h-5 = Badge, giá h-8 = leading-8, dòng phụ h-5", () => {
+    const real = renderToStaticMarkup(<VenueCard venue={venue} />);
+    const skeleton = renderToStaticMarkup(<VenueCardSkeleton />);
+    const count = (html: string, token: RegExp) => html.match(token)?.length ?? 0;
+    // Thẻ thật: tên leading-7 (28px), giá leading-8 (32px), chip Badge h-5 (20px), 2 dòng phụ text-sm
+    expect(real).toContain("leading-7");
+    expect(real).toContain("leading-8");
+    expect(real).toMatch(/<span[^>]*\bh-5\b[^>]*data-slot="badge"|data-slot="badge"[^>]*\bh-5\b/);
+    // Khung giả: h-7 (tên), 3 khối h-5 (địa chỉ, giờ, chip), h-8 (giá), h-5 (Xem sân)
+    expect(count(skeleton, /\bh-7\b/g)).toBe(1);
+    expect(count(skeleton, /\bh-5\b/g)).toBe(4);
+    expect(count(skeleton, /\bh-8\b/g)).toBe(1);
+    // Cùng padding, khoảng cách và đường kẻ của thẻ thật (tên 1 dòng thì chênh ≤ 4px)
+    for (const token of ["p-4", "gap-2", "gap-1", "border-t pt-3", "mt-auto", "aspect-[16/10]"]) {
+      expect(real, token).toContain(token);
+      expect(skeleton, token).toContain(token);
+    }
   });
 });
