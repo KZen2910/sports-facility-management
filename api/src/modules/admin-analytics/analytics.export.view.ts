@@ -8,6 +8,7 @@ import {
   type SheetData,
   type SheetRow,
   TOTAL_LABEL,
+  dateCell,
   intCell,
   moneyCell,
   textCell,
@@ -138,7 +139,14 @@ export const infoSheet = ({
 const diffMoney = (cur: string | null, prev: string | null): Cell =>
   cur === null || prev === null ? null : moneyCell(D(cur).minus(D(prev)));
 
-export const metricsSheet = (summary: Summary): SheetData => {
+// Tỷ lệ lấp đầy (BR-07) lấy từ A4, cùng snapshot với A1 / A2 (không nằm trong Summary)
+export type OccupancyRates = {
+  rate: number | null;
+  previousRate: number | null;
+  diffPoints: number | null;
+};
+
+export const metricsSheet = (summary: Summary, occupancy: OccupancyRates): SheetData => {
   const s = summary;
   const rows: SheetRow[] = [
     plain([
@@ -166,6 +174,12 @@ export const metricsSheet = (summary: Summary): SheetData => {
       moneyOrNull(s.averageOrder.value),
       moneyOrNull(s.averageOrder.previous),
       diffMoney(s.averageOrder.value, s.averageOrder.previous),
+    ]),
+    plain([
+      textCell("Tỷ lệ lấp đầy (%)"),
+      intOrNull(occupancy.rate),
+      intOrNull(occupancy.previousRate),
+      intOrNull(occupancy.diffPoints),
     ]),
     plain([
       textCell("Tỷ lệ huỷ (%)"),
@@ -207,7 +221,8 @@ export const metricsSheet = (summary: Summary): SheetData => {
 export const timeSheet = (series: Series): SheetData => {
   const rows: SheetRow[] = series.points.map((p) =>
     plain([
-      textCell(pointLabel(p, series.group)),
+      // Độ chia Ngày: ô ngày thật (AC-06.2); tuần / tháng là nhãn chữ ("14/12 – 20/12 (một phần)")
+      series.group === "day" ? dateCell(p.from) : textCell(pointLabel(p, series.group)),
       intCell(p.count),
       hoursCell(p.minutes),
       moneyCell(D(p.revenue)),

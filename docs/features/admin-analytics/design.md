@@ -60,7 +60,11 @@ Có hai chỗ gộp có chủ đích (TQ-6):
 - Thứ tự middleware giống admin-dashboard: `router.use(noStore, requireAuth, requireRole(Role.ADMIN))` đứng **trước** `validate`, nên người không có quyền nhận 403 chứ không nhận 400 (BR-01) `[Q3]`.
 - **Route ghi E2–E6:** `noStore → requireAuth → requireRole(ADMIN) → demoGuard → validate → controller`. Trong đó `demoGuard = createDemoReadonlyGuard(env.DEMO_READONLY_EMAILS, "Tài khoản demo không được thực hiện thao tác này")`, đặt trước `validate` theo mẫu `imports.routes.ts` (BR-16) `[Q10]`.
 - **Rate limit:**
-  - A1–A5 và E1–E6 dùng mức chung 300 / 15 phút / IP, không có limiter riêng.
+  - A1–A5 và E1–E6 dùng mức chung 300 / 15 phút / IP.
+  - **Trần đồng thời A1–A5** (review bảo mật, `analytics.lock.ts`): khoá RIÊNG dựng bằng `createInFlightLock`, tách khỏi `exportLock`. Mỗi tài khoản tối đa **6** request đang chạy, toàn hệ thống tối đa **6**. Lý do: pool Prisma 10 kết nối, mỗi request đọc giữ 1 kết nối; 6 + tối đa 2 file Excel (ADR-0019) = 8, luôn còn ≥ 2 cho đặt sân. Một lần mở trang gọi 5 API song song; 6 chừa 1 chỗ cho request cũ còn chạy ở server sau khi đổi bộ lọc nhanh. Vì `perUser = global`, một tài khoản gửi dồn dập nhận 429 (do chính mình), tài khoản khác nhận 503 khi hệ thống đầy.
+    - **429 `TOO_MANY_REQUESTS`** "Bạn đang tải quá nhiều số liệu cùng lúc, vui lòng thử lại sau giây lát": tài khoản này đã có 6 request thống kê đang chạy.
+    - **503 `SERVER_BUSY`** "Hệ thống đang bận, vui lòng thử lại": toàn hệ thống đã có 6 request thống kê đang chạy.
+    - Cả hai: web thử lại sau giây lát. Khoá lấy SAU `validate` (request sai 400 không tốn chỗ) và nhận quyền sở hữu ngay trong `holdUntilDone`, nhả trong `finally` sau khi truy vấn xong, KHÔNG nhả khi socket đóng (nhả lúc đó thì client ngắt sớm lách được trần trong khi truy vấn cũ còn giữ kết nối). Không thêm limiter theo tài khoản: số request đã bị chặn bởi mức 300 / 15 phút / IP và trần đồng thời này.
   - A6 dùng **chung instance** `exportLimiter` (10 / 15 phút / tài khoản) và `exportLock` (1 file / tài khoản, trần 2 file toàn hệ thống) với `admin-exports`. Hai loại file cộng chung lượt (excel-export BR-08) – TQ-4.
 - Mọi response có `Cache-Control: no-store`. Response 200 có `meta: { serverTime }`.
 - Controller lấy `now = new Date()` rồi truyền vào service, để test cố định được giờ.
@@ -116,6 +120,7 @@ export const EXPENSE_MESSAGES = {
   amountInteger: "Số tiền phải là số nguyên (đồng)",
   amountMax: "Số tiền tối đa 10.000.000.000 ₫",
   noteMax: "Ghi chú tối đa 200 ký tự",
+  noteInvalidChars: "Ghi chú chứa ký tự không hợp lệ", // /\p{C}/u như reasonSchema (review T-4)
   noteRequiredForOther: "Vui lòng ghi rõ khoản chi ở ghi chú",
   versionInvalid: "Phiên bản không hợp lệ",
   immutable: "Không đổi được tháng hoặc cụm sân của khoản chi, hãy xoá và thêm lại",
@@ -128,7 +133,8 @@ export const MAX_EXPENSE_AMOUNT = 10_000_000_000n;
 const monthKey = z.string({ error: m.monthInvalid }).regex(/^\d{4}-(0[1-9]|1[0-2])$/, m.monthInvalid);
 // Số tiền: number nguyên an toàn HOẶC chuỗi chỉ gồm chữ số (web gửi chuỗi để không lệch số lớn) → bigint
 const amount = z.union([z.number(), z.string()]) ... → 1..10_000_000_000, nguyên
-const note = z.string().transform(collapseText).pipe(z.string().max(200, m.noteMax)).optional() // "" → null
+const note = z.string().transform(collapseText).pipe(z.string().max(200, m.noteMax).refine(không có /\p{C}/u, m.noteInvalidChars)).optional() // "" → null
+// Ghi chú chỉ gồm ký tự zero-width (U+200B...) bị từ chối ở bước này nên không được tính là "có ghi chú" của danh mục "Khác".
 const category = z.enum(EXPENSE_CATEGORIES, { error: m.categoryRequired });
 
 export const listQuerySchema = z.object({ month: monthKey.optional() /* thiếu → tháng hiện tại */, venueId: positiveIntId.optional() });
@@ -173,7 +179,7 @@ Mọi thay đổi chỉ là **thêm**, và test cũ của dashboard / exports ph
 | `dashboard.sql.ts` | Tách đoạn `spans` của `bookedMinutesByHour` thành fragment `spansSql(range, activeCourtIds, userIds, { withWeekday })`, thêm cột `dow = DAYOFWEEK(b.start_at + INTERVAL 7 HOUR) − 1`. Thêm hàm `bookedMinutesByWeekdayHour(...)` có `GROUP BY sp.dow, hours.h`. | Bảng nhiệt dùng đúng công thức phút đã đặt của BR-06; không viết lại phép kẹp giờ mở cửa. |
 | `dashboard.sql.ts` | Thêm `revenueByCourt(range, courtIds, db, userIds)`, có cùng WHERE với `revenueByVenue` / `revenueBySport`. | Cho A3. |
 | `dashboard.service.ts` | Thêm `courtIdsOf({ venueId, sportId }, db)`. Hàm này lấy **mọi** sân con, kể cả sân đã ngừng (BR-03 / BR-06), khớp với cụm **và** môn. Cụm không tồn tại → `VENUE_NOT_FOUND`; môn không tồn tại → `SPORT_NOT_FOUND`; không có bộ lọc → `null`. `courtIdsOfVenue` giữ nguyên chữ ký, bên trong gọi hàm mới. | Lọc theo môn (BR-06) mà không nhân bản `courtFilter`. |
-| `dashboard.service.ts` `computeOccupancy` | Thêm tham số `sportId?`: `courts: { where: { isActive: true, ...(sportId && { sportId }) } }`, áp cho cả tử và mẫu (BR-07). Trả thêm `venues` (giờ mở cửa và số sân đang hoạt động) để A4 dựng mẫu số cho bảng nhiệt. | Lọc môn ở phần lấp đầy |
+| `dashboard.service.ts` `computeOccupancy` | Thêm tham số `sportId?`: `courts: { where: { isActive: true, ...(sportId && { sportId }) } }`, áp cho cả tử và mẫu (BR-07). Phần chọn cụm / sân con đang hoạt động tách thành `loadOccupancyScope` (trả `venues` và `activeCourtIds`) để A4 dựng mẫu số cho bảng nhiệt; `computeOccupancy` không đổi kiểu trả về. | Lọc môn ở phần lấp đầy |
 | `lib/errors.ts` | Thêm `sportNotFound()` → 404 `SPORT_NOT_FOUND` "Không tìm thấy môn". Nếu module sports đã có hàm tương đương thì dùng lại. | |
 | `admin-exports` | Không sửa. A6 import `createHttpXlsxSink`, `writeSheet`, các `*Cell`, `contentDisposition`, `exportLimiter`, `exportLock`, `takeExportLock`, `EXPORT_TX_OPTIONS`. | ADR-0019 |
 
@@ -216,7 +222,7 @@ Mọi thay đổi chỉ là **thêm**, và test cũ của dashboard / exports ph
 ### 2.6 A2 `GET /api/admin/analytics/timeseries` (AC-02.1, BR-08)
 
 - **Query:** `from`, `to`, `group?`, `venueId?`, `sportId?`, `compare=0|1` (mặc định 1)
-- **Xử lý:** câu `dailyRevenue` giống A1. Hàm `buckets()` cộng các dòng ngày vào từng điểm. Chi phí từng điểm lấy từ `costByBucket`. Lợi nhuận của điểm = doanh thu − chi phí. Khi `compare=1` và có kỳ trước, điểm thứ `i` của kỳ trước gắn vào điểm thứ `i` của kỳ này; thừa thì bỏ, thiếu thì `null` (TQ-2).
+- **Xử lý:** câu `dailyRevenue` giống A1. Hàm `buckets()` cộng các dòng ngày vào từng điểm. Chi phí từng điểm lấy từ `costByBucket` (chỉ đọc chi phí của chính kỳ này; chi phí kỳ trước không hiện trên biểu đồ nên A2 không đọc). Lợi nhuận của điểm = doanh thu − chi phí. Khi `compare=1` và có kỳ trước, điểm thứ `i` của kỳ trước gắn vào điểm thứ `i` của kỳ này; thừa thì bỏ, thiếu thì `null` (TQ-2).
 - **200:** `{ data: { group, previous: {from,to}|null, points: [{ key, from, to, partial, count, minutes, revenue, cost|null, profit|null, previousRevenue|null }], totals: { count, minutes, revenue, cost|null, profit|null } } }`. Mọi điểm đều có mặt, điểm không có đơn ghi 0. `totals` phải bằng A1 (có test).
 
 ### 2.7 A3 `GET /api/admin/analytics/breakdown` (AC-02.2)
@@ -272,7 +278,7 @@ GROUP BY p.point_start
 - Tổng cả kỳ dùng một câu con cùng `inrange` / `firsts`: `COUNT(*)` chia theo `first_d >= :fromDate`.
 - Node ghép kết quả theo `key` của `buckets()`; điểm không có dòng nào ghi 0.
 - Test parity: điểm bắt đầu trong SQL phải bằng `buckets()[i].from` với mọi `group`.
-- **200:** `{ data: { points: [{ key, from, to, partial, newCustomers, returningCustomers }], totals: { newCustomers, returningCustomers } } }`. Không trả tên hay id khách.
+- **200:** `{ data: { group, points: [{ key, from, to, partial, newCustomers, returningCustomers }], totals: { newCustomers, returningCustomers } } }`. `group` là độ chia đã dùng (`day` / `week` / `month`; khi request không gửi `group` thì là kết quả `autoGroup`); web dùng `data.group` để đặt nhãn điểm. Không trả tên hay id khách.
 
 ### 2.10 A6 `GET /api/admin/analytics/export` (US-06) `[Q8]`
 
@@ -285,8 +291,8 @@ GROUP BY p.point_start
   | Sheet | Nội dung |
   | --- | --- |
   | Thông tin | Kỳ, độ chia, bộ lọc, định nghĩa từng chỉ số, các cụm – tháng chưa nhập chi phí, "Xuất lúc dd/MM/yyyy HH:mm (giờ Việt Nam)" |
-  | Chỉ số | Mỗi chỉ số một dòng: kỳ này / kỳ trước / chênh lệch |
-  | Theo thời gian | `Kỳ \| Số đơn \| Giờ đã bán \| Doanh thu \| Chi phí \| Lợi nhuận`, kèm dòng "Tổng" |
+  | Chỉ số | Mỗi chỉ số một dòng: kỳ này / kỳ trước / chênh lệch. Thứ tự: Doanh thu, Số đơn, Giờ đã bán, Giá trị trung bình / đơn, **Tỷ lệ lấp đầy (%)**, Tỷ lệ huỷ (%), Chi phí, Lợi nhuận, Biên lợi nhuận (%). Tỷ lệ lấp đầy lấy từ `getOccupancy(…, tx)` (A4) trong CÙNG snapshot nên khớp thẻ trên màn hình; `null` (không có sân con / không có kỳ trước) → ô trống |
+  | Theo thời gian | `Kỳ \| Số đơn \| Giờ đã bán \| Doanh thu \| Chi phí \| Lợi nhuận`, kèm dòng "Tổng". Cột Kỳ: độ chia **Ngày** là ô ngày (`dateCell`, định dạng dd/mm/yyyy); Tuần / Tháng là nhãn chữ ("14/12 – 20/12 (một phần)", "12/2026") |
   | Chi phí | `Tháng \| Cụm sân \| Danh mục \| Số tiền \| Ghi chú` của các tháng giao với kỳ |
 
   - Kiểu ô: tiền dùng `moneyCell`, ngày dùng `dateCell`, chữ dùng `textCell` (`inlineStr`, chống công thức – excel-export BR-05 / BR-06).
@@ -295,7 +301,8 @@ GROUP BY p.point_start
 - **Lỗi:** giống A1, thêm:
   - 429 `TOO_MANY_REQUESTS` / `EXPORT_IN_PROGRESS`
   - 503 `SERVER_BUSY`
-- **Tài khoản demo:** xem TQ-3. Đề xuất: file **không** lọc theo khách seed, tức file khớp màn hình.
+- **Tài khoản demo:** xem TQ-3 (đã chốt): file **không** lọc theo khách seed, tức file khớp màn hình. Riêng sheet Chi phí áp quy tắc che của E1 (T-1, bên dưới): `note` của khoản do tài khoản ngoài seed tạo / sửa lần cuối để trống.
+- **Khung chạy chung:** `runExport` (`admin-exports/exports.run.ts`) giữ AbortController, hạn cứng, sink, xử lý lỗi theo giai đoạn và log `err.code` của lỗi DB; `admin-exports` và `admin-analytics` chỉ truyền `execute`, `classify`, `log`. Khoá `takeExportLock` vẫn nhả ở controller trong `finally`.
 
 ### 2.11 E1–E6 chi phí (US-05)
 
@@ -324,6 +331,7 @@ GROUP BY p.point_start
 
 - Cụm sắp A→Z, cụm đang hoạt động đứng trước. Khoản chi sắp theo thứ tự danh mục, rồi `id`.
 - **Không** trả email người sửa.
+- **Người xem là tài khoản demo** (cùng nhận diện với `demoGuard`: `loadDemoViewer`) (review T-1, BR-16): với khoản do tài khoản **ngoài seed** tạo hoặc sửa lần cuối, `note` trả `""` (giữ nguyên kiểu; `null` vẫn `null`) và `updatedBy.name` trả `"Quản lý"` nếu người sửa không phải tài khoản seed. Người xem không phải demo: không đổi. Cùng quy tắc cho sheet Chi phí của A6.
 
 **E2 `POST /api/admin/expenses`**
 
@@ -346,6 +354,7 @@ GROUP BY p.point_start
 
 - **Xử lý:** `deleteMany({ where: { id, version } })`, phân nhánh `count = 0` giống E3.
 - **204**
+- Trong cùng transaction, xoá luôn dòng `venue_expense_free_months` của cùng cụm – tháng (review G1): sau lần đua "đánh dấu" với "thêm khoản", khoản duy nhất bị xoá không để cụm – tháng thành `NO_EXPENSE` và mất cảnh báo; nó trở về `MISSING`.
 
 **E5 `PUT /api/admin/expenses/no-expense`**
 
@@ -375,6 +384,8 @@ Route `/no-expense` khai báo **trước** `/:id`.
 | 404 | `EXPENSE_NOT_FOUND` | Khoản đã bị xoá | "Khoản chi phí không còn tồn tại" (web tải lại danh sách) |
 | 409 | `EXPENSE_CHANGED` | `version` lệch | "Khoản chi phí vừa được người khác sửa, vui lòng tải lại" |
 | 409 | `EXPENSE_MONTH_HAS_ITEMS` | Đánh dấu "không có chi phí" khi cụm – tháng đã có khoản | "Cụm sân này đã có khoản chi phí trong tháng" |
+
+**Nhật ký thao tác ghi (review T-3):** sau khi E2–E6 thành công, service ghi MỘT dòng pino có cấu trúc `{ event, userId, expenseId, venueId, month }` với `event` là `expense_created`, `expense_updated`, `expense_deleted`, `expense_no_expense_marked`, `expense_no_expense_unmarked` (`expenseId = null` cho E5, E6; `month` dạng `yyyy-MM`). KHÔNG ghi `note` và số tiền. Thao tác lỗi (400, 404, 409) không ghi.
 
 ### 2.12 Luồng sửa chi phí (khoá lạc quan)
 
@@ -770,7 +781,7 @@ Màu lấy từ token `--chart-1..5` của theme, không mã màu cứng. Chi ph
 
 - **Migration:** `20261214100000_admin_analytics_expenses` (2 `CREATE TABLE`, khoá ngoại, 3 CHECK viết tay). `prisma migrate diff --from-config-datasource --to-schema` sau khi áp cho DB dev: "empty migration", tức CHECK không gây drift nên giữ cả 3. Áp bằng `prisma migrate deploy` (dev) và `npm run test:db:prepare` (test), không reset.
 - **Lệch nhỏ so với thiết kế (không đổi contract response):**
-  - `computeOccupancy` không trả thêm `venues` (sẽ lọt vào response `/admin`). Thay vào đó có `loadOccupancyScope` và `computeOccupancyDetail` (trả `{ core, venues }`); `computeOccupancy` gọi lại và chỉ trả `core`, có thêm tham số `sportId`.
+  - `computeOccupancy` không trả thêm `venues` (sẽ lọt vào response `/admin`). Thay vào đó có `loadOccupancyScope` (trả `venues` và `activeCourtIds`, A4 dùng); `computeOccupancy` gọi nó và vẫn trả đúng kiểu cũ, chỉ thêm tham số `sportId` (đã bỏ `computeOccupancyDetail` sau review N11).
   - `sportNotFound()` chuyển vào `lib/errors.ts`; `sport.service.ts` re-export nên chỗ cũ không đổi.
   - A3: tên sân con, cụm, môn lấy bằng **một câu JOIN** (`courtInfos`) thay cho `court.findMany` lồng, vì Prisma tách quan hệ lồng thành 3 câu. Mục `courts` đúng như design (không có `isActive`).
   - A4: kỳ trước dùng `bookedMinutesByHour` trên **cùng** cụm / sân con của kỳ này (cấu hình giờ mở cửa hiện tại, không có lịch sử) thay vì gọi lại `computeOccupancy`, nên A4 còn 4 câu; test so với `computeOccupancy` kỳ trước ra cùng số.

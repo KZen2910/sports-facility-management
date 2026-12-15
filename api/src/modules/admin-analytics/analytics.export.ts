@@ -1,5 +1,7 @@
 import { venueNotFound, sportNotFound } from "../../lib/errors";
+import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { prisma } from "../../lib/prisma";
+import { noteFor } from "../admin-expenses/expenses.demo";
 import { fromDbDate, toDbDate } from "../../utils/time";
 import { EXPORT_TX_OPTIONS } from "../admin-exports/exports.service";
 import { ExportAborted, type XlsxSink, writeSheet } from "../admin-exports/xlsxWriter";
@@ -13,9 +15,9 @@ import {
 } from "./analytics.export.view";
 import { monthStartOf } from "./analytics.periods";
 import type { ExportQuery } from "./analytics.schema";
-import { getSummary, getTimeseries, resolveGroup } from "./analytics.service";
+import { getOccupancy, getSummary, getTimeseries, resolveGroup } from "./analytics.service";
 
-// Xuất Excel thống kê (design admin-analytics 2.10, ADR-0019). MỌI câu đọc (A1, A2, danh sách khoản
+// Xuất Excel thống kê (design admin-analytics 2.10, ADR-0019). MỌI câu đọc (A1, A2, A4, danh sách khoản
 // chi) nằm trong MỘT transaction REPEATABLE READ (snapshot, không khoá dòng) nên 4 sheet khớp nhau
 // tuyệt đối dù có đơn / khoản chi mới trong lúc xuất. Xong việc đọc mới `sink.start()` rồi ghi 4 sheet:
 // mọi lỗi 4xx vẫn trả JSON. Số tính bằng đúng hàm của A1 / A2. Không có danh sách đơn.
@@ -30,6 +32,7 @@ export type AnalyticsExportStats = { rows: number };
 
 export const exportAnalytics = async (
   query: ExportQuery,
+  userId: number,
   now: Date,
   sink: XlsxSink,
   signal: AbortSignal,
@@ -54,8 +57,12 @@ export const exportAnalytics = async (
         : await tx.sport.findUnique({ where: { id: sportId }, select: { name: true } });
     if (sportId !== undefined && !sport) throw sportNotFound();
 
+    // Người xem là demo: ghi chú do người ngoài seed nhập bị che (review T-1, BR-16)
+    const viewer = await loadDemoViewer(userId, undefined, undefined, tx);
     const summary = await getSummary({ from, to, venueId, sportId }, now, tx);
     await hooks.afterSummary?.();
+    // Tỷ lệ lấp đầy cho sheet Chỉ số (AC-06.1), cùng snapshot
+    const occupancy = await getOccupancy({ from, to, venueId, sportId }, tx);
     const group = resolveGroup(query);
     const series = await getTimeseries({ from, to, venueId, sportId, group, compare: "0" }, tx);
     const expenses: ExpenseRow[] =
@@ -72,6 +79,8 @@ export const exportAnalytics = async (
                 category: true,
                 amount: true,
                 note: true,
+                createdById: true,
+                updatedById: true,
                 id: true,
                 venue: { select: { name: true } },
               },
@@ -82,7 +91,7 @@ export const exportAnalytics = async (
             venueName: e.venue.name,
             category: e.category,
             amount: e.amount,
-            note: e.note,
+            note: noteFor(viewer, e.createdById, e.updatedById, e.note),
           }));
     await hooks.beforeStart?.();
     if (signal.aborted)
@@ -103,7 +112,7 @@ export const exportAnalytics = async (
         now,
       }),
     );
-    writeSheet(out, metricsSheet(summary));
+    writeSheet(out, metricsSheet(summary, occupancy));
     writeSheet(out, timeSheet(series));
     writeSheet(out, expenseSheet(expenses, sportId !== undefined));
     await out.drained(signal);

@@ -48,8 +48,10 @@ const summary = (over: Partial<Summary> = {}): Summary =>
     ...over,
   }) as Summary;
 
-const series = (cost: string | null) => ({
-  group: "week" as const,
+const occupancy = { rate: 38, previousRate: 41, diffPoints: -3 };
+
+const series = (cost: string | null, group: "day" | "week" | "month" = "week") => ({
+  group,
   previous: null,
   points: [
     {
@@ -84,15 +86,63 @@ describe("TC-1205: tên file", () => {
 
 describe("TC-1206: kiểu ô", () => {
   it("sheet Chỉ số: tiền là ô số nguyên, số đơn là ô số", () => {
-    const sheet = metricsSheet(summary());
+    const sheet = metricsSheet(summary(), occupancy);
     expect(sheet.name).toBe(ANALYTICS_SHEET_NAMES[1]);
     const revenue = sheet.rows[0]?.cells;
     expect(revenue?.[1]).toMatchObject({ kind: "number", value: 12_450_000 });
     expect(revenue?.[3]).toMatchObject({ kind: "number", value: 1_350_000 });
     expect(sheet.rows[1]?.cells[1]).toMatchObject({ kind: "number", value: 86 });
-    const profit = sheet.rows[6]?.cells;
+    const profit = sheet.rows[7]?.cells;
     expect(profit?.[1]).toMatchObject({ kind: "number", value: -17_550_000 });
     expect(profit?.[3]).toMatchObject({ kind: "number", value: 2_350_000 });
+  });
+  it("sheet Chỉ số có hàng Tỷ lệ lấp đầy (AC-01.3, AC-06.1) sau Giá trị trung bình, trước Tỷ lệ huỷ", () => {
+    const sheet = metricsSheet(summary(), occupancy);
+    const labels = sheet.rows.map((r) => (r.cells[0] as { value: string }).value);
+    expect(labels).toEqual([
+      "Doanh thu",
+      "Số đơn",
+      "Giờ đã bán",
+      "Giá trị trung bình / đơn",
+      "Tỷ lệ lấp đầy (%)",
+      "Tỷ lệ huỷ (%)",
+      "Chi phí",
+      "Lợi nhuận",
+      "Biên lợi nhuận (%)",
+    ]);
+    const row = sheet.rows[4]?.cells;
+    expect(row?.[1]).toMatchObject({ kind: "number", value: 38 });
+    expect(row?.[2]).toMatchObject({ kind: "number", value: 41 });
+    expect(row?.[3]).toMatchObject({ kind: "number", value: -3 });
+  });
+  it("tỷ lệ lấp đầy null (không có sân con / kỳ trước) → ô trống, không ghi 0", () => {
+    const sheet = metricsSheet(summary(), { rate: null, previousRate: null, diffPoints: null });
+    expect(sheet.rows[4]?.cells.slice(1)).toEqual([null, null, null]);
+    const noPrev = metricsSheet(summary(), { rate: 38, previousRate: null, diffPoints: null });
+    expect(noPrev.rows[4]?.cells[1]).toMatchObject({ kind: "number", value: 38 });
+    expect(noPrev.rows[4]?.cells.slice(2)).toEqual([null, null]);
+  });
+  it("sheet Theo thời gian: độ chia Ngày ghi ô NGÀY (AC-06.2); Tuần / Tháng ghi nhãn chữ", () => {
+    const day = timeSheet({
+      ...series("1", "day"),
+      points: [
+        {
+          ...series("1", "day").points[0],
+          key: "2026-11-01",
+          from: "2026-11-01",
+          to: "2026-11-01",
+          partial: false,
+        },
+      ],
+    } as ReturnType<typeof series>);
+    const first = day.rows[0]?.cells[0];
+    expect(first).toMatchObject({ kind: "date", format: "dd/mm/yyyy" });
+    expect((first as { value: Date }).value.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+    expect(timeSheet(series("1", "week")).rows[0]?.cells[0]).toEqual({
+      kind: "text",
+      value: "01/11 – 01/11 (một phần)",
+    });
+    expect(timeSheet(series("1", "month")).rows[0]?.cells[0]).toMatchObject({ kind: "text" });
   });
   it("sheet Theo thời gian: dòng Tổng đậm, Chi phí / Lợi nhuận null khi lọc môn", () => {
     const withCost = timeSheet(series("1"));
@@ -188,8 +238,8 @@ describe("TC-1208: lọc theo môn", () => {
     expect(SPORT_COST_NOTE).toBe("Chi phí nhập theo cụm sân nên không tính lợi nhuận theo môn");
   });
   it("sheet Chỉ số để trống Chi phí, Lợi nhuận, Biên", () => {
-    const sheet = metricsSheet(summary({ cost: null, profit: null, margin: null }));
-    for (const i of [5, 6, 7])
+    const sheet = metricsSheet(summary({ cost: null, profit: null, margin: null }), occupancy);
+    for (const i of [6, 7, 8])
       expect(sheet.rows[i]?.cells.slice(1).every((c) => c === null)).toBe(true);
   });
 });

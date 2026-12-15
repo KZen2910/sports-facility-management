@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Role } from "../../generated/prisma/enums";
+import { captureLogs } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { errorHandler, notFoundHandler } from "../../middlewares/errorHandler";
 import { createCustomer } from "../../../test/bookingFixtures";
@@ -26,6 +27,7 @@ import {
   listen,
   makeGate,
   rawGet,
+  sleep,
   spreadBookings,
   waitFor,
 } from "../../../test/exportFixtures";
@@ -194,6 +196,46 @@ describe("TC-1206: số trong file khớp A1 / A2, không công thức", () => {
     const info = JSON.stringify(sheetRows(wb, "Thông tin"));
     expect(info).toMatch(/Xuất lúc 14\/12\/2026 10:00 \(giờ Việt Nam\)/);
     expect(info).toContain("Chưa nhập chi phí");
+  });
+});
+
+describe("N7: sheet Chỉ số có Tỷ lệ lấp đầy; sheet Theo thời gian ghi ô ngày khi xem theo Ngày", () => {
+  it("Tỷ lệ lấp đầy (kỳ này / kỳ trước / chênh lệch) bằng A4 cùng bộ lọc (AC-01.3, AC-06.1)", async () => {
+    await seedNovember();
+    const q = Q();
+    const { wb } = await load(q);
+    const a4 = (await getAnalytics("occupancy", ql, q)).body.data;
+    expect(a4.rate).not.toBeNull();
+    const row = sheetRows(wb, "Chỉ số").find((r) => r[0] === "Tỷ lệ lấp đầy (%)");
+    expect(row?.slice(1)).toEqual([a4.rate, a4.previousRate, a4.diffPoints]);
+    const labels = sheetRows(wb, "Chỉ số").map((r) => r[0]);
+    expect(labels.indexOf("Tỷ lệ lấp đầy (%)")).toBe(labels.indexOf("Tỷ lệ huỷ (%)") - 1);
+  });
+
+  it("lọc môn không có sân con khớp → hàng lấp đầy để trống (không ghi 0)", async () => {
+    const { wb } = await load({ from: "2026-11-01", to: "2026-11-30", sportId: w.sport.id });
+    const a4 = (
+      await getAnalytics("occupancy", ql, {
+        from: "2026-11-01",
+        to: "2026-11-30",
+        sportId: w.sport.id,
+      })
+    ).body.data;
+    const row = sheetRows(wb, "Chỉ số").find((r) => r[0] === "Tỷ lệ lấp đầy (%)");
+    expect(row?.slice(1)).toEqual([a4.rate, a4.previousRate, a4.diffPoints]);
+  });
+
+  it("group=day: cột Kỳ là ô NGÀY (Date, nửa đêm UTC); group=week: ô chữ", async () => {
+    await seedNovember();
+    const day = await load({ from: "2026-11-01", to: "2026-11-07", group: "day", venueId: w.A.id });
+    const ws = day.wb.getWorksheet("Theo thời gian");
+    for (let r = 2; r <= 8; r++) {
+      const v = ws?.getRow(r).getCell(1).value;
+      expect(v, `dòng ${r}`).toBeInstanceOf(Date);
+      expect((v as Date).toISOString()).toBe(`2026-11-0${r - 1}T00:00:00.000Z`);
+    }
+    const week = await load(Q());
+    expect(typeof sheetRows(week.wb, "Theo thời gian")[1]?.[0]).toBe("string");
   });
 });
 
@@ -431,6 +473,84 @@ describe("TC-1209: limiter và khoá dùng CHUNG với /exports/bookings (TQ-4)"
       await waitFor(() => lock.size === 0);
     } finally {
       gate.open();
+      await close();
+    }
+  });
+});
+
+describe("T-5: A6 khi client ngắt giữa chừng, khoá giữ tới khi việc đọc dừng thật sự", () => {
+  const url = () => `/api/admin/analytics/export?from=2026-11-01&to=2026-11-30&venueId=${w.A.id}`;
+
+  it("phá socket ở beforeStart: lock.size vẫn 1; mở hook rồi mới về 0; có log CLIENT_CLOSED", async () => {
+    const gate = makeGate();
+    const lock = createExportLock();
+    const limiter = createExportLimiter(1000);
+    let reached = false;
+    const small = analyticsExportApp({
+      limiter,
+      lock,
+      hooks: {
+        beforeStart: async () => {
+          reached = true;
+          await gate.wait();
+        },
+      },
+    });
+    const { port, close } = await listen(small);
+    const logs = captureLogs();
+    try {
+      const doomed = rawGet(port, url(), ql);
+      await waitFor(() => reached);
+      expect(lock.size).toBe(1);
+      doomed.req.destroy();
+      await doomed.done;
+      await sleep(150); // đủ để `close` của response đã chạy
+      expect(lock.size).toBe(1); // việc đọc còn đang giữ kết nối → khoá KHÔNG nhả
+      // client ngắt sớm rồi gửi tiếp không lách được trần: cùng tài khoản vẫn bị 429
+      const again = await getAnalyticsFile(ql, Q(), small);
+      expect(again.status).toBe(429);
+      expect(again.body.error.code).toBe("EXPORT_IN_PROGRESS");
+      gate.open();
+      await waitFor(() => lock.size === 0);
+      const entry = logs
+        .entries()
+        .find((e) => e["event"] === "analytics_export" && e["result"] === "CLIENT_CLOSED");
+      expect(entry).toMatchObject({ userId: w.QL.user.id, venueId: w.A.id, sportId: null });
+      // nhả rồi thì xuất lại được
+      expect((await getAnalyticsFile(ql, Q(), small)).status).toBe(200);
+      await waitFor(() => lock.size === 0);
+    } finally {
+      logs.stop();
+      gate.open();
+      await close();
+    }
+  });
+
+  it("quá hạn (timeoutMs nhỏ): khoá giữ tới khi hook xong, rồi trả 503 SERVER_BUSY và nhả", async () => {
+    const lock = createExportLock();
+    const limiter = createExportLimiter(1000);
+    const logs = captureLogs();
+    const small = analyticsExportApp({
+      limiter,
+      lock,
+      timeoutMs: 40,
+      hooks: { beforeStart: () => sleep(200) },
+    });
+    const { port, close } = await listen(small);
+    try {
+      const slow = rawGet(port, url(), ql);
+      await waitFor(() => lock.size === 1);
+      await sleep(100); // đã quá 40 ms nhưng hook còn chạy
+      expect(lock.size).toBe(1);
+      const res = await slow.done;
+      expect(res.status).toBe(503);
+      expect(JSON.parse(res.bytes.toString("utf8")).error.code).toBe("SERVER_BUSY");
+      await waitFor(() => lock.size === 0);
+      expect(
+        logs.entries().some((e) => e["event"] === "analytics_export" && e["result"] === "TIMEOUT"),
+      ).toBe(true);
+    } finally {
+      logs.stop();
       await close();
     }
   });
