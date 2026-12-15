@@ -369,3 +369,113 @@ describe("TC-1254 4 trạng thái, 375px, a11y", () => {
     await waitFor(() => expect(nav.refresh).toHaveBeenCalled());
   });
 });
+
+describe("P2 không thao tác trên dữ liệu tháng cũ khi tháng mới chưa về", () => {
+  /** Đổi sang tháng 01/2027 và giữ request đó (không bao giờ trả lời). */
+  async function openAndSwitchHoldingRequest() {
+    setup("month=2026-12");
+    await screen.findByRole("heading", { level: 2, name: "Cụm A" });
+    const pending = new Promise<Response>(() => undefined);
+    list = () => pending;
+    fireEvent.click(screen.getByRole("button", { name: "Tháng sau" }));
+    await waitFor(() => expect(listCalls()).toHaveLength(2));
+  }
+
+  it("nhãn theo data.month, các nút ghi bị khoá, khối mờ + aria-busy; bấm không gọi API", async () => {
+    await openAndSwitchHoldingRequest();
+    // vẫn là dữ liệu tháng 12/2026 và nhãn nói đúng điều đó
+    expect(screen.getByText(/Tổng tháng/).textContent).toContain("12/2026");
+    expect(screen.getByText(/Tổng tháng/).textContent).toContain("4.500.000");
+    const remove = screen.getByRole("button", { name: /^Xoá khoản Điện/ }) as HTMLButtonElement;
+    const edit = screen.getByRole("button", { name: /^Sửa khoản Điện/ }) as HTMLButtonElement;
+    const mark = screen.getByRole("button", {
+      name: "Đánh dấu tháng này không có chi phí",
+    }) as HTMLButtonElement;
+    const unmark = screen.getByRole("button", { name: "Bỏ đánh dấu" }) as HTMLButtonElement;
+    for (const button of [remove, edit, mark, unmark]) expect(button.disabled).toBe(true);
+    expect(section("Cụm A").parentElement?.getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(remove);
+    fireEvent.click(mark);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(
+      requests.filter((r) => r.init?.method !== undefined && r.init.method !== "GET"),
+    ).toHaveLength(0);
+  });
+
+  it("hộp xác nhận xoá đã mở giữ đúng tháng của khoản chi dù URL đã sang tháng khác", async () => {
+    setup("month=2026-12");
+    await screen.findByRole("heading", { level: 2, name: "Cụm A" });
+    fireEvent.click(screen.getByRole("button", { name: /^Xoá khoản Điện/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    list = () => new Promise<Response>(() => undefined);
+    nav.set("month=2027-01");
+    expect(dialog.textContent?.replaceAll(" ", " ")).toContain("tháng 12/2026?");
+    expect(dialog.textContent).not.toContain("01/2027");
+  });
+
+  it("dữ liệu mới về thì mở khoá và nhãn theo tháng mới", async () => {
+    setup("month=2026-12");
+    await screen.findByRole("heading", { level: 2, name: "Cụm A" });
+    list = () => json(200, wrap({ ...MIXED, month: "2027-01" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tháng sau" }));
+    await waitFor(() => expect(screen.getByText(/Tổng tháng/).textContent).toContain("01/2027"));
+    expect(
+      (screen.getByRole("button", { name: /^Xoá khoản Điện/ }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+});
+
+describe("N5 / N6 lỗi cụm sân và đánh dấu", () => {
+  it("venueId không tồn tại (404 VENUE_NOT_FOUND): báo một lần, bỏ tham số, hiện lại Tất cả cụm sân", async () => {
+    let first = true;
+    list = () => {
+      if (first) {
+        first = false;
+        return apiError(404, "VENUE_NOT_FOUND");
+      }
+      return json(200, wrap(MIXED));
+    };
+    setup("month=2026-12&venueId=999");
+    await waitFor(() => expect(nav.toastError).toHaveBeenCalledWith("Không tìm thấy cụm sân"));
+    await screen.findByRole("heading", { level: 2, name: "Cụm A" });
+    expect(nav.toastError).toHaveBeenCalledTimes(1);
+    expect(window.location.search).not.toContain("venueId");
+    expect((screen.getByLabelText("Cụm sân") as HTMLSelectElement).value).toBe("");
+  });
+
+  it("danh sách cụm lỗi: báo lỗi kèm Thử lại; hộp Thêm chi phí giải thích và có Thử lại", async () => {
+    let venueCalls = 0;
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).startsWith("/api/admin/venues")) {
+        venueCalls += 1;
+        return apiError(500, "INTERNAL_ERROR");
+      }
+      return base ? base(input, init) : json(200, wrap({}));
+    });
+    setup();
+    await screen.findByRole("heading", { level: 2, name: "Cụm A" });
+    await screen.findByText("Không tải được danh sách cụm sân");
+    const before = venueCalls;
+    fireEvent.click(screen.getAllByRole("button", { name: "Thử lại" })[0]);
+    await waitFor(() => expect(venueCalls).toBeGreaterThan(before));
+    fireEvent.click(screen.getAllByRole("button", { name: "Thêm chi phí" })[0]);
+    const dialog = await screen.findByRole("dialog", { name: "Thêm chi phí" });
+    expect(
+      within(dialog).getByText(/Không tải được danh sách cụm sân, nên chưa chọn được/),
+    ).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Thử lại" })).toBeTruthy();
+  });
+
+  it("đánh dấu lỗi mạng: câu riêng, không còn 'Không xoá được chi phí'", async () => {
+    write = () => apiError(500, "INTERNAL_ERROR");
+    setup();
+    await screen.findByRole("heading", { level: 2, name: "Cụm B" });
+    fireEvent.click(screen.getByRole("button", { name: "Đánh dấu tháng này không có chi phí" }));
+    await waitFor(() =>
+      expect(nav.toastError).toHaveBeenCalledWith(
+        "Không cập nhật được trạng thái chi phí của tháng, vui lòng thử lại",
+      ),
+    );
+  });
+});
