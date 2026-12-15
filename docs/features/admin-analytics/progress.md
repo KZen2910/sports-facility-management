@@ -16,7 +16,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong | test-cases.md: 161 TC (TC-1108..TC-1268): A 110 · V 39 · E 7 · T 5; QB-1..7 theo đề xuất (2026-12-14) |
 | 5 | Backend | Xong | 2026-12-14: BE-1..BE-14 xong; 12 route (A1–A6, E1–E6), migration `admin_analytics_expenses`; lint, typecheck, test (406 file, 5855 pass, 4 skip) đều xanh; hiệu năng BR-18 đạt (ghi chú hiện thực trong design.md) |
 | 6 | Frontend | Xong | FE-1..FE-10 (worktree riêng, đã merge vào branch): `/admin/analytics`, `/admin/analytics/expenses`, `components/charts/`; E2E TC-1256..1262 chỉ chạy trên CI |
-| 7 | QA – chạy test | Đang làm | |
+| 7 | QA – chạy test | Xong, còn 3 E2E đỏ trên CI | 2026-12-15, commit f752538a: api 5.881 pass (1 flaky ngoài phạm vi), web 5.440 pass, 0 skip; 176 TC: 168 Pass, 3 Fail (E2E TC-1257, 1260, 1283: nghi lỗi kịch bản, B-1..B-3), 5 thủ công; 0 bug code chức năng; thêm test hợp đồng API-web, khoá đồng thời, seed |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
