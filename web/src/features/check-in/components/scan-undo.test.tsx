@@ -16,6 +16,8 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
+const feedback = vi.hoisted(() => ({ signal: vi.fn(), unlock: vi.fn() }));
+vi.mock("../feedback/use-scan-feedback", () => ({ useScanFeedback: () => feedback }));
 const sonner = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() },
 }));
@@ -37,7 +39,9 @@ const verified = (overrides = {}) => ({
 });
 
 beforeEach(() => {
-  [fetchMock, ...Object.values(sonner.toast)].forEach((f) => f.mockReset());
+  [fetchMock, feedback.signal, feedback.unlock, ...Object.values(sonner.toast)].forEach((f) =>
+    f.mockReset(),
+  );
   sonner.toast.success.mockReturnValue("toast-1");
   gate = new Promise<void>((resolve) => (release = resolve));
   vi.stubGlobal("fetch", fetchMock);
@@ -113,5 +117,35 @@ describe("TC-122 quét mã rồi check-in có hoàn tác", () => {
     expect(JSON.parse(String(undoCall?.[1]?.body))).toEqual({ eventId: 5 });
     // Thẻ về "Đã xác nhận": nút Check-in quay lại
     expect(await screen.findByRole("button", { name: "Check-in" })).toBeTruthy();
+  });
+
+  // ui-polish-2 TC-1364 (AC-04.5, BR-08)
+  it("TC-1364 hiệu ứng / rung chỉ ở onSuccess; hoàn tác im lặng; check-in lại chạy lại như lần mới", async () => {
+    await scan();
+    fireEvent.click(screen.getByRole("button", { name: "Check-in" }));
+    // Lớp phủ lạc quan: thẻ đã "Đã nhận sân" nhưng CHƯA hiệu ứng thành công, CHƯA rung thành công
+    expect((await screen.findAllByText("Đã nhận sân")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { name: "Đã check-in" })).toBeNull();
+    expect(feedback.signal).not.toHaveBeenCalledWith("success");
+
+    await act(async () => release());
+    expect(await screen.findByRole("heading", { name: "Đã check-in" })).toBeTruthy();
+    expect(feedback.signal.mock.calls.filter(([k]) => k === "success")).toHaveLength(1);
+    await waitFor(() => expect(sonner.toast.success).toHaveBeenCalled());
+
+    const call = sonner.toast.success.mock.calls.find(([m]) => String(m).startsWith("Đã check-in"));
+    const options = call?.[1] as { action: { onClick: (e: Event) => void } };
+    const callsBeforeUndo = feedback.signal.mock.calls.length;
+    options.action.onClick({ preventDefault: () => {} } as Event);
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Đã check-in" })).toBeNull());
+    expect(await screen.findByRole("button", { name: "Check-in" })).toBeTruthy();
+    // Hoàn tác không rung, không tiếng, không hiệu ứng
+    expect(feedback.signal.mock.calls).toHaveLength(callsBeforeUndo);
+
+    // Check-in lại: hiệu ứng và phản hồi chạy lại
+    gate = Promise.resolve();
+    fireEvent.click(screen.getByRole("button", { name: "Check-in" }));
+    expect(await screen.findByRole("heading", { name: "Đã check-in" })).toBeTruthy();
+    expect(feedback.signal.mock.calls.filter(([k]) => k === "success")).toHaveLength(2);
   });
 });

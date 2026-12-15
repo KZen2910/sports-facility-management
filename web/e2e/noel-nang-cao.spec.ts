@@ -551,7 +551,10 @@ test.describe("US-02 Mũ Santa", () => {
 
 // ---------------------------------------------------------------------------------------------
 test.describe("US-04 Bảng giá, tiến trình, thẻ Chi phí / Liên hệ", () => {
-  test("TC-533: bảng giá: viền kẹo gậy không che chữ, nhãn Cao điểm hiện trong mùa và ẩn ngoài mùa; axe sạch", async ({
+  // ui-polish-2 (Q6, TQ-8): TC-533 / TC-534 đổi CÓ CHỦ ĐÍCH. Nhãn "Cao điểm" hiện quanh năm (chữ thật
+  // data-price-tier, không còn data-season-part=noel); ngoài mùa chỉ mất viền kẹo gậy + ruy băng. Hàng giá
+  // đổi cấu trúc: nhãn nằm dòng dưới giờ nên tiêu chí "1 dòng" thành "giá không xuống dòng, hàng >= 44px".
+  test("TC-533: bảng giá: viền kẹo gậy không che chữ, nhãn Cao điểm hiện quanh năm, ruy băng chỉ trong mùa; axe sạch", async ({
     browser,
   }) => {
     for (const dark of [false, true]) {
@@ -562,18 +565,26 @@ test.describe("US-04 Bảng giá, tiến trình, thẻ Chi phí / Liên hệ", (
       expect(
         await pseudo(page, '[data-season-slot="price-table"]', "::before", "pointer-events"),
       ).toBe("none");
-      await expect(frame.getByText("Cao điểm").first()).toBeVisible();
+      const peak = frame.locator('[data-price-tier="peak"]').first();
+      await expect(peak).toBeVisible();
+      await expect(peak).toHaveText("Cao điểm");
+      expect(await peak.evaluate((el) => getComputedStyle(el).clipPath)).not.toBe("none");
       expect(await axeSerious(page)).toEqual([]);
       await context.close();
     }
     const off = await openSeasonPage(browser, { mode: "OFF" });
     await off.page.goto(`/venues/${VENUE_SLUG}`);
-    // Nhãn nằm trong DOM nhưng display:none ngoài mùa: không phần tử nào được hiện
-    await expect(off.page.getByText("Cao điểm").locator("visible=true")).toHaveCount(0);
+    // Ngoài mùa: nhãn vẫn hiện nhưng không có ruy băng, không có viền kẹo gậy
+    const offPeak = off.page.locator('[data-price-tier="peak"]:visible').first();
+    await expect(offPeak).toHaveText("Cao điểm");
+    expect(await offPeak.evaluate((el) => getComputedStyle(el).clipPath)).toBe("none");
+    expect(
+      await pseudo(off.page, '[data-season-slot="price-table"]', "::before", "content"),
+    ).toMatch(/^(none|normal)$/);
     await off.context.close();
   });
 
-  test("TC-534: 375px: hàng giờ + nhãn Cao điểm + giá không xuống dòng, không cuộn ngang", async ({
+  test("TC-534: 375px: giá không xuống dòng, hàng >= 44px, không cuộn ngang", async ({
     browser,
   }) => {
     const { page, context } = await openSeasonPage(browser, {
@@ -584,16 +595,21 @@ test.describe("US-04 Bảng giá, tiến trình, thẻ Chi phí / Liên hệ", (
     await page.goto(`/venues/${VENUE_SLUG}`);
     const row = page
       .locator('[data-season-slot="price-table"]:visible li')
-      .filter({ hasText: "Cao điểm" })
+      .filter({ has: page.locator('[data-price-tier="peak"]') })
       .first();
     await expect(row).toBeVisible();
-    const heights = await row.evaluate((li) => ({
-      row: li.getBoundingClientRect().height,
-      lines: Math.round(
-        li.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(li).lineHeight),
-      ),
-    }));
-    expect(heights.lines).toBe(1);
+    const metrics = await row.evaluate((li) => {
+      const price = li.querySelector(".text-lg") as HTMLElement;
+      return {
+        row: li.getBoundingClientRect().height,
+        priceLines: Math.round(
+          price.getBoundingClientRect().height /
+            Number.parseFloat(getComputedStyle(price).lineHeight),
+        ),
+      };
+    });
+    expect(metrics.row).toBeGreaterThanOrEqual(44);
+    expect(metrics.priceLines).toBe(1);
     await expectNoHorizontalScroll(page, "bảng giá 375px");
     await context.close();
   });

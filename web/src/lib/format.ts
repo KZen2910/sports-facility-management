@@ -117,6 +117,27 @@ export function formatInteger(value: number): string {
   return Number.isFinite(value) ? integerFormatter.format(value) : "";
 }
 
+// Tạo lười (không new ở mức module): Intl.NumberFormat ở mức module không bị bỏ khi tree-shake nên sẽ
+// cộng byte vào mọi trang import format.ts dù không gọi hàm này (ngân sách ui-polish-2 BR-03).
+let spokenFormatter: Intl.NumberFormat | undefined;
+
+/** Số tiền để đọc thành tiếng: "120000" → "120.000 đồng". Giá sai dạng → "—". Chuỗi số nguyên qua BigInt. */
+export function formatVndSpoken(amount: MoneyInput): string {
+  if (typeof amount === "string" && amount.trim() === "") return EMPTY_VALUE;
+  let value: bigint | number;
+  if (typeof amount === "string" && INTEGER_STRING.test(amount.trim())) {
+    value = BigInt(amount.trim());
+  } else {
+    value = typeof amount === "string" ? Number(amount) : amount;
+    if (!Number.isFinite(value)) return EMPTY_VALUE;
+  }
+  spokenFormatter ??= new Intl.NumberFormat("vi-VN", {
+    style: "decimal",
+    maximumFractionDigits: 0,
+  });
+  return `${spokenFormatter.format(value)} đồng`;
+}
+
 const hoursFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
 /**

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VENUE_PRIORITY_IMAGE_QUALITY, venueImageAlt } from "@/lib/venue-images";
 import nextConfig from "../../../../next.config";
 import type { PublicVenueCard } from "../types";
-import { VENUE_CARD_SIZES, VenueCard } from "./venue-card";
+import { VENUE_CARD_SIZES, VenueCard, VenueCardSkeleton } from "./venue-card";
 
 // Thẻ cụm sân (ui-polish 1b): có ảnh bìa → next/image (fill, sizes theo lưới, lazy trừ thẻ ưu tiên);
 // không có ảnh bìa / key lạ → minh hoạ SVG theo môn.
@@ -153,5 +153,67 @@ describe("VenueCard – móc chủ đề theo mùa (TC-457)", () => {
     expect(html).not.toMatch(/ribbon|Giáng Sinh|Noel/i);
     const illustration = renderToStaticMarkup(<VenueCard venue={{ ...venue, coverImage: null }} />);
     expect(illustration).toContain('data-season-slot="venue-cover"');
+  });
+});
+
+// ui-polish-2 FE-7 (US-02, BR-05)
+describe("VenueCard – bố cục mới (ui-polish-2)", () => {
+  const html = (v: PublicVenueCard = venue) => renderToStaticMarkup(<VenueCard venue={v} />);
+
+  it("một link duy nhất, tên đọc = tên cụm sân; 'Xem sân' là chữ trang trí aria-hidden", () => {
+    const out = html();
+    const links = [...out.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)];
+    expect(links).toHaveLength(1);
+    expect(links[0][1]).toBe("Sân bóng Hoà Bình");
+    expect(out).toMatch(/<span aria-hidden="true"[^>]*>Xem sân</);
+  });
+
+  it("nhãn tối nay nằm TRONG khung ảnh, góc dưới trái; 3 nhánh", () => {
+    const many = html({ ...venue, freeCourtsTonight: 3 });
+    const cover = many.slice(many.indexOf('data-season-slot="venue-cover"'));
+    expect(cover.indexOf("Còn 3 sân trống tối nay")).toBeGreaterThan(0);
+    expect(cover.indexOf("Còn 3 sân trống tối nay")).toBeLessThan(cover.indexOf("</div>"));
+    expect(many).toContain("bottom-2 left-2");
+    expect(html({ ...venue, freeCourtsTonight: 0 })).toContain("Tối nay đã kín sân");
+    expect(html({ ...venue, freeCourtsTonight: null })).not.toMatch(/tối nay/i);
+  });
+
+  it("nhãn tối nay cũng có khi ảnh là minh hoạ SVG", () => {
+    const out = html({ ...venue, coverImage: null, freeCourtsTonight: 2 });
+    expect(out).toContain("Còn 2 sân trống tối nay");
+  });
+
+  it("giá tách số và đơn vị; không có giá → 'Chưa có giá'", () => {
+    const out = html();
+    expect(out).toMatch(/>Từ<\/span>/);
+    expect(out).toMatch(/text-2xl[^>]*>300\.000[^<]*₫<\/span>/);
+    expect(out).toContain(">/giờ<");
+    const none = html({ ...venue, fromPrice: null });
+    expect(none).toContain("Chưa có giá");
+    expect(none).not.toContain("/giờ");
+  });
+
+  it("giữ móc Noel / tour, bo góc 2xl, hiệu ứng nhấc 4px + ảnh 1,05, tên cắt 2 dòng", () => {
+    const out = html();
+    expect(out).toContain('data-tour="venue-card"');
+    expect(out).toContain("rounded-2xl");
+    expect(out).toContain("motion-safe:hover:-translate-y-1");
+    expect(out).toContain("motion-safe:group-hover:scale-105");
+    expect(out).toContain("duration-300");
+    expect(out).toContain("line-clamp-2");
+    expect(out).toContain('data-reveal=""');
+    expect(renderToStaticMarkup(<VenueCard venue={venue} priority />)).not.toContain("data-reveal");
+  });
+});
+
+describe("VenueCardSkeleton (AC-02.4)", () => {
+  it("cùng khung với thẻ: ảnh 16:10, tên h-7, hàng cuối border-t pt-3 có h-8, aria-hidden", () => {
+    const out = renderToStaticMarkup(<VenueCardSkeleton />);
+    expect(out).toContain('aria-hidden="true"');
+    expect(out).toContain("aspect-[16/10]");
+    expect(out).toContain("rounded-2xl");
+    expect(out).toContain("h-7");
+    expect(out).toMatch(/border-t pt-3/);
+    expect(out).toContain("h-8");
   });
 });

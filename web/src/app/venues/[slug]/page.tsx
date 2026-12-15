@@ -11,6 +11,7 @@ import {
 } from "@/features/browse/components/availability-section";
 import { CourtSelectionProvider } from "@/features/browse/components/court-selection";
 import { JsonLd } from "@/features/browse/components/json-ld";
+import { PriceColumn } from "@/features/browse/components/price-column";
 import { PriceTable } from "@/features/browse/components/price-table";
 import { RevealObserver } from "@/components/layout/reveal-observer";
 import { VenueInfo } from "@/features/browse/components/venue-info";
@@ -68,12 +69,19 @@ export default async function VenueDetailPage({ params }: PageProps<"/venues/[sl
       <VenueInfo venue={venue} />
 
       {hasCourts ? (
-        <CourtSelectionProvider initialId={venue.courts[0].id}>
-          <Suspense fallback={<AvailabilitySkeleton />}>
-            <AvailabilitySection slug={venue.slug} courts={venue.courts} />
-          </Suspense>
-          <PriceTable courts={venue.courts} />
-        </CourtSelectionProvider>
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[minmax(0,1fr)_380px]">
+          <CourtSelectionProvider initialId={venue.courts[0].id}>
+            <div className="min-w-0">
+              <Suspense fallback={<AvailabilitySkeleton />}>
+                <AvailabilitySection slug={venue.slug} courts={venue.courts} />
+              </Suspense>
+            </div>
+            {/* Cột phải dính từ 1024px (ui-polish-2 4.2); DOM sau lưới giờ nên thứ tự đọc / Tab giữ nguyên */}
+            <PriceColumn labelledBy="price-title">
+              <PriceTable courts={venue.courts} />
+            </PriceColumn>
+          </CourtSelectionProvider>
+        </div>
       ) : (
         <EmptyState
           illustration="calendar"

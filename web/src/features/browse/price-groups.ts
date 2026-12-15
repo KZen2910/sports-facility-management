@@ -1,3 +1,4 @@
+import { formatVndSpoken } from "@/lib/format";
 import { DAY_ORDER, dayLabel, isDayOfWeek, type DayOfWeek } from "@/features/pricing/days";
 
 // Nhãn nhóm ngày của bảng giá công khai (design venue-browse 2.2, Q-QA-05, TC-115).
@@ -38,21 +39,50 @@ function vndToBigInt(value: string): bigint | null {
   return match ? BigInt(match[1]) : null;
 }
 
+export type PriceTier = "peak" | "value";
+
+export const PRICE_TIER_LABEL: Record<PriceTier, string> = { peak: "Cao điểm", value: "Giá tốt" };
+
+type PricedSlot = { startTime: string; pricePerHour: string };
+
 /**
- * Các khung giờ CAO ĐIỂM của một nhóm ngày (nhãn "Cao điểm" mùa Noel, Q6): khung có giá/giờ CAO NHẤT,
- * chỉ khi cao hơn khung rẻ nhất; nhiều khung cùng giá cao nhất thì đánh dấu cả. Nhóm 1 khung hoặc
- * mọi khung cùng giá → rỗng. Trả về tập `startTime` của các khung đó.
+ * Nhãn bậc giá của MỘT nhóm ngày (ui-polish-2 4.1): khung giá cao nhất → "peak", thấp nhất → "value".
+ * Nhóm còn < 2 khung hợp lệ hoặc mọi khung cùng giá → Map rỗng. Nhiều khung cùng mức thì gắn cho tất cả;
+ * khung ở giữa không nhãn. Tiền so bằng BigInt, giá sai dạng bị bỏ qua.
  */
-export function peakSlotStarts(
-  slots: readonly { startTime: string; pricePerHour: string }[],
-): Set<string> {
+export function priceTiers(slots: readonly PricedSlot[]): Map<string, PriceTier> {
   const priced = slots.flatMap((slot) => {
     const price = vndToBigInt(slot.pricePerHour);
     return price === null ? [] : [{ startTime: slot.startTime, price }];
   });
-  if (priced.length < 2) return new Set();
+  const result = new Map<string, PriceTier>();
+  if (priced.length < 2) return result;
   const max = priced.reduce((a, b) => (b.price > a ? b.price : a), priced[0].price);
   const min = priced.reduce((a, b) => (b.price < a ? b.price : a), priced[0].price);
-  if (max === min) return new Set();
-  return new Set(priced.filter((slot) => slot.price === max).map((slot) => slot.startTime));
+  if (max === min) return result;
+  for (const slot of priced) {
+    if (slot.price === max) result.set(slot.startTime, "peak");
+    else if (slot.price === min) result.set(slot.startTime, "value");
+  }
+  return result;
+}
+
+/** Các khung CAO ĐIỂM của một nhóm ngày (giữ cho chỗ dùng cũ): tập `startTime` có nhãn "peak". */
+export function peakSlotStarts(slots: readonly PricedSlot[]): Set<string> {
+  return new Set(
+    [...priceTiers(slots)].filter(([, tier]) => tier === "peak").map(([start]) => start),
+  );
+}
+
+/** Câu đọc liền mạch cho một hàng giá: "05:00 đến 17:00, 120.000 đồng một giờ, Giá tốt". */
+export function priceRowSpeech(
+  slot: { startTime: string; endTime: string; pricePerHour: string },
+  tier?: PriceTier,
+): string {
+  const parts = [
+    `${slot.startTime} đến ${slot.endTime}`,
+    `${formatVndSpoken(slot.pricePerHour)} một giờ`,
+  ];
+  if (tier) parts.push(PRICE_TIER_LABEL[tier]);
+  return parts.join(", ");
 }

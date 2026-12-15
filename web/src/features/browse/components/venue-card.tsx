@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Clock, MapPin } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowRight, Clock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatOpeningHours, formatPricePerHour } from "@/lib/format";
+import { formatOpeningHours, formatVnd } from "@/lib/format";
 import {
   VENUE_PRIORITY_IMAGE_QUALITY,
   resolveVenueImage,
@@ -54,12 +55,15 @@ export function VenueCardMedia({
   coverImage,
   sizes = VENUE_CARD_SIZES.home,
   priority = false,
+  children,
 }: {
   sportName: string | undefined;
   venueName: string;
   coverImage: VenueImageRef | null;
   sizes?: string;
   priority?: boolean;
+  /** Nhãn nổi trên ảnh (thẻ cụm sân: "Còn 3 sân trống tối nay"). */
+  children?: ReactNode;
 }) {
   const cover = resolveVenueImage(coverImage, { venueName });
   if (cover) {
@@ -78,8 +82,9 @@ export function VenueCardMedia({
           preload={priority}
           fetchPriority={priority ? "high" : undefined}
           loading={priority ? "eager" : "lazy"}
-          className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]"
+          className="object-cover motion-safe:transition-[scale] motion-safe:duration-300 motion-safe:group-focus-within:scale-105 motion-safe:group-hover:scale-105"
         />
+        {children}
       </div>
     );
   }
@@ -96,6 +101,7 @@ export function VenueCardMedia({
         className="size-full"
         preserveAspectRatio="xMidYMid slice"
       />
+      {children}
     </div>
   );
 }
@@ -113,7 +119,7 @@ export function VenueCard({ venue, date, layout = "home", priority = false }: Ve
     >
       <article
         {...tourAttr("venue-card")}
-        className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color,transform] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none"
+        className="group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-[box-shadow,border-color,translate] duration-300 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/40 hover:shadow-lg motion-safe:focus-within:-translate-y-1 motion-safe:hover:-translate-y-1 motion-reduce:transition-none"
       >
         <VenueCardMedia
           sportName={venue.sports[0]?.name}
@@ -121,9 +127,11 @@ export function VenueCard({ venue, date, layout = "home", priority = false }: Ve
           coverImage={venue.coverImage}
           sizes={VENUE_CARD_SIZES[layout]}
           priority={priority}
-        />
+        >
+          <TonightPill free={venue.freeCourtsTonight} />
+        </VenueCardMedia>
         <div className="flex flex-1 flex-col gap-2 p-4">
-          <h3 className="font-heading text-[1.375rem] leading-7 font-semibold">
+          <h3 className="line-clamp-2 font-heading text-[1.375rem] leading-7 font-semibold">
             {/* Lớp phủ after: cả thẻ bấm được nhưng chỉ có một link trong cây truy cập */}
             <Link
               href={href}
@@ -156,22 +164,50 @@ export function VenueCard({ venue, date, layout = "home", priority = false }: Ve
               ))}
             </ul>
           )}
-          <TonightLine free={venue.freeCourtsTonight} />
-          <p className="mt-auto border-t pt-3 text-sm">
+          <div className="mt-auto flex flex-wrap items-end justify-between gap-2 border-t pt-3">
             {venue.fromPrice === null ? (
-              <span className="text-muted-foreground">Chưa có giá</span>
+              <p className="text-sm leading-8 text-muted-foreground">Chưa có giá</p>
             ) : (
-              <>
-                Từ{" "}
-                <span className="text-base font-semibold text-foreground tabular-nums">
-                  {formatPricePerHour(venue.fromPrice)}
+              <p className="flex items-baseline gap-1">
+                <span className="text-xs text-muted-foreground">Từ</span>
+                <span className="font-heading text-2xl leading-8 font-bold text-foreground tabular-nums">
+                  {formatVnd(venue.fromPrice)}
                 </span>
-              </>
+                <span className="text-xs text-muted-foreground">/giờ</span>
+              </p>
             )}
-          </p>
+            {/* Chữ trang trí: link vẫn chỉ có ở tên cụm sân nên tên đọc không đổi */}
+            <span
+              aria-hidden="true"
+              className="inline-flex items-center gap-1 text-sm font-medium text-primary"
+            >
+              Xem sân
+              <ArrowRight className="size-4" />
+            </span>
+          </div>
         </div>
       </article>
     </div>
+  );
+}
+
+/**
+ * Nhãn nổi ở GÓC DƯỚI TRÁI ảnh (tránh mũ Santa góc trên trái và tuyết góc trên phải của Noel):
+ * "Còn 3 sân trống tối nay" / "Tối nay đã kín sân". `null` hoặc thiếu trường thì không hiện. Nền gần đặc
+ * (bg-card/95) để đạt AA trên mọi ảnh. Số liệu có thể cũ bằng thời gian cache của trang.
+ */
+export function TonightPill({ free }: { free: number | null | undefined }) {
+  if (free === null || free === undefined) return null;
+  const base = "absolute bottom-2 left-2 rounded-full bg-card/95 px-2.5 py-1 text-xs shadow-sm";
+  return free > 0 ? (
+    <p
+      className={`${base} inline-flex items-center gap-1.5 font-semibold text-primary tabular-nums`}
+    >
+      <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+      Còn {free} sân trống tối nay
+    </p>
+  ) : (
+    <p className={`${base} font-medium text-muted-foreground`}>Tối nay đã kín sân</p>
   );
 }
 
@@ -188,16 +224,22 @@ export function TonightLine({ free }: { free: number | null | undefined }) {
   );
 }
 
+/** Cùng khung với VenueCard (ui-polish-2 AC-02.4): chênh chiều cao ≤ 4px so với thẻ có tên 1 dòng. */
 export function VenueCardSkeleton() {
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border" aria-hidden="true">
+    <div className="flex flex-col overflow-hidden rounded-2xl border" aria-hidden="true">
       <Skeleton className="aspect-[16/10] w-full rounded-none" />
       <div className="flex flex-col gap-2 p-4">
         <Skeleton className="h-7 w-3/4" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-28" />
+        <div className="flex flex-col gap-1">
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-28" />
+        </div>
         <Skeleton className="h-5 w-24" />
-        <Skeleton className="mt-1 h-5 w-36" />
+        <div className="mt-auto flex items-end justify-between gap-2 border-t pt-3">
+          <Skeleton className="h-8 w-36" />
+          <Skeleton className="h-5 w-16" />
+        </div>
       </div>
     </div>
   );

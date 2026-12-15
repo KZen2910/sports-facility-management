@@ -192,3 +192,22 @@ describe("TC-430 tương phản AA của bảng màu hiệu lực", () => {
       expect(contrastRatio(p[fg], p[bg]), `${fg} / ${bg}`).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe("ui-polish-2 nhãn bậc giá --tier-*: chữ trên nền ≥ 4.5:1 (Sáng và Tối, mọi mức)", () => {
+  it.each([
+    ["toggle", false],
+    ["toggle", true],
+    ["site", false],
+    ["site", true],
+    ["site_fx", false],
+    ["site_fx", true],
+  ] as [Scope, boolean][])("scope %s, dark=%s", (scope, dark) => {
+    const p = palette(scope, dark);
+    for (const tier of ["peak", "value"]) {
+      expect(
+        contrastRatio(p[`--tier-${tier}-fg`], p[`--tier-${tier}`]),
+        tier,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

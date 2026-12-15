@@ -98,8 +98,10 @@ export function AvailabilityBody({
           // Mobile: chọn sân con + lưới 4 cột
           <div className="flex flex-col gap-4">
             <CourtPicker
-              courts={data.courts}
-              sportName={sportName}
+              items={data.courts.map((court) => ({
+                id: court.id,
+                label: `${court.name} · ${sportName(court.sportId)}`,
+              }))}
               selectedId={current.id}
               onSelect={onSelect}
             />

@@ -53,6 +53,16 @@ export function VenueInfo({ venue }: { venue: PublicVenue }) {
             </>
           )}
         </p>
+        {/* Nhảy tới bảng giá (dưới lưới giờ ở < 1024px; ≥ 1024px bảng giá đã nằm cột phải): thẻ a thường,
+            không JS, không đụng ISR (ui-polish-2 4.2) */}
+        {venue.courts.length > 0 && (
+          <a
+            href="#bang-gia"
+            className="inline-flex min-h-11 items-center self-start text-sm font-medium text-primary underline underline-offset-4 focus-ring lg:hidden"
+          >
+            Xem bảng giá
+          </a>
+        )}
         {/* max-w-prose: dòng mô tả không quá ~65 ký tự khi khung công khai rộng 1280px */}
         {venue.description && (
           <p className="max-w-prose text-sm leading-6 whitespace-pre-line text-muted-foreground">

@@ -63,10 +63,14 @@ const markers = {
     "Tìm đơn, khách, cụm sân, trang",
   ],
   "Tìm nhanh: riêng thư viện cmdk (marker nội bộ của cmdk)": ["cmdk-list-sizer"],
+  // ui-polish-2 (BR-03): /staff/scan là trang riêng tư (cần đăng nhập) nên đo theo chunk chứa chuỗi đặc trưng:
+  // trang quét (có sẵn từ trước) và hai công tắc phản hồi mới (chỉ tải ở /staff/scan).
+  "Quét mã check-in: trang (mốc trước ui-polish-2)": ["Quét mã QR trên điện thoại của khách"],
+  "Quét mã check-in: công tắc phản hồi + rung + tiếng (ui-polish-2)": ["Phản hồi quét check-in"],
   "Hướng dẫn: TourRoot (tầng 0, chung chunk với layout)": ["Không mở được hướng dẫn, thử lại sau"],
 };
 
-for (const pathname of ["/", "/venues/nha-thi-dau-binh-minh"]) {
+for (const pathname of ["/", "/venues", "/venues/nha-thi-dau-binh-minh"]) {
   const result = await initialJs(pathname);
   console.log(
     `JS ban đầu ${pathname}: ${result.bytes} B (${kb(result.bytes)}, ${result.files} tệp)`,
