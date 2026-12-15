@@ -10,7 +10,7 @@ import { checkedInLine } from "@/features/staff-schedule/components/booking-deta
 import { checkInState } from "@/features/staff-schedule/schedule";
 import { formatBookingCode, formatTime, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { ScanOutcome } from "../scan-outcome";
+import { usedDetail, type ScanOutcome } from "../scan-outcome";
 import type { VerifiedBooking } from "../types";
 import { CheckInSuccess } from "./check-in-success";
 import { ScanResultBanner } from "./scan-result-banner";
@@ -30,16 +30,9 @@ type Props = {
   outcome: ScanOutcome;
   /** Số lần check-in thành công trong phiên xem đơn này; != null thì dải đầu là hiệu ứng thành công. */
   celebration?: number | null;
-  /** Gắn vào tiêu đề thẻ (tabIndex -1) để trang chuyển focus tới khi có kết quả xác minh. */
-  titleRef?: Ref<HTMLSpanElement>;
+  /** Gắn vào nút "Check-in" (khi có) để trang chuyển focus tới khi có kết quả xác minh. */
+  checkInRef?: Ref<HTMLButtonElement>;
 };
-
-/** Dòng phụ của dải "Mã đã dùng": "Đơn này đã check-in lúc 17:46". */
-export function usedDetail(booking: Pick<VerifiedBooking, "checkedInAt">): string {
-  return booking.checkedInAt
-    ? `Đơn này đã check-in lúc ${formatTime(booking.checkedInAt)}`
-    : "Đơn này đã check-in";
-}
 
 export function ScanResultCard({
   booking,
@@ -49,7 +42,7 @@ export function ScanResultCard({
   onCheckIn,
   outcome,
   celebration = null,
-  titleRef,
+  checkInRef,
 }: Props) {
   const titleId = `scan-result-${booking.id}`;
   return (
@@ -67,12 +60,7 @@ export function ScanResultCard({
       )}
       <div className="flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <span
-            ref={titleRef}
-            id={titleId}
-            tabIndex={-1}
-            className="text-sm font-medium text-foreground/75 outline-none"
-          >
+          <span id={titleId} className="text-sm font-medium text-foreground/75">
             Đơn {formatBookingCode(booking.id)}
           </span>
           <BookingStatusBadge status={booking.status} />
@@ -133,6 +121,7 @@ export function ScanResultCard({
           serverNow={serverNow}
           pending={pending}
           onCheckIn={onCheckIn}
+          buttonRef={checkInRef}
         />
       </div>
     </article>
@@ -146,7 +135,9 @@ function CheckInAction({
   serverNow,
   pending,
   onCheckIn,
+  buttonRef,
 }: {
+  buttonRef?: Ref<HTMLButtonElement>;
   booking: VerifiedBooking;
   serverNow: number | null;
   pending: boolean;
@@ -173,6 +164,7 @@ function CheckInAction({
   return (
     <div className="flex flex-col gap-2">
       <Button
+        ref={buttonRef}
         type="button"
         className="h-14 w-full text-base"
         disabled={early || pending}

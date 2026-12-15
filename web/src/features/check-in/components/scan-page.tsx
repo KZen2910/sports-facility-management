@@ -269,13 +269,15 @@ function ResultState({
   const serverNow = useServerNow(phase.serverTime, phase.receivedAt);
   const outcome = resultOutcome(phase);
   const scanAgainRef = useRef<HTMLButtonElement>(null);
-  const titleRef = useRef<HTMLSpanElement>(null);
+  const checkInRef = useRef<HTMLButtonElement>(null);
   const celebrated = outcome.kind === "success" ? phase.celebration : null;
 
-  // Có kết quả xác minh: focus tới tiêu đề thẻ. Thẻ "đang xác minh" (không có nút) vừa biến mất nên focus
-  // sẽ rơi về body; đặt vào tiêu đề để bàn phím và trình đọc tiếp tục từ thẻ kết quả.
+  // Có kết quả xác minh: focus vào nút hành động chính (Check-in nếu bấm được, không thì "Quét tiếp").
+  // Thẻ "đang xác minh" (không có nút) vừa biến mất nên focus sẽ rơi về body. Không focus tiêu đề thẻ:
+  // trình đọc sẽ đọc "Đơn #…" rồi announcer đọc lại lần nữa.
   useEffect(() => {
-    titleRef.current?.focus();
+    const checkIn = checkInRef.current;
+    (checkIn && !checkIn.disabled ? checkIn : scanAgainRef.current)?.focus();
   }, []);
 
   // Nút "Check-in" biến mất sau khi thành công: chuyển focus sang "Quét tiếp" (không tới tiêu đề, để
@@ -294,7 +296,7 @@ function ResultState({
         onCheckIn={onCheckIn}
         outcome={outcome}
         celebration={celebrated}
-        titleRef={titleRef}
+        checkInRef={checkInRef}
       />
       <Button
         ref={scanAgainRef}

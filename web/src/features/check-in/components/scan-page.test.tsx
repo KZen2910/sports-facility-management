@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { booking } from "@/features/staff-schedule/fixtures";
 import { ScanPage } from "./scan-page";
@@ -174,8 +174,8 @@ describe("ScanPage – xác minh mã tay và check-in", () => {
     // thẻ đơn: tên khách, sân, cụm, giờ; quét KHÔNG tự check-in
     await screen.findByText("Nguyễn Văn An");
     expect(screen.getByText(/Sân 1 · CLB Sao Mai/)).toBeTruthy();
-    // getAll: câu announcer (sr-only) có thể đã được gán ở frame kế tiếp và cũng chứa khoảng giờ
-    expect(screen.getAllByText(/18:00 – 19:30/).length).toBeGreaterThan(0);
+    // Tìm trong thẻ kết quả (announcer sr-only cũng có thể chứa khoảng giờ)
+    expect(within(screen.getByRole("article")).getByText(/18:00 – 19:30/)).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toBe("/api/staff/check-in-codes/verify");
@@ -313,6 +313,23 @@ describe("ScanPage – kết quả theo tông, phản hồi và đọc 1 lần (
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("sau xác minh: focus vào nút Check-in, không vào tiêu đề thẻ", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, verified()));
+    await scan();
+    const button = await screen.findByRole("button", { name: "Check-in" });
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+
+  it("đơn đã dùng (không có Check-in): focus vào Quét tiếp", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, verified({ status: "CHECKED_IN" })));
+    await scan();
+    await screen.findByText("Mã đã dùng");
+    expect(screen.queryByRole("button", { name: "Check-in" })).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Quét tiếp" })),
+    );
+  });
+
   it("TC-1365 announcer đọc đúng 1 câu cho mã hợp lệ", async () => {
     fetchMock.mockResolvedValueOnce(json(200, verified()));
     await scan();
@@ -331,7 +348,9 @@ describe("ScanPage – kết quả theo tông, phản hồi và đọc 1 lần (
     await screen.findByText("Mã hợp lệ");
     await waitFor(() => expect(announcer().textContent).not.toBe(""));
     const spoken = announcer().textContent;
-    fireEvent.click(screen.getByRole("button", { name: "Check-in" }));
+    const checkInButton = screen.getByRole("button", { name: "Check-in" });
+    await waitFor(() => expect(document.activeElement).toBe(checkInButton));
+    fireEvent.click(checkInButton);
     expect(await screen.findByRole("heading", { name: "Đã check-in" })).toBeTruthy();
     expect(screen.getByText("Nguyễn Văn An · Sân 1 · 18:00 – 19:30")).toBeTruthy();
     expect(feedback.signal.mock.calls).toEqual([["valid"], ["success"]]);
