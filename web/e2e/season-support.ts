@@ -348,6 +348,11 @@ export async function axeSerious(page: Page): Promise<string[]> {
   const require = createRequire(path.resolve(__dirname, "..", "package.json"));
   const source = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
   await page.evaluate(source);
+  // Chờ các transition CSS đang chạy (vd hiện dần khi cuộn tới, 400 ms) xong: axe đo tương phản giữa
+  // chừng sẽ báo sai. Không chờ animation lặp vô hạn (tuyết Noel).
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => !(a instanceof CSSTransition)),
+  );
   return page.evaluate(async () => {
     const axe = (window as unknown as { axe: { run: (c: unknown) => Promise<unknown> } }).axe;
     const result = (await axe.run(document)) as {

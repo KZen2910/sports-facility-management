@@ -38,9 +38,6 @@ const COMBOS: Combo[] = [
 const VENUE_PATH = `/venues/${VENUE_SLUG}`;
 const FRAME = '[data-season-slot="price-table"]:visible';
 
-/** Chuỗi CSS ("18px", "0.3") thành số. */
-const num = (value: string) => Number.parseFloat(value);
-
 async function openVenue(page: Page) {
   await page.goto(VENUE_PATH);
   await expect(page.locator(FRAME).first()).toBeVisible();
@@ -63,7 +60,7 @@ test.describe("US-01 Bảng giá (8 tổ hợp)", () => {
       expect(rowHeight).toBeGreaterThanOrEqual(44);
       const price = frame.locator("[data-price-amount]").first();
       expect(
-        await price.evaluate((el) => num(getComputedStyle(el).fontSize)),
+        await price.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize)),
       ).toBeGreaterThanOrEqual(18);
 
       // Nhãn "Cao điểm" / "Giá tốt" là chữ thật, hiện ở MỌI tổ hợp (Q6)
@@ -79,7 +76,9 @@ test.describe("US-01 Bảng giá (8 tổ hợp)", () => {
         expect(border, combo.name).not.toMatch(/^(none|normal)$/);
         expect(clip, combo.name).not.toBe("none");
         // Viền (padding 3px của ::before) không chồng lên chữ: khung có đệm >= 8px
-        const padding = await frame.evaluate((el) => num(getComputedStyle(el).paddingLeft));
+        const padding = await frame.evaluate((el) =>
+          Number.parseFloat(getComputedStyle(el).paddingLeft),
+        );
         expect(padding).toBeGreaterThanOrEqual(8);
         const borderBox = await pseudoBox(page, '[data-season-slot="price-table"]', "::before");
         const priceBox = await boxOf(page, `${FRAME} [data-price-amount]`);
@@ -312,9 +311,8 @@ test.describe("US-02 Thẻ cụm sân", () => {
     await expect
       .poll(() => article.evaluate((el) => getComputedStyle(el).translate))
       .toMatch(/^(none|0px( 0px)?)$/);
-    expect(
-      await article.evaluate((el) => Number.parseFloat(getComputedStyle(el).transitionDuration)),
-    ).toBe(0);
+    // `motion-reduce:transition-none` đặt transition-property: none (độ dài 0,3 s còn lại vô hại)
+    expect(await article.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe("none");
 
     await page.goto(VENUE_PATH);
     const frame = page.locator(FRAME).first();

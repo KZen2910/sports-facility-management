@@ -357,7 +357,8 @@ test.describe("Kết quả quét theo loại (TC-1345, TC-1346, TC-1377, TC-1378
         // Không bao giờ hiện hiệu ứng thành công khi chỉ quét (TC-1349, AC-04.6)
         await expect(page.getByRole("heading", { name: "Đã check-in" })).toHaveCount(0);
         if (item.status === "CHECKED_IN") {
-          await expect(page.getByText(/Đơn này đã check-in lúc \d{2}:\d{2}/)).toBeVisible();
+          // Trong banner của thẻ kết quả (vùng role=status sr-only của announcer cũng chứa câu này)
+          await expect(banner.getByText(/Đơn này đã check-in lúc \d{2}:\d{2}/)).toBeVisible();
         }
         await expectNoHorizontalScroll(page, `${combo.name} ${item.status}`);
         expect(await axeSerious(page), `${combo.name} ${item.status}`).toEqual([]);
@@ -433,14 +434,18 @@ test.describe("Check-in thành công: hiệu ứng, rung, tiếng, đọc 1 lầ
 
     // TC-1368: focus ở "Quét tiếp"; câu "Đã check-in đơn ..." đúng 1 lần trong các vùng đọc
     await expect(page.getByRole("button", { name: "Quét tiếp" })).toBeFocused();
-    const spoken = await page.evaluate(
-      () =>
-        [...document.querySelectorAll('[aria-live], [role="status"], [role="alert"]')]
-          .map((el) => el.textContent ?? "")
-          .join("\n")
-          .split("Đã check-in đơn").length - 1,
-    );
-    expect(spoken).toBe(1);
+    // Announcer gán câu ở frame sau (rAF), nên chờ tới khi xuất hiện rồi mới chốt "đúng 1 lần"
+    const spokenCount = () =>
+      page.evaluate(
+        () =>
+          [...document.querySelectorAll('[aria-live], [role="status"], [role="alert"]')]
+            .map((el) => el.textContent ?? "")
+            .join("\n")
+            .split("Đã check-in đơn").length - 1,
+      );
+    await expect.poll(spokenCount).toBe(1);
+    await page.waitForTimeout(300);
+    expect(await spokenCount()).toBe(1);
     await expect(
       page.locator("[data-sonner-toast]").getByRole("button", { name: "Hoàn tác" }),
     ).toBeVisible();
