@@ -38,7 +38,12 @@ import {
   type ExpenseFormValues,
 } from "@/lib/validation/expenses";
 import { useCreateExpense, useUpdateExpense } from "../api";
-import { expenseErrorMessage, isDemoReadonly, isStaleExpenseError } from "../errors";
+import {
+  VENUE_LIST_ERROR,
+  expenseErrorMessage,
+  isDemoReadonly,
+  isStaleExpenseError,
+} from "../errors";
 import type { ExpenseItem } from "../types";
 
 // Hộp thêm / sửa một khoản chi phí (design 4.4, AC-05.2..AC-05.6). RHF + Zod, câu lỗi parity với API.
@@ -63,9 +68,19 @@ type Props = {
   onClose: () => void;
   venues: readonly Pick<VenueListItem, "id" | "name" | "isActive">[];
   todayVn: string;
+  /** Danh sách cụm không tải được: ô "Cụm sân" giải thích và có nút Thử lại. */
+  venuesError?: boolean;
+  onRetryVenues?: () => void;
 };
 
-export function ExpenseFormDialog({ target, onClose, venues, todayVn }: Props) {
+export function ExpenseFormDialog({
+  target,
+  onClose,
+  venues,
+  todayVn,
+  venuesError,
+  onRetryVenues,
+}: Props) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-dvh overflow-y-auto max-md:h-dvh max-md:max-w-none max-md:rounded-none sm:max-w-md">
@@ -75,6 +90,8 @@ export function ExpenseFormDialog({ target, onClose, venues, todayVn }: Props) {
             target={target}
             venues={venues}
             todayVn={todayVn}
+            venuesError={venuesError}
+            onRetryVenues={onRetryVenues}
             onClose={onClose}
           />
         )}
@@ -87,11 +104,15 @@ function ExpenseForm({
   target,
   venues,
   todayVn,
+  venuesError,
+  onRetryVenues,
   onClose,
 }: {
   target: ExpenseDialogTarget;
   venues: Props["venues"];
   todayVn: string;
+  venuesError?: boolean;
+  onRetryVenues?: () => void;
   onClose: () => void;
 }) {
   const uid = useId();
@@ -190,6 +211,22 @@ function ExpenseForm({
             </option>
           ))}
         </select>
+        {name === "venueId" && venuesError && !editing && (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-red-700 dark:text-red-300">
+            <span>{VENUE_LIST_ERROR}, nên chưa chọn được cụm sân.</span>
+            {onRetryVenues && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 lg:min-h-8"
+                onClick={onRetryVenues}
+              >
+                Thử lại
+              </Button>
+            )}
+          </div>
+        )}
         {fieldError && <FieldError id={`${id(name)}-error`}>{fieldError.message}</FieldError>}
       </Field>
     );
@@ -238,9 +275,11 @@ function ExpenseForm({
           <MoneyField
             id={id("amount")}
             label="Số tiền (₫)"
+            ref={field.ref}
             value={field.value}
             onChange={field.onChange}
             onBlur={field.onBlur}
+            disabled={pending}
             error={errors.amount?.message}
           />
         )}

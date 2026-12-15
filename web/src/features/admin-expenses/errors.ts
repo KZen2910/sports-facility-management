@@ -7,6 +7,9 @@ import { EXPENSE_MESSAGES } from "@/lib/validation/expenses";
 export const EXPENSE_LOAD_ERROR = "Không tải được danh sách chi phí";
 export const EXPENSE_SAVE_ERROR = "Không lưu được chi phí, vui lòng thử lại";
 export const EXPENSE_DELETE_ERROR = "Không xoá được chi phí, vui lòng thử lại";
+export const EXPENSE_MARK_ERROR =
+  "Không cập nhật được trạng thái chi phí của tháng, vui lòng thử lại";
+export const VENUE_LIST_ERROR = "Không tải được danh sách cụm sân";
 
 export const EXPENSE_ERROR_MESSAGES: ErrorMessages = {
   FORBIDDEN: "Bạn không có quyền xem trang này",

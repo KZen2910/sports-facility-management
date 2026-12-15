@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   analyticsHref,
   analyticsQuery,
-  expensesHref,
   parseAnalyticsParams,
   rangeApiQuery,
 } from "./search-params";
@@ -81,7 +80,7 @@ describe("parseAnalyticsParams (TC-1222)", () => {
 });
 
 describe("href", () => {
-  it("analyticsHref / rangeApiQuery / expensesHref", () => {
+  it("analyticsHref / rangeApiQuery", () => {
     const params = {
       from: "2026-11-01",
       to: "2026-11-30",
@@ -94,7 +93,5 @@ describe("href", () => {
       "/admin/analytics?from=2026-11-01&to=2026-11-30&group=week&venueId=2&compare=0",
     );
     expect(rangeApiQuery(params)).toBe("from=2026-11-01&to=2026-11-30&venueId=2");
-    expect(expensesHref("2026-11", 4)).toBe("/admin/analytics/expenses?month=2026-11&venueId=4");
-    expect(expensesHref("2026-11", null)).toBe("/admin/analytics/expenses?month=2026-11");
   });
 });

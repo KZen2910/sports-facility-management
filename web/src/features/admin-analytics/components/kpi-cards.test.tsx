@@ -156,3 +156,38 @@ describe("4 trạng thái riêng", () => {
     expect(retryOcc).toHaveBeenCalled();
   });
 });
+
+describe("lỗi / mờ độc lập giữa chỉ số (A1) và tỷ lệ lấp đầy (A4)", () => {
+  it("A1 lỗi nhưng A4 có dữ liệu: vẫn hiện thẻ Tỷ lệ lấp đầy (AC-02.8)", () => {
+    renderCards({ summary: undefined, summaryError: true });
+    expect(screen.getByText("Không tải được chỉ số")).toBeTruthy();
+    expect(within(card("Tỷ lệ lấp đầy")).getAllByText(/%/).length).toBeGreaterThan(0);
+  });
+
+  it("A1 lỗi và A4 đang tải: thẻ lấp đầy là skeleton", () => {
+    renderCards({
+      summary: undefined,
+      summaryError: true,
+      occupancy: undefined,
+      occupancyLoading: true,
+    });
+    expect(screen.getByTestId("occupancy-card-skeleton")).toBeTruthy();
+  });
+
+  it("mờ + aria-busy theo từng truy vấn: A4 đang tải lại không làm mờ thẻ của A1, và ngược lại", () => {
+    const { unmount } = renderCards({ occupancyStale: true });
+    expect(card("Tỷ lệ lấp đầy").getAttribute("aria-busy")).toBe("true");
+    expect(card("Doanh thu").getAttribute("aria-busy")).toBeNull();
+    unmount();
+    renderCards({ stale: true });
+    expect(card("Doanh thu").getAttribute("aria-busy")).toBe("true");
+    expect(card("Tỷ lệ lấp đầy").getAttribute("aria-busy")).toBeNull();
+  });
+
+  it("API bận: hiện 'Hệ thống đang bận, vui lòng thử lại' kèm Thử lại thay cho mô tả lỗi mạng", () => {
+    renderCards({ summary: undefined, summaryError: true, summaryBusy: true });
+    expect(screen.getByText("Hệ thống đang bận, vui lòng thử lại")).toBeTruthy();
+    expect(screen.queryByText(/Kiểm tra kết nối mạng/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
+  });
+});

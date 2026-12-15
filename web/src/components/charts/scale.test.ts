@@ -33,6 +33,12 @@ describe("scale (TC-1229)", () => {
     expect(t.max).toBeGreaterThanOrEqual(7);
   });
 
+  it("integer: không vạch lẻ (0,5) cho số đếm / tiền đồng", () => {
+    expect(niceTicks(0, 0, 4, { integer: true }).ticks).toEqual([0, 1]);
+    expect(niceTicks(0, 3, 4, { integer: true }).ticks.every(Number.isInteger)).toBe(true);
+    expect(niceTicks(0, 1, 4).ticks).toContain(0.5);
+  });
+
   it("đầu vào không hữu hạn không sinh NaN", () => {
     const t = niceTicks(Number.NaN, Number.POSITIVE_INFINITY);
     expect(t.ticks.every((x) => Number.isFinite(x))).toBe(true);

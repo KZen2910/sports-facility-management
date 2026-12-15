@@ -16,7 +16,7 @@ import {
   formatVnd,
   formatWeekday,
 } from "@/lib/format";
-import { BLOCK_ERROR_TITLES } from "../errors";
+import { BLOCK_ERROR_TITLES, BUSY_MESSAGE } from "../errors";
 import {
   LOSS_WORD,
   pointAxisLabel,
@@ -25,7 +25,7 @@ import {
   profitText,
   sharePercent,
 } from "../format";
-import { EXPENSES_PATH } from "../search-params";
+import { EXPENSES_BASE } from "@/features/admin-expenses/search-params";
 import type {
   AnalyticsBreakdown,
   AnalyticsCustomers,
@@ -38,7 +38,17 @@ import type {
 // Các khối biểu đồ của trang Thống kê (design 4.2, FE-7). Mỗi khối nhận dữ liệu + trạng thái của CHÍNH
 // query của nó, nên lỗi một khối không làm hỏng khối khác (AC-02.8); đều có "Xem dạng bảng".
 
-type BlockState = { loading: boolean; error: boolean; onRetry: () => void; stale?: boolean };
+type BlockState = {
+  loading: boolean;
+  error: boolean;
+  onRetry: () => void;
+  stale?: boolean;
+  /** API đang bận (429 / 503 sau khi đã thử lại): hiện câu "Hệ thống đang bận" thay mô tả lỗi mạng. */
+  busy?: boolean;
+};
+
+const errorDescriptionOf = (b: BlockState): string | undefined =>
+  b.busy ? BUSY_MESSAGE : undefined;
 
 const chartSkeleton = <Skeleton className="h-60 w-full" />;
 const listSkeleton = (
@@ -129,6 +139,7 @@ export function TimeseriesBlock({
       }
       state={stateOf(block, data !== undefined)}
       errorTitle={BLOCK_ERROR_TITLES.timeseries}
+      errorDescription={errorDescriptionOf(block)}
       onRetry={block.onRetry}
       emptyMessage={NO_ORDERS_TEXT}
       skeleton={chartSkeleton}
@@ -206,6 +217,7 @@ export function BreakdownBlocks({
   const common = {
     state: resolved,
     errorTitle: BLOCK_ERROR_TITLES.breakdown,
+    errorDescription: errorDescriptionOf(block),
     onRetry: block.onRetry,
     emptyMessage: NO_REVENUE_TEXT,
     skeleton: listSkeleton,
@@ -307,6 +319,7 @@ export function OccupancyBlock({
       }
       state={state}
       errorTitle={BLOCK_ERROR_TITLES.occupancy}
+      errorDescription={errorDescriptionOf(block)}
       onRetry={block.onRetry}
       emptyMessage={NO_COURTS_TEXT}
       skeleton={chartSkeleton}
@@ -337,13 +350,13 @@ export function OccupancyBlock({
 
 export function CustomersBlock({
   data,
-  group,
   block,
 }: {
   data: AnalyticsCustomers | undefined;
-  group: AnalyticsGroup;
   block: BlockState;
 }) {
+  // Nhãn theo độ chia API đã dùng (như TimeseriesBlock), không theo URL: đổi group chưa tải xong vẫn khớp dữ liệu
+  const group: AnalyticsGroup = data?.group ?? "day";
   const points: StackPoint[] = (data?.points ?? []).map((p) => ({
     key: p.key,
     axisLabel: pointAxisLabel(p, group),
@@ -365,6 +378,7 @@ export function CustomersBlock({
       }
       state={stateOf(block, data !== undefined)}
       errorTitle={BLOCK_ERROR_TITLES.customers}
+      errorDescription={errorDescriptionOf(block)}
       onRetry={block.onRetry}
       emptyMessage="Chưa có khách trong kỳ này"
       skeleton={chartSkeleton}
@@ -422,11 +436,12 @@ export function CostCategoryBlock({
       subtitle={<p className="text-xs text-muted-foreground">Phân bổ theo ngày từ chi phí tháng</p>}
       state={state}
       errorTitle={BLOCK_ERROR_TITLES.costCategory}
+      errorDescription={errorDescriptionOf(block)}
       onRetry={block.onRetry}
       emptyMessage="Chưa nhập chi phí trong kỳ này"
       emptyAction={
         <Link
-          href={`${EXPENSES_PATH}${venueId !== null ? `?venueId=${venueId}` : ""}`}
+          href={`${EXPENSES_BASE}${venueId !== null ? `?venueId=${venueId}` : ""}`}
           className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2 focus-ring"
         >
           Nhập chi phí

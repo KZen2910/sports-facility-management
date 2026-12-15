@@ -2,17 +2,13 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { columnWidth, useElementWidth, useRovingPoints } from "./chart-layout";
 import { linearScale, niceTicks } from "./scale";
-import {
-  MIN_POINT_WIDTH,
-  SCROLL_FROM_POINTS,
-  SCROLL_REGION_LABEL,
-  READOUT_IDLE,
-} from "./time-series-chart";
+import { READOUT_IDLE } from "./time-series-chart";
 
 // Cột chồng "Khách quay lại" (dưới) + "Khách mới" (trên) theo điểm (ADR-0033, AC-02.4). Cùng kỹ thuật
-// với TimeSeriesChart: SVG viewBox, điểm ≥ 44px, > 14 điểm cuộn trong khung, mỗi cột focus được và có
-// aria-label đủ câu. Mỗi đoạn cao đủ thì ghi số ngay trong đoạn; mọi số luôn có trong aria-label và
+// với TimeSeriesChart (chart-layout.ts): SVG 1:1 cao cố định, điểm ≥ 44px, khung cuộn ngang khi hẹp, một
+// điểm dừng Tab + mũi tên, mỗi cột có aria-label đủ câu. Mỗi đoạn cao đủ thì ghi số ngay trong đoạn; mọi số luôn có trong aria-label và
 // bảng thay thế. Khoảng hở 2px giữa hai đoạn.
 
 export type StackPoint = {
@@ -29,29 +25,38 @@ const PLOT_H = 180;
 const BOTTOM = 28;
 const HEIGHT = TOP + PLOT_H + BOTTOM;
 const LABEL_MIN_HEIGHT = 14;
+// Số trên đoạn "Khách mới" (nền chart-4, cam): token chart-4-contrast (chữ tối) đạt 5,16:1 (sáng) và
+// 7,65:1 (tối); chữ nền-trắng cũ chỉ 3,19:1 ở giao diện sáng. Đoạn "Khách quay lại" (chart-1) giữ fill-background.
+const NEW_LABEL_FILL = "fill-chart-4-contrast";
+export const STACK_REGION_LABEL =
+  "Biểu đồ khách mới và khách quay lại theo thời gian, cuộn ngang để xem thêm";
 
 export function StackedBars({
   points,
+  regionLabel = STACK_REGION_LABEL,
   className,
 }: {
   points: readonly StackPoint[];
+  regionLabel?: string;
   className?: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  const [regionRef, regionWidth] = useElementWidth<HTMLDivElement>();
+  const roving = useRovingPoints(points.length);
   const n = points.length;
-  const width = LEFT + n * MIN_POINT_WIDTH;
-  const scrolls = n > SCROLL_FROM_POINTS;
+  const colW = columnWidth(n, regionWidth, LEFT);
+  const width = LEFT + n * colW;
   const maxTotal = Math.max(0, ...points.map((p) => p.newCustomers + p.returningCustomers));
-  const { max, ticks } = niceTicks(0, maxTotal, 4);
+  const { max, ticks } = niceTicks(0, maxTotal, 4, { integer: true });
   const y = linearScale([0, max], [TOP + PLOT_H, TOP]);
   const barW = 24;
 
   const chart = (
     <svg
       viewBox={`0 0 ${width} ${HEIGHT}`}
-      width={scrolls ? width : "100%"}
-      height={scrolls ? HEIGHT : undefined}
-      className={cn("block h-auto max-w-none", !scrolls && "w-full")}
+      width={width}
+      height={HEIGHT}
+      className="block max-w-none shrink-0"
       focusable="false"
     >
       {ticks.map((tick) => (
@@ -70,7 +75,7 @@ export function StackedBars({
         </g>
       ))}
       {points.map((p, i) => {
-        const cx = LEFT + i * MIN_POINT_WIDTH + MIN_POINT_WIDTH / 2;
+        const cx = LEFT + i * colW + colW / 2;
         const base = y(0);
         const retH = base - y(p.returningCustomers);
         const newH = base - y(p.newCustomers);
@@ -78,22 +83,27 @@ export function StackedBars({
         return (
           <g
             key={p.key}
-            tabIndex={0}
+            ref={roving.register(i)}
+            tabIndex={roving.tabIndexOf(i)}
             role="img"
             aria-label={p.summary}
             data-testid="stack-point"
             className="outline-none focus-visible:[&_.hit]:stroke-ring"
             onMouseEnter={() => setActive(i)}
             onMouseLeave={() => setActive((cur) => (cur === i ? null : cur))}
-            onFocus={() => setActive(i)}
+            onFocus={() => {
+              setActive(i);
+              roving.markFocused(i);
+            }}
             onBlur={() => setActive((cur) => (cur === i ? null : cur))}
+            onKeyDown={roving.onKeyDown(i)}
             onClick={() => setActive(i)}
           >
             <rect
               className={cn("hit", active === i ? "fill-muted" : "fill-transparent")}
-              x={LEFT + i * MIN_POINT_WIDTH + 1}
+              x={LEFT + i * colW}
               y={TOP}
-              width={MIN_POINT_WIDTH - 2}
+              width={colW}
               height={PLOT_H}
               rx={4}
               strokeWidth={2}
@@ -136,7 +146,7 @@ export function StackedBars({
                 y={base - retH - gap - newH / 2}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                className="fill-background"
+                className={NEW_LABEL_FILL}
                 fontSize={11}
                 aria-hidden="true"
               >
@@ -161,21 +171,18 @@ export function StackedBars({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      {scrolls ? (
-        <div
-          className="overflow-x-auto rounded-md focus-ring"
-          tabIndex={0}
-          role="region"
-          aria-label={SCROLL_REGION_LABEL}
-          data-testid="chart-scroll"
-        >
-          {chart}
-        </div>
-      ) : (
-        chart
-      )}
+      <div
+        ref={regionRef}
+        className="overflow-x-auto rounded-md focus-ring"
+        tabIndex={0}
+        role="region"
+        aria-label={regionLabel}
+        data-testid="chart-scroll"
+      >
+        {chart}
+      </div>
       <p data-testid="chart-readout" className="min-h-10 rounded-md bg-muted/50 px-3 py-2 text-sm">
-        {active === null ? READOUT_IDLE : points[active]?.summary}
+        {(active === null ? undefined : points[active]?.summary) ?? READOUT_IDLE}
       </p>
     </div>
   );

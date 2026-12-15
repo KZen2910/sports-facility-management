@@ -33,13 +33,20 @@ export type Ticks = { min: number; max: number; step: number; ticks: number[] };
 
 /**
  * Các vạch trục "đẹp" bao trọn [min, max]. Miền LUÔN chứa 0 (cột bắt đầu từ đường 0, lợi nhuận âm
- * nằm dưới đường 0). Mọi giá trị bằng 0 vẫn ra trục hợp lệ 0..1.
+ * nằm dưới đường 0). Mọi giá trị bằng 0 vẫn ra trục hợp lệ 0..1. `integer` chỉ cho bước nguyên.
  */
-export function niceTicks(min: number, max: number, count = 4): Ticks {
+export function niceTicks(
+  min: number,
+  max: number,
+  count = 4,
+  options: { integer?: boolean } = {},
+): Ticks {
   let lo = Math.min(0, Number.isFinite(min) ? min : 0);
   let hi = Math.max(0, Number.isFinite(max) ? max : 0);
   if (hi === lo) hi = lo + 1;
-  const step = niceStep((hi - lo) / Math.max(1, count));
+  // integer: số đếm / tiền đồng: bước tối thiểu 1, không bao giờ có vạch lẻ như 0,5
+  const raw = (hi - lo) / Math.max(1, count);
+  const step = niceStep(options.integer ? Math.max(1, raw) : raw);
   lo = Math.floor(lo / step) * step;
   hi = Math.ceil(hi / step) * step;
   const ticks: number[] = [];

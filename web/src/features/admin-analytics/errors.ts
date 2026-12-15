@@ -21,5 +21,12 @@ export const SPORT_LIST_ERROR = "Không tải được danh sách môn";
 export const isFilterNotFound = (error: unknown): boolean =>
   isApiError(error) && (error.code === "VENUE_NOT_FOUND" || error.code === "SPORT_NOT_FOUND");
 
+/** Câu thay cho mô tả mặc định khi API báo đang bận (TB-1): 429 / 503 sau khi đã thử lại. */
+export const BUSY_MESSAGE = "Hệ thống đang bận, vui lòng thử lại";
+
+/** Backend giới hạn số truy vấn thống kê chạy cùng lúc: 429 TOO_MANY_REQUESTS hoặc 503 SERVER_BUSY. */
+export const isServerBusy = (error: unknown): boolean =>
+  isApiError(error) && (error.code === "TOO_MANY_REQUESTS" || error.code === "SERVER_BUSY");
+
 export const isForbidden = (error: unknown): boolean =>
   isApiError(error) && error.code === "FORBIDDEN";

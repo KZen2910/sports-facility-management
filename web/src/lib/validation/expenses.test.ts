@@ -46,6 +46,13 @@ describe("form chi phí (TC-1250)", () => {
       "Vui lòng ghi rõ khoản chi ở ghi chú",
     );
     expect(errorsOf({ category: "OTHER", note: "Sửa lưới" }).note).toBeUndefined();
+    // T-4: ký tự điều khiển / định dạng bị từ chối; ghi chú chỉ có ký tự vô hình không tính là "có ghi chú"
+    const invalid = "Ghi chú chứa ký tự không hợp lệ";
+    expect(errorsOf({ note: "Hoá\u200Bđơn" }).note).toBe(invalid);
+    expect(errorsOf({ category: "OTHER", note: "\u200B\u200B" }).note).toBe(invalid);
+    expect(errorsOf({ note: "a\u0007b" }).note).toBe(invalid);
+    expect(errorsOf({ note: "a".repeat(201) + "\u200B" }).note).toBe("Ghi chú tối đa 200 ký tự");
+    expect(errorsOf({ note: "Điện tháng 12 😀" }).note).toBeUndefined();
   });
 });
 

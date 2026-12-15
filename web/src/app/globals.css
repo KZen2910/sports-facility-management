@@ -27,6 +27,7 @@
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-4-foreground: var(--chart-4-foreground);
+  --color-chart-4-contrast: var(--chart-4-contrast);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
@@ -96,13 +97,16 @@
   /*
    * Biểu đồ lấp đầy của trang tổng quan: chart-1 = cột thường, mặt sân đậm #0A4A28 (design-direction
    * mục 2, thay neutral-700); chart-4 = cột "vắng" amber-600 #D97706 (≥ 3:1 với nền trắng);
-   * chart-4-foreground = chữ % / "Vắng" amber-800 #92400E (≥ 4.5:1).
+   * chart-4-foreground = chữ % / "Vắng" amber-800 #92400E (≥ 4.5:1) đặt TRÊN nền thường;
+   * chart-4-contrast = chữ nằm TRONG đoạn màu chart-4 (số trong cột chồng "Khách mới"): xanh rất đậm
+   * #10231A đạt 5,16:1 trên #D97706 (sáng) và 7,65:1 trên #F59E0B (tối); chữ trắng cũ chỉ 3,19:1.
    */
   --chart-1: #0a4a28;
   --chart-2: #56655c;
   --chart-3: #3d4c43;
   --chart-4: #d97706;
   --chart-4-foreground: #92400e;
+  --chart-4-contrast: #10231a;
   --chart-5: #1f3328;
   --radius: 0.625rem;
   --sidebar: #f7faf8;
@@ -151,6 +155,7 @@
   --chart-3: #7c9285;
   --chart-4: #f59e0b;
   --chart-4-foreground: #fcd34d;
+  --chart-4-contrast: #10231a;
   --chart-5: #2c4a39;
   --sidebar: #0d1812;
   --sidebar-foreground: #e8efe9;

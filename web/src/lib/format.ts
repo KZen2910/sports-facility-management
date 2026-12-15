@@ -458,5 +458,5 @@ export function formatCompactNumber(value: number): string {
   if (abs >= 1e9) return `${sign}${compactFormatter.format(abs / 1e9)} tỷ`;
   if (abs >= 1e6) return `${sign}${compactFormatter.format(abs / 1e6)} tr`;
   if (abs >= 1e3) return `${sign}${compactFormatter.format(abs / 1e3)} k`;
-  return `${sign}${abs}`;
+  return `${sign}${compactFormatter.format(abs)}`;
 }

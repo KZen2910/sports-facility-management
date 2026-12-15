@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { BlockEmpty, BlockError } from "@/components/charts/block-states";
@@ -28,7 +28,10 @@ import {
 import { useDeleteExpense, useExpenses, useMarkNoExpense } from "../api";
 import {
   EXPENSE_DELETE_ERROR,
+  EXPENSE_ERROR_MESSAGES,
   EXPENSE_LOAD_ERROR,
+  EXPENSE_MARK_ERROR,
+  VENUE_LIST_ERROR,
   expenseErrorMessage,
   isStaleExpenseError,
 } from "../errors";
@@ -38,7 +41,9 @@ import { ExpenseFormDialog, type ExpenseDialogTarget } from "./expense-form-dial
 
 // /admin/analytics/expenses phía trình duyệt (design 4.4, FE-8, AC-05.1..AC-05.7). URL: ?month&venueId.
 // Danh sách nhóm theo cụm; mỗi khoản một hàng bảng (từ md) / một thẻ (dưới md) – cùng một <table>, đổi
-// kiểu hiển thị bằng class nên không nhân đôi DOM. 4 trạng thái: skeleton 3 cụm / lỗi + Thử lại /
+// kiểu hiển thị bằng class nên không nhân đôi DOM. Khi đổi tháng / cụm mà dữ liệu mới chưa về (placeholder),
+// MỌI nhãn và thao tác dùng `data.month` (tháng của dữ liệu đang hiện, không phải tháng trên URL), các
+// nút ghi bị khoá và khối mờ + aria-busy: không thể xoá / đánh dấu nhầm tháng. 4 trạng thái: skeleton 3 cụm / lỗi + Thử lại /
 // rỗng + "Thêm chi phí" / có dữ liệu. Quyền thật do API kiểm tra (403, 403 demo).
 
 const SELECT_CLASS = cn(
@@ -67,7 +72,11 @@ export function ExpensesPage() {
   const mark = useMarkNoExpense();
   const del = useDeleteExpense();
   const [dialog, setDialog] = useState<ExpenseDialogTarget | null>(null);
-  const [deleting, setDeleting] = useState<{ venue: ExpenseVenue; item: ExpenseItem } | null>(null);
+  const [deleting, setDeleting] = useState<{
+    venue: ExpenseVenue;
+    item: ExpenseItem;
+    month: string;
+  } | null>(null);
 
   useEffect(() => {
     if (needsCleanup) replaceUrl(expensesHref({ month, venueId }));
@@ -79,12 +88,28 @@ export function ExpensesPage() {
     if (forbidden) router.refresh();
   }, [forbidden, router]);
 
+  // venueId không tồn tại (VD link cũ): báo một lần, bỏ tham số rồi hiện "Tất cả cụm sân" như trang Thống kê
+  const venueMissing =
+    venueId !== null && isApiError(expenses.error) && expenses.error.code === "VENUE_NOT_FOUND";
+  const notifiedVenue = useRef<number | null>(null);
+  useEffect(() => {
+    if (!venueMissing) return;
+    if (notifiedVenue.current !== venueId) {
+      notifiedVenue.current = venueId;
+      toast.error(EXPENSE_ERROR_MESSAGES.VENUE_NOT_FOUND);
+    }
+    replaceUrl(expensesHref({ month, venueId: null }));
+  }, [venueMissing, venueId, month]);
+
   const venueList = venues.data?.data ?? [];
   const venueChoices = [...venueList].sort(
     (a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name, "vi"),
   );
   const data = expenses.data?.data;
-  const hold = authRedirect || forbidden;
+  // Dữ liệu đang hiện là của tháng / cụm TRƯỚC (request mới chưa về): chỉ xem, không ghi
+  const stale = expenses.isPlaceholderData;
+  const shownMonth = data?.month ?? month;
+  const hold = authRedirect || forbidden || venueMissing;
   const loading = hold || expenses.isPending;
 
   const go = (next: { month?: string; venueId?: number | null }) =>
@@ -109,11 +134,15 @@ export function ExpensesPage() {
     }
   };
 
-  const toggleMark = async (venue: ExpenseVenue) => {
+  const toggleMark = async (venue: ExpenseVenue, venueMonth: string) => {
     try {
-      await mark.mutateAsync({ month, venueId: venue.id, marked: venue.status === "MISSING" });
+      await mark.mutateAsync({
+        month: venueMonth,
+        venueId: venue.id,
+        marked: venue.status === "MISSING",
+      });
     } catch (error) {
-      toast.error(expenseErrorMessage(error, EXPENSE_DELETE_ERROR));
+      toast.error(expenseErrorMessage(error, EXPENSE_MARK_ERROR));
     }
   };
 
@@ -135,15 +164,19 @@ export function ExpensesPage() {
   } else {
     const noItems = data.venues.every((v) => v.items.length === 0);
     body = (
-      <div className="flex flex-col gap-4" aria-busy={expenses.isPlaceholderData || undefined}>
+      <div
+        className={cn("flex flex-col gap-4 transition-opacity", stale && "opacity-60")}
+        aria-busy={stale || undefined}
+      >
         {noItems && (
           <BlockEmpty
-            message={`Tháng ${formatMonthKey(month)} chưa có khoản chi phí nào`}
+            message={`Tháng ${formatMonthKey(shownMonth)} chưa có khoản chi phí nào`}
             action={
               <Button
                 type="button"
                 className={TOUCH_TARGET}
-                onClick={() => setDialog({ kind: "create", month, venueId })}
+                disabled={stale}
+                onClick={() => setDialog({ kind: "create", month: shownMonth, venueId })}
               >
                 <Plus aria-hidden="true" />
                 Thêm chi phí
@@ -155,13 +188,20 @@ export function ExpensesPage() {
           <VenueSection
             key={venue.id}
             venue={venue}
-            month={month}
+            month={data.month}
+            locked={stale}
             marking={mark.isPending}
             onEdit={(item) =>
-              setDialog({ kind: "edit", month, venueId: venue.id, venueName: venue.name, item })
+              setDialog({
+                kind: "edit",
+                month: data.month,
+                venueId: venue.id,
+                venueName: venue.name,
+                item,
+              })
             }
-            onDelete={(item) => setDeleting({ venue, item })}
-            onToggleMark={() => void toggleMark(venue)}
+            onDelete={(item) => setDeleting({ venue, item, month: data.month })}
+            onToggleMark={() => void toggleMark(venue, data.month)}
           />
         ))}
       </div>
@@ -169,7 +209,7 @@ export function ExpensesPage() {
   }
 
   const deleteText = deleting
-    ? `Xoá khoản ${expenseCategoryLabel(deleting.item.category)} ${formatVnd(deleting.item.amount)} của ${deleting.venue.name} tháng ${formatMonthKey(month)}?`
+    ? `Xoá khoản ${expenseCategoryLabel(deleting.item.category)} ${formatVnd(deleting.item.amount)} của ${deleting.venue.name} tháng ${formatMonthKey(deleting.month)}?`
     : "";
 
   return (
@@ -231,11 +271,28 @@ export function ExpensesPage() {
               <option value={venueId}>{`Cụm #${venueId}`}</option>
             )}
           </select>
+          {venues.isError && (
+            <p
+              role="alert"
+              className="flex flex-wrap items-center gap-2 text-sm text-red-700 dark:text-red-300"
+            >
+              {VENUE_LIST_ERROR}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 lg:min-h-8"
+                onClick={() => void venues.refetch()}
+              >
+                Thử lại
+              </Button>
+            </p>
+          )}
         </div>
         <div className="flex flex-1 items-end justify-between gap-3 lg:justify-end">
           {data && (
             <p className="text-sm text-muted-foreground">
-              Tổng tháng{" "}
+              Tổng tháng {formatMonthKey(data.month)}{" "}
               <span className="font-semibold text-foreground tabular-nums">
                 {formatVnd(data.total)}
               </span>
@@ -259,6 +316,8 @@ export function ExpensesPage() {
         onClose={() => setDialog(null)}
         venues={venueList}
         todayVn={today}
+        venuesError={venues.isError}
+        onRetryVenues={() => void venues.refetch()}
       />
       <ConfirmDialog
         open={deleting !== null}
@@ -277,13 +336,17 @@ export function ExpensesPage() {
 function VenueSection({
   venue,
   month,
+  locked,
   marking,
   onEdit,
   onDelete,
   onToggleMark,
 }: {
   venue: ExpenseVenue;
+  /** Tháng của dữ liệu đang hiện (data.month). */
   month: string;
+  /** Dữ liệu cũ đang chờ dữ liệu mới: khoá mọi nút ghi. */
+  locked: boolean;
   marking: boolean;
   onEdit: (item: ExpenseItem) => void;
   onDelete: (item: ExpenseItem) => void;
@@ -309,7 +372,13 @@ function VenueSection({
       </div>
 
       {venue.status === "ENTERED" && venue.items.length > 0 && (
-        <ExpenseTable venue={venue} onEdit={onEdit} onDelete={onDelete} month={month} />
+        <ExpenseTable
+          venue={venue}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          month={month}
+          locked={locked}
+        />
       )}
       {venue.status === "MISSING" && (
         <div className="flex flex-col items-start gap-2">
@@ -318,7 +387,7 @@ function VenueSection({
             type="button"
             variant="outline"
             className={TOUCH_TARGET}
-            disabled={marking}
+            disabled={marking || locked}
             onClick={onToggleMark}
           >
             Đánh dấu tháng này không có chi phí
@@ -332,7 +401,7 @@ function VenueSection({
             type="button"
             variant="outline"
             className={TOUCH_TARGET}
-            disabled={marking}
+            disabled={marking || locked}
             onClick={onToggleMark}
           >
             Bỏ đánh dấu
@@ -346,11 +415,13 @@ function VenueSection({
 function ExpenseTable({
   venue,
   month,
+  locked,
   onEdit,
   onDelete,
 }: {
   venue: ExpenseVenue;
   month: string;
+  locked: boolean;
   onEdit: (item: ExpenseItem) => void;
   onDelete: (item: ExpenseItem) => void;
 }) {
@@ -408,6 +479,7 @@ function ExpenseTable({
                   size="icon"
                   className="size-11 lg:size-8"
                   aria-label={`Sửa khoản ${label} ${money}`}
+                  disabled={locked}
                   onClick={() => onEdit(item)}
                 >
                   <Pencil aria-hidden="true" />
@@ -418,6 +490,7 @@ function ExpenseTable({
                   size="icon"
                   className="size-11 lg:size-8"
                   aria-label={`Xoá khoản ${label} ${money}`}
+                  disabled={locked}
                   onClick={() => onDelete(item)}
                 >
                   <Trash2 aria-hidden="true" />

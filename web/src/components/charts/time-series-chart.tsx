@@ -3,13 +3,15 @@
 import { useState } from "react";
 import { formatCompactNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { columnWidth, useElementWidth, useRovingPoints } from "./chart-layout";
 import { linearScale, niceTicks } from "./scale";
 
 // Biểu đồ theo thời gian (ADR-0033, AC-02.1, AC-02.6, AC-02.7): hai cột Doanh thu / Chi phí cạnh nhau,
 // đường Lợi nhuận (đường nền foreground + chấm có viền nền), đường nét đứt Doanh thu kỳ trước. SVG
-// theo viewBox, mỗi điểm rộng tối thiểu 44px; quá 14 điểm thì khung cuộn ngang BÊN TRONG (tabIndex=0).
-// Mỗi điểm là một <g tabIndex=0> có aria-label đủ câu; chi tiết hiện ở dòng "readout" dưới biểu đồ khi
-// rê chuột, chạm hoặc focus bàn phím (không đo window nên không lệch hydrate). Miền trục luôn có 0.
+// vẽ 1:1 theo pixel, CAO CỐ ĐỊNH (chart-layout.ts): mỗi điểm rộng tối thiểu 44px, khung rộng thì cột dãn
+// (tối đa 120px), khung hẹp thì khung cuộn ngang BÊN TRONG. Mỗi điểm là một <g role="img"> có aria-label
+// đủ câu; cả biểu đồ chỉ một điểm dừng Tab, mũi tên / Home / End đi giữa các điểm (roving tabindex); chi
+// tiết hiện ở dòng "readout" dưới biểu đồ khi rê chuột, chạm hoặc focus. Miền trục luôn có 0.
 
 export type TimePoint = {
   key: string;
@@ -24,15 +26,15 @@ export type TimePoint = {
   previousRevenue: number | null;
 };
 
-export const MIN_POINT_WIDTH = 44;
-export const SCROLL_FROM_POINTS = 14;
+export { MIN_POINT_WIDTH, MAX_POINT_WIDTH } from "./chart-layout";
 const LEFT = 52;
 const TOP = 12;
 const PLOT_H = 200;
 const BOTTOM = 28;
 const HEIGHT = TOP + PLOT_H + BOTTOM;
 
-export const SCROLL_REGION_LABEL = "Biểu đồ theo thời gian, cuộn ngang để xem thêm";
+export const SCROLL_REGION_LABEL =
+  "Biểu đồ doanh thu, chi phí và lợi nhuận theo thời gian, cuộn ngang để xem thêm";
 export const READOUT_IDLE = "Rê chuột, chạm hoặc dùng phím Tab vào một cột để xem chi tiết.";
 
 /** Cột bo 4px ở đầu dữ liệu (phía trên), chân phẳng sát đường gốc. */
@@ -46,16 +48,23 @@ function barPath(x: number, base: number, width: number, height: number): string
 type Props = {
   points: readonly TimePoint[];
   showPrevious: boolean;
-  /** Tên các đường cho chú thích chữ trong aria của vùng cuộn (không bắt buộc). */
+  /** Tên của vùng cuộn (aria-label); mỗi biểu đồ trên trang một tên riêng. */
+  regionLabel?: string;
   className?: string;
 };
 
-export function TimeSeriesChart({ points, showPrevious, className }: Props) {
+export function TimeSeriesChart({
+  points,
+  showPrevious,
+  regionLabel = SCROLL_REGION_LABEL,
+  className,
+}: Props) {
   const [active, setActive] = useState<number | null>(null);
+  const [regionRef, regionWidth] = useElementWidth<HTMLDivElement>();
+  const roving = useRovingPoints(points.length);
   const n = points.length;
-  const colW = MIN_POINT_WIDTH;
+  const colW = columnWidth(n, regionWidth, LEFT);
   const width = LEFT + n * colW;
-  const scrolls = n > SCROLL_FROM_POINTS;
   const hasCost = points.some((p) => p.cost !== null);
 
   const values: number[] = [];
@@ -65,7 +74,9 @@ export function TimeSeriesChart({ points, showPrevious, className }: Props) {
     if (p.profit !== null) values.push(p.profit);
     if (showPrevious && p.previousRevenue !== null) values.push(p.previousRevenue);
   }
-  const { min, max, ticks } = niceTicks(Math.min(0, ...values), Math.max(0, ...values), 4);
+  const { min, max, ticks } = niceTicks(Math.min(0, ...values), Math.max(0, ...values), 4, {
+    integer: true,
+  });
   const y = linearScale([min, max], [TOP + PLOT_H, TOP]);
   const zeroY = y(0);
   const hasNegative = min < 0;
@@ -96,9 +107,9 @@ export function TimeSeriesChart({ points, showPrevious, className }: Props) {
   const chart = (
     <svg
       viewBox={`0 0 ${width} ${HEIGHT}`}
-      width={scrolls ? width : "100%"}
-      height={scrolls ? HEIGHT : undefined}
-      className={cn("block h-auto max-w-none", !scrolls && "w-full")}
+      width={width}
+      height={HEIGHT}
+      className="block max-w-none shrink-0"
       focusable="false"
     >
       {ticks.map((tick) => (
@@ -140,22 +151,27 @@ export function TimeSeriesChart({ points, showPrevious, className }: Props) {
         return (
           <g
             key={p.key}
-            tabIndex={0}
+            ref={roving.register(i)}
+            tabIndex={roving.tabIndexOf(i)}
             role="img"
             aria-label={p.summary}
             data-testid="time-point"
             className="outline-none focus-visible:[&_.hit]:fill-muted focus-visible:[&_.hit]:stroke-ring"
             onMouseEnter={() => setActive(i)}
             onMouseLeave={() => setActive((cur) => (cur === i ? null : cur))}
-            onFocus={() => setActive(i)}
+            onFocus={() => {
+              setActive(i);
+              roving.markFocused(i);
+            }}
             onBlur={() => setActive((cur) => (cur === i ? null : cur))}
+            onKeyDown={roving.onKeyDown(i)}
             onClick={() => setActive(i)}
           >
             <rect
               className={cn("hit", active === i ? "fill-muted" : "fill-transparent")}
-              x={LEFT + i * colW + 1}
+              x={LEFT + i * colW}
               y={TOP}
-              width={colW - 2}
+              width={colW}
               height={PLOT_H}
               rx={4}
               strokeWidth={2}
@@ -223,24 +239,21 @@ export function TimeSeriesChart({ points, showPrevious, className }: Props) {
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      {scrolls ? (
-        <div
-          className="overflow-x-auto rounded-md focus-ring"
-          tabIndex={0}
-          role="region"
-          aria-label={SCROLL_REGION_LABEL}
-          data-testid="chart-scroll"
-        >
-          {chart}
-        </div>
-      ) : (
-        chart
-      )}
+      <div
+        ref={regionRef}
+        className="overflow-x-auto rounded-md focus-ring"
+        tabIndex={0}
+        role="region"
+        aria-label={regionLabel}
+        data-testid="chart-scroll"
+      >
+        {chart}
+      </div>
       <p
         data-testid="chart-readout"
         className="min-h-10 rounded-md bg-muted/50 px-3 py-2 text-sm tabular-nums"
       >
-        {active === null ? READOUT_IDLE : points[active]?.summary}
+        {(active === null ? undefined : points[active]?.summary) ?? READOUT_IDLE}
       </p>
     </div>
   );

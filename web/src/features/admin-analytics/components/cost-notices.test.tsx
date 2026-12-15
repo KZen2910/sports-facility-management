@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { axeViolations } from "@/test/axe";
-import { CostNotices } from "./cost-notices";
+import { CostNotices, NOTICE_PREVIEW } from "./cost-notices";
 
 // axe-core chạy chậm khi máy đang tải (vitest chạy song song): nới thời hạn mỗi test
 vi.setConfig({ testTimeout: 30_000 });
@@ -36,5 +36,38 @@ describe("CostNotices (TC-1235)", () => {
     expect(container.innerHTML).toBe("");
     rerender(<CostNotices notices={notices} />);
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("N8: nhiều cảnh báo chỉ hiện 3 dòng đầu; 'Xem thêm n cảnh báo' mở / thu gọn có aria-expanded", () => {
+    const many = Array.from({ length: 55 }, (_, i) => ({
+      venueId: 1 + (i % 5),
+      venueName: `Cụm ${i % 5}`,
+      month: `2026-${String((i % 11) + 1).padStart(2, "0")}`,
+      level: "warning" as const,
+    }));
+    render(<CostNotices notices={many} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(NOTICE_PREVIEW);
+    const toggle = screen.getByRole("button", { name: "Xem thêm 52 cảnh báo" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(screen.getAllByRole("listitem")).toHaveLength(55);
+    const less = screen.getByRole("button", { name: "Thu gọn cảnh báo" });
+    expect(less.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(less);
+    expect(screen.getAllByRole("listitem")).toHaveLength(NOTICE_PREVIEW);
+  });
+
+  it("đúng 3 cảnh báo thì không có nút", () => {
+    render(
+      <CostNotices
+        notices={Array.from({ length: 3 }, (_, i) => ({
+          venueId: i + 1,
+          venueName: "C",
+          month: "2026-11",
+          level: "warning" as const,
+        }))}
+      />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

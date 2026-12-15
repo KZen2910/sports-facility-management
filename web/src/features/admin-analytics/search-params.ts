@@ -19,7 +19,6 @@ import { ANALYTICS_GROUPS, type AnalyticsGroup, type AnalyticsParams } from "./t
 export type RawParams = { getAll: (name: string) => string[] };
 
 export const ANALYTICS_PATH = "/admin/analytics";
-export const EXPENSES_PATH = "/admin/analytics/expenses";
 
 export type ParsedAnalyticsParams = AnalyticsParams & { needsCleanup: boolean };
 
@@ -95,11 +94,4 @@ export function rangeApiQuery(
   if (p.venueId !== null) search.set("venueId", String(p.venueId));
   if (p.sportId !== null) search.set("sportId", String(p.sportId));
   return search.toString();
-}
-
-/** Link "Nhập chi phí" của cảnh báo (AC-04.5). */
-export function expensesHref(month: string, venueId: number | null): string {
-  const search = new URLSearchParams({ month });
-  if (venueId !== null) search.set("venueId", String(venueId));
-  return `${EXPENSES_PATH}?${search.toString()}`;
 }

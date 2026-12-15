@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { axeViolations } from "@/test/axe";
-import { MoneyField, digitsOnly, groupDigits } from "./money-field";
+import { MoneyField, digitsOnly, groupDigits, normalizeMoneyInput } from "./money-field";
 
 // axe-core chạy chậm khi máy đang tải (vitest chạy song song): nới thời hạn mỗi test
 vi.setConfig({ testTimeout: 30_000 });
@@ -36,12 +36,10 @@ describe("MoneyField (TC-1251)", () => {
     expect(latest).toBe("4500000");
   });
 
-  it("dán 4.500.000 ra cùng giá trị; chữ bị bỏ; xoá hết về rỗng", () => {
+  it("dán 4.500.000 ra cùng giá trị; xoá hết về rỗng", () => {
     render(<Harness />);
     fireEvent.change(input(), { target: { value: "4.500.000" } });
     expect(latest).toBe("4500000");
-    fireEvent.change(input(), { target: { value: "4.500.000abc" } });
-    expect(input().value).toBe("4.500.000");
     fireEvent.change(input(), { target: { value: "" } });
     expect(latest).toBe("");
     expect(input().value).toBe("");
@@ -54,6 +52,38 @@ describe("MoneyField (TC-1251)", () => {
     expect(digitsOnly("1234567890123456")).toBe("123456789012");
     expect(digitsOnly("00045")).toBe("45");
     expect(digitsOnly("0")).toBe("0");
+  });
+
+  it.each([
+    ["4.500.000", "4500000"],
+    ["4,500,000", "4500000"],
+    ["4500000", "4500000"],
+    [" 4.500.000 ", "4500000"],
+    // không đúng mẫu nhóm 3 chữ số: giữ thô để Zod báo lỗi, không lặng lẽ đổi số
+    ["4.500.000,50", "4.500.000,50"],
+    ["4,500,000.00", "4,500,000.00"],
+    ["4500000,50", "4500000,50"],
+    ["-500", "-500"],
+    ["4.5", "4.5"],
+    ["12abc", "12abc"],
+  ])("normalizeMoneyInput(%j) = %j", (text, expected) => {
+    expect(normalizeMoneyInput(text)).toBe(expected);
+  });
+
+  it("chuỗi thô hiện nguyên trong ô và là giá trị gửi lên", () => {
+    render(<Harness />);
+    fireEvent.change(input(), { target: { value: "4.500.000,50" } });
+    expect(latest).toBe("4.500.000,50");
+    expect(input().value).toBe("4.500.000,50");
+  });
+
+  it("nhận ref (RHF focus ô lỗi) và disabled", () => {
+    const ref = { current: null as HTMLInputElement | null };
+    render(
+      <MoneyField id="a" label="Số tiền (₫)" value="" onChange={() => {}} ref={ref} disabled />,
+    );
+    expect(ref.current).toBe(input());
+    expect(input().disabled).toBe(true);
   });
 
   it("groupDigits chuỗi dài hơn Number an toàn", () => {

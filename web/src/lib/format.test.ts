@@ -6,6 +6,7 @@ import {
   formatSignedPercent,
   formatSignedVnd,
   formatSoldHours,
+  formatCompactNumber,
   formatDate,
   formatDeadline,
   formatDateString,
@@ -447,5 +448,14 @@ describe("định dạng thống kê (TC-1217)", () => {
     expect(formatPoints(2)).toBe("2 điểm %");
     expect(formatSignedPercent(-119)).toBe("\u2212119%");
     expect(formatSignedPercent(42)).toBe("42%");
+  });
+});
+
+describe("formatCompactNumber (nhãn trục)", () => {
+  it("số nhỏ dùng dấu phẩy kiểu vi-VN, không dấu chấm kiểu Anh", () => {
+    expect(formatCompactNumber(0.5)).toBe("0,5");
+    expect(formatCompactNumber(0)).toBe("0");
+    expect(formatCompactNumber(-12)).toBe("−12");
+    expect(formatCompactNumber(1_500_000)).toBe("1,5 tr");
   });
 });

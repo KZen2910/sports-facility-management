@@ -11,6 +11,7 @@ import { ACCOUNTS, DEMO_PASSWORD, E2E_WEB_URL, NO_SESSION } from "./env";
 import { createImportVenue, type ImportVenue } from "./import-support";
 import { axeSerious, openSeasonPage } from "./season-support";
 import { apiAs } from "./tour-support";
+import { vnDate } from "./support";
 
 // Thống kê và chi phí của Quản lý (admin-analytics, roadmap bước 22): TC-1256, TC-1258..TC-1262. Màn 375px
 // ở admin-analytics.mobile.spec.ts (TC-1257). KHÔNG chạy cục bộ: chỉ chạy ở CI (build production).
@@ -44,7 +45,9 @@ test.afterEach(async () => {
 const analyticsUrl = (extra = "") =>
   `/admin/analytics?from=${from}&to=${to}&group=week&venueId=${venue.id}${extra}`;
 const card = (page: Page, title: string) =>
-  page.getByRole("heading", { level: 3, name: title }).locator("xpath=ancestor::article[1]");
+  page
+    .getByRole("heading", { level: 3, name: title, exact: true })
+    .locator("xpath=ancestor::article[1]");
 
 test("TC-1256 nhập chi phí ở trang Chi phí → Thống kê (tab khác) sau Làm mới đổi chi phí, lợi nhuận", async ({
   page,
@@ -186,16 +189,16 @@ test("TC-1261 bộ lọc nằm trên URL và giữ sau khi tải lại; Xuất E
     /\/admin\/analytics\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}&group=day$/,
   );
 
-  await page.getByLabel("Kỳ").selectOption("thisMonth");
+  await page.getByLabel("Kỳ", { exact: true }).selectOption("thisMonth");
   await expect(page).toHaveURL(new RegExp(`from=${from}&to=${to}&group=day`));
   await page.getByRole("button", { name: "Tuần", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`from=${from}&to=${to}&group=week`));
-  await page.getByLabel("Cụm sân").first().selectOption(String(venue.id));
+  await page.getByLabel("Cụm sân", { exact: true }).first().selectOption(String(venue.id));
   await expect(page).toHaveURL(new RegExp(`group=week&venueId=${venue.id}$`));
 
   await page.reload();
   await expect(page).toHaveURL(new RegExp(`from=${from}&to=${to}&group=week&venueId=${venue.id}$`));
-  await expect(page.getByLabel("Kỳ")).toHaveValue("thisMonth");
+  await expect(page.getByLabel("Kỳ", { exact: true })).toHaveValue("thisMonth");
   await expect(page.getByRole("button", { name: "Tuần", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -249,4 +252,25 @@ test("TC-1262 hai ngữ cảnh cùng mở một khoản: người lưu sau nhậ
     await one.close();
     await two.close();
   }
+});
+
+test("P1 biểu đồ giữ chiều cao cố định với 1 và 5 điểm, không phình theo bề rộng khung", async ({
+  page,
+}) => {
+  await addExpense(admin, { month, venueId: venue.id, category: "LABOR", amount: "2000000" });
+  const heightOf = async (query: string) => {
+    await page.goto(`/admin/analytics?${query}&venueId=${venue.id}`);
+    const chart = page.getByTestId("timeseries");
+    await expect(chart.getByTestId("time-point").first()).toBeVisible();
+    return chart
+      .locator("svg")
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().height);
+  };
+  const today = vnDate(0);
+  const one = await heightOf(`from=${today}&to=${today}&group=day`);
+  const five = await heightOf(`from=${vnDate(-4)}&to=${today}&group=day`);
+  expect(one).toBeGreaterThan(200);
+  expect(one).toBeLessThan(300);
+  expect(Math.abs(one - five)).toBeLessThan(1);
 });
