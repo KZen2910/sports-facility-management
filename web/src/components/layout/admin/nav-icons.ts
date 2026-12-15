@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   CalendarDays,
   ClipboardList,
   LayoutDashboard,
@@ -16,6 +17,7 @@ import {
 
 const ICONS: Record<string, LucideIcon> = {
   "/admin": LayoutDashboard,
+  "/admin/analytics": BarChart3,
   "/admin/venues": MapPin,
   "/admin/pricing": Tags,
   "/admin/bookings": ReceiptText,

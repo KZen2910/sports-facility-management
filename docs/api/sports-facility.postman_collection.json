@@ -10099,6 +10099,867 @@
       ]
     },
     {
+      "name": "Quản lý – Thống kê, chi phí",
+      "item": [
+        {
+          "name": "Đăng nhập admin@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "admin@demo.local (Quản lý). Lưu tháng hiện tại và tháng sau (giờ VN) vào anMonth, anNextMonth để thử chi phí.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const vn = new Date(Date.now() + 7 * 3600 * 1000);",
+                  "const y = vn.getUTCFullYear(), m = vn.getUTCMonth() + 1;",
+                  "const pad = (n) => String(n).padStart(2, '0');",
+                  "pm.collectionVariables.set('anMonth', y + '-' + pad(m));",
+                  "pm.collectionVariables.set('anNextMonth', (m === 12 ? y + 1 : y) + '-' + pad(m === 12 ? 1 : m + 1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách cụm → lưu dbVenueId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/venues?status=all&page=1&pageSize=50",
+            "description": "Cụm đang hoạt động đầu tiên."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const v = pm.response.json().data.find((x) => x.isActive) ?? pm.response.json().data[0];",
+                  "pm.collectionVariables.set('dbVenueId', v ? String(v.id) : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách môn → lưu anSportId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/sports",
+            "description": "Môn đầu tiên."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const s = pm.response.json().data[0];",
+                  "pm.collectionVariables.set('anSportId', s ? String(s.id) : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thống kê – chỉ số kỳ {{from}} – {{to}} (tất cả cụm)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/summary?from={{from}}&to={{to}}",
+            "description": "GET /api/admin/analytics/summary: thẻ chỉ số kỳ này và kỳ trước (revenue, bookings, soldMinutes, averageOrder, cancellation, cost, profit, margin). Tiền là chuỗi số nguyên. Cùng kỳ, cùng cụm thì doanh thu / số đơn bằng thẻ trên /admin. Lỗi: 400 `BAD_REQUEST`, 404 `VENUE_NOT_FOUND` / `SPORT_NOT_FOUND`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có đủ chỉ số', () => { ['revenue','bookings','soldMinutes','averageOrder','cancellation','cost','profit','margin'].forEach((k) => pm.expect(d).to.have.property(k)); });",
+                  "pm.test('Tiền là chuỗi số nguyên', () => pm.expect(d.revenue.value).to.match(/^-?\\d+$/));",
+                  "pm.test('Có meta.serverTime và no-store', () => { pm.expect(pm.response.json().meta.serverTime).to.be.a('string'); pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thống kê – chỉ số một cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/summary?from={{from}}&to={{to}}&venueId={{dbVenueId}}",
+            "description": "Lọc một cụm: chi phí và lợi nhuận chỉ của cụm đó."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có chi phí và lợi nhuận', () => { pm.expect(d.cost).to.not.eql(null); pm.expect(d.profit).to.not.eql(null); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thống kê – lọc theo môn (ẩn chi phí, lợi nhuận)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/summary?from={{from}}&to={{to}}&sportId={{anSportId}}",
+            "description": "Chi phí nhập theo cụm nên khi lọc môn `cost`, `profit`, `margin` là null (BR-12)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('cost, profit, margin null', () => { pm.expect(d.cost).to.eql(null); pm.expect(d.profit).to.eql(null); pm.expect(d.margin).to.eql(null); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Theo thời gian – tuần, có kỳ trước",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/timeseries?from={{from}}&to={{to}}&group=week",
+            "description": "Mỗi điểm: count, minutes, revenue, cost, profit, previousRevenue. `group` thiếu → tự chọn theo số ngày; `compare=0` tắt đường kỳ trước. `group=day` chỉ cho khoảng ≤ 92 ngày."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có điểm và tổng', () => { pm.expect(d.points).to.be.an('array').that.is.not.empty; pm.expect(d.totals).to.have.property('revenue'); });",
+                  "pm.test('Σ doanh thu các điểm = tổng', () => { const s = d.points.reduce((n, p) => n + BigInt(p.revenue), 0n); pm.expect(s.toString()).to.eql(d.totals.revenue); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Theo thời gian – ngày, tắt so sánh",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/timeseries?from={{from}}&to={{to}}&group=day&compare=0",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Không có previousRevenue', () => pm.expect(d.points.every((p) => p.previousRevenue === null)).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Doanh thu theo cụm, môn, sân con",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/breakdown?from={{from}}&to={{to}}",
+            "description": "Top 10 sân con + `otherCourts` (Khác). Σ mỗi danh sách = `total`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có venues, sports, courts', () => { pm.expect(d.venues).to.be.an('array'); pm.expect(d.sports).to.be.an('array'); pm.expect(d.courts).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấp đầy thứ × khung giờ",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/occupancy?from={{from}}&to={{to}}",
+            "description": "Bảng nhiệt 7 hàng (Thứ Hai … Chủ Nhật). `rate` null = Đóng cửa; `dayCount` = 0 = không có ngày nào của thứ đó trong kỳ."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có 7 hàng thứ', () => pm.expect(d.days).to.have.lengthOf(7));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách mới / quay lại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/customers?from={{from}}&to={{to}}&group=week",
+            "description": "Chỉ có số đếm, không có tên hay mã khách."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có points và totals', () => { pm.expect(d.points).to.be.an('array'); pm.expect(d.totals).to.have.property('newCustomers'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xuất Excel thống kê (.xlsx, 4 sheet)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/export?from={{from}}&to={{to}}&group=week&venueId={{dbVenueId}}",
+            "description": "File thong-ke_<slug>_<from>_<to>.xlsx: Thông tin, Chỉ số, Theo thời gian, Chi phí. Dùng chung 10 lượt / 15 phút và khoá 1 file đang tạo với /admin/exports/bookings. Tham số lạ → 400; 429 `TOO_MANY_REQUESTS` / `EXPORT_IN_PROGRESS`; 503 `SERVER_BUSY`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Là file xlsx', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml.sheet'); pm.expect(pm.response.headers.get('Content-Disposition')).to.include('thong-ke_'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi phí – danh sách tháng hiện tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/expenses?month={{anMonth}}",
+            "description": "Nhóm theo cụm: `status` ENTERED / NO_EXPENSE / MISSING. Seed có sẵn chi phí tháng trước và tháng này cho mọi cụm seed."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Có tháng, tổng, cụm', () => { pm.expect(d.month).to.eql(pm.collectionVariables.get('anMonth')); pm.expect(d.total).to.match(/^\\d+$/); pm.expect(d.venues).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi phí – một cụm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/expenses?month={{anMonth}}&venueId={{dbVenueId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Đúng một cụm', () => pm.expect(pm.response.json().data.venues).to.have.lengthOf(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi phí – thêm khoản (tháng sau, danh mục Khác) → lưu id, version",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/expenses",
+            "description": "POST /api/admin/expenses. Số tiền gửi dạng số nguyên hoặc chuỗi chữ số (1 – 10.000.000.000). Danh mục `OTHER` bắt buộc có `note`. Tháng từ 2000-01 đến tháng hiện tại + 1. Lỗi: 400 `BAD_REQUEST` (câu theo ô), 403 `DEMO_ACCOUNT_READONLY`, 404 `VENUE_NOT_FOUND`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"month\": \"{{anNextMonth}}\",\n  \"venueId\": {{dbVenueId}},\n  \"category\": \"OTHER\",\n  \"amount\": \"4500000\",\n  \"note\": \"Thử Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([201]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('version = 1', () => pm.expect(d.version).to.eql(1));",
+                  "pm.collectionVariables.set('anExpenseId', String(d.id));",
+                  "pm.collectionVariables.set('anExpenseVersion', String(d.version));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 409 – đánh dấu không có chi phí khi đã có khoản",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/expenses/no-expense",
+            "description": "Cụm – tháng đã có khoản chi → `EXPENSE_MONTH_HAS_ITEMS`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"month\": \"{{anNextMonth}}\",\n  \"venueId\": {{dbVenueId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Mã lỗi', () => pm.expect(pm.response.json().error.code).to.eql('EXPENSE_MONTH_HAS_ITEMS'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi phí – sửa khoản (kèm version) → version tăng",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/expenses/{{anExpenseId}}",
+            "description": "Không đổi được tháng / cụm (gửi `month` hoặc `venueId` → 400). `version` lệch → 409 `EXPENSE_CHANGED`; khoản đã xoá → 404 `EXPENSE_NOT_FOUND`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{anExpenseVersion}},\n  \"category\": \"OTHER\",\n  \"amount\": \"4800000\",\n  \"note\": \"Thử Postman (đã sửa)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const d = pm.response.json().data;",
+                  "pm.test('version tăng, số tiền mới', () => { pm.expect(d.version).to.eql(2); pm.expect(d.amount).to.eql('4800000'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 409 – sửa với version cũ",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/expenses/{{anExpenseId}}",
+            "description": "Version đã lỗi thời (còn 1, DB là 2).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{anExpenseVersion}},\n  \"category\": \"OTHER\",\n  \"amount\": \"1000\",\n  \"note\": \"Không được lưu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Mã lỗi', () => pm.expect(pm.response.json().error.code).to.eql('EXPENSE_CHANGED'));",
+                  "pm.collectionVariables.set('anExpenseVersion', '2');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 409 – xoá với version cũ",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/admin/expenses/{{anExpenseId}}?version=1",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Mã lỗi', () => pm.expect(pm.response.json().error.code).to.eql('EXPENSE_CHANGED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi phí – xoá khoản (version hiện tại)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/admin/expenses/{{anExpenseId}}?version={{anExpenseVersion}}",
+            "description": "Xoá hẳn, trả 204."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 404 – xoá khoản đã xoá",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/admin/expenses/{{anExpenseId}}?version={{anExpenseVersion}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Mã lỗi', () => pm.expect(pm.response.json().error.code).to.eql('EXPENSE_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi phí – đánh dấu tháng sau không có chi phí",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/expenses/no-expense",
+            "description": "Gọi lại vẫn 200 (idempotent). Thêm khoản đầu tiên sẽ tự bỏ dấu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"month\": \"{{anNextMonth}}\",\n  \"venueId\": {{dbVenueId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Trạng thái', () => pm.expect(pm.response.json().data.status).to.eql('NO_EXPENSE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi phí – bỏ đánh dấu",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/admin/expenses/no-expense?month={{anNextMonth}}&venueId={{dbVenueId}}",
+            "description": "Trả 204 kể cả khi chưa có dấu."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 400 – số tiền 0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/expenses",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"month\": \"{{anMonth}}\",\n  \"venueId\": {{dbVenueId}},\n  \"category\": \"RENT\",\n  \"amount\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Câu theo ô', () => pm.expect(JSON.stringify(pm.response.json().error.details)).to.include('Số tiền phải lớn hơn 0'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 400 – khoảng 367 ngày",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/summary?from=2026-01-01&to=2027-01-02",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Câu lỗi', () => pm.expect(JSON.stringify(pm.response.json().error.details)).to.include('Chỉ xem tối đa 366 ngày một lần'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 400 – group=day với khoảng 93 ngày",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/timeseries?from=2026-10-01&to=2027-01-01&group=day",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 404 – cụm không tồn tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/summary?from={{from}}&to={{to}}&venueId=999999",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Mã lỗi', () => pm.expect(pm.response.json().error.code).to.eql('VENUE_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 404 – môn không tồn tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/occupancy?from={{from}}&to={{to}}&sportId=999999",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Mã lỗi', () => pm.expect(pm.response.json().error.code).to.eql('SPORT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập staff@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "staff@demo.local (Nhân viên).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staff@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 403 – Nhân viên gọi API thống kê",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/analytics/summary?from={{from}}&to={{to}}",
+            "description": "Vai trò được kiểm trước validate nên không bao giờ 400 cho người không có quyền. Chưa đăng nhập → 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lỗi 403 – Nhân viên thêm chi phí",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/expenses",
+            "description": "Quản lý demo (email trong DEMO_READONLY_EMAILS) gọi thêm / sửa / xoá / đánh dấu → 403 `DEMO_ACCOUNT_READONLY` (kể cả khi dữ liệu sai).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"month\": \"{{anMonth}}\",\n  \"venueId\": {{dbVenueId}},\n  \"category\": \"RENT\",\n  \"amount\": \"1000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Quản lý – Chủ đề theo mùa",
       "description": "Chủ đề theo mùa (seasonal-themes, ADR-0025): 1 GET công khai (cache 60 giây, không cần đăng nhập) + GET / PUT cho Quản lý. PUT khoá lạc quan bằng `version` (0 = chưa có dòng; lệch → 409 `SEASONAL_THEME_CHANGED`); Quản lý demo bị chặn 403 `DEMO_ACCOUNT_READONLY`. Chạy tuần tự: đăng nhập → GET admin (lưu `seasonalVersion`) → PUT → GET công khai. Request cuối đăng nhập `staff@` để thử 403.",
       "item": [
@@ -12443,6 +13304,26 @@
     },
     {
       "key": "resetCode",
+      "value": ""
+    },
+    {
+      "key": "anSportId",
+      "value": ""
+    },
+    {
+      "key": "anMonth",
+      "value": ""
+    },
+    {
+      "key": "anNextMonth",
+      "value": ""
+    },
+    {
+      "key": "anExpenseId",
+      "value": ""
+    },
+    {
+      "key": "anExpenseVersion",
       "value": ""
     }
   ]

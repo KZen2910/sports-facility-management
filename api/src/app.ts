@@ -17,6 +17,8 @@ import { adminExportRouter } from "./modules/admin-exports/exports.routes";
 import { adminMediaRouter } from "./modules/media/media.routes";
 import { adminImportRouter } from "./modules/admin-imports/imports.routes";
 import { adminDashboardRouter } from "./modules/admin-dashboard/dashboard.routes";
+import { adminAnalyticsRouter } from "./modules/admin-analytics/analytics.routes";
+import { adminExpenseRouter } from "./modules/admin-expenses/expenses.routes";
 import { aiRouter } from "./modules/ai/ai.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { bookingRouter } from "./modules/bookings/booking.routes";
@@ -137,6 +139,10 @@ app.use("/api/admin/recurring-bookings", adminRecurringRouter);
 app.use("/api/admin/calendar", adminCalendarRouter);
 // Trang tổng quan (admin-dashboard): 4 API chỉ đọc, router tự chặn ADMIN và no-store
 app.use("/api/admin/dashboard", adminDashboardRouter);
+// Trang thống kê (admin-analytics): 5 API đọc + 1 API xuất Excel (dùng chung limiter / khoá với exports,
+// TQ-4) và chi phí theo cụm – tháng (6 route, route ghi chặn tài khoản demo); router tự chặn ADMIN và no-store
+app.use("/api/admin/analytics", adminAnalyticsRouter);
+app.use("/api/admin/expenses", adminExpenseRouter);
 // Xuất báo cáo Excel (excel-export): 1 API chỉ đọc trả file .xlsx dạng stream, router tự chặn ADMIN,
 // no-store, rate limit 10 / 15 phút / tài khoản + khoá 1 file đang tạo / tài khoản (ADR-0019)
 app.use("/api/admin/exports", adminExportRouter);

@@ -88,12 +88,13 @@ function QuickSearch({ role, userId }: { role: "ADMIN" | "STAFF"; userId: number
       onFocus={() => void loadDialog()}
     >
       <Search aria-hidden="true" />
+      {/* Chữ phím tắt vẽ bằng ::after (data-key) để không tính là chữ hiển thị của nút: tên truy cập
+          "Tìm nhanh" không chứa "Ctrl K" sẽ vi phạm axe label-content-name-mismatch (WCAG 2.5.3) */}
       <kbd
         aria-hidden="true"
-        className="hidden rounded border bg-muted px-1.5 py-0.5 font-sans text-xs text-muted-foreground lg:inline"
-      >
-        {modifier} K
-      </kbd>
+        data-key={`${modifier} K`}
+        className="hidden rounded border bg-muted px-1.5 py-0.5 font-sans text-xs text-muted-foreground after:content-[attr(data-key)] lg:inline"
+      />
     </Button>
   );
 

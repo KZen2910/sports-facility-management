@@ -24,7 +24,7 @@ export const rawDecimal = (v: unknown): Prisma.Decimal =>
 export const rawCount = (v: unknown): number => Number(v ?? 0);
 
 // `AND b.court_id IN (…)` khi lọc cụm (mọi sân con của cụm, kể cả sân ngừng – BR-03, Q-QA-02)
-const courtFilter = (courtIds: readonly number[] | null) =>
+export const courtFilter = (courtIds: readonly number[] | null) =>
   courtIds ? Prisma.sql`AND b.court_id IN (${Prisma.join(courtIds)})` : Prisma.empty;
 
 // `AND b.user_id IN (…)` khi chỉ tính đơn của một nhóm khách (file xuất của Quản lý demo chỉ tính khách
@@ -105,7 +105,9 @@ export const dayRevenueTotals = async (
 
 // ----- Doanh thu theo ngày (series, ui-polish đợt 2): MỘT câu GROUP BY ngày VN -----
 
-export type DailyRevenueRow = { day: unknown; amount: unknown; count: unknown };
+// `minutes` (admin-analytics BR-03): tổng phút của đơn tính doanh thu, cùng điều kiện WHERE với tiền;
+// nơi gọi cũ bỏ qua cột này.
+export type DailyRevenueRow = { day: unknown; amount: unknown; count: unknown; minutes: unknown };
 
 // Ngày chơi VN = DATE(start_at + 7 giờ) (VN UTC+7, không giờ mùa hè). Điều kiện lọc vẫn là khoảng
 // start_at trần (dùng index); phép + INTERVAL chỉ nằm ở SELECT / GROUP BY. DATE_FORMAT trả chuỗi nên
@@ -118,7 +120,8 @@ export const dailyRevenue = (
 ): Promise<DailyRevenueRow[]> => db.$queryRaw<DailyRevenueRow[]>`
     SELECT DATE_FORMAT(b.start_at + INTERVAL 7 HOUR, '%Y-%m-%d') AS day,
            COALESCE(SUM(b.total_price), 0) AS amount,
-           COUNT(*) AS count
+           COUNT(*) AS count,
+           COALESCE(SUM(TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at)), 0) AS minutes
     FROM bookings b
     WHERE b.start_at >= ${range.gte} AND b.start_at < ${range.lt}
       AND b.status IN (${Prisma.join(REVENUE_STATUSES)})
@@ -166,6 +169,24 @@ export const revenueBySport = (
       ${userFilter(userIds)}
     GROUP BY c.sport_id`;
 
+// Doanh thu theo sân con (admin-analytics A3): cùng điều kiện với revenueByVenue / revenueBySport nên
+// Σ theo sân = Σ theo cụm = Σ theo môn = doanh thu của kỳ.
+export const revenueByCourt = (
+  range: UtcRange,
+  courtIds: readonly number[] | null,
+  db: DbClient = prisma,
+  userIds: readonly number[] | null = null,
+): Promise<GroupRevenueRow[]> => db.$queryRaw<GroupRevenueRow[]>`
+    SELECT b.court_id AS id,
+           COALESCE(SUM(b.total_price), 0) AS amount,
+           COUNT(*) AS count
+    FROM bookings b
+    WHERE b.start_at >= ${range.gte} AND b.start_at < ${range.lt}
+      AND b.status IN (${Prisma.join(REVENUE_STATUSES)})
+      ${courtFilter(courtIds)}
+      ${userFilter(userIds)}
+    GROUP BY b.court_id`;
+
 // ----- Hôm nay: 4 số trong MỘT câu, mỗi truy vấn con đi một index (design 2.4) -----
 
 export type TodayRow = Record<"playing" | "checked_in" | "created" | "cancelled", unknown>;
@@ -201,6 +222,38 @@ export type BookedHourRow = { hour: unknown; booked_minutes: unknown };
 // không giờ mùa hè). Mỗi đơn chỉ lấy phần nằm trong giờ mở cửa HIỆN TẠI [Q6]: cs = max(s, open),
 // ce = min(s + dur, close); ce ≤ cs (đơn nằm ngoài giờ mở cửa) → không khớp JOIN. Mỗi khung cộng
 // phần giao [cs, ce) ∩ [60h, 60(h+1)) (AC-03.3).
+// Đoạn `spans` dùng chung của bookedMinutesByHour và bookedMinutesByWeekdayHour (admin-analytics):
+// mỗi đơn giữ chỗ → [cs, ce) phút trong ngày VN, đã kẹp theo giờ mở cửa. `withWeekday` thêm cột `dow`
+// = thứ trong tuần theo ngày VN (0 = Chủ Nhật, như dayOfWeekOfDateString). Một nguồn duy nhất cho phép
+// kẹp giờ mở cửa nên bảng nhiệt khớp từng phút với biểu đồ lấp đầy của trang tổng quan.
+const spansSql = (
+  range: UtcRange,
+  activeCourtIds: readonly number[],
+  userIds: readonly number[] | null,
+  { withWeekday }: { withWeekday: boolean },
+) => Prisma.sql`
+      SELECT
+        GREATEST(x.s, x.open_min) AS cs,
+        LEAST(x.s + x.dur, x.close_min) AS ce
+        ${withWeekday ? Prisma.sql`, x.dow AS dow` : Prisma.empty}
+      FROM (
+        SELECT
+          (HOUR(b.start_at) * 60 + MINUTE(b.start_at) + 420) % 1440 AS s,
+          TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at) AS dur,
+          CAST(SUBSTRING(v.open_time, 1, 2) AS SIGNED) * 60
+            + CAST(SUBSTRING(v.open_time, 4, 2) AS SIGNED) AS open_min,
+          CAST(SUBSTRING(v.close_time, 1, 2) AS SIGNED) * 60
+            + CAST(SUBSTRING(v.close_time, 4, 2) AS SIGNED) AS close_min
+          ${withWeekday ? Prisma.sql`, DAYOFWEEK(b.start_at + INTERVAL 7 HOUR) - 1 AS dow` : Prisma.empty}
+        FROM bookings b
+        JOIN courts c ON c.id = b.court_id
+        JOIN venues v ON v.id = c.venue_id
+        WHERE b.start_at >= ${range.gte} AND b.start_at < ${range.lt}
+          AND b.status IN (${Prisma.join(HOLDING_STATUSES)})
+          AND b.court_id IN (${Prisma.join(activeCourtIds)})
+          ${userFilter(userIds)}
+      ) x`;
+
 export const bookedMinutesByHour = (
   range: UtcRange,
   axisStart: number,
@@ -214,27 +267,7 @@ export const bookedMinutesByHour = (
       UNION ALL
       SELECT h + 1 FROM hours WHERE h + 1 < ${axisEnd}
     ),
-    spans AS (
-      SELECT
-        GREATEST(x.s, x.open_min) AS cs,
-        LEAST(x.s + x.dur, x.close_min) AS ce
-      FROM (
-        SELECT
-          (HOUR(b.start_at) * 60 + MINUTE(b.start_at) + 420) % 1440 AS s,
-          TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at) AS dur,
-          CAST(SUBSTRING(v.open_time, 1, 2) AS SIGNED) * 60
-            + CAST(SUBSTRING(v.open_time, 4, 2) AS SIGNED) AS open_min,
-          CAST(SUBSTRING(v.close_time, 1, 2) AS SIGNED) * 60
-            + CAST(SUBSTRING(v.close_time, 4, 2) AS SIGNED) AS close_min
-        FROM bookings b
-        JOIN courts c ON c.id = b.court_id
-        JOIN venues v ON v.id = c.venue_id
-        WHERE b.start_at >= ${range.gte} AND b.start_at < ${range.lt}
-          AND b.status IN (${Prisma.join(HOLDING_STATUSES)})
-          AND b.court_id IN (${Prisma.join(activeCourtIds)})
-          ${userFilter(userIds)}
-      ) x
-    )
+    spans AS (${spansSql(range, activeCourtIds, userIds, { withWeekday: false })})
     SELECT hours.h AS hour,
            COALESCE(SUM(LEAST(sp.ce, (hours.h + 1) * 60) - GREATEST(sp.cs, hours.h * 60)), 0)
              AS booked_minutes
@@ -243,3 +276,32 @@ export const bookedMinutesByHour = (
       ON sp.ce > sp.cs AND sp.cs < (hours.h + 1) * 60 AND sp.ce > hours.h * 60
     GROUP BY hours.h
     ORDER BY hours.h`;
+
+export type BookedWeekdayHourRow = { dow: unknown; hour: unknown; booked_minutes: unknown };
+
+// Bảng nhiệt thứ × khung giờ (admin-analytics A4): cùng `spans` và cùng phép cộng với
+// bookedMinutesByHour, chỉ thêm GROUP BY thứ. Tối đa 7 × số khung dòng (+ dòng dow NULL của khung
+// không có đơn nào; nơi gọi bỏ qua). Σ theo thứ = bookedMinutesByHour (có test).
+export const bookedMinutesByWeekdayHour = (
+  range: UtcRange,
+  axisStart: number,
+  axisEnd: number,
+  activeCourtIds: readonly number[],
+  db: DbClient = prisma,
+  userIds: readonly number[] | null = null,
+): Promise<BookedWeekdayHourRow[]> => db.$queryRaw<BookedWeekdayHourRow[]>`
+    WITH RECURSIVE hours (h) AS (
+      SELECT CAST(${axisStart} AS SIGNED)
+      UNION ALL
+      SELECT h + 1 FROM hours WHERE h + 1 < ${axisEnd}
+    ),
+    spans AS (${spansSql(range, activeCourtIds, userIds, { withWeekday: true })})
+    SELECT sp.dow AS dow,
+           hours.h AS hour,
+           COALESCE(SUM(LEAST(sp.ce, (hours.h + 1) * 60) - GREATEST(sp.cs, hours.h * 60)), 0)
+             AS booked_minutes
+    FROM hours
+    LEFT JOIN spans sp
+      ON sp.ce > sp.cs AND sp.cs < (hours.h + 1) * 60 AND sp.ce > hours.h * 60
+    GROUP BY sp.dow, hours.h
+    ORDER BY sp.dow, hours.h`;

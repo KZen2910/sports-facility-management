@@ -1,6 +1,6 @@
 import { Prisma, type PrismaClient } from "../../generated/prisma/client";
 import { BookingStatus, TaskStatus } from "../../generated/prisma/enums";
-import { venueNotFound } from "../../lib/errors";
+import { sportNotFound, venueNotFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import {
   diffMinutes,
@@ -13,6 +13,7 @@ import {
   type Direction,
   type OccupancyHour,
   type OccupancyTotal,
+  type OccupancyVenue,
   buildOccupancy,
   capacityByHour,
   comparePeriods,
@@ -62,6 +63,27 @@ export const courtIdsOfVenue = async (
   });
   if (!venue) throw venueNotFound();
   return venue.courts.map((c) => c.id);
+};
+
+// Mọi sân con (kể cả sân / cụm / môn đã ngừng – BR-03, BR-06 của admin-analytics) khớp cụm VÀ môn
+// (AND). Cụm không tồn tại → VENUE_NOT_FOUND, môn không tồn tại → SPORT_NOT_FOUND; không có bộ lọc →
+// null (mọi sân). Chỉ lọc cụm thì đi đúng đường của courtIdsOfVenue (một câu).
+export const courtIdsOf = async (
+  { venueId, sportId }: { venueId?: number | undefined; sportId?: number | undefined },
+  db: Pick<PrismaClient, "venue" | "sport" | "court"> = prisma,
+): Promise<number[] | null> => {
+  if (sportId === undefined) return courtIdsOfVenue(venueId, db);
+  if (venueId !== undefined) {
+    const venue = await db.venue.findUnique({ where: { id: venueId }, select: { id: true } });
+    if (!venue) throw venueNotFound();
+  }
+  const sport = await db.sport.findUnique({ where: { id: sportId }, select: { id: true } });
+  if (!sport) throw sportNotFound();
+  const courts = await db.court.findMany({
+    where: { sportId, ...(venueId !== undefined ? { venueId } : {}) },
+    select: { id: true },
+  });
+  return courts.map((c) => c.id);
 };
 
 // ----- GET /api/admin/dashboard/revenue (US-01) -----
@@ -272,18 +294,12 @@ export type DashboardOccupancy = {
 // (file của Quản lý demo – excel-export Q5); mảng rỗng → 0 phút đã đặt, không chạy câu SQL.
 export type OccupancyCore = Omit<DashboardOccupancy, "range">;
 
-export const computeOccupancy = async (
-  {
-    from,
-    to,
-    venueId,
-    userIds = null,
-  }: { from: string; to: string; venueId?: number | undefined; userIds?: readonly number[] | null },
-  db: DbClient & Pick<PrismaClient, "venue"> = prisma,
-): Promise<OccupancyCore> => {
-  const days = dateList(from, to).length;
-
-  // Cụm đang hoạt động + sân con đang hoạt động, giờ mở cửa hiện tại (cả tử và mẫu – Q6)
+// Cụm đang hoạt động có sân con đang hoạt động (lọc theo cụm / môn), giờ mở cửa hiện tại – dùng cho cả
+// tử và mẫu (Q6). `sportId` lọc sân con theo môn (admin-analytics BR-07). Không kiểm cụm / môn tồn tại.
+export const loadOccupancyScope = async (
+  { venueId, sportId }: { venueId?: number | undefined; sportId?: number | undefined },
+  db: Pick<PrismaClient, "venue"> = prisma,
+): Promise<{ venues: OccupancyVenue[]; activeCourtIds: number[] }> => {
   const venues = (
     await db.venue.findMany({
       where: { isActive: true, ...(venueId !== undefined ? { id: venueId } : {}) },
@@ -291,11 +307,42 @@ export const computeOccupancy = async (
         id: true,
         openTime: true,
         closeTime: true,
-        courts: { where: { isActive: true }, select: { id: true } },
+        courts: {
+          where: { isActive: true, ...(sportId !== undefined ? { sportId } : {}) },
+          select: { id: true },
+        },
       },
     })
   ).filter((v) => v.courts.length > 0);
-  const activeCourtIds = venues.flatMap((v) => v.courts.map((c) => c.id));
+  return {
+    venues: venues.map((v) => ({
+      openTime: v.openTime,
+      closeTime: v.closeTime,
+      activeCourts: v.courts.length,
+    })),
+    activeCourtIds: venues.flatMap((v) => v.courts.map((c) => c.id)),
+  };
+};
+
+// `sportId` (admin-analytics BR-07) áp cho CẢ tử và mẫu. Không kiểm cụm / môn tồn tại (nơi gọi tự kiểm).
+export const computeOccupancy = async (
+  {
+    from,
+    to,
+    venueId,
+    sportId,
+    userIds = null,
+  }: {
+    from: string;
+    to: string;
+    venueId?: number | undefined;
+    sportId?: number | undefined;
+    userIds?: readonly number[] | null;
+  },
+  db: DbClient & Pick<PrismaClient, "venue"> = prisma,
+): Promise<OccupancyCore> => {
+  const days = dateList(from, to).length;
+  const { venues: occVenues, activeCourtIds } = await loadOccupancyScope({ venueId, sportId }, db);
 
   const base = { from, to, activeCourtCount: activeCourtIds.length };
   if (activeCourtIds.length === 0) {
@@ -308,11 +355,6 @@ export const computeOccupancy = async (
     };
   }
 
-  const occVenues = venues.map((v) => ({
-    openTime: v.openTime,
-    closeTime: v.closeTime,
-    activeCourts: v.courts.length,
-  }));
   const axis = hourAxis(occVenues);
   const capacity = capacityByHour(occVenues, days);
   const rows =

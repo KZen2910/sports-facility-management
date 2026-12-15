@@ -97,7 +97,9 @@ describe("QuickSearchRoot", () => {
     const button = screen.getByRole("button", { name: "Tìm nhanh" });
     expect(button.className).toContain("size-11");
     const hint = button.querySelector("kbd");
-    expect(hint?.textContent).toBe("Ctrl K");
+    // chữ nằm ở ::after (data-key), không phải nội dung phần tử: axe không tính là chữ hiển thị của nút
+    expect(hint?.getAttribute("data-key")).toBe("Ctrl K");
+    expect(hint?.textContent).toBe("");
     expect(hint?.className).toContain("hidden");
     expect(hint?.className).toContain("lg:inline");
     expect(hint?.getAttribute("aria-hidden")).toBe("true");

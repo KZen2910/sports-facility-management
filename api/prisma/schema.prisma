@@ -49,39 +49,42 @@ enum Gender {
 }
 
 model User {
-  id                     Int                @id @default(autoincrement())
-  email                  String             @unique @db.VarChar(191)
-  passwordHash           String             @map("password_hash")
-  name                   String             @db.VarChar(100)
-  phone                  String?            @db.VarChar(20)
-  role                   Role               @default(CUSTOMER)
-  tokenVersion           Int                @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu, ngừng hoạt động (ADR-0008, ADR-0012)
+  id                     Int                     @id @default(autoincrement())
+  email                  String                  @unique @db.VarChar(191)
+  passwordHash           String                  @map("password_hash")
+  name                   String                  @db.VarChar(100)
+  phone                  String?                 @db.VarChar(20)
+  role                   Role                    @default(CUSTOMER)
+  tokenVersion           Int                     @default(0) @map("token_version") // tăng 1 mỗi lần đổi mật khẩu, ngừng hoạt động (ADR-0008, ADR-0012)
   // people (ADR-0012): ngừng hoạt động thay vì xoá (ADR-0003). Ngừng = MỘT câu UPDATE có điều kiện đặt
   // false VÀ tăng token_version; requireAuth, đăng nhập, câu khoá khách khi đặt sân đều kiểm cột này.
-  isActive               Boolean            @default(true) @map("is_active")
+  isActive               Boolean                 @default(true) @map("is_active")
   bookings               Booking[]
   recurringBookings      RecurringBooking[]
-  assignedTasks          Task[]             @relation("TaskAssignee")
-  createdTasks           Task[]             @relation("TaskCreator")
+  assignedTasks          Task[]                  @relation("TaskAssignee")
+  createdTasks           Task[]                  @relation("TaskCreator")
   staffVenues            StaffVenue[]
   chatConversations      ChatConversation[]
   mcpTokens              McpToken[]
   // account-tabs (ADR-0029): ảnh hồ sơ là cột FK trên users (UNIQUE, SetNull); quan hệ tải lên đặt tên
   // account-tabs (design 9.5): tuỳ chọn nhận email, nhóm tắt được N1 / N2 (N3 bắt buộc nên không có cột)
-  notifyBookingConfirmed Boolean            @default(true) @map("notify_booking_confirmed")
-  notifySelfCancelled    Boolean            @default(true) @map("notify_self_cancelled")
-  mediaAssets            MediaAsset[]       @relation("MediaUploader")
-  birthDate              DateTime?          @map("birth_date") @db.Date // ngày lịch, ghi toDbDate (nửa đêm UTC)
+  notifyBookingConfirmed Boolean                 @default(true) @map("notify_booking_confirmed")
+  notifySelfCancelled    Boolean                 @default(true) @map("notify_self_cancelled")
+  mediaAssets            MediaAsset[]            @relation("MediaUploader")
+  birthDate              DateTime?               @map("birth_date") @db.Date // ngày lịch, ghi toDbDate (nửa đêm UTC)
   gender                 Gender?
-  avatarMediaId          Int?               @unique @map("avatar_media_id")
-  avatar                 MediaAsset?        @relation("UserAvatar", fields: [avatarMediaId], references: [id], onDelete: SetNull)
-  coverMediaId           Int?               @unique @map("cover_media_id")
-  cover                  MediaAsset?        @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull) // chỉ ADMIN / STAFF ghi
+  avatarMediaId          Int?                    @unique @map("avatar_media_id")
+  avatar                 MediaAsset?             @relation("UserAvatar", fields: [avatarMediaId], references: [id], onDelete: SetNull)
+  coverMediaId           Int?                    @unique @map("cover_media_id")
+  cover                  MediaAsset?             @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull) // chỉ ADMIN / STAFF ghi
   sessions               Session[]
   passwordResetCodes     PasswordResetCode[]
-  seasonalThemeEdits     SeasonalTheme[]    @relation("SeasonalThemeEditor")
-  createdAt              DateTime           @default(now()) @map("created_at")
-  updatedAt              DateTime           @updatedAt @map("updated_at")
+  seasonalThemeEdits     SeasonalTheme[]         @relation("SeasonalThemeEditor")
+  createdExpenses        VenueExpense[]          @relation("ExpenseCreator")
+  editedExpenses         VenueExpense[]          @relation("ExpenseEditor")
+  markedFreeMonths       VenueExpenseFreeMonth[] @relation("ExpenseFreeMarker")
+  createdAt              DateTime                @default(now()) @map("created_at")
+  updatedAt              DateTime                @updatedAt @map("updated_at")
 
   // Danh sách khách mặc định "Mới đăng ký nhất" và đếm nhân viên / khách (people 2.3, 2.9)
   @@index([role, createdAt])
@@ -91,23 +94,25 @@ model User {
 }
 
 model Venue {
-  id                Int                @id @default(autoincrement())
-  name              String             @db.VarChar(150)
-  slug              String             @unique @db.VarChar(191)
-  address           String             @db.VarChar(255)
-  description       String?            @db.Text
-  openTime          String             @map("open_time") @db.Char(5) // "06:00" giờ Việt Nam
-  closeTime         String             @map("close_time") @db.Char(5) // "23:00" giờ Việt Nam, tối đa "24:00" (ADR-0004)
-  isActive          Boolean            @default(true) @map("is_active") // ngừng hoạt động thay vì xoá (ADR-0003)
+  id                Int                     @id @default(autoincrement())
+  name              String                  @db.VarChar(150)
+  slug              String                  @unique @db.VarChar(191)
+  address           String                  @db.VarChar(255)
+  description       String?                 @db.Text
+  openTime          String                  @map("open_time") @db.Char(5) // "06:00" giờ Việt Nam
+  closeTime         String                  @map("close_time") @db.Char(5) // "23:00" giờ Việt Nam, tối đa "24:00" (ADR-0004)
+  isActive          Boolean                 @default(true) @map("is_active") // ngừng hoạt động thay vì xoá (ADR-0003)
   // Ảnh: hoặc key thư viện cố định (src/lib/venueImages.ts, "football-1") hoặc tham chiếu ảnh tải lên
   // "m:<id>" tới media_assets (media-upload, ADR-0028). Không bao giờ lưu URL.
-  coverImage        String?            @map("cover_image") @db.VarChar(40)
+  coverImage        String?                 @map("cover_image") @db.VarChar(40)
   gallery           Json? // mảng tối đa 4 phần tử (key | "m:<id>"), theo thứ tự hiển thị, không trùng, không chứa coverImage
   courts            Court[]
   staff             StaffVenue[]
   chatConversations ChatConversation[]
-  createdAt         DateTime           @default(now()) @map("created_at")
-  updatedAt         DateTime           @updatedAt @map("updated_at")
+  expenses          VenueExpense[]
+  expenseFreeMonths VenueExpenseFreeMonth[]
+  createdAt         DateTime                @default(now()) @map("created_at")
+  updatedAt         DateTime                @updatedAt @map("updated_at")
 
   @@index([isActive, name])
   @@map("venues")
@@ -610,4 +615,52 @@ model PasswordResetCode {
   @@index([userId, createdAt])
   @@index([createdAt])
   @@map("password_reset_codes")
+}
+
+// admin-analytics (ADR-0032): chi phí nhập theo cụm - tháng. `month` là NGÀY 1 của tháng (toDbDate
+// "yyyy-MM-01"). Số tiền VND nguyên (Decimal, không Float). CHECK (DAY(month) = 1, amount > 0) thêm tay
+// trong migration (Prisma không quản lý CHECK).
+enum ExpenseCategory {
+  ELECTRICITY
+  WATER
+  LABOR
+  RENT
+  MAINTENANCE
+  SUPPLIES
+  MARKETING
+  OTHER
+}
+
+model VenueExpense {
+  id          Int             @id @default(autoincrement())
+  venueId     Int             @map("venue_id")
+  venue       Venue           @relation(fields: [venueId], references: [id])
+  month       DateTime        @db.Date
+  category    ExpenseCategory
+  amount      Decimal         @db.Decimal(12, 0)
+  note        String?         @db.VarChar(200)
+  version     Int             @default(1) // khoá lạc quan, +1 mỗi lần sửa
+  createdById Int             @map("created_by_id")
+  createdBy   User            @relation("ExpenseCreator", fields: [createdById], references: [id])
+  updatedById Int             @map("updated_by_id")
+  updatedBy   User            @relation("ExpenseEditor", fields: [updatedById], references: [id])
+  createdAt   DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([venueId, month])
+  @@index([month])
+  @@map("venue_expenses")
+}
+
+// Cụm - tháng được Quản lý đánh dấu "không có chi phí" (BR-13). Có dòng = đã đánh dấu.
+model VenueExpenseFreeMonth {
+  venueId    Int      @map("venue_id")
+  venue      Venue    @relation(fields: [venueId], references: [id])
+  month      DateTime @db.Date
+  markedById Int      @map("marked_by_id")
+  markedBy   User     @relation("ExpenseFreeMarker", fields: [markedById], references: [id])
+  markedAt   DateTime @default(now()) @map("marked_at") @db.DateTime(3)
+
+  @@id([venueId, month])
+  @@map("venue_expense_free_months")
 }

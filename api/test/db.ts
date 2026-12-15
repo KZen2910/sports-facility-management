@@ -53,6 +53,11 @@ export const cleanupTestUsers = async () => {
   const where = { email: { startsWith: TEST_EMAIL_PREFIX } };
   await prisma.chatConversation.deleteMany({ where: { customer: where } });
   await prisma.task.deleteMany({ where: { OR: [{ createdBy: where }, { assignee: where }] } });
+  // admin-analytics: venue_expenses.created_by_id / updated_by_id và free_months.marked_by_id là RESTRICT
+  await prisma.venueExpense.deleteMany({
+    where: { OR: [{ createdBy: where }, { updatedBy: where }] },
+  });
+  await prisma.venueExpenseFreeMonth.deleteMany({ where: { markedBy: where } });
   await deleteBookings({ where: { user: where } });
   await prisma.recurringBooking.deleteMany({ where: { user: where } });
   // media_assets.uploaded_by_id là RESTRICT (media-upload)
