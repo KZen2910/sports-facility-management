@@ -17,9 +17,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | BỎ QUA | design.md: không có task BE |
 | 6 | Frontend | Xong | 2026-12-15: FE-1..FE-17, commit 590cd3d1..bf3b9970, merge 16d40182. Lệch: TC-1317 (giá sai dạng) chưa làm, skeleton ±4px và E2E tuyết chưa phủ, icon BadgeCheck thay ScanCheck |
 | 7 | QA – chạy test | Xong | 2026-12-15: commit 097f586f; web 432 file / 5581 test pass; +7 unit, +8 E2E; B-1 (Thấp, TC-1317) giao Frontend |
-| 8 | Review code + bảo mật | Đang làm | 2026-12-15 |
+| 8 | Review code + bảo mật | Xong (review lại: Đạt) | 2026-12-15: bảo mật 0 Nghiêm trọng/Cao/TB, 2 Thấp giữ nguyên; code review Cần sửa (P1, P2, N3–N10, G11–G18 trừ G16) → đã sửa 0a63ba32..2adb4da3; B-1 sửa ba78113f; review lại Đạt, 3 Nên sửa đã sửa aac678fd..78ab0c44; E2E CI lần 1 đỏ 15 test kịch bản → 600f6b85 |
 | 9 | Nghiệm thu | | |
-| 10 | Pull Request | | link PR |
+| 10 | Pull Request | Mở (chạy CI trước nghiệm thu) | [#102](https://github.com/KZen2910/sports-facility-management/pull/102) |
 
 ## Đồng bộ công cụ
 
