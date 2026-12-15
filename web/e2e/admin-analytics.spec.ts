@@ -262,9 +262,10 @@ test("P1 biểu đồ giữ chiều cao cố định với 1 và 5 điểm, khô
     await page.goto(`/admin/analytics?${query}&venueId=${venue.id}`);
     const chart = page.getByTestId("timeseries");
     await expect(chart.getByTestId("time-point").first()).toBeVisible();
+    // svg của biểu đồ nằm trong khung cuộn (svg đầu tiên của khối là icon của nút "Xem dạng bảng", cao 14px)
     return chart
+      .getByTestId("chart-scroll")
       .locator("svg")
-      .first()
       .evaluate((el) => el.getBoundingClientRect().height);
   };
   const today = vnDate(0);

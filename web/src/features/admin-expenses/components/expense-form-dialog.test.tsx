@@ -119,9 +119,11 @@ describe("TC-1250 thêm chi phí", () => {
     expect(await axeViolations(baseElement)).toEqual([]);
   });
 
-  it("hộp toàn màn hình dưới md (class max-md:h-dvh)", () => {
+  it("hộp toàn màn hình dưới sm (cùng bố cục với hộp của trang bảng giá)", () => {
     setup(create);
-    expect(screen.getByRole("dialog").className).toContain("max-md:h-dvh");
+    expect(screen.getByRole("dialog").className).toContain("h-dvh");
+    expect(screen.getByRole("dialog").className).toContain("w-full max-w-full");
+    expect(screen.getByRole("dialog").className).toContain("left-0");
   });
 });
 
