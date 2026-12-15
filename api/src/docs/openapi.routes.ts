@@ -1648,9 +1648,9 @@ export const ROUTES: readonly RouteDoc[] = [
     access: ADMIN,
     query: analyticsRangeQuerySchema,
     success: ok(
-      "{ data: { from, to, days, includesFuture, previous | null, revenue, bookings, soldMinutes, averageOrder, cancellation, cost | null, profit | null, margin | null } }. Tiền là chuỗi số nguyên (có thể có dấu -). cost / profit / margin là null khi lọc môn (chi phí nhập theo cụm). cost.byCategory và cost.notices (cụm – tháng chưa nhập chi phí). Kỳ trước suy ra từ hình dạng khoảng ngày (trọn tháng → tháng trước, trọn năm → năm trước, còn lại cùng số ngày liền trước).",
+      "{ data: { from, to, days, includesFuture, previous | null, revenue, bookings, soldMinutes, averageOrder, cancellation, cost | null, profit | null, margin | null } }. Tiền là chuỗi số nguyên (có thể có dấu -). cost / profit / margin là null khi lọc môn (chi phí nhập theo cụm). cost.byCategory và cost.notices (cụm – tháng chưa nhập chi phí). Trần đồng thời A1–A5 (khoá riêng, tách khỏi xuất Excel): mỗi tài khoản tối đa 6 request đang chạy → 429 TOO_MANY_REQUESTS; toàn hệ thống tối đa 6 → 503 SERVER_BUSY (cả hai thử lại sau giây lát). Kỳ trước suy ra từ hình dạng khoảng ngày (trọn tháng → tháng trước, trọn năm → năm trước, còn lại cùng số ngày liền trước).",
     ),
-    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }],
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }, BUSY],
   },
   {
     method: "get",
@@ -1662,7 +1662,7 @@ export const ROUTES: readonly RouteDoc[] = [
     success: ok(
       "{ data: { group, previous | null, points: [{ key, from, to, partial, count, minutes, revenue, cost | null, profit | null, previousRevenue | null }], totals } }. Mọi điểm đều có mặt (điểm không có đơn ghi 0); totals bằng /summary. group thiếu → tự chọn theo số ngày (≤ 31 ngày, 32–92 tuần, > 92 tháng); group = day chỉ cho khoảng ≤ 92 ngày.",
     ),
-    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }],
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }, BUSY],
   },
   {
     method: "get",
@@ -1674,7 +1674,7 @@ export const ROUTES: readonly RouteDoc[] = [
     success: ok(
       "{ data: { total, venues, sports, courts, otherCourts | null } }. Chỉ trả mục có doanh thu > 0; Σ mỗi danh sách (gồm Khác) = total = doanh thu của /summary.",
     ),
-    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }],
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }, BUSY],
   },
   {
     method: "get",
@@ -1686,7 +1686,7 @@ export const ROUTES: readonly RouteDoc[] = [
     success: ok(
       "{ data: { hasActiveCourts, activeCourtCount, rate | null, previousRate | null, diffPoints | null, hours, days: [{ dayOfWeek, dayCount, cells: [{ hour, bookedMinutes, capacityMinutes, rate | null }] }] } }. Hàng Thứ Hai … Chủ Nhật; rate null = Đóng cửa; dayCount = 0 = không có ngày nào của thứ đó trong kỳ.",
     ),
-    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }],
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }, BUSY],
   },
   {
     method: "get",
@@ -1696,9 +1696,9 @@ export const ROUTES: readonly RouteDoc[] = [
     access: ADMIN,
     query: analyticsGroupedQuerySchema,
     success: ok(
-      "{ data: { group, points: [{ key, from, to, partial, newCustomers, returningCustomers }], totals: { newCustomers, returningCustomers } } }. Chỉ có số đếm, không trả tên hay mã khách.",
+      "{ data: { group, points: [{ key, from, to, partial, newCustomers, returningCustomers }], totals: { newCustomers, returningCustomers } } }. Chỉ có số đếm, không trả tên hay mã khách. group là độ chia đã chọn (tự chọn theo số ngày khi không gửi).",
     ),
-    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }],
+    errors: [{ status: 404, codes: ["VENUE_NOT_FOUND", "SPORT_NOT_FOUND"] }, BUSY],
   },
   {
     method: "get",
@@ -1708,7 +1708,7 @@ export const ROUTES: readonly RouteDoc[] = [
     access: ADMIN,
     query: analyticsExportQuerySchema,
     success: ok(
-      "File .xlsx thong-ke_<slug cụm|tat-ca>_<from>_<to>.xlsx (Content-Disposition: attachment; Cache-Control: no-store), 4 sheet: Thông tin, Chỉ số, Theo thời gian, Chi phí. Số khớp /summary và /timeseries cùng bộ lọc (một snapshot REPEATABLE READ). Dùng chung giới hạn 10 lượt / 15 phút / tài khoản và khoá 1 file / tài khoản (2 file toàn hệ thống) với /api/admin/exports/bookings. Tham số lạ → 400.",
+      "File .xlsx thong-ke_<slug cụm|tat-ca>_<from>_<to>.xlsx (Content-Disposition: attachment; Cache-Control: no-store), 4 sheet: Thông tin, Chỉ số (có Tỷ lệ lấp đầy), Theo thời gian (độ chia Ngày ghi ô ngày), Chi phí. Số khớp /summary và /timeseries cùng bộ lọc (một snapshot REPEATABLE READ). Dùng chung giới hạn 10 lượt / 15 phút / tài khoản và khoá 1 file / tài khoản (2 file toàn hệ thống) với /api/admin/exports/bookings. Tham số lạ → 400.",
     ),
     successContentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     errors: [
@@ -1725,7 +1725,7 @@ export const ROUTES: readonly RouteDoc[] = [
     access: ADMIN,
     query: expenseListQuerySchema,
     success: ok(
-      '{ data: { month, total, venues: [{ id, name, isActive, status: ENTERED | NO_EXPENSE | MISSING, total, items: [{ id, category, amount, note, version, updatedAt, updatedBy: { id, name } }] }] } }. Cụm ngừng chỉ hiện khi có khoản hoặc dấu "không có chi phí" trong tháng. Không trả email người sửa.',
+      '{ data: { month, total, venues: [{ id, name, isActive, status: ENTERED | NO_EXPENSE | MISSING, total, items: [{ id, category, amount, note, version, updatedAt, updatedBy: { id, name } }] }] } }. Cụm ngừng chỉ hiện khi có khoản hoặc dấu "không có chi phí" trong tháng. Không trả email người sửa. Người xem là tài khoản demo: khoản do tài khoản ngoài seed tạo / sửa lần cuối có note "" và updatedBy.name "Quản lý".',
     ),
     errors: [{ status: 404, codes: ["VENUE_NOT_FOUND"] }],
   },

@@ -23548,7 +23548,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ data: { from, to, days, includesFuture, previous | null, revenue, bookings, soldMinutes, averageOrder, cancellation, cost | null, profit | null, margin | null } }. Tiền là chuỗi số nguyên (có thể có dấu -). cost / profit / margin là null khi lọc môn (chi phí nhập theo cụm). cost.byCategory và cost.notices (cụm – tháng chưa nhập chi phí). Kỳ trước suy ra từ hình dạng khoảng ngày (trọn tháng → tháng trước, trọn năm → năm trước, còn lại cùng số ngày liền trước).",
+            "description": "{ data: { from, to, days, includesFuture, previous | null, revenue, bookings, soldMinutes, averageOrder, cancellation, cost | null, profit | null, margin | null } }. Tiền là chuỗi số nguyên (có thể có dấu -). cost / profit / margin là null khi lọc môn (chi phí nhập theo cụm). cost.byCategory và cost.notices (cụm – tháng chưa nhập chi phí). Trần đồng thời A1–A5 (khoá riêng, tách khỏi xuất Excel): mỗi tài khoản tối đa 6 request đang chạy → 429 TOO_MANY_REQUESTS; toàn hệ thống tối đa 6 → 503 SERVER_BUSY (cả hai thử lại sau giây lát). Kỳ trước suy ra từ hình dạng khoảng ngày (trọn tháng → tháng trước, trọn năm → năm trước, còn lại cùng số ngày liền trước).",
             "content": {
               "application/json": {
                 "schema": {
@@ -23715,6 +23715,34 @@
                             "code": {
                               "type": "string",
                               "enum": ["INTERNAL_ERROR"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hệ thống đang bận, thử lại sau. Mã lỗi: SERVER_BUSY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["SERVER_BUSY"]
                             }
                           }
                         }
@@ -23986,6 +24014,34 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Hệ thống đang bận, thử lại sau. Mã lỗi: SERVER_BUSY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["SERVER_BUSY"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -24220,6 +24276,34 @@
                             "code": {
                               "type": "string",
                               "enum": ["INTERNAL_ERROR"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hệ thống đang bận, thử lại sau. Mã lỗi: SERVER_BUSY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["SERVER_BUSY"]
                             }
                           }
                         }
@@ -24472,6 +24556,34 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Hệ thống đang bận, thử lại sau. Mã lỗi: SERVER_BUSY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["SERVER_BUSY"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -24548,7 +24660,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ data: { group, points: [{ key, from, to, partial, newCustomers, returningCustomers }], totals: { newCustomers, returningCustomers } } }. Chỉ có số đếm, không trả tên hay mã khách.",
+            "description": "{ data: { group, points: [{ key, from, to, partial, newCustomers, returningCustomers }], totals: { newCustomers, returningCustomers } } }. Chỉ có số đếm, không trả tên hay mã khách. group là độ chia đã chọn (tự chọn theo số ngày khi không gửi).",
             "content": {
               "application/json": {
                 "schema": {
@@ -24724,6 +24836,34 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Hệ thống đang bận, thử lại sau. Mã lỗi: SERVER_BUSY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["SERVER_BUSY"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -24810,7 +24950,7 @@
         ],
         "responses": {
           "200": {
-            "description": "File .xlsx thong-ke_<slug cụm|tat-ca>_<from>_<to>.xlsx (Content-Disposition: attachment; Cache-Control: no-store), 4 sheet: Thông tin, Chỉ số, Theo thời gian, Chi phí. Số khớp /summary và /timeseries cùng bộ lọc (một snapshot REPEATABLE READ). Dùng chung giới hạn 10 lượt / 15 phút / tài khoản và khoá 1 file / tài khoản (2 file toàn hệ thống) với /api/admin/exports/bookings. Tham số lạ → 400.",
+            "description": "File .xlsx thong-ke_<slug cụm|tat-ca>_<from>_<to>.xlsx (Content-Disposition: attachment; Cache-Control: no-store), 4 sheet: Thông tin, Chỉ số (có Tỷ lệ lấp đầy), Theo thời gian (độ chia Ngày ghi ô ngày), Chi phí. Số khớp /summary và /timeseries cùng bộ lọc (một snapshot REPEATABLE READ). Dùng chung giới hạn 10 lượt / 15 phút / tài khoản và khoá 1 file / tài khoản (2 file toàn hệ thống) với /api/admin/exports/bookings. Tham số lạ → 400.",
             "content": {
               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
                 "schema": {
@@ -25059,7 +25199,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ data: { month, total, venues: [{ id, name, isActive, status: ENTERED | NO_EXPENSE | MISSING, total, items: [{ id, category, amount, note, version, updatedAt, updatedBy: { id, name } }] }] } }. Cụm ngừng chỉ hiện khi có khoản hoặc dấu \"không có chi phí\" trong tháng. Không trả email người sửa.",
+            "description": "{ data: { month, total, venues: [{ id, name, isActive, status: ENTERED | NO_EXPENSE | MISSING, total, items: [{ id, category, amount, note, version, updatedAt, updatedBy: { id, name } }] }] } }. Cụm ngừng chỉ hiện khi có khoản hoặc dấu \"không có chi phí\" trong tháng. Không trả email người sửa. Người xem là tài khoản demo: khoản do tài khoản ngoài seed tạo / sửa lần cuối có note \"\" và updatedBy.name \"Quản lý\".",
             "content": {
               "application/json": {
                 "schema": {
