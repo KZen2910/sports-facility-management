@@ -1,10 +1,10 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import { AppError, serverBusy, unauthorized } from "../../lib/errors";
 import { NO_STORE, sendJson } from "../../lib/http";
 import { logger } from "../../lib/logger";
+import { takeExportLock } from "../admin-exports/exports.lock";
+import { runExport } from "../admin-exports/exports.run";
 import { EXPORT_TIMEOUT_MS } from "../admin-exports/exports.schema";
-import { isResponseClosed, takeExportLock } from "../admin-exports/exports.lock";
-import { ExportAborted, createHttpXlsxSink } from "../admin-exports/xlsxWriter";
+import { ExportAborted } from "../admin-exports/xlsxWriter";
 import {
   type AnalyticsExportHooks,
   type AnalyticsExportStats,
@@ -44,75 +44,52 @@ export const customers = async (req: Request, res: Response) => {
   reply(res, await service.getCustomers(req.validated?.query as GroupedQuery), now);
 };
 
-// ----- A6 xuất Excel (design 2.10): cùng khung với controller của admin-exports -----
+// ----- A6 xuất Excel (design 2.10): khung chạy chung với admin-exports (exports.run.ts) -----
 
 export type AnalyticsExportRouteOptions = { timeoutMs: number; hooks?: AnalyticsExportHooks };
 export const DEFAULT_EXPORT_ROUTE_OPTIONS: AnalyticsExportRouteOptions = {
   timeoutMs: EXPORT_TIMEOUT_MS,
 };
 
-const errorCodeOf = (err: unknown): string => {
-  if (err instanceof AppError) return err.code;
+type AnalyticsExportResult = "OK" | "CLIENT_CLOSED" | "TIMEOUT" | "INTERRUPTED" | "ERROR";
+
+const classify = (err: unknown, started: boolean): AnalyticsExportResult => {
   if (err instanceof ExportAborted) return err.reason;
-  return err instanceof Error ? err.name : "UNKNOWN";
+  return started ? "INTERRUPTED" : "ERROR";
 };
 
-const runExport = async (
+const runAnalyticsExport = (
   req: Request,
   res: Response,
   next: NextFunction,
   options: AnalyticsExportRouteOptions,
 ): Promise<void> => {
-  if (!req.user) return next(unauthorized());
-  const userId = req.user.id;
   const query = req.validated?.query as ExportQuery;
-  const began = performance.now();
-  const now = new Date();
   const stats: AnalyticsExportStats = { rows: 0 };
-
-  // Hạn cứng cho TOÀN request; client ngắt kết nối cũng dừng
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort("TIMEOUT"), options.timeoutMs);
-  res.once("close", () => {
-    clearTimeout(timer);
-    if (!res.writableFinished) abort.abort("CLIENT_CLOSED");
-  });
-  if (isResponseClosed(res)) {
-    clearTimeout(timer);
-    abort.abort("CLIENT_CLOSED");
-  }
-
-  const sink = createHttpXlsxSink(res, now);
-  let result = "OK";
-  let errorCode: string | undefined;
-  try {
-    await exportAnalytics(query, now, sink, abort.signal, options.hooks, stats);
-  } catch (err) {
-    result = err instanceof ExportAborted ? err.reason : sink.started ? "INTERRUPTED" : "ERROR";
-    errorCode = errorCodeOf(err);
-    if (sink.started) sink.abort();
-    else if (err instanceof ExportAborted) {
-      if (err.reason === "TIMEOUT") next(serverBusy());
-    } else next(err);
-  } finally {
-    clearTimeout(timer);
+  return runExport<AnalyticsExportResult>(req, res, next, {
+    timeoutMs: options.timeoutMs,
+    ok: "OK",
+    classify,
+    execute: ({ userId, now, sink, signal }) =>
+      exportAnalytics(query, userId, now, sink, signal, options.hooks, stats),
     // KHÔNG ghi dữ liệu cá nhân: chỉ id tài khoản, bộ lọc, số điểm, thời gian, kết quả
-    logger[result === "OK" ? "info" : "warn"](
-      {
-        event: "analytics_export",
-        userId,
-        from: query.from,
-        to: query.to,
-        venueId: query.venueId ?? null,
-        sportId: query.sportId ?? null,
-        points: stats.rows,
-        ms: Math.round(performance.now() - began),
-        result,
-        ...(errorCode === undefined || result === "OK" ? {} : { errorCode }),
-      },
-      "analytics_export",
-    );
-  }
+    log: ({ userId, result, errorCode, ms }) =>
+      logger[result === "OK" ? "info" : "warn"](
+        {
+          event: "analytics_export",
+          userId,
+          from: query.from,
+          to: query.to,
+          venueId: query.venueId ?? null,
+          sportId: query.sportId ?? null,
+          points: stats.rows,
+          ms,
+          result,
+          ...(errorCode === undefined || result === "OK" ? {} : { errorCode }),
+        },
+        "analytics_export",
+      ),
+  });
 };
 
 export const createExportHandler =
@@ -121,7 +98,7 @@ export const createExportHandler =
     // Nhận quyền sở hữu khoá NGAY: chỉ nhả ở finally, sau khi việc xuất đã settle
     const releaseLock = takeExportLock(res);
     try {
-      await runExport(req, res, next, options);
+      await runAnalyticsExport(req, res, next, options);
     } finally {
       releaseLock();
     }

@@ -39,11 +39,9 @@ import {
 } from "./analytics.cost";
 import {
   type AnalyticsGroup,
-  type Bucket,
   autoGroup,
   buckets,
   daysBetween,
-  lastDayOfMonth,
   monthStartOf,
   monthsOverlapping,
   previousPeriod,
@@ -418,7 +416,8 @@ export const getTimeseries = async (query: TimeseriesQuery, db: Db = prisma) => 
 
   const rows = await loadDaily({ from: withPrev ? prev.from : from, to }, courtIds, db);
   const points = buckets(from, to, group);
-  const costs = sportId === undefined ? await loadCost(prev?.from ?? from, to, venueId, db) : null;
+  // A2 chỉ cần chi phí của chính kỳ này (chi phí kỳ trước không hiện trên biểu đồ)
+  const costs = sportId === undefined ? await loadCost(from, to, venueId, db) : null;
   const costPerPoint = costs ? costByBucket(costs.totals, points) : null;
   const prevPoints = withPrev ? buckets(prev.from, prev.to, group) : [];
 
@@ -456,8 +455,6 @@ export const getTimeseries = async (query: TimeseriesQuery, db: Db = prisma) => 
 };
 
 // ----- A3 breakdown -----
-
-export type BreakdownOut = ReturnType<typeof toBreakdown>;
 
 const toBreakdown = (b: Breakdown) => ({
   total: money(b.total),
@@ -645,5 +642,3 @@ export const getCustomers = async (query: GroupedQuery, db: Db = prisma) => {
     },
   };
 };
-
-export { lastDayOfMonth, type Bucket };

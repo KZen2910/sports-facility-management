@@ -294,8 +294,6 @@ export type DashboardOccupancy = {
 // (file của Quản lý demo – excel-export Q5); mảng rỗng → 0 phút đã đặt, không chạy câu SQL.
 export type OccupancyCore = Omit<DashboardOccupancy, "range">;
 
-export type OccupancyDetail = { core: OccupancyCore; venues: OccupancyVenue[] };
-
 // Cụm đang hoạt động có sân con đang hoạt động (lọc theo cụm / môn), giờ mở cửa hiện tại – dùng cho cả
 // tử và mẫu (Q6). `sportId` lọc sân con theo môn (admin-analytics BR-07). Không kiểm cụm / môn tồn tại.
 export const loadOccupancyScope = async (
@@ -326,9 +324,8 @@ export const loadOccupancyScope = async (
   };
 };
 
-// Như computeOccupancy nhưng trả thêm giờ mở cửa và số sân đang hoạt động của từng cụm. `sportId` áp
-// cho CẢ tử và mẫu (BR-07). Không kiểm cụm / môn tồn tại (nơi gọi tự kiểm).
-export const computeOccupancyDetail = async (
+// `sportId` (admin-analytics BR-07) áp cho CẢ tử và mẫu. Không kiểm cụm / môn tồn tại (nơi gọi tự kiểm).
+export const computeOccupancy = async (
   {
     from,
     to,
@@ -343,21 +340,18 @@ export const computeOccupancyDetail = async (
     userIds?: readonly number[] | null;
   },
   db: DbClient & Pick<PrismaClient, "venue"> = prisma,
-): Promise<OccupancyDetail> => {
+): Promise<OccupancyCore> => {
   const days = dateList(from, to).length;
   const { venues: occVenues, activeCourtIds } = await loadOccupancyScope({ venueId, sportId }, db);
 
   const base = { from, to, activeCourtCount: activeCourtIds.length };
   if (activeCourtIds.length === 0) {
     return {
-      core: {
-        ...base,
-        hasActiveCourts: false,
-        hasBookings: false,
-        hours: [],
-        total: { bookedMinutes: 0, capacityMinutes: 0, rate: null },
-      },
-      venues: [],
+      ...base,
+      hasActiveCourts: false,
+      hasBookings: false,
+      hours: [],
+      total: { bookedMinutes: 0, capacityMinutes: 0, rate: null },
     };
   }
 
@@ -378,27 +372,13 @@ export const computeOccupancyDetail = async (
   const { hours, total } = buildOccupancy(axis, capacity, booked);
 
   return {
-    core: {
-      ...base,
-      hasActiveCourts: true,
-      hasBookings: hours.some((h) => h.bookedMinutes > 0),
-      hours,
-      total,
-    },
-    venues: occVenues,
+    ...base,
+    hasActiveCourts: true,
+    hasBookings: hours.some((h) => h.bookedMinutes > 0),
+    hours,
+    total,
   };
 };
-
-export const computeOccupancy = async (
-  args: {
-    from: string;
-    to: string;
-    venueId?: number | undefined;
-    sportId?: number | undefined;
-    userIds?: readonly number[] | null;
-  },
-  db: DbClient & Pick<PrismaClient, "venue"> = prisma,
-): Promise<OccupancyCore> => (await computeOccupancyDetail(args, db)).core;
 
 export const getOccupancy = async (
   { venueId, range }: OccupancyQuery,
