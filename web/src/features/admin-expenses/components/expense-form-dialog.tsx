@@ -238,9 +238,11 @@ function ExpenseForm({
           <MoneyField
             id={id("amount")}
             label="Số tiền (₫)"
+            ref={field.ref}
             value={field.value}
             onChange={field.onChange}
             onBlur={field.onBlur}
+            disabled={pending}
             error={errors.amount?.message}
           />
         )}

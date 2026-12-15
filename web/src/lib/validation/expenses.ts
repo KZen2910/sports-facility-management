@@ -14,6 +14,7 @@ export const EXPENSE_MESSAGES = {
   amountInteger: "Số tiền phải là số nguyên (đồng)",
   amountMax: "Số tiền tối đa 10.000.000.000 ₫",
   noteMax: "Ghi chú tối đa 200 ký tự",
+  noteInvalidChars: "Ghi chú chứa ký tự không hợp lệ",
   noteRequiredForOther: "Vui lòng ghi rõ khoản chi ở ghi chú",
   versionInvalid: "Phiên bản không hợp lệ",
   immutable: "Không đổi được tháng hoặc cụm sân của khoản chi, hãy xoá và thêm lại",
@@ -23,6 +24,10 @@ export const EXPENSE_MESSAGES = {
 export const MAX_EXPENSE_AMOUNT = BigInt(10_000_000_000);
 export const NOTE_MAX = 200;
 export const MIN_EXPENSE_MONTH = "2000-01";
+
+// Như INVALID_NOTE_CHARS của API (review T-4): ký tự điều khiển / định dạng / chưa gán (\p{C}, vd. ZWSP, RLO)
+// bị từ chối, nên ghi chú chỉ gồm ký tự vô hình không được coi là "có ghi chú" cho danh mục "Khác".
+const INVALID_NOTE_CHARS = /\p{C}/u;
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -84,6 +89,12 @@ export function buildExpenseFormSchema(todayVn: string) {
       const note = collapseText(value.note);
       if (note.length > NOTE_MAX) {
         ctx.addIssue({ code: "custom", path: ["note"], message: EXPENSE_MESSAGES.noteMax });
+      } else if (INVALID_NOTE_CHARS.test(note)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["note"],
+          message: EXPENSE_MESSAGES.noteInvalidChars,
+        });
       } else if (value.category === "OTHER" && note === "") {
         ctx.addIssue({
           code: "custom",
