@@ -39,7 +39,14 @@ function defaultCtor(): AudioContextCtor | undefined {
   return w.AudioContext ?? w.webkitAudioContext;
 }
 
-export type TonePlayer = { unlock: () => void; play: (kind: ToneKind) => void };
+export type TonePlayer = {
+  unlock: () => void;
+  play: (kind: ToneKind) => void;
+  /** Tạm dừng AudioContext (rời trang, ẩn tab) để không giữ thiết bị âm thanh; không tạo context mới. */
+  suspend: () => void;
+  /** Context đã có và đang chạy (tiếng phát được ngay). */
+  isRunning: () => boolean;
+};
 
 export function createTonePlayer(
   getCtor: () => AudioContextCtor | undefined = defaultCtor,
@@ -67,6 +74,16 @@ export function createTonePlayer(
       } catch {
         // bỏ qua
       }
+    },
+    suspend() {
+      try {
+        if (context && context.state === "running") void context.suspend().catch(() => undefined);
+      } catch {
+        // bỏ qua
+      }
+    },
+    isRunning() {
+      return context !== null && context.state === "running";
     },
     play(kind) {
       try {

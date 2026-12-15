@@ -37,7 +37,8 @@ function blend(fg: string, alpha: number, bg: string): string {
     .join("")}`;
 }
 
-// Hex cố định của Tailwind v4 (sky / amber / red)
+// Hex XẤP XỈ (sRGB) của bảng màu Tailwind v4 (sky / amber / red). Tailwind v4 khai báo gốc bằng oklch
+// nên hex chỉ là giá trị làm tròn; tỉ lệ tương phản tính ở đây có thể lệch rất nhỏ so với màu thật.
 const TW = {
   "sky-50": "#f0f9ff",
   "sky-100": "#e0f2fe",

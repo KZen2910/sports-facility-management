@@ -13,6 +13,7 @@ function fakeContext(state: AudioContextState = "running", resume?: () => Promis
     currentTime: 10,
     destination: {},
     resume: vi.fn(resume ?? (async () => undefined)),
+    suspend: vi.fn(async () => undefined),
     createGain: () => ({
       gain: {
         setValueAtTime: vi.fn(),
@@ -80,6 +81,26 @@ describe("createTonePlayer", () => {
     player.unlock();
     expect(f.ctorMock).toHaveBeenCalledTimes(1);
     expect(f.ctx.resume).toHaveBeenCalledTimes(2);
+  });
+
+  it("suspend: chỉ tạm dừng context đang chạy; chưa có context thì không tạo", () => {
+    const none = fakeContext();
+    createTonePlayer(() => none.Ctor).suspend();
+    expect(none.ctorMock).not.toHaveBeenCalled();
+
+    const running = fakeContext("running");
+    const player = createTonePlayer(() => running.Ctor);
+    expect(player.isRunning()).toBe(false);
+    player.unlock();
+    expect(player.isRunning()).toBe(true);
+    player.suspend();
+    expect(running.ctx.suspend).toHaveBeenCalledTimes(1);
+
+    const suspended = fakeContext("suspended");
+    const other = createTonePlayer(() => suspended.Ctor);
+    other.unlock();
+    other.suspend();
+    expect(suspended.ctx.suspend).not.toHaveBeenCalled();
   });
 
   it("TC-1358 mọi lỗi bị nuốt im lặng: không có AudioContext, constructor ném, resume reject, suspended, tab ẩn", async () => {

@@ -22,16 +22,38 @@ export function useScanFeedback(): { signal: (kind: ScanSignal) => void; unlock:
     if (settingsRef.current.sound) sharedTonePlayer().unlock();
   }, []);
 
-  // Âm thanh bật: mở khoá ở cử chỉ đầu tiên của người dùng (chính sách autoplay)
+  // Âm thanh bật: mở khoá ở cử chỉ của người dùng (chính sách autoplay) cho tới khi context đã chạy.
+  // Ẩn tab / rời trang thì tạm dừng context; quay lại mà context chưa chạy thì gắn lại listener mở khoá.
   useEffect(() => {
     if (!settings.sound) return;
-    const onGesture = () => sharedTonePlayer().unlock();
-    const options = { capture: true, once: true } as const;
-    window.addEventListener("pointerdown", onGesture, options);
-    window.addEventListener("keydown", onGesture, options);
-    return () => {
+    const options = { capture: true } as const;
+    const detach = () => {
       window.removeEventListener("pointerdown", onGesture, options);
       window.removeEventListener("keydown", onGesture, options);
+    };
+    const attach = () => {
+      // Cùng hàm + cùng capture thì addEventListener không gắn trùng
+      window.addEventListener("pointerdown", onGesture, options);
+      window.addEventListener("keydown", onGesture, options);
+    };
+    function onGesture() {
+      const player = sharedTonePlayer();
+      if (player.isRunning()) detach();
+      else player.unlock();
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") sharedTonePlayer().suspend();
+      else if (!sharedTonePlayer().isRunning()) attach();
+    };
+    const onPageHide = () => sharedTonePlayer().suspend();
+    attach();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      detach();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
+      sharedTonePlayer().suspend();
     };
   }, [settings.sound]);
 

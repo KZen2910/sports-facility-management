@@ -1,8 +1,10 @@
 /*
  * Hiệu ứng check-in thành công (ui-polish-2 4.4, AC-04.1, BR-06): vòng lan + đĩa nảy + dấu tích được vẽ.
- * Tổng ≤ 850ms, chạy MỘT lần, không lặp, không nhấp nháy (WCAG 2.3.1). Chỉ dùng opacity, scale và
- * stroke-dashoffset (không layout, không transform nên không đè lên gì). File này chỉ được import bởi
- * check-in-success.tsx nên chỉ tải ở /staff/scan.
+ * Tổng ≤ 850ms, chạy MỘT lần, không lặp, không nhấp nháy (WCAG 2.3.1). Chỉ đổi opacity, `scale` (thuộc
+ * tính riêng, không dùng `transform`) và stroke-dashoffset nên không gây reflow; các lớp absolute có
+ * pointer-events: none nên không che nút. Animation dùng fill-mode `both`: xong rồi vẫn nằm trong
+ * document.getAnimations() ở trạng thái "finished". File này chỉ được import bởi check-in-success.tsx
+ * nên chỉ tải ở /staff/scan.
  *
  * Mặc định (và khi bật giảm chuyển động): đĩa + dấu tích hiện tĩnh ngay, KHÔNG có vòng lan.
  */
