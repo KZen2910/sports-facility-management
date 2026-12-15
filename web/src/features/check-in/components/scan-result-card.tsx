@@ -1,5 +1,6 @@
 "use client";
 
+import type { Ref } from "react";
 import { Clock, Repeat } from "lucide-react";
 import { PhoneContact } from "@/components/contact/customer-contact";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,8 @@ type Props = {
   outcome: ScanOutcome;
   /** Số lần check-in thành công trong phiên xem đơn này; != null thì dải đầu là hiệu ứng thành công. */
   celebration?: number | null;
+  /** Gắn vào tiêu đề thẻ (tabIndex -1) để trang chuyển focus tới khi có kết quả xác minh. */
+  titleRef?: Ref<HTMLSpanElement>;
 };
 
 /** Dòng phụ của dải "Mã đã dùng": "Đơn này đã check-in lúc 17:46". */
@@ -46,6 +49,7 @@ export function ScanResultCard({
   onCheckIn,
   outcome,
   celebration = null,
+  titleRef,
 }: Props) {
   const titleId = `scan-result-${booking.id}`;
   return (
@@ -63,7 +67,12 @@ export function ScanResultCard({
       )}
       <div className="flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <span id={titleId} className="text-sm font-medium text-foreground/75">
+          <span
+            ref={titleRef}
+            id={titleId}
+            tabIndex={-1}
+            className="text-sm font-medium text-foreground/75 outline-none"
+          >
             Đơn {formatBookingCode(booking.id)}
           </span>
           <BookingStatusBadge status={booking.status} />

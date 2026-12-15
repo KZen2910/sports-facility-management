@@ -174,7 +174,8 @@ describe("ScanPage – xác minh mã tay và check-in", () => {
     // thẻ đơn: tên khách, sân, cụm, giờ; quét KHÔNG tự check-in
     await screen.findByText("Nguyễn Văn An");
     expect(screen.getByText(/Sân 1 · CLB Sao Mai/)).toBeTruthy();
-    expect(screen.getByText(/18:00 – 19:30/)).toBeTruthy();
+    // getAll: câu announcer (sr-only) có thể đã được gán ở frame kế tiếp và cũng chứa khoảng giờ
+    expect(screen.getAllByText(/18:00 – 19:30/).length).toBeGreaterThan(0);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toBe("/api/staff/check-in-codes/verify");
