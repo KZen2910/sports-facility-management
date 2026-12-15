@@ -15,9 +15,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Figma – chỉ màn hình chính | BỎ QUA | Chủ dự án: không cần Figma cho lộ trình nâng cấp |
 | 4 | QA – viết test case | Xong (QB-1..QB-5 chốt theo đề xuất 2026-12-15) | 2026-12-15: 110 TC (TC-1284..1393): Unit 52, E2E 51, Thủ công 7 |
 | 5 | Backend | BỎ QUA | design.md: không có task BE |
-| 6 | Frontend | Đang làm | 2026-12-15: worktree .claude/worktrees/ui-polish-2-web, branch feature/ui-polish-2-web |
-| 7 | QA – chạy test | | |
-| 8 | Review code + bảo mật | | |
+| 6 | Frontend | Xong | 2026-12-15: FE-1..FE-17, commit 590cd3d1..bf3b9970, merge 16d40182. Lệch: TC-1317 (giá sai dạng) chưa làm, skeleton ±4px và E2E tuyết chưa phủ, icon BadgeCheck thay ScanCheck |
+| 7 | QA – chạy test | Xong | 2026-12-15: commit 097f586f; web 432 file / 5581 test pass; +7 unit, +8 E2E; B-1 (Thấp, TC-1317) giao Frontend |
+| 8 | Review code + bảo mật | Đang làm | 2026-12-15 |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
 
