@@ -83,8 +83,13 @@ test("TC-1257 375px: hai trang không cuộn ngang, thẻ 2 cột, biểu đồ 
     expect((await edit.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5);
     await page.getByRole("button", { name: "Thêm chi phí" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Thêm chi phí" });
-    const box = await dialog.boundingBox();
-    expect(box?.width ?? 0, "form mở toàn màn hình").toBeGreaterThanOrEqual(370);
+    // Hộp mở có hiệu ứng phóng to (zoom-in 95% → 100%): đo một lần có thể rơi giữa hiệu ứng
+    // (đo được 360 → 367px trên CI). Chờ tới khi hiệu ứng xong thay vì đo một lần.
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.width ?? 0, {
+        message: "form mở toàn màn hình",
+      })
+      .toBeGreaterThanOrEqual(370);
   } finally {
     await context.close();
   }
