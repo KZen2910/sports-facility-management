@@ -7,6 +7,11 @@ import { type ExportLock, exportLock as defaultLock } from "../admin-exports/exp
 import { exportLimiter as defaultLimiter } from "../admin-exports/exports.rateLimit";
 import * as controller from "./analytics.controller";
 import {
+  type AnalyticsLock,
+  analyticsLock as defaultReadLock,
+  holdUntilDone,
+} from "./analytics.lock";
+import {
   exportQuerySchema,
   groupedQuerySchema,
   rangeQuerySchema,
@@ -18,23 +23,52 @@ import {
 //   noStore ĐẦU TIÊN (mọi response kể cả 401 / 403 / 400 / 404 không được cache)
 //   → requireAuth → requireRole(ADMIN) TRƯỚC validate (người không có quyền nhận 403, không 400 – BR-01).
 // Không route ghi → không demo guard (Quản lý demo xem như Quản lý thường, BR-16). A1–A5 dùng mức giới
-// hạn chung 300 / 15 phút / IP (app.ts). A6 dùng CHUNG limiter (10 / 15 phút / tài khoản) và khoá
+// hạn chung 300 / 15 phút / IP (app.ts) CỘNG trần số request chạy đồng thời (analytics.lock.ts: 6 / tài
+// khoản, 6 toàn hệ thống; 429 TOO_MANY_REQUESTS / 503 SERVER_BUSY), kiểm SAU validate để request sai
+// không tốn chỗ. A6 dùng CHUNG limiter (10 / 15 phút / tài khoản) và khoá
 // (1 file / tài khoản, trần 2 file toàn hệ thống) với /api/admin/exports/bookings (TQ-4).
 export const createAdminAnalyticsRouter = ({
   limiter = defaultLimiter,
   lock = defaultLock,
+  readLock = defaultReadLock,
   ...exportOptions
 }: {
   limiter?: RequestHandler;
   lock?: ExportLock;
+  readLock?: AnalyticsLock;
 } & Partial<controller.AnalyticsExportRouteOptions> = {}) => {
   const router = Router();
   router.use(noStore, requireAuth, requireRole(Role.ADMIN));
-  router.get("/summary", validate(rangeQuerySchema, "query"), controller.summary);
-  router.get("/timeseries", validate(timeseriesQuerySchema, "query"), controller.timeseries);
-  router.get("/breakdown", validate(rangeQuerySchema, "query"), controller.breakdown);
-  router.get("/occupancy", validate(rangeQuerySchema, "query"), controller.occupancy);
-  router.get("/customers", validate(groupedQuerySchema, "query"), controller.customers);
+  router.get(
+    "/summary",
+    validate(rangeQuerySchema, "query"),
+    readLock.middleware,
+    holdUntilDone(controller.summary),
+  );
+  router.get(
+    "/timeseries",
+    validate(timeseriesQuerySchema, "query"),
+    readLock.middleware,
+    holdUntilDone(controller.timeseries),
+  );
+  router.get(
+    "/breakdown",
+    validate(rangeQuerySchema, "query"),
+    readLock.middleware,
+    holdUntilDone(controller.breakdown),
+  );
+  router.get(
+    "/occupancy",
+    validate(rangeQuerySchema, "query"),
+    readLock.middleware,
+    holdUntilDone(controller.occupancy),
+  );
+  router.get(
+    "/customers",
+    validate(groupedQuerySchema, "query"),
+    readLock.middleware,
+    holdUntilDone(controller.customers),
+  );
   router.get(
     "/export",
     limiter,
