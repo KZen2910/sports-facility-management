@@ -45,6 +45,7 @@ import {
   isStaleExpenseError,
 } from "../errors";
 import type { ExpenseItem } from "../types";
+import { FULLSCREEN_DIALOG_NARROW } from "@/features/pricing/components/dialog-layout";
 
 // Hộp thêm / sửa một khoản chi phí (design 4.4, AC-05.2..AC-05.6). RHF + Zod, câu lỗi parity với API.
 // Dưới md mở toàn màn hình. Sửa: tháng và cụm bị khoá (TQ-5). Lỗi API: 400 → đặt vào từng ô; 409 / 404
@@ -83,7 +84,7 @@ export function ExpenseFormDialog({
 }: Props) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-dvh overflow-y-auto max-md:h-dvh max-md:max-w-none max-md:rounded-none sm:max-w-md">
+      <DialogContent className={cn(FULLSCREEN_DIALOG_NARROW, "overflow-y-auto")}>
         {target && (
           <ExpenseForm
             key={target.kind === "edit" ? target.item.id : "new"}

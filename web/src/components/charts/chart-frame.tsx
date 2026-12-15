@@ -140,7 +140,7 @@ export function ChartFrame({
             onClick={() => setTableOpen((open) => !open)}
           >
             <Table2 aria-hidden="true" />
-            {tableOpen ? "Ẩn dạng bảng" : "Xem dạng bảng"}
+            Xem dạng bảng
           </Button>
         )}
       </figcaption>
