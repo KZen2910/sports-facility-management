@@ -110,6 +110,42 @@ describe("TC-1184: note", () => {
   });
 });
 
+describe("T-4: ký tự điều khiển / định dạng trong note", () => {
+  it("ZWSP, RLO, NUL, U+00AD, U+FFFF → 'Ghi chú chứa ký tự không hợp lệ'", () => {
+    at("2026-12-14T03:00:00Z");
+    for (const bad of ["a\u200Bb", "a\u202Eb", "a\u0000b", "a\u00ADb", "a\uFFFFb", "\u0007"]) {
+      expect(messages(createBodySchema, { ...valid, note: bad })).toEqual([
+        EXPENSE_MESSAGES.noteInvalidChars,
+      ]);
+    }
+    expect(EXPENSE_MESSAGES.noteInvalidChars).toBe("Ghi chú chứa ký tự không hợp lệ");
+  });
+  it("note chỉ gồm ký tự zero-width không được tính là có ghi chú: Khác vẫn bị từ chối", () => {
+    at("2026-12-14T03:00:00Z");
+    const r = createBodySchema.safeParse({ ...valid, category: "OTHER", note: "\u200B\u200B" });
+    expect(r.success).toBe(false);
+    expect(messages(createBodySchema, { ...valid, category: "OTHER", note: "\u200B" })).toEqual([
+      EXPENSE_MESSAGES.noteInvalidChars,
+    ]);
+  });
+  it("sửa khoản (PUT) cũng áp dụng; tiếng Việt có dấu và emoji vẫn hợp lệ", () => {
+    at("2026-12-14T03:00:00Z");
+    const body = { version: 1, category: "ELECTRICITY", amount: "1000" };
+    expect(messages(updateBodySchema, { ...body, note: "a\u200Bb" })).toEqual([
+      EXPENSE_MESSAGES.noteInvalidChars,
+    ]);
+    expect(
+      createBodySchema.safeParse({ ...valid, note: "Hoá đơn điện tháng 12 \u{1F4A1}" }).success,
+    ).toBe(true);
+  });
+  it("quá 200 ký tự báo độ dài, không báo thêm ký tự", () => {
+    at("2026-12-14T03:00:00Z");
+    expect(messages(createBodySchema, { ...valid, note: `\u200B${"a".repeat(205)}` })).toEqual([
+      EXPENSE_MESSAGES.noteMax,
+    ]);
+  });
+});
+
 describe("TC-1185: category, venueId, Khác cần ghi chú", () => {
   it("OTHER không ghi chú hoặc ghi chú toàn khoảng trắng", () => {
     at("2026-12-14T03:00:00Z");

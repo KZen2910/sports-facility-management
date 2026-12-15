@@ -23,7 +23,7 @@ const idOf = (req: Request): number => (req.validated?.params as { id: number })
 
 export const list = async (req: Request, res: Response) => {
   const now = new Date();
-  const data = await service.getExpenses(req.validated?.query as ListQuery, now);
+  const data = await service.getExpenses(req.validated?.query as ListQuery, now, userIdOf(req));
   sendJson(res, { data, meta: { serverTime: now.toISOString() } }, NO_STORE);
 };
 
@@ -38,7 +38,7 @@ export const update = async (req: Request, res: Response) => {
 };
 
 export const remove = async (req: Request, res: Response) => {
-  await service.deleteExpense(idOf(req), req.validated?.query as DeleteQuery);
+  await service.deleteExpense(idOf(req), req.validated?.query as DeleteQuery, userIdOf(req));
   res.status(204).end();
 };
 
@@ -48,6 +48,6 @@ export const markNoExpense = async (req: Request, res: Response) => {
 };
 
 export const unmarkNoExpense = async (req: Request, res: Response) => {
-  await service.unmarkNoExpense(req.validated?.query as NoExpenseInput);
+  await service.unmarkNoExpense(req.validated?.query as NoExpenseInput, userIdOf(req));
   res.status(204).end();
 };

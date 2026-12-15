@@ -22,6 +22,7 @@ export const EXPENSE_MESSAGES = {
   amountInteger: "Số tiền phải là số nguyên (đồng)",
   amountMax: "Số tiền tối đa 10.000.000.000 ₫",
   noteMax: `Ghi chú tối đa ${MAX_NOTE_CHARS} ký tự`,
+  noteInvalidChars: "Ghi chú chứa ký tự không hợp lệ",
   noteRequiredForOther: "Vui lòng ghi rõ khoản chi ở ghi chú",
   versionInvalid: "Phiên bản không hợp lệ",
   immutable: "Không đổi được tháng hoặc cụm sân của khoản chi, hãy xoá và thêm lại",
@@ -78,11 +79,21 @@ const amount = z
     return parsed;
   });
 
-// Ghi chú: NFC + gộp khoảng trắng rồi mới kiểm độ dài; "" → null
+// Ký tự điều khiển / định dạng / chưa gán (\p{C}: Cc, Cf như ZWSP, RLO, U+00AD; Cs; Co; Cn) bị từ chối
+// như reasonSchema (commonSchemas.ts, review T-4): ghi chú chỉ gồm ký tự vô hình KHÔNG được coi là "có
+// ghi chú" (danh mục "Khác" bắt buộc ghi chú). Tab / xuống dòng đã thành dấu cách ở collapseText.
+const INVALID_NOTE_CHARS = /\p{C}/u;
+
+// Ghi chú: NFC + gộp khoảng trắng rồi mới kiểm độ dài (dừng ở lỗi đầu) rồi ký tự; "" → null
 const note = z
   .string({ error: m.noteMax })
   .transform(collapseText)
-  .pipe(z.string().max(MAX_NOTE_CHARS, m.noteMax))
+  .pipe(
+    z
+      .string()
+      .max(MAX_NOTE_CHARS, { message: m.noteMax, abort: true })
+      .refine((s) => !INVALID_NOTE_CHARS.test(s), m.noteInvalidChars),
+  )
   .transform((s): string | null => (s === "" ? null : s))
   .nullish()
   .transform((s): string | null => s ?? null);
