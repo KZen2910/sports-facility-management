@@ -83,11 +83,12 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
   background: url("noel/santa-hat.v1.svg") center / contain no-repeat;
   pointer-events: none;
   z-index: 1;
-  transition: transform 150ms;
+  transition: transform 300ms;
 }
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-slot="venue-card"]:hover::before {
-  transform: translateY(-2px) rotate(-17deg);
+  [data-season-slot="venue-card"]:is(:hover, :focus-within)::before {
+  /* Thẻ nhấc 4px (ui-polish-2 AC-02.2): mũ đi cùng thẻ */
+  transform: translateY(-4px) rotate(-17deg);
 }
 /* Bàn phím: vẽ lại vòng focus (ring-2 offset-2 của thẻ) ĐÈ LÊN mũ, mũ vẫn ở trên thẻ */
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
@@ -95,7 +96,8 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
   content: "";
   position: absolute;
   inset: -4px;
-  border-radius: 16px;
+  /* rounded-2xl của thẻ (--radius-2xl) + 4px của inset */
+  border-radius: calc(var(--radius) * 1.8 + 4px);
   box-shadow: inset 0 0 0 2px var(--ring);
   z-index: 2;
   pointer-events: none;
@@ -370,7 +372,7 @@ html[data-season="noel"][data-season-scope="site_fx"] [data-season-deco="hero-ni
   transition: opacity 0.6s ease;
 }
 
-/* ===== Bảng giá: viền kẹo gậy + nhãn "Cao điểm" (FE-6) ===== */
+/* ===== Bảng giá: viền kẹo gậy + nhãn "Cao điểm" kiểu ruy băng (FE-6, ui-polish-2 FE-6) ===== */
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-slot="price-table"]::before {
   content: "";
@@ -396,8 +398,10 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
 /* Đuôi ruy băng: khuyết chữ V bên phải, không ảnh */
 html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-slot="price-table"]
-  [data-season-part="noel"] {
+  [data-price-tier="peak"] {
   clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 50%, 100% 100%, 0 100%);
+  background: var(--season-accent-soft);
+  color: var(--season-accent-soft-fg);
 }
 
 /* ===== Tiến trình đặt sân: dây đèn (FE-7) ===== */

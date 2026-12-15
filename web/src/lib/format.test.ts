@@ -32,6 +32,7 @@ import {
   formatInteger,
   formatOpeningHours,
   formatPricePerHour,
+  formatVndSpoken,
   formatTime,
   formatVnd,
   formatDateTimeVn,
@@ -457,5 +458,18 @@ describe("formatCompactNumber (nhãn trục)", () => {
     expect(formatCompactNumber(0)).toBe("0");
     expect(formatCompactNumber(-12)).toBe("−12");
     expect(formatCompactNumber(1_500_000)).toBe("1,5 tr");
+  });
+});
+
+describe("formatVndSpoken (ui-polish-2)", () => {
+  it("số có dấu chấm ngăn nghìn + 'đồng', không ký hiệu ₫", () => {
+    expect(formatVndSpoken("120000")).toBe("120.000 đồng");
+    expect(formatVndSpoken(300000)).toBe("300.000 đồng");
+    expect(formatVndSpoken("120000.00")).toBe("120.000 đồng");
+  });
+  it("số rất lớn đi qua BigInt; sai dạng → ký tự trống", () => {
+    expect(formatVndSpoken("9007199254740993")).toBe("9.007.199.254.740.993 đồng");
+    expect(formatVndSpoken("abc")).toBe(EMPTY_VALUE);
+    expect(formatVndSpoken("")).toBe(EMPTY_VALUE);
   });
 });

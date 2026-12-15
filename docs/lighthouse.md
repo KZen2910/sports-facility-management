@@ -299,3 +299,16 @@ Trang công khai khi chưa đăng nhập chỉ thêm tầng 0; các chunk lườ
 Phần thêm ở trang công khai: `lib/nav-progress` + `NavProgress`, `RevealObserver` + `lib/reveal`, `ball-sport` + `SportBall`, nút sân mini thay cho nút cũ (nút Noel cũ vẫn nằm trong cùng nút). Ngăn kéo tài khoản, Tooltip, dropdown mới ở chunk lười / chỉ `/admin` (kiểm tĩnh `features/ui-shell/public-isolation.test.ts`).
 
 Lighthouse Mobile (3 lần, trung vị) cho `/` và `/venues/[slug]`: **chưa đo**, chỉ đo trên production sau deploy (TC-675). Nếu < 90: cắt hiện dần trước (gỡ `RevealObserver` khỏi 3 trang), rồi chỉ mount `NavProgress` ở 3 layout riêng tư.
+
+## Đo ngân sách JS 2026-12 (branch `feature/ui-polish-2-web`, ui-polish-2)
+
+Đo bằng `npm run size` (gzip -9, JS ban đầu mỗi trang) trên bản `next build` + `next start`, **API giả** (không có MySQL ở máy đo) nên số tuyệt đối không so được với các lần đo Lighthouse ở trên. Lighthouse trên bản production làm sau khi merge.
+
+| Mục | Ngân sách | Kết quả |
+| --- | --- | --- |
+| `/` | +0 KB | +87 B trước khi sửa `formatVndSpoken` tạo formatter lười; sau sửa không còn phần dư đo được |
+| `/venues` | +0 KB | +191 B trước khi sửa; sau sửa dưới ngưỡng |
+| `/venues/[slug]` | ≤ +5 KB | +0,8 KB (823 B) trước khi sửa; sau sửa thấp hơn |
+| Chunk `/staff/scan` | ≤ +10 KB | 22,3 KB -> 27,5 KB (+5,2 KB) |
+
+Lưu ý: lần đo cuối (sau sửa) cho `/` 196,2 KB, `/venues` 280,8 KB, chi tiết 199,0 KB, thấp hơn mốc đầu khoảng 37-43 KB do khác điều kiện build (mốc đầu build ở worktree khác); chênh lệch trong cùng điều kiện build là các số "+" ở bảng trên.

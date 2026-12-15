@@ -53,10 +53,12 @@ describe("chuyển động nhẹ", () => {
     });
   });
 
-  it("thẻ cụm sân nhấc nhẹ và ảnh phóng 1.03 chỉ khi không giảm chuyển động", () => {
+  it("thẻ cụm sân nhấc 4px và ảnh phóng 1.05 (ui-polish-2) chỉ khi không giảm chuyển động", () => {
     const card = read("features/browse/components/venue-card.tsx");
-    expect(card).toContain("motion-safe:hover:-translate-y-0.5");
-    expect(card).toContain("motion-safe:group-hover:scale-[1.03]");
+    expect(card).toContain("motion-safe:hover:-translate-y-1");
+    expect(card).toContain("motion-safe:focus-within:-translate-y-1");
+    expect(card).toContain("motion-safe:group-hover:scale-105");
+    expect(card).toContain("motion-safe:group-focus-within:scale-105");
     expect(card).not.toMatch(/(?<!motion-safe:)group-hover:scale-/);
   });
 

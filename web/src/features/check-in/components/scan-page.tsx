@@ -1,35 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMutation } from "@tanstack/react-query";
-import { CameraOff, ChevronLeft, Loader2, RotateCcw, ScanLine, TriangleAlert } from "lucide-react";
+import { CameraOff, ChevronLeft, Loader2, RotateCcw, ScanLine } from "lucide-react";
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { applyPendingToOne, type PendingStatusMap } from "@/features/booking-status/pending";
 import { usePendingStatus } from "@/features/booking-status/use-pending-status";
-import { useCheckIn } from "@/features/staff-schedule/api";
-import { useCheckedInToast } from "@/features/staff-schedule/use-checked-in-toast";
-import { checkInErrorOutcome, isForbidden } from "@/features/staff-schedule/errors";
-import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
+import { tourAttr } from "@/features/guided-tours/tour-attr";
 import { useServerNow } from "@/features/my-bookings/use-server-now";
 import { TOUCH_TARGET } from "@/lib/touch";
-import { verifyCheckInCode } from "../api";
-import { isFinalCodeError, verifyErrorMessage } from "../errors";
+import { SCAN_PAGE_TITLE } from "../constants";
+import { SCAN_OUTCOME_VIEW, scanOutcomeOfBooking, type ScanOutcome } from "../scan-outcome";
 import type { CameraStatus } from "../scanner";
-import type { VerifiedBooking } from "../types";
 import { useCodeScanner } from "../use-code-scanner";
+import { useScanFlow, type ScanPhase } from "../use-scan-flow";
+import { FeedbackSwitches } from "./feedback-switches";
 import { ManualCodeForm } from "./manual-code-form";
+import { ScanAnnouncer } from "./scan-announcer";
+import { ScanErrorState } from "./scan-error-state";
 import { ScanResultCard } from "./scan-result-card";
 
 // /staff/scan (design wave6 1.4): quét QR bằng camera sau, hoặc nhập mã tay; xác minh qua API rồi hiện
 // thẻ đơn + nút Check-in (quét không tự check-in). Quyền thật kiểm ở API (nhân viên chỉ thấy đơn của
-// cụm được gán). Camera tắt khi rời trang / ẩn tab / đã đọc được mã (useCodeScanner).
-
-import { SCAN_PAGE_TITLE } from "../constants";
-import { tourAttr } from "@/features/guided-tours/tour-attr";
+// cụm được gán). Camera tắt khi rời trang / ẩn tab / đã đọc được mã (useCodeScanner). Luồng xác minh và
+// check-in nằm trong useScanFlow.
 
 /** Câu hướng dẫn theo trạng thái camera (chỉ các trạng thái không quét được). */
 export const CAMERA_MESSAGES: Partial<Record<CameraStatus, { title: string; hint: string }>> = {
@@ -51,49 +47,20 @@ export const CAMERA_MESSAGES: Partial<Record<CameraStatus, { title: string; hint
   },
 };
 
-type Phase =
-  | { kind: "scan" }
-  | { kind: "verifying" }
-  | { kind: "result"; booking: VerifiedBooking; serverTime: string; receivedAt: number }
-  | { kind: "error"; message: string; final: boolean; code: string };
+/** Loại hiển thị của thẻ kết quả: thành công khi đã có celebration VÀ trạng thái thật là CHECKED_IN. */
+export function resultOutcome(phase: Extract<ScanPhase, { kind: "result" }>): ScanOutcome {
+  if (phase.celebration !== null && phase.booking.status === "CHECKED_IN") {
+    return { ...SCAN_OUTCOME_VIEW.success, kind: "success" };
+  }
+  return scanOutcomeOfBooking(phase.verifiedStatus);
+}
 
 export function ScanPage() {
-  const router = useRouter();
-  const [phase, setPhase] = useState<Phase>({ kind: "scan" });
-  const [checkInError, setCheckInError] = useState<string | null>(null);
-
-  const verify = useMutation({ mutationFn: (code: string) => verifyCheckInCode(code) });
-  // Check-in có lớp phủ lạc quan + toast "Hoàn tác" (ux-power): dùng chung với /staff
-  const checkIn = useCheckIn();
-  const showCheckedIn = useCheckedInToast();
+  const flow = useScanFlow();
+  const { phase, announcement, checkInError } = flow;
   const pendingStatus = usePendingStatus();
-  useAuthRedirect(verify.error ?? checkIn.error);
 
-  const handleCode = (code: string) => {
-    setPhase({ kind: "verifying" });
-    setCheckInError(null);
-    verify.mutate(code, {
-      onSuccess: ({ data, meta }) =>
-        setPhase({
-          kind: "result",
-          booking: data,
-          serverTime: meta.serverTime,
-          receivedAt: Date.now(),
-        }),
-      onError: (error) => {
-        if (checkInErrorOutcome(error).kind === "login") return; // useAuthRedirect chuyển trang
-        if (isForbidden(error)) router.refresh();
-        setPhase({
-          kind: "error",
-          message: verifyErrorMessage(error),
-          final: isFinalCodeError(error),
-          code,
-        });
-      },
-    });
-  };
-
-  const scanner = useCodeScanner({ onCode: handleCode });
+  const scanner = useCodeScanner({ onCode: flow.handleCode });
   const { start } = scanner;
 
   // Mở trang là bật camera luôn (việc chính của trang này)
@@ -102,59 +69,8 @@ export function ScanPage() {
   }, [start]);
 
   const scanAgain = () => {
-    verify.reset();
-    checkIn.reset();
-    setCheckInError(null);
-    setPhase({ kind: "scan" });
+    flow.scanAgain();
     void scanner.start();
-  };
-
-  const submitCheckIn = (booking: VerifiedBooking) => {
-    setCheckInError(null);
-    checkIn.mutate(
-      { bookingId: booking.id },
-      {
-        onSuccess: (response) => {
-          const { data } = response;
-          // Giữ court / venue của kết quả xác minh, lấy trạng thái mới từ check-in
-          setPhase((current) =>
-            current.kind === "result"
-              ? {
-                  ...current,
-                  booking: { ...booking, ...data, court: booking.court, venue: booking.venue },
-                }
-              : current,
-          );
-          // Hoàn tác thành công: thẻ về "Đã xác nhận" (nếu vẫn đang xem đơn đó)
-          showCheckedIn(response, (undone) =>
-            setPhase((current) =>
-              current.kind === "result" && current.booking.id === undone.id
-                ? {
-                    ...current,
-                    booking: {
-                      ...current.booking,
-                      ...undone,
-                      court: current.booking.court,
-                      venue: current.booking.venue,
-                    },
-                  }
-                : current,
-            ),
-          );
-        },
-        onError: (error) => {
-          const outcome = checkInErrorOutcome(error);
-          if (outcome.kind === "login") return;
-          if (outcome.kind === "forbidden") {
-            router.refresh();
-            return;
-          }
-          // Lỗi tạm thời hay đơn đã đổi (đã nhận sân, huỷ, chưa tới giờ): giữ câu trong thẻ; "Quét tiếp"
-          // lấy lại trạng thái đúng.
-          setCheckInError(outcome.message);
-        },
-      },
-    );
   };
 
   const scanning = phase.kind === "scan";
@@ -174,23 +90,28 @@ export function ScanPage() {
         description="Quét mã QR trên điện thoại của khách, kiểm tra đơn rồi bấm Check-in."
       />
 
-      <div aria-live="polite" className="flex flex-col gap-4">
+      <FeedbackSwitches />
+
+      {/* Không bọc aria-live quanh cả vùng kết quả: câu đọc đi qua ScanAnnouncer (một câu mỗi lần), lỗi
+          xác minh qua role="alert", check-in thành công qua toast (AC-04.2) */}
+      <ScanAnnouncer announcement={announcement} />
+      <div className="flex flex-col gap-4">
         {phase.kind === "verifying" && <VerifyingState />}
         {phase.kind === "result" && (
           <ResultState
             phase={phase}
             pendingStatus={pendingStatus}
-            pending={checkIn.isPending}
+            pending={flow.checkInPending}
             error={checkInError}
-            onCheckIn={() => submitCheckIn(phase.booking)}
+            onCheckIn={() => flow.submitCheckIn(phase.booking)}
             onScanAgain={scanAgain}
           />
         )}
         {phase.kind === "error" && (
-          <ErrorState
+          <ScanErrorState
+            outcome={phase.outcome}
             message={phase.message}
-            final={phase.final}
-            onRetry={() => handleCode(phase.code)}
+            onRetry={() => flow.handleCode(phase.code)}
             onScanAgain={scanAgain}
           />
         )}
@@ -214,7 +135,7 @@ export function ScanPage() {
           <h2 id="manual-title" className="type-h2">
             Nhập mã tay
           </h2>
-          <ManualCodeForm disabled={verify.isPending} onSubmitCode={handleCode} />
+          <ManualCodeForm disabled={flow.verifying} onSubmitCode={flow.handleCode} />
         </section>
       )}
     </div>
@@ -337,7 +258,7 @@ function ResultState({
   onCheckIn,
   onScanAgain,
 }: {
-  phase: Extract<Phase, { kind: "result" }>;
+  phase: Extract<ScanPhase, { kind: "result" }>;
   /** Đơn đang chờ đổi trạng thái: phủ lên thẻ ngay lúc bấm (lỗi thì tự về như cũ). */
   pendingStatus: PendingStatusMap;
   pending: boolean;
@@ -346,6 +267,25 @@ function ResultState({
   onScanAgain: () => void;
 }) {
   const serverNow = useServerNow(phase.serverTime, phase.receivedAt);
+  const outcome = resultOutcome(phase);
+  const scanAgainRef = useRef<HTMLButtonElement>(null);
+  const checkInRef = useRef<HTMLButtonElement>(null);
+  const celebrated = outcome.kind === "success" ? phase.celebration : null;
+
+  // Có kết quả xác minh: focus vào nút hành động chính (Check-in nếu bấm được, không thì "Quét tiếp").
+  // Thẻ "đang xác minh" (không có nút) vừa biến mất nên focus sẽ rơi về body. Không focus tiêu đề thẻ:
+  // trình đọc sẽ đọc "Đơn #…" rồi announcer đọc lại lần nữa.
+  useEffect(() => {
+    const checkIn = checkInRef.current;
+    (checkIn && !checkIn.disabled ? checkIn : scanAgainRef.current)?.focus();
+  }, []);
+
+  // Nút "Check-in" biến mất sau khi thành công: chuyển focus sang "Quét tiếp" (không tới tiêu đề, để
+  // trình đọc không đọc "Đã check-in" ngay trước câu toast gần giống hệt; TQ-3)
+  useEffect(() => {
+    if (celebrated !== null) scanAgainRef.current?.focus();
+  }, [celebrated]);
+
   return (
     <>
       <ScanResultCard
@@ -354,8 +294,12 @@ function ResultState({
         pending={pending}
         error={error}
         onCheckIn={onCheckIn}
+        outcome={outcome}
+        celebration={celebrated}
+        checkInRef={checkInRef}
       />
       <Button
+        ref={scanAgainRef}
         type="button"
         variant="outline"
         className={`${TOUCH_TARGET} w-full`}
@@ -365,39 +309,5 @@ function ResultState({
         Quét tiếp
       </Button>
     </>
-  );
-}
-
-function ErrorState({
-  message,
-  final,
-  onRetry,
-  onScanAgain,
-}: {
-  message: string;
-  final: boolean;
-  onRetry: () => void;
-  onScanAgain: () => void;
-}) {
-  return (
-    <div
-      role="alert"
-      className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center"
-    >
-      <TriangleAlert className="size-8 text-destructive" aria-hidden="true" />
-      <p className="max-w-sm text-sm">{message}</p>
-      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-        {!final && (
-          <Button type="button" variant="outline" className={TOUCH_TARGET} onClick={onRetry}>
-            <RotateCcw aria-hidden="true" />
-            Thử lại
-          </Button>
-        )}
-        <Button type="button" className={TOUCH_TARGET} onClick={onScanAgain}>
-          <ScanLine aria-hidden="true" />
-          Quét mã khác
-        </Button>
-      </div>
-    </div>
   );
 }

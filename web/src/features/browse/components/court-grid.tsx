@@ -12,23 +12,34 @@ import { SlotCell } from "./slot-cell";
 // Chọn sân con là radiogroup (giống dải ngày), không dùng Tabs: lưới không phải tabpanel riêng của
 // từng sân, Tabs không có TabsContent làm aria-controls trỏ tới id không tồn tại (BUG-04).
 
+export type CourtPickerItem = { id: number; label: string };
+
 type PickerProps = {
-  courts: readonly CourtCells[];
-  sportName: (sportId: number) => string;
+  items: readonly CourtPickerItem[];
   selectedId: number;
   onSelect: (id: number) => void;
+  /** Tên nhóm cho trình đọc màn hình. */
+  ariaLabel?: string;
+  /** "lg": nút cao 44px (bảng giá, ui-polish-2 4.1). */
+  size?: "md" | "lg";
 };
 
 /** Chọn sân con: role="radiogroup", phím ← → Home End, chỉ nút đang chọn nhận Tab. */
-export function CourtPicker({ courts, sportName, selectedId, onSelect }: PickerProps) {
+export function CourtPicker({
+  items,
+  selectedId,
+  onSelect,
+  ariaLabel = "Chọn sân con",
+  size = "md",
+}: PickerProps) {
   const listRef = useRef<HTMLDivElement>(null);
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = RADIO_KEY_STEP[event.key];
     if (!step) return;
     event.preventDefault();
-    const next = step(index, courts.length - 1);
-    onSelect(courts[next].id);
+    const next = step(index, items.length - 1);
+    onSelect(items[next].id);
     listRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
   };
 
@@ -36,28 +47,29 @@ export function CourtPicker({ courts, sportName, selectedId, onSelect }: PickerP
     <div
       ref={listRef}
       role="radiogroup"
-      aria-label="Chọn sân con"
+      aria-label={ariaLabel}
       className="flex w-full gap-1 overflow-x-auto rounded-lg bg-muted p-[3px]"
     >
-      {courts.map((court, index) => {
-        const checked = court.id === selectedId;
+      {items.map((item, index) => {
+        const checked = item.id === selectedId;
         return (
           <button
-            key={court.id}
+            key={item.id}
             type="button"
             role="radio"
             aria-checked={checked}
             tabIndex={checked ? 0 : -1}
-            onClick={() => onSelect(court.id)}
+            onClick={() => onSelect(item.id)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "h-10 flex-none rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-ring",
+              size === "lg" ? "h-11" : "h-10",
+              "flex-none rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-ring",
               checked
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {court.name} · {sportName(court.sportId)}
+            {item.label}
           </button>
         );
       })}

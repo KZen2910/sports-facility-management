@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { booking } from "@/features/staff-schedule/fixtures";
 import { ScanPage } from "./scan-page";
@@ -18,6 +18,8 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
+const feedback = vi.hoisted(() => ({ signal: vi.fn(), unlock: vi.fn() }));
+vi.mock("../feedback/use-scan-feedback", () => ({ useScanFeedback: () => feedback }));
 const toastSuccess = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (m: string) => toastSuccess(m), error: vi.fn() } }));
 
@@ -60,7 +62,7 @@ const domError = (name: string) => {
 
 beforeEach(() => {
   fetchMock.mockReset();
-  [push, refresh, toastSuccess].forEach((f) => f.mockReset());
+  [push, refresh, toastSuccess, feedback.signal, feedback.unlock].forEach((f) => f.mockReset());
   vi.stubGlobal("fetch", fetchMock);
   // jsdom chưa có HTMLMediaElement.play
   vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
@@ -172,7 +174,8 @@ describe("ScanPage – xác minh mã tay và check-in", () => {
     // thẻ đơn: tên khách, sân, cụm, giờ; quét KHÔNG tự check-in
     await screen.findByText("Nguyễn Văn An");
     expect(screen.getByText(/Sân 1 · CLB Sao Mai/)).toBeTruthy();
-    expect(screen.getByText(/18:00 – 19:30/)).toBeTruthy();
+    // Tìm trong thẻ kết quả (announcer sr-only cũng có thể chứa khoảng giờ)
+    expect(within(screen.getByRole("article")).getByText(/18:00 – 19:30/)).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toBe("/api/staff/check-in-codes/verify");
@@ -209,23 +212,50 @@ describe("ScanPage – xác minh mã tay và check-in", () => {
     expect(screen.getByText("Mở check-in lúc 17:30")).toBeTruthy();
   });
 
+  // ui-polish-2 TC-1345: mỗi mã lỗi có tiêu đề riêng (dải theo tông) + câu chi tiết giữ nguyên chữ
   it.each([
-    [400, "INVALID_CHECK_IN_CODE", "Mã không hợp lệ", false],
-    [422, "CHECK_IN_CODE_EXPIRED", "Mã đã hết hạn", false],
-    [422, "CHECK_IN_CODE_NOT_TODAY", "đơn ngày khác", false],
-    [409, "CHECK_IN_CODE_UNAVAILABLE", "không còn dùng được mã", false],
-    [404, "NOT_FOUND", "không thuộc cụm sân", false],
-    [503, "SERVER_BUSY", "Hệ thống đang bận", true],
-  ])("%i %s → câu tiếng Việt (thử lại: %s)", async (status, code, text, retry) => {
-    fetchMock.mockResolvedValueOnce(apiError(status, code));
-    setup();
-    await screen.findByLabelText("Nhập mã check-in");
-    typeCode(CODE);
-    const message = await screen.findByText(new RegExp(text));
-    expect(message.textContent).not.toContain(code);
-    expect(!!screen.queryByRole("button", { name: "Thử lại" })).toBe(retry);
-    expect(screen.getByRole("button", { name: "Quét mã khác" })).toBeTruthy();
-  });
+    [400, "INVALID_CHECK_IN_CODE", "Mã không hợp lệ", "Hãy quét lại", "danger", false],
+    [400, "BAD_REQUEST", "Mã không hợp lệ", "Dữ liệu chưa hợp lệ", "danger", false],
+    [422, "CHECK_IN_CODE_EXPIRED", "Mã đã hết hạn", "buổi chơi này đã kết thúc", "warning", false],
+    [422, "CHECK_IN_CODE_NOT_TODAY", "Không đúng ngày chơi", "đơn ngày khác", "warning", false],
+    [
+      409,
+      "CHECK_IN_CODE_UNAVAILABLE",
+      "Mã đã dùng hoặc đơn đã huỷ",
+      "không còn dùng được mã",
+      "neutral",
+      false,
+    ],
+    [
+      404,
+      "NOT_FOUND",
+      "Đơn không thuộc cụm sân của bạn",
+      "Đơn này không thuộc cụm sân bạn được phân công.",
+      "warning",
+      false,
+    ],
+    [403, "FORBIDDEN", "Không có quyền quét mã", "Chỉ nhân viên và quản lý", "neutral", false],
+    [503, "SERVER_BUSY", "Chưa kiểm tra được mã", "Hệ thống đang bận", "neutral", true],
+    [500, "INTERNAL_ERROR", "Chưa kiểm tra được mã", "Máy chủ đang gặp sự cố", "neutral", true],
+  ])(
+    "%i %s → tiêu đề riêng + câu tiếng Việt (thử lại: %s)",
+    async (status, code, title, detail, tone, retry) => {
+      fetchMock.mockResolvedValueOnce(apiError(status, code));
+      setup();
+      await screen.findByLabelText("Nhập mã check-in");
+      typeCode(CODE);
+      // Có thể còn một role="alert" khác của camera: tìm thẻ lỗi theo tiêu đề
+      const alert = (await screen.findByText(title)).closest('[role="alert"]') as HTMLElement;
+      expect(alert).not.toBeNull();
+      expect(alert.textContent).toContain(detail);
+      expect(alert.textContent).not.toContain(code);
+      expect(alert.querySelector("[data-scan-tone]")?.getAttribute("data-scan-tone")).toBe(tone);
+      expect(!!screen.queryByRole("button", { name: "Thử lại" })).toBe(retry);
+      expect(screen.getByRole("button", { name: "Quét mã khác" })).toBeTruthy();
+      // Lỗi xác minh chỉ được đọc qua role="alert", không nhân đôi trong announcer
+      expect(document.querySelector('[role="status"].sr-only')?.textContent).toBe("");
+    },
+  );
 
   it("check-in lỗi (đơn đã nhận sân) → câu trong thẻ, đúng mã lỗi", async () => {
     fetchMock
@@ -245,5 +275,160 @@ describe("ScanPage – xác minh mã tay và check-in", () => {
     typeCode(CODE);
     await waitFor(() => expect(push).toHaveBeenCalled());
     expect(String(push.mock.calls[0][0])).toContain("/login?next=");
+  });
+});
+
+// ui-polish-2 FE-14: dải theo tông, phản hồi, announcer, hiệu ứng thành công, focus
+describe("ScanPage – kết quả theo tông, phản hồi và đọc 1 lần (ui-polish-2)", () => {
+  beforeEach(() => stubCamera(() => Promise.reject(domError("NotFoundError"))));
+  const checkedIn = {
+    data: {
+      ...booking({
+        status: "CHECKED_IN",
+        checkedInAt: "2026-11-19T10:46:00.000Z",
+        checkedInBy: { name: "Nhân viên Demo" },
+      }),
+      undo: { eventId: 5, undoUntil: "2026-11-19T10:45:15.000Z" },
+    },
+    meta: { serverTime: SERVER_TIME },
+  };
+  const scan = async () => {
+    setup();
+    await screen.findByLabelText("Nhập mã check-in");
+    typeCode(CODE);
+  };
+  const announcer = () => document.querySelector('[role="status"].sr-only') as HTMLElement;
+
+  it("TC-1362 CONFIRMED: dải 'Mã hợp lệ' xanh dương, rung valid 1 lần, KHÔNG hiệu ứng thành công, không aria-live bọc", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, verified()));
+    await scan();
+    await screen.findByText("Mã hợp lệ");
+    expect(document.querySelector('[data-scan-kind="valid"]')?.getAttribute("data-scan-tone")).toBe(
+      "info",
+    );
+    expect(feedback.signal.mock.calls).toEqual([["valid"]]);
+    expect(screen.queryByRole("heading", { name: "Đã check-in" })).toBeNull();
+    expect(document.querySelector("[aria-live]")).toBeNull();
+    // Chưa bấm Check-in: không gọi API check-in (quét không tự check-in)
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sau xác minh: focus vào nút Check-in, không vào tiêu đề thẻ", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, verified()));
+    await scan();
+    const button = await screen.findByRole("button", { name: "Check-in" });
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+
+  it("đơn đã dùng (không có Check-in): focus vào Quét tiếp", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, verified({ status: "CHECKED_IN" })));
+    await scan();
+    await screen.findByText("Mã đã dùng");
+    expect(screen.queryByRole("button", { name: "Check-in" })).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Quét tiếp" })),
+    );
+  });
+
+  it("TC-1365 announcer đọc đúng 1 câu cho mã hợp lệ", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, verified()));
+    await scan();
+    await waitFor(() =>
+      expect(announcer().textContent).toBe(
+        "Mã hợp lệ. Đơn #000101, Nguyễn Văn An, Sân 1, 18:00 – 19:30",
+      ),
+    );
+  });
+
+  it("TC-1362 check-in thành công: hiệu ứng + dòng khách, rung success đúng 1 lần, focus ở Quét tiếp, announcer không nói thêm", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(200, verified()))
+      .mockResolvedValueOnce(json(200, checkedIn));
+    await scan();
+    await screen.findByText("Mã hợp lệ");
+    await waitFor(() => expect(announcer().textContent).not.toBe(""));
+    const spoken = announcer().textContent;
+    const checkInButton = screen.getByRole("button", { name: "Check-in" });
+    await waitFor(() => expect(document.activeElement).toBe(checkInButton));
+    fireEvent.click(checkInButton);
+    expect(await screen.findByRole("heading", { name: "Đã check-in" })).toBeTruthy();
+    expect(screen.getByText("Nguyễn Văn An · Sân 1 · 18:00 – 19:30")).toBeTruthy();
+    expect(feedback.signal.mock.calls).toEqual([["valid"], ["success"]]);
+    expect(feedback.unlock).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Quét tiếp" })),
+    );
+    expect(announcer().textContent).toBe(spoken);
+    // Câu "Đã check-in đơn" chỉ đi qua toast
+    expect(toastSuccess).toHaveBeenCalledWith("Đã check-in đơn #000101 – Nguyễn Văn An");
+  });
+
+  it("TC-1363 check-in 409: giữ thẻ, câu lỗi trong thẻ, rung lỗi 1 lần, không hiệu ứng thành công", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(200, verified()))
+      .mockResolvedValueOnce(apiError(409, "BOOKING_ALREADY_CHECKED_IN"));
+    await scan();
+    fireEvent.click(await screen.findByRole("button", { name: "Check-in" }));
+    await screen.findByText("Đơn này đã được check-in");
+    expect(feedback.signal.mock.calls).toEqual([["valid"], ["error"]]);
+    expect(screen.queryByRole("heading", { name: "Đã check-in" })).toBeNull();
+  });
+
+  it("TC-1363 check-in 403 FORBIDDEN: không phản hồi, làm mới trang", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(200, verified()))
+      .mockResolvedValueOnce(apiError(403, "FORBIDDEN"));
+    await scan();
+    fireEvent.click(await screen.findByRole("button", { name: "Check-in" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(feedback.signal.mock.calls).toEqual([["valid"]]);
+  });
+
+  it("TC-1346 CHECKED_IN lúc xác minh: 'Mã đã dùng' + giờ, rung lỗi, KHÔNG hiệu ứng thành công", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(200, {
+        ...checkedIn,
+        data: {
+          ...checkedIn.data,
+          court: { id: 5, name: "Sân 1" },
+          venue: { slug: "sao-mai", name: "CLB Sao Mai" },
+        },
+      }),
+    );
+    await scan();
+    await screen.findByText("Mã đã dùng");
+    expect(screen.getByText("Đơn này đã check-in lúc 17:46")).toBeTruthy();
+    expect(feedback.signal.mock.calls).toEqual([["error"]]);
+    expect(screen.queryByRole("heading", { name: "Đã check-in" })).toBeNull();
+    await waitFor(() =>
+      expect(announcer().textContent).toBe("Mã đã dùng. Đơn này đã check-in lúc 17:46"),
+    );
+  });
+
+  it.each([
+    ["CANCELLED", "Đơn đã huỷ", "neutral"],
+    ["PENDING", "Đơn chưa xác nhận", "warning"],
+  ])("TC-1346 %s: dải '%s' tông %s, rung lỗi", async (status, title, tone) => {
+    fetchMock.mockResolvedValueOnce(json(200, verified({ status })));
+    await scan();
+    await screen.findAllByText(title);
+    expect(document.querySelector("[data-scan-tone]")?.getAttribute("data-scan-tone")).toBe(tone);
+    expect(feedback.signal.mock.calls).toEqual([["error"]]);
+  });
+
+  it("lỗi xác minh: rung lỗi; FORBIDDEN và 401 không rung", async () => {
+    fetchMock.mockResolvedValueOnce(apiError(400, "INVALID_CHECK_IN_CODE"));
+    await scan();
+    await screen.findByText("Mã không hợp lệ");
+    expect(feedback.signal.mock.calls).toEqual([["error"]]);
+
+    feedback.signal.mockReset();
+    fireEvent.click(screen.getByRole("button", { name: "Quét mã khác" }));
+    fetchMock.mockResolvedValueOnce(apiError(403, "FORBIDDEN"));
+    await screen.findByLabelText("Nhập mã check-in");
+    typeCode(CODE);
+    await screen.findByText("Không có quyền quét mã");
+    expect(refresh).toHaveBeenCalled();
+    expect(feedback.signal).not.toHaveBeenCalled();
   });
 });

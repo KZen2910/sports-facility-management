@@ -337,13 +337,13 @@ describe("noel.css", () => {
     expect(cost.body).not.toContain("stocking-candy");
   });
 
-  it("bảng giá: viền kẹo gậy bằng mask, pointer-events none; nhãn Cao điểm có đuôi clip-path, không ảnh", () => {
+  it("bảng giá: viền kẹo gậy bằng mask, pointer-events none; nhãn Cao điểm (data-price-tier) có đuôi clip-path, không ảnh", () => {
     const border = ruleFor('[data-season-slot="price-table"]::before');
     expect(border.body).toContain("repeating-linear-gradient");
     expect(border.body).toContain("mask");
     expect(border.body).toContain("pointer-events: none");
     expect(border.body).not.toContain("url(");
-    const tail = ruleFor('[data-season-slot="price-table"] [data-season-part="noel"]');
+    const tail = ruleFor('[data-season-slot="price-table"] [data-price-tier="peak"]');
     expect(tail.body).toContain("clip-path");
     expect(tail.body).not.toContain("url(");
   });
