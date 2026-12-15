@@ -94,6 +94,11 @@
   /* Cột đích khi kéo thẻ */
   --drop-target: #e3ece6;
   --ring: #0f6b3a;
+  /* Nhãn bậc giá của bảng giá (ui-polish-2 4.1): Cao điểm / Giá tốt, chữ trên nền ≥ 4.5:1 */
+  --tier-peak: #fef3c7;
+  --tier-peak-fg: #92400e;
+  --tier-value: #eef4f0;
+  --tier-value-fg: #0a4a28;
   /*
    * Biểu đồ lấp đầy của trang tổng quan: chart-1 = cột thường, mặt sân đậm #0A4A28 (design-direction
    * mục 2, thay neutral-700); chart-4 = cột "vắng" amber-600 #D97706 (≥ 3:1 với nền trắng);
@@ -150,6 +155,10 @@
   --input: #2e4838;
   --drop-target: #1e3a2b;
   --ring: #3fbf7a;
+  --tier-peak: #2b2109;
+  --tier-peak-fg: #fcd34d;
+  --tier-value: #172a1f;
+  --tier-value-fg: #cdebda;
   --chart-1: #5bc98c;
   --chart-2: #a3b5aa;
   --chart-3: #7c9285;

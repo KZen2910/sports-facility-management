@@ -68,3 +68,24 @@ describe("VenueInfo – ảnh", () => {
     expect(attr(all[0], "alt")).toBe(venueImageAlt("badminton-1"));
   });
 });
+
+// ui-polish-2 FE-5 (AC-03.1): link nhảy tới bảng giá, thẻ a thường, ẩn từ 1024px
+describe("VenueInfo – link Xem bảng giá", () => {
+  const court = {
+    id: 5,
+    name: "Sân 1",
+    sport: { id: 2, name: "Pickleball" },
+    fromPrice: "120000",
+    priceTable: [],
+  };
+  it("có sân: thẻ a #bang-gia, ≥ 44px, lg:hidden", () => {
+    const html = renderToStaticMarkup(<VenueInfo venue={{ ...venue, courts: [court] }} />);
+    const tag = /<a\b[^>]*href="#bang-gia"[^>]*>Xem bảng giá<\/a>/.exec(html)?.[0] ?? "";
+    expect(tag).toContain("min-h-11");
+    expect(tag).toContain("lg:hidden");
+  });
+  it("không có sân: không có link (không trỏ tới mốc không tồn tại)", () => {
+    const html = renderToStaticMarkup(<VenueInfo venue={venue} />);
+    expect(html).not.toContain("#bang-gia");
+  });
+});
