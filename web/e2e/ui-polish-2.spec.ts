@@ -311,7 +311,7 @@ test.describe("US-02 Thẻ cụm sân", () => {
     // Không có gì để chờ (không transition): đọc ngay sau khi rê chuột đã xử lý
     await expect
       .poll(() => article.evaluate((el) => getComputedStyle(el).translate))
-      .toMatch(/^(none|0px)/);
+      .toMatch(/^(none|0px( 0px)?)$/);
     expect(
       await article.evaluate((el) => Number.parseFloat(getComputedStyle(el).transitionDuration)),
     ).toBe(0);

@@ -67,12 +67,15 @@ describe("useScanFeedback.signal", () => {
     const hook = renderHook(() => useScanFeedback());
     window.dispatchEvent(new Event("pagehide"));
     expect(tones.suspend).toHaveBeenCalledTimes(1);
-    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
-    document.dispatchEvent(new Event("visibilitychange"));
-    expect(tones.suspend).toHaveBeenCalledTimes(2);
-    hook.unmount();
-    expect(tones.suspend).toHaveBeenCalledTimes(3);
-    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    try {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(tones.suspend).toHaveBeenCalledTimes(2);
+      hook.unmount();
+      expect(tones.suspend).toHaveBeenCalledTimes(3);
+    } finally {
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    }
   });
 
   it("context bị suspend: quay lại tab thì gắn lại listener mở khoá", () => {

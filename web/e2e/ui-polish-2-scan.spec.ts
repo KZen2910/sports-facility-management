@@ -754,7 +754,7 @@ test.describe("Luồng thật với API (TC-1367, TC-1350)", () => {
       const t = await page.evaluate(
         () => (window as unknown as { __t: { response?: number; done?: number } }).__t,
       );
-      // API thật trên CI chậm và dao động: nới ngưỡng 300 ms (mock) lên 500 ms
+      // Đo từ lúc API trả lời tới lúc hiệu ứng xong, nên chỉ còn thời gian render: chậm vì CPU của CI, không phải vì mạng. Nới ngưỡng 300 ms (mock) lên 500 ms
       expect(t.done! - t.response!).toBeLessThanOrEqual(500);
       await expect(page.getByRole("button", { name: "Quét tiếp" })).toBeFocused();
     } finally {
