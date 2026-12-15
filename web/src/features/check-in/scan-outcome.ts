@@ -13,6 +13,8 @@ import {
 import { isAuthError } from "@/features/my-bookings/errors";
 import type { BookingStatus } from "@/features/my-bookings/types";
 import { isApiError } from "@/lib/api";
+import { formatTime } from "@/lib/format";
+import type { VerifiedBooking } from "./types";
 
 // Phân loại kết quả quét mã ở WEB (ui-polish-2 mục 2.1, ADR-0034): không thêm mã lỗi API. Hàm thuần,
 // không phụ thuộc React. Mỗi loại có tiêu đề, biểu tượng, tông màu và kiểu phản hồi (rung / tiếng) riêng.
@@ -173,3 +175,10 @@ export const SCAN_TONE_CLASS: Record<ScanTone, ToneClass> = {
     icon: "text-primary",
   },
 };
+
+/** Dòng phụ của dải "Mã đã dùng": "Đơn này đã check-in lúc 17:46". */
+export function usedDetail(booking: Pick<VerifiedBooking, "checkedInAt">): string {
+  return booking.checkedInAt
+    ? `Đơn này đã check-in lúc ${formatTime(booking.checkedInAt)}`
+    : "Đơn này đã check-in";
+}

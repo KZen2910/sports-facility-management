@@ -13,3 +13,6 @@ export type VerifiedBooking = StaffBooking & {
 
 /** POST /api/staff/check-in-codes/verify body { code } */
 export type VerifyCheckInCodeResponse = { data: VerifiedBooking; meta: { serverTime: string } };
+
+/** Câu đọc cho trình đọc màn hình; `nonce` tăng mỗi lần có câu mới (ScanAnnouncer). */
+export type Announcement = { text: string; nonce: number };

@@ -12,10 +12,13 @@ import { formatBookingCode } from "@/lib/format";
 import { verifyCheckInCode } from "./api";
 import { verifyErrorMessage } from "./errors";
 import { useScanFeedback } from "./feedback/use-scan-feedback";
-import { scanOutcomeOfBooking, scanOutcomeOfError, type ScanOutcome } from "./scan-outcome";
-import type { Announcement } from "./components/scan-announcer";
-import { usedDetail } from "./components/scan-result-card";
-import type { VerifiedBooking } from "./types";
+import {
+  scanOutcomeOfBooking,
+  scanOutcomeOfError,
+  usedDetail,
+  type ScanOutcome,
+} from "./scan-outcome";
+import type { Announcement, VerifiedBooking } from "./types";
 
 // Luồng quét -> xác minh -> check-in của /staff/scan (ui-polish-2 4.4), tách khỏi giao diện: trang chỉ
 // còn nối camera, thẻ kết quả và ô nhập tay vào các giá trị trả về.
