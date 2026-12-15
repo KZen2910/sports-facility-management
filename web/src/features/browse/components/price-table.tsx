@@ -72,7 +72,10 @@ function CourtPrices({ court }: { court: PublicCourt }) {
                             )}
                           </div>
                           <span className="flex items-baseline gap-1 whitespace-nowrap">
-                            <span className="text-lg font-semibold tabular-nums">
+                            <span
+                              data-price-amount=""
+                              className="text-lg font-semibold tabular-nums"
+                            >
                               {formatVnd(slot.pricePerHour)}
                             </span>
                             <span className="text-xs text-muted-foreground">/giờ</span>

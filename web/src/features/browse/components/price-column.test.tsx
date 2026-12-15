@@ -37,10 +37,11 @@ describe("PriceColumn", () => {
     );
     const el = container.firstElementChild as HTMLElement;
     expect(el.hasAttribute("tabindex")).toBe(false);
+    expect(el.hasAttribute("role")).toBe(false);
     expect(el.hasAttribute("aria-labelledby")).toBe(false);
   });
 
-  it("tràn → gắn tabIndex=0 + aria-labelledby; hết tràn → gỡ", () => {
+  it("tràn → gắn tabIndex=0 + role=group + aria-labelledby; hết tràn → gỡ", () => {
     const { container } = render(
       <PriceColumn labelledBy="price-title">
         <p>nội dung</p>
@@ -50,10 +51,12 @@ describe("PriceColumn", () => {
     setSize(el, 900, 600);
     callbacks.forEach((cb) => cb());
     expect(el.getAttribute("tabindex")).toBe("0");
+    expect(el.getAttribute("role")).toBe("group");
     expect(el.getAttribute("aria-labelledby")).toBe("price-title");
     setSize(el, 500, 500);
     callbacks.forEach((cb) => cb());
     expect(el.hasAttribute("tabindex")).toBe(false);
+    expect(el.hasAttribute("role")).toBe(false);
     expect(el.hasAttribute("aria-labelledby")).toBe(false);
   });
 

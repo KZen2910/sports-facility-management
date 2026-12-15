@@ -38,7 +38,7 @@ const COMBOS: Combo[] = [
 const VENUE_PATH = `/venues/${VENUE_SLUG}`;
 const FRAME = '[data-season-slot="price-table"]:visible';
 
-/** Hộp của phần tử đầu tiên khớp (null nếu không có). */
+/** Chuỗi CSS ("18px", "0.3") thành số. */
 const num = (value: string) => Number.parseFloat(value);
 
 async function openVenue(page: Page) {
@@ -58,10 +58,10 @@ test.describe("US-01 Bảng giá (8 tổ hợp)", () => {
       const frame = page.locator(FRAME).first();
       await expect(frame.locator("article h3").first()).toBeVisible();
       // Hàng giá cao >= 44px, giá cỡ >= 18px
-      const row = frame.locator("li", { has: page.locator(".text-lg") }).first();
+      const row = frame.locator("li", { has: page.locator("[data-price-amount]") }).first();
       const rowHeight = await row.evaluate((el) => el.getBoundingClientRect().height);
       expect(rowHeight).toBeGreaterThanOrEqual(44);
-      const price = frame.locator(".text-lg").first();
+      const price = frame.locator("[data-price-amount]").first();
       expect(
         await price.evaluate((el) => num(getComputedStyle(el).fontSize)),
       ).toBeGreaterThanOrEqual(18);
@@ -82,7 +82,7 @@ test.describe("US-01 Bảng giá (8 tổ hợp)", () => {
         const padding = await frame.evaluate((el) => num(getComputedStyle(el).paddingLeft));
         expect(padding).toBeGreaterThanOrEqual(8);
         const borderBox = await pseudoBox(page, '[data-season-slot="price-table"]', "::before");
-        const priceBox = await boxOf(page, `${FRAME} .text-lg`);
+        const priceBox = await boxOf(page, `${FRAME} [data-price-amount]`);
         expect(borderBox).not.toBeNull();
         // Hộp ngoài của viền chứa chữ; chữ nằm lọt trong, cách mép >= 3px (độ dày viền)
         expect(priceBox!.left - borderBox!.left).toBeGreaterThanOrEqual(3);
@@ -150,19 +150,17 @@ test.describe("US-01 Bảng giá (8 tổ hợp)", () => {
     const wide = await openSeasonPage(browser, { scope: "TOGGLE", width: 800, height: 900 });
     await openVenue(wide.page);
     const groups = wide.page.locator(`${FRAME} article`);
-    if ((await groups.count()) >= 2) {
-      const [a, b] = [await groups.nth(0).boundingBox(), await groups.nth(1).boundingBox()];
-      expect(Math.abs(a!.y - b!.y), "cạnh nhau: cùng hàng").toBeLessThan(2);
-    }
+    expect(await groups.count()).toBeGreaterThanOrEqual(2);
+    const [first, second] = [await groups.nth(0).boundingBox(), await groups.nth(1).boundingBox()];
+    expect(Math.abs(first!.y - second!.y), "cạnh nhau: cùng hàng").toBeLessThan(2);
     await wide.context.close();
 
     const narrow = await openSeasonPage(browser, { scope: "TOGGLE", width: 375, height: 812 });
     await openVenue(narrow.page);
     const stacked = narrow.page.locator(`${FRAME} article`);
-    if ((await stacked.count()) >= 2) {
-      const [a, b] = [await stacked.nth(0).boundingBox(), await stacked.nth(1).boundingBox()];
-      expect(b!.y).toBeGreaterThan(a!.y + a!.height - 1);
-    }
+    expect(await stacked.count()).toBeGreaterThanOrEqual(2);
+    const [top, bottom] = [await stacked.nth(0).boundingBox(), await stacked.nth(1).boundingBox()];
+    expect(bottom!.y).toBeGreaterThan(top!.y + top!.height - 1);
     await narrow.context.close();
   });
 
@@ -217,7 +215,8 @@ test.describe("US-01 Bảng giá (8 tổ hợp)", () => {
         await page.goto(VENUE_PATH);
         await expect(page.locator(FRAME).first()).toBeVisible();
         const picker = page.getByRole("radiogroup", { name: "Chọn sân xem bảng giá" });
-        if (await picker.isVisible()) await picker.getByRole("radio").nth(1).click();
+        await expect(picker).toBeVisible();
+        await picker.getByRole("radio").nth(1).click();
       });
       await context.close();
     }
@@ -246,9 +245,9 @@ test.describe("US-02 Thẻ cụm sân", () => {
         expect(hat, `${path} có mũ`).not.toBeNull();
         for (const selector of [
           `${card} h3 a`,
-          `${card} .font-heading.text-2xl`,
+          `${card} [data-venue-price]`,
           `${card} ul[aria-label="Môn"]`,
-          `${card} p.rounded-full`,
+          `${card} [data-tonight]`,
         ]) {
           const box = await boxOf(page, selector);
           if (box) expect(overlaps(hat!, box), `${path}: mũ chồng ${selector}`).toBe(false);
@@ -263,7 +262,11 @@ test.describe("US-02 Thẻ cụm sân", () => {
   }) => {
     const { page, context } = await openSeasonPage(browser, { scope: "TOGGLE" });
     await page.goto("/venues");
-    const article = page.locator('[data-tour="venue-card"]').first();
+    // Chọn thẻ có ảnh để kiểm được hiệu ứng phóng ảnh
+    const article = page
+      .locator('[data-tour="venue-card"]')
+      .filter({ has: page.locator("img") })
+      .first();
     await expect(article).toBeVisible();
     await settle(page);
     const links = article.getByRole("link");
@@ -280,14 +283,17 @@ test.describe("US-02 Thẻ cụm sân", () => {
     );
     expect(duration).toBeLessThanOrEqual(0.3);
     await article.hover();
-    await page.waitForTimeout(450);
-    const lift = await article.evaluate((el) => getComputedStyle(el).translate);
-    const y = Math.abs(Number.parseFloat(lift.split(" ")[1] ?? "0"));
-    expect(y).toBeGreaterThan(0);
-    expect(y).toBeLessThanOrEqual(4);
-    const img = article.locator("img, svg").first();
-    const scale = await img.evaluate((el) => Number.parseFloat(getComputedStyle(el).scale));
-    if (!Number.isNaN(scale)) expect(scale).toBeLessThanOrEqual(1.05);
+    const liftY = () =>
+      article.evaluate((el) =>
+        Math.abs(Number.parseFloat(getComputedStyle(el).translate.split(" ")[1] ?? "0")),
+      );
+    // Chờ transition (<= 0,3 s) chạy xong thay vì ngủ cố định
+    await expect.poll(liftY).toBeGreaterThan(0);
+    await expect.poll(liftY).toBeLessThanOrEqual(4);
+    const img = article.locator("img").first();
+    const imgScale = () => img.evaluate((el) => Number.parseFloat(getComputedStyle(el).scale));
+    await expect.poll(imgScale).toBeGreaterThan(1);
+    expect(await imgScale()).toBeLessThanOrEqual(1.05);
     await context.close();
   });
 
@@ -302,14 +308,21 @@ test.describe("US-02 Thẻ cụm sân", () => {
     const article = page.locator('[data-tour="venue-card"]').first();
     await expect(article).toBeVisible();
     await article.hover();
-    await page.waitForTimeout(200);
-    expect(await article.evaluate((el) => getComputedStyle(el).translate)).toMatch(/^(none|0px)/);
+    // Không có gì để chờ (không transition): đọc ngay sau khi rê chuột đã xử lý
+    await expect
+      .poll(() => article.evaluate((el) => getComputedStyle(el).translate))
+      .toMatch(/^(none|0px)/);
     expect(
       await article.evaluate((el) => Number.parseFloat(getComputedStyle(el).transitionDuration)),
     ).toBe(0);
 
     await page.goto(VENUE_PATH);
     const frame = page.locator(FRAME).first();
+    await expect(frame).toBeVisible();
+    // Đổi sân bằng bộ chọn: bảng giá cũng không mờ dần khi giảm chuyển động
+    const picker = page.getByRole("radiogroup", { name: "Chọn sân xem bảng giá" });
+    await expect(picker).toBeVisible();
+    await picker.getByRole("radio").nth(1).click();
     await expect(frame).toBeVisible();
     expect(await frame.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
     expect(await frame.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");

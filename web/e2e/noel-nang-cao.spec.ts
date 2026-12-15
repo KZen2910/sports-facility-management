@@ -599,7 +599,7 @@ test.describe("US-04 Bảng giá, tiến trình, thẻ Chi phí / Liên hệ", (
       .first();
     await expect(row).toBeVisible();
     const metrics = await row.evaluate((li) => {
-      const price = li.querySelector(".text-lg") as HTMLElement;
+      const price = li.querySelector("[data-price-amount]") as HTMLElement;
       return {
         row: li.getBoundingClientRect().height,
         priceLines: Math.round(

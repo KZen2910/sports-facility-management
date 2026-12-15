@@ -177,7 +177,10 @@ export function VenueCard({ venue, date, layout = "home", priority = false }: Ve
             ) : (
               <p className="flex items-baseline gap-1">
                 <span className="text-xs text-muted-foreground">Từ</span>
-                <span className="font-heading text-2xl leading-8 font-bold text-foreground tabular-nums">
+                <span
+                  data-venue-price=""
+                  className="font-heading text-2xl leading-8 font-bold text-foreground tabular-nums"
+                >
                   {formatVnd(venue.fromPrice)}
                 </span>
                 <span className="text-xs text-muted-foreground">/giờ</span>
@@ -208,13 +211,16 @@ export function TonightPill({ free }: { free: number | null | undefined }) {
   const base = "absolute bottom-2 left-2 rounded-full bg-card/95 px-2.5 py-1 text-xs shadow-sm";
   return free > 0 ? (
     <p
+      data-tonight=""
       className={`${base} inline-flex items-center gap-1.5 font-semibold text-primary tabular-nums`}
     >
       <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
       Còn {free} sân trống tối nay
     </p>
   ) : (
-    <p className={`${base} font-medium text-muted-foreground`}>Tối nay đã kín sân</p>
+    <p data-tonight="" className={`${base} font-medium text-muted-foreground`}>
+      Tối nay đã kín sân
+    </p>
   );
 }
 

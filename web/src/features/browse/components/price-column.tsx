@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 // Cột phải dính của `/venues/[slug]` (ui-polish-2 4.2, TQ-5): từ 1024px dính khi cuộn, cao tối đa bằng
-// khung nhìn và tự cuộn bên trong. Vùng cuộn được cần `tabIndex=0` + tên để dùng bàn phím (axe
+// khung nhìn và tự cuộn bên trong. Vùng cuộn được cần `tabIndex=0` + `role="group"` + tên để dùng bàn phím (axe
 // scrollable-region-focusable), nhưng CHỈ gắn khi nội dung thật sự tràn để không thừa điểm dừng Tab.
 // `children` là phần tử server nên bảng giá vẫn render sẵn trong HTML.
 
@@ -17,9 +17,13 @@ export function PriceColumn({ children, labelledBy }: { children: ReactNode; lab
       const overflowing = el.scrollHeight > el.clientHeight + 1;
       if (overflowing) {
         el.tabIndex = 0;
+        // aria-labelledby chỉ hợp lệ trên phần tử có vai trò: dùng group (không dùng region để khỏi
+        // thêm một landmark)
+        el.setAttribute("role", "group");
         el.setAttribute("aria-labelledby", labelledBy);
       } else {
         el.removeAttribute("tabindex");
+        el.removeAttribute("role");
         el.removeAttribute("aria-labelledby");
       }
     };
