@@ -62,7 +62,7 @@ Viết tắt file test: `PG` = `web/e2e/ui-polish-2.spec.ts` (công khai) · `SC
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-1315 | U | [TC] AC-02.1, AC-02.2 | Render `VenueCard` đủ dữ liệu | Thứ tự nội dung: ảnh (+ `TonightPill`) → tên → địa chỉ → giờ mở cửa → chip môn → hàng giá ("Từ" + `120.000 ₫` + "/giờ") → "Xem sân"; **đúng 1** link, tên đọc = tên cụm sân; "Xem sân" `aria-hidden`; địa chỉ có `title` | `web/src/features/browse/components/venue-card.test.tsx` | Pass |
 | TC-1316 | U | [TC] AC-02.1 | `TonightPill`: còn 3 sân; hết sân; không có dữ liệu | "Còn 3 sân trống tối nay" kèm chấm `aria-hidden`; "Tối nay đã kín sân"; `null` → không render | `venue-card.test.tsx` | Pass |
-| TC-1317 | U | [B] AC-02.1 | Cụm chưa có giá (`fromPrice` null); giá không phải số hợp lệ | "Chưa có giá"; không hiện "NaN" / "0 ₫" | `venue-card.test.tsx` | **Fail (B-1)** – `null` Pass; giá sai dạng hiện "Từ — /giờ" |
+| TC-1317 | U | [B] AC-02.1 | Cụm chưa có giá (`fromPrice` null); giá không phải số hợp lệ | "Chưa có giá"; không hiện "NaN" / "0 ₫" | `venue-card.test.tsx` | Pass (B-1 đã sửa) |
 | TC-1318 | U | [B] AC-02.3 | Ba nguồn ảnh: ảnh thư viện, ảnh tải lên (`resolveVenueImage`), không ảnh (minh hoạ SVG theo môn); thẻ `priority` và thẻ thường | Đều render đúng; `next/image` giữ `sizes` = `VENUE_CARD_SIZES`; khung `aspect-[16/10]`; `priority` chỉ ở thẻ đầu LCP và thẻ đó không có `data-reveal` | `venue-card.test.tsx` | Pass |
 | TC-1319 | U | [TC] AC-02.4 | Render `VenueCardSkeleton` | Cùng khung: ảnh 16:10 → các khối h-7 / h-5 / h-5 / h-5 (chip khớp `Badge` h-5) → hàng cuối `border-t` có h-8; không có chữ thật | `venue-card.test.tsx` | Pass (đã sửa cột mong đợi: chip h-5, trước ghi nhầm h-6) |
 | TC-1320 | U | [B] AC-02.5 | Tên rất dài; 6 chip môn; địa chỉ dài | Tên `line-clamp-2` (cắt "…"); chip `flex-wrap`; địa chỉ `truncate` | `venue-card.test.tsx` | Pass |
@@ -181,7 +181,7 @@ Theo loại: Unit 52 · E2E 51 (chỉ chạy trên CI) · Thủ công 7 (TC-1333
 
 | Mã | Mức | TC | Bước tái hiện | Mong đợi | Thực tế | File nghi ngờ |
 | --- | --- | --- | --- | --- | --- | --- |
-| B-1 | Thấp | TC-1317 | Render `VenueCard` với `fromPrice` = `"abc"`, `""` hoặc `"12,5"` (API thật luôn trả số nguyên dạng chuỗi hoặc `null` nên khó gặp) | Hiện "Chưa có giá", không hiện "Từ" và "/giờ" | Chỉ xử lý `fromPrice === null`; chuỗi sai dạng qua `formatVnd` → "—" nên thẻ hiện "Từ — /giờ". Không có "NaN" hay "0 ₫" | `web/src/features/browse/components/venue-card.tsx` (nhánh `venue.fromPrice === null`). Test ghi lỗi: `it.fails.each` trong `venue-card.test.tsx`; khi sửa code, đổi thành `it.each` |
+| B-1 | Thấp | TC-1317 | Render `VenueCard` với `fromPrice` = `"abc"`, `""` hoặc `"12,5"` (API thật luôn trả số nguyên dạng chuỗi hoặc `null` nên khó gặp) | Hiện "Chưa có giá", không hiện "Từ" và "/giờ" | Chỉ xử lý `fromPrice === null`; chuỗi sai dạng qua `formatVnd` → "—" nên thẻ hiện "Từ — /giờ". Không có "NaN" hay "0 ₫" | `web/src/features/browse/components/venue-card.tsx`. **Đã sửa (2026-12-15)**: `hasValidPrice` coi giá không phải chuỗi số không âm như chưa có giá; test đã đổi thành `it.each` |
 
 ## Test thêm khi chạy test (QA)
 

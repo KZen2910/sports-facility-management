@@ -106,6 +106,13 @@ export function VenueCardMedia({
   );
 }
 
+const NON_NEGATIVE_AMOUNT = /^\d+(\.\d+)?$/;
+
+/** Giá Decimal từ API ("120000" / "120000.00"). null hoặc sai dạng ("abc", "", "12,5") = chưa có giá (B-1). */
+function hasValidPrice(price: string | null): price is string {
+  return price !== null && NON_NEGATIVE_AMOUNT.test(price.trim());
+}
+
 export function VenueCard({ venue, date, layout = "home", priority = false }: VenueCardProps) {
   const href = date ? `/venues/${venue.slug}?date=${date}` : `/venues/${venue.slug}`;
   return (
@@ -165,7 +172,7 @@ export function VenueCard({ venue, date, layout = "home", priority = false }: Ve
             </ul>
           )}
           <div className="mt-auto flex flex-wrap items-end justify-between gap-2 border-t pt-3">
-            {venue.fromPrice === null ? (
+            {!hasValidPrice(venue.fromPrice) ? (
               <p className="text-sm leading-8 text-muted-foreground">Chưa có giá</p>
             ) : (
               <p className="flex items-baseline gap-1">

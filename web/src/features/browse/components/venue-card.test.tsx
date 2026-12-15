@@ -217,9 +217,8 @@ describe("VenueCard – giá sai dạng (TC-1317)", () => {
     expect(out).not.toContain("0 ₫");
   });
 
-  // Bug B-1: code chỉ xử lý `fromPrice === null`; chuỗi sai dạng đi vào formatVnd → "—" kèm "Từ" và "/giờ".
-  // `it.fails`: xanh khi còn lỗi; khi developer sửa, test này đỏ để nhắc đổi thành `it.each`.
-  it.fails.each(["abc", "", "12,5"])("fromPrice %j: hiện 'Chưa có giá' (B-1)", (price) => {
+  // Bug B-1 (đã sửa): giá sai dạng được coi như chưa có giá.
+  it.each(["abc", "", "12,5"])("fromPrice %j: hiện 'Chưa có giá' (B-1)", (price) => {
     const out = html(price);
     expect(out).toContain("Chưa có giá");
     expect(out).not.toContain("/giờ");
