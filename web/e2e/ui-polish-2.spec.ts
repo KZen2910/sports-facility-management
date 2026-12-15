@@ -248,6 +248,9 @@ test.describe("US-02 Thẻ cụm sân", () => {
           `${card} ul[aria-label="Môn"]`,
           `${card} [data-tonight]`,
         ]) {
+          // Phần tử có thể không có (ví dụ thẻ không có nhãn tối nay): bỏ qua ngay, vì
+          // `locator.evaluate` trong `boxOf` sẽ chờ phần tử tới hết thời gian của test.
+          if ((await page.locator(selector).count()) === 0) continue;
           const box = await boxOf(page, selector);
           if (box) expect(overlaps(hat!, box), `${path}: mũ chồng ${selector}`).toBe(false);
         }

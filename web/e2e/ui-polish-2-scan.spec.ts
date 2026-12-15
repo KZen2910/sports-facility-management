@@ -566,7 +566,8 @@ test.describe("Check-in thành công: hiệu ứng, rung, tiếng, đọc 1 lầ
     const { page, context } = await openScan(browser);
     await mockVerify(page, { status: "CHECKED_IN", checkedInAt: new Date().toISOString() });
     await enterCode(page);
-    await expect(page.getByText("Mã đã dùng")).toBeVisible();
+    // exact: vùng đọc màn hình (sr-only) cũng có câu "Mã đã dùng. Đơn này…"
+    await expect(page.getByText("Mã đã dùng", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Đã check-in" })).toHaveCount(0);
     expect((await rec(page)).vibrate).toEqual([[100, 80, 100]]);
     await context.close();
