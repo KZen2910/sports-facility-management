@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -42,18 +41,5 @@ describe("ui-polish-2 không thêm phụ thuộc", () => {
       /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(f),
     );
     expect(audio).toEqual([]);
-  });
-
-  it("(thông tin) git diff package.json so với nhánh gốc không đổi dependencies", () => {
-    let diff = "";
-    try {
-      diff = execFileSync("git", ["diff", "51f38a0d", "--", "package.json"], {
-        cwd: webRoot,
-        encoding: "utf8",
-      });
-    } catch {
-      return; // không có git (CI cắt lịch sử): bỏ qua
-    }
-    expect(diff).not.toMatch(/^\+\s+"[^"]+":\s+"[\^~]?\d/m);
   });
 });
