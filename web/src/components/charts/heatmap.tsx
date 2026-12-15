@@ -20,7 +20,7 @@ export type HeatDay = {
 export const NO_DAYS_TEXT = "Không có ngày trong kỳ";
 export const CLOSED_TEXT = "Đóng cửa";
 
-/** 5 bậc theo %: 0 → không tô; 1–25, 26–50, 51–75, 76–100 và bậc đậm nhất ≥ 90 (bậc 1..5). */
+/** 5 bậc theo %: 0 hoặc đóng cửa → không tô (bậc 0); 1–20, 21–40, 41–60, 61–80, 81–100 → bậc 1..5. */
 export function heatStep(rate: number | null): 0 | 1 | 2 | 3 | 4 | 5 {
   if (rate === null || rate <= 0) return 0;
   if (rate <= 20) return 1;
@@ -30,7 +30,9 @@ export function heatStep(rate: number | null): 0 | 1 | 2 | 3 | 4 | 5 {
   return 5;
 }
 
-const MIX: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 12, 2: 28, 3: 46, 4: 66, 5: 88 };
+// Bậc 4 là bậc gần nhất với ngưỡng đổi màu chữ (bậc ≥ 4 dùng chữ text-background): 72% cho tương phản
+// 4,90:1 (sáng) / 4,88:1 (tối); 66% cũ chỉ 4,19:1. Bậc 1–3 (chữ foreground) ≥ 6,3:1, bậc 5 ≥ 7,0:1.
+const MIX: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 12, 2: 28, 3: 46, 4: 72, 5: 88 };
 
 function stepStyle(step: 0 | 1 | 2 | 3 | 4 | 5) {
   if (step === 0) return undefined;

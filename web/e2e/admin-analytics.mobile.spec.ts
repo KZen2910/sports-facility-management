@@ -4,6 +4,7 @@ import { ACCOUNTS, E2E_WEB_URL } from "./env";
 import { createImportVenue, type ImportVenue } from "./import-support";
 import { openSeasonPage } from "./season-support";
 import { apiAs } from "./tour-support";
+import { vnDate } from "./support";
 
 // Thống kê và chi phí trên điện thoại 375px (admin-analytics TC-1257, AC-02.7, AC-05.7). Project "mobile"
 // (tên tệp khớp /mobile\.spec\.ts/). KHÔNG chạy cục bộ: chỉ chạy ở CI. Tự dựng cụm riêng và tự dọn.
@@ -48,8 +49,12 @@ test("TC-1257 375px: hai trang không cuộn ngang, thẻ 2 cột, biểu đồ 
     await expect(region).toBeVisible();
     expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     // Thẻ chỉ số 2 cột: hai thẻ đầu cùng hàng
-    const first = await page.getByRole("heading", { level: 3, name: "Doanh thu" }).boundingBox();
-    const second = await page.getByRole("heading", { level: 3, name: "Số đơn" }).boundingBox();
+    const first = await page
+      .getByRole("heading", { level: 3, name: "Doanh thu", exact: true })
+      .boundingBox();
+    const second = await page
+      .getByRole("heading", { level: 3, name: "Số đơn", exact: true })
+      .boundingBox();
     expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1))).toBeLessThan(4);
     expect((second?.x ?? 0) > (first?.x ?? 0)).toBe(true);
 
@@ -60,7 +65,7 @@ test("TC-1257 375px: hai trang không cuộn ngang, thẻ 2 cột, biểu đồ 
     }
     await page.getByRole("button", { name: "Bộ lọc" }).click();
     const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
-    await expect(sheet.getByLabel("Cụm sân")).toBeVisible();
+    await expect(sheet.getByLabel("Cụm sân", { exact: true })).toBeVisible();
     await expect(sheet.getByRole("switch", { name: "So với kỳ trước" })).toBeVisible();
     await page.keyboard.press("Escape");
 
@@ -80,6 +85,33 @@ test("TC-1257 375px: hai trang không cuộn ngang, thẻ 2 cột, biểu đồ 
     const dialog = page.getByRole("dialog", { name: "Thêm chi phí" });
     const box = await dialog.boundingBox();
     expect(box?.width ?? 0, "form mở toàn màn hình").toBeGreaterThanOrEqual(370);
+  } finally {
+    await context.close();
+  }
+});
+
+test("P1 mỗi điểm biểu đồ rộng ≥ 44px với 12 điểm ở 375px (khung cuộn, không thu nhỏ SVG)", async ({
+  browser,
+}) => {
+  const { page, context } = await openSeasonPage(browser, OPTS);
+  try {
+    const today = vnDate(0);
+    await page.goto(
+      `/admin/analytics?from=${vnDate(-11)}&to=${today}&group=day&venueId=${venue.id}`,
+    );
+    const chart = page.getByTestId("timeseries");
+    await expect(chart.getByTestId("time-point").first()).toBeVisible();
+    const widths = await chart
+      .getByTestId("time-point")
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+    expect(widths).toHaveLength(12);
+    for (const width of widths) expect(width).toBeGreaterThanOrEqual(43.5);
+    const text = await chart
+      .locator("svg text")
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().height);
+    expect(text).toBeGreaterThanOrEqual(8); // chữ trục không co về vài px
+    expect(await page.evaluate(noScrollX), "trang không cuộn ngang").toBe(true);
   } finally {
     await context.close();
   }

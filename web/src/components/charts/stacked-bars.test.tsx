@@ -19,6 +19,26 @@ const point = (i: number, n: number, r: number): StackPoint => ({
 afterEach(cleanup);
 
 describe("StackedBars (TC-1242)", () => {
+  it.each([1, 5, 12])(
+    "%i điểm: cao cố định 220, bề rộng ≥ 44px mỗi điểm; tên vùng khác biểu đồ thời gian",
+    (n) => {
+      render(<StackedBars points={Array.from({ length: n }, (_, i) => point(i, 1, 2))} />);
+      const svg = screen.getByTestId("chart-scroll").querySelector("svg") as SVGElement;
+      expect(svg.getAttribute("height")).toBe("220");
+      expect((Number(svg.getAttribute("width")) - 36) / n).toBeGreaterThanOrEqual(44);
+      expect(screen.getByRole("region").getAttribute("aria-label")).toContain("khách mới");
+    },
+  );
+
+  it("số trên đoạn Khách mới dùng chữ tối (không phải màu nền trắng)", () => {
+    const { container } = render(<StackedBars points={[point(0, 9, 9)]} />);
+    const texts = [...container.querySelectorAll("text")].filter((t) => t.textContent === "9");
+    expect(texts.map((t) => t.getAttribute("class")).sort()).toEqual([
+      "fill-[#10231a]",
+      "fill-background",
+    ]);
+  });
+
   it("mỗi cột có số bằng chữ và aria-label đủ câu", () => {
     const { container } = render(<StackedBars points={[point(0, 5, 10), point(1, 0, 0)]} />);
     const texts = [...container.querySelectorAll("text")].map((t) => t.textContent);
@@ -34,6 +54,9 @@ describe("StackedBars (TC-1242)", () => {
     const zeros = Array.from({ length: 15 }, (_, i) => point(i, 0, 0));
     const { container } = render(<StackedBars points={zeros} />);
     expect(screen.getByTestId("chart-scroll").getAttribute("tabindex")).toBe("0");
+    expect(
+      screen.getAllByRole("img").filter((i) => i.getAttribute("tabindex") === "0"),
+    ).toHaveLength(1);
     expect(container.innerHTML).not.toContain("NaN");
     expect(await axeViolations(container)).toEqual([]);
   });
