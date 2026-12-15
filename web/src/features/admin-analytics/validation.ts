@@ -19,7 +19,9 @@ export function validateAnalyticsRange(from: string, to: string): RangeErrors {
   const errors: RangeErrors = {};
   if (from !== "" && !isAdminDate(from)) errors.from = ANALYTICS_MESSAGES.dateInvalid;
   if (to !== "" && !isAdminDate(to)) errors.to = ANALYTICS_MESSAGES.dateInvalid;
-  if (!errors.from && !errors.to && from !== "" && to !== "") {
+  // Như refineRange của API: kiểm thứ tự / độ dài cả khi ô "Từ" sai định dạng (API báo cả hai lỗi,
+  // mỗi ô giữ câu đầu tiên), nên ô "Đến" sai định dạng vẫn giữ "Ngày không hợp lệ".
+  if (from !== "" && to !== "" && !errors.to) {
     if (to < from) errors.to = ANALYTICS_MESSAGES.toBeforeFrom;
     else if (daysBetween(from, to) > MAX_ANALYTICS_DAYS)
       errors.to = ANALYTICS_MESSAGES.rangeTooLong;
