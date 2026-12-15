@@ -25,9 +25,9 @@ const PLOT_H = 180;
 const BOTTOM = 28;
 const HEIGHT = TOP + PLOT_H + BOTTOM;
 const LABEL_MIN_HEIGHT = 14;
-// Số trên đoạn "Khách mới" (nền chart-4, cam): chữ tối cố định #10231a đạt 5,16:1 (sáng) và 7,65:1 (tối);
-// chữ nền-trắng cũ chỉ 3,19:1 ở giao diện sáng. Đoạn "Khách quay lại" (chart-1) giữ fill-background.
-const NEW_LABEL_FILL = "fill-[#10231a]";
+// Số trên đoạn "Khách mới" (nền chart-4, cam): token chart-4-contrast (chữ tối) đạt 5,16:1 (sáng) và
+// 7,65:1 (tối); chữ nền-trắng cũ chỉ 3,19:1 ở giao diện sáng. Đoạn "Khách quay lại" (chart-1) giữ fill-background.
+const NEW_LABEL_FILL = "fill-chart-4-contrast";
 export const STACK_REGION_LABEL =
   "Biểu đồ khách mới và khách quay lại theo thời gian, cuộn ngang để xem thêm";
 

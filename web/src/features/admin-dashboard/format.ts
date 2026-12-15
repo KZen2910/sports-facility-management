@@ -1,4 +1,5 @@
 import { vnMinuteOfDay, vnToday } from "@/features/browse/dates";
+import { compareChange } from "@/lib/compare";
 import {
   formatDateRangeString,
   formatDateString,
@@ -36,29 +37,12 @@ export function periodCaption(key: PeriodKey, from: string, to: string): string 
 export type CompareTone = "up" | "down" | "neutral";
 export type CompareResult = { text: string; tone: CompareTone };
 
-/**
- * Dòng so sánh với kỳ trước (AC-01.2, BR-04, TL-5). Mũi tên luôn là chữ trong chuỗi (không chỉ dựa
- * vào màu). Chiều lấy theo `direction` (dấu chính xác của API); % 0 mà vẫn tăng / giảm → "dưới 1%".
- * Kỳ trước 0: kỳ này > 0 → "Kỳ trước chưa có doanh thu", cùng 0 → "Không đổi". % lớn hiện đủ số có
- * ngăn nghìn ("▲ 23.900% …", Q-QA-05).
- */
+/** Dòng so sánh với kỳ trước (AC-01.2, BR-04, TL-5, Q-QA-05); quy tắc ở lib/compare.ts. */
 export function compareText(
   period: Pick<RevenuePeriod, "key" | "direction" | "changePercent">,
 ): CompareResult {
-  const { key, direction, changePercent } = period;
-  if (direction === "same") return { text: "Không đổi", tone: "neutral" };
-  if (changePercent === null) {
-    return direction === "up"
-      ? { text: "Kỳ trước chưa có doanh thu", tone: "neutral" }
-      : { text: "Không đổi", tone: "neutral" };
-  }
-  const arrow = direction === "up" ? "▲" : "▼";
-  const size = Math.abs(changePercent);
-  const amount = size < 1 ? "dưới 1%" : `${formatInteger(size)}%`;
-  return {
-    text: `${arrow} ${amount} so với ${PREVIOUS_LABELS[key]}`,
-    tone: direction === "up" ? "up" : "down",
-  };
+  const { text, change } = compareChange(period, "doanh thu", PREVIOUS_LABELS[period.key]);
+  return { text, tone: change };
 }
 
 /** "n đơn" của thẻ doanh thu / ô số. */

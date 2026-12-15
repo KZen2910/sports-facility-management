@@ -1,16 +1,15 @@
+import { compareChange } from "@/lib/compare";
 import {
   formatDateRangeString,
-  formatDateString,
   formatDayMonthString,
   formatInteger,
   formatMonthString,
   formatPoints,
-  formatSignedPercent,
   formatSignedVnd,
   formatTime,
   formatVnd,
 } from "@/lib/format";
-import type { AnalyticsGroup, Direction, Metric, TimeseriesPoint } from "./types";
+import type { AnalyticsGroup, Metric, TimeseriesPoint } from "./types";
 
 // Chữ hiển thị của trang Thống kê (design 4.3, AC-02.6, AC-04.4). Hàm thuần có test; component không tự
 // viết Intl mà gọi các hàm này (định dạng gốc ở lib/format.ts).
@@ -30,29 +29,19 @@ export function profitText(amount: string): string {
   return isNegativeAmount(amount) ? `${text} (${LOSS_WORD})` : text;
 }
 
-const ARROW: Record<Exclude<Direction, "same">, string> = { up: "▲", down: "▼" };
-
 /**
- * Dòng so sánh % với kỳ trước (admin-dashboard BR-04): "▲ 12% so với kỳ trước", "dưới 1%", "Không đổi",
- * "Kỳ trước chưa có <noun>". `lowerIsBetter`: chi phí tăng là xấu.
+ * Dòng so sánh % với kỳ trước (admin-dashboard BR-04, quy tắc ở lib/compare.ts): `lowerIsBetter`: chi
+ * phí tăng là xấu. Tông "up" / "down" đổi thành "good" / "bad" theo chiều tốt.
  */
 export function metricCompare(
   metric: Pick<Metric<unknown>, "direction" | "changePercent" | "previous">,
   noun: string,
   lowerIsBetter = false,
 ): CompareResult {
-  const { direction, changePercent } = metric;
-  if (direction === null) return { text: `Kỳ trước chưa có ${noun}`, tone: "neutral" };
-  if (direction === "same") return { text: "Không đổi", tone: "neutral" };
-  if (changePercent === null) {
-    return direction === "up"
-      ? { text: `Kỳ trước chưa có ${noun}`, tone: "neutral" }
-      : { text: "Không đổi", tone: "neutral" };
-  }
-  const size = Math.abs(changePercent);
-  const amount = size < 1 ? "dưới 1%" : `${formatInteger(size)}%`;
-  const good = lowerIsBetter ? direction === "down" : direction === "up";
-  return { text: `${ARROW[direction]} ${amount} so với kỳ trước`, tone: good ? "good" : "bad" };
+  const { text, change } = compareChange(metric, noun);
+  if (change === "neutral") return { text, tone: "neutral" };
+  const good = lowerIsBetter ? change === "down" : change === "up";
+  return { text, tone: good ? "good" : "bad" };
 }
 
 /** Chênh lệch tiền (lợi nhuận): "▲ 2.000.000 ₫ so với kỳ trước". */
@@ -127,16 +116,8 @@ export function lastUpdatedText(serverTimes: readonly (string | undefined)[]): s
   return latest === null ? null : `Cập nhật lúc ${formatTime(latest)}`;
 }
 
-/** Nhãn kỳ ở dòng mô tả: "15/11/2026 – 14/12/2026". */
-export const rangeCaption = (from: string, to: string): string =>
-  `${formatDateString(from)} – ${formatDateString(to)}`;
-
 /** "86 đơn". */
 export const orderCountText = (count: number): string => `${formatInteger(count)} đơn`;
-
-/** "4% (4 / 90 đơn)". */
-export const rateText = (rate: number | null): string =>
-  rate === null ? "—" : formatSignedPercent(rate);
 
 /** Tên chỉ số rỗng "—" cho số tiền không có (0 đơn). */
 export const optionalVnd = (amount: string | null): string =>

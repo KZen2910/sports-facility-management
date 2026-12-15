@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SportItem, VenueListItem } from "@/features/venues/types";
 import type { AnalyticsParams } from "../types";
@@ -144,6 +145,45 @@ describe("kiểm khoảng ngày, không gọi API (TC-1225)", () => {
       false,
     );
     expect(screen.queryByText(/Khoảng dài hơn 92 ngày/)).toBeNull();
+  });
+});
+
+describe("ô ngày giữ focus khi URL đổi (N4)", () => {
+  // Giống trang thật: onChange ghi lên "URL" (state) rồi toolbar nhận from / to mới
+  function Stateful() {
+    const [params, setParams] = useState<AnalyticsParams>({
+      ...PARAMS,
+      from: "2026-11-02",
+      to: "2026-11-20",
+    });
+    return (
+      <QueryClientProvider client={new QueryClient()}>
+        <AnalyticsToolbar
+          params={params}
+          today={TODAY}
+          venues={[]}
+          venuesLoading={false}
+          venuesError={false}
+          sports={[]}
+          sportsLoading={false}
+          sportsError={false}
+          updatedText="Cập nhật lúc 10:00"
+          refreshing={false}
+          onChange={(patch) => setParams((p) => ({ ...p, ...patch }))}
+          onRefresh={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+  }
+
+  it("gõ xong ngày hợp lệ (đổi URL): ô vẫn là phần tử đang focus, không về <body>", () => {
+    render(<Stateful />);
+    const from = screen.getByLabelText("Từ ngày") as HTMLInputElement;
+    from.focus();
+    fireEvent.change(from, { target: { value: "05/11/2026" } });
+    expect(screen.getByLabelText("Từ ngày")).toBe(from); // không gắn lại phần tử
+    expect(document.activeElement).toBe(from);
+    expect(from.value).toBe("05/11/2026");
   });
 });
 

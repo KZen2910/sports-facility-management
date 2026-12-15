@@ -145,6 +145,7 @@ export const occupancyData = (overrides: Partial<AnalyticsOccupancy> = {}): Anal
 });
 
 export const customersData = (overrides: Partial<AnalyticsCustomers> = {}): AnalyticsCustomers => ({
+  group: "day",
   points: [
     {
       key: "2026-12-01",

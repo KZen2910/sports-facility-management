@@ -34,8 +34,8 @@ describe("StackedBars (TC-1242)", () => {
     const { container } = render(<StackedBars points={[point(0, 9, 9)]} />);
     const texts = [...container.querySelectorAll("text")].filter((t) => t.textContent === "9");
     expect(texts.map((t) => t.getAttribute("class")).sort()).toEqual([
-      "fill-[#10231a]",
       "fill-background",
+      "fill-chart-4-contrast",
     ]);
   });
 

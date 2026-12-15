@@ -176,15 +176,29 @@ describe("OccupancyBlock", () => {
 describe("CustomersBlock", () => {
   it("dòng tổng lấy từ totals (không cộng các điểm); lỗi và skeleton", () => {
     const retry = vi.fn();
-    const { rerender } = render(
-      <CustomersBlock data={customersData()} group="day" block={ready} />,
-    );
+    const { rerender } = render(<CustomersBlock data={customersData()} block={ready} />);
     expect(screen.getByText("Khách mới 12 · Khách quay lại 30")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Xem dạng bảng" })).toBeTruthy();
-    rerender(<CustomersBlock data={undefined} group="day" block={failed(retry)} />);
+    rerender(<CustomersBlock data={undefined} block={failed(retry)} />);
     expect(screen.getByText("Không tải được số khách")).toBeTruthy();
-    rerender(<CustomersBlock data={undefined} group="day" block={loading} />);
+    rerender(<CustomersBlock data={undefined} block={loading} />);
     expect(screen.getByTestId("customers-skeleton")).toBeTruthy();
+  });
+
+  it("nhãn theo độ chia API trả về (data.group), không theo URL (N1)", () => {
+    const week = customersData({ group: "week" });
+    // Điểm tuần: key = Thứ Hai, from..to là cả tuần → nhãn dạng "dd/MM" của ngày đầu tuần
+    render(<CustomersBlock data={week} block={ready} />);
+    const first = screen.getAllByRole("img")[0].getAttribute("aria-label") ?? "";
+    expect(first).toContain("Khách mới 3");
+    expect(first).toMatch(/^01\/12/);
+  });
+
+  it("A5 bận: hiện câu 'Hệ thống đang bận' kèm Thử lại", () => {
+    render(<CustomersBlock data={undefined} block={{ ...failed(vi.fn()), busy: true }} />);
+    expect(screen.getByText("Không tải được số khách")).toBeTruthy();
+    expect(screen.getByText("Hệ thống đang bận, vui lòng thử lại")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
   });
 });
 
@@ -227,7 +241,7 @@ describe("axe trên các khối", () => {
           sportFiltered={false}
         />
         <OccupancyBlock data={occupancyData()} block={ready} />
-        <CustomersBlock data={customersData()} group="day" block={ready} />
+        <CustomersBlock data={customersData()} block={ready} />
         <CostCategoryBlock summary={summaryData()} block={ready} venueId={null} />
       </>,
     );

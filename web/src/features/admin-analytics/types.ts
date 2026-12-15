@@ -140,6 +140,8 @@ export type CustomerPoint = {
 };
 
 export type AnalyticsCustomers = {
+  /** Độ chia API đã dùng (autoGroup khi URL không ghi group): nhãn trục lấy từ đây. */
+  group: AnalyticsGroup;
   points: CustomerPoint[];
   totals: { newCustomers: number; returningCustomers: number };
 };

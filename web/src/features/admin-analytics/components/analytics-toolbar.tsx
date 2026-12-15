@@ -119,7 +119,6 @@ export function AnalyticsToolbar(props: Props) {
       </div>
       {showCustom && (
         <CustomRange
-          key={`${params.from}|${params.to}`}
           from={params.from}
           to={params.to}
           group={params.group}
@@ -227,9 +226,18 @@ function CustomRange({
 }) {
   const fromId = useId();
   const toId = useId();
+  const parsed = (text: string) => (text.length === 10 ? parseVnDateInput(text) : null);
   const [fromText, setFromText] = useState(formatVnDateInput(from));
   const [toText, setToText] = useState(formatVnDateInput(to));
-  const parsed = (text: string) => (text.length === 10 ? parseVnDateInput(text) : null);
+  // Không dùng `key` để gắn lại cả khối khi URL đổi (mất focus về <body> ngay khi gõ xong ngày): chỉ chép
+  // lại chữ khi from / to đổi từ BÊN NGOÀI (chọn kỳ khác, Back / Forward). Điều chỉnh state ngay lúc render
+  // theo mẫu của React, không qua effect.
+  const [synced, setSynced] = useState({ from, to });
+  if (synced.from !== from || synced.to !== to) {
+    setSynced({ from, to });
+    if (synced.from !== from && parsed(fromText) !== from) setFromText(formatVnDateInput(from));
+    if (synced.to !== to && parsed(toText) !== to) setToText(formatVnDateInput(to));
+  }
   const iso = { from: parsed(fromText) ?? "", to: parsed(toText) ?? "" };
   const errors = {
     ...validateAnalyticsRange(iso.from, iso.to),

@@ -72,6 +72,8 @@ export type ChartFrameProps = {
   state: "loading" | "error" | "empty" | "ready";
   /** "Không tải được <tên khối>" */
   errorTitle: string;
+  /** Thay câu "Kiểm tra kết nối mạng…" (vd. API đang bận). */
+  errorDescription?: string;
   onRetry: () => void;
   emptyMessage: string;
   emptyAction?: ReactNode;
@@ -92,6 +94,7 @@ export function ChartFrame({
   subtitle,
   state,
   errorTitle,
+  errorDescription,
   onRetry,
   emptyMessage,
   emptyAction,
@@ -145,7 +148,9 @@ export function ChartFrame({
       {state === "loading" && (
         <div data-testid={`${id}-skeleton`}>{skeleton ?? <Skeleton className="h-48 w-full" />}</div>
       )}
-      {state === "error" && <BlockError title={errorTitle} onRetry={onRetry} />}
+      {state === "error" && (
+        <BlockError title={errorTitle} description={errorDescription} onRetry={onRetry} />
+      )}
       {state === "empty" && <BlockEmpty message={emptyMessage} action={emptyAction} />}
       {state === "ready" && (
         <>

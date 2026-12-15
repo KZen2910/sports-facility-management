@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Inbox } from "lucide-react";
 import { PAGE_SPACING } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { isServerBusy } from "../errors";
 import { useAnalyticsState } from "../use-analytics-state";
 import { AnalyticsToolbar } from "./analytics-toolbar";
 import {
@@ -33,9 +34,11 @@ export function AnalyticsPage() {
     isError: boolean;
     refetch: () => unknown;
     isPlaceholderData: boolean;
+    error: unknown;
   }) => ({
     loading: loading(q.isPending),
     error: q.isError,
+    busy: isServerBusy(q.error),
     onRetry: () => void q.refetch(),
     stale: q.isPlaceholderData,
   });
@@ -83,6 +86,9 @@ export function AnalyticsPage() {
         occupancy={occupancy.data?.data}
         occupancyLoading={loading(occupancy.isPending)}
         occupancyError={occupancy.isError}
+        summaryBusy={isServerBusy(summary.error)}
+        occupancyBusy={isServerBusy(occupancy.error)}
+        occupancyStale={occupancy.isPlaceholderData}
         onRetryOccupancy={() => void occupancy.refetch()}
         compare={filters.compare}
         stale={summary.isPlaceholderData}
@@ -109,7 +115,7 @@ export function AnalyticsPage() {
         )}
       </div>
       <OccupancyBlock data={occupancy.data?.data} block={block(occupancy)} />
-      <CustomersBlock data={customers.data?.data} group={filters.group} block={block(customers)} />
+      <CustomersBlock data={customers.data?.data} block={block(customers)} />
     </Shell>
   );
 }
