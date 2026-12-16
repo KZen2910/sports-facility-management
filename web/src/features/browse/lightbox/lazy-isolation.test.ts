@@ -19,3 +19,19 @@ describe("venue-photos.tsx", () => {
     expect(source).not.toMatch(/from "\.\.\/lightbox\//);
   });
 });
+
+describe("venue-photo-viewer.tsx", () => {
+  const source = read("components/venue-photo-viewer.tsx");
+  it("không import tĩnh Radix / Dialog / khung xem, chỉ nạp bằng import()", () => {
+    expect(source).not.toMatch(/from "radix-ui"/);
+    expect(source).not.toMatch(/from "@\/components\/ui\/dialog"/);
+    expect(source).not.toMatch(/from "\.\.\/lightbox\//);
+    expect(source).toMatch(/import\("\.\.\/lightbox\/venue-lightbox"\)/);
+  });
+  it("tải lười bằng next/dynamic ssr:false", () => {
+    expect(source).toMatch(/dynamic\(loadLightbox,\s*\{\s*ssr:\s*false/);
+  });
+  it("không dangerouslySetInnerHTML", () => {
+    expect(source).not.toMatch(/dangerouslySetInnerHTML/);
+  });
+});
