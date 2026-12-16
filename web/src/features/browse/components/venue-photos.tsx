@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { ZoomIn } from "lucide-react";
 import {
   VENUE_PRIORITY_IMAGE_QUALITY,
   resolveVenueImage,
@@ -9,11 +10,14 @@ import {
 import { cn } from "@/lib/utils";
 import { sportImage } from "../sport-image";
 import { SportIllustration } from "./sport-illustration";
+import { PhotoButton, VenuePhotoViewer } from "./venue-photo-viewer";
 
 // Ảnh trang chi tiết cụm sân (ui-polish đợt 1b): ảnh bìa 16:10 lớn + bộ ảnh tối đa 4 ảnh xếp lưới 4
 // cột nhỏ bên dưới. Server Component. Ảnh bìa thường là LCP của trang nên tải ngay (preload,
 // fetchPriority high); bộ ảnh lazy. Không có ảnh bìa → minh hoạ SVG theo môn (cùng khung 16:10, không
 // để khoảng trống); bộ ảnh rỗng → không render lưới.
+// venue-lightbox: mỗi ảnh thật được bọc trong PhotoButton (Client nhỏ nhận ảnh server làm children) để mở khung
+// xem phóng to; file này VẪN là Server Component (ISR 300 s, SEO không đổi). Minh hoạ SVG không có nút.
 
 /**
  * Bề ngang cột ảnh (khung công khai 1280px, lề 16px / 32px từ 1024px, cột ảnh 7/12 cạnh cột thông
@@ -51,7 +55,11 @@ export function VenuePhotos({
         p.image !== null && venueImageIdentity(p.ref) !== coverId,
     );
 
-  return (
+  // Danh sách ảnh của khung xem (BR-01): đúng thứ tự và bộ lọc đang hiển thị; tối đa 5 (1 bìa + 4)
+  const slides: ResolvedVenueImage[] = [...(cover ? [cover] : []), ...photos.map((p) => p.image)];
+  const offset = cover ? 1 : 0; // ảnh nhỏ thứ i mở ở chỉ số offset + i
+
+  const content = (
     <div className={cn("flex min-w-0 flex-col gap-2", className)}>
       {/* Lớp bọc ngoài khung ảnh (đang overflow-hidden) cho mũ Santa lớn của chủ đề Noel: mũ tràn ra
           ngoài khung nên không đặt trong khung. Cùng kích thước với khung ảnh, không đổi bố cục. */}
@@ -62,17 +70,26 @@ export function VenuePhotos({
             data-cover="photo"
             data-season-slot="venue-hero-cover"
           >
-            <Image
-              src={cover.src}
-              alt={cover.alt}
-              fill
-              sizes={COVER_SIZES}
-              quality={VENUE_PRIORITY_IMAGE_QUALITY}
-              preload
-              fetchPriority="high"
-              loading="eager"
-              className="object-cover"
-            />
+            <PhotoButton index={0} label={`Xem ảnh lớn: ${cover.alt}`}>
+              <Image
+                src={cover.src}
+                alt={cover.alt}
+                fill
+                sizes={COVER_SIZES}
+                quality={VENUE_PRIORITY_IMAGE_QUALITY}
+                preload
+                fetchPriority="high"
+                loading="eager"
+                className="object-cover"
+              />
+              {/* Góc dưới phải: tránh mũ Noel (trên trái) và tuyết đọng (trên phải). Nằm trong nút nên bấm vào cũng mở */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute right-2 bottom-2 grid size-9 place-items-center rounded-full bg-black/55 text-white"
+              >
+                <ZoomIn className="size-4" />
+              </span>
+            </PhotoButton>
           </div>
         ) : (
           <CoverIllustration sportName={sportName} />
@@ -80,24 +97,38 @@ export function VenuePhotos({
       </div>
       {photos.length > 0 && (
         <ul aria-label="Bộ ảnh cụm sân" className="grid grid-cols-4 gap-2">
-          {photos.map(({ ref, image }) => (
+          {photos.map(({ ref, image }, i) => (
             <li
               key={venueImageIdentity(ref)}
               className="relative aspect-[16/10] overflow-hidden rounded-lg border bg-muted"
             >
-              <Image
-                src={image.src}
-                alt={image.alt}
-                fill
-                sizes={GALLERY_SIZES}
-                loading="lazy"
-                className="object-cover"
-              />
+              <PhotoButton
+                index={offset + i}
+                label={`Xem ảnh lớn: ${image.alt}`}
+                className="[&_img]:duration-200 hover:[&_img]:scale-[1.03] [&_img]:motion-safe:transition-[scale]"
+              >
+                <Image
+                  src={image.src}
+                  alt={image.alt}
+                  fill
+                  sizes={GALLERY_SIZES}
+                  loading="lazy"
+                  className="object-cover"
+                />
+              </PhotoButton>
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+
+  return slides.length > 0 ? (
+    <VenuePhotoViewer images={slides.map(({ src, alt }) => ({ src, alt }))} venueName={venueName}>
+      {content}
+    </VenuePhotoViewer>
+  ) : (
+    content
   );
 }
 
