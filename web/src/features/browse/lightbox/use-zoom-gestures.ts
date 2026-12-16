@@ -296,9 +296,7 @@ export function useZoomGestures(options: ZoomGestureOptions) {
         }
         commitScale();
       }
-      if (pointers.size === 0) {
-        if (phase !== "pending") phase = "idle";
-      }
+      if (pointers.size === 0) phase = "idle";
     };
 
     const onWheel = (e: WheelEvent) => {

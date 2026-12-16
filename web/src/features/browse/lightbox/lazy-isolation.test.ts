@@ -35,3 +35,15 @@ describe("venue-photo-viewer.tsx", () => {
     expect(source).not.toMatch(/dangerouslySetInnerHTML/);
   });
 });
+
+describe("khung xem", () => {
+  it("TC-1403: không dangerouslySetInnerHTML ở mọi file của khung xem", () => {
+    for (const file of [
+      "lightbox/venue-lightbox.tsx",
+      "lightbox/use-zoom-gestures.ts",
+      "lightbox/use-back-to-close.ts",
+    ]) {
+      expect(read(file)).not.toMatch(/dangerouslySetInnerHTML/);
+    }
+  });
+});
