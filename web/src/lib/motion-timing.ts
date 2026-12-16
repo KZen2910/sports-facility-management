@@ -14,6 +14,11 @@ export const MOTION_MS = {
   revealDuration: 400,
   revealStagger: 60,
   sidebarText: 200,
+  // venue-lightbox (khung xem ảnh cụm sân): mở / đóng / chuyển ảnh / phóng bằng nút hay chạm đúp
+  lightboxOpen: 200,
+  lightboxClose: 150,
+  lightboxSlide: 250,
+  lightboxZoom: 200,
 } as const;
 
 /** Số bậc trễ tối đa khi hiện dần theo lô (thẻ thứ 7 trở đi dùng chung mức trễ cao nhất). */
