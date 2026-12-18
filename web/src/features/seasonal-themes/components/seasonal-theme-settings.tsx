@@ -9,7 +9,13 @@ import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { isApiError } from "@/lib/api";
-import { compareSeasonPriority, formatMonthDay, overlapDays } from "@/lib/seasonal-theme";
+import {
+  compareSeasonPriority,
+  formatMonthDay,
+  isLunarConfig,
+  overlapDays,
+} from "@/lib/seasonal-theme";
+import { currentOrNextTet } from "@/lib/tet-calendar";
 import { useAdminSeasonalThemes } from "../api";
 import { SETTINGS_LOAD_ERROR_TITLE, loadErrorMessage } from "../errors";
 import type { AdminSeasonalTheme } from "../schema";
@@ -21,16 +27,25 @@ import { SeasonalThemeCard } from "./seasonal-theme-card";
 export const SETTINGS_TITLE = "Cài đặt";
 
 /** Cảnh báo chồng ngày giữa các chủ đề đã lưu (AC-04.2); vẫn cho lưu. */
-export function overlapWarnings(themes: readonly AdminSeasonalTheme[]): string[] {
+export function overlapWarnings(
+  themes: readonly AdminSeasonalTheme[],
+  now: Date = new Date(),
+): string[] {
   const warnings: string[] = [];
   for (let i = 0; i < themes.length; i++) {
     for (let j = i + 1; j < themes.length; j++) {
-      const overlap = overlapDays(themes[i], themes[j]);
+      const overlap = overlapDays(themes[i], themes[j], now);
       if (!overlap) continue;
-      const first = compareSeasonPriority(themes[i], themes[j]) <= 0 ? themes[i] : themes[j];
-      const range = `${formatMonthDay(overlap.start)}–${formatMonthDay(overlap.end)}`;
+      const winner = compareSeasonPriority(themes[i], themes[j]) <= 0 ? themes[i] : themes[j];
+      const loser = winner === themes[i] ? themes[j] : themes[i];
+      // Có chủ đề âm lịch thì ghi năm của Tết (AC-01.5): "30/01–31/01/2027"
+      const lunar = isLunarConfig(themes[i]) || isLunarConfig(themes[j]);
+      const year = lunar ? currentOrNextTet(now)?.year : undefined;
+      const range = `${formatMonthDay(overlap.start)}–${formatMonthDay(overlap.end)}${year ? `/${year}` : ""}`;
+      // Noel đứng trước, Tết (thắng) đứng sau trong câu; chủ đề cố định giữ thứ tự cũ
+      const [left, right] = lunar ? [loser, winner] : [themes[i], themes[j]];
       warnings.push(
-        `${themes[i].name} và ${themes[j].name} trùng ngày ${range}, chỉ ${first.name} được hiện`,
+        `${left.name} và ${right.name} trùng ngày ${range}, chỉ ${winner.name} được hiện`,
       );
     }
   }

@@ -508,3 +508,41 @@ html[data-season="noel"]:is([data-season-scope="site"], [data-season-scope="site
   }
 }
 /* season:noel:end */
+
+/* season:tet:start */
+html[data-season="tet"] {
+  --season-accent: #8a6500;
+  --season-accent-soft: #fdf6e1;
+  --season-accent-soft-fg: #1f1a17;
+  --season-gold: #8a6500;
+  --season-gold-soft: #fdf6e1;
+  --season-accent-2: #b03a55;
+}
+html.dark[data-season="tet"] {
+  --season-accent: #f2b705;
+  --season-accent-soft: #2a2a0d;
+  --season-accent-soft-fg: #f2b705;
+  --season-gold: #f2b705;
+  --season-gold-soft: #2a2a0d;
+  --season-accent-2: #e8899a;
+}
+[data-season-part="tet"],
+[data-season-part="tet-dinh-mui"] {
+  display: none;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-part="tet"] {
+  display: inline;
+}
+html[data-season="tet"][data-season-zodiac="dinh-mui"]:is(
+    [data-season-scope="site"],
+    [data-season-scope="site_fx"]
+  )
+  [data-season-part="tet-dinh-mui"] {
+  display: inline;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-part="off"] {
+  display: none;
+}
+/* season:tet:end */

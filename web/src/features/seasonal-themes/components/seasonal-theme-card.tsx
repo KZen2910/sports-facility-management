@@ -11,17 +11,18 @@ import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
 import { formatDateTime } from "@/lib/format";
-import { themeStatus } from "@/lib/seasonal-theme";
+import { formatDateKey, isLunarConfig, themeStatus } from "@/lib/seasonal-theme";
+import { currentOrNextTet, tetWindowOf } from "@/lib/tet-calendar";
 import { toast } from "@/lib/toast";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { useSaveSeasonalTheme } from "../api";
 import { saveOutcome } from "../errors";
 import {
   MODE_OPTIONS,
-  SCOPE_FX_DESCRIPTION,
   SCOPE_OPTIONS,
   configFromForm,
-  themeFormSchema,
+  formSchemaFor,
+  scopeDescription,
   toFormValues,
   type AdminSeasonalTheme,
   type ThemeFormValues,
@@ -37,6 +38,15 @@ type Props = {
   onReload: () => void;
 };
 
+/** Dòng chỉ đọc của chủ đề âm lịch (AC-01.1): khoảng ngày lấy từ bảng ngày Tết trong code. */
+function lunarLine(now: Date): string {
+  const base = "Theo âm lịch: 23 tháng Chạp → mùng 7 tháng Giêng";
+  const entry = currentOrNextTet(now);
+  if (!entry) return `${base} · Bảng ngày Tết đã hết năm`;
+  const { start, end } = tetWindowOf(entry);
+  return `${base} · Tết ${entry.name}: ${formatDateKey(start)} → ${formatDateKey(end)}`;
+}
+
 const radioClass =
   "flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
 
@@ -48,7 +58,7 @@ export function SeasonalThemeCard({ theme, onReload }: Props) {
   const [reloadable, setReloadable] = useState(false);
 
   const form = useForm<ThemeFormValues>({
-    resolver: zodResolver(themeFormSchema),
+    resolver: zodResolver(formSchemaFor(theme)),
     defaultValues: toFormValues(theme),
   });
   const { errors } = form.formState;
@@ -71,7 +81,12 @@ export function SeasonalThemeCard({ theme, onReload }: Props) {
     setBanner(null);
     setReloadable(false);
     save.mutate(
-      { themeId: theme.id, values: submitted, version: theme.version },
+      {
+        themeId: theme.id,
+        values: submitted,
+        version: theme.version,
+        calendar: isLunarConfig(theme) ? "LUNAR" : undefined,
+      },
       {
         onSuccess: (saved) => {
           toast.success("Đã lưu cấu hình chủ đề. Người xem khác thấy thay đổi trong khoảng 5 phút");
@@ -101,7 +116,8 @@ export function SeasonalThemeCard({ theme, onReload }: Props) {
   };
 
   const fxDescriptionId = `${uid}-fx-desc`;
-  const showFx = scope === "SITE_FX";
+  const lunar = isLunarConfig(theme);
+  const description = scopeDescription(theme.id, scope);
   const pending = save.isPending;
 
   return (
@@ -151,7 +167,7 @@ export function SeasonalThemeCard({ theme, onReload }: Props) {
         <FieldError errors={[errors.mode]} />
       </FieldSet>
 
-      <FieldSet aria-describedby={showFx ? fxDescriptionId : undefined}>
+      <FieldSet aria-describedby={description ? fxDescriptionId : undefined}>
         <FieldLegend variant="label">Mức độ</FieldLegend>
         <div className="grid gap-2 sm:grid-cols-3">
           {SCOPE_OPTIONS.map((option) => (
@@ -161,34 +177,38 @@ export function SeasonalThemeCard({ theme, onReload }: Props) {
             </label>
           ))}
         </div>
-        {showFx && (
+        {description && (
           <FieldDescription id={fxDescriptionId} className="text-sm">
-            {SCOPE_FX_DESCRIPTION}
+            {description}
           </FieldDescription>
         )}
         <FieldError errors={[errors.scope]} />
       </FieldSet>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          id={`${uid}-start`}
-          label="Ngày bắt đầu"
-          inputMode="numeric"
-          autoComplete="off"
-          description="Định dạng dd/MM, ví dụ 01/12"
-          error={errors.start}
-          registration={form.register("start")}
-        />
-        <TextField
-          id={`${uid}-end`}
-          label="Ngày kết thúc"
-          inputMode="numeric"
-          autoComplete="off"
-          description="Có thể trước ngày bắt đầu: khi đó vắt qua năm mới"
-          error={errors.end}
-          registration={form.register("end")}
-        />
-      </div>
+      {lunar ? (
+        <p className="text-sm text-foreground/75">{lunarLine(new Date())}</p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            id={`${uid}-start`}
+            label="Ngày bắt đầu"
+            inputMode="numeric"
+            autoComplete="off"
+            description="Định dạng dd/MM, ví dụ 01/12"
+            error={errors.start}
+            registration={form.register("start")}
+          />
+          <TextField
+            id={`${uid}-end`}
+            label="Ngày kết thúc"
+            inputMode="numeric"
+            autoComplete="off"
+            description="Có thể trước ngày bắt đầu: khi đó vắt qua năm mới"
+            error={errors.end}
+            registration={form.register("end")}
+          />
+        </div>
+      )}
 
       <Field orientation="vertical" className="gap-2 sm:flex-row sm:flex-wrap">
         <Button type="submit" disabled={pending} aria-busy={pending} className={TOUCH_TARGET}>

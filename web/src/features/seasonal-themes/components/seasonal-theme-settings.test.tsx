@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TOO_MANY_REQUESTS } from "@/lib/api";
 import { SEASON_CATALOG_WEB, type SeasonCatalogEntry } from "@/lib/seasonal-theme";
-import { SCOPE_FX_DESCRIPTION } from "../schema";
+import { SCOPE_FX_DESCRIPTION, TET_SCOPE_DESCRIPTIONS } from "../schema";
 
 const Q10 =
   "Gồm Cả trang, thêm màu Noel đậm, tuyết rơi khi xem ở giao diện Tối (trang khách), chuyển cảnh trang chủ, ô giờ hộp quà, mở quà và pháo giấy khi đặt sân thành công. Người bật giảm chuyển động sẽ không thấy chuyển động.";
@@ -397,7 +397,8 @@ describe("/admin/settings", () => {
 
 describe("nhiều chủ đề (AC-04.1, AC-04.2)", () => {
   const tetEntry: SeasonCatalogEntry = {
-    id: "tet" as never,
+    id: "demo" as never,
+    fall: { kind: "snow", max: 10, excludeAccount: false },
     name: "Tết",
     defaults: {
       mode: "AUTO",
@@ -409,7 +410,7 @@ describe("nhiều chủ đề (AC-04.1, AC-04.2)", () => {
   };
   const tet = (over: Record<string, unknown> = {}) =>
     noel({
-      id: "tet",
+      id: "demo",
       name: "Tết",
       priority: 2,
       start: { month: 1, day: 1 },
@@ -446,7 +447,7 @@ describe("nhiều chủ đề (AC-04.1, AC-04.2)", () => {
     expect(overlapWarnings(b as never)[0]).toContain("chỉ Tết được hiện");
   });
 
-  it("TC-422: thêm 'tet' vào danh mục → màn hình hiện thêm thẻ Tết đủ điều khiển; mã lạ bị bỏ", async () => {
+  it("TC-422: thêm chủ đề vào danh mục → màn hình hiện thêm thẻ Tết đủ điều khiển; mã lạ bị bỏ", async () => {
     fetchMock.mockResolvedValue(list([noelWinter(), tet(), noel({ id: "tet-cu", name: "Lạ" })]));
     setup();
     const card = await screen.findByRole("form", { name: "Tết" });
@@ -454,5 +455,147 @@ describe("nhiều chủ đề (AC-04.1, AC-04.2)", () => {
     expect((within(card).getByLabelText("Ngày bắt đầu") as HTMLInputElement).value).toBe("01/01");
     expect(screen.queryByRole("heading", { name: "Lạ" })).toBeNull();
     expect(screen.getAllByRole("form")).toHaveLength(2);
+  });
+});
+
+describe("thẻ Tết (tet-theme FE-8)", () => {
+  const tetTheme = (over: Record<string, unknown> = {}) => ({
+    id: "tet",
+    name: "Tết",
+    priority: 0,
+    calendar: "LUNAR",
+    mode: "AUTO",
+    scope: "TOGGLE",
+    defaults: { mode: "AUTO", scope: "TOGGLE" },
+    version: 0,
+    updatedAt: null,
+    updatedBy: null,
+    ...over,
+  });
+
+  it("TC-1546 thẻ Tết: không có 2 ô ngày, có dòng âm lịch chỉ đọc + trạng thái; vẫn đủ chế độ / mức / Lưu / Xem trước", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T02:00:00Z"));
+    fetchMock.mockResolvedValue(list([tetTheme(), noel()]));
+    setup();
+    const card = await screen.findByRole("form", { name: "Tết" });
+    expect(within(card).queryByLabelText("Ngày bắt đầu")).toBeNull();
+    expect(within(card).queryByLabelText("Ngày kết thúc")).toBeNull();
+    expect(
+      within(card).getByText(
+        "Theo âm lịch: 23 tháng Chạp → mùng 7 tháng Giêng · Tết Đinh Mùi: 30/01/2027 → 12/02/2027",
+      ),
+    ).toBeTruthy();
+    expect(within(card).getByText("Chưa tới mùa, bắt đầu 30/01/2027")).toBeTruthy();
+    expect(within(card).getAllByRole("radio")).toHaveLength(6);
+    expect(within(card).getByRole("button", { name: "Lưu" })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Xem trước" })).toBeTruthy();
+    // Noel vẫn có ô ngày
+    expect(screen.getAllByLabelText("Ngày bắt đầu")).toHaveLength(1);
+    vi.useRealTimers();
+  });
+
+  it("TC-1546 câu mô tả riêng của Tết cho từng mức (BR-08)", async () => {
+    fetchMock.mockResolvedValue(list([tetTheme()]));
+    setup();
+    const card = await screen.findByRole("form", { name: "Tết" });
+    const pick = (value: string) =>
+      fireEvent.click(
+        (within(card).getAllByRole("radio") as HTMLInputElement[]).find((r) => r.value === value)!,
+      );
+    expect(within(card).getByText(TET_SCOPE_DESCRIPTIONS.TOGGLE)).toBeTruthy();
+    pick("SITE");
+    expect(await within(card).findByText(TET_SCOPE_DESCRIPTIONS.SITE)).toBeTruthy();
+    pick("SITE_FX");
+    expect(await within(card).findByText(TET_SCOPE_DESCRIPTIONS.SITE_FX)).toBeTruthy();
+    expect(TET_SCOPE_DESCRIPTIONS.TOGGLE).toBe("Chỉ trang trí nút Sáng / Tối: cành mai, đèn lồng");
+  });
+
+  it("TC-1547 Lưu: body PUT KHÔNG có start / end; sau lưu dùng version mới", async () => {
+    fetchMock.mockImplementation(async (_url, init) => {
+      if (init?.method === "PUT") {
+        const body = JSON.parse(String(init.body)) as { version: number };
+        puts.push(body);
+        return json(200, {
+          data: { theme: tetTheme({ scope: "SITE", version: body.version + 1 }) },
+        });
+      }
+      return list([tetTheme()]);
+    });
+    setup();
+    const card = await screen.findByRole("form", { name: "Tết" });
+    fireEvent.click(
+      (within(card).getAllByRole("radio") as HTMLInputElement[]).find((r) => r.value === "SITE")!,
+    );
+    fireEvent.click(within(card).getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toEqual({ mode: "AUTO", scope: "SITE", version: 0 });
+    expect(Object.keys(puts[0] as object)).not.toContain("start");
+    expect(Object.keys(puts[0] as object)).not.toContain("end");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+  });
+
+  it("TC-1547 lỗi 409 hiện 'Tải lại'; 403 demo hiện toast, không đổi form", async () => {
+    fetchMock.mockImplementation(async (_url, init) =>
+      init?.method === "PUT" ? err(409, "SEASONAL_THEME_CHANGED") : list([tetTheme()]),
+    );
+    setup();
+    const card = await screen.findByRole("form", { name: "Tết" });
+    fireEvent.click(within(card).getByRole("button", { name: "Lưu" }));
+    expect(await within(card).findByRole("button", { name: "Tải lại" })).toBeTruthy();
+    cleanup();
+    fetchMock.mockImplementation(async (_url, init) =>
+      init?.method === "PUT" ? err(403, "DEMO_ACCOUNT_READONLY") : list([tetTheme()]),
+    );
+    setup();
+    const card2 = await screen.findByRole("form", { name: "Tết" });
+    fireEvent.click(within(card2).getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("AC-01.4 năm không còn trong bảng: dòng trạng thái báo cần cập nhật bảng; vẫn lưu được", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2036-02-10T02:00:00Z"));
+    fetchMock.mockResolvedValue(list([tetTheme()]));
+    setup();
+    const card = await screen.findByRole("form", { name: "Tết" });
+    expect(within(card).getByText(/Cần cập nhật bảng ngày Tết/)).toBeTruthy();
+    expect(within(card).getByText(/Bảng ngày Tết đã hết năm/)).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  it("TC-1557 Noel kéo tới 31/01 trùng Tết 2027: cảnh báo 'Noel và Tết trùng ngày 30/01–31/01/2027, chỉ Tết được hiện'", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T02:00:00Z"));
+    const noelLong = noel({ end: { month: 1, day: 31 } });
+    expect(overlapWarnings([tetTheme(), noelLong] as never)).toEqual([
+      "Noel và Tết trùng ngày 30/01–31/01/2027, chỉ Tết được hiện",
+    ]);
+    expect(overlapWarnings([noelLong, tetTheme()] as never)).toEqual([
+      "Noel và Tết trùng ngày 30/01–31/01/2027, chỉ Tết được hiện",
+    ]);
+    // Noel mặc định (hết 06/01): không cảnh báo
+    expect(overlapWarnings([tetTheme(), noel({ end: { month: 1, day: 6 } })] as never)).toEqual([]);
+    fetchMock.mockResolvedValue(list([tetTheme(), noelLong]));
+    setup();
+    expect(
+      await screen.findByText("Noel và Tết trùng ngày 30/01–31/01/2027, chỉ Tết được hiện"),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Lưu" })).toHaveLength(2);
+    vi.useRealTimers();
+  });
+
+  it("xem trước Tết gắn data-season=tet + con giáp dinh-mui ngay trong mùa Noel (AC-01.7)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T02:00:00Z"));
+    fetchMock.mockResolvedValue(list([tetTheme()]));
+    setup();
+    const card = await screen.findByRole("form", { name: "Tết" });
+    fireEvent.click(within(card).getByRole("button", { name: "Xem trước" }));
+    expect(document.documentElement.getAttribute("data-season")).toBe("tet");
+    expect(document.documentElement.getAttribute("data-season-zodiac")).toBe("dinh-mui");
+    for (const a of [...document.documentElement.attributes])
+      if (a.name.startsWith("data-season")) document.documentElement.removeAttribute(a.name);
+    vi.useRealTimers();
   });
 });

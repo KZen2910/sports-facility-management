@@ -269,6 +269,15 @@ html:not([data-season="noel"]) .tt-noel {
   display: none;
 }
 
+/* Tết: nhóm mai / đèn lồng chỉ khi mùa là Tết; Sáng hiện cành mai, Tối hiện đèn lồng (tĩnh, không animation) */
+html:not([data-season="tet"]) .tt-tet {
+  display: none;
+}
+html.dark .tt-mai,
+html:not(.dark) .tt-lantern {
+  display: none;
+}
+
 /* --- Tối --------------------------------------------------------------------------------- */
 html.dark .tt-night {
   opacity: 1;

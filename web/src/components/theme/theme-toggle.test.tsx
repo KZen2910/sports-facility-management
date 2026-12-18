@@ -181,3 +181,37 @@ describe("ThemeToggle", () => {
     expect(THEME_INIT_SCRIPT).toContain("dark");
   });
 });
+
+describe("ThemeToggle: Tết (tet-theme FE-6)", () => {
+  const css = readFileSync(join(__dirname, "theme-toggle.css"), "utf8");
+
+  it("TC-1545 nhóm .tt-tet có cành mai (Sáng) và đèn lồng (Tối), toàn bộ aria-hidden trong khung hình; không còn nhóm Noel khi Tết", () => {
+    const { container } = render(<ThemeToggle />);
+    const group = container.querySelector(".tt-tet");
+    expect(group).not.toBeNull();
+    expect(group?.querySelector(".tt-mai")).not.toBeNull();
+    expect(group?.querySelector(".tt-lantern")).not.toBeNull();
+    expect(group?.closest(".tt-frame")?.getAttribute("aria-hidden")).toBe("true");
+    // Ẩn / hiện chỉ bằng CSS theo <html>: ngoài Tết ẩn; Sáng ẩn đèn lồng; Tối ẩn mai
+    expect(css).toContain('html:not([data-season="tet"]) .tt-tet');
+    expect(css).toMatch(
+      /html\.dark \.tt-mai,\s*html:not\(\.dark\) \.tt-lantern\s*\{\s*display: none/,
+    );
+    // Trang trí Noel ẩn khi mùa không phải Noel (gồm Tết)
+    expect(css).toContain('html:not([data-season="noel"]) .tt-noel');
+    expect(container.querySelector(".tp-frame .tt-tet")).toBeNull();
+  });
+
+  it("TC-1545 nhãn, vai trò và kích thước nút không đổi; nhóm Tết tĩnh, không animation", () => {
+    render(<ThemeToggle />);
+    const button = toggle();
+    expect(button.getAttribute("aria-label")).toBe("Giao diện tối");
+    expect(button.getAttribute("role")).toBe("switch");
+    expect(button.className).toBe("tt-root");
+    expect(css).toMatch(/\.tt-frame \{[^}]*width: calc\(176px \* var\(--s\)\)/);
+    const tetRules =
+      css.replace(/\/\*[\s\S]*?\*\//g, "").match(/[^}]*\.tt-(tet|mai|lantern)[^{]*\{[^}]*\}/g) ??
+      [];
+    for (const rule of tetRules) expect(rule).not.toMatch(/animation|transition/);
+  });
+});
