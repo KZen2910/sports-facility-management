@@ -73,12 +73,15 @@ const base = (p: Pt) => ({
   bubbles: true,
   cancelable: true,
 });
+// Đích là khung ảnh đang xem (như ngón chạm thật lên ảnh): chạm đơn trên ảnh không đóng khung, nên chạm đúp
+// chậm vì CI không bị coi là "bấm nền" và đóng sau 300ms.
+const FRAME = `${LB} [data-active="true"] [data-frame]`;
 export const pointerDown = (page: Page, p: Pt) =>
-  page.locator(LB).dispatchEvent("pointerdown", base(p));
+  page.locator(FRAME).dispatchEvent("pointerdown", base(p));
 export const pointerMove = (page: Page, p: Pt) =>
-  page.locator(LB).dispatchEvent("pointermove", base(p));
+  page.locator(FRAME).dispatchEvent("pointermove", base(p));
 export const pointerUp = (page: Page, p: Pt) =>
-  page.locator(LB).dispatchEvent("pointerup", base(p));
+  page.locator(FRAME).dispatchEvent("pointerup", base(p));
 
 /** Vuốt ngang `dx` px bằng pointer cảm ứng. */
 export async function touchSwipe(page: Page, dx: number, y = 300) {

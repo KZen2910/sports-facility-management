@@ -89,8 +89,8 @@ test.describe("Cử chỉ cảm ứng", () => {
     page,
   }) => {
     await openVenue(page);
-    const scrollBefore = await page.evaluate(() => window.scrollY);
     await openLightbox(page);
+    const scrollBefore = await page.evaluate(() => window.scrollY);
     await touchDoubleTap(page, 187, 300);
     expect(await settledScale(page)).toBeCloseTo(2, 1);
     await touchSwipe(page, -120);

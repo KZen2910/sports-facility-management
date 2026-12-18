@@ -305,8 +305,9 @@ test.describe("Nút Back", () => {
     });
     const urlBefore = page.url();
     const lengthBefore = await page.evaluate(() => history.length);
-    const scrollBefore = await page.evaluate(() => window.scrollY);
     await openLightbox(page);
+    // đo sau khi mở: Playwright có thể cuộn nút vào khung nhìn trước khi bấm, việc đó không phải lỗi của khung xem
+    const scrollBefore = await page.evaluate(() => window.scrollY);
     expect(await page.evaluate(() => history.length)).toBe(lengthBefore + 1);
     await page.goBack();
     await expect(page.locator(LB)).toHaveCount(0);
@@ -322,6 +323,9 @@ test.describe("Nút Back", () => {
     await expect(photoButtons(page).first()).toBeFocused();
     await page.goForward();
     await expect(page.locator(LB)).toHaveCount(0); // Forward không mở lại khung (TQ-3)
+    // Forward dừng ở mục lịch sử cũ còn state sfcLightbox (TQ-3, chấp nhận): lùi về mục gốc trước khi kiểm Esc
+    await page.goBack();
+    await expect(page.locator(LB)).toHaveCount(0);
 
     await openLightbox(page);
     await page.keyboard.press("Escape");

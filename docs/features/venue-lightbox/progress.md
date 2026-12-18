@@ -16,7 +16,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong | 2026-12-16: QB-1..QB-5 đã chốt theo đề xuất. 110 TC (TC-1394..1503): Unit 62, E2E 38, Thủ công 10 |
 | 5 | Backend | BỎ QUA | design.md: không có task BE |
 | 6 | Frontend | Xong | 2026-12-18: FE-1..FE-10 trên branch feature/venue-lightbox-web. lint, typecheck pass; vitest 5290 pass, 57 fail ở 3 file parity (thiếu api/src/generated/prisma trong worktree, không liên quan). Đo JS (API giả): JS ban đầu /venues/[slug] +372 B (ngân sách 3 KB: đạt); khung xem riêng 7,9 KB gzip (đề xuất 7 KB: vượt 0,9 KB); Radix Dialog 10,6 KB riêng; tổng nguội 18,5 KB (mục tiêu 18 KB: vượt 0,5 KB). E2E viết, chưa chạy (CI). Chi tiết docs/lighthouse.md |
-| 7 | QA – chạy test | | |
+| 7 | QA – chạy test | Xong (E2E chờ CI) | 2026-12-18: lint, typecheck sạch; vitest 440 file / 5688 test Pass (đã `prisma generate` ở api/). Unit 62/62 Pass; E2E 38 chờ CI; Thủ công 10 chờ nghiệm thu. Không có bug. Sửa 3 chỗ dễ fail trong spec E2E (TC-1470, 1471, 1449 và helper pointer). Chi tiết test-cases.md |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
