@@ -68,6 +68,10 @@ const markers = {
   "Quét mã check-in: trang (mốc trước ui-polish-2)": ["Quét mã QR trên điện thoại của khách"],
   "Quét mã check-in: công tắc phản hồi + rung + tiếng (ui-polish-2)": ["Phản hồi quét check-in"],
   "Hướng dẫn: TourRoot (tầng 0, chung chunk với layout)": ["Không mở được hướng dẫn, thử lại sau"],
+  // venue-lightbox (ADR-0035, BR-02): tầng 0 (VenuePhotoViewer + PhotoButton) nằm trong JS ban đầu nên đo bằng
+  // hiệu "JS ban đầu /venues/[slug]" trước / sau (≤ 3 KB); hai mốc dưới là chunk lười (nạp khi rê / chạm / bấm ảnh).
+  "Khung xem ảnh cụm sân: phần riêng (nạp khi rê / chạm / bấm ảnh)": ["Ảnh trước"],
+  "Radix Dialog (chunk dùng chung với khung chat)": ["focusScope.autoFocusOnMount"],
 };
 
 for (const pathname of ["/", "/venues", "/venues/nha-thi-dau-binh-minh"]) {

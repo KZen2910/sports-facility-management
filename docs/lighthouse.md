@@ -312,3 +312,20 @@ Lighthouse Mobile (3 lần, trung vị) cho `/` và `/venues/[slug]`: **chưa đ
 | Chunk `/staff/scan` | ≤ +10 KB | 22,3 KB -> 27,5 KB (+5,2 KB) |
 
 Lưu ý: lần đo cuối (sau sửa) cho `/` 196,2 KB, `/venues` 280,8 KB, chi tiết 199,0 KB, thấp hơn mốc đầu khoảng 37-43 KB do khác điều kiện build (mốc đầu build ở worktree khác); chênh lệch trong cùng điều kiện build là các số "+" ở bảng trên.
+
+## Khung xem ảnh cụm sân (venue-lightbox, ADR-0035): ngân sách JS
+
+Đo ngày 2026-12-18 bằng `npm run size` (gzip -9) trên bản `next build` + `next start -p 5602` ở worktree `venue-lightbox-web`, **API giả** (một máy chủ Node nhỏ trả cụm `nha-thi-dau-binh-minh` có ảnh bìa + 3 ảnh, vì máy đo không có MySQL). Bản "trước" = cùng cây mã nhưng `venue-photos.tsx` trả về bản trước chức năng (khối ảnh không bọc nút, không có khung xem), nên hiệu số chính là tầng 0. Không đo Lighthouse (chỉ đo trên production sau merge, TC-1495).
+
+| Mục | Trước | Sau | Chênh | Ngân sách |
+| --- | --- | --- | --- | --- |
+| JS ban đầu `/venues/nha-thi-dau-binh-minh` | 247.649 B | **248.021 B** | **+372 B (0,4 KB)** | ≤ 3 KB: **đạt** |
+| Khung xem: phần riêng (chunk lười, marker "Ảnh trước") | 0 | **7,9 KB** | tải khi rê / chạm / focus / bấm ảnh | ≤ 7 KB (TQ-1): **vượt 0,9 KB** |
+| Radix Dialog (chunk dùng chung với khung chat, marker `focusScope.autoFocusOnMount`) | | **10,6 KB** | tải 1 lần, ghi riêng | không tính vào ngân sách riêng |
+| Tổng khi nguội (lần bấm đầu, chưa mở chat) | | **18,5 KB** | | mục tiêu ≤ 18 KB (TQ-1): **vượt 0,5 KB** |
+
+Ghi chú:
+- Marker "Không tải được ảnh" trong design 5 trùng với chuỗi ở nhiều chunk khác nên đo sai; đổi sang "Ảnh trước" (chỉ có trong khung xem).
+- Chunk lười gồm khung xem + `zoom-math` + 2 hook + 5 icon lucide; Radix Dialog đã tách chunk riêng.
+- Không thêm phụ thuộc: `git diff d3021180 -- web/package.json` rỗng.
+- Lighthouse Mobile production (trung vị 3 lần, mặc định + Noel `SITE_FX`, Sáng + Tối): **chưa đo**, đo sau merge (TC-1495).
