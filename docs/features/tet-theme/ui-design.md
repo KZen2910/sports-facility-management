@@ -2,7 +2,7 @@
 
 - **Slug:** `tet-theme`
 - **Trạng thái:** Nháp – **DỪNG ở Figma**: chưa vẽ frame nào (2026-12-18)
-- **Figma Page:** chưa tạo. File: https://www.figma.com/design/ekUs10jlUfl94bco1ktTFP
+- **Figma Page:** chưa tạo. File Tết riêng: https://www.figma.com/design/MBvrb2ntuzVTeMk8jf8PB7 (tài khoản MCP Figma chưa mở được, 2026-12-18)
 - **Thiết kế kỹ thuật:** [design.md](design.md) · **Yêu cầu:** [requirements.md](requirements.md)
 
 > **Vì sao dừng:** tạo Page `tet-theme` bị Figma từ chối:

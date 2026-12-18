@@ -33,8 +33,8 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 
 ### Lần dừng gần nhất
 - **Dịch vụ:** Figma
-- **Loại lỗi:** hết lượt (giới hạn gói: số Page tối đa)
-- **Thông báo lỗi:** `Error: in createPage: The Starter plan only comes with 3 pages. Upgrade to Professional for unlimited pages`
-- **Thời gian:** 2026-12-18
-- **Đã xong:** đọc yêu cầu, thiết kế; dò file Figma (3 Page, biến `sfc-web-theme`, font Barlow Condensed / Be Vietnam Pro / Water Brush có sẵn); bản nháp SVG của bộ Dê con và các mảnh trang trí (chưa đưa lên Figma, chưa duyệt). Không có thay đổi nào trong file Figma.
-- **Còn lại:** toàn bộ: tạo Page `tet-theme`; (1) bộ Dê con 6 tư thế; (2) Hero trang chủ 375 / 1280 × Sáng / Tối; (3) ảnh bìa chi tiết + thẻ cụm sân 375 / 1280 × Sáng / Tối; (4) Rái Cá áo dài (huy hiệu + bản phẳng) Sáng / Tối; (5) hộp thoại Mã check-in + thẻ đơn 375 / 1280 × Sáng / Tối.
+- **Loại lỗi:** hết phiên / mất quyền (tài khoản MCP Figma không mở được file Tết mới)
+- **Thông báo lỗi:** `Figma could not access the requested file. ... Check that the file key comes from the intended Figma file's URL and that the Figma account used for this request has access to that file.` (get_metadata, fileKey `MBvrb2ntuzVTeMk8jf8PB7`)
+- **Thời gian:** 2026-12-18 (lần 2; lần 1: file chính `ekUs10jlUfl94bco1ktTFP` báo giới hạn 3 Page của gói Starter)
+- **Đã xong:** đọc yêu cầu, thiết kế; bản nháp SVG bộ Dê con + mảnh trang trí (scratchpad `lib.js`, chưa lên Figma). Không có thay đổi nào trong cả hai file Figma.
+- **Còn lại:** toàn bộ, trong file `SFC – Tết Đinh Mùi`: đổi tên trang đầu thành `tet-theme`; (1) bộ Dê con 6 tư thế; (2) Hero trang chủ 375 / 1280 × Sáng / Tối; (3) ảnh bìa chi tiết + thẻ cụm sân 375 / 1280 × Sáng / Tối; (4) Rái Cá áo dài Sáng / Tối; (5) hộp thoại Mã check-in + thẻ đơn 375 / 1280 × Sáng / Tối.
