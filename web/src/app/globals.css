@@ -410,6 +410,14 @@ html [data-sonner-toast].undo-toast {
 }
 
 /*
+ * Khung xem ảnh cụm sân (venue-lightbox AC-05.2, z-index 100) che mọi lớp nổi. Toast của sonner có z-index
+ * mặc định 999999999 nên sẽ đè lên khung: ẩn trong lúc khung mở. Đóng khung thì toast còn hạn hiện lại.
+ */
+html:has([data-lightbox]) [data-sonner-toaster] {
+  visibility: hidden;
+}
+
+/*
  * Ô giờ vừa đổi trạng thái sau làm mới ngầm (realtime-slots, AC-01.6): nhấn 2 giây rồi mờ dần. Chỉ
  * outline và bóng TRONG (không width / height / padding / margin / border-width) nên không đổi bố
  * cục (CLS = 0). Tắt hẳn khi giảm chuyển động; trạng thái vẫn có chữ ở ô.
