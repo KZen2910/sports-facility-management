@@ -336,9 +336,9 @@ Ghi chú:
 
 | Mục | Trước | Sau | Chênh | Ngân sách |
 | --- | --- | --- | --- | --- |
-| JS ban đầu `/` | 237.515 B | 238.901 B | **+1.386 B (1,35 KB)** | mục tiêu PR1 ≤ 1 KB (vượt 0,35 KB), trần ≤ 5 KB: đạt trần |
-| JS ban đầu `/venues` | 330.192 B | 331.578 B | +1.386 B | như trên |
-| JS ban đầu `/venues/[slug]` | 225.013 B | 226.399 B | +1.386 B | như trên |
+| JS ban đầu `/` | 237.515 B | 238.383 B | **+868 B (0,85 KB)** | mục tiêu PR1 ≤ 1 KB: đạt (sau khi cắt: bỏ animal / tên can chi khỏi bảng, lưu day7, SVG nút gạt thành background CSS; trước khi cắt +1.386 B) |
+| JS ban đầu `/venues` | 330.192 B | 331.060 B | +868 B | như trên |
+| JS ban đầu `/venues/[slug]` | 225.013 B | 225.881 B | +868 B | như trên |
 | `public/themes/tet.css` (gzip -9) | | 830 B | | ≤ 7 KB: đạt |
 | Bảng ngày Tết trong script `<head>` (JSON rút gọn) | | ≈ 0,2 KB | | ≤ 1 KB: đạt (test) |
 | Khối `season:tet` trong `globals.css` | | < 2 KB | | ≤ 2 KB: đạt (test) |

@@ -23,6 +23,8 @@ const noel = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const tetOff = { id: "tet", mode: "OFF", scope: "TOGGLE", priority: 0, calendar: "LUNAR" };
+
 function embed(value: unknown) {
   const el = document.createElement("script");
   el.type = "application/json";
@@ -78,7 +80,8 @@ describe("SeasonEffects gắn lại thuộc tính <html> khi mount", () => {
   });
 
   it("OFF: không gắn data-season", () => {
-    embed([noel({ mode: "OFF" })]);
+    // Tết cũng TẮT: không thì Tết "Tự động" mặc định hiện trong 30/01–12/02 (test không phụ thuộc ngày chạy)
+    embed([noel({ mode: "OFF" }), tetOff]);
     render(<SeasonEffects />);
     expect(html.hasAttribute("data-season")).toBe(false);
   });
