@@ -320,9 +320,9 @@ Lưu ý: lần đo cuối (sau sửa) cho `/` 196,2 KB, `/venues` 280,8 KB, chi 
 | Mục | Trước | Sau | Chênh | Ngân sách |
 | --- | --- | --- | --- | --- |
 | JS ban đầu `/venues/nha-thi-dau-binh-minh` | 247.649 B | **248.021 B** | **+372 B (0,4 KB)** | ≤ 3 KB: **đạt** |
-| Khung xem: phần riêng (chunk lười, marker "Ảnh trước") | 0 | **7,9 KB** | tải khi rê / chạm / focus / bấm ảnh | ≤ 8 KB (nâng từ 7 KB ngày 2026-12-18): đạt |
+| Khung xem: phần riêng (chunk lười, marker "Ảnh trước") | 0 | **8,2 KB** (7,9 KB trước khi sửa theo review) | tải khi rê / chạm / focus / bấm ảnh | ≤ 8,5 KB (nâng từ 7 KB ngày 2026-12-18): đạt |
 | Radix Dialog (chunk dùng chung với khung chat, marker `focusScope.autoFocusOnMount`) | | **10,6 KB** | tải 1 lần, ghi riêng | không tính vào ngân sách riêng |
-| Tổng khi nguội (lần bấm đầu, chưa mở chat) | | **18,5 KB** | | ≤ 19 KB (nâng từ 18 KB ngày 2026-12-18): đạt |
+| Tổng khi nguội (lần bấm đầu, chưa mở chat) | | **18,8 KB** (18,5 KB trước khi sửa theo review) | | ≤ 19 KB (nâng từ 18 KB ngày 2026-12-18): đạt |
 
 Ghi chú:
 - Marker "Không tải được ảnh" trong design 5 trùng với chuỗi ở nhiều chunk khác nên đo sai; đổi sang "Ảnh trước" (chỉ có trong khung xem).

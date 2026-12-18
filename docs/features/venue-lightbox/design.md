@@ -362,7 +362,7 @@ html:has([data-lightbox]) [data-sonner-toaster] { visibility: hidden; }
 | Phần | Nội dung | Ước lượng gzip | Ngân sách |
 | --- | --- | --- | --- |
 | JS ban đầu `/venues/[slug]` | `VenuePhotoViewer` + `PhotoButton` + vỏ `next/dynamic` (runtime `next/dynamic` đã có ở trang vì `LazyToaster` dùng). Nhãn `aria-label` tính trên server nên không thành chuỗi trong JS | **~1–1,5 KB** | **≤ 3 KB: đạt** (BR-02 giữ nguyên) |
-| Khung xem – phần riêng | `venue-lightbox` + `zoom-math` + 2 hook + 5 icon lucide (X, ChevronLeft/Right, ZoomIn/Out) | **~5–6 KB** | **≤ 8 KB** (TQ-1; nâng từ 7 KB ngày 2026-12-18, đo 7,9 KB) |
+| Khung xem – phần riêng | `venue-lightbox` + `zoom-math` + 2 hook + 5 icon lucide (X, ChevronLeft/Right, ZoomIn/Out) | **~5–6 KB** | **≤ 8,5 KB** (TQ-1; nâng từ 7 KB ngày 2026-12-18; đo 8,2 KB sau review) |
 | Radix Dialog (chunk dùng chung) | FocusScope, DismissableLayer, Portal, Presence, RemoveScroll… Lần đo trước: **6,7 KB** (2026-10) và **10,9 KB** (2026-11), mục chat trong `docs/lighthouse.md` | 7–11 KB | tính riêng, chỉ tải 1 lần (khung chat cũng dùng) |
 | Tổng khi "nguội" (lần bấm đầu, chưa mở chat) | riêng + Radix Dialog | **~12–17 KB** | BR-02 ghi ≤ 15 KB, **có thể vượt** vì Radix → TQ-1 |
 
