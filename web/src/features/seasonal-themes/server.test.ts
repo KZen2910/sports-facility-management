@@ -24,7 +24,10 @@ beforeEach(() => publicApiGet.mockReset());
 describe("getSeasonConfig", () => {
   it("TC-339 gọi API với revalidate 60, tag, không IP, timeout 3 giây", async () => {
     publicApiGet.mockResolvedValue({ data: { themes: [noel] } });
-    expect(await getSeasonConfig()).toEqual([noel]);
+    expect(await getSeasonConfig()).toEqual([
+      noel,
+      ...DEFAULT_SEASONS.filter((c) => c.id === "tet"),
+    ]);
     const [path, options] = publicApiGet.mock.calls[0];
     expect(path).toBe("/api/seasonal-themes");
     expect(options).toMatchObject({
@@ -60,7 +63,10 @@ describe("getSeasonConfig", () => {
 
   it("TC-340 scope lạ bị bỏ, phần tử hợp lệ giữ lại", async () => {
     publicApiGet.mockResolvedValue({ data: { themes: [{ ...noel, scope: "MEGA" }, noel] } });
-    expect(await getSeasonConfig()).toEqual([noel]);
+    expect(await getSeasonConfig()).toEqual([
+      noel,
+      ...DEFAULT_SEASONS.filter((c) => c.id === "tet"),
+    ]);
     publicApiGet.mockResolvedValue({ data: { themes: [{ ...noel, scope: "MEGA" }] } });
     expect(await getSeasonConfig()).toEqual([...DEFAULT_SEASONS]);
   });
@@ -80,7 +86,7 @@ describe("getSeasonConfig", () => {
     const evil = { ...noel, id: "</script><script>alert(1)</script>" };
     publicApiGet.mockResolvedValue({ data: { themes: [evil, noel] } });
     const seasons = await getSeasonConfig();
-    expect(seasons).toEqual([noel]);
+    expect(seasons).toEqual([noel, ...DEFAULT_SEASONS.filter((c) => c.id === "tet")]);
     const html = serializeSeasons([{ ...noel, id: "a<b" }] as never);
     expect(html).not.toContain("<");
     expect(html).toContain("\\u003c");

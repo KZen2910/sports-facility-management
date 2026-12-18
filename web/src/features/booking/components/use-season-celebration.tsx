@@ -25,6 +25,8 @@ export function useSeasonCelebration(
   useLayoutEffect(() => {
     if (already) return;
     if (document.documentElement.getAttribute("data-season-scope") !== "site_fx") return;
+    // Confetti hiện tại là của Noel; Tết có bảng màu riêng ở PR2 (design 4.2), chưa bắn gì ở PR1
+    if (document.documentElement.getAttribute("data-season") === "tet") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let storage: Storage;
     try {

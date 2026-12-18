@@ -20,6 +20,7 @@ import {
   type SeasonScope,
   type SeasonScopeAttr,
 } from "@/lib/seasonal-theme";
+import { tetZodiacKey } from "@/lib/tet-calendar";
 
 // Phần chạy ở trình duyệt của chủ đề theo mùa (design 4.2): áp lại thuộc tính trên <html> khi Quản lý
 // xem trước hoặc vừa lưu, không cần tải lại trang. Cùng quy tắc với SEASON_INIT_SCRIPT (lib/season-init.ts).
@@ -54,13 +55,30 @@ export function readPreview(): Preview | null {
 }
 
 function ensureCss(id: SeasonId, scope: SeasonScope) {
-  if (scope === "TOGGLE" || document.getElementById(SEASON_CSS_LINK_ID)) return;
+  if (scope === "TOGGLE") return;
+  const href = seasonCssHref(id, process.env.NEXT_PUBLIC_BUILD_ID ?? "dev");
+  const existing = document.getElementById(SEASON_CSS_LINK_ID);
+  if (existing) {
+    // Đổi chủ đề khi đã có <link> của chủ đề khác (xem trước Tết trong mùa Noel): trỏ sang file của chủ
+    // đề mới, nếu không tet.css không bao giờ được tải
+    if (!existing.getAttribute("href")?.startsWith(`/themes/${id}.css`)) {
+      existing.setAttribute("href", href);
+    }
+    return;
+  }
   const link = document.createElement("link");
   link.id = SEASON_CSS_LINK_ID;
   link.rel = "stylesheet";
-  link.href = seasonCssHref(id, process.env.NEXT_PUBLIC_BUILD_ID ?? "dev");
+  link.href = href;
   link.setAttribute("blocking", "render");
   document.head.appendChild(link);
+}
+
+/** Lớp con giáp của Tết (`data-season-zodiac`): gắn theo năm Tết đang / sắp tới nếu có bộ hình, ngược lại gỡ. */
+function setZodiac(root: HTMLElement, id: SeasonId, now: Date) {
+  const zodiac = id === "tet" ? tetZodiacKey(now) : undefined;
+  if (zodiac) root.setAttribute("data-season-zodiac", zodiac);
+  else root.removeAttribute("data-season-zodiac");
 }
 
 /** Tính lại chủ đề đang hiện (xem trước thắng cấu hình) rồi gắn / gỡ thuộc tính trên <html>. */
@@ -74,10 +92,12 @@ export function applySeason(
   if (active) {
     root.setAttribute("data-season", active.id);
     root.setAttribute("data-season-scope", SCOPE_ATTR[active.scope]);
+    setZodiac(root, active.id, now);
     ensureCss(active.id, active.scope);
   } else {
     root.removeAttribute("data-season");
     root.removeAttribute("data-season-scope");
+    root.removeAttribute("data-season-zodiac");
   }
   if (preview) root.setAttribute("data-season-preview", "");
   else root.removeAttribute("data-season-preview");
@@ -97,6 +117,7 @@ export function startPreview(id: SeasonId, scope: SeasonScope) {
     root.setAttribute("data-season", id);
     root.setAttribute("data-season-scope", SCOPE_ATTR[scope]);
     root.setAttribute("data-season-preview", "");
+    setZodiac(root, id, new Date());
     ensureCss(id, scope);
   }
 }
