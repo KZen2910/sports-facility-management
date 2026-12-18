@@ -366,6 +366,15 @@ describe("đọc cho trình đọc màn hình", () => {
 });
 
 describe("kiểu dáng và chuyển động", () => {
+  it("vòng focus của nút: outline-solid tường minh, không outline-none (Tailwind v4 làm outline-2 thành kiểu none)", () => {
+    render(<Host />);
+    for (const button of dialog().querySelectorAll("button")) {
+      expect(button.className).not.toContain("outline-none");
+      expect(button.className).toContain("focus-visible:outline-solid");
+      expect(button.className).toContain("focus-visible:outline-white");
+    }
+  });
+
   it("TC-1464: giảm chuyển động và thời lượng khớp MOTION_MS", () => {
     for (const cls of [LIGHTBOX_OVERLAY, LIGHTBOX_CONTENT]) {
       expect(cls).toContain("motion-reduce:data-open:animate-none");

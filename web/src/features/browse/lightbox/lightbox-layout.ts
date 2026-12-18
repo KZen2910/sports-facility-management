@@ -16,4 +16,4 @@ export const LIGHTBOX_IMAGE_QUALITY = 75;
 
 /** Nút tròn 44px (QB-4), nền đen mờ, vòng focus trắng cố định. */
 export const LIGHTBOX_BUTTON =
-  "pointer-events-auto grid size-11 shrink-0 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/25 outline-none hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-black/60";
+  "pointer-events-auto grid size-11 shrink-0 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/25 hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-white aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-black/60";

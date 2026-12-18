@@ -256,7 +256,7 @@ function LightboxSlide({
             <p>Không tải được ảnh</p>
             <button
               type="button"
-              className="pointer-events-auto h-11 rounded-full bg-black/60 px-5 text-sm font-medium text-white ring-1 ring-white/25 outline-none hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="pointer-events-auto h-11 rounded-full bg-black/60 px-5 text-sm font-medium text-white ring-1 ring-white/25 hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-white"
               onClick={() => onStatus({ status: "loading", attempt: slide.attempt + 1 })}
             >
               Thử lại
