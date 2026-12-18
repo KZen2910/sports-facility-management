@@ -2,7 +2,7 @@ import { type RequestHandler, Router } from "express";
 import { env } from "../../config/env";
 import { Role } from "../../generated/prisma/enums";
 import { createDemoReadonlyGuard } from "../../lib/demoGuard";
-import { notFound } from "../../lib/errors";
+import { badRequest, notFound } from "../../lib/errors";
 import { noStore } from "../../lib/http";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
@@ -25,12 +25,15 @@ const SEASONAL_THEME_DEMO_MESSAGE = "Tài khoản demo không được thực hi
 
 // Chọn schema body theo danh mục: chủ đề âm lịch dùng schema riêng; còn lại (kể cả mã lạ, để
 // service trả 404) dùng schema ngày cố định như cũ.
-const validateThemeBody: RequestHandler = (req, res, next) => {
-  const { themeId } = req.validated?.params as ThemeIdParam;
-  const schema = isLunarTheme(findThemeDefinition(themeId))
-    ? updateLunarThemeSchema
-    : updateSeasonalThemeSchema;
-  validate(schema)(req, res, next);
+// Hai middleware tạo một lần ở cấp module (không tạo lại mỗi request).
+const validateLunarBody = validate(updateLunarThemeSchema);
+const validateFixedBody = validate(updateSeasonalThemeSchema);
+export const validateThemeBody: RequestHandler = (req, res, next) => {
+  const params = req.validated?.params as ThemeIdParam | undefined;
+  // Thiếu params đã kiểm: route bị sắp sai thứ tự middleware. Báo 400, không đoán schema.
+  if (!params) return next(badRequest("Dữ liệu không hợp lệ"));
+  const lunar = isLunarTheme(findThemeDefinition(params.themeId));
+  (lunar ? validateLunarBody : validateFixedBody)(req, res, next);
 };
 
 const unmatched: RequestHandler = (req, _res, next) => {

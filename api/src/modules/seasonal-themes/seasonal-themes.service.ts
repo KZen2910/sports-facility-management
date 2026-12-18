@@ -28,6 +28,20 @@ export type AdminSeasonalTheme = PublicSeasonalTheme & {
 
 type ThemeRow = SeasonalTheme & { updatedBy: { id: number; name: string } | null };
 
+// Dòng DB có đủ 4 cột ngày (chủ đề cố định); chủ đề âm lịch ghi NULL cả 4 nên không qua được guard này.
+type DatedRow = SeasonalTheme & {
+  startMonth: number;
+  startDay: number;
+  endMonth: number;
+  endDay: number;
+};
+const rowHasDates = (row: SeasonalTheme | undefined): row is DatedRow =>
+  row !== undefined &&
+  row.startMonth !== null &&
+  row.startDay !== null &&
+  row.endMonth !== null &&
+  row.endDay !== null;
+
 const sorted = (): SeasonalThemeDefinition[] =>
   [...SEASONAL_THEME_CATALOG].sort((a, b) => a.priority - b.priority);
 
@@ -43,17 +57,11 @@ const toPublic = (
   };
   if (isLunarTheme(def)) return { ...base, calendar: "LUNAR" };
   // Dòng cố định thiếu ngày (sửa tay trong DB) → dùng mặc định danh mục
-  const hasDates =
-    row !== undefined &&
-    row.startMonth !== null &&
-    row.startDay !== null &&
-    row.endMonth !== null &&
-    row.endDay !== null;
-  return hasDates
+  return rowHasDates(row)
     ? {
         ...base,
-        start: { month: row.startMonth as number, day: row.startDay as number },
-        end: { month: row.endMonth as number, day: row.endDay as number },
+        start: { month: row.startMonth, day: row.startDay },
+        end: { month: row.endMonth, day: row.endDay },
       }
     : { ...base, start: def.defaults.start, end: def.defaults.end };
 };
@@ -91,16 +99,26 @@ export const updateTheme = async (
   const def = findThemeDefinition(themeId);
   if (!def) throw seasonalThemeNotFound();
 
-  // Chủ đề âm lịch ghi NULL cả 4 cột ngày; chủ đề cố định ghi đủ ngày từ body
-  const dates =
-    isLunarTheme(def) || !("start" in body && "end" in body)
-      ? { startMonth: null, startDay: null, endMonth: null, endDay: null }
-      : {
-          startMonth: body.start.month,
-          startDay: body.start.day,
-          endMonth: body.end.month,
-          endDay: body.end.day,
-        };
+  // Chủ đề âm lịch ghi NULL cả 4 cột ngày; chủ đề cố định ghi đủ ngày từ body. Chủ đề cố định mà body
+  // thiếu ngày là lỗi lập trình (route đã chọn sai schema): ném lỗi (500), không âm thầm ghi NULL.
+  let dates: {
+    startMonth: number | null;
+    startDay: number | null;
+    endMonth: number | null;
+    endDay: number | null;
+  };
+  if (isLunarTheme(def)) {
+    dates = { startMonth: null, startDay: null, endMonth: null, endDay: null };
+  } else if ("start" in body && "end" in body) {
+    dates = {
+      startMonth: body.start.month,
+      startDay: body.start.day,
+      endMonth: body.end.month,
+      endDay: body.end.day,
+    };
+  } else {
+    throw new Error(`Chủ đề cố định "${themeId}" thiếu start / end trong body`);
+  }
   const fields = { mode: body.mode, scope: body.scope, ...dates, updatedById: userId };
 
   // Ghi và đọc lại trong MỘT transaction: dòng vừa ghi đang bị khoá tới lúc commit nên bản đọc lại
