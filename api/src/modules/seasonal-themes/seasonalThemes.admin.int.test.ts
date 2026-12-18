@@ -4,7 +4,14 @@ import { app } from "../../app";
 import { Role } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { createUser, ensureTestDatabase } from "../../../test/db";
-import { clearThemes, getAdmin, md, noelBody, putTheme } from "../../../test/seasonalFixtures";
+import {
+  clearThemes,
+  getAdmin,
+  md,
+  noelBody,
+  putTheme,
+  themeById,
+} from "../../../test/seasonalFixtures";
 import { cleanupVenueData, cookieFor } from "../../../test/venueFixtures";
 
 // GET /api/admin/seasonal-themes (test-cases nhóm 2: TC-301..TC-306)
@@ -66,26 +73,41 @@ describe("GET /api/admin/seasonal-themes", () => {
   it("TC-303: chưa có dòng → version 0, updatedAt / updatedBy null, kèm tên và mặc định", async () => {
     const res = await getAdmin(admin);
     expect(res.status).toBe(200);
-    expect(res.body.data.themes).toEqual([
-      {
-        id: "noel",
-        name: "Noel",
-        mode: "AUTO",
-        scope: "TOGGLE",
-        start: md(12, 1),
-        end: md(1, 6),
-        priority: 1,
-        defaults: { start: md(12, 1), end: md(1, 6), mode: "AUTO", scope: "TOGGLE" },
-        version: 0,
-        updatedAt: null,
-        updatedBy: null,
-      },
-    ]);
+    expect(res.body.data.themes).toHaveLength(2);
+    expect(themeById(res, "noel")).toEqual({
+      id: "noel",
+      name: "Noel",
+      mode: "AUTO",
+      scope: "TOGGLE",
+      start: md(12, 1),
+      end: md(1, 6),
+      priority: 1,
+      defaults: { start: md(12, 1), end: md(1, 6), mode: "AUTO", scope: "TOGGLE" },
+      version: 0,
+      updatedAt: null,
+      updatedBy: null,
+    });
+  });
+
+  it("TC-1506: tet chưa có dòng → mặc định AUTO / TOGGLE, version 0, defaults không có ngày", async () => {
+    const res = await getAdmin(admin);
+    expect(themeById(res, "tet")).toEqual({
+      id: "tet",
+      name: "Tết",
+      mode: "AUTO",
+      scope: "TOGGLE",
+      priority: 0,
+      calendar: "LUNAR",
+      defaults: { mode: "AUTO", scope: "TOGGLE" },
+      version: 0,
+      updatedAt: null,
+      updatedBy: null,
+    });
   });
 
   it("TC-304: sau PUT đầu → version 1, updatedAt ISO UTC, updatedBy chỉ { id, name }", async () => {
     expect((await putTheme(admin, "noel", noelBody())).status).toBe(200);
-    const theme = (await getAdmin(admin)).body.data.themes[0];
+    const theme = themeById(await getAdmin(admin), "noel");
     expect(theme.version).toBe(1);
     expect(theme.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     expect(theme.updatedBy).toEqual({ id: adminUser.id, name: adminUser.name });
@@ -101,7 +123,7 @@ describe("GET /api/admin/seasonal-themes", () => {
       await getAdmin(customer),
       await getAdmin(admin),
       await putTheme(admin, "noel", { bad: 1 }),
-      await putTheme(admin, "tet", noelBody()),
+      await putTheme(admin, "xmas", noelBody()),
     ]) {
       expect(res.get("Cache-Control")).toBe("no-store");
     }

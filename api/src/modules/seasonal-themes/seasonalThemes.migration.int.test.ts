@@ -58,3 +58,29 @@ describe("TC-452: bảng seasonal_themes", () => {
     expect(rows[0]?.updatedById).toBeNull();
   });
 });
+
+describe("TC-1521: migration seasonal_theme_lunar_window", () => {
+  it("4 cột ngày cho phép NULL; cột version và FK không đổi; chèn dòng tet NULL được", async () => {
+    const cols = await prisma.$queryRaw<Array<{ name: string; nullable: string }>>`
+      SELECT COLUMN_NAME AS name, IS_NULLABLE AS nullable FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'seasonal_themes'
+        AND COLUMN_NAME IN ('start_month','start_day','end_month','end_day','version')`;
+    const byName = Object.fromEntries(cols.map((c) => [c.name, c.nullable]));
+    expect(byName).toEqual({
+      start_month: "YES",
+      start_day: "YES",
+      end_month: "YES",
+      end_day: "YES",
+      version: "NO",
+    });
+    await prisma.seasonalTheme.create({
+      data: { themeId: "noel", startMonth: 12, startDay: 1, endMonth: 1, endDay: 6 },
+    });
+    await prisma.seasonalTheme.create({ data: { themeId: "tet" } });
+    const rows = await themeRows();
+    expect(rows.map((r) => [r.themeId, r.startMonth, r.endDay])).toEqual([
+      ["noel", 12, 6],
+      ["tet", null, null],
+    ]);
+  });
+});

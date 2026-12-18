@@ -7,8 +7,14 @@ import { noStore } from "../../lib/http";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
 import { seasonalWriteLimiter as defaultWriteLimiter } from "./seasonal-themes.rateLimit";
+import { findThemeDefinition, isLunarTheme } from "./seasonal-themes.catalog";
 import * as controller from "./seasonal-themes.controller";
-import { themeIdParamSchema, updateSeasonalThemeSchema } from "./seasonal-themes.schema";
+import {
+  type ThemeIdParam,
+  themeIdParamSchema,
+  updateLunarThemeSchema,
+  updateSeasonalThemeSchema,
+} from "./seasonal-themes.schema";
 
 // Chủ đề theo mùa (design seasonal-themes 2). Hai router, mỗi router: noStore ĐẦU TIÊN, cuối router
 // `unmatched` → 404 (cùng body với notFoundHandler chung).
@@ -16,6 +22,16 @@ import { themeIdParamSchema, updateSeasonalThemeSchema } from "./seasonal-themes
 //   /api/admin/seasonal-themes: requireAuth → requireRole(ADMIN); PUT thêm demoGuard → writeLimiter (30 / 15 phút / tài khoản) →
 //     validate(params) → validate(body) (403 trước 400).
 const SEASONAL_THEME_DEMO_MESSAGE = "Tài khoản demo không được thực hiện thao tác này";
+
+// Chọn schema body theo danh mục: chủ đề âm lịch dùng schema riêng; còn lại (kể cả mã lạ, để
+// service trả 404) dùng schema ngày cố định như cũ.
+const validateThemeBody: RequestHandler = (req, res, next) => {
+  const { themeId } = req.validated?.params as ThemeIdParam;
+  const schema = isLunarTheme(findThemeDefinition(themeId))
+    ? updateLunarThemeSchema
+    : updateSeasonalThemeSchema;
+  validate(schema)(req, res, next);
+};
 
 const unmatched: RequestHandler = (req, _res, next) => {
   next(notFound(`Không có route ${req.method} ${req.originalUrl.split("?")[0] ?? ""}`));
@@ -39,7 +55,7 @@ export const createSeasonalThemeRouters = ({
     demoGuard,
     writeLimiter,
     validate(themeIdParamSchema, "params"),
-    validate(updateSeasonalThemeSchema),
+    validateThemeBody,
     controller.update,
   );
   admin.use(unmatched);

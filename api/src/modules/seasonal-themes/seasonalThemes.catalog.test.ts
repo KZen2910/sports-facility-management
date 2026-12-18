@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   SEASONAL_THEME_CATALOG,
   SEASON_MAX_DAYS,
+  isLunarTheme,
   isValidMonthDay,
   seasonLength,
 } from "./seasonal-themes.catalog";
@@ -38,6 +39,20 @@ describe("seasonal-themes catalog", () => {
     expect(SEASON_MAX_DAYS).toBe(62);
   });
 
+  it("TC-1504: tet âm lịch priority 0, không có ngày; Noel priority 1", () => {
+    const tet = SEASONAL_THEME_CATALOG.find((t) => t.id === "tet");
+    expect(tet).toEqual({
+      id: "tet",
+      name: "Tết",
+      priority: 0,
+      calendar: "LUNAR",
+      defaults: { mode: "AUTO", scope: "TOGGLE" },
+    });
+    expect(tet?.defaults).not.toHaveProperty("start");
+    expect(isLunarTheme(tet)).toBe(true);
+    expect(isLunarTheme(SEASONAL_THEME_CATALOG.find((t) => t.id === "noel"))).toBe(false);
+  });
+
   it("TC-293: Noel mặc định 01/12 → 06/01, AUTO, TOGGLE, ưu tiên 1; mặc định hợp lệ", () => {
     const noel = SEASONAL_THEME_CATALOG.find((t) => t.id === "noel");
     expect(noel).toEqual({
@@ -52,6 +67,7 @@ describe("seasonal-themes catalog", () => {
       },
     });
     for (const t of SEASONAL_THEME_CATALOG) {
+      if (t.calendar === "LUNAR") continue;
       expect(t.id).toMatch(/^[a-z-]{1,32}$/);
       expect(isValidMonthDay(t.defaults.start.month, t.defaults.start.day)).toBe(true);
       expect(isValidMonthDay(t.defaults.end.month, t.defaults.end.day)).toBe(true);

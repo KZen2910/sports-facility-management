@@ -15,6 +15,32 @@ export const noelBody = (over: PutBody = {}): PutBody => ({
   ...over,
 });
 
+export const tetBody = (over: PutBody = {}): PutBody => ({
+  mode: "AUTO",
+  scope: "SITE_FX",
+  version: 0,
+  ...over,
+});
+
+// Tìm chủ đề theo id (danh sách có nhiều chủ đề, không so cả mảng: TQ-1)
+export type ThemeJson = Record<string, unknown> & {
+  id: string;
+  mode?: string;
+  scope?: string;
+  version?: number;
+  updatedAt?: string | null;
+  updatedBy?: { id: number; name: string } | null;
+};
+
+export const themeById = (
+  res: { body: { data: { themes: ThemeJson[] } } },
+  id: string,
+): ThemeJson => {
+  const theme = res.body.data.themes.find((t) => t.id === id);
+  if (!theme) throw new Error(`Không có chủ đề ${id} trong response`);
+  return theme;
+};
+
 export const md = (month: number, day: number) => ({ month, day });
 
 export const putTheme = (cookie: string | null, themeId: string, body: unknown) => {

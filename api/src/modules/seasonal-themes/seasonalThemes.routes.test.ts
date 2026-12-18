@@ -18,9 +18,15 @@ describe("TC-450: seasonal-themes.routes.ts", () => {
     );
   });
 
-  it("PUT: demoGuard → writeLimiter → validate(params) → validate(body) → controller", () => {
+  it("PUT: demoGuard → writeLimiter → validate(params) → validateThemeBody → controller", () => {
     expect(code).toMatch(
-      /admin\.put\(\s*"\/:themeId",\s*demoGuard,\s*writeLimiter,\s*validate\(themeIdParamSchema,\s*"params"\),\s*validate\(updateSeasonalThemeSchema\),\s*controller\.update,?\s*\)/,
+      /admin\.put\(\s*"\/:themeId",\s*demoGuard,\s*writeLimiter,\s*validate\(themeIdParamSchema,\s*"params"\),\s*validateThemeBody,\s*controller\.update,?\s*\)/,
+    );
+  });
+
+  it("validateThemeBody chọn schema âm lịch theo danh mục, còn lại schema ngày cố định", () => {
+    expect(code).toMatch(
+      /isLunarTheme\(findThemeDefinition\(themeId\)\)\s*\?\s*updateLunarThemeSchema\s*:\s*updateSeasonalThemeSchema/,
     );
   });
 
