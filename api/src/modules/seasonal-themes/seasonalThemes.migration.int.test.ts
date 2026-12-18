@@ -73,6 +73,8 @@ describe("TC-1521: migration seasonal_theme_lunar_window", () => {
       end_day: "YES",
       version: "NO",
     });
+    // TC-452 phía trên để lại dòng noel; xoá để test này không phụ thuộc thứ tự chạy.
+    await clearThemes();
     await prisma.seasonalTheme.create({
       data: { themeId: "noel", startMonth: 12, startDay: 1, endMonth: 1, endDay: 6 },
     });
