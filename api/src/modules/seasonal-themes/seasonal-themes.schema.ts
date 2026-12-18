@@ -20,17 +20,44 @@ const monthDaySchema = z.strictObject({
     .max(31, "Ngày không hợp lệ"),
 });
 
+const modeSchema = z.enum(["AUTO", "ON", "OFF"], "Chế độ không hợp lệ");
+const scopeSchema = z.enum(["TOGGLE", "SITE", "SITE_FX"], "Mức độ không hợp lệ");
+const versionSchema = z
+  .number("Phiên bản không hợp lệ")
+  .int("Phiên bản không hợp lệ")
+  .min(0, "Phiên bản không hợp lệ")
+  .max(2_147_483_647, "Phiên bản không hợp lệ");
+
+export const LUNAR_NO_DATE_MESSAGE = "Chủ đề Tết tính ngày theo âm lịch, không chỉnh được ngày";
+
+// Chủ đề âm lịch (calendar "LUNAR"): chỉ chế độ + mức độ. Gửi kèm start / end → 400 theo trường
+// (không âm thầm bỏ qua, AC-01.6).
+export const updateLunarThemeSchema = z
+  .strictObject({
+    mode: modeSchema,
+    scope: scopeSchema,
+    start: z.unknown().optional(),
+    end: z.unknown().optional(),
+    version: versionSchema,
+  })
+  .superRefine((value, ctx) => {
+    for (const field of ["start", "end"] as const) {
+      if (value[field] !== undefined) {
+        ctx.addIssue({ code: "custom", path: [field], message: LUNAR_NO_DATE_MESSAGE });
+      }
+    }
+  })
+  .transform(({ mode, scope, version }) => ({ mode, scope, version }));
+
+export type UpdateLunarThemeInput = z.infer<typeof updateLunarThemeSchema>;
+
 export const updateSeasonalThemeSchema = z
   .strictObject({
-    mode: z.enum(["AUTO", "ON", "OFF"], "Chế độ không hợp lệ"),
-    scope: z.enum(["TOGGLE", "SITE", "SITE_FX"], "Mức độ không hợp lệ"),
+    mode: modeSchema,
+    scope: scopeSchema,
     start: monthDaySchema,
     end: monthDaySchema,
-    version: z
-      .number("Phiên bản không hợp lệ")
-      .int("Phiên bản không hợp lệ")
-      .min(0, "Phiên bản không hợp lệ")
-      .max(2_147_483_647, "Phiên bản không hợp lệ"),
+    version: versionSchema,
   })
   .superRefine((value, ctx) => {
     const startOk = isValidMonthDay(value.start.month, value.start.day);

@@ -6,12 +6,14 @@ import {
   SEASON_MAX_DAYS,
   SNOW_MAX,
   SNOW_MOBILE_QUERY,
+  TET_TABLE_EXHAUSTED,
   activeSeason,
   confettiKey,
   formatMonthDay,
   inWindow,
   isValidMonthDay,
   overlapDays,
+  parseSeasonConfig,
   resolveSeason,
   sanitizeSeasons,
   seasonArea,
@@ -134,14 +136,15 @@ describe("sanitizeSeasons", () => {
         { ...good, start: { month: 2, day: 31 } },
         good,
       ]),
-    ).toEqual([good]);
+    ).toEqual([good, ...DEFAULT_SEASONS.filter((c) => c.id === "tet")]);
     expect(sanitizeSeasons([{ ...good, scope: "MEGA" }])).toEqual([...DEFAULT_SEASONS]);
     expect(sanitizeSeasons("x")).toEqual([...DEFAULT_SEASONS]);
     expect(sanitizeSeasons(null)).toEqual([...DEFAULT_SEASONS]);
   });
 
-  it("TC-334 mặc định Noel AUTO TOGGLE 01/12 → 06/01 ưu tiên 1", () => {
+  it("TC-334 mặc định Noel AUTO TOGGLE 01/12 → 06/01 ưu tiên 1; Tết AUTO TOGGLE âm lịch ưu tiên 0", () => {
     expect(DEFAULT_SEASONS).toEqual([
+      { id: "tet", mode: "AUTO", scope: "TOGGLE", priority: 0, calendar: "LUNAR" },
       {
         id: "noel",
         mode: "AUTO",
@@ -258,5 +261,111 @@ describe("shouldFireConfetti (TC-385)", () => {
       },
     };
     expect(shouldFireConfetti(boomSet, "k")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Tết (tet-theme PR1): chủ đề âm lịch trong cùng cơ chế
+describe("chủ đề Tết (âm lịch)", () => {
+  const vnAt = (iso: string) => new Date(`${iso}+07:00`);
+  const tet = (over: Partial<SeasonConfig> = {}): SeasonConfig =>
+    ({
+      id: "tet",
+      mode: "AUTO",
+      scope: "SITE",
+      priority: 0,
+      calendar: "LUNAR",
+      ...over,
+    }) as SeasonConfig;
+  const noelCfg = (over: Partial<SeasonConfig> = {}) => cfg({ scope: "SITE", ...over });
+
+  it("TC-1531 AUTO: biên 30/01/2027 00:00 → 12/02/2027 23:59 giờ VN, cả khi so bằng mốc UTC", () => {
+    const shows = (d: Date) => resolveSeason(d, [tet()])?.id ?? null;
+    expect(shows(vnAt("2027-01-29T23:59:59"))).toBeNull();
+    expect(shows(vnAt("2027-01-30T00:00:00"))).toBe("tet");
+    expect(shows(vnAt("2027-02-12T23:59:59"))).toBe("tet");
+    expect(shows(vnAt("2027-02-13T00:00:00"))).toBeNull();
+    expect(shows(new Date("2027-01-29T16:59:59Z"))).toBeNull();
+    expect(shows(new Date("2027-01-29T17:00:00Z"))).toBe("tet");
+  });
+
+  it("TC-1533 Tết thắng Noel khi trùng (priority 0 < 1); Noel ON thắng Tết AUTO; cùng ON thì Tết", () => {
+    const d = vnAt("2027-01-31T10:00:00");
+    const noel = noelCfg({ end: { month: 1, day: 31 } });
+    expect(resolveSeason(d, [noel, tet()])?.id).toBe("tet");
+    expect(resolveSeason(d, [tet(), noel])?.id).toBe("tet");
+    expect(resolveSeason(d, [noelCfg({ mode: "ON" }), tet()])?.id).toBe("noel");
+    expect(resolveSeason(d, [noelCfg({ mode: "ON" }), tet({ mode: "ON" })])?.id).toBe("tet");
+    // Hết trùng: ngày 05/02 chỉ còn Tết (Noel hết 31/01)
+    expect(resolveSeason(vnAt("2027-02-05T10:00:00"), [noel, tet()])?.id).toBe("tet");
+  });
+
+  it("TC-1534 sau mùng 7 năm cuối bảng: AUTO ngoài mùa, ON vẫn hiện, trạng thái báo thiếu bảng", () => {
+    const d = vnAt("2036-02-05T10:00:00");
+    expect(resolveSeason(d, [tet()])).toBeNull();
+    expect(resolveSeason(d, [tet({ mode: "ON" })])?.id).toBe("tet");
+    expect(themeStatus(tet(), d)).toBe(TET_TABLE_EXHAUSTED);
+    expect(TET_TABLE_EXHAUSTED).toContain("Cần cập nhật bảng ngày Tết");
+    expect(themeStatus(tet({ mode: "ON" }), d)).toBe("Luôn bật, không theo ngày");
+  });
+
+  it("TC-1535 themeStatus Tết", () => {
+    expect(themeStatus(tet(), vnAt("2026-12-18T09:00:00"))).toBe(
+      "Chưa tới mùa, bắt đầu 30/01/2027",
+    );
+    expect(themeStatus(tet(), vnAt("2027-02-05T09:00:00"))).toBe(
+      "Đang hiện từ 30/01/2027 đến 12/02/2027",
+    );
+    expect(themeStatus(tet({ mode: "OFF" }), vnAt("2027-02-05T09:00:00"))).toBe("Đang tắt");
+    expect(themeStatus(tet({ mode: "ON" }), vnAt("2027-02-05T09:00:00"))).toBe(
+      "Luôn bật, không theo ngày",
+    );
+  });
+
+  it("TC-1536 overlapDays: Noel kéo tới 31/01 trùng Tết 30/01–31/01; Noel mặc định không trùng", () => {
+    const now = vnAt("2026-12-18T09:00:00");
+    expect(overlapDays(noelCfg({ end: { month: 1, day: 31 } }), tet(), now)).toEqual({
+      start: { month: 1, day: 30 },
+      end: { month: 1, day: 31 },
+    });
+    expect(overlapDays(noelCfg(), tet(), now)).toBeNull();
+    expect(
+      overlapDays(noelCfg({ mode: "OFF", end: { month: 1, day: 31 } }), tet(), now),
+    ).toBeNull();
+    // Bảng đã hết: không có khoảng Tết nên không trùng
+    expect(
+      overlapDays(noelCfg({ end: { month: 1, day: 31 } }), tet(), vnAt("2037-01-01T00:00:00")),
+    ).toBeNull();
+  });
+
+  it("TC-1537 parse / sanitize: Tết không cần ngày, ngày lạ bị bỏ qua; thiếu tet thì điền mặc định theo từng mã", () => {
+    const parsed = parseSeasonConfig({
+      id: "tet",
+      mode: "ON",
+      scope: "SITE_FX",
+      priority: 0,
+      calendar: "LUNAR",
+      start: { month: 99, day: 1 },
+    });
+    expect(parsed).toEqual({
+      id: "tet",
+      mode: "ON",
+      scope: "SITE_FX",
+      priority: 0,
+      calendar: "LUNAR",
+    });
+    expect(parseSeasonConfig({ id: "tet", mode: "ON", scope: "ALL", priority: 0 })).toBeNull();
+    expect(parseSeasonConfig({ id: "noel", mode: "ON", scope: "SITE", priority: 1 })).toBeNull();
+    const noelOnly = sanitizeSeasons([cfg({ mode: "OFF" })]);
+    expect(noelOnly.map((c) => c.id).sort()).toEqual(["noel", "tet"]);
+    expect(noelOnly.find((c) => c.id === "tet")).toEqual(
+      DEFAULT_SEASONS.find((c) => c.id === "tet"),
+    );
+    expect(noelOnly.find((c) => c.id === "noel")?.mode).toBe("OFF");
+    const tetOnly = sanitizeSeasons([tet({ scope: "SITE_FX" })]);
+    expect(tetOnly.find((c) => c.id === "noel")).toEqual(
+      DEFAULT_SEASONS.find((c) => c.id === "noel"),
+    );
+    expect(tetOnly.find((c) => c.id === "tet")?.scope).toBe("SITE_FX");
   });
 });

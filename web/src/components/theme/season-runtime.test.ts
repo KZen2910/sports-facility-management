@@ -77,7 +77,10 @@ describe("season-runtime", () => {
     applySavedConfig(config({ mode: "ON", scope: "SITE" }));
     expect(html.getAttribute("data-season")).toBe("noel");
     expect(html.getAttribute("data-season-scope")).toBe("site");
-    expect(readEmbeddedSeasons()[0]).toMatchObject({ mode: "ON", scope: "SITE" });
+    expect(readEmbeddedSeasons().find((c) => c.id === "noel")).toMatchObject({
+      mode: "ON",
+      scope: "SITE",
+    });
     applySavedConfig(config({ mode: "OFF" }));
     expect(html.hasAttribute("data-season")).toBe(false);
   });
@@ -86,5 +89,50 @@ describe("season-runtime", () => {
     sessionStorage.setItem(SEASON_PREVIEW_KEY, "{oops");
     expect(readPreview()).toBeNull();
     expect(() => applySeason()).not.toThrow();
+  });
+});
+
+describe("season-runtime: Tết (tet-theme FE-4)", () => {
+  const linkHref = () => document.getElementById(SEASON_CSS_LINK_ID)?.getAttribute("href");
+
+  it("TC-1539 xem trước Tết lúc 18/12/2026 (mùa Noel): data-season=tet, mức, con giáp dinh-mui; gỡ khi tắt", () => {
+    vi.setSystemTime(new Date("2026-12-18T02:00:00Z"));
+    startPreview("tet", "SITE_FX");
+    expect(html.getAttribute("data-season")).toBe("tet");
+    expect(html.getAttribute("data-season-scope")).toBe("site_fx");
+    expect(html.getAttribute("data-season-zodiac")).toBe("dinh-mui");
+    expect(html.hasAttribute("data-season-preview")).toBe(true);
+    stopPreview();
+    expect(html.hasAttribute("data-season-zodiac")).toBe(false);
+  });
+
+  it("TC-1540 trong mùa Noel (noel.css đã có): xem trước Tết đổi href sang tet.css, vẫn đúng 1 link; tắt xem trước trả về noel.css", () => {
+    vi.setSystemTime(new Date("2026-12-24T05:00:00Z"));
+    document.body.innerHTML = `<script type="application/json" id="${SEASON_CONFIG_ELEMENT_ID}">${JSON.stringify([config({ scope: "SITE_FX" })])}</script>`;
+    applySeason();
+    expect(linkHref()).toMatch(/^\/themes\/noel\.css/);
+    startPreview("tet", "SITE");
+    expect(document.querySelectorAll(`#${SEASON_CSS_LINK_ID}`)).toHaveLength(1);
+    expect(linkHref()).toMatch(/^\/themes\/tet\.css/);
+    stopPreview();
+    expect(linkHref()).toMatch(/^\/themes\/noel\.css/);
+  });
+
+  it("mức TOGGLE không chèn link; năm không có bộ hình thì không gắn con giáp", () => {
+    vi.setSystemTime(new Date("2028-01-25T05:00:00Z"));
+    startPreview("tet", "TOGGLE");
+    expect(document.getElementById(SEASON_CSS_LINK_ID)).toBeNull();
+    expect(html.hasAttribute("data-season-zodiac")).toBe(false);
+  });
+
+  it("tự động trong mùa Tết 2027 gắn tet + con giáp; ngoài mùa không gắn gì", () => {
+    vi.setSystemTime(new Date("2027-02-05T05:00:00Z"));
+    applySeason();
+    expect(html.getAttribute("data-season")).toBe("tet");
+    expect(html.getAttribute("data-season-zodiac")).toBe("dinh-mui");
+    vi.setSystemTime(new Date("2027-03-15T05:00:00Z"));
+    applySeason();
+    expect(html.hasAttribute("data-season")).toBe(false);
+    expect(html.hasAttribute("data-season-zodiac")).toBe(false);
   });
 });

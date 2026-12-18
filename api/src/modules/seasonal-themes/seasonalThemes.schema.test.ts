@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { themeIdParamSchema, updateSeasonalThemeSchema } from "./seasonal-themes.schema";
+import {
+  themeIdParamSchema,
+  updateLunarThemeSchema,
+  updateSeasonalThemeSchema,
+} from "./seasonal-themes.schema";
 
 const base = {
   mode: "AUTO",
@@ -98,5 +102,62 @@ describe("themeIdParamSchema (TC-317)", () => {
     for (const themeId of ["Noel", "no_el", "", "a".repeat(33), "noel/../x"]) {
       expect(themeIdParamSchema.safeParse({ themeId }).success, themeId).toBe(false);
     }
+  });
+});
+
+describe("updateLunarThemeSchema (TC-1509..TC-1512)", () => {
+  const lunar = { mode: "AUTO", scope: "SITE_FX", version: 0 };
+  const failLunar = (input: unknown) => {
+    const r = updateLunarThemeSchema.safeParse(input);
+    expect(r.success).toBe(false);
+    return r.success
+      ? []
+      : r.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+  };
+  const MSG = "Chủ đề Tết tính ngày theo âm lịch, không chỉnh được ngày";
+
+  it("nhận body hợp lệ, cả 3 mức", () => {
+    for (const scope of ["TOGGLE", "SITE", "SITE_FX"]) {
+      expect(updateLunarThemeSchema.safeParse({ ...lunar, scope }).data).toEqual({
+        ...lunar,
+        scope,
+      });
+    }
+  });
+
+  it("TC-1509: có start → lỗi ở start", () => {
+    expect(failLunar({ ...lunar, start: { month: 12, day: 1 } })).toEqual([
+      { path: "start", message: MSG },
+    ]);
+  });
+
+  it("TC-1510: có end; có cả start và end → lỗi theo từng trường", () => {
+    expect(failLunar({ ...lunar, end: { month: 1, day: 6 } })).toEqual([
+      { path: "end", message: MSG },
+    ]);
+    const both = failLunar({ ...lunar, start: 1, end: 2 });
+    expect(both.map((i) => i.path).sort()).toEqual(["end", "start"]);
+  });
+
+  it("TC-1511: mode / scope / version sai, trường lạ → lỗi", () => {
+    expect(failLunar({ ...lunar, mode: "FOREVER" })[0]?.path).toBe("mode");
+    expect(failLunar({ ...lunar, scope: "ALL" })[0]?.path).toBe("scope");
+    const { version: _v, ...noVersion } = lunar;
+    expect(failLunar(noVersion)[0]?.path).toBe("version");
+    expect(failLunar({ ...lunar, version: -1 })[0]?.path).toBe("version");
+    expect(failLunar({ ...lunar, version: 1.5 })[0]?.path).toBe("version");
+    expect(failLunar({ ...lunar, foo: 1 }).length).toBeGreaterThan(0);
+  });
+
+  it("TC-1512: version 2147483647 hợp lệ, 2147483648 lỗi", () => {
+    expect(updateLunarThemeSchema.safeParse({ ...lunar, version: 2_147_483_647 }).success).toBe(
+      true,
+    );
+    expect(failLunar({ ...lunar, version: 2_147_483_648 })[0]?.path).toBe("version");
+  });
+
+  it("TC-1520: Noel thiếu start vẫn lỗi ở schema cũ", () => {
+    const { start: _s, ...noStart } = base;
+    expect(updateSeasonalThemeSchema.safeParse(noStart).success).toBe(false);
   });
 });

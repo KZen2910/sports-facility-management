@@ -52,9 +52,11 @@ type SeasonSetup = {
 
 type Opened = { page: Page; context: BrowserContext; requests: string[] };
 
+// Kèm Tết TẮT để spec Noel không phụ thuộc ngày chạy (Tết "Tự động" mặc định thắng Noel trong 30/01–12/02).
 function noelJson(mode: Mode, scope: Scope): string {
   const config = { id: "noel", mode, scope, ...NOEL_WINDOW, priority: 1 };
-  return JSON.stringify([config]).replace(/</g, "\\u003c");
+  const tet = { id: "tet", mode: "OFF", scope: "TOGGLE", priority: 0, calendar: "LUNAR" };
+  return JSON.stringify([config, tet]).replace(/</g, "\\u003c");
 }
 
 /** Chặn HTML của trang, thay JSON cấu hình chủ đề bằng `json`. */

@@ -31,16 +31,21 @@ export function useAdminSeasonalThemes() {
   });
 }
 
-export type SaveThemeInput = { themeId: string; values: ThemeFormValues; version: number };
+export type SaveThemeInput = {
+  themeId: string;
+  values: ThemeFormValues;
+  version: number;
+  calendar?: "LUNAR";
+};
 
 /** PUT một chủ đề; thành công thì thay phần tử trong cache bằng bản vừa lưu (version mới). */
 export function useSaveSeasonalTheme() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ themeId, values, version }: SaveThemeInput) => {
+    mutationFn: async ({ themeId, values, version, calendar }: SaveThemeInput) => {
       const body = await apiFetch<SaveResponse>(
         `/api/admin/seasonal-themes/${encodeURIComponent(themeId)}`,
-        { method: "PUT", json: toSaveBody(values, version) },
+        { method: "PUT", json: toSaveBody(values, version, calendar) },
       );
       const [saved] = parseAdminThemes([body.data.theme]);
       if (!saved) throw new Error("Phản hồi không hợp lệ");

@@ -10,6 +10,8 @@ import {
   md,
   noelBody,
   putTheme,
+  tetBody,
+  themeById,
   themeRows,
 } from "../../../test/seasonalFixtures";
 import { cleanupVenueData, cookieFor } from "../../../test/venueFixtures";
@@ -112,9 +114,9 @@ describe("PUT /api/admin/seasonal-themes/:themeId – thành công", () => {
       expect(res.status).toBe(200);
       version = res.body.data.theme.version;
       const list = await getAdmin(admin);
-      expect(list.body.data.themes[0].scope).toBe(scope);
+      expect(themeById(list, "noel").scope).toBe(scope);
     }
-    expect((await getPublic()).body.data.themes[0].scope).toBe("SITE_FX");
+    expect(themeById(await getPublic(), "noel").scope).toBe("SITE_FX");
   });
 
   it("TC-315: lưu OFF kèm khoảng ngày, rồi AUTO không mất khoảng ngày", async () => {
@@ -230,7 +232,7 @@ describe("PUT /api/admin/seasonal-themes/:themeId – dữ liệu sai (400)", ()
 
 describe("PUT /api/admin/seasonal-themes/:themeId – mã chủ đề, quyền, xung đột", () => {
   it("TC-318: chủ đề ngoài danh mục → 404; mã sai dạng → 400; không có dòng mới", async () => {
-    expectFailure(await putTheme(admin, "tet", noelBody()), 404, "SEASONAL_THEME_NOT_FOUND");
+    expectFailure(await putTheme(admin, "xmas", noelBody()), 404, "SEASONAL_THEME_NOT_FOUND");
     expectFailure(await putTheme(admin, "Noel", noelBody()), 400, "BAD_REQUEST");
     expect(await themeRows()).toHaveLength(0);
   });
@@ -318,5 +320,93 @@ describe("PUT /api/admin/seasonal-themes/:themeId – log", () => {
     } finally {
       capture.stop();
     }
+  });
+});
+
+const LUNAR_MESSAGE = "Chủ đề Tết tính ngày theo âm lịch, không chỉnh được ngày";
+
+describe("PUT /api/admin/seasonal-themes/tet (chủ đề âm lịch)", () => {
+  it("TC-1507: body hợp lệ → 200, version 1, updatedBy, 4 cột ngày NULL", async () => {
+    const res = await putTheme(admin, "tet", tetBody({ scope: "SITE_FX" }));
+    expect(res.status).toBe(200);
+    const theme = res.body.data.theme;
+    expect(theme).toMatchObject({
+      id: "tet",
+      scope: "SITE_FX",
+      calendar: "LUNAR",
+      version: 1,
+      updatedBy: { id: adminUser.id, name: adminUser.name },
+    });
+    expect(theme).not.toHaveProperty("start");
+    expect(theme).not.toHaveProperty("end");
+    expect(await themeRows()).toMatchObject([
+      { themeId: "tet", startMonth: null, startDay: null, endMonth: null, endDay: null },
+    ]);
+  });
+
+  it("TC-1508: PUT tiếp với version 1 → 200, version 2", async () => {
+    await putTheme(admin, "tet", tetBody());
+    const res = await putTheme(admin, "tet", tetBody({ version: 1, mode: "ON", scope: "SITE" }));
+    expect(res.status).toBe(200);
+    expect(res.body.data.theme).toMatchObject({ version: 2, mode: "ON", scope: "SITE" });
+    expectFailure(
+      await putTheme(admin, "tet", tetBody({ version: 1 })),
+      409,
+      "SEASONAL_THEME_CHANGED",
+    );
+  });
+
+  it("TC-1509: có start → 400, details field start đúng thông báo, DB không đổi", async () => {
+    const res = await putTheme(admin, "tet", tetBody({ start: md(12, 1) }));
+    expectFailure(res, 400, "BAD_REQUEST");
+    expect(res.body.error.details).toEqual([{ field: "start", message: LUNAR_MESSAGE }]);
+    expect(await themeRows()).toHaveLength(0);
+  });
+
+  it("TC-1515: Quản lý demo → 403 DEMO_ACCOUNT_READONLY, DB không đổi", async () => {
+    expectFailure(await putTheme(demo, "tet", tetBody()), 403, "DEMO_ACCOUNT_READONLY");
+    expect(await themeRows()).toHaveLength(0);
+  });
+
+  it("TC-1516/1517: khách và nhân viên 403 FORBIDDEN; chưa đăng nhập 401", async () => {
+    expectFailure(await putTheme(customer, "tet", tetBody()), 403, "FORBIDDEN");
+    expectFailure(await putTheme(staff, "tet", tetBody()), 403, "FORBIDDEN");
+    expectFailure(await putTheme(null, "tet", tetBody()), 401, "UNAUTHORIZED");
+    for (const cookie of [customer, staff]) {
+      expect((await getAdmin(cookie)).status).toBe(403);
+    }
+    expect((await getAdmin(null)).status).toBe(401);
+    expect(await themeRows()).toHaveLength(0);
+  });
+
+  it("TC-1519: mã lạ với body Tết hoặc Noel → 404 SEASONAL_THEME_NOT_FOUND", async () => {
+    expectFailure(await putTheme(admin, "xmas", noelBody()), 404, "SEASONAL_THEME_NOT_FOUND");
+    expectFailure(
+      await putTheme(admin, "xmas", { ...noelBody(), start: undefined, end: undefined }),
+      400,
+      "BAD_REQUEST",
+    );
+  });
+
+  it("TC-1520: Noel không đổi: 200 không có calendar; ngày sai, > 62 ngày, thiếu start → 400", async () => {
+    const ok = await putTheme(admin, "noel", noelBody({ end: md(1, 6) }));
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.theme).not.toHaveProperty("calendar");
+    expect(ok.body.data.theme).toMatchObject({ start: md(12, 1), end: md(1, 6) });
+    expectFailure(
+      await putTheme(admin, "noel", noelBody({ version: 1, start: md(2, 31) })),
+      400,
+      "BAD_REQUEST",
+    );
+    expectFailure(
+      await putTheme(admin, "noel", noelBody({ version: 1, end: md(2, 15) })),
+      400,
+      "BAD_REQUEST",
+    );
+    expectFailure(
+      await putTheme(admin, "noel", { mode: "AUTO", scope: "SITE", end: md(1, 6), version: 1 }),
+      400,
+      "BAD_REQUEST",
+    );
   });
 });

@@ -111,6 +111,10 @@ export function ThemeToggle({ className }: { className?: string }) {
             </g>
           </svg>
 
+          {/* Tết (tet-theme FE-6): cành mai ở Sáng, đèn lồng ở Tối; hình là background data-URI trong theme-toggle.css (0 byte JS), tĩnh */}
+          <span className="tt-tet tt-mai" />
+          <span className="tt-tet tt-lantern" />
+
           <span className="tt-thumb">
             <svg viewBox="0 0 62 62">
               <circle cx="22" cy="24" r="6.5" />

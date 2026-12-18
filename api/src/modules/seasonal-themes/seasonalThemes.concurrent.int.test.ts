@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Role } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { createUser, ensureTestDatabase } from "../../../test/db";
-import { clearThemes, noelBody, putTheme, themeRows } from "../../../test/seasonalFixtures";
+import {
+  clearThemes,
+  noelBody,
+  putTheme,
+  tetBody,
+  themeRows,
+} from "../../../test/seasonalFixtures";
 import { cleanupVenueData, cookieFor } from "../../../test/venueFixtures";
 
 // Đồng thời (ADR-0009): TC-324, TC-325. Mỗi ca lặp ROUNDS vòng; 500 ở bất kỳ vòng nào = Fail.
@@ -57,6 +63,34 @@ describe("PUT /api/admin/seasonal-themes/noel đồng thời", () => {
       ]);
       expect(results.map((r) => r.status).sort(), `vòng ${round}`).toEqual([200, 409]);
       expect(results.find((r) => r.status === 409)?.body.error.code).toBe("SEASONAL_THEME_CHANGED");
+      const rows = await themeRows();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.version).toBe(1);
+    }
+  });
+
+  it("TC-1513: tet, 2 PUT cùng version 1 → đúng 1 thành công, 1 là 409, version tăng đúng 1", async () => {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      await clearThemes();
+      await prisma.seasonalTheme.create({ data: { themeId: "tet" } });
+      const results = await Promise.all([
+        putTheme(a, "tet", tetBody({ version: 1, scope: "SITE" })),
+        putTheme(b, "tet", tetBody({ version: 1, scope: "SITE_FX" })),
+      ]);
+      expect(results.map((r) => r.status).sort(), `vòng ${round}`).toEqual([200, 409]);
+      expect(results.find((r) => r.status === 409)?.body.error.code).toBe("SEASONAL_THEME_CHANGED");
+      expect((await themeRows())[0]?.version).toBe(2);
+    }
+  });
+
+  it("TC-1514: tet chưa có dòng, 2 PUT version 0 → 1 thành công, 1 là 409, không có 500", async () => {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      await clearThemes();
+      const results = await Promise.all([
+        putTheme(a, "tet", tetBody({ version: 0, scope: "SITE" })),
+        putTheme(b, "tet", tetBody({ version: 0, scope: "SITE_FX" })),
+      ]);
+      expect(results.map((r) => r.status).sort(), `vòng ${round}`).toEqual([200, 409]);
       const rows = await themeRows();
       expect(rows).toHaveLength(1);
       expect(rows[0]?.version).toBe(1);

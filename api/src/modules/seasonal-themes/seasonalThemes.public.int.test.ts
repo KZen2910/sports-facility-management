@@ -2,7 +2,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Role } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { createUser, ensureTestDatabase } from "../../../test/db";
-import { clearThemes, getPublic, md, noelBody, putTheme } from "../../../test/seasonalFixtures";
+import {
+  clearThemes,
+  getPublic,
+  md,
+  noelBody,
+  putTheme,
+  themeById,
+  tetBody,
+} from "../../../test/seasonalFixtures";
 import { cleanupVenueData, cookieFor } from "../../../test/venueFixtures";
 
 // GET /api/seasonal-themes (test-cases nhóm 1: TC-293..TC-299)
@@ -40,13 +48,14 @@ describe("GET /api/seasonal-themes", () => {
   it("TC-293: chưa có dòng → Noel mặc định, không cần đăng nhập", async () => {
     const res = await getPublic();
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ data: { themes: [NOEL_DEFAULT] } });
+    expect(res.body.data.themes).toHaveLength(2);
+    expect(themeById(res, "noel")).toEqual(NOEL_DEFAULT);
   });
 
   it("TC-294: chỉ có id, mode, scope, start, end, priority (không lộ version, người sửa)", async () => {
     expect((await putTheme(admin, "noel", noelBody({ scope: "SITE_FX" }))).status).toBe(200);
     const res = await getPublic();
-    const theme = res.body.data.themes[0];
+    const theme = themeById(res, "noel");
     expect(Object.keys(theme).sort()).toEqual(["end", "id", "mode", "priority", "scope", "start"]);
     expect(theme).toEqual({ ...NOEL_DEFAULT, scope: "SITE_FX", end: md(1, 10) });
     expect(res.text).not.toMatch(/name|version|updatedBy|updatedAt|createdAt|updatedById/);
@@ -69,8 +78,8 @@ describe("GET /api/seasonal-themes", () => {
   it("TC-297: chủ đề OFF vẫn có trong danh sách", async () => {
     expect((await putTheme(admin, "noel", noelBody({ mode: "OFF" }))).status).toBe(200);
     const res = await getPublic();
-    expect(res.body.data.themes).toHaveLength(1);
-    expect(res.body.data.themes[0].mode).toBe("OFF");
+    expect(res.body.data.themes).toHaveLength(2);
+    expect(themeById(res, "noel").mode).toBe("OFF");
   });
 
   it("TC-298: dòng có theme_id ngoài danh mục bị bỏ qua, không 500", async () => {
@@ -79,12 +88,70 @@ describe("GET /api/seasonal-themes", () => {
     });
     const res = await getPublic();
     expect(res.status).toBe(200);
-    expect(res.body.data.themes.map((t: { id: string }) => t.id)).toEqual(["noel"]);
+    expect(res.body.data.themes.map((t: { id: string }) => t.id)).toEqual(["tet", "noel"]);
   });
 
   it("TC-299: lưu SITE_FX rồi GET công khai trả SITE_FX", async () => {
     expect((await putTheme(admin, "noel", noelBody({ scope: "SITE_FX" }))).status).toBe(200);
     const res = await getPublic();
-    expect(res.body.data.themes[0].scope).toBe("SITE_FX");
+    expect(themeById(res, "noel").scope).toBe("SITE_FX");
+  });
+
+  it("TC-1505: tet công khai có calendar LUNAR, không start / end; Noel giữ start / end", async () => {
+    const res = await getPublic();
+    expect(res.status).toBe(200);
+    const tet = themeById(res, "tet");
+    expect(tet).toEqual({
+      id: "tet",
+      mode: "AUTO",
+      scope: "TOGGLE",
+      priority: 0,
+      calendar: "LUNAR",
+    });
+    expect(tet).not.toHaveProperty("start");
+    expect(tet).not.toHaveProperty("end");
+    expect(themeById(res, "noel")).not.toHaveProperty("calendar");
+  });
+
+  it("TC-1508: lưu tet SITE_FX rồi GET công khai phản ánh scope mới", async () => {
+    expect((await putTheme(admin, "tet", tetBody())).status).toBe(200);
+    const tet = themeById(await getPublic(), "tet");
+    expect(tet).toEqual({
+      id: "tet",
+      mode: "AUTO",
+      scope: "SITE_FX",
+      priority: 0,
+      calendar: "LUNAR",
+    });
+  });
+
+  it("TC-1522: dòng Noel bị NULL ngày trong DB → trả mặc định danh mục, không 500", async () => {
+    await prisma.seasonalTheme.create({
+      data: {
+        themeId: "noel",
+        scope: "SITE",
+        startMonth: null,
+        startDay: null,
+        endMonth: null,
+        endDay: null,
+      },
+    });
+    const res = await getPublic();
+    expect(res.status).toBe(200);
+    expect(themeById(res, "noel")).toEqual({ ...NOEL_DEFAULT, scope: "SITE" });
+  });
+
+  it("TC-1523: dòng tet có ngày rác trong DB → bỏ qua ngày, không có start / end", async () => {
+    await prisma.seasonalTheme.create({
+      data: { themeId: "tet", startMonth: 7, startDay: 7, endMonth: 8, endDay: 8 },
+    });
+    const tet = themeById(await getPublic(), "tet");
+    expect(tet).toEqual({
+      id: "tet",
+      mode: "AUTO",
+      scope: "TOGGLE",
+      priority: 0,
+      calendar: "LUNAR",
+    });
   });
 });

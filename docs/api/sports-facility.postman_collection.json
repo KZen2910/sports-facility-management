@@ -11042,7 +11042,9 @@
                   "});",
                   "const noel = pm.response.json().data.themes.find((t) => t.id === 'noel');",
                   "pm.test('Có chủ đề Noel', () => pm.expect(noel).to.be.an('object'));",
-                  "pm.collectionVariables.set('seasonalVersion', String(noel.version));"
+                  "pm.collectionVariables.set('seasonalVersion', String(noel.version));",
+                  "const tet = pm.response.json().data.themes.find((t) => t.id === 'tet');",
+                  "if (tet) pm.collectionVariables.set('seasonalTetVersion', String(tet.version));"
                 ]
               }
             }
@@ -11082,6 +11084,90 @@
                   "const theme = pm.response.json().data.theme;",
                   "pm.test('Đã lưu SITE_FX', () => pm.expect(theme.scope).to.eql('SITE_FX'));",
                   "pm.collectionVariables.set('seasonalVersion', String(theme.version));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin – lưu Tết (SITE_FX, không có ngày) → cập nhật seasonalTetVersion",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/seasonal-themes/tet",
+            "description": "Chủ đề âm lịch (`calendar: \"LUNAR\"`): body strict `{ mode, scope, version }`, KHÔNG có `start` / `end` (ngày tính ở web từ bảng âm lịch). Lỗi: 400 `BAD_REQUEST`, 403 `DEMO_ACCOUNT_READONLY`, 409 `SEASONAL_THEME_CHANGED`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"AUTO\",\n  \"scope\": \"SITE_FX\",\n  \"version\": {{seasonalTetVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const theme = pm.response.json().data.theme;",
+                  "pm.test('Đã lưu SITE_FX, không có ngày', () => {",
+                  "  pm.expect(theme.scope).to.eql('SITE_FX');",
+                  "  pm.expect(theme.calendar).to.eql('LUNAR');",
+                  "  pm.expect(theme).to.not.have.property('start');",
+                  "});",
+                  "pm.collectionVariables.set('seasonalTetVersion', String(theme.version));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin – lưu Tết kèm start → 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/seasonal-themes/tet",
+            "description": "Tết tính ngày theo âm lịch: gửi `start` hoặc `end` bị từ chối (400, `details[].field` = `start` / `end`), không bị bỏ qua.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"AUTO\",\n  \"scope\": \"SITE_FX\",\n  \"start\": { \"month\": 12, \"day\": 1 },\n  \"version\": {{seasonalTetVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Mã lỗi và trường', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('BAD_REQUEST');",
+                  "  pm.expect(e.details[0].field).to.eql('start');",
+                  "});"
                 ]
               }
             }
@@ -13288,6 +13374,10 @@
     },
     {
       "key": "seasonalVersion",
+      "value": "0"
+    },
+    {
+      "key": "seasonalTetVersion",
       "value": "0"
     },
     {

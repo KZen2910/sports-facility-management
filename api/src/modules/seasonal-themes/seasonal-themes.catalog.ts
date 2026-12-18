@@ -3,8 +3,10 @@
 // Danh mục nằm trong code; bảng `seasonal_themes` chỉ lưu phần Quản lý ghi đè (tối đa 1 dòng /
 // chủ đề). Chưa có dòng = dùng giá trị mặc định ở đây.
 //
-// Thêm một chủ đề mới (ví dụ "tet") gồm 3 bước (TQ-4):
+// Thêm một chủ đề mới gồm 3 bước (TQ-4), thêm 1 bước nếu theo âm lịch (tet-theme mục 9):
 //   1. Thêm một phần tử vào SEASONAL_THEME_CATALOG dưới đây (id chỉ gồm a-z và "-").
+//      Chủ đề cố định ghi `defaults.start` / `end`; chủ đề âm lịch ghi `calendar: "LUNAR"` và
+//      không có ngày (ngày tính ở web từ bảng ngày riêng, DB lưu NULL).
 //   2. Web: thêm khối trong `web/src/app/globals.css` và file `web/public/themes/<id>.css`.
 //   3. Web: thêm phần tử vào `SEASON_CATALOG_WEB` trong `web/src/lib/seasonal-theme.ts`.
 // Không cần migration, không cần seed.
@@ -13,14 +15,25 @@ export type SeasonMode = "AUTO" | "ON" | "OFF";
 export type SeasonScope = "TOGGLE" | "SITE" | "SITE_FX";
 export type MonthDay = { month: number; day: number };
 
-export type SeasonalThemeDefinition = {
-  id: string;
-  name: string;
-  priority: number;
+type ThemeBase = { id: string; name: string; priority: number };
+export type FixedThemeDefinition = ThemeBase & {
+  calendar?: undefined;
   defaults: { start: MonthDay; end: MonthDay; mode: SeasonMode; scope: SeasonScope };
 };
+export type LunarThemeDefinition = ThemeBase & {
+  calendar: "LUNAR";
+  defaults: { mode: SeasonMode; scope: SeasonScope };
+};
+export type SeasonalThemeDefinition = FixedThemeDefinition | LunarThemeDefinition;
 
 export const SEASONAL_THEME_CATALOG: readonly SeasonalThemeDefinition[] = [
+  {
+    id: "tet",
+    name: "Tết",
+    priority: 0,
+    calendar: "LUNAR",
+    defaults: { mode: "AUTO", scope: "TOGGLE" },
+  },
   {
     id: "noel",
     name: "Noel",
@@ -63,3 +76,7 @@ export const seasonLength = (start: MonthDay, end: MonthDay): number => {
 
 export const findThemeDefinition = (themeId: string): SeasonalThemeDefinition | undefined =>
   SEASONAL_THEME_CATALOG.find((theme) => theme.id === themeId);
+
+export const isLunarTheme = (
+  theme: SeasonalThemeDefinition | undefined,
+): theme is LunarThemeDefinition => theme?.calendar === "LUNAR";

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  DEFAULT_SEASONS,
   SEASON_CATALOG_WEB,
   SEASON_MAX_DAYS,
   formatMonthDay,
@@ -8,6 +9,7 @@ import {
   seasonLength,
   type MonthDay,
   type SeasonConfig,
+  type SeasonId,
   type SeasonMode,
   type SeasonScope,
 } from "@/lib/seasonal-theme";
@@ -18,7 +20,8 @@ import {
 /** Phần tử của GET /api/admin/seasonal-themes (design 2.3). */
 export type AdminSeasonalTheme = SeasonConfig & {
   name: string;
-  defaults: Pick<SeasonConfig, "start" | "end" | "mode" | "scope">;
+  /** Cấu hình mặc định của chủ đề (Tết không có ngày). */
+  defaults: SeasonConfig;
   /** 0 = chưa có dòng trong DB (đang dùng mặc định). */
   version: number;
   updatedAt: string | null;
@@ -41,13 +44,13 @@ export function parseAdminThemes(raw: unknown): AdminSeasonalTheme[] {
     const defaults = parseSeasonConfig({
       ...(record.defaults as object),
       id: config.id,
-      priority: 1,
+      priority: config.priority,
     });
     const updatedBy = record.updatedBy as { id?: unknown; name?: unknown } | null;
     result.push({
       ...config,
       name: typeof record.name === "string" ? record.name : (entry?.name ?? config.id),
-      defaults: defaults ?? entry?.defaults ?? config,
+      defaults: defaults ?? DEFAULT_SEASONS.find((d) => d.id === config.id) ?? config,
       version: typeof record.version === "number" ? record.version : 0,
       updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : null,
       updatedBy:
@@ -70,6 +73,20 @@ export const SCOPE_OPTIONS: readonly { value: SeasonScope; label: string }[] = [
   { value: "SITE", label: "Cả trang" },
   { value: "SITE_FX", label: "Cả trang + hiệu ứng" },
 ];
+
+/** Câu mô tả mức riêng của Tết (tet-theme BR-08); hiện dưới nhóm "Mức độ" cho mức đang chọn. */
+export const TET_SCOPE_DESCRIPTIONS: Record<SeasonScope, string> = {
+  TOGGLE: "Chỉ trang trí nút Sáng / Tối: cành mai, đèn lồng",
+  SITE: "Thêm màu Tết, dê con, cành mai, câu đối, dấu triện trên vé ở trang khách, màn quét mã và trang hồ sơ",
+  SITE_FX:
+    "Gồm Cả trang, thêm chuyển cảnh trang chủ, dê con trao lì xì và cánh mai khi đặt sân / check-in thành công, cánh mai rơi khi xem ở giao diện Tối (trang khách). Người bật giảm chuyển động sẽ không thấy chuyển động.",
+};
+
+/** Câu mô tả mức đang chọn của một chủ đề, hoặc null nếu không có (Noel chỉ có câu cho mức thứ ba). */
+export function scopeDescription(themeId: SeasonId, scope: SeasonScope): string | null {
+  if (themeId === "tet") return TET_SCOPE_DESCRIPTIONS[scope];
+  return scope === "SITE_FX" ? SCOPE_FX_DESCRIPTION : null;
+}
 
 /** Mô tả hiện khi chọn mức thứ ba (AC-01.9). */
 export const SCOPE_FX_DESCRIPTION =
@@ -115,17 +132,27 @@ export const themeFormSchema = z
     }
   });
 
-export const toFormValues = (
-  source: Pick<SeasonConfig, "mode" | "scope" | "start" | "end">,
-): ThemeFormValues => ({
-  mode: source.mode,
-  scope: source.scope,
-  start: formatMonthDay(source.start),
-  end: formatMonthDay(source.end),
+/** Form của chủ đề âm lịch (Tết): chỉ chế độ và mức độ, không có ngày (AC-01.6). */
+export const lunarFormSchema = z.object({
+  mode: z.enum(["AUTO", "ON", "OFF"], "Chế độ không hợp lệ"),
+  scope: z.enum(["TOGGLE", "SITE", "SITE_FX"], "Mức độ không hợp lệ"),
+  start: z.string(),
+  end: z.string(),
 });
 
-/** Body của PUT (đã qua themeFormSchema nên ngày hợp lệ). */
-export function toSaveBody(values: ThemeFormValues, version: number) {
+export const formSchemaFor = (theme: Pick<SeasonConfig, "calendar">) =>
+  theme.calendar === "LUNAR" ? lunarFormSchema : themeFormSchema;
+
+export const toFormValues = (source: SeasonConfig): ThemeFormValues => ({
+  mode: source.mode,
+  scope: source.scope,
+  start: source.calendar === "LUNAR" ? "" : formatMonthDay(source.start),
+  end: source.calendar === "LUNAR" ? "" : formatMonthDay(source.end),
+});
+
+/** Body của PUT (đã qua form schema nên ngày hợp lệ). Chủ đề âm lịch KHÔNG gửi ngày (API trả 400 nếu có). */
+export function toSaveBody(values: ThemeFormValues, version: number, calendar?: "LUNAR") {
+  if (calendar === "LUNAR") return { mode: values.mode, scope: values.scope, version };
   const start = parseDayMonth(values.start);
   const end = parseDayMonth(values.end);
   if (!start || !end) throw new Error("Ngày không hợp lệ");
@@ -134,9 +161,18 @@ export function toSaveBody(values: ThemeFormValues, version: number) {
 
 /** Cấu hình từ giá trị form (dùng cho dòng trạng thái), hoặc null khi ngày chưa hợp lệ. */
 export function configFromForm(
-  theme: Pick<SeasonConfig, "id" | "priority">,
+  theme: Pick<SeasonConfig, "id" | "priority" | "calendar">,
   values: ThemeFormValues,
 ): SeasonConfig | null {
+  if (theme.calendar === "LUNAR") {
+    return {
+      id: theme.id,
+      priority: theme.priority,
+      mode: values.mode,
+      scope: values.scope,
+      calendar: "LUNAR",
+    };
+  }
   const start = parseDayMonth(values.start);
   const end = parseDayMonth(values.end);
   if (!start || !end) return null;

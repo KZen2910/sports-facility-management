@@ -1,6 +1,10 @@
 import type { Request, Response } from "express";
 import { PUBLIC_CACHE, sendJson } from "../../lib/http";
-import type { ThemeIdParam, UpdateSeasonalThemeInput } from "./seasonal-themes.schema";
+import type {
+  ThemeIdParam,
+  UpdateLunarThemeInput,
+  UpdateSeasonalThemeInput,
+} from "./seasonal-themes.schema";
 import * as service from "./seasonal-themes.service";
 
 // Controller chỉ đọc request đã qua validate và trả response; logic nằm trong service.
@@ -17,6 +21,10 @@ export const update = async (req: Request, res: Response) => {
   const { themeId } = req.validated?.params as ThemeIdParam;
   const userId = req.user?.id as number;
   res.json({
-    data: await service.updateTheme(themeId, req.body as UpdateSeasonalThemeInput, userId),
+    data: await service.updateTheme(
+      themeId,
+      req.body as UpdateSeasonalThemeInput | UpdateLunarThemeInput,
+      userId,
+    ),
   });
 };

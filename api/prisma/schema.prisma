@@ -509,10 +509,11 @@ model SeasonalTheme {
   themeId     String             @id @map("theme_id") @db.VarChar(32) // a-z và "-" (BR-01)
   mode        SeasonalThemeMode  @default(AUTO)
   scope       SeasonalThemeScope @default(TOGGLE)
-  startMonth  Int                @map("start_month") @db.UnsignedTinyInt
-  startDay    Int                @map("start_day") @db.UnsignedTinyInt
-  endMonth    Int                @map("end_month") @db.UnsignedTinyInt
-  endDay      Int                @map("end_day") @db.UnsignedTinyInt
+  startMonth  Int?               @map("start_month") @db.UnsignedTinyInt
+  startDay    Int?               @map("start_day") @db.UnsignedTinyInt
+  endMonth    Int?               @map("end_month") @db.UnsignedTinyInt
+  endDay      Int?               @map("end_day") @db.UnsignedTinyInt
+  // 4 cột ngày: NULL với chủ đề âm lịch (calendar "LUNAR", ví dụ tet); chủ đề cố định luôn đủ 4 giá trị
   version     Int                @default(1) // khoá lạc quan, +1 mỗi lần lưu (Q7)
   updatedById Int?               @map("updated_by_id")
   updatedBy   User?              @relation("SeasonalThemeEditor", fields: [updatedById], references: [id], onDelete: SetNull)
