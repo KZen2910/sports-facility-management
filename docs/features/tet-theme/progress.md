@@ -2,7 +2,7 @@
 
 - **Slug:** `tet-theme`
 - **Branch:** `feature/tet-theme`
-- **Cập nhật lần cuối:** 2026-12-18 (PR1 web)
+- **Cập nhật lần cuối:** 2026-12-18 (PR1 QA chạy test)
 
 PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
 
@@ -16,7 +16,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | | |
 | 5 | Backend | Xong cho PR1 | Commit `ed6e365b`. Test tích hợp API chạy trên CI vì worktree không có `.env.test`; OpenAPI chưa có nhóm seasonal-themes (ghi nhận, không thuộc PR1) |
 | 6 | Frontend | PR1 xong (FE-1..FE-9) | 2026-12-18: bảng ngày Tết 2027–2036, chủ đề âm lịch trong `seasonal-theme` / `season-init` / `season-runtime` (sửa `ensureCss`), khối `season:tet`, nút gạt mai / đèn lồng, `tet.css` + `tet-assets.test.ts`, thẻ Tết ở `/admin/settings`, E2E `tet-theme.spec.ts` (viết, chạy trên CI). lint, typecheck, vitest 5746 test xanh; build xanh. JS thêm +1,35 KB gzip (mục tiêu PR1 ≤ 1 KB, trần ≤ 5 KB). Chưa làm: PR2 (FE-10..19, chờ Figma), PR3 (FE-20..24) |
-| 7 | QA – chạy test | | |
+| 7 | QA – chạy test (PR1) | Xong cho PR1 | 2026-12-18: web lint + typecheck xanh, vitest 5747 pass; api lint + typecheck xanh, test:unit 3011 pass. Test tích hợp API và E2E `tet-theme.spec.ts` chờ CI. Thêm E2E TC-1556, gắn TC-1548, sửa TC-1529, rà E2E. 0 bug. PR2, PR3 chưa chạy |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
