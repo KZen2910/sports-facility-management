@@ -329,3 +329,18 @@ Ghi chú:
 - Chunk lười gồm khung xem + `zoom-math` + 2 hook + 5 icon lucide; Radix Dialog đã tách chunk riêng.
 - Không thêm phụ thuộc: `git diff d3021180 -- web/package.json` rỗng.
 - Lighthouse Mobile production (trung vị 3 lần, mặc định + Noel `SITE_FX`, Sáng + Tối): **chưa đo**, đo sau merge (TC-1495).
+
+## Giao diện Tết, PR1 – nền Tết (tet-theme): ngân sách JS và CSS
+
+Đo ngày 2026-12-18 bằng `npm run size` (gzip -9) trên bản `next build` + `next start -p 5602` ở worktree `tet-theme-pr1`, **API giả** (cổng chết, trang rơi về dữ liệu mặc định; máy đo không có MySQL). "Trước" = cùng cây mã ở commit `ed6e365b` (API Tết, web chưa đổi), build lại cùng điều kiện.
+
+| Mục | Trước | Sau | Chênh | Ngân sách |
+| --- | --- | --- | --- | --- |
+| JS ban đầu `/` | 237.515 B | 238.901 B | **+1.386 B (1,35 KB)** | mục tiêu PR1 ≤ 1 KB (vượt 0,35 KB), trần ≤ 5 KB: đạt trần |
+| JS ban đầu `/venues` | 330.192 B | 331.578 B | +1.386 B | như trên |
+| JS ban đầu `/venues/[slug]` | 225.013 B | 226.399 B | +1.386 B | như trên |
+| `public/themes/tet.css` (gzip -9) | | 830 B | | ≤ 7 KB: đạt |
+| Bảng ngày Tết trong script `<head>` (JSON rút gọn) | | ≈ 0,2 KB | | ≤ 1 KB: đạt (test) |
+| Khối `season:tet` trong `globals.css` | | < 2 KB | | ≤ 2 KB: đạt (test) |
+
+Phần JS thêm gồm bảng ngày + hàm âm lịch + danh mục Tết + nhóm SVG nhỏ của nút gạt. `/staff/scan` và `/account/*` chưa có thêm gì ở PR1 (PR3). Không có hình `tet/*.svg` ở PR1. Lighthouse Mobile production (trung vị 3 lần): **chưa đo**, đo sau merge (TC-1562).

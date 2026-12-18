@@ -2,7 +2,7 @@
 
 - **Slug:** `tet-theme`
 - **Branch:** `feature/tet-theme`
-- **Cập nhật lần cuối:** 2026-12-18
+- **Cập nhật lần cuối:** 2026-12-18 (PR1 web)
 
 PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.
 
@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-18: chủ dự án duyệt theo đề xuất Q1–Q17, TQ-1..TQ-8. design.md (PR1 BE-1..5 FE-1..9; PR2 FE-10..19; PR3 FE-20..24), ADR-0036, TQ-1..TQ-8 |
 | 3 | Figma – chỉ màn hình chính | Đang làm | Chỉ cho PR2: bộ Dê con, Hero, ảnh bìa chi tiết, Rái Cá áo dài. PR1, PR3 không cần |
 | 4 | QA – viết test case | | |
-| 5 | Backend | | |
-| 6 | Frontend | | |
+| 5 | Backend | Xong cho PR1 | Commit `ed6e365b`. Test tích hợp API chạy trên CI vì worktree không có `.env.test`; OpenAPI chưa có nhóm seasonal-themes (ghi nhận, không thuộc PR1) |
+| 6 | Frontend | PR1 xong (FE-1..FE-9) | 2026-12-18: bảng ngày Tết 2027–2036, chủ đề âm lịch trong `seasonal-theme` / `season-init` / `season-runtime` (sửa `ensureCss`), khối `season:tet`, nút gạt mai / đèn lồng, `tet.css` + `tet-assets.test.ts`, thẻ Tết ở `/admin/settings`, E2E `tet-theme.spec.ts` (viết, chạy trên CI). lint, typecheck, vitest 5746 test xanh; build xanh. JS thêm +1,35 KB gzip (mục tiêu PR1 ≤ 1 KB, trần ≤ 5 KB). Chưa làm: PR2 (FE-10..19, chờ Figma), PR3 (FE-20..24) |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
