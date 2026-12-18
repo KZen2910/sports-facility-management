@@ -1,7 +1,7 @@
 # Tiến độ: Xem ảnh cụm sân phóng to (venue-lightbox)
 
 - **Slug:** `venue-lightbox`
-- **Branch:** `feature/venue-lightbox`
+- **Branch:** `feature/venue-lightbox` (nhánh Pull Request); phần frontend làm trên `feature/venue-lightbox-web`, gộp vào nhánh trên
 - **Cập nhật lần cuối:** 2026-12-18
 
 PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lại `/feature`, quy trình đọc file này để làm tiếp từ chỗ dừng.

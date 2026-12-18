@@ -150,7 +150,7 @@ DialogContent[data-lightbox] (fixed inset-0, flex-col, text-white, touch-action:
   header.flex.h-14.items-center.justify-between.px-2  (pointer-events-none; con: pointer-events-auto)
     p[aria-hidden][data-counter].tabular-nums.text-sm.font-medium  "2 / 5"   (ẩn khi chỉ 1 ảnh)
     button "Đóng" (X)  size-11
-  div[data-stage].relative.min-h-0.flex-1.overflow-hidden   ← vùng cử chỉ
+  div[data-stage].relative.min-h-0.flex-1.overflow-hidden   ← vùng đo kích thước (cử chỉ gắn ở Content)
     div[data-track].flex.h-full  style.transform = translate3d(calc(-index*100% + dx), 0, 0)
       div.slide.flex.size-full.shrink-0.items-center.justify-center (×N; slide khác ảnh đang xem: aria-hidden + inert)
         div[data-frame].relative.aspect-[16/10].w-[min(100%,calc((100dvh-8rem)*1.6))]   ← khung ảnh 16:10
@@ -219,7 +219,7 @@ Bỏ qua khi có `ctrlKey` / `metaKey` / `altKey`, để không chặn phím t�
 | `swipeResult(dx, dy, index, count)` | `"next" \| "prev" \| "stay"`: cần `|dx| ≥ 50` và `|dx| > |dy|`; ở đầu / cuối danh sách thì "stay" |
 | `isDoubleTap(prev, now)` | 2 lần chạm ≤ 300 ms và cách nhau ≤ 30 px |
 
-**Máy trạng thái của hook** (gắn vào `[data-stage]`, CSS `touch-action: none`; con trỏ do `setPointerCapture` giữ):
+**Máy trạng thái của hook** (gắn vào Content của dialog, bỏ qua nút / liên kết, để chạm vào nền, header, footer trống cũng đóng được; CSS `touch-action: none`; con trỏ do `setPointerCapture` giữ; `lostpointercapture` coi như huỷ cử chỉ):
 
 ```mermaid
 stateDiagram-v2

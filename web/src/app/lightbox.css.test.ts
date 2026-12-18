@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/lib/contrast";
-import { LIGHTBOX_OVERLAY } from "@/features/browse/lightbox/lightbox-layout";
+import { LIGHTBOX_CONTENT, LIGHTBOX_OVERLAY } from "@/features/browse/lightbox/lightbox-layout";
 
 // venue-lightbox: TC-1483 (CSS ẩn toast + z-index), TC-1484 (tương phản AA).
 
@@ -15,10 +15,34 @@ describe("globals.css cho khung xem ảnh", () => {
     );
   });
 
-  it("TC-1483: z-index khung xem (100) cao hơn tuyết 30, chat 40..50, bong bóng hướng dẫn 60", () => {
+  it("TC-1483: z-index khung xem (100) cao hơn mọi lớp khác của app trong globals.css và nguồn", () => {
     expect(LIGHTBOX_OVERLAY).toContain("z-[100]");
-    const layers = { tuyết: 30, "nút chat": 40, "khung chat": 50, "bong bóng": 60 };
-    for (const z of Object.values(layers)) expect(100).toBeGreaterThan(z);
+    expect(LIGHTBOX_CONTENT).toContain("z-[100]");
+    // Mọi z-index khác trong nguồn (tuyết, nút chat, khung chat, bong bóng hướng dẫn, thanh tải) < 100.
+    // Bỏ file test, file của khung xem, skip-link (chỉ hiện khi focus, nằm trên cùng có chủ đích).
+    const zs: number[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (
+          /\.(tsx?|css)$/.test(entry.name) &&
+          !/\.test\./.test(entry.name) &&
+          !full.includes(join("browse", "lightbox")) &&
+          !full.includes("venue-photo-viewer") &&
+          !full.includes("skip-link")
+        ) {
+          const text = readFileSync(full, "utf8");
+          for (const m of text.matchAll(/\bz-\[?(\d+)\]?|z-index:\s*(\d+)/g)) {
+            const z = Number(m[1] ?? m[2]);
+            if (z < 1000) zs.push(z); // bỏ 999999999 của sonner (đã ẩn bằng CSS riêng)
+          }
+        }
+      }
+    };
+    walk(join(__dirname, ".."));
+    expect(zs.length).toBeGreaterThan(5);
+    expect(Math.max(...zs)).toBeLessThan(100);
   });
 });
 

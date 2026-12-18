@@ -46,12 +46,18 @@ export default function VenueLightbox({
 }: VenueLightboxProps) {
   const count = images.length;
   const [index, setIndex] = useState(() => clampIndex(startIndex, count));
+  const [slides, setSlides] = useState<Record<number, SlideState>>({});
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setIndex(clampIndex(startIndex, count)); // mở lại: về đúng ảnh vừa bấm
+    if (open) {
+      setIndex(clampIndex(startIndex, count)); // mở lại: về đúng ảnh vừa bấm
+      // Ảnh lỗi lần trước tự thử lại khi mở lại
+      setSlides((all) =>
+        Object.fromEntries(Object.entries(all).filter(([, v]) => v.status !== "error")),
+      );
+    }
   }
-  const [slides, setSlides] = useState<Record<number, SlideState>>({});
   const [root, setRoot] = useState<HTMLElement | null>(null);
 
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
@@ -70,7 +76,9 @@ export default function VenueLightbox({
   });
   useBackToClose({ open, onClose: close });
   // Đổi ảnh thì ảnh mới về 1x (AC-03.3)
-  useEffect(() => resetZoom(), [index, resetZoom]);
+  useEffect(() => {
+    resetZoom();
+  }, [index, resetZoom]);
 
   // Đọc MỘT lần cho mỗi lần mở / đổi ảnh (AC-04.3, BR-06): đặt lại rỗng rồi frame sau mới gán câu mới, nên
   // lần mở đầu (vùng live vừa gắn vào DOM) vẫn được đọc. Cách của ScanAnnouncer (ui-polish-2).
@@ -162,123 +170,168 @@ export default function VenueLightbox({
             className="flex h-full motion-safe:transition-transform motion-safe:duration-[250ms] motion-safe:ease-out motion-reduce:transition-none"
             style={{ transform: trackTransform(index) }}
           >
-            {images.map((image, i) => {
-              const active = i === index;
-              const slide = slides[i] ?? INITIAL_SLIDE;
-              // Ảnh kề (index ± 1) đã có trong DOM, chỉ nằm ngoài khung nhìn: đó là cách tải trước
-              const nearby = Math.abs(i - index) <= 1;
-              return (
-                <div
-                  key={`${image.src}-${i}`}
-                  data-active={active ? "true" : "false"}
-                  aria-hidden={active ? undefined : true}
-                  inert={!active}
-                  className="flex size-full shrink-0 items-center justify-center overflow-hidden"
-                >
-                  <div
-                    data-frame
-                    className="relative aspect-[16/10] w-[min(100%,calc((100dvh_-_8rem)*1.6))]"
-                  >
-                    <div
-                      data-zoom
-                      className="absolute inset-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-reduce:transition-none"
-                    >
-                      {nearby && slide.status !== "error" && (
-                        <Image
-                          key={slide.attempt}
-                          src={image.src}
-                          alt={image.alt}
-                          fill
-                          sizes={LIGHTBOX_SIZES}
-                          quality={LIGHTBOX_IMAGE_QUALITY}
-                          loading="eager"
-                          draggable={false}
-                          className="object-contain"
-                          onLoad={() => setSlide(i, { status: "loaded" })}
-                          onError={() => setSlide(i, { status: "error" })}
-                        />
-                      )}
-                    </div>
-                    {nearby && slide.status === "loading" && (
-                      <div
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0 bg-white/10 motion-safe:animate-pulse"
-                      />
-                    )}
-                    {slide.status === "error" && (
-                      <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 bg-white/10 text-center text-sm text-white">
-                        <p>Không tải được ảnh</p>
-                        <button
-                          type="button"
-                          className="pointer-events-auto h-11 rounded-full bg-black/60 px-5 text-sm font-medium text-white ring-1 ring-white/25 outline-none hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                          onClick={() =>
-                            setSlide(i, { status: "loading", attempt: slide.attempt + 1 })
-                          }
-                        >
-                          Thử lại
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+            {images.map((image, i) => (
+              <LightboxSlide
+                key={`${image.src}-${i}`}
+                image={image}
+                active={i === index}
+                nearby={Math.abs(i - index) <= 1}
+                slide={slides[i] ?? INITIAL_SLIDE}
+                onStatus={(patch) => setSlide(i, patch)}
+              />
+            ))}
           </div>
         </div>
 
-        <footer className="pointer-events-none flex h-16 shrink-0 items-center justify-center gap-2">
-          {multiple && (
-            <button
-              type="button"
-              aria-label="Ảnh trước"
-              aria-disabled={atStart || undefined}
-              onClick={() => !atStart && prev()}
-              className={cn(
-                LIGHTBOX_BUTTON,
-                "sm:absolute sm:top-1/2 sm:left-2 sm:-translate-y-1/2",
-              )}
-            >
-              <ChevronLeft aria-hidden className="size-6" />
-            </button>
-          )}
-          <button
-            type="button"
-            aria-label="Thu nhỏ"
-            aria-disabled={!canZoomOut || undefined}
-            onClick={() => canZoomOut && zoomOut()}
-            className={LIGHTBOX_BUTTON}
-          >
-            <ZoomOut aria-hidden className="size-5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Phóng to"
-            aria-disabled={!canZoomIn || undefined}
-            onClick={() => canZoomIn && zoomIn()}
-            className={LIGHTBOX_BUTTON}
-          >
-            <ZoomIn aria-hidden className="size-5" />
-          </button>
-          {multiple && (
-            <button
-              type="button"
-              aria-label="Ảnh sau"
-              aria-disabled={atEnd || undefined}
-              onClick={() => !atEnd && next()}
-              className={cn(
-                LIGHTBOX_BUTTON,
-                "sm:absolute sm:top-1/2 sm:right-2 sm:-translate-y-1/2",
-              )}
-            >
-              <ChevronRight aria-hidden className="size-6" />
-            </button>
-          )}
-        </footer>
+        <LightboxControls
+          multiple={multiple}
+          atStart={atStart}
+          atEnd={atEnd}
+          canZoomOut={canZoomOut}
+          canZoomIn={canZoomIn}
+          onPrev={prev}
+          onNext={next}
+          onZoomIn={zoomIn}
+          onZoomOut={zoomOut}
+        />
 
         <div role="status" aria-live="polite" className="sr-only">
           {spoken}
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function LightboxSlide({
+  image,
+  active,
+  nearby,
+  slide,
+  onStatus,
+}: {
+  image: ViewerImage;
+  active: boolean;
+  /** Ảnh kề (index ± 1) đã có trong DOM, chỉ nằm ngoài khung nhìn: đó là cách tải trước. */
+  nearby: boolean;
+  slide: SlideState;
+  onStatus: (patch: Partial<SlideState>) => void;
+}) {
+  return (
+    <div
+      data-active={active ? "true" : "false"}
+      aria-hidden={active ? undefined : true}
+      inert={!active}
+      className="flex size-full shrink-0 items-center justify-center overflow-hidden"
+    >
+      <div data-frame className="relative aspect-[16/10] w-[min(100%,calc((100dvh_-_8rem)*1.6))]">
+        <div
+          data-zoom
+          className="absolute inset-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-reduce:transition-none"
+        >
+          {nearby && slide.status !== "error" && (
+            <Image
+              key={slide.attempt}
+              src={image.src}
+              alt={image.alt}
+              fill
+              sizes={LIGHTBOX_SIZES}
+              quality={LIGHTBOX_IMAGE_QUALITY}
+              loading="eager"
+              draggable={false}
+              className="object-contain"
+              onLoad={() => onStatus({ status: "loaded" })}
+              onError={() => onStatus({ status: "error" })}
+            />
+          )}
+        </div>
+        {nearby && slide.status === "loading" && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-white/10 motion-safe:animate-pulse"
+          />
+        )}
+        {slide.status === "error" && (
+          <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 bg-white/10 text-center text-sm text-white">
+            <p>Không tải được ảnh</p>
+            <button
+              type="button"
+              className="pointer-events-auto h-11 rounded-full bg-black/60 px-5 text-sm font-medium text-white ring-1 ring-white/25 outline-none hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              onClick={() => onStatus({ status: "loading", attempt: slide.attempt + 1 })}
+            >
+              Thử lại
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Dải nút dưới ảnh: ở < 640px trái / thu / phóng / phải xếp một hàng, từ 640px hai nút chuyển ảnh ra hai mép. */
+function LightboxControls({
+  multiple,
+  atStart,
+  atEnd,
+  canZoomOut,
+  canZoomIn,
+  onPrev,
+  onNext,
+  onZoomIn,
+  onZoomOut,
+}: {
+  multiple: boolean;
+  atStart: boolean;
+  atEnd: boolean;
+  canZoomOut: boolean;
+  canZoomIn: boolean;
+  onPrev: () => void;
+  onNext: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+}) {
+  return (
+    <footer className="pointer-events-none flex h-16 shrink-0 items-center justify-center gap-2">
+      {multiple && (
+        <button
+          type="button"
+          aria-label="Ảnh trước"
+          aria-disabled={atStart || undefined}
+          onClick={() => !atStart && onPrev()}
+          className={cn(LIGHTBOX_BUTTON, "sm:absolute sm:top-1/2 sm:left-2 sm:-translate-y-1/2")}
+        >
+          <ChevronLeft aria-hidden className="size-6" />
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label="Thu nhỏ"
+        aria-disabled={!canZoomOut || undefined}
+        onClick={() => canZoomOut && onZoomOut()}
+        className={LIGHTBOX_BUTTON}
+      >
+        <ZoomOut aria-hidden className="size-5" />
+      </button>
+      <button
+        type="button"
+        aria-label="Phóng to"
+        aria-disabled={!canZoomIn || undefined}
+        onClick={() => canZoomIn && onZoomIn()}
+        className={LIGHTBOX_BUTTON}
+      >
+        <ZoomIn aria-hidden className="size-5" />
+      </button>
+      {multiple && (
+        <button
+          type="button"
+          aria-label="Ảnh sau"
+          aria-disabled={atEnd || undefined}
+          onClick={() => !atEnd && onNext()}
+          className={cn(LIGHTBOX_BUTTON, "sm:absolute sm:top-1/2 sm:right-2 sm:-translate-y-1/2")}
+        >
+          <ChevronRight aria-hidden className="size-6" />
+        </button>
+      )}
+    </footer>
   );
 }

@@ -407,6 +407,48 @@ describe("nút / API", () => {
   });
 });
 
+describe("độ bền của cử chỉ", () => {
+  it("đang kéo thì có will-change: transform, xong thì bỏ", () => {
+    render(<Harness />);
+    const root = screen.getByTestId("root");
+    down(root, { id: 1, x: 200, y: 300 });
+    move(root, { id: 1, x: 150, y: 300 });
+    flush();
+    expect(trackEl().style.willChange).toBe("transform");
+    up(root, { id: 1, x: 150, y: 300 });
+    expect(trackEl().style.willChange).toBe("");
+  });
+
+  it("lostpointercapture khi đang vuốt: huỷ cử chỉ, không chuyển ảnh, id được gỡ", () => {
+    render(<Harness />);
+    const root = screen.getByTestId("root");
+    down(root, { id: 1, x: 200, y: 300 });
+    move(root, { id: 1, x: 100, y: 300 });
+    flush();
+    fireEvent(root, new FakePointerEvent("lostpointercapture", { pointerId: 1, bubbles: true }));
+    expect(handlers.onNext).not.toHaveBeenCalled();
+    expect(trackEl().style.transform).toBe(trackTransform(1));
+    // Id đã gỡ: ngón mới vuốt bình thường
+    swipe(root, -80);
+    expect(handlers.onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("resize giữa cử chỉ: bỏ phần còn lại, không áp transform cũ", () => {
+    render(<Harness />);
+    const root = screen.getByTestId("root");
+    doubleTap(screen.getByTestId("frame"), 187, 300);
+    expect(scaleOf()).toBe(2);
+    down(root, { id: 1, x: 200, y: 300 });
+    move(root, { id: 1, x: 100, y: 300 });
+    act(() => void window.dispatchEvent(new Event("resize")));
+    move(root, { id: 1, x: 50, y: 300 });
+    flush();
+    up(root, { id: 1, x: 50, y: 300 });
+    expect(zoomEl().style.transform).toBe("");
+    expect(handlers.onNext).not.toHaveBeenCalled();
+  });
+});
+
 describe("chặn trang bị phóng / cuộn", () => {
   it("TC-1440: wheel thường không bị chặn; wheel có ctrlKey bị chặn", () => {
     render(<Harness />);

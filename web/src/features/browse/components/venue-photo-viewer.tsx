@@ -5,6 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -20,14 +21,38 @@ export type ViewerImage = { src: string; alt: string };
 
 let lightboxPromise: Promise<typeof import("../lightbox/venue-lightbox")> | null = null;
 /** Nơi duy nhất gọi import() khung xem; giữ Promise nên rê chuột / focus / chạm nhiều lần chỉ tải một lần. */
-export const loadLightbox = () => (lightboxPromise ??= import("../lightbox/venue-lightbox"));
+export const loadLightbox = () =>
+  (lightboxPromise ??= import("../lightbox/venue-lightbox").catch((error: unknown) => {
+    lightboxPromise = null; // lỗi mạng một lần không được làm hỏng tới khi tải lại trang
+    throw error;
+  }));
+
+type ViewerContextValue = {
+  open: (index: number, trigger: HTMLButtonElement) => void;
+  cancel: () => void;
+  isOpen: boolean;
+};
+const ViewerContext = createContext<ViewerContextValue | null>(null);
+const noop = () => undefined;
 
 /** Lớp nền đen hiện ngay khi bấm, trước khi chunk khung xem về (đạt "hiện ≤ 0,3 s"). */
 function LightboxLoading() {
+  const viewer = useContext(ViewerContext);
+  const onCancel = viewer?.cancel ?? noop;
+  const isOpen = viewer?.isOpen ?? false;
+  // Chunk chậm / lỗi: lớp đen không được thành bẫy, Esc hoặc bấm vào để huỷ
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onCancel();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onCancel]);
+  if (!isOpen) return null;
   return (
     <div
       className="fixed inset-0 z-[100] grid place-items-center bg-black/95"
       data-lightbox-loading
+      onClick={onCancel}
     >
       <span
         aria-hidden
@@ -38,9 +63,6 @@ function LightboxLoading() {
 }
 
 const Lightbox = dynamic(loadLightbox, { ssr: false, loading: LightboxLoading });
-
-type ViewerContextValue = { open: (index: number, trigger: HTMLButtonElement) => void };
-const ViewerContext = createContext<ViewerContextValue | null>(null);
 
 export function VenuePhotoViewer({
   images,
@@ -65,7 +87,8 @@ export function VenuePhotoViewer({
     setState((prev) => ({ ...prev, open: next }));
   }, []);
 
-  const value = useMemo(() => ({ open }), [open]);
+  const cancel = useCallback(() => onOpenChange(false), [onOpenChange]);
+  const value = useMemo(() => ({ open, cancel, isOpen: state.open }), [open, cancel, state.open]);
 
   return (
     <ViewerContext.Provider value={value}>

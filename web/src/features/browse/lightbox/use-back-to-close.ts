@@ -11,7 +11,7 @@ type Options = { open: boolean; onClose: () => void };
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 const entryOf = (state: unknown): string | undefined =>
   typeof state === "object" && state !== null && "sfcLightbox" in state
-    ? String((state as { sfcLightbox: unknown }).sfcLightbox)
+    ? String(state.sfcLightbox)
     : undefined;
 
 export function useBackToClose({ open, onClose }: Options) {

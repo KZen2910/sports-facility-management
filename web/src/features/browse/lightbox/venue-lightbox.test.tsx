@@ -235,6 +235,19 @@ describe("ảnh lớn", () => {
   });
 });
 
+describe("mở lại", () => {
+  it("ảnh lỗi lần trước tự thử lại khi mở lại", async () => {
+    render(<Host />);
+    fireEvent.error(document.querySelector('[data-active="true"] img')!);
+    expect(screen.getByText("Không tải được ảnh")).toBeTruthy();
+    press("Escape");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByText("mở khung"));
+    expect(screen.queryByText("Không tải được ảnh")).toBeNull();
+    expect(document.querySelector('[data-active="true"] img')).not.toBeNull();
+  });
+});
+
 describe("phóng bằng nút và phím", () => {
   it("TC-1442: + = - _ 0; Ctrl+phím bị bỏ qua", () => {
     render(<Host />);

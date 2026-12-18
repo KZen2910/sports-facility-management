@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBackToClose } from "./use-back-to-close";
 
@@ -101,5 +102,34 @@ describe("useBackToClose", () => {
     expect(scrollTo).not.toHaveBeenCalled();
     scrollY.mockRestore();
     scrollTo.mockRestore();
+  });
+
+  it("unmount khi đang mở (rời trang): xoá mục của mình nếu history.state còn đúng; gỡ listener", () => {
+    const { unmount } = render(<Harness open />);
+    unmount();
+    expect(back).toHaveBeenCalledTimes(1);
+    popstate();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("unmount khi history.state đã đổi (đã sang trang khác): không back()", () => {
+    const { unmount } = render(<Harness open />);
+    window.history.replaceState({ page: 2 }, "");
+    unmount();
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it("StrictMode (effect chạy 2 lần): mở xong vẫn đúng một mục, Back vẫn đóng", () => {
+    render(
+      <StrictMode>
+        <Harness open />
+      </StrictMode>,
+    );
+    popstate(); // popstate của back() lần dọn dẹp đầu tiên: bỏ qua, rồi đẩy lại mục
+    expect((window.history.state as { sfcLightbox?: string } | null)?.sfcLightbox).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    window.history.replaceState(null, "");
+    popstate();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

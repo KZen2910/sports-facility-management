@@ -332,7 +332,9 @@ test.describe("Nút Back", () => {
     await expect(page.locator(LB)).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => history.state?.sfcLightbox)).toBeUndefined();
 
-    // Esc rồi bấm ảnh ngay: popstate của lần đóng trước không đóng nhầm khung mới
+    // Esc rồi bấm ảnh ngay: popstate của lần đóng trước không đóng nhầm khung mới.
+    // Lưu ý: click của Playwright tự chờ lớp nền đóng xong (actionability) nên lần bấm thứ hai thường tới
+    // sau popstate; nhánh pendingBack (hoãn pushState) do unit TC-1459 phủ, spec này chỉ kiểm kết quả cuối.
     await photoButtons(page).first().click();
     await page.keyboard.press("Escape");
     await photoButtons(page).first().click();
@@ -403,10 +405,10 @@ test.describe("Hiệu năng, SEO, tải lười", () => {
     for (const key of ["h1", "cover"] as const) {
       const a = before[key];
       const b = during[key];
-      if (a && b) {
-        expect(Math.abs(a.left - b.left)).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(a.top - b.top)).toBeLessThanOrEqual(0.5);
-      }
+      expect(a, `${key} trước khi mở`).not.toBeNull();
+      expect(b, `${key} trong lúc mở`).not.toBeNull();
+      expect(Math.abs(a!.left - b!.left)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(a!.top - b!.top)).toBeLessThanOrEqual(0.5);
     }
     await page.keyboard.press("Escape");
     await expect(page.locator(LB)).toHaveCount(0);
@@ -418,15 +420,21 @@ test.describe("Hiệu năng, SEO, tải lười", () => {
   test("TC-1490: không tải khung xem tới khi rê chuột; rê -> tải trước; bấm hiện <= 0,3 s", async ({
     page,
   }) => {
-    await openVenue(page);
-    const scripts: string[] = [];
-    page.on("request", (request) => {
-      if (new URL(request.url()).pathname.endsWith(".js")) scripts.push(request.url());
+    // Đọc nội dung các tệp .js (không đếm số request: trang còn tải chunk khác sau settle). Chunk khung xem
+    // là chunk duy nhất chứa chuỗi "Ảnh trước" (nhãn nút), nên có / không có chunk đó là bằng chứng tải lười.
+    const MARKER = "Ảnh trước";
+    const bodies: Promise<string>[] = [];
+    page.on("response", (response) => {
+      if (new URL(response.url()).pathname.endsWith(".js")) {
+        bodies.push(response.text().catch(() => ""));
+      }
     });
-    await page.waitForTimeout(500);
-    expect(scripts).toEqual([]);
+    const hasLightboxChunk = async () =>
+      (await Promise.all([...bodies])).some((text) => text.includes(MARKER));
+    await openVenue(page);
+    expect(await hasLightboxChunk()).toBe(false);
     await photoButtons(page).first().hover();
-    await expect.poll(() => scripts.length).toBeGreaterThan(0);
+    await expect.poll(hasLightboxChunk).toBe(true);
     await settle(page);
     const elapsed = await photoButtons(page)
       .first()
