@@ -69,17 +69,22 @@ test.describe("Tết: khoảng ngày, không nháy, nút gạt, màu (khách ch�
       ["2027-02-13T00:00:00", false],
     ];
     for (const [time, shown] of cases) {
-      const { page, context } = await openSeasonPage(browser, {
+      const { page, context, requests } = await openSeasonPage(browser, {
         seasons: [tetConfig("AUTO", "SITE"), noelConfig("AUTO", "SITE")],
         now: vnTime(time),
       });
       await page.goto("/");
+      await settle(page);
       if (shown) {
         await expect(html(page), time).toHaveAttribute("data-season", "tet");
         await expect(html(page), time).toHaveAttribute("data-season-zodiac", "dinh-mui");
       } else {
         await expect(html(page), time).not.toHaveAttribute("data-season", /.+/);
         await expect(html(page), time).not.toHaveAttribute("data-season-zodiac", /.+/);
+        expect(
+          requests.filter((p) => p.startsWith("/themes/tet")),
+          `${time}: không tải tet.css ngoài mùa`,
+        ).toEqual([]);
       }
       await context.close();
     }
@@ -257,6 +262,8 @@ test.describe("Tết: khoảng ngày, không nháy, nút gạt, màu (khách ch�
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(html(page)).toHaveAttribute("data-season", "tet");
     await expect(html(page)).toHaveAttribute("data-season-scope", "toggle");
+    // Mức TOGGLE: nút gạt có mai (Sáng), đọc display thay vì so chuỗi màu
+    await expect(page.locator(".tt-mai").first()).toBeVisible();
     await expect(page.getByRole("alert").filter({ hasText: /lỗi/i })).toHaveCount(0);
     await context.close();
   });
@@ -330,7 +337,7 @@ test.describe("Quản lý: /admin/settings, xem trước và cảnh báo trùng 
     });
     await page.goto("/admin/settings");
     await expect(html(page)).toHaveAttribute("data-season", "noel");
-    const card = page.getByRole("form", { name: "Tết" });
+    const card = page.getByRole("form", { name: "Tết", exact: true });
     await card.locator('input[name="scope"][value="SITE_FX"]').check();
     await card.getByRole("button", { name: "Xem trước" }).click();
     await expect(html(page)).toHaveAttribute("data-season", "tet");
@@ -359,8 +366,8 @@ test.describe("Quản lý: /admin/settings, xem trước và cảnh báo trùng 
     });
     try {
       await page.goto("/admin/settings");
-      await expect(page.getByRole("heading", { name: "Noel" })).toBeVisible();
-      const card = page.getByRole("form", { name: "Tết" });
+      await expect(page.getByRole("heading", { name: "Noel", exact: true })).toBeVisible();
+      const card = page.getByRole("form", { name: "Tết", exact: true });
       await expect(card).toBeVisible();
       await expect(card.getByLabel("Ngày bắt đầu")).toHaveCount(0);
       await expect(card.getByLabel("Ngày kết thúc")).toHaveCount(0);
@@ -376,7 +383,9 @@ test.describe("Quản lý: /admin/settings, xem trước và cảnh báo trùng 
       ).toBeVisible();
       await card.getByRole("button", { name: "Lưu" }).click();
       await expect(
-        page.getByText("Đã lưu cấu hình chủ đề. Người xem khác thấy thay đổi trong khoảng 5 phút"),
+        page
+          .getByText("Đã lưu cấu hình chủ đề. Người xem khác thấy thay đổi trong khoảng 5 phút")
+          .first(),
       ).toBeVisible();
     } finally {
       await resetThemes(context);
@@ -394,7 +403,7 @@ test.describe("Quản lý: /admin/settings, xem trước và cảnh báo trùng 
     });
     try {
       await page.goto("/admin/settings");
-      const noel = page.getByRole("form", { name: "Noel" });
+      const noel = page.getByRole("form", { name: "Noel", exact: true });
       await noel.getByLabel("Ngày kết thúc").fill("31/01");
       await noel.getByRole("button", { name: "Lưu" }).click();
       await expect(
@@ -403,6 +412,76 @@ test.describe("Quản lý: /admin/settings, xem trước và cảnh báo trùng 
       await expect(noel.getByRole("button", { name: "Lưu" })).toBeEnabled();
     } finally {
       await resetThemes(context);
+      await context.close();
+    }
+  });
+});
+
+test.describe("TC-1556: quyền mở /admin/settings (thẻ Tết) và Quản lý demo bấm Lưu", () => {
+  for (const role of ["customer", "staff"] as const) {
+    test(`${role}: không thấy thẻ Tết, không PUT /seasonal-themes/tet thành công`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({ storageState: ACCOUNTS[role].file });
+      const page = await context.newPage();
+      const puts: number[] = [];
+      page.on("response", (response) => {
+        if (response.request().method() === "PUT" && /seasonal-themes/.test(response.url())) {
+          puts.push(response.status());
+        }
+      });
+      try {
+        await page.goto("/admin/settings");
+        await expect(page.getByRole("form", { name: "Tết", exact: true })).toHaveCount(0);
+        await expect(page.getByRole("form", { name: "Noel", exact: true })).toHaveCount(0);
+        await expect(page.getByRole("heading", { level: 2, name: "Chủ đề theo mùa" })).toHaveCount(
+          0,
+        );
+        // API cũng từ chối: không dựa vào giao diện
+        const response = await context.request.put("/api/admin/seasonal-themes/tet", {
+          data: { mode: "AUTO", scope: "SITE", version: 0 },
+        });
+        expect(response.status()).toBe(403);
+        expect(puts.filter((status) => status === 200)).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  test("Quản lý demo (PUT trả 403 DEMO_ACCOUNT_READONLY): thông báo tiếng Việt, form giữ nguyên, không lộ mã HTTP", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, {
+      role: "admin",
+      seasons: [noelConfig("AUTO", "TOGGLE"), tetConfig("AUTO", "TOGGLE")],
+      now: NOEL_SEASON,
+    });
+    try {
+      await page.route("**/api/admin/seasonal-themes/tet", async (route) => {
+        if (route.request().method() !== "PUT") return route.fallback();
+        return route.fulfill({
+          status: 403,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: {
+              code: "DEMO_ACCOUNT_READONLY",
+              message: "Tài khoản demo không được thực hiện thao tác này",
+            },
+          }),
+        });
+      });
+      await page.goto("/admin/settings");
+      const card = page.getByRole("form", { name: "Tết", exact: true });
+      await expect(card).toBeVisible();
+      await card.locator('input[name="scope"][value="SITE"]').check();
+      await card.getByRole("button", { name: "Lưu" }).click();
+      await expect(
+        page.getByText("Tài khoản demo không được thực hiện thao tác này").first(),
+      ).toBeVisible();
+      await expect(page.getByText(/403|Forbidden/)).toHaveCount(0);
+      await expect(card.locator('input[name="scope"][value="SITE"]')).toBeChecked();
+    } finally {
       await context.close();
     }
   });
