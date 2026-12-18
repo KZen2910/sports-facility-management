@@ -388,6 +388,14 @@ test.describe("Hiệu năng, SEO, tải lười", () => {
     for (const setup of [{ mode: "OFF" as const }, { scope: "SITE_FX" as const }]) {
       const { page, context } = await openSeasonPage(browser, setup);
       await openVenue(page);
+      // networkidle chưa đủ: trên CI thanh header (nút đăng nhập) và chữ ở breadcrumb / thẻ còn đổi bề
+      // rộng sau đó (đổi font, dữ liệu về) – các lần dịch này không do khung xem. Chờ tới khi trang đứng
+      // yên thật (một cửa sổ 500 ms không có lần dịch nào, tối đa 10 lần) rồi mới đo phần của khung xem.
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      for (let i = 0; i < 10; i++) {
+        const idle = await measureCls(page, () => page.waitForTimeout(500));
+        if (idle === 0) break;
+      }
       const cls = await measureCls(page, async () => {
         await openLightbox(page);
         await page.keyboard.press("ArrowRight");
