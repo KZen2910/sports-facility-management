@@ -11,6 +11,7 @@ import {
   tetZodiacKey,
   type DateKey,
 } from "./tet-calendar";
+import { TET_NAMES } from "./tet-names";
 import { lunarToSolar } from "./testing/tet-lunar-reference";
 
 // Đối chiếu bảng ngày Tết với thuật toán âm lịch Hồ Ngọc Đức (chỉ nằm trong test, không vào bundle).
@@ -50,13 +51,9 @@ describe("TET_CALENDAR", () => {
       );
     }
     const first = TET_CALENDAR[0];
-    expect(first).toMatchObject({
-      year: 2027,
-      name: "Đinh Mùi",
-      animal: "Dê",
-      chap23: 20270130,
-      day1: 20270206,
-    });
+    expect(first).toMatchObject({ year: 2027, chap23: 20270130, day1: 20270206, day7: 20270212 });
+    expect(TET_NAMES[2027]).toBe("Đinh Mùi");
+    expect(ANIMAL[(2027 + 8) % 12]).toBe("Dê");
     expect(tetWindowOf(first)).toEqual({ start: 20270130, end: 20270212 });
   });
 
@@ -83,10 +80,16 @@ describe("TET_CALENDAR", () => {
       expect(md).toBeLessThanOrEqual(220);
       const gap = (dayMs(entry.day1) - dayMs(entry.chap23)) / 86_400_000;
       expect([7, 8]).toContain(gap);
-      expect(`${CAN[(entry.year + 6) % 10]} ${CHI[(entry.year + 8) % 12]}`).toBe(entry.name);
-      expect(ANIMAL[(entry.year + 8) % 12]).toBe(entry.animal);
-      expect(entry.name && entry.animal && entry.chap23 && entry.day1).toBeTruthy();
+      expect(`${CAN[(entry.year + 6) % 10]} ${CHI[(entry.year + 8) % 12]}`).toBe(
+        TET_NAMES[entry.year],
+      );
+      expect((dayMs(entry.day7) - dayMs(entry.day1)) / 86_400_000).toBe(6);
+      expect(entry.chap23 && entry.day1 && entry.day7).toBeTruthy();
     }
+  });
+
+  it("tên can chi đủ cho mọi năm trong bảng và không thừa", () => {
+    expect(Object.keys(TET_NAMES).map(Number)).toEqual(TET_CALENDAR.map((entry) => entry.year));
   });
 
   it("TC-1528 bảng còn ít nhất 2 năm Tết phía trước (đỏ khi sắp hết: cập nhật theo hướng dẫn đầu lib/tet-calendar.ts)", () => {
@@ -102,7 +105,7 @@ describe("TET_CALENDAR", () => {
   });
 
   it("TC-1529 currentOrNextTet tại các mốc", () => {
-    const at = (iso: string) => currentOrNextTet(vn(iso))?.name;
+    const at = (iso: string) => TET_NAMES[currentOrNextTet(vn(iso))?.year ?? 0];
     expect(at("2026-12-18T09:00:00")).toBe("Đinh Mùi");
     expect(at("2027-02-12T23:59:59")).toBe("Đinh Mùi");
     expect(at("2027-02-13T00:00:00")).toBe("Mậu Thân");

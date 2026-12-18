@@ -526,6 +526,8 @@ html.dark[data-season="tet"] {
   --season-gold-soft: #2a2a0d;
   --season-accent-2: #e8899a;
 }
+/* TODO(PR2): `display: inline` bên dưới đúng cho pill chữ; phần tử khối / flex / SVG (hero-tet, lì xì...) cần
+   luật `display` riêng trong tet.css, đừng dùng `part="tet"` cho chúng khi chưa kiểm. */
 [data-season-part="tet"],
 [data-season-part="tet-dinh-mui"] {
   display: none;

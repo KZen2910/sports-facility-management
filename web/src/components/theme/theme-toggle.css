@@ -269,7 +269,28 @@ html:not([data-season="noel"]) .tt-noel {
   display: none;
 }
 
-/* Tết: nhóm mai / đèn lồng chỉ khi mùa là Tết; Sáng hiện cành mai, Tối hiện đèn lồng (tĩnh, không animation) */
+/* Tết (tet-theme FE-6): cành mai (Sáng) và đèn lồng (Tối) là hai <span> rỗng có hình nền data-URI (nét đơn
+   giản kiểu tranh Đông Hồ, màu cố định Vàng mai / Son triện / Mực nâu), tĩnh, không animation. Chỉ hiện khi
+   mùa là Tết; toạ độ theo hệ 176x74 của .tt-pill. */
+.tt-tet {
+  position: absolute;
+  pointer-events: none;
+  background: center / 100% 100% no-repeat;
+}
+.tt-mai {
+  left: 126px;
+  top: 6px;
+  width: 50px;
+  height: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='126 6 50 34'%3E%3Cpath d='M176 34C160 30 148 26 132 14M152 27C150 20 146 17 142 15' fill='none' stroke='%235A3A22' stroke-width='1.8' stroke-linecap='round'/%3E%3Cg fill='%23F2B705'%3E%3Ccircle cx='132' cy='14' r='3.4'/%3E%3Ccircle cx='142' cy='15' r='3'/%3E%3Ccircle cx='152' cy='27' r='3.4'/%3E%3Ccircle cx='164' cy='31' r='3'/%3E%3Ccircle cx='146' cy='22' r='2.4'/%3E%3C/g%3E%3Cg fill='%23B03A55'%3E%3Ccircle cx='132' cy='14' r='1'/%3E%3Ccircle cx='152' cy='27' r='1'/%3E%3Ccircle cx='142' cy='15' r='.9'/%3E%3Ccircle cx='164' cy='31' r='.9'/%3E%3C/g%3E%3C/svg%3E");
+}
+.tt-lantern {
+  left: 17px;
+  top: 0;
+  width: 34px;
+  height: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='17 0 34 40'%3E%3Ccircle cx='34' cy='22' r='17' fill='%23F2B705' opacity='.22'/%3E%3Cpath d='M34 0V8' stroke='%23F2B705' stroke-width='1.2'/%3E%3Crect x='28' y='8' width='12' height='3' rx='1' fill='%23F2B705'/%3E%3Cellipse cx='34' cy='21' rx='9' ry='10' fill='%23B8322A'/%3E%3Cpath d='M34 11V31M28.5 13Q25.5 21 28.5 29M39.5 13Q42.5 21 39.5 29' stroke='%23F2B705' stroke-width='.8' fill='none'/%3E%3Crect x='28' y='31' width='12' height='3' rx='1' fill='%23F2B705'/%3E%3Cpath d='M34 34V40' stroke='%23F2B705' stroke-width='1.2'/%3E%3C/svg%3E");
+}
 html:not([data-season="tet"]) .tt-tet {
   display: none;
 }

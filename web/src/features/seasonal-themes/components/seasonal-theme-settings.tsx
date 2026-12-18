@@ -38,9 +38,11 @@ export function overlapWarnings(
       if (!overlap) continue;
       const winner = compareSeasonPriority(themes[i], themes[j]) <= 0 ? themes[i] : themes[j];
       const loser = winner === themes[i] ? themes[j] : themes[i];
-      // Có chủ đề âm lịch thì ghi năm của Tết (AC-01.5): "30/01–31/01/2027"
+      // Chỉ khi chủ đề âm lịch đang "Tự động" thì khoảng chung nằm trong Tết sắp tới và có năm (AC-01.5);
+      // "Luôn bật" thì khoảng chung chính là khoảng của chủ đề kia, lặp hằng năm nên không ghi năm.
       const lunar = isLunarConfig(themes[i]) || isLunarConfig(themes[j]);
-      const year = lunar ? currentOrNextTet(now)?.year : undefined;
+      const lunarAuto = [themes[i], themes[j]].some((t) => isLunarConfig(t) && t.mode === "AUTO");
+      const year = lunarAuto ? currentOrNextTet(now)?.year : undefined;
       const range = `${formatMonthDay(overlap.start)}–${formatMonthDay(overlap.end)}${year ? `/${year}` : ""}`;
       // Noel đứng trước, Tết (thắng) đứng sau trong câu; chủ đề cố định giữ thứ tự cũ
       const [left, right] = lunar ? [loser, winner] : [themes[i], themes[j]];

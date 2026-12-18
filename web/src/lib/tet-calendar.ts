@@ -9,7 +9,8 @@
 //   1. Chạy thuật toán chuyển âm lịch của Hồ Ngọc Đức (https://www.informatik.uni-leipzig.de/~duc/amlich/)
 //      hoặc dùng lịch vạn niên Việt Nam đã xuất bản; lấy ngày dương của 23 tháng Chạp năm trước và mùng 1
 //      tháng Giêng, múi giờ 7.
-//   2. Thêm dòng vào TET_CALENDAR (năm tăng dần, ngày dạng YYYYMMDD). Không sửa dòng cũ.
+//   2. Thêm dòng vào TET_CALENDAR (năm tăng dần, ngày dạng YYYYMMDD, day7 = mùng 1 + 6 ngày) và tên can chi
+//      vào lib/tet-names.ts. Không sửa dòng cũ.
 //   3. Chạy `npm test -- tet-calendar`: test đối chiếu thuật toán phải xanh.
 
 /** Ngày dạng số YYYYMMDD (so sánh được bằng toán tử số học). */
@@ -18,27 +19,27 @@ export type DateKey = number;
 export type TetEntry = {
   /** Năm dương của mùng 1. */
   year: number;
-  /** Can chi, vd "Đinh Mùi". */
-  name: string;
-  /** Con giáp. */
-  animal: string;
   /** Ngày dương của 23 tháng Chạp năm trước (ngày đầu khoảng hiện). */
   chap23: DateKey;
   /** Ngày dương của mùng 1 tháng Giêng. */
   day1: DateKey;
+  /** Ngày dương của mùng 7 tháng Giêng (ngày cuối khoảng hiện, tính hết ngày). */
+  day7: DateKey;
 };
 
+// Tên can chi nằm ở lib/tet-names.ts (chỉ màn cài đặt dùng), con giáp tính từ năm khi cần: giữ bảng
+// này nhỏ vì nó nằm trong bundle chung.
 export const TET_CALENDAR: readonly TetEntry[] = [
-  { year: 2027, name: "Đinh Mùi", animal: "Dê", chap23: 20270130, day1: 20270206 },
-  { year: 2028, name: "Mậu Thân", animal: "Khỉ", chap23: 20280119, day1: 20280126 },
-  { year: 2029, name: "Kỷ Dậu", animal: "Gà", chap23: 20290206, day1: 20290213 },
-  { year: 2030, name: "Canh Tuất", animal: "Chó", chap23: 20300126, day1: 20300202 },
-  { year: 2031, name: "Tân Hợi", animal: "Lợn", chap23: 20310116, day1: 20310123 },
-  { year: 2032, name: "Nhâm Tý", animal: "Chuột", chap23: 20320204, day1: 20320211 },
-  { year: 2033, name: "Quý Sửu", animal: "Trâu", chap23: 20330123, day1: 20330131 },
-  { year: 2034, name: "Giáp Dần", animal: "Hổ", chap23: 20340211, day1: 20340219 },
-  { year: 2035, name: "Ất Mão", animal: "Mèo", chap23: 20350131, day1: 20350208 },
-  { year: 2036, name: "Bính Thìn", animal: "Rồng", chap23: 20360120, day1: 20360128 },
+  { year: 2027, chap23: 20270130, day1: 20270206, day7: 20270212 },
+  { year: 2028, chap23: 20280119, day1: 20280126, day7: 20280201 },
+  { year: 2029, chap23: 20290206, day1: 20290213, day7: 20290219 },
+  { year: 2030, chap23: 20300126, day1: 20300202, day7: 20300208 },
+  { year: 2031, chap23: 20310116, day1: 20310123, day7: 20310129 },
+  { year: 2032, chap23: 20320204, day1: 20320211, day7: 20320217 },
+  { year: 2033, chap23: 20330123, day1: 20330131, day7: 20330206 },
+  { year: 2034, chap23: 20340211, day1: 20340219, day7: 20340225 },
+  { year: 2035, chap23: 20350131, day1: 20350208, day7: 20350214 },
+  { year: 2036, chap23: 20360120, day1: 20360128, day7: 20360203 },
 ];
 
 /** Năm có bộ hình con giáp riêng → mã gắn vào `data-season-zodiac`. Năm khác dùng lớp Tết chung. */
@@ -52,18 +53,9 @@ export function vnDateKey(now: Date): DateKey {
   return vn.getUTCFullYear() * 10000 + (vn.getUTCMonth() + 1) * 100 + vn.getUTCDate();
 }
 
-/** Ngày dạng YYYYMMDD cộng thêm `days` ngày (lịch dương, không phụ thuộc múi giờ). */
-function addDays(key: DateKey, days: number): DateKey {
-  const date = new Date(
-    Date.UTC(Math.floor(key / 10000), Math.floor((key % 10000) / 100) - 1, key % 100),
-  );
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.getUTCFullYear() * 10000 + (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
-}
-
-/** Khoảng hiện: 00:00 ngày 23 tháng Chạp → hết ngày mùng 7 (mùng 1 + 6), tính cả hai đầu. */
+/** Khoảng hiện: 00:00 ngày 23 tháng Chạp → hết ngày mùng 7, tính cả hai đầu. */
 export function tetWindowOf(entry: TetEntry): { start: DateKey; end: DateKey } {
-  return { start: entry.chap23, end: addDays(entry.day1, 6) };
+  return { start: entry.chap23, end: entry.day7 };
 }
 
 /** Dòng đầu tiên mà mùng 7 chưa qua (đang trong Tết hoặc Tết sắp tới), hoặc undefined khi bảng đã hết. */

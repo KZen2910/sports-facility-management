@@ -62,24 +62,39 @@ export type SeasonWindow = { start: MonthDay; end: MonthDay };
 /** Khoảng hiện tối đa, tính cả hai đầu (Q3). Khớp SEASON_MAX_DAYS của API. */
 export const SEASON_MAX_DAYS = 62;
 
-/** Hiệu ứng rơi toàn trang (design 4.2): `max` máy tính, mobile một nửa; `excludeAccount` bỏ `/account/*`. */
-export type SeasonFall = { kind: "snow" | "petal"; max: number; excludeAccount: boolean };
+/**
+ * Hiệu ứng rơi toàn trang (design 4.2): tuyết hoặc cánh hoa. Số lượng tối đa và loại `/account/*` của Tết
+ * (30 / 15 cánh, bỏ `/account/*`) thêm ở PR2 cùng `season-fall.tsx`; PR1 chỉ cần biết loại để không
+ * rắc tuyết Noel khi đang Tết.
+ */
+export type SeasonFall = { kind: "snow" | "petal" };
 
-export type SeasonCatalogEntry = {
+type CatalogBase = {
   id: SeasonId;
   /** Tên hiển thị ở màn hình cài đặt. */
   name: string;
-  /** `"LUNAR"`: không có ngày dd/MM, khoảng hiện lấy từ lib/tet-calendar.ts. */
-  calendar?: "LUNAR";
   fall: SeasonFall;
+};
+
+/** Chủ đề theo ngày dương cố định (Noel): mặc định có khoảng ngày. */
+export type FixedCatalogEntry = CatalogBase & {
+  calendar?: undefined;
   defaults: {
     mode: SeasonMode;
     scope: SeasonScope;
     priority: number;
-    start?: MonthDay;
-    end?: MonthDay;
+    start: MonthDay;
+    end: MonthDay;
   };
 };
+
+/** Chủ đề âm lịch (Tết): không có ngày, khoảng hiện lấy từ lib/tet-calendar.ts. */
+export type LunarCatalogEntry = CatalogBase & {
+  calendar: "LUNAR";
+  defaults: { mode: SeasonMode; scope: SeasonScope; priority: number };
+};
+
+export type SeasonCatalogEntry = FixedCatalogEntry | LunarCatalogEntry;
 
 /**
  * Danh mục phía web: mã chủ đề có tài nguyên (CSS, hình) trong web. Mã lạ từ API bị bỏ. Câu mô tả từng
@@ -91,13 +106,13 @@ export const SEASON_CATALOG_WEB: readonly SeasonCatalogEntry[] = [
     id: "tet",
     name: "Tết",
     calendar: "LUNAR",
-    fall: { kind: "petal", max: 30, excludeAccount: true },
+    fall: { kind: "petal" },
     defaults: { mode: "AUTO", scope: "TOGGLE", priority: 0 },
   },
   {
     id: "noel",
     name: "Noel",
-    fall: { kind: "snow", max: 50, excludeAccount: false },
+    fall: { kind: "snow" },
     defaults: {
       mode: "AUTO",
       scope: "TOGGLE",
@@ -108,11 +123,10 @@ export const SEASON_CATALOG_WEB: readonly SeasonCatalogEntry[] = [
   },
 ];
 
-const defaultConfigOf = (entry: SeasonCatalogEntry): SeasonConfig => {
-  const { mode, scope, priority, start, end } = entry.defaults;
-  if (entry.calendar === "LUNAR") return { id: entry.id, mode, scope, priority, calendar: "LUNAR" };
-  return { id: entry.id, mode, scope, priority, start: start!, end: end! };
-};
+const defaultConfigOf = (entry: SeasonCatalogEntry): SeasonConfig =>
+  entry.calendar === "LUNAR"
+    ? { id: entry.id, ...entry.defaults, calendar: "LUNAR" }
+    : { id: entry.id, ...entry.defaults };
 
 /**
  * Cấu hình dùng khi API lỗi / quá hạn / sai dạng (BR-06): Noel tự động 01/12 → 06/01 và Tết tự động theo
@@ -225,7 +239,11 @@ export function activeSeason(
 export const TET_TABLE_EXHAUSTED =
   "Chưa có ngày Tết các năm sau trong hệ thống – Tết sẽ không tự hiện. Cần cập nhật bảng ngày Tết";
 
-/** `dd/MM/yyyy` từ ngày dạng YYYYMMDD. */
+/**
+ * `dd/MM/yyyy` từ ngày dạng YYYYMMDD. Cố ý KHÔNG nằm trong lib/format.ts: file này nằm trong bundle chung
+ * (script <head>, season-runtime), còn format.ts kéo Intl và các hàm khác chỉ cần ở trang riêng; hàm này chỉ
+ * có hai chỗ dùng (trạng thái chủ đề và thẻ Tết ở /admin/settings).
+ */
 export const formatDateKey = (value: DateKey): string =>
   `${pad2(value % 100)}/${pad2(Math.floor(value / 100) % 100)}/${Math.floor(value / 10000)}`;
 

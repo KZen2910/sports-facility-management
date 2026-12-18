@@ -76,6 +76,7 @@ function ensureCss(id: SeasonId, scope: SeasonScope) {
 
 /** Lớp con giáp của Tết (`data-season-zodiac`): gắn theo năm Tết đang / sắp tới nếu có bộ hình, ngược lại gỡ. */
 function setZodiac(root: HTMLElement, id: SeasonId, now: Date) {
+  // TODO(PR2): "tet" gắn cứng; khi có chủ đề âm lịch thứ hai, đưa việc chọn bộ hình vào danh mục
   const zodiac = id === "tet" ? tetZodiacKey(now) : undefined;
   if (zodiac) root.setAttribute("data-season-zodiac", zodiac);
   else root.removeAttribute("data-season-zodiac");

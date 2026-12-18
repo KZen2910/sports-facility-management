@@ -18,7 +18,8 @@ const IDS = safeJson(SEASON_CATALOG_WEB.map((entry) => entry.id));
 const DEFAULTS = safeJson(DEFAULT_SEASONS);
 const SCOPES = safeJson(SCOPE_ATTR);
 // Chủ đề âm lịch: mã không có ngày dd/MM, khoảng hiện là bảng rút gọn [[bắt đầu, kết thúc], …] dạng YYYYMMDD
-// sinh từ TET_CALENDAR (không chép tay); ART = { năm Tết: mã bộ hình con giáp }.
+// sinh từ TET_CALENDAR (không chép tay). TODO(PR2): `p.id==="tet"` trong chuỗi script là gắn cứng cho con giáp
+// của Tết; chủ đề âm lịch thứ hai cần LU / ART theo mã. ART = { năm Tết: mã bộ hình con giáp }.
 const LUNAR_IDS = safeJson(
   SEASON_CATALOG_WEB.filter((e) => e.calendar === "LUNAR").map((e) => e.id),
 );

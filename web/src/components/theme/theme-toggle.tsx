@@ -109,46 +109,11 @@ export function ThemeToggle({ className }: { className?: string }) {
                 />
               </g>
             </g>
-            {/* Tết (tet-theme FE-6): cành mai ở Sáng, đèn lồng ở Tối; tĩnh, nét đơn giản kiểu tranh Đông Hồ */}
-            <g className="tt-tet">
-              <g className="tt-mai">
-                <path
-                  d="M176 34 C160 30 148 26 132 14 M152 27 C150 20 146 17 142 15"
-                  fill="none"
-                  stroke="#5A3A22"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-                <g fill="#F2B705">
-                  <circle cx="132" cy="14" r="3.4" />
-                  <circle cx="142" cy="15" r="3" />
-                  <circle cx="152" cy="27" r="3.4" />
-                  <circle cx="164" cy="31" r="3" />
-                  <circle cx="146" cy="22" r="2.4" />
-                </g>
-                <g fill="#B03A55">
-                  <circle cx="132" cy="14" r="1" />
-                  <circle cx="152" cy="27" r="1" />
-                  <circle cx="142" cy="15" r="0.9" />
-                  <circle cx="164" cy="31" r="0.9" />
-                </g>
-              </g>
-              <g className="tt-lantern">
-                <circle cx="34" cy="22" r="17" fill="#F2B705" opacity="0.22" />
-                <path d="M34 0 V8" stroke="#F2B705" strokeWidth="1.2" />
-                <rect x="28" y="8" width="12" height="3" rx="1" fill="#F2B705" />
-                <ellipse cx="34" cy="21" rx="9" ry="10" fill="#B8322A" />
-                <path
-                  d="M34 11 V31 M28.5 13 Q25.5 21 28.5 29 M39.5 13 Q42.5 21 39.5 29"
-                  stroke="#F2B705"
-                  strokeWidth="0.8"
-                  fill="none"
-                />
-                <rect x="28" y="31" width="12" height="3" rx="1" fill="#F2B705" />
-                <path d="M34 34 V40" stroke="#F2B705" strokeWidth="1.2" />
-              </g>
-            </g>
           </svg>
+
+          {/* Tết (tet-theme FE-6): cành mai ở Sáng, đèn lồng ở Tối; hình là background data-URI trong theme-toggle.css (0 byte JS), tĩnh */}
+          <span className="tt-tet tt-mai" />
+          <span className="tt-tet tt-lantern" />
 
           <span className="tt-thumb">
             <svg viewBox="0 0 62 62">

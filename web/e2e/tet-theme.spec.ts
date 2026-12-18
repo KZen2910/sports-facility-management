@@ -68,22 +68,33 @@ test.describe("Tết: khoảng ngày, không nháy, nút gạt, màu (khách ch�
       ["2027-02-12T23:59:00", true],
       ["2027-02-13T00:00:00", false],
     ];
-    for (const [time, shown] of cases) {
+    // Cùng 4 mốc ở 3 múi giờ máy: giờ VN do script tính (UTC + 7), không phụ thuộc múi giờ trình duyệt
+    const timezones = ["Asia/Ho_Chi_Minh", "America/New_York", "Asia/Tokyo"];
+    for (const [timezoneId, [time, shown]] of timezones.flatMap((tz) =>
+      cases.map((c) => [tz, c] as const),
+    )) {
       const { page, context, requests } = await openSeasonPage(browser, {
         seasons: [tetConfig("AUTO", "SITE"), noelConfig("AUTO", "SITE")],
         now: vnTime(time),
+        timezoneId,
       });
       await page.goto("/");
       await settle(page);
       if (shown) {
-        await expect(html(page), time).toHaveAttribute("data-season", "tet");
-        await expect(html(page), time).toHaveAttribute("data-season-zodiac", "dinh-mui");
+        await expect(html(page), `${timezoneId} ${time}`).toHaveAttribute("data-season", "tet");
+        await expect(html(page), `${timezoneId} ${time}`).toHaveAttribute(
+          "data-season-zodiac",
+          "dinh-mui",
+        );
       } else {
-        await expect(html(page), time).not.toHaveAttribute("data-season", /.+/);
-        await expect(html(page), time).not.toHaveAttribute("data-season-zodiac", /.+/);
+        await expect(html(page), `${timezoneId} ${time}`).not.toHaveAttribute("data-season", /.+/);
+        await expect(html(page), `${timezoneId} ${time}`).not.toHaveAttribute(
+          "data-season-zodiac",
+          /.+/,
+        );
         expect(
           requests.filter((p) => p.startsWith("/themes/tet")),
-          `${time}: không tải tet.css ngoài mùa`,
+          `${timezoneId} ${time}: không tải tet.css ngoài mùa`,
         ).toEqual([]);
       }
       await context.close();
@@ -176,7 +187,6 @@ test.describe("Tết: khoảng ngày, không nháy, nút gạt, màu (khách ch�
             .locator(selector)
             .first()
             .evaluate((el) => getComputedStyle(el).display !== "none");
-        expect(await shown(".tt-tet"), `${label}: nhóm Tết`).toBe(true);
         expect(await shown(".tt-mai"), `${label}: mai`).toBe(!dark);
         expect(await shown(".tt-lantern"), `${label}: đèn lồng`).toBe(dark);
         expect(await shown(".tt-noel"), `${label}: nhóm Noel`).toBe(false);

@@ -13,6 +13,7 @@ import { Field, FieldDescription, FieldError, FieldLegend, FieldSet } from "@/co
 import { formatDateTime } from "@/lib/format";
 import { formatDateKey, isLunarConfig, themeStatus } from "@/lib/seasonal-theme";
 import { currentOrNextTet, tetWindowOf } from "@/lib/tet-calendar";
+import { TET_NAMES } from "@/lib/tet-names";
 import { toast } from "@/lib/toast";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { useSaveSeasonalTheme } from "../api";
@@ -44,7 +45,7 @@ function lunarLine(now: Date): string {
   const entry = currentOrNextTet(now);
   if (!entry) return `${base} · Bảng ngày Tết đã hết năm`;
   const { start, end } = tetWindowOf(entry);
-  return `${base} · Tết ${entry.name}: ${formatDateKey(start)} → ${formatDateKey(end)}`;
+  return `${base} · Tết ${TET_NAMES[entry.year] ?? entry.year}: ${formatDateKey(start)} → ${formatDateKey(end)}`;
 }
 
 const radioClass =
@@ -115,7 +116,7 @@ export function SeasonalThemeCard({ theme, onReload }: Props) {
     form.clearErrors();
   };
 
-  const fxDescriptionId = `${uid}-fx-desc`;
+  const scopeDescriptionId = `${uid}-fx-desc`;
   const lunar = isLunarConfig(theme);
   const description = scopeDescription(theme.id, scope);
   const pending = save.isPending;
@@ -167,7 +168,7 @@ export function SeasonalThemeCard({ theme, onReload }: Props) {
         <FieldError errors={[errors.mode]} />
       </FieldSet>
 
-      <FieldSet aria-describedby={description ? fxDescriptionId : undefined}>
+      <FieldSet aria-describedby={description ? scopeDescriptionId : undefined}>
         <FieldLegend variant="label">Mức độ</FieldLegend>
         <div className="grid gap-2 sm:grid-cols-3">
           {SCOPE_OPTIONS.map((option) => (
@@ -178,7 +179,7 @@ export function SeasonalThemeCard({ theme, onReload }: Props) {
           ))}
         </div>
         {description && (
-          <FieldDescription id={fxDescriptionId} className="text-sm">
+          <FieldDescription id={scopeDescriptionId} className="text-sm">
             {description}
           </FieldDescription>
         )}

@@ -187,11 +187,15 @@ describe("ThemeToggle: Tết (tet-theme FE-6)", () => {
 
   it("TC-1545 nhóm .tt-tet có cành mai (Sáng) và đèn lồng (Tối), toàn bộ aria-hidden trong khung hình; không còn nhóm Noel khi Tết", () => {
     const { container } = render(<ThemeToggle />);
-    const group = container.querySelector(".tt-tet");
-    expect(group).not.toBeNull();
-    expect(group?.querySelector(".tt-mai")).not.toBeNull();
-    expect(group?.querySelector(".tt-lantern")).not.toBeNull();
-    expect(group?.closest(".tt-frame")?.getAttribute("aria-hidden")).toBe("true");
+    // Hai <span> rỗng (hình là background data-URI trong CSS, 0 byte JS), nằm trong khung aria-hidden
+    for (const name of ["tt-mai", "tt-lantern"]) {
+      const el = container.querySelector(`.tt-tet.${name}`);
+      expect(el, name).not.toBeNull();
+      expect(el?.childElementCount).toBe(0);
+      expect(el?.closest(".tt-frame")?.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(css).toMatch(/\.tt-mai \{[^}]*background-image: url\("data:image\/svg\+xml,/);
+    expect(css).toMatch(/\.tt-lantern \{[^}]*background-image: url\("data:image\/svg\+xml,/);
     // Ẩn / hiện chỉ bằng CSS theo <html>: ngoài Tết ẩn; Sáng ẩn đèn lồng; Tối ẩn mai
     expect(css).toContain('html:not([data-season="tet"]) .tt-tet');
     expect(css).toMatch(

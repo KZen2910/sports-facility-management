@@ -88,9 +88,16 @@ export async function ownSessionState(role: Role): Promise<StorageState> {
 
 export type Opened = { page: Page; context: BrowserContext; requests: string[] };
 
+/**
+ * Cấu hình nhúng cho spec Noel: Noel theo mode / scope, cộng Tết TẮT. Có `tetConfig("OFF")` để spec Noel
+ * không phụ thuộc ngày chạy: nếu thiếu `tet`, web điền Tết "Tự động" mặc định và trong 30/01–12/02 Tết sẽ
+ * thắng Noel (tet-theme BR-05).
+ */
 function noelJson(mode: Mode, scope: Scope): string {
-  const config = { id: "noel", mode, scope, ...NOEL_WINDOW, priority: 1 };
-  return JSON.stringify([config]).replace(/</g, "\\u003c");
+  return JSON.stringify([noelConfig(mode, scope), tetConfig("OFF", "TOGGLE")]).replace(
+    /</g,
+    "\\u003c",
+  );
 }
 
 async function injectSeasons(page: Page, json: string) {

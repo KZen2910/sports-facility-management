@@ -398,7 +398,7 @@ describe("/admin/settings", () => {
 describe("nhiều chủ đề (AC-04.1, AC-04.2)", () => {
   const tetEntry: SeasonCatalogEntry = {
     id: "demo" as never,
-    fall: { kind: "snow", max: 10, excludeAccount: false },
+    fall: { kind: "snow" },
     name: "Tết",
     defaults: {
       mode: "AUTO",
@@ -573,6 +573,10 @@ describe("thẻ Tết (tet-theme FE-8)", () => {
     ]);
     expect(overlapWarnings([noelLong, tetTheme()] as never)).toEqual([
       "Noel và Tết trùng ngày 30/01–31/01/2027, chỉ Tết được hiện",
+    ]);
+    // Tết "Luôn bật" + Noel "Tự động": khoảng chung là cả khoảng Noel lặp hằng năm, KHÔNG ghi năm Tết
+    expect(overlapWarnings([tetTheme({ mode: "ON" }), noel()] as never)).toEqual([
+      "Noel và Tết trùng ngày 01/12–31/12, chỉ Tết được hiện",
     ]);
     // Noel mặc định (hết 06/01): không cảnh báo
     expect(overlapWarnings([tetTheme(), noel({ end: { month: 1, day: 6 } })] as never)).toEqual([]);
