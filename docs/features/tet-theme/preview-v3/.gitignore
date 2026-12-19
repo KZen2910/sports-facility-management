@@ -1,0 +1,8 @@
+# Ảnh chụp kiểm tra: chỉ giữ ảnh duyệt chính, còn lại chụp lại bằng tools/shot.js
+shots/**
+!shots/hero-sang-1440.png
+!shots/hero-toi-1440.png
+!shots/hero-sang-375.png
+!shots/hero-toi-375.png
+!shots/li-xi-mo.png
+__pycache__/
