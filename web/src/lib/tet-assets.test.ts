@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -171,18 +172,113 @@ describe("tet.css", () => {
   });
 });
 
-describe("hình tet/*.vN.svg", () => {
-  it("TC-1544 tên đúng dạng, mỗi hình ≤ 8 KB gzip (mục tiêu 4 KB, dê lớn 6 KB), mảng phẳng không filter / raster", () => {
+describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
+  const read = (file: string) => readFileSync(join(svgDir, file), "utf8");
+  const named = (name: string) =>
+    svgFiles.find((f) => f.startsWith(`${name}.v`)) ?? `${name}.v?.svg`;
+  const size = (name: string) => gz(read(named(name)));
+  const sum = (names: string[]) => names.reduce((total, n) => total + size(n), 0);
+  // Hình có trần riêng (design 4.5: SVG nhỏ ≤ 8 KB, ngoại lệ câu đối, lề, nhân vật ≤ 11 KB); Hero tính theo chế độ
+  const BIG = /^(cuon-|le-|de-|lan-|rai-ca-)/;
+
+  it("TC-1594 TC-1621 tên đúng dạng; không phần tử cấm (script, style, filter, image, on*, href ngoài); không title / aria-label", () => {
     for (const file of svgFiles) {
       expect(file, file).toMatch(/^[a-z0-9-]+\.v\d+\.svg$/);
-      const text = readFileSync(join(svgDir, file), "utf8");
-      expect(gz(text), file).toBeLessThanOrEqual(8 * 1024);
-      expect(text, file).not.toMatch(/<filter|feTurbulence|<image|<text|data:image/i);
+      expect(read(file), file).not.toMatch(
+        /<script|<style|foreignObject|<filter|feTurbulence|<image|<text|data:image|<title|aria-label|\son[a-z]+\s*=|href="(?!#)|xlink:href/i,
+      );
     }
   });
 
-  it("TC-1544 tổng hình Tết ≤ 40 KB gzip", () => {
-    const total = svgFiles.reduce((sum, f) => sum + gz(readFileSync(join(svgDir, f))), 0);
-    expect(total).toBeLessThanOrEqual(40 * 1024);
+  it("TC-1594 mỗi hình ≤ 8 KB gzip (câu đối, lề, nhân vật ≤ 11 KB); mỗi Hero (cảnh + nhân vật) ≤ 40 KB", () => {
+    for (const file of svgFiles) {
+      if (file.startsWith("hero-")) continue;
+      expect(gz(read(file)), file).toBeLessThanOrEqual((BIG.test(file) ? 11 : 8) * 1024);
+    }
+    expect(sum(["hero-sang-rong", "de-om-mai"])).toBeLessThanOrEqual(40 * 1024);
+    expect(sum(["hero-toi-rong", "de-canh-bep", "lan-mua"])).toBeLessThanOrEqual(40 * 1024);
+    expect(sum(["hero-sang-hep", "de-chap-tay"])).toBeLessThanOrEqual(40 * 1024);
+    expect(sum(["hero-toi-hep", "de-chap-tay"])).toBeLessThanOrEqual(40 * 1024);
+  });
+
+  it("TC-1594 tổng hình khi mở một trang, một chế độ ≤ 80 KB gzip (ca nặng nhất của từng trang)", () => {
+    expect(
+      sum([
+        "hero-toi-rong",
+        "de-canh-bep",
+        "lan-mua",
+        "le-trai",
+        "le-phai",
+        "canh-dao-goc",
+        "rai-ca-li-xi",
+      ]),
+    ).toBeLessThanOrEqual(80 * 1024);
+    expect(
+      sum(["hero-sang-rong", "de-om-mai", "le-trai", "le-phai", "canh-mai-goc", "rai-ca-li-xi"]),
+    ).toBeLessThanOrEqual(80 * 1024);
+    expect(
+      sum([
+        "cuon-chuc-mung-nam-moi",
+        "cuon-an-khang-thinh-vuong",
+        "le-trai",
+        "le-phai",
+        "canh-mai-goc",
+        "rai-ca-li-xi",
+        "rai-ca-cau-doi",
+        "rai-ca-canh-dao",
+      ]),
+    ).toBeLessThanOrEqual(80 * 1024);
+  });
+
+  it("TC-1621 id không trùng giữa hai file bất kỳ; url(#) và href=# luôn trỏ tới id cùng file", () => {
+    const owner = new Map<string, string>();
+    for (const file of svgFiles) {
+      const text = read(file);
+      const ids = [...text.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+      expect(new Set(ids).size, `${file}: id lặp trong file`).toBe(ids.length);
+      for (const id of ids) {
+        expect(owner.has(id), `id ${id} trùng giữa ${owner.get(id)} và ${file}`).toBe(false);
+        owner.set(id, file);
+      }
+      for (const m of text.matchAll(/url\(#([^)]+)\)|href="#([^"]+)"/g))
+        expect(ids, `${file}: tham chiếu #${m[1] ?? m[2]} không có đích`).toContain(m[1] ?? m[2]);
+    }
+  });
+
+  it("TC-1622 đủ 12 câu đối cuộn; mỗi chữ có mask với đoạn .seg[pathLength=1] kèm --t, --d; mask đánh số m1…mN", () => {
+    const cuon = svgFiles.filter((f) => f.startsWith("cuon-"));
+    expect(cuon).toHaveLength(12);
+    for (const file of cuon) {
+      const text = read(file);
+      const masks = [...text.matchAll(/<mask id="([^"]+)"/g)].map((m) => m[1]);
+      const words = [...text.matchAll(/<path class="net"/g)].length;
+      expect(words, file).toBeGreaterThanOrEqual(2);
+      expect(masks, file).toHaveLength(words);
+      const base = file.replace(/\.v\d+\.svg$/, "");
+      masks.forEach((id, i) => expect(id).toBe(`${base}-m${i + 1}`));
+      expect(text, file).toContain('<path class="seg" pathLength="1"');
+      expect(text, file).toMatch(/--t:[\d.]+s;--d:[\d.]+s/);
+    }
+  });
+
+  it("TC-1594 Hero Sáng chỉ giữ nền B; giữ class cho hiệu ứng đợt B (roi, lac, lua, sao, hoi...)", () => {
+    for (const name of ["hero-sang-rong", "hero-sang-hep"]) {
+      const text = read(named(name));
+      expect(text).not.toMatch(/nen-a|nen-c/);
+      expect(text).toContain('class="nen nen-b"');
+      expect(text).toContain('class="roi"');
+      expect(text).toContain('class="lac"');
+    }
+    const night = read(named("hero-toi-rong"));
+    for (const cls of ["lua-nhom", "lua lua1", "quang", "than", "hoi", "sao"])
+      expect(night, cls).toContain(`class="${cls}`);
+  });
+
+  it("TC-1621 chạy lại tet-assets.mjs ra đúng file cũ (không ghi gì mới, thoát mã 0)", () => {
+    const out = execFileSync(process.execPath, [join(root, "scripts", "tet-assets.mjs")], {
+      encoding: "utf8",
+    });
+    expect(out).not.toContain("đã ghi");
+    expect(out).toContain("giống nguồn");
   });
 });

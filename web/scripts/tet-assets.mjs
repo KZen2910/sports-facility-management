@@ -1,0 +1,195 @@
+// Chuyển hình Tết đã duyệt từ docs/features/tet-theme/preview-v3/ sang public/themes/tet/<tên>.vN.svg
+// (tet-theme design 4.5, FE-10).
+//
+//   node scripts/tet-assets.mjs            ghi các file chưa có
+//   node scripts/tet-assets.mjs --bump     file đích đã có VÀ nội dung khác: ghi ra bản vN+1 (/themes/* cache
+//                                          1 năm, immutable)
+//
+// KHÔNG chạy preview-v3/tools/build-all.sh hay build.js: ảnh gốc của nhân vật nằm ngoài repo, chạy thiếu ảnh
+// sẽ ghi đè hình đã duyệt bằng bản cũ. Script này chỉ ĐỌC các SVG đã dựng và dựng câu đối từ cau-doi.js +
+// chu-data.js (font Charm Bold, OFL 1.1, chỉ dùng dạng path).
+//
+// Mỗi hình qua các bước (design 4.5): bỏ <title> / aria-label; thêm tiền tố tên file vào mọi id và
+// url(#…) / href="#…" (nhiều SVG inline cùng một trang không được trùng id); bỏ nền A / C của Hero Sáng
+// (chủ dự án chọn nền B); id mask câu đối đổi từ ngẫu nhiên thành m1…mN để chạy lại ra đúng file cũ. Báo lỗi
+// khi gặp script, style, foreignObject, filter, image, on*, href ra ngoài. Không ghi đè file .vN đã có:
+// giống nguồn thì bỏ qua; khác mà không có --bump thì báo lỗi.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import { gzipSync } from "node:zlib";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const preview = join(root, "..", "docs", "features", "tet-theme", "preview-v3");
+const target = join(root, "public", "themes", "tet");
+const bump = process.argv.includes("--bump");
+const hash = (text) => createHash("sha256").update(text).digest("hex");
+const read = (...parts) => readFileSync(join(preview, ...parts), "utf8");
+
+const FORBIDDEN =
+  /<script|<style|foreignObject|<filter|<image|\son[a-z]+\s*=|href="(?!#)|xlink:href|<animate|<set\s/i;
+
+/** Id mới cho mọi id trong file, theo tên file (không trùng giữa các file trên cùng một trang). */
+function prefixIds(svg, prefix) {
+  const ids = [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  let out = svg;
+  for (const id of new Set(ids)) {
+    const next = `${prefix}-${id}`;
+    out = out
+      .replaceAll(`id="${id}"`, `id="${next}"`)
+      .replaceAll(`url(#${id})`, `url(#${next})`)
+      .replaceAll(`href="#${id}"`, `href="#${next}"`);
+  }
+  return out;
+}
+
+/** Bỏ nhóm <g class="…"> (kể cả phần lồng bên trong) đầu tiên có class khớp. */
+function dropGroup(svg, className) {
+  const start = svg.indexOf(`<g class="${className}"`);
+  if (start < 0) throw new Error(`Không thấy nhóm ${className}`);
+  let depth = 0;
+  let i = start;
+  for (;;) {
+    const open = svg.indexOf("<g", i);
+    const close = svg.indexOf("</g>", i);
+    if (close < 0) throw new Error(`Nhóm ${className} không đóng`);
+    if (open >= 0 && open < close && /[\s>]/.test(svg[open + 2])) {
+      depth += 1;
+      i = open + 2;
+    } else {
+      depth -= 1;
+      i = close + 4;
+      if (depth === 0) break;
+    }
+  }
+  return svg.slice(0, start) + svg.slice(i);
+}
+
+function clean(svg, prefix) {
+  let out = svg
+    .replace(/<title>[\s\S]*?<\/title>/g, "")
+    .replace(/(<svg\b[^>]*?)\saria-label="[^"]*"/, "$1")
+    .trim();
+  if (FORBIDDEN.test(out)) throw new Error(`${prefix}: có phần tử / thuộc tính cấm (design 4.5)`);
+  return prefixIds(out, prefix);
+}
+
+// --- Dựng danh sách file đích ----------------------------------------------------------------------
+const outputs = new Map(); // tên -> nội dung
+const put = (name, svg) => outputs.set(name, `${svg}\n`);
+
+// Hero: nền B của Sáng, bỏ A / C
+const hero = (src, name, light) => {
+  let svg = read("scene", `${src}.svg`);
+  if (light) svg = dropGroup(dropGroup(svg, "nen nen-a"), "nen nen-c");
+  put(name, clean(svg, name));
+};
+hero("hero-sang-1440", "hero-sang-rong", true);
+hero("hero-toi-1440", "hero-toi-rong", false);
+hero("hero-sang-375", "hero-sang-hep", true);
+hero("hero-toi-375", "hero-toi-hep", false);
+
+const plain = (dir, src, name = src) => put(name, clean(read(dir, `${src}.svg`), name));
+for (const m of [
+  "de-om-mai",
+  "de-canh-bep",
+  "lan-mua",
+  "de-chap-tay",
+  "de-ngo-ngac",
+  "de-nho-64",
+  "rai-ca-li-xi",
+  "rai-ca-cau-doi",
+  "rai-ca-canh-dao",
+])
+  plain("mascots", m);
+for (const s of [
+  "le-trai",
+  "le-phai",
+  "canh-mai-goc",
+  "canh-dao-goc",
+  "trien-de",
+  "goc-may-cuon",
+  "bao-li-xi-than",
+  "bao-li-xi-nap",
+  "phao-hoa-vang",
+  "phao-hoa-hong",
+  "phao-hoa-do",
+])
+  plain("scene", s);
+
+// Triện "Xuân": tách vòng chữ + nền (xoay) và chữ "Xuân" (sáng mờ)
+{
+  const src = read("scene", "trien-xuan.svg");
+  const open = src.match(/^<svg[^>]*>/)[0];
+  const tamStart = src.indexOf('<g class="tam">');
+  if (tamStart < 0) throw new Error("trien-xuan: không có lớp tam");
+  put("trien-vong", clean(`${src.slice(0, tamStart)}</svg>`, "trien-vong"));
+  put("trien-chu", clean(`${open}${src.slice(tamStart)}`, "trien-chu"));
+}
+
+// Cuộn câu đối: 12 câu theo font Charm Bold, mask đánh số lại m1…mN
+{
+  const sandbox = { window: {} };
+  runInNewContext(read("scene", "chu-data.js"), sandbox);
+  const CHU = sandbox.window.CHU;
+  const holder = { exports: {} };
+  runInNewContext(read("scene", "cau-doi.js"), { module: holder, Math, Number, Object }, {});
+  const CauDoi = holder.exports.cuon ? holder.exports : sandbox.window.CauDoi;
+  const slug = (text) =>
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "d")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  const words = (cau) => cau.split(" ").map((w) => CHU.w.charm[w[0].toUpperCase() + w.slice(1)]);
+  if (!CHU.cau || CHU.cau.length !== 12) throw new Error("chu-data.js phải có đúng 12 câu");
+  for (const cau of CHU.cau) {
+    let svg = CauDoi.wrap(CauDoi.cuon(words(cau), { w: 58, cell: 60, extra: 1.2 }), "tet-cuon");
+    let n = 0;
+    const renamed = new Map();
+    svg = svg.replace(/id="(m\d+[a-z0-9]{4})"/g, (_, id) => {
+      renamed.set(id, `m${++n}`);
+      return `id="${renamed.get(id)}"`;
+    });
+    for (const [from, to] of renamed) svg = svg.replaceAll(`url(#${from})`, `url(#${to})`);
+    const name = `cuon-${slug(cau)}`;
+    put(name, clean(svg, name));
+  }
+}
+
+// --- Ghi file, in dung lượng -----------------------------------------------------------------------
+mkdirSync(target, { recursive: true });
+let failed = false;
+let total = 0;
+const rows = [];
+for (const [name, text] of [...outputs].sort(([a], [b]) => a.localeCompare(b))) {
+  let latest = 0;
+  while (existsSync(join(target, `${name}.v${latest + 1}.svg`))) latest += 1;
+  const current = latest > 0 ? join(target, `${name}.v${latest}.svg`) : null;
+  const same = current !== null && hash(readFileSync(current, "utf8")) === hash(text);
+  let written = current ?? "";
+  let note = "giống nguồn";
+  if (!same) {
+    if (latest > 0 && !bump) {
+      console.error(
+        `${name}.v${latest}.svg đã có và nội dung khác nguồn: không ghi đè (file được cache 1 năm). Chạy lại với --bump để tạo v${latest + 1}.`,
+      );
+      failed = true;
+      continue;
+    }
+    written = join(target, `${name}.v${latest + 1}.svg`);
+    writeFileSync(written, text);
+    note = "đã ghi";
+  }
+  const size = gzipSync(text, { level: 9 }).length;
+  total += size;
+  rows.push(`${name.padEnd(40)} ${(size / 1024).toFixed(1).padStart(6)} KB gzip  ${note}`);
+}
+console.log(rows.join("\n"));
+console.log(`Tổng ${(total / 1024).toFixed(1)} KB gzip, ${outputs.size} file`);
+if (failed) process.exitCode = 1;
