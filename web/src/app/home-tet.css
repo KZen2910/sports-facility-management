@@ -117,3 +117,45 @@ html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="
     height: 104px;
   }
 }
+
+/* Form tìm sân hẹp: 3 ô một hàng, nút xuống hàng riêng (4 cột làm chữ trong ô bị cắt; 1 cột quá cao che Dê) */
+@media (min-width: 768px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+    [data-hero-search] form {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    [data-hero-search] form > button[type="submit"] {
+      grid-column: 1 / -1;
+    }
+  }
+}
+/* 768-1023: Dê đứng bên trái (x 8-185), khối chữ và form dịch sang phải để không che Dê */
+@media (min-width: 768px) and (max-width: 1023px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+    [data-hero-text],
+    [data-hero-search] {
+      max-width: 540px;
+      margin-left: auto;
+      margin-right: 24px;
+    }
+  }
+}
+/* Dưới 1024px chữ Hero nằm trên hoa / trăng: quầng màu nền để vẫn đọc được */
+@media (max-width: 1023px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+    [data-season-slot="hero"] {
+      --hero-halo: rgb(253 237 234 / 0.95);
+    }
+    [data-hero-text] h1,
+    [data-hero-text] p {
+      text-shadow:
+        0 0 8px var(--hero-halo),
+        0 0 16px var(--hero-halo);
+    }
+  }
+  html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+    [data-season-slot="hero"] {
+      --hero-halo: rgb(20 18 58 / 0.95);
+    }
+  }
+}
