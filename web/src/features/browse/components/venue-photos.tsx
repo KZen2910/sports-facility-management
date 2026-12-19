@@ -8,6 +8,8 @@ import {
   type VenueImageRef,
 } from "@/lib/venue-images";
 import { cn } from "@/lib/utils";
+import { coupletPairForSlug } from "@/lib/tet-couplets";
+import { SeasonInline } from "@/components/theme/season-inline";
 import { sportImage } from "../sport-image";
 import { SportIllustration } from "./sport-illustration";
 import { PhotoButton, VenuePhotoViewer } from "./venue-photo-viewer";
@@ -33,6 +35,8 @@ type VenuePhotosProps = {
   gallery: readonly VenueImageRef[];
   /** Tên cụm: sinh alt cho ảnh tải lên không có mô tả (BR-07). */
   venueName: string;
+  /** Slug cụm: chọn cặp câu đối Tết ổn định theo cụm (chỉ hiện khi Tết từ mức Cả trang). */
+  slug: string;
   /** Môn đầu tiên của cụm: chọn minh hoạ khi không có ảnh bìa. */
   sportName: string | undefined;
   className?: string;
@@ -42,9 +46,11 @@ export function VenuePhotos({
   coverImage,
   gallery,
   venueName,
+  slug,
   sportName,
   className,
 }: VenuePhotosProps) {
+  const couplets = coupletPairForSlug(slug);
   const cover = resolveVenueImage(coverImage, { venueName });
   const coverId = coverImage === null ? null : venueImageIdentity(coverImage);
   // Ảnh không hiển thị được (URL lạ, key lạ) bị bỏ khỏi lưới, không để ô trống (AC-03.4); alt theo vị trí đã lưu
@@ -90,9 +96,11 @@ export function VenuePhotos({
                 <ZoomIn className="size-4" />
               </span>
             </PhotoButton>
+            {/* Câu đối Tết: SAU nút ảnh, pointer-events none nên bấm xuyên vẫn mở khung xem */}
+            <SeasonInline kind="couplet" pair={couplets} />
           </div>
         ) : (
-          <CoverIllustration sportName={sportName} />
+          <CoverIllustration sportName={sportName} couplets={couplets} />
         )}
       </div>
       {photos.length > 0 && (
@@ -132,7 +140,13 @@ export function VenuePhotos({
   );
 }
 
-function CoverIllustration({ sportName }: { sportName: string | undefined }) {
+function CoverIllustration({
+  sportName,
+  couplets,
+}: {
+  sportName: string | undefined;
+  couplets: ReturnType<typeof coupletPairForSlug>;
+}) {
   const image = sportImage(sportName);
   return (
     <div
@@ -146,6 +160,7 @@ function CoverIllustration({ sportName }: { sportName: string | undefined }) {
         className="size-full"
         preserveAspectRatio="xMidYMid slice"
       />
+      <SeasonInline kind="couplet" pair={couplets} />
     </div>
   );
 }

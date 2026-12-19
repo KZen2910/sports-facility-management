@@ -9,6 +9,7 @@ import { TOUCH_TARGET } from "@/lib/touch";
 export default function VenueNotFound() {
   return (
     <StatusPage
+      notFound
       title="Không tìm thấy cụm sân"
       description="Cụm sân này không tồn tại hoặc đã ngừng nhận đặt online."
       actions={

@@ -1,0 +1,59 @@
+/*
+ * Chỗ chèn hình Tết inline (SeasonInline): hiện dần 200 ms khi hình được chèn (`data-ready`), không đổi
+ * bố cục. Mặc định là trạng thái cuối nên giảm chuyển động hiện tức thì. Hình chỉ có khi Tết từ mức Cả trang.
+ */
+[data-season-inline] {
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+[data-season-inline][data-ready] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-season-inline] {
+    transition: none;
+  }
+}
+
+/* Câu đối ảnh bìa (design 4.3): host phủ khung ảnh, cuộn trái / phải ở hai mép trên */
+[data-season-inline="couplet"] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  .tet-cd {
+    position: absolute;
+    top: 8px;
+    height: min(86%, 350px);
+    width: auto;
+  }
+  .tet-cd-l {
+    left: 18px;
+  }
+  .tet-cd-r {
+    right: 18px;
+  }
+}
+
+/* Lề hai bên: cố định dưới header, chỉ có khi rộng >= 1440 và cao >= 700 (mount tự gỡ khi không đủ) */
+[data-season-inline="margin"] {
+  position: fixed;
+  top: 4.5rem;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  .tet-margin {
+    position: absolute;
+    top: 0;
+    height: calc(100vh - 4.5rem - 96px);
+    max-height: 720px;
+    width: auto;
+    max-width: calc((100vw - 1280px) / 2 - 8px);
+  }
+  .tet-margin-l {
+    left: 0;
+  }
+  .tet-margin-r {
+    right: 0;
+  }
+}

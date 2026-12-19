@@ -20,6 +20,7 @@ import { getVenue } from "@/features/browse/server";
 import { getSiteUrl } from "@/lib/site";
 import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
 import { cn } from "@/lib/utils";
+import { SeasonInline } from "@/components/theme/season-inline";
 
 // Chi tiết cụm sân (design venue-browse 4.4, ADR-0006): ISR 5 phút, không render lúc build.
 // KHÔNG gọi headers() / cookies() / đọc searchParams ở đây (mất ISR). ?date= đọc ở trình duyệt
@@ -62,6 +63,7 @@ export default async function VenueDetailPage({ params }: PageProps<"/venues/[sl
   return (
     <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-8 py-6 lg:gap-14 lg:py-10")}>
       <RevealObserver />
+      <SeasonInline kind="margin" />
       <JsonLd data={venueJsonLd(venue, getSiteUrl())} />
       <JsonLd data={breadcrumbJsonLd(crumbs, getSiteUrl())} />
       <Breadcrumbs items={crumbs} />

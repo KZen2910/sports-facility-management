@@ -1,0 +1,119 @@
+/*
+ * Bố cục Hero khi Tết từ mức Cả trang (tet-theme design 4.5, FE-12). Nằm trong CSS của trang chủ nên có
+ * ngay từ lần vẽ đầu (CLS 0), không phụ thuộc public/themes/tet.css tới trễ. Ngoài mùa / mức "chỉ nút
+ * gạt" không luật nào khớp. Màu chữ Hero Sáng là ngoại lệ BR-02 (nền hồng đào nhạt, chữ đỏ thẫm 8,59:1);
+ * nền gradient dưới đây khớp màu đầu / cuối của cảnh SVG nên lúc cảnh tới không nháy.
+ */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+  [data-season-slot="hero"] {
+    --hero-fg: #8e0e1c;
+    --hero-sub: #1a1210;
+    background: linear-gradient(180deg, #fbdde2 0%, #fdedea 55%, #fff3e2 100%);
+  }
+  /* Vạch sân và dải vạch sân nhường chỗ cho cảnh */
+  [data-season-slot="hero"] > .chalk-draw,
+  [data-season-slot="hero-strip"] {
+    display: none;
+  }
+  [data-hero-content] {
+    display: block;
+    min-height: 580px;
+    padding-top: 140px;
+    padding-bottom: 130px;
+  }
+  [data-hero-text] {
+    width: 100%;
+    max-width: 600px;
+    margin-inline: auto;
+    padding: 0;
+    align-items: center;
+    text-align: center;
+    justify-self: auto;
+  }
+  [data-hero-text] h1 {
+    color: var(--hero-fg);
+    text-shadow: none;
+  }
+  [data-hero-text] p {
+    color: var(--hero-sub);
+    margin-inline: auto;
+  }
+  [data-hero-search] {
+    max-width: 600px;
+    margin: 16px auto 0;
+  }
+  [data-hero-search] form {
+    box-shadow:
+      0 10px 30px rgb(142 14 28 / 0.16),
+      0 0 0 1px rgb(142 14 28 / 0.08);
+  }
+}
+html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+  [data-season-slot="hero"] {
+    --hero-fg: #f3f1e7;
+    --hero-sub: #f3f1e7;
+    background: linear-gradient(180deg, #14123a 0%, #271a4e 50%, #47193f 82%, #5c1630 100%);
+  }
+  [data-hero-text] h1 {
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+  [data-hero-search] form {
+    box-shadow: 0 10px 30px rgb(60 0 10 / 0.28);
+  }
+}
+@media (min-width: 768px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+    [data-hero-content] {
+      min-height: 520px;
+      padding-top: 150px;
+      padding-bottom: 40px;
+    }
+  }
+}
+
+/* Hình Hero chèn inline: hộp 1440 tối đa ở giữa, nhân vật đặt tuyệt đối trong hộp (toạ độ cảnh 1440 x 520) */
+[data-season-inline="hero"] {
+  .tet-hero {
+    position: relative;
+    width: min(100%, 1440px);
+    height: 100%;
+    margin-inline: auto;
+  }
+  .tet-scene {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .tet-npc {
+    position: absolute;
+    bottom: 6px;
+    height: 272px;
+    overflow: visible;
+  }
+  /* Ở 1024–1439px cảnh bị cắt hai bên: nhân vật dịch theo đúng phần bị cắt */
+  .tet-npc-de-om-mai {
+    left: max(8px, calc(52px - (1440px - 100%) / 2));
+    width: 177px;
+  }
+  .tet-npc-de-canh-bep {
+    left: max(8px, calc(48px - (1440px - 100%) / 2));
+    width: 200px;
+  }
+  .tet-npc-lan-mua {
+    right: max(8px, calc(264px - (1440px - 100%) / 2));
+    width: 176px;
+    height: 236px;
+  }
+  .tet-hero[data-anchor="left"] .tet-npc-de-om-mai {
+    left: 52px;
+  }
+  .tet-hero[data-anchor="left"] .tet-npc-de-canh-bep {
+    left: 48px;
+  }
+  .tet-npc-de-chap-tay {
+    left: 10px;
+    bottom: 4px;
+    width: 62px;
+    height: 104px;
+  }
+}

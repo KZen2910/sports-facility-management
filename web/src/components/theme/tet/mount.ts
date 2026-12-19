@@ -1,0 +1,235 @@
+import type { CoupletId } from "@/lib/tet-couplets";
+import { loadSvg, preload, type InlineFile } from "./inline-svg";
+
+// Dựng hình Tết inline (tet-theme design 4.2, 4.5): Hero, câu đối ảnh bìa, lề hai bên. Chunk lười do
+// `SeasonInline` nạp sau `load` + lúc rảnh; mỗi hàm `mount*` trả về hàm gỡ. Trạng thái mặc định của mọi
+// hình là trạng thái cuối (không animation ở đợt này). Mọi hình `aria-hidden`, bố cục do CSS
+// (app/home-tet.css, components/theme/season-inline.css), tên lớp / biến của SVG giữ nguyên cho hiệu ứng.
+
+export type InlineKind = "hero" | "couplet" | "margin";
+export type InlineOptions = { left?: CoupletId; right?: CoupletId };
+
+const root = () => document.documentElement;
+const isDark = () => root().classList.contains("dark");
+const media = (query: string) => window.matchMedia(query);
+
+/** Gọi `run` ngay và mỗi khi <html> đổi lớp / con giáp hoặc truy vấn media đổi; trả hàm gỡ. */
+function watch(run: () => void, queries: readonly string[]): () => void {
+  const lists = queries.map(media);
+  const observer = new MutationObserver(run);
+  observer.observe(root(), { attributes: true, attributeFilter: ["class", "data-season-zodiac"] });
+  for (const list of lists) list.addEventListener("change", run);
+  run();
+  return () => {
+    observer.disconnect();
+    for (const list of lists) list.removeEventListener("change", run);
+  };
+}
+
+/** Thay toàn bộ con của host bằng `nodes`; lần đầu hiện dần 200 ms (CSS, theo `data-ready`). */
+function show(host: HTMLElement, nodes: readonly Element[]) {
+  host.replaceChildren(...nodes);
+  host.setAttribute("data-ready", "");
+}
+
+/** Vòng đời một lượt dựng bất đồng bộ: lượt mới huỷ lượt cũ. */
+function latest() {
+  let token = 0;
+  return {
+    next: () => {
+      token += 1;
+      const mine = token;
+      return () => mine === token;
+    },
+    cancel: () => {
+      token += 1;
+    },
+  };
+}
+
+function tagged<T extends Element | null>(el: T, className: string): T {
+  el?.setAttribute("class", className);
+  return el;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hero
+
+type HeroPlan = { scene: InlineFile; npcs: InlineFile[]; fireworks: boolean; wide: boolean };
+
+function heroPlan(): HeroPlan {
+  const dark = isDark();
+  const wide = media("(min-width: 768px)").matches;
+  const lion = media("(min-width: 1024px)").matches;
+  const dinhMui = root().getAttribute("data-season-zodiac") === "dinh-mui";
+  const npcs: InlineFile[] = [];
+  if (!wide) {
+    if (dinhMui) npcs.push("de-chap-tay");
+  } else if (dark) {
+    if (dinhMui) npcs.push("de-canh-bep");
+    if (lion) npcs.push("lan-mua");
+  } else if (dinhMui) {
+    npcs.push("de-om-mai");
+  }
+  return {
+    scene: `hero-${dark ? "toi" : "sang"}-${wide ? "rong" : "hep"}`,
+    npcs,
+    fireworks: dark,
+    wide,
+  };
+}
+
+/** Các file của chế độ còn lại, để tải sẵn khi con trỏ chạm nút gạt (không tải trước ở lần mở trang). */
+function otherModeFiles(): InlineFile[] {
+  const plan = heroPlan();
+  const flip = (name: string) =>
+    name.replace(/-(sang|toi)-/, (_m, mode: string) => `-${mode === "sang" ? "toi" : "sang"}-`);
+  const dinhMui = root().getAttribute("data-season-zodiac") === "dinh-mui";
+  const lion = media("(min-width: 1024px)").matches;
+  const files: InlineFile[] = [flip(plan.scene) as InlineFile];
+  if (plan.wide) {
+    if (isDark()) {
+      if (dinhMui) files.push("de-om-mai");
+    } else {
+      if (dinhMui) files.push("de-canh-bep");
+      if (lion) files.push("lan-mua");
+    }
+  }
+  return files;
+}
+
+function fireworksStatic(): Element[] {
+  return ["vang", "hong"].map((color) => {
+    const span = document.createElement("span");
+    span.setAttribute("aria-hidden", "true");
+    span.setAttribute("data-season-deco", "hero-tet-fw");
+    span.setAttribute("data-fw", color);
+    return span;
+  });
+}
+
+export function mountHero(host: HTMLElement): () => void {
+  const turn = latest();
+  const stopWatch = watch(() => {
+    const alive = turn.next();
+    const plan = heroPlan();
+    void Promise.all([loadSvg(plan.scene), ...plan.npcs.map((file) => loadSvg(file))]).then(
+      ([scene, ...npcs]) => {
+        if (!alive() || !scene) return;
+        const slice = plan.wide
+          ? media("(min-width: 1024px)").matches
+            ? "xMidYMax"
+            : "xMinYMax"
+          : "xMidYMax";
+        scene.setAttribute("preserveAspectRatio", `${slice} slice`);
+        tagged(scene, "tet-scene");
+        const wrap = document.createElement("div");
+        wrap.className = "tet-hero";
+        wrap.setAttribute(
+          "data-anchor",
+          plan.wide && !media("(min-width: 1024px)").matches ? "left" : "center",
+        );
+        const parts: Element[] = [scene];
+        npcs.forEach((npc, i) => {
+          if (!npc) return;
+          npc.setAttribute("preserveAspectRatio", "xMidYMax meet");
+          parts.push(tagged(npc, `tet-npc tet-npc-${plan.npcs[i]}`));
+        });
+        if (plan.fireworks) parts.push(...fireworksStatic());
+        wrap.append(...parts);
+        host.setAttribute("data-mode", isDark() ? "toi" : "sang");
+        show(host, [wrap]);
+      },
+    );
+  }, ["(min-width: 768px)", "(min-width: 1024px)"]);
+  // Tải sẵn cảnh của chế độ còn lại khi con trỏ / focus chạm nút gạt Sáng / Tối
+  const warm = (event: Event) => {
+    if (event.target instanceof Element && event.target.closest(".tt-root"))
+      preload(otherModeFiles());
+  };
+  document.addEventListener("pointerover", warm);
+  document.addEventListener("focusin", warm);
+  return () => {
+    turn.cancel();
+    stopWatch();
+    document.removeEventListener("pointerover", warm);
+    document.removeEventListener("focusin", warm);
+    host.replaceChildren();
+    host.removeAttribute("data-ready");
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Câu đối ảnh bìa
+
+export function mountCouplet(host: HTMLElement, options: InlineOptions): () => void {
+  const turn = latest();
+  const { left, right } = options;
+  const stopWatch = watch(() => {
+    if (!left || !right) return;
+    const alive = turn.next();
+    const wide = media("(min-width: 768px)").matches;
+    const wanted: [CoupletId, string][] = [[left, "tet-cd tet-cd-l"]];
+    if (wide) wanted.push([right, "tet-cd tet-cd-r"]);
+    void Promise.all(wanted.map(([id]) => loadSvg(`cuon-${id}`))).then((svgs) => {
+      if (!alive()) return;
+      const nodes = svgs.flatMap((svg, i) => (svg ? [tagged(svg, wanted[i][1])] : []));
+      if (nodes.length > 0) show(host, nodes);
+    });
+  }, ["(min-width: 768px)"]);
+  return () => {
+    turn.cancel();
+    stopWatch();
+    host.replaceChildren();
+    host.removeAttribute("data-ready");
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lề hai bên (chỉ khi rộng >= 1440 và cao >= 700)
+
+const MARGIN_QUERY = "(min-width: 1440px) and (min-height: 700px)";
+
+export function mountMargin(host: HTMLElement): () => void {
+  const turn = latest();
+  const stopWatch = watch(() => {
+    const alive = turn.next();
+    if (!media(MARGIN_QUERY).matches) {
+      host.replaceChildren();
+      host.removeAttribute("data-ready");
+      return;
+    }
+    // Chỗ trống mỗi bên = (100vw - 1280) / 2; dưới 240 chỉ lấy dây ô thoi (bỏ đèn lồng), design 4.5
+    const full = media("(min-width: 1760px)").matches;
+    const pair: [InlineFile, string, string][] = [
+      ["le-trai", "tet-margin tet-margin-l", full ? "0 0 240 720" : "40 0 108 720"],
+      ["le-phai", "tet-margin tet-margin-r", full ? "0 0 240 720" : "92 0 108 720"],
+    ];
+    void Promise.all(pair.map(([file]) => loadSvg(file))).then((svgs) => {
+      if (!alive() || !media(MARGIN_QUERY).matches) return;
+      const nodes = svgs.flatMap((svg, i) => {
+        if (!svg) return [];
+        svg.setAttribute("viewBox", pair[i][2]);
+        svg.setAttribute("preserveAspectRatio", "xMidYMin meet");
+        return [tagged(svg, pair[i][1])];
+      });
+      if (nodes.length > 0) show(host, nodes);
+    });
+  }, ["(min-width: 1440px) and (min-height: 700px)", "(min-width: 1760px)"]);
+  return () => {
+    turn.cancel();
+    stopWatch();
+    host.replaceChildren();
+    host.removeAttribute("data-ready");
+  };
+}
+
+export function mountInline(
+  kind: InlineKind,
+  host: HTMLElement,
+  options: InlineOptions,
+): () => void {
+  if (kind === "hero") return mountHero(host);
+  if (kind === "couplet") return mountCouplet(host, options);
+  return mountMargin(host);
+}

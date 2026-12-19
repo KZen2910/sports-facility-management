@@ -29,6 +29,7 @@ describe("VenuePhotos lớp bọc mũ Noel", () => {
         coverImage="pickleball-2"
         gallery={["pickleball-1", "pickleball-3"]}
         venueName="Sân A"
+        slug="san-a"
         sportName="Pickleball"
       />,
     );
@@ -48,7 +49,13 @@ describe("VenuePhotos lớp bọc mũ Noel", () => {
 
   it("không có ảnh bìa: minh hoạ theo môn cũng nằm trong lớp bọc", () => {
     const { container } = render(
-      <VenuePhotos coverImage={null} gallery={[]} venueName="Sân A" sportName="Pickleball" />,
+      <VenuePhotos
+        coverImage={null}
+        gallery={[]}
+        venueName="Sân A"
+        slug="san-a"
+        sportName="Pickleball"
+      />,
     );
     const hat = container.querySelector('[data-season-slot="venue-hero-hat"]') as HTMLElement;
     expect(hat.className).toBe("relative");
@@ -66,6 +73,7 @@ describe("VenuePhotos hai nguồn ảnh", () => {
         coverImage={up(1, "Cổng chính")}
         gallery={[up(2, null), "football-2", up(3, null, "evil.example"), up(4, "Khán đài")]}
         venueName="Sân A"
+        slug="san-a"
         sportName="Bóng đá mini"
       />,
     );
@@ -92,6 +100,7 @@ describe("VenuePhotos hai nguồn ảnh", () => {
         coverImage={up(1, null, "evil.example")}
         gallery={[]}
         venueName="Sân A"
+        slug="san-a"
         sportName="Pickleball"
       />,
     );
@@ -102,7 +111,13 @@ describe("VenuePhotos hai nguồn ảnh", () => {
   it("alt chứa HTML hiển thị như văn bản (không tạo phần tử)", () => {
     const evil = "<img src=x onerror=alert(1)>";
     const { container } = render(
-      <VenuePhotos coverImage={up(1, evil)} gallery={[]} venueName="Sân A" sportName="x" />,
+      <VenuePhotos
+        coverImage={up(1, evil)}
+        gallery={[]}
+        venueName="Sân A"
+        slug="san-a"
+        sportName="x"
+      />,
     );
     expect(container.querySelectorAll("img")).toHaveLength(1);
     expect(container.querySelector("img")?.getAttribute("alt")).toBe(evil);
@@ -111,7 +126,7 @@ describe("VenuePhotos hai nguồn ảnh", () => {
 
 // venue-lightbox FE-4 (TC-1394, TC-1398..1406): nút ảnh bọc từng ảnh thật; VenuePhotos vẫn là Server Component.
 describe("VenuePhotos nút xem ảnh lớn", () => {
-  const props = { venueName: "Sân A", sportName: "Pickleball" };
+  const props = { venueName: "Sân A", slug: "san-a", sportName: "Pickleball" };
 
   it("TC-1394: bìa + 3 ảnh nhỏ → 4 nút, aria-label đúng alt, bìa đứng đầu", () => {
     const { container } = render(

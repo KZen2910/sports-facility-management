@@ -1,0 +1,102 @@
+// Nạp, kiểm và chèn SVG Tết inline (tet-theme design 4.5, "Kiểm trước khi chèn"). Chunk lười: chỉ tải
+// khi Tết ở mức SITE trở lên. Tên file lấy từ danh sách cố định này (cùng nguồn với public/themes/tet),
+// không bao giờ từ dữ liệu ngoài; không dùng innerHTML.
+
+/** Phiên bản của từng hình (đổi hình thì tăng vN ở script và ở đây). */
+const VERSION = 1;
+
+export const INLINE_FILES = [
+  "hero-sang-rong",
+  "hero-toi-rong",
+  "hero-sang-hep",
+  "hero-toi-hep",
+  "de-om-mai",
+  "de-canh-bep",
+  "de-chap-tay",
+  "lan-mua",
+  "le-trai",
+  "le-phai",
+  "cuon-van-su-nhu-y",
+  "cuon-an-khang-thinh-vuong",
+  "cuon-phu-quy-vinh-hoa",
+  "cuon-hoa-khi-cat-tuong",
+  "cuon-tan-tai-tan-loc",
+  "cuon-chuc-mung-nam-moi",
+  "cuon-phuc-loc-day-nha",
+  "cuon-xuan-an-khang",
+  "cuon-cung-chuc-tan-xuan",
+  "cuon-dac-loc-dac-tai",
+  "cuon-tai-loc-doi-dao",
+  "cuon-nam-moi-binh-an",
+] as const;
+export type InlineFile = (typeof INLINE_FILES)[number];
+
+const FORBIDDEN_ELEMENTS = new Set([
+  "script",
+  "style",
+  "foreignobject",
+  "filter",
+  "image",
+  "iframe",
+]);
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** SVG hợp lệ không có phần tử / thuộc tính nguy hiểm (script, style, foreignObject, filter, image, on*, href ra ngoài). */
+export function isSafeSvg(root: Element): boolean {
+  if (root.localName !== "svg" || root.namespaceURI !== SVG_NS) return false;
+  for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+    if (FORBIDDEN_ELEMENTS.has(el.localName.toLowerCase())) return false;
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith("on")) return false;
+      if ((name === "href" || name === "xlink:href") && !attr.value.startsWith("#")) return false;
+    }
+  }
+  return true;
+}
+
+const cache = new Map<InlineFile, Promise<string | null>>();
+
+function fetchText(file: InlineFile): Promise<string | null> {
+  let cached = cache.get(file);
+  if (!cached) {
+    cached = fetch(`/themes/tet/${file}.v${VERSION}.svg`)
+      .then(async (response) => {
+        if (!response.ok) return null;
+        if (!(response.headers.get("content-type") ?? "").includes("image/svg+xml")) return null;
+        return await response.text();
+      })
+      .catch(() => null);
+    cache.set(file, cached);
+    // Lỗi thì lần sau thử lại
+    void cached.then((text) => {
+      if (text === null) cache.delete(file);
+    });
+  }
+  return cached;
+}
+
+/** Tải sẵn (không chèn), dùng cho cảnh của chế độ còn lại khi con trỏ chạm nút gạt. */
+export function preload(files: readonly InlineFile[]): void {
+  for (const file of files) void fetchText(file);
+}
+
+/**
+ * Nạp một hình thành phần tử SVG đã kiểm. `null` khi lỗi mạng / không phải SVG / có phần tử cấm
+ * (giữ nền gradient, không báo gì cho khách).
+ */
+export async function loadSvg(file: InlineFile): Promise<SVGSVGElement | null> {
+  if (!INLINE_FILES.includes(file)) return null;
+  const text = await fetchText(file);
+  if (text === null) return null;
+  const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+  const root = doc.documentElement;
+  if (doc.querySelector("parsererror") || !isSafeSvg(root)) return null;
+  const node = document.importNode(root, true) as unknown as SVGSVGElement;
+  // Kích thước do CSS quyết định
+  node.removeAttribute("width");
+  node.removeAttribute("height");
+  node.setAttribute("aria-hidden", "true");
+  node.setAttribute("focusable", "false");
+  return node;
+}

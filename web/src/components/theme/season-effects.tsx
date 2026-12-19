@@ -80,6 +80,34 @@ export function SeasonEffects() {
     };
   }, [scope, pathname]);
 
+  // Tết (tet-theme TQ-2): hình nhỏ trên thẻ / ảnh bìa chỉ hiện sau `load` + lúc rảnh (`data-season-late`, mờ dần
+  // 200 ms trong tet.css) để ảnh bìa chắc chắn là LCP và không tranh băng thông. Chỉ gắn khi Tết từ mức SITE.
+  useEffect(() => {
+    if (season !== "tet" || (scope !== "site" && scope !== "site_fx")) return;
+    const root = document.documentElement;
+    let cancelled = false;
+    let cancelIdle: (() => void) | undefined;
+    const mark = () => {
+      if (cancelled) return;
+      const set = () => root.setAttribute("data-season-late", "");
+      if (typeof window.requestIdleCallback === "function") {
+        const id = window.requestIdleCallback(set, { timeout: 2000 });
+        cancelIdle = () => window.cancelIdleCallback(id);
+      } else {
+        const id = setTimeout(set, 200);
+        cancelIdle = () => clearTimeout(id);
+      }
+    };
+    if (document.readyState === "complete") mark();
+    else window.addEventListener("load", mark, { once: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", mark);
+      cancelIdle?.();
+      root.removeAttribute("data-season-late");
+    };
+  }, [season, scope]);
+
   // Hiệu ứng rơi theo danh mục: Noel tuyết; Tết cánh mai (PR2, chưa có) nên chưa vẽ gì ở PR1
   const fall = SEASON_CATALOG_WEB.find((entry) => entry.id === season)?.fall;
   const snowing =

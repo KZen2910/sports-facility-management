@@ -40,6 +40,13 @@ const ALLOWED_DECOS = new Set([
   "hero-tet-hill",
   "tet-goat-lixi",
   "tet-seal",
+  "hero-tet-fw",
+  "empty-tet",
+  "tet-loading",
+  "otter-tet",
+  "tet-gap",
+  "tet-corner",
+  "tet-lixi-lid",
 ]);
 const ALLOWED_FRAMES = new Set([
   "scan-head",
