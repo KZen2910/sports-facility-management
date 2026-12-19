@@ -38,3 +38,9 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **Thời gian:** 2026-12-18
 - **Đã xong:** toàn bộ frame PR2 (24 frame + 2 bảng component), link trong ui-design.md; lần sửa cuối (thẻ đơn 375px, vị trí triện hộp thoại) đã ghi vào file nhưng chưa chụp kiểm tra.
 - **Còn lại:** chỉ chụp kiểm tra 2 frame `the-don/mobile/*` và `hop-thoai-ma-checkin/*` (chủ dự án mở xem trực tiếp cũng được).
+
+## PR2 đợt A (hình tĩnh) - FE
+- Xong: FE-10..FE-17 phần hình tĩnh (script + 38 SVG v1, Hero Sáng/Tối, câu đối, lề, trạng thái rỗng/404/tải, vé + QR, Rái Cá, bao lì xì tĩnh).
+- Chưa làm (đợt B): GSAP, pháo hoa canvas, vòng lặp CSS, season-fall, hoạt cảnh viết câu đối và mặt nạ lề, nút/hoạt cảnh "Mở lì xì", `useSeasonCelebration` cho Tết.
+- Chưa kiểm: chụp màn hình đủ bộ (mới Hero Sáng 375/1440), E2E và Lighthouse (CI), bản quyền mascot Canva.
+- Lưu ý: `account.parity.test.ts` lỗi vì worktree chưa `prisma generate` (không liên quan thay đổi này).
