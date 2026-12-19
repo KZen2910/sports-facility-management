@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Nhân vật Tết Đinh Mùi v3 – Dê và Rái Cá</title>
+<style>
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #FFF8EC; color: #1A1210; }
+  h1 { font-size: 20px; margin: 16px 24px 4px; }
+  p.note { margin: 0 24px 12px; color: #5b4a40; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; padding: 0 24px 24px; }
+  figure { margin: 0; background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+  figure.dark { background: #1E1B3A; color: #FFF8EC; }
+  figure img { display: block; width: 100%; height: 280px; object-fit: contain; }
+  figcaption { margin-top: 8px; font-size: 13px; }
+  figcaption b { display: block; }
+  .small { display: flex; gap: 16px; align-items: center; height: 280px; justify-content: center; }
+  .small img { flex: none; object-fit: contain; }
+</style>
+</head>
+<body>
+<h1>Nhân vật Tết Đinh Mùi v3</h1>
+<p class="note">Vector hoá từ ảnh Canva AI: 6 tư thế Dê, 3 Rái Cá và Lân múa. Chữ câu đối, chữ "Lộc", nan quạt và mặt Lân vẽ thêm dạng path. Dung lượng gzip ghi dưới mỗi hình.</p>
+<div class="grid" id="grid"></div>
+<script src="sizes.js"></script>
+<script>
+  const items = [
+    ['de-om-mai', 'Dê ôm mai (Hero Sáng)'],
+    ['de-canh-bep', 'Dê canh bếp (Hero Tối)'],
+    ['de-gio-cau-doi', 'Dê giơ câu đối'],
+    ['de-trao-li-xi', 'Dê trao lì xì'],
+    ['de-chap-tay', 'Dê chắp tay chúc Tết'],
+    ['de-ngo-ngac', 'Dê ngơ ngác (404)'],
+    ['de-nho-64', 'Dê nhỏ 64px (trạng thái rỗng)', true],
+    ['rai-ca-cau-doi', 'Rái Cá câu đối'],
+    ['rai-ca-li-xi', 'Rái Cá lì xì'],
+    ['rai-ca-canh-dao', 'Rái Cá cành đào'],
+    ['lan-mua', 'Lân múa (Hero Tối)'],
+  ];
+  const sizes = window.MASCOT_SIZES || {};
+  const grid = document.getElementById('grid');
+  for (const [name, label, small] of items) {
+    const f = document.createElement('figure');
+    const kb = sizes[name] ? ` – ${(sizes[name] / 1024).toFixed(1).replace('.', ',')} KB gzip` : '';
+    if (small) {
+      f.innerHTML = `<div class="small"><img src="${name}.svg" style="width:64px;height:64px" alt="${label}">`
+        + `<img src="${name}.svg" style="width:32px;height:32px" alt=""><img src="${name}.svg" style="width:128px;height:128px" alt=""></div>`;
+    } else {
+      f.innerHTML = `<img src="${name}.svg" alt="${label}">`;
+    }
+    f.insertAdjacentHTML('beforeend', `<figcaption><b>${label}</b>${name}.svg${kb}</figcaption>`);
+    grid.append(f);
+  }
+  // xem thử trên nền tối (Hero Tối)
+  for (const name of ['lan-mua', 'de-canh-bep', 'de-om-mai']) {
+    const f = document.createElement('figure');
+    f.className = 'dark';
+    f.innerHTML = `<img src="${name}.svg" alt=""><figcaption><b>Trên nền tối</b>${name}.svg</figcaption>`;
+    grid.append(f);
+  }
+</script>
+</body>
+</html>
