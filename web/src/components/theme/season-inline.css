@@ -41,6 +41,7 @@
   bottom: 0;
   left: 0;
   right: 0;
+  /* Dưới Hero: Hero chạy hết bề rộng nên lề chỉ thấy ở các trang không có Hero (/venues, chi tiết) */
   z-index: 0;
   .tet-margin {
     position: absolute;

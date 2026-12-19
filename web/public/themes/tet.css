@@ -60,11 +60,12 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   height: 82px;
   background-image: url("tet/phao-hoa-hong.v1.svg");
 }
-@media (max-width: 767px) {
+/* Dưới 1024px chữ Hero nằm giữa: pháo hoa đẩy lên trên khối chữ, chỉ giữ một quả */
+@media (max-width: 1023px) {
   html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
     [data-season-deco="hero-tet-fw"][data-fw="vang"] {
-    left: 55%;
-    top: 20%;
+    left: 40%;
+    top: 36px;
     width: 72px;
     height: 72px;
   }

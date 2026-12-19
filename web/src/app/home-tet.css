@@ -71,17 +71,25 @@ html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="
   }
 }
 
-/* Hình Hero chèn inline: hộp 1440 tối đa ở giữa, nhân vật đặt tuyệt đối trong hộp (toạ độ cảnh 1440 x 520) */
+/*
+ * Hình Hero chèn inline. Cảnh được nhân đôi: bản 1 neo trái / trên, bản 2 neo phải / dưới, mỗi bản cắt bằng
+ * clip-path nên cảnh chạy hết bề rộng màn hình (không bị cắt cứng ở hộp 1440) và không phóng to khi hộp cao hơn.
+ *  - >= 1441px: hai nửa 720px bám hai mép, giữa là nền + dải sàn kẻ bằng CSS
+ *  - 1024-1440px: một cảnh duy nhất, cắt giữa như trước
+ *  - 600-1023px: chỉ hai dải ngoài rìa (cây mai / nêu), khối chữ nằm giữa
+ *  - < 600px: cảnh hẹp 375x580 ở đúng tỉ lệ, nửa trên (cành, đèn, trăng) dính đỉnh, nửa dưới (sàn, Dê, quả) dính đáy
+ */
 [data-season-inline="hero"] {
   .tet-hero {
     position: relative;
-    width: min(100%, 1440px);
+    width: 100%;
     height: 100%;
-    margin-inline: auto;
+    --floor: #7c0a1a;
+    --glow: transparent;
   }
   .tet-scene {
+    position: absolute;
     display: block;
-    width: 100%;
     height: 100%;
   }
   .tet-npc {
@@ -90,7 +98,6 @@ html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="
     height: 272px;
     overflow: visible;
   }
-  /* Ở 1024–1439px cảnh bị cắt hai bên: nhân vật dịch theo đúng phần bị cắt */
   .tet-npc-de-om-mai {
     left: max(8px, calc(52px - (1440px - 100%) / 2));
     width: 177px;
@@ -116,6 +123,110 @@ html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="
     width: 62px;
     height: 104px;
   }
+
+  /* < 600px: hai nửa của cảnh hẹp, mép cắt mờ dần vào nền */
+  .tet-scene-t,
+  .tet-scene-b {
+    left: 0;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 375 / 580;
+  }
+  .tet-scene-t {
+    top: 0;
+    clip-path: inset(0 0 52% 0);
+    mask-image: linear-gradient(#000 78%, transparent);
+  }
+  .tet-scene-b {
+    bottom: 0;
+    clip-path: inset(70% 0 0 0);
+    mask-image: linear-gradient(transparent, #000 22%);
+  }
+  .tet-scene-l,
+  .tet-scene-r {
+    display: none;
+  }
+}
+@media (min-width: 600px) {
+  [data-season-inline="hero"] {
+    .tet-scene-t,
+    .tet-scene-b {
+      display: none;
+    }
+    .tet-scene-l,
+    .tet-scene-r {
+      display: block;
+      top: 0;
+      width: 1440px;
+    }
+    /* Dải sàn kẻ ở giữa (cảnh chỉ phủ hai nửa): cao 32/520 chiều cao Hero, vạch vàng và vạch đứt như SVG */
+    .tet-hero::before {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: calc(100% * 32 / 520);
+      background:
+        repeating-linear-gradient(90deg, rgb(200 150 46 / 0.5) 0 10px, transparent 10px 16px) 0
+          7px / 100% 1px no-repeat,
+        linear-gradient(rgb(200 150 46 / 0.8), rgb(200 150 46 / 0.8)) 0 0 / 100% 2px no-repeat,
+        var(--floor);
+    }
+    .tet-scene-l {
+      left: 0;
+      clip-path: inset(0 1240px 0 0);
+      mask-image: linear-gradient(90deg, #000 130px, transparent 200px);
+    }
+    .tet-scene-r {
+      right: 0;
+      clip-path: inset(0 0 0 1240px);
+      mask-image: linear-gradient(90deg, transparent 1240px, #000 1310px);
+    }
+  }
+}
+@media (min-width: 1024px) and (max-width: 1440px) {
+  [data-season-inline="hero"] {
+    .tet-scene-l {
+      width: 100%;
+      clip-path: none;
+    }
+    .tet-scene-r {
+      display: none;
+    }
+    .tet-hero::before {
+      display: none;
+    }
+    .tet-scene-l {
+      mask-image: none;
+    }
+  }
+}
+@media (min-width: 1441px) {
+  [data-season-inline="hero"] {
+    /* Mép cắt giữa mờ dần vào nền để không thấy đường nối (ánh sáng nền của cảnh dừng ở mép) */
+    .tet-scene-l,
+    .tet-scene-r {
+      width: 1440px;
+      clip-path: inset(0 720px 0 0);
+      mask-image: linear-gradient(90deg, #000 calc(720px - 140px), transparent 720px);
+    }
+    .tet-scene-r {
+      clip-path: inset(0 0 0 720px);
+      mask-image: linear-gradient(90deg, transparent 720px, #000 calc(720px + 140px));
+    }
+    .tet-npc-de-om-mai {
+      left: 52px;
+    }
+    .tet-npc-de-canh-bep {
+      left: 48px;
+    }
+    .tet-npc-lan-mua {
+      right: 264px;
+    }
+  }
+}
+html.dark[data-season="tet"] [data-season-inline="hero"] .tet-hero {
+  --floor: #2a0e24;
+  --glow: transparent;
 }
 
 /* Form tìm sân hẹp: 3 ô một hàng, nút xuống hàng riêng (4 cột làm chữ trong ô bị cắt; 1 cột quá cao che Dê) */

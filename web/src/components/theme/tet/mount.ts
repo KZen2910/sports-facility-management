@@ -55,11 +55,18 @@ function tagged<T extends Element | null>(el: T, className: string): T {
 // ---------------------------------------------------------------------------------------------
 // Hero
 
-type HeroPlan = { scene: InlineFile; npcs: InlineFile[]; fireworks: boolean; wide: boolean };
+type HeroPlan = {
+  scene: InlineFile;
+  npcs: InlineFile[];
+  fireworks: boolean;
+  wide: boolean;
+  wideScene: boolean;
+};
 
 function heroPlan(): HeroPlan {
   const dark = isDark();
   const wide = media("(min-width: 768px)").matches;
+  const wideScene = media("(min-width: 600px)").matches;
   const lion = media("(min-width: 1024px)").matches;
   const dinhMui = root().getAttribute("data-season-zodiac") === "dinh-mui";
   const npcs: InlineFile[] = [];
@@ -72,10 +79,11 @@ function heroPlan(): HeroPlan {
     npcs.push("de-om-mai");
   }
   return {
-    scene: `hero-${dark ? "toi" : "sang"}-${wide ? "rong" : "hep"}`,
+    scene: `hero-${dark ? "toi" : "sang"}-${wideScene ? "rong" : "hep"}`,
     npcs,
     fireworks: dark,
     wide,
+    wideScene,
   };
 }
 
@@ -116,20 +124,25 @@ export function mountHero(host: HTMLElement): () => void {
     void Promise.all([loadSvg(plan.scene), ...plan.npcs.map((file) => loadSvg(file))]).then(
       ([scene, ...npcs]) => {
         if (!alive() || !scene) return;
-        const slice = plan.wide
-          ? media("(min-width: 1024px)").matches
-            ? "xMidYMax"
-            : "xMinYMax"
-          : "xMidYMax";
-        scene.setAttribute("preserveAspectRatio", `${slice} slice`);
-        tagged(scene, "tet-scene");
+        // Cảnh nhân đôi (cùng nội dung) để neo hai nửa vào hai mép / hai phần trên - dưới mà không phóng to
+        // (CSS home-tet.css cắt bằng clip-path). Bản đầu luôn hiện nên tham chiếu id nội bộ vẫn đúng.
+        const second = scene.cloneNode(true) as SVGSVGElement;
+        const desktop = media("(min-width: 1024px)").matches;
+        if (plan.wideScene) {
+          scene.setAttribute("preserveAspectRatio", `${desktop ? "xMid" : "xMin"}YMax slice`);
+          second.setAttribute("preserveAspectRatio", `${desktop ? "xMid" : "xMax"}YMax slice`);
+          tagged(scene, "tet-scene tet-scene-l");
+          tagged(second, "tet-scene tet-scene-r");
+        } else {
+          scene.setAttribute("preserveAspectRatio", "xMidYMid meet");
+          second.setAttribute("preserveAspectRatio", "xMidYMid meet");
+          tagged(scene, "tet-scene tet-scene-t");
+          tagged(second, "tet-scene tet-scene-b");
+        }
         const wrap = document.createElement("div");
         wrap.className = "tet-hero";
-        wrap.setAttribute(
-          "data-anchor",
-          plan.wide && !media("(min-width: 1024px)").matches ? "left" : "center",
-        );
-        const parts: Element[] = [scene];
+        wrap.setAttribute("data-anchor", plan.wide && !desktop ? "left" : "center");
+        const parts: Element[] = [scene, second];
         npcs.forEach((npc, i) => {
           if (!npc) return;
           npc.setAttribute("preserveAspectRatio", "xMidYMax meet");
@@ -141,7 +154,7 @@ export function mountHero(host: HTMLElement): () => void {
         show(host, [wrap]);
       },
     );
-  }, ["(min-width: 768px)", "(min-width: 1024px)"]);
+  }, ["(min-width: 600px)", "(min-width: 768px)", "(min-width: 1024px)"]);
   // Tải sẵn cảnh của chế độ còn lại khi con trỏ / focus chạm nút gạt Sáng / Tối
   const warm = (event: Event) => {
     if (event.target instanceof Element && event.target.closest(".tt-root"))
