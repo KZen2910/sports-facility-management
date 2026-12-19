@@ -137,6 +137,8 @@ function CodeBody({
       {/* Đệm mùa Noel (ẩn ngoài mùa): góc khung nhô 32 px ra ngoài hộp trắng, cần chừa chỗ để không đè mô
           tả phía trên và dòng hết hạn phía dưới. */}
       <span aria-hidden="true" data-season-part="noel" data-season-deco="qr-gap" />
+      {/* Chủ đề Tết (ẩn ngoài mùa): đệm cho 4 góc mây cuộn nhô ra NGOÀI hộp trắng và triện "Xuân" bên dưới */}
+      <span aria-hidden="true" className="hidden" data-season-deco="tet-gap" />
       <div className="relative" data-season-slot="qr-frame">
         <div className="rounded-lg bg-white p-2 ring-1 ring-black/10">
           {image ? (
@@ -160,7 +162,21 @@ function CodeBody({
             </div>
           )}
         </div>
+        <span
+          aria-hidden="true"
+          className="hidden"
+          data-season-deco="tet-corner"
+          data-corner="tr"
+        />
+        <span
+          aria-hidden="true"
+          className="hidden"
+          data-season-deco="tet-corner"
+          data-corner="bl"
+        />
+        <span aria-hidden="true" className="hidden" data-season-deco="tet-seal" />
       </div>
+      <span aria-hidden="true" className="hidden" data-season-deco="tet-gap" data-gap="bottom" />
 
       <span aria-hidden="true" data-season-part="noel" data-season-deco="qr-gap" />
       <p {...tourAttr("checkin-code-expiry")} className="text-sm text-muted-foreground">

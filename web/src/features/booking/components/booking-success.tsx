@@ -17,6 +17,7 @@ import type { Booking, BookingStatus } from "../types";
 import { confettiKey } from "@/lib/seasonal-theme";
 import { SuccessActions } from "./success-actions";
 import { useSeasonCelebration } from "./use-season-celebration";
+import { TetLiXi } from "./tet-li-xi";
 import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Khối kết quả sau 201 (hoặc 409 ALREADY_BOOKED, tiêu đề "Bạn đã đặt khung giờ này rồi") – design
@@ -84,28 +85,30 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
       </div>
 
       {/* BUG-02: nhãn dt dùng text-foreground/75 (≈ 6:1 trên bg-muted), không dùng muted-foreground (4.34:1) */}
-      <dl
-        data-season-slot="gift-ticket"
-        className="flex w-full flex-col rounded-lg bg-muted px-4 py-1 text-sm"
-      >
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="text-foreground/75">{label}</dt>
-            <dd className="text-right font-medium">{value}</dd>
+      <TetLiXi>
+        <dl
+          data-season-slot="gift-ticket"
+          className="flex w-full flex-col rounded-lg bg-muted px-4 py-1 text-sm"
+        >
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-foreground/75">{label}</dt>
+              <dd className="text-right font-medium">{value}</dd>
+            </div>
+          ))}
+          <div className="flex items-center justify-between gap-4 py-2.5">
+            <dt className="text-foreground/75">Tổng</dt>
+            <dd className="text-lg font-bold">{formatVnd(booking.totalPrice)}</dd>
           </div>
-        ))}
-        <div className="flex items-center justify-between gap-4 py-2.5">
-          <dt className="text-foreground/75">Tổng</dt>
-          <dd className="text-lg font-bold">{formatVnd(booking.totalPrice)}</dd>
-        </div>
-        <div className="flex items-center justify-between gap-4 py-2.5">
-          <dt className="text-foreground/75">Trạng thái</dt>
-          <dd className="flex items-center gap-1 rounded-md border border-primary bg-background px-2 py-0.5 text-xs font-medium text-turf-strong">
-            <CircleCheck className="size-3.5" aria-hidden="true" />
-            {STATUS_LABEL[booking.status] ?? booking.status}
-          </dd>
-        </div>
-      </dl>
+          <div className="flex items-center justify-between gap-4 py-2.5">
+            <dt className="text-foreground/75">Trạng thái</dt>
+            <dd className="flex items-center gap-1 rounded-md border border-primary bg-background px-2 py-0.5 text-xs font-medium text-turf-strong">
+              <CircleCheck className="size-3.5" aria-hidden="true" />
+              {STATUS_LABEL[booking.status] ?? booking.status}
+            </dd>
+          </div>
+        </dl>
+      </TetLiXi>
 
       <SuccessActions
         events={[bookingIcsEvent(booking)]}

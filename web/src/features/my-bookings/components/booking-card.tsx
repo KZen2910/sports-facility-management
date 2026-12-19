@@ -112,7 +112,7 @@ export function BookingCard({
         {...tourAttr("my-booking-card")}
         data-season-slot="ticket-body"
         aria-labelledby={titleId}
-        className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
+        className="relative flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-medium text-foreground/75">

@@ -1,0 +1,51 @@
+/*
+ * Bao lì xì Tết quanh thông tin đơn (TetLiXi): trạng thái MỞ SẴN, đủ thông tin. Thiệp giữ nền trắng ngà ở
+ * cả hai giao diện nên mọi chữ trong thiệp dùng màu cố định (không --foreground): giá trị #1a1210 trên
+ * #fff8ec 17,48:1; nhãn #6b5a52 6,20:1; câu chúc #8e0e1c 8,92:1. Chỉ khi Tết từ mức Cả trang.
+ */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+  [data-tet-lixi] {
+    padding: 38px 12px 14px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #c8102e 0%, #a80d26 100%);
+    box-shadow: inset 0 0 0 2px #f5c518;
+  }
+  /* Nắp bao đã lật mở: dải nắp phía trên */
+  [data-season-deco="tet-lixi-lid"] {
+    display: block;
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 6px;
+    height: 26px;
+    pointer-events: none;
+    background: url("/themes/tet/bao-li-xi-nap.v1.svg") center top / auto 100% no-repeat;
+  }
+  [data-tet-lixi] > dl {
+    border-radius: 8px 8px 0 0;
+    background: #fff8ec;
+    color: #1a1210;
+  }
+  [data-tet-lixi] > dl dt {
+    color: #6b5a52;
+  }
+  [data-tet-lixi] > dl dd {
+    color: #1a1210;
+  }
+  /* Nhãn trạng thái (có biểu tượng) giữ chữ xanh thương hiệu đậm trên nền ngà ở cả hai giao diện */
+  [data-tet-lixi] > dl dd:has(> svg) {
+    border-color: #0f6b3a;
+    background: #fff8ec;
+    color: #0f6b3a;
+  }
+  [data-tet-wish] {
+    display: block;
+    padding: 8px 16px 12px;
+    border-radius: 0 0 8px 8px;
+    border-top: 1px dashed #d8c7b3;
+    background: #fff8ec;
+    color: #8e0e1c;
+    font-style: italic;
+    text-align: center;
+  }
+}
