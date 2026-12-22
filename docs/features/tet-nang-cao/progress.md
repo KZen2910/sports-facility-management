@@ -15,7 +15,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Giao diện – trang HTML xem trước | Đã duyệt | 2026-12-22: `preview/index.html` (thay Figma, như tet-theme v3). Phương án: đèn lồng (B, H), bông mai trên logo (A) |
 | 4 | QA – viết test case | Chưa làm | |
 | 5 | Backend | BỎ QUA | Không có API / DB |
-| 6 | Frontend | Chưa làm | PR A: FE-1..FE-10; PR B: FE-11..FE-17 |
+| 6 | Frontend | PR A đang làm | PR A: FE-1..FE-9 xong (hạ tầng `tet-plus.css`, F, G, H, I, C, D, câu mô tả mức), E2E `web/e2e/tet-nang-cao.spec.ts` đã viết, chờ CI; còn FE-10 Lighthouse production sau khi merge. Lệch thiết kế: xem design.md mục "Lệch so với thiết kế khi code PR A". PR B: FE-11..FE-17 (agent khác, nhánh `feature/tet-nang-cao-b`) |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |

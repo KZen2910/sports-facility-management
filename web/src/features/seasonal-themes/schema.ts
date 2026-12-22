@@ -77,9 +77,9 @@ export const SCOPE_OPTIONS: readonly { value: SeasonScope; label: string }[] = [
 /** Câu mô tả mức riêng của Tết (tet-theme BR-08); hiện dưới nhóm "Mức độ" cho mức đang chọn. */
 export const TET_SCOPE_DESCRIPTIONS: Record<SeasonScope, string> = {
   TOGGLE: "Chỉ trang trí nút Sáng / Tối: cành mai, đèn lồng",
-  SITE: "Thêm màu Tết, dê con, cành mai, câu đối, dấu triện trên vé ở trang khách, màn quét mã và trang hồ sơ",
+  SITE: "Thêm màu Tết, dê con, cành mai, câu đối, dấu triện trên vé ở trang khách, màn quét mã và trang hồ sơ, bảng giá câu đối, tiến trình đèn lồng và minh hoạ ở trang đặt sân, viền ô tìm sân",
   SITE_FX:
-    "Gồm Cả trang, thêm chuyển cảnh trang chủ, dê con trao lì xì và cánh mai khi đặt sân / check-in thành công, cánh mai rơi khi xem ở giao diện Tối (trang khách). Người bật giảm chuyển động sẽ không thấy chuyển động.",
+    "Gồm Cả trang, thêm chuyển cảnh trang chủ, dê con trao lì xì và cánh mai khi đặt sân / check-in thành công, cánh mai rơi khi xem ở giao diện Tối (trang khách), ô giờ kiểu bao lì xì mở nắp khi chọn. Người bật giảm chuyển động sẽ không thấy chuyển động.",
 };
 
 /** Câu mô tả mức đang chọn của một chủ đề, hoặc null nếu không có (Noel chỉ có câu cho mức thứ ba). */

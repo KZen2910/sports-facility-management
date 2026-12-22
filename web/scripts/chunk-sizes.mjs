@@ -87,3 +87,13 @@ for (const [label, list] of Object.entries(markers)) {
   const rows = unique.map((h) => `${h.name} ${kb(gz(Buffer.from(h.text)))}`);
   console.log(`${label}:\n  ${rows.length ? rows.join("\n  ") : "(không thấy chunk)"}`);
 }
+
+// CSS chủ đề (tet-theme TQ-4: tet.css ≤ 7 KB; tet-nang-cao ADR-0038: tet-plus.css ≤ 6 KB, tổng ≤ 13 KB)
+console.log("\nCSS chủ đề (public/themes):");
+let themeTotal = 0;
+for (const name of ["tet.css", "tet-plus.css", "noel.css"]) {
+  const bytes = gz(readFileSync(path.resolve("public/themes", name)));
+  if (name.startsWith("tet")) themeTotal += bytes;
+  console.log(`  ${name} ${kb(bytes)} gzip`);
+}
+console.log(`  Tổng CSS Tết (tet.css + tet-plus.css) ${kb(themeTotal)} gzip`);

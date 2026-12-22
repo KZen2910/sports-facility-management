@@ -47,4 +47,17 @@ describe("BookingSteps", () => {
     expect(wires).toHaveLength(2);
     for (const wire of wires) expect(wire.getAttribute("aria-hidden")).toBe("true");
   });
+
+  it("TC-1694 vòng số có isolate (thân đèn lồng Tết nằm sau số, trên vạch nối); chữ, số, dấu tích giữ nguyên", () => {
+    const { container } = render(<BookingSteps current={2} />);
+    const bulbs = [...container.querySelectorAll("[data-step-bulb]")];
+    expect(bulbs).toHaveLength(3);
+    for (const bulb of bulbs) expect(bulb.className).toContain("isolate");
+    for (const bulb of bulbs) expect(bulb.className).toContain("z-1");
+    expect(bulbs[0].querySelector("svg")).not.toBeNull(); // dấu tích bước xong
+    expect(bulbs[1].textContent).toBe("2");
+    expect(bulbs[2].textContent).toBe("3");
+    expect(container.textContent).toContain("Chọn giờ");
+    expect(container.textContent).toContain("Xong");
+  });
 });
