@@ -457,3 +457,14 @@ Lưu ý (Thấp, không phải bug, để PM / dev biết): sau khi bài chạy 
 ### Thử trình duyệt thật (mục 3 yêu cầu)
 
 Không mở phiên duyệt riêng ngoài Playwright: 4 bài được yêu cầu (Tìm sân khách chưa đăng nhập, Đặt sân một lần, Việc của tôi, Giao việc Kanban) cùng 6 bài còn lại đã chạy hết bằng Playwright Chromium thật, ở 375px (project mobile, Pixel 5 thu viewport) và máy tính, kiểm: vùng sáng trùng đích (±4 px) và `aria-describedby`, bong bóng không đè đích nhỏ, Esc lưu "Đang dở", 0 request ghi, gợi ý lần đầu (~1,5 giây, không lấy focus, "Để sau" rồi tải lại không hiện), giảm chuyển động. Ảnh chụp lúc lỗi cho thấy bong bóng, Rái Cá và khung chat hiển thị đúng. Chưa kiểm bằng mắt từng bước (nên làm ở nghiệm thu, TC-Q02).
+
+### B-19: E2E `guided-tours.spec.ts` đỏ ổn định trên main (sửa 2026-12-23)
+
+| Mã | Nội dung | Kết quả |
+| --- | --- | --- |
+| B-19a | `:256` Mã QR check-in (b): test bấm "Mã check-in" khi bài còn "đang tìm" (danh sách đơn tải xong chậm hơn bài), bộ chạy chưa nghe bấm nên không sang bước `qr`. Hộp thoại QR mở được coi là hộp thoại lạ: lớp hướng dẫn ẩn trong lúc hộp thoại còn mở và `TARGET_FOUND` bị bỏ qua ở trạng thái `hidden`. Lỗi nằm ở test: `waitStepReady` (e2e/tour-support.ts) chờ bong bóng hết "đang tìm" và đích có `aria-describedby` trước khi bấm; áp dụng cho mọi test tự bấm (pick-slot, code-button, export) | Đạt (CI run 51157203373) |
+| B-19b | `:394` Xuất báo cáo Excel: bước `range` chọn `alt` (nút Bộ lọc) vì trang vừa hydrate ở bố cục điện thoại; sau đó sang bố cục máy tính, đích không chuyển sang khung ngày. Sửa `tour-runner.tsx`: chỉ đổi đích khi đích cũ mất / ẩn, hoặc khi đang chỉ vào `alt` mà phần tử chính đã xuất hiện (bước nhiều ứng viên cùng `data-tour` giữ nguyên đích); đích mới ngoài khung nhìn thì cuộn tới; bỏ qua thay đổi trong `[data-tour-layer]`; kiểm lại mỗi 250 ms trong 3 giây đầu mỗi bước. Unit: `tour-runner.test.tsx` (alt → chính, nhiều ứng viên không đổi, gỡ bộ chạy huỷ timer) | Đạt |
+
+**Backlog (hạn chế sản phẩm còn lại, chưa sửa):**
+- Trong `resolving`, nếu người dùng mở hộp thoại chứa đích của bước kế thì nên đi tiếp thay vì `hidden` (hiện lớp ẩn và bỏ qua `TARGET_FOUND`).
+- `/admin/bookings` vẽ bố cục điện thoại trước rồi mới đổi sau hydrate (`useMediaQuery` phía server trả `false`): nên vẽ đúng bố cục ngay hoặc ẩn bằng CSS.

@@ -57,6 +57,24 @@ async function visibleTarget(page: Page, step: TourStep): Promise<Locator> {
 }
 
 /**
+ * Chờ bước `stepId` sẵn sàng cho người dùng THAO TÁC THẬT (bấm đích): bong bóng đã hết "đang tìm" và, khi
+ * trỏ vào đích, đích đã được gắn aria-describedby của bong bóng (= bộ chạy đã nghe bấm trên đúng phần tử đó,
+ * và hộp thoại lạ không còn bị tính nhầm). Bấm sớm hơn thì test đua với bộ chạy (B-19): hộp thoại mở khi
+ * bài còn ở "resolving" làm lớp hướng dẫn ẩn vĩnh viễn.
+ */
+export async function waitStepReady(page: Page, stepId: string): Promise<void> {
+  const bubble = bubbleOf(page);
+  await expect(bubble).toHaveAttribute("data-step-id", stepId);
+  await expect(bubble).not.toHaveAttribute("data-resolution", "thinking");
+  if ((await bubble.getAttribute("data-resolution")) !== "target") return;
+  const describedBy = (await bubble.getAttribute("aria-describedby")) ?? "";
+  expect(describedBy, "bong bóng có aria-describedby").toBeTruthy();
+  await expect(
+    page.locator(`[aria-describedby~="${describedBy}"]:not([data-tour-bubble])`),
+  ).toHaveCount(1);
+}
+
+/**
  * Kiểm một bước đang hiện: `target` → vùng sáng trùng đích (±4px), đích trỏ aria-describedby tới bong bóng
  * và (khi đích nhỏ) bong bóng không đè đích; `missing` → đúng câu thay thế của bước; `center` → bước giữa
  * màn hình, không vùng sáng.

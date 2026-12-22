@@ -11,6 +11,7 @@ import {
   openTourList,
   recordWrites,
   venuePageTarget,
+  waitStepReady,
   walkTour,
   type FreeHour,
 } from "./tour-support";
@@ -191,6 +192,7 @@ test.describe("bài của khách hàng", () => {
     await bubble.getByRole("button", { name: "Tiếp", exact: true }).click();
     await expect(bubble).toHaveAttribute("data-step-id", "pick-slot");
     await expect(bubble).toContainText(/Bước 2\/\d+/);
+    await waitStepReady(page, "pick-slot");
 
     const slot = page.locator('[data-tour="venue-slot-available"]:visible').first();
     if ((await slot.count()) === 0) {
@@ -263,7 +265,7 @@ test.describe("bài của khách hàng", () => {
     const writes = recordWrites(page);
     await openTour(page, tour.title);
     const bubble = bubbleOf(page);
-    await expect(bubble).toHaveAttribute("data-step-id", "code-button");
+    await waitStepReady(page, "code-button");
     const codeButton = page.locator('[data-tour="my-booking-code"]:visible').first();
     await expect(codeButton).toBeVisible();
     await codeButton.click();
@@ -421,6 +423,7 @@ test.describe("bài của quản lý", () => {
     await expect(bubble).toHaveAttribute("data-step-id", "filters");
     await bubble.getByRole("button", { name: "Tiếp" }).click();
     await expect(bubble).toHaveAttribute("data-step-id", "export");
+    await waitStepReady(page, "export");
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Xuất Excel" }).click();
     expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
