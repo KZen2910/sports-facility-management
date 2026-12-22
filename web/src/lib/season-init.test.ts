@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEASON_INIT_SCRIPT, buildSeasonInitScript } from "./season-init";
 import { SEASON_CONFIG_ELEMENT_ID, SEASON_CSS_LINK_ID, SEASON_PREVIEW_KEY } from "./season-keys";
-import { parseSeasonConfig, type SeasonConfig } from "./seasonal-theme";
+import { parseSeasonConfig, resolveSeason, type SeasonConfig } from "./seasonal-theme";
 
 const config = (over: Partial<SeasonConfig> = {}): SeasonConfig => ({
   id: "noel",
@@ -149,7 +149,7 @@ describe("parity parseSeasonConfig và script <head>", () => {
     ["hợp lệ", config()],
     ["mode lạ", config({ mode: "MAYBE" as never })],
     ["scope lạ", config({ scope: "ALL" as never })],
-    ["id lạ", config({ id: "tet" as never })],
+    ["id lạ", config({ id: "tet-cu" as never })],
     ["29/02", config({ start: { month: 2, day: 29 } })],
     ["tháng 13", config({ end: { month: 13, day: 1 } })],
     ["ngày thập phân", config({ start: { month: 12, day: 1.5 } })],
@@ -164,5 +164,102 @@ describe("parity parseSeasonConfig và script <head>", () => {
     new Function(SEASON_INIT_SCRIPT)();
     // Phần tử thứ hai (OFF) luôn hợp lệ nên không rơi về DEF; nếu phần tử đầu hợp lệ thì chủ đề hiện.
     expect(html.hasAttribute("data-season")).toBe(accepted);
+  });
+});
+
+// Tết (tet-theme FE-3): script <head> tính khoảng âm lịch từ bảng rút gọn, gắn data-season-zodiac
+describe("SEASON_INIT_SCRIPT chủ đề Tết", () => {
+  const tet = (over: Record<string, unknown> = {}) => ({
+    id: "tet",
+    mode: "AUTO",
+    scope: "SITE",
+    priority: 0,
+    calendar: "LUNAR",
+    ...over,
+  });
+  const at = (iso: string) => vi.setSystemTime(new Date(`${iso}+07:00`));
+  const resolved = (iso: string, items: unknown[] = [tet()]) => {
+    for (const a of [...html.attributes])
+      if (a.name.startsWith("data-season")) html.removeAttribute(a.name);
+    document.body.innerHTML = "";
+    at(iso);
+    embed(items);
+    run();
+    return html.getAttribute("data-season");
+  };
+
+  it("TC-1531 / TC-1532 biên 4 mốc: parity với hàm thuần, với mọi TZ", () => {
+    const sample = [
+      ["2027-01-29T23:59:59", null],
+      ["2027-01-30T00:00:00", "tet"],
+      ["2027-02-12T23:59:59", "tet"],
+      ["2027-02-13T00:00:00", null],
+    ] as const;
+    for (const [iso, expected] of sample) {
+      expect(resolved(iso), iso).toBe(expected);
+      expect(resolveSeason(new Date(`${iso}+07:00`), [tet() as never])?.id ?? null).toBe(expected);
+    }
+  });
+
+  it("TC-1532 không phụ thuộc múi giờ máy (script chỉ dùng UTC + 7 giờ)", () => {
+    // Date.now() là UTC; lệch TZ máy không đổi kết quả. Kiểm bằng mốc UTC sát biên.
+    for (const [utc, expected] of [
+      ["2027-01-29T16:59:59Z", null],
+      ["2027-01-29T17:00:00Z", "tet"],
+    ] as const) {
+      for (const a of [...html.attributes])
+        if (a.name.startsWith("data-season")) html.removeAttribute(a.name);
+      document.body.innerHTML = "";
+      vi.setSystemTime(new Date(utc));
+      embed([tet()]);
+      run();
+      expect(html.getAttribute("data-season")).toBe(expected);
+    }
+  });
+
+  it("TC-1530 con giáp: Tết 2027 (kể cả trước Tết) có dinh-mui; năm khác / ngoài bảng thì không; Noel không có", () => {
+    resolved("2027-02-05T10:00:00");
+    expect(html.getAttribute("data-season-zodiac")).toBe("dinh-mui");
+    resolved("2026-12-18T10:00:00", [tet({ mode: "ON" })]);
+    expect(html.getAttribute("data-season-zodiac")).toBe("dinh-mui");
+    resolved("2028-01-25T10:00:00");
+    expect(html.getAttribute("data-season")).toBe("tet");
+    expect(html.hasAttribute("data-season-zodiac")).toBe(false);
+    resolved("2037-03-01T10:00:00", [tet({ mode: "ON" })]);
+    expect(html.hasAttribute("data-season-zodiac")).toBe(false);
+    resolved("2026-12-24T10:00:00", [config()]);
+    expect(html.getAttribute("data-season")).toBe("noel");
+    expect(html.hasAttribute("data-season-zodiac")).toBe(false);
+  });
+
+  it("TC-1537 / TC-1538 thiếu tet hoặc JSON hỏng: điền mặc định Tết theo bảng, không ném lỗi", () => {
+    expect(resolved("2027-02-05T10:00:00", [config()])).toBe("tet");
+    expect(html.getAttribute("data-season-scope")).toBe("toggle");
+    for (const a of [...html.attributes])
+      if (a.name.startsWith("data-season")) html.removeAttribute(a.name);
+    document.body.innerHTML = "";
+    embed("{not json");
+    expect(run).not.toThrow();
+    expect(html.getAttribute("data-season")).toBe("tet");
+    // Tết có ngày lạ vẫn hợp lệ (ngày bị bỏ qua); scope lạ thì bỏ rồi dùng mặc định
+    expect(resolved("2027-02-05T10:00:00", [tet({ start: { month: 99, day: 1 } })])).toBe("tet");
+    expect(resolved("2027-02-05T10:00:00", [tet({ scope: "ALL" })])).toBe("tet");
+    expect(html.getAttribute("data-season-scope")).toBe("toggle");
+  });
+
+  it("Tết ưu tiên hơn Noel khi trùng; Noel ON thắng Tết AUTO", () => {
+    const noel = config({ end: { month: 1, day: 31 }, scope: "SITE" });
+    expect(resolved("2027-01-31T10:00:00", [noel, tet()])).toBe("tet");
+    expect(resolved("2027-01-31T10:00:00", [config({ mode: "ON" }), tet()])).toBe("noel");
+  });
+
+  it("TC-1530 bảng rút gọn nhúng trong script ≤ 1 KB, link CSS trỏ /themes/tet.css", () => {
+    const table = SEASON_INIT_SCRIPT.match(/TW=(\[\[[^\]]*\](?:,\[[^\]]*\])*\])/)?.[1] ?? "";
+    expect(table.length).toBeGreaterThan(50);
+    expect(table.length).toBeLessThanOrEqual(1024);
+    resolved("2027-02-05T10:00:00", [tet({ scope: "SITE_FX" })]);
+    expect(document.getElementById(SEASON_CSS_LINK_ID)?.getAttribute("href")).toMatch(
+      /^\/themes\/tet\.css\?v=.+/,
+    );
   });
 });

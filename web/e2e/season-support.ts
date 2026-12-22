@@ -39,7 +39,30 @@ export type SeasonSetup = {
    * chung sẽ làm mọi spec chạy sau bị 401.
    */
   ownSession?: boolean;
+  /** Ghi đè toàn bộ cấu hình nhúng (vd cả Tết và Noel); bỏ trống thì chỉ Noel theo mode / scope. */
+  seasons?: unknown[];
 };
+
+/** Cấu hình Tết (âm lịch: không có ngày) cho `seasons` của openSeasonPage. */
+export const tetConfig = (mode: Mode = "AUTO", scope: Scope = "SITE") => ({
+  id: "tet",
+  mode,
+  scope,
+  priority: 0,
+  calendar: "LUNAR",
+});
+
+/** Cấu hình Noel cho `seasons` (mặc định 01/12 → 06/01, tức NOEL_WINDOW). */
+export const noelConfig = (mode: Mode = "AUTO", scope: Scope = "TOGGLE") => ({
+  id: "noel",
+  mode,
+  scope,
+  ...NOEL_WINDOW,
+  priority: 1,
+});
+
+/** Mốc giờ Việt Nam (UTC+7) từ chuỗi `YYYY-MM-DDTHH:mm:ss`. */
+export const vnTime = (iso: string): Date => new Date(`${iso}+07:00`);
 
 type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
@@ -65,9 +88,16 @@ export async function ownSessionState(role: Role): Promise<StorageState> {
 
 export type Opened = { page: Page; context: BrowserContext; requests: string[] };
 
+/**
+ * Cấu hình nhúng cho spec Noel: Noel theo mode / scope, cộng Tết TẮT. Có `tetConfig("OFF")` để spec Noel
+ * không phụ thuộc ngày chạy: nếu thiếu `tet`, web điền Tết "Tự động" mặc định và trong 30/01–12/02 Tết sẽ
+ * thắng Noel (tet-theme BR-05).
+ */
 function noelJson(mode: Mode, scope: Scope): string {
-  const config = { id: "noel", mode, scope, ...NOEL_WINDOW, priority: 1 };
-  return JSON.stringify([config]).replace(/</g, "\\u003c");
+  return JSON.stringify([noelConfig(mode, scope), tetConfig("OFF", "TOGGLE")]).replace(
+    /</g,
+    "\\u003c",
+  );
 }
 
 async function injectSeasons(page: Page, json: string) {
@@ -116,7 +146,12 @@ export async function openSeasonPage(browser: Browser, setup: SeasonSetup = {}):
   const requests: string[] = [];
   page.on("request", (request: PwRequest) => requests.push(new URL(request.url()).pathname));
   if (setup.now) await page.clock.setFixedTime(setup.now);
-  await injectSeasons(page, noelJson(setup.mode ?? "ON", setup.scope ?? "SITE"));
+  await injectSeasons(
+    page,
+    setup.seasons
+      ? JSON.stringify(setup.seasons).replace(/</g, "\\u003c")
+      : noelJson(setup.mode ?? "ON", setup.scope ?? "SITE"),
+  );
   return { page, context, requests };
 }
 

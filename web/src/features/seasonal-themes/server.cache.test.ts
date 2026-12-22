@@ -23,6 +23,7 @@ vi.mock("react", async (orig) => ({
   },
 }));
 
+import { DEFAULT_SEASONS } from "@/lib/seasonal-theme";
 import { getSeasonConfig } from "./server";
 
 const noel = {
@@ -48,7 +49,7 @@ describe("getSeasonConfig: memo trong một lượt render", () => {
   it("memo một lượt render: gọi hai lần (và song song) trong cùng một lượt chỉ có 1 request tới API", async () => {
     const [a, b] = await Promise.all([getSeasonConfig(), getSeasonConfig()]);
     const c = await getSeasonConfig();
-    expect(a).toEqual([noel]);
+    expect(a).toEqual([noel, ...DEFAULT_SEASONS.filter((c) => c.id === "tet")]);
     expect(b).toEqual(a);
     expect(c).toEqual(a);
     expect(publicApiGet).toHaveBeenCalledTimes(1);

@@ -42,7 +42,7 @@ function externalImports(entry: string): Set<string> {
   return external;
 }
 
-describe("bundle chung không kéo zod (chủ đề theo mùa)", () => {
+describe("TC-1548: bundle chung không kéo zod (chủ đề theo mùa)", () => {
   it.each([
     "components/theme/season-runtime.ts",
     "components/theme/season-effects.tsx",
@@ -51,6 +51,7 @@ describe("bundle chung không kéo zod (chủ đề theo mùa)", () => {
     "lib/season-keys.ts",
     "lib/season-init.ts",
     "lib/seasonal-theme.ts",
+    "lib/tet-calendar.ts",
   ])("%s không import zod trực tiếp / gián tiếp", (entry) => {
     expect(
       [...externalImports(entry)].filter((name) => name === "zod" || name.startsWith("zod/")),

@@ -4,8 +4,17 @@
 //
 // Thêm chủ đề mới (TQ-4), 3 bước: (1) thêm vào danh mục API; (2) thêm khối `season:<id>` trong
 // globals.css (≤ 2 KB) và file `public/themes/<id>.css`; (3) thêm vào SEASON_CATALOG_WEB bên dưới.
+// Chủ đề theo âm lịch (Tết) thêm một bước: bảng ngày trong lib/tet-calendar.ts (tet-theme mục 9); danh
+// mục ghi `calendar: "LUNAR"` và không có ngày.
+import {
+  currentOrNextTet,
+  inTetWindow,
+  tetWindowOf,
+  vnDateKey,
+  type DateKey,
+} from "./tet-calendar";
 
-export type SeasonId = "noel";
+export type SeasonId = "noel" | "tet";
 
 /** Ngày trong năm theo lịch Việt Nam (tháng 1–12), không có năm. */
 export type MonthDay = { month: number; day: number };
@@ -23,35 +32,87 @@ export type SeasonScopeAttr = (typeof SCOPE_ATTR)[SeasonScope];
 export const SEASON_MODES: readonly SeasonMode[] = ["AUTO", "ON", "OFF"];
 export const SEASON_SCOPES: readonly SeasonScope[] = ["TOGGLE", "SITE", "SITE_FX"];
 
-/** Cấu hình đang có hiệu lực của một chủ đề (dạng API công khai trả về). */
-export type SeasonConfig = {
+type SeasonBase = {
   id: SeasonId;
   mode: SeasonMode;
   scope: SeasonScope;
-  start: MonthDay;
-  end: MonthDay;
   /** Số nhỏ = ưu tiên cao (BR-04). */
   priority: number;
 };
 
+/** Chủ đề theo ngày dương cố định, lặp hằng năm (Noel). */
+export type FixedSeasonConfig = SeasonBase & {
+  calendar?: undefined;
+  start: MonthDay;
+  end: MonthDay;
+};
+
+/** Chủ đề theo âm lịch (Tết): khoảng ngày tính từ lib/tet-calendar.ts, không có `start` / `end`. */
+export type LunarSeasonConfig = SeasonBase & { calendar: "LUNAR" };
+
+/** Cấu hình đang có hiệu lực của một chủ đề (dạng API công khai trả về). */
+export type SeasonConfig = FixedSeasonConfig | LunarSeasonConfig;
+
+export const isLunarConfig = (config: { calendar?: unknown }): config is LunarSeasonConfig =>
+  config.calendar === "LUNAR";
+
 /** Khoảng hiện chủ đề, tính cả hai đầu. `end` trước `start` nghĩa là vắt qua năm mới. */
-export type SeasonWindow = Pick<SeasonConfig, "start" | "end">;
+export type SeasonWindow = { start: MonthDay; end: MonthDay };
 
 /** Khoảng hiện tối đa, tính cả hai đầu (Q3). Khớp SEASON_MAX_DAYS của API. */
 export const SEASON_MAX_DAYS = 62;
 
-export type SeasonCatalogEntry = {
+/**
+ * Hiệu ứng rơi toàn trang (design 4.2): tuyết hoặc cánh hoa. Số lượng tối đa và loại `/account/*` của Tết
+ * (30 / 15 cánh, bỏ `/account/*`) thêm ở PR2 cùng `season-fall.tsx`; PR1 chỉ cần biết loại để không
+ * rắc tuyết Noel khi đang Tết.
+ */
+export type SeasonFall = { kind: "snow" | "petal" };
+
+type CatalogBase = {
   id: SeasonId;
   /** Tên hiển thị ở màn hình cài đặt. */
   name: string;
-  defaults: Pick<SeasonConfig, "mode" | "scope" | "start" | "end" | "priority">;
+  fall: SeasonFall;
 };
 
-/** Danh mục phía web: mã chủ đề có tài nguyên (CSS, hình) trong web. Mã lạ từ API bị bỏ. */
+/** Chủ đề theo ngày dương cố định (Noel): mặc định có khoảng ngày. */
+export type FixedCatalogEntry = CatalogBase & {
+  calendar?: undefined;
+  defaults: {
+    mode: SeasonMode;
+    scope: SeasonScope;
+    priority: number;
+    start: MonthDay;
+    end: MonthDay;
+  };
+};
+
+/** Chủ đề âm lịch (Tết): không có ngày, khoảng hiện lấy từ lib/tet-calendar.ts. */
+export type LunarCatalogEntry = CatalogBase & {
+  calendar: "LUNAR";
+  defaults: { mode: SeasonMode; scope: SeasonScope; priority: number };
+};
+
+export type SeasonCatalogEntry = FixedCatalogEntry | LunarCatalogEntry;
+
+/**
+ * Danh mục phía web: mã chủ đề có tài nguyên (CSS, hình) trong web. Mã lạ từ API bị bỏ. Câu mô tả từng
+ * mức (BR-08) nằm ở features/seasonal-themes/schema.ts, không ở đây, để bundle chung không mang chuỗi
+ * chỉ dùng ở màn hình cài đặt.
+ */
 export const SEASON_CATALOG_WEB: readonly SeasonCatalogEntry[] = [
+  {
+    id: "tet",
+    name: "Tết",
+    calendar: "LUNAR",
+    fall: { kind: "petal" },
+    defaults: { mode: "AUTO", scope: "TOGGLE", priority: 0 },
+  },
   {
     id: "noel",
     name: "Noel",
+    fall: { kind: "snow" },
     defaults: {
       mode: "AUTO",
       scope: "TOGGLE",
@@ -62,11 +123,16 @@ export const SEASON_CATALOG_WEB: readonly SeasonCatalogEntry[] = [
   },
 ];
 
-/** Cấu hình dùng khi API lỗi / quá hạn / sai dạng (BR-06): Noel tự động 01/12 → 06/01, chỉ nút gạt. */
-export const DEFAULT_SEASONS: readonly SeasonConfig[] = SEASON_CATALOG_WEB.map((entry) => ({
-  id: entry.id,
-  ...entry.defaults,
-}));
+const defaultConfigOf = (entry: SeasonCatalogEntry): SeasonConfig =>
+  entry.calendar === "LUNAR"
+    ? { id: entry.id, ...entry.defaults, calendar: "LUNAR" }
+    : { id: entry.id, ...entry.defaults };
+
+/**
+ * Cấu hình dùng khi API lỗi / quá hạn / sai dạng (BR-06): Noel tự động 01/12 → 06/01 và Tết tự động theo
+ * bảng ngày trong code, cả hai chỉ nút gạt.
+ */
+export const DEFAULT_SEASONS: readonly SeasonConfig[] = SEASON_CATALOG_WEB.map(defaultConfigOf);
 
 // ---------------------------------------------------------------------------------------------
 // Ngày tháng (lịch Việt Nam, năm thường)
@@ -138,8 +204,10 @@ export function inWindow(today: MonthDay, window: SeasonWindow): boolean {
 // Chọn chủ đề đang hiện
 
 /** Chủ đề đủ điều kiện hiện lúc này: `ON`, hoặc `AUTO` và hôm nay (giờ VN) nằm trong khoảng. */
-const isShowing = (config: SeasonConfig, today: MonthDay) =>
-  config.mode === "ON" || (config.mode === "AUTO" && inWindow(today, config));
+const isShowing = (config: SeasonConfig, now: Date) =>
+  config.mode === "ON" ||
+  (config.mode === "AUTO" &&
+    (isLunarConfig(config) ? inTetWindow(now) : inWindow(vnMonthDay(now), config)));
 
 /** Thứ tự thắng khi hai chủ đề cùng hiện: `ON` trước `AUTO`, rồi `priority` nhỏ hơn (BR-04). */
 export const compareSeasonPriority = (
@@ -155,8 +223,7 @@ export function resolveSeason(
   now: Date,
   seasons: readonly SeasonConfig[] = DEFAULT_SEASONS,
 ): SeasonConfig | null {
-  const today = vnMonthDay(now);
-  const showing = seasons.filter((config) => isShowing(config, today)).sort(compareSeasonPriority);
+  const showing = seasons.filter((config) => isShowing(config, now)).sort(compareSeasonPriority);
   return showing[0] ?? null;
 }
 
@@ -168,10 +235,30 @@ export function activeSeason(
   return resolveSeason(now, seasons)?.id ?? null;
 }
 
+/** Khi bảng ngày Tết đã hết (AC-01.4). */
+export const TET_TABLE_EXHAUSTED =
+  "Chưa có ngày Tết các năm sau trong hệ thống – Tết sẽ không tự hiện. Cần cập nhật bảng ngày Tết";
+
+/**
+ * `dd/MM/yyyy` từ ngày dạng YYYYMMDD. Cố ý KHÔNG nằm trong lib/format.ts: file này nằm trong bundle chung
+ * (script <head>, season-runtime), còn format.ts kéo Intl và các hàm khác chỉ cần ở trang riêng; hàm này chỉ
+ * có hai chỗ dùng (trạng thái chủ đề và thẻ Tết ở /admin/settings).
+ */
+export const formatDateKey = (value: DateKey): string =>
+  `${pad2(value % 100)}/${pad2(Math.floor(value / 100) % 100)}/${Math.floor(value / 10000)}`;
+
 /** Dòng trạng thái ở màn hình cài đặt (tính ở trình duyệt, cùng hàm với script `<head>`, BR-02). */
 export function themeStatus(config: SeasonConfig, now: Date = new Date()): string {
   if (config.mode === "OFF") return "Đang tắt";
   if (config.mode === "ON") return "Luôn bật, không theo ngày";
+  if (isLunarConfig(config)) {
+    const entry = currentOrNextTet(now);
+    if (!entry) return TET_TABLE_EXHAUSTED;
+    const { start, end } = tetWindowOf(entry);
+    return vnDateKey(now) < start
+      ? `Chưa tới mùa, bắt đầu ${formatDateKey(start)}`
+      : `Đang hiện từ ${formatDateKey(start)} đến ${formatDateKey(end)}`;
+  }
   const from = formatMonthDay(config.start);
   const to = formatMonthDay(config.end);
   if (!inWindow(vnMonthDay(now), config)) return `Chưa tới mùa, bắt đầu ${from}`;
@@ -183,19 +270,38 @@ export function themeStatus(config: SeasonConfig, now: Date = new Date()): strin
  * Khoảng ngày hai chủ đề cùng hiện (AC-04.2), hoặc null nếu không trùng. `ON` được tính là hiện mọi
  * ngày; `OFF` không bao giờ trùng.
  */
+export type OverlapInput = {
+  mode: SeasonMode;
+  calendar?: "LUNAR";
+  start?: MonthDay;
+  end?: MonthDay;
+};
+
+/** Khoảng dd/MM của Tết đang / sắp tới (năm không có trong bảng → null). */
+function lunarWindow(now: Date): SeasonWindow | null {
+  const entry = currentOrNextTet(now);
+  if (!entry) return null;
+  const { start, end } = tetWindowOf(entry);
+  const md = (k: DateKey): MonthDay => ({ month: Math.floor(k / 100) % 100, day: k % 100 });
+  return { start: md(start), end: md(end) };
+}
+
 export function overlapDays(
-  a: Pick<SeasonConfig, "mode" | "start" | "end">,
-  b: Pick<SeasonConfig, "mode" | "start" | "end">,
+  a: OverlapInput,
+  b: OverlapInput,
+  now: Date = new Date(),
 ): SeasonWindow | null {
   if (a.mode === "OFF" || b.mode === "OFF") return null;
-  const span = (c: Pick<SeasonConfig, "mode" | "start" | "end">): Set<number> => {
+  const span = (c: OverlapInput): Set<number> => {
     const days = new Set<number>();
     if (c.mode === "ON") {
       for (let d = 1; d <= DAYS_IN_YEAR; d++) days.add(d);
       return days;
     }
-    const s = dayOfYear(c.start);
-    const length = seasonLength(c.start, c.end);
+    const window = c.calendar === "LUNAR" ? lunarWindow(now) : { start: c.start, end: c.end };
+    if (!window?.start || !window.end) return days;
+    const s = dayOfYear(window.start);
+    const length = seasonLength(window.start, window.end);
     for (let i = 0; i < length; i++) days.add(((s - 1 + i) % DAYS_IN_YEAR) + 1);
     return days;
   };
@@ -263,8 +369,18 @@ export function parseSeasonConfig(item: unknown): SeasonConfig | null {
   if (!entry) return null;
   if (!SEASON_MODES.includes(c.mode as SeasonMode)) return null;
   if (!SEASON_SCOPES.includes(c.scope as SeasonScope)) return null;
-  if (!isValidMonthDay(c.start) || !isValidMonthDay(c.end)) return null;
   if (!Number.isInteger(c.priority)) return null;
+  // Chủ đề âm lịch: không có ngày (nếu có thì bỏ qua, ngày tính từ bảng trong code)
+  if (entry.calendar === "LUNAR") {
+    return {
+      id: entry.id,
+      mode: c.mode as SeasonMode,
+      scope: c.scope as SeasonScope,
+      priority: c.priority as number,
+      calendar: "LUNAR",
+    };
+  }
+  if (!isValidMonthDay(c.start) || !isValidMonthDay(c.end)) return null;
   return {
     id: entry.id,
     mode: c.mode as SeasonMode,
@@ -277,12 +393,17 @@ export function parseSeasonConfig(item: unknown): SeasonConfig | null {
 
 /**
  * Lọc danh sách cấu hình: phần tử sai (mã lạ, scope lạ, ngày sai) bị bỏ, không ném lỗi. Không còn
- * phần tử hợp lệ nào (hoặc không phải mảng) → DEFAULT_SEASONS (AC-02.6, AC-04.3).
+ * phần tử hợp lệ nào (hoặc không phải mảng) → DEFAULT_SEASONS (AC-02.6, AC-04.3). Mã trong danh mục mà
+ * danh sách thiếu (API cũ chưa có `tet`) được điền bằng cấu hình mặc định (tet-theme AC-02.5).
  */
 export function sanitizeSeasons(raw: unknown): SeasonConfig[] {
   if (!Array.isArray(raw)) return [...DEFAULT_SEASONS];
   const valid = raw
     .map(parseSeasonConfig)
     .filter((config): config is SeasonConfig => config !== null);
-  return valid.length > 0 ? valid : [...DEFAULT_SEASONS];
+  if (valid.length === 0) return [...DEFAULT_SEASONS];
+  for (const fallback of DEFAULT_SEASONS) {
+    if (!valid.some((config) => config.id === fallback.id)) valid.push(fallback);
+  }
+  return valid;
 }

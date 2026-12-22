@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { seasonArea } from "@/lib/seasonal-theme";
+import { SEASON_CATALOG_WEB, seasonArea } from "@/lib/seasonal-theme";
 import { applySeason, useSeasonAttrs } from "./season-runtime";
 import { reapplyStoredTheme } from "./use-theme";
 
@@ -31,7 +31,7 @@ export function usePrefersReducedMotion(): boolean {
 
 export function SeasonEffects() {
   const pathname = usePathname();
-  const { scope, dark } = useSeasonAttrs();
+  const { season, scope, dark } = useSeasonAttrs();
   const reduced = usePrefersReducedMotion();
   const area = seasonArea(pathname);
 
@@ -80,7 +80,10 @@ export function SeasonEffects() {
     };
   }, [scope, pathname]);
 
-  const snowing = scope === "site_fx" && dark && area === "public" && !reduced;
+  // Hiệu ứng rơi theo danh mục: Noel tuyết; Tết cánh mai (PR2, chưa có) nên chưa vẽ gì ở PR1
+  const fall = SEASON_CATALOG_WEB.find((entry) => entry.id === season)?.fall;
+  const snowing =
+    fall?.kind === "snow" && scope === "site_fx" && dark && area === "public" && !reduced;
   if (!snowing) return null;
   return (
     <Suspense fallback={null}>

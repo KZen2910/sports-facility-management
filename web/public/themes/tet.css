@@ -1,0 +1,30 @@
+/*
+ * Chủ đề Tết, phần NẶNG (tet-theme, ADR-0036): chỉ được tải khi mức Cả trang / Cả trang + hiệu ứng (script
+ * <head> chèn <link>, hoặc ensureCss khi xem trước). Chỉ trang trí bằng ::before / ::after tuyệt đối,
+ * pointer-events none, không đổi bố cục. Hình tet/*.vN.svg CHỈ được tham chiếu ở đây (ngoài mùa 0 request);
+ * đổi hình thì tăng vN. Không biến màu (nằm ở globals.css, khối season:tet), không luật bố cục, không dây
+ * đèn (nhấp nháy) và không chạm vào slot chỉ Noel mới có (tet-assets.test.ts giữ danh sách cho phép).
+ * PR1 chỉ có gạch chân thanh điều hướng; hình Hero, thẻ, ảnh bìa, vé... thêm ở PR2 / PR3.
+ */
+
+/* Điểm nhấn: vạch dưới header, màu --season-accent (Vàng mai đậm ở Sáng, Vàng mai ở Tối) */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="nav"] {
+  border-bottom-color: color-mix(in srgb, var(--season-accent) 45%, var(--border));
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="nav"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--season-accent),
+    var(--season-accent-2) 50%,
+    var(--season-accent)
+  );
+}
