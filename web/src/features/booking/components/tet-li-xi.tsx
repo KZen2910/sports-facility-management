@@ -5,15 +5,16 @@ import { gateOpen, loadFireworks, loadFxWithin } from "@/components/theme/tet/gs
 import { useSeasonAttrs } from "@/components/theme/season-runtime";
 import "./tet-li-xi.css";
 
-// Bao lì xì chủ đề Tết bọc thông tin đơn ở màn hình đặt sân thành công (tet-theme BR-09, design 4.6).
-// MỘT DOM: bọc chính `<dl>` thông tin đơn (con trực tiếp), không chép thông tin lần hai. Ngoài mùa, hoặc
-// ở mức "chỉ nút gạt", lớp bọc không có kiểu dáng gì và các phần tử phụ bị ẩn.
-// Trạng thái cuối (thiệp mở, đủ thông tin) là MẶC ĐỊNH: dùng cho SITE, giảm chuyển động, `already`, F5
-// (khoá sessionStorage), và khi GSAP chưa sẵn sàng lúc có kết quả. Chỉ khi SITE_FX + cổng GSAP mở mới có
-// hoạt cảnh: bao rơi 1 s, 4 quả pháo, nút "Mở lì xì" (hoặc tự mở sau 3 s), nắp lật, thiệp phóng về cỡ thật.
-// Nút và canvas được render (giữ chỗ, ẩn) ngay từ lần vẽ đầu để CLS = 0 và canvas luôn có sẵn khi tạo pháo hoa.
-// `<dl>` không bao giờ aria-hidden / ẩn. Nút mở xong đổi thành "Đã mở lì xì" với aria-disabled (không disabled
-// để không mất focus).
+// Bao lì xì chủ đề Tết ở màn hình đặt sân thành công (tet-theme BR-09, design 4.6, preview-v3 mục 9).
+// MỘT DOM: thiệp (`data-tet-card`) bọc chính `<dl>` thông tin đơn, không chép thông tin lần hai. Ngoài mùa,
+// hoặc ở mức "chỉ nút gạt", lớp bọc không có kiểu dáng gì và các phần tử phụ bị ẩn.
+// Trạng thái cuối (thiệp trượt ra khỏi bao, đủ thông tin) là MẶC ĐỊNH do CSS vẽ: dùng cho SITE, giảm chuyển
+// động, `already`, F5 (khoá sessionStorage), và khi GSAP chưa sẵn sàng lúc có kết quả. Chỉ khi SITE_FX + cổng
+// GSAP mở mới có hoạt cảnh: bao rơi 1 s (thiệp nằm trong bao), nút "Mở lì xì" (hoặc tự mở sau 3 s), nắp lật,
+// thiệp trượt ra; pháo hoa canvas phủ cả vùng nền đỏ của khối thành công (canvas là con của khối đó nhờ
+// `display: contents` ở lớp bọc). Nút và canvas được render (giữ chỗ) ngay từ lần vẽ đầu để CLS = 0.
+// `<dl>` không bao giờ aria-hidden / ẩn khỏi trình đọc màn hình; `role="status"` sr-only báo trạng thái.
+// Nút mở xong đổi thành "Đã mở lì xì" với aria-disabled (không disabled để không mất focus).
 
 export const TET_LI_XI_WISH = "Năm mới bình an, ra sân là thắng!";
 
@@ -102,20 +103,38 @@ export function TetLiXi({
   }, [reserve, key]);
 
   return (
-    <div ref={rootRef} data-tet-lixi="" data-tet-phase={phase} className="relative w-full">
-      <span aria-hidden="true" data-season-deco="tet-lixi-lid" className="hidden" />
-      {children}
-      <p data-season-part="tet" data-tet-wish="" className="hidden text-sm">
-        {TET_LI_XI_WISH}
-      </p>
+    <div
+      ref={rootRef}
+      data-tet-lixi=""
+      data-tet-phase={phase}
+      data-tet-armed={reserve ? "" : undefined}
+      className="w-full"
+    >
+      {reserve && (
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          data-tet-fw="success"
+          className="pointer-events-none absolute inset-0 z-0 size-full"
+        />
+      )}
+      <div data-tet-stage="" className="w-full">
+        <span aria-hidden="true" data-season-deco="tet-lixi-bag" className="hidden" />
+        <span aria-hidden="true" data-season-deco="tet-lixi-lid" className="hidden" />
+        <div data-tet-card="">
+          {children}
+          <p data-season-part="tet" data-tet-wish="" className="hidden text-sm">
+            {TET_LI_XI_WISH}
+          </p>
+        </div>
+      </div>
       {reserve && (
         <>
-          <canvas
-            ref={canvasRef}
-            aria-hidden="true"
-            data-tet-fw="success"
-            className="pointer-events-none absolute inset-x-0 -top-24 -bottom-4 h-[calc(100%+7rem)] w-full"
-          />
+          <p role="status" className="sr-only">
+            {phase === "open"
+              ? "Đã mở lì xì."
+              : "Thông tin đơn nằm trong bao lì xì. Bấm Mở lì xì để mở, hoặc chờ 3 giây."}
+          </p>
           <button
             type="button"
             data-tet-open=""
@@ -124,7 +143,7 @@ export function TetLiXi({
             style={phase === "static" ? { visibility: "hidden" } : undefined}
             aria-disabled={phase === "open"}
             onClick={() => openRef.current?.()}
-            className="focus-ring mt-3 w-full rounded-md bg-[#f5c518] px-4 py-2 text-sm font-semibold text-[#1a1210] aria-disabled:opacity-70"
+            className="focus-ring h-11 w-full max-w-[340px] rounded-md bg-[#f5c518] px-4 py-2 text-sm font-semibold text-[#1a1210] aria-disabled:opacity-80"
           >
             {phase === "open" ? "Đã mở lì xì" : "Mở lì xì"}
           </button>

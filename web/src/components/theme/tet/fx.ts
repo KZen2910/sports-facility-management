@@ -159,30 +159,51 @@ export async function parallax(hero: HTMLElement): Promise<() => void> {
 export type LixiHandle = { open: () => void; cancel: () => void };
 
 /**
- * Lì xì động: bao rơi 1 s (thông tin đơn vẫn đọc được ngay), chờ bấm hoặc 3 s, rồi nắp lật 0,5 s và thiệp
- * phóng về cỡ thật ≈ 1 s. Chỉ dùng transform / opacity nên CLS = 0. `dl` không bao giờ bị ẩn.
+ * Lì xì động (preview-v3 mục 9): bao (thân + nắp) rơi xuống 1 s với thiệp đơn đã nằm gọn trong bao (thu nhỏ,
+ * sau mặt bao); chờ bấm hoặc 3 s, rồi nắp lật 0,5 s và thiệp trượt ra khỏi bao về cỡ thật ở đúng chỗ
+ * trong dòng. Chỉ transform / opacity nên CLS = 0. `dl` nằm trong DOM suốt, không bao giờ bị ẩn; trạng thái
+ * cuối do CSS đảm nhiệm nên khi xong chỉ cần xoá style nội tuyến.
  */
 export function playLixi(root: HTMLElement, onOpen: () => void, onDone: () => void): LixiHandle {
-  const card = root.querySelector<HTMLElement>("dl");
+  const stage = root.querySelector<HTMLElement>("[data-tet-stage]");
+  const card = root.querySelector<HTMLElement>("[data-tet-card]");
+  const bag = root.querySelector<HTMLElement>("[data-season-deco='tet-lixi-bag']");
   const lid = root.querySelector<HTMLElement>("[data-season-deco='tet-lixi-lid']");
   let opened = false;
+  if (!stage || !card || !bag || !lid) {
+    // Thiếu phần tử (không xảy ra trong cây thật): bỏ qua hoạt cảnh, thiệp ở trạng thái cuối
+    return {
+      open: () => {
+        if (opened) return;
+        opened = true;
+        onOpen();
+        onDone();
+      },
+      cancel: () => undefined,
+    };
+  }
+  const parts = [stage, card, lid];
   let autoOpen: gsap.core.Tween | null = null;
   let openTl: gsap.core.Timeline | null = null;
+
+  // Đo trước khi đặt transform: thiệp thu nhỏ vào giữa bao (sau mặt bao z-index 2)
+  const c = card.getBoundingClientRect();
+  const b = bag.getBoundingClientRect();
+  const scale = Math.min(1, 186 / Math.max(c.width, 1), 214 / Math.max(c.height, 1));
+  gsap.set(card, {
+    x: b.left + b.width / 2 - (c.left + c.width / 2),
+    y: b.top + b.height * 0.54 - (c.top + c.height / 2),
+    scale,
+    zIndex: 1,
+    transformOrigin: "50% 50%",
+  });
+  gsap.set(lid, { rotationX: 0, zIndex: 3, transformPerspective: 700, transformOrigin: "50% 0%" });
   const drop = gsap.fromTo(
-    root,
-    { y: -160, opacity: 0, rotate: -5 },
-    {
-      y: 0,
-      opacity: 1,
-      rotate: 0,
-      duration: 1,
-      ease: "bounce.out",
-      onComplete: () => {
-        autoOpen = gsap.delayedCall(3, open);
-      },
-    },
+    stage,
+    { y: -460, rotation: -7, opacity: 1, transformOrigin: "50% 50%" },
+    { y: 0, rotation: 0, opacity: 1, duration: 1, ease: "bounce.out" },
   );
-  if (card) gsap.set(card, { scale: 0.88, transformOrigin: "50% 100%" });
+  autoOpen = gsap.delayedCall(3, open);
 
   function open() {
     if (opened) return;
@@ -191,15 +212,18 @@ export function playLixi(root: HTMLElement, onOpen: () => void, onDone: () => vo
     onOpen();
     const tl = gsap.timeline({
       onComplete: () => {
-        if (card) gsap.set(card, { clearProps: "transform" });
-        gsap.set(root, { clearProps: "transform,opacity" });
+        // CSS (data-tet-phase="open") giữ đúng trạng thái cuối nên xoá style nội tuyến là đủ
+        gsap.set(parts, { clearProps: "transform,zIndex,opacity" });
         done(root, "lixi");
         onDone();
       },
     });
     openTl = tl;
-    if (lid) tl.to(lid, { rotationX: -160, transformOrigin: "50% 0%", duration: 0.5 }, 0);
-    if (card) tl.to(card, { scale: 1, y: 0, duration: 1, ease: "back.out(1.4)" }, 0.3);
+    tl.to(lid, { rotationX: 180, duration: 0.5, ease: "power2.in" }, 0)
+      .set(lid, { zIndex: 0 })
+      .set(card, { zIndex: 4 })
+      .to(card, { x: 0, y: -34, scale: 1.03, duration: 0.6, ease: "power2.out" })
+      .to(card, { y: 0, scale: 1, duration: 0.4, ease: "back.out(1.6)" });
   }
   return {
     open,
@@ -207,10 +231,8 @@ export function playLixi(root: HTMLElement, onOpen: () => void, onDone: () => vo
       drop.kill();
       autoOpen?.kill();
       openTl?.kill();
-      gsap.killTweensOf([root, card, lid]);
-      if (lid) gsap.set(lid, { clearProps: "transform" });
-      if (card) gsap.set(card, { clearProps: "transform" });
-      gsap.set(root, { clearProps: "transform,opacity" });
+      gsap.killTweensOf(parts);
+      gsap.set(parts, { clearProps: "transform,zIndex,opacity" });
     },
   };
 }

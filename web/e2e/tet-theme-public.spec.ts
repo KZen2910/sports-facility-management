@@ -183,6 +183,18 @@ test("TC-1580 / 1651 SITE_FX: thiệp đọc được ngay, có nút Mở lì x�
   const canvas = page.locator("canvas[data-tet-fw='success']");
   await expect(canvas).toHaveCount(1);
   await expect(canvas).toHaveAttribute("aria-hidden", "true");
+  // B-9: khối thành công nền đỏ Tết, canvas pháo hoa phủ cả khối (không chỉ vài chấm trong khung nhỏ)
+  const area = page.locator("[data-season-slot='success-card']");
+  expect(await area.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain(
+    "radial-gradient",
+  );
+  const [areaBox, canvasBox] = [await area.boundingBox(), await canvas.boundingBox()];
+  expect(canvasBox?.width ?? 0).toBeGreaterThanOrEqual((areaBox?.width ?? 1) - 4);
+  expect(canvasBox?.height ?? 0).toBeGreaterThanOrEqual((areaBox?.height ?? 1) - 4);
+  // B-8: bao lì xì thật (thân + nắp) hiện ra, thiệp nằm trong DOM đúng một bản
+  await expect(page.locator("[data-season-deco='tet-lixi-bag']")).toBeVisible();
+  await expect(page.locator("[data-season-deco='tet-lixi-lid']")).toBeVisible();
+  await expect(page.locator("[data-tet-lixi] [role='status']")).toHaveCount(1);
   await expect
     .poll(
       () =>
@@ -233,6 +245,8 @@ test("TC-1584 (a)(b) SITE và SITE_FX + giảm chuyển động: lì xì mở s�
     await expect(page.locator("[data-tet-lixi] dl")).toBeVisible();
     await expect(page.getByRole("button", { name: "Mở lì xì" })).toHaveCount(0);
     await expect(page.locator("canvas[data-tet-fw]")).toHaveCount(0);
+    // B-8: thiệp mở sẵn nhưng vẫn có bao lì xì phía sau (trạng thái cuối do CSS vẽ)
+    await expect(page.locator("[data-season-deco='tet-lixi-bag']")).toBeVisible();
     expect(await gsap.loaded()).toBe(false);
     expect(
       await page.evaluate(() =>

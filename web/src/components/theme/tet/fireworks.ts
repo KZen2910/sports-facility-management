@@ -2,8 +2,8 @@
 // không còn hạt, tab ẩn thì dừng, `devicePixelRatio` tối đa 2. Canvas do chỗ gọi tạo: aria-hidden, không bắt chuột.
 
 export type Fireworks = {
-  /** Bắn một quả đến (x, y) theo toạ độ CSS px của canvas, sau `delayMs`. */
-  launch: (x: number, y: number, color: string, delayMs?: number) => void;
+  /** Bắn một quả đến (x, y) theo toạ độ CSS px của canvas, sau `delayMs`. `size` (mặc định 1) phóng to bông nổ. */
+  launch: (x: number, y: number, color: string, delayMs?: number, size?: number) => void;
   /** Dừng ngay: huỷ quả chưa bắn, xoá hạt, xoá canvas. */
   stop: () => void;
   destroy: () => void;
@@ -11,8 +11,24 @@ export type Fireworks = {
   readonly burst: number;
 };
 
-type Rocket = { x0: number; y0: number; x: number; y: number; color: string; start: number };
-type Particle = { x: number; y: number; vx: number; vy: number; life: number; color: string };
+type Rocket = {
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  color: string;
+  start: number;
+  size: number;
+};
+type Particle = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  color: string;
+  r: number;
+};
 
 const RISE_MS = 750;
 const PARTICLES = 56;
@@ -55,9 +71,10 @@ export function createFireworks(canvas: HTMLCanvasElement): Fireworks {
       if (t >= 1) {
         burst += 1;
         canvas.setAttribute("data-burst", String(burst)); // hook cho E2E: đếm số quả đã nổ
-        for (let i = 0; i < PARTICLES; i += 1) {
-          const angle = (i / PARTICLES) * Math.PI * 2;
-          const speed = 0.05 + Math.random() * 0.1;
+        const count = Math.round(PARTICLES * r.size);
+        for (let i = 0; i < count; i += 1) {
+          const angle = (i / count) * Math.PI * 2;
+          const speed = (0.05 + Math.random() * 0.1) * r.size;
           particles.push({
             x: r.x,
             y: r.y,
@@ -65,6 +82,7 @@ export function createFireworks(canvas: HTMLCanvasElement): Fireworks {
             vy: Math.sin(angle) * speed,
             life: 1,
             color: r.color,
+            r: r.size > 1 ? 3 : 2.4,
           });
         }
         return false;
@@ -90,7 +108,7 @@ export function createFireworks(canvas: HTMLCanvasElement): Fireworks {
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
       return true;
     });
@@ -122,7 +140,7 @@ export function createFireworks(canvas: HTMLCanvasElement): Fireworks {
   document.addEventListener("visibilitychange", onVisibility);
 
   return {
-    launch(x, y, color, delayMs = 0) {
+    launch(x, y, color, delayMs = 0, size = 1) {
       const fire = () => {
         rockets.push({
           x0: x + (Math.random() - 0.5) * 40,
@@ -131,6 +149,7 @@ export function createFireworks(canvas: HTMLCanvasElement): Fireworks {
           y,
           color,
           start: performance.now(),
+          size,
         });
         kick();
       };
@@ -182,14 +201,18 @@ export function playHeroShow(fw: Fireworks, width: number, height: number): void
   spots.forEach(([fx, fy, color], i) => fw.launch(fx * width, fy * height, color, delays[i]));
 }
 
-/** Màn thành công: 4 quả một đợt. */
+/**
+ * Màn thành công: 4 quả LỚN một đợt, bắn từ dưới lên rồi nở như Hero, rải khắp vùng nền đỏ (canvas phủ
+ * cả khối thành công). Màn hẹp (< 768 px) giảm cỡ để bông không tràn khỏi canvas.
+ */
 export function playSuccessShow(fw: Fireworks, width: number, height: number): void {
   const colors = ["#FFD36B", "#FF8FA3", "#FFE9A8", "#FFD36B"];
+  const size = width >= 768 ? 1.9 : 1.45;
   const spots: Array<[number, number]> = [
-    [0.18, 0.35],
-    [0.82, 0.3],
-    [0.35, 0.18],
-    [0.65, 0.22],
+    [0.2, 0.3],
+    [0.8, 0.24],
+    [0.38, 0.12],
+    [0.66, 0.4],
   ];
-  spots.forEach(([fx, fy], i) => fw.launch(fx * width, fy * height, colors[i], i * 280));
+  spots.forEach(([fx, fy], i) => fw.launch(fx * width, fy * height, colors[i], i * 320, size));
 }

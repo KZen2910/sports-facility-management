@@ -63,7 +63,7 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
       {/* Hộp quà + nắp của chủ đề Noel (phần tử rỗng; CSS vẽ, ngoài mùa ẩn) */}
       <span aria-hidden="true" data-season-part="noel" data-season-deco="gift-box" />
       <span aria-hidden="true" data-season-part="noel" data-season-deco="gift-lid" />
-      <div className="flex flex-col items-center gap-2 text-center">
+      <div data-tet-on-red="" className="flex flex-col items-center gap-2 text-center">
         <span className="flex size-16 items-center justify-center rounded-full bg-accent">
           <CircleCheck className="size-8 text-primary" aria-hidden="true" />
         </span>

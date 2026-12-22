@@ -45,6 +45,28 @@ describe("N8 pháo hoa canvas", () => {
     expect(fw.burst).toBe(4);
     fw.destroy();
   });
+  it("quả lớn (size > 1) nổ nhiều hạt hơn quả thường; Hero (size mặc định) không đổi", () => {
+    const arcs = (size?: number) => {
+      const canvas = document.createElement("canvas");
+      let n = 0;
+      const ctx = new Proxy(
+        {},
+        {
+          get: (_t, key) => (key === "arc" ? () => (n += 1) : () => undefined),
+          set: () => true,
+        },
+      );
+      vi.spyOn(canvas, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+      Object.defineProperty(canvas, "clientWidth", { value: 800 });
+      Object.defineProperty(canvas, "clientHeight", { value: 500 });
+      const fw = createFireworks(canvas);
+      fw.launch(100, 100, "#fff", 0, size);
+      vi.advanceTimersByTime(1000);
+      fw.destroy();
+      return n;
+    };
+    expect(arcs(1.9)).toBeGreaterThan(arcs());
+  });
   it("stop() dừng ngay: quả chưa bắn bị huỷ", () => {
     const fw = createFireworks(makeCanvas());
     playHeroShow(fw, 800, 500);

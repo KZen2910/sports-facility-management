@@ -47,6 +47,7 @@ const ALLOWED_DECOS = new Set([
   "tet-gap",
   "tet-corner",
   "tet-lixi-lid",
+  "tet-lixi-bag",
 ]);
 const ALLOWED_FRAMES = new Set([
   "scan-head",

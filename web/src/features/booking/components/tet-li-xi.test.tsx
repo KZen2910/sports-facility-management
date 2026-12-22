@@ -17,7 +17,7 @@ vi.mock("@/components/theme/tet/gsap-gate", () => ({
   loadFireworks: () => Promise.resolve(gate.fw),
 }));
 
-import { TetLiXi } from "./tet-li-xi";
+import { TetLiXi, TET_LI_XI_WISH } from "./tet-li-xi";
 
 const fakeFx = () => ({
   playLixi: (_root: HTMLElement, onOpen: () => void) => {
@@ -145,6 +145,40 @@ describe("N7 lì xì động (TC-1580..1584)", () => {
     expect(button).not.toBeNull();
     expect(button?.style.visibility).toBe("hidden");
     expect(button?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("B-8: một DOM, thiệp bọc dl cùng câu chúc; bao + nắp trang trí aria-hidden; status sr-only đổi theo trạng thái", async () => {
+    const { container } = renderLixi({ storageKey: "booking:9" });
+    const card = container.querySelector("[data-tet-card]");
+    expect(card?.querySelector("dl")).not.toBeNull();
+    expect(card?.querySelector("[data-tet-wish]")?.textContent).toBe(TET_LI_XI_WISH);
+    for (const name of ["tet-lixi-bag", "tet-lixi-lid"]) {
+      const deco = container.querySelector(`[data-season-deco='${name}']`);
+      expect(deco?.getAttribute("aria-hidden")).toBe("true");
+    }
+    const status = container.querySelector("[role='status']");
+    expect(status?.className).toContain("sr-only");
+    expect(status?.textContent).toMatch(/Bấm Mở lì xì/);
+    expect(container.querySelector("[data-tet-lixi]")?.hasAttribute("data-tet-armed")).toBe(true);
+    const button = await screen.findByRole("button", { name: "Mở lì xì" });
+    fireEvent.click(button);
+    await waitFor(() => expect(status?.textContent).toBe("Đã mở lì xì."));
+  });
+
+  it("B-9: canvas pháo hoa phủ cả khối nền (absolute inset-0), nằm sau chữ", () => {
+    const { container } = renderLixi({ storageKey: "booking:10" });
+    const canvas = container.querySelector("canvas[data-tet-fw]");
+    expect(canvas?.className).toContain("inset-0");
+    expect(canvas?.className).toContain("z-0");
+    expect(canvas?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("không hoạt cảnh thì không armed, không status, không canvas", () => {
+    attrs.scope = "site";
+    const { container } = renderLixi({ storageKey: "booking:11" });
+    expect(container.querySelector("[data-tet-armed]")).toBeNull();
+    expect(container.querySelector("[role='status']")).toBeNull();
+    expect(container.querySelector("canvas")).toBeNull();
   });
 
   it("gỡ component thì huỷ hoạt cảnh", async () => {
