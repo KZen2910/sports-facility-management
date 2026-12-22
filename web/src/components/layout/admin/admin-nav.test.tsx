@@ -19,6 +19,9 @@ describe("AdminNav thu gọn (TC-583)", () => {
     const active = screen.getByRole("link", { name: "Đơn đặt sân" });
     expect(active.getAttribute("aria-current")).toBe("page");
     expect(active.className).toContain("bg-primary/10");
+    // tet-nang-cao J (TC-1721): chỗ bám cho bông mai của mục đang chọn
+    expect(active.className).toContain("relative");
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   });
 
   it("thu gọn: nhãn là sr-only; mở rộng: nhãn hiện", () => {

@@ -92,6 +92,7 @@ export function StaffSchedulePage() {
   const heading = (
     <PageHeader
       season
+      frame="head-staff"
       headingRef={headingRef}
       title={pageHeading(schedule?.date)}
       actions={

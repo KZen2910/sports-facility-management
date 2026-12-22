@@ -34,7 +34,7 @@ export function AdminDashboardPage() {
   if (noVenues) {
     return (
       <DashboardShell>
-        <div data-season-slot="page-head" className="relative">
+        <div data-season-slot="page-head" data-season-frame="head-admin" className="relative">
           <DashboardTitle />
         </div>
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-12 text-center">

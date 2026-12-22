@@ -292,6 +292,16 @@ Làm theo trang xem trước (nguồn chính của hình) và sửa các chỗ t
   - **H dây nối tiến trình:** đoạn đã đi qua là sợi chỉ vàng liền (`#C8962E → #F5C518 → #C8962E`, thay cho vạch xanh chấm vàng); đoạn chưa tới là nét đứt màu `--border`.
 - **Hình PR B** (`day-den`, `canh-mai-chan`, `dau-*`) đã được `tet-assets.mjs` sinh sẵn trong PR A để PR B dùng; PR B viết luật ở khối cuối `tet-plus.css`.
 
+### Lệch so với thiết kế khi code PR B (2026-12-23, Frontend)
+
+- **K đè dây đèn ~10 px:** hình đầu trang (`dau-*`, cao 32 px, `bottom: calc(100% + 4px)`) đè lên dây đèn dưới thanh điều hướng khoảng 10 px vì dải đệm phía trên tiêu đề chỉ 40 px; giống Noel, chấp nhận (không che chữ). E2E TC-1726 kiểm phần đè ≤ 10 px và không giao chữ của `main`.
+- **J giữ `text-primary`:** mục đang chọn của thanh bên chỉ đổi nền (`--season-accent-soft`) + vạch trái 3 px + bông mai, giữ màu chữ `text-primary` (khác trang xem trước, chữ đỏ); lý do tương phản AA (TC-1669).
+- **E khác trang xem trước:** dải ô thoi cao 6 px và cành mai chân trang rộng 112 px (xem trước dùng kích thước khác); đã chọn theo ngân sách và không giao liên kết chính sách.
+- **Dây đèn (B):** `left/right: 3px` để chuyển động `translateX(±3px)` không gây cuộn ngang; bắt đầu `top: calc(100% + 1px)` để không che vạch vàng 2px của `nav::after`; đung đưa `translateX(±3px) skewX(∓2.5deg)` như trang xem trước.
+- **Nút "Mở menu" < 1024 px ở `/admin`:** dây đèn đè khoảng 6 px mép trên nút; dây `pointer-events: none` nên nút vẫn bấm được.
+- **Vị trí tham chiếu:** CSS không đặt `position` trên phần tử thật; hộp đầu trang `head-*` dùng `className="relative"` hoặc `PageHeader season` (kể cả `Suspense fallback` của `/staff`, `/staff/tasks`).
+- **E ở `/admin`:** chân trang của khách bị ẩn ở `/admin/*` từ trước (`HideInAdmin`), nên dải hoa văn và cành mai chân trang chỉ hiện ở khu khách và `/staff`; AC-04.6 hiểu theo đó (không thêm chân trang cho `/admin`).
+
 ## 5. Rủi ro và cách xử lý
 
 | Rủi ro | Cách xử lý |
@@ -348,13 +358,13 @@ Không có.
 
 ### Frontend – PR B (khung chung + khu làm việc, mục tiêu merge 26/01/2027)
 
-- [ ] **FE-11** Hình PR B qua `tet-assets.mjs` (`day-den`, `canh-mai-chan`, `vien-othoi` nếu dùng, `dau-admin`, `dau-staff`, `dau-tasks`, `dau-inbox`, `dau-don`) + mở allowlist `logo`, `footer`, `sidebar`, frame `head-*` trong test.
-- [ ] **FE-12** A bông mai logo. Kiểm: header / footer / đăng nhập, 375 px không đẩy menu.
-- [ ] **FE-13** B dây đèn lồng `nav::before` + `tet-dua` (chỉ khu khách, `SITE_FX`). Kiểm: không che menu / toast / nav-progress; vạch vàng tet-theme giữ nguyên.
-- [ ] **FE-14** E chân trang: dải 6 px + cành mai, thu nhỏ < 640, ẩn < 360. Kiểm: không giao liên kết chính sách.
-- [ ] **FE-15** J thanh bên: `relative` trong `admin-nav.tsx`, nền + vạch + bông mai, ẩn khi thu gọn. Kiểm: AA, chỉ một mục, ngăn kéo không đổi.
-- [ ] **FE-16** K, L đầu trang: `frame` / `data-season-frame` ở 6 file, luật ≥ 1024, ngoại lệ `/staff/inbox`. Kiểm: `/staff/scan`, `/account*` khác không có; < 1024 không request.
-- [ ] **FE-17** Câu mô tả mức phần PR B + E2E PR B + Lighthouse production 4 tổ hợp (cả trang `/admin` tham khảo) + cập nhật progress.md.
+- [x] **FE-11** Hình PR B qua `tet-assets.mjs` (`day-den`, `canh-mai-chan`, `vien-othoi` nếu dùng, `dau-admin`, `dau-staff`, `dau-tasks`, `dau-inbox`, `dau-don`) + mở allowlist `logo`, `footer`, `sidebar`, frame `head-*` trong test.
+- [x] **FE-12** A bông mai logo. Kiểm: header / footer / đăng nhập, 375 px không đẩy menu.
+- [x] **FE-13** B dây đèn lồng `nav::before` + `tet-dua` (chỉ khu khách, `SITE_FX`). Kiểm: không che menu / toast / nav-progress; vạch vàng tet-theme giữ nguyên.
+- [x] **FE-14** E chân trang: dải 6 px + cành mai, thu nhỏ < 640, ẩn < 360. Kiểm: không giao liên kết chính sách.
+- [x] **FE-15** J thanh bên: `relative` trong `admin-nav.tsx`, nền + vạch + bông mai, ẩn khi thu gọn. Kiểm: AA, chỉ một mục, ngăn kéo không đổi.
+- [x] **FE-16** K, L đầu trang: `frame` / `data-season-frame` ở 6 file, luật ≥ 1024, ngoại lệ `/staff/inbox`. Kiểm: `/staff/scan`, `/account*` khác không có; < 1024 không request.
+- [x] **FE-17** Câu mô tả mức phần PR B + E2E PR B + Lighthouse production 4 tổ hợp (cả trang `/admin` tham khảo) + cập nhật progress.md.
 
 Mỗi PR merge riêng, đủ test; điểm nào chưa xong thì không khai báo `url()` / luật của điểm đó, ghi progress.md, để năm sau (BR-13).
 

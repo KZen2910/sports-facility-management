@@ -601,18 +601,10 @@ test("TC-1579 mùa Tết SITE_FX: slot chỉ Noel không có trang trí; không 
   browser,
 }) => {
   test.setTimeout(180_000);
-  // tet-nang-cao BR-02 bỏ AC-03.7 cho ô tìm sân, bộ lọc, bảng giá, tiến trình, thẻ Chi phí / Liên hệ, ô giờ (PR A):
-  // các slot đó nay có trang trí Tết riêng, kiểm ở e2e/tet-nang-cao.spec.ts.
-  const NOEL_ONLY = [
-    "logo",
-    "sidebar",
-    "page-head",
-    "footer",
-    "venue-card",
-    "venue-grid",
-    "venue-hero-hat",
-    "empty-otter-gift",
-  ];
+  // tet-nang-cao BR-02 bỏ AC-03.7 cho ô tìm sân, bộ lọc, bảng giá, tiến trình, thẻ Chi phí / Liên hệ, ô giờ (PR A)
+  // và logo, thanh bên, đầu trang, chân trang (PR B): các slot đó nay có trang trí Tết riêng, kiểm ở
+  // e2e/tet-nang-cao.spec.ts và e2e/tet-nang-cao-b.spec.ts.
+  const NOEL_ONLY = ["venue-card", "venue-grid", "venue-hero-hat", "empty-otter-gift"];
   const { page, context, requests } = await openSeasonPage(browser, {
     seasons: [tetConfig("ON", "SITE_FX")],
     role: "customer",

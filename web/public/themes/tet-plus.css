@@ -276,3 +276,176 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
 }
 
 /* ==== PR B (tet-nang-cao): A, B, E, J, K, L ==== */
+
+/* A. Bông mai ở góc trên logo (header, footer, đăng nhập, trang trạng thái); tĩnh, 18px, không đổi cỡ logo */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="logo"]::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: -6px;
+  width: 18px;
+  height: 18px;
+  z-index: 1;
+  transform: rotate(-12deg);
+  pointer-events: none;
+  background: url("tet/bong-mai.v1.svg") center / contain no-repeat;
+}
+
+/* B. Dây đèn lồng ngay dưới header (nav::after là vạch vàng của tet-theme, giữ nguyên). Khoảng cách đèn giãn
+   theo bề rộng (round); z-index 20 dưới menu / toast (z-50) và thanh tiến trình chuyển trang (z-60) */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="nav"]::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: calc(100% + 1px);
+  height: 14px;
+  z-index: 20;
+  pointer-events: none;
+  background-image: url("tet/day-den.v1.svg"), linear-gradient(#c8962e, #c8962e);
+  background-position:
+    0 0,
+    0 2px;
+  background-size:
+    auto 14px,
+    100% 1px;
+  background-repeat:
+    round no-repeat,
+    no-repeat;
+}
+
+/* E. Chân trang: dải ô thoi 6px sát mép trên + cành mai ở góc phải (< 640px thu nhỏ, < 360px ẩn) */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="footer"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  pointer-events: none;
+  border-top: 6px solid transparent;
+  border-image: url("tet/vien-othoi.v1.svg") 16 / 6px 0 0 0 round;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="footer"]::after {
+  content: "";
+  position: absolute;
+  top: -28px;
+  right: 16px;
+  width: 112px;
+  height: 30px;
+  pointer-events: none;
+  background: url("tet/canh-mai-chan.v1.svg") right bottom / contain no-repeat;
+}
+@media (max-width: 639px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-slot="footer"]::after {
+    top: -17px;
+    width: 72px;
+    height: 19px;
+  }
+}
+@media (max-width: 359px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-slot="footer"]::after {
+    display: none;
+  }
+}
+
+/* J. Mục đang chọn của thanh bên /admin/*: nền vàng mai nhạt + vạch trái + bông mai 14px (chữ giữ text-primary).
+   Ngăn kéo < 1024px không nằm trong aside nên không đổi; thu gọn thì bỏ bông mai để khỏi che biểu tượng */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="sidebar"]
+  [aria-current="page"] {
+  background-color: var(--season-accent-soft);
+  box-shadow: inset 3px 0 0 var(--season-accent);
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="sidebar"]
+  [aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 7px);
+  right: 8px;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  background: url("tet/bong-mai.v1.svg") center / contain no-repeat;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="sidebar"][data-collapsed]
+  [aria-current="page"]::after {
+  display: none;
+}
+
+/* K, L. Minh hoạ đầu trang, chỉ ≥ 1024px: cao 32px trong dải đệm 40px phía trên tiêu đề (hình riêng từng trang,
+   nên màn hình hẹp không tải). /staff/scan và /account* không có frame head-* nên không có hình */
+@media (min-width: 1024px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    :is(
+      [data-season-frame="head-admin"],
+      [data-season-frame="head-staff"],
+      [data-season-frame="head-tasks"],
+      [data-season-frame="head-inbox"],
+      [data-season-frame="head-bookings"]
+    )::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    width: 112px;
+    height: 32px;
+    pointer-events: none;
+    background-position: right bottom;
+    background-size: contain;
+    background-repeat: no-repeat;
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-frame="head-admin"]::after {
+    background-image: url("tet/dau-admin.v1.svg");
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-frame="head-staff"]::after {
+    background-image: url("tet/dau-staff.v1.svg");
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-frame="head-tasks"]::after {
+    background-image: url("tet/dau-tasks.v1.svg");
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-frame="head-inbox"]::after {
+    top: 12px;
+    right: 32px;
+    bottom: auto;
+    background-image: url("tet/dau-inbox.v1.svg");
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-frame="head-bookings"]::after {
+    width: 120px;
+    background-image: url("tet/dau-don.v1.svg");
+  }
+}
+
+/* B. Chuyển động: đung đưa 3 lần × 1s rồi đứng yên, chỉ SITE_FX và chỉ khu khách (/admin, /staff luôn tĩnh) */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-season="tet"][data-season-scope="site_fx"][data-season-area="public"]
+    [data-season-slot="nav"]::before {
+    transform-origin: 50% 0;
+    animation: tet-dua 1s ease-in-out 3;
+  }
+  @keyframes tet-dua {
+    0%,
+    100% {
+      transform: translateX(0) skewX(0);
+    }
+    30% {
+      transform: translateX(3px) skewX(-2.5deg);
+    }
+    70% {
+      transform: translateX(-3px) skewX(2.5deg);
+    }
+  }
+}
