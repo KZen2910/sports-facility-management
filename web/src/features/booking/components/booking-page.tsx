@@ -390,7 +390,10 @@ function Shell({
       <BookingHeading venue={venue} />
       {step === 3 ? (
         // Trang thành công: khối 560px đặt giữa, thanh tiến trình rộng bằng khối
-        <div className="flex w-full flex-col gap-8 lg:mx-auto lg:max-w-[560px]">
+        <div
+          data-success-wrap=""
+          className="flex w-full flex-col gap-8 lg:mx-auto lg:max-w-[560px]"
+        >
           <BookingSteps current={step} />
           {children}
         </div>

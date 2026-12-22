@@ -117,7 +117,7 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
       />
 
       {/* BUG-01: flex-1 chỉ ở hàng ngang; trong cột dọc flex-basis 0% ghi đè h-11 (nút còn 22px) */}
-      <div className="flex w-full flex-col gap-3 lg:flex-row">
+      <div data-tet-narrow="" className="flex w-full flex-col gap-3 lg:flex-row">
         <Button asChild className="h-11 shrink-0 lg:flex-1">
           <Link href="/account/bookings">Xem đơn của tôi</Link>
         </Button>

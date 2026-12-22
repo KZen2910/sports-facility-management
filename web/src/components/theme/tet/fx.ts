@@ -221,6 +221,7 @@ export function playLixi(root: HTMLElement, onOpen: () => void, onDone: () => vo
     openTl = tl;
     tl.to(lid, { rotationX: 180, duration: 0.5, ease: "power2.in" }, 0)
       .set(lid, { zIndex: 0 })
+      .to(lid, { opacity: 0, duration: 0.3 }, 0.5)
       .set(card, { zIndex: 4 })
       .to(card, { x: 0, y: -34, scale: 1.03, duration: 0.6, ease: "power2.out" })
       .to(card, { y: 0, scale: 1, duration: 0.4, ease: "back.out(1.6)" });

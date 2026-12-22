@@ -83,7 +83,7 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
         </dl>
       </TetLiXi>
 
-      <div data-tet-on-red="" className="flex w-full flex-col gap-2">
+      <div data-tet-on-red="" data-tet-narrow="" className="flex w-full flex-col gap-2">
         <h3 className="text-sm font-semibold">Các buổi đã đặt</h3>
         <ol className="flex flex-col gap-1 text-sm">
           {recurring.sessions.map((session) => (
@@ -102,7 +102,7 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
         address={recurring.venue.address}
       />
 
-      <div className="flex w-full flex-col gap-3 lg:flex-row">
+      <div data-tet-narrow="" className="flex w-full flex-col gap-3 lg:flex-row">
         <Button asChild className="h-11 shrink-0 lg:flex-1">
           <Link href="/account/bookings">Xem đơn của tôi</Link>
         </Button>

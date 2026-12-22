@@ -102,7 +102,8 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
     z-index: 0;
     pointer-events: none;
     transform-origin: 50% 0;
-    transform: rotateX(180deg); /* đã mở: nắp lật lên, nằm sau thiệp */
+    transform: rotateX(180deg); /* đã mở: nắp lật lên rồi mờ đi (không ló lên đè chữ phía trên) */
+    opacity: 0;
     background: url("/themes/tet/bao-li-xi-nap.v1.svg") center / 100% 100% no-repeat;
   }
 
@@ -110,6 +111,7 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   [data-tet-lixi][data-tet-phase="wait"] [data-season-deco="tet-lixi-lid"] {
     z-index: 3;
     transform: none;
+    opacity: 1;
   }
   [data-tet-lixi][data-tet-phase="wait"] [data-tet-card] {
     z-index: 1;
@@ -120,5 +122,32 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   }
   [data-tet-lixi] > [data-tet-open] {
     margin-top: 0;
+  }
+}
+
+/*
+ * Màn rộng (>= 768 px): khối thành công Tết to hơn (tối đa 720 px) để bao + thiệp nằm giữa, hai bên có chỗ cho
+ * pháo hoa; nút hành động giữ cột hẹp ở giữa. Bề rộng quyết định bằng CSS theo data-season ngay từ lần vẽ đầu
+ * (không phụ thuộc JS sau hydrate) nên không có CLS. Ngoài Tết không áp dụng.
+ */
+@media (min-width: 768px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+    [data-success-wrap]:has([data-tet-lixi]) {
+      max-width: 720px;
+      margin-inline: auto;
+    }
+    [data-season-slot="success-card"]:has([data-tet-lixi]) {
+      max-width: none;
+      padding: 28px 32px;
+    }
+    [data-tet-stage] {
+      min-height: 420px;
+      padding-top: 24px;
+    }
+    [data-season-slot="success-card"]:has([data-tet-lixi]) > [data-tet-narrow],
+    [data-tet-lixi] > [data-tet-open] {
+      max-width: 420px;
+      margin-inline: auto;
+    }
   }
 }
