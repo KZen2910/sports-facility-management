@@ -287,7 +287,6 @@ for (const s of [
 // den-long, banh-chung) và bản sao hình đã có (canh-mai-goc, canh-dao-goc, de-nho-64) KHÔNG sinh lại.
 for (const name of [
   "nap-bao",
-  "vien-may",
   "vien-othoi",
   "den-buoc",
   "den-buoc-tat",

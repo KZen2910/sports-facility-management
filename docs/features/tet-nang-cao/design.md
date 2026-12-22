@@ -287,6 +287,9 @@ Làm theo trang xem trước (nguồn chính của hình) và sửa các chỗ t
 - **F ô giờ:** nắp là `mask` của `nap-bao` với `background-color` theo trạng thái (vàng nhũ; Cùng lượt `#8E0E1C`; Đã chọn `#F5C518`, lật `scaleY(-1)` trong dải 5 px; Đã đặt ngà mờ); nút tròn 6 px; Đã chọn ẩn nút (`opacity:0`, AC-01.5, không bay ra ngoài ô); Đã đặt có nút niêm tròn ngà (như trang xem trước) thay vì vạch 8 × 2 px. Chú giải: nắp 3 px, không nút.
 - **I minh hoạ:** kích thước theo trang xem trước (Chi phí 56 × 39 tại `top -14 / right 14`, Liên hệ 62 × 33 tại `top -12 / right 12`), thay cho 46 × 32 / 56 × 30.
 - **F ô giờ, ba màu niêm Đã đặt:** nút niêm dùng thêm `#404040` (Sáng) và `#525252` (Tối) cho viền nút, `#e4dac8` cho nền ngà đậm; ba màu này ngoài bảng BR-06 (đã duyệt theo trang xem trước, test TC-1670 cho phép).
+- **Sửa sau nghiệm thu 2026-12-23 (chủ dự án thấy viền C, G và dây H "quá xấu"):**
+  - **C ô tìm sân và G bảng giá** bỏ chuỗi hoa văn `vien-may` / `vien-othoi` chạy quanh khung. Thay bằng **khung thiệp Tết**: 4 góc mây cuộn `goc-loc` (16 px, cùng hình góc bộ lọc D), nối bằng một chỉ vàng `#C8962E` 1 px và một chỉ trong mờ cách 3 px, giữa cạnh trên gắn **một bông mai** 16 px (`bong-mai`, `::after`, nền `--card` cắt ngang chỉ). `::before` đặt `inset: -1px` để chỉ vàng nằm đè lên viền xám sẵn có. Hình `vien-may` bị xoá (không còn dùng); `vien-othoi` giữ cho chân trang PR B.
+  - **H dây nối tiến trình:** đoạn đã đi qua là sợi chỉ vàng liền (`#C8962E → #F5C518 → #C8962E`, thay cho vạch xanh chấm vàng); đoạn chưa tới là nét đứt màu `--border`.
 - **Hình PR B** (`day-den`, `canh-mai-chan`, `dau-*`) đã được `tet-assets.mjs` sinh sẵn trong PR A để PR B dùng; PR B viết luật ở khối cuối `tet-plus.css`.
 
 ### Lệch so với thiết kế khi code PR B (2026-12-23, Frontend)

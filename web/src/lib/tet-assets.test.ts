@@ -300,12 +300,14 @@ describe("tet-plus.css: chuyển động, hình, màu (tet-nang-cao design 6)", 
     expect(plusCss).not.toMatch(/data-slot-(?:status|view)="(?:unavailable|past|too-short)"/);
   });
 
-  it("TC-1596 hình chỉ dùng ≥ 1024 px (góc bộ lọc) nằm trong @media (min-width: 1024px)", () => {
+  it("TC-1596 góc bộ lọc chỉ có ≥ 1024 px (nằm trong @media (min-width: 1024px)); ngoài khối đó goc-loc chỉ dùng cho khung ô tìm sân / bảng giá", () => {
     const blocks = mediaBlocks(bare, "min-width: 1024px");
-    expect(blocks.join("\n")).toContain("goc-loc");
+    expect(blocks.join("\n")).toMatch(/\[data-season-slot="filters"\][^{]*\{[^}]*goc-loc/);
     // Gỡ từng khối (có thể có nhiều khối ≥ 1024 px, PR B thêm một khối)
     const rest = blocks.reduce((acc, block) => acc.replace(block, ""), bare);
-    expect(rest).not.toContain("goc-loc");
+    expect(rest).not.toContain('data-season-slot="filters"');
+    for (const rule of rulesOf(rest).filter((r) => r.body.includes("goc-loc")))
+      expect(rule.selector).toMatch(/price-table|search/);
   });
 
   it("TC-1597 hình nắp bao chỉ được tham chiếu dưới site_fx (SITE không tải)", () => {
@@ -399,8 +401,7 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
   it("TC-1594 hình PR A tet-nang-cao ≤ trần của design 4.7 và đều được tet-plus.css tham chiếu", () => {
     const cap: Record<string, number> = {
       "nap-bao": 1,
-      "vien-may": 1,
-      "vien-othoi": 1,
+      "bong-mai": 1,
       "den-buoc": 1,
       "den-buoc-tat": 1,
       "goc-loc": 1,
@@ -419,7 +420,6 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
         "bong-mai",
         "nap-bao",
         "vien-othoi",
-        "vien-may",
         "den-buoc",
         "den-buoc-tat",
         "chi-phi",
