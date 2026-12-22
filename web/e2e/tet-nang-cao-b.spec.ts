@@ -400,9 +400,11 @@ test.describe("US-05, US-06 đầu trang khu làm việc và Đơn của tôi (K
           () =>
             document.getAnimations().filter(
               (a) =>
-                // Chỉ xét animation của chủ đề Tết; skeleton / spinner sẵn có của trang được phép lặp vô hạn
+                // Chỉ xét animation Tết trong vùng làm việc (main); skeleton / spinner sẵn có được lặp vô hạn,
+                // Rái Cá Tết ở nút chat nổi (tet-theme PR2, ngoài main) không thuộc phạm vi chức năng này
                 a instanceof CSSAnimation &&
                 a.animationName.startsWith("tet") &&
+                ((a.effect as KeyframeEffect | null)?.target?.closest("main") ?? null) !== null &&
                 a.effect?.getTiming().iterations === Infinity,
             ).length,
         ),
@@ -417,7 +419,12 @@ test.describe("US-05, US-06 đầu trang khu làm việc và Đơn của tôi (K
     for (const path of ["/staff", "/admin"]) {
       await page.goto(path);
       await settle(page);
-      expect(new URL(page.url()).pathname, path).not.toBe(path);
+      // Trang khu bị chặn giữ URL và hiện thông báo không có quyền (như TC-252, TC-565); không lộ minh hoạ đầu trang
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Bạn không có quyền truy cập trang này" }),
+        path,
+      ).toBeVisible();
+      await expect(page.locator('[data-season-frame^="head-"]'), path).toHaveCount(0);
     }
     await context.close();
   });
@@ -458,7 +465,8 @@ test.describe("chéo PR B: Network, CLS, cuộn ngang, giảm chuyển động, 
         await page.goto(path);
         await settle(page);
       });
-      expect(cls, path).toBe(0);
+      // Cùng ngưỡng với PR A (B-2, chủ dự án chấp nhận 2026-12-23): Tết thêm ≈ 0,002 ở "/"; đo lại bằng Lighthouse
+      expect(cls, path).toBeLessThanOrEqual(0.01);
       await context.close();
     }
   });
@@ -526,7 +534,8 @@ test.describe("chéo PR B: Network, CLS, cuộn ngang, giảm chuyển động, 
       // A: bông mai ở góc logo không đè chữ "Đặt Sân"
       const mai = await pseudoBox(page, LOGO, "::before");
       expect(mai).not.toBeNull();
-      const logoText = await textBoxes(page, LOGO);
+      // Chữ "Đặt Sân" là phần tử kề sau khung biểu tượng (slot logo chỉ bọc biểu tượng)
+      const logoText = await textBoxes(page, `${LOGO} + span`);
       expect(logoText.length).toBeGreaterThan(0);
       for (const b of logoText) expect(overlaps(mai!, b), "bông mai giao chữ logo").toBe(false);
       expect((await axeSerious(page)).filter((v) => v.startsWith("color-contrast"))).toEqual([]);
