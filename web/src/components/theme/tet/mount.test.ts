@@ -89,7 +89,7 @@ describe("heroPlan: khổ × Sáng / Tối", () => {
     const plan = heroPlan(envAt(width, dark));
     const base = `hero-${dark ? "toi" : "sang"}-${width >= 600 ? "rong" : "hep"}`;
     expect(plan.scene).toBe(`${base}-dong`);
-    // Nền tĩnh <img>: hẹp 2 phần cùng ảnh, 600-1023 bản "ben", 1024-1440 một ảnh, >= 1441 hai nửa cùng một ảnh
+    // Nền tĩnh canvas (vẽ từ SVG): hẹp 2 phần cùng ảnh, 600-1023 bản "ben", 1024-1440 một ảnh, >= 1441 hai nửa cùng một ảnh
     expect(plan.stills).toEqual(
       width < 600
         ? [`${base}-nen-day`, `${base}-nen-day`]
@@ -153,6 +153,31 @@ describe("mountHero", () => {
     expect(mid.host.querySelectorAll("svg.tet-scene")).toHaveLength(1);
     expect(mid.host.querySelectorAll("canvas.tet-still.tet-still-mid")).toHaveLength(1);
     stopMid();
+  });
+
+  it("gỡ Hero: ngắt bộ theo dõi cỡ của mọi canvas nền (không rò ResizeObserver)", async () => {
+    const live = new Set<object>();
+    class FakeRO {
+      constructor() {
+        live.add(this);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        live.delete(this);
+      }
+    }
+    vi.stubGlobal("ResizeObserver", FakeRO);
+    try {
+      const { host } = setup(375);
+      const stop = mountHero(host);
+      await vi.waitFor(() => expect(host.querySelectorAll("canvas.tet-still")).toHaveLength(2));
+      expect(live.size).toBe(2);
+      stop();
+      expect(live.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("đổi Sáng / Tối: dựng lại đúng một lần và vẫn chỉ một .tet-hero; lớp khác trên <html> không dựng lại (#14)", async () => {

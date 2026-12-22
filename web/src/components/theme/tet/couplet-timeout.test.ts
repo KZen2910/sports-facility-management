@@ -85,6 +85,20 @@ describe("B-7 viết câu đối bằng animation CSS", () => {
     stop();
   });
 
+  it("không có IntersectionObserver: viết ngay, không kẹt ở chờ", async () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const stop = mountCouplet(host, { left: "phuc-loc-day-nha", right: "an-khang-thinh-vuong" });
+    await vi.advanceTimersByTimeAsync(10);
+    const svgs = Array.from(host.querySelectorAll("svg"));
+    expect(svgs.length).toBeGreaterThan(0);
+    for (const svg of svgs) expect(svg.getAttribute("data-write")).toBe("run");
+    await vi.advanceTimersByTimeAsync(1300);
+    for (const svg of svgs) expect(svg.getAttribute("data-tet-fx-done")).toBe("write");
+    stop();
+  });
+
   it("gỡ giữa lúc viết: dọn data-write, không gắn done", async () => {
     const host = document.createElement("div");
     document.body.append(host);

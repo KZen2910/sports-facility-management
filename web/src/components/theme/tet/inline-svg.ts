@@ -6,10 +6,10 @@ import forbidden from "./svg-forbidden.json";
 /** Phiên bản của từng hình (đổi hình thì tăng vN ở script và ở đây). */
 const VERSION = 1;
 /** Hình đã đổi nội dung (đổi hình: `node scripts/tet-assets.mjs --bump` rồi ghi vN mới vào đây). */
-const VERSIONS: Partial<Record<InlineFile, number>> = {};
+const VERSIONS: Partial<Record<InlineFile | StillFile, number>> = {};
 
 export const INLINE_FILES = [
-  // Lớp động của Hero (chỉ phần tử có animation / mục tiêu GSAP); nền tĩnh là <img> (STILL_FILES)
+  // Lớp động của Hero (chỉ phần tử có animation / mục tiêu GSAP); nền tĩnh nạp bằng Image rồi vẽ vào canvas (STILL_FILES)
   "hero-sang-rong-dong",
   "hero-toi-rong-dong",
   "hero-sang-hep-dong",
@@ -36,7 +36,7 @@ export const INLINE_FILES = [
 export type InlineFile = (typeof INLINE_FILES)[number];
 
 /**
- * Nền tĩnh của Hero, nạp bằng <img> (không vào DOM: giảm tính lại style khi đổi Sáng / Tối). day: đủ; nua: hai nửa >= 1441px (cùng một ảnh); ben: 600-1023px (bỏ các nhóm CSS từng ẩn bằng display:none). Bản hẹp chỉ có `day`.
+ * Nền tĩnh của Hero, nạp bằng Image và vẽ vào <canvas> (không vào DOM: giảm tính lại style khi đổi Sáng / Tối, và không là ứng viên LCP). day: đủ; nua: hai nửa >= 1441px (cùng một ảnh); ben: 600-1023px (bỏ các nhóm CSS từng ẩn bằng display:none). Bản hẹp chỉ có `day`.
  */
 export const STILL_FILES = [
   "hero-sang-rong-nen-day",
@@ -52,10 +52,10 @@ export type StillFile = (typeof STILL_FILES)[number];
 
 /** Địa chỉ nền tĩnh (tên lấy từ danh sách cố định, không từ dữ liệu ngoài). */
 export function stillUrl(file: StillFile): string {
-  return `/themes/tet/${file}.v1.svg`;
+  return `/themes/tet/${file}.v${VERSIONS[file] ?? VERSION}.svg`;
 }
 
-/** Tạo <img> nền tĩnh và chờ giải mã xong (cảnh chỉ hiện khi đã vẽ được, không nháy trống lúc mờ chéo). */
+/** Tạo Image nền tĩnh và chờ giải mã xong (cảnh chỉ hiện khi đã vẽ được, không nháy trống lúc mờ chéo). */
 export async function loadStill(file: StillFile): Promise<HTMLImageElement | null> {
   if (!STILL_FILES.includes(file)) return null;
   const img = new Image();
@@ -122,7 +122,7 @@ function fetchText(file: InlineFile): Promise<string | null> {
 /** Tải sẵn (không chèn), dùng cho cảnh của chế độ còn lại khi con trỏ chạm nút gạt. */
 export function preload(files: readonly InlineFile[], stills: readonly StillFile[] = []): void {
   for (const file of files) void fetchText(file);
-  // Nền tĩnh: <img> ẩn nạp trước (cùng địa chỉ nên dùng lại bộ nhớ đệm của trình duyệt)
+  // Nền tĩnh: Image không gắn vào DOM nạp trước (cùng địa chỉ nên dùng lại bộ nhớ đệm của trình duyệt)
   for (const file of stills) new Image().src = stillUrl(file);
 }
 

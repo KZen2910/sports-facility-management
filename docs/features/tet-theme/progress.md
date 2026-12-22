@@ -101,3 +101,7 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - B-16: nguyên nhân là HTML vỏ lỗi `__next_error__` của Next cho `notFound()` ném từ page (không có `<script id="sfc-seasons">` để e2e tiêm cấu hình): thêm `e2e/season-inject.ts` + test `season-inject.test.ts`; B-18: `padding-bottom: 26px` cho thẻ đơn không chân vé trong `tet.css` + test `tet-ticket-corner.test.ts`; B-19 (guided-tours:256 / :394) không do PR2, xem `test-cases.md`.
 
 - Sửa hồi quy LCP của P-1 (TC-1656): nền tĩnh Hero vẽ vào `<canvas>` thay `<img>` (`still-canvas.ts`); locator TC-1625 đổi `svg.tet-scene-r`.
+
+## PR2 sửa theo review cuối (2026-12-22, frontend-dev)
+
+- Phải sửa: B-18 đệm thẻ chuyển sang Tailwind (`booking-card.tsx`), TC-1543 chặt hơn. Nên sửa: xoá 6 Hero SVG mồ côi + test không file mồ côi (`tet-assets.mjs --list`); nền tĩnh có width / height, `stillRect` an toàn khi kích thước 0; `createStillCanvas` trả `{ canvas, dispose }`, vẽ lại khi đổi DPR; `stillUrl` theo `VERSIONS`; sửa chú thích. Gợi ý: #7, #8, #9, #10, #11, #16, đăng xuất xoá khoá `sfc-confetti:` / `sfc-tet-lixi:`. Không làm #13 (`nua` khác `day`), bỏ #12 / #14 / #15. Chưa kiểm Firefox (máy không có Playwright Firefox).

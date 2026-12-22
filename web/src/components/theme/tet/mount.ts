@@ -122,6 +122,14 @@ export function heroPlan(env: HeroEnv): HeroPlan {
   };
 }
 
+/** Bộ dọn của khung Hero (ngắt ResizeObserver / theo dõi DPR của canvas nền); gọi khi gỡ khung khỏi trang. */
+const wrapDisposers = new WeakMap<Element, Array<() => void>>();
+function releaseWrap(wrap: Element): void {
+  for (const dispose of wrapDisposers.get(wrap) ?? []) dispose();
+  wrapDisposers.delete(wrap);
+  wrap.remove();
+}
+
 function fireworksStatic(): Element[] {
   return ["vang", "hong"].map((color) => {
     const span = document.createElement("span");
@@ -146,6 +154,7 @@ export function buildHeroScene(
   // Nền tĩnh (<canvas>) nằm dưới, lớp động (SVG inline) nằm trên cả hai nửa
   const back: Element[] = [];
   const front: Element[] = [];
+  const disposers: Array<() => void> = [];
   const layout: Array<[string, StillAlign]> = plan.wideScene
     ? plan.centered
       ? [["tet-scene tet-scene-l tet-still tet-still-mid", "mid"]]
@@ -159,7 +168,10 @@ export function buildHeroScene(
       ];
   stills.forEach((img, i) => {
     const slot = layout[i];
-    if (slot) back.push(tagged(createStillCanvas(img, slot[1]), slot[0]));
+    if (!slot) return;
+    const still = createStillCanvas(img, slot[1]);
+    disposers.push(still.dispose);
+    back.push(tagged(still.canvas, slot[0]));
   });
   if (plan.wideScene) {
     scene.setAttribute("preserveAspectRatio", `${plan.centered ? "xMid" : "xMin"}YMax slice`);
@@ -188,6 +200,7 @@ export function buildHeroScene(
   });
   if (plan.fireworks) parts.push(...fireworksStatic());
   wrap.append(...parts);
+  if (disposers.length > 0) wrapDisposers.set(wrap, disposers);
   return wrap;
 }
 
@@ -217,16 +230,20 @@ async function buildHero(plan: HeroPlan): Promise<HTMLDivElement | null> {
     Promise.all(Array.from(new Set(plan.stills), (file) => loadStill(file))),
   ]);
   const byFile = new Map(Array.from(new Set(plan.stills)).map((file, i) => [file, imgs[i]]));
-  const stills = plan.stills.map((file) => byFile.get(file) ?? null);
+  const stills: HTMLImageElement[] = [];
+  for (const file of plan.stills) {
+    const img = byFile.get(file);
+    if (img) stills.push(img);
+  }
   // Thiếu cảnh hoặc nền: giữ nền gradient của Hero (không hiện nửa cảnh)
-  if (!scene || stills.some((img) => !img)) return null;
+  if (!scene || stills.length !== plan.stills.length) return null;
   const npcs: Array<SVGSVGElement | null> = [];
   for (const file of plan.npcs) {
     await yieldToMain();
     npcs.push(await loadSvg(file));
   }
   await yieldToMain();
-  return buildHeroScene(plan, scene, npcs, stills as HTMLImageElement[]);
+  return buildHeroScene(plan, scene, npcs, stills);
 }
 
 /** Chạy `run` lúc trình duyệt rảnh (hoặc sau 300 ms nếu không có requestIdleCallback); trả hàm huỷ. */
@@ -252,10 +269,12 @@ const stateOf = (el: Element) => el.getAttribute(STATE);
  * Vòng lặp CSS của một cảnh (animation của các phần tử BÊN TRONG, không tính mờ chéo của chính khung). Dừng / chạy
  * lại bằng API thay vì luật CSS `[data-hero-state] *`: đổi thuộc tính không buộc tính lại style của ~1000 phần tử.
  */
+const targetOf = (animation: Animation): Element | null => {
+  const effect = animation.effect;
+  return effect && "target" in effect && effect.target instanceof Element ? effect.target : null;
+};
 const loopsOf = (el: Element): Animation[] =>
-  (el.getAnimations?.({ subtree: true }) ?? []).filter(
-    (animation) => (animation.effect as KeyframeEffect | null)?.target !== el,
-  );
+  (el.getAnimations?.({ subtree: true }) ?? []).filter((animation) => targetOf(animation) !== el);
 const freeze = (el: Element) => {
   for (const animation of loopsOf(el)) animation.pause();
 };
@@ -272,7 +291,7 @@ const INTENT_EVENTS = ["pointerover", "pointerdown", "touchstart", "focusin", "k
 export function mountHero(host: HTMLElement): () => void {
   const turn = latest();
   // Khung đã dựng theo khoá. Cả hai cảnh Sáng / Tối nằm lại trong DOM sau lần dựng đầu (cảnh không dùng:
-  // data-hero-state="off" = display none, không vẽ, không chạy animation) nên bấm nút gạt chỉ còn việc mờ chéo.
+  // data-hero-state="off" = opacity 0, vòng lặp CSS dừng bằng animation.pause) nên bấm nút gạt chỉ còn việc mờ chéo.
   const built = new Map<string, Promise<HTMLDivElement | null>>();
   let keep = new Set<string>();
   const wraps = () => Array.from(host.querySelectorAll<HTMLElement>(":scope > .tet-hero"));
@@ -291,8 +310,8 @@ export function mountHero(host: HTMLElement): () => void {
   };
   /**
    * Đưa khung chưa dùng vào host ở trạng thái ẩn, từng mảnh một (mỗi bản cảnh / nhân vật một khung hình): tính style
-   * của ~900 phần tử SVG tách thành nhiều nhịp ngắn lúc rảnh, bấm nút gạt không phải tính lại (visibility, không
-   * phải display none).
+   * của ~900 phần tử SVG tách thành nhiều nhịp ngắn lúc rảnh, bấm nút gạt không phải tính lại (ẩn bằng opacity: 0,
+   * không dùng display / visibility).
    */
   const adoptStaged = async (wrap: HTMLElement) => {
     if (wrap.parentElement === host) return;
@@ -342,8 +361,9 @@ export function mountHero(host: HTMLElement): () => void {
     for (const fn of stopping) {
       try {
         fn();
-      } catch {
-        /* bỏ qua */
+      } catch (error) {
+        if (process.env.NODE_ENV !== "production")
+          console.warn("[tet] hàm dọn hiệu ứng lỗi", error);
       }
     }
   };
@@ -355,7 +375,7 @@ export function mountHero(host: HTMLElement): () => void {
     window.clearTimeout(holdGuard);
     window.clearTimeout(settleGuard);
   };
-  let cancelWarm: (() => void) | null = null;
+  let cancelIdleFx: (() => void) | null = null;
   const startFx = (wrap: HTMLElement, plan: HeroPlan, alive: () => boolean) => {
     if (!gateOpen()) return;
     if (plan.fireworks) {
@@ -391,8 +411,8 @@ export function mountHero(host: HTMLElement): () => void {
     }
     // Ngay khi rảnh chỉ nạp sẵn GSAP. Cảnh của chế độ còn lại KHÔNG tải lúc mở trang (BR-15, B-17): chỉ bắt đầu
     // tải khi người dùng có ý định gạt (xem `warm` bên dưới); đã tải một lần thì giữ lại cho các lần gạt sau
-    cancelWarm?.();
-    cancelWarm = whenIdle(() => {
+    cancelIdleFx?.();
+    cancelIdleFx = whenIdle(() => {
       if (!alive()) return;
       void loadFx();
     }, 300);
@@ -408,7 +428,7 @@ export function mountHero(host: HTMLElement): () => void {
         if (stateOf(w) !== "on") restart(w);
         w.setAttribute(STATE, "on");
       } else if (keep.has(w.getAttribute("data-hero-key") ?? "")) w.setAttribute(STATE, "off");
-      else w.remove();
+      else releaseWrap(w);
     }
   };
 
@@ -467,8 +487,8 @@ export function mountHero(host: HTMLElement): () => void {
       });
       stopTimers.push(window.setTimeout(release, FADE_MS / 2));
       const finish = () => {
-        window.clearTimeout(settleGuard);
         if (!alive() || finished) return;
+        window.clearTimeout(settleGuard);
         finished = true;
         settle(wrap);
         release();
@@ -503,7 +523,7 @@ export function mountHero(host: HTMLElement): () => void {
     for (const key of built.keys()) if (!keep.has(key)) built.delete(key);
     // Khung ẩn của khổ cũ (đổi cỡ cửa sổ) không còn dùng nữa: gỡ khỏi DOM
     for (const w of wraps()) {
-      if (stateOf(w) === "off" && !keep.has(w.getAttribute("data-hero-key") ?? "")) w.remove();
+      if (stateOf(w) === "off" && !keep.has(w.getAttribute("data-hero-key") ?? "")) releaseWrap(w);
     }
     // Đổi Sáng / Tối: giữ bảng màu chữ của cảnh cũ tới nửa chừng của chuyển cảnh (CSS `[data-hero-hold]`)
     const section = sectionOf(host);
@@ -556,11 +576,12 @@ export function mountHero(host: HTMLElement): () => void {
     turn.cancel();
     stopWatch();
     visible?.disconnect();
-    cancelWarm?.();
+    cancelIdleFx?.();
     clearGuards();
     stopFx();
     built.clear();
     for (const type of INTENT_EVENTS) document.removeEventListener(type, warm);
+    for (const w of wraps()) releaseWrap(w);
     host.replaceChildren();
     host.removeAttribute("data-ready");
     host.removeAttribute("data-mode");
@@ -631,6 +652,11 @@ export function mountCouplet(host: HTMLElement, options: InlineOptions): () => v
       if (writing) for (const svg of nodes) svg.setAttribute("data-write", "wait");
       show(host, nodes);
       if (!writing) return;
+      // Không có IntersectionObserver (trình duyệt cũ): viết ngay, không để chữ kẹt ở trạng thái chờ
+      if (typeof IntersectionObserver === "undefined") {
+        for (const svg of nodes) turnStops.push(writeCouplet(svg, alive));
+        return;
+      }
       const view = new IntersectionObserver((entries) => {
         for (const entry of entries) {
           if (!entry.isIntersecting || !(entry.target instanceof SVGSVGElement)) continue;

@@ -50,9 +50,9 @@ describe("injectSeasonsIntoHtml", () => {
     expect(readFlightConfig(out)).toEqual(JSON.parse(tricky));
   });
 
-  it("HTML không có cấu hình: giữ nguyên", () => {
-    expect(injectSeasonsIntoHtml("<html><body>x</body></html>", INJECTED)).toBe(
-      "<html><body>x</body></html>",
+  it("HTML không có chỗ nào để thay: báo lỗi (không im lặng chạy với cấu hình thật)", () => {
+    expect(() => injectSeasonsIntoHtml("<html><body>x</body></html>", INJECTED)).toThrow(
+      /sfc-seasons/,
     );
   });
 });

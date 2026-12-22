@@ -2,6 +2,7 @@
 // (tet-theme design 4.5, FE-10).
 //
 //   node scripts/tet-assets.mjs            ghi các file chưa có
+//   node scripts/tet-assets.mjs --list     chỉ in tên các file đích
 //   node scripts/tet-assets.mjs --bump     file đích đã có VÀ nội dung khác: ghi ra bản vN+1 (/themes/* cache
 //                                          1 năm, immutable)
 //
@@ -25,6 +26,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const preview = join(root, "..", "docs", "features", "tet-theme", "preview-v3");
 const target = join(root, "public", "themes", "tet");
 const bump = process.argv.includes("--bump");
+const listOnly = process.argv.includes("--list");
 const hash = (text) => createHash("sha256").update(text).digest("hex");
 const read = (...parts) => readFileSync(join(preview, ...parts), "utf8");
 
@@ -204,6 +206,12 @@ const put = (name, svg) => outputs.set(name, `${svg}\n`);
 // Hero: nền B của Sáng, bỏ A / C; Tối: bỏ mảng khuyết tối đè lên mặt trăng (B-13, trăng phải tròn đầy)
 const CRESCENT =
   /<path d="M[^"]*A[^"]*" fill="#F2D78C" opacity="\.7" transform="rotate\([^"]*\)"\/>/;
+// Nền tĩnh nạp bằng Image: viewBox mà thiếu width / height thì Firefox cho naturalWidth = 0, nên ghi kích thước vào gốc <svg>
+const sized = (svg) =>
+  svg.replace(
+    /^<svg\b([^>]*?)\sviewBox="0 0 (\d+) (\d+)"/,
+    '<svg$1 width="$2" height="$3" viewBox="0 0 $2 $3"',
+  );
 const hero = (src, name, light) => {
   let svg = read("scene", `${src}.svg`);
   if (light) svg = dropGroup(dropGroup(svg, "nen nen-a"), "nen nen-c");
@@ -227,7 +235,7 @@ const hero = (src, name, light) => {
   const variants = name.endsWith("rong") ? Object.keys(STILL_VARIANTS) : ["day"];
   for (const v of variants) {
     const cut = prune(still, STILL_VARIANTS[v]);
-    put(`${name}-nen-${v}`, clean(emit(cut), `${name}-nen-${v}`));
+    put(`${name}-nen-${v}`, sized(clean(emit(cut), `${name}-nen-${v}`)));
   }
 };
 hero("hero-sang-1440", "hero-sang-rong", true);
@@ -304,6 +312,12 @@ for (const s of [
     const name = `cuon-${slug(cau)}`;
     put(name, clean(svg, name));
   }
+}
+
+// --list: chỉ in tên các file đích (test dùng để bắt file mồ côi trong public/themes/tet)
+if (listOnly) {
+  console.log([...outputs.keys()].sort().join("\n"));
+  process.exit(0);
 }
 
 // --- Ghi file, in dung lượng -----------------------------------------------------------------------

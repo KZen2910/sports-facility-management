@@ -6,16 +6,23 @@ import { clearHintedThisSession } from "@/features/guided-tours/hint-policy";
 import { clearAllRecent } from "./clear-recent-search";
 import { startChatSession } from "@/features/live-chat/unread-store";
 import { apiFetch, isApiError } from "@/lib/api";
-import { SEASON_PREVIEW_KEY } from "@/lib/season-keys";
+import { CONFETTI_SEEN_PREFIX, SEASON_PREVIEW_KEY, TET_LIXI_PREFIX } from "@/lib/season-keys";
 import type { LoginInput, RegisterInput, ResetPasswordInput } from "@/lib/validation/auth";
 import { withProfileDefaults, type CurrentUser } from "./types";
 
 // Gọi API xác thực từ trình duyệt (qua Next rewrites, cookie httpOnly đi kèm tự động).
 
-/** Xem trước chủ đề theo mùa chỉ sống trong tab của người đang đăng nhập (Q4, AC-03.3). */
-function clearSeasonPreview() {
+/**
+ * Xem trước chủ đề theo mùa chỉ sống trong tab của người đang đăng nhập (Q4, AC-03.3); khoá "đã chiếu pháo giấy / lì
+ * xì" theo mã đơn cũng xoá để người dùng sau trên cùng tab không biết đơn của người trước.
+ */
+export function clearSeasonPreview() {
   try {
     sessionStorage.removeItem(SEASON_PREVIEW_KEY);
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(CONFETTI_SEEN_PREFIX) || key.startsWith(TET_LIXI_PREFIX))
+        sessionStorage.removeItem(key);
+    }
   } catch {
     // sessionStorage bị chặn: không có gì để xoá
   }
