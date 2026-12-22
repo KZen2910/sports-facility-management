@@ -68,7 +68,7 @@ test("TC-1581 đặt định kỳ 4 tuần: cùng hiệu ứng lì xì một l�
   expect(list.top, "danh sách buổi nằm dưới thiệp").toBeGreaterThanOrEqual(card.bottom - 1);
   // Chạy một lần: sau khi mở, khoá theo chuỗi được ghi đúng một lần
   await expect(openedButton(page)).toBeVisible({ timeout: 12_000 });
-  expect(await sessionKeys(page)).toEqual(["sfc-tet-lixi:series:555001"]);
+  expect(await sessionKeys(page)).toEqual(["sfc-tet-lixi:sfc-confetti:series:555001"]);
   await context.close();
 });
 
@@ -87,7 +87,7 @@ test("TC-1582 lì xì chạy một lần mỗi đơn: F5 / quay lại không ch�
   await book();
   await page.getByRole("button", { name: "Mở lì xì" }).click();
   await expect(openedButton(page)).toBeVisible();
-  expect(await sessionKeys(page)).toEqual(["sfc-tet-lixi:booking:987654"]);
+  expect(await sessionKeys(page)).toEqual(["sfc-tet-lixi:sfc-confetti:booking:987654"]);
   // 2. F5 rồi tới lại màn thành công cùng tab (cùng đơn): thiệp mở sẵn, không nút chờ, không pháo hoa
   await page.reload();
   await book();
@@ -96,7 +96,7 @@ test("TC-1582 lì xì chạy một lần mỗi đơn: F5 / quay lại không ch�
   await expect(page.getByRole("button", { name: "Mở lì xì" })).toHaveCount(0);
   await expect(page.locator("canvas[data-tet-fw]")).toHaveCount(0);
   await expect(page.locator(LIXI)).toHaveAttribute("data-tet-phase", "static");
-  expect(await sessionKeys(page)).toEqual(["sfc-tet-lixi:booking:987654"]);
+  expect(await sessionKeys(page)).toEqual(["sfc-tet-lixi:sfc-confetti:booking:987654"]);
   // 3. API trả already (409 ALREADY_BOOKED, đơn khác): thiệp mở sẵn, không ghi khoá mới
   state.id = 987655;
   state.mode = "already";
@@ -106,7 +106,7 @@ test("TC-1582 lì xì chạy một lần mỗi đơn: F5 / quay lại không ch�
   await expect(page.locator(`${LIXI} dl`)).toBeVisible();
   await expect(page.getByRole("button", { name: "Mở lì xì" })).toHaveCount(0);
   await expect(page.locator("canvas[data-tet-fw]")).toHaveCount(0);
-  expect(await sessionKeys(page)).toEqual(["sfc-tet-lixi:booking:987654"]);
+  expect(await sessionKeys(page)).toEqual(["sfc-tet-lixi:sfc-confetti:booking:987654"]);
   // 4. đơn khác chưa chạy: vẫn chạy lần đầu, ghi khoá thứ hai
   state.id = 987656;
   state.mode = "created";
@@ -117,8 +117,8 @@ test("TC-1582 lì xì chạy một lần mỗi đơn: F5 / quay lại không ch�
   await page.getByRole("button", { name: "Mở lì xì" }).click();
   await expect(openedButton(page)).toBeVisible();
   expect((await sessionKeys(page)).sort()).toEqual([
-    "sfc-tet-lixi:booking:987654",
-    "sfc-tet-lixi:booking:987656",
+    "sfc-tet-lixi:sfc-confetti:booking:987654",
+    "sfc-tet-lixi:sfc-confetti:booking:987656",
   ]);
   // (Nửa sau của TC-1582: đơn đặt lúc SITE / giảm chuyển động không ghi khoá, đã kiểm ở TC-1584 (a)(b)
   // trong tet-theme-public.spec.ts.)
@@ -173,7 +173,7 @@ test("TC-1652 (b) bấm ở ~1 s: mở ngay, không mở lần hai khi hết 7 s
   ).toHaveLength(1);
   expect(phases[phases.length - 1]).toBe("open");
   await expect(openedButton(page)).toBeVisible();
-  expect(await sessionKeys(page)).toEqual(["sfc-tet-lixi:booking:987654"]);
+  expect(await sessionKeys(page)).toEqual(["sfc-tet-lixi:sfc-confetti:booking:987654"]);
   await context.close();
 });
 
@@ -352,7 +352,8 @@ test("TC-1572 khung xem ảnh phóng to nằm trên lớp Tết: không mai, câ
     fxSetup({ role: undefined, dark: true, width: 1440, height: 900 }),
   );
   await page.goto(`/venues/${VENUE_SLUG}`);
-  await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
+  // Câu đối viết bằng CSS (B-7) nên trang chi tiết không còn cờ data-tet-fx; chờ câu đối và lề đã chèn
+  await page.locator("[data-season-inline='couplet'][data-ready]").first().waitFor();
   await page.locator("[data-season-inline='margin'][data-ready]").first().waitFor();
   await page
     .getByRole("button", { name: /^Xem ảnh lớn:/ })
@@ -487,9 +488,12 @@ test.describe("TC-1593 ngân sách hình Tết", () => {
         );
       });
       await page.goto(c.path);
-      await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
-      if (c.path === "/") await page.locator("[data-season-inline='hero'][data-ready]").waitFor();
-      else await page.locator("[data-season-inline='couplet'][data-ready]").first().waitFor();
+      if (c.path === "/") {
+        await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
+        await page.locator("[data-season-inline='hero'][data-ready]").waitFor();
+      } else {
+        await page.locator("[data-season-inline='couplet'][data-ready]").first().waitFor();
+      }
       await settle(page);
       await page.waitForTimeout(1500);
       await Promise.all(pending);
@@ -505,7 +509,11 @@ test.describe("TC-1593 ngân sách hình Tết", () => {
       const listing = tet
         .map((e) => `${e.url.split("/").pop()} ${kb(e.bytes).toFixed(1)}KB`)
         .join(", ");
-      const hero = tet.filter((e) => /hero-|\/de-(chap|canh|om)|lan-mua|phao-hoa/.test(e.url));
+      // Hero của CHẾ ĐỘ ĐANG DÙNG (ngân sách tính theo từng chế độ): cảnh + nhân vật + pháo hoa; cảnh chế độ còn lại tính riêng ở dưới
+      const mode = c.dark ? "hero-toi" : "hero-sang";
+      const hero = tet.filter(
+        (e) => e.url.includes(mode) || /\/de-(chap|canh|om)|lan-mua|phao-hoa/.test(e.url),
+      );
       expect(kb(sum(hero)), `Hero ≤ 40 KB: ${listing}`).toBeLessThanOrEqual(40);
       expect(kb(sum(tet)), `tổng hình Tết ≤ 80 KB: ${listing}`).toBeLessThanOrEqual(80);
       // Chỉ tải cảnh của chế độ đang dùng, không tải trước chế độ còn lại
@@ -519,7 +527,7 @@ test.describe("TC-1593 ngân sách hình Tết", () => {
       const expected = c.path === "/" ? 0 : c.width === 375 ? 1 : 2;
       expect(cuon.size, `số cuộn câu đối đã tải: ${[...cuon].join(", ")}`).toBe(expected);
       // GSAP ≤ 50 KB, không tính vào ngân sách hình
-      expect(gsapUrls.length, "có tải GSAP").toBeGreaterThan(0);
+      if (c.path === "/") expect(gsapUrls.length, "có tải GSAP").toBeGreaterThan(0);
       const gsapBytes = entries
         .filter((e) => gsapUrls.includes(e.url))
         .reduce((a, e) => a + e.bytes, 0);
