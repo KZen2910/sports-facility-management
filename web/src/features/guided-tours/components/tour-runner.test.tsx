@@ -604,4 +604,31 @@ describe("bài 'Xuất báo cáo Excel'", () => {
     await waitBubble("sheets");
     expect(bubble().textContent).toContain("6 sheet");
   });
+
+  it("B-19: đích `alt` còn trong trang nhưng phần tử chính vừa hiện → đích chuyển sang phần tử chính", async () => {
+    body(`
+      <main id="${MAIN_CONTENT_ID}" tabindex="-1">
+        <button data-tour="bookings-filter-button" id="fb">Bộ lọc</button>
+        <button data-tour="bookings-export" id="exp">Xuất Excel</button>
+      </main>
+      <button id="opener">mở bài</button>`);
+    mount("admin-export");
+    await waitBubble("range");
+    const fb = document.getElementById("fb")!;
+    expect(fb.getAttribute("aria-describedby")).toBeTruthy();
+    // máy tính: khung ngày xuất hiện, nút Bộ lọc VẪN còn (chưa kịp gỡ)
+    act(() => {
+      const range = document.createElement("div");
+      range.id = "range";
+      range.setAttribute("data-tour", "bookings-date-range");
+      document.getElementById(MAIN_CONTENT_ID)!.prepend(range);
+    });
+    await waitFor(() =>
+      expect(document.getElementById("range")!.getAttribute("aria-describedby")).toBe(
+        bubble().getAttribute("aria-describedby"),
+      ),
+    );
+    // đích cũ được trả nguyên
+    expect(fb.getAttribute("aria-describedby")).toBeNull();
+  });
 });

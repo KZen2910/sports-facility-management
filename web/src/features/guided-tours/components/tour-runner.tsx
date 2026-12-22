@@ -299,25 +299,36 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
     }
     let frame = 0;
     const recheck = () => {
-      if (targetEl.isConnected && isVisibleElement(targetEl)) return;
       if (current.inDialog) {
+        if (targetEl.isConnected && isVisibleElement(targetEl)) return;
         setTargetEl(null);
         return dispatch({ type: "TARGET_LOST" });
       }
-      // Trang vẽ lại (làm mới ngầm, đổi cỡ màn hình): tìm lại đích của chính bước này
-      const again = resolveTarget(current);
-      if (again) setTargetEl(again.element);
+      // Trang vẽ lại (làm mới ngầm, đổi cỡ màn hình, B-19): lấy lại đích TỐT NHẤT của bước này. Đổi cả khi đích
+      // cũ còn trong trang nhưng đã có phần tử chính thay cho phần tử `alt` (nút Bộ lọc → khung ngày khi
+      // trang chuyển từ bố cục điện thoại sang máy tính sau khi hydrate).
+      const best = resolveTarget(current);
+      if (best && best.element !== targetEl) setTargetEl(best.element);
     };
-    const observer = new MutationObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(recheck);
-    });
+    // Không huỷ khung đang chờ khi có thay đổi mới: trang có thể ghi DOM liên tục (animation, lớp hướng
+    // dẫn tự đặt lại vị trí) và kiểu "huỷ rồi hẹn lại" sẽ không bao giờ chạy tới recheck.
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        recheck();
+      });
+    };
+    const observer = new MutationObserver(schedule);
     observer.observe(document.body, { subtree: true, childList: true, attributes: true });
     // Trang có thể đã vẽ lại ĐÚNG LÚC bộ chạy đang cuộn tới đích (trước khi theo dõi này bắt đầu), khi đó
     // sẽ không có thay đổi DOM nào nữa để đánh thức: kiểm tra một lần ngay từ đầu
-    frame = requestAnimationFrame(recheck);
+    schedule();
+    // Phòng hờ: không có thay đổi DOM nào đánh thức nữa (đích mới hiện sau một thay đổi không phải DOM)
+    const poll = window.setInterval(recheck, 250);
     return () => {
       cancelAnimationFrame(frame);
+      window.clearInterval(poll);
       observer.disconnect();
       targetEl.removeEventListener("click", onClick, { capture: true });
       // Trả aria-describedby đúng như cũ

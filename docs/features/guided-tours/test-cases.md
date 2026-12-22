@@ -457,3 +457,10 @@ Lưu ý (Thấp, không phải bug, để PM / dev biết): sau khi bài chạy 
 ### Thử trình duyệt thật (mục 3 yêu cầu)
 
 Không mở phiên duyệt riêng ngoài Playwright: 4 bài được yêu cầu (Tìm sân khách chưa đăng nhập, Đặt sân một lần, Việc của tôi, Giao việc Kanban) cùng 6 bài còn lại đã chạy hết bằng Playwright Chromium thật, ở 375px (project mobile, Pixel 5 thu viewport) và máy tính, kiểm: vùng sáng trùng đích (±4 px) và `aria-describedby`, bong bóng không đè đích nhỏ, Esc lưu "Đang dở", 0 request ghi, gợi ý lần đầu (~1,5 giây, không lấy focus, "Để sau" rồi tải lại không hiện), giảm chuyển động. Ảnh chụp lúc lỗi cho thấy bong bóng, Rái Cá và khung chat hiển thị đúng. Chưa kiểm bằng mắt từng bước (nên làm ở nghiệm thu, TC-Q02).
+
+### B-19: E2E `guided-tours.spec.ts` đỏ ổn định trên main (sửa 2026-12-23)
+
+| Mã | Nội dung | Kết quả |
+| --- | --- | --- |
+| B-19a | `:256` Mã QR check-in (b): test bấm "Mã check-in" khi bài còn ở "đang tìm" (resolving, danh sách đơn tải xong chậm hơn bài). Bộ chạy chưa nghe bấm nên không đi sang bước `qr`; hộp thoại mở được coi là hộp thoại lạ → lớp hướng dẫn ẩn vĩnh viễn (TARGET_FOUND bị bỏ qua khi `hidden`). Sửa: `waitStepReady` (e2e/tour-support.ts) chờ bong bóng hết "đang tìm" và đích đã có `aria-describedby` trước khi bấm; áp dụng cho mọi test tự bấm (pick-slot, code-button, export) | Chờ CI |
+| B-19b | `:394` Xuất báo cáo Excel: bước `range` chọn `alt` (nút Bộ lọc) vì trang vừa hydrate ở bố cục điện thoại; sau đó chuyển bố cục máy tính, đích không chuyển sang khung ngày (`aria-describedby` rỗng, vùng sáng mất). Sửa `tour-runner.tsx`: kiểm lại đích tốt nhất (`resolveTarget`) thay vì chỉ khi đích cũ mất, không huỷ khung đã hẹn mỗi lần DOM đổi, thêm kiểm lại mỗi 250 ms. Unit: `tour-runner.test.tsx` "B-19: đích `alt` còn trong trang…" | Chờ CI |
