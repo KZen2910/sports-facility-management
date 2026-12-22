@@ -1,6 +1,7 @@
 import type { CoupletId } from "@/lib/tet-couplets";
 import { gateOpen, loadFireworks, loadFx } from "./gsap-gate";
 import { loadStill, loadSvg, preload, type InlineFile, type StillFile } from "./inline-svg";
+import { createStillCanvas, type StillAlign } from "./still-canvas";
 
 // Dựng hình Tết inline (tet-theme design 4.2, 4.5): Hero, câu đối ảnh bìa, lề hai bên. Chunk lười do
 // `SeasonInline` nạp sau `load` + lúc rảnh; mỗi hàm `mount*` trả về hàm gỡ. Trạng thái mặc định của mọi
@@ -62,7 +63,7 @@ export type HeroEnv = { dark: boolean; dinhMui: boolean; matches: (query: string
 export type HeroPlan = {
   /** Lớp động (inline): chỉ phần tử có animation / mục tiêu GSAP. */
   scene: InlineFile;
-  /** Nền tĩnh (<img>) theo từng phần của cảnh: [trái, phải] (>= 1441), [giữa] (1024-1440), [trên, dưới] (hẹp). */
+  /** Nền tĩnh (canvas) theo từng phần của cảnh: [trái, phải] (>= 1441), [giữa] (1024-1440), [trên, dưới] (hẹp). */
   stills: StillFile[];
   npcs: InlineFile[];
   fireworks: boolean;
@@ -142,16 +143,23 @@ export function buildHeroScene(
   npcs: ReadonlyArray<SVGSVGElement | null>,
   stills: ReadonlyArray<HTMLImageElement> = [],
 ): HTMLDivElement {
-  // Nền tĩnh (<img>) nằm dưới, lớp động (SVG inline) nằm trên cả hai nửa
+  // Nền tĩnh (<canvas>) nằm dưới, lớp động (SVG inline) nằm trên cả hai nửa
   const back: Element[] = [];
   const front: Element[] = [];
-  const classes = plan.wideScene
+  const layout: Array<[string, StillAlign]> = plan.wideScene
     ? plan.centered
-      ? ["tet-scene tet-scene-l tet-still tet-still-mid"]
-      : ["tet-scene tet-scene-l tet-still", "tet-scene tet-scene-r tet-still"]
-    : ["tet-scene tet-scene-t tet-still", "tet-scene tet-scene-b tet-still"];
+      ? [["tet-scene tet-scene-l tet-still tet-still-mid", "mid"]]
+      : [
+          ["tet-scene tet-scene-l tet-still", "left"],
+          ["tet-scene tet-scene-r tet-still", "right"],
+        ]
+    : [
+        ["tet-scene tet-scene-t tet-still", "fill"],
+        ["tet-scene tet-scene-b tet-still", "fill"],
+      ];
   stills.forEach((img, i) => {
-    if (classes[i]) back.push(tagged(img.cloneNode(true) as HTMLImageElement, classes[i]));
+    const slot = layout[i];
+    if (slot) back.push(tagged(createStillCanvas(img, slot[1]), slot[0]));
   });
   if (plan.wideScene) {
     scene.setAttribute("preserveAspectRatio", `${plan.centered ? "xMid" : "xMin"}YMax slice`);

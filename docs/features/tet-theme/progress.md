@@ -99,3 +99,5 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 ## PR2 sửa B-16 404 cụm sân, B-18 góc mây thẻ đơn (2026-12-22, frontend-dev)
 
 - B-16: nguyên nhân là HTML vỏ lỗi `__next_error__` của Next cho `notFound()` ném từ page (không có `<script id="sfc-seasons">` để e2e tiêm cấu hình): thêm `e2e/season-inject.ts` + test `season-inject.test.ts`; B-18: `padding-bottom: 26px` cho thẻ đơn không chân vé trong `tet.css` + test `tet-ticket-corner.test.ts`; B-19 (guided-tours:256 / :394) không do PR2, xem `test-cases.md`.
+
+- Sửa hồi quy LCP của P-1 (TC-1656): nền tĩnh Hero vẽ vào `<canvas>` thay `<img>` (`still-canvas.ts`); locator TC-1625 đổi `svg.tet-scene-r`.

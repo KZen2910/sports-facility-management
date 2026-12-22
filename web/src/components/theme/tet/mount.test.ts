@@ -139,10 +139,10 @@ describe("mountHero", () => {
     const stop = mountHero(narrow.host);
     await vi.waitFor(() => expect(narrow.host.querySelectorAll(".tet-hero")).toHaveLength(1));
     expect(narrow.host.querySelectorAll("svg.tet-scene")).toHaveLength(2);
-    // Nền tĩnh là <img> nằm dưới lớp động, không phải SVG inline
-    expect(narrow.host.querySelectorAll("img.tet-still")).toHaveLength(2);
+    // Nền tĩnh là <canvas> nằm dưới lớp động, không phải SVG inline
+    expect(narrow.host.querySelectorAll("canvas.tet-still")).toHaveLength(2);
     const order = Array.from(narrow.host.querySelectorAll(".tet-scene")).map((el) => el.localName);
-    expect(order).toEqual(["img", "img", "svg", "svg"]);
+    expect(order).toEqual(["canvas", "canvas", "svg", "svg"]);
     expect(narrow.host.hasAttribute("data-ready")).toBe(true);
     stop();
     document.body.replaceChildren();
@@ -151,7 +151,7 @@ describe("mountHero", () => {
     const stopMid = mountHero(mid.host);
     await vi.waitFor(() => expect(mid.host.querySelectorAll(".tet-hero")).toHaveLength(1));
     expect(mid.host.querySelectorAll("svg.tet-scene")).toHaveLength(1);
-    expect(mid.host.querySelectorAll("img.tet-still.tet-still-mid")).toHaveLength(1);
+    expect(mid.host.querySelectorAll("canvas.tet-still.tet-still-mid")).toHaveLength(1);
     stopMid();
   });
 

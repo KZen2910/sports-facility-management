@@ -120,23 +120,11 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
     height: 100%;
   }
   /*
-   * Nền tĩnh của cảnh là <img> (SVG), cùng hộp với lớp động inline: object-fit / object-position thay cho
-   * preserveAspectRatio (slice + neo trái / phải / giữa theo đáy; cảnh hẹp lấp đầy hộp đúng tỉ lệ).
+   * Nền tĩnh của cảnh là <canvas> (vẽ từ SVG đã giải mã, xem still-canvas.ts: canvas không phải ứng viên LCP), cùng
+   * hộp với lớp động inline; cover + neo trái / phải / giữa theo đáy do JS tính (thay object-fit / object-position).
    */
   .tet-still {
-    object-fit: fill;
     max-width: none;
-  }
-  .tet-scene-l.tet-still,
-  .tet-scene-r.tet-still {
-    object-fit: cover;
-    object-position: left bottom;
-  }
-  .tet-scene-r.tet-still {
-    object-position: right bottom;
-  }
-  .tet-scene-l.tet-still-mid {
-    object-position: center bottom;
   }
   .tet-npc {
     position: absolute;
