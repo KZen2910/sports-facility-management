@@ -2,6 +2,11 @@
 // next.config.ts import bằng đường dẫn tương đối (không dùng alias "@/", không import gói chỉ chạy
 // trong Next) – như env-config.ts.
 
+import { buildCsp } from "./csp";
+
+/** Mọi đường dẫn trừ /api và /api/... (`/` vẫn khớp). */
+export const PAGE_SOURCE = "/((?!api/|api$).*)";
+
 type HeaderRule = { source: string; headers: { key: string; value: string }[] };
 
 /**
@@ -10,13 +15,28 @@ type HeaderRule = { source: string; headers: { key: string; value: string }[] };
  * gửi kèm địa chỉ trang, kể cả phần origin. `/admin/:path*` khớp cả `/admin` (không đoạn nào) –
  * `caseSensitiveRoutes` bật nên `/ADMIN` không khớp, nhưng route đó vốn trả 404.
  */
-export function securityHeaders(nodeEnv: string | undefined = process.env.NODE_ENV): HeaderRule[] {
+export function securityHeaders(
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+  env: Record<string, string | undefined> = process.env,
+): HeaderRule[] {
   // Dev: href luôn là /themes/<id>.css?v=dev nên cache immutable sẽ giữ CSS cũ 1 năm → dev luôn hỏi lại.
   const themeCache =
     nodeEnv === "production"
       ? "public, max-age=31536000, immutable"
       : "no-cache, no-store, must-revalidate";
   return [
+    // CSP (ADR-0040) + nosniff + Referrer-Policy mặc định cho mọi trang, trừ /api (rewrite sang API,
+    // tự có header của Helmet; CSP của trang không áp cho JSON). PHẢI đứng TRƯỚC rule /admin bên dưới:
+    // cùng khoá header thì rule sau thắng, nên /admin giữ `same-origin` (chặt hơn). Không thêm
+    // Permissions-Policy: màn quét QR check-in dùng camera.
+    {
+      source: PAGE_SOURCE,
+      headers: [
+        { key: "Content-Security-Policy", value: buildCsp({ ...env, NODE_ENV: nodeEnv }) },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
     {
       source: "/admin/:path*",
       headers: [{ key: "Referrer-Policy", value: "same-origin" }],
