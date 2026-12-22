@@ -31,7 +31,8 @@ Chọn phương án 3. Kèm các ràng buộc sau:
 | `zip-stream@4.1.1` | archiver → zip-stream | qua `archiver-utils` | Như trên |
 | `glob@7.2.3` | archiver-utils, rimraf → glob | GHSA-c6wh-w8c3-cv3g (mẫu `ignore` tuyệt đối bị bỏ qua khi đường dẫn có ngoặc nhọn) | Không có đầu vào người dùng nào đi tới glob; không gọi API thư mục |
 | `exceljs@4.4.0` | trực tiếp | qua `archiver` | Chỉ báo lỗi vì phụ thuộc bên dưới |
-| `rimraf@2.7.1` | exceljs → unzipper → fstream → rimraf | qua `glob` | Chỉ dùng khi giải nén ra đĩa; ghi xlsx không gọi unzipper |
+| ~~`rimraf@2.7.1`~~ | exceljs → unzipper → fstream → rimraf | qua `glob` | **Đã gỡ khỏi lockfile** (unzipper 0.12.5 không còn phụ thuộc `fstream`) |
+| ~~`unzipper@<=0.12.3`~~ | exceljs → unzipper | GHSA-2756-j7rr-9464 | **Đã vá** bằng override `0.12.5` (xem mục 2026-12-23) |
 
 Đã thử và loại: override `archiver@7.0.1` làm hỏng exceljs (`INPUTSTEAMBUFFERREQUIRED`). `uuid <11.1.1` (GHSA-w5hq-g745-h8pq) đã xử lý bằng override.
 
@@ -63,3 +64,9 @@ Con số 1 low + 5 moderate + 2 high thay cho "6 moderate" ở mục TL-9 phía 
 - Hàm SQL của admin-dashboard nhận thêm tham số `db` (client thường hoặc client transaction). Sửa công thức doanh thu / lấp đầy là sửa cho cả trang tổng quan lẫn file xuất.
 - Chạy nhiều tiến trình API (sau này) thì khoá "1 file / tài khoản" và trần 2 file phải chuyển sang nơi lưu chung (Redis), giống các rate limit hiện đang lưu trong bộ nhớ.
 - Nâng `exceljs` (hoặc override `archiver`) phải chạy lại test đọc XML (không `<f>`, không `t="str"`) và test bộ nhớ 50.000 đơn.
+
+## Xem lại 2026-12-23 (override vá lỗ hổng)
+- `overrides.exceljs.unzipper = 0.12.5`: lệch dải `^0.10.11` mà exceljs khai báo, chấp nhận vì ta chỉ GHI xlsx, không gọi bộ đọc zip của unzipper. Vá GHSA-2756-j7rr-9464 và kéo theo việc gỡ chuỗi `fstream` / `rimraf@2.7.1`.
+- `overrides.prisma.mysql2 = 3.25.0`: vá `mysql2` đi kèm prisma.
+- Test tĩnh `exports.static.test.ts` (TC-C14) kiểm lockfile: mọi `unzipper` >= 0.12.5 và `mysql2` >= 3.25.0.
+- **Gỡ override khi** exceljs tự nâng `unzipper` lên >= 0.12.5 và prisma tự nâng `mysql2` lên >= 3.25.0.
