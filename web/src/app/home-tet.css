@@ -250,6 +250,7 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
     #hero-sang-rong-cay-quat,
     #hero-toi-rong-bep,
     #hero-toi-rong-cay-li-xi,
+    .trang,
     .tet-scene-l g.lac {
       display: none;
     }
@@ -299,8 +300,8 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
     /*
      * Hai nửa bám hai mép, cắt ở x = 1009 của cảnh: giữa mép cành mai (tới x 1005) và mâm quả (từ x 1013) chỉ có
      * nền nên không thấy đường cắt, không có mảnh cành nào bị cắt và không có phần nào lặp. Quầng sáng giữa
-     * của cảnh Sáng (tâm x 720) và mặt trăng ở nửa trái đã được bỏ khỏi nền tĩnh `-nen-trai` / `-nen-phai`
-     * (tet-assets.mjs) vì sẽ lệch màu với phần nền ở giữa. Ngoài ra cảnh chỉ lấp đầy bằng nền Hero và dải sàn kẻ bằng CSS.
+     * của cảnh Sáng (tâm x 720) bị ẩn (nền tĩnh `-nen-nua` đã bỏ rect thứ hai của `.nen`); mặt trăng nằm ở lớp inline nên nửa trái ẩn bằng CSS
+     * (`.tet-scene-l .trang`) vì sẽ lệch màu với phần nền ở giữa. Ngoài ra cảnh chỉ lấp đầy bằng nền Hero và dải sàn kẻ bằng CSS.
      */
     .tet-scene-l {
       width: 1440px;
@@ -313,6 +314,9 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
       right: 0;
       clip-path: inset(0 0 0 1009px);
       mask-image: none;
+    }
+    .tet-scene-l .trang {
+      display: none;
     }
     .tet-npc-de-om-mai {
       left: 52px;

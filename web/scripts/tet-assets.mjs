@@ -113,7 +113,17 @@ const emit = (node) =>
   node.selfClose ? node.open : `${node.open}${node.children.map(emit).join("")}${node.close}`;
 const classesOf = (node) => (/\sclass="([^"]*)"/.exec(node.attrs ?? "")?.[1] ?? "").split(/\s+/);
 const idOf = (node) => /\sid="([^"]*)"/.exec(node.attrs ?? "")?.[1] ?? "";
-const LIVE_CLASSES = new Set(["lac", "sao", "quang", "than", "hoi", "lua-nhom", "canh-roi"]);
+// `trang` (mặt trăng): CSS ẩn riêng ở nửa trái >= 1441px và ở 600-1023px nên phải nằm trong lớp inline
+const LIVE_CLASSES = new Set([
+  "lac",
+  "sao",
+  "quang",
+  "than",
+  "hoi",
+  "lua-nhom",
+  "canh-roi",
+  "trang",
+]);
 /** Phần tử động: có animation CSS (tet.css) hoặc là mục tiêu của GSAP (swapScene: bánh, lửa, cành hoa). */
 const isLive = (node) =>
   node.tag !== "defs" &&
@@ -178,12 +188,12 @@ const NEN_EXTRA = (node, parent) =>
 const MID_HIDDEN = /(^|-)(cay-quat|mam|bep|cay-li-xi)$/;
 /**
  * Các bản nền tĩnh theo khổ (CSS cũ ẩn bằng display:none nên nay bỏ hẳn khỏi hình):
- *  day: đủ; trai / phai: >= 1441px (bỏ rect thứ hai của .nen; nửa trái bỏ thêm mặt trăng); ben: 600-1023px.
+ *  day: đủ; nua: >= 1441px, dùng cho CẢ HAI nửa trái / phải (bỏ rect thứ hai của .nen; mặt trăng nằm ở lớp inline nên
+ *  CSS ẩn được ở nửa trái); ben: 600-1023px.
  */
 const STILL_VARIANTS = {
   day: () => false,
-  trai: (n, p) => NEN_EXTRA(n, p) || classesOf(n).includes("trang"),
-  phai: (n, p) => NEN_EXTRA(n, p),
+  nua: (n, p) => NEN_EXTRA(n, p),
   ben: (n, p) => NEN_EXTRA(n, p) || classesOf(n).includes("trang") || MID_HIDDEN.test(idOf(n)),
 };
 

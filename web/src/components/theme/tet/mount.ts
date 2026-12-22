@@ -107,7 +107,7 @@ export function heroPlan(env: HeroEnv): HeroPlan {
       ? [still("ben"), still("ben")] // 600-1023: các nhóm bị ẩn đã bỏ khỏi hình
       : centered
         ? [still("day")]
-        : [still("trai"), still("phai")];
+        : [still("nua"), still("nua")];
   return {
     scene,
     stills,

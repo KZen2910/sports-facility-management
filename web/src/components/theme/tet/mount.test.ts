@@ -89,7 +89,7 @@ describe("heroPlan: khổ × Sáng / Tối", () => {
     const plan = heroPlan(envAt(width, dark));
     const base = `hero-${dark ? "toi" : "sang"}-${width >= 600 ? "rong" : "hep"}`;
     expect(plan.scene).toBe(`${base}-dong`);
-    // Nền tĩnh <img>: hẹp 2 phần cùng ảnh, 600-1023 bản "ben", 1024-1440 một ảnh, >= 1441 hai nửa trái / phải
+    // Nền tĩnh <img>: hẹp 2 phần cùng ảnh, 600-1023 bản "ben", 1024-1440 một ảnh, >= 1441 hai nửa cùng một ảnh
     expect(plan.stills).toEqual(
       width < 600
         ? [`${base}-nen-day`, `${base}-nen-day`]
@@ -97,7 +97,7 @@ describe("heroPlan: khổ × Sáng / Tối", () => {
           ? [`${base}-nen-ben`, `${base}-nen-ben`]
           : width < 1441
             ? [`${base}-nen-day`]
-            : [`${base}-nen-trai`, `${base}-nen-phai`],
+            : [`${base}-nen-nua`, `${base}-nen-nua`],
     );
     expect(plan.wide).toBe(width >= 768);
     expect(plan.desktop).toBe(width >= 1024);

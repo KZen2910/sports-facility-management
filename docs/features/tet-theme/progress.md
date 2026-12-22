@@ -91,3 +91,8 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 
 - B-7: câu đối viết bằng animation CSS `tet-ve-net` như bản duyệt, không chờ GSAP (`mount.ts`, `season-inline.css`); B-13: bỏ lưỡi liềm tối và thu quầng trăng (`hero-toi-*.v2.svg`, `inline-svg.ts` `VERSIONS`). Chi tiết, số đo, ảnh trước / sau: `test-cases.md` (B-7, B-13).
 
+## PR2 tối ưu Hero P-1 + B-17 tải theo ý định (2026-12-22, frontend-dev)
+
+- Hero: nền tĩnh `<img>` + lớp động inline (`tet-assets.mjs` tách `hero-*-dong` / `hero-*-nen-*`; `mount.ts`, `inline-svg.ts`, `home-tet.css`). Đổi Sáng / Tối ở 375 + CPU 4x: 1,09-3,57 s → 0,86-0,97 s; 1440: 0,83-0,87 s → 0,74-0,77 s.
+- B-17: chỉ tải cảnh chế độ đang dùng lúc mở trang, cảnh còn lại tải theo ý định gạt; test `mount.test.ts`, `tet-assets.test.ts` (TC-1644). Chi tiết số đo: `test-cases.md` (B-17, P-1).
+

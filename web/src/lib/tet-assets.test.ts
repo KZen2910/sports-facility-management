@@ -322,7 +322,7 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
       expect(read(named(`hero-${mode}-${size}-dong`)), `${mode} ${size}`).toMatch(
         new RegExp(`id="hero-${mode}-${size}-canh-hoa"`),
       );
-      for (const variant of size === "rong" ? ["day", "trai", "phai", "ben"] : ["day"]) {
+      for (const variant of size === "rong" ? ["day", "nua", "ben"] : ["day"]) {
         const still = read(named(`hero-${mode}-${size}-nen-${variant}`));
         expect(still, variant).not.toMatch(/class="(?:lac|roi|sao|quang|lua|than|hoi|canh-roi)\b/);
         expect(still, variant).not.toMatch(/-banh"/);
@@ -334,7 +334,7 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
   it("TC-1644 số phần tử trong DOM khi đổi Sáng / Tối giảm mạnh: lớp động ≤ 40% bản nguyên khối cũ", () => {
     const count = (file: string) => (read(file).match(/<[a-zA-Z]/g) ?? []).length;
     const old = { "sang-rong": 868, "toi-rong": 678, "sang-hep": 235, "toi-hep": 285 };
-    const limit = { "sang-rong": 160, "toi-rong": 280, "sang-hep": 60, "toi-hep": 120 };
+    const limit = { "sang-rong": 160, "toi-rong": 290, "sang-hep": 60, "toi-hep": 130 };
     for (const [key, before] of Object.entries(old)) {
       const after = count(named(`hero-${key}-dong`));
       expect(after, key).toBeLessThanOrEqual(limit[key as keyof typeof limit]);
@@ -342,16 +342,14 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
     }
   });
 
-  it("TC-1644 các bản nền tĩnh theo khổ: ben bỏ các nhóm CSS từng ẩn; trai bỏ mặt trăng; phai giữ mặt trăng", () => {
+  it("TC-1644 các bản nền tĩnh theo khổ: ben bỏ các nhóm CSS từng ẩn; nua dùng chung cho hai nửa; mặt trăng nằm ở lớp inline (CSS ẩn được ở nửa trái)", () => {
     const toi = (v: string) => read(named(`hero-toi-rong-nen-${v}`));
-    expect(toi("day")).toContain('class="trang"');
-    expect(toi("phai")).toContain('class="trang"');
-    expect(toi("trai")).not.toContain('class="trang"');
-    expect(toi("ben")).not.toContain('class="trang"');
+    for (const v of ["day", "nua", "ben"]) expect(toi(v), v).not.toContain('class="trang"');
+    expect(read(named("hero-toi-rong-dong"))).toContain('class="trang"');
     expect(toi("ben")).not.toMatch(/-(cay-li-xi|bep)"/);
     const sang = (v: string) => read(named(`hero-sang-rong-nen-${v}`));
     expect(sang("ben")).not.toMatch(/-(cay-quat|mam)"/);
-    for (const v of ["trai", "phai", "ben"])
+    for (const v of ["nua", "ben"])
       expect((sang(v).match(/<rect/g) ?? []).length, v).toBeLessThan(
         (sang("day").match(/<rect/g) ?? []).length,
       );

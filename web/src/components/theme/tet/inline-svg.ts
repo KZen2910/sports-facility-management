@@ -36,17 +36,14 @@ export const INLINE_FILES = [
 export type InlineFile = (typeof INLINE_FILES)[number];
 
 /**
- * Nền tĩnh của Hero, nạp bằng <img> (không vào DOM: giảm tính lại style khi đổi Sáng / Tối). day: đủ; trai / phai:
- * hai nửa >= 1441px; ben: 600-1023px (bỏ các nhóm CSS từng ẩn bằng display:none). Bản hẹp chỉ có `day`.
+ * Nền tĩnh của Hero, nạp bằng <img> (không vào DOM: giảm tính lại style khi đổi Sáng / Tối). day: đủ; nua: hai nửa >= 1441px (cùng một ảnh); ben: 600-1023px (bỏ các nhóm CSS từng ẩn bằng display:none). Bản hẹp chỉ có `day`.
  */
 export const STILL_FILES = [
   "hero-sang-rong-nen-day",
-  "hero-sang-rong-nen-trai",
-  "hero-sang-rong-nen-phai",
+  "hero-sang-rong-nen-nua",
   "hero-sang-rong-nen-ben",
   "hero-toi-rong-nen-day",
-  "hero-toi-rong-nen-trai",
-  "hero-toi-rong-nen-phai",
+  "hero-toi-rong-nen-nua",
   "hero-toi-rong-nen-ben",
   "hero-sang-hep-nen-day",
   "hero-toi-hep-nen-day",
