@@ -78,6 +78,37 @@ const typeCode = (value: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Xác minh mã" }));
 };
 
+describe("ScanPage – móc chủ đề (tet-theme TC-1600, TC-1603)", () => {
+  it("gốc có data-scan-phase=scan; các móc scan-head, scan-idle, scan-camera chỉ là thuộc tính / phần tử rỗng ẩn", async () => {
+    stubCamera(() => Promise.reject(domError("NotFoundError")));
+    const { container } = setup();
+    await screen.findByRole("alert");
+    expect(container.querySelector('[data-scan-phase="scan"]')).not.toBeNull();
+    const idle = container.querySelector('[data-season-frame="scan-idle"]') as HTMLElement;
+    expect(idle.getAttribute("aria-hidden")).toBe("true");
+    expect(idle.className).toContain("hidden");
+    expect(idle.textContent).toBe("");
+    expect(container.querySelector('[data-season-frame="scan-head"]')).not.toBeNull();
+    // Camera không bật: khung `contents`, không thêm hộp / khoảng cách
+    const frame = container.querySelector('[data-season-frame="scan-camera"]') as HTMLElement;
+    expect(frame.className).toBe("contents");
+    expect(frame.hasAttribute("data-live")).toBe(false);
+  });
+
+  it("nhập mã tay ra kết quả thì data-scan-phase đổi (dê chờ ẩn)", async () => {
+    stubCamera(() => Promise.reject(domError("NotFoundError")));
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    const { container } = setup();
+    await screen.findByRole("alert");
+    typeCode(CODE);
+    await waitFor(() =>
+      expect(container.querySelector("[data-scan-phase]")?.getAttribute("data-scan-phase")).toBe(
+        "verifying",
+      ),
+    );
+  });
+});
+
 describe("ScanPage – trạng thái camera", () => {
   it("trình duyệt không có camera API → hướng dẫn + vẫn nhập mã tay được", async () => {
     vi.stubGlobal("navigator", { ...navigator, mediaDevices: undefined });

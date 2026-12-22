@@ -150,7 +150,11 @@ describe("tet.css", () => {
     for (const rule of rules) {
       if (/::(before|after)/.test(rule.selector)) continue;
       expect(rule.body, rule.selector).not.toMatch(/\b(padding|margin|gap|row-gap)\s*:/);
-      if (!rule.selector.includes("[data-season-deco="))
+      if (
+        !rule.selector.includes("[data-season-deco=") &&
+        !rule.selector.includes('"scan-idle"') &&
+        !rule.selector.endsWith(".tet-cd")
+      )
         expect(rule.body, rule.selector).not.toMatch(/\b(width|height|inset)\s*:/);
     }
   });

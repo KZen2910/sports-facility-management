@@ -21,7 +21,7 @@ export function AccountTabs({ role }: { role: Role }) {
   }, [current]);
 
   return (
-    <nav aria-label="Hồ sơ" className="-mx-4 lg:mx-0">
+    <nav aria-label="Hồ sơ" data-season-frame="profile-tabs" className="-mx-4 lg:mx-0">
       <ul className="flex snap-x gap-1 overflow-x-auto border-b px-4 lg:flex-col lg:overflow-visible lg:border-b-0 lg:border-l lg:px-0">
         {tabsFor(role).map((tab) => {
           const active = tab.slug === current;

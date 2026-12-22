@@ -37,6 +37,12 @@ export const TET_MARGIN_PAIR: { left: CoupletId; right: CoupletId } = {
   right: "an-khang-thinh-vuong",
 };
 
+/** Cặp ở ảnh bìa trang hồ sơ (PR3, Q21): trái "Vạn sự như ý", phải "An khang thịnh vượng". */
+export const PROFILE_COVER_PAIR: { left: CoupletId; right: CoupletId } = {
+  left: "van-su-nhu-y",
+  right: "an-khang-thinh-vuong",
+};
+
 /** FNV-1a 32-bit (offset 0x811c9dc5, prime 0x01000193) trên các đơn vị mã UTF-16 của chuỗi. */
 export function fnv1a32(text: string): number {
   let hash = 0x811c9dc5;

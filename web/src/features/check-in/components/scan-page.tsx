@@ -76,7 +76,10 @@ export function ScanPage() {
   const scanning = phase.kind === "scan";
 
   return (
-    <div className={`mx-auto flex w-full max-w-xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
+    <div
+      data-scan-phase={phase.kind}
+      className={`relative mx-auto flex w-full max-w-xl flex-1 flex-col px-4 ${PAGE_SPACING}`}
+    >
       <Link
         href="/staff"
         className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground lg:min-h-0"
@@ -84,8 +87,11 @@ export function ScanPage() {
         <ChevronLeft className="size-4" aria-hidden="true" />
         Lịch sân hôm nay
       </Link>
+      {/* Móc trang trí chủ đề (tet-theme, trạng thái chờ): rỗng, ẩn ngoài mùa, không nhận chuột */}
+      <span aria-hidden="true" data-season-frame="scan-idle" className="hidden" />
       <PageHeader
         season
+        frame="scan-head"
         title={SCAN_PAGE_TITLE}
         description="Quét mã QR trên điện thoại của khách, kiểm tra đơn rồi bấm Check-in."
       />
@@ -152,51 +158,57 @@ function CameraPanel({
 }) {
   const { status, videoRef, start, stop } = scanner;
   const problem = visible ? CAMERA_MESSAGES[status] : undefined;
+  const live = status === "scanning" || status === "starting";
   return (
     <>
+      {/* Khung ngoài của camera (video + nút "Tắt camera"): chủ đề vẽ góc hoa văn ở phía NGOÀI video (video
+          có overflow-hidden). Không bật camera thì `contents`, bố cục y như trước. */}
       <div
-        className={
-          status === "scanning" || status === "starting"
-            ? "relative aspect-square w-full overflow-hidden rounded-xl bg-black"
-            : "sr-only"
-        }
+        data-season-frame="scan-camera"
+        data-live={live ? "" : undefined}
+        className={live ? "relative flex flex-col gap-3" : "contents"}
       >
-        {/* muted + playsInline: bắt buộc để iOS Safari phát video camera không toàn màn hình */}
-        <video
-          ref={videoRef}
-          muted
-          playsInline
-          aria-label="Hình từ camera"
-          className="size-full object-cover"
-        />
-        {status === "scanning" && (
-          <>
+        <div
+          className={
+            live ? "relative aspect-square w-full overflow-hidden rounded-xl bg-black" : "sr-only"
+          }
+        >
+          {/* muted + playsInline: bắt buộc để iOS Safari phát video camera không toàn màn hình */}
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            aria-label="Hình từ camera"
+            className="size-full object-cover"
+          />
+          {status === "scanning" && (
+            <>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-8 rounded-2xl border-2 border-white/80"
+              />
+              <p className="absolute inset-x-0 bottom-3 text-center text-sm font-medium text-white drop-shadow">
+                Đưa mã QR vào khung
+              </p>
+            </>
+          )}
+          {status === "starting" && (
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-8 rounded-2xl border-2 border-white/80"
-            />
-            <p className="absolute inset-x-0 bottom-3 text-center text-sm font-medium text-white drop-shadow">
-              Đưa mã QR vào khung
-            </p>
-          </>
-        )}
-        {status === "starting" && (
-          <div
-            role="status"
-            className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-white"
-          >
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            Đang bật camera…
-          </div>
+              role="status"
+              className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-white"
+            >
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              Đang bật camera…
+            </div>
+          )}
+        </div>
+        {status === "scanning" && (
+          <Button type="button" variant="outline" className={TOUCH_TARGET} onClick={stop}>
+            <CameraOff aria-hidden="true" />
+            Tắt camera
+          </Button>
         )}
       </div>
-
-      {status === "scanning" && (
-        <Button type="button" variant="outline" className={TOUCH_TARGET} onClick={stop}>
-          <CameraOff aria-hidden="true" />
-          Tắt camera
-        </Button>
-      )}
 
       {problem && (
         <div

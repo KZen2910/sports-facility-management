@@ -67,3 +67,14 @@ describe("noel-nang-cao PageHeader season (TC-556)", () => {
     expect(container.textContent).toBe(text);
   });
 });
+
+describe("PageHeader frame (tet-theme TC-1600)", () => {
+  it("chỉ thêm data-season-frame, không đổi slot Noel", () => {
+    const { container, rerender } = render(<PageHeader title="A" />);
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.hasAttribute("data-season-frame")).toBe(false);
+    rerender(<PageHeader title="A" frame="scan-head" season />);
+    expect(root.getAttribute("data-season-frame")).toBe("scan-head");
+    expect(root.getAttribute("data-season-slot")).toBe("page-head");
+  });
+});

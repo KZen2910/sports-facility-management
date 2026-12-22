@@ -58,3 +58,12 @@ describe("AccountTabs", () => {
     expect(list.className).toContain("lg:flex-col");
   });
 });
+
+describe("AccountTabs móc chủ đề (tet-theme TC-1600, TC-1613)", () => {
+  it("nav có data-season-frame=profile-tabs; aria-current vẫn đúng một tab", () => {
+    render(<AccountTabs role="STAFF" />);
+    const nav = screen.getByRole("navigation", { name: "Hồ sơ" });
+    expect(nav.getAttribute("data-season-frame")).toBe("profile-tabs");
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  });
+});
