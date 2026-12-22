@@ -39,6 +39,11 @@ const eslintConfig = defineConfig([
               message:
                 "Chỉ import @floating-ui/dom trong components/tour-*, layout/ và dom/ của features/guided-tours (ADR-0018).",
             },
+            {
+              group: ["gsap", "gsap/*"],
+              message:
+                "Chỉ import gsap trong components/theme/tet/ (chunk lười của chủ đề Tết, ADR-0037): lọt sang nơi khác thì vào JS ban đầu.",
+            },
           ],
         },
       ],
@@ -61,6 +66,33 @@ const eslintConfig = defineConfig([
               group: ["three", "three/*", "@react-three/*"],
               message:
                 "Chỉ import three / @react-three/* trong features/chat-widget/mascot/otter/three/ (ADR-0016).",
+            },
+            {
+              group: ["gsap", "gsap/*"],
+              message:
+                "Chỉ import gsap trong components/theme/tet/ (chunk lười của chủ đề Tết, ADR-0037): lọt sang nơi khác thì vào JS ban đầu.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // Riêng components/theme/tet/ được import gsap (chunk lười); vẫn cấm three và floating-ui như khối đầu.
+  {
+    files: ["src/components/theme/tet/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["three", "three/*", "@react-three/*"],
+              message:
+                "Chỉ import three / @react-three/* trong features/chat-widget/mascot/otter/three/ (ADR-0016).",
+            },
+            {
+              group: ["@floating-ui/dom"],
+              message: "Chỉ import @floating-ui/dom trong features/guided-tours (ADR-0018).",
             },
           ],
         },
