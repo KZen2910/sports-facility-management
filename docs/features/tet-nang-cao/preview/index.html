@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xem trước Tết nâng cao – 12 điểm trang trí Tết Đinh Mùi 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  Trang xem trước để DUYỆT HÌNH (chưa có code trong web/), cùng vai trò với tet-theme/preview-v3.
+  - Bảng màu: đúng 6 màu của tet-theme BR-13 (đỏ son, đỏ thẫm, vàng kim, vàng nhũ, mực, trắng ngà) + hoa văn.
+    Ngoại lệ duy nhất: bánh chưng giữ màu xanh lá của hình đã duyệt ở preview-v3.
+  - Hình mới nằm ở assets/*.svg (tên không có hậu tố vN; khi đưa vào web/public/themes/tet/ thì thêm .v1).
+  - GHI CHÚ KỸ THUẬT: web/public/themes/tet.css hiện chỉ còn khoảng 0,3 KB gzip dưới trần 7 KB (TC-1543/1544).
+    CSS của 12 điểm dưới đây (khối "TRANG TRÍ TẾT" trong thẻ style) đo được 1,7 KB gzip với selector rút gọn, và 2,5 - 3 KB với tiền tố data-season thật nên bản thật PHẢI tách
+    thành file CSS riêng, tải theo điều kiện (xem requirements Q10). Trang này chỉ minh hoạ hình dáng.
+  - Mọi trang trí là ::before / ::after hoặc lớp tuyệt đối aria-hidden, pointer-events none: không đổi bố cục.
+-->
+<style>
+:root{--do:#C8102E;--do-tham:#8E0E1C;--vang:#F5C518;--nhu:#C8962E;--muc:#1A1210;--nga:#FFF8EC}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:15px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--muc);background:#F6EFE2}
+h1,h2,h3,p{margin:0}
+/* ===================== KHUNG XEM TRƯỚC (không phải giao diện thật) ===================== */
+.thanh-cu{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:9px 16px;background:#1A1210;color:#FFF8EC;font-size:13px}
+.thanh-cu strong{color:var(--vang);margin-right:4px}
+.nhom{display:flex;gap:3px;align-items:center}
+.nhom>span{opacity:.75;margin-right:3px}
+.thanh-cu button{font:inherit;border:1px solid #5a4a44;background:#2a201d;color:#FFF8EC;border-radius:6px;padding:4px 10px;cursor:pointer}
+.thanh-cu button[aria-pressed="true"]{background:var(--do);border-color:var(--vang)}
+.thanh-cu button:focus-visible,a:focus-visible,.bt button:focus-visible{outline:3px solid var(--vang);outline-offset:2px}
+main{padding:20px 20px 80px;max-width:1360px;margin:0 auto}
+.gioi-thieu{display:grid;gap:18px;grid-template-columns:1.4fr 1fr;align-items:start;margin-bottom:22px}
+.gioi-thieu h1{font-size:26px;line-height:1.2;color:var(--do-tham)}
+.gioi-thieu p{margin-top:8px;color:#4d3f38;max-width:68ch}
+.hop{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(26,18,16,.08)}
+.hop h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--do-tham);margin-bottom:6px}
+.hop ul{margin:0;padding-left:18px;font-size:13.5px}
+.mau{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.mau i{display:flex;align-items:flex-end;justify-content:center;width:62px;height:38px;border-radius:8px;font:600 10px/1 "Segoe UI";font-style:normal;padding-bottom:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.muc-luc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 26px;padding:0;list-style:none}
+.muc-luc a{display:inline-flex;gap:6px;align-items:center;padding:4px 10px 4px 5px;border-radius:999px;background:#fff;color:var(--muc);text-decoration:none;font-size:13px;box-shadow:0 1px 2px rgba(26,18,16,.1)}
+.muc-luc a b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--do);color:#fff;font-size:12px}
+.muc-luc .pb b{background:var(--do-tham)}
+.pr-tieu-de{margin:42px 0 6px;font-size:20px;color:var(--do-tham);display:flex;align-items:center;gap:10px}
+.pr-tieu-de::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,var(--nhu),transparent)}
+section.muc{margin:0 0 54px;scroll-margin-top:60px}
+.muc>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:6px}
+.muc>header h2{font-size:21px;line-height:1.25}
+.so{display:inline-grid;place-items:center;background:var(--do);color:#fff;border-radius:999px;width:30px;height:30px;font-size:15px;font-weight:700;margin-right:6px}
+.pb .so{background:var(--do-tham)}
+.nhan{display:inline-block;font-size:11.5px;line-height:1;padding:4px 8px;border-radius:999px;background:#fff;color:#4d3f38;box-shadow:inset 0 0 0 1px #d9c9b3}
+.nhan.fx{background:#FFF1C9;box-shadow:inset 0 0 0 1px var(--nhu)}
+.nhan.kn{background:var(--do-tham);color:var(--nga);box-shadow:none}
+.chu-thich{font-size:13.5px;color:#4d3f38;max-width:96ch;margin:0 0 12px}
+.chu-thich b{color:var(--muc)}
+.bt{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px;align-items:center;font-size:13px}
+.bt button{font:inherit;border:1px solid #c9b9a8;background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer}
+.bt button[aria-pressed="true"]{background:var(--do-tham);color:var(--nga);border-color:var(--do-tham)}
+.pa{display:flex;flex-direction:column;gap:6px}
+.pa>.ten{font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.pa>.ten b{font-size:14px}
+.luoi-1{display:grid;gap:22px;grid-template-columns:1fr}
+.luoi-2{display:grid;gap:18px;grid-template-columns:1fr 1fr;align-items:start}
+.km .luoi-2{grid-template-columns:1fr}
+.dl{font-size:12px;color:#6b5a52;margin-top:8px}
+.thong-bao{font-size:12.5px;background:#FFF1C9;border-left:3px solid var(--nhu);padding:6px 10px;border-radius:0 6px 6px 0;margin:8px 0;color:#4d3f38}
+table.bang{border-collapse:collapse;font-size:12.5px;background:#fff;border-radius:10px;overflow:hidden;width:100%}
+table.bang th,table.bang td{padding:5px 10px;border-bottom:1px solid #efe6d8;text-align:left;vertical-align:top}
+table.bang td.so-l{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ===================== KHUNG GIAO DIỆN GIẢ LẬP (token lấy từ web/src/app/globals.css) ===================== */
+.man{--background:#fff;--foreground:#10231a;--card:#fff;--muted:#eef4f0;--muted-fg:#56655c;--border:#dbe5df;--input:#cdd8d1;--primary:#0f6b3a;--primary-fg:#fff;--turf-strong:#0a4a28;--accent:#eef4f0;--ring:#0f6b3a;--booked-bg:#404040;--booked-bd:#404040;--hatch:#d4d4d4;--tier-peak:#fef3c7;--tier-peak-fg:#92400e;--tier-val:#eef4f0;--tier-val-fg:#0a4a28;--sa:#8a6500;--sa-soft:#fdf6e1;--sa-soft-fg:#1f1a17;--sidebar:#f7faf8;--sidebar-bd:#dbe5df;--hero-a:#FCE4EA;--hero-b:#FFF3EC;--hero-fg:#8E0E1C;
+  position:relative;container-type:inline-size;width:375px;max-width:100%;margin:0 auto;background:var(--background);color:var(--foreground);border-radius:12px;box-shadow:0 2px 12px rgba(26,18,16,.16);font:400 14px/1.5 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif}
+.toi .man{--background:#0a130e;--foreground:#e8efe9;--card:#101c15;--muted:#172a1f;--muted-fg:#a3b5aa;--border:#243a2d;--input:#2f4a3a;--primary:#3fbf7a;--primary-fg:#06140c;--turf-strong:#a5e0be;--accent:#1b3326;--ring:#3fbf7a;--booked-bg:#525252;--booked-bd:#737373;--hatch:#404040;--tier-peak:#2b2109;--tier-peak-fg:#fcd34d;--tier-val:#172a1f;--tier-val-fg:#cdebda;--sa:#f2b705;--sa-soft:#2a2a0d;--sa-soft-fg:#f2b705;--sidebar:#0d1812;--sidebar-bd:#243a2d;--hero-a:#1c1022;--hero-b:#2d1530;--hero-fg:#f3f1e7}
+.kdt .man{width:min(100%,1200px)}
+.kdt .man.w1{width:min(100%,860px)}.kdt .man.w2{width:min(100%,640px)}
+.man .fh{font-family:"Barlow Condensed","Segoe UI",sans-serif}
+.man h1,.man h2,.man h3{font-family:"Barlow Condensed","Segoe UI",sans-serif;font-weight:700;letter-spacing:0}
+.man .h1{font-size:32px;line-height:36px}.kdt .man .h1.lg{font-size:48px;line-height:52px}
+.man .h2{font-size:24px;line-height:28px}
+.man .muted{color:var(--muted-fg)}
+.man .ic{width:16px;height:16px;flex:none;display:inline-block;vertical-align:middle}
+.man .pad{padding:16px}.kdt .man .pad{padding:24px 32px}
+.man .sep{height:1px;background:var(--border)}
+.man .tab{font-variant-numeric:tabular-nums}
+.man .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border-radius:8px;border:1px solid transparent;background:var(--primary);color:var(--primary-fg);font:500 14px/1 "Be Vietnam Pro",sans-serif;cursor:default}
+.kdt .man .btn{height:36px}
+.man .btn.out{background:var(--background);color:var(--foreground);border-color:var(--input)}
+.man .btn.full{width:100%}
+.man .btn.gh{background:transparent;color:var(--foreground)}
+.man label.lb{display:block;font:500 14px/1.4 "Be Vietnam Pro";margin-bottom:6px}
+.man .selbox{height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--input);border-radius:8px;padding:0 12px;background:transparent;font-size:14px}
+.kdt .man .selbox{height:36px}
+.man .fld{min-width:0}
+/* thanh đầu trang */
+.man .hd{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;padding:0 16px;border-bottom:1px solid var(--border);background:var(--background);border-radius:12px 12px 0 0}
+.man .hd::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;background:linear-gradient(90deg,var(--sa),#b03a55 50%,var(--sa))}
+.toi .man .hd::after{background:linear-gradient(90deg,#f2b705,#e8899a 50%,#f2b705)}
+.man .logo{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.man .logo .mk{position:relative;display:inline-flex;flex:none;color:var(--primary)}
+.man .logo .mk svg{width:24px;height:24px}
+.man .logo b{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:-.01em;white-space:nowrap}
+.man .logo i{font:500 13px/1 "Be Vietnam Pro",sans-serif;font-style:normal;color:var(--muted-fg)}
+.km .man .logo i{display:none}
+.man .hd .ac{display:flex;align-items:center;gap:4px}
+.man .hd .ib{width:44px;height:44px;display:grid;place-items:center;color:var(--foreground)}
+.man .av{width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--turf-strong);display:grid;place-items:center;font:600 12px/1 "Be Vietnam Pro";margin-right:2px}
+/* thẻ, ô chọn... */
+.man .card{border:1px solid var(--border);border-radius:12px;background:var(--background)}
+.man .badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font:500 12px/16px "Be Vietnam Pro";background:var(--muted);color:var(--foreground)}
+.man .pills{display:flex;flex-wrap:wrap;gap:8px}
+.man .pills span{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--border);font:500 14px "Be Vietnam Pro"}
+.man .pills span.on{background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
+.man .dates{display:flex;gap:6px;overflow:hidden}
+.man .dates span{flex:none;min-width:56px;padding:6px 4px;text-align:center;border:1px solid var(--border);border-radius:10px;font-size:12px;line-height:1.3}
+.man .dates span b{display:block;font:600 16px/1.2 "Be Vietnam Pro"}
+.man .dates span.on{background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
+/* ô giờ (slot-cell.tsx, start-time-picker.tsx) */
+.man .cell{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:8px;padding:6px 4px;border:1px solid var(--border);background:var(--card);color:var(--foreground);font:inherit;text-align:center}
+.man .cell .t{font:500 14px/20px "Be Vietnam Pro";font-variant-numeric:tabular-nums}
+.man .cell .l{display:flex;align-items:center;gap:3px;font:500 12px/16px "Be Vietnam Pro";white-space:nowrap}
+.man .cell .l .ic{width:12px;height:12px}
+.man .cell.pk .l{font-size:11px}
+.man .cell.tb{height:44px;min-height:0;width:76px;flex-direction:row;border-radius:6px;padding:0 4px}
+.man [data-s="available"]{border:1.5px solid var(--primary);background:var(--accent);color:var(--turf-strong);cursor:pointer}
+.man [data-s="available"] .t{font-weight:600}.man [data-s="available"] .ic{color:var(--primary)}
+.man [data-s="selected"]{background:var(--primary);color:var(--primary-fg);border-color:var(--primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 35%,transparent);cursor:pointer}
+.man [data-s="selected"] .t{font-weight:600}
+.man [data-s="in-range"]{border:1.5px solid var(--primary);background:color-mix(in srgb,var(--primary) 15%,transparent);color:var(--turf-strong);cursor:pointer}
+.man [data-s="in-range"] .t{font-weight:600}
+.man [data-s="booked"]{background:var(--booked-bg);border-color:var(--booked-bd);color:#fff}
+.man [data-s="unavailable"]{background:repeating-linear-gradient(135deg,var(--hatch) 0 1.5px,transparent 1.5px 7px),var(--muted);color:var(--muted-fg)}
+.man [data-s="unavailable"] .l{font-size:11px}
+.man [data-s="past"]{background:var(--card);color:var(--muted-fg)}
+.man [data-s="too-short"]{border:1px dashed var(--ring);background:var(--background);color:var(--muted-fg)}
+.man .grid4{display:grid;gap:8px;grid-template-columns:repeat(4,1fr)}
+.kdt .man .grid4.pk{grid-template-columns:repeat(8,1fr)}
+.man .legend{display:flex;flex-wrap:wrap;gap:8px 14px;list-style:none;margin:0;padding:0;font:500 12px/16px "Be Vietnam Pro"}
+.man .legend li{display:flex;align-items:center;gap:6px}
+.man .legend .sw{position:relative;display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;flex:none;border:1px solid var(--border)}
+.man .legend .sw .ic{width:12px;height:12px}
+.man .legend .sw[data-s]{box-shadow:none}
+.man table.tbl{border-collapse:separate;border-spacing:6px;font-size:12px}
+.man table.tbl th{font:500 12px/16px "Be Vietnam Pro";color:var(--muted-fg);text-align:center;padding:0 0 2px}
+.man table.tbl th.r{text-align:left;color:var(--foreground);font-weight:600;font-size:13px;white-space:nowrap;padding-right:12px}
+.man table.tbl td{padding:0}
+/* bảng giá (price-table.tsx) */
+.man .ptc{position:relative;border:1px solid var(--border);border-radius:16px;background:var(--card);padding:12px}
+.man .pt-g{display:grid;gap:12px;grid-template-columns:1fr}
+.kdt .man .pt-g{grid-template-columns:repeat(2,1fr)}.kdt .man:not(.w1) .pt-g{grid-template-columns:repeat(3,1fr)}
+.man .pt-g article{border-radius:12px;background:color-mix(in srgb,var(--muted) 50%,transparent);padding:12px}
+.man .pt-g h3{font:600 16px/24px "Be Vietnam Pro";letter-spacing:0}
+.man .pt-r{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px 0;border-bottom:1px solid var(--border)}
+.man .pt-r:last-child{border-bottom:0}
+.man .pt-r .gio{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font:400 14px/20px "Be Vietnam Pro";font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--foreground) 80%,transparent)}
+.man .tier{border-radius:2px;padding:0 6px;font:600 12px/16px "Be Vietnam Pro";white-space:nowrap}
+.man .tier.peak{background:var(--tier-peak);color:var(--tier-peak-fg)}
+.man .tier.val{background:var(--tier-val);color:var(--tier-val-fg)}
+.man .gia{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.man .gia b{font:600 18px/28px "Be Vietnam Pro";font-variant-numeric:tabular-nums}
+.man .gia small{font-size:12px;color:var(--muted-fg)}
+/* tiến trình (booking-steps.tsx) */
+.man .steps ol{display:flex;align-items:flex-start;list-style:none;margin:0;padding:0}
+.man .steps li{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.man .wire{position:absolute;top:14px;right:50%;width:100%;height:2px;transform:translateY(-50%);background:var(--border)}
+.man .wire.on{background:var(--primary)}
+.man .bulb{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--border);background:var(--background);color:var(--muted-fg);font:600 12px/1 "Be Vietnam Pro";font-variant-numeric:tabular-nums}
+.man li[data-st="current"] .bulb{border-color:var(--primary);background:var(--primary);color:var(--primary-fg)}
+.man li[data-st="done"] .bulb{border-color:var(--primary);color:var(--primary)}
+.man .steps .lab{font:400 12px/16px "Be Vietnam Pro";color:var(--muted-fg)}
+.man li[data-st="current"] .lab{font-weight:600;color:var(--foreground)}
+.man .bulb .ic{width:16px;height:16px}
+/* thẻ Chi phí / Thông tin liên hệ (price-summary.tsx, customer-info.tsx) */
+.man .cardx{position:relative;display:flex;flex-direction:column;gap:12px;border:1px solid var(--border);border-radius:12px;background:var(--background);padding:16px}
+.kdt .man .cardx{padding:20px}
+.man .cardx h2{font:600 16px/24px "Be Vietnam Pro";letter-spacing:0}
+.man .cardx ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.man .cardx li{display:flex;align-items:center;gap:8px;min-width:0}
+.man .cardx li.sp{justify-content:space-between;gap:8px}
+.man .cardx .tot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.man .cardx .tot b{font:700 20px/28px "Be Vietnam Pro"}
+.man .cardx .tot span{font:600 16px/24px "Be Vietnam Pro"}
+.man .cardx .note{font:500 12px/16px "Be Vietnam Pro";color:var(--muted-fg)}
+.man .cardx .hint{display:flex;align-items:center;gap:8px;color:var(--muted-fg)}
+.man .cols3{display:grid;gap:22px;grid-template-columns:1fr;padding-top:14px}
+.kdt .man .cols3{grid-template-columns:repeat(3,1fr)}
+/* bộ lọc /venues (venue-filters.tsx) */
+.man .fl{position:relative;border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:16px;background:var(--background)}
+.man .fl .inp{height:44px;border:1px solid var(--input);border-radius:8px;padding:0 12px;display:flex;align-items:center;color:var(--muted-fg);font-size:14px}
+.kdt .man .fl .inp{height:36px}
+.man .sheet{border-top:1px solid var(--border);border-radius:16px 16px 0 0;background:var(--background);box-shadow:0 -6px 20px rgba(0,0,0,.18)}
+.man .res{display:grid;gap:12px;grid-template-columns:1fr}
+.man .vcard{border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.man .vcard .ph{height:84px;background:linear-gradient(135deg,var(--muted),var(--accent))}
+.man .vcard div+div{padding:10px 12px}
+.man .skel{border-radius:6px;background:var(--muted);height:10px}
+/* trang chủ: ô tìm sân (search-form.tsx) trên nền Hero giả lập */
+.man .heroband{position:relative;overflow:hidden;padding:28px 16px 30px;background:linear-gradient(180deg,var(--hero-a),var(--hero-b));text-align:center;border-radius:0 0 12px 12px}
+.kdt .man .heroband{padding:46px 64px 52px}
+.man .heroband h1{font-size:34px;line-height:38px;color:var(--hero-fg);margin-bottom:6px}
+.kdt .man .heroband h1{font-size:46px;line-height:50px}
+.man .heroband p{color:var(--hero-fg);opacity:.85;margin-bottom:16px}
+.man .heroband .cg{position:absolute;right:-8px;top:-4px;width:84px;pointer-events:none}
+.kdt .man .heroband .cg{width:190px;right:0}
+.man .heroband .cg.dao,.toi .man .heroband .cg.mai{display:none}.toi .man .heroband .cg.dao{display:block}
+.man .sf{position:relative;display:grid;gap:16px;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.08);max-width:900px;margin:0 auto}
+.kdt .man .sf{grid-template-columns:1fr 1fr 1fr 160px;align-items:end;padding:20px;gap:16px}
+/* chân trang (site-footer.tsx) */
+.man .ft{position:relative;border-top:1px solid var(--border);background:color-mix(in srgb,var(--muted) 40%,transparent);border-radius:0 0 12px 12px}
+.man .ft .in{display:flex;flex-direction:column;gap:12px;padding:24px 16px;font-size:14px;color:var(--muted-fg)}
+.kdt .man .ft .in{padding:24px 32px}
+.man .ft ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.kdt .man .ft ul{flex-direction:row;gap:24px}
+.man .ft li a{display:inline-flex;align-items:center;min-height:44px;color:var(--foreground);text-decoration:underline;text-underline-offset:4px}
+.kdt .man .ft li a{min-height:0}
+.man .ft .row2{display:flex;flex-direction:column;gap:4px}
+.kdt .man .ft .row2{flex-direction:row;justify-content:space-between}
+.man .above{padding:16px 16px 24px;min-height:92px;display:flex;align-items:flex-end}
+.kdt .man .above{padding:24px 32px 40px}
+.man .above .card{padding:12px 14px;font-size:13px;color:var(--muted-fg)}
+/* khu admin / staff */
+.man .adm{display:flex;flex-direction:column}
+.kdt .man .adm{flex-direction:row}
+.man .sb{flex:none;width:256px;border-right:1px solid var(--sidebar-bd);background:var(--sidebar);padding:12px;border-radius:0 0 0 12px}
+.man .sb.col{width:64px;padding:12px 8px}
+.man .sb ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.man .sb a{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:6px;font:500 14px/1.4 "Be Vietnam Pro";color:var(--foreground);text-decoration:none}
+.man .sb.col a{justify-content:center;padding:0}
+.man .sb.col a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.man .sb a[aria-current="page"]{background:color-mix(in srgb,var(--primary) 10%,transparent);color:var(--primary)}
+.man .sb a.soon{color:color-mix(in srgb,var(--muted-fg) 70%,transparent)}
+.man .sb a .soon-b{margin-left:auto;font-size:12px;border:1px solid var(--border);border-radius:999px;padding:0 8px}
+.man .adm .mainc{flex:1;min-width:0;padding:16px}
+.kdt .man .adm .mainc{padding:40px 32px 32px}
+.man .ph-head{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 16px}
+.man .ph-head .tx{flex:1 1 192px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.man .ph-head .ac2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.man .crumb{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted-fg)}
+.man .phold{border:1px dashed var(--border);border-radius:10px;color:var(--muted-fg);font-size:12px;padding:18px;text-align:center;margin-top:20px;background:color-mix(in srgb,var(--muted) 35%,transparent)}
+.man .seg{display:inline-flex;border:1px solid var(--input);border-radius:8px;overflow:hidden;font:500 13px/1 "Be Vietnam Pro"}
+.man .seg span{padding:10px 12px}.man .seg span.on{background:var(--primary);color:var(--primary-fg)}
+.man .tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-top:16px}
+.man .tabs span{padding:10px 14px;font:500 14px "Be Vietnam Pro";color:var(--muted-fg)}
+.man .tabs span.on{color:var(--foreground);box-shadow:inset 0 -2px 0 var(--primary)}
+.man .bk{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;margin-top:12px}
+.man .bk .r1{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.man .bk .r2{font-size:13px;color:var(--muted-fg)}
+.man .bk .okb{background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--turf-strong)}
+.man .strip{height:40px}.km .man .strip{height:16px}
+.man .note-m{font-size:12px;color:var(--muted-fg);padding:8px 12px;border:1px dashed var(--border);border-radius:8px;margin-top:10px}
+.kdt .man .note-m.m-only{display:none}
+.km .man .note-m.d-only{display:none}
+.man .pcol{display:grid;gap:24px;grid-template-columns:1fr}
+.kdt .man .pcol.two{grid-template-columns:240px 1fr;align-items:start}
+.kdt .man .pcol.three{grid-template-columns:1.6fr 1fr;align-items:start}
+.man .twoc{display:grid;gap:16px;grid-template-columns:1fr}
+.kdt .man .twoc{grid-template-columns:1fr 1fr}
+
+/* ===================== TRANG TRÍ TẾT (12 điểm) ===================== */
+/* quy ước: body.tet = bật 12 điểm mới ("Hiện tại" tắt đi); body.fx = mức Cả trang + hiệu ứng */
+.tet .man [aria-hidden-deco]{pointer-events:none}
+
+/* A. logo: bông mai (khuyến nghị) hoặc đèn lồng nhỏ ở góc trên trái biểu tượng; tĩnh; 18px */
+.tet .man.va-mai .logo .mk::before{content:"";position:absolute;left:-9px;top:-9px;width:18px;height:18px;rotate:-14deg;background:url(assets/bong-mai.v1.svg) center/contain no-repeat;pointer-events:none}
+.tet .man.va-den .logo .mk::before{content:"";position:absolute;left:-7px;top:-15px;width:14px;height:20px;transform-origin:50% 0;background:url(assets/den-long.svg) center/contain no-repeat;pointer-events:none}
+.tet.fx .man.va-den .logo .mk::before{animation:lac 2.4s ease-in-out 3 both}
+/* B. dây đèn lồng dưới thanh điều hướng: cao 14px, sáng tĩnh; Cả trang + hiệu ứng: đung đưa 3 lần rồi đứng yên */
+.tet .man.vb-den .hd::before,.tet .man.vb-phao .hd::before{content:"";position:absolute;left:0;right:0;top:calc(100% + 1px);height:14px;z-index:5;pointer-events:none;background:url(assets/day-den.svg) 0 0/144px 14px repeat-x;transform-origin:50% 0}
+.tet .man.vb-phao .hd::before{background-image:url(assets/day-phao.svg)}
+.tet.fx .man.vb-den .hd::before,.tet.fx .man.vb-phao .hd::before{animation:day-lac 2.6s ease-in-out 3 both}
+@keyframes day-lac{0%,100%{transform:translateX(0) skewX(0)}30%{transform:translateX(3px) skewX(-2.5deg)}70%{transform:translateX(-3px) skewX(2.5deg)}}
+@keyframes lac{0%,100%{rotate:0deg}30%{rotate:5deg}70%{rotate:-5deg}}
+/* C. SearchForm: viền mây cuộn đỏ / vàng, nằm trong vùng đệm của khung (không che ô nhập) */
+.tet .man .sf{border-radius:6px}
+.tet .man .sf::before{content:"";position:absolute;inset:0;border:11px solid transparent;border-image:url(assets/vien-may.svg) 16/11px round;pointer-events:none}
+/* D. bộ lọc /venues: 4 góc mây cuộn 24px, chỉ khi cột lọc hiện (>= 1024px) */
+.tet.kdt .man .fl.d::before{content:"";position:absolute;inset:0;border:24px solid transparent;border-image:url(assets/goc-loc.svg) 24/24px stretch;pointer-events:none}
+/* E. chân trang: dải ô thoi 8px + cành mai chồi lên tối đa 36px ở góc phải */
+.tet .man .ft::before{content:"";position:absolute;left:0;right:0;top:-1px;height:0;border-top:8px solid transparent;border-image:url(assets/vien-othoi.svg) 16/8px 0 0 0 round;pointer-events:none}
+.tet .man .ft::after{content:"";position:absolute;right:14px;bottom:calc(100% - 2px);width:90px;height:24px;background:url(assets/canh-mai-chan.svg) right bottom/contain no-repeat;pointer-events:none}
+.kdt.tet .man .ft::after{right:32px;width:134px;height:36px}
+/* F. ô giờ bao lì xì (CHỈ mức Cả trang + hiệu ứng): nắp V + nút tròn; Đã chọn = nắp mở; Nghỉ / Đã qua / < 1 giờ không có nét */
+.tet.fx .man :is(.cell,.sw):is([data-s="available"],[data-s="in-range"],[data-s="selected"],[data-s="booked"])::before{content:"";position:absolute;left:6px;right:6px;top:2px;height:5px;background:var(--flap,#C8962E);-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%2010%22%20preserveAspectRatio=%22none%22%3E%3Cpath%20d=%22M0,0L50,9L100,0%22%20fill=%22none%22%20stroke=%22%23000%22%20stroke-width=%221.6%22%20vector-effect=%22non-scaling-stroke%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%2010%22%20preserveAspectRatio=%22none%22%3E%3Cpath%20d=%22M0,0L50,9L100,0%22%20fill=%22none%22%20stroke=%22%23000%22%20stroke-width=%221.6%22%20vector-effect=%22non-scaling-stroke%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;transform-origin:50% 0;pointer-events:none;transition:transform .3s ease-out}
+.tet.fx .man :is(.cell,.sw):is([data-s="available"],[data-s="in-range"],[data-s="selected"],[data-s="booked"])::after{content:"";position:absolute;left:50%;top:4.5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:radial-gradient(circle,var(--seal-in,#C8102E) 0 1px,var(--seal,#F5C518) 1.2px);pointer-events:none;transition:transform .3s ease-out}
+.tet.fx .man .cell[data-s="in-range"]{--flap:#8E0E1C}
+.tet.fx .man .cell[data-s="selected"]{--flap:#F5C518}
+.tet.fx .man .cell[data-s="booked"],.tet.fx .man .sw[data-s="booked"]{--flap:rgba(255,248,236,.6);--seal:#E4DAC8;--seal-in:#404040}
+.toi.tet.fx .man .cell[data-s="booked"]{--seal-in:#525252}
+.tet.fx .man .cell[data-s="selected"]::before{transform:translateY(-1px) scaleY(-1)}
+.tet.fx .man .cell[data-s="selected"]::after{transform:translateY(-9px)}
+.tet.fx .man .cell.tb::before{left:12px;right:12px}
+.tet.fx .man .sw::before{left:3px!important;right:3px!important;top:.5px!important;height:2.5px!important}
+.tet.fx .man .sw::after{display:none!important}
+.tet.fx .man .sw[data-s="selected"]::before{transform:translateY(-1px) scaleY(-1)}
+/* G. bảng giá: viền ô thoi + nhãn "Cao điểm" kiểu câu đối (giấy đỏ thẫm, chữ trắng ngà, hai đầu cuộn vàng) */
+.tet .man .ptc{border-radius:8px}
+.tet .man .ptc::before{content:"";position:absolute;inset:0;border:8px solid transparent;border-image:url(assets/vien-othoi.svg) 16/8px round;pointer-events:none}
+.tet .man .tier.peak{position:relative;margin-inline:4px;background:#8E0E1C;color:#FFF8EC;border-radius:1px;box-shadow:inset 0 0 0 1px #C8962E}
+.tet .man .tier.peak::before,.tet .man .tier.peak::after{content:"";position:absolute;top:-2px;bottom:-2px;width:4px;border-radius:2px;background:linear-gradient(90deg,#F5C518,#C8962E);pointer-events:none}
+.tet .man .tier.peak::before{left:-4px}.tet .man .tier.peak::after{right:-4px}
+/* H. tiến trình: chuỗi đèn lồng. xong = đèn đỏ sáng, hiện tại = đèn sáng + quầng vàng, sau = đèn tắt (chỉ viền) */
+.tet .man .steps .bulb{border-color:transparent;background:transparent;color:#FFF8EC}
+.tet .man .steps li[data-st="todo"] .bulb{color:var(--muted-fg)}
+.tet .man .steps .bulb::before{content:"";position:absolute;z-index:-1;left:-1px;top:-2px;width:30px;height:34px;pointer-events:none;background:var(--lamp) center/contain no-repeat}
+.tet .man .steps li[data-st="todo"] .bulb::before{background:var(--muted-fg);-webkit-mask:var(--lamp-off) center/contain no-repeat;mask:var(--lamp-off) center/contain no-repeat}
+.tet .man .steps li[data-st="current"] .bulb::after{content:"";position:absolute;z-index:-2;inset:-9px -12px -8px -12px;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,rgba(245,197,24,.62),rgba(245,197,24,0) 68%)}
+.tet .man .steps .wire,.tet .man .steps .wire.on{top:0;height:0;background:none;border-top:1.5px solid #C8962E;transform:none}
+.tet .man .steps .wire.off{border-top:1.5px dashed var(--border)}
+.tet .man .steps{--lamp:url(assets/den-buoc.svg);--lamp-off:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2030%2034%22%20width=%2230%22%20height=%2234%22%3E%3Cg%20fill=%22none%22%20stroke=%22%23000%22%20stroke-width=%221.5%22%20stroke-linejoin=%22round%22%20stroke-linecap=%22round%22%3E%3Crect%20x=%2210%22%20y=%22.9%22%20width=%2210%22%20height=%222.6%22%20rx=%221.2%22/%3E%3Cpath%20d=%22M2,16C2,8%207,3.5%2015,3.5S28,8%2028,16V17C28,25%2022,29%2015,29S2,25%202,17Z%22/%3E%3Crect%20x=%2210%22%20y=%2229%22%20width=%2210%22%20height=%222.6%22%20rx=%221.2%22/%3E%3Cpath%20d=%22M15,31.7V34%22%20/%3E%3C/g%3E%3C/svg%3E")}
+.tet .man .steps.phao{--lamp:url(assets/phao-buoc.svg);--lamp-off:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2030%2034%22%20width=%2230%22%20height=%2234%22%3E%3Cg%20fill=%22none%22%20stroke=%22%23000%22%20stroke-width=%221.5%22%20stroke-linecap=%22round%22%3E%3Cpath%20d=%22M15,3.6C15,1.6%2018,2%2019,.6%22/%3E%3Crect%20x=%223.8%22%20y=%224.8%22%20width=%2222.4%22%20height=%2224.4%22%20rx=%224.4%22/%3E%3Cpath%20d=%22M15,30V34%22/%3E%3C/g%3E%3C/svg%3E")}
+.tet.fx .man .steps li[data-st="current"] .bulb::after{animation:quang 1s ease-in-out 5 alternate}
+@keyframes quang{from{opacity:.5}to{opacity:1}}
+/* I. thẻ Chi phí (bánh chưng + bao lì xì) và Thông tin liên hệ (cành mai): nằm ở khoảng trống góc trên phải */
+.tet .man .cost::after{content:"";position:absolute;right:14px;top:-14px;width:56px;height:39px;background:url(assets/chi-phi.svg) center/contain no-repeat;pointer-events:none}
+.tet .man .contact::after{content:"";position:absolute;right:12px;top:-12px;width:62px;height:33px;background:url(assets/canh-mai-the.svg) center/contain no-repeat;pointer-events:none}
+@container (max-width:359px){.tet .man .cost::after,.tet .man .contact::after{display:none}}
+/* J. thanh bên /admin (>= 1024px): mục đang chọn nền vàng mai nhạt + vạch trái vàng + bông mai 14px */
+.tet.kdt .man .sb a[aria-current="page"]{background:var(--sa-soft);color:var(--sa-soft-fg);box-shadow:inset 3px 0 0 var(--sa)}
+.tet.kdt .man .sb:not(.col) a[aria-current="page"]::after{content:"";position:absolute;right:12px;top:50%;width:14px;height:14px;margin-top:-7px;background:url(assets/bong-mai.v1.svg) center/contain no-repeat;pointer-events:none}
+/* K, L. minh hoạ đầu trang >= 1024px: cao 32px trong dải đệm 40px phía trên tiêu đề, canh phải */
+.tet.kdt .man .ph-head.k::before{content:"";position:absolute;right:0;bottom:calc(100% + 4px);width:112px;height:32px;background:var(--minh) right bottom/contain no-repeat;pointer-events:none}
+.tet.kdt .man .ph-head.l::before{width:120px}
+
+/* chuyển động: dừng khi giảm chuyển động (hệ điều hành hoặc nút trên thanh) */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.giam *,.giam *::before,.giam *::after{animation:none!important;transition:none!important}
+
+/* hiển thị theo khổ */
+.km .gioi-thieu{grid-template-columns:1fr}
+@media (max-width:900px){.gioi-thieu{grid-template-columns:1fr}.luoi-2{grid-template-columns:1fr}}
+@media (max-width:420px){main{padding:12px 0 60px}.man{width:100%!important;border-radius:0}.man .hd{border-radius:0}section.muc>header,section.muc>.chu-thich,section.muc>.bt,section.muc>.thong-bao,section.muc>.dl,.gioi-thieu,.muc-luc,.pr-tieu-de{margin-left:12px;margin-right:12px}.gioi-thieu{display:block}.gioi-thieu .hop{margin-top:12px}.pa>.ten{padding:0 12px}.thanh-cu{padding:8px 10px;gap:6px 10px}}
+</style>
+</head>
+<body class="tet fx kdt">
+<div class="thanh-cu" role="toolbar" aria-label="Điều khiển xem trước">
+  <strong>Tết nâng cao</strong>
+  <div class="nhom" role="group" aria-label="Chế độ"><span>Chế độ</span><button data-k="che" data-v="sang" aria-pressed="true">Sáng</button><button data-k="che" data-v="toi" aria-pressed="false">Tối</button></div>
+  <div class="nhom" role="group" aria-label="Mức độ"><span>Mức</span><button data-k="muc" data-v="site" aria-pressed="false">Cả trang</button><button data-k="muc" data-v="fx" aria-pressed="true">Cả trang + hiệu ứng</button></div>
+  <div class="nhom" role="group" aria-label="Khổ màn hình"><span>Khổ</span><button data-k="kho" data-v="m" aria-pressed="false">375 px</button><button data-k="kho" data-v="dt" aria-pressed="true">Máy tính</button></div>
+  <div class="nhom"><button id="nut-goc" aria-pressed="false" title="Ẩn 12 điểm mới, giữ phần Tết đã có">Đối chiếu: bản hiện tại</button><button id="nut-giam" aria-pressed="false">Giảm chuyển động: tắt</button><button id="nut-lai">Chạy lại hiệu ứng</button></div>
+</div>
+<main>
+  <div class="gioi-thieu">
+    <div>
+      <h1>Tết nâng cao: 12 điểm trang trí Tết Đinh Mùi 2027 mà Noel có, Tết chưa có</h1>
+      <p>Mỗi điểm nằm trong một bản dựng lại giao diện thật (token màu, cỡ ô, chữ lấy từ <code>web/src</code>), nên có thể thấy đúng chỗ nó đặt và phần nó không được chạm. Đổi Sáng / Tối, mức độ và khổ 375 px ở thanh trên; nút "Đối chiếu" ẩn 12 điểm mới để xem bản đang chạy (vạch vàng dưới thanh đầu trang vốn đã có).</p>
+      <p><b>Điểm nhấn của bộ hình: bao lì xì mở nắp.</b> Khách bấm một ô giờ trống, nắp bao lật lên: là chỗ duy nhất trang trí mang một phản hồi thật (chọn giờ), nên vui mà không thừa. Những chỗ còn lại giữ im: mây cuộn và ô thoi chỉ làm viền, đèn lồng và cành mai làm điểm nhấn nhỏ, mọi thứ vẽ bằng nét vàng nhũ và mảng đỏ son như sơn son thếp vàng.</p>
+    </div>
+    <div class="hop">
+      <h2>Bảng màu và quy tắc</h2>
+      <div class="mau"><i style="background:#C8102E;color:#fff">Đỏ son</i><i style="background:#8E0E1C;color:#fff">Đỏ thẫm</i><i style="background:#F5C518;color:#1A1210">Vàng kim</i><i style="background:#C8962E;color:#1A1210">Vàng nhũ</i><i style="background:#1A1210;color:#fff">Mực</i><i style="background:#FFF8EC;color:#1A1210">Trắng ngà</i></div>
+      <ul style="margin-top:8px"><li>Đỏ không tô nền ô giờ, nút, nhãn trạng thái; màu xanh thương hiệu, trạng thái ô giờ giữ nguyên.</li><li>Trang trí <code>aria-hidden</code>, không đổi kích thước khối, không che chữ, giá, nút, vòng focus.</li><li>Chuyển động chỉ ở mức "Cả trang + hiệu ứng": ≤ 0,3 s (nắp bao), 3 lần (dây đèn), ≤ 5 s (quầng đèn); dừng khi giảm chuyển động.</li></ul>
+    </div>
+  </div>
+  <ol class="muc-luc" aria-label="Mục lục">
+    <li><a href="#F"><b>F</b>Ô giờ</a></li><li><a href="#G"><b>G</b>Bảng giá</a></li><li><a href="#H"><b>H</b>Tiến trình</a></li><li><a href="#I"><b>I</b>Chi phí, liên hệ</a></li><li><a href="#D"><b>D</b>Bộ lọc</a></li><li><a href="#C"><b>C</b>Ô tìm sân</a></li>
+    <li class="pb"><a href="#A"><b>A</b>Logo</a></li><li class="pb"><a href="#B"><b>B</b>Dây đèn</a></li><li class="pb"><a href="#E"><b>E</b>Chân trang</a></li><li class="pb"><a href="#J"><b>J</b>Thanh bên admin</a></li><li class="pb"><a href="#K"><b>K</b>Đầu trang làm việc</a></li><li class="pb"><a href="#L"><b>L</b>Đơn của tôi</a></li>
+  </ol>
+
+  <h2 class="pr-tieu-de">PR A · luồng đặt sân</h2>
+
+  <!-- ============ F ============ -->
+  <section class="muc" id="F">
+    <header><h2><span class="so">F</span>Ô giờ kiểu bao lì xì</h2><span class="nhan fx">Chỉ mức Cả trang + hiệu ứng</span><span class="nhan">/venues/[slug] · /booking/new</span><span class="nhan kn">Điểm nhấn</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> mỗi ô giờ có một nắp bao hình chữ V và nút tròn vàng ở mép trên, nằm trong khoảng đệm 6 px của ô nên không đụng chữ. <b>Trống</b> = bao đóng; <b>Cùng lượt</b> = bao đóng, nắp đỏ thẫm; <b>Đã chọn</b> = nắp lật mở (0,3 s); <b>Đã đặt</b> = bao đã niêm, nắp trắng ngà mờ, ổ khoá vẫn là biểu tượng chính; <b>Nghỉ, Đã qua, &lt; 1 giờ</b> = không có nét bao (Q4). Màu nền, viền, biểu tượng, chữ, chiều cao ô (52 px ở lưới điện thoại, 44 px ở bảng máy tính) không đổi. Thử bấm một ô Trống bên dưới.</p>
+    <div class="thong-bao" id="tb-f" hidden>Đang ở mức Cả trang: ô giờ giữ nguyên như hiện tại (Q3). Chuyển sang "Cả trang + hiệu ứng" để thấy bao lì xì.</div>
+    <div class="luoi-1" id="f-luoi">
+      <div class="pa"><div class="ten"><b>/venues/[slug]</b> lưới giờ trống</div><div class="man w1" id="f-venue"></div></div>
+      <div class="pa"><div class="ten"><b>/booking/new</b> "Giờ bắt đầu" (7 trạng thái)</div><div class="man w1" id="f-picker"></div></div>
+    </div>
+    <p class="dl">Hình: <code>nap-bao.svg</code> (nắp, 0,2 KB gzip, dùng làm mặt nạ nên đổi màu theo trạng thái); nút tròn vẽ bằng CSS (<code>radial-gradient</code>), không thêm hình. Chú giải cạnh lưới dùng cùng nét ở cỡ nhỏ.</p>
+  </section>
+
+  <!-- ============ G ============ -->
+  <section class="muc" id="G">
+    <header><h2><span class="so">G</span>Bảng giá viền ô thoi, nhãn "Cao điểm" kiểu câu đối</h2><span class="nhan">Cả trang và Cả trang + hiệu ứng</span><span class="nhan">/venues/[slug]</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> khung bảng giá có dải ô thoi đỏ, vàng nằm trong vùng đệm 12 px của thẻ. Nhãn "Cao điểm" đổi từ nền vàng nhạt sang giấy đỏ thẫm chữ trắng ngà (tương phản 8,9:1, vượt AA), viền vàng nhũ, hai đầu có thanh cuộn như câu đối. Nhãn vẫn là chữ thật; "Giá tốt", giá, định dạng <code>120.000 ₫/giờ</code> và thứ tự khung giờ không đổi.</p>
+    <div class="pa"><div class="man w1" id="g-man"></div></div>
+    <p class="dl">Hình: <code>vien-othoi.svg</code> (border-image, 0,4 KB gzip, dùng lại cho dải chân trang E); nhãn câu đối vẽ bằng CSS.</p>
+  </section>
+
+  <!-- ============ H ============ -->
+  <section class="muc" id="H">
+    <header><h2><span class="so">H</span>Tiến trình đặt sân là chuỗi đèn</h2><span class="nhan">Quầng tĩnh ở Cả trang</span><span class="nhan fx">Quầng sáng mờ ≤ 5 s ở Cả trang + hiệu ứng</span><span class="nhan">/booking/new</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> vòng số thành quả đèn, giữ nguyên số, dấu tích và chữ "Chọn giờ / Xác nhận / Xong". Bước <b>xong</b> = đèn đỏ sáng + dấu tích; <b>hiện tại</b> = đèn sáng + quầng vàng nhẹ (nhịp ≤ 1 lần/giây, 5 nhịp rồi sáng tĩnh); <b>sau</b> = đèn tắt, chỉ có viền. Dây vàng nối các đèn thay vạch xanh; vạch đứt cho phần chưa tới. Chiều cao thanh, vị trí số và chữ không đổi, vừa 375 px.</p>
+    <div class="luoi-2">
+      <div class="pa"><div class="ten"><b>Phương án 1: đèn lồng</b> <span class="nhan kn">Khuyến nghị</span></div><div class="man w2" id="h-den"></div></div>
+      <div class="pa"><div class="ten"><b>Phương án 2: pháo</b> <span class="nhan">Chỉ để so sánh</span></div><div class="man w2" id="h-phao"></div></div>
+    </div>
+    <p class="dl">Hình: <code>den-buoc.svg</code> + <code>den-buoc-tat.svg</code> (mặt nạ cho đèn tắt, đổi màu theo Sáng / Tối); pháo: <code>phao-buoc.svg</code> + <code>phao-buoc-tat.svg</code>. Khuyến nghị đèn lồng vì có sẵn nghĩa sáng / tắt, và dây pháo gần với màu lỗi hơn.</p>
+  </section>
+
+  <!-- ============ I ============ -->
+  <section class="muc" id="I">
+    <header><h2><span class="so">I</span>Thẻ Chi phí và Thông tin liên hệ</h2><span class="nhan">Cả trang và Cả trang + hiệu ứng</span><span class="nhan">/booking/new</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> Chi phí có bánh chưng dựa vào bao lì xì ở góc trên phải; Thông tin liên hệ có một cành mai. Cả hai nhô 12–14 px khỏi viền thẻ, ngay cạnh tiêu đề, không đè giá từng khung, tổng tiền, nút, gợi ý thiếu số điện thoại hay thông báo lỗi. Thẻ không đổi cỡ. Hộp thoại dưới 360 px thì ẩn hình. Hình tĩnh ở mọi mức.</p>
+    <div class="pa"><div class="man" id="i-man"></div></div>
+    <p class="dl">Hình: <code>chi-phi.svg</code> (bánh chưng dùng lại từ preview-v3, thêm bao lì xì), <code>canh-mai-the.svg</code>.</p>
+  </section>
+
+  <!-- ============ D ============ -->
+  <section class="muc" id="D">
+    <header><h2><span class="so">D</span>Góc hoa văn ở bộ lọc /venues</h2><span class="nhan">≥ 1024 px</span><span class="nhan">Cả trang và Cả trang + hiệu ứng</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> khung lọc bên trái có 4 góc mây cuộn vàng nhũ, mỗi góc 24 px, đỏ chỉ ở nút tròn nhỏ. Góc nằm trong vùng đệm 16 px nên nhãn, ô chọn và nút "Lọc" không bị che. Dưới 1024 px bộ lọc nằm trong ngăn kéo: không có hoa văn (Q8).</p>
+    <div class="pa"><div class="man w1" id="d-man"></div></div>
+    <p class="dl">Hình: <code>goc-loc.svg</code> (một tệp, 4 góc, border-image).</p>
+  </section>
+
+  <!-- ============ C ============ -->
+  <section class="muc" id="C">
+    <header><h2><span class="so">C</span>Viền mây cuộn quanh ô tìm sân trang chủ</h2><span class="nhan">Cả trang và Cả trang + hiệu ứng</span><span class="nhan">/</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> khung ô tìm sân có viền đỏ son, vàng nhũ dày 11 px, gồm sóng mây cuộn và đinh vàng ở bốn góc, vẽ ở lớp tuyệt đối trong vùng đệm (16 – 20 px) nên ô Môn, Ngày, Giờ và nút "Tìm sân" không bị trang trí và vòng focus thấy đủ. Khung đổi bo góc 12 → 6 px để hợp dáng triện. Tĩnh ở cả hai mức. Nền Hero ở đây chỉ là giả lập; Hero thật đã duyệt ở preview-v3.</p>
+    <div class="pa"><div class="man" id="c-man"></div></div>
+    <p class="dl">Hình: <code>vien-may.svg</code> (border-image, 0,4 KB gzip).</p>
+  </section>
+
+  <h2 class="pr-tieu-de" style="color:var(--do-tham)">PR B · khung chung, khu nhân viên và quản lý</h2>
+
+  <!-- ============ A ============ -->
+  <section class="muc pb" id="A">
+    <header><h2><span class="so">A</span>Logo có bông mai (hoặc đèn lồng nhỏ)</h2><span class="nhan">Cả trang: tĩnh</span><span class="nhan fx">Đèn lồng đung đưa 3 lần ở Cả trang + hiệu ứng</span><span class="nhan">Mọi trang có logo</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> một bông mai 18 px ở góc trên trái biểu tượng logo, đúng chỗ mũ Santa của Noel; không che chữ "Đặt Sân", không đổi cỡ logo hay thanh đầu trang. Phương án đèn lồng treo 11 × 16 px ở cùng góc.</p>
+    <div class="luoi-2">
+      <div class="pa"><div class="ten"><b>Phương án 1: bông mai</b> <span class="nhan kn">Khuyến nghị</span></div><div class="man w2 va-mai" data-tpl="hd"></div></div>
+      <div class="pa"><div class="ten"><b>Phương án 2: đèn lồng nhỏ</b></div><div class="man w2 va-den" data-tpl="hd"></div></div>
+    </div>
+    <p class="dl">Hình: <code>bong-mai.v1.svg</code> (đã có, 0,3 KB gzip) hoặc <code>den-long.svg</code> (0,35 KB gzip). Khuyến nghị bông mai: đèn lồng đã có ngay dưới thanh (B), thêm ở logo là lặp.</p>
+  </section>
+
+  <!-- ============ B ============ -->
+  <section class="muc pb" id="B">
+    <header><h2><span class="so">B</span>Dây đèn lồng dưới thanh điều hướng</h2><span class="nhan">Cả trang: sáng tĩnh</span><span class="nhan fx">Đung đưa 3 lần rồi đứng yên ở Cả trang + hiệu ứng</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> một dây vàng nhũ cao 14 px ngay mép dưới thanh đầu trang, xen đèn lồng và bông mai nhỏ, trong dải đệm của trang nên không che chữ đầu trang. Vạch vàng của thanh (đã có) giữ nguyên. Không nhấp nháy liên tục, khác dây đèn Noel. Dây đặt trên mọi khổ, giãn theo bề rộng.</p>
+    <div class="luoi-2">
+      <div class="pa"><div class="ten"><b>Phương án 1: đèn lồng</b> <span class="nhan kn">Khuyến nghị</span></div><div class="man w2 vb-den" data-tpl="hd" data-body="1"></div></div>
+      <div class="pa"><div class="ten"><b>Phương án 2: dây pháo</b></div><div class="man w2 vb-phao" data-tpl="hd" data-body="1"></div></div>
+    </div>
+    <p class="dl">Hình: <code>day-den.svg</code> (0,6 KB gzip) hoặc <code>day-phao.svg</code> (0,5 KB gzip), ô lặp 144 × 14 px. Ở 14 px, dây pháo đọc kém rõ và gần màu cảnh báo, nên khuyến nghị đèn lồng.</p>
+  </section>
+
+  <!-- ============ E ============ -->
+  <section class="muc pb" id="E">
+    <header><h2><span class="so">E</span>Chân trang có dải ô thoi và cành mai</h2><span class="nhan">Cả trang và Cả trang + hiệu ứng</span><span class="nhan">Mọi trang</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> mép trên chân trang có dải ô thoi đỏ, vàng cao 8 px; ở góc phải có một cành mai chồi lên tối đa 36 px (như cây thông Noel), nằm ở phía không có chữ. Logo, liên kết chính sách và dòng bản quyền không bị che. Ở 375 px cành thu nhỏ còn 24 px để không chạm vào vùng nội dung phía trên. Tĩnh.</p>
+    <div class="pa"><div class="man" id="e-man"></div></div>
+    <p class="dl">Hình: <code>vien-othoi.svg</code> (dùng chung với bảng giá G) và <code>canh-mai-chan.svg</code> (0,5 KB gzip).</p>
+  </section>
+
+  <!-- ============ J ============ -->
+  <section class="muc pb" id="J">
+    <header><h2><span class="so">J</span>Thanh bên /admin: mục đang chọn mang sắc mai vàng</h2><span class="nhan">≥ 1024 px</span><span class="nhan">Cả trang và Cả trang + hiệu ứng</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> chỉ mục đang mở (<code>aria-current="page"</code>) đổi nền xanh nhạt sang vàng mai nhạt, thêm vạch trái vàng và một bông mai 14 px ở mép phải; chữ ngả sang mực đen (AA). Khi thanh bên thu gọn: giữ nền và vạch, bỏ bông mai để khỏi che biểu tượng. Menu Quản lý trên điện thoại (ngăn kéo) không đổi (Q8).</p>
+    <div class="pa" style="flex-direction:row;gap:18px;align-items:flex-start;flex-wrap:wrap"><div class="man w1" id="j-man" style="margin:0"></div><div style="display:flex;flex-direction:column;gap:6px" id="j-col-wrap"><div class="ten" style="font-size:13px"><b>Thanh bên thu gọn</b> (64 px): giữ nền và vạch, bỏ bông mai</div><div class="man" id="j-col" style="width:64px;margin:0"></div></div></div>
+    <p class="dl">Hình: <code>bong-mai.v1.svg</code> (đã có), nền và vạch bằng CSS.</p>
+  </section>
+
+  <!-- ============ K ============ -->
+  <section class="muc pb" id="K">
+    <header><h2><span class="so">K</span>Minh hoạ nhỏ ở đầu trang /admin, /staff, /staff/inbox, /staff/tasks</h2><span class="nhan">≥ 1024 px</span><span class="nhan">Cả trang và Cả trang + hiệu ứng</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> mỗi trang một hình cao 32 px trong dải đệm 40 px phía trên tiêu đề, canh phải, cùng một cành mai và một vật riêng: nén bạc cho doanh thu (/admin), tờ lịch cho lịch sân (/staff), phong bì cho hộp thư, cuộn giấy điệp có dấu tích cho việc (/staff/tasks). Không đặt trong bảng, Kanban, lịch tổng; không chuyển động; dưới 1024 px ẩn. Khung nét đứt bên dưới chỉ để nhắc vùng không được trang trí.</p>
+    <div class="pa"><div class="man" id="k-man"></div></div>
+    <p class="dl">Hình: <code>dau-admin.svg</code>, <code>dau-staff.svg</code>, <code>dau-inbox.svg</code>, <code>dau-tasks.svg</code> (mỗi hình khoảng 0,6 KB gzip).</p>
+  </section>
+
+  <!-- ============ L ============ -->
+  <section class="muc pb" id="L">
+    <header><h2><span class="so">L</span>Đầu trang "Đơn của tôi"</h2><span class="nhan">≥ 1024 px</span><span class="nhan">Cả trang và Cả trang + hiệu ứng</span></header>
+    <p class="chu-thich"><b>Thay đổi:</b> bao lì xì và vé sân cạnh một cành mai, cao 32 px, trong dải đệm phía trên tiêu đề; khác nhóm K để khu khách có nét riêng. Không che breadcrumb, tab "Sắp tới / Đã qua", thẻ đơn (đã có kiểu vé ở tet-theme, không đổi). Dưới 1024 px ẩn.</p>
+    <div class="pa"><div class="man w1" id="l-man"></div></div>
+    <p class="dl">Hình: <code>dau-don.svg</code> (0,7 KB gzip).</p>
+  </section>
+
+  <section class="muc">
+    <header><h2>Hình mới và dung lượng</h2></header>
+    <p class="chu-thich">Mọi hình dưới ngưỡng "≤ 2 KB gzip mỗi hình"; ngân sách thật là ≤ 8 KB mỗi hình và ≤ 80 KB mỗi trang (BR-09). <b>CSS</b> là phần đáng lo hơn: <code>tet.css</code> chỉ còn khoảng 0,3 KB dưới trần 7 KB, nên bản thật tách luật của 12 điểm sang tệp riêng (Q10).</p>
+    <div style="overflow-x:auto;max-width:100%;margin:0 12px 0 0"><table class="bang" style="min-width:520px"><thead><tr><th>Hình</th><th>Dùng cho</th><th>Ghi chú</th><th style="text-align:right">Byte</th><th style="text-align:right">Gzip</th></tr></thead><tbody><tr><td><code>nap-bao.svg</code></td><td>F nắp bao (mặt nạ)</td><td>mới</td><td class="so-l">225</td><td class="so-l">188</td></tr><tr><td><code>den-buoc.svg</code></td><td>H đèn sáng</td><td>mới</td><td class="so-l">576</td><td class="so-l">319</td></tr><tr><td><code>den-buoc-tat.svg</code></td><td>H đèn tắt (mặt nạ)</td><td>mới</td><td class="so-l">397</td><td class="so-l">253</td></tr><tr><td><code>phao-buoc.svg</code></td><td>H phương án pháo</td><td>mới. nếu chọn pháo</td><td class="so-l">522</td><td class="so-l">274</td></tr><tr><td><code>phao-buoc-tat.svg</code></td><td>H pháo tắt (mặt nạ)</td><td>mới. nếu chọn pháo</td><td class="so-l">281</td><td class="so-l">213</td></tr><tr><td><code>vien-othoi.svg</code></td><td>G viền bảng giá. E dải chân trang</td><td>mới</td><td class="so-l">1.398</td><td class="so-l">431</td></tr><tr><td><code>vien-may.svg</code></td><td>C viền ô tìm sân</td><td>mới</td><td class="so-l">1.271</td><td class="so-l">433</td></tr><tr><td><code>goc-loc.svg</code></td><td>D góc bộ lọc</td><td>mới</td><td class="so-l">807</td><td class="so-l">382</td></tr><tr><td><code>chi-phi.svg</code></td><td>I thẻ Chi phí</td><td>mới (có bánh chưng của preview-v3)</td><td class="so-l">1.301</td><td class="so-l">590</td></tr><tr><td><code>canh-mai-the.svg</code></td><td>I thẻ Liên hệ</td><td>mới</td><td class="so-l">1.193</td><td class="so-l">443</td></tr><tr><td><code>canh-mai-chan.svg</code></td><td>E cành mai chân trang</td><td>mới</td><td class="so-l">1.760</td><td class="so-l">525</td></tr><tr><td><code>day-den.svg</code></td><td>B dây đèn lồng</td><td>mới</td><td class="so-l">1.479</td><td class="so-l">564</td></tr><tr><td><code>day-phao.svg</code></td><td>B dây pháo</td><td>mới. nếu chọn pháo</td><td class="so-l">2.469</td><td class="so-l">525</td></tr><tr><td><code>den-long.svg</code></td><td>A phương án đèn lồng nhỏ</td><td>mới. nếu chọn đèn lồng</td><td class="so-l">637</td><td class="so-l">346</td></tr><tr><td><code>bong-mai.v1.svg</code></td><td>A bông mai logo. J bông mai thanh bên</td><td>đã có trong web/public/themes/tet</td><td class="so-l">838</td><td class="so-l">269</td></tr><tr><td><code>dau-admin.svg</code></td><td>K /admin</td><td>mới</td><td class="so-l">1.677</td><td class="so-l">610</td></tr><tr><td><code>dau-staff.svg</code></td><td>K /staff</td><td>mới</td><td class="so-l">1.598</td><td class="so-l">545</td></tr><tr><td><code>dau-inbox.svg</code></td><td>K /staff/inbox</td><td>mới</td><td class="so-l">1.618</td><td class="so-l">552</td></tr><tr><td><code>dau-tasks.svg</code></td><td>K /staff/tasks</td><td>mới</td><td class="so-l">1.890</td><td class="so-l">609</td></tr><tr><td><code>dau-don.svg</code></td><td>L Đơn của tôi</td><td>mới</td><td class="so-l">2.212</td><td class="so-l">685</td></tr></tbody></table></div><p class="dl">Bộ hình mới theo phương án khuyến nghị (không tính pháo, đèn lồng nhỏ ở logo, bông mai đã có): khoảng 7.0 KB gzip cho cả 12 điểm. Mỗi trang chỉ tải phần cần dùng, nên còn rất xa ngân sách 80 KB. Hình K và L chỉ cần tải khi màn hình ≥ 1024 px, hình F chỉ ở mức Cả trang + hiệu ứng.</p><p class="dl"><b>CSS:</b> khối "TRANG TRÍ TẾT" của trang này nén còn khoảng 1,7 KB gzip với selector rút gọn; selector thật có tiền tố <code>html[data-season="tet"]:is([data-season-scope="site"],[data-season-scope="site_fx"])</code> dài hơn nhiều, ước tính 2,5 – 3 KB, vượt xa phần còn lại của <code>tet.css</code> (khoảng 0,3 KB). Bản thật vì vậy tách thành tệp CSS riêng cho từng PR, tải theo điều kiện.</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var body = document.body;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  /* ---------- biểu tượng (đường nét lấy từ lucide, giống app) ---------- */
+  var P = {
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+    history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+    ccheck: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    hourglass: '<path d="M5 22h14M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+    phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+    pointer: '<path d="M9 9l11 4.5-4.7 1.2-1.2 4.7z"/><path d="M5 5l1.5 1.5M3 11h2M11 3v2M16.5 6.5 15 8"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    dash: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+    chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
+    build: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M10 6h4M10 10h4M10 14h4M10 18h4"/>',
+    tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+    clip: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
+    cal: '<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    kanban: '<path d="M6 5v11M12 5v6M18 5v14"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+    panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>',
+    chev: '<path d="m9 18 6-6-6-6"/>'
+  };
+  var ic = function (n, c) { return '<svg class="ic ' + (c || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[n] + '</svg>'; };
+  var LOGO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5H5a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-5"/><path d="M12 5v16"/><circle cx="12" cy="13" r="3"/><path d="M16 3h6v6h-6zM17.5 1.5v2M20.5 1.5v2" stroke-width="1.5"/><path d="m17.3 6 1.2 1.2 2.2-2.4" stroke-width="1.5"/></svg>';
+
+  /* ---------- ô giờ ---------- */
+  var STY = {
+    available: ['Trống', 'check'], selected: ['Đã chọn', 'ccheck'], 'in-range': ['Cùng lượt', 'ccheck'],
+    booked: ['Đã đặt', 'lock'], unavailable: ['Nghỉ', 'ban'], past: ['Đã qua', 'history'], 'too-short': ['< 1 giờ', 'hourglass']
+  };
+  function cell(tag, v, time, cls, extra) {
+    var s = STY[v];
+    var t = cls.indexOf('tb') >= 0 ? '' : '<span class="t">' + time + '</span>';
+    return '<' + tag + ' class="cell ' + cls + '" data-s="' + v + '"' + (extra || '') + '>' + t + '<span class="l">' + ic(s[1]) + s[0] + '</span></' + tag + '>';
+  }
+  function legend(items) {
+    return '<ul class="legend" aria-label="Chú giải">' + items.map(function (i) {
+      return '<li><span class="sw" data-s="' + i[0] + '">' + ic(STY[i[0]][1]) + '</span>' + i[1] + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  /* ---------- khung chung: header, footer ---------- */
+  function header() {
+    return '<div class="hd"><span class="logo"><span class="mk">' + LOGO + '</span><b>Đặt Sân</b><i>Thể Thao</i></span><span class="ac"><span class="ib">' + ic('sun') + '</span><span class="av">KH</span></span></div>';
+  }
+  function footer() {
+    return '<footer class="ft"><div class="in"><span class="logo"><span class="mk" style="color:var(--primary)">' + LOGO + '</span><b style="color:var(--foreground)">Đặt Sân</b><i>Thể Thao</i></span>'
+      + '<nav aria-label="Chính sách"><ul><li><a href="#E" tabindex="-1">Chính sách bảo mật</a></li><li><a href="#E" tabindex="-1">Điều khoản sử dụng</a></li><li><a href="#E" tabindex="-1">Chính sách huỷ đơn</a></li></ul></nav>'
+      + '<div class="row2"><p>© 2027 Đặt Sân Thể Thao · Dự án portfolio, dữ liệu mẫu</p><p>Giờ hiển thị theo giờ Việt Nam (GMT+7)</p></div></div></footer>';
+  }
+  $$('[data-tpl="hd"]').forEach(function (el) {
+    el.innerHTML = header() + (el.dataset.body ? '<div class="pad"><h2 class="h2" style="margin-bottom:4px">Cụm sân Pickleball Hòa Bình</h2><p class="muted">12 Nguyễn Văn Linh, Quận 7 · Từ 120.000 ₫/giờ</p></div>' : '<div class="pad" style="padding-top:12px;padding-bottom:12px"><p class="muted">Logo ở thanh đầu trang (cỡ thật). Mọi trang có logo đều nhận hình này.</p></div>');
+  });
+
+  /* ---------- F: lưới giờ trống ---------- */
+  var HRS = ['16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'];
+  var VEN = [
+    ['past', 'past', 'available', 'booked', 'booked', 'available', 'available', 'available'],
+    ['past', 'past', 'unavailable', 'available', 'available', 'booked', 'available', 'available'],
+    ['past', 'past', 'available', 'available', 'available', 'available', 'booked', 'unavailable']
+  ];
+  function buildVenue() {
+    var m = body.classList.contains('km');
+    var h = '<div class="pad"><h3 class="h2">Giờ trống · Thứ Tư 10/02/2027</h3><div class="dates" style="margin:10px 0 14px"><span class="on">Hôm nay<b>10/02</b></span><span>Thứ Năm<b>11/02</b></span><span>Thứ Sáu<b>12/02</b></span><span>Thứ Bảy<b>13/02</b></span></div>';
+    if (m) {
+      h += '<h3 style="font:600 16px/24px \'Be Vietnam Pro\';margin-bottom:8px">Sân 1 · Pickleball</h3><div class="grid4">' + HRS.map(function (t, i) { return cell('a', VEN[0][i], t, '', ' role="presentation"'); }).join('') + '</div>';
+    } else {
+      h += '<table class="tbl"><thead><tr><th></th>' + HRS.map(function (t) { return '<th>' + t + '</th>'; }).join('') + '</tr></thead><tbody>'
+        + VEN.map(function (row, r) { return '<tr><th class="r">Sân ' + (r + 1) + ' · Pickleball</th>' + row.map(function (v) { return '<td>' + cell('span', v, '', 'tb') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    }
+    h += '<div style="margin-top:14px">' + legend([['available', 'Trống'], ['booked', 'Đã đặt'], ['unavailable', 'Nghỉ – không nhận đặt'], ['past', 'Đã qua']]) + '</div></div>';
+    $('#f-venue').innerHTML = h;
+  }
+  var PK = ['past', 'past', 'unavailable', 'available', 'available', 'booked', 'too-short', 'available', 'available', 'selected', 'in-range', 'booked', 'booked', 'available', 'available', 'too-short'];
+  var PKT = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'];
+  function buildPicker() {
+    var h = '<div class="pad"><h3 class="h2" style="margin-bottom:2px">Giờ bắt đầu</h3><p class="muted" style="margin-bottom:12px">Sân 2 · Pickleball · Thứ Tư 10/02/2027 · 2 giờ</p><div class="grid4 pk" id="pk-grid" role="radiogroup" aria-label="Chọn giờ bắt đầu">'
+      + PKT.map(function (t, i) { return cell('button', PK[i], t, 'pk', ' type="button" data-i="' + i + '"'); }).join('') + '</div><div style="margin-top:14px">'
+      + legend([['available', 'Trống'], ['selected', 'Đã chọn'], ['in-range', 'Trong khoảng đã chọn'], ['booked', 'Đã đặt'], ['past', 'Đã qua'], ['unavailable', 'Nghỉ – không nhận đặt'], ['too-short', '< 1 giờ – không đủ 1 giờ liền nhau']]) + '</div></div>';
+    $('#f-picker').innerHTML = h;
+    $$('#pk-grid .cell').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = +b.dataset.i, v = b.dataset.s;
+        if (v === 'booked' || v === 'past' || v === 'unavailable' || v === 'too-short') return;
+        var cells = $$('#pk-grid .cell');
+        cells.forEach(function (c, k) { // trả ô cũ về trạng thái gốc
+          if (c.dataset.s === 'selected' || c.dataset.s === 'in-range') setS(c, PK0[k]);
+        });
+        setS(b, 'selected');
+        var nx = cells[i + 1];
+        if (nx && PK0[i + 1] === 'available') setS(nx, 'in-range');
+      });
+    });
+  }
+  var PK0 = PK.map(function (v) { return v === 'selected' || v === 'in-range' ? 'available' : v; });
+  function setS(c, v) {
+    c.dataset.s = v; var s = STY[v];
+    c.querySelector('.l').innerHTML = ic(s[1]) + s[0];
+  }
+
+  /* ---------- G: bảng giá ---------- */
+  function buildPrice() {
+    var rows = function (r) { return r.map(function (x) { return '<li class="pt-r"><span class="gio">' + x[0] + (x[2] ? '<span class="tier ' + x[2] + '">' + (x[2] === 'peak' ? 'Cao điểm' : 'Giá tốt') + '</span>' : '') + '</span><span class="gia"><b>' + x[1] + '</b><small>/giờ</small></span></li>'; }).join(''); };
+    var art = function (t, r) { return '<li style="display:grid"><article><h3>' + t + '</h3><ul style="list-style:none;margin:0;padding:0">' + rows(r) + '</ul></article></li>'; };
+    $('#g-man').innerHTML = '<div class="pad"><h2 class="h2" style="margin-bottom:10px">Bảng giá · Sân 1 · Pickleball</h2><div class="pills" style="margin-bottom:12px"><span class="on">Sân 1 · Pickleball</span><span>Sân 2 · Pickleball</span></div>'
+      + '<div class="ptc"><ul class="pt-g" style="list-style:none;margin:0;padding:0">'
+      + art('Thứ 2 – Thứ 6', [['05:00 – 17:00', '120.000 ₫', 'val'], ['17:00 – 22:00', '180.000 ₫', 'peak']])
+      + art('Thứ 7', [['05:00 – 16:00', '150.000 ₫', 'val'], ['16:00 – 22:00', '200.000 ₫', 'peak']])
+      + art('Chủ nhật', [['05:00 – 16:00', '150.000 ₫', 'val'], ['16:00 – 22:00', '200.000 ₫', 'peak']])
+      + '</ul></div></div>';
+  }
+
+  /* ---------- H: tiến trình ---------- */
+  function steps(cur, cls) {
+    var L = ['Chọn giờ', 'Xác nhận', 'Xong'];
+    return '<nav class="steps ' + (cls || '') + '" aria-label="Tiến trình đặt sân"><ol>' + L.map(function (l, i) {
+      var n = i + 1, st = n < cur ? 'done' : n === cur ? 'current' : 'todo';
+      return '<li data-st="' + st + '">' + (i > 0 ? '<span class="wire ' + (n <= cur ? 'on' : 'off') + '" aria-hidden="true"></span>' : '') + '<span class="bulb">' + (st === 'done' ? ic('check') : n) + '</span><span class="lab">' + l + (st === 'done' ? '<span class="sr"> (đã xong)</span>' : '') + '</span></li>';
+    }).join('') + '</ol></nav>';
+  }
+  function buildSteps() {
+    var one = function (cur, tag, cls) { return '<div style="padding:14px 16px 12px">' + (tag ? '<p class="muted" style="font-size:12px;margin-bottom:12px">' + tag + '</p>' : '') + steps(cur, cls) + '</div><div class="sep"></div>'; };
+    $('#h-den').innerHTML = one(1, 'Bước 1: đang chọn giờ', '') + one(2, 'Bước 2: đã chọn giờ, chờ xác nhận', '') + one(3, 'Bước 3: đặt xong', '');
+    $('#h-phao').innerHTML = one(1, 'Bước 1: đang chọn giờ', 'phao') + one(2, 'Bước 2: đã chọn giờ, chờ xác nhận', 'phao') + one(3, 'Bước 3: đặt xong', 'phao');
+  }
+
+  /* ---------- I: Chi phí, Thông tin liên hệ ---------- */
+  function buildCards() {
+    var cost = '<section class="cardx cost" aria-labelledby="ct"><div style="display:flex;align-items:center;gap:8px"><h2 id="ct">Chi phí</h2></div>'
+      + '<div style="font-size:14px"><p style="font-weight:500">18:00 – 20:00, Thứ Tư 10/02/2027</p><p class="muted">Sân 2 · Pickleball · 2 giờ</p></div><div class="sep"></div>'
+      + '<ul><li class="sp"><span class="muted">18:00 – 19:00 · 120.000 ₫/giờ</span><b style="font-weight:600">120.000 ₫</b></li><li class="sp"><span class="muted">19:00 – 20:00 · 180.000 ₫/giờ</span><b style="font-weight:600">180.000 ₫</b></li></ul><div class="sep"></div>'
+      + '<div class="tot"><span>Tổng</span><b>300.000 ₫</b></div><button class="btn full" type="button">Xác nhận đặt sân</button></section>';
+    var empty = '<section class="cardx cost" aria-labelledby="ct2"><h2 id="ct2">Chi phí</h2><p class="hint">' + ic('pointer') + 'Chọn giờ bắt đầu</p></section>';
+    var contact = '<section class="cardx contact" aria-labelledby="lh"><h2 id="lh">Thông tin liên hệ</h2><ul><li>' + ic('user', 'muted') + 'Nguyễn Minh Khôi</li><li style="min-width:0">' + ic('mail', 'muted') + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">khoi.nguyen@example.com</span></li><li>' + ic('phone', 'muted') + '<span style="text-decoration:underline;text-underline-offset:2px">Thêm số điện thoại ở Hồ sơ</span></li></ul><p class="note">Nhân viên sân dùng thông tin này để liên hệ khi cần.</p></section>';
+    $('#i-man').innerHTML = '<div class="pad"><div class="cols3">' + cost + empty + contact + '</div></div>';
+  }
+
+  /* ---------- D: bộ lọc ---------- */
+  function filterForm(cls) {
+    var sel = function (l, v) { return '<div class="fld"><label class="lb">' + l + '</label><div class="selbox"><span>' + v + '</span>' + ic('down') + '</div></div>'; };
+    return '<div class="fl ' + cls + '" role="search" aria-label="Lọc cụm sân"><div class="fld"><label class="lb">Tên hoặc địa chỉ</label><div class="inp">Ví dụ: Sao Mai, Quận 1</div></div>' + sel('Môn', 'Tất cả môn') + sel('Giá', 'Tất cả') + sel('Ngày', 'Hôm nay (10/02)') + sel('Giờ', 'Giờ bất kỳ')
+      + '<div style="display:flex;flex-direction:column;gap:8px"><button class="btn full" type="button">Lọc</button><button class="btn gh full" type="button">Xoá bộ lọc</button></div></div>';
+  }
+  function buildFilters() {
+    var m = body.classList.contains('km');
+    var vcards = [1, 2, 3, 4].map(function (i) { return '<div class="vcard"><div class="ph"></div><div><p style="font-weight:600">Cụm sân ' + ['Hòa Bình', 'Sao Mai', 'Phú Mỹ', 'Bình Thạnh'][i - 1] + '</p><div class="skel" style="width:70%;margin-top:6px"></div></div></div>'; }).join('');
+    if (m) {
+      $('#d-man').innerHTML = '<div class="pad"><p class="muted" style="margin-bottom:10px;font-size:12px">Dưới 1024 px: bộ lọc nằm trong ngăn kéo từ dưới lên, không có hoa văn (Q8).</p></div><div class="sheet"><div style="padding:16px 16px 4px"><h3 class="h2">Bộ lọc</h3><p class="muted" style="font-size:13px">Lọc cụm sân theo tên, môn, giá và giờ còn trống.</p></div><div style="padding:0 16px 20px">' + filterForm('') .replace('class="fl "', 'class="fl" style="border:0;padding:12px 0"') + '</div></div>';
+    } else {
+      $('#d-man').innerHTML = '<div class="pad"><h1 class="h1" style="margin-bottom:16px">Tìm sân thể thao</h1><div style="display:grid;grid-template-columns:280px 1fr;gap:24px;align-items:start"><aside aria-label="Bộ lọc">' + filterForm('d') + '</aside><div class="res" style="grid-template-columns:1fr 1fr">' + vcards + '</div></div></div>';
+    }
+  }
+
+  /* ---------- C: ô tìm sân ---------- */
+  function buildSearch() {
+    var sel = function (l, v) { return '<div class="fld"><label class="lb">' + l + '</label><div class="selbox"><span>' + v + '</span>' + ic('down') + '</div></div>'; };
+    $('#c-man').innerHTML = header() + '<div class="heroband"><img class="cg mai" src="assets/canh-mai-goc.v1.svg" alt="" aria-hidden="true"><img class="cg dao" src="assets/canh-dao-goc.v1.svg" alt="" aria-hidden="true"><h1>Đặt sân đón Tết</h1><p>Bóng đá mini, pickleball, cầu lông – còn sân trống mùng 1 đến mùng 5</p>'
+      + '<form class="sf" role="search" aria-label="Tìm sân" onsubmit="return false">' + sel('Môn', 'Pickleball') + sel('Ngày', 'Hôm nay (10/02)') + sel('Giờ', '18:30') + '<button class="btn full" type="button">' + ic('search') + 'Tìm sân</button></form></div>';
+  }
+
+  /* ---------- E: chân trang ---------- */
+  function buildFooter() {
+    $('#e-man').innerHTML = '<div class="above"><div class="card"><b style="color:var(--foreground)">Khối nội dung cuối trang</b><br>Cành mai nằm ở phía phải, chỗ thường để trống.</div></div>' + footer();
+  }
+
+  /* ---------- J: thanh bên admin ---------- */
+  var NAV = [['dash', 'Tổng quan'], ['chart', 'Thống kê'], ['build', 'Cụm sân'], ['tag', 'Bảng giá'], ['clip', 'Đơn đặt sân'], ['cal', 'Lịch tổng'], ['kanban', 'Công việc'], ['users', 'Nhân viên'], ['user', 'Khách hàng'], ['gear', 'Cài đặt']];
+  function sidebar(col, active) {
+    return '<aside class="sb ' + (col ? 'col' : '') + '"><nav aria-label="Menu quản trị"><ul>' + NAV.map(function (n) {
+      return '<li><a href="#J" tabindex="-1"' + (n[1] === active ? ' aria-current="page"' : '') + '>' + ic(n[0]) + '<span>' + n[1] + '</span></a></li>';
+    }).join('') + '</ul></nav></aside>';
+  }
+  function buildAdmin() {
+    var m = body.classList.contains('km');
+    $('#j-col-wrap').hidden = m;
+    var main = '<div class="mainc"><div class="ph-head"><div class="tx"><h1 class="h1">Đơn đặt sân</h1><p class="muted">Lọc, xem chi tiết, huỷ thay khách</p></div></div><div class="phold">Bảng đơn đặt sân</div></div>';
+    if (m) {
+      $('#j-man').innerHTML = header() + '<div class="pad"><p class="muted" style="font-size:12px;margin-bottom:10px">Dưới 1024 px: menu quản trị mở trong ngăn kéo, không trang trí (Q8).</p><div style="width:288px;max-width:100%;border:1px solid var(--border);border-radius:8px;overflow:hidden">' + sidebar(false, 'Đơn đặt sân').replace('class="sb ', 'style="width:auto;border:0" class="sb ') + '</div></div>';
+    } else {
+      $('#j-man').innerHTML = header() + '<div class="adm">' + sidebar(false, 'Đơn đặt sân') + main + '</div>';
+      $('#j-col').innerHTML = sidebar(true, 'Đơn đặt sân').replace('class="sb col"', 'class="sb col" style="border:0;border-radius:12px"');
+    }
+  }
+
+  /* ---------- K, L: đầu trang ---------- */
+  function phead(o) {
+    return '<div class="ph-head k' + (o.cls ? ' ' + o.cls : '') + '" style="--minh:url(assets/' + o.img + ')"><div class="tx">' + (o.crumb || '') + '<h1 class="h1' + (o.lg ? ' lg' : '') + '">' + o.title + '</h1><p class="muted">' + o.desc + '</p></div>' + (o.act ? '<div class="ac2">' + o.act + '</div>' : '') + '</div>';
+  }
+  function buildHeads() {
+    var m = body.classList.contains('km');
+    var blocks = [
+      ['/admin', { img: 'dau-admin.svg', title: 'Tổng quan', lg: true, desc: 'Doanh thu và đơn đặt hôm nay', act: '<span class="seg"><span class="on">Hôm nay</span><span>7 ngày</span><span>30 ngày</span></span>' }, 'Biểu đồ, bảng doanh thu'],
+      ['/staff', { img: 'dau-staff.svg', title: 'Lịch sân hôm nay', desc: 'Thứ Tư, 10/02/2027 · Cụm sân Pickleball Hòa Bình', act: '<span class="btn out">Hôm nay</span>' }, 'Lưới sân × giờ, nút check-in'],
+      ['/staff/inbox', { img: 'dau-inbox.svg', title: 'Hộp thư khách', desc: '3 cuộc trò chuyện chưa trả lời' }, 'Danh sách hội thoại'],
+      ['/staff/tasks', { img: 'dau-tasks.svg', title: 'Việc của tôi', desc: '2 việc đang chờ', act: '<span class="seg"><span class="on">Tất cả</span><span>Đang làm</span></span>' }, 'Danh sách việc / Kanban']
+    ];
+    $('#k-man').innerHTML = '<div class="pad" style="padding-top:8px"><div class="twoc" style="gap:36px 28px">' + blocks.map(function (b) {
+      return '<div><p class="muted" style="font-size:12px;margin:0 0 4px">' + b[0] + '</p><div class="strip"></div>' + phead(b[1]) + '<div class="phold" style="margin-top:14px;padding:14px">' + b[2] + ': không trang trí</div></div>';
+    }).join('') + '</div>' + (m ? '<p class="note-m">Dưới 1024 px (kể cả 375 px) không có minh hoạ đầu trang.</p>' : '') + '</div>';
+    $('#l-man').innerHTML = header() + '<div class="pad" style="padding-top:0"><div class="strip" style="height:' + (m ? 24 : 40) + 'px"></div>' + phead({ cls: 'l', img: 'dau-don.svg', title: 'Đơn của tôi', desc: '', crumb: '<div class="crumb">Tài khoản ' + ic('chev') + ' Đơn của tôi</div>' }).replace('<p class="muted"></p>', '')
+      + '<div class="tabs"><span class="on">Sắp tới</span><span>Đã qua</span></div>'
+      + '<div class="bk"><div class="r1"><b>Sân 2 · Pickleball</b><span class="badge okb">Đã xác nhận</span></div><p class="r2 tab">10/02/2027 · 18:30 – 20:00 · Cụm sân Pickleball Hòa Bình</p><div style="display:flex;gap:8px;margin-top:6px"><span class="btn out">Mã check-in</span><span class="btn out">Huỷ đơn</span></div></div></div>';
+  }
+
+  /* ---------- điều khiển ---------- */
+  function buildAll() {
+    buildVenue(); buildPicker(); buildPrice(); buildSteps(); buildCards(); buildFilters(); buildSearch(); buildFooter(); buildAdmin(); buildHeads();
+  }
+  function apply() {
+    $$('[data-k]').forEach(function (b) { var k = b.dataset.k; b.setAttribute('aria-pressed', String((k === 'che' && b.dataset.v === (body.classList.contains('toi') ? 'toi' : 'sang')) || (k === 'muc' && b.dataset.v === (body.classList.contains('fx') ? 'fx' : 'site')) || (k === 'kho' && b.dataset.v === (body.classList.contains('km') ? 'm' : 'dt')))); });
+    $('#tb-f').hidden = body.classList.contains('fx');
+    $('#nut-goc').setAttribute('aria-pressed', String(!body.classList.contains('tet')));
+    $('#nut-giam').setAttribute('aria-pressed', String(body.classList.contains('giam')));
+    $('#nut-giam').textContent = 'Giảm chuyển động: ' + (body.classList.contains('giam') ? 'bật' : 'tắt');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-k]'); if (!b) return;
+    var k = b.dataset.k, v = b.dataset.v;
+    if (k === 'che') body.classList.toggle('toi', v === 'toi');
+    if (k === 'muc') body.classList.toggle('fx', v === 'fx');
+    if (k === 'kho') { body.classList.toggle('km', v === 'm'); body.classList.toggle('kdt', v !== 'm'); buildAll(); }
+    apply();
+  });
+  $('#nut-goc').addEventListener('click', function () { body.classList.toggle('tet'); apply(); });
+  $('#nut-giam').addEventListener('click', function () { body.classList.toggle('giam'); apply(); });
+  $('#nut-lai').addEventListener('click', function () {
+    // chạy lại các hiệu ứng "3 lần / 5 nhịp": gỡ rồi gắn lại lớp mức fx
+    if (!body.classList.contains('fx')) { body.classList.add('fx'); apply(); }
+    body.classList.remove('tet'); void body.offsetWidth; body.classList.add('tet');
+  });
+  if (matchMedia('(max-width:900px)').matches && window.innerWidth <= 480) { body.classList.remove('kdt'); body.classList.add('km'); }
+  buildAll(); apply();
+})();
+</script>
+</body>
+</html>
