@@ -159,10 +159,17 @@ test("TC-1601 góc hoa văn nằm ngoài video; video giữ cỡ và vị trí n
       await pseudoBox(page, frame, "::before"),
       await pseudoBox(page, frame, "::after"),
     ];
-    const controls = [await boxOf(page, "#manual-code"), await boxOf(page, "[role=switch]")].map(
-      (b) =>
-        b && { left: b.left, right: b.right, height: b.bottom - b.top, gap: b.top - headBottom },
-    );
+    // Công tắc nằm trong đầu trang (trên phần đệm) nên so thẳng; ô nhập mã nằm dưới nên so theo đáy đầu trang
+    const manual = await boxOf(page, "#manual-code");
+    const controls = [
+      manual && {
+        left: manual.left,
+        right: manual.right,
+        height: manual.bottom - manual.top,
+        gap: manual.top - headBottom,
+      },
+      await boxOf(page, "[role=switch]"),
+    ];
     await context.close();
     return { video, relVideo: rel(rawVideo), corners, controls };
   };
