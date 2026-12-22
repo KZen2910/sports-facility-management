@@ -72,9 +72,9 @@ describe("TC-C14: ghim phiên bản exceljs, override uuid", () => {
     overrides: Record<string, unknown>;
   };
 
-  it("exceljs 4.4.0 chính xác (không ^ ~) và override uuid 11.1.1", () => {
+  it("exceljs 4.4.0 chính xác (không ^ ~) và override uuid 11.1.1 và unzipper 0.12.5 (vá Zip Slip)", () => {
     expect(pkg.dependencies["exceljs"]).toBe("4.4.0");
-    expect(pkg.overrides["exceljs"]).toEqual({ uuid: "11.1.1" });
+    expect(pkg.overrides["exceljs"]).toEqual({ uuid: "11.1.1", unzipper: "0.12.5" });
   });
 
   it("lock trỏ uuid 11.1.1 cho exceljs", () => {
