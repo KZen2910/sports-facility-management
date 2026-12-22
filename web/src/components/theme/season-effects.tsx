@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { SEASON_CATALOG_WEB, seasonArea } from "@/lib/seasonal-theme";
+import { isAccountPath, SEASON_CATALOG_WEB, seasonArea } from "@/lib/seasonal-theme";
 import { applySeason, useSeasonAttrs } from "./season-runtime";
 import { reapplyStoredTheme } from "./use-theme";
 
@@ -108,14 +108,20 @@ export function SeasonEffects() {
     };
   }, [season, scope]);
 
-  // Hiệu ứng rơi theo danh mục: Noel tuyết; Tết cánh mai (PR2, chưa có) nên chưa vẽ gì ở PR1
+  // Hiệu ứng rơi theo danh mục: Noel tuyết; Tết cánh đào (chỉ Tối, không ở /account/*; Sáng chỉ có đợt cánh mai
+  // một lần trong cảnh Hero)
   const fall = SEASON_CATALOG_WEB.find((entry) => entry.id === season)?.fall;
-  const snowing =
-    fall?.kind === "snow" && scope === "site_fx" && dark && area === "public" && !reduced;
-  if (!snowing) return null;
+  const falling =
+    (fall?.kind === "snow" || fall?.kind === "petal") &&
+    scope === "site_fx" &&
+    dark &&
+    area === "public" &&
+    !reduced &&
+    !(fall.kind === "petal" && isAccountPath(pathname));
+  if (!falling || !fall) return null;
   return (
     <Suspense fallback={null}>
-      <SeasonSnow />
+      <SeasonSnow kind={fall.kind} home={pathname === "/"} />
     </Suspense>
   );
 }

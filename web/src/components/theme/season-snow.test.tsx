@@ -70,3 +70,23 @@ describe("SeasonSnow", () => {
     }
   });
 });
+
+describe("SeasonSnow - cánh hoa Tết", () => {
+  it("TC-1586 cánh hoa: 30 / 15 cánh, ở / chỉ 8 / 6, hình cánh và keyframe riêng", () => {
+    mobile = false;
+    const a = render(<SeasonSnow kind="petal" />);
+    expect(root().children).toHaveLength(30);
+    expect(root().getAttribute("data-fall")).toBe("petal");
+    expect((root().firstElementChild as HTMLElement).style.animation).toContain("season-petalfall");
+    a.unmount();
+    const b = render(<SeasonSnow kind="petal" home />);
+    expect(root().children).toHaveLength(8);
+    b.unmount();
+    mobile = true;
+    const c = render(<SeasonSnow kind="petal" />);
+    expect(root().children).toHaveLength(15);
+    c.unmount();
+    render(<SeasonSnow kind="petal" home />);
+    expect(root().children).toHaveLength(6);
+  });
+});

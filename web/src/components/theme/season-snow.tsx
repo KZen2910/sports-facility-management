@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { SNOW_MAX, SNOW_MOBILE_QUERY } from "@/lib/seasonal-theme";
+import { PETAL_MAX, SNOW_MAX, SNOW_MOBILE_QUERY } from "@/lib/seasonal-theme";
 
 // Tuyết toàn trang: CSS thuần + <span> (không canvas, không vòng requestAnimationFrame). Chỉ
 // transform / opacity chạy trên compositor. Lớp fixed, pointer-events none, z-30 (dưới BottomNav /
@@ -37,10 +37,18 @@ function makeFlakes(count: number): Flake[] {
   });
 }
 
-export default function SeasonSnow() {
+type Props = { kind?: "snow" | "petal"; home?: boolean };
+
+function maxCount(kind: "snow" | "petal", home: boolean, mobile: boolean): number {
+  if (kind === "snow") return mobile ? SNOW_MAX.mobile : SNOW_MAX.desktop;
+  if (home) return mobile ? PETAL_MAX.homeMobile : PETAL_MAX.homeDesktop;
+  return mobile ? PETAL_MAX.mobile : PETAL_MAX.desktop;
+}
+
+export default function SeasonSnow({ kind = "snow", home = false }: Props) {
   // Số bông và biến ngẫu nhiên chọn một lần khi mount (Q12)
   const [flakes] = useState(() =>
-    makeFlakes(window.matchMedia(SNOW_MOBILE_QUERY).matches ? SNOW_MAX.mobile : SNOW_MAX.desktop),
+    makeFlakes(maxCount(kind, home, window.matchMedia(SNOW_MOBILE_QUERY).matches)),
   );
   const [paused, setPaused] = useState(() => document.hidden);
 
@@ -54,6 +62,7 @@ export default function SeasonSnow() {
     <div
       aria-hidden="true"
       data-season-snow=""
+      data-fall={kind}
       data-paused={paused ? "" : undefined}
       style={{
         position: "fixed",
@@ -69,13 +78,13 @@ export default function SeasonSnow() {
           position: "absolute",
           top: 0,
           left: `${flake.left}%`,
-          width: flake.size,
-          height: flake.size,
-          borderRadius: "50%",
-          background: "#ffffff",
+          width: kind === "petal" ? flake.size * 1.7 : flake.size,
+          height: kind === "petal" ? flake.size * 1.2 : flake.size,
+          borderRadius: kind === "petal" ? "60% 0 60% 0" : "50%",
+          background: kind === "petal" ? "#f9a8c0" : "#ffffff",
           opacity: flake.opacity,
           ["--dx" as string]: `${flake.dx}px`,
-          animation: `season-snowfall ${flake.duration}s linear ${flake.delay}s infinite`,
+          animation: `${kind === "petal" ? "season-petalfall" : "season-snowfall"} ${flake.duration}s linear ${flake.delay}s infinite`,
           animationPlayState: paused ? "paused" : "running",
           willChange: "transform",
         };

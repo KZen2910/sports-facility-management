@@ -480,6 +480,14 @@ html.dark[data-season="noel"][data-season-scope="site_fx"] {
     transform: translate3d(var(--dx, 0), 108vh, 0);
   }
 }
+@keyframes season-petalfall {
+  from {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(var(--dx, 0), 108vh, 0) rotate(540deg);
+  }
+}
 [data-season-part="noel"] {
   display: none;
 }

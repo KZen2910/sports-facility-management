@@ -330,6 +330,13 @@ export function seasonArea(pathname: string): SeasonArea {
 export const SNOW_MAX = { desktop: 50, mobile: 25 } as const;
 export const SNOW_MOBILE_QUERY = "(max-width: 640px)";
 
+/** Cánh hoa rơi của Tết (BR-09): tối đa 30 / 15 cánh; ở `/` cảnh Hero đã có cánh riêng nên lớp toàn trang chỉ thêm 8 / 6. */
+export const PETAL_MAX = { desktop: 30, mobile: 15, homeDesktop: 8, homeMobile: 6 } as const;
+
+/** Tết không rắc cánh hoa ở `/account/*` (BR-09). */
+export const isAccountPath = (pathname: string): boolean =>
+  pathname === "/account" || pathname.startsWith("/account/");
+
 /** Tiền tố khoá sessionStorage nhớ "đã bắn confetti" cho một đơn / chuỗi (Q14). */
 export const CONFETTI_SEEN_PREFIX = "sfc-confetti:";
 
