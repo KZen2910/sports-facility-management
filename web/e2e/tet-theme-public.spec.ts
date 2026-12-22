@@ -160,7 +160,14 @@ async function bookWithMock(page: Page, conflict = false) {
 }
 
 const fxSetup = (extra: Record<string, unknown> = {}) =>
-  setup("SITE_FX", { role: "customer", reducedMotion: false, width: 1280, height: 900, ...extra });
+  setup("SITE_FX", {
+    role: "customer",
+    now: undefined, // dùng giờ thật: lưới giờ trống và hạn đặt tính theo ngày của máy chủ
+    reducedMotion: false,
+    width: 1280,
+    height: 900,
+    ...extra,
+  });
 
 test("TC-1580 / 1651 SITE_FX: thiệp đọc được ngay, có nút Mở lì xì, pháo hoa canvas có vẽ, tự mở sau 3 s", async ({
   browser,
@@ -214,7 +221,12 @@ test("TC-1584 (a)(b) SITE và SITE_FX + giảm chuyển động: lì xì mở s�
   for (const c of cases) {
     const { page, context } = await openSeasonPage(
       browser,
-      setup(c.scope, { role: "customer", reducedMotion: c.reducedMotion, width: 1280 }),
+      setup(c.scope, {
+        role: "customer",
+        now: undefined,
+        reducedMotion: c.reducedMotion,
+        width: 1280,
+      }),
     );
     const gsap = watchGsap(page);
     await bookWithMock(page);

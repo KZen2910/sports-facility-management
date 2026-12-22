@@ -63,4 +63,4 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - E2E (CI lần 1): 3 job xanh, `E2E 3/4` đỏ: TC-1632, 1638, 1639, 1640, 1642 (và TC-1559 của PR1). QA sửa lỗi phía test (nhận chunk GSAP theo nội dung, TC-1564, TC-1638) và thêm E2E TC-1580/1584/1595/1644/1645; chờ CI lần 2.
 - Bug cho Frontend: B-1..B-5 trong `test-cases.md` (pháo hoa lì xì, CLS `/` 375px, viết câu đối không xong, chuyển cảnh chồng cảnh, animation vô hạn ở Sáng).
 - Còn nhiều E2E chưa phủ (danh sách trong `test-cases.md`).
-
+- CI lần 2: TC-1638, 1639, 1595, 1644, 1645 xanh; còn đỏ do code: TC-1632 (cánh mai 8,2 s), 1640, 1642, 1559; test lì xì đã sửa dùng giờ thật, chờ CI lần 3.
