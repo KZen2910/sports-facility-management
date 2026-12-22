@@ -61,6 +61,19 @@ describe("TC-1595 ranh giới import gsap", () => {
       expect(importsGsap(join(__dirname, name)), name).toBe(false);
     }
   });
+  it("TC-1642 chuyển cảnh theo bản duyệt: bánh vào nồi, lửa bùng back.out, bánh rơi bounce.out; mọi mốc kết thúc ≤ 1 s", () => {
+    const fx = readFileSync(join(__dirname, "fx.ts"), "utf8");
+    const swap = [...fx.matchAll(/export function swapScene[\s\S]*?(?=\n\/\*\*)/g)][0][0];
+    expect(swap).toMatch(/-banh/);
+    expect(swap).toMatch(/back\.out/);
+    expect(swap).toMatch(/bounce\.out/);
+    expect(swap).toMatch(/\.lua-nhom/);
+    // mốc bắt đầu + thời lượng của từng tween: tdi = start, duration => end <= 1
+    const ends = [...swap.matchAll(/duration:\s*([\d.]+)[\s\S]*?,\s*([\d.]+),?\s*\)/g)].map(
+      (m) => parseFloat(m[1]) + parseFloat(m[2]),
+    );
+    for (const end of ends) expect(end).toBeLessThanOrEqual(1);
+  });
   it("chuyển cảnh mờ chéo ≤ 1 s; ScrollTrigger chỉ nạp bằng import() động trong parallax", () => {
     const fx = readFileSync(join(__dirname, "fx.ts"), "utf8");
     const durations =

@@ -36,25 +36,89 @@ export function writeCouplet(svg: SVGSVGElement): () => void {
   };
 }
 
-/** Chuyển cảnh Sáng / Tối: mờ chéo 0,7 s (cảnh mới đã nạp xong mới gọi). Lượt mới huỷ lượt cũ, nhảy tới cuối. */
+/**
+ * Chuyển cảnh Sáng / Tối ≤ 1 s (cảnh mới đã nạp xong mới gọi), đúng bản duyệt preview-v3 (apDungCheDo).
+ * Cảnh mới hiện dần (0,7 s) ĐÈ LÊN cảnh cũ còn nguyên độ đục rồi mới gỡ cảnh cũ: không lúc nào cả hai cùng
+ * trong suốt nên không thấy nền trống dù cảnh mới chưa vẽ kịp.
+ * Sáng → Tối: bánh chưng "vào nồi" (bay lên, nhỏ dần, 0,45 s), lửa bùng (back.out), hoa đổi.
+ * Tối → Sáng: bánh rơi lại (bounce.out). Lượt mới huỷ lượt cũ, nhảy tới cuối.
+ */
 export function swapScene(host: HTMLElement, previous: Element, next: Element): () => void {
   const key = "__tetSwap";
   const bag = host as unknown as Record<string, gsap.core.Timeline | undefined>;
   bag[key]?.progress(1).kill();
+  const toDark = next.querySelector('[id^="hero-toi-"]') !== null;
+  const all = (root: Element, selector: string) => Array.from(root.querySelectorAll(selector));
+  const dumpling = all(toDark ? previous : next, '[id$="-banh"]');
+  const flames = all(next, ".lua-nhom");
+  const flowers = all(next, '[id$="-canh-hoa"]');
+  const box = { transformBox: "fill-box" } as const;
+  // Chữ Hero đổi màu theo cảnh mới khi cảnh đã hiện được nửa chừng (CSS `[data-hero-hold]` giữ màu cũ tới lúc này)
+  const section = host.closest('[data-season-slot="hero"]');
+  const release = () => section?.removeAttribute("data-hero-hold");
   const tl = gsap.timeline({
+    defaults: { ease: "power2.out" },
     onComplete: () => {
+      release();
       previous.remove();
-      gsap.set(next, { clearProps: "opacity" });
+      gsap.set([next, ...dumpling, ...flames, ...flowers], { clearProps: "all" });
       done(host, "scene");
     },
   });
   host.append(next);
   gsap.set(next, { opacity: 0 });
-  tl.to(next, { opacity: 1, duration: 0.7, ease: "power1.inOut" }, 0).to(
-    previous,
-    { opacity: 0, duration: 0.7, ease: "power1.inOut" },
-    0,
-  );
+  tl.add(release, 0.35);
+  if (toDark) {
+    tl.fromTo(
+      dumpling,
+      { x: 0, y: 0, scale: 1, opacity: 1 },
+      {
+        x: 40,
+        y: -60,
+        scale: 0.6,
+        opacity: 0,
+        duration: 0.45,
+        ease: "power2.in",
+        ...box,
+        transformOrigin: "50% 50%",
+      },
+      0,
+    );
+    tl.to(next, { opacity: 1, duration: 0.7, ease: "power1.inOut" }, 0.15);
+    if (flames.length) {
+      tl.from(
+        flames,
+        { scale: 0.3, duration: 0.5, ease: "back.out(2)", ...box, transformOrigin: "50% 100%" },
+        0.4,
+      );
+    }
+    if (flowers.length) {
+      tl.fromTo(
+        flowers,
+        { scale: 0.97, ...box, transformOrigin: "0% 0%" },
+        { scale: 1, duration: 0.8 },
+        0.1,
+      );
+    }
+  } else {
+    tl.to(next, { opacity: 1, duration: 0.7, ease: "power1.inOut" }, 0);
+    if (flowers.length) {
+      tl.fromTo(
+        flowers,
+        { scale: 0.97, ...box, transformOrigin: "0% 0%" },
+        { scale: 1, duration: 0.8 },
+        0,
+      );
+    }
+    if (dumpling.length) {
+      tl.fromTo(
+        dumpling,
+        { y: -40, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.5, ease: "bounce.out" },
+        0.3,
+      );
+    }
+  }
   bag[key] = tl;
   return () => {
     tl.progress(1);

@@ -38,7 +38,10 @@ export function readGateEnv(): GateEnv {
     season: html.getAttribute("data-season"),
     scope: html.getAttribute("data-season-scope"),
     pathname: window.location.pathname,
-    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    // Không có matchMedia (môi trường lạ) → coi như giảm chuyển động: cổng đóng, hình giữ trạng thái tĩnh
+    reducedMotion:
+      typeof window.matchMedia !== "function" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     visible: document.visibilityState === "visible",
     loaded: document.readyState === "complete",
   };

@@ -159,16 +159,33 @@ export function mountHero(host: HTMLElement): () => void {
   const stopWatch = watch(() => {
     const alive = turn.next();
     const plan = heroPlan();
+    // Đổi Sáng / Tối: cảnh mới tới sau 0,3-0,4 s, trong lúc đó giữ bảng màu chữ của cảnh cũ để chữ không biến mất
+    // (CSS `[data-hero-hold]` ở home-tet.css); nhả khi cảnh mới bắt đầu hiện.
+    const section = host.closest<HTMLElement>('[data-season-slot="hero"]');
+    const shown = host.getAttribute("data-mode");
+    if (
+      section &&
+      host.hasAttribute("data-ready") &&
+      shown &&
+      shown !== (isDark() ? "toi" : "sang")
+    )
+      section.setAttribute("data-hero-hold", shown);
     void Promise.all([loadSvg(plan.scene), ...plan.npcs.map((file) => loadSvg(file))]).then(
       ([scene, ...npcs]) => {
-        if (!alive() || !scene) return;
+        if (!alive()) return;
+        if (!scene) {
+          section?.removeAttribute("data-hero-hold");
+          return;
+        }
         // Cảnh nhân đôi (cùng nội dung) để neo hai nửa vào hai mép / hai phần trên - dưới mà không phóng to
         // (CSS home-tet.css cắt bằng clip-path). Bản đầu luôn hiện nên tham chiếu id nội bộ vẫn đúng.
         const second = scene.cloneNode(true) as SVGSVGElement;
         const desktop = media("(min-width: 1024px)").matches;
+        // 1024-1440px: một cảnh cắt giữa; >= 1441px và < 1024px: hai nửa bám hai mép
+        const centered = desktop && !media("(min-width: 1441px)").matches;
         if (plan.wideScene) {
-          scene.setAttribute("preserveAspectRatio", `${desktop ? "xMid" : "xMin"}YMax slice`);
-          second.setAttribute("preserveAspectRatio", `${desktop ? "xMid" : "xMax"}YMax slice`);
+          scene.setAttribute("preserveAspectRatio", `${centered ? "xMid" : "xMin"}YMax slice`);
+          second.setAttribute("preserveAspectRatio", `${centered ? "xMid" : "xMax"}YMax slice`);
           tagged(scene, "tet-scene tet-scene-l");
           tagged(second, "tet-scene tet-scene-r");
         } else {
@@ -197,16 +214,20 @@ export function mountHero(host: HTMLElement): () => void {
           void loadFx().then((fx) => {
             if (!alive()) return;
             if (fx) cleanups.push(fx.swapScene(host, previous, wrap));
-            else show(host, [wrap]);
+            else {
+              section?.removeAttribute("data-hero-hold");
+              show(host, [wrap]);
+            }
             startFx(wrap, plan);
           });
           return;
         }
+        section?.removeAttribute("data-hero-hold");
         show(host, [wrap]);
         startFx(wrap, plan);
       },
     );
-  }, ["(min-width: 600px)", "(min-width: 768px)", "(min-width: 1024px)"]);
+  }, ["(min-width: 600px)", "(min-width: 768px)", "(min-width: 1024px)", "(min-width: 1441px)"]);
   // Tạm dừng vòng lặp CSS khi Hero ra khỏi khung nhìn
   const visible =
     typeof IntersectionObserver === "undefined"

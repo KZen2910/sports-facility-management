@@ -61,6 +61,25 @@ html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="
     box-shadow: 0 10px 30px rgb(60 0 10 / 0.28);
   }
 }
+/*
+ * Đổi Sáng / Tối: cảnh mới tới trễ 0,3-0,4 s nên trong lúc đó chữ Hero giữ bảng màu của cảnh cũ
+ * (script gắn `data-hero-hold` = chế độ đang hiện, gỡ khi cảnh mới hiện được nửa chừng).
+ */
+html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="hero"][data-hero-hold="sang"] {
+  --hero-fg: #8e0e1c;
+  --hero-sub: #1a1210;
+  background: linear-gradient(180deg, #fbdde2 0%, #fdedea 55%, #fff3e2 100%);
+  [data-hero-text] h1 {
+    text-shadow: none;
+  }
+}
+html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="hero"][data-hero-hold="toi"] {
+  --hero-fg: #f3f1e7;
+  --hero-sub: #f3f1e7;
+  background: linear-gradient(180deg, #14123a 0%, #271a4e 50%, #47193f 82%, #5c1630 100%);
+}
 @media (min-width: 768px) {
   html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
     [data-hero-content] {
@@ -159,28 +178,81 @@ html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="
       top: 0;
       width: 1440px;
     }
-    /* Dải sàn kẻ ở giữa (cảnh chỉ phủ hai nửa): cao 32/520 chiều cao Hero, vạch vàng và vạch đứt như SVG */
+    /*
+     * Dải sàn kẻ ở giữa (cảnh chỉ phủ hai bên), khớp từng điểm ảnh với sàn của SVG: sàn từ y 488 (cao 32 / 520
+     * chiều cao Hero), vạch vàng 2px nằm giữa y 487-489 (vắt lên 1px phía trên sàn), vạch đứt 1px ở y 494,5-495,5.
+     */
     .tet-hero::before {
       content: "";
       position: absolute;
       inset: auto 0 0;
-      height: calc(100% * 32 / 520);
+      height: calc(100% * 33 / 520);
       background:
         repeating-linear-gradient(90deg, rgb(200 150 46 / 0.5) 0 10px, transparent 10px 16px) 0
-          7px / 100% 1px no-repeat,
+          7.5px / 100% 1px no-repeat,
         linear-gradient(rgb(200 150 46 / 0.8), rgb(200 150 46 / 0.8)) 0 0 / 100% 2px no-repeat,
-        var(--floor);
+        linear-gradient(var(--floor), var(--floor)) 0 1px / 100% 100% no-repeat;
     }
+    /*
+     * 600-1023px: hai dải ngoài rìa. Trái: cành mai / đào (x 0-320 cảnh), mờ dần rất rộng bằng nhiều nấc để không
+     * có đường cắt. Phải: cây nêu đầy đủ (x 1100-1440, phía trái mép cắt chỉ có nền). Bỏ bánh chưng / bếp,
+     * quất / cây lì xì (bị form che dở), và quầng sáng giữa của cảnh Sáng (nền gradient của Hero thay thế,
+     * để mép dải không lệch màu so với nền).
+     */
     .tet-scene-l {
       left: 0;
-      clip-path: inset(0 1240px 0 0);
-      mask-image: linear-gradient(90deg, #000 130px, transparent 200px);
+      clip-path: inset(0 1120px 0 0);
+      mask-image: linear-gradient(
+        90deg,
+        #000 80px,
+        rgb(0 0 0 / 0.7) 140px,
+        rgb(0 0 0 / 0.3) 220px,
+        rgb(0 0 0 / 0.08) 280px,
+        transparent 320px
+      );
     }
     .tet-scene-r {
       right: 0;
-      clip-path: inset(0 0 0 1240px);
-      mask-image: linear-gradient(90deg, transparent 1240px, #000 1310px);
+      clip-path: inset(0 0 0 1100px);
     }
+  }
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+  [data-season-inline="hero"] {
+    .nen rect + rect,
+    #hero-sang-rong-banh,
+    #hero-sang-rong-cay-quat,
+    #hero-sang-rong-mam,
+    #hero-toi-rong-bep,
+    #hero-toi-rong-cay-li-xi,
+    .trang,
+    .tet-scene-l g.lac {
+      display: none;
+    }
+  }
+}
+/* 600-767px: Hero cao 580 nên cảnh phóng 1,115 lần (mép cắt phải lùi lại), khối chữ nằm giữa nên bỏ chuỗi tua / đèn thoi treo */
+@media (min-width: 600px) and (max-width: 767px) {
+  [data-season-inline="hero"] {
+    .tet-scene-r {
+      clip-path: inset(0 0 0 1050px);
+    }
+    .tet-scene-r g.lac {
+      display: none;
+    }
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  [data-season-inline="hero"] .tet-scene-l {
+    clip-path: inset(0 1020px 0 0);
+    mask-image: linear-gradient(
+      90deg,
+      #000 110px,
+      rgb(0 0 0 / 0.72) 190px,
+      rgb(0 0 0 / 0.32) 280px,
+      rgb(0 0 0 / 0.08) 360px,
+      transparent 420px
+    );
   }
 }
 @media (min-width: 1024px) and (max-width: 1440px) {
@@ -188,6 +260,7 @@ html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="
     .tet-scene-l {
       width: 100%;
       clip-path: none;
+      mask-image: none;
     }
     .tet-scene-r {
       display: none;
@@ -195,23 +268,31 @@ html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="
     .tet-hero::before {
       display: none;
     }
-    .tet-scene-l {
-      mask-image: none;
-    }
   }
 }
 @media (min-width: 1441px) {
   [data-season-inline="hero"] {
-    /* Mép cắt giữa mờ dần vào nền để không thấy đường nối (ánh sáng nền của cảnh dừng ở mép) */
-    .tet-scene-l,
-    .tet-scene-r {
+    /*
+     * Hai nửa bám hai mép, cắt ở x = 1009 của cảnh: giữa mép cành mai (tới x 1005) và mâm quả (từ x 1013) chỉ có
+     * nền nên không thấy đường cắt, không có mảnh cành nào bị cắt và không có phần nào lặp. Quầng sáng giữa
+     * của cảnh Sáng (tâm x 720) bị ẩn vì sẽ lệch màu với phần nền ở giữa. Ngoài ra cảnh chỉ lấp đầy bằng nền Hero
+     * và dải sàn kẻ bằng CSS.
+     */
+    .tet-scene-l {
       width: 1440px;
-      clip-path: inset(0 720px 0 0);
-      mask-image: linear-gradient(90deg, #000 calc(720px - 140px), transparent 720px);
+      left: 0;
+      clip-path: inset(0 431px 0 0);
+      mask-image: none;
     }
     .tet-scene-r {
-      clip-path: inset(0 0 0 720px);
-      mask-image: linear-gradient(90deg, transparent 720px, #000 calc(720px + 140px));
+      width: 1440px;
+      right: 0;
+      clip-path: inset(0 0 0 1009px);
+      mask-image: none;
+    }
+    .nen rect + rect,
+    .tet-scene-l .trang {
+      display: none;
     }
     .tet-npc-de-om-mai {
       left: 52px;
@@ -222,6 +303,33 @@ html.dark[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="
     .tet-npc-lan-mua {
       right: 264px;
     }
+  }
+}
+/* Cảnh Tối: quầng sáng đèn lồng cuối cành kéo tới x 1035 nên nửa trái lấy tới x 1045 và mờ 20px cuối */
+@media (min-width: 1441px) {
+  html.dark[data-season="tet"] [data-season-inline="hero"] .tet-scene-l {
+    clip-path: inset(0 395px 0 0);
+    mask-image: linear-gradient(90deg, #000 1025px, transparent 1045px);
+  }
+}
+/* Mặt trăng cảnh Tối nằm sát mép cắt: quầng sáng của nó mờ vào từ mép (30 px) để không có cạnh sáng */
+@media (min-width: 1441px) {
+  html.dark[data-season="tet"] [data-season-inline="hero"] .tet-scene-r {
+    mask-image: linear-gradient(
+      90deg,
+      transparent 1009px,
+      rgb(0 0 0 / 0.04) 1015px,
+      rgb(0 0 0 / 0.2) 1021px,
+      rgb(0 0 0 / 0.55) 1028px,
+      rgb(0 0 0 / 0.88) 1034px,
+      #000 1040px
+    );
+  }
+}
+/* 1800-2160px: đèn lồng cuối cành (x 970-1002, y 73-155 của cảnh) trùng nhãn "Mừng Xuân" ở giữa; ẩn riêng chiếc đó */
+@media (min-width: 1800px) and (max-width: 2160px) {
+  [data-season-inline="hero"] .tet-scene-l g.lac[style*="986px"] {
+    display: none;
   }
 }
 html.dark[data-season="tet"] [data-season-inline="hero"] .tet-hero {
