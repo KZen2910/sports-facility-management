@@ -41,6 +41,18 @@ describe("CheckInSuccess", () => {
   });
 });
 
+describe("CheckInSuccess móc Tết (tet-theme TC-1609)", () => {
+  it("câu chúc là chữ thật aria-hidden part=tet; khung scan-success; không có role / live region", () => {
+    const { container } = render(<CheckInSuccess booking={verified} />);
+    const wish = screen.getByText("Chúc khách năm mới vui khoẻ");
+    expect(wish.getAttribute("aria-hidden")).toBe("true");
+    expect(wish.getAttribute("data-season-part")).toBe("tet");
+    expect(container.querySelector('[data-season-frame="scan-success"]')).not.toBeNull();
+    expect(container.querySelector("[aria-live], [role=status], [role=alert]")).toBeNull();
+    expect(screen.queryByRole("heading", { name: /Chúc khách/ })).toBeNull();
+  });
+});
+
 describe("check-in-success.css (TC-1352)", () => {
   const css = readFileSync(join(__dirname, "check-in-success.css"), "utf8");
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");

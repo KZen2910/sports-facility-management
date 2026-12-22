@@ -27,6 +27,11 @@ type PageHeaderProps = {
    * thuộc tính + lớp `relative`, không thêm chữ.
    */
   season?: boolean;
+  /**
+   * Khung trang trí dùng chung cho mọi chủ đề (tet-theme AC-07.5): chỉ thêm `data-season-frame`, chủ đề nào
+   * muốn vẽ thì viết luật trong `<id>.css`. Khác `season` (Noel, slot `page-head`) nên Noel không đổi.
+   */
+  frame?: string;
 };
 
 /**
@@ -42,10 +47,12 @@ export function PageHeader({
   headingRef,
   className,
   season = false,
+  frame,
 }: PageHeaderProps) {
   return (
     <div
       data-season-slot={season ? "page-head" : undefined}
+      data-season-frame={frame}
       className={cn(
         "flex flex-wrap items-end justify-between gap-x-4 gap-y-3",
         season && "relative",

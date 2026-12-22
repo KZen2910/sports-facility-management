@@ -12,6 +12,7 @@ import "./check-in-success.css";
 export function CheckInSuccess({ booking }: { booking: VerifiedBooking }) {
   return (
     <div
+      data-season-frame="scan-success"
       className={cn(
         "relative flex items-center gap-4 border-l-4 px-4 py-4",
         SCAN_TONE_CLASS.success.banner,
@@ -44,6 +45,15 @@ export function CheckInSuccess({ booking }: { booking: VerifiedBooking }) {
         </h2>
         <p className="text-sm break-words text-secondary-foreground/80">
           {booking.customer.name} · {booking.court.name} · {booking.startTime} – {booking.endTime}
+        </p>
+        {/* Lời chúc của chủ đề (Tết): chữ thật nhưng aria-hidden để trình đọc chỉ đọc câu của toast, ẩn
+            ngoài mùa bằng luật [data-season-part] trong globals.css; cánh mai vẽ bằng CSS ở khung này */}
+        <p
+          aria-hidden="true"
+          data-season-part="tet"
+          className="text-sm font-medium text-secondary-foreground"
+        >
+          Chúc khách năm mới vui khoẻ
         </p>
       </div>
     </div>

@@ -1,0 +1,11 @@
+/*
+ * Tết, /staff/scan: dưới 400px nhãn "Xuân Đinh Mùi" (22px) nằm ở dòng riêng dưới mô tả nên hàng tiêu đề cao
+ * thêm 30px (22px nhãn + 8px chừa). Luật BỐ CỤC nên nằm ở CSS của trang (có từ lần vẽ đầu, CLS 0; thuộc tính
+ * <html> do script <head> đặt trước khi vẽ), không để trong tet.css tải sau. Ngoài mùa / TOGGLE không áp dụng.
+ */
+@media (max-width: 399px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-frame="scan-head"] {
+    padding-bottom: 30px;
+  }
+}

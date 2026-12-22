@@ -1,0 +1,17 @@
+/*
+ * Tết, hồ sơ: viền hoa mai ngoài avatar (tet.css) lấn ra 15 px (avatar 96) / 20 px (avatar 128), nên khối tên
+ * và email lùi thêm để cách cánh mai ≥ 8 px. Luật BỐ CỤC nên nằm ở CSS của trang (có từ lần vẽ đầu, CLS 0),
+ * không để trong tet.css tải sau. Ngoài mùa / TOGGLE không áp dụng.
+ */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-frame="profile-avatar"]
+  + div {
+  margin-left: 10px;
+}
+@media (min-width: 640px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-frame="profile-avatar"]
+    + div {
+    margin-left: 14px;
+  }
+}

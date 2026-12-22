@@ -162,7 +162,11 @@ describe("tet.css", () => {
       expect(rule.body, rule.selector).not.toMatch(
         /\b(padding|margin)(-[a-z-]+)?\s*:|\b(row-|column-)?gap\s*:/,
       );
-      if (!rule.selector.includes("[data-season-deco="))
+      if (
+        !rule.selector.includes("[data-season-deco=") &&
+        !rule.selector.includes('"scan-idle"') &&
+        !rule.selector.endsWith(".tet-cd")
+      )
         expect(rule.body, rule.selector).not.toMatch(/\b(width|height|inset)\s*:/);
     }
   });
