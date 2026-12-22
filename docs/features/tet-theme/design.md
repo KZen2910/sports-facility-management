@@ -439,6 +439,7 @@ sequenceDiagram
 **Nhóm test PR2** (QA cập nhật `test-cases.md`: TC cũ ở cột 2 còn tả dê có râu, vợt, bóng, confetti và ngân sách cũ nên phải sửa):
 
 | Nhóm                            | TC cũ phải sửa                     | Nội dung chính                                                                                                                                                                                                              |
+| ------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **N1** Tài sản, ngân sách       | 1563, 1594, 1598                   | Trần ở mục 4.5; không phần tử cấm; `id` không trùng giữa hai file bất kỳ; đủ 12 câu, mỗi chữ có mask `.seg[pathLength="1"]`; chạy lại script ra file y hệt; dấu tiếng Việt xem bằng mắt                                     |
 | **N2** Hero tĩnh                | 1564, 1566, 1567, 1568             | Cảnh đúng theo khổ và chế độ ở 375 / 768 / 1280 / 1440 / 1920; màu chữ từng chế độ; tương phản điểm ảnh ≥ 4,5; ô tìm không che lân, Dê; không con giáp thì không Dê; loader từ chối SVG lạ, lỗi mạng không vỡ trang         |
 | **N3** Câu đối, lề              | 1570, 1571, 1572                   | Cặp ổn định theo slug, hai câu khác nhau, chỉ nạp câu đang dùng; < 768px chỉ cuộn trái; bấm ảnh vẫn mở khung xem, vòng focus nằm trên; lề ở 1440 × 900, không có ở 1439 hoặc cao 699; không chạm nội dung, nút Rái Cá       |
@@ -450,7 +451,6 @@ sequenceDiagram
 | **N9** Lặp, cánh hoa            | 1565, 1586, 1587                   | Đèn, dây, lân đúng 3 lần; cánh mai ≤ 5 s; tổng cánh ≤ 30 / 15; Tối → Sáng hết mọi vòng lặp; tạm dừng ngoài khung nhìn                                                                                                       |
 | **N10** GSAP                    | 1595                               | Từng điều kiện của cổng; JS ban đầu không chứa `GreenSock`; chỉ `components/theme/tet/` import `gsap`; chặn chunk → chữ hiện trong 1,5 s; chuyển cảnh ≤ 1 s, bấm nhanh liên tiếp không kẹt; ScrollTrigger chỉ ở `/` ≥ 768px |
 | **N11** Toàn trang              | 1579, 1592, 1593, 1596, 1599       | CLS = 0, LCP, Network ngoài mùa, móc Noel trống, Lighthouse                                                                                                                                                                 |
-| ------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
 E2E đo hình học và chụp ảnh chạy với `reducedMotion: "reduce"`. Riêng N7–N10 chạy có chuyển động trong `tet-theme-fx.spec.ts`, chờ cờ `data-tet-fx-done`, không chờ theo thời gian; N8 dùng `page.clock`.
 
@@ -467,6 +467,7 @@ E2E đo hình học và chụp ảnh chạy với `reducedMotion: "reduce"`. Ri�
 ## 7. Rủi ro và cách xử lý
 
 | Rủi ro                                                                                    | Cách xử lý                                                                                                                                      |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ngày Tết sai do lấy theo lịch Trung Quốc (2030)                                           | Bảng VN + test đối chiếu UTC+7 + test khẳng định 2030 lệch (mục 5)                                                                              |
 | Múi giờ máy chạy / biên nửa đêm                                                           | So sánh theo khoá ngày `YYYYMMDD` từ `Date.now() + 7h` (như Noel), test parity với nhiều `TZ`                                                   |
 | Xem trước Tết trong mùa Noel không tải `tet.css`                                          | `ensureCss` đổi `href` theo mã chủ đề (PR1, có test)                                                                                            |
@@ -487,7 +488,6 @@ E2E đo hình học và chụp ảnh chạy với `reducedMotion: "reduce"`. Ri�
 | Dựng lại hình làm mất nhân vật (ảnh gốc nằm ngoài repo, `D:\Projects\tet-theme-anh-goc\`) | Script web chỉ đọc SVG đã dựng; không gọi `build-all.sh`                                                                                        |
 | Giấy phép ảnh AI của Canva cho Dê, Rái Cá, lân                                            | `CREDITS-mascots.md` yêu cầu chủ dự án đọc lại điều khoản trước khi lên web thật: kiểm trước khi merge PR2, không chặn việc code                |
 | Giấy phép GSAP, font                                                                      | GSAP "no charge" (ADR-0037); Charm Bold OFL 1.1, chỉ dùng dạng path                                                                             |
-| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 
 ## 8. Danh sách task
 

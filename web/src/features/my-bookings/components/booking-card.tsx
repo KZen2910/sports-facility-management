@@ -25,6 +25,9 @@ import { tourAttr } from "@/features/guided-tours/tour-attr";
 // [Q-QA-06]. Đơn bị sân huỷ hộ: dưới "Đã huỷ lúc …" ghi "Sân đã huỷ đơn này: <lý do>" (admin-bookings
 // 4.5, Q4).
 
+const TET_TICKET_PAD =
+  "[html[data-season=tet][data-season-scope^=site]_&]:pl-[84px] sm:[html[data-season=tet][data-season-scope^=site]_&]:pl-[108px]";
+
 /** "Sân đã đổi lịch đơn này (trước: Sân 1 · 09/12/2026 18:00 – 19:30)" (admin-calendar-dnd AC-04.2). */
 export function rescheduledText(from: NonNullable<MyBooking["rescheduledFrom"]>): string {
   return `Sân đã đổi lịch đơn này (trước: ${from.courtName} · ${formatDateString(vnDateOf(from.startAt))} ${formatTimeRange(from.startAt, from.endAt)})`;
@@ -105,16 +108,29 @@ export function BookingCard({
       : null;
   const showCode = onShowCode !== undefined && canShowCheckInCode(booking, tab, serverNow);
   const hasButtons = footer?.kind === "cancel" || seriesId !== null || showCode;
+  // Chủ đề Tết, thẻ vé (tet.css, FE B-11): chỉ đơn sắp tới. Chừa chỗ cho cuống đỏ ở trái và cành mai ở góc trên
+  // phải; ngoài Tết các lớp biến thể không khớp nên thẻ như cũ.
+  const ticket = tab === "upcoming";
 
   return (
     <li>
       <article
         {...tourAttr("my-booking-card")}
         data-season-slot="ticket-body"
+        data-ticket={ticket ? "" : undefined}
         aria-labelledby={titleId}
-        className="relative flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
+        className={cn(
+          "relative flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs",
+          ticket && TET_TICKET_PAD,
+        )}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2",
+            ticket &&
+              "[html[data-season=tet][data-season-scope^=site]_&]:flex-wrap [html[data-season=tet][data-season-scope^=site]_&]:pr-14",
+          )}
+        >
           <span className="text-sm font-medium text-foreground/75">
             {formatBookingCode(booking.id)}
           </span>

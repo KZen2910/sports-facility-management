@@ -80,6 +80,30 @@ describe("CheckInCodeDialog", () => {
     expect(frame.querySelector('[data-season-deco]:not([data-season-deco^="tet-"])')).toBeNull();
   });
 
+  // B-12: 4 góc mây cuộn nằm ở thiệp (DialogContent, slot qr-card), không nằm trong khung QR; ẩn ngoài Tết
+  it("B-12 thiệp qr-card có 4 góc tet-corner ẩn, ngoài khung QR; triện nằm trong khung", async () => {
+    fetchMock.mockResolvedValue(okCode());
+    setup();
+    const img = await screen.findByRole("img", { name: /Mã QR check-in/ });
+    const card = document.querySelector('[data-season-slot="qr-card"]') as HTMLElement;
+    expect(card).toBeTruthy();
+    const corners = card.querySelectorAll(':scope > [data-season-deco="tet-corner"]');
+    expect(Array.from(corners).map((c) => c.getAttribute("data-corner"))).toEqual([
+      "tl",
+      "tr",
+      "bl",
+      "br",
+    ]);
+    for (const c of corners) {
+      expect(c.getAttribute("aria-hidden")).toBe("true");
+      expect(c.className).toContain("hidden");
+      expect(c.childElementCount).toBe(0);
+    }
+    const frame = img.parentElement!.parentElement as HTMLElement;
+    expect(frame.querySelector('[data-season-deco="tet-corner"]')).toBeNull();
+    expect(frame.querySelector('[data-season-deco="tet-seal"]')).toBeTruthy();
+  });
+
   it("Sao chép mã ghi đúng chuỗi vào clipboard", async () => {
     fetchMock.mockResolvedValue(okCode());
     const writeText = vi.fn(async () => undefined);

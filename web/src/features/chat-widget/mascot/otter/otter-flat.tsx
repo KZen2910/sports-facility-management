@@ -338,11 +338,12 @@ export function OtterFlat({ state, liveRef, reducedMotion, theme }: MascotProps)
           </g>
         </g>
       </svg>
-      {/* Chủ đề Tết: 3 hình theo tư thế (câu đối / lì xì / cành đào) làm nền phần tử rỗng này; CSS ẩn SVG cũ */}
+      {/* Chủ đề Tết: 3 hình theo tư thế (câu đối / lì xì / cành đào) làm nền phần tử rỗng này; CSS ẩn SVG cũ và thêm chuyển động theo data-state (tet.css, B-10); data-still = giảm chuyển động */}
       <span
         aria-hidden="true"
         data-season-deco="otter-tet"
         data-state={state}
+        data-still={reducedMotion ? "" : undefined}
         className="pointer-events-none absolute inset-0 hidden"
       />
     </>

@@ -26,6 +26,7 @@ const ALLOWED_SLOTS = new Set([
   "ticket-body",
   "ticket-stamp",
   "qr-frame",
+  "qr-card",
   "venues-empty",
   "empty-gift",
   "not-found",
