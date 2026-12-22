@@ -293,8 +293,24 @@ export function mountHero(host: HTMLElement): () => void {
   // Hiệu ứng đợt B: pháo hoa canvas (Tối), parallax (chỉ "/" >= 768px). Chỉ khi cổng mở (SITE_FX, không giảm chuyển động).
   let cleanups: Array<() => void> = [];
   const stopFx = () => {
-    for (const fn of cleanups) fn();
+    const stopping = cleanups;
     cleanups = [];
+    // Một hàm dọn lỗi không được làm hỏng các hàm còn lại (hoặc cả lượt đổi cảnh đang chạy tiếp theo)
+    for (const fn of stopping) {
+      try {
+        fn();
+      } catch {
+        /* bỏ qua */
+      }
+    }
+  };
+  // Hai chốt chặn độc lập với `cleanups` (B-14): khoá giữ bảng màu cũ và việc chốt cảnh mới KHÔNG BAO GIỜ kẹt,
+  // dù hàm dọn / hẹn giờ của lượt đổi bị huỷ hay lỗi giữa chừng.
+  let holdGuard = 0;
+  let settleGuard = 0;
+  const clearGuards = () => {
+    window.clearTimeout(holdGuard);
+    window.clearTimeout(settleGuard);
   };
   let cancelWarm: (() => void) | null = null;
   const startFx = (wrap: HTMLElement, plan: HeroPlan, alive: () => boolean) => {
@@ -363,6 +379,7 @@ export function mountHero(host: HTMLElement): () => void {
     const release = () => section?.removeAttribute("data-hero-hold");
     host.setAttribute("data-mode", isDark() ? "toi" : "sang");
     stopFx();
+    window.clearTimeout(settleGuard);
     const shown = wraps().filter((w) => w !== wrap && stateOf(w) !== "off");
     const wasShown = wrap.parentElement === host && stateOf(wrap) !== "off";
     if (
@@ -406,16 +423,18 @@ export function mountHero(host: HTMLElement): () => void {
         for (const id of stopTimers) window.clearTimeout(id);
       });
       stopTimers.push(window.setTimeout(release, FADE_MS / 2));
-      stopTimers.push(
-        window.setTimeout(() => {
-          if (!alive()) return;
-          finished = true;
-          settle(wrap);
-          release();
-          host.setAttribute("data-tet-fx-done", "scene");
-          startFx(wrap, plan, alive);
-        }, SWAP_MS),
-      );
+      const finish = () => {
+        window.clearTimeout(settleGuard);
+        if (!alive() || finished) return;
+        finished = true;
+        settle(wrap);
+        release();
+        host.setAttribute("data-tet-fx-done", "scene");
+        startFx(wrap, plan, alive);
+      };
+      stopTimers.push(window.setTimeout(finish, SWAP_MS));
+      // Chốt chặn: nếu hẹn giờ trên bị huỷ (hàm dọn của lượt khác) thì vẫn chốt cảnh mới sau 1,2 s
+      settleGuard = window.setTimeout(finish, SWAP_MS + 500);
       // Bánh vào nồi / lửa bùng: chỉ thêm khi GSAP đã sẵn (không chờ nạp mới bắt đầu mờ)
       void loadFx().then((fx) => {
         if (!fx || finished || !alive()) return;
@@ -451,8 +470,15 @@ export function mountHero(host: HTMLElement): () => void {
       host.hasAttribute("data-ready") &&
       shownMode &&
       shownMode !== (isDark() ? "toi" : "sang")
-    )
+    ) {
       section.setAttribute("data-hero-hold", shownMode);
+      // Khoá giữ màu chỉ sống tối đa ~1 s (cảnh mới tới trễ + mờ chéo), gỡ cả khi cảnh mới không bao giờ tới
+      window.clearTimeout(holdGuard);
+      holdGuard = window.setTimeout(
+        () => section.removeAttribute("data-hero-hold"),
+        SWAP_MS + 3000,
+      );
+    }
     void getWrap(plan).then((wrap) => {
       if (!alive()) return;
       if (!wrap) {
@@ -487,6 +513,7 @@ export function mountHero(host: HTMLElement): () => void {
     stopWatch();
     visible?.disconnect();
     cancelWarm?.();
+    clearGuards();
     stopFx();
     built.clear();
     document.removeEventListener("pointerover", warm);
