@@ -601,18 +601,13 @@ test("TC-1579 mùa Tết SITE_FX: slot chỉ Noel không có trang trí; không 
   browser,
 }) => {
   test.setTimeout(180_000);
+  // tet-nang-cao BR-02 bỏ AC-03.7 cho ô tìm sân, bộ lọc, bảng giá, tiến trình, thẻ Chi phí / Liên hệ, ô giờ (PR A):
+  // các slot đó nay có trang trí Tết riêng, kiểm ở e2e/tet-nang-cao.spec.ts.
   const NOEL_ONLY = [
     "logo",
-    "search",
-    "filters",
-    "price-table",
-    "booking-steps",
-    "cost",
-    "contact",
     "sidebar",
     "page-head",
     "footer",
-    "gift-grid",
     "venue-card",
     "venue-grid",
     "venue-hero-hat",
