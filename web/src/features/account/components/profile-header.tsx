@@ -19,6 +19,7 @@ export function ProfileHeader({ user }: { user: CurrentUser }) {
       <div
         data-season-frame="profile-cover"
         data-profile-kind={kind}
+        data-has-cover={cover ? "" : undefined}
         className="relative aspect-[3/1] w-full overflow-hidden rounded-xl bg-turf"
       >
         {cover ? (

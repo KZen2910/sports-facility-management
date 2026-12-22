@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   boxOf,
+  clsLog,
+  measureCls,
+  pseudoBox,
   noScrollX,
   openSeasonPage,
   overlaps,
@@ -114,6 +117,61 @@ const box = (r: DOMRect | { x: number; y: number; width: number; height: number 
   bottom: r.y + r.height,
 });
 
+/** getUserMedia giả bằng canvas.captureStream() (CI không có camera). */
+async function stubCamera(page: Page) {
+  await page.addInitScript(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 480;
+    const ctx = canvas.getContext("2d");
+    setInterval(() => {
+      if (ctx) {
+        ctx.fillStyle = "#245";
+        ctx.fillRect(0, 0, 640, 480);
+      }
+    }, 100);
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: () => Promise.resolve(canvas.captureStream(10)),
+        enumerateDevices: () => Promise.resolve([]),
+      },
+    });
+  });
+}
+
+test("TC-1601 góc hoa văn nằm ngoài video; video giữ cỡ và vị trí như ngoài mùa", async ({
+  browser,
+}) => {
+  const measure = async (seasons: unknown[]) => {
+    const { page, context } = await openSeasonPage(browser, setup("staff", "SITE_FX", { seasons }));
+    await stubCamera(page);
+    await mockScan(page);
+    await page.goto("/staff/scan");
+    await page.locator('[data-season-frame="scan-camera"][data-live]').waitFor();
+    await settle(page);
+    const video = await boxOf(page, "video");
+    const frame = '[data-season-frame="scan-camera"]';
+    const corners = [
+      await pseudoBox(page, frame, "::before"),
+      await pseudoBox(page, frame, "::after"),
+    ];
+    const controls = [await boxOf(page, "#manual-code"), await boxOf(page, "[role=switch]")];
+    await context.close();
+    return { video, corners, controls };
+  };
+  const tet = await measure([tetConfig("ON", "SITE_FX")]);
+  const off = await measure([tetConfig("OFF", "SITE_FX")]);
+  expect(tet.video).not.toBeNull();
+  expect(tet.video).toEqual(off.video);
+  expect(tet.controls).toEqual(off.controls);
+  for (const c of tet.corners) {
+    expect(c).not.toBeNull();
+    expect(overlaps(c!, tet.video!)).toBe(false);
+  }
+  expect(off.corners.every((c) => c === null)).toBe(true);
+});
+
 test.describe("TC-1601 TC-1602 TC-1603 màn quét: khung, dải, dê chờ", () => {
   for (const { scope, dark } of COMBOS) {
     test(`${scope} ${dark ? "Tối" : "Sáng"}`, async ({ browser }) => {
@@ -122,27 +180,25 @@ test.describe("TC-1601 TC-1602 TC-1603 màn quét: khung, dải, dê chờ", () 
       await page.goto("/staff/scan");
       await settle(page);
       const head = '[data-season-frame="scan-head"]';
-      // Nhãn đỏ nằm trong hàng tiêu đề nhưng không đè chữ; hàng không cao thêm
-      const after = await page.locator(head).evaluate((el) => {
-        const s = getComputedStyle(el, "::after");
-        const r = el.getBoundingClientRect();
-        return { w: parseFloat(s.width), h: parseFloat(s.height), right: r.right, top: r.top };
-      });
+      // Nhãn đỏ không đè chữ h1 / mô tả (< 400px nằm cuối dòng mô tả), chừa ít nhất 8 px
+      const tag = await pseudoBox(page, head, "::after");
+      expect(tag).not.toBeNull();
       const texts = await textBoxes(page, head);
-      const tag = {
-        left: after.right - after.w,
-        right: after.right,
-        top: after.top,
-        bottom: after.top + after.h,
+      const pad = {
+        left: tag!.left - 8,
+        right: tag!.right + 8,
+        top: tag!.top,
+        bottom: tag!.bottom,
       };
-      for (const t of texts) expect(overlaps(tag, t)).toBe(false);
+      for (const t of texts) expect(overlaps(pad, t)).toBe(false);
       // Dê chờ ≤ 64 px, ngoài camera và nhóm nút
       const idle = await page.locator('[data-season-frame="scan-idle"]').boundingBox();
       expect(idle).not.toBeNull();
       expect(Math.max(idle!.width, idle!.height)).toBeLessThanOrEqual(64);
-      for (const sel of ["video", "#manual-code", "[role=switch]"]) {
+      for (const sel of ["#manual-code", "[role=switch]"]) {
         const b = await boxOf(page, sel);
-        if (b) expect(overlaps(box(idle!), b), sel).toBe(false);
+        expect(b, sel).not.toBeNull();
+        expect(overlaps(box(idle!), b!), sel).toBe(false);
       }
       expect(await page.evaluate(noScrollX)).toBe(true);
       await context.close();
@@ -266,9 +322,20 @@ test.describe("TC-1610 TC-1611 TC-1612 đầu trang hồ sơ", () => {
           const s = getComputedStyle(el, "::before");
           return { w: parseFloat(s.width), h: parseFloat(s.height) };
         });
-        expect(ring.w).toBeGreaterThan(avatar!.width);
+        // Vòng trong của viền (cánh mai) nằm ngoài hình tròn avatar: bán kính vòng cánh − bán kính cánh > bán kính avatar
+        expect(ring.w).toBeGreaterThanOrEqual(avatar!.width * 1.4 - 1);
+        expect((ring.w / 2) * (68 / 80 - 0.55 * (12.4 / 80))).toBeGreaterThan(avatar!.width / 2);
         // Avatar 32 px ở header không có khung
-        await expect(page.locator('header [data-season-frame="profile-avatar"]')).toHaveCount(0);
+        const nav = '[data-season-slot="nav"]';
+        await expect(page.locator(`${nav} [data-season-frame]`)).toHaveCount(0);
+        const small = page.locator(`${nav} [data-slot="user-avatar"]`).first();
+        expect(Math.round((await small.boundingBox())!.width)).toBe(32);
+        for (const which of ["::before", "::after"]) {
+          expect(
+            await small.evaluate((el, w) => getComputedStyle(el.parentElement!, w).content, which),
+            which,
+          ).toMatch(/^(none|normal)$/);
+        }
         if (role === "customer") {
           const content = await page
             .locator('[data-season-frame="profile-cover"]')
@@ -339,36 +406,32 @@ test("TC-1616 Noel 25/12: khu riêng tư không có dấu vết Tết", async ({
   await context.close();
 });
 
-test("TC-1617 CLS = 0 và không cuộn ngang ở /staff/scan, /account/* (375px, Tết SITE_FX)", async ({
+test("TC-1617 CLS = 0, không cuộn ngang, trang trí không nhận chuột ở /staff/scan, /account/* (375px, SITE_FX)", async ({
   browser,
 }) => {
   const { page, context } = await openSeasonPage(browser, setup("staff", "SITE_FX"));
   await mockScan(page);
-  await page.addInitScript(() => {
-    (window as unknown as { __cls: number }).__cls = 0;
-    new PerformanceObserver((list) => {
-      for (const e of list.getEntries() as unknown as Array<{
-        hadRecentInput: boolean;
-        value: number;
-      }>)
-        if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
-    }).observe({ type: "layout-shift", buffered: true });
-  });
   for (const path of ["/staff/scan", "/account/profile", "/account/password"]) {
-    await page.goto(path);
-    await settle(page);
-    expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), path).toBe(0);
+    const cls = await measureCls(page, async () => {
+      await page.goto(path);
+    });
+    expect(cls, `${path}\n${await clsLog(page)}`).toBe(0);
     expect(await page.evaluate(noScrollX), path).toBe(true);
-    const decos = await page
-      .locator("[data-season-frame]")
-      .evaluateAll((els) =>
-        els.map(
-          (el) =>
-            getComputedStyle(el, "::before").pointerEvents +
-            getComputedStyle(el, "::after").pointerEvents,
-        ),
-      );
-    for (const d of decos) expect(d).not.toContain("auto");
+    // Chỉ pseudo có nội dung mới tính (Chrome trả `auto` cho pseudo không có content)
+    const bad = await page.locator("[data-season-frame]").evaluateAll((els) =>
+      els.flatMap((el) =>
+        (["::before", "::after"] as const)
+          .map((w) => ({ w, s: getComputedStyle(el, w) }))
+          .filter(({ s }) => s.content !== "none" && s.content !== "normal")
+          .filter(({ s }) => s.pointerEvents !== "none")
+          .map(({ w }) => `${el.getAttribute("data-season-frame")}${w}`),
+      ),
+    );
+    expect(bad, path).toEqual([]);
+    const idle = page.locator('[data-season-frame="scan-idle"]');
+    if (path === "/staff/scan") {
+      expect(await idle.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+    }
   }
   await context.close();
 });

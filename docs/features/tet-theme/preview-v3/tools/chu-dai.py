@@ -39,7 +39,7 @@ def text_path(text, size):
         name = CMAP[ord(ch)]
         glyph = GLYPHS[name]
         if ch != " ":
-            pen = SVGPathPen(GLYPHS, ntos=lambda v: ("%.1f" % v).rstrip("0").rstrip("."))
+            pen = SVGPathPen(GLYPHS, ntos=lambda v: ("%.0f" % v))
             matrix = (scale, 0, 0, -scale, x * scale, 0)
             glyph.draw(TransformPen(pen, matrix))
             parts.append(pen.getCommands())

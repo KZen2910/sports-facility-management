@@ -199,6 +199,9 @@ Nguyên tắc: **dùng lại `data-season-slot` khi vị trí giống hệt Noel
 | `/staff/scan`                          | `data-season-frame="scan-head"` (qua `PageHeader frame`), `scan-camera` (bọc khung camera), `scan-idle` (phần tử rỗng cạnh khối nhập mã), `scan-success` (trong `CheckInSuccess`); gốc trang có `data-scan-phase={phase.kind}` | Dê chờ chỉ khi `[data-scan-phase="scan"]`                                                                                                                                                                                                                                                        |
 | Hồ sơ                                  | `data-season-frame="profile-cover"` + `data-profile-kind="customer\|staff"`, `profile-avatar`, `profile-tabs`                                                                                                                  | Tab đang chọn: chọn `[aria-current="page"]` bên trong; FE kiểm pseudo-element chưa bị chỉ báo hiện có chiếm                                                                                                                                                                                      |
 
+
+**Lệch thiết kế khi làm PR3 (2026-12-22):** dê chờ ở góc trên phải trang (không cạnh ô nhập mã, vì không còn chỗ trống không đè nút); nhãn đỏ chữ vàng nhỏ (22 px) thay cho dải hoa văn cả hàng, dưới 400 px xuống cuối dòng mô tả, dưới 340 px ẩn; 4 góc camera cao 20 px nằm trong khoảng giữa các khối (bao cả nút "Tắt camera"), góc trên bám cạnh trên video; vòng mai quanh dấu tích thay cho cánh mai cạnh dấu tích; nhãn "Chúc mừng năm mới" chỉ khi khách không có ảnh bìa.
+
 **Câu đối theo cụm sân (`lib/tet-couplets.ts`, BR-16):**
 
 | #   | `id`                   | Câu                  | gzip (cuộn) | #   | `id`                 | Câu                | gzip (cuộn) |

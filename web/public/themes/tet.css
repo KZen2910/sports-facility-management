@@ -767,13 +767,9 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   }
 }
 
-/* ==== PR3: khu riêng tư, /staff/scan và đầu trang hồ sơ (tet-theme FE-21, AC-06.x, AC-07.x) ====
-   Chỉ nối thêm ở cuối file. Mọi hình là ::before / ::after hoặc phần tử rỗng aria-hidden, tuyệt đối,
-   pointer-events none, không đổi bố cục. Phần nội dung của các tab Đổi mật khẩu, Phiên đăng nhập, Kết nối ứng
-   dụng AI và mọi ô nhập, nút Lưu không có móc nên không có trang trí (AC-07.4). */
+/* ==== PR3: /staff/scan và đầu trang hồ sơ (FE-21). Chỉ ::before / ::after hoặc phần tử rỗng, pointer-events none ==== */
 
-/* /staff/scan: dải nền giấy điệp sau hàng tiêu đề (h1 15,22 Sáng / 12,57 Tối) + nhãn đỏ chữ vàng ở góc trên phải,
-   nằm cùng hàng với h1 (ngắn) nên không đè chữ; không thêm chiều cao. */
+/* Dải giấy điệp sau hàng tiêu đề + nhãn đỏ chữ vàng; < 400px nhãn xuống cuối dòng mô tả (dòng cuối ngắn) */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-frame="scan-head"] {
   position: relative;
@@ -814,9 +810,21 @@ html[data-season="tet"]:is(
   aspect-ratio: 296 / 52;
   background-image: url("tet/dai-xuan-dinh-mui.v1.svg");
 }
+@media (max-width: 399px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-frame="scan-head"]::after {
+    top: auto;
+    bottom: 0;
+  }
+}
+@media (max-width: 339px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-frame="scan-head"]::after {
+    display: none;
+  }
+}
 
-/* /staff/scan: 4 góc hoa văn NGOÀI khung video (cao 20px nằm trong khoảng cách giữa các khối), chỉ khi camera
-   đang bật; ::before là hai góc trên, ::after là hai góc dưới (dưới nút "Tắt camera"). */
+/* 4 góc NGOÀI video (cao 20px nằm trong khoảng cách giữa các khối, bám cạnh video), chỉ khi camera bật */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-frame="scan-camera"][data-live]::before,
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
@@ -847,8 +855,7 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
     right top;
 }
 
-/* /staff/scan: dê con 56px ở trạng thái chờ (chưa có kết quả), góc trên phải trang, trên hàng tiêu đề; ẩn khi có
-   kết quả vì data-scan-phase đổi (phần tử mặc định hidden). */
+/* Dê chờ 56px, góc trên phải trang; chỉ khi data-scan-phase="scan" (mặc định hidden) */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-scan-phase="scan"]
   [data-season-frame="scan-idle"] {
@@ -862,8 +869,7 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   background: url("tet/de-nho-64.v1.svg") center / contain no-repeat;
 }
 
-/* /staff/scan: thẻ check-in thành công. Vòng 12 bông mai quanh dấu tích (nằm trong khoảng đệm của dải, ngoài
-   chữ), chữ chúc là chữ thật (part="tet"). SITE_FX: vòng mai bung một lần 0,8 s (trễ 0,15 s, tổng < 1,0 s). */
+/* Check-in thành công: vòng mai quanh dấu tích; SITE_FX bung một lần 0,8 s + trễ 0,15 s (< 1,0 s) */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-frame="scan-success"]::before {
   content: "";
@@ -894,8 +900,8 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   }
 }
 
-/* Hồ sơ: ảnh bìa. Cành mai (Sáng) / đào (Tối) góc trên phải; câu đối nhỏ ở hai mép (Nhân viên, Quản lý, chèn bởi
-   SeasonInline) thấp hơn avatar chồng mép dưới; Khách (ảnh bìa mặc định) có nhãn "Chúc mừng năm mới". */
+/* Ảnh bìa: cành mai / đào góc trên phải; câu đối nhỏ (Nhân viên, Quản lý) thấp hơn avatar chồng mép;
+   Khách không có ảnh bìa: nhãn "Chúc mừng năm mới" */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-frame="profile-cover"]::after {
   content: "";
@@ -924,7 +930,7 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   height: 56%;
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-frame="profile-cover"][data-profile-kind="customer"]::before {
+  [data-season-frame="profile-cover"][data-profile-kind="customer"]:not([data-has-cover])::before {
   content: "";
   position: absolute;
   right: 12px;
@@ -936,18 +942,19 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   background: url("tet/dai-chuc-mung-nam-moi.v1.svg") right bottom / contain no-repeat;
 }
 
-/* Hồ sơ: viền hoa mai bao NGOÀI avatar (khung riêng vì avatar có overflow-hidden), không đổi cỡ. */
+/* Viền hoa mai ngoài avatar (khung riêng vì avatar có overflow-hidden); 20% cỡ avatar nên ở 96 và 128px
+   cánh mai đều nằm ngoài vòng tròn */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-frame="profile-avatar"]::before {
   content: "";
   position: absolute;
-  inset: -16px;
+  inset: -20%;
   z-index: 1;
   pointer-events: none;
   background: url("tet/vien-mai.v1.svg") center / 100% 100% no-repeat;
 }
 
-/* Hồ sơ: tab đang chọn có thêm một bông mai nhỏ ở góc trên phải, ngoài chỉ báo (viền dưới / viền trái) hiện có. */
+/* Tab đang chọn: thêm một bông mai nhỏ ở góc trên phải, ngoài chỉ báo viền hiện có */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-frame="profile-tabs"]
   [aria-current="page"] {
@@ -958,10 +965,10 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   [aria-current="page"]::after {
   content: "";
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 12px;
-  height: 12px;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
   pointer-events: none;
   background: url("tet/bong-mai.v1.svg") center / contain no-repeat;
 }

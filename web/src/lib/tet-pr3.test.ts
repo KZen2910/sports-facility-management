@@ -43,10 +43,19 @@ describe("khối CSS PR3", () => {
   });
 
   it("TC-1605 mọi chuyển động nằm trong prefers-reduced-motion: no-preference và chỉ ở site_fx", () => {
-    const outside = block.replace(
-      /@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*\n\}\n/,
-      "",
-    );
+    // Cắt khối @media bằng cách đếm ngoặc nhọn
+    const start = block.indexOf("@media (prefers-reduced-motion: no-preference)");
+    expect(start).toBeGreaterThan(-1);
+    let depth = 0;
+    let end = start;
+    for (let i = block.indexOf("{", start); i < block.length; i++) {
+      if (block[i] === "{") depth++;
+      if (block[i] === "}" && --depth === 0) {
+        end = i + 1;
+        break;
+      }
+    }
+    const outside = block.slice(0, start) + block.slice(end);
     expect(outside).not.toMatch(/animation|@keyframes/);
     expect(block).toMatch(/\[data-season-scope="site_fx"\]\s*\[data-season-frame="scan-success"\]/);
   });
@@ -72,25 +81,37 @@ describe("khối CSS PR3", () => {
     expect(block).not.toMatch(/\[aria-current="page"\]\s*\{[^}]*(color|border|outline)/);
   });
 
-  it("TC-1618 hình PR3 có thật, ≤ 8 KB gzip và tổng hình /staff/scan ≤ 25 KB", () => {
+  it("TC-1618 hình PR3 có thật, ≤ 4 KB gzip (TQ-4) và tổng hình /staff/scan ≤ 25 KB", () => {
     const files = [...block.matchAll(/url\("tet\/([\w-]+\.v\d+\.svg)"\)/g)].map((m) => m[1]);
     expect(files.length).toBeGreaterThan(0);
     for (const f of files) expect(svgs, f).toContain(f);
     const gz = (f: string) => gzipSync(readFileSync(join(themes, "tet", f))).length;
-    for (const f of new Set(files)) expect(gz(f), f).toBeLessThanOrEqual(8 * 1024);
-    const scan = [
-      "dai-xuan-dinh-mui",
-      "dai-mung-xuan",
-      "goc-camera-tl",
-      "goc-camera-tr",
-      "goc-camera-bl",
-      "goc-camera-br",
-      "de-nho-64",
-      "vien-mai",
-    ].map((n) => svgs.find((f) => f.startsWith(`${n}.v`)) ?? "");
-    // Chỉ một trong hai nhãn được tải cùng lúc
-    const total = scan.filter((f) => !f.startsWith("dai-mung")).reduce((t, f) => t + gz(f), 0);
-    expect(total).toBeLessThanOrEqual(25 * 1024);
+    for (const f of new Set(files)) expect(gz(f), f).toBeLessThanOrEqual(4 * 1024);
+    const sum = (names: string[]) =>
+      names.reduce((t, n) => t + gz(svgs.find((f) => f.startsWith(`${n}.v`)) ?? `${n}.v?.svg`), 0);
+    // /staff/scan: một trong hai nhãn (theo năm), 4 góc, dê
+    expect(
+      sum([
+        "dai-xuan-dinh-mui",
+        "goc-camera-tl",
+        "goc-camera-tr",
+        "goc-camera-bl",
+        "goc-camera-br",
+        "de-nho-64",
+        "vien-mai",
+      ]),
+    ).toBeLessThanOrEqual(25 * 1024);
+    // /account/*: ảnh bìa (cành, hai cuộn câu đối), nhãn khách, viền avatar, bông tab (ca nặng nhất, Tối)
+    expect(
+      sum([
+        "canh-dao-goc",
+        "cuon-van-su-nhu-y",
+        "cuon-an-khang-thinh-vuong",
+        "dai-chuc-mung-nam-moi",
+        "vien-mai",
+        "bong-mai",
+      ]),
+    ).toBeLessThanOrEqual(25 * 1024);
   });
 });
 
