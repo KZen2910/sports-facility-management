@@ -26,6 +26,7 @@ const run = () => new Function(SEASON_INIT_SCRIPT)();
 const html = document.documentElement;
 
 beforeEach(() => {
+  window.__sfcSeasonGuard?.();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-24T05:00:00Z"));
   for (const a of [...html.attributes])
@@ -38,6 +39,47 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe("B-2: gác thuộc tính <html> khi React hydrate xoá sạch", () => {
+  const wipe = () => {
+    for (const a of [...html.attributes]) html.removeAttribute(a.name);
+    html.setAttribute("lang", "vi");
+  };
+  afterEach(() => {
+    window.__sfcSeasonGuard?.();
+    html.classList.remove("dark");
+    html.removeAttribute("style");
+  });
+
+  it("thuộc tính chủ đề, lớp dark và style được đặt lại ngay (trước lần vẽ) sau khi bị xoá", async () => {
+    embed([config()]);
+    html.classList.add("dark");
+    html.setAttribute("style", "color-scheme: dark;");
+    run();
+    wipe();
+    await Promise.resolve();
+    expect(html.getAttribute("data-season")).toBe("noel");
+    expect(html.getAttribute("data-season-scope")).toBe("site_fx");
+    expect(html.getAttribute("data-season-area")).toBe("public");
+    expect(html.classList.contains("dark")).toBe(true);
+    expect(html.getAttribute("style")).toBe("color-scheme: dark;");
+  });
+
+  it("sau __sfcSeasonGuard() việc gỡ chủ đề hợp lệ không bị đặt lại", async () => {
+    embed([config()]);
+    run();
+    window.__sfcSeasonGuard?.();
+    html.removeAttribute("data-season");
+    await Promise.resolve();
+    expect(html.hasAttribute("data-season")).toBe(false);
+  });
+
+  it("không có chủ đề đang hiện thì không gác", () => {
+    embed([config({ mode: "OFF" })]);
+    run();
+    expect(window.__sfcSeasonGuard).toBeUndefined();
+  });
 });
 
 describe("SEASON_INIT_SCRIPT", () => {

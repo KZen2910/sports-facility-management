@@ -6,6 +6,7 @@
 // globals.css (≤ 2 KB) và file `public/themes/<id>.css`; (3) thêm vào SEASON_CATALOG_WEB bên dưới.
 // Chủ đề theo âm lịch (Tết) thêm một bước: bảng ngày trong lib/tet-calendar.ts (tet-theme mục 9); danh
 // mục ghi `calendar: "LUNAR"` và không có ngày.
+import { CONFETTI_SEEN_PREFIX } from "./season-keys";
 import {
   currentOrNextTet,
   inTetWindow,
@@ -330,8 +331,15 @@ export function seasonArea(pathname: string): SeasonArea {
 export const SNOW_MAX = { desktop: 50, mobile: 25 } as const;
 export const SNOW_MOBILE_QUERY = "(max-width: 640px)";
 
+/** Cánh hoa rơi của Tết (BR-09): tối đa 30 / 15 cánh; ở `/` cảnh Hero đã có cánh riêng nên lớp toàn trang chỉ thêm 8 / 6. */
+export const PETAL_MAX = { desktop: 30, mobile: 15, homeDesktop: 8, homeMobile: 6 } as const;
+
+/** Tết không rắc cánh hoa ở `/account/*` (BR-09). */
+export const isAccountPath = (pathname: string): boolean =>
+  pathname === "/account" || pathname.startsWith("/account/");
+
 /** Tiền tố khoá sessionStorage nhớ "đã bắn confetti" cho một đơn / chuỗi (Q14). */
-export const CONFETTI_SEEN_PREFIX = "sfc-confetti:";
+export { CONFETTI_SEEN_PREFIX };
 
 export const confettiKey = (kind: "booking" | "series", id: number): string =>
   `${CONFETTI_SEEN_PREFIX}${kind}:${id}`;

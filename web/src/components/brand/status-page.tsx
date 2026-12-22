@@ -15,11 +15,13 @@ type StatusPageProps = {
   /** role="alert" cho trang lỗi để trình đọc màn hình đọc ngay. */
   alert?: boolean;
   className?: string;
+  /** Trang 404: chủ đề Tết thay hình sân bằng Dê ngơ ngác trong cùng khung (khung không đổi cỡ). */
+  notFound?: boolean;
 };
 
 /** Sân nhỏ 160×100, bóng nằm ngoài đường biên (trang trí, aria-hidden). */
-function OutOfBoundsPitch() {
-  return (
+function OutOfBoundsPitch({ notFound }: { notFound: boolean }) {
+  const pitch = (
     <svg
       viewBox="0 0 160 100"
       aria-hidden="true"
@@ -45,6 +47,13 @@ function OutOfBoundsPitch() {
       <circle cx="148" cy="20" r="1.5" className="fill-flag" />
     </svg>
   );
+  return notFound ? (
+    <div data-season-slot="not-found" className="relative">
+      {pitch}
+    </div>
+  ) : (
+    pitch
+  );
 }
 
 export function StatusPage({
@@ -54,6 +63,7 @@ export function StatusPage({
   headingLevel = "h1",
   alert = false,
   className,
+  notFound = false,
 }: StatusPageProps) {
   const Heading = headingLevel;
   return (
@@ -64,7 +74,7 @@ export function StatusPage({
         className,
       )}
     >
-      <OutOfBoundsPitch />
+      <OutOfBoundsPitch notFound={notFound} />
       <Heading className="type-h1-sm text-balance">{title}</Heading>
       <p className="text-sm text-muted-foreground">{description}</p>
       <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:justify-center">

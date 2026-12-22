@@ -11,6 +11,7 @@ export default function Loading() {
   return (
     <div role="status" className="flex flex-col gap-6">
       <span className="sr-only">Đang tải hồ sơ</span>
+      <span aria-hidden="true" data-season-deco="tet-loading" className="hidden" />
       <Skeleton className="h-8 w-48" />
       <Card>
         <CardHeader>

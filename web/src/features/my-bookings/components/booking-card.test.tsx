@@ -370,6 +370,19 @@ describe("TC-162 ghi chú đổi lịch", () => {
   });
 });
 
+describe("tet-theme thẻ vé (B-11)", () => {
+  it("chỉ thẻ ở tab Sắp tới có data-ticket; tab khác như cũ; nút và nội dung vẫn đủ", () => {
+    const { container } = renderCard();
+    const card = container.querySelector('article[data-season-slot="ticket-body"]')!;
+    expect(card.hasAttribute("data-ticket")).toBe(true);
+    expect(card.className).toContain("data-season=tet");
+    expect(screen.getByRole("button", { name: /Huỷ/ })).toBeTruthy();
+    cleanup();
+    const past = renderCard({}, { tab: "past" }).container;
+    expect(past.querySelector("article[data-ticket]")).toBeNull();
+  });
+});
+
 describe("noel-nang-cao vé (TC-557)", () => {
   it("article ticket-body, ul ngày/giờ ticket-stamp; nút vẫn đủ", () => {
     const { container } = renderCard();

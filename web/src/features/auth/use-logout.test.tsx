@@ -46,6 +46,20 @@ describe("useLogout xoá lịch sử chat", () => {
     expect(sessionStorage.getItem(HISTORY_STORAGE_KEY)).toBeNull();
   });
 
+  it("đăng xuất xoá khoá pháo giấy / lì xì theo đơn, giữ khoá khác", async () => {
+    sessionStorage.setItem("sfc-confetti:booking:12", "1");
+    sessionStorage.setItem("sfc-tet-lixi:booking:12", "1");
+    sessionStorage.setItem("sfc-season-preview", "{}");
+    sessionStorage.setItem("khac", "giu");
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    act(() => result.current.mutate());
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+    expect(sessionStorage.getItem("sfc-confetti:booking:12")).toBeNull();
+    expect(sessionStorage.getItem("sfc-tet-lixi:booking:12")).toBeNull();
+    expect(sessionStorage.getItem("sfc-season-preview")).toBeNull();
+    expect(sessionStorage.getItem("khac")).toBe("giu");
+  });
+
   it("TC-100: storage ném lỗi vẫn đăng xuất và chuyển trang", async () => {
     vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
       throw new DOMException("blocked", "SecurityError");

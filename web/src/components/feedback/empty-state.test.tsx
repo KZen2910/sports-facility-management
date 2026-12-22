@@ -54,3 +54,18 @@ describe("noel-nang-cao EmptyState season (TC-556)", () => {
     expect(screen.getByText("Rỗng")).toBeTruthy();
   });
 });
+
+describe("TC-1575 trạng thái rỗng chủ đề Tết", () => {
+  it("tet: có span trang trí ẩn và dòng gợi ý chữ thật; không tet: không có", () => {
+    const { container, rerender } = render(<EmptyState title="Không có sân" tet />);
+    expect(
+      container.querySelector("[data-season-deco='empty-tet']")?.getAttribute("aria-hidden"),
+    ).toBe("true");
+    expect(container.querySelector("[data-season-part='tet']")?.textContent).toContain(
+      "Chọn môn và giờ",
+    );
+    rerender(<EmptyState title="Không có sân" />);
+    expect(container.querySelector("[data-season-deco='empty-tet']")).toBeNull();
+    expect(container.querySelector("[data-season-part='tet']")).toBeNull();
+  });
+});

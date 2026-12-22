@@ -13,6 +13,7 @@ import { OG_IMAGE } from "@/lib/site";
 import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
 import { RevealObserver } from "@/components/layout/reveal-observer";
 import { cn } from "@/lib/utils";
+import { SeasonInline } from "@/components/theme/season-inline";
 
 // Kết quả tìm kiếm (design venue-browse 4.3): Server Component động (đọc searchParams), gọi API
 // no-store kèm IP người dùng. Bộ lọc sai bị bỏ (AC-02.6), không chuyển hướng.
@@ -47,6 +48,7 @@ export default async function VenuesPage({ searchParams }: PageProps<"/venues">)
   return (
     <div className={cn(PUBLIC_CONTAINER_CLASS, "flex flex-col gap-6 py-6 lg:py-10")}>
       <RevealObserver />
+      <SeasonInline kind="margin" />
       <h1 className="type-h1">{TITLE}</h1>
       <SearchTransitionProvider>
         <div className="grid gap-6 lg:grid-cols-[240px_1fr] lg:items-start">

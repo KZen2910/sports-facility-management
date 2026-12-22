@@ -1,0 +1,1 @@
+window.MASCOT_SIZES = {"de-canh-bep": 9416, "de-chap-tay": 5597, "de-gio-cau-doi": 8483, "de-ngo-ngac": 6979, "de-nho-64": 1191, "de-om-mai": 11410, "de-trao-li-xi": 7089, "lan-mua": 7386, "rai-ca-canh-dao": 8923, "rai-ca-cau-doi": 10755, "rai-ca-li-xi": 6757, };

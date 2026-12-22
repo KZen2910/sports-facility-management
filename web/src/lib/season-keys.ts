@@ -4,6 +4,9 @@
 
 /** Khoá sessionStorage của xem trước (theo tab, xoá khi đăng xuất – Q4). Giá trị: `{ id, scope }`. */
 export const SEASON_PREVIEW_KEY = "sfc-season-preview";
+/** Tiền tố khoá sessionStorage "đã chiếu một lần" theo đơn (pháo giấy, lì xì Tết); xoá khi đăng xuất. */
+export const CONFETTI_SEEN_PREFIX = "sfc-confetti:";
+export const TET_LIXI_PREFIX = "sfc-tet-lixi:";
 /** id của `<script type="application/json">` mang cấu hình do server nhúng. */
 export const SEASON_CONFIG_ELEMENT_ID = "sfc-seasons";
 /** id của `<link>` CSS nặng của chủ đề (chỉ chèn một lần). */

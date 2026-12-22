@@ -11,6 +11,8 @@ import { siteConfig } from "@/lib/site";
 import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
 import { RevealObserver } from "@/components/layout/reveal-observer";
 import { cn } from "@/lib/utils";
+import { SeasonInline } from "@/components/theme/season-inline";
+import "./home-tet.css";
 
 // Trang chủ (design venue-browse 4.2, Figma trang-chu). Không ISR: CI build không có API (TL-3) nên
 // render mỗi request, dữ liệu API nằm trong data cache của Next (môn 5 phút, cụm nổi bật 60 giây).
@@ -89,6 +91,7 @@ export default async function HomePage() {
   return (
     <div className="flex flex-col gap-10 pb-10 lg:gap-14 lg:pb-14">
       <RevealObserver />
+      <SeasonInline kind="margin" />
       {/*
         Hero "vạch sân" (design-direction mục 4): nền mặt sân, khung sân nét phấn. Desktop: ô tìm nằm
         đúng vòng tròn giữa (lưới 3 hàng 1fr / auto / 1fr giữ ô tìm ở giữa khối). Mobile: vạch sân thu
@@ -100,6 +103,9 @@ export default async function HomePage() {
         data-season-slot="hero"
         className="relative isolate overflow-hidden bg-turf"
       >
+        {/* Cảnh Hero Tết (tet-theme FE-12): div rỗng, hình SVG chỉ được chèn sau load + lúc rảnh khi Tết từ mức
+            Cả trang; ngoài mùa không có gì. Nền gradient của Hero Tết có từ lần vẽ đầu (home-tet.css). */}
+        <SeasonInline kind="hero" className="absolute inset-0 -z-10" />
         {/* Pill chủ đề Noel (từ mức Cả trang, không ghi năm): tuyệt đối trong khoảng đệm trên của Hero nên
             không đẩy h1; ẩn mặc định bằng globals.css ([data-season-part]). */}
         <span
@@ -123,6 +129,7 @@ export default async function HomePage() {
           className="pointer-events-none absolute inset-0 -z-10 hidden stroke-2 opacity-60 lg:block"
         />
         <div
+          data-hero-content=""
           className={cn(
             PUBLIC_CONTAINER_CLASS,
             "flex flex-col gap-5 py-8 lg:grid lg:min-h-[520px] lg:grid-rows-[1fr_auto_1fr] lg:gap-0 lg:py-0",
@@ -130,7 +137,19 @@ export default async function HomePage() {
         >
           {/* lg:w-fit + justify-self-start: cột chữ chỉ rộng bằng chữ, để hộp h1 / mô tả không phủ lên mặt
               trời / trăng của cảnh Noel (ô lưới mặc định kéo giãn hết bề ngang). */}
-          <div className="flex flex-col gap-2 text-chalk lg:w-fit lg:max-w-full lg:self-start lg:justify-self-start lg:pt-14 lg:pl-8">
+          <div
+            data-hero-text=""
+            className="relative flex flex-col gap-2 text-chalk lg:w-fit lg:max-w-full lg:self-start lg:justify-self-start lg:pt-14 lg:pl-8"
+          >
+            {/* Pill Tết (từ mức Cả trang): tuyệt đối ngay trên h1 nên không đẩy chữ. Nền vàng kim, chữ mực
+                (11,32:1); "Đinh Mùi" chỉ khi năm có bộ hình con giáp. */}
+            <span
+              aria-hidden="true"
+              data-season-part="tet"
+              className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-full bg-[#f5c518] px-3 py-1 text-xs font-semibold whitespace-nowrap text-[#1a1210]"
+            >
+              Mừng Xuân<span data-season-part="tet-dinh-mui"> Đinh Mùi</span>
+            </span>
             <h1 id="hero-title" className="type-h1 text-balance">
               Tối nay chơi ở đâu?
             </h1>
@@ -151,7 +170,7 @@ export default async function HomePage() {
               className="pointer-events-none relative h-16 w-full stroke-[1.5] opacity-70"
             />
           </div>
-          <div className="hero-rise lg:mx-auto lg:w-full lg:max-w-4xl">
+          <div data-hero-search="" className="hero-rise lg:mx-auto lg:w-full lg:max-w-4xl">
             <SearchForm sports={sports} />
           </div>
         </div>

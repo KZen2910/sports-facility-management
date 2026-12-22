@@ -2,7 +2,8 @@
 
 import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { SEASON_CATALOG_WEB, seasonArea } from "@/lib/seasonal-theme";
+import { fxPath } from "@/lib/tet-fx-path";
+import { isAccountPath, SEASON_CATALOG_WEB, seasonArea } from "@/lib/seasonal-theme";
 import { applySeason, useSeasonAttrs } from "./season-runtime";
 import { reapplyStoredTheme } from "./use-theme";
 
@@ -80,14 +81,58 @@ export function SeasonEffects() {
     };
   }, [scope, pathname]);
 
-  // Hiệu ứng rơi theo danh mục: Noel tuyết; Tết cánh mai (PR2, chưa có) nên chưa vẽ gì ở PR1
+  // Hydrate xong: bỏ gác thuộc tính <html> của script <head> (season-init.ts) để việc gỡ chủ đề về sau không bị đặt lại
+  useEffect(() => {
+    window.__sfcSeasonGuard?.();
+  }, []);
+
+  // Rời đường dẫn có hình động: gỡ mốc data-tet-fx (gsap-gate)
+  useEffect(() => {
+    if (!fxPath(pathname)) document.documentElement.removeAttribute("data-tet-fx");
+  }, [pathname]);
+
+  // Tết (tet-theme TQ-2): hình nhỏ trên thẻ / ảnh bìa chỉ hiện sau `load` + lúc rảnh (`data-season-late`, mờ dần
+  // 200 ms trong tet.css) để ảnh bìa chắc chắn là LCP và không tranh băng thông. Chỉ gắn khi Tết từ mức SITE.
+  useEffect(() => {
+    if (season !== "tet" || (scope !== "site" && scope !== "site_fx")) return;
+    const root = document.documentElement;
+    let cancelled = false;
+    let cancelIdle: (() => void) | undefined;
+    const mark = () => {
+      if (cancelled) return;
+      const set = () => root.setAttribute("data-season-late", "");
+      if (typeof window.requestIdleCallback === "function") {
+        const id = window.requestIdleCallback(set, { timeout: 2000 });
+        cancelIdle = () => window.cancelIdleCallback(id);
+      } else {
+        const id = setTimeout(set, 200);
+        cancelIdle = () => clearTimeout(id);
+      }
+    };
+    if (document.readyState === "complete") mark();
+    else window.addEventListener("load", mark, { once: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", mark);
+      cancelIdle?.();
+      root.removeAttribute("data-season-late");
+    };
+  }, [season, scope]);
+
+  // Hiệu ứng rơi theo danh mục: Noel tuyết; Tết cánh đào (chỉ Tối, không ở /account/*; Sáng chỉ có đợt cánh mai
+  // một lần trong cảnh Hero)
   const fall = SEASON_CATALOG_WEB.find((entry) => entry.id === season)?.fall;
-  const snowing =
-    fall?.kind === "snow" && scope === "site_fx" && dark && area === "public" && !reduced;
-  if (!snowing) return null;
+  const falling =
+    (fall?.kind === "snow" || fall?.kind === "petal") &&
+    scope === "site_fx" &&
+    dark &&
+    area === "public" &&
+    !reduced &&
+    !(fall.kind === "petal" && isAccountPath(pathname));
+  if (!falling || !fall) return null;
   return (
     <Suspense fallback={null}>
-      <SeasonSnow />
+      <SeasonSnow kind={fall.kind} home={pathname === "/"} />
     </Suspense>
   );
 }

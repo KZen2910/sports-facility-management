@@ -8,6 +8,7 @@ export default function Loading() {
   return (
     <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
       <MyBookingsHeading />
+      <span aria-hidden="true" data-season-deco="tet-loading" className="hidden" />
       <MyBookingsSkeleton />
     </div>
   );

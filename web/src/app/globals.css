@@ -480,6 +480,14 @@ html.dark[data-season="noel"][data-season-scope="site_fx"] {
     transform: translate3d(var(--dx, 0), 108vh, 0);
   }
 }
+@keyframes season-petalfall {
+  from {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(var(--dx, 0), 108vh, 0) rotate(540deg);
+  }
+}
 [data-season-part="noel"] {
   display: none;
 }
@@ -526,8 +534,8 @@ html.dark[data-season="tet"] {
   --season-gold-soft: #2a2a0d;
   --season-accent-2: #e8899a;
 }
-/* TODO(PR2): `display: inline` bên dưới đúng cho pill chữ; phần tử khối / flex / SVG (hero-tet, lì xì...) cần
-   luật `display` riêng trong tet.css, đừng dùng `part="tet"` cho chúng khi chưa kiểm. */
+/* `display: inline` bên dưới đúng cho pill chữ và dòng chữ gợi ý; phần tử khối / flex / SVG (hình Hero, lì xì...)
+   có luật `display` riêng trong tet.css / home-tet.css, không dùng `part="tet"` cho chúng. */
 [data-season-part="tet"],
 [data-season-part="tet-dinh-mui"] {
   display: none;

@@ -10,6 +10,7 @@ import {
   type Request as PwRequest,
 } from "@playwright/test";
 import { ACCOUNTS, DEMO_PASSWORD, E2E_WEB_URL, NO_SESSION } from "./env";
+import { injectSeasonsIntoHtml } from "./season-inject";
 
 // Hàm dùng chung cho e2e chủ đề Noel nâng cao (noel-nang-cao.spec.ts): dựng cấu hình mùa bằng cách thay
 // JSON `<script id="sfc-seasons">` trong HTML (cùng cách seasonal-themes.spec.ts), đặt Sáng / Tối, giảm
@@ -104,10 +105,7 @@ async function injectSeasons(page: Page, json: string) {
   await page.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document") return route.fallback();
     const response = await route.fetch();
-    const body = (await response.text()).replace(
-      /(<script[^>]*id="sfc-seasons"[^>]*>)[\s\S]*?(<\/script>)/,
-      (_all, open: string, close: string) => `${open}${json}${close}`,
-    );
+    const body = injectSeasonsIntoHtml(await response.text(), json);
     const headers = { ...response.headers() };
     delete headers["content-encoding"];
     delete headers["transfer-encoding"];
@@ -401,4 +399,34 @@ export async function axeSerious(page: Page): Promise<string[]> {
 
 export async function expectNoHorizontalScroll(page: Page, label: string) {
   expect(await page.evaluate(noScrollX), `${label}: không cuộn ngang`).toBe(true);
+}
+
+const GSAP_MARK = "GreenSock";
+const isChunk = (url: string) => /\/_next\/static\/chunks\/.*\.js(\?|$)/.test(url);
+
+/**
+ * Nhận diện chunk GSAP theo NỘI DUNG (chuỗi "GreenSock" trong bản quyền của gsap), vì chunk production có
+ * tên băm. Gọi trước `page.goto`; `loaded()` đợi mọi phản hồi script đang đọc rồi trả có chunk GSAP hay không.
+ */
+export function watchGsap(page: Page): { loaded: () => Promise<boolean> } {
+  const pending: Promise<boolean>[] = [];
+  page.on("response", (response) => {
+    if (!isChunk(response.url())) return;
+    pending.push(
+      response
+        .text()
+        .then((text) => text.includes(GSAP_MARK))
+        .catch(() => false),
+    );
+  });
+  return { loaded: async () => (await Promise.all(pending)).some(Boolean) };
+}
+
+/** Chặn (abort) chunk chứa GSAP, nhận diện theo nội dung; chunk khác đi qua bình thường. */
+export async function blockGsapChunks(page: Page): Promise<void> {
+  await page.route(/\/_next\/static\/chunks\/.*\.js(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes(GSAP_MARK)) return route.abort();
+    return route.fulfill({ response });
+  });
 }

@@ -1,0 +1,64 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { fxAllowed, fxPath, type GateEnv } from "./gsap-gate";
+
+const SRC = resolve(__dirname, "../../..");
+const OK: GateEnv = {
+  season: "tet",
+  scope: "site_fx",
+  pathname: "/",
+  reducedMotion: false,
+  visible: true,
+  loaded: true,
+};
+
+describe("TC-1595 cổng GSAP: từng điều kiện", () => {
+  it("đủ điều kiện thì mở", () => {
+    expect(fxAllowed(OK)).toBe(true);
+  });
+  it.each<[string, Partial<GateEnv>]>([
+    ["ngoài mùa Tết", { season: "noel" }],
+    ["không có mùa", { season: null }],
+    ["mức SITE", { scope: "site" }],
+    ["mức TOGGLE", { scope: "toggle" }],
+    ["giảm chuyển động", { reducedMotion: true }],
+    ["tab ẩn", { visible: false }],
+    ["chưa load", { loaded: false }],
+    ["đường dẫn không có hình động", { pathname: "/account" }],
+  ])("đóng khi %s", (_name, patch) => {
+    expect(fxAllowed({ ...OK, ...patch })).toBe(false);
+  });
+  it.each(["/", "/venues", "/venues/san-a", "/booking/new"])("đường dẫn %s được phép", (p) => {
+    expect(fxPath(p)).toBe(true);
+  });
+  it.each(["/venues/san-a/extra", "/admin", "/login", "/booking"])("đường dẫn %s bị chặn", (p) => {
+    expect(fxPath(p)).toBe(false);
+  });
+});
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) return walk(full);
+    return /\.(ts|tsx)$/.test(name) && !/\.test\./.test(name) ? [full] : [];
+  });
+}
+
+describe("TC-1595 ranh giới import gsap", () => {
+  const files = walk(SRC);
+  const importsGsap = (file: string) =>
+    /from\s+"gsap(\/[^"]*)?"|import\("gsap(\/[^"]*)?"\)/.test(readFileSync(file, "utf8"));
+
+  it("chỉ components/theme/tet/ import gsap", () => {
+    const offenders = files
+      .filter(importsGsap)
+      .filter((f) => !f.replace(/\\/g, "/").includes("/components/theme/tet/"));
+    expect(offenders).toEqual([]);
+  });
+  it("cổng và pháo hoa không import gsap (JS ban đầu không chứa GreenSock)", () => {
+    for (const name of ["gsap-gate.ts", "fireworks.ts", "mount.ts", "inline-svg.ts"]) {
+      expect(importsGsap(join(__dirname, name)), name).toBe(false);
+    }
+  });
+});

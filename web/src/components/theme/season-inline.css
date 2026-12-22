@@ -1,0 +1,94 @@
+/*
+ * Chỗ chèn hình Tết inline (SeasonInline): hiện dần 200 ms khi hình được chèn (`data-ready`), không đổi
+ * bố cục. Mặc định là trạng thái cuối nên giảm chuyển động hiện tức thì. Hình chỉ có khi Tết từ mức Cả trang.
+ */
+[data-season-inline] {
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+[data-season-inline][data-ready] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-season-inline] {
+    transition: none;
+  }
+}
+
+/* Câu đối ảnh bìa (design 4.3): host phủ khung ảnh, cuộn trái / phải ở hai mép trên */
+[data-season-inline="couplet"] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  .tet-cd {
+    position: absolute;
+    top: 8px;
+    height: min(86%, 350px);
+    width: auto;
+  }
+  .tet-cd-l {
+    left: 18px;
+  }
+  .tet-cd-r {
+    right: 18px;
+  }
+}
+
+/* Lề hai bên: cố định dưới header, chỉ có khi rộng >= 1440 và cao >= 700 (mount tự gỡ khi không đủ) */
+[data-season-inline="margin"] {
+  position: fixed;
+  top: 4.5rem;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  /* Dưới Hero: Hero chạy hết bề rộng nên lề chỉ thấy ở các trang không có Hero (/venues, chi tiết) */
+  z-index: 0;
+  .tet-margin {
+    position: absolute;
+    top: 0;
+    height: calc(100vh - 4.5rem - 96px);
+    max-height: 720px;
+    width: auto;
+    max-width: calc((100vw - 1280px) / 2 - 8px);
+  }
+  .tet-margin-l {
+    left: 0;
+  }
+  .tet-margin-r {
+    right: 0;
+  }
+}
+
+/*
+ * Viết câu đối (B-7): mask đường tâm, mỗi nét một animation CSS tuyến tính (--t trễ, --d dài) như bản duyệt preview-v3,
+ * không cần GSAP. Mặc định (không có data-write) mask mở hết nên chữ hiện đủ. `opacity: 0` ở trạng thái chờ / trước
+ * khi tới lượt để đầu tròn của nét chưa viết không lộ thành chấm.
+ */
+[data-write] .seg {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+[data-write="run"] .seg {
+  animation: tet-ve-net var(--d) linear var(--t) both;
+}
+@keyframes tet-ve-net {
+  0% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Canvas pháo hoa Hero Tối: phủ khung Hero, nằm sau chữ, không bắt chuột */
+[data-season-inline="hero"] .tet-fw {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}

@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <StatusPage
+      notFound
       title="Không tìm thấy trang này"
       description="Đường dẫn có thể đã sai hoặc trang đã được chuyển. Thử tìm một sân trống cho tối nay nhé."
       actions={

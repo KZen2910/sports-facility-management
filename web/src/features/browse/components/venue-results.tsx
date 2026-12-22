@@ -27,6 +27,7 @@ export async function VenueResults({ search }: { search: VenueSearch }) {
     return (
       <div data-season-slot="venues-empty" className="relative">
         <EmptyState
+          tet
           illustration="search"
           title="Không tìm thấy cụm sân phù hợp"
           description={

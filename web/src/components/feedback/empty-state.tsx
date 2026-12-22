@@ -14,9 +14,12 @@ export function EmptyState({
   description,
   action,
   season,
+  tet = false,
 }: {
   /** Chủ đề Noel: thay hình bằng hình mùa Noel cùng khung (CSS ẩn SVG gốc trong mùa). */
   season?: "otter-gift" | "gift";
+  /** Chủ đề Tết: thêm Dê 64px (hoặc cành mai) và dòng gợi ý chữ thật; ngoài mùa không hiện gì. */
+  tet?: boolean;
   illustration?: EmptyIllustration;
   title: string;
   description?: string;
@@ -28,6 +31,7 @@ export function EmptyState({
       data-tour-state="empty"
       className="flex flex-col items-center gap-3 px-4 py-10 text-center"
     >
+      {tet && <span aria-hidden="true" data-season-deco="empty-tet" className="hidden" />}
       {season ? (
         <div
           data-season-slot={`empty-${season}`}
@@ -40,6 +44,11 @@ export function EmptyState({
       )}
       <p className="font-medium">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
+      {tet && (
+        <p data-season-part="tet" className="max-w-sm text-sm text-muted-foreground">
+          Chọn môn và giờ để tìm sân còn trống.
+        </p>
+      )}
       {action}
     </div>
   );

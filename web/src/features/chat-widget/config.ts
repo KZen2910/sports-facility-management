@@ -20,12 +20,12 @@ export const RENDER_STORAGE_KEY = "sfc-chat-render";
 
 /**
  * Bật / tắt Rái Cá 3D cho mọi người dùng bằng NEXT_PUBLIC_MASCOT_3D (gắn vào bundle lúc build).
- * Mặc định BẬT; chỉ "false" / "0" / "off" (không phân biệt hoa thường) mới tắt, khi đó luôn dùng 2.5D
- * và không tải chunk Three.js.
+ * Mặc định TẮT (chủ dự án chốt 2026-12-22): chỉ "true" / "1" / "on" (không phân biệt hoa thường) mới bật.
+ * Khi tắt luôn dùng 2.5D và không tải chunk Three.js (otter/index.ts bỏ load3D).
  */
 export function isMascot3dEnabled(raw: string | undefined): boolean {
   const value = raw?.trim().toLowerCase();
-  return value !== "false" && value !== "0" && value !== "off";
+  return value === "true" || value === "1" || value === "on";
 }
 
 /** Màn hình từ ngưỡng này (px) dùng khung nổi; nhỏ hơn thì toàn màn hình (BR-03). */

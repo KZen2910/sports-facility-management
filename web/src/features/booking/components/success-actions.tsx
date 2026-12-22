@@ -16,7 +16,7 @@ type Props = {
 
 export function SuccessActions({ events, filename, address }: Props) {
   return (
-    <div className="grid w-full grid-cols-2 gap-3">
+    <div data-tet-narrow="" className="grid w-full grid-cols-2 gap-3">
       <Button
         type="button"
         variant="outline"

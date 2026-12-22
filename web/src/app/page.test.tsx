@@ -72,3 +72,32 @@ describe("Hero trang chủ (noel-nang-cao)", () => {
     expect(hero.querySelector('[data-testid="search"]')).not.toBeNull();
   });
 });
+
+describe("Hero trang chủ chủ đề Tết (tet-theme PR2)", () => {
+  it("TC-1567 pill 'Mừng Xuân' aria-hidden nằm sát h1; 'Đinh Mùi' là phần con tách riêng (CSS chỉ hiện khi có con giáp)", async () => {
+    const doc = await render();
+    const pill = doc.querySelector('[data-season-part="tet"]') as HTMLElement;
+    expect(pill).not.toBeNull();
+    expect(pill.getAttribute("aria-hidden")).toBe("true");
+    expect(pill.textContent).toBe("Mừng Xuân Đinh Mùi");
+    const year = pill.querySelector('[data-season-part="tet-dinh-mui"]') as HTMLElement;
+    expect(year.textContent?.trim()).toBe("Đinh Mùi");
+    // Bỏ phần con (khi không có con giáp) vẫn còn "Mừng Xuân" nguyên vẹn
+    expect(pill.firstChild?.textContent).toBe("Mừng Xuân");
+    // pill đặt tuyệt đối trên h1: không đẩy chữ
+    expect(pill.className).toContain("absolute");
+    expect(pill.className).toContain("bottom-full");
+    // màu cố định #1A1210 trên #F5C518
+    expect(pill.className.toLowerCase()).toContain("bg-[#f5c518]");
+    expect(pill.className.toLowerCase()).toContain("text-[#1a1210]");
+  });
+
+  it("TC-1564 cảnh Hero Tết là div rỗng của SeasonInline, nằm trong Hero; h1 và mô tả không đổi", async () => {
+    const doc = await render();
+    const hero = doc.querySelector('[data-season-slot="hero"]') as HTMLElement;
+    const inline = hero.querySelector("[data-season-inline='hero']") as HTMLElement;
+    expect(inline).not.toBeNull();
+    expect(inline.getAttribute("aria-hidden")).toBe("true");
+    expect(inline.childElementCount).toBe(0);
+  });
+});

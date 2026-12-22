@@ -1,0 +1,156 @@
+/*
+ * Màn thành công Tết (TetLiXi + khối thành công), preview-v3 mục 9. Chỉ khi Tết từ mức Cả trang.
+ *
+ * - Cả khối thành công (`data-season-slot="success-card"` có TetLiXi) thành nền đỏ Tết: gradient đỏ, viền vàng,
+ *   canvas pháo hoa phủ toàn vùng (canvas là con của khối nhờ `[data-tet-lixi] { display: contents }`).
+ * - Chữ trực tiếp trên nền đỏ (`data-tet-on-red`) dùng #fff8ec (6,05:1 trên #b8241f) và #ffe9c9 cho chữ phụ.
+ * - Thiệp (`data-tet-card`) giữ nền ngà ở cả hai giao diện nên chữ trong thiệp dùng màu cố định:
+ *   giá trị #1a1210 trên #fff8ec 17,48:1; nhãn #6b5a52 6,20:1; câu chúc #8e0e1c 8,92:1.
+ * - Trạng thái MẶC ĐỊNH là trạng thái cuối (bao nằm sau thiệp, nắp đã lật). Khi chạy hoạt cảnh
+ *   (`data-tet-phase="wait"`): nắp đóng, thiệp nằm sau mặt bao; GSAP chỉ đặt transform nội tuyến.
+ * - Bố cục (chiều cao khối) không đổi giữa các trạng thái nên CLS = 0.
+ */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+  [data-season-slot="success-card"]:has([data-tet-lixi]) {
+    overflow: hidden;
+    border-color: rgb(245 197 24 / 0.55);
+    background: radial-gradient(circle at 50% 42%, #b8241f 0%, #94121a 58%, #7a0a18 100%);
+  }
+  [data-season-slot="success-card"]:has([data-tet-lixi])
+    > :not(canvas, [data-tet-lixi], .sr-only, [data-season-part]),
+  [data-tet-lixi] > :not(canvas, .sr-only) {
+    position: relative;
+    z-index: 1;
+  }
+  [data-tet-on-red],
+  [data-tet-on-red] :not(svg, svg *) {
+    color: #fff8ec;
+  }
+  [data-tet-on-red] p,
+  [data-tet-on-red] p * {
+    color: #ffe9c9;
+  }
+
+  [data-tet-lixi] {
+    display: contents;
+  }
+  [data-tet-stage] {
+    /* 80px phía trên chừa chỗ cho nắp lật đứng (cao 114, ló trên đỉnh thiệp 74px); bao bắt đầu ở 120px */
+    position: relative;
+    min-height: 436px;
+    padding: 80px 0 16px;
+  }
+  [data-tet-card] {
+    position: relative;
+    z-index: 4;
+    width: 100%;
+    max-width: 340px;
+    margin-inline: auto;
+    padding: 10px 12px 12px;
+    border-radius: 12px;
+    background: #fff8ec;
+    color: #1a1210;
+    box-shadow: 0 8px 22px rgb(0 0 0 / 0.3);
+  }
+  [data-tet-card] > dl {
+    background: transparent;
+    color: #1a1210;
+    padding-inline: 4px;
+  }
+  [data-tet-card] > dl dt {
+    color: #6b5a52;
+  }
+  [data-tet-card] > dl dd {
+    color: #1a1210;
+  }
+  /* Nhãn trạng thái (có biểu tượng) giữ chữ xanh thương hiệu đậm trên nền ngà ở cả hai giao diện */
+  [data-tet-card] > dl dd:has(> svg) {
+    border-color: #0f6b3a;
+    background: #fff8ec;
+    color: #0f6b3a;
+  }
+  [data-tet-wish] {
+    display: block;
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px dashed #d8c7b3;
+    color: #8e0e1c;
+    font-style: italic;
+    text-align: center;
+  }
+
+  /* Bao lì xì: thân (bao-li-xi-than) + nắp (bao-li-xi-nap) 220x300, đáy bao sát đáy vùng giữ chỗ */
+  [data-season-deco="tet-lixi-bag"] {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 120px;
+    width: 220px;
+    height: 300px;
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 2px #f5c518,
+      0 10px 22px rgb(0 0 0 / 0.3);
+    margin-left: -110px;
+    z-index: 2;
+    pointer-events: none;
+    background: url("/themes/tet/bao-li-xi-than.v1.svg") center / 100% 100% no-repeat;
+  }
+  [data-season-deco="tet-lixi-lid"] {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 120px; /* mép trên nắp trùng mép trên thân bao */
+    width: 220px;
+    height: 114px;
+    margin-left: -110px;
+    z-index: 0;
+    pointer-events: none;
+    transform-origin: 50% 0;
+    transform: rotateX(180deg); /* đã mở: nắp lật đứng phía trên, sau thiệp (như preview) */
+    filter: drop-shadow(0 -1px 0 #f5c518) drop-shadow(1px 0 0 #f5c518) drop-shadow(-1px 0 0 #f5c518);
+    background: url("/themes/tet/bao-li-xi-nap.v1.svg") center / 100% 100% no-repeat;
+  }
+
+  /* Đang chờ mở: nắp đóng, thiệp nằm sau mặt bao */
+  [data-tet-lixi][data-tet-phase="wait"] [data-season-deco="tet-lixi-lid"] {
+    z-index: 3;
+    transform: none;
+  }
+  [data-tet-lixi][data-tet-phase="wait"] [data-tet-card] {
+    z-index: 1;
+  }
+  /* Trước khi hoạt cảnh bắt đầu (một nhịp): giấu bao để không nháy trạng thái cuối. Thiệp vẫn trong DOM. */
+  [data-tet-lixi][data-tet-armed][data-tet-phase="static"] [data-tet-stage] {
+    opacity: 0;
+  }
+  [data-tet-lixi] > [data-tet-open] {
+    margin-top: 0;
+  }
+}
+
+/*
+ * Màn rộng (>= 768 px): khối thành công Tết to hơn (tối đa 720 px) để bao + thiệp nằm giữa, hai bên có chỗ cho
+ * pháo hoa; nút hành động giữ cột hẹp ở giữa. Bề rộng quyết định bằng CSS theo data-season ngay từ lần vẽ đầu
+ * (không phụ thuộc JS sau hydrate) nên không có CLS. Ngoài Tết không áp dụng.
+ */
+@media (min-width: 768px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+    [data-success-wrap]:has([data-tet-lixi]) {
+      max-width: 720px;
+      margin-inline: auto;
+    }
+    [data-season-slot="success-card"]:has([data-tet-lixi]) {
+      max-width: none;
+      padding: 28px 32px;
+    }
+    [data-tet-stage] {
+      min-height: 460px;
+    }
+    [data-season-slot="success-card"]:has([data-tet-lixi]) > [data-tet-narrow],
+    [data-tet-lixi] > [data-tet-open] {
+      max-width: 420px;
+      margin-inline: auto;
+    }
+  }
+}

@@ -11,6 +11,7 @@ import type { RecurringView } from "../types";
 import { confettiKey } from "@/lib/seasonal-theme";
 import { SuccessActions } from "./success-actions";
 import { useSeasonCelebration } from "./use-season-celebration";
+import { TetLiXi } from "./tet-li-xi";
 import { tourAttr } from "@/features/guided-tours/tour-attr";
 
 // Kết quả sau 201 hoặc 409 ALREADY_BOOKED (design recurring-booking 4.2, cùng kiểu khối thành công
@@ -44,7 +45,7 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
       {/* Hộp quà + nắp của chủ đề Noel (phần tử rỗng; CSS vẽ, ngoài mùa ẩn) */}
       <span aria-hidden="true" data-season-part="noel" data-season-deco="gift-box" />
       <span aria-hidden="true" data-season-part="noel" data-season-deco="gift-lid" />
-      <div className="flex flex-col items-center gap-2 text-center">
+      <div data-tet-on-red="" className="flex flex-col items-center gap-2 text-center">
         <span className="flex size-16 items-center justify-center rounded-full bg-accent">
           <CircleCheck className="size-8 text-primary" aria-hidden="true" />
         </span>
@@ -60,27 +61,29 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
         <p className="text-sm text-muted-foreground">Chuỗi #{recurring.id}</p>
       </div>
 
-      <dl
-        data-season-slot="gift-ticket"
-        className="flex w-full flex-col rounded-lg bg-muted px-4 py-1 text-sm"
-      >
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="shrink-0 text-foreground/75">{label}</dt>
-            <dd className="text-right font-medium">{value}</dd>
+      <TetLiXi already={already} storageKey={confettiKey("series", recurring.id)}>
+        <dl
+          data-season-slot="gift-ticket"
+          className="flex w-full flex-col rounded-lg bg-muted px-4 py-1 text-sm"
+        >
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="shrink-0 text-foreground/75">{label}</dt>
+              <dd className="text-right font-medium">{value}</dd>
+            </div>
+          ))}
+          <div className="flex items-center justify-between gap-4 py-2.5">
+            <dt className="text-foreground/75">Tổng</dt>
+            <dd className="text-lg font-bold">{formatVnd(recurring.totalPrice)}</dd>
           </div>
-        ))}
-        <div className="flex items-center justify-between gap-4 py-2.5">
-          <dt className="text-foreground/75">Tổng</dt>
-          <dd className="text-lg font-bold">{formatVnd(recurring.totalPrice)}</dd>
-        </div>
-        <div className="flex items-center justify-between gap-4 py-2.5">
-          <dt className="text-foreground/75">Thanh toán</dt>
-          <dd className="text-right font-medium">Thanh toán tại sân</dd>
-        </div>
-      </dl>
+          <div className="flex items-center justify-between gap-4 py-2.5">
+            <dt className="text-foreground/75">Thanh toán</dt>
+            <dd className="text-right font-medium">Thanh toán tại sân</dd>
+          </div>
+        </dl>
+      </TetLiXi>
 
-      <div className="flex w-full flex-col gap-2">
+      <div data-tet-on-red="" data-tet-narrow="" className="flex w-full flex-col gap-2">
         <h3 className="text-sm font-semibold">Các buổi đã đặt</h3>
         <ol className="flex flex-col gap-1 text-sm">
           {recurring.sessions.map((session) => (
@@ -99,7 +102,7 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
         address={recurring.venue.address}
       />
 
-      <div className="flex w-full flex-col gap-3 lg:flex-row">
+      <div data-tet-narrow="" className="flex w-full flex-col gap-3 lg:flex-row">
         <Button asChild className="h-11 shrink-0 lg:flex-1">
           <Link href="/account/bookings">Xem đơn của tôi</Link>
         </Button>
