@@ -276,6 +276,18 @@ Nguồn: `docs/features/tet-nang-cao/preview/assets/<tên>.svg` (designer vẽ t
 
 Không sửa: `tet.css`, `noel.css`, `globals.css`, `home-tet.css`, `slot-cell.tsx`, `start-time-picker.tsx`, `price-table.tsx`, `price-summary.tsx`, `customer-info.tsx`, `search-form.tsx`, `logo.tsx`, `site-header.tsx`, `site-footer.tsx`, `admin-shell.tsx`, `page-header.tsx` (móc đã có).
 
+### Lệch so với thiết kế khi code PR A (2026-12-22, Frontend)
+
+Làm theo trang xem trước (nguồn chính của hình) và sửa các chỗ thiết kế không khớp thực tế:
+
+- **D góc bộ lọc:** `goc-loc.svg` đã vẽ sẵn cả 4 góc trong một hình 72 × 72, nên dùng **một** `border-image` (slice 24, hiển thị 16 px) trên `filters::before`; **không thêm** `span[data-season-deco="tet-loc-goc"]` vào `venue-filters.tsx` (phần tử đó chỉ cần khi mỗi góc một pseudo). Kết quả giống hệt, ít một phần tử DOM. TC-1706 đổi theo (không có span); allowlist `tet-loc-goc` giữ nguyên, chưa dùng.
+- **G bảng giá:** viền dùng `vien-othoi` (8 px) như trang xem trước, không phải `vien-may`; `vien-may` dùng cho C. Nhãn "Cao điểm": hai nét cuộn rộng 3 px bằng `linear-gradient` trong `px-1.5` sẵn có (không `margin`).
+- **C viền ô tìm sân:** 11 px (quyết định 2026-12-22), `inset: 0` (không `-1px`).
+- **H tiến trình:** `isolate z-1` đặt trên **vòng số** (`[data-step-bulb]`), không phải `li`. Lý do: vạch nối của bước sau (`absolute`, nằm trong `li` sau) nếu không có `z-index` sẽ vẽ đè lên thân đèn của bước trước. Quầng sáng chỉ ở bước hiện tại (bước xong là đèn đỏ không quầng), đúng trang xem trước.
+- **F ô giờ:** nắp là `mask` của `nap-bao` với `background-color` theo trạng thái (vàng nhũ; Cùng lượt `#8E0E1C`; Đã chọn `#F5C518`, lật `scaleY(-1)` trong dải 5 px; Đã đặt ngà mờ); nút tròn 6 px; Đã chọn ẩn nút (`opacity:0`, AC-01.5, không bay ra ngoài ô); Đã đặt có nút niêm tròn ngà (như trang xem trước) thay vì vạch 8 × 2 px. Chú giải: nắp 3 px, không nút.
+- **I minh hoạ:** kích thước theo trang xem trước (Chi phí 56 × 39 tại `top -14 / right 14`, Liên hệ 62 × 33 tại `top -12 / right 12`), thay cho 46 × 32 / 56 × 30.
+- **Hình PR B** (`day-den`, `canh-mai-chan`, `dau-*`) đã được `tet-assets.mjs` sinh sẵn trong PR A để PR B dùng; PR B viết luật ở khối cuối `tet-plus.css`.
+
 ## 5. Rủi ro và cách xử lý
 
 | Rủi ro | Cách xử lý |
@@ -319,15 +331,15 @@ Không có.
 
 ### Frontend – PR A (luồng đặt sân, mục tiêu merge 12/01/2027)
 
-- [ ] **FE-1** Hạ tầng tải `tet-plus.css` (mục 4.2): `SEASON_EXTRA_CSS` trong `season-keys.ts`, link phụ trong `season-init.ts` và `ensureCss` (thêm / gỡ), file `tet-plus.css` có chú thích đầu file; test `season-init.test.ts`, `season-runtime.test.ts`; `chunk-sizes.mjs` đo thêm. Kiểm: Tết `SITE` có 2 link, `TOGGLE` / Noel không có link phụ.
-- [ ] **FE-2** Khung test + hình: `tet-assets.test.ts` đọc cả hai file, allowlist theo BR-02, trần 6 KB / 13 KB, luật chuyển động, AA; `tet-assets.mjs` đọc `preview/assets` cho các tên của PR A (`nap-bao`, `vien-may`, `den-buoc`, `den-buoc-tat`, `chi-phi`, `canh-mai-the`, `goc-loc`). Kiểm: `npm test` xanh, chạy lại script ra "giống nguồn".
-- [ ] **FE-3** F ô giờ bao lì xì (mục 4.5 F): luật `site_fx` cho `gift-grid` + chú giải, transition 0,25 s. Kiểm: E2E hình học, chiều cao ô, ảnh thang xám, admin không đổi.
-- [ ] **FE-4** G bảng giá: viền `vien-may` + nhãn câu đối. Kiểm: AA test, 375 px không xuống dòng.
-- [ ] **FE-5** H tiến trình: `isolate` trên `li` (+ test component), thân đèn, quầng, dây nối, `tet-quang-buoc`. Kiểm: 375 px, quầng dừng sau 5 s, giảm chuyển động tĩnh.
-- [ ] **FE-6** I minh hoạ Chi phí / Liên hệ, ẩn < 360. Kiểm: E2E không giao chữ / nút / lỗi ở 375 và 1280.
-- [ ] **FE-7** D góc bộ lọc: phần tử `tet-loc-goc` trong `venue-filters.tsx`, 4 góc 16 px ≥ 1024. Kiểm: không giao nhãn / ô chọn / nút; ngăn kéo không có.
-- [ ] **FE-8** C viền SearchForm (gộp luật với G). Kiểm: chiều cao Hero không đổi, focus từng ô thấy đủ, Sáng / Tối.
-- [ ] **FE-9** Câu mô tả mức phần PR A (mục 4.8) + test.
+- [x] **FE-1** Hạ tầng tải `tet-plus.css` (mục 4.2): `SEASON_EXTRA_CSS` trong `season-keys.ts`, link phụ trong `season-init.ts` và `ensureCss` (thêm / gỡ), file `tet-plus.css` có chú thích đầu file; test `season-init.test.ts`, `season-runtime.test.ts`; `chunk-sizes.mjs` đo thêm. Kiểm: Tết `SITE` có 2 link, `TOGGLE` / Noel không có link phụ.
+- [x] **FE-2** Khung test + hình: `tet-assets.test.ts` đọc cả hai file, allowlist theo BR-02, trần 6 KB / 13 KB, luật chuyển động, AA; `tet-assets.mjs` đọc `preview/assets` cho các tên của PR A (`nap-bao`, `vien-may`, `den-buoc`, `den-buoc-tat`, `chi-phi`, `canh-mai-the`, `goc-loc`). Kiểm: `npm test` xanh, chạy lại script ra "giống nguồn".
+- [x] **FE-3** F ô giờ bao lì xì (mục 4.5 F): luật `site_fx` cho `gift-grid` + chú giải, transition 0,25 s. Kiểm: E2E hình học, chiều cao ô, ảnh thang xám, admin không đổi.
+- [x] **FE-4** G bảng giá: viền `vien-may` + nhãn câu đối. Kiểm: AA test, 375 px không xuống dòng.
+- [x] **FE-5** H tiến trình: `isolate` trên `li` (+ test component), thân đèn, quầng, dây nối, `tet-quang-buoc`. Kiểm: 375 px, quầng dừng sau 5 s, giảm chuyển động tĩnh.
+- [x] **FE-6** I minh hoạ Chi phí / Liên hệ, ẩn < 360. Kiểm: E2E không giao chữ / nút / lỗi ở 375 và 1280.
+- [x] **FE-7** D góc bộ lọc: phần tử `tet-loc-goc` trong `venue-filters.tsx`, 4 góc 16 px ≥ 1024. Kiểm: không giao nhãn / ô chọn / nút; ngăn kéo không có.
+- [x] **FE-8** C viền SearchForm (gộp luật với G). Kiểm: chiều cao Hero không đổi, focus từng ô thấy đủ, Sáng / Tối.
+- [x] **FE-9** Câu mô tả mức phần PR A (mục 4.8) + test.
 - [ ] **FE-10** E2E PR A (chung, F, H, Network / DOM, Noel không đổi) + Lighthouse `/`, `/venues/[slug]` 4 tổ hợp trên production, ghi `docs/lighthouse.md`.
 
 ### Frontend – PR B (khung chung + khu làm việc, mục tiêu merge 26/01/2027)
