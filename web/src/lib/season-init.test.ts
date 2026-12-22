@@ -26,7 +26,7 @@ const run = () => new Function(SEASON_INIT_SCRIPT)();
 const html = document.documentElement;
 
 beforeEach(() => {
-  (window as unknown as { __sfcSeasonGuard?: () => void }).__sfcSeasonGuard?.();
+  window.__sfcSeasonGuard?.();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-24T05:00:00Z"));
   for (const a of [...html.attributes])
@@ -47,7 +47,7 @@ describe("B-2: gác thuộc tính <html> khi React hydrate xoá sạch", () => {
     html.setAttribute("lang", "vi");
   };
   afterEach(() => {
-    (window as unknown as { __sfcSeasonGuard?: () => void }).__sfcSeasonGuard?.();
+    window.__sfcSeasonGuard?.();
     html.classList.remove("dark");
     html.removeAttribute("style");
   });
@@ -69,7 +69,7 @@ describe("B-2: gác thuộc tính <html> khi React hydrate xoá sạch", () => {
   it("sau __sfcSeasonGuard() việc gỡ chủ đề hợp lệ không bị đặt lại", async () => {
     embed([config()]);
     run();
-    (window as unknown as { __sfcSeasonGuard?: () => void }).__sfcSeasonGuard?.();
+    window.__sfcSeasonGuard?.();
     html.removeAttribute("data-season");
     await Promise.resolve();
     expect(html.hasAttribute("data-season")).toBe(false);
@@ -78,7 +78,7 @@ describe("B-2: gác thuộc tính <html> khi React hydrate xoá sạch", () => {
   it("không có chủ đề đang hiện thì không gác", () => {
     embed([config({ mode: "OFF" })]);
     run();
-    expect((window as unknown as { __sfcSeasonGuard?: unknown }).__sfcSeasonGuard).toBeUndefined();
+    expect(window.__sfcSeasonGuard).toBeUndefined();
   });
 });
 

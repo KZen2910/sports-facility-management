@@ -83,7 +83,7 @@ export function SeasonEffects() {
 
   // Hydrate xong: bỏ gác thuộc tính <html> của script <head> (season-init.ts) để việc gỡ chủ đề về sau không bị đặt lại
   useEffect(() => {
-    (window as Window & { __sfcSeasonGuard?: () => void }).__sfcSeasonGuard?.();
+    window.__sfcSeasonGuard?.();
   }, []);
 
   // Rời đường dẫn có hình động: gỡ mốc data-tet-fx (gsap-gate)

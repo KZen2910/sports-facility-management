@@ -36,6 +36,13 @@ export function writeCouplet(svg: SVGSVGElement): () => void {
   };
 }
 
+const swaps = new WeakMap<HTMLElement, gsap.core.Timeline>();
+
+/** @internal Timeline chuyển cảnh đang chạy của host (cho test; không dùng trong code chạy). */
+export const swapTimeline = (host: HTMLElement): gsap.core.Timeline | undefined => swaps.get(host);
+
+const heroesOf = (host: HTMLElement) => Array.from(host.querySelectorAll(":scope > .tet-hero"));
+
 /**
  * Chuyển cảnh Sáng / Tối 0,75 s (cảnh mới đã dựng sẵn mới gọi; AC-03.1: từ lúc bấm ≤ 1 s), đúng bản duyệt preview-v3 (apDungCheDo).
  * Cảnh mới hiện dần (0,6 s) ĐÈ LÊN cảnh cũ còn nguyên độ đục rồi mới gỡ cảnh cũ: không lúc nào cả hai cùng
@@ -43,13 +50,6 @@ export function writeCouplet(svg: SVGSVGElement): () => void {
  * Sáng → Tối: bánh chưng "vào nồi" (bay lên, nhỏ dần, 0,45 s), lửa bùng (back.out), hoa đổi.
  * Tối → Sáng: bánh rơi lại (bounce.out). Lượt mới huỷ lượt cũ, nhảy tới cuối.
  */
-const swaps = new WeakMap<HTMLElement, gsap.core.Timeline>();
-
-/** Timeline chuyển cảnh đang chạy của host (cho test; không dùng trong code chạy). */
-export const swapTimeline = (host: HTMLElement): gsap.core.Timeline | undefined => swaps.get(host);
-
-const heroesOf = (host: HTMLElement) => Array.from(host.querySelectorAll(":scope > .tet-hero"));
-
 export function swapScene(host: HTMLElement, previous: Element, next: Element): () => void {
   swaps.get(host)?.progress(1).kill();
   // Bấm liên tiếp: lượt cũ đã nhảy tới cuối nhưng cảnh cũ nhất có thể còn sót; chỉ giữ `previous` (đang hiện)

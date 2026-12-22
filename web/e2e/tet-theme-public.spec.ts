@@ -180,7 +180,6 @@ test("TC-1580 / 1651 SITE_FX: thiệp đọc được ngay, có nút Mở lì x�
   await expect(page.locator("[data-tet-lixi] dl")).toBeVisible();
   const open = page.getByRole("button", { name: "Mở lì xì" });
   await expect(open).toBeVisible();
-  // BUG đã biết (FE): pháo hoa lì xì không bắn vì canvas chưa render khi .then chạy. Test đỏ tới khi sửa.
   const canvas = page.locator("canvas[data-tet-fw='success']");
   await expect(canvas).toHaveCount(1);
   await expect(canvas).toHaveAttribute("aria-hidden", "true");
@@ -264,9 +263,11 @@ test("TC-1584 (d) đặt trùng giờ (409): không lì xì, không pháo hoa, b
 }) => {
   const { page, context } = await openSeasonPage(browser, fxSetup());
   await bookWithMock(page, true);
-  // Lỗi hiện ở hai nơi (khối tóm tắt đơn và vùng thông báo): strict mode không cho getByText khớp 2 phần tử
+  // Lỗi hiện ở hai nơi: khoanh vùng theo khối "Tóm tắt đơn" (strict mode không cho getByText khớp 2 phần tử)
   await expect(
-    page.getByText("Khung giờ này đã có người đặt, vui lòng chọn giờ khác").first(),
+    page
+      .getByRole("complementary", { name: "Tóm tắt đơn" })
+      .getByText("Khung giờ này đã có người đặt, vui lòng chọn giờ khác"),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Mở lì xì" })).toHaveCount(0);
   await expect(page.locator("[data-tet-lixi]")).toHaveCount(0);

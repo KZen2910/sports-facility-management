@@ -284,11 +284,14 @@ test.describe("Tết: khoảng ngày, không nháy, nút gạt, màu (khách ch�
     for (const path of ["/", "/venues"]) {
       for (const dark of [false, true]) {
         const setup = { width: 375, height: 800, now: IN_SEASON, dark } as const;
-        const baseline = await baselineCls(
-          browser,
-          { ...setup, seasons: [tetConfig("OFF", "SITE_FX")] },
-          path,
-        );
+        // Lấy nhỏ nhất của 3 lần đo cho cả hai bên: nhiễu nền của thanh header (0,002-0,006, lúc có lúc không) bị loại,
+        // còn lỗi thật của Tết (Hero nhảy bố cục khi hydrate, B-2) ≈ 0,056 thì lần nào cũng có.
+        const baselines: number[] = [];
+        for (let i = 0; i < 3; i += 1)
+          baselines.push(
+            await baselineCls(browser, { ...setup, seasons: [tetConfig("OFF", "SITE_FX")] }, path),
+          );
+        const baseline = Math.min(...baselines);
         const { page, context } = await openSeasonPage(browser, {
           ...setup,
           seasons: [tetConfig("AUTO", "SITE_FX")],
@@ -300,13 +303,19 @@ test.describe("Tết: khoảng ngày, không nháy, nút gạt, màu (khách ch�
           await page.reload();
           await page.evaluate(() => document.fonts.ready);
         });
-        const cls = await measureCls(page, async () => {
-          await page.reload();
-          await page.evaluate(() => document.fonts.ready);
-        });
-        // Nền của app dao động 0,002-0,006 giữa các lần tải kể cả khi tắt mùa (thanh header đổi chỗ khi biết trạng thái
-        // đăng nhập, xem expectNoNoelShift); lỗi thật của Tết (Hero nhảy bố cục khi hydrate, B-2) là ≈ 0,056.
-        expect(cls - baseline, `${path}: CLS so với tắt mùa`).toBeLessThanOrEqual(0.01);
+        const runs: number[] = [];
+        for (let i = 0; i < 3; i += 1)
+          runs.push(
+            await measureCls(page, async () => {
+              await page.reload();
+              await page.evaluate(() => document.fonts.ready);
+            }),
+          );
+        const cls = Math.min(...runs);
+        expect(
+          cls - baseline,
+          `${path} ${dark ? "Tối" : "Sáng"}: CLS so với tắt mùa (bật ${runs.join(", ")}; tắt ${baselines.join(", ")})`,
+        ).toBeLessThanOrEqual(0.003);
         await context.close();
       }
     }

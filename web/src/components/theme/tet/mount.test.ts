@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const gate = vi.hoisted(() => ({ open: false }));
+const gate = vi.hoisted(() => ({
+  open: false,
+  fx: null as unknown,
+  fw: null as Promise<unknown> | null,
+}));
 const loadSvg = vi.hoisted(() => vi.fn());
 vi.mock("./inline-svg", () => ({ loadSvg }));
 vi.mock("./gsap-gate", () => ({
   gateOpen: () => gate.open,
-  loadFx: () => Promise.resolve(null),
+  loadFx: () => Promise.resolve(gate.fx),
   loadFxWithin: () => Promise.resolve(null),
-  loadFireworks: () => Promise.resolve(null),
+  loadFireworks: () => gate.fw ?? Promise.resolve(null),
 }));
 
 import { heroPlan, mountHero, mountMargin, type HeroEnv } from "./mount";
@@ -50,6 +54,8 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   gate.open = false;
+  gate.fx = null;
+  gate.fw = null;
   loadSvg.mockReset();
   loadSvg.mockImplementation(() => Promise.resolve(newSvg()));
   document.documentElement.className = "";
@@ -178,6 +184,51 @@ describe("mountHero", () => {
     document.documentElement.classList.add("dark");
     await flush();
     expect(host.childElementCount).toBe(0);
+  });
+});
+
+describe("mountHero: lượt bị huỷ sau await không để rò (cổng mở)", () => {
+  function setup(width: number) {
+    stubMatchMedia(width, 900);
+    const section = document.createElement("section");
+    section.setAttribute("data-season-slot", "hero");
+    const host = document.createElement("div");
+    section.append(host);
+    document.body.append(section);
+    return host;
+  }
+
+  it("parallax resolve sau khi gỡ: off được gọi đúng 1 lần, không giữ lại", async () => {
+    gate.open = true;
+    const off = vi.fn();
+    let finish: (fn: () => void) => void = () => undefined;
+    gate.fx = { parallax: () => new Promise<() => void>((resolve) => (finish = resolve)) };
+    const host = setup(1024);
+    const stop = mountHero(host);
+    await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(1));
+    await flush();
+    stop();
+    finish(off);
+    await flush();
+    await flush();
+    expect(off).toHaveBeenCalledTimes(1);
+  });
+
+  it("pháo hoa: gỡ trước khi chunk nạp xong thì không tạo canvas / createFireworks", async () => {
+    gate.open = true;
+    document.documentElement.classList.add("dark");
+    const createFireworks = vi.fn(() => ({ destroy: vi.fn() }));
+    let load: (mod: unknown) => void = () => undefined;
+    gate.fw = new Promise((resolve) => (load = resolve));
+    const host = setup(375);
+    const stop = mountHero(host);
+    await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(1));
+    stop();
+    load({ createFireworks, playHeroShow: vi.fn() });
+    await flush();
+    await flush();
+    expect(createFireworks).not.toHaveBeenCalled();
+    expect(document.querySelector("canvas[data-tet-fw]")).toBeNull();
   });
 });
 

@@ -48,7 +48,10 @@ beforeEach(() => {
   handle.cancel.mockReset();
   window.sessionStorage.clear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("N7 lì xì động (TC-1580..1584)", () => {
   it("`<dl>` đọc được ngay và chỉ có một bản, kể cả khi đang chạy hoạt cảnh", async () => {
@@ -122,11 +125,14 @@ describe("N7 lì xì động (TC-1580..1584)", () => {
   it("B-1 / review #22: gỡ trước 1 s thì không bắn pháo hoa (clearTimeout)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const playSuccessShow = vi.fn();
-    gate.fw = { createFireworks: () => ({ destroy: vi.fn() }), playSuccessShow };
+    const createFireworks = vi.fn(() => ({ destroy: vi.fn() }));
+    gate.fw = { createFireworks, playSuccessShow };
     const { unmount } = renderLixi({ storageKey: "booking:7" });
     await screen.findByRole("button", { name: "Mở lì xì" });
-    await Promise.resolve();
+    await waitFor(() => expect(createFireworks).toHaveBeenCalledTimes(1)); // đã hẹn giờ bắn
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
     unmount();
+    expect(vi.getTimerCount()).toBe(0);
     vi.advanceTimersByTime(2000);
     expect(playSuccessShow).not.toHaveBeenCalled();
     vi.useRealTimers();
