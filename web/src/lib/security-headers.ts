@@ -4,6 +4,9 @@
 
 import { buildCsp } from "./csp";
 
+/** Mọi đường dẫn trừ /api và /api/... (`/` vẫn khớp). */
+export const PAGE_SOURCE = "/((?!api/|api$).*)";
+
 type HeaderRule = { source: string; headers: { key: string; value: string }[] };
 
 /**
@@ -22,10 +25,17 @@ export function securityHeaders(
       ? "public, max-age=31536000, immutable"
       : "no-cache, no-store, must-revalidate";
   return [
-    // CSP (ADR-0040): bật thật (không Report-Only); mọi đường dẫn.
+    // CSP (ADR-0040) + nosniff + Referrer-Policy mặc định cho mọi trang, trừ /api (rewrite sang API,
+    // tự có header của Helmet; CSP của trang không áp cho JSON). PHẢI đứng TRƯỚC rule /admin bên dưới:
+    // cùng khoá header thì rule sau thắng, nên /admin giữ `same-origin` (chặt hơn). Không thêm
+    // Permissions-Policy: màn quét QR check-in dùng camera.
     {
-      source: "/:path*",
-      headers: [{ key: "Content-Security-Policy", value: buildCsp({ ...env, NODE_ENV: nodeEnv }) }],
+      source: PAGE_SOURCE,
+      headers: [
+        { key: "Content-Security-Policy", value: buildCsp({ ...env, NODE_ENV: nodeEnv }) },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
     },
     {
       source: "/admin/:path*",

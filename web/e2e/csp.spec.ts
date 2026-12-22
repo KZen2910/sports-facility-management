@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNTS } from "./env";
+import { ACCOUNTS, E2E_WEB_URL } from "./env";
+import { tetConfig, VENUE_SLUG, openSeasonPage, vnTime } from "./season-support";
+import { apiAs, bookHour, cancelBooking, findFreeHour } from "./tour-support";
 
 // CSP (ADR-0040): đi qua các trang chính, mỗi vai trò một nhóm, không được có vi phạm CSP nào
 // (sự kiện `securitypolicyviolation` hoặc thông báo "Content Security Policy" trong console).
@@ -26,11 +28,15 @@ async function watchCsp(page: Page): Promise<string[]> {
   return fromConsole;
 }
 
+async function expectNoViolation(page: Page, fromConsole: string[], where: string) {
+  const fromEvents = await page.evaluate(() => window.__cspViolations ?? []);
+  expect([...fromEvents, ...fromConsole], `Vi phạm CSP tại ${where}`).toEqual([]);
+}
+
 async function visit(page: Page, path: string, fromConsole: string[]): Promise<void> {
   await page.goto(path);
   await page.waitForLoadState("networkidle");
-  const fromEvents = await page.evaluate(() => window.__cspViolations ?? []);
-  expect([...fromEvents, ...fromConsole], `Vi phạm CSP tại ${path}`).toEqual([]);
+  await expectNoViolation(page, fromConsole, path);
 }
 
 test("response có Content-Security-Policy thật, không Report-Only", async ({ request }) => {
@@ -55,13 +61,82 @@ test.describe("trang công khai", () => {
   });
 });
 
+test("widget chat Rái Cá: mở và hỏi một mục menu không vi phạm CSP", async ({ page }) => {
+  const fromConsole = await watchCsp(page);
+  await visit(page, "/", fromConsole);
+  await page.getByRole("button", { name: "Mở trò chuyện với Rái Cá" }).click();
+  const panel = page.getByRole("dialog", { name: "Trò chuyện với Rái Cá" });
+  await expect(panel).toBeVisible();
+  await panel
+    .getByRole("list", { name: "Câu hỏi gợi ý" })
+    .getByRole("button", { name: "Cách đặt sân" })
+    .click();
+  await expect(panel.getByRole("list", { name: "Tin nhắn" })).toContainText(
+    "Để đặt sân bạn làm như sau",
+  );
+  await expectNoViolation(page, fromConsole, "widget chat");
+});
+
+test("xem trước Tết (SITE_FX): / và trang chi tiết cụm sân không vi phạm CSP", async ({
+  browser,
+}) => {
+  const { page, context } = await openSeasonPage(browser, {
+    now: vnTime("2027-02-05T12:00:00"),
+    seasons: [tetConfig("ON", "SITE_FX")],
+    reducedMotion: false,
+  });
+  try {
+    const fromConsole = await watchCsp(page);
+    await visit(page, "/", fromConsole);
+    await expect(page.locator("html")).toHaveAttribute("data-season", /tet/);
+    await visit(page, `/venues/${VENUE_SLUG}`, fromConsole);
+  } finally {
+    await context.close();
+  }
+});
+
 test.describe("khách", () => {
   test.use({ storageState: ACCOUNTS.customer.file });
+  let bookingId: number | null = null;
+  test.beforeAll(async () => {
+    // Tạo đơn để mở hộp thoại QR; không tạo được thì test lỗi rõ ràng (không bỏ qua im lặng).
+    const api = await apiAs(E2E_WEB_URL, ACCOUNTS.customer.file);
+    try {
+      const slot = await findFreeHour(api);
+      expect(slot, "không còn ô trống để tạo đơn cho test QR").toBeTruthy();
+      if (slot) bookingId = await bookHour(api, slot);
+    } finally {
+      await api.dispose();
+    }
+  });
+  test.afterAll(async () => {
+    if (bookingId === null) return;
+    const api = await apiAs(E2E_WEB_URL, ACCOUNTS.customer.file);
+    try {
+      await cancelBooking(api, bookingId);
+    } finally {
+      await api.dispose();
+    }
+  });
+
   test("không vi phạm CSP", async ({ page }) => {
     const fromConsole = await watchCsp(page);
     for (const path of ["/account", "/account/bookings", "/booking/new"]) {
       await visit(page, path, fromConsole);
     }
+  });
+
+  test("hộp thoại mã QR check-in (ảnh data:) không vi phạm CSP", async ({ page }) => {
+    const fromConsole = await watchCsp(page);
+    await visit(page, "/account/bookings", fromConsole);
+    await page.locator('[data-tour="my-booking-code"]:visible').first().click();
+    const dialog = page.locator('[role="dialog"][data-state="open"]');
+    const qr = dialog.getByRole("img", { name: /Mã QR check-in/ });
+    await expect(qr).toBeVisible();
+    await expect
+      .poll(() => qr.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+      .toBe(true);
+    await expectNoViolation(page, fromConsole, "hộp thoại QR");
   });
 });
 

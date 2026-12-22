@@ -28,19 +28,26 @@ Chuỗi (production, `SITE_URL` là https), dựng bởi `buildCsp()` trong `web
 
 ```
 default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob: https://res.cloudinary.com; font-src 'self' data:;
-connect-src 'self' <origin DSN Sentry nếu có>; media-src 'self' blob: data:; worker-src 'self' blob:;
+img-src 'self' data: blob: https://res.cloudinary.com; font-src 'self';
+connect-src 'self' <origin DSN Sentry nếu có>; worker-src 'self';
 manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';
 upgrade-insecure-requests
 ```
 
+- Bỏ khỏi bản đầu: `font-src data:`, `media-src` (rơi về `default-src 'self'`; camera quét QR dùng `srcObject`, không cần nguồn), `worker-src blob:` (three.js đã gỡ; `sw.js` cùng origin nên `'self'` đủ). Giữ `img-src data:` vì ảnh QR check-in tạo bằng `toDataURL`, và `blob:` cho ảnh xem trước tải lên.
+- Chỉ nới khi `NODE_ENV` đúng là `development` hoặc `test`; thiếu hoặc giá trị lạ là chặt.
 - Development / test: thêm `'unsafe-eval'` vào `script-src` và `ws:` `wss:` vào `connect-src` (React dev, HMR). Production không có.
 - `style-src 'unsafe-inline'`: Tailwind, `next/font` và thư viện hiệu ứng đặt `style=""` trực tiếp.
 - `upgrade-insecure-requests` chỉ khi production **và** `SITE_URL` bắt đầu bằng `https://`: bản `next start` trên `http://localhost` (CI, máy dev) mà nâng cấp thì tài nguyên cùng origin bị chuyển sang https và hỏng.
-- Origin Sentry lấy từ `NEXT_PUBLIC_SENTRY_DSN` lúc build; thiếu hoặc sai thì không mở thêm nguồn nào.
+- Origin Sentry lấy từ `NEXT_PUBLIC_SENTRY_DSN` lúc build (qua `readSentryDsn`), chỉ nhận host khớp `^[a-z0-9.-]+(:\d+)?$`; thiếu hoặc sai (có `*`, `;`, `'`…) thì không mở thêm nguồn nào.
+- Rule áp cho mọi trang trừ `/api` (`/((?!api/|api$).*)`); cùng rule thêm `X-Content-Type-Options: nosniff` và `Referrer-Policy: strict-origin-when-cross-origin`, đứng trước rule `/admin` nên `/admin` vẫn giữ `same-origin`. Không thêm `Permissions-Policy` vì màn quét QR cần camera.
+- Zod 4 thăm dò `new Function` (bị CSP chặn, vẫn hoạt động nhưng ghi vi phạm giả): `instrumentation-client.ts` đặt `jitless: true`.
 - Nguồn mới (CDN, analytics, iframe…) phải sửa `buildCsp()` kèm test; không thêm `*`.
 
 ## Hệ quả
+
+- Thanh công cụ Vercel preview (`vercel.live`) bị chặn trên bản preview vì không nằm trong `script-src` / `connect-src` / `frame-src`; chấp nhận, production không dùng.
+- Cần kiểm sau deploy: mở console trang chủ và trang chi tiết cụm sân (không có dòng "Content Security Policy"), gây một lỗi thử gửi tới Sentry và thấy nó xuất hiện, xem ảnh cụm sân Cloudinary hiển thị.
 
 - Không đổi code trang, ISR giữ nguyên.
 - Script nhúng chèn được vẫn chạy (hạn chế đã biết của `'unsafe-inline'`); phòng thủ chính vẫn là escape dữ liệu và JSON-LD đã serialize an toàn. Có thể siết bằng nonce sau này nếu bỏ ISR.
