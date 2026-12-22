@@ -79,3 +79,7 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 ## PR2 sửa B-14 màu Hero kẹt sau khi gạt Sáng / Tối (2026-12-22, frontend-dev)
 
 - `mount.ts`: `stopFx()` chịu lỗi từng hàm dọn; chốt chặn `holdGuard` / `settleGuard` độc lập với `cleanups` để khoá giữ màu và việc chốt cảnh không kẹt. Test: `mount.test.ts` (3 test B-14), E2E TC-1643 (chờ CI). Chi tiết và phần chưa tái hiện được: `test-cases.md` (B-14).
+
+## Quyết định chủ dự án 2026-12-22: tắt Rái Cá 3D mặc định
+
+- `NEXT_PUBLIC_MASCOT_3D` mặc định TẮT (chỉ `true` / `1` / `on` mới bật), không tải chunk Three.js. Xoá hẳn 3D để PR dọn dẹp riêng sau. Kèm: `/themes/*` trả `no-cache` khi không phải production (dev không giữ tet.css cũ 1 năm).

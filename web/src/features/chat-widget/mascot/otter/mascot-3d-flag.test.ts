@@ -1,16 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isMascot3dEnabled } from "../../config";
 
-// Cờ NEXT_PUBLIC_MASCOT_3D: tắt Rái Cá 3D cho mọi người dùng (luôn 2.5D, không tải Three.js).
+// Cờ NEXT_PUBLIC_MASCOT_3D: mặc định TẮT (luôn 2.5D, không tải Three.js); chỉ true/1/on mới bật.
 
 describe("isMascot3dEnabled", () => {
-  it.each([undefined, "", "true", "1", "on", "yes", " TRUE "])("%j → bật (mặc định)", (raw) => {
+  it.each(["true", "TRUE", "1", "on", "ON", " True "])("%j → bật", (raw) => {
     expect(isMascot3dEnabled(raw)).toBe(true);
   });
 
-  it.each(["false", "FALSE", " False ", "0", "off", "OFF"])("%j → tắt", (raw) => {
-    expect(isMascot3dEnabled(raw)).toBe(false);
-  });
+  it.each([undefined, "", "false", "FALSE", "0", "off", "yes", "2"])(
+    "%j → tắt (mặc định)",
+    (raw) => {
+      expect(isMascot3dEnabled(raw)).toBe(false);
+    },
+  );
 });
 
 describe("otterSkin theo NEXT_PUBLIC_MASCOT_3D", () => {
@@ -25,13 +28,13 @@ describe("otterSkin theo NEXT_PUBLIC_MASCOT_3D", () => {
     return (await import("./index")).otterSkin;
   }
 
-  it("không đặt biến → có load3D (3D bật như trước)", async () => {
-    const skin = await loadSkin(undefined);
+  it("true → có load3D (bật 3D)", async () => {
+    const skin = await loadSkin("true");
     expect(typeof skin.load3D).toBe("function");
   });
 
-  it("false → không có load3D: mascot-stage giữ 2.5D, không nạp chunk 3D", async () => {
-    const skin = await loadSkin("false");
+  it("không đặt biến → không có load3D: mascot-stage giữ 2.5D, không nạp chunk 3D", async () => {
+    const skin = await loadSkin(undefined);
     expect(skin.load3D).toBeUndefined();
     // phần 2.5D vẫn đủ
     expect(skin.Flat).toBeTypeOf("function");
