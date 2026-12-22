@@ -4,6 +4,7 @@ import { SeasonInline } from "@/components/theme/season-inline";
 import { UserAvatar } from "@/components/user-avatar";
 import type { CurrentUser } from "@/features/auth/types";
 import { isAllowedMediaUrl } from "@/lib/media-config";
+import "./profile-header-tet.css";
 import { PROFILE_COVER_PAIR } from "@/lib/tet-couplets";
 
 // Đầu trang hồ sơ (account-tabs 4.2): dải bìa 3:1 (vạch sân khi chưa có ảnh), avatar chồng mép dưới,

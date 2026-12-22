@@ -769,7 +769,7 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
 
 /* ==== PR3: /staff/scan và đầu trang hồ sơ (FE-21). Chỉ ::before / ::after hoặc phần tử rỗng, pointer-events none ==== */
 
-/* Dải giấy điệp sau hàng tiêu đề + nhãn đỏ chữ vàng; < 400px nhãn xuống cuối dòng mô tả (dòng cuối ngắn) */
+/* Dải giấy điệp sau hàng tiêu đề + nhãn đỏ chữ vàng; < 400px nhãn nằm dòng riêng dưới mô tả (chỗ chừa ở scan-head-tet.css) */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-frame="scan-head"] {
   position: relative;
@@ -817,14 +817,9 @@ html[data-season="tet"]:is(
     bottom: 0;
   }
 }
-@media (max-width: 339px) {
-  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-    [data-season-frame="scan-head"]::after {
-    display: none;
-  }
-}
 
-/* 4 góc NGOÀI video (cao 20px nằm trong khoảng cách giữa các khối, bám cạnh video), chỉ khi camera bật */
+/* 4 góc NGOÀI video (cao 20px, trong khoảng cách giữa các khối), chỉ khi camera bật.
+   Góc trên dùng hình bl/br (nhánh L hướng lên và sang ngang, bám cạnh TRÊN video từ phía ngoài), góc dưới dùng tl/tr */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-frame="scan-camera"][data-live]::before,
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
@@ -922,6 +917,13 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   [data-season-frame="profile-cover"]
   [data-season-inline] {
   z-index: 2;
+}
+@media (max-width: 479px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-frame="profile-cover"]
+    [data-season-inline] {
+    display: none;
+  }
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-frame="profile-cover"]

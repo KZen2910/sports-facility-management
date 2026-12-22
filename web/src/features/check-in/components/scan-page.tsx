@@ -16,6 +16,7 @@ import { SCAN_OUTCOME_VIEW, scanOutcomeOfBooking, type ScanOutcome } from "../sc
 import type { CameraStatus } from "../scanner";
 import { useCodeScanner } from "../use-code-scanner";
 import { useScanFlow, type ScanPhase } from "../use-scan-flow";
+import "./scan-head-tet.css";
 import { FeedbackSwitches } from "./feedback-switches";
 import { ManualCodeForm } from "./manual-code-form";
 import { ScanAnnouncer } from "./scan-announcer";

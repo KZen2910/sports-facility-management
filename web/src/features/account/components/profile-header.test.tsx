@@ -12,6 +12,9 @@ vi.mock("@/components/theme/season-inline", () => ({
   ),
 }));
 vi.mock("next/image", () => ({ default: () => null }));
+vi.mock("@/lib/media-config", () => ({
+  isAllowedMediaUrl: (url: string) => url.startsWith("https://res.cloudinary.com/"),
+}));
 
 afterEach(cleanup);
 
@@ -45,5 +48,19 @@ describe("ProfileHeader móc chủ đề", () => {
     expect(frame?.querySelector('[data-slot="user-avatar"]')).not.toBeNull();
     expect(getByText("Trần Thị Bình")).toBeTruthy();
     expect(getByText("binh@example.com")).toBeTruthy();
+  });
+
+  it("data-has-cover chỉ có khi coverUrl hợp lệ (nhãn khách chỉ hiện khi chưa có ảnh bìa)", () => {
+    const withCover = { ...user("STAFF"), coverUrl: "https://res.cloudinary.com/x/cover.jpg" };
+    const a = render(<ProfileHeader user={withCover} />);
+    expect(a.container.querySelector("[data-has-cover]")).not.toBeNull();
+    a.unmount();
+    const b = render(
+      <ProfileHeader user={{ ...withCover, coverUrl: "https://evil.example/c.jpg" }} />,
+    );
+    expect(b.container.querySelector("[data-has-cover]")).toBeNull();
+    b.unmount();
+    const c = render(<ProfileHeader user={user("CUSTOMER")} />);
+    expect(c.container.querySelector("[data-has-cover]")).toBeNull();
   });
 });
