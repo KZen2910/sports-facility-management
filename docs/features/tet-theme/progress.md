@@ -44,3 +44,9 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - Chưa làm (đợt B): GSAP, pháo hoa canvas, vòng lặp CSS, season-fall, hoạt cảnh viết câu đối và mặt nạ lề, nút/hoạt cảnh "Mở lì xì", `useSeasonCelebration` cho Tết.
 - Chưa kiểm: chụp màn hình đủ bộ (mới Hero Sáng 375/1440), E2E và Lighthouse (CI), bản quyền mascot Canva.
 - Lưu ý: `account.parity.test.ts` lỗi vì worktree chưa `prisma generate` (không liên quan thay đổi này).
+
+## PR2 đợt B (hiệu ứng) - FE
+- Xong: gsap 3.15.1 (ranh giới import bằng ESLint + test), cổng `gsap-gate.ts`, vòng lặp CSS (đèn / dây / lân 3 lần, lửa, than, hơi, quầng, sao, cánh hoa Sáng một đợt, Tối liên tục, `data-paused`), pháo hoa canvas (Hero Tối 3 + 3 quả, thành công 4 quả), viết câu đối từng nét (chờ GSAP tối đa 1,5 s), chuyển cảnh mờ chéo 0,7 s, parallax 18 px (chỉ `/` >= 768px), lì xì động (bao rơi, nút "Mở lì xì", tự mở sau 3 s, một lần mỗi đơn).
+- Test: N7 (`tet-li-xi.test.tsx`), N8 (`fireworks.test.ts`), N9 (`tet-fx-css.test.ts`), N10 (`gsap-gate.test.ts`); E2E `tet-theme-public.spec.ts`, `tet-theme-fx.spec.ts` (chưa chạy, chỉ typecheck / lint).
+- Chưa làm: lớp `season-fall` toàn trang; chuyển cảnh chi tiết bánh bay vào nồi / lửa bùng (chỉ mờ chéo); E2E đặt sân thật cho lì xì (TC-1580..1584 chỉ có phần khung); chụp CLS / Lighthouse.
+- Lệch thiết kế: TC-1625 ghi "1920 giữ cảnh rộng tối đa 1440", PM yêu cầu cảnh chạy hết bề rộng nên cảnh được nhân đôi neo hai mép (home-tet.css).
