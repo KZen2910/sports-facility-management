@@ -631,4 +631,33 @@ describe("bài 'Xuất báo cáo Excel'", () => {
     // đích cũ được trả nguyên
     expect(fb.getAttribute("aria-describedby")).toBeNull();
   });
+
+  it("B-19: bước có nhiều ứng viên cùng data-tour, phần tử mới chen lên trước → bong bóng KHÔNG đổi đích", async () => {
+    body(page());
+    mount("admin-export");
+    await waitBubble("range");
+    const strip = document.querySelector<HTMLElement>('[data-tour="bookings-date-range"]')!;
+    const describedBy = bubble().getAttribute("aria-describedby");
+    act(() => {
+      const other = document.createElement("div");
+      other.id = "strip2";
+      other.setAttribute("data-tour", "bookings-date-range");
+      strip.before(other);
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(strip.getAttribute("aria-describedby")).toBe(describedBy);
+    expect(document.getElementById("strip2")!.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("B-19: thoát bài / gỡ bộ chạy → dừng kiểm lại (huỷ interval và timeout)", async () => {
+    const setSpy = vi.spyOn(window, "setInterval");
+    const clearSpy = vi.spyOn(window, "clearInterval");
+    body(page());
+    const { view } = mount("admin-export");
+    await waitBubble("range");
+    const ids = setSpy.mock.results.map((r) => r.value);
+    expect(ids.length).toBeGreaterThan(0);
+    view.unmount();
+    for (const id of ids) expect(clearSpy).toHaveBeenCalledWith(id);
+  });
 });

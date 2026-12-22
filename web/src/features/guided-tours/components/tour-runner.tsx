@@ -298,20 +298,45 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
       targetEl.addEventListener("click", onClick, { capture: true, passive: true });
     }
     let frame = 0;
+    let disposed = false;
+    const switchTo = async (element: HTMLElement) => {
+      setTargetEl(element);
+      // Đích mới ngoài khung nhìn thì cuộn tới, trả scroll-margin của đích cũ
+      const rect = element.getBoundingClientRect();
+      if (rect.top >= 0 && rect.bottom <= window.innerHeight) return;
+      const controller = new AbortController();
+      const restore = await scrollToTarget(
+        element,
+        { reducedMotion, mobile: window.innerWidth < 640, headerHeight: stickyHeaderHeight() },
+        controller.signal,
+      );
+      if (disposed) return restore();
+      scrollRestore.current?.();
+      scrollRestore.current = restore;
+    };
     const recheck = () => {
+      const lost = !targetEl.isConnected || !isVisibleElement(targetEl);
       if (current.inDialog) {
-        if (targetEl.isConnected && isVisibleElement(targetEl)) return;
+        if (!lost) return;
         setTargetEl(null);
         return dispatch({ type: "TARGET_LOST" });
       }
-      // Trang vẽ lại (làm mới ngầm, đổi cỡ màn hình, B-19): lấy lại đích TỐT NHẤT của bước này. Đổi cả khi đích
-      // cũ còn trong trang nhưng đã có phần tử chính thay cho phần tử `alt` (nút Bộ lọc → khung ngày khi
-      // trang chuyển từ bố cục điện thoại sang máy tính sau khi hydrate).
-      const best = resolveTarget(current);
-      if (best && best.element !== targetEl) setTargetEl(best.element);
+      // Trang vẽ lại (làm mới ngầm, đổi cỡ màn hình): tìm lại đích của chính bước này
+      if (lost) {
+        const again = resolveTarget(current);
+        if (again) void switchTo(again.element);
+        return;
+      }
+      // B-19: đang chỉ vào phần tử thay thế (`alt`) mà phần tử chính đã xuất hiện (vd nút Bộ lọc → khung ngày
+      // khi trang đổi từ bố cục điện thoại sang máy tính sau hydrate). Chỉ trường hợp này mới đổi đích: bước
+      // có nhiều ứng viên cùng data-tour thì giữ nguyên phần tử đang chỉ.
+      if (current.target && current.alt && targetEl.getAttribute("data-tour") === current.alt) {
+        const main = findTarget(current.target);
+        if (main) void switchTo(main);
+      }
     };
-    // Không huỷ khung đang chờ khi có thay đổi mới: trang có thể ghi DOM liên tục (animation, lớp hướng
-    // dẫn tự đặt lại vị trí) và kiểu "huỷ rồi hẹn lại" sẽ không bao giờ chạy tới recheck.
+    // Không huỷ khung đang chờ khi có thay đổi mới (DOM ghi liên tục sẽ làm kiểu "huỷ rồi hẹn lại" không
+    // bao giờ chạy tới recheck). Thay đổi bên trong chính lớp hướng dẫn thì bỏ qua.
     const schedule = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
@@ -319,16 +344,26 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
         recheck();
       });
     };
-    const observer = new MutationObserver(schedule);
+    const observer = new MutationObserver((records) => {
+      const outside = records.some((record) => {
+        const node = record.target;
+        const el = node instanceof Element ? node : node.parentElement;
+        return !el?.closest("[data-tour-layer]");
+      });
+      if (outside) schedule();
+    });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true });
     // Trang có thể đã vẽ lại ĐÚNG LÚC bộ chạy đang cuộn tới đích (trước khi theo dõi này bắt đầu), khi đó
     // sẽ không có thay đổi DOM nào nữa để đánh thức: kiểm tra một lần ngay từ đầu
     schedule();
-    // Phòng hờ: không có thay đổi DOM nào đánh thức nữa (đích mới hiện sau một thay đổi không phải DOM)
+    // Phòng hờ vài giây đầu của bước: trang đổi bố cục mà không có thay đổi DOM nào đánh thức nữa
     const poll = window.setInterval(recheck, 250);
+    const stopPoll = window.setTimeout(() => window.clearInterval(poll), 3000);
     return () => {
+      disposed = true;
       cancelAnimationFrame(frame);
       window.clearInterval(poll);
+      window.clearTimeout(stopPoll);
       observer.disconnect();
       targetEl.removeEventListener("click", onClick, { capture: true });
       // Trả aria-describedby đúng như cũ
@@ -338,7 +373,7 @@ function ActiveTour({ tour, run, announce, owner, role }: ActiveProps) {
         targetEl.removeAttribute("tabindex");
       }
     };
-  }, [showing, targetEl, snap.index, tour, descId, dispatch]);
+  }, [showing, targetEl, snap.index, tour, descId, dispatch, reducedMotion]);
 
   // --- Mốc hoàn tất thật (AC-05.4): người dùng tự bấm "Xác nhận đặt" và đặt thành công ---
   const live = snap.phase !== "done" && snap.phase !== "paused" && snap.phase !== "exited";
