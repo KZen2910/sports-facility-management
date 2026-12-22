@@ -160,13 +160,20 @@
 
 ## Câu hỏi cho BA
 
-- [ ] **AC-04.4:** "không đè chữ đầu trang (`h1`) quá mức của dây đèn Noel hiện tại" chưa có số. Đề nghị: dây Tết đè `h1` không quá số px đo được của dây Noel ở cùng trang và khổ (TC-1716 đo cả hai rồi so). Đồng ý?
-- [ ] **AC-01.3:** "ô đổi trạng thái realtime vẫn thấy rõ" khó kiểm tự động. TC-1682 kiểm `data-slot-changed` còn outline + bóng trong; đủ chưa, hay cần ngưỡng tương phản?
-- [ ] **AC-04.3 vs AC-04.6:** "A, B, E áp như nhau ở mọi khu" (AC-04.6) lệch nhẹ với "chỉ đung đưa ở khu khách" (TQ-3). Design đã chốt theo TQ-3; xin BA sửa chữ AC-04.3 / AC-04.6 trong requirements.md để TC-1715 khớp tài liệu.
-- [ ] **AC-04.5:** AC ghi cành mai chồi ≤ 36 px, còn design thu nhỏ còn ≤ 20 px ở < 640 px và ẩn ở < 360 px. TC-1718 kiểm theo design; xác nhận AC chấp nhận ngưỡng này.
-- [ ] **AC-02.6:** "ẩn minh hoạ khi không đủ chỗ" có hai cách hiểu: ẩn cứng ở < 360 px (design) hay ẩn theo hình học thực tế. TC-1701 / TC-1702 kiểm cả hai; xác nhận chỉ cần ngưỡng 360 px miễn hộp không giao.
-- [ ] **AC-07.1:** "đúng các điểm của mức đó ... trên mọi trang" thiếu danh sách trang cho từng điểm. TC-1733 dùng bảng 4.1 của design.md; xác nhận.
-- [ ] **AC-02.2:** "đèn lồng đỏ sáng" ở bước xong, trong khi TQ-2 chốt theo trang xem trước (đèn đỏ chứa số / dấu tích). Xác nhận trạng thái bước được nhận biết bằng dấu tích / chữ đậm chứ không chỉ bằng màu đèn (TC-1695, TC-1696).
+- [x] **AC-04.4:** "không đè chữ đầu trang (`h1`) quá mức của dây đèn Noel hiện tại" chưa có số. Đề nghị: dây Tết đè `h1` không quá số px đo được của dây Noel ở cùng trang và khổ (TC-1716 đo cả hai rồi so). Đồng ý?
+  → Đã trả lời: dây ≤ 14 px, đè `h1` không quá dây Noel cùng trang, cùng khổ (xem AC-04.4).
+- [x] **AC-01.3:** "ô đổi trạng thái realtime vẫn thấy rõ" khó kiểm tự động. TC-1682 kiểm `data-slot-changed` còn outline + bóng trong; đủ chưa, hay cần ngưỡng tương phản?
+  → Đã trả lời: không thêm ngưỡng tương phản; outline + bóng giữ nguyên, không bị cắt, chữ trạng thái giữ AA (xem AC-01.3).
+- [x] **AC-04.3 vs AC-04.6:** "A, B, E áp như nhau ở mọi khu" (AC-04.6) lệch nhẹ với "chỉ đung đưa ở khu khách" (TQ-3). Design đã chốt theo TQ-3; xin BA sửa chữ AC-04.3 / AC-04.6 trong requirements.md để TC-1715 khớp tài liệu.
+  → Đã trả lời: dây hiện ở mọi khu, chỉ đung đưa ở khu khách, `/admin` `/staff` đứng yên (xem AC-04.3, AC-04.6).
+- [x] **AC-04.5:** AC ghi cành mai chồi ≤ 36 px, còn design thu nhỏ còn ≤ 20 px ở < 640 px và ẩn ở < 360 px. TC-1718 kiểm theo design; xác nhận AC chấp nhận ngưỡng này.
+  → Đã trả lời: ≤ 36 px ở ≥ 640, ≤ 20 px ở < 640, ẩn < 360 (xem AC-04.5).
+- [x] **AC-02.6:** "ẩn minh hoạ khi không đủ chỗ" có hai cách hiểu: ẩn cứng ở < 360 px (design) hay ẩn theo hình học thực tế. TC-1701 / TC-1702 kiểm cả hai; xác nhận chỉ cần ngưỡng 360 px miễn hộp không giao.
+  → Đã trả lời: áp cả hai – luôn ẩn < 360 px, từ 360 px ẩn thêm khi hộp giao chữ / nút (xem AC-02.6).
+- [x] **AC-07.1:** "đúng các điểm của mức đó ... trên mọi trang" thiếu danh sách trang cho từng điểm. TC-1733 dùng bảng 4.1 của design.md; xác nhận.
+  → Đã trả lời: dùng bảng mục 4.1 design.md (xem AC-07.1).
+- [x] **AC-02.2:** "đèn lồng đỏ sáng" ở bước xong, trong khi TQ-2 chốt theo trang xem trước (đèn đỏ chứa số / dấu tích). Xác nhận trạng thái bước được nhận biết bằng dấu tích / chữ đậm chứ không chỉ bằng màu đèn (TC-1695, TC-1696).
+  → Đã trả lời: đèn đỏ theo TQ-2; trạng thái bước nhận biết bằng dấu tích / chữ đậm + `aria-current="step"`, không chỉ bằng màu (xem AC-02.2).
 
 ## Bug
 
