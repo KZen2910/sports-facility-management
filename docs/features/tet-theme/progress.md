@@ -91,3 +91,6 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 
 - B-7: câu đối viết bằng animation CSS `tet-ve-net` như bản duyệt, không chờ GSAP (`mount.ts`, `season-inline.css`); B-13: bỏ lưỡi liềm tối và thu quầng trăng (`hero-toi-*.v2.svg`, `inline-svg.ts` `VERSIONS`). Chi tiết, số đo, ảnh trước / sau: `test-cases.md` (B-7, B-13).
 
+## PR2 sửa B-16 404 cụm sân, B-18 góc mây thẻ đơn (2026-12-22, frontend-dev)
+
+- B-16: nguyên nhân là HTML vỏ lỗi `__next_error__` của Next cho `notFound()` ném từ page (không có `<script id="sfc-seasons">` để e2e tiêm cấu hình): thêm `e2e/season-inject.ts` + test `season-inject.test.ts`; B-18: `padding-bottom: 26px` cho thẻ đơn không chân vé trong `tet.css` + test `tet-ticket-corner.test.ts`; B-19 (guided-tours:256 / :394) không do PR2, xem `test-cases.md`.

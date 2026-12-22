@@ -10,6 +10,7 @@ import {
   type Request as PwRequest,
 } from "@playwright/test";
 import { ACCOUNTS, DEMO_PASSWORD, E2E_WEB_URL, NO_SESSION } from "./env";
+import { injectSeasonsIntoHtml } from "./season-inject";
 
 // Hàm dùng chung cho e2e chủ đề Noel nâng cao (noel-nang-cao.spec.ts): dựng cấu hình mùa bằng cách thay
 // JSON `<script id="sfc-seasons">` trong HTML (cùng cách seasonal-themes.spec.ts), đặt Sáng / Tối, giảm
@@ -104,10 +105,7 @@ async function injectSeasons(page: Page, json: string) {
   await page.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document") return route.fallback();
     const response = await route.fetch();
-    const body = (await response.text()).replace(
-      /(<script[^>]*id="sfc-seasons"[^>]*>)[\s\S]*?(<\/script>)/,
-      (_all, open: string, close: string) => `${open}${json}${close}`,
-    );
+    const body = injectSeasonsIntoHtml(await response.text(), json);
     const headers = { ...response.headers() };
     delete headers["content-encoding"];
     delete headers["transfer-encoding"];
