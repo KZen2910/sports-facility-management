@@ -409,6 +409,78 @@ describe("mountHero: giữ cả hai cảnh, bấm nút gạt chỉ mờ chéo (B
     stop();
   });
 
+  it("B-14: sau mỗi lần gạt và chốt, khoá giữ màu vắng, host khớp <html>, đúng một cảnh hiện (kể cả cảnh cũ không bị lộ)", async () => {
+    const host = setup(1441);
+    const section = host.closest("section") as HTMLElement;
+    const stop = mountHero(host);
+    await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
+      timeout: 1500,
+    });
+    for (const dark of [true, false, true, false]) {
+      host.removeAttribute("data-tet-fx-done");
+      document.documentElement.classList.toggle("dark", dark);
+      await vi.waitFor(() => expect(host.getAttribute("data-tet-fx-done")).toBe("scene"), {
+        timeout: 1500,
+      });
+      expect(section.hasAttribute("data-hero-hold")).toBe(false);
+      expect(host.getAttribute("data-mode")).toBe(dark ? "toi" : "sang");
+      expect(states(host).sort()).toEqual(["off", "on"]);
+      expect(hero(host, dark ? "toi" : "sang")?.getAttribute("data-hero-state")).toBe("on");
+      for (const w of host.querySelectorAll<HTMLElement>(".tet-hero")) {
+        expect(w.style.zIndex).toBe(""); // không còn z-index của lượt mờ chéo
+      }
+    }
+    stop();
+  });
+
+  it("B-14: một hàm dọn hiệu ứng ném lỗi không làm kẹt lượt đổi cảnh kế tiếp (cảnh vẫn chốt, khoá màu vẫn gỡ)", async () => {
+    gate.fx = {
+      swapScene: vi.fn(() => () => undefined),
+      parallax: () =>
+        Promise.resolve(() => {
+          throw new Error("dọn lỗi");
+        }),
+    };
+    const host = setup(1441);
+    const section = host.closest("section") as HTMLElement;
+    const stop = mountHero(host);
+    await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
+      timeout: 1500,
+    });
+    await wait(50); // parallax đã đăng ký hàm dọn ném lỗi
+    document.documentElement.classList.add("dark");
+    await vi.waitFor(() => expect(host.getAttribute("data-tet-fx-done")).toBe("scene"), {
+      timeout: 1500,
+    });
+    expect(section.hasAttribute("data-hero-hold")).toBe(false);
+    expect(states(host).sort()).toEqual(["off", "on"]);
+    expect(hero(host, "toi")?.getAttribute("data-hero-state")).toBe("on");
+    stop();
+  });
+
+  it("B-14: cảnh mới không bao giờ tới thì khoá giữ màu vẫn tự gỡ (không kẹt màu Tối trên nền Sáng)", async () => {
+    const host = setup(375);
+    const section = host.closest("section") as HTMLElement;
+    const stop = mountHero(host);
+    await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
+      timeout: 1500,
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      // cảnh đích bị xoá khỏi bộ nhớ đệm và không tải được: promise không bao giờ xong
+      loadSvg.mockImplementation(() => new Promise(() => undefined));
+      for (const w of host.querySelectorAll(".tet-hero")) w.remove();
+      document.documentElement.classList.add("dark");
+      await Promise.resolve();
+      expect(section.getAttribute("data-hero-hold")).toBe("sang");
+      vi.advanceTimersByTime(4500);
+      expect(section.hasAttribute("data-hero-hold")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+    stop();
+  });
+
   it("CSS: cảnh ẩn chỉ trong suốt (không display / visibility, tránh tính lại phần tử con), không có luật `*` theo trạng thái", () => {
     const css = readFileSync(resolve(__dirname, "../../../app/home-tet.css"), "utf8");
     expect(css).toMatch(/\.tet-hero\[data-hero-state="off"\]\s*\{\s*opacity:\s*0/);

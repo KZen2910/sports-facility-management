@@ -79,3 +79,10 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 ## PR2 QA bổ sung E2E (2026-12-22, qa-tester)
 
 - Viết E2E cho TC-1569..1574, 1577, 1579, 1581, 1582, 1588..1590, 1592, 1593, 1596, 1648, 1650, 1652(a)(b)(c), 1653, 1655, 1656 (`web/e2e/tet-theme-pr2.spec.ts`, `tet-theme-pr2-fx.spec.ts`, `tet-pr2-support.ts`); TC Hero / chuyển cảnh / câu đối viết chờ B-7, B-13, B-14. Lint + typecheck web xanh, E2E chờ CI #108.
+## PR2 sửa B-14 màu Hero kẹt sau khi gạt Sáng / Tối (2026-12-22, frontend-dev)
+
+- `mount.ts`: `stopFx()` chịu lỗi từng hàm dọn; chốt chặn `holdGuard` / `settleGuard` độc lập với `cleanups` để khoá giữ màu và việc chốt cảnh không kẹt. Test: `mount.test.ts` (3 test B-14), E2E TC-1643 (chờ CI). Chi tiết và phần chưa tái hiện được: `test-cases.md` (B-14).
+
+## Quyết định chủ dự án 2026-12-22: tắt Rái Cá 3D mặc định
+
+- `NEXT_PUBLIC_MASCOT_3D` mặc định TẮT (chỉ `true` / `1` / `on` mới bật), không tải chunk Three.js. Xoá hẳn 3D để PR dọn dẹp riêng sau. Kèm: `/themes/*` trả `no-cache` khi không phải production (dev không giữ tet.css cũ 1 năm).
