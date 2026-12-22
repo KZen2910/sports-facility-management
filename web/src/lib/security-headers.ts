@@ -2,6 +2,8 @@
 // next.config.ts import bằng đường dẫn tương đối (không dùng alias "@/", không import gói chỉ chạy
 // trong Next) – như env-config.ts.
 
+import { buildCsp } from "./csp";
+
 type HeaderRule = { source: string; headers: { key: string; value: string }[] };
 
 /**
@@ -10,13 +12,21 @@ type HeaderRule = { source: string; headers: { key: string; value: string }[] };
  * gửi kèm địa chỉ trang, kể cả phần origin. `/admin/:path*` khớp cả `/admin` (không đoạn nào) –
  * `caseSensitiveRoutes` bật nên `/ADMIN` không khớp, nhưng route đó vốn trả 404.
  */
-export function securityHeaders(nodeEnv: string | undefined = process.env.NODE_ENV): HeaderRule[] {
+export function securityHeaders(
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+  env: Record<string, string | undefined> = process.env,
+): HeaderRule[] {
   // Dev: href luôn là /themes/<id>.css?v=dev nên cache immutable sẽ giữ CSS cũ 1 năm → dev luôn hỏi lại.
   const themeCache =
     nodeEnv === "production"
       ? "public, max-age=31536000, immutable"
       : "no-cache, no-store, must-revalidate";
   return [
+    // CSP (ADR-0039): bật thật (không Report-Only); mọi đường dẫn.
+    {
+      source: "/:path*",
+      headers: [{ key: "Content-Security-Policy", value: buildCsp({ ...env, NODE_ENV: nodeEnv }) }],
+    },
     {
       source: "/admin/:path*",
       headers: [{ key: "Referrer-Policy", value: "same-origin" }],
