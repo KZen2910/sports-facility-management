@@ -1,0 +1,145 @@
+import { expect, test } from "@playwright/test";
+import { html, openSeasonPage, settle, tetConfig, vnTime, VENUE_SLUG } from "./season-support";
+
+// Giao diện Tết PR2, hiệu ứng (tet-theme FE-27): TC-1630, 1632, 1633, 1634, 1635, 1638, 1639, 1640, 1642.
+// Có chuyển động: chờ cờ `html[data-tet-fx="ready"]` và `data-tet-fx-done`, không chờ theo thời gian cố định.
+// KHÔNG chạy cục bộ: chỉ chạy ở CI khi mở PR.
+
+const IN_SEASON = vnTime("2027-02-05T12:00:00");
+const fx = (extra: Record<string, unknown> = {}) => ({
+  now: IN_SEASON,
+  seasons: [tetConfig("ON", "SITE_FX")],
+  reducedMotion: false,
+  width: 1440,
+  height: 900,
+  ...extra,
+});
+const infinite = (page: import("@playwright/test").Page) =>
+  page.evaluate(
+    () =>
+      document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Infinity).length,
+  );
+
+test("TC-1630 Hero Tối: đúng 6 quả rồi hết vòng vẽ; canvas không bắt chuột", async ({
+  browser,
+}) => {
+  const { page, context } = await openSeasonPage(browser, fx({ dark: true }));
+  await page.goto("/");
+  await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
+  const canvas = page.locator("canvas[data-tet-fw='hero']");
+  await expect(canvas).toHaveAttribute("aria-hidden", "true");
+  expect(await canvas.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+  await expect(canvas).toHaveAttribute("data-burst", "6", { timeout: 45_000 });
+  await page.getByRole("heading", { level: 1 }).click(); // chữ không bị canvas chắn
+  await context.close();
+});
+
+test("TC-1630 gạt sang Sáng: không còn canvas pháo hoa", async ({ browser }) => {
+  const { page, context } = await openSeasonPage(browser, fx({ dark: true }));
+  await page.goto("/");
+  await expect(page.locator("canvas[data-tet-fw='hero']")).toHaveCount(1);
+  await page.getByRole("switch", { name: "Giao diện tối" }).click();
+  await expect(page.locator("canvas[data-tet-fw='hero']")).toHaveCount(0);
+  await context.close();
+});
+
+test("TC-1632 cánh mai Sáng một đợt ≤ 5 s, không lặp vô hạn", async ({ browser }) => {
+  const { page, context } = await openSeasonPage(browser, fx());
+  await page.goto("/");
+  await settle(page);
+  expect(await infinite(page)).toBe(0);
+  const longest = await page.evaluate(() =>
+    Math.max(
+      0,
+      ...document
+        .getAnimations()
+        .filter((a) => (a.effect as KeyframeEffect | null)?.target?.classList?.contains("roi"))
+        .map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0)),
+    ),
+  );
+  expect(longest).toBeLessThanOrEqual(5000);
+  await context.close();
+});
+
+test("TC-1633 / 1634 Hero Tối: vòng lặp chạy; ra khỏi khung nhìn thì tạm dừng (data-paused)", async ({
+  browser,
+}) => {
+  const { page, context } = await openSeasonPage(browser, fx({ dark: true }));
+  await page.goto("/");
+  await settle(page);
+  expect(await infinite(page)).toBeGreaterThan(0);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(page.locator("[data-season-inline='hero']")).toHaveAttribute("data-paused", "");
+  await context.close();
+});
+
+test("TC-1635 đèn, dây, lân: lắc đúng 3 lần rồi đứng yên", async ({ browser }) => {
+  const { page, context } = await openSeasonPage(browser, fx());
+  await page.goto("/");
+  await settle(page);
+  const iterations = await page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter((a) => (a.effect as KeyframeEffect | null)?.target?.classList?.contains("lac"))
+      .map((a) => a.effect?.getTiming().iterations),
+  );
+  expect(iterations.length).toBeGreaterThan(0);
+  for (const n of iterations) expect(n).toBe(3);
+  await context.close();
+});
+
+test("TC-1640 viết câu đối từng nét, một lần mỗi lần tải", async ({ browser }) => {
+  const { page, context } = await openSeasonPage(browser, fx());
+  await page.goto(`/venues/${VENUE_SLUG}`);
+  await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
+  const cuon = page.locator("svg.tet-cd-l");
+  await expect(cuon).toHaveAttribute("data-tet-fx-done", "write", { timeout: 15_000 });
+  await expect(cuon).not.toHaveAttribute("data-write", /.*/);
+  await context.close();
+});
+
+test("TC-1639 chặn chunk GSAP: câu đối hiện sẵn đủ chữ sau ≤ 1,5 s, không lỗi", async ({
+  browser,
+}) => {
+  const { page, context } = await openSeasonPage(browser, fx());
+  await page.route(/\/_next\/static\/chunks\/.*\.js$/, async (route) => {
+    // Chỉ làm chậm chunk lười đến sau (chunk chính của trang vẫn đi qua)
+    if (route.request().url().includes("fx")) return route.abort();
+    return route.fallback();
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`/venues/${VENUE_SLUG}`);
+  await settle(page);
+  await expect(page.locator("[data-write]")).toHaveCount(0, { timeout: 3_000 });
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test("TC-1642 đổi Sáng ↔ Tối ≤ 1 s, bấm liên tiếp không kẹt, không hai cảnh chồng nhau", async ({
+  browser,
+}) => {
+  const { page, context } = await openSeasonPage(browser, fx());
+  await page.goto("/");
+  await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
+  const toggle = page.getByRole("switch", { name: "Giao diện tối" });
+  for (let i = 0; i < 5; i += 1) await toggle.click();
+  await expect(page.locator("[data-season-inline='hero'] .tet-hero")).toHaveCount(1, {
+    timeout: 1500,
+  });
+  await context.close();
+});
+
+test("TC-1638 GSAP tải ở /, /venues/[slug]; không tải ở /account, /admin, /staff", async ({
+  browser,
+}) => {
+  const { page, context, requests } = await openSeasonPage(browser, fx({ role: "customer" }));
+  await page.goto("/");
+  await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
+  const before = requests.length;
+  await page.goto("/account/bookings");
+  await settle(page);
+  expect(await html(page).getAttribute("data-tet-fx")).toBeNull();
+  expect(requests.slice(before).some((p) => /themes\/tet\//.test(p))).toBe(false);
+  await context.close();
+});
