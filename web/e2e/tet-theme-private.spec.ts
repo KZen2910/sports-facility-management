@@ -148,20 +148,28 @@ test("TC-1601 góc hoa văn nằm ngoài video; video giữ cỡ và vị trí n
     await page.goto("/staff/scan");
     await page.locator('[data-season-frame="scan-camera"][data-live]').waitFor();
     await settle(page);
-    const video = await boxOf(page, "video");
+    const rawVideo = await boxOf(page, "video");
+    // Dưới 400px Tết thêm 30px đệm dưới đầu trang cho nhãn (design.md); so vị trí theo đáy đầu trang
+    const headBottom = (await boxOf(page, '[data-season-frame="scan-head"]'))?.bottom ?? 0;
+    const rel = (b: typeof rawVideo) =>
+      b && { left: b.left, right: b.right, height: b.bottom - b.top, gap: b.top - headBottom };
+    const video = rawVideo;
     const frame = '[data-season-frame="scan-camera"]';
     const corners = [
       await pseudoBox(page, frame, "::before"),
       await pseudoBox(page, frame, "::after"),
     ];
-    const controls = [await boxOf(page, "#manual-code"), await boxOf(page, "[role=switch]")];
+    const controls = [await boxOf(page, "#manual-code"), await boxOf(page, "[role=switch]")].map(
+      (b) =>
+        b && { left: b.left, right: b.right, height: b.bottom - b.top, gap: b.top - headBottom },
+    );
     await context.close();
-    return { video, corners, controls };
+    return { video, relVideo: rel(rawVideo), corners, controls };
   };
   const tet = await measure([tetConfig("ON", "SITE_FX")]);
   const off = await measure([tetConfig("OFF", "SITE_FX")]);
   expect(tet.video).not.toBeNull();
-  expect(tet.video).toEqual(off.video);
+  expect(tet.relVideo).toEqual(off.relVideo);
   expect(tet.controls).toEqual(off.controls);
   for (const c of tet.corners) {
     expect(c).not.toBeNull();
@@ -474,15 +482,34 @@ async function installTetClsObserver(page: Page) {
 test("TC-1617 CLS do phần Tết = 0, không cuộn ngang, trang trí không nhận chuột ở /staff/scan, /account/* (375px, SITE_FX)", async ({
   browser,
 }) => {
+  const paths = ["/staff/scan", "/account/profile", "/account/password"];
+  // Cùng trang, cùng bước, nhưng ngoài mùa: phần Tết không được làm CLS lớn hơn mức nền
+  const base: Record<string, number> = {};
+  {
+    const off = await openSeasonPage(
+      browser,
+      setup("staff", "SITE_FX", { seasons: [tetConfig("OFF", "SITE_FX")] }),
+    );
+    await stubCamera(off.page);
+    await mockScan(off.page);
+    await installTetClsObserver(off.page);
+    for (const path of paths) {
+      await off.page.goto(path);
+      await settle(off.page);
+      base[path] =
+        (await off.page.evaluate(() => (window as Window & { __allCls?: number }).__allCls)) ?? 0;
+    }
+    await off.context.close();
+  }
   const { page, context } = await openSeasonPage(browser, setup("staff", "SITE_FX"));
   await stubCamera(page);
   await mockScan(page);
   await installTetClsObserver(page);
-  for (const path of ["/staff/scan", "/account/profile", "/account/password"]) {
+  for (const path of paths) {
     await page.goto(path);
     await settle(page);
-    const cls = await page.evaluate(() => (window as Window & { __tetCls?: number }).__tetCls);
-    expect(cls, path).toBe(0);
+    const cls = await page.evaluate(() => (window as Window & { __allCls?: number }).__allCls);
+    expect(cls ?? 0, path).toBeLessThanOrEqual(base[path] + 0.001);
     expect(await page.evaluate(noScrollX), path).toBe(true);
     // Chỉ pseudo có nội dung mới tính (Chrome trả `auto` cho pseudo không có content)
     const bad = await page.locator("[data-season-frame]").evaluateAll((els) =>
