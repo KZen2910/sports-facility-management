@@ -1,7 +1,7 @@
 import type { MascotState } from "./types";
 
-// Ngôn ngữ cơ thể theo trạng thái và thời gian (thuần, không DOM, không three): 2.5D (otter-flat) và
-// 3D (three/rig.ts) cùng dùng, nên hai bản chuyển động giống nhau và test được không cần trình duyệt.
+// Ngôn ngữ cơ thể theo trạng thái và thời gian (thuần, không DOM, không three): 2.5D (otter-flat) dùng, test được không cần
+// trình duyệt. (Bản 3D đã gỡ, PR #114.)
 
 export type Pose = {
   /** Nhún thở -1 … 1 (0.25 Hz). */

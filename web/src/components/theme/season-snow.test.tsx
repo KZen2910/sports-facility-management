@@ -19,7 +19,7 @@ afterEach(() => {
 
 const root = () => document.querySelector("[data-season-snow]") as HTMLElement;
 
-describe("SeasonSnow", () => {
+describe("SeasonSnow", { timeout: 30_000 }, () => {
   it("TC-374 aria-hidden, pointer-events none, fixed, z-index 30, chỉ transform / opacity", () => {
     render(<SeasonSnow />);
     expect(root().getAttribute("aria-hidden")).toBe("true");

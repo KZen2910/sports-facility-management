@@ -98,7 +98,7 @@ Bản **Storybook 10 + `@storybook/nextjs-vite`** (Next 16, React 19, Tailwind 4
 
 - Đổi **Sáng / Tối** ở thanh công cụ (nút "Giao diện"); đổi cỡ khung bằng Viewport (điện thoại 375px, máy tính bảng, máy tính).
 - Component dùng TanStack Query (khung chat) được bọc bằng `withMe(user)` (`src/test/storybook-with-me.tsx`): nạp sẵn người đăng nhập vào cache nên không cần API.
-- Bản 3D của Rái Cá (three.js) là tầng nạp thêm khi máy đủ điều kiện, không đưa vào Storybook.
+- Bản 3D của Rái Cá (three.js) đã gỡ (PR #114); Storybook chỉ có bản 2.5D.
 - **Không lọt vào app**: Storybook chỉ là devDependency, cấu hình ở `web/.storybook/`, không file nào của `src/app` import stories. `npm run build` cho cùng kích thước JS trước và sau khi thêm Storybook (đã đo: 76 file, 4.140.053 byte trong `.next/static/chunks`, không đổi).
 - `npm run storybook` / `build-storybook` đi qua `.storybook/run.mjs`: đặt `SITE_URL` tối thiểu (next.config.ts bắt buộc khi `NODE_ENV=production`) và tắt telemetry của Storybook.
 - CI: job `web` chạy `npm run build-storybook` sau `npm run build`.

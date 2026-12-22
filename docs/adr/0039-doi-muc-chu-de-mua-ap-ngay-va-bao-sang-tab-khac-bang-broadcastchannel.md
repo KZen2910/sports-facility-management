@@ -15,6 +15,9 @@
 - Báo tab khác: `applySavedConfig` phát cấu hình đã chuẩn hoá lên `BroadcastChannel("sfc-season-sync")`; `SeasonEffects` (bundle chung, gắn ở root layout) gọi `listenSavedConfig()` và áp cùng đường trên. Chỉ trong cùng origin và cùng trình duyệt; dữ liệu nhận luôn đi qua `parseSeasonConfig` nên tin lạ bị bỏ; không có quyền ghi gì lên server từ kênh này (server vẫn kiểm quyền ở API). Trình duyệt không có `BroadcastChannel` hoặc kênh lỗi: bỏ qua, tab khác đổi khi tải lại.
 - Không realtime cho khách ở máy khác (không dùng Socket.io cho việc này); tải lại là đủ.
 
+- Một kênh trong module cho cả phát và nghe (không tự nhận lại tin của chính mình). Tạo kênh lỗi (trình duyệt chặn) thì bỏ qua, không làm hỏng root layout.
+- Khi nhận tin từ tab khác, `SeasonalThemeSettings` (qua `onSavedElsewhere`) làm mới query `["admin","seasonal-themes"]`; thẻ khoá theo `id:version` nên form nạp lại với version mới, tab `/admin/settings` thứ hai không lưu bằng version cũ.
+
 ## Hệ quả
 
 - Thêm khoảng 0,5 KB vào bundle chung (kênh nghe + gửi); không kéo thư viện ngoài.

@@ -5,8 +5,9 @@ import {
   SEASON_CONFIG_ELEMENT_ID,
   SEASON_CSS_LINK_ID,
   SEASON_EXTRA_CSS_LINK_PREFIX,
+  SEASON_PREVIEW_KEY,
 } from "@/lib/season-keys";
-import type { SeasonConfig } from "@/lib/seasonal-theme";
+import type { LunarSeasonConfig, SeasonConfig } from "@/lib/seasonal-theme";
 
 // Đổi mức / bật tắt chủ đề ở /admin/settings áp ngay, không tải lại (ADR-0039): thuộc tính <html>, CSS,
 // phần trang trí mount / unmount, và báo sang tab khác cùng trình duyệt.
@@ -22,18 +23,24 @@ vi.mock("./use-theme", async (orig) => ({
 
 import { SeasonEffects } from "./season-effects";
 import { SeasonInline } from "./season-inline";
-import { applySavedConfig, SEASON_SYNC_CHANNEL } from "./season-runtime";
+import {
+  applySavedConfig,
+  listenSavedConfig,
+  resetSeasonChannelForTest,
+  onSavedElsewhere,
+  SEASON_SYNC_CHANNEL,
+} from "./season-runtime";
 
 const html = document.documentElement;
-const tet = (over: Partial<SeasonConfig> = {}): SeasonConfig =>
-  ({
-    id: "tet",
-    mode: "ON",
-    scope: "SITE_FX",
-    priority: 0,
-    calendar: "LUNAR",
-    ...over,
-  }) as SeasonConfig;
+type TetOverrides = Partial<Pick<LunarSeasonConfig, "mode" | "scope" | "priority">>;
+const tet = (over: TetOverrides = {}): LunarSeasonConfig => ({
+  id: "tet",
+  mode: "ON",
+  scope: "SITE_FX",
+  priority: 0,
+  calendar: "LUNAR",
+  ...over,
+});
 
 /** BroadcastChannel giả: gửi đồng bộ tới mọi kênh CÙNG TÊN khác (không gửi lại cho chính nó). */
 class FakeChannel {
@@ -62,6 +69,7 @@ beforeEach(() => {
   document.head.querySelectorAll('link[id^="sfc-season-css"]').forEach((l) => l.remove());
   document.body.innerHTML = `<script type="application/json" id="${SEASON_CONFIG_ELEMENT_ID}">[]</script>`;
   sessionStorage.clear();
+  resetSeasonChannelForTest();
   FakeChannel.all.clear();
   vi.stubGlobal("BroadcastChannel", FakeChannel);
   vi.stubGlobal("matchMedia", () => ({
@@ -188,5 +196,55 @@ describe("báo sang tab khác của cùng trình duyệt", () => {
     );
     expect(() => applySavedConfig(tet({ scope: "SITE" }))).not.toThrow();
     expect(html.getAttribute("data-season")).toBe("tet");
+  });
+
+  it("kênh ném lỗi khi nghe: SeasonEffects (root layout) vẫn render, không làm hỏng trang", () => {
+    vi.stubGlobal(
+      "BroadcastChannel",
+      class {
+        constructor() {
+          throw new Error("blocked");
+        }
+      },
+    );
+    expect(listenSavedConfig()()).toBeUndefined();
+    expect(() => render(<SeasonEffects />)).not.toThrow();
+  });
+
+  it("một kênh duy nhất cho phát và nghe; hủy nghe thì đóng kênh", () => {
+    const stop = listenSavedConfig();
+    expect(FakeChannel.all.size).toBe(1);
+    applySavedConfig(tet({ scope: "SITE" }));
+    expect(FakeChannel.all.size).toBe(1);
+    stop();
+    expect(FakeChannel.all.size).toBe(0);
+  });
+
+  it("BR-05: đang xem trước thì tin OFF từ tab khác chỉ cập nhật JSON nhúng, xem trước vẫn thắng", () => {
+    sessionStorage.setItem(SEASON_PREVIEW_KEY, JSON.stringify({ id: "tet", scope: "SITE_FX" }));
+    const stop = listenSavedConfig();
+    const sender = new FakeChannel(SEASON_SYNC_CHANNEL);
+    act(() => sender.postMessage(tet({ mode: "OFF" })));
+    expect(html.getAttribute("data-season")).toBe("tet");
+    expect(html.getAttribute("data-season-scope")).toBe("site_fx");
+    expect(html.hasAttribute("data-season-preview")).toBe(true);
+    const embedded = JSON.parse(
+      document.getElementById(SEASON_CONFIG_ELEMENT_ID)?.textContent ?? "[]",
+    ) as { id: string; mode: string }[];
+    expect(embedded.find((c) => c.id === "tet")?.mode).toBe("OFF");
+    stop();
+  });
+
+  it("onSavedElsewhere được gọi khi tab khác lưu, không gọi khi chính tab này lưu", () => {
+    const stop = listenSavedConfig();
+    const seen = vi.fn();
+    const off = onSavedElsewhere(seen);
+    applySavedConfig(tet({ scope: "SITE" }));
+    expect(seen).not.toHaveBeenCalled();
+    const sender = new FakeChannel(SEASON_SYNC_CHANNEL);
+    act(() => sender.postMessage(tet({ scope: "TOGGLE" })));
+    expect(seen).toHaveBeenCalledTimes(1);
+    off();
+    stop();
   });
 });

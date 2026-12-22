@@ -5,8 +5,8 @@ import { MASCOT_STATES } from "../types";
 import { OtterBadge } from "./otter-badge";
 import { OtterFlat } from "./otter-flat";
 
-// Rái Cá 2.5D (SVG) với 7 biểu cảm: idle, thinking, talking, happy, sorry, wave, point. Bản 3D (three.js)
-// là tầng nạp thêm khi máy đủ điều kiện, không đưa vào Storybook. Đổi Sáng / Tối ở thanh công cụ.
+// Rái Cá 2.5D (SVG) với 7 biểu cảm: idle, thinking, talking, happy, sorry, wave, point. Bản 3D đã gỡ (PR #114).
+// Đổi Sáng / Tối ở thanh công cụ.
 const LABELS: Record<MascotState, string> = {
   idle: "Nghỉ",
   thinking: "Đang nghĩ",

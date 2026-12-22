@@ -176,6 +176,22 @@ function applyConfigLocally(saved: SeasonConfig) {
   applySeason(seasons);
 }
 
+// MỘT kênh trong module cho cả phát lẫn nghe: BroadcastChannel không gửi lại tin cho chính đối tượng
+// đã phát, nên tab không tự nhận lại tin của mình.
+let channel: BroadcastChannel | null = null;
+const savedListeners = new Set<(config: SeasonConfig) => void>();
+
+function getChannel(): BroadcastChannel | null {
+  if (channel) return channel;
+  if (typeof BroadcastChannel !== "function") return null;
+  try {
+    channel = new BroadcastChannel(SEASON_SYNC_CHANNEL);
+  } catch {
+    channel = null;
+  }
+  return channel;
+}
+
 /**
  * Quản lý vừa lưu: cập nhật JSON nhúng và áp ngay cho tab này (TQ-5), rồi báo các tab khác của cùng trình
  * duyệt (BroadcastChannel). Tab của khách ở máy khác không realtime: tải lại là đủ (ADR-0039).
@@ -185,25 +201,44 @@ export function applySavedConfig(saved: SeasonConfig) {
   const config = parseSeasonConfig(saved);
   if (!config) return;
   applyConfigLocally(config);
-  if (typeof BroadcastChannel !== "function") return;
   try {
-    const channel = new BroadcastChannel(SEASON_SYNC_CHANNEL);
-    channel.postMessage(config);
-    channel.close();
+    getChannel()?.postMessage(config);
   } catch {
     // Không phát được: các tab khác đổi sau khi tải lại
   }
 }
 
-/** Nghe tab khác báo đã lưu chủ đề; trả hàm huỷ. Dữ liệu nhận được luôn kiểm lại trước khi áp. */
+/** Chỉ cho test: đóng và quên kênh đang giữ để ca sau tạo lại từ đầu. */
+export function resetSeasonChannelForTest() {
+  channel?.close();
+  channel = null;
+  savedListeners.clear();
+}
+
+/** Đăng ký nhận khi tab KHÁC lưu chủ đề (màn hình cài đặt dùng để làm mới dữ liệu / version). */
+export function onSavedElsewhere(listener: (config: SeasonConfig) => void): () => void {
+  savedListeners.add(listener);
+  return () => void savedListeners.delete(listener);
+}
+
+/**
+ * Nghe tab khác báo đã lưu chủ đề; trả hàm huỷ. Dữ liệu nhận được luôn kiểm lại trước khi áp. Không bao
+ * giờ ném lỗi (chạy ở root layout): không tạo được kênh thì bỏ qua.
+ */
 export function listenSavedConfig(): () => void {
-  if (typeof BroadcastChannel !== "function") return () => {};
-  const channel = new BroadcastChannel(SEASON_SYNC_CHANNEL);
-  channel.onmessage = (event: MessageEvent<unknown>) => {
+  const active = getChannel();
+  if (!active) return () => {};
+  active.onmessage = (event: MessageEvent<unknown>) => {
     const config = parseSeasonConfig(event.data);
-    if (config) applyConfigLocally(config);
+    if (!config) return;
+    applyConfigLocally(config);
+    for (const listener of savedListeners) listener(config);
   };
-  return () => channel.close();
+  return () => {
+    active.onmessage = null;
+    active.close();
+    if (channel === active) channel = null;
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
