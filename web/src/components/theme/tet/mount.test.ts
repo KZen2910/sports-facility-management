@@ -9,7 +9,8 @@ const gate = vi.hoisted(() => ({
   fw: null as Promise<unknown> | null,
 }));
 const loadSvg = vi.hoisted(() => vi.fn());
-vi.mock("./inline-svg", () => ({ loadSvg, preload: vi.fn() }));
+const loadStill = vi.hoisted(() => vi.fn());
+vi.mock("./inline-svg", () => ({ loadSvg, loadStill, preload: vi.fn() }));
 vi.mock("./gsap-gate", () => ({
   gateOpen: () => gate.open,
   loadFx: () => Promise.resolve(gate.fx),
@@ -52,6 +53,16 @@ const envAt = (width: number, dark: boolean, dinhMui = false): HeroEnv => ({
   matches: (query) => evalQuery(query, width, 900),
 });
 
+/** Ý định gạt: con trỏ vào nút Sáng / Tối (`.tt-root`) bắt đầu tải cảnh của chế độ còn lại (B-17). */
+function intent(type = "pointerover") {
+  const button =
+    document.querySelector(".tt-root") ??
+    document.body.appendChild(
+      Object.assign(document.createElement("button"), { className: "tt-root" }),
+    );
+  button.dispatchEvent(new Event(type, { bubbles: true }));
+}
+
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
@@ -60,6 +71,8 @@ beforeEach(() => {
   gate.fw = null;
   loadSvg.mockReset();
   loadSvg.mockImplementation(() => Promise.resolve(newSvg()));
+  loadStill.mockReset();
+  loadStill.mockImplementation(() => Promise.resolve(new Image()));
   document.documentElement.className = "";
   document.documentElement.removeAttribute("data-season-zodiac");
   document.body.replaceChildren();
@@ -74,7 +87,18 @@ describe("heroPlan: khổ × Sáng / Tối", () => {
 
   it.each(cases)("$width px, dark=$dark: cảnh, bố cục, pháo hoa", ({ width, dark }) => {
     const plan = heroPlan(envAt(width, dark));
-    expect(plan.scene).toBe(`hero-${dark ? "toi" : "sang"}-${width >= 600 ? "rong" : "hep"}`);
+    const base = `hero-${dark ? "toi" : "sang"}-${width >= 600 ? "rong" : "hep"}`;
+    expect(plan.scene).toBe(`${base}-dong`);
+    // Nền tĩnh <img>: hẹp 2 phần cùng ảnh, 600-1023 bản "ben", 1024-1440 một ảnh, >= 1441 hai nửa trái / phải
+    expect(plan.stills).toEqual(
+      width < 600
+        ? [`${base}-nen-day`, `${base}-nen-day`]
+        : width < 1024
+          ? [`${base}-nen-ben`, `${base}-nen-ben`]
+          : width < 1441
+            ? [`${base}-nen-day`]
+            : [`${base}-nen-trai`, `${base}-nen-phai`],
+    );
     expect(plan.wide).toBe(width >= 768);
     expect(plan.desktop).toBe(width >= 1024);
     expect(plan.centered).toBe(width >= 1024 && width < 1441);
@@ -114,7 +138,11 @@ describe("mountHero", () => {
     const narrow = setup(375);
     const stop = mountHero(narrow.host);
     await vi.waitFor(() => expect(narrow.host.querySelectorAll(".tet-hero")).toHaveLength(1));
-    expect(narrow.host.querySelectorAll(".tet-scene")).toHaveLength(2);
+    expect(narrow.host.querySelectorAll("svg.tet-scene")).toHaveLength(2);
+    // Nền tĩnh là <img> nằm dưới lớp động, không phải SVG inline
+    expect(narrow.host.querySelectorAll("img.tet-still")).toHaveLength(2);
+    const order = Array.from(narrow.host.querySelectorAll(".tet-scene")).map((el) => el.localName);
+    expect(order).toEqual(["img", "img", "svg", "svg"]);
     expect(narrow.host.hasAttribute("data-ready")).toBe(true);
     stop();
     document.body.replaceChildren();
@@ -122,7 +150,8 @@ describe("mountHero", () => {
     const mid = setup(1200);
     const stopMid = mountHero(mid.host);
     await vi.waitFor(() => expect(mid.host.querySelectorAll(".tet-hero")).toHaveLength(1));
-    expect(mid.host.querySelectorAll(".tet-scene")).toHaveLength(1);
+    expect(mid.host.querySelectorAll("svg.tet-scene")).toHaveLength(1);
+    expect(mid.host.querySelectorAll("img.tet-still.tet-still-mid")).toHaveLength(1);
     stopMid();
   });
 
@@ -141,7 +170,7 @@ describe("mountHero", () => {
     document.documentElement.classList.add("dark");
     await vi.waitFor(() => expect(host.getAttribute("data-mode")).toBe("toi"));
     expect(host.querySelectorAll(".tet-hero[data-hero-state=on]")).toHaveLength(1);
-    expect(loadSvg).toHaveBeenCalledWith("hero-toi-hep");
+    expect(loadSvg).toHaveBeenCalledWith("hero-toi-hep-dong");
     // Cảnh Sáng nằm lại trong DOM nhưng ẩn (không còn hai cảnh cùng hiện)
     expect(host.querySelectorAll(".tet-hero:not([data-hero-state=off])")).toHaveLength(1);
     stop();
@@ -301,23 +330,82 @@ describe("mountHero: giữ cả hai cảnh, bấm nút gạt chỉ mờ chéo (B
     delete (Element.prototype as unknown as Record<string, unknown>).getAnimations;
   });
 
-  it("dựng sẵn cảnh còn lại ngay khi rảnh: cả hai cảnh trong DOM, cảnh kia ẩn (off), aria-hidden", async () => {
+  it("B-17: lúc mở trang chỉ tải cảnh của chế độ đang dùng; cảnh kia chỉ tải khi có ý định gạt (rồi cả hai nằm trong DOM, cảnh kia off)", async () => {
     const host = setup(375);
     const stop = mountHero(host);
-    await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
-      timeout: 1500,
-    });
+    await vi.waitFor(() => expect(host.hasAttribute("data-ready")).toBe(true), { timeout: 1500 });
+    await wait(450); // quá thời gian rảnh 300 ms: trước đây lúc này đã dựng sẵn cảnh kia
+    expect(host.querySelectorAll(".tet-hero")).toHaveLength(1);
+    expect(loadSvg.mock.calls.map((c) => c[0])).toEqual(["hero-sang-hep-dong"]);
+    expect(loadStill.mock.calls.map((c) => c[0])).toEqual(["hero-sang-hep-nen-day"]);
+    // Sự kiện ngoài nút gạt không phải ý định
+    document.body.dispatchEvent(new Event("pointerover", { bubbles: true }));
+    await wait(50);
+    expect(loadSvg).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it.each(["pointerover", "pointerdown", "touchstart", "focusin", "keydown"])(
+    "B-17: ý định %s trên nút gạt tải cảnh còn lại một lần; cả hai cảnh trong DOM, cảnh kia ẩn (off), aria-hidden",
+    async (type) => {
+      const host = setup(375);
+      const stop = mountHero(host);
+      await vi.waitFor(() => expect(host.hasAttribute("data-ready")).toBe(true), { timeout: 1500 });
+      intent(type);
+      intent(type);
+      await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
+        timeout: 1500,
+      });
+      expect(hero(host, "sang")?.getAttribute("data-hero-state")).toBe("on");
+      expect(hero(host, "toi")?.getAttribute("data-hero-state")).toBe("off");
+      for (const el of host.querySelectorAll(".tet-hero"))
+        expect(el.getAttribute("aria-hidden")).toBe("true");
+      expect(loadSvg.mock.calls.map((c) => c[0]).sort()).toEqual([
+        "hero-sang-hep-dong",
+        "hero-toi-hep-dong",
+      ]);
+      stop();
+    },
+  );
+
+  it("B-17: gạt khi chưa có ý định: đổi chế độ ngay, cảnh mờ chéo vào khi tải xong, không kẹt khoá màu (sau đó gạt tiếp vẫn nhanh)", async () => {
+    const host = setup(375);
+    const section = host.closest("section") as HTMLElement;
+    const stop = mountHero(host);
+    await vi.waitFor(() => expect(host.hasAttribute("data-ready")).toBe(true), { timeout: 1500 });
+    await wait(400);
+    expect(loadSvg).toHaveBeenCalledTimes(1);
+    // Cảnh Tối tải chậm 200 ms
+    loadSvg.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(newSvg()), 200)),
+    );
+    document.documentElement.classList.add("dark");
+    await Promise.resolve();
+    expect(section.getAttribute("data-hero-hold")).toBe("sang"); // chữ giữ màu cảnh cũ trong lúc chờ
     expect(hero(host, "sang")?.getAttribute("data-hero-state")).toBe("on");
-    expect(hero(host, "toi")?.getAttribute("data-hero-state")).toBe("off");
-    for (const el of host.querySelectorAll(".tet-hero"))
-      expect(el.getAttribute("aria-hidden")).toBe("true");
-    expect(loadSvg.mock.calls.map((c) => c[0]).sort()).toEqual(["hero-sang-hep", "hero-toi-hep"]);
+    await vi.waitFor(() => expect(host.getAttribute("data-tet-fx-done")).toBe("scene"), {
+      timeout: 2500,
+    });
+    expect(section.hasAttribute("data-hero-hold")).toBe(false);
+    expect(host.getAttribute("data-mode")).toBe("toi");
+    expect(states(host).sort()).toEqual(["off", "on"]);
+    expect(hero(host, "toi")?.getAttribute("data-hero-state")).toBe("on");
+    // Đã tải một lần thì giữ lại: gạt về Sáng không tải lại
+    const loaded = loadSvg.mock.calls.length;
+    host.removeAttribute("data-tet-fx-done");
+    document.documentElement.classList.remove("dark");
+    await vi.waitFor(() => expect(host.getAttribute("data-tet-fx-done")).toBe("scene"), {
+      timeout: 2500,
+    });
+    expect(loadSvg.mock.calls.length).toBe(loaded);
+    expect(hero(host, "sang")?.getAttribute("data-hero-state")).toBe("on");
     stop();
   });
 
   it("bấm: mờ chéo bắt đầu ngay (không dựng lại, không chờ GSAP), cảnh cũ dừng vòng lặp (out), cảnh mới on", async () => {
     const host = setup(375);
     const stop = mountHero(host);
+    intent();
     await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
       timeout: 1500,
     });
@@ -338,6 +426,7 @@ describe("mountHero: giữ cả hai cảnh, bấm nút gạt chỉ mờ chéo (B
   it("bấm dồn 5 lần: luôn đúng một cảnh on, xong còn một cảnh hiện; không dựng lại cảnh nào", async () => {
     const host = setup(375);
     const stop = mountHero(host);
+    intent();
     await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
       timeout: 1500,
     });
@@ -361,6 +450,7 @@ describe("mountHero: giữ cả hai cảnh, bấm nút gạt chỉ mờ chéo (B
     gate.fw = Promise.resolve({ createFireworks, playHeroShow: vi.fn() });
     const host = setup(375);
     const stop = mountHero(host);
+    intent();
     await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
       timeout: 1500,
     });
@@ -376,6 +466,7 @@ describe("mountHero: giữ cả hai cảnh, bấm nút gạt chỉ mờ chéo (B
   it("gỡ giữa lúc mờ chéo: dọn host, không còn hẹn giờ chốt chuyển cảnh", async () => {
     const host = setup(375);
     const stop = mountHero(host);
+    intent();
     await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
       timeout: 1500,
     });
@@ -391,6 +482,7 @@ describe("mountHero: giữ cả hai cảnh, bấm nút gạt chỉ mờ chéo (B
   it("cảnh ẩn / cảnh cũ / cảnh mới lúc mờ chéo bị dừng vòng lặp; chỉ cảnh on chạy lại từ đầu sau khi xong", async () => {
     const host = setup(375);
     const stop = mountHero(host);
+    intent();
     await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
       timeout: 1500,
     });
@@ -413,6 +505,7 @@ describe("mountHero: giữ cả hai cảnh, bấm nút gạt chỉ mờ chéo (B
     const host = setup(1441);
     const section = host.closest("section") as HTMLElement;
     const stop = mountHero(host);
+    intent();
     await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
       timeout: 1500,
     });
@@ -444,6 +537,7 @@ describe("mountHero: giữ cả hai cảnh, bấm nút gạt chỉ mờ chéo (B
     const host = setup(1441);
     const section = host.closest("section") as HTMLElement;
     const stop = mountHero(host);
+    intent();
     await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
       timeout: 1500,
     });
@@ -462,6 +556,7 @@ describe("mountHero: giữ cả hai cảnh, bấm nút gạt chỉ mờ chéo (B
     const host = setup(375);
     const section = host.closest("section") as HTMLElement;
     const stop = mountHero(host);
+    intent();
     await vi.waitFor(() => expect(host.querySelectorAll(".tet-hero")).toHaveLength(2), {
       timeout: 1500,
     });

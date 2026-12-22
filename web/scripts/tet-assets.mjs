@@ -82,6 +82,111 @@ function clean(svg, prefix) {
   return prefixIds(out, prefix);
 }
 
+// --- Tách Hero thành nền tĩnh (<img>) + lớp động (inline) --------------------------------------------
+// Style recalc khi đổi Sáng / Tối tỉ lệ với số phần tử trong DOM; nền tĩnh (hơn 90% phần tử) đưa vào <img> nên
+// không nằm trong DOM. Lớp động giữ đúng các phần tử có animation / mục tiêu của GSAP, kèm chuỗi <g> tổ tiên (transform,
+// style, id) để vị trí và biến màu không đổi; <defs> chỉ giữ phần được tham chiếu.
+function parseTree(svg) {
+  const root = { tag: "#root", open: "", children: [], close: "" };
+  const stack = [root];
+  for (const m of svg.matchAll(/<(\/?)([a-zA-Z][\w:-]*)([^>]*?)(\/?)>/g)) {
+    const [raw, closing, tag, attrs, selfClose] = m;
+    if (closing) {
+      const node = stack.pop();
+      node.close = raw;
+      continue;
+    }
+    const node = {
+      tag,
+      attrs,
+      open: raw,
+      children: [],
+      close: selfClose ? "" : `</${tag}>`,
+      selfClose: !!selfClose,
+    };
+    stack[stack.length - 1].children.push(node);
+    if (!selfClose) stack.push(node);
+  }
+  return root.children[0];
+}
+const emit = (node) =>
+  node.selfClose ? node.open : `${node.open}${node.children.map(emit).join("")}${node.close}`;
+const classesOf = (node) => (/\sclass="([^"]*)"/.exec(node.attrs ?? "")?.[1] ?? "").split(/\s+/);
+const idOf = (node) => /\sid="([^"]*)"/.exec(node.attrs ?? "")?.[1] ?? "";
+const LIVE_CLASSES = new Set(["lac", "sao", "quang", "than", "hoi", "lua-nhom", "canh-roi"]);
+/** Phần tử động: có animation CSS (tet.css) hoặc là mục tiêu của GSAP (swapScene: bánh, lửa, cành hoa). */
+const isLive = (node) =>
+  node.tag !== "defs" &&
+  (classesOf(node).some((c) => LIVE_CLASSES.has(c)) || /(^|-)(banh|bep)$/.test(idOf(node)));
+const holdsLive = (node) => isLive(node) || node.children.some(holdsLive);
+/** Tách cây thành phần tĩnh và phần động (cùng chuỗi tổ tiên). */
+function splitLive(node) {
+  if (isLive(node)) return { still: null, live: node };
+  if (!node.children.some(holdsLive)) return { still: node, live: null };
+  const parts = node.children.map(splitLive);
+  const still = { ...node, children: parts.map((p) => p.still).filter(Boolean) };
+  const live = { ...node, children: parts.map((p) => p.live).filter(Boolean) };
+  return { still, live };
+}
+const walk = (node, fn) => {
+  fn(node);
+  for (const child of node.children) walk(child, fn);
+};
+/** Bỏ các phần tử thoả `drop` (kể cả nhánh con) khỏi cây. */
+function prune(node, drop) {
+  return {
+    ...node,
+    children: node.children.filter((c) => !drop(c, node)).map((c) => prune(c, drop)),
+  };
+}
+/** Giữ trong <defs> chỉ các định nghĩa được lớp động (trực tiếp hoặc gián tiếp) tham chiếu. */
+function trimDefs(root, liveRoot) {
+  const defs = new Map(); // id -> node (symbol / gradient / ...)
+  walk(root, (n) => {
+    if (n.tag !== "defs") return;
+    for (const c of n.children) if (idOf(c)) defs.set(idOf(c), c);
+  });
+  const needed = new Set();
+  const scan = (text) => {
+    for (const m of text.matchAll(/url\(#([^)]+)\)|href="#([^"]+)"/g)) {
+      const id = m[1] ?? m[2];
+      if (defs.has(id) && !needed.has(id)) {
+        needed.add(id);
+        scan(emit(defs.get(id)));
+      }
+    }
+  };
+  scan(
+    liveRoot.children
+      .filter((c) => c.tag !== "defs")
+      .map(emit)
+      .join(""),
+  );
+  const body = liveRoot.children.filter((c) => c.tag !== "defs");
+  // Định nghĩa đã nằm sẵn trong phần động (vd gradient trong nhóm bếp) không chép lại (trùng id)
+  const inBody = new Set();
+  for (const c of body) walk(c, (n) => idOf(n) && inBody.add(idOf(n)));
+  const kept = [...defs].filter(([id]) => needed.has(id) && !inBody.has(id)).map(([, n]) => n);
+  const wrapper = { tag: "defs", attrs: "", open: "<defs>", close: "</defs>", children: kept };
+  return { ...liveRoot, children: kept.length ? [wrapper, ...body] : body };
+}
+const NEN_EXTRA = (node, parent) =>
+  node.tag === "rect" &&
+  classesOf(parent).includes("nen") &&
+  parent.children.indexOf(node) > 0 &&
+  parent.children.slice(0, parent.children.indexOf(node)).some((c) => c.tag === "rect");
+const MID_HIDDEN = /(^|-)(cay-quat|mam|bep|cay-li-xi)$/;
+/**
+ * Các bản nền tĩnh theo khổ (CSS cũ ẩn bằng display:none nên nay bỏ hẳn khỏi hình):
+ *  day: đủ; trai / phai: >= 1441px (bỏ rect thứ hai của .nen; nửa trái bỏ thêm mặt trăng); ben: 600-1023px.
+ */
+const STILL_VARIANTS = {
+  day: () => false,
+  trai: (n, p) => NEN_EXTRA(n, p) || classesOf(n).includes("trang"),
+  phai: (n, p) => NEN_EXTRA(n, p),
+  ben: (n, p) => NEN_EXTRA(n, p) || classesOf(n).includes("trang") || MID_HIDDEN.test(idOf(n)),
+};
+
 // --- Dựng danh sách file đích ----------------------------------------------------------------------
 const outputs = new Map(); // tên -> nội dung
 const put = (name, svg) => outputs.set(name, `${svg}\n`);
@@ -103,7 +208,17 @@ const hero = (src, name, light) => {
       svg = svg.replace(halo, '<circle cx="1074" cy="96" r="64"');
     }
   }
-  put(name, clean(svg, name));
+  // Lớp động (inline) + nền tĩnh (<img>), xem splitLive
+  const tree = parseTree(svg);
+  const { still, live } = splitLive(tree);
+  if (!live) throw new Error(`${name}: không có phần tử động`);
+  // Giữ tiền tố id như cũ (CSS ẩn theo #hero-…-banh, GSAP tìm theo [id$=…]); nền tĩnh dùng tiền tố riêng
+  put(`${name}-dong`, clean(emit(trimDefs(tree, live)), name));
+  const variants = name.endsWith("rong") ? Object.keys(STILL_VARIANTS) : ["day"];
+  for (const v of variants) {
+    const cut = prune(still, STILL_VARIANTS[v]);
+    put(`${name}-nen-${v}`, clean(emit(cut), `${name}-nen-${v}`));
+  }
 };
 hero("hero-sang-1440", "hero-sang-rong", true);
 hero("hero-toi-1440", "hero-toi-rong", false);

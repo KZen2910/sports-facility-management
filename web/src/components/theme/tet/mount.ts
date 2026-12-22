@@ -1,6 +1,6 @@
 import type { CoupletId } from "@/lib/tet-couplets";
 import { gateOpen, loadFireworks, loadFx } from "./gsap-gate";
-import { loadSvg, preload, type InlineFile } from "./inline-svg";
+import { loadStill, loadSvg, preload, type InlineFile, type StillFile } from "./inline-svg";
 
 // Dựng hình Tết inline (tet-theme design 4.2, 4.5): Hero, câu đối ảnh bìa, lề hai bên. Chunk lười do
 // `SeasonInline` nạp sau `load` + lúc rảnh; mỗi hàm `mount*` trả về hàm gỡ. Trạng thái mặc định của mọi
@@ -60,7 +60,10 @@ function tagged<T extends Element | null>(el: T, className: string): T {
 export type HeroEnv = { dark: boolean; dinhMui: boolean; matches: (query: string) => boolean };
 
 export type HeroPlan = {
+  /** Lớp động (inline): chỉ phần tử có animation / mục tiêu GSAP. */
   scene: InlineFile;
+  /** Nền tĩnh (<img>) theo từng phần của cảnh: [trái, phải] (>= 1441), [giữa] (1024-1440), [trên, dưới] (hẹp). */
+  stills: StillFile[];
   npcs: InlineFile[];
   fireworks: boolean;
   wide: boolean;
@@ -94,16 +97,27 @@ export function heroPlan(env: HeroEnv): HeroPlan {
   } else if (dinhMui) {
     npcs.push("de-om-mai");
   }
-  const scene: InlineFile = `hero-${dark ? "toi" : "sang"}-${wideScene ? "rong" : "hep"}`;
+  const mode = dark ? "toi" : "sang";
+  const scene: InlineFile = `hero-${mode}-${wideScene ? "rong" : "hep"}-dong`;
+  const still = (variant: string) =>
+    `hero-${mode}-${wideScene ? "rong" : "hep"}-nen-${variant}` as StillFile;
+  const stills: StillFile[] = !wideScene
+    ? [still("day"), still("day")]
+    : !desktop
+      ? [still("ben"), still("ben")] // 600-1023: các nhóm bị ẩn đã bỏ khỏi hình
+      : centered
+        ? [still("day")]
+        : [still("trai"), still("phai")];
   return {
     scene,
+    stills,
     npcs,
     fireworks: dark,
     wide,
     wideScene,
     desktop,
     centered,
-    key: [scene, npcs.join("+"), wide, desktop, centered].join("|"),
+    key: [scene, stills.join("+"), npcs.join("+"), wide, desktop, centered].join("|"),
   };
 }
 
@@ -126,24 +140,36 @@ export function buildHeroScene(
   plan: HeroPlan,
   scene: SVGSVGElement,
   npcs: ReadonlyArray<SVGSVGElement | null>,
+  stills: ReadonlyArray<HTMLImageElement> = [],
 ): HTMLDivElement {
-  const parts: Element[] = [];
+  // Nền tĩnh (<img>) nằm dưới, lớp động (SVG inline) nằm trên cả hai nửa
+  const back: Element[] = [];
+  const front: Element[] = [];
+  const classes = plan.wideScene
+    ? plan.centered
+      ? ["tet-scene tet-scene-l tet-still tet-still-mid"]
+      : ["tet-scene tet-scene-l tet-still", "tet-scene tet-scene-r tet-still"]
+    : ["tet-scene tet-scene-t tet-still", "tet-scene tet-scene-b tet-still"];
+  stills.forEach((img, i) => {
+    if (classes[i]) back.push(tagged(img.cloneNode(true) as HTMLImageElement, classes[i]));
+  });
   if (plan.wideScene) {
     scene.setAttribute("preserveAspectRatio", `${plan.centered ? "xMid" : "xMin"}YMax slice`);
-    parts.push(tagged(scene, "tet-scene tet-scene-l"));
+    front.push(tagged(scene, "tet-scene tet-scene-l"));
     if (!plan.centered) {
       const second = scene.cloneNode(true);
       if (second instanceof SVGSVGElement) {
         second.setAttribute("preserveAspectRatio", "xMaxYMax slice");
-        parts.push(tagged(second, "tet-scene tet-scene-r"));
+        front.push(tagged(second, "tet-scene tet-scene-r"));
       }
     }
   } else {
     scene.setAttribute("preserveAspectRatio", "xMidYMid meet");
-    parts.push(tagged(scene, "tet-scene tet-scene-t"));
+    front.push(tagged(scene, "tet-scene tet-scene-t"));
     const second = scene.cloneNode(true);
-    if (second instanceof SVGSVGElement) parts.push(tagged(second, "tet-scene tet-scene-b"));
+    if (second instanceof SVGSVGElement) front.push(tagged(second, "tet-scene tet-scene-b"));
   }
+  const parts: Element[] = [...back, ...front];
   const wrap = document.createElement("div");
   wrap.className = "tet-hero";
   wrap.setAttribute("data-anchor", plan.wide && !plan.desktop ? "left" : "center");
@@ -177,16 +203,22 @@ const yieldToMain = (): Promise<void> => new Promise((resolve) => window.setTime
  * song (preload) nhưng parse / importNode / clone chia thành các tác vụ riêng, mỗi hình một nhịp.
  */
 async function buildHero(plan: HeroPlan): Promise<HTMLDivElement | null> {
-  preload([plan.scene, ...plan.npcs]);
-  const scene = await loadSvg(plan.scene);
-  if (!scene) return null;
+  preload([plan.scene, ...plan.npcs], plan.stills);
+  const [scene, imgs] = await Promise.all([
+    loadSvg(plan.scene),
+    Promise.all(Array.from(new Set(plan.stills), (file) => loadStill(file))),
+  ]);
+  const byFile = new Map(Array.from(new Set(plan.stills)).map((file, i) => [file, imgs[i]]));
+  const stills = plan.stills.map((file) => byFile.get(file) ?? null);
+  // Thiếu cảnh hoặc nền: giữ nền gradient của Hero (không hiện nửa cảnh)
+  if (!scene || stills.some((img) => !img)) return null;
   const npcs: Array<SVGSVGElement | null> = [];
   for (const file of plan.npcs) {
     await yieldToMain();
     npcs.push(await loadSvg(file));
   }
   await yieldToMain();
-  return buildHeroScene(plan, scene, npcs);
+  return buildHeroScene(plan, scene, npcs, stills as HTMLImageElement[]);
 }
 
 /** Chạy `run` lúc trình duyệt rảnh (hoặc sau 300 ms nếu không có requestIdleCallback); trả hàm huỷ. */
@@ -225,6 +257,9 @@ const restart = (el: Element) => {
     animation.play();
   }
 };
+
+/** Sự kiện báo ý định gạt Sáng / Tối trên nút `.tt-root` (con trỏ, chạm, bàn phím / focus). */
+const INTENT_EVENTS = ["pointerover", "pointerdown", "touchstart", "focusin", "keydown"] as const;
 
 export function mountHero(host: HTMLElement): () => void {
   const turn = latest();
@@ -346,12 +381,12 @@ export function mountHero(host: HTMLElement): () => void {
         else cleanups.push(off);
       });
     }
-    // Ngay khi rảnh: nạp sẵn GSAP và dựng sẵn cảnh của chế độ còn lại (nằm ẩn trong DOM); bấm nút gạt chỉ còn mờ chéo
+    // Ngay khi rảnh chỉ nạp sẵn GSAP. Cảnh của chế độ còn lại KHÔNG tải lúc mở trang (BR-15, B-17): chỉ bắt đầu
+    // tải khi người dùng có ý định gạt (xem `warm` bên dưới); đã tải một lần thì giữ lại cho các lần gạt sau
     cancelWarm?.();
     cancelWarm = whenIdle(() => {
       if (!alive()) return;
       void loadFx();
-      void getWrap(otherPlan());
     }, 300);
   };
 
@@ -498,15 +533,16 @@ export function mountHero(host: HTMLElement): () => void {
           else host.setAttribute("data-paused", "");
         });
   visible?.observe(host);
-  // Dựng sẵn cảnh của chế độ còn lại khi con trỏ / focus chạm nút gạt Sáng / Tối (máy cảm ứng đã có bản dựng lúc rảnh)
+  // Ý định gạt (con trỏ vào / nhấn, chạm, focus hoặc phím trên nút Sáng / Tối): bắt đầu tải + dựng cảnh của chế độ
+  // còn lại (nằm ẩn trong DOM). Gạt mà chưa có ý định (hoặc chưa tải xong) thì chuyển chế độ ngay, cảnh mờ chéo vào
+  // khi tải xong (present chờ getWrap, khoá giữ màu có chốt chặn).
   const warm = (event: Event) => {
     if (event.target instanceof Element && event.target.closest(".tt-root")) {
       void getWrap(otherPlan());
       void loadFx();
     }
   };
-  document.addEventListener("pointerover", warm);
-  document.addEventListener("focusin", warm);
+  for (const type of INTENT_EVENTS) document.addEventListener(type, warm, { passive: true });
   return () => {
     disposed = true;
     turn.cancel();
@@ -516,8 +552,7 @@ export function mountHero(host: HTMLElement): () => void {
     clearGuards();
     stopFx();
     built.clear();
-    document.removeEventListener("pointerover", warm);
-    document.removeEventListener("focusin", warm);
+    for (const type of INTENT_EVENTS) document.removeEventListener(type, warm);
     host.replaceChildren();
     host.removeAttribute("data-ready");
     host.removeAttribute("data-mode");

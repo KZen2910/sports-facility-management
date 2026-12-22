@@ -6,17 +6,14 @@ import forbidden from "./svg-forbidden.json";
 /** Phiên bản của từng hình (đổi hình thì tăng vN ở script và ở đây). */
 const VERSION = 1;
 /** Hình đã đổi nội dung (đổi hình: `node scripts/tet-assets.mjs --bump` rồi ghi vN mới vào đây). */
-const VERSIONS: Partial<Record<InlineFile, number>> = {
-  // B-13: bỏ mảng khuyết tối đè lên mặt trăng
-  "hero-toi-rong": 2,
-  "hero-toi-hep": 2,
-};
+const VERSIONS: Partial<Record<InlineFile, number>> = {};
 
 export const INLINE_FILES = [
-  "hero-sang-rong",
-  "hero-toi-rong",
-  "hero-sang-hep",
-  "hero-toi-hep",
+  // Lớp động của Hero (chỉ phần tử có animation / mục tiêu GSAP); nền tĩnh là <img> (STILL_FILES)
+  "hero-sang-rong-dong",
+  "hero-toi-rong-dong",
+  "hero-sang-hep-dong",
+  "hero-toi-hep-dong",
   "de-om-mai",
   "de-canh-bep",
   "de-chap-tay",
@@ -37,6 +34,45 @@ export const INLINE_FILES = [
   "cuon-nam-moi-binh-an",
 ] as const;
 export type InlineFile = (typeof INLINE_FILES)[number];
+
+/**
+ * Nền tĩnh của Hero, nạp bằng <img> (không vào DOM: giảm tính lại style khi đổi Sáng / Tối). day: đủ; trai / phai:
+ * hai nửa >= 1441px; ben: 600-1023px (bỏ các nhóm CSS từng ẩn bằng display:none). Bản hẹp chỉ có `day`.
+ */
+export const STILL_FILES = [
+  "hero-sang-rong-nen-day",
+  "hero-sang-rong-nen-trai",
+  "hero-sang-rong-nen-phai",
+  "hero-sang-rong-nen-ben",
+  "hero-toi-rong-nen-day",
+  "hero-toi-rong-nen-trai",
+  "hero-toi-rong-nen-phai",
+  "hero-toi-rong-nen-ben",
+  "hero-sang-hep-nen-day",
+  "hero-toi-hep-nen-day",
+] as const;
+export type StillFile = (typeof STILL_FILES)[number];
+
+/** Địa chỉ nền tĩnh (tên lấy từ danh sách cố định, không từ dữ liệu ngoài). */
+export function stillUrl(file: StillFile): string {
+  return `/themes/tet/${file}.v1.svg`;
+}
+
+/** Tạo <img> nền tĩnh và chờ giải mã xong (cảnh chỉ hiện khi đã vẽ được, không nháy trống lúc mờ chéo). */
+export async function loadStill(file: StillFile): Promise<HTMLImageElement | null> {
+  if (!STILL_FILES.includes(file)) return null;
+  const img = new Image();
+  img.alt = "";
+  img.decoding = "async";
+  img.setAttribute("aria-hidden", "true");
+  img.src = stillUrl(file);
+  try {
+    await img.decode();
+  } catch {
+    return null;
+  }
+  return img;
+}
 
 const FORBIDDEN_ELEMENTS = new Set<string>(forbidden.elements);
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -87,8 +123,10 @@ function fetchText(file: InlineFile): Promise<string | null> {
 }
 
 /** Tải sẵn (không chèn), dùng cho cảnh của chế độ còn lại khi con trỏ chạm nút gạt. */
-export function preload(files: readonly InlineFile[]): void {
+export function preload(files: readonly InlineFile[], stills: readonly StillFile[] = []): void {
   for (const file of files) void fetchText(file);
+  // Nền tĩnh: <img> ẩn nạp trước (cùng địa chỉ nên dùng lại bộ nhớ đệm của trình duyệt)
+  for (const file of stills) new Image().src = stillUrl(file);
 }
 
 /**

@@ -119,6 +119,25 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
     display: block;
     height: 100%;
   }
+  /*
+   * Nền tĩnh của cảnh là <img> (SVG), cùng hộp với lớp động inline: object-fit / object-position thay cho
+   * preserveAspectRatio (slice + neo trái / phải / giữa theo đáy; cảnh hẹp lấp đầy hộp đúng tỉ lệ).
+   */
+  .tet-still {
+    object-fit: fill;
+    max-width: none;
+  }
+  .tet-scene-l.tet-still,
+  .tet-scene-r.tet-still {
+    object-fit: cover;
+    object-position: left bottom;
+  }
+  .tet-scene-r.tet-still {
+    object-position: right bottom;
+  }
+  .tet-scene-l.tet-still-mid {
+    object-position: center bottom;
+  }
   .tet-npc {
     position: absolute;
     bottom: 6px;
@@ -227,13 +246,10 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
 }
 @media (min-width: 600px) and (max-width: 1023px) {
   [data-season-inline="hero"] {
-    .nen rect + rect,
     #hero-sang-rong-banh,
     #hero-sang-rong-cay-quat,
-    #hero-sang-rong-mam,
     #hero-toi-rong-bep,
     #hero-toi-rong-cay-li-xi,
-    .trang,
     .tet-scene-l g.lac {
       display: none;
     }
@@ -283,8 +299,8 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
     /*
      * Hai nửa bám hai mép, cắt ở x = 1009 của cảnh: giữa mép cành mai (tới x 1005) và mâm quả (từ x 1013) chỉ có
      * nền nên không thấy đường cắt, không có mảnh cành nào bị cắt và không có phần nào lặp. Quầng sáng giữa
-     * của cảnh Sáng (tâm x 720) bị ẩn vì sẽ lệch màu với phần nền ở giữa. Ngoài ra cảnh chỉ lấp đầy bằng nền Hero
-     * và dải sàn kẻ bằng CSS.
+     * của cảnh Sáng (tâm x 720) và mặt trăng ở nửa trái đã được bỏ khỏi nền tĩnh `-nen-trai` / `-nen-phai`
+     * (tet-assets.mjs) vì sẽ lệch màu với phần nền ở giữa. Ngoài ra cảnh chỉ lấp đầy bằng nền Hero và dải sàn kẻ bằng CSS.
      */
     .tet-scene-l {
       width: 1440px;
@@ -297,10 +313,6 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
       right: 0;
       clip-path: inset(0 0 0 1009px);
       mask-image: none;
-    }
-    .nen rect + rect,
-    .tet-scene-l .trang {
-      display: none;
     }
     .tet-npc-de-om-mai {
       left: 52px;
