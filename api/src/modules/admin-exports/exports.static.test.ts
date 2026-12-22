@@ -88,6 +88,31 @@ describe("TC-C14: ghim phiên bản exceljs, override uuid", () => {
     expect(uuids.length).toBeGreaterThan(0);
     expect(uuids.every((u) => u.endsWith("@11.1.1"))).toBe(true);
   });
+
+  it("lock: mọi unzipper >= 0.12.5 và mysql2 >= 3.25.0 (override vá lỗ hổng)", () => {
+    const lock = JSON.parse(readFileSync(path.join(API, "package-lock.json"), "utf8")) as {
+      packages: Record<string, { version?: string }>;
+    };
+    const cmp = (a: string, b: string): number => {
+      const pa = a.split(".").map(Number);
+      const pb = b.split(".").map(Number);
+      for (let i = 0; i < 3; i++) {
+        const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+        if (d !== 0) return d;
+      }
+      return 0;
+    };
+    const versionsOf = (name: string): string[] =>
+      Object.entries(lock.packages)
+        .filter(([k]) => k === `node_modules/${name}` || k.endsWith(`/node_modules/${name}`))
+        .map(([, v]) => v.version ?? "0.0.0");
+    const unzippers = versionsOf("unzipper");
+    const mysql2s = versionsOf("mysql2");
+    expect(unzippers.length).toBeGreaterThan(0);
+    expect(mysql2s.length).toBeGreaterThan(0);
+    expect(unzippers.every((v) => cmp(v, "0.12.5") >= 0)).toBe(true);
+    expect(mysql2s.every((v) => cmp(v, "3.25.0") >= 0)).toBe(true);
+  });
 });
 
 describe("TC-I03: hằng số giới hạn", () => {
