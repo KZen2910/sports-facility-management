@@ -6,6 +6,7 @@
 // globals.css (≤ 2 KB) và file `public/themes/<id>.css`; (3) thêm vào SEASON_CATALOG_WEB bên dưới.
 // Chủ đề theo âm lịch (Tết) thêm một bước: bảng ngày trong lib/tet-calendar.ts (tet-theme mục 9); danh
 // mục ghi `calendar: "LUNAR"` và không có ngày.
+import { CONFETTI_SEEN_PREFIX } from "./season-keys";
 import {
   currentOrNextTet,
   inTetWindow,
@@ -338,7 +339,7 @@ export const isAccountPath = (pathname: string): boolean =>
   pathname === "/account" || pathname.startsWith("/account/");
 
 /** Tiền tố khoá sessionStorage nhớ "đã bắn confetti" cho một đơn / chuỗi (Q14). */
-export const CONFETTI_SEEN_PREFIX = "sfc-confetti:";
+export { CONFETTI_SEEN_PREFIX };
 
 export const confettiKey = (kind: "booking" | "series", id: number): string =>
   `${CONFETTI_SEEN_PREFIX}${kind}:${id}`;

@@ -24,7 +24,11 @@ export function injectSeasonsIntoHtml(html: string, json: string): string {
       (_all, open: string, close: string) => `${open}${json}${close}`,
     );
   }
-  if (!json.endsWith("]")) return html;
+  if (!json.endsWith("]")) throw new Error("injectSeasonsIntoHtml: cấu hình phải là mảng JSON");
+  if (!FLIGHT_PAYLOAD.test(html)) {
+    // Có cấu hình mà không thay được chỗ nào: test sẽ chạy với cấu hình thật của máy chủ mà không ai biết
+    throw new Error("injectSeasonsIntoHtml: không thấy thẻ sfc-seasons lẫn dữ liệu RSC để thay");
+  }
   const encoded = escapeLayer(escapeLayer(json.slice(0, -1)));
   return html.replace(
     FLIGHT_PAYLOAD,

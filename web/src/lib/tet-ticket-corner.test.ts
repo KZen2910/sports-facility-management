@@ -21,15 +21,21 @@ function rule(selectorEnd: string): string {
 
 describe("góc mây của thẻ đơn không có chân vé", () => {
   const corner = rule('[data-season-slot="ticket-body"]:not([data-ticket])::before');
-  const card = rule('[data-season-slot="ticket-body"]:not([data-ticket]) {');
+  // Đệm dưới nằm ở lớp Tailwind của thẻ (không padding trên phần tử thật trong tet.css, tránh CLS ở Firefox)
+  const tsx = readFileSync(
+    resolve(__dirname, "../features/my-bookings/components/booking-card.tsx"),
+    "utf8",
+  );
+  const pad = /TET_CARD_PAD\s*=\s*"[^"]*:pb-\[(\d+)px\]"/.exec(tsx);
 
   it("đệm dưới của thẻ chứa trọn hộp góc (cách đáy + cao)", () => {
     const occupied = px(corner, "bottom") + px(corner, "height");
     expect(occupied).toBe(22);
-    expect(px(card, "padding-bottom")).toBeGreaterThanOrEqual(occupied);
+    expect(Number(pad?.[1])).toBeGreaterThanOrEqual(occupied);
   });
 
   it("thẻ vé (đơn sắp tới) không bị đổi đệm", () => {
-    expect(css).not.toMatch(/\[data-ticket\]\s*\{[^}]*padding-bottom/);
+    expect(css).not.toMatch(/padding-bottom/);
+    expect(tsx).toMatch(/ticket \? TET_TICKET_PAD : TET_CARD_PAD/);
   });
 });

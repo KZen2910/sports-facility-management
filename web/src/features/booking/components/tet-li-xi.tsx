@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { gateOpen, loadFireworks, loadFxWithin } from "@/components/theme/tet/gsap-gate";
 import { useSeasonAttrs } from "@/components/theme/season-runtime";
+import { TET_LIXI_PREFIX } from "@/lib/season-keys";
 import "./tet-li-xi.css";
 
 // Bao lì xì chủ đề Tết ở màn hình đặt sân thành công (tet-theme BR-09, design 4.6, preview-v3 mục 9).
@@ -45,7 +46,7 @@ export function TetLiXi({
   const openRef = useRef<(() => void) | null>(null);
   const [phase, setPhase] = useState<Phase>("static");
   const { season, scope } = useSeasonAttrs();
-  const key = storageKey ? `sfc-tet-lixi:${storageKey}` : null;
+  const key = storageKey ? `${TET_LIXI_PREFIX}${storageKey}` : null;
   const playable = season === "tet" && scope === "site_fx" && !already;
   // Giữ chỗ nút + canvas từ lần vẽ đầu: quyết định một lần khi mount theo cổng và khoá một lần. Màn thành
   // công chỉ dựng ở client sau khi đặt xong nên đọc window an toàn.

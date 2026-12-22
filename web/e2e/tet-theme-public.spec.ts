@@ -49,7 +49,7 @@ test.describe("TC-1625 cảnh Hero theo khổ màn hình", () => {
         expect(files.includes("lan-mua")).toBe(dark && width >= 1024);
         // Cảnh chạy hết bề rộng (không bị cắt cứng ở hộp 1440): phần tử cảnh cuối cùng chạm mép phải
         if (width >= 1441) {
-          const box = await page.locator(".tet-scene-r").boundingBox();
+          const box = await page.locator("svg.tet-scene-r").boundingBox();
           expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(width);
         }
         expect(await page.evaluate(noScrollX)).toBe(true);

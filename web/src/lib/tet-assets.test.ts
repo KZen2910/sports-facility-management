@@ -130,10 +130,7 @@ function splitTop(selector: string): string[] {
 const svgDir = join(themesDir, "tet");
 const allSvgFiles = existsSync(svgDir) ? readdirSync(svgDir).filter((f) => f.endsWith(".svg")) : [];
 /** Bản mới nhất của từng hình: bản cũ (vN trước đó) giữ nguyên trong thư mục vì cache bất biến 1 năm (B-13). */
-/** Hero nguyên khối cũ (đã thay bằng nền tĩnh `-nen-*` + lớp động `-dong`): giữ file vì cache 1 năm, không xét nữa. */
-const RETIRED = /^hero-(sang|toi)-(rong|hep)\.v\d+\.svg$/;
 const svgFiles = allSvgFiles.filter((f) => {
-  if (RETIRED.test(f)) return false;
   const [, base, version] = /^(.+)\.v(\d+)\.svg$/.exec(f) ?? [];
   return (
     !base ||
@@ -162,7 +159,9 @@ describe("tet.css", () => {
   it("TC-1543 không padding / margin / gap trên phần tử thật; width / height / inset chỉ ở pseudo hoặc [data-season-deco]", () => {
     for (const rule of rules) {
       if (/::(before|after)/.test(rule.selector)) continue;
-      expect(rule.body, rule.selector).not.toMatch(/\b(padding|margin|gap|row-gap)\s*:/);
+      expect(rule.body, rule.selector).not.toMatch(
+        /\b(padding|margin)(-[a-z-]+)?\s*:|\b(row-|column-)?gap\s*:/,
+      );
       if (
         !rule.selector.includes("[data-season-deco=") &&
         !rule.selector.includes('"scan-idle"') &&
@@ -207,6 +206,32 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
   // Hình có trần riêng (design 4.5: SVG nhỏ ≤ 8 KB, ngoại lệ câu đối, lề, nhân vật ≤ 11 KB); Hero tính theo chế độ
   const BIG = /^(cuon-|le-|de-|lan-|rai-ca-)/;
 
+  it("TC-1594 mọi file trong public/themes/tet đều do tet-assets.mjs sinh ra (không file mồ côi)", () => {
+    const names = execFileSync(process.execPath, ["scripts/tet-assets.mjs", "--list"], {
+      cwd: join(__dirname, "..", ".."),
+      encoding: "utf8",
+    })
+      .split(/\r?\n/)
+      .filter(Boolean);
+    expect(names.length).toBeGreaterThan(30);
+    const orphans = allSvgFiles.filter((f) => !names.includes(f.replace(/\.v\d+\.svg$/, "")));
+    expect(orphans).toEqual([]);
+    // và mỗi đích đều có file
+    for (const n of names)
+      expect(
+        allSvgFiles.some((f) => f.startsWith(`${n}.v`)),
+        n,
+      ).toBe(true);
+  });
+
+  it("TC-1594 nền tĩnh của Hero có width / height ở gốc <svg> (Firefox: viewBox trần cho naturalWidth 0)", () => {
+    for (const f of svgFiles.filter((x) => /^hero-.*-nen-/.test(x))) {
+      const root = /^<svg\b[^>]*>/.exec(read(f))?.[0] ?? "";
+      const vb = /viewBox="0 0 (\d+) (\d+)"/.exec(root);
+      expect(root, f).toContain(`width="${vb?.[1]}" height="${vb?.[2]}"`);
+    }
+  });
+
   it("TC-1594 TC-1621 tên đúng dạng; không phần tử cấm (script, style, filter, image, on*, href ngoài); không title / aria-label", () => {
     for (const file of svgFiles) {
       expect(file, file).toMatch(/^[a-z0-9-]+\.v\d+\.svg$/);
@@ -225,7 +250,10 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
 
   it("TC-1594 mỗi hình ≤ 8 KB gzip (câu đối, lề, nhân vật ≤ 11 KB); mỗi Hero (cảnh + nhân vật) ≤ 40 KB", () => {
     for (const file of svgFiles) {
-      if (file.startsWith("hero-")) continue;
+      if (file.startsWith("hero-")) {
+        expect(gz(read(file)), file).toBeLessThanOrEqual(22 * 1024); // từng file Hero (tổng xét bên dưới)
+        continue;
+      }
       expect(gz(read(file)), file).toBeLessThanOrEqual((BIG.test(file) ? 11 : 8) * 1024);
     }
     expect(sum(heroOf("sang", "rong", "de-om-mai"))).toBeLessThanOrEqual(40 * 1024);
