@@ -304,7 +304,9 @@ test.describe("Tết: khoảng ngày, không nháy, nút gạt, màu (khách ch�
           await page.reload();
           await page.evaluate(() => document.fonts.ready);
         });
-        expect(cls - baseline, `${path}: CLS so với tắt mùa`).toBeLessThanOrEqual(0.001);
+        // Nền của app dao động 0,002-0,006 giữa các lần tải kể cả khi tắt mùa (thanh header đổi chỗ khi biết trạng thái
+        // đăng nhập, xem expectNoNoelShift); lỗi thật của Tết (Hero nhảy bố cục khi hydrate, B-2) là ≈ 0,056.
+        expect(cls - baseline, `${path}: CLS so với tắt mùa`).toBeLessThanOrEqual(0.01);
         await context.close();
       }
     }

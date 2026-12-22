@@ -264,8 +264,9 @@ test("TC-1584 (d) đặt trùng giờ (409): không lì xì, không pháo hoa, b
 }) => {
   const { page, context } = await openSeasonPage(browser, fxSetup());
   await bookWithMock(page, true);
+  // Lỗi hiện ở hai nơi (khối tóm tắt đơn và vùng thông báo): strict mode không cho getByText khớp 2 phần tử
   await expect(
-    page.getByText("Khung giờ này đã có người đặt, vui lòng chọn giờ khác"),
+    page.getByText("Khung giờ này đã có người đặt, vui lòng chọn giờ khác").first(),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Mở lì xì" })).toHaveCount(0);
   await expect(page.locator("[data-tet-lixi]")).toHaveCount(0);
