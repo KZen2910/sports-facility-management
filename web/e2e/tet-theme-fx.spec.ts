@@ -172,6 +172,9 @@ test("TC-1642 đổi Sáng ↔ Tối ≤ 1 s, bấm liên tiếp không kẹt, c
   const on = host.locator(".tet-hero[data-hero-state='on']");
   await expect(on).toHaveCount(1);
   const toggle = page.getByRole("switch", { name: "Giao diện tối" });
+  // B-17: cảnh còn lại chỉ tải khi có ý định gạt; rê chuột vào nút trước (như người dùng thật) để mọi lần bấm đều nhanh
+  await toggle.hover();
+  await expect(host.locator(".tet-hero")).toHaveCount(2);
   // B-6: bấm 3 lần liên tiếp, mỗi lần từ lúc bấm tới data-tet-fx-done="scene" <= 1 s (cả hai cảnh đã nằm sẵn trong DOM)
   for (let i = 0; i < 3; i += 1) {
     // Đo trong trang, từ sự kiện click tới lúc gắn data-tet-fx-done="scene" (không tính độ trễ của Playwright)

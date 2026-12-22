@@ -130,7 +130,10 @@ function splitTop(selector: string): string[] {
 const svgDir = join(themesDir, "tet");
 const allSvgFiles = existsSync(svgDir) ? readdirSync(svgDir).filter((f) => f.endsWith(".svg")) : [];
 /** Bản mới nhất của từng hình: bản cũ (vN trước đó) giữ nguyên trong thư mục vì cache bất biến 1 năm (B-13). */
+/** Hero nguyên khối cũ (đã thay bằng nền tĩnh `-nen-*` + lớp động `-dong`): giữ file vì cache 1 năm, không xét nữa. */
+const RETIRED = /^hero-(sang|toi)-(rong|hep)\.v\d+\.svg$/;
 const svgFiles = allSvgFiles.filter((f) => {
+  if (RETIRED.test(f)) return false;
   const [, base, version] = /^(.+)\.v(\d+)\.svg$/.exec(f) ?? [];
   return (
     !base ||
@@ -209,21 +212,28 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
     }
   });
 
+  /** Một Hero: lớp động + nền tĩnh lớn nhất của khổ đó. */
+  const heroOf = (mode: string, size: string, ...rest: string[]) => [
+    `hero-${mode}-${size}-dong`,
+    `hero-${mode}-${size}-nen-day`,
+    ...rest,
+  ];
+
   it("TC-1594 mỗi hình ≤ 8 KB gzip (câu đối, lề, nhân vật ≤ 11 KB); mỗi Hero (cảnh + nhân vật) ≤ 40 KB", () => {
     for (const file of svgFiles) {
       if (file.startsWith("hero-")) continue;
       expect(gz(read(file)), file).toBeLessThanOrEqual((BIG.test(file) ? 11 : 8) * 1024);
     }
-    expect(sum(["hero-sang-rong", "de-om-mai"])).toBeLessThanOrEqual(40 * 1024);
-    expect(sum(["hero-toi-rong", "de-canh-bep", "lan-mua"])).toBeLessThanOrEqual(40 * 1024);
-    expect(sum(["hero-sang-hep", "de-chap-tay"])).toBeLessThanOrEqual(40 * 1024);
-    expect(sum(["hero-toi-hep", "de-chap-tay"])).toBeLessThanOrEqual(40 * 1024);
+    expect(sum(heroOf("sang", "rong", "de-om-mai"))).toBeLessThanOrEqual(40 * 1024);
+    expect(sum(heroOf("toi", "rong", "de-canh-bep", "lan-mua"))).toBeLessThanOrEqual(40 * 1024);
+    expect(sum(heroOf("sang", "hep", "de-chap-tay"))).toBeLessThanOrEqual(40 * 1024);
+    expect(sum(heroOf("toi", "hep", "de-chap-tay"))).toBeLessThanOrEqual(40 * 1024);
   });
 
   it("TC-1594 tổng hình khi mở một trang, một chế độ ≤ 80 KB gzip (ca nặng nhất của từng trang)", () => {
     expect(
       sum([
-        "hero-toi-rong",
+        ...heroOf("toi", "rong"),
         "de-canh-bep",
         "lan-mua",
         "le-trai",
@@ -233,7 +243,13 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
       ]),
     ).toBeLessThanOrEqual(80 * 1024);
     expect(
-      sum(["hero-sang-rong", "de-om-mai", "le-trai", "le-phai", "canh-mai-goc", "rai-ca-li-xi"]),
+      sum([
+        ...heroOf("sang", "rong", "de-om-mai"),
+        "le-trai",
+        "le-phai",
+        "canh-mai-goc",
+        "rai-ca-li-xi",
+      ]),
     ).toBeLessThanOrEqual(80 * 1024);
     expect(
       sum([
@@ -280,17 +296,63 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
     }
   });
 
-  it("TC-1594 Hero Sáng chỉ giữ nền B; giữ class cho hiệu ứng đợt B (roi, lac, lua, sao, hoi...)", () => {
-    for (const name of ["hero-sang-rong", "hero-sang-hep"]) {
-      const text = read(named(name));
-      expect(text).not.toMatch(/nen-a|nen-c/);
-      expect(text).toContain('class="nen nen-b"');
-      expect(text).toContain('class="roi"');
-      expect(text).toContain('class="lac"');
+  it("TC-1594 Hero Sáng chỉ giữ nền B (nền tĩnh); lớp động giữ class cho hiệu ứng đợt B (roi, lac, lua, sao, hoi...)", () => {
+    for (const size of ["rong", "hep"]) {
+      const still = read(named(`hero-sang-${size}-nen-day`));
+      expect(still).not.toMatch(/nen-a|nen-c/);
+      expect(still).toContain('class="nen nen-b"');
+      const live = read(named(`hero-sang-${size}-dong`));
+      expect(live).toContain('class="roi"');
+      expect(live).toContain('class="lac"');
+      expect(live).not.toContain('class="nen'); // nền không nằm trong DOM
     }
-    const night = read(named("hero-toi-rong"));
+    const night = read(named("hero-toi-rong-dong"));
     for (const cls of ["lua-nhom", "lua lua1", "quang", "than", "hoi", "sao"])
       expect(night, cls).toContain(`class="${cls}`);
+  });
+
+  it("TC-1644 lớp động giữ mục tiêu GSAP (bánh, cành hoa, lửa) và id cũ; nền tĩnh không có phần tử động", () => {
+    expect(read(named("hero-sang-rong-dong"))).toMatch(/id="hero-sang-rong-banh"/);
+    for (const [mode, size] of [
+      ["sang", "rong"],
+      ["toi", "rong"],
+      ["sang", "hep"],
+      ["toi", "hep"],
+    ]) {
+      expect(read(named(`hero-${mode}-${size}-dong`)), `${mode} ${size}`).toMatch(
+        new RegExp(`id="hero-${mode}-${size}-canh-hoa"`),
+      );
+      for (const variant of size === "rong" ? ["day", "nua", "ben"] : ["day"]) {
+        const still = read(named(`hero-${mode}-${size}-nen-${variant}`));
+        expect(still, variant).not.toMatch(/class="(?:lac|roi|sao|quang|lua|than|hoi|canh-roi)\b/);
+        expect(still, variant).not.toMatch(/-banh"/);
+      }
+    }
+    expect(read(named("hero-toi-rong-dong"))).toMatch(/class="lua-nhom"/);
+  });
+
+  it("TC-1644 số phần tử trong DOM khi đổi Sáng / Tối giảm mạnh: lớp động ≤ 40% bản nguyên khối cũ", () => {
+    const count = (file: string) => (read(file).match(/<[a-zA-Z]/g) ?? []).length;
+    const old = { "sang-rong": 868, "toi-rong": 678, "sang-hep": 235, "toi-hep": 285 };
+    const limit = { "sang-rong": 160, "toi-rong": 290, "sang-hep": 60, "toi-hep": 130 };
+    for (const [key, before] of Object.entries(old)) {
+      const after = count(named(`hero-${key}-dong`));
+      expect(after, key).toBeLessThanOrEqual(limit[key as keyof typeof limit]);
+      expect(after / before, key).toBeLessThanOrEqual(0.4);
+    }
+  });
+
+  it("TC-1644 các bản nền tĩnh theo khổ: ben bỏ các nhóm CSS từng ẩn; nua dùng chung cho hai nửa; mặt trăng nằm ở lớp inline (CSS ẩn được ở nửa trái)", () => {
+    const toi = (v: string) => read(named(`hero-toi-rong-nen-${v}`));
+    for (const v of ["day", "nua", "ben"]) expect(toi(v), v).not.toContain('class="trang"');
+    expect(read(named("hero-toi-rong-dong"))).toContain('class="trang"');
+    expect(toi("ben")).not.toMatch(/-(cay-li-xi|bep)"/);
+    const sang = (v: string) => read(named(`hero-sang-rong-nen-${v}`));
+    expect(sang("ben")).not.toMatch(/-(cay-quat|mam)"/);
+    for (const v of ["nua", "ben"])
+      expect((sang(v).match(/<rect/g) ?? []).length, v).toBeLessThan(
+        (sang("day").match(/<rect/g) ?? []).length,
+      );
   });
 
   it("TC-1621 chạy lại tet-assets.mjs ra đúng file cũ (không ghi gì mới, thoát mã 0)", () => {
