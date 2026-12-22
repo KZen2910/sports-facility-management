@@ -19,7 +19,7 @@ export default async function Page() {
     <Suspense
       fallback={
         <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
-          <PageHeader title={MY_TASKS_TITLE} />
+          <PageHeader frame="head-tasks" title={MY_TASKS_TITLE} />
           <CardSkeleton />
         </div>
       }

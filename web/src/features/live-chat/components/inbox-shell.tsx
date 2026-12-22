@@ -18,7 +18,7 @@ export function InboxShell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col">
       {/* Móc minh họa đầu trang mùa Noel (noel.css, chỉ ≥ lg): khung relative bọc h1, không đổi chữ */}
-      <div data-season-slot="page-head" className="relative">
+      <div data-season-slot="page-head" data-season-frame="head-inbox" className="relative">
         <h1
           className={cn(
             "px-4 pt-4 pb-2 text-xl font-semibold lg:px-8 lg:pt-6",

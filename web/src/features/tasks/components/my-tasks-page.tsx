@@ -189,6 +189,7 @@ export function MyTasksPage() {
     <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${PAGE_SPACING}`}>
       <PageHeader
         season
+        frame="head-tasks"
         title={MY_TASKS_TITLE}
         actions={
           <Button

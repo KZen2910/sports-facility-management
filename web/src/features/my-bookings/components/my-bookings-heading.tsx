@@ -12,6 +12,7 @@ export function MyBookingsHeading({
     <PageHeader
       headingRef={headingRef}
       season
+      frame="head-bookings"
       title="Đơn của tôi"
       breadcrumbs={
         <Breadcrumbs

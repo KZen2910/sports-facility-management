@@ -10,7 +10,7 @@ import { adminNavIcon } from "./nav-icons";
 import { ADMIN_NAV, isNavItemActive } from "./nav-items";
 
 const itemClass =
-  "flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors";
+  "relative flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors";
 
 // Chữ của mục hiện dần khi mở rộng lại (200ms, chỉ opacity + translate); giảm chuyển động thì tắt
 const LABEL_IN = `animate-in fade-in-0 slide-in-from-left-1 motion-reduce:animate-none`;
