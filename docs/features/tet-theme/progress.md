@@ -57,3 +57,10 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - Chuyển cảnh Sáng / Tối theo bản duyệt (bánh vào nồi, lửa bùng back.out, hoa đổi; Tối -> Sáng bánh rơi bounce.out), cảnh mới đè lên cảnh cũ nên không có lúc trống; chữ Hero giữ màu cũ tới nửa chừng.
 - `season-fall` Tết: cánh đào rơi ở Tối, 30 / 15 cánh, ở `/` chỉ thêm 8 / 6, không ở `/account/*`, `/admin`, `/staff`.
 - Còn lại: E2E vẫn chưa chạy; từ lúc bấm nút gạt tới lúc cảnh mới bắt đầu hiện còn khoảng 0,35-0,45 s (dựng SVG nặng trên luồng chính), chưa tối ưu.
+
+## PR2 bước 7 - QA chạy test (2026-12-22)
+- Web: lint, typecheck xanh; vitest 459 file / 5840 test xanh. Thêm test: `gsap-boundary`, `otter-tet`, `swap-scene`, `couplet-timeout`, Hero pill trong `page.test.tsx`; viết lại phần regex của `gsap-gate.test.ts` theo hành vi.
+- E2E (CI lần 1): 3 job xanh, `E2E 3/4` đỏ: TC-1632, 1638, 1639, 1640, 1642 (và TC-1559 của PR1). QA sửa lỗi phía test (nhận chunk GSAP theo nội dung, TC-1564, TC-1638) và thêm E2E TC-1580/1584/1595/1644/1645; chờ CI lần 2.
+- Bug cho Frontend: B-1..B-5 trong `test-cases.md` (pháo hoa lì xì, CLS `/` 375px, viết câu đối không xong, chuyển cảnh chồng cảnh, animation vô hạn ở Sáng).
+- Còn nhiều E2E chưa phủ (danh sách trong `test-cases.md`).
+

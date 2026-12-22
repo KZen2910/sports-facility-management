@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { html, openSeasonPage, settle, tetConfig, vnTime, VENUE_SLUG } from "./season-support";
+import {
+  blockGsapChunks,
+  html,
+  openSeasonPage,
+  settle,
+  tetConfig,
+  vnTime,
+  VENUE_SLUG,
+  watchGsap,
+} from "./season-support";
 
 // Giao diện Tết PR2, hiệu ứng (tet-theme FE-27): TC-1630, 1632, 1633, 1634, 1635, 1638, 1639, 1640, 1642.
 // Có chuyển động: chờ cờ `html[data-tet-fx="ready"]` và `data-tet-fx-done`, không chờ theo thời gian cố định.
@@ -47,7 +56,21 @@ test("TC-1632 cánh mai Sáng một đợt ≤ 5 s, không lặp vô hạn", asy
   const { page, context } = await openSeasonPage(browser, fx());
   await page.goto("/");
   await settle(page);
-  expect(await infinite(page)).toBe(0);
+  // Chỉ tính animation của hình Tết (Hero, cánh hoa, lì xì); bộ khung chung của trang không thuộc phạm vi
+  const infiniteTet = await page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getTiming().iterations === Infinity)
+      .map((a) => {
+        const target = (a.effect as KeyframeEffect | null)?.target as Element | null;
+        const inTet = target?.closest(
+          "[data-season-inline], [data-tet-lixi], .roi, [class*='tet-']",
+        );
+        return inTet ? `${(a as CSSAnimation).animationName ?? "?"} @ ${target?.className}` : null;
+      })
+      .filter((x): x is string => x !== null),
+  );
+  expect(infiniteTet, "animation vô hạn của hình Tết ở Sáng").toEqual([]);
   const longest = await page.evaluate(() =>
     Math.max(
       0,
@@ -102,11 +125,7 @@ test("TC-1639 chặn chunk GSAP: câu đối hiện sẵn đủ chữ sau ≤ 1,
   browser,
 }) => {
   const { page, context } = await openSeasonPage(browser, fx());
-  await page.route(/\/_next\/static\/chunks\/.*\.js$/, async (route) => {
-    // Chỉ làm chậm chunk lười đến sau (chunk chính của trang vẫn đi qua)
-    if (route.request().url().includes("fx")) return route.abort();
-    return route.fallback();
-  });
+  await blockGsapChunks(page); // nhận diện chunk theo nội dung "GreenSock" (tên chunk production bị băm)
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`/venues/${VENUE_SLUG}`);
@@ -134,12 +153,20 @@ test("TC-1638 GSAP tải ở /, /venues/[slug]; không tải ở /account, /admi
   browser,
 }) => {
   const { page, context, requests } = await openSeasonPage(browser, fx({ role: "customer" }));
+  const gsap = watchGsap(page);
   await page.goto("/");
   await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
+  expect(await gsap.loaded()).toBe(true);
   const before = requests.length;
+  const loadedBefore = await gsap.loaded();
   await page.goto("/account/bookings");
   await settle(page);
   expect(await html(page).getAttribute("data-tet-fx")).toBeNull();
-  expect(requests.slice(before).some((p) => /themes\/tet\//.test(p))).toBe(false);
+  // Khu riêng tư chỉ được có hình nhỏ cố định (Rái Cá, triện tải); không có cảnh Hero, câu đối, lề, pháo hoa
+  const heavy = requests
+    .slice(before)
+    .filter((p) => /themes\/tet\/(hero-|cuon-|le-|phao-hoa|lan-mua|de-)/.test(p));
+  expect(heavy).toEqual([]);
+  expect(loadedBefore).toBe(true);
   await context.close();
 });

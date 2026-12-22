@@ -402,3 +402,33 @@ export async function axeSerious(page: Page): Promise<string[]> {
 export async function expectNoHorizontalScroll(page: Page, label: string) {
   expect(await page.evaluate(noScrollX), `${label}: không cuộn ngang`).toBe(true);
 }
+
+const GSAP_MARK = "GreenSock";
+const isChunk = (url: string) => /\/_next\/static\/chunks\/.*\.js(\?|$)/.test(url);
+
+/**
+ * Nhận diện chunk GSAP theo NỘI DUNG (chuỗi "GreenSock" trong bản quyền của gsap), vì chunk production có
+ * tên băm. Gọi trước `page.goto`; `loaded()` đợi mọi phản hồi script đang đọc rồi trả có chunk GSAP hay không.
+ */
+export function watchGsap(page: Page): { loaded: () => Promise<boolean> } {
+  const pending: Promise<boolean>[] = [];
+  page.on("response", (response) => {
+    if (!isChunk(response.url())) return;
+    pending.push(
+      response
+        .text()
+        .then((text) => text.includes(GSAP_MARK))
+        .catch(() => false),
+    );
+  });
+  return { loaded: async () => (await Promise.all(pending)).some(Boolean) };
+}
+
+/** Chặn (abort) chunk chứa GSAP, nhận diện theo nội dung; chunk khác đi qua bình thường. */
+export async function blockGsapChunks(page: Page): Promise<void> {
+  await page.route(/\/_next\/static\/chunks\/.*\.js(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes(GSAP_MARK)) return route.abort();
+    return route.fulfill({ response });
+  });
+}
