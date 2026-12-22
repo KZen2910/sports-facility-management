@@ -1,4 +1,5 @@
 import type { CoupletId } from "@/lib/tet-couplets";
+import { gateOpen, loadFireworks, loadFx, loadFxWithin } from "./gsap-gate";
 import { loadSvg, preload, type InlineFile } from "./inline-svg";
 
 // Dựng hình Tết inline (tet-theme design 4.2, 4.5): Hero, câu đối ảnh bìa, lề hai bên. Chunk lười do
@@ -118,6 +119,43 @@ function fireworksStatic(): Element[] {
 
 export function mountHero(host: HTMLElement): () => void {
   const turn = latest();
+  // Hiệu ứng đợt B: pháo hoa canvas (Tối), parallax (chỉ "/" >= 768px). Chỉ khi cổng mở (SITE_FX, không giảm chuyển động).
+  let cleanups: Array<() => void> = [];
+  const stopFx = () => {
+    for (const fn of cleanups) fn();
+    cleanups = [];
+  };
+  const startFx = (wrap: HTMLElement, plan: HeroPlan) => {
+    if (!gateOpen()) return;
+    if (plan.fireworks) {
+      void loadFireworks().then((mod) => {
+        if (!mod || !wrap.isConnected) return;
+        for (const el of wrap.querySelectorAll("[data-season-deco=hero-tet-fw]")) el.remove();
+        const canvas = document.createElement("canvas");
+        canvas.setAttribute("aria-hidden", "true");
+        canvas.setAttribute("data-tet-fw", "hero");
+        canvas.className = "tet-fw";
+        wrap.prepend(canvas);
+        const fw = mod.createFireworks(canvas);
+        mod.playHeroShow(
+          fw,
+          canvas.clientWidth || wrap.clientWidth,
+          canvas.clientHeight || wrap.clientHeight,
+        );
+        cleanups.push(() => {
+          fw.destroy();
+          canvas.remove();
+        });
+      });
+    }
+    if (plan.wide && window.location.pathname === "/") {
+      void loadFx().then(async (fx) => {
+        if (!fx || !wrap.isConnected) return;
+        const off = await fx.parallax(wrap);
+        cleanups.push(off);
+      });
+    }
+  };
   const stopWatch = watch(() => {
     const alive = turn.next();
     const plan = heroPlan();
@@ -151,10 +189,33 @@ export function mountHero(host: HTMLElement): () => void {
         if (plan.fireworks) parts.push(...fireworksStatic());
         wrap.append(...parts);
         host.setAttribute("data-mode", isDark() ? "toi" : "sang");
+        const previous = host.querySelector(".tet-hero");
+        stopFx();
+        const fxOn = gateOpen();
+        if (previous && host.hasAttribute("data-ready") && fxOn) {
+          // Đổi Sáng / Tối: mờ chéo 0,7 s khi GSAP sẵn sàng, chưa có thì đổi tức thì
+          void loadFx().then((fx) => {
+            if (!alive()) return;
+            if (fx) cleanups.push(fx.swapScene(host, previous, wrap));
+            else show(host, [wrap]);
+            startFx(wrap, plan);
+          });
+          return;
+        }
         show(host, [wrap]);
+        startFx(wrap, plan);
       },
     );
   }, ["(min-width: 600px)", "(min-width: 768px)", "(min-width: 1024px)"]);
+  // Tạm dừng vòng lặp CSS khi Hero ra khỏi khung nhìn
+  const visible =
+    typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver(([entry]) => {
+          if (entry.isIntersecting) host.removeAttribute("data-paused");
+          else host.setAttribute("data-paused", "");
+        });
+  visible?.observe(host);
   // Tải sẵn cảnh của chế độ còn lại khi con trỏ / focus chạm nút gạt Sáng / Tối
   const warm = (event: Event) => {
     if (event.target instanceof Element && event.target.closest(".tt-root"))
@@ -165,6 +226,8 @@ export function mountHero(host: HTMLElement): () => void {
   return () => {
     turn.cancel();
     stopWatch();
+    visible?.disconnect();
+    stopFx();
     document.removeEventListener("pointerover", warm);
     document.removeEventListener("focusin", warm);
     host.replaceChildren();
@@ -177,6 +240,7 @@ export function mountHero(host: HTMLElement): () => void {
 
 export function mountCouplet(host: HTMLElement, options: InlineOptions): () => void {
   const turn = latest();
+  const stops: Array<() => void> = [];
   const { left, right } = options;
   const stopWatch = watch(() => {
     if (!left || !right) return;
@@ -187,12 +251,33 @@ export function mountCouplet(host: HTMLElement, options: InlineOptions): () => v
     void Promise.all(wanted.map(([id]) => loadSvg(`cuon-${id}`))).then((svgs) => {
       if (!alive()) return;
       const nodes = svgs.flatMap((svg, i) => (svg ? [tagged(svg, wanted[i][1])] : []));
-      if (nodes.length > 0) show(host, nodes);
+      if (nodes.length === 0) return;
+      // SITE_FX: chữ chờ được viết (mask đóng); quá 1,5 s chưa có GSAP thì hiện sẵn, không viết lại
+      const writing = gateOpen();
+      if (writing) for (const svg of nodes) svg.setAttribute("data-write", "wait");
+      show(host, nodes);
+      if (!writing) return;
+      void loadFxWithin(1500).then((fx) => {
+        if (!alive() || !fx) {
+          for (const svg of nodes) svg.removeAttribute("data-write");
+          return;
+        }
+        const view = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            view.unobserve(entry.target);
+            stops.push(fx.writeCouplet(entry.target as SVGSVGElement));
+          }
+        });
+        for (const svg of nodes) view.observe(svg);
+        stops.push(() => view.disconnect());
+      });
     });
   }, ["(min-width: 768px)"]);
   return () => {
     turn.cancel();
     stopWatch();
+    for (const fn of stops) fn();
     host.replaceChildren();
     host.removeAttribute("data-ready");
   };

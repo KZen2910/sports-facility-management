@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { gateOpen, warmFx } from "@/components/theme/tet/gsap-gate";
 import type { CurrentUser } from "@/features/auth/types";
 import type { useAvailability } from "@/features/browse/api";
 import { DateStrip } from "@/features/browse/components/date-strip";
@@ -62,6 +63,11 @@ import { cn } from "@/lib/utils";
 const NOT_FOUND_CODES = new Set(["COURT_NOT_FOUND", "NOT_FOUND"]);
 
 export function BookingPage({ user }: { user: CurrentUser }) {
+  // Tết SITE_FX: tải trước chunk GSAP + pháo hoa để lì xì có sẵn lúc đặt xong (mở sẵn nếu chưa kịp tải)
+  useEffect(() => {
+    const id = window.setTimeout(() => gateOpen() && warmFx(), 1500);
+    return () => window.clearTimeout(id);
+  }, []);
   const searchParams = useSearchParams();
   const today = useToday();
   const [initial] = useState(() => parseBookingParams(searchParams, today));

@@ -85,7 +85,7 @@ export function BookingSuccess({ booking, already, onBookMore }: Props) {
       </div>
 
       {/* BUG-02: nhãn dt dùng text-foreground/75 (≈ 6:1 trên bg-muted), không dùng muted-foreground (4.34:1) */}
-      <TetLiXi>
+      <TetLiXi already={already} storageKey={confettiKey("booking", booking.id)}>
         <dl
           data-season-slot="gift-ticket"
           className="flex w-full flex-col rounded-lg bg-muted px-4 py-1 text-sm"

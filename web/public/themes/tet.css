@@ -355,3 +355,139 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
     opacity: 1;
   }
 }
+
+/* Vòng lặp trong cảnh Hero (đợt B, FE-18): chỉ mức Cả trang + hiệu ứng, chỉ khi không giảm chuyển động; hình SVG chỉ
+   có class, keyframes nằm ở đây. Tạm dừng khi Hero ngoài khung nhìn (data-paused do mount đặt trên host). */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-season="tet"][data-season-scope="site_fx"] [data-paused] * {
+    animation-play-state: paused;
+  }
+  /* Cánh hoa rơi: Tối liên tục (22 cánh), Sáng một đợt <= 5 s rồi mờ hẳn */
+  html[data-season="tet"][data-season-scope="site_fx"]
+    [data-season-inline="hero"][data-mode="toi"]
+    .roi {
+    animation: tet-roi 9s linear infinite;
+    animation-delay: calc(var(--i, 0) * -0.41s);
+  }
+  html[data-season="tet"][data-season-scope="site_fx"]
+    [data-season-inline="hero"][data-mode="sang"]
+    .roi {
+    animation: tet-roi-mot-dot 4.4s ease-in both;
+    animation-delay: calc(var(--i, 0) * 0.18s);
+  }
+  /* Đèn lồng, dây, lề, lân: lắc đúng 3 lần rồi đứng yên */
+  html[data-season="tet"][data-season-scope="site_fx"] :is([data-season-inline], .tet-npc) .lac {
+    animation: tet-lac 2.4s ease-in-out 3;
+    animation-delay: calc(var(--i, 0) * 0.15s);
+  }
+  html[data-season="tet"][data-season-scope="site_fx"] .tet-npc-lan-mua .cau-chu {
+    animation: tet-nhun 0.75s ease-in-out 3;
+  }
+  /* Bếp lửa, than, hơi nước, quầng lửa, sao (Hero Tối) */
+  html[data-season="tet"][data-season-scope="site_fx"] [data-season-inline="hero"] .lua {
+    animation: tet-lua 0.9s ease-in-out infinite alternate;
+  }
+  html[data-season="tet"][data-season-scope="site_fx"] [data-season-inline="hero"] .lua2 {
+    animation-delay: -0.3s;
+  }
+  html[data-season="tet"][data-season-scope="site_fx"] [data-season-inline="hero"] .lua3 {
+    animation-delay: -0.6s;
+  }
+  html[data-season="tet"][data-season-scope="site_fx"] [data-season-inline="hero"] .quang {
+    animation: tet-quang 2.4s ease-in-out infinite;
+  }
+  html[data-season="tet"][data-season-scope="site_fx"] [data-season-inline="hero"] .than {
+    animation: tet-quang 1.6s ease-in-out infinite;
+  }
+  html[data-season="tet"][data-season-scope="site_fx"] [data-season-inline="hero"] .hoi {
+    animation: tet-hoi 5s ease-out infinite;
+  }
+  html[data-season="tet"][data-season-scope="site_fx"] [data-season-inline="hero"] .sao {
+    animation: tet-quang 3s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * -0.4s);
+  }
+}
+@keyframes tet-roi {
+  0% {
+    translate: 0 -30px;
+    rotate: 0deg;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  100% {
+    translate: 36px 470px;
+    rotate: 220deg;
+    opacity: 0;
+  }
+}
+@keyframes tet-roi-mot-dot {
+  0% {
+    translate: 0 -20px;
+    rotate: 0deg;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    translate: 30px 360px;
+    rotate: 180deg;
+    opacity: 0;
+  }
+}
+@keyframes tet-lac {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  25% {
+    rotate: 3deg;
+  }
+  75% {
+    rotate: -3deg;
+  }
+}
+@keyframes tet-nhun {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -4px;
+  }
+}
+@keyframes tet-lua {
+  from {
+    scale: 1 0.92;
+  }
+  to {
+    scale: 1.06 1.08;
+  }
+}
+@keyframes tet-quang {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes tet-hoi {
+  0% {
+    translate: 0 8px;
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  100% {
+    translate: 6px -34px;
+    opacity: 0;
+  }
+}

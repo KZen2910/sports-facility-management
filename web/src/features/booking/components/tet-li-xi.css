@@ -49,3 +49,13 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
     text-align: center;
   }
 }
+
+/* Hoạt cảnh (đợt B): nút mở và canvas pháo hoa chỉ có khi đang chạy (phase != static) */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]) {
+  [data-tet-lixi] > [data-tet-open] {
+    margin-top: 12px;
+  }
+  [data-tet-lixi][data-tet-phase="wait"] > dl {
+    transform-origin: 50% 100%;
+  }
+}

@@ -61,7 +61,7 @@ export function RecurringSuccess({ recurring, already, onBookMore }: Props) {
         <p className="text-sm text-muted-foreground">Chuỗi #{recurring.id}</p>
       </div>
 
-      <TetLiXi>
+      <TetLiXi already={already} storageKey={confettiKey("series", recurring.id)}>
         <dl
           data-season-slot="gift-ticket"
           className="flex w-full flex-col rounded-lg bg-muted px-4 py-1 text-sm"
