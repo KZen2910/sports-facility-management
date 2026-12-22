@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { contrastRatio } from "./contrast";
 
 // public/themes/tet.css và public/themes/tet/*.vN.svg (tet-theme FE-7, design 4.3 và 4.5). Khung: mỗi PR sau chỉ
 // thêm luật / hình mới, test này giữ tiền tố, danh sách slot cho phép và ngân sách dung lượng.
@@ -10,6 +11,7 @@ import { describe, expect, it } from "vitest";
 const root = join(__dirname, "..", "..");
 const themesDir = join(root, "public", "themes");
 const css = readFileSync(join(themesDir, "tet.css"), "utf8");
+const plusCss = readFileSync(join(themesDir, "tet-plus.css"), "utf8");
 const PREFIX =
   'html[data-season="tet"]:is([data-season-scope="site"],[data-season-scope="site_fx"])';
 const FX_PREFIX = 'html[data-season="tet"][data-season-scope="site_fx"]';
@@ -59,6 +61,36 @@ const ALLOWED_FRAMES = new Set([
   "profile-avatar",
   "profile-tabs",
 ]);
+// tet-plus.css (tet-nang-cao, ADR-0038, BR-02): thêm các slot Noel đã gắn sẵn cho 12 điểm; slot chỉ Noel còn lại
+// (page-head, venue-card, ...) vẫn cấm. tet.css KHÔNG được chứa các slot mới này (đúng ranh giới file).
+const PLUS_SLOTS = new Set([
+  "logo",
+  "search",
+  "filters",
+  "price-table",
+  "booking-steps",
+  "cost",
+  "contact",
+  "footer",
+  "sidebar",
+  "gift-grid",
+  "nav",
+]);
+const PLUS_DECOS = new Set(["tet-loc-goc"]);
+const PLUS_FRAMES = new Set([
+  "head-admin",
+  "head-staff",
+  "head-tasks",
+  "head-inbox",
+  "head-bookings",
+]);
+const STILL_NOEL_ONLY = [
+  "page-head",
+  "venue-card",
+  "venue-grid",
+  "venue-hero-hat",
+  "empty-otter-gift",
+];
 // Slot chỉ Noel mới có: xuất hiện trong tet.css là đỏ (AC-03.7)
 const NOEL_ONLY_SLOTS = [
   "logo",
@@ -110,6 +142,7 @@ function rulesOf(text: string): Rule[] {
   return out;
 }
 const rules = rulesOf(css);
+const plusRules = rulesOf(plusCss);
 
 function splitTop(selector: string): string[] {
   const out: string[] = [];
@@ -140,7 +173,11 @@ const svgFiles = allSvgFiles.filter((f) => {
   );
 });
 
-describe("tet.css", () => {
+describe.each([
+  ["tet.css", css, rules],
+  ["tet-plus.css", plusCss, plusRules],
+] as const)("%s", (fileName, css, rules) => {
+  const plus = fileName === "tet-plus.css";
   it("TC-1543 có luật; mọi selector bắt đầu bằng tiền tố Tết; không biến màu; không dính Noel", () => {
     expect(rules.length).toBeGreaterThan(0);
     const normalized = PREFIX.replace(/:is\(.*\)/, ":is(§)");
@@ -173,27 +210,140 @@ describe("tet.css", () => {
 
   it("TC-1543 chỉ dùng slot / deco / frame trong danh sách cho phép; không slot chỉ Noel mới có", () => {
     for (const [, slot] of css.matchAll(/data-season-slot="([^"]+)"/g)) {
-      expect(NOEL_ONLY_SLOTS, slot).not.toContain(slot);
-      expect(ALLOWED_SLOTS.has(slot), `slot ${slot}`).toBe(true);
+      if (plus) {
+        expect(STILL_NOEL_ONLY, slot).not.toContain(slot);
+        expect(PLUS_SLOTS.has(slot) || ALLOWED_SLOTS.has(slot), `slot ${slot}`).toBe(true);
+      } else {
+        expect(NOEL_ONLY_SLOTS, slot).not.toContain(slot);
+        expect(ALLOWED_SLOTS.has(slot), `slot ${slot}`).toBe(true);
+      }
     }
     for (const [, deco] of css.matchAll(/data-season-deco="([^"]+)"/g))
-      expect(ALLOWED_DECOS.has(deco), `deco ${deco}`).toBe(true);
+      expect(ALLOWED_DECOS.has(deco) || (plus && PLUS_DECOS.has(deco)), `deco ${deco}`).toBe(true);
     for (const [, frame] of css.matchAll(/data-season-frame="([^"]+)"/g))
-      expect(ALLOWED_FRAMES.has(frame), `frame ${frame}`).toBe(true);
+      expect(ALLOWED_FRAMES.has(frame) || (plus && PLUS_FRAMES.has(frame)), `frame ${frame}`).toBe(
+        true,
+      );
     for (const [, part] of css.matchAll(/data-season-part="([^"]+)"/g))
       expect(part, part).toMatch(/^tet(-dinh-mui)?$/);
   });
 
   it("TC-1543 không có hiệu ứng nhấp nháy / dây đèn; url() trỏ tới file có thật dưới tet/", () => {
-    expect(css).not.toMatch(/blink|bulb|string-lights|snowfall/i);
+    // tet.css cấm cả "bulb"; tet-plus.css dùng [data-step-bulb] (tiến trình) nên chỉ cấm vòng lặp / nhấp nháy
+    expect(css).not.toMatch(
+      plus ? /infinite|blink|string-lights|snowfall/i : /blink|bulb|string-lights|snowfall/i,
+    );
     for (const [, file] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
       expect(file, file).toMatch(/^tet\/[\w-]+\.v\d+\.svg$/);
       expect(svgFiles, file).toContain(file.replace("tet/", ""));
     }
   });
 
-  it("TC-1544 tet.css ≤ 7 KB gzip (ngân sách TQ-4)", () => {
-    expect(gz(css)).toBeLessThanOrEqual(7 * 1024);
+  it("TC-1544 ngân sách: tet.css ≤ 7 KB gzip (TQ-4); tet-plus.css ≤ 6 KB; tổng hai file ≤ 13 KB", () => {
+    expect(gz(css)).toBeLessThanOrEqual((plus ? 6 : 7) * 1024);
+    expect(gz(readFileSync(join(themesDir, "tet.css"))) + gz(plusCss)).toBeLessThanOrEqual(
+      13 * 1024,
+    );
+  });
+});
+
+/** Nội dung các khối `@media (...) { ... }` có điều kiện chứa `needle` (cân ngoặc), đã bỏ chú thích. */
+function mediaBlocks(text: string, needle: string): string[] {
+  const out: string[] = [];
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(`@media (${needle})`, from);
+    if (at < 0) break;
+    let depth = 0;
+    let i = text.indexOf("{", at);
+    const start = i;
+    for (; i < text.length; i += 1) {
+      if (text[i] === "{") depth += 1;
+      if (text[i] === "}" && --depth === 0) break;
+    }
+    out.push(text.slice(start, i + 1));
+    from = i + 1;
+  }
+  return out;
+}
+
+describe("tet-plus.css: chuyển động, hình, màu (tet-nang-cao design 6)", () => {
+  const bare = plusCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const motion = mediaBlocks(bare, "prefers-reduced-motion: no-preference");
+  const outside = motion.reduce((rest, block) => rest.replace(block, ""), bare);
+  const guarded = motion.join("\n");
+
+  it("TC-1596 mọi animation / transition nằm trong no-preference và dưới tiền tố site_fx", () => {
+    expect(motion.length).toBeGreaterThan(0);
+    expect(outside).not.toMatch(/\b(animation|transition)\s*:/);
+    for (const rule of guarded.matchAll(/([^{}]+)\{[^{}]*\b(?:animation|transition)\s*:/g))
+      expect(rule[1], rule[1]).toMatch(/\[data-season-scope="site_fx"\]/);
+  });
+
+  it("TC-1596 animation hữu hạn, mỗi chu kỳ ≥ 1 s, tổng ≤ 5 s; transition nắp bao ≤ 0,3 s", () => {
+    for (const [, name, dur, count] of guarded.matchAll(
+      /animation:\s*([\w-]+)\s+([\d.]+)s\s+[\w-]+\s+(\d+|infinite)/g,
+    )) {
+      expect(count, name).not.toBe("infinite");
+      expect(Number(dur), name).toBeGreaterThanOrEqual(1);
+      expect(Number(dur) * Number(count), name).toBeLessThanOrEqual(5);
+    }
+    expect(guarded).toMatch(/animation:\s*tet-quang-buoc 1s ease-in-out 5 alternate/);
+    for (const [, dur] of guarded.matchAll(/transition:[^;]*?\s([\d.]+)s/g))
+      expect(Number(dur)).toBeLessThanOrEqual(0.3);
+  });
+
+  it("TC-1596 luật ô giờ (gift-grid) chỉ dưới site_fx; không luật cho ô Nghỉ / Đã qua / < 1 giờ", () => {
+    for (const rule of rulesOf(plusCss).filter((r) => r.selector.includes("gift-grid")))
+      for (const part of splitTop(rule.selector))
+        expect(part, part).toMatch(/^html\[data-season="tet"\]\[data-season-scope="site_fx"\]/);
+    expect(plusCss).not.toMatch(/data-slot-(?:status|view)="(?:unavailable|past|too-short)"/);
+  });
+
+  it("TC-1596 góc bộ lọc chỉ có ≥ 1024 px (nằm trong @media (min-width: 1024px)); ngoài khối đó goc-loc chỉ dùng cho khung ô tìm sân / bảng giá", () => {
+    const blocks = mediaBlocks(bare, "min-width: 1024px");
+    expect(blocks.join("\n")).toMatch(/\[data-season-slot="filters"\][^{]*\{[^}]*goc-loc/);
+    // Gỡ từng khối (có thể có nhiều khối ≥ 1024 px, PR B thêm một khối)
+    const rest = blocks.reduce((acc, block) => acc.replace(block, ""), bare);
+    expect(rest).not.toContain('data-season-slot="filters"');
+    for (const rule of rulesOf(rest).filter((r) => r.body.includes("goc-loc")))
+      expect(rule.selector).toMatch(/price-table|search/);
+  });
+
+  it("TC-1597 hình nắp bao chỉ được tham chiếu dưới site_fx (SITE không tải)", () => {
+    for (const rule of rulesOf(plusCss).filter((r) => r.body.includes("nap-bao")))
+      expect(rule.selector).toMatch(/\[data-season-scope="site_fx"\]/);
+  });
+
+  it("TC-1598 AA: #FFF8EC trên #8E0E1C (nhãn Cao điểm) ≥ 4,5 theo màu đọc từ tet-plus.css", () => {
+    const peak = rulesOf(plusCss).find((r) => r.selector.includes('data-price-tier="peak"'));
+    expect(peak).toBeDefined();
+    const fg = /color:\s*(#[0-9a-f]{6})/i.exec(peak?.body ?? "")?.[1] ?? "";
+    const bg = /,\s*(#[0-9a-f]{6});?\s*$/im.exec(peak?.body ?? "")?.[1] ?? "";
+    expect(fg).toBe("#fff8ec");
+    expect(bg).toBe("#8e0e1c");
+    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("TC-1598 AA: chữ số / dấu tích #FFF8EC trên đèn lồng đỏ #C8102E ≥ 4,5", () => {
+    expect(contrastRatio("#fff8ec", "#c8102e")).toBeGreaterThanOrEqual(4.5);
+    expect(readFileSync(join(svgDir, "den-buoc.v1.svg"), "utf8")).toContain("#C8102E");
+  });
+
+  it("TC-1599 mọi màu trong tet-plus.css thuộc bảng BR-06 (hoặc trong suốt / xám của ô Đã đặt)", () => {
+    const allowed = new Set([
+      "#c8102e",
+      "#8e0e1c",
+      "#f5c518",
+      "#c8962e",
+      "#1a1210",
+      "#fff8ec",
+      "#e4dac8", // nút niêm ô Đã đặt (preview)
+      "#404040", // tâm nút niêm, Sáng
+      "#525252", // tâm nút niêm, Tối
+    ]);
+    for (const [, hex] of bare.matchAll(/(#[0-9a-f]{6})\b/gi))
+      expect(allowed.has(hex.toLowerCase()), hex).toBe(true);
   });
 });
 
@@ -247,6 +397,42 @@ describe("hình tet/*.vN.svg (N1: tài sản, ngân sách)", () => {
     `hero-${mode}-${size}-nen-day`,
     ...rest,
   ];
+
+  it("TC-1594 hình PR A tet-nang-cao ≤ trần của design 4.7 và đều được tet-plus.css tham chiếu", () => {
+    const cap: Record<string, number> = {
+      "nap-bao": 1,
+      "bong-mai": 1,
+      "den-buoc": 1,
+      "den-buoc-tat": 1,
+      "goc-loc": 1,
+      "chi-phi": 4,
+      "canh-mai-the": 4,
+    };
+    for (const [name, max] of Object.entries(cap)) {
+      expect(size(name), name).toBeLessThanOrEqual(max * 1024);
+      expect(plusCss, name).toContain(`tet/${name}.v1.svg`);
+    }
+  });
+
+  it("TC-1594 ca nặng nhất /booking/new (SITE_FX) của PR A ≤ 80 KB cộng bông mai và hình mới", () => {
+    expect(
+      sum([
+        "bong-mai",
+        "nap-bao",
+        "vien-othoi",
+        "den-buoc",
+        "den-buoc-tat",
+        "chi-phi",
+        "canh-mai-the",
+        "goc-loc",
+        "cuon-chuc-mung-nam-moi",
+        "le-trai",
+        "le-phai",
+        "canh-mai-goc",
+        "rai-ca-li-xi",
+      ]),
+    ).toBeLessThanOrEqual(80 * 1024);
+  });
 
   it("TC-1594 mỗi hình ≤ 8 KB gzip (câu đối, lề, nhân vật ≤ 11 KB); mỗi Hero (cảnh + nhân vật) ≤ 40 KB", () => {
     for (const file of svgFiles) {

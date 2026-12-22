@@ -7,6 +7,8 @@ import {
   SEASON_BUILD_ID,
   SEASON_CONFIG_ELEMENT_ID,
   SEASON_CSS_LINK_ID,
+  SEASON_EXTRA_CSS,
+  SEASON_EXTRA_CSS_LINK_PREFIX,
   SEASON_PREVIEW_KEY,
   safeJson,
 } from "./season-keys";
@@ -23,6 +25,8 @@ const SCOPES = safeJson(SCOPE_ATTR);
 const LUNAR_IDS = safeJson(
   SEASON_CATALOG_WEB.filter((e) => e.calendar === "LUNAR").map((e) => e.id),
 );
+// CSS phụ theo chủ đề (ADR-0038): { tet: ["tet-plus"] }
+const EXTRA_CSS = safeJson(SEASON_EXTRA_CSS);
 const TET_WINDOWS = safeJson(tetWindowsCompact());
 const TET_ART = safeJson(tetArtCompact());
 
@@ -31,7 +35,7 @@ const TET_ART = safeJson(tetArtCompact());
 // (Hero Tết nhảy bố cục, CLS 0,056 ở / 375px, B-2). MutationObserver chạy trước lần vẽ nên đặt lại đúng bộ thuộc
 // tính vừa gắn; SeasonEffects gọi __sfcSeasonGuard() khi đã hydrate để không cản việc gỡ chủ đề hợp lệ.
 export const buildSeasonInitScript = (buildId: string): string => `(function(){try{
-var D=document,R=D.documentElement,IDS=${IDS},DEF=${DEFAULTS},SC=${SCOPES},LU=${LUNAR_IDS},TW=${TET_WINDOWS},ART=${TET_ART},DIM=[31,28,31,30,31,30,31,31,30,31,30,31];
+var D=document,R=D.documentElement,IDS=${IDS},DEF=${DEFAULTS},SC=${SCOPES},LU=${LUNAR_IDS},TW=${TET_WINDOWS},ART=${TET_ART},EX=${EXTRA_CSS},DIM=[31,28,31,30,31,30,31,31,30,31,30,31];
 function md(v){return v&&typeof v==="object"&&typeof v.month==="number"&&typeof v.day==="number"&&v.month%1===0&&v.day%1===0&&v.month>=1&&v.month<=12&&v.day>=1&&v.day<=DIM[v.month-1]}
 function ok(c){return c&&typeof c==="object"&&typeof c.id==="string"&&IDS.indexOf(c.id)>=0&&(c.mode==="AUTO"||c.mode==="ON"||c.mode==="OFF")&&SC.hasOwnProperty(c.scope)&&(LU.indexOf(c.id)>=0||(md(c.start)&&md(c.end)))&&typeof c.priority==="number"&&c.priority%1===0}
 function load(){var r=[];try{var el=D.getElementById(${safeJson(SEASON_CONFIG_ELEMENT_ID)});if(el){var a=JSON.parse(el.textContent||"");if(Array.isArray(a))r=a.filter(ok)}}catch(e){}
@@ -50,7 +54,8 @@ R.setAttribute("data-season-area",f==="admin"||f==="staff"?"back":"public");
 if(p){R.setAttribute("data-season",p.id);R.setAttribute("data-season-scope",SC[p.scope]);
 if(pv)R.setAttribute("data-season-preview","");
 if(p.id==="tet"){for(var i=0;TW.length>i;i++)if(TW[i][1]>=ty){var z=ART[Math.floor(TW[i][1]/10000)];if(z)R.setAttribute("data-season-zodiac",z);break}}
-if((p.scope==="SITE"||p.scope==="SITE_FX")&&!D.getElementById(${safeJson(SEASON_CSS_LINK_ID)})){var l=D.createElement("link");l.id=${safeJson(SEASON_CSS_LINK_ID)};l.rel="stylesheet";l.href="/themes/"+p.id+".css?v="+encodeURIComponent(${safeJson(buildId)});l.setAttribute("blocking","render");D.head.appendChild(l)}}
+if((p.scope==="SITE"||p.scope==="SITE_FX")&&!D.getElementById(${safeJson(SEASON_CSS_LINK_ID)})){var l=D.createElement("link");l.id=${safeJson(SEASON_CSS_LINK_ID)};l.rel="stylesheet";l.href="/themes/"+p.id+".css?v="+encodeURIComponent(${safeJson(buildId)});l.setAttribute("blocking","render");D.head.appendChild(l)}
+if((p.scope==="SITE"||p.scope==="SITE_FX")&&EX.hasOwnProperty(p.id))EX[p.id].forEach(function(x){var i2=${safeJson(SEASON_EXTRA_CSS_LINK_PREFIX)}+x;if(D.getElementById(i2))return;var e=D.createElement("link");e.id=i2;e.rel="stylesheet";e.href="/themes/"+x+".css?v="+encodeURIComponent(${safeJson(buildId)});e.setAttribute("blocking","render");D.head.appendChild(e)})}
 if(window.__sfcSeasonGuard)window.__sfcSeasonGuard();
 if(p&&typeof MutationObserver==="function"){var g={d:R.classList.contains("dark"),s:R.getAttribute("style"),a:{}};
 ["data-season-area","data-season","data-season-scope","data-season-zodiac","data-season-preview"].forEach(function(n){var v=R.getAttribute(n);if(v!==null)g.a[n]=v});

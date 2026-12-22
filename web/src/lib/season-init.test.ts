@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEASON_INIT_SCRIPT, buildSeasonInitScript } from "./season-init";
-import { SEASON_CONFIG_ELEMENT_ID, SEASON_CSS_LINK_ID, SEASON_PREVIEW_KEY } from "./season-keys";
+import {
+  SEASON_CONFIG_ELEMENT_ID,
+  SEASON_CSS_LINK_ID,
+  SEASON_EXTRA_CSS,
+  SEASON_EXTRA_CSS_LINK_PREFIX,
+  SEASON_PREVIEW_KEY,
+} from "./season-keys";
 import { parseSeasonConfig, resolveSeason, type SeasonConfig } from "./seasonal-theme";
 
 const config = (over: Partial<SeasonConfig> = {}): SeasonConfig => ({
@@ -33,6 +39,9 @@ beforeEach(() => {
     if (a.name.startsWith("data-season")) html.removeAttribute(a.name);
   document.body.innerHTML = "";
   document.getElementById(SEASON_CSS_LINK_ID)?.remove();
+  document
+    .querySelectorAll(`link[id^="${SEASON_EXTRA_CSS_LINK_PREFIX}"]`)
+    .forEach((l) => l.remove());
   sessionStorage.clear();
   window.history.pushState({}, "", "/");
 });
@@ -115,7 +124,7 @@ describe("SEASON_INIT_SCRIPT", () => {
     expect(document.getElementById(SEASON_CSS_LINK_ID)).toBeNull();
   });
 
-  it("TC-348 toggle không link; site / site_fx đúng 1 link blocking=render", () => {
+  it("TC-348 toggle không link; site / site_fx đúng 1 link chính blocking=render, link phụ đúng theo SEASON_EXTRA_CSS", () => {
     embed([config({ scope: "TOGGLE" })]);
     run();
     expect(document.getElementById(SEASON_CSS_LINK_ID)).toBeNull();
@@ -129,6 +138,10 @@ describe("SEASON_INIT_SCRIPT", () => {
       expect(links[0].getAttribute("rel")).toBe("stylesheet");
       expect(links[0].getAttribute("blocking")).toBe("render");
       expect(links[0].getAttribute("href")).toMatch(/^\/themes\/noel\.css\?v=.+/);
+      // Noel không có CSS phụ (ADR-0038)
+      expect(document.querySelectorAll(`link[id^="${SEASON_EXTRA_CSS_LINK_PREFIX}"]`)).toHaveLength(
+        SEASON_EXTRA_CSS.noel?.length ?? 0,
+      );
       document.getElementById(SEASON_CSS_LINK_ID)?.remove();
     }
   });
@@ -303,5 +316,30 @@ describe("SEASON_INIT_SCRIPT chủ đề Tết", () => {
     expect(document.getElementById(SEASON_CSS_LINK_ID)?.getAttribute("href")).toMatch(
       /^\/themes\/tet\.css\?v=.+/,
     );
+  });
+
+  it("TC-1595 ADR-0038 Tết SITE / SITE_FX: 2 link (tet.css, tet-plus.css) đều blocking=render, chạy hai lần vẫn 2; TOGGLE không link nào", () => {
+    for (const scope of ["SITE", "SITE_FX"]) {
+      document.getElementById(SEASON_CSS_LINK_ID)?.remove();
+      document
+        .querySelectorAll(`link[id^="${SEASON_EXTRA_CSS_LINK_PREFIX}"]`)
+        .forEach((l) => l.remove());
+      resolved("2027-02-05T10:00:00", [tet({ scope })]);
+      run();
+      const plus = document.querySelectorAll(`link#${SEASON_EXTRA_CSS_LINK_PREFIX}tet-plus`);
+      expect(plus).toHaveLength(1);
+      expect(plus[0].getAttribute("rel")).toBe("stylesheet");
+      expect(plus[0].getAttribute("blocking")).toBe("render");
+      expect(plus[0].getAttribute("href")).toMatch(/^\/themes\/tet-plus\.css\?v=.+/);
+      expect(document.querySelectorAll("head link[rel=stylesheet]")).toHaveLength(2);
+    }
+    document.getElementById(SEASON_CSS_LINK_ID)?.remove();
+    document
+      .querySelectorAll(`link[id^="${SEASON_EXTRA_CSS_LINK_PREFIX}"]`)
+      .forEach((l) => l.remove());
+    resolved("2027-02-05T10:00:00", [tet({ scope: "TOGGLE" })]);
+    expect(document.querySelectorAll("head link[rel=stylesheet]")).toHaveLength(0);
+    resolved("2027-03-15T10:00:00", [tet()]);
+    expect(document.querySelectorAll("head link[rel=stylesheet]")).toHaveLength(0);
   });
 });
