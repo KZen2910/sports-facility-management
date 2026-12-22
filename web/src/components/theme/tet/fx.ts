@@ -41,42 +41,27 @@ const swaps = new WeakMap<HTMLElement, gsap.core.Timeline>();
 /** @internal Timeline chuyển cảnh đang chạy của host (cho test; không dùng trong code chạy). */
 export const swapTimeline = (host: HTMLElement): gsap.core.Timeline | undefined => swaps.get(host);
 
-const heroesOf = (host: HTMLElement) => Array.from(host.querySelectorAll(":scope > .tet-hero"));
-
 /**
- * Chuyển cảnh Sáng / Tối 0,75 s (cảnh mới đã dựng sẵn mới gọi; AC-03.1: từ lúc bấm ≤ 1 s), đúng bản duyệt preview-v3 (apDungCheDo).
- * Cảnh mới hiện dần (0,6 s) ĐÈ LÊN cảnh cũ còn nguyên độ đục rồi mới gỡ cảnh cũ: không lúc nào cả hai cùng
- * trong suốt nên không thấy nền trống dù cảnh mới chưa vẽ kịp.
- * Sáng → Tối: bánh chưng "vào nồi" (bay lên, nhỏ dần, 0,45 s), lửa bùng (back.out), hoa đổi.
- * Tối → Sáng: bánh rơi lại (bounce.out). Lượt mới huỷ lượt cũ, nhảy tới cuối.
+ * Chi tiết GSAP của chuyển cảnh Sáng / Tối, chạy THÊM lên trên mờ chéo (mount.ts tự mờ chéo bằng WAAPI ngay lúc
+ * bấm, không chờ chunk này): hai cảnh đều đã nằm sẵn trong DOM nên hàm này không thêm / gỡ cảnh nào.
+ * Sáng → Tối: bánh chưng "vào nồi" (bay lên, nhỏ dần, 0,4 s), lửa bùng (back.out, tới 0,7 s), hoa đổi.
+ * Tối → Sáng: bánh rơi lại (bounce.out, tới 0,65 s). Timeline ≤ 1 s. Hàm huỷ nhảy tới cuối (trả mọi thuộc tính
+ * về mặc định, nên cảnh ẩn không giữ transform cũ).
  */
 export function swapScene(host: HTMLElement, previous: Element, next: Element): () => void {
   swaps.get(host)?.progress(1).kill();
-  // Bấm liên tiếp: lượt cũ đã nhảy tới cuối nhưng cảnh cũ nhất có thể còn sót; chỉ giữ `previous` (đang hiện)
-  for (const stale of heroesOf(host)) if (stale !== previous && stale !== next) stale.remove();
   const toDark = next.querySelector('[id^="hero-toi-"]') !== null;
   const all = (root: Element, selector: string) => Array.from(root.querySelectorAll(selector));
   const dumpling = all(toDark ? previous : next, '[id$="-banh"]');
   const flames = all(next, ".lua-nhom");
   const flowers = all(next, '[id$="-canh-hoa"]');
   const box = { transformBox: "fill-box" } as const;
-  // Chữ Hero đổi màu theo cảnh mới khi cảnh đã hiện được nửa chừng (CSS `[data-hero-hold]` giữ màu cũ tới lúc này)
-  const section = host.closest('[data-season-slot="hero"]');
-  const release = () => section?.removeAttribute("data-hero-hold");
   const tl = gsap.timeline({
     defaults: { ease: "power2.out" },
     onComplete: () => {
-      release();
-      previous.remove();
-      // Phòng cảnh nào khác còn sót (lượt trước bị huỷ giữa chừng): sau một lượt chỉ còn đúng cảnh mới
-      for (const stale of heroesOf(host)) if (stale !== next) stale.remove();
-      gsap.set([next, ...dumpling, ...flames, ...flowers], { clearProps: "all" });
-      done(host, "scene");
+      gsap.set([...dumpling, ...flames, ...flowers], { clearProps: "all" });
     },
   });
-  host.append(next);
-  gsap.set(next, { opacity: 0 });
-  tl.add(release, 0.3);
   if (toDark) {
     tl.fromTo(
       dumpling,
@@ -93,12 +78,11 @@ export function swapScene(host: HTMLElement, previous: Element, next: Element): 
       },
       0,
     );
-    tl.to(next, { opacity: 1, duration: 0.6, ease: "power1.inOut" }, 0.1);
     if (flames.length) {
       tl.from(
         flames,
         { scale: 0.3, duration: 0.45, ease: "back.out(2)", ...box, transformOrigin: "50% 100%" },
-        0.3,
+        0.25,
       );
     }
     if (flowers.length) {
@@ -110,7 +94,6 @@ export function swapScene(host: HTMLElement, previous: Element, next: Element): 
       );
     }
   } else {
-    tl.to(next, { opacity: 1, duration: 0.6, ease: "power1.inOut" }, 0);
     if (flowers.length) {
       tl.fromTo(
         flowers,

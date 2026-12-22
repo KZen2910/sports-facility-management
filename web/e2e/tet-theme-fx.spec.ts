@@ -134,15 +134,29 @@ test("TC-1639 chặn chunk GSAP: câu đối hiện sẵn đủ chữ sau ≤ 1,
   await context.close();
 });
 
-test("TC-1642 đổi Sáng ↔ Tối ≤ 1 s, bấm liên tiếp không kẹt, không hai cảnh chồng nhau", async ({
+test("TC-1642 đổi Sáng ↔ Tối ≤ 1 s, bấm liên tiếp không kẹt, chỉ một cảnh hiện (B-4, B-6)", async ({
   browser,
 }) => {
   const { page, context } = await openSeasonPage(browser, fx());
   await page.goto("/");
   await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
+  const host = page.locator("[data-season-inline='hero']");
+  const on = host.locator(".tet-hero[data-hero-state='on']");
+  await expect(on).toHaveCount(1);
   const toggle = page.getByRole("switch", { name: "Giao diện tối" });
+  // B-6: bấm 3 lần liên tiếp, mỗi lần từ lúc bấm tới data-tet-fx-done="scene" <= 1 s (cả hai cảnh đã nằm sẵn trong DOM)
+  for (let i = 0; i < 3; i += 1) {
+    await host.evaluate((el) => el.removeAttribute("data-tet-fx-done"));
+    const started = Date.now();
+    await toggle.click();
+    await expect(host).toHaveAttribute("data-tet-fx-done", "scene", { timeout: 1000 });
+    expect(Date.now() - started).toBeLessThanOrEqual(1000);
+    await expect(on).toHaveCount(1);
+  }
+  // Bấm dồn 5 lần: huỷ lượt cũ, cuối cùng còn đúng một cảnh hiện
   for (let i = 0; i < 5; i += 1) await toggle.click();
-  await expect(page.locator("[data-season-inline='hero'] .tet-hero")).toHaveCount(1, {
+  await expect(on).toHaveCount(1, { timeout: 1500 });
+  await expect(host.locator(".tet-hero:not([data-hero-state='off'])")).toHaveCount(1, {
     timeout: 1500,
   });
   await context.close();

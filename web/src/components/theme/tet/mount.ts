@@ -1,6 +1,6 @@
 import type { CoupletId } from "@/lib/tet-couplets";
 import { gateOpen, loadFireworks, loadFx, loadFxWithin } from "./gsap-gate";
-import { loadSvg, type InlineFile } from "./inline-svg";
+import { loadSvg, preload, type InlineFile } from "./inline-svg";
 
 // Dựng hình Tết inline (tet-theme design 4.2, 4.5): Hero, câu đối ảnh bìa, lề hai bên. Chunk lười do
 // `SeasonInline` nạp sau `load` + lúc rảnh; mỗi hàm `mount*` trả về hàm gỡ. Trạng thái mặc định của mọi
@@ -157,19 +157,42 @@ export function buildHeroScene(
   return wrap;
 }
 
-/** Nạp cảnh + nhân vật của kế hoạch và dựng khung; `null` khi cảnh chính lỗi (giữ nền gradient). */
+/** Chờ qua một khung hình (rồi một tác vụ) để tính style của từng phần tách khỏi nhau; quá 120 ms thì thôi (tab ẩn). */
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => {
+    const guard = window.setTimeout(resolve, 120);
+    const after = () => {
+      window.clearTimeout(guard);
+      window.setTimeout(resolve, 0);
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(after);
+    else after();
+  });
+
+/** Nhường luồng chính một nhịp (chia việc dựng cảnh nặng thành nhiều tác vụ ngắn, tránh long task). */
+const yieldToMain = (): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, 0));
+
+/**
+ * Nạp cảnh + nhân vật của kế hoạch và dựng khung; `null` khi cảnh chính lỗi (giữ nền gradient). Tải mạng song
+ * song (preload) nhưng parse / importNode / clone chia thành các tác vụ riêng, mỗi hình một nhịp.
+ */
 async function buildHero(plan: HeroPlan): Promise<HTMLDivElement | null> {
-  const [scene, ...npcs] = await Promise.all([
-    loadSvg(plan.scene),
-    ...plan.npcs.map((file) => loadSvg(file)),
-  ]);
-  return scene ? buildHeroScene(plan, scene, npcs) : null;
+  preload([plan.scene, ...plan.npcs]);
+  const scene = await loadSvg(plan.scene);
+  if (!scene) return null;
+  const npcs: Array<SVGSVGElement | null> = [];
+  for (const file of plan.npcs) {
+    await yieldToMain();
+    npcs.push(await loadSvg(file));
+  }
+  await yieldToMain();
+  return buildHeroScene(plan, scene, npcs);
 }
 
 /** Chạy `run` lúc trình duyệt rảnh (hoặc sau 300 ms nếu không có requestIdleCallback); trả hàm huỷ. */
-function whenIdle(run: () => void): () => void {
+function whenIdle(run: () => void, timeout = 3000): () => void {
   if (typeof window.requestIdleCallback === "function") {
-    const id = window.requestIdleCallback(run, { timeout: 3000 });
+    const id = window.requestIdleCallback(run, { timeout });
     return () => window.cancelIdleCallback(id);
   }
   const id = window.setTimeout(run, 300);
@@ -179,18 +202,89 @@ function whenIdle(run: () => void): () => void {
 /** Tên đặt chung cho khung (data-hero-hold: giữ bảng màu chữ của cảnh cũ lúc đổi Sáng / Tối). */
 const sectionOf = (host: HTMLElement) => host.closest<HTMLElement>('[data-season-slot="hero"]');
 
+/** Mờ chéo CSS / WAAPI (ms) và mốc kết thúc (cho phép hiệu ứng GSAP bù thêm tới 0,75 s). */
+const FADE_MS = 500;
+const SWAP_MS = 700;
+const STATE = "data-hero-state";
+const stateOf = (el: Element) => el.getAttribute(STATE);
+
+/**
+ * Vòng lặp CSS của một cảnh (animation của các phần tử BÊN TRONG, không tính mờ chéo của chính khung). Dừng / chạy
+ * lại bằng API thay vì luật CSS `[data-hero-state] *`: đổi thuộc tính không buộc tính lại style của ~1000 phần tử.
+ */
+const loopsOf = (el: Element): Animation[] =>
+  (el.getAnimations?.({ subtree: true }) ?? []).filter(
+    (animation) => (animation.effect as KeyframeEffect | null)?.target !== el,
+  );
+const freeze = (el: Element) => {
+  for (const animation of loopsOf(el)) animation.pause();
+};
+const restart = (el: Element) => {
+  for (const animation of loopsOf(el)) {
+    animation.currentTime = 0;
+    animation.play();
+  }
+};
+
 export function mountHero(host: HTMLElement): () => void {
   const turn = latest();
-  // Khung đã dựng sẵn theo khoá (cảnh của chế độ còn lại được dựng lúc rảnh để bấm nút gạt là hiện ngay, AC-03.1)
+  // Khung đã dựng theo khoá. Cả hai cảnh Sáng / Tối nằm lại trong DOM sau lần dựng đầu (cảnh không dùng:
+  // data-hero-state="off" = display none, không vẽ, không chạy animation) nên bấm nút gạt chỉ còn việc mờ chéo.
   const built = new Map<string, Promise<HTMLDivElement | null>>();
+  let keep = new Set<string>();
+  const wraps = () => Array.from(host.querySelectorAll<HTMLElement>(":scope > .tet-hero"));
+  // Phần con chưa gắn của khung đang được đưa vào DOM từng mảnh (mỗi mảnh một khung hình)
+  const pending = new WeakMap<HTMLElement, Element[]>();
+  let disposed = false;
+  /** Gắn nốt mọi mảnh còn lại ngay (khi cần hiện khung này). */
+  const flush = (wrap: HTMLElement) => {
+    const rest = pending.get(wrap);
+    if (rest) wrap.append(...rest.splice(0));
+  };
+  /** Đưa khung vào host ngay (đủ mọi mảnh). */
+  const adopt = (wrap: HTMLElement) => {
+    flush(wrap);
+    if (wrap.parentElement !== host) host.append(wrap);
+  };
+  /**
+   * Đưa khung chưa dùng vào host ở trạng thái ẩn, từng mảnh một (mỗi bản cảnh / nhân vật một khung hình): tính style
+   * của ~900 phần tử SVG tách thành nhiều nhịp ngắn lúc rảnh, bấm nút gạt không phải tính lại (visibility, không
+   * phải display none).
+   */
+  const adoptStaged = async (wrap: HTMLElement) => {
+    if (wrap.parentElement === host) return;
+    const rest = Array.from(wrap.children);
+    wrap.replaceChildren();
+    pending.set(wrap, rest);
+    host.append(wrap);
+    while (!disposed && (pending.get(wrap)?.length ?? 0) > 0) {
+      await nextFrame();
+      const piece = pending.get(wrap)?.shift();
+      if (piece && !disposed) {
+        wrap.append(piece);
+        // Vòng lặp của cảnh ẩn đứng yên (bắt đầu chạy từ đầu khi cảnh được hiện)
+        await nextFrame();
+        if (!disposed && stateOf(wrap) === "off") freeze(piece);
+      }
+    }
+    pending.delete(wrap);
+  };
   const getWrap = (plan: HeroPlan) => {
     let promise = built.get(plan.key);
     if (!promise) {
-      promise = buildHero(plan);
-      built.set(plan.key, promise);
-      void promise.then((wrap) => {
-        if (!wrap && built.get(plan.key) === promise) built.delete(plan.key);
+      promise = buildHero(plan).then((wrap) => {
+        if (wrap) {
+          wrap.setAttribute("data-hero-key", plan.key);
+          // Chế độ của riêng khung: CSS chọn vòng lặp (cánh hoa) theo khung nên cảnh cũ không đổi hình lúc mờ chéo
+          wrap.setAttribute("data-mode", plan.fireworks ? "toi" : "sang");
+          wrap.setAttribute("aria-hidden", "true");
+          wrap.setAttribute(STATE, "off");
+          if (host.hasAttribute("data-ready") && built.get(plan.key) === promise)
+            void adoptStaged(wrap);
+        } else if (built.get(plan.key) === promise) built.delete(plan.key);
+        return wrap;
       });
+      built.set(plan.key, promise);
     }
     return promise;
   };
@@ -236,38 +330,103 @@ export function mountHero(host: HTMLElement): () => void {
         else cleanups.push(off);
       });
     }
-    // Rảnh thì dựng sẵn cảnh của chế độ còn lại và nạp sẵn GSAP: bấm nút gạt chỉ còn việc chạy chuyển cảnh
+    // Ngay khi rảnh: nạp sẵn GSAP và dựng sẵn cảnh của chế độ còn lại (nằm ẩn trong DOM); bấm nút gạt chỉ còn mờ chéo
     cancelWarm?.();
     cancelWarm = whenIdle(() => {
       if (!alive()) return;
       void loadFx();
       void getWrap(otherPlan());
-    });
+    }, 300);
   };
 
-  /** Đưa khung mới lên trang: mờ chéo khi đang có cảnh cũ và GSAP sẵn sàng, ngược lại hiện tức thì. */
+  /** Chốt trạng thái sau chuyển cảnh: chỉ `wrap` hiện; cảnh khác ẩn (còn trong khoá giữ lại) hoặc gỡ (khổ cũ). */
+  const settle = (wrap: HTMLElement) => {
+    for (const w of wraps()) {
+      for (const animation of w.getAnimations?.() ?? []) animation.cancel();
+      w.style.removeProperty("z-index");
+      if (w === wrap) {
+        // Vòng lặp của cảnh mới chỉ chạy sau khi mờ chéo xong (khỏi vẽ lại cả hai cảnh mỗi khung hình), từ đầu
+        if (stateOf(w) !== "on") restart(w);
+        w.setAttribute(STATE, "on");
+      } else if (keep.has(w.getAttribute("data-hero-key") ?? "")) w.setAttribute(STATE, "off");
+      else w.remove();
+    }
+  };
+
+  /**
+   * Đưa khung lên trang. Có cảnh cũ đang hiện và cổng hiệu ứng mở: mờ chéo NGAY (WAAPI, không chờ GSAP), cảnh
+   * cũ tạm dừng vòng lặp CSS (`out`); GSAP chỉ thêm bánh vào nồi / lửa bùng nếu chunk đã sẵn; pháo hoa chỉ bắt đầu
+   * sau khi xong. Ngược lại đổi tức thì.
+   */
   const present = (wrap: HTMLDivElement, plan: HeroPlan, alive: () => boolean) => {
     const section = sectionOf(host);
     const release = () => section?.removeAttribute("data-hero-hold");
     host.setAttribute("data-mode", isDark() ? "toi" : "sang");
-    // Cảnh đang hiện là cảnh SAU CÙNG (bấm liên tiếp có thể còn cảnh đang mờ dần ở dưới)
-    const shown = host.querySelectorAll(":scope > .tet-hero");
-    const previous = shown.length > 0 ? shown[shown.length - 1] : null;
     stopFx();
-    if (previous && host.hasAttribute("data-ready") && gateOpen()) {
-      void loadFx().then((fx) => {
-        if (!alive()) return;
-        if (fx) cleanups.push(fx.swapScene(host, previous, wrap));
-        else {
-          release();
-          show(host, [wrap]);
+    const shown = wraps().filter((w) => w !== wrap && stateOf(w) !== "off");
+    const wasShown = wrap.parentElement === host && stateOf(wrap) !== "off";
+    if (
+      shown.length > 0 &&
+      host.hasAttribute("data-ready") &&
+      gateOpen() &&
+      typeof wrap.animate === "function"
+    ) {
+      const opacityOf = (el: HTMLElement) => {
+        const value = parseFloat(getComputedStyle(el).opacity);
+        return Number.isFinite(value) ? value : 1;
+      };
+      const options = { duration: FADE_MS, easing: "ease-in-out" } as const;
+      host.removeAttribute("data-tet-fx-done");
+      const fromOthers = shown.map(
+        (el) => [el, el.getAnimations().length ? opacityOf(el) : 1] as const,
+      );
+      const fromWrap = wasShown ? opacityOf(wrap) : 0;
+      for (const [el] of fromOthers) {
+        el.setAttribute(STATE, "out");
+        freeze(el); // cảnh cũ đứng hình trong lúc mờ chéo
+      }
+      if (!wasShown) freeze(wrap); // cảnh mới chỉ chạy vòng lặp sau khi mờ chéo xong
+      adopt(wrap);
+      for (const animation of wrap.getAnimations()) animation.cancel();
+      if (wasShown) {
+        // Quay lại cảnh còn đang hiện (bấm dồn): cảnh này lên đủ, các cảnh kia mờ dần, không nhảy độ đục
+        for (const [el, from] of fromOthers) {
+          for (const animation of el.getAnimations()) animation.cancel();
+          el.animate([{ opacity: from }, { opacity: 0 }], { ...options, fill: "forwards" });
         }
-        startFx(wrap, plan, alive);
+        wrap.style.zIndex = "1";
+      } else {
+        wrap.style.zIndex = "2";
+      }
+      wrap.setAttribute(STATE, "in");
+      wrap.animate([{ opacity: fromWrap }, { opacity: 1 }], options);
+      let finished = false;
+      const stopTimers: number[] = [];
+      cleanups.push(() => {
+        for (const id of stopTimers) window.clearTimeout(id);
+      });
+      stopTimers.push(window.setTimeout(release, FADE_MS / 2));
+      stopTimers.push(
+        window.setTimeout(() => {
+          if (!alive()) return;
+          finished = true;
+          settle(wrap);
+          release();
+          host.setAttribute("data-tet-fx-done", "scene");
+          startFx(wrap, plan, alive);
+        }, SWAP_MS),
+      );
+      // Bánh vào nồi / lửa bùng: chỉ thêm khi GSAP đã sẵn (không chờ nạp mới bắt đầu mờ)
+      void loadFx().then((fx) => {
+        if (!fx || finished || !alive()) return;
+        cleanups.push(fx.swapScene(host, shown[shown.length - 1], wrap));
       });
       return;
     }
     release();
-    show(host, [wrap]);
+    adopt(wrap);
+    settle(wrap);
+    host.setAttribute("data-ready", "");
     startFx(wrap, plan, alive);
   };
 
@@ -278,8 +437,12 @@ export function mountHero(host: HTMLElement): () => void {
     if (plan.key === wanted) return;
     wanted = plan.key;
     const alive = turn.next();
-    const keep = new Set([plan.key, otherPlan().key]);
+    keep = new Set([plan.key, otherPlan().key]);
     for (const key of built.keys()) if (!keep.has(key)) built.delete(key);
+    // Khung ẩn của khổ cũ (đổi cỡ cửa sổ) không còn dùng nữa: gỡ khỏi DOM
+    for (const w of wraps()) {
+      if (stateOf(w) === "off" && !keep.has(w.getAttribute("data-hero-key") ?? "")) w.remove();
+    }
     // Đổi Sáng / Tối: giữ bảng màu chữ của cảnh cũ tới nửa chừng của chuyển cảnh (CSS `[data-hero-hold]`)
     const section = sectionOf(host);
     const shownMode = host.getAttribute("data-mode");
@@ -297,7 +460,6 @@ export function mountHero(host: HTMLElement): () => void {
         wanted = ""; // lần sau thử lại
         return;
       }
-      built.delete(plan.key);
       present(wrap, plan, alive);
     });
   }, ["(min-width: 600px)", "(min-width: 768px)", "(min-width: 1024px)", "(min-width: 1441px)"]);
@@ -320,6 +482,7 @@ export function mountHero(host: HTMLElement): () => void {
   document.addEventListener("pointerover", warm);
   document.addEventListener("focusin", warm);
   return () => {
+    disposed = true;
     turn.cancel();
     stopWatch();
     visible?.disconnect();

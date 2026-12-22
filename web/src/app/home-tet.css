@@ -100,11 +100,19 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
  */
 [data-season-inline="hero"] {
   .tet-hero {
-    position: relative;
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    inset: 0;
     --floor: #7c0a1a;
     --glow: transparent;
+  }
+  /*
+   * Cả hai cảnh Sáng / Tối nằm trong DOM (mount.ts). Cảnh không dùng (off) chỉ trong suốt (style và bố cục đã tính
+   * sẵn lúc rảnh nên bấm nút gạt không phải tính lại ~900 phần tử; không dùng display / visibility vì chúng buộc
+   * tính lại phần tử con). Vòng lặp CSS của cảnh ẩn, cảnh cũ và cảnh mới lúc mờ chéo do mount.ts dừng bằng API
+   * (animation.pause), chỉ cảnh `on` chạy.
+   */
+  .tet-hero[data-hero-state="off"] {
+    opacity: 0;
   }
   .tet-scene {
     position: absolute;
@@ -307,14 +315,14 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
 }
 /* Cảnh Tối: quầng sáng đèn lồng cuối cành kéo tới x 1035 nên nửa trái lấy tới x 1045 và mờ 20px cuối */
 @media (min-width: 1441px) {
-  html.dark[data-season="tet"] [data-season-inline="hero"] .tet-scene-l {
+  html[data-season="tet"] [data-season-inline="hero"] .tet-hero[data-mode="toi"] .tet-scene-l {
     clip-path: inset(0 395px 0 0);
     mask-image: linear-gradient(90deg, #000 1025px, transparent 1045px);
   }
 }
 /* Mặt trăng cảnh Tối nằm sát mép cắt: quầng sáng của nó mờ vào từ mép (30 px) để không có cạnh sáng */
 @media (min-width: 1441px) {
-  html.dark[data-season="tet"] [data-season-inline="hero"] .tet-scene-r {
+  html[data-season="tet"] [data-season-inline="hero"] .tet-hero[data-mode="toi"] .tet-scene-r {
     mask-image: linear-gradient(
       90deg,
       transparent 1009px,
@@ -332,7 +340,7 @@ html:not(.dark)[data-season="tet"]:is([data-season-scope="site"], [data-season-s
     display: none;
   }
 }
-html.dark[data-season="tet"] [data-season-inline="hero"] .tet-hero {
+html[data-season="tet"] [data-season-inline="hero"] .tet-hero[data-mode="toi"] {
   --floor: #2a0e24;
   --glow: transparent;
 }
