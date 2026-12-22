@@ -98,3 +98,12 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **File chính:** `web/src/features/check-in/components/{scan-page,check-in-success}.tsx`, `web/src/features/account/components/{profile-header,account-tabs}.tsx`, `web/src/components/layout/page-header.tsx` (prop `frame`), `web/src/lib/tet-couplets.ts` (`PROFILE_COVER_PAIR`), `web/public/themes/tet.css`, `web/public/themes/tet/{dai-*,goc-camera-*,vien-mai,bong-mai}.v1.svg`.
 - **Test:** unit `tet-pr3.test.ts`, `profile-header.test.tsx`, bổ sung `page-header`, `account-tabs`, `check-in-success`, `scan-page`, `tet-assets` (allowlist); E2E TC-1601..1617 viết, chưa chạy (CI). TC-1620 (thủ công) chờ nghiệm thu.
 - **Chênh lệch so với thiết kế:** xem báo cáo PR3 (dê chờ ở góc trên phải trang thay vì cạnh ô nhập mã; góc camera 20 px nằm trong khoảng cách giữa các khối, bao cả nút "Tắt camera"; nhãn "Xuân Đinh Mùi" là nhãn đỏ nhỏ thay vì dải hoa văn cả hàng; `tet.css` gzip ≈ 6,9 KB sát trần 7 KB).
+
+## PR2 tối ưu Hero P-1 + B-17 tải theo ý định (2026-12-22, frontend-dev)
+
+- Hero: nền tĩnh `<img>` + lớp động inline (`tet-assets.mjs` tách `hero-*-dong` / `hero-*-nen-*`; `mount.ts`, `inline-svg.ts`, `home-tet.css`). Đổi Sáng / Tối ở 375 + CPU 4x: 1,09-3,57 s → 0,86-0,97 s; 1440: 0,83-0,87 s → 0,74-0,77 s.
+- B-17: chỉ tải cảnh chế độ đang dùng lúc mở trang, cảnh còn lại tải theo ý định gạt; test `mount.test.ts`, `tet-assets.test.ts` (TC-1644). Chi tiết số đo: `test-cases.md` (B-17, P-1).
+
+## PR2 sửa B-16 404 cụm sân, B-18 góc mây thẻ đơn (2026-12-22, frontend-dev)
+
+- B-16: nguyên nhân là HTML vỏ lỗi `__next_error__` của Next cho `notFound()` ném từ page (không có `<script id="sfc-seasons">` để e2e tiêm cấu hình): thêm `e2e/season-inject.ts` + test `season-inject.test.ts`; B-18: `padding-bottom: 26px` cho thẻ đơn không chân vé trong `tet.css` + test `tet-ticket-corner.test.ts`; B-19 (guided-tours:256 / :394) không do PR2, xem `test-cases.md`.

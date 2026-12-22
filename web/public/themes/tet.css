@@ -362,7 +362,12 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   }
 }
 
-/* Thẻ đơn thường (không phải vé): góc mây cuộn (dưới trái) trong thẻ; triện đầu dê nhỏ ở hàng ngày / giờ. */
+/* Thẻ đơn thường (không phải vé): góc mây cuộn (dưới trái) trong thẻ; triện đầu dê nhỏ ở hàng ngày / giờ.
+   Đệm dưới 26px (mặc định 16px) để hộp góc 18px + cách đáy 4px (cao 22px) không chạm hộp chữ dòng giá (B-18). */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="ticket-body"]:not([data-ticket]) {
+  padding-bottom: 26px;
+}
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-slot="ticket-body"]:not([data-ticket])::before {
   content: "";
