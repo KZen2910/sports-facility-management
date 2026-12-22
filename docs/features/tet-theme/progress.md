@@ -76,6 +76,9 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - Giữ cả hai cảnh Sáng / Tối trong DOM, mờ chéo WAAPI bắt đầu ngay lúc bấm, vòng lặp CSS và pháo hoa chỉ chạy sau khi chuyển xong, dựng sẵn cảnh còn lại ngay khi rảnh (chia mảnh). Số đo trước / sau trong `test-cases.md` (B-6): 1440 đạt (0,82-0,93 s), 375 + CPU 4x chưa đạt (xem lý do ở B-6).
 - Test: `mount.test.ts` (giữ hai cảnh, bấm dồn một cảnh hiện, cảnh ẩn dừng vòng lặp, gỡ dọn), `swap-scene.test.ts`, E2E TC-1642 viết lại (chờ CI).
 
+## PR2 QA bổ sung E2E (2026-12-22, qa-tester)
+
+- Viết E2E cho TC-1569..1574, 1577, 1579, 1581, 1582, 1588..1590, 1592, 1593, 1596, 1648, 1650, 1652(a)(b)(c), 1653, 1655, 1656 (`web/e2e/tet-theme-pr2.spec.ts`, `tet-theme-pr2-fx.spec.ts`, `tet-pr2-support.ts`); TC Hero / chuyển cảnh / câu đối viết chờ B-7, B-13, B-14. Lint + typecheck web xanh, E2E chờ CI #108.
 ## PR2 sửa B-14 màu Hero kẹt sau khi gạt Sáng / Tối (2026-12-22, frontend-dev)
 
 - `mount.ts`: `stopFx()` chịu lỗi từng hàm dọn; chốt chặn `holdGuard` / `settleGuard` độc lập với `cleanups` để khoá giữ màu và việc chốt cảnh không kẹt. Test: `mount.test.ts` (3 test B-14), E2E TC-1643 (chờ CI). Chi tiết và phần chưa tái hiện được: `test-cases.md` (B-14).
