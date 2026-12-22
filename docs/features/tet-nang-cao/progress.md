@@ -15,9 +15,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 3 | Giao diện – trang HTML xem trước | Đã duyệt | 2026-12-22: `preview/index.html` (thay Figma, như tet-theme v3). Phương án: đèn lồng (B, H), bông mai trên logo (A) |
 | 4 | QA – viết test case | Chưa làm | |
 | 5 | Backend | BỎ QUA | Không có API / DB |
-| 6 | Frontend | PR A đang làm | PR A: FE-1..FE-9 xong (hạ tầng `tet-plus.css`, F, G, H, I, C, D, câu mô tả mức), E2E `web/e2e/tet-nang-cao.spec.ts` đã viết, chờ CI; còn FE-10 Lighthouse production sau khi merge. Lệch thiết kế: xem design.md mục "Lệch so với thiết kế khi code PR A". PR B: FE-11..FE-17 (agent khác, nhánh `feature/tet-nang-cao-b`) |
+| 6 | Frontend | PR A đang làm | PR A: FE-1..FE-9 xong (hạ tầng `tet-plus.css`, F, G, H, I, C, D, câu mô tả mức), E2E `web/e2e/tet-nang-cao.spec.ts` đã viết, chờ CI; còn FE-10 Lighthouse production sau khi merge. Lệch thiết kế: xem design.md mục "Lệch so với thiết kế khi code PR A". PR B (#111, nhánh `feature/tet-nang-cao-b`): FE-11..FE-17 xong (A, B, E, J, K, L), E2E `web/e2e/tet-nang-cao-b.spec.ts` chờ CI; Lighthouse production còn lại. Lệch thiết kế: design.md mục "Lệch so với thiết kế khi code PR B" |
 | 7 | QA – chạy test | | |
-| 8 | Review code + bảo mật | | |
+| 8 | Review code + bảo mật | PR B: xong | PR B: bảo mật ĐẠT; code review có 1 Phải sửa (câu mô tả mức `SITE` thiếu phần PR B) đã sửa, cùng các mục Nên sửa (dây đèn đung đưa, E2E, ngân sách, `position` trên phần tử thật). PR A: chưa |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | |
 

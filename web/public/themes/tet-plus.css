@@ -273,9 +273,9 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   [data-season-slot="nav"]::before {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
+  left: 3px;
+  right: 3px;
+  top: calc(100% + 1px);
   height: 14px;
   z-index: 20;
   pointer-events: none;
@@ -366,16 +366,6 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
       [data-season-frame="head-tasks"],
       [data-season-frame="head-inbox"],
       [data-season-frame="head-bookings"]
-    ) {
-    position: relative;
-  }
-  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-    :is(
-      [data-season-frame="head-admin"],
-      [data-season-frame="head-staff"],
-      [data-season-frame="head-tasks"],
-      [data-season-frame="head-inbox"],
-      [data-season-frame="head-bookings"]
     )::after {
     content: "";
     position: absolute;
@@ -424,13 +414,13 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   @keyframes tet-dua {
     0%,
     100% {
-      transform: skewX(0);
+      transform: translateX(0) skewX(0);
     }
-    25% {
-      transform: skewX(2deg);
+    30% {
+      transform: translateX(3px) skewX(-2.5deg);
     }
-    75% {
-      transform: skewX(-2deg);
+    70% {
+      transform: translateX(-3px) skewX(2.5deg);
     }
   }
 }

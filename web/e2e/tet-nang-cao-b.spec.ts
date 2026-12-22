@@ -15,6 +15,7 @@ import {
   type Role,
   type Scope,
 } from "./season-support";
+import { accountMenuTrigger, openAccountMenu } from "./support";
 
 // Tết nâng cao, PR B (A bông mai logo, B dây đèn lồng, E chân trang, J thanh bên admin, K / L minh hoạ đầu
 // trang): TC-1710..1732, 1739, 1742, 1744, 1748. Viết theo docs/features/tet-nang-cao/test-cases.md.
@@ -111,14 +112,15 @@ test.describe("US-04 logo, dây đèn lồng, chân trang (A, B, E)", () => {
     expect(await pseudo(page, NAV, "::before", "animation-name")).toBe("none");
     expect(await content(page, NAV, "::after")).not.toBe("none");
     // Nút tài khoản mở menu: phần tử tại điểm giữa menu phải là menu, không phải dây (dây pointer-events none)
-    await page
-      .getByRole("button", { name: /tài khoản/i })
-      .first()
-      .click();
+    await expect(accountMenuTrigger(page)).toBeVisible();
+    await openAccountMenu(page);
     const menu = page.getByRole("menu").first();
     await expect(menu).toBeVisible();
     const box = await menu.boundingBox();
     expect(box).not.toBeNull();
+    // menu thật sự nằm chồng lên vùng dây (nếu không thì kiểm bên dưới không có ý nghĩa)
+    const navBox = await boxOf(page, NAV);
+    expect(box!.y).toBeLessThan(navBox!.bottom + 14);
     const hit = await page.evaluate(
       ([x, y]) => document.elementFromPoint(x, y)?.closest('[role="menu"]') !== null,
       [box!.x + box!.width / 2, box!.y + 4],
@@ -234,11 +236,22 @@ test.describe("US-05 thanh bên admin (J)", () => {
         .locator(current)
         .first()
         .evaluate((el) => getComputedStyle(el).backgroundColor);
-      const other = await page
-        .locator(`${SIDEBAR} a:not([aria-current])`)
+      // quy --season-accent-soft ra rgb bằng một phần tử thử, rồi so với nền mục đang chọn
+      const soft = await page.evaluate(() => {
+        const probe = document.createElement("span");
+        probe.style.backgroundColor = "var(--season-accent-soft)";
+        document.body.append(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      });
+      expect(soft).not.toBe("rgba(0, 0, 0, 0)");
+      expect(bg).toBe(soft);
+      const shadow = await page
+        .locator(current)
         .first()
-        .evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(bg).not.toBe(other);
+        .evaluate((el) => getComputedStyle(el).boxShadow);
+      expect(shadow).toMatch(/\b3px 0px 0px 0px inset\b|inset 3px 0px 0px/);
       expect(
         (await axeSerious(page)).filter((v) => v.startsWith("color-contrast")),
         dark ? "Tối" : "Sáng",
@@ -288,6 +301,17 @@ test.describe("US-05, US-06 đầu trang khu làm việc và Đơn của tôi (K
       // Không giao chữ của đầu trang (h1, mô tả, tab, nút)
       const art = await pseudoBox(wide.page, selector, "::after");
       expect(art).not.toBeNull();
+      // Hình nằm trong dải đệm phía trên tiêu đề; phần đè lên dây đèn dưới thanh điều hướng (nav + 14 px)
+      // tối đa ~10 px (đã chấp nhận, giống Noel; xem design "Lệch so với thiết kế khi code PR B")
+      const nav = await boxOf(wide.page, NAV);
+      expect(nav).not.toBeNull();
+      const stringBottom = nav!.bottom + 1 + 14;
+      expect(art!.top, `${path}: hình đè dây quá 10 px`).toBeGreaterThanOrEqual(
+        stringBottom - 10 - 1,
+      );
+      // Hình không giao chữ nào của vùng nội dung chính
+      for (const b of await textBoxes(wide.page, "main"))
+        expect(overlaps(art!, b), `${path} giao chữ của main`).toBe(false);
       for (const b of await textBoxes(
         wide.page,
         `${selector} h1, ${selector} a, ${selector} button, ${selector} p`,
@@ -477,7 +501,7 @@ test.describe("chéo PR B: Network, CLS, cuộn ngang, giảm chuyển động, 
     await context.close();
   });
 
-  test("TC-1742 / TC-1746: dây đèn không đè h1 quá 14 px; axe không lỗi tương phản Sáng và Tối", async ({
+  test("TC-1742 / TC-1746: dây đèn (nav::before) không giao h1; bông mai logo không giao chữ logo; axe không lỗi tương phản Sáng và Tối", async ({
     browser,
   }) => {
     for (const dark of [false, true]) {
@@ -488,11 +512,44 @@ test.describe("chéo PR B: Network, CLS, cuộn ngang, giảm chuyển động, 
       });
       await page.goto("/login");
       await settle(page);
-      const nav = await boxOf(page, NAV);
+      const string = await pseudoBox(page, NAV, "::before");
       const h1 = await boxOf(page, "h1");
-      expect(h1!.top - nav!.bottom).toBeGreaterThanOrEqual(-1);
+      expect(string).not.toBeNull();
+      expect(h1).not.toBeNull();
+      expect(overlaps(string!, h1!), "dây đèn giao h1").toBe(false);
+      // A: bông mai ở góc logo không đè chữ "Đặt Sân"
+      const mai = await pseudoBox(page, LOGO, "::before");
+      expect(mai).not.toBeNull();
+      const logoText = await textBoxes(page, LOGO);
+      expect(logoText.length).toBeGreaterThan(0);
+      for (const b of logoText) expect(overlaps(mai!, b), "bông mai giao chữ logo").toBe(false);
       expect((await axeSerious(page)).filter((v) => v.startsWith("color-contrast"))).toEqual([]);
       await context.close();
     }
+  });
+
+  test("TC-1742: J bông mai 14 px của mục đang chọn không giao nhãn dài nhất của thanh bên mở rộng", async ({
+    browser,
+  }) => {
+    const { page, context } = await openSeasonPage(browser, {
+      ...tet("SITE"),
+      role: "admin",
+      width: 1280,
+    });
+    await page.goto("/admin/bookings");
+    await settle(page);
+    const current = `${SIDEBAR} [aria-current="page"]`;
+    await expect(page.locator(current)).toHaveCount(1);
+    const mai = await pseudoBox(page, current, "::after");
+    expect(mai).not.toBeNull();
+    const labels = await textBoxes(page, `${SIDEBAR} a`);
+    expect(labels.length).toBeGreaterThan(0);
+    const longest = labels.reduce((a, b) => (b.right - b.left > a.right - a.left ? b : a));
+    // nhãn dài nhất nằm ở mục khác nên so theo chiều ngang: bông mai (bên phải mục) phải ở phải mép chữ dài nhất
+    expect(mai!.left, "bông mai nằm sau chữ dài nhất").toBeGreaterThanOrEqual(longest.right - 0.5);
+    // và không giao chữ của chính mục đang chọn
+    for (const b of await textBoxes(page, current))
+      expect(overlaps(mai!, b), "bông mai giao chữ mục đang chọn").toBe(false);
+    await context.close();
   });
 });

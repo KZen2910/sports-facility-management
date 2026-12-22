@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import forbidden from "../components/theme/tet/svg-forbidden.json";
 import { contrastRatio } from "./contrast";
 
 // tet-nang-cao PR B (A, B, E, J, K, L): khối cuối của public/themes/tet-plus.css, hình dưới public/themes/tet,
@@ -68,6 +69,14 @@ describe("tet-plus.css khối PR B", () => {
     expect(css).not.toMatch(/data-season="noel"|noel\//);
   });
 
+  it("không position trên phần tử thật (chỉ pseudo-element hoặc [data-season-deco]); hộp tham chiếu do TSX đặt relative", () => {
+    for (const rule of rules) {
+      if (/::(before|after)/.test(rule.selector) || rule.selector.includes("[data-season-deco]"))
+        continue;
+      expect(rule.body, rule.selector).not.toMatch(/\bposition\s*:/);
+    }
+  });
+
   it("không padding / margin / gap trên phần tử thật; width / height / inset chỉ ở pseudo", () => {
     for (const rule of rules) {
       if (/::(before|after)/.test(rule.selector)) continue;
@@ -115,6 +124,15 @@ describe("tet-plus.css khối PR B", () => {
     expect(sway[0].selector).toContain('[data-season-slot="nav"]::before');
     expect(sway[0].body).toContain("tet-dua 1s ease-in-out 3");
     expect(css).toContain("@keyframes tet-dua");
+    // dây lắc thấy được (preview: translateX ±3px + skewX ∓2.5deg) và không gây cuộn ngang (left / right 3px)
+    expect(css).toMatch(/translateX\(3px\) skewX\(-2\.5deg\)/);
+    expect(css).toMatch(/translateX\(-3px\) skewX\(2\.5deg\)/);
+    const string = rules.find(
+      (r) => r.selector.endsWith('[data-season-slot="nav"]::before') && /day-den/.test(r.body),
+    )!;
+    expect(string.body).toMatch(/left:\s*3px/);
+    expect(string.body).toMatch(/right:\s*3px/);
+    expect(string.body).toMatch(/top:\s*calc\(100% \+ 1px\)/);
     expect(css).not.toMatch(/gsap/i);
   });
 
@@ -135,7 +153,7 @@ describe("tet-plus.css khối PR B", () => {
     const px = (body: string, prop: string) =>
       Number(new RegExp(`${prop}:\\s*(-?\\d+)px`).exec(body)?.[1]);
     const big = branch.find((r) => r.media.length === 0)!;
-    expect(-px(big.body, "top") + 0).toBeLessThanOrEqual(36);
+    expect(-px(big.body, "top")).toBeLessThanOrEqual(36);
     expect(px(big.body, "width")).toBe(112);
     const small = branch.find((r) => r.media.includes("@media (max-width: 639px)"))!;
     expect(-px(small.body, "top")).toBeLessThanOrEqual(20);
@@ -173,7 +191,7 @@ describe("tet-plus.css khối PR B", () => {
 
   it("TC-1670 màu chỉ trong bảng Tết (BR-06)", () => {
     const allowed = new Set(["#c8102e", "#8e0e1c", "#f5c518", "#c8962e", "#1a1210", "#fff8ec"]);
-    for (const [, hex] of css.matchAll(/#[0-9a-fA-F]{3,6}\b/g).map((m) => [m[0], m[0]] as const))
+    for (const [hex] of css.matchAll(/#[0-9a-fA-F]{3,6}\b/g))
       expect(allowed.has(hex.toLowerCase()), hex).toBe(true);
   });
 
@@ -200,9 +218,10 @@ describe("hình PR B", () => {
       const file = join(themes, "tet", `${name}.v1.svg`);
       const text = readFileSync(file, "utf8");
       expect(gz(text), name).toBeLessThanOrEqual(cap);
-      expect(text, name).not.toMatch(
-        /<script|<style|foreignObject|<filter|<image|<title|aria-label|\son[a-z]+\s*=|href="(?!#)/i,
-      );
+      // danh sách phần tử cấm dùng chung với inline-svg.ts / tet-assets.mjs, cộng các kiểm riêng của PR B
+      const banned = new RegExp(`<(?:${forbidden.elements.join("|")})[\\s/>]`, "i");
+      expect(text, name).not.toMatch(banned);
+      expect(text, name).not.toMatch(/<title|aria-label|\son[a-z]+\s*=|href="(?!#)|url\((?!#)/i);
       for (const [, id] of text.matchAll(/\sid="([^"]+)"/g))
         expect(id.startsWith(`${name}-`), id).toBe(true);
       // khớp nguồn của designer (không sửa tay)
@@ -212,6 +231,49 @@ describe("hình PR B", () => {
       );
       expect(text.replace(new RegExp(`${name}-`, "g"), "").trim()).toBe(source.trim());
     }
+  });
+});
+
+describe("ngân sách trang nặng nhất (TC-1594, design 6)", () => {
+  const sizeOf = (name: string) => {
+    const dir = join(themes, "tet");
+    const file = readdirSync(dir)
+      .filter((f) => f.startsWith(`${name}.v`))
+      .sort()
+      .pop();
+    expect(file, name).toBeDefined();
+    return gz(readFileSync(join(dir, file!)));
+  };
+  const sum = (names: string[]) => names.reduce((total, n) => total + sizeOf(n), 0);
+  const PR_B = ["day-den", "canh-mai-chan", "bong-mai", "vien-othoi"];
+  const withoutDup = (names: string[]) => [...new Set(names)];
+
+  it("/booking/new ở SITE_FX: hình PR A + bông mai, dây đèn, cành mai chân trang, dải ô thoi ≤ 80 KB", () => {
+    const pageA = [
+      "bong-mai",
+      "nap-bao",
+      "vien-othoi",
+      "vien-may",
+      "den-buoc",
+      "den-buoc-tat",
+      "chi-phi",
+      "canh-mai-the",
+      "goc-loc",
+      "cuon-chuc-mung-nam-moi",
+      "le-trai",
+      "le-phai",
+      "canh-mai-goc",
+      "rai-ca-li-xi",
+    ];
+    expect(sum(withoutDup([...pageA, ...PR_B]))).toBeLessThanOrEqual(80 * 1024);
+  });
+
+  it("trang chủ (Hero tối rộng) và /venues/[slug] cộng hình PR B vẫn ≤ 80 KB", () => {
+    const hero = ["hero-toi-rong-dong", "hero-toi-rong-nen-day", "de-canh-bep", "lan-mua"];
+    const guest = ["le-trai", "le-phai", "canh-dao-goc", "rai-ca-li-xi"];
+    expect(sum(withoutDup([...hero, ...guest, ...PR_B]))).toBeLessThanOrEqual(80 * 1024);
+    const hero2 = ["hero-sang-rong-dong", "hero-sang-rong-nen-day", "de-om-mai"];
+    expect(sum(withoutDup([...hero2, ...guest, ...PR_B]))).toBeLessThanOrEqual(80 * 1024);
   });
 });
 
@@ -234,6 +296,12 @@ describe("móc ở TSX (TC-1721, TC-1725)", () => {
   ])("%s truyền frame=%s cho PageHeader", (file, frame) => {
     expect(src(file)).toContain(`frame="${frame}"`);
   });
+  it.each(["app/staff/page.tsx", "app/staff/tasks/page.tsx"])(
+    "%s: PageHeader trong Suspense fallback có season (lớp relative như trang thật)",
+    (file) => {
+      expect(src(file)).toMatch(/<PageHeader season frame="head-/);
+    },
+  );
   it("trang ngoài phạm vi (scan, tài khoản) không có frame head-*", () => {
     for (const file of [
       "features/check-in/components/scan-page.tsx",

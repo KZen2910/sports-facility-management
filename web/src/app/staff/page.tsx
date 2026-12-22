@@ -20,7 +20,7 @@ export default async function Page() {
         <div
           className={`mx-auto flex w-full max-w-[1920px] flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}
         >
-          <PageHeader frame="head-staff" title={PAGE_TITLE} />
+          <PageHeader season frame="head-staff" title={PAGE_TITLE} />
           <ScheduleSkeleton withPicker />
         </div>
       }
