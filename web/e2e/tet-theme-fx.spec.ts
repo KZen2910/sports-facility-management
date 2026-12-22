@@ -56,10 +56,26 @@ test("TC-1632 cánh mai Sáng một đợt ≤ 5 s, không lặp vô hạn", asy
   await page.goto("/");
   await settle(page);
   // Chỉ tính animation của hình Tết (Hero, cánh hoa, lì xì); bộ khung chung của trang không thuộc phạm vi
+  // Bỏ animation đang dừng: cảnh Tối ẩn nằm sẵn trong DOM với vòng lặp đã dừng (B-6), không tốn khung hình
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity,
+            )
+            .filter((a) =>
+              (a.effect as KeyframeEffect | null)?.target?.closest("[data-season-inline]"),
+            ).length,
+      ),
+    )
+    .toBe(0);
   const infiniteTet = await page.evaluate(() =>
     document
       .getAnimations()
-      .filter((a) => a.effect?.getTiming().iterations === Infinity)
+      .filter((a) => a.playState !== "paused" && a.effect?.getTiming().iterations === Infinity)
       .map((a) => {
         const target = (a.effect as KeyframeEffect | null)?.target as Element | null;
         const inTet = target?.closest(
@@ -75,6 +91,7 @@ test("TC-1632 cánh mai Sáng một đợt ≤ 5 s, không lặp vô hạn", asy
       0,
       ...document
         .getAnimations()
+        .filter((a) => a.playState !== "paused")
         .filter((a) => (a.effect as KeyframeEffect | null)?.target?.classList?.contains("roi"))
         .map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0)),
     ),
@@ -146,11 +163,29 @@ test("TC-1642 đổi Sáng ↔ Tối ≤ 1 s, bấm liên tiếp không kẹt, c
   const toggle = page.getByRole("switch", { name: "Giao diện tối" });
   // B-6: bấm 3 lần liên tiếp, mỗi lần từ lúc bấm tới data-tet-fx-done="scene" <= 1 s (cả hai cảnh đã nằm sẵn trong DOM)
   for (let i = 0; i < 3; i += 1) {
-    await host.evaluate((el) => el.removeAttribute("data-tet-fx-done"));
-    const started = Date.now();
+    // Đo trong trang, từ sự kiện click tới lúc gắn data-tet-fx-done="scene" (không tính độ trễ của Playwright)
+    await host.evaluate((el) => {
+      el.removeAttribute("data-tet-fx-done");
+      const w = window as unknown as { __swapMs: Promise<number> };
+      w.__swapMs = new Promise<number>((resolve) => {
+        let t0 = performance.now();
+        document.addEventListener("click", () => (t0 = performance.now()), {
+          capture: true,
+          once: true,
+        });
+        const watch = new MutationObserver(() => {
+          if (el.getAttribute("data-tet-fx-done") !== "scene") return;
+          watch.disconnect();
+          resolve(performance.now() - t0);
+        });
+        watch.observe(el, { attributes: true, attributeFilter: ["data-tet-fx-done"] });
+      });
+    });
     await toggle.click();
-    await expect(host).toHaveAttribute("data-tet-fx-done", "scene", { timeout: 1000 });
-    expect(Date.now() - started).toBeLessThanOrEqual(1000);
+    const ms = await page.evaluate(
+      () => (window as unknown as { __swapMs: Promise<number> }).__swapMs,
+    );
+    expect(ms).toBeLessThanOrEqual(1000);
     await expect(on).toHaveCount(1);
   }
   // Bấm dồn 5 lần: huỷ lượt cũ, cuối cùng còn đúng một cảnh hiện
