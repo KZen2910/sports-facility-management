@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const widgetDir = path.join(srcDir, "features/chat-widget");
-const threeDir = path.join(widgetDir, "mascot/otter/three");
 
 // Quét nhiều file: đặt timeout riêng và nhớ kết quả (chạy song song với cả bộ test sẽ chậm)
 vi.setConfig({ testTimeout: 30_000 });
@@ -94,25 +93,16 @@ function closure(entries: string[]): { files: Set<string>; packages: Set<string>
 
 const widget = (relative: string) => path.join(widgetDir, relative);
 
-describe("three chỉ ở mascot/otter/three/ (TC-154)", () => {
+describe("Rái Cá 3D đã gỡ (TC-154)", () => {
   const THREE_IMPORT = /["'](three|three\/[^"']*|@react-three\/[^"']+)["']/;
 
-  it("không file nào ngoài thư mục three/ import three hoặc @react-three/*", () => {
-    const offenders = sources(srcDir).filter(
-      (file) => !file.startsWith(threeDir) && THREE_IMPORT.test(code(file)),
-    );
+  it("không file nào import three hoặc @react-three/*", () => {
+    const offenders = sources(srcDir).filter((file) => THREE_IMPORT.test(code(file)));
     expect(offenders.map((f) => path.relative(srcDir, f))).toEqual([]);
   });
 
-  it("không dùng @react-three/drei", () => {
-    const text = sources(srcDir)
-      .map((file) => code(file))
-      .join("\n");
-    expect(text).not.toContain("@react-three/drei");
-  });
-
-  it("thư mục three/ có file thật import three (kiểm tra bộ quét đang hoạt động)", () => {
-    expect(sources(threeDir).some((file) => THREE_IMPORT.test(code(file)))).toBe(true);
+  it("không còn thư mục mascot/otter/three", () => {
+    expect(existsSync(path.join(widgetDir, "mascot/otter/three"))).toBe(false);
   });
 });
 
@@ -137,7 +127,6 @@ describe("ba tầng tải (TC-155, TC-156, TC-157)", () => {
       "components/chat-panel.tsx",
       "mascot/mascot-stage.tsx",
       "mascot/otter/otter-flat.tsx",
-      "mascot/otter/three/otter-3d.tsx",
       "mascot/otter/index.ts",
       "answers/script.ts",
       "history.ts",
@@ -156,16 +145,9 @@ describe("ba tầng tải (TC-155, TC-156, TC-157)", () => {
     );
   });
 
-  it("tầng 1 không kéo tầng 2 bằng import tĩnh; 3D chỉ qua load3D (import động)", () => {
-    const { files, packages } = closure([widget("components/chat-panel.tsx")]);
-    const inThree = [...files].filter((f) => f.startsWith(threeDir));
-    expect(inThree.map((f) => path.relative(widgetDir, f))).toEqual([]);
+  it("tầng 1 không kéo gói three bằng import tĩnh", () => {
+    const { packages } = closure([widget("components/chat-panel.tsx")]);
     expect([...packages].filter((p) => /three/.test(p))).toEqual([]);
-    const stage = code(widget("mascot/mascot-stage.tsx"));
-    expect(stage).not.toMatch(/from\s+["'][^"']*three\//);
-    expect(code(widget("mascot/otter/index.ts"))).toMatch(
-      /import\(\s*["']\.\/three\/otter-3d["']\s*\)/,
-    );
   });
 
   it("app/layout.tsx chỉ import ChatWidget, đặt trong QueryProvider ngay sau BottomNav", () => {

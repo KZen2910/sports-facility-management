@@ -14,12 +14,11 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // Three.js / React Three Fiber chỉ được import trong thư mục three/ của linh vật (ADR-0016): nếu lọt
-  // sang nơi khác, nó vào JS ban đầu của mọi trang và làm tụt điểm Lighthouse.
+  // Rái Cá 3D đã gỡ (ADR-0016 phần 3D): cấm import lại three / @react-three/* để không vô tình kéo
+  // vào JS ban đầu của mọi trang.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: [
-      "src/features/chat-widget/mascot/otter/three/**",
       "src/features/guided-tours/components/tour-*.{ts,tsx}",
       "src/features/guided-tours/layout/**",
       "src/features/guided-tours/dom/**",
@@ -31,8 +30,7 @@ const eslintConfig = defineConfig([
           patterns: [
             {
               group: ["three", "three/*", "@react-three/*"],
-              message:
-                "Chỉ import three / @react-three/* trong features/chat-widget/mascot/otter/three/ (ADR-0016).",
+              message: "Rái Cá 3D đã gỡ: không import three / @react-three/* (ADR-0016).",
             },
             {
               group: ["@floating-ui/dom"],
@@ -64,8 +62,7 @@ const eslintConfig = defineConfig([
           patterns: [
             {
               group: ["three", "three/*", "@react-three/*"],
-              message:
-                "Chỉ import three / @react-three/* trong features/chat-widget/mascot/otter/three/ (ADR-0016).",
+              message: "Rái Cá 3D đã gỡ: không import three / @react-three/* (ADR-0016).",
             },
             {
               group: ["gsap", "gsap/*"],
@@ -87,8 +84,7 @@ const eslintConfig = defineConfig([
           patterns: [
             {
               group: ["three", "three/*", "@react-three/*"],
-              message:
-                "Chỉ import three / @react-three/* trong features/chat-widget/mascot/otter/three/ (ADR-0016).",
+              message: "Rái Cá 3D đã gỡ: không import three / @react-three/* (ADR-0016).",
             },
             {
               group: ["@floating-ui/dom"],

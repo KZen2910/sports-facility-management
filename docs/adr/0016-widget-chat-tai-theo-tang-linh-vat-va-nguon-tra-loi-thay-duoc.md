@@ -2,6 +2,7 @@
 
 - **Ngày:** 2026-11-29
 - **Trạng thái:** Đề xuất (duyệt cùng `docs/features/chat-widget/design.md`)
+- **Cập nhật 2026-12-23:** phần Rái Cá 3D (tầng 2: Three.js / R3F, `render-mode`, FPS guard, cờ `NEXT_PUBLIC_MASCOT_3D`) đã **gỡ hẳn** khỏi code (PR `chore/tet-cleanup`, chủ dự án chốt gỡ). Widget còn tầng 0 (nút nổi) và tầng 1 (khung chat + Rái Cá 2.5D SVG); `MascotSkin` không còn `load3D`. Các mô tả 3D bên dưới giữ làm lịch sử thiết kế.
 - **Cập nhật 2026-11-30 theo code:** cách đổi skin, vị trí Radix Dialog, số đo chunk / Lighthouse
 
 ## Bối cảnh
