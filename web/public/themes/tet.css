@@ -223,9 +223,148 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   background-image: url("tet/rai-ca-canh-dao.v1.svg");
 }
 
-/* Thẻ đơn: góc mây cuộn (dưới trái) trong thẻ; triện đầu dê nhỏ ở hàng ngày / giờ. Hình nằm hẳn trong thẻ. */
+/* Rái Cá Tết có hành động theo 7 trạng thái (B-10): chỉ transform / opacity trên phần tử rỗng (nhún thở, nói, vẫy,
+   nhảy mừng, nghiêng đầu nghĩ, chỉ, buồn) + lấp lánh vàng / ba chấm nghĩ bằng ::after. Giảm chuyển động (hệ điều hành
+   hoặc cài đặt linh vật: data-still) thì đứng yên. */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-slot="ticket-body"]::before {
+  [data-season-deco="otter-tet"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  :is([data-state="happy"], [data-state="wave"])[data-season-deco="otter-tet"]::after {
+  background:
+    radial-gradient(circle 3px at 16% 24%, #f5c518 96%, #0000),
+    radial-gradient(circle 2.5px at 84% 30%, #f5c518 96%, #0000),
+    radial-gradient(circle 3.5px at 74% 10%, #ffe27a 96%, #0000);
+  opacity: 1;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-state="thinking"][data-season-deco="otter-tet"]::after {
+  background:
+    radial-gradient(circle 3px at 72% 12%, #c8962e 96%, #0000),
+    radial-gradient(circle 3px at 81% 12%, #c8962e 96%, #0000),
+    radial-gradient(circle 3px at 90% 12%, #c8962e 96%, #0000);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-deco="otter-tet"]:not([data-still]) {
+    transform-origin: 50% 100%;
+    animation: tet-ca-tho 3.6s ease-in-out infinite;
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-state="talking"][data-season-deco="otter-tet"]:not([data-still]) {
+    animation: tet-ca-noi 0.7s ease-in-out infinite;
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-state="wave"][data-season-deco="otter-tet"]:not([data-still]) {
+    animation: tet-ca-vay 0.6s ease-in-out infinite alternate;
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-state="happy"][data-season-deco="otter-tet"]:not([data-still]) {
+    animation: tet-ca-nhay 1s ease-in-out infinite;
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-state="thinking"][data-season-deco="otter-tet"]:not([data-still]) {
+    animation: tet-ca-nghi 2.4s ease-in-out infinite alternate;
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-state="point"][data-season-deco="otter-tet"]:not([data-still]) {
+    animation: tet-ca-chi 0.9s ease-in-out infinite alternate;
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-state="sorry"][data-season-deco="otter-tet"]:not([data-still]) {
+    animation: tet-ca-buon 2.6s ease-in-out infinite alternate;
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-state="badge"][data-season-deco="otter-tet"]:not([data-still]) {
+    transform-origin: 50% 80%;
+    animation: tet-ca-lac 2.8s ease-in-out infinite;
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-deco="otter-tet"]:not([data-still])::after {
+    animation: tet-ca-lap 1.3s ease-in-out infinite alternate;
+  }
+}
+@keyframes tet-ca-tho {
+  50% {
+    transform: scale(1.012, 1.025);
+  }
+}
+@keyframes tet-ca-noi {
+  25% {
+    transform: translateY(-2.5%) rotate(-1.2deg);
+  }
+  65% {
+    transform: translateY(-1%) rotate(1.2deg);
+  }
+}
+@keyframes tet-ca-vay {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg) translateY(-2%);
+  }
+}
+@keyframes tet-ca-nhay {
+  0%,
+  100% {
+    transform: scale(1.04, 0.95);
+  }
+  40% {
+    transform: translateY(-9%) scale(0.98, 1.04);
+  }
+}
+@keyframes tet-ca-nghi {
+  from {
+    transform: rotate(-4deg) translateX(-2%);
+  }
+  to {
+    transform: rotate(2deg) translateX(1%);
+  }
+}
+@keyframes tet-ca-chi {
+  from {
+    transform: translateX(0) rotate(0);
+  }
+  to {
+    transform: translateX(4%) rotate(3.5deg);
+  }
+}
+@keyframes tet-ca-buon {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(3%) scale(1, 0.96) rotate(-2deg);
+  }
+}
+@keyframes tet-ca-lac {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg) translateY(-2%);
+  }
+}
+@keyframes tet-ca-lap {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Thẻ đơn thường (không phải vé): góc mây cuộn (dưới trái) trong thẻ; triện đầu dê nhỏ ở hàng ngày / giờ. */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="ticket-body"]:not([data-ticket])::before {
   content: "";
   position: absolute;
   left: 4px;
@@ -238,6 +377,7 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   opacity: 0.8;
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="ticket-body"]:not([data-ticket])
   [data-season-slot="ticket-stamp"]::after {
   content: "";
   position: absolute;
@@ -250,52 +390,164 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   background: url("tet/trien-de.v1.svg") center / contain no-repeat;
 }
 
-/* Hộp thoại Mã check-in: 4 góc mây cuộn + triện "Xuân" CHỈ nằm NGOÀI hộp trắng (hộp trắng và ảnh QR là vùng cấm) */
+/* Thẻ vé (đơn sắp tới, B-11): cuống đỏ + triện "Xuân" ở trái, hai khuyết tròn ở mép cuống, đường đục lỗ vàng,
+   cành mai (Tối: đào) góc trên phải. Thân thẻ giữ màu theo giao diện (chữ vẫn đủ tương phản); co giãn theo nội dung. */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="ticket-body"][data-ticket] {
+  border-color: color-mix(in srgb, #c8962e 65%, var(--border));
+  -webkit-mask:
+    radial-gradient(circle 8px at 56px 0, #0000 97%, #000),
+    radial-gradient(circle 8px at 56px 100%, #0000 97%, #000);
+  -webkit-mask-composite: source-in;
+  mask:
+    radial-gradient(circle 8px at 56px 0, #0000 97%, #000),
+    radial-gradient(circle 8px at 56px 100%, #0000 97%, #000);
+  mask-composite: intersect;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="ticket-body"][data-ticket]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 56px;
+  border-radius: 11px 0 0 11px;
+  pointer-events: none;
+  background:
+    right 0 top 14px / 2px calc(100% - 28px) repeating-linear-gradient(#f5c518 0 4px, #0000 4px 9px)
+      no-repeat,
+    url("tet/trien-chu.v1.svg") center / 32px no-repeat,
+    radial-gradient(
+      circle,
+      #0000 0 18px,
+      #f5c518 18px 19.2px,
+      #0000 19.2px 21.5px,
+      #f5c518 21.5px 22.1px,
+      #0000 22.1px
+    ),
+    linear-gradient(90deg, #c8102e 0 70%, #a80d26 70%);
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="ticket-body"][data-ticket]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 56px;
+  aspect-ratio: 190 / 130;
+  pointer-events: none;
+  background: url("tet/canh-mai-goc.v1.svg") right top / contain no-repeat;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]).dark
+  [data-season-slot="ticket-body"][data-ticket]::after {
+  background-image: url("tet/canh-dao-goc.v1.svg");
+}
+@media (min-width: 640px) {
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-slot="ticket-body"][data-ticket] {
+    -webkit-mask:
+      radial-gradient(circle 8px at 80px 0, #0000 97%, #000),
+      radial-gradient(circle 8px at 80px 100%, #0000 97%, #000);
+    -webkit-mask-composite: source-in;
+    mask:
+      radial-gradient(circle 8px at 80px 0, #0000 97%, #000),
+      radial-gradient(circle 8px at 80px 100%, #0000 97%, #000);
+    mask-composite: intersect;
+  }
+  html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+    [data-season-slot="ticket-body"][data-ticket]::before {
+    width: 80px;
+    background-size:
+      2px calc(100% - 28px),
+      38px,
+      auto,
+      auto;
+  }
+}
+
+/* Hộp thoại Mã check-in (B-12, giống hop-qr của bản xem trước): nền giấy điệp ở CẢ Sáng và Tối, tiêu đề đỏ, 4 góc
+   mây cuộn nằm trong vùng đệm của thiệp, triện "Xuân" dưới hộp QR. Hộp trắng + ảnh QR + vùng lặng không đổi và
+   không bị góc / triện đè (góc nằm ngoài cột QR, triện nằm ở khoảng đệm bên dưới). */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="qr-card"] {
+  background: #fff8ec;
+  color: #2b1d17;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px #c8962e,
+    0 10px 30px rgb(0 0 0 / 0.25);
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="qr-card"]
+  [data-slot="dialog-title"] {
+  color: #c8102e;
+  text-align: center;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="qr-card"]
+  :is([data-slot="dialog-description"], p) {
+  color: #5a463c;
+  text-align: center;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="qr-card"]
+  code {
+  background: #f3e7d3;
+  color: #2b1d17;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="qr-card"]
+  [data-slot="button"] {
+  background: #fff;
+  color: #2b1d17;
+  border-color: #c8962e;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-slot="qr-card"]
+  [data-slot="dialog-close"] {
+  color: #2b1d17;
+}
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-deco="tet-gap"] {
   display: block;
-  height: 12px;
+  height: 4px;
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-deco="tet-gap"][data-gap="bottom"] {
   height: 40px;
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-slot="qr-frame"]::before,
-html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-slot="qr-frame"]::after,
-html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-deco="tet-corner"] {
-  content: "";
   display: block;
   position: absolute;
-  width: 26px;
-  height: 26px;
+  width: 46px;
+  height: 46px;
   pointer-events: none;
   background: url("tet/goc-may-cuon.v1.svg") center / contain no-repeat;
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-slot="qr-frame"]::before {
-  left: -26px;
-  top: -26px;
-}
-html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-slot="qr-frame"]::after {
-  right: -26px;
-  bottom: -26px;
-  transform: rotate(180deg);
+  [data-season-deco="tet-corner"][data-corner="tl"] {
+  left: 4px;
+  top: 4px;
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-deco="tet-corner"][data-corner="tr"] {
-  right: -26px;
-  top: -26px;
+  right: 4px;
+  top: 4px;
   transform: scaleX(-1);
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-deco="tet-corner"][data-corner="bl"] {
-  left: -26px;
-  bottom: -26px;
+  left: 4px;
+  bottom: 4px;
   transform: scaleY(-1);
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  [data-season-deco="tet-corner"][data-corner="br"] {
+  right: 4px;
+  bottom: 4px;
+  transform: rotate(180deg);
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-deco="tet-seal"] {

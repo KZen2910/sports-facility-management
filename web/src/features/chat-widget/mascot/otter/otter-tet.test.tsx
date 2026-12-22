@@ -30,6 +30,20 @@ describe("TC-1576 Rái Cá chủ đề Tết", () => {
     }
   });
 
+  // B-10: chuyển động chỉ do CSS theo data-state; reducedMotion bật thuộc tính data-still để CSS dừng hẳn
+  it("B-10 data-still chỉ có khi giảm chuyển động (CSS dừng animation)", () => {
+    const props = { state: "wave" as const, liveRef: { current: { talk: 0, gaze: null } } };
+    const still = render(<OtterFlat {...props} reducedMotion theme="light" />);
+    expect(
+      still.container.querySelector("[data-season-deco='otter-tet']")!.hasAttribute("data-still"),
+    ).toBe(true);
+    still.unmount();
+    const moving = render(<OtterFlat {...props} reducedMotion={false} theme="light" />);
+    expect(
+      moving.container.querySelector("[data-season-deco='otter-tet']")!.hasAttribute("data-still"),
+    ).toBe(false);
+  });
+
   it("OtterBadge có phần tử otter-tet aria-hidden, rỗng, data-state=badge; mặc định ẩn (hidden)", () => {
     const { container } = render(<OtterBadge />);
     const deco = container.querySelector("[data-season-deco='otter-tet']") as HTMLElement;

@@ -54,7 +54,21 @@ export function CheckInCodeDialog({ bookingId, open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* overflow-x-hidden: khung thiệp Noel (qr-frame::after, noel.css) nhô ra ngoài hộp trắng 32 px; ở 375px
           phần nhô không được làm hộp thoại cuộn ngang. */}
-      <DialogContent className="max-h-[90dvh] overflow-x-hidden overflow-y-auto">
+      {/* Chủ đề Tết (tet.css, B-12): thiệp giấy điệp, đệm rộng hơn để 4 góc mây cuộn (span ẩn ngoài Tết) nằm trong
+          vùng đệm, không đè tiêu đề, hộp QR hay nút. Biến thể html[...] chỉ khớp khi Tết bật ở mức Cả trang. */}
+      <DialogContent
+        data-season-slot="qr-card"
+        className="max-h-[90dvh] overflow-x-hidden overflow-y-auto [html[data-season=tet][data-season-scope^=site]_&]:px-6 [html[data-season=tet][data-season-scope^=site]_&]:pt-6 [html[data-season=tet][data-season-scope^=site]_&]:pb-12"
+      >
+        {(["tl", "tr", "bl", "br"] as const).map((corner) => (
+          <span
+            key={corner}
+            aria-hidden="true"
+            className="hidden"
+            data-season-deco="tet-corner"
+            data-corner={corner}
+          />
+        ))}
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
@@ -162,18 +176,6 @@ function CodeBody({
             </div>
           )}
         </div>
-        <span
-          aria-hidden="true"
-          className="hidden"
-          data-season-deco="tet-corner"
-          data-corner="tr"
-        />
-        <span
-          aria-hidden="true"
-          className="hidden"
-          data-season-deco="tet-corner"
-          data-corner="bl"
-        />
         <span aria-hidden="true" className="hidden" data-season-deco="tet-seal" />
       </div>
       <span aria-hidden="true" className="hidden" data-season-deco="tet-gap" data-gap="bottom" />
