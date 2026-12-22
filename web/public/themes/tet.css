@@ -394,15 +394,25 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
    cành mai (Tối: đào) góc trên phải. Thân thẻ giữ màu theo giao diện (chữ vẫn đủ tương phản); co giãn theo nội dung. */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-slot="ticket-body"][data-ticket] {
-  border-color: color-mix(in srgb, #c8962e 65%, var(--border));
+  border-color: color-mix(in srgb, #c8962e 45%, var(--border));
   -webkit-mask:
-    radial-gradient(circle 8px at 56px 0, #0000 97%, #000),
-    radial-gradient(circle 8px at 56px 100%, #0000 97%, #000);
+    radial-gradient(circle 8px at 68px 0, #0000 97%, #000),
+    radial-gradient(circle 8px at 68px 100%, #0000 97%, #000);
   -webkit-mask-composite: source-in;
   mask:
-    radial-gradient(circle 8px at 56px 0, #0000 97%, #000),
-    radial-gradient(circle 8px at 56px 100%, #0000 97%, #000);
+    radial-gradient(circle 8px at 68px 0, #0000 97%, #000),
+    radial-gradient(circle 8px at 68px 100%, #0000 97%, #000);
   mask-composite: intersect;
+  /* mép dưới: đường chấm vàng (nằm trong đệm dưới của thẻ) */
+  background-image: repeating-linear-gradient(90deg, #c8962e 0 2px, #0000 2px 6px);
+  background-size: calc(100% - 96px) 1px;
+  background-position: right 14px bottom 7px;
+  background-repeat: no-repeat;
+}
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]):not(.dark)
+  [data-season-slot="ticket-body"][data-ticket] {
+  background-color: #fff8ec;
+  color: #2b1d17;
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-slot="ticket-body"][data-ticket]::before {
@@ -411,20 +421,20 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   left: 0;
   top: 0;
   bottom: 0;
-  width: 56px;
+  width: 68px;
   border-radius: 11px 0 0 11px;
   pointer-events: none;
   background:
     right 0 top 14px / 2px calc(100% - 28px) repeating-linear-gradient(#f5c518 0 4px, #0000 4px 9px)
       no-repeat,
-    url("tet/trien-chu.v1.svg") center / 32px no-repeat,
+    url("tet/trien-chu.v1.svg") center / 58px no-repeat,
     radial-gradient(
       circle,
-      #0000 0 18px,
-      #f5c518 18px 19.2px,
-      #0000 19.2px 21.5px,
-      #f5c518 21.5px 22.1px,
-      #0000 22.1px
+      #0000 0 24px,
+      #f5c518 24px 25.2px,
+      #0000 25.2px 27.4px,
+      #f5c518 27.4px 28.2px,
+      #0000 28.2px
     ),
     linear-gradient(90deg, #c8102e 0 70%, #a80d26 70%);
 }
@@ -432,9 +442,9 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   [data-season-slot="ticket-body"][data-ticket]::after {
   content: "";
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 56px;
+  top: 6px;
+  right: 8px;
+  width: 48px;
   aspect-ratio: 190 / 130;
   pointer-events: none;
   background: url("tet/canh-mai-goc.v1.svg") right top / contain no-repeat;
@@ -447,22 +457,33 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
     [data-season-slot="ticket-body"][data-ticket] {
     -webkit-mask:
-      radial-gradient(circle 8px at 80px 0, #0000 97%, #000),
-      radial-gradient(circle 8px at 80px 100%, #0000 97%, #000);
+      radial-gradient(circle 8px at 88px 0, #0000 97%, #000),
+      radial-gradient(circle 8px at 88px 100%, #0000 97%, #000);
     -webkit-mask-composite: source-in;
     mask:
-      radial-gradient(circle 8px at 80px 0, #0000 97%, #000),
-      radial-gradient(circle 8px at 80px 100%, #0000 97%, #000);
+      radial-gradient(circle 8px at 88px 0, #0000 97%, #000),
+      radial-gradient(circle 8px at 88px 100%, #0000 97%, #000);
     mask-composite: intersect;
+    background-size: calc(100% - 120px) 1px;
   }
   html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
     [data-season-slot="ticket-body"][data-ticket]::before {
-    width: 80px;
-    background-size:
-      2px calc(100% - 28px),
-      38px,
-      auto,
-      auto;
+    width: 88px;
+    border-radius: 11px 0 0 11px;
+    pointer-events: none;
+    background:
+      right 0 top 14px / 2px calc(100% - 28px)
+        repeating-linear-gradient(#f5c518 0 4px, #0000 4px 9px) no-repeat,
+      url("tet/trien-chu.v1.svg") center / 70px no-repeat,
+      radial-gradient(
+        circle,
+        #0000 0 28px,
+        #f5c518 28px 29.2px,
+        #0000 29.2px 31px,
+        #f5c518 31px 31.8px,
+        #0000 31.8px
+      ),
+      linear-gradient(90deg, #c8102e 0 70%, #a80d26 70%);
   }
 }
 

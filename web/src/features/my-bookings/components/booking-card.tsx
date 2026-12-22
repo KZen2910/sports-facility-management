@@ -26,7 +26,7 @@ import { tourAttr } from "@/features/guided-tours/tour-attr";
 // 4.5, Q4).
 
 const TET_TICKET_PAD =
-  "[html[data-season=tet][data-season-scope^=site]_&]:pl-[72px] sm:[html[data-season=tet][data-season-scope^=site]_&]:pl-[100px]";
+  "[html[data-season=tet][data-season-scope^=site]_&]:pl-[84px] sm:[html[data-season=tet][data-season-scope^=site]_&]:pl-[108px]";
 
 /** "Sân đã đổi lịch đơn này (trước: Sân 1 · 09/12/2026 18:00 – 19:30)" (admin-calendar-dnd AC-04.2). */
 export function rescheduledText(from: NonNullable<MyBooking["rescheduledFrom"]>): string {
@@ -128,7 +128,7 @@ export function BookingCard({
           className={cn(
             "flex items-center justify-between gap-2",
             ticket &&
-              "[html[data-season=tet][data-season-scope^=site]_&]:flex-wrap [html[data-season=tet][data-season-scope^=site]_&]:pr-10",
+              "[html[data-season=tet][data-season-scope^=site]_&]:flex-wrap [html[data-season=tet][data-season-scope^=site]_&]:pr-14",
           )}
         >
           <span className="text-sm font-medium text-foreground/75">
