@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { PNG } from "pngjs";
 import {
   blockGsapChunks,
   html,
@@ -9,7 +10,7 @@ import {
   watchGsap,
 } from "./season-support";
 
-// Giao diện Tết PR2, hiệu ứng (tet-theme FE-27): TC-1630, 1632, 1633, 1634, 1635, 1638, 1639, 1640, 1642.
+// Giao diện Tết PR2, hiệu ứng (tet-theme FE-27): TC-1630, 1632, 1633, 1634, 1635, 1638, 1639, 1640, 1642, 1643.
 // Có chuyển động: chờ cờ `html[data-tet-fx="ready"]` và `data-tet-fx-done`, không chờ theo thời gian cố định.
 // KHÔNG chạy cục bộ: chỉ chạy ở CI khi mở PR.
 
@@ -130,14 +131,23 @@ test("TC-1635 đèn, dây, lân: lắc đúng 3 lần rồi đứng yên", async
 test("TC-1640 viết câu đối từng nét, một lần mỗi lần tải", async ({ browser }) => {
   const { page, context } = await openSeasonPage(browser, fx());
   await page.goto(`/venues/${VENUE_SLUG}`);
-  await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
   const cuon = page.locator("svg.tet-cd-l");
+  // B-7: viết bằng animation CSS (không cần GSAP): mỗi nét có animation tuyến tính, xong thì gắn done
+  await expect(cuon).toHaveAttribute("data-write", "run", { timeout: 15_000 });
+  const linear = await cuon.evaluate((svg) =>
+    svg
+      .getAnimations({ subtree: true })
+      .filter((a) => (a as CSSAnimation).animationName === "tet-ve-net")
+      .map((a) => a.effect?.getTiming().easing),
+  );
+  expect(linear.length).toBeGreaterThan(10);
+  for (const easing of linear) expect(easing).toBe("linear");
   await expect(cuon).toHaveAttribute("data-tet-fx-done", "write", { timeout: 15_000 });
   await expect(cuon).not.toHaveAttribute("data-write", /.*/);
   await context.close();
 });
 
-test("TC-1639 chặn chunk GSAP: câu đối hiện sẵn đủ chữ sau ≤ 1,5 s, không lỗi", async ({
+test("TC-1639 chặn chunk GSAP: câu đối vẫn được viết xong (CSS), không lỗi", async ({
   browser,
 }) => {
   const { page, context } = await openSeasonPage(browser, fx());
@@ -146,7 +156,8 @@ test("TC-1639 chặn chunk GSAP: câu đối hiện sẵn đủ chữ sau ≤ 1,
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`/venues/${VENUE_SLUG}`);
   await settle(page);
-  await expect(page.locator("[data-write]")).toHaveCount(0, { timeout: 3_000 });
+  await expect(page.locator("[data-write]")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator("svg.tet-cd-l")).toHaveAttribute("data-tet-fx-done", "write");
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -197,9 +208,47 @@ test("TC-1642 đổi Sáng ↔ Tối ≤ 1 s, bấm liên tiếp không kẹt, c
   await context.close();
 });
 
-test("TC-1638 GSAP tải ở /, /venues/[slug]; không tải ở /account, /admin, /staff", async ({
+test("TC-1643 gạt Tối → Sáng 2 lần ở 1920: không còn dải / vùng giữa màu Tối, chữ Hero đúng màu (B-14)", async ({
   browser,
 }) => {
+  const { page, context } = await openSeasonPage(browser, fx({ width: 1920, dark: true }));
+  await page.goto("/");
+  await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
+  const host = page.locator("[data-season-inline='hero']");
+  const section = page.locator("[data-season-slot='hero']");
+  const toggle = page.getByRole("switch", { name: "Giao diện tối" });
+  await expect(host.locator(".tet-hero[data-hero-state='on']")).toHaveCount(1);
+  // Mô tả "độ sáng" của một điểm ảnh 0-255
+  const luma = (png: PNG, x: number, y: number) => {
+    const i = (png.width * y + x) * 4;
+    return 0.2126 * png.data[i] + 0.7152 * png.data[i + 1] + 0.0722 * png.data[i + 2];
+  };
+  for (const dark of [false, true, false]) {
+    await host.evaluate((el) => el.removeAttribute("data-tet-fx-done"));
+    await toggle.click();
+    await expect(host).toHaveAttribute("data-tet-fx-done", "scene", { timeout: 3000 });
+    await expect(section).not.toHaveAttribute("data-hero-hold", /.*/);
+    await expect(host).toHaveAttribute("data-mode", dark ? "toi" : "sang");
+    const box = await section.boundingBox();
+    if (!box) throw new Error("không có Hero");
+    const png = PNG.sync.read(await page.screenshot({ clip: box, animations: "disabled" }));
+    // Vùng giữa hai nửa cảnh (x ~ 1250, ngoài khối chữ và trăng / pháo hoa): nền Sáng là hồng nhạt (> 190),
+    // không được còn nền Tối (tím than). Chế độ Tối có pháo hoa nên không đọc điểm ảnh.
+    if (!dark) {
+      const x = Math.floor(png.width * 0.65);
+      for (const y of [20, 60, 100, 140, 200]) expect(luma(png, x, y)).toBeGreaterThan(190);
+    }
+    const h1 = await page.getByRole("heading", { level: 1 }).evaluate((el) => {
+      const [r, g, b] = getComputedStyle(el).color.match(/\d+/g)!.map(Number);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    });
+    if (dark) expect(h1).toBeGreaterThan(200);
+    else expect(h1).toBeLessThan(120);
+  }
+  await context.close();
+});
+
+test("TC-1638 GSAP tải ở /; không tải ở /account, /admin, /staff", async ({ browser }) => {
   const { page, context, requests } = await openSeasonPage(browser, fx({ role: "customer" }));
   const gsap = watchGsap(page);
   await page.goto("/");

@@ -6,36 +6,6 @@ import { gsap } from "gsap";
 
 const done = (el: Element, name: string) => el.setAttribute("data-tet-fx-done", name);
 
-/**
- * Viết câu đối từng nét: mỗi `.seg` (pathLength=1) chạy stroke-dashoffset 1 → 0 theo `--t` (bắt đầu) và
- * `--d` (độ dài) có sẵn trong SVG, tổng 5,1-6,9 s. Gỡ `data-write` khi xong để mask mở hẳn.
- */
-export function writeCouplet(svg: SVGSVGElement): () => void {
-  const segs = Array.from(svg.querySelectorAll<SVGPathElement>(".seg"));
-  const read = (el: Element, name: string) =>
-    parseFloat(getComputedStyle(el).getPropertyValue(name) || "0") || 0;
-  const tl = gsap.timeline({
-    onComplete: () => {
-      svg.removeAttribute("data-write");
-      for (const seg of segs) seg.style.removeProperty("stroke-dashoffset");
-      done(svg, "write");
-    },
-  });
-  for (const seg of segs) {
-    tl.fromTo(
-      seg,
-      { strokeDashoffset: 1 },
-      { strokeDashoffset: 0, duration: read(seg, "--d") || 0.2, ease: "none" },
-      read(seg, "--t"),
-    );
-  }
-  return () => {
-    tl.progress(1);
-    tl.kill();
-    svg.removeAttribute("data-write");
-  };
-}
-
 const swaps = new WeakMap<HTMLElement, gsap.core.Timeline>();
 
 /** @internal Timeline chuyển cảnh đang chạy của host (cho test; không dùng trong code chạy). */

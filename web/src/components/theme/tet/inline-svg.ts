@@ -5,6 +5,12 @@ import forbidden from "./svg-forbidden.json";
 
 /** Phiên bản của từng hình (đổi hình thì tăng vN ở script và ở đây). */
 const VERSION = 1;
+/** Hình đã đổi nội dung (đổi hình: `node scripts/tet-assets.mjs --bump` rồi ghi vN mới vào đây). */
+const VERSIONS: Partial<Record<InlineFile, number>> = {
+  // B-13: bỏ mảng khuyết tối đè lên mặt trăng
+  "hero-toi-rong": 2,
+  "hero-toi-hep": 2,
+};
 
 export const INLINE_FILES = [
   "hero-sang-rong",
@@ -64,7 +70,7 @@ const cache = new Map<InlineFile, Promise<string | null>>();
 function fetchText(file: InlineFile): Promise<string | null> {
   let cached = cache.get(file);
   if (!cached) {
-    cached = fetch(`/themes/tet/${file}.v${VERSION}.svg`)
+    cached = fetch(`/themes/tet/${file}.v${VERSIONS[file] ?? VERSION}.svg`)
       .then(async (response) => {
         if (!response.ok) return null;
         if (!(response.headers.get("content-type") ?? "").includes("image/svg+xml")) return null;

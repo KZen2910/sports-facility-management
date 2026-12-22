@@ -86,10 +86,23 @@ function clean(svg, prefix) {
 const outputs = new Map(); // tên -> nội dung
 const put = (name, svg) => outputs.set(name, `${svg}\n`);
 
-// Hero: nền B của Sáng, bỏ A / C
+// Hero: nền B của Sáng, bỏ A / C; Tối: bỏ mảng khuyết tối đè lên mặt trăng (B-13, trăng phải tròn đầy)
+const CRESCENT =
+  /<path d="M[^"]*A[^"]*" fill="#F2D78C" opacity="\.7" transform="rotate\([^"]*\)"\/>/;
 const hero = (src, name, light) => {
   let svg = read("scene", `${src}.svg`);
   if (light) svg = dropGroup(dropGroup(svg, "nen nen-a"), "nen nen-c");
+  else {
+    if (!CRESCENT.test(svg)) throw new Error(`${name}: không thấy mảng khuyết của mặt trăng`);
+    svg = svg.replace(CRESCENT, "");
+    // Quầng trăng bản rộng (tâm x 1074) thu bán kính 88,4 -> 64: mép trái ở x 1010, không còn bị cắt cụt bởi mép nửa
+    // phải (cắt ở x 1009 khi >= 1441px); quầng vẫn mờ dần về 0 ở mép nên tròn mềm
+    if (name === "hero-toi-rong") {
+      const halo = /<circle cx="1074" cy="96" r="88\.4"/;
+      if (!halo.test(svg)) throw new Error(`${name}: không thấy quầng trăng`);
+      svg = svg.replace(halo, '<circle cx="1074" cy="96" r="64"');
+    }
+  }
   put(name, clean(svg, name));
 };
 hero("hero-sang-1440", "hero-sang-rong", true);

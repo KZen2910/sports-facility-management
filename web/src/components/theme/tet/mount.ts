@@ -1,5 +1,5 @@
 import type { CoupletId } from "@/lib/tet-couplets";
-import { gateOpen, loadFireworks, loadFx, loadFxWithin } from "./gsap-gate";
+import { gateOpen, loadFireworks, loadFx } from "./gsap-gate";
 import { loadSvg, preload, type InlineFile } from "./inline-svg";
 
 // Dựng hình Tết inline (tet-theme design 4.2, 4.5): Hero, câu đối ảnh bìa, lề hai bên. Chunk lười do
@@ -293,8 +293,24 @@ export function mountHero(host: HTMLElement): () => void {
   // Hiệu ứng đợt B: pháo hoa canvas (Tối), parallax (chỉ "/" >= 768px). Chỉ khi cổng mở (SITE_FX, không giảm chuyển động).
   let cleanups: Array<() => void> = [];
   const stopFx = () => {
-    for (const fn of cleanups) fn();
+    const stopping = cleanups;
     cleanups = [];
+    // Một hàm dọn lỗi không được làm hỏng các hàm còn lại (hoặc cả lượt đổi cảnh đang chạy tiếp theo)
+    for (const fn of stopping) {
+      try {
+        fn();
+      } catch {
+        /* bỏ qua */
+      }
+    }
+  };
+  // Hai chốt chặn độc lập với `cleanups` (B-14): khoá giữ bảng màu cũ và việc chốt cảnh mới KHÔNG BAO GIỜ kẹt,
+  // dù hàm dọn / hẹn giờ của lượt đổi bị huỷ hay lỗi giữa chừng.
+  let holdGuard = 0;
+  let settleGuard = 0;
+  const clearGuards = () => {
+    window.clearTimeout(holdGuard);
+    window.clearTimeout(settleGuard);
   };
   let cancelWarm: (() => void) | null = null;
   const startFx = (wrap: HTMLElement, plan: HeroPlan, alive: () => boolean) => {
@@ -363,6 +379,7 @@ export function mountHero(host: HTMLElement): () => void {
     const release = () => section?.removeAttribute("data-hero-hold");
     host.setAttribute("data-mode", isDark() ? "toi" : "sang");
     stopFx();
+    window.clearTimeout(settleGuard);
     const shown = wraps().filter((w) => w !== wrap && stateOf(w) !== "off");
     const wasShown = wrap.parentElement === host && stateOf(wrap) !== "off";
     if (
@@ -406,16 +423,18 @@ export function mountHero(host: HTMLElement): () => void {
         for (const id of stopTimers) window.clearTimeout(id);
       });
       stopTimers.push(window.setTimeout(release, FADE_MS / 2));
-      stopTimers.push(
-        window.setTimeout(() => {
-          if (!alive()) return;
-          finished = true;
-          settle(wrap);
-          release();
-          host.setAttribute("data-tet-fx-done", "scene");
-          startFx(wrap, plan, alive);
-        }, SWAP_MS),
-      );
+      const finish = () => {
+        window.clearTimeout(settleGuard);
+        if (!alive() || finished) return;
+        finished = true;
+        settle(wrap);
+        release();
+        host.setAttribute("data-tet-fx-done", "scene");
+        startFx(wrap, plan, alive);
+      };
+      stopTimers.push(window.setTimeout(finish, SWAP_MS));
+      // Chốt chặn: nếu hẹn giờ trên bị huỷ (hàm dọn của lượt khác) thì vẫn chốt cảnh mới sau 1,2 s
+      settleGuard = window.setTimeout(finish, SWAP_MS + 500);
       // Bánh vào nồi / lửa bùng: chỉ thêm khi GSAP đã sẵn (không chờ nạp mới bắt đầu mờ)
       void loadFx().then((fx) => {
         if (!fx || finished || !alive()) return;
@@ -451,8 +470,15 @@ export function mountHero(host: HTMLElement): () => void {
       host.hasAttribute("data-ready") &&
       shownMode &&
       shownMode !== (isDark() ? "toi" : "sang")
-    )
+    ) {
       section.setAttribute("data-hero-hold", shownMode);
+      // Khoá giữ màu chỉ sống tối đa ~1 s (cảnh mới tới trễ + mờ chéo), gỡ cả khi cảnh mới không bao giờ tới
+      window.clearTimeout(holdGuard);
+      holdGuard = window.setTimeout(
+        () => section.removeAttribute("data-hero-hold"),
+        SWAP_MS + 3000,
+      );
+    }
     void getWrap(plan).then((wrap) => {
       if (!alive()) return;
       if (!wrap) {
@@ -487,6 +513,7 @@ export function mountHero(host: HTMLElement): () => void {
     stopWatch();
     visible?.disconnect();
     cancelWarm?.();
+    clearGuards();
     stopFx();
     built.clear();
     document.removeEventListener("pointerover", warm);
@@ -500,6 +527,40 @@ export function mountHero(host: HTMLElement): () => void {
 
 // ---------------------------------------------------------------------------------------------
 // Câu đối ảnh bìa
+
+/** Giây bắt đầu + độ dài lớn nhất của các nét (biến `--t`, `--d` có sẵn trong SVG). */
+function writeDuration(svg: SVGSVGElement): number {
+  let end = 0;
+  for (const seg of svg.querySelectorAll<SVGElement>(".seg")) {
+    const t = parseFloat(seg.style.getPropertyValue("--t")) || 0;
+    const d = parseFloat(seg.style.getPropertyValue("--d")) || 0;
+    end = Math.max(end, t + d);
+  }
+  return end;
+}
+
+/**
+ * Viết câu đối bằng animation CSS (`[data-write="run"] .seg`, season-inline.css): mỗi nét chạy stroke-dashoffset
+ * 1 → 0 tuyến tính theo `--t` / `--d`, đúng bản duyệt preview-v3. Xong thì gỡ `data-write` để mask mở hẳn và gắn
+ * `data-tet-fx-done="write"`. Trả hàm dọn (nhảy tới cuối).
+ */
+function writeCouplet(svg: SVGSVGElement, alive: () => boolean): () => void {
+  svg.setAttribute("data-write", "run");
+  const finish = () => {
+    svg.removeAttribute("data-write");
+    svg.setAttribute("data-tet-fx-done", "write");
+  };
+  const timer = window.setTimeout(
+    () => {
+      if (alive()) finish();
+    },
+    (writeDuration(svg) + 0.25) * 1000,
+  );
+  return () => {
+    window.clearTimeout(timer);
+    svg.removeAttribute("data-write");
+  };
+}
 
 export function mountCouplet(host: HTMLElement, options: InlineOptions): () => void {
   const turn = latest();
@@ -521,26 +582,21 @@ export function mountCouplet(host: HTMLElement, options: InlineOptions): () => v
       if (!alive()) return;
       const nodes = svgs.flatMap((svg, i) => (svg ? [tagged(svg, wanted[i][1])] : []));
       if (nodes.length === 0) return;
-      // SITE_FX: chữ chờ được viết (mask đóng); quá 1,5 s chưa có GSAP thì hiện sẵn, không viết lại
+      // SITE_FX: chữ chờ được viết (mask đóng), viết bằng animation CSS như bản duyệt (không phụ thuộc chunk GSAP:
+      // chunk tới trễ / không tới thì trước đây chữ hiện sẵn hoặc viết giật, B-7)
       const writing = gateOpen();
       if (writing) for (const svg of nodes) svg.setAttribute("data-write", "wait");
       show(host, nodes);
       if (!writing) return;
-      void loadFxWithin(1500).then((fx) => {
-        if (!alive() || !fx) {
-          for (const svg of nodes) svg.removeAttribute("data-write");
-          return;
+      const view = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting || !(entry.target instanceof SVGSVGElement)) continue;
+          view.unobserve(entry.target);
+          turnStops.push(writeCouplet(entry.target, alive));
         }
-        const view = new IntersectionObserver((entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting || !(entry.target instanceof SVGSVGElement)) continue;
-            view.unobserve(entry.target);
-            turnStops.push(fx.writeCouplet(entry.target));
-          }
-        });
-        for (const svg of nodes) view.observe(svg);
-        turnStops.push(() => view.disconnect());
       });
+      for (const svg of nodes) view.observe(svg);
+      turnStops.push(() => view.disconnect());
     });
   }, ["(min-width: 768px)"]);
   return () => {
