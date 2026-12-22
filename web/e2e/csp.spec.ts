@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ACCOUNTS } from "./env";
 
-// CSP (ADR-0039): đi qua các trang chính, mỗi vai trò một nhóm, không được có vi phạm CSP nào
+// CSP (ADR-0040): đi qua các trang chính, mỗi vai trò một nhóm, không được có vi phạm CSP nào
 // (sự kiện `securitypolicyviolation` hoặc thông báo "Content Security Policy" trong console).
 // Chính sách bật thật (không Report-Only), nên vi phạm cũng làm hỏng trang; spec này chỉ để biết sớm
 // nguồn nào thiếu trong web/src/lib/csp.ts. Chạy ở CI, không chạy cục bộ.

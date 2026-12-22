@@ -22,7 +22,7 @@ export function securityHeaders(
       ? "public, max-age=31536000, immutable"
       : "no-cache, no-store, must-revalidate";
   return [
-    // CSP (ADR-0039): bật thật (không Report-Only); mọi đường dẫn.
+    // CSP (ADR-0040): bật thật (không Report-Only); mọi đường dẫn.
     {
       source: "/:path*",
       headers: [{ key: "Content-Security-Policy", value: buildCsp({ ...env, NODE_ENV: nodeEnv }) }],

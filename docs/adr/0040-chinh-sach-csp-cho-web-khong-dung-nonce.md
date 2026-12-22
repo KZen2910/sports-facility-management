@@ -1,4 +1,4 @@
-# ADR-0039: Chính sách Content-Security-Policy cho web, không dùng nonce
+# ADR-0040: Chính sách Content-Security-Policy cho web, không dùng nonce
 
 - **Ngày:** 2026-12-23
 - **Trạng thái:** Đã chấp nhận (chủ dự án đồng ý làm CSP, mục backlog "chưa có CSP" từ các lần review bảo mật)

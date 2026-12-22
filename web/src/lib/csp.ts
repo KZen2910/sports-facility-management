@@ -1,4 +1,4 @@
-// Content-Security-Policy cho `headers()` của next.config.ts (ADR-0039). Hàm thuần để test được;
+// Content-Security-Policy cho `headers()` của next.config.ts (ADR-0040). Hàm thuần để test được;
 // next.config.ts import bằng đường dẫn tương đối (không dùng alias "@/").
 //
 // Không dùng nonce: nonce buộc mọi trang thành dynamic (phá ISR của /venues/[slug]) nên script-src
