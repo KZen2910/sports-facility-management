@@ -7,6 +7,7 @@
 - **ADR mới:** [ADR-0036](../../adr/0036-chu-de-am-lich-bang-ngay-tet-trong-code-va-lop-con-giap.md), [ADR-0037](../../adr/0037-gsap-cho-hieu-ung-theo-su-kien-cua-chu-de-mua-tai-luoi-co-cong.md) (Chấp nhận – GSAP tải lười)
 - **Google Doc:** không xuất
 - **Giao diện:** bản chính của hình PR2 là trang xem trước [preview-v3/index.html](preview-v3/index.html), không dùng Figma. Bảng mảnh → file: [ui-design.md](ui-design.md). PR1 và PR3 không cần duyệt hình riêng.
+- **Cập nhật 2026-12-22 (sau QA + review PR2):** mục 4.2 và 4.6 ghi lại cho khớp code thật; phần "Chênh lệch so với bản v3" ở cuối mục 4.6 liệt kê từng điểm.
 - **Phần PR2 viết lại 2026-12-19** theo bản v3 (mục 4.1–4.6, 6, 7, 8, 11), khớp requirements.md bản v3.
 
 ## 1. Tóm tắt giải pháp
@@ -157,12 +158,12 @@ erDiagram
 | `scripts/tet-assets.mjs` (mới) | Đọc `preview-v3/`, ghi `public/themes/tet/*.vN.svg` theo bảng ở mục 4.5. Không ghi đè file `.vN` đã có (theo cách của `noel-assets.mjs`, có `--bump`). Không chạy `build-all.sh` / `build.js` của preview | 2 |
 | `lib/tet-couplets.ts` (mới, hàm thuần, không import) | `TET_COUPLETS` (12 `{ id, text }`), `coupletPairForSlug(slug)`, `TET_MARGIN_PAIR` | 2 |
 | `components/theme/season-inline.tsx` (mới, Client, ≤ 0,6 KB) | Render `div` rỗng `aria-hidden` cho `hero` / `couplet` / `margin`. Khi Tết ≥ `SITE`: sau `load` + lúc rảnh thì `import()` phần dưới và gọi `mount(el, options)`; gỡ khi rời trang / hết mùa | 2 |
-| `components/theme/tet/inline-svg.ts`, `hero.ts`, `couplets.ts` (chunk lười) | Nạp + kiểm + chèn SVG; Hero theo chế độ và khổ; câu đối ảnh bìa và lề | 2 |
+| `components/theme/tet/inline-svg.ts`, `svg-forbidden.json`, `mount.ts` (chunk lười) | Nạp + kiểm + chèn SVG (danh sách phần tử cấm nằm trong `svg-forbidden.json`, dùng chung với `scripts/tet-assets.mjs`); `mount.ts` có `mountHero` (kế hoạch `heroPlan`, dựng `buildHeroScene`, khung dựng sẵn cho chế độ còn lại), `mountCouplet`, `mountMargin` (thay cho `hero.ts` / `couplets.ts` dự kiến) | 2 |
 | `components/theme/tet/fireworks.ts` (chunk lười, canvas tự viết) | Pháo hoa BR-17, dùng ở Hero Tối và màn thành công | 2 |
-| `components/theme/tet/gsap-gate.ts`, `gsap-core.ts`, `gsap-scroll.ts` | Cổng tải; runtime (viết câu đối, chuyển cảnh, lì xì); parallax. **Chỉ** `gsap-core.ts` và `gsap-scroll.ts` được import `gsap` | 2 |
+| `components/theme/tet/gsap-gate.ts`, `fx.ts`, `fireworks.ts`; `lib/tet-fx-path.ts` | Cổng tải (`gsap-gate.ts`, không import gsap); `fx.ts` là chunk GSAP duy nhất: viết câu đối, chuyển cảnh, parallax (ScrollTrigger nạp động trong chính `fx.ts`), lì xì (thay cho `gsap-core.ts` / `gsap-scroll.ts`). **Chỉ** `fx.ts` được import `gsap` (ESLint chỉ cho riêng file này). Pháo hoa canvas tự viết ở `fireworks.ts`. `tet-fx-path.ts` giữ danh sách đường dẫn có hình động, dùng chung với `SeasonEffects` (gỡ `data-tet-fx` khi rời) |
 | `features/booking/components/tet-li-xi.tsx` + `.css` | Bọc `<dl>` thông tin đơn thành thiệp trong bao lì xì | 2 |
 | `app/home-tet.css` (import ở `app/page.tsx`), `components/theme/season-inline.css` | Luật **bố cục** Hero và lề. Nằm trong CSS của trang nên có ngay lần vẽ đầu, không phụ thuộc `tet.css` tới trễ và không tốn ngân sách 2 KB của `globals.css` | 2 |
-| `components/theme/season-effects.tsx` + `season-snow.tsx` → `season-fall.tsx` | Rơi theo danh mục: Noel tuyết 50 / 25 như cũ; Tết cánh đào ở Tối, tối đa 30 / 15, **không** ở `/account/*`. Gắn `data-season-late` sau `load` + lúc rảnh | 2 |
+| `components/theme/season-effects.tsx` + `season-snow.tsx` (giữ tên; không tách `season-fall.tsx`, prop `kind="snow" \| "petal"` và `home` chọn số lượng) | Rơi theo danh mục: Noel tuyết 50 / 25 như cũ; Tết cánh đào ở Tối, tối đa 30 / 15, **không** ở `/account/*`. Gắn `data-season-late` sau `load` + lúc rảnh | 2 |
 | `features/booking/components/use-season-celebration.tsx` | Tết: không nạp confetti, trả `play` cho `TetLiXi`. Giữ quy tắc khoá một lần. Noel không đổi | 2 |
 | `components/layout/page-header.tsx` | Prop `frame?: string` → `data-season-frame` (giữ `season` của Noel) | 3 |
 
@@ -329,7 +330,7 @@ Cảnh của chế độ còn lại **không tải trước**, vì cộng vào `
 
 Vòng lặp CSS tạm dừng khi Hero ra khỏi khung nhìn (`data-paused`). `SITE` hoặc giảm chuyển động: không GSAP, không canvas, không lặp. Trong SVG không khai báo animation, chỉ có class; keyframes nằm dưới tiền tố `site_fx`.
 
-**Cổng GSAP (`gsap-gate.ts`):** Tết + `SITE_FX` + đường dẫn `/`, `/venues`, `/venues/[slug]`, `/booking/new` + không giảm chuyển động + tab đang hiện + sau `load` và lúc rảnh. Trang không có gì cần GSAP (vd `/venues` dưới 1440px) thì không tải. Lỗi tải → bỏ qua, mọi thứ ở trạng thái tĩnh. Sẵn sàng thì gắn `html[data-tet-fx="ready"]`; mỗi hoạt cảnh xong gắn `data-tet-fx-done` cho E2E. Đổi trang, hết mùa, bật giảm chuyển động → `gsap.context().revert()`. **Không dùng DrawSVG:** hiệu ứng viết chỉ cần `stroke-dashoffset` trên `pathLength="1"`, như bản xem trước đang làm.
+**Cổng GSAP (`gsap-gate.ts`):** Tết + `SITE_FX` + đường dẫn `/`, `/venues`, `/venues/[slug]`, `/booking/new` + không giảm chuyển động + tab đang hiện + sau `load` và lúc rảnh. Trang không có gì cần GSAP (vd `/venues` dưới 1440px) thì không tải. Lỗi tải → bỏ qua, mọi thứ ở trạng thái tĩnh. Sẵn sàng thì gắn `html[data-tet-fx="ready"]`; mỗi hoạt cảnh xong gắn `data-tet-fx-done` cho E2E. Đổi trang, hết mùa, bật giảm chuyển động → gỡ hiệu ứng bằng **hàm huỷ mà mỗi hàm của `fx.ts` / `mount.ts` trả về** (kill timeline và ScrollTrigger, `destroy()` pháo hoa, ngắt observer); không dùng `gsap.context().revert()`. Lượt dựng bị thay giữa chừng (sau `await`) tự gỡ ngay, không đưa vào danh sách dọn. Rời đường dẫn có hình động: `SeasonEffects` gỡ `data-tet-fx`. Giảm chuyển động: cổng đóng nên không gọi gì; CSS đặt animation trong `@media (prefers-reduced-motion: no-preference)`. **Không dùng DrawSVG:** hiệu ứng viết chỉ cần `stroke-dashoffset` trên `pathLength="1"`, như bản xem trước đang làm.
 
 **Viết câu đối:**
 
@@ -337,7 +338,7 @@ Vòng lặp CSS tạm dừng khi Hero ra khỏi khung nhìn (`data-paused`). `SI
 2. Ở `SITE_FX`, chèn SVG kèm `data-write="wait"` (mask đóng: `stroke-dasharray: 1 1; stroke-dashoffset: 1`), rồi chờ GSAP tối đa **1,5 s**.
 3. Kịp → khi vào khung nhìn, `gsap` đưa từng `.seg` từ 1 về 0 theo `--t` (bắt đầu) và `--d` (độ dài) có sẵn. Không kịp / lỗi → gỡ `data-write`, chữ hiện đủ, không viết lại.
 
-**Chuyển cảnh:** nạp cảnh mới xong mới bắt đầu. Mờ chéo 0,7 s; bánh bay vào nồi 0,45 s, lửa bùng từ `scale 0,3` trong 0,5 s, tất cả gối nhau trong ≤ 1 s (theo `apDungCheDo` của preview). Chưa có GSAP → đổi tức thì. Bấm liên tiếp → huỷ lượt cũ, nhảy tới trạng thái cuối.
+**Chuyển cảnh:** cảnh của chế độ còn lại được **dựng sẵn lúc rảnh** (và khi con trỏ / focus chạm nút gạt) nên bấm nút chỉ còn chạy timeline. Mờ chéo 0,6 s; bánh bay vào nồi 0,4 s, lửa bùng từ `scale 0,3` trong 0,45 s, timeline dài 0,75 s (Sáng → Tối) / 0,7 s (Tối → Sáng); **AC-03.1: từ lúc bấm tới lúc xong đo được 0,74-0,85 s** (Chromium headless, xem progress.md). Chưa có GSAP → đổi tức thì. Bấm liên tiếp → lượt cũ nhảy tới cuối và mọi cảnh còn sót bị gỡ (chỉ còn đúng một `.tet-hero`). Chỉ dựng lại khi khoá `heroPlan.key` (cảnh + nhân vật + khổ) đổi; đổi lớp khác trên `<html>` thì giữ nguyên.
 
 **Pháo hoa (`fireworks.ts`):** chuyển lớp `PhaoHoa` trong `index.html` sang TypeScript, bỏ phần `zoom` của trang xem trước.
 
@@ -376,6 +377,23 @@ sequenceDiagram
 
 **Giữ nguyên:** hiệu ứng check-in thành công ở `/staff/scan` (PR3) chỉ dùng CSS, ≤ 1,0 s, không GSAP.
 
+**Khoá lì xì riêng (khác bản v3):** `TetLiXi` KHÔNG dùng `useSeasonCelebration` (hook đó chỉ còn của confetti Noel và thoát khi `data-season="tet"`). Một lần mỗi đơn dựa vào khoá sessionStorage riêng `sfc-tet-lixi:<storageKey>` (storageKey = `confettiKey("booking" | "series", id)`), ghi lúc hoạt cảnh thật sự bắt đầu. Nút "Mở lì xì" và canvas pháo hoa được **render ẩn từ lần vẽ đầu** (`visibility: hidden`, `aria-hidden`, giữ chỗ, CLS = 0) khi cổng mở và khoá chưa dùng; GSAP không sẵn sàng sau 250 ms thì trả lại chỗ và thiệp mở sẵn. Pháo hoa tạo trong `useEffect` trên ref của canvas có sẵn (bản đầu tìm canvas trước khi nó render nên không bao giờ bắn: B-1).
+
+**Gỡ hiệu ứng và giảm chuyển động (khớp code):** xem "Cổng GSAP" ở trên. `fx.ts` không dùng `gsap.context()`; mỗi hàm trả hàm huỷ. Bấm "Mở lì xì" huỷ thì `playLixi().cancel` kill cả timeline mở nắp và xoá `transform`.
+
+**Chênh lệch so với bản v3 (2026-12-22):**
+
+| Điểm | v3 | Code thật | Lý do |
+| --- | --- | --- | --- |
+| Tên file | `hero.ts`, `couplets.ts`, `gsap-core.ts`, `gsap-scroll.ts`, `season-fall.tsx` | `mount.ts`, `fx.ts`, `season-snow.tsx` | Gộp cho gọn; ESLint chỉ mở gsap cho `fx.ts` |
+| Chuyển cảnh | mờ chéo 0,7 s, tổng ≤ 1 s | mờ chéo 0,6 s, timeline 0,7-0,75 s, cảnh còn lại dựng sẵn lúc rảnh; đo từ lúc bấm 0,74-0,85 s | AC-03.1 (bản đầu dựng SVG sau khi bấm: 0,4 s + 0,85 s) |
+| Cánh mai Sáng | một đợt 4,4 s, trễ `--i` × 0,18 s | 3,6 s, trễ `--i` × 0,06 s (cánh cuối kết thúc 4,86 s) | BR-09 ≤ 5 s; `--i` lớn nhất là 21, không phải 3 |
+| Khoá lì xì | dùng `useSeasonCelebration` | khoá `sfc-tet-lixi:*` riêng | Hook đó là confetti Noel |
+| Chống nháy khi hydrate | không nêu | script `<head>` gác thuộc tính `<html>` (`window.__sfcSeasonGuard`) tới khi `SeasonEffects` hydrate xong | React hydrate xoá sạch thuộc tính `<html>` rồi đặt lại, giữa hai việc có thể vẽ một khung không có `data-season`: Hero Tết nhảy bố cục, CLS 0,056 ở `/` 375px (B-2) |
+| Bản nhân đôi cảnh | luôn hai bản | một bản ở 1024-1440px (không cần bản thứ hai) | tiết kiệm DOM |
+| Danh sách cấm SVG | ghi trong mã | `svg-forbidden.json` dùng chung runtime và script; thêm animate, set, animateTransform, animateMotion, a, iframe; chặn `url(` không phải `url(#` ở mọi thuộc tính | review bảo mật (mức Thấp) |
+| E2E có chuyển động | `page.clock` đặt giờ | **không** đặt giờ cố định | `setFixedTime` đóng băng `Date.now` mà ticker GSAP đọc: tween không chạy (TC-1640, TC-1642) |
+
 ### 4.7 `/admin/settings` (US-01)
 
 - Thẻ Tết: chế độ, 3 mức kèm câu riêng (BR-08), người / thời điểm sửa. Dòng chỉ đọc: "Theo âm lịch: 23 tháng Chạp → mùng 7 tháng Giêng · Tết Đinh Mùi: 30/01/2027 → 12/02/2027" (lấy từ `currentOrNextTet(now)`).
@@ -409,7 +427,7 @@ sequenceDiagram
 
 **Đơn vị / tĩnh (Vitest):** `tet-calendar.test.ts`; `seasonal-theme.test.ts` (mốc AC-02.1 29/01 23:59 → không, 30/01 00:00 → có, 12/02 23:59 → có, 13/02 00:00 → không; Tết thắng Noel; `ON` sau 2036 không có con giáp; `sanitizeSeasons` thiếu `tet` → điền mặc định); `season-init.test.ts` parity script ↔ hàm thuần ở các mốc trên, chạy với `TZ` của máy khác nhau; `season-runtime.test.ts` (đổi `<link>`, `data-season-zodiac`); `globals.season.test.ts` (khối Tết ≤ 2 KB, không biến trạng thái / nền); `tet-assets.test.ts`; test tương phản; test bundle (`season-bundle.test.ts`: không zod; tầng 0 Rái Cá). API: catalog, schema (Tết có `start` → 400), public / admin / update / concurrent / migration cho Tết; test Noel giữ nguyên (chỉ đổi chỗ so cả mảng).
 
-**E2E (Playwright, chỉ chạy CI):** `tet-theme.spec.ts` (PR1), `tet-theme-public.spec.ts` (PR2), `tet-theme-private.spec.ts` (PR3). Dùng `page.clock` đặt giờ VN. 8 tổ hợp {375, 1280} × {`SITE`, `SITE_FX`} × {Sáng, Tối}, cộng `TOGGLE` / Tắt (DOM + Network) và giảm chuyển động (BR-10). QR: giải mã ảnh chụp hộp thoại bằng `jsQR` (đã có, như `decodeFrame` ở `noel-nang-cao.spec.ts`) trong 8 tổ hợp.
+**E2E (Playwright, chỉ chạy CI):** `tet-theme.spec.ts` (PR1), `tet-theme-public.spec.ts` (PR2), `tet-theme-private.spec.ts` (PR3). Dùng `page.clock` đặt giờ VN (trừ spec có chuyển động GSAP: không `setFixedTime`, GSAP đọc `Date.now`). 8 tổ hợp {375, 1280} × {`SITE`, `SITE_FX`} × {Sáng, Tối}, cộng `TOGGLE` / Tắt (DOM + Network) và giảm chuyển động (BR-10). QR: giải mã ảnh chụp hộp thoại bằng `jsQR` (đã có, như `decodeFrame` ở `noel-nang-cao.spec.ts`) trong 8 tổ hợp.
 
 **Nhóm test PR2** (QA cập nhật `test-cases.md`: TC cũ ở cột 2 còn tả dê có râu, vợt, bóng, confetti và ngân sách cũ nên phải sửa):
 

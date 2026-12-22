@@ -235,7 +235,14 @@ PR1: chưa phát hiện bug chức năng. Ghi nhận (không phải bug code):
 - **B-3 (Cao)** TC-1640: câu đối ở `/venues/[slug]` (SITE_FX, 1440x900) không bao giờ có `data-tet-fx-done="write"` trong 15 s dù `data-tet-fx="ready"`. Nghi `writeCouplet` không chạy (IntersectionObserver, hoặc `--d` / `--t` đọc ra 0).
 - **B-4 (Trung bình)** TC-1642: bấm nút gạt 5 lần liên tiếp rồi chờ 1,5 s vẫn còn 4 `.tet-hero` (mong đợi 1, không hai cảnh chồng nhau).
 - **B-5 (Trung bình)** TC-1632: cánh mai Sáng ở `/` SITE_FX có animation `.roi` kết thúc lúc 8180 ms (yêu cầu cả đợt ≤ 5 s, BR-09). Phần "animation vô hạn" đã qua sau khi giới hạn trong hình Tết.
-- **Ghi chú (không thuộc PR2)** `ui-polish-2-scan.spec.ts:757` (TC-1367) đỏ ở CI lần 2: `getByText('Khách Kiểm Thử E2E')` trùng 2 phần tử (vùng `sr-only` announcer và thẻ) - lỗi strict mode của test cũ, cần kiểm tra có đỏ trên `main` không.
+- **Kết quả sửa (frontend-dev, 2026-12-22, chờ CI xác nhận):**
+  - B-1 sửa: canvas luôn render từ đầu (giữ chỗ), pháo hoa tạo trong `useEffect` trên ref; unit test gọi `createFireworks` với đúng canvas, bắn sau 1 s, huỷ timer khi gỡ.
+  - B-2 sửa: nguyên nhân là React hydrate xoá sạch thuộc tính `<html>` (kể cả `data-season*`, `dark`) rồi đặt lại, nên có khung hình vẽ không có Tết (Hero nhảy bố cục). Script `<head>` gác bằng MutationObserver. Đo cục bộ (production build, 375x800, tắt và bật Tết, 4 lượt): chênh CLS ≤ 0,0003 (trước: 0,056-0,061).
+  - B-3 là lỗi TEST: `fx()` đặt `now` nên `page.clock.setFixedTime` đóng băng `Date.now`, GSAP không chạy. Bỏ `now`; đo cục bộ câu đối viết xong sau ≈ 8 s kể từ lúc tải (5,1-6,9 s viết + chờ rảnh).
+  - B-4: hai nguyên nhân: (a) `mount.ts` lấy cảnh CŨ NHẤT làm `previous`, cảnh trung gian không bao giờ bị gỡ; (b) test đóng băng GSAP (như B-3). Sửa: lấy cảnh sau cùng, `swapScene` gỡ mọi `.tet-hero` còn sót. Đo: 5 lần bấm, còn 1 `.tet-hero`.
+  - B-5 sửa: trễ `--i` × 0,18 s với `--i` tới 21 (8,18 s). Nay 3,6 s + `--i` × 0,06 s, đo lớn nhất 4,86 s.
+  - AC-03.1: đo từ lúc bấm tới `data-tet-fx-done="scene"` 0,74-0,85 s (cảnh được chèn sau 70-130 ms).
+- **Ghi chú (không thuộc PR2)** `ui-polish-2-scan.spec.ts:757` (TC-1367) đỏ ở CI lần 2: `getByText('Khách Kiểm Thử E2E')` trùng 2 phần tử (vùng `sr-only` announcer và thẻ) - lỗi strict mode của test cũ, cần kiểm tra có đỏ trên `main` không. **Kiểm 2026-12-22:** PR1+PR2 không đụng `scan-page`, `scan-announcer` hay `use-scan-flow` (diff chỉ thêm span trang trí `hidden` ở hộp thoại mã check-in); lần chạy 2 test đỏ ở lần đầu (594 ms) và XANH ở retry #1, tức là flake do thời điểm câu đọc của announcer chứa tên khách (`sr-only`, `role=status`) trùng với thẻ. Không do PR2, chưa sửa test.
 - Lỗi test (QA đã sửa, không phải bug code): TC-1638 (Rái Cá / triện hợp lệ ở `/account`), TC-1639 (nhận chunk GSAP theo tên băm), TC-1564 (nuốt assertion), `hasGsap()` luôn false.
 
 ### TC PR2 chưa có test tự động (Chưa phủ)

@@ -64,3 +64,4 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - Bug cho Frontend: B-1..B-5 trong `test-cases.md` (pháo hoa lì xì, CLS `/` 375px, viết câu đối không xong, chuyển cảnh chồng cảnh, animation vô hạn ở Sáng).
 - Còn nhiều E2E chưa phủ (danh sách trong `test-cases.md`).
 - CI lần 2: TC-1638, 1639, 1595, 1644, 1645 xanh; còn đỏ do code: TC-1632 (cánh mai 8,2 s), 1640, 1642, 1559; test lì xì đã sửa dùng giờ thật, chờ CI lần 3.
+PR2 sửa lỗi, 2026-12-22: web lint xanh; typecheck xanh; vitest 460 file, 5877 test, 5877 pass; build xanh (đổi tạm turbopack.root rồi khôi phục)
