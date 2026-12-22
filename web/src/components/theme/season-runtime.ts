@@ -4,8 +4,11 @@ import { useSyncExternalStore } from "react";
 import {
   SEASON_CONFIG_ELEMENT_ID,
   SEASON_CSS_LINK_ID,
+  SEASON_EXTRA_CSS,
+  SEASON_EXTRA_CSS_LINK_PREFIX,
   SEASON_PREVIEW_KEY,
   seasonCssHref,
+  seasonExtraCssHref,
   safeJson,
 } from "@/lib/season-keys";
 import {
@@ -56,7 +59,12 @@ export function readPreview(): Preview | null {
 
 function ensureCss(id: SeasonId, scope: SeasonScope) {
   if (scope === "TOGGLE") return;
-  const href = seasonCssHref(id, process.env.NEXT_PUBLIC_BUILD_ID ?? "dev");
+  const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
+  ensureMainCss(id, seasonCssHref(id, buildId));
+  ensureExtraCss(id, buildId);
+}
+
+function ensureMainCss(id: SeasonId, href: string) {
   const existing = document.getElementById(SEASON_CSS_LINK_ID);
   if (existing) {
     // Đổi chủ đề khi đã có <link> của chủ đề khác (xem trước Tết trong mùa Noel): trỏ sang file của chủ
@@ -72,6 +80,24 @@ function ensureCss(id: SeasonId, scope: SeasonScope) {
   link.href = href;
   link.setAttribute("blocking", "render");
   document.head.appendChild(link);
+}
+
+/** CSS phụ của chủ đề (ADR-0038): thêm cái còn thiếu, gỡ cái của chủ đề khác (giữ DOM sạch). */
+function ensureExtraCss(id: SeasonId, buildId: string) {
+  const wanted = new Set<string>(Object.hasOwn(SEASON_EXTRA_CSS, id) ? SEASON_EXTRA_CSS[id] : []);
+  for (const link of document.querySelectorAll(`link[id^="${SEASON_EXTRA_CSS_LINK_PREFIX}"]`)) {
+    if (!wanted.has(link.id.slice(SEASON_EXTRA_CSS_LINK_PREFIX.length))) link.remove();
+  }
+  for (const name of wanted) {
+    const linkId = `${SEASON_EXTRA_CSS_LINK_PREFIX}${name}`;
+    if (document.getElementById(linkId)) continue;
+    const link = document.createElement("link");
+    link.id = linkId;
+    link.rel = "stylesheet";
+    link.href = seasonExtraCssHref(name, buildId);
+    link.setAttribute("blocking", "render");
+    document.head.appendChild(link);
+  }
 }
 
 /** Lớp con giáp của Tết (`data-season-zodiac`): gắn theo năm Tết đang / sắp tới nếu có bộ hình, ngược lại gỡ. */

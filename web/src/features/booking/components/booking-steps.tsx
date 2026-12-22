@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 
 // Thanh tiến trình của /booking/new (ui-polish đợt 3, mục 5): "Chọn giờ → Xác nhận → Xong".
 // Bước hiện tại có aria-current="step"; mỗi bước có số thứ tự + chữ (không chỉ màu), bước đã qua có
-// dấu tích. Một hàng gọn ở 375px: số trên chữ nhỏ, các bước chia đều, vạch nối giữa các bước.
+// dấu tích. `isolate` ở vòng số: thân đèn lồng Tết (::before, z-index -1) nằm sau số / dấu tích nhưng vẫn
+// nằm trên vạch nối (tet-nang-cao H, chỉ có tác dụng khi CSS Tết bật). Một hàng gọn ở 375px: số trên chữ nhỏ, các bước chia đều, vạch nối giữa các bước.
 
 export type BookingStep = 1 | 2 | 3;
 
@@ -42,7 +43,7 @@ export function BookingSteps({ current }: { current: BookingStep }) {
               <span
                 data-step-bulb=""
                 className={cn(
-                  "relative flex size-7 items-center justify-center rounded-full border-2 text-xs font-semibold tabular-nums",
+                  "relative isolate flex size-7 items-center justify-center rounded-full border-2 text-xs font-semibold tabular-nums",
                   state === "todo" && "border-border bg-background text-muted-foreground",
                   state === "current" && "border-primary bg-primary text-primary-foreground",
                   state === "done" && "border-primary bg-background text-primary",

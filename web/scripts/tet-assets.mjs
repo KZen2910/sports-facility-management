@@ -24,6 +24,8 @@ import { gzipSync } from "node:zlib";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const preview = join(root, "..", "docs", "features", "tet-theme", "preview-v3");
+// Nguồn thứ hai (tet-nang-cao, TQ-7): docs/features/tet-nang-cao/preview/assets/<tên>.svg, tên đích cùng tên
+const previewPlus = join(root, "..", "docs", "features", "tet-nang-cao", "preview", "assets");
 const target = join(root, "public", "themes", "tet");
 const bump = process.argv.includes("--bump");
 const listOnly = process.argv.includes("--list");
@@ -280,6 +282,28 @@ for (const s of [
   "phao-hoa-do",
 ])
   plain("scene", s);
+
+// tet-nang-cao PR A + PR B (design 4.7): hình dùng trong public/themes/tet-plus.css. Hình thử (day-phao, phao-buoc*,
+// den-long, banh-chung) và bản sao hình đã có (canh-mai-goc, canh-dao-goc, de-nho-64) KHÔNG sinh lại.
+for (const name of [
+  "nap-bao",
+  "vien-may",
+  "vien-othoi",
+  "den-buoc",
+  "den-buoc-tat",
+  "chi-phi",
+  "canh-mai-the",
+  "goc-loc",
+  // PR B (A, B, E, K, L): nhận sẵn để tet-plus.css của PR B dùng được; mồ côi nếu chưa ai tham chiếu thì vô hại
+  "day-den",
+  "canh-mai-chan",
+  "dau-admin",
+  "dau-staff",
+  "dau-tasks",
+  "dau-inbox",
+  "dau-don",
+])
+  put(name, clean(readFileSync(join(previewPlus, `${name}.svg`), "utf8"), name));
 
 // Triện "Xuân": tách vòng chữ + nền (xoay) và chữ "Xuân" (sáng mờ)
 {

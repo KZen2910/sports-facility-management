@@ -15,6 +15,19 @@ export const SEASON_CSS_LINK_ID = "sfc-season-css";
 /** Mã build để URL `/themes/<id>.css?v=` đổi theo mỗi bản build (cache 1 năm). */
 export const SEASON_BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 
+/** Tiền tố id của các `<link>` CSS phụ (`sfc-season-css-<tên>`), ADR-0038. */
+export const SEASON_EXTRA_CSS_LINK_PREFIX = "sfc-season-css-";
+/**
+ * CSS phụ của chủ đề (ADR-0038): tải cùng điều kiện, cùng script `<head>` với file chính, mỗi file có trần
+ * gzip riêng và KHÔNG chứa luật bố cục. Tên file không có đuôi, nằm ở `/themes/<tên>.css`.
+ */
+export const SEASON_EXTRA_CSS: Readonly<Record<string, readonly string[]>> = {
+  tet: ["tet-plus"],
+};
+
+export const seasonExtraCssHref = (name: string, buildId: string = SEASON_BUILD_ID): string =>
+  `/themes/${name}.css?v=${encodeURIComponent(buildId)}`;
+
 export const seasonCssHref = (id: string, buildId: string = SEASON_BUILD_ID): string =>
   `/themes/${id}.css?v=${encodeURIComponent(buildId)}`;
 

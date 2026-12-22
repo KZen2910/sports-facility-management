@@ -33,6 +33,7 @@ beforeEach(() => {
     if (a.name.startsWith("data-season")) html.removeAttribute(a.name);
   document.body.innerHTML = `<script type="application/json" id="${SEASON_CONFIG_ELEMENT_ID}">${JSON.stringify([config()])}</script>`;
   document.getElementById(SEASON_CSS_LINK_ID)?.remove();
+  document.querySelectorAll('link[id^="sfc-season-css-"]').forEach((l) => l.remove());
   sessionStorage.clear();
 });
 afterEach(() => vi.useRealTimers());
@@ -116,6 +117,21 @@ describe("season-runtime: Tết (tet-theme FE-4)", () => {
     expect(linkHref()).toMatch(/^\/themes\/tet\.css/);
     stopPreview();
     expect(linkHref()).toMatch(/^\/themes\/noel\.css/);
+  });
+
+  it("TC-1595 xem trước Tết SITE tạo link phụ tet-plus; chuyển sang Noel thì gỡ; TOGGLE không tạo", () => {
+    const extra = () => document.querySelectorAll('link[id^="sfc-season-css-"]');
+    startPreview("tet", "SITE");
+    expect(extra()).toHaveLength(1);
+    expect(extra()[0].getAttribute("href")).toMatch(/^\/themes\/tet-plus\.css\?v=.+/);
+    expect(extra()[0].getAttribute("blocking")).toBe("render");
+    startPreview("tet", "SITE_FX");
+    expect(extra()).toHaveLength(1);
+    startPreview("noel", "SITE");
+    expect(extra()).toHaveLength(0);
+    document.querySelectorAll('link[id^="sfc-season-css"]').forEach((l) => l.remove());
+    startPreview("tet", "TOGGLE");
+    expect(extra()).toHaveLength(0);
   });
 
   it("mức TOGGLE không chèn link; năm không có bộ hình thì không gắn con giáp", () => {
