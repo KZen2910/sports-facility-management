@@ -84,7 +84,7 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 
 ## Quyết định chủ dự án 2026-12-22: tắt Rái Cá 3D mặc định
 
-- `NEXT_PUBLIC_MASCOT_3D` mặc định TẮT (chỉ `true` / `1` / `on` mới bật), không tải chunk Three.js. Xoá hẳn 3D để PR dọn dẹp riêng sau. Kèm: `/themes/*` trả `no-cache` khi không phải production (dev không giữ tet.css cũ 1 năm).
+- `NEXT_PUBLIC_MASCOT_3D` mặc định TẮT (chỉ `true` / `1` / `on` mới bật), không tải chunk Three.js. Xoá hẳn 3D để PR dọn dẹp riêng sau. **Đã xoá (2026-12-23, PR `chore/tet-cleanup`)**: code, test, cờ, `.env.example`; thư viện `three`, `@react-three/fiber`, `@types/three` còn trong `package.json` chờ PR sau (tránh xung đột lockfile với PR nâng thư viện bảo mật). Kèm: `/themes/*` trả `no-cache` khi không phải production (dev không giữ tet.css cũ 1 năm).
 
 ## PR2 sửa B-7 câu đối, B-13 mặt trăng (2026-12-22, frontend-dev)
 

@@ -2,6 +2,7 @@
 
 - **Slug:** `chat-widget`
 - **Trạng thái:** Đã duyệt (2026-11-29)
+- **Cập nhật 2026-12-23:** Rái Cá 3D (tầng 2, mục 4.4, 4.5 và các mục 3D) đã **gỡ khỏi code**; chỉ còn tầng 0 và tầng 1 (2.5D SVG). Không còn `render-mode.ts`, `otter/three/`, `load3D`, cờ `NEXT_PUBLIC_MASCOT_3D`. Phần 3D trong tài liệu này là lịch sử thiết kế, xem [ADR-0016](../../adr/0016-widget-chat-tai-theo-tang-linh-vat-va-nguon-tra-loi-thay-duoc.md).
 - **Cập nhật 2026-11-30 theo code:** history.ts kiểm tay (bỏ Zod), đổi skin qua `active-skin.ts` + `active-badge.ts`, panel-shell tầng 0 + Radix Dialog tầng 1, `--sfc-bottom-bar`, `ChatSpacer`, màu linh vật, số đo chunk / Lighthouse, ngân sách tầng 1 (chủ dự án chấp nhận 2026-11-30, mục 4.4)
 - **Yêu cầu:** [requirements.md](requirements.md)
 - **Google Doc:** không dùng

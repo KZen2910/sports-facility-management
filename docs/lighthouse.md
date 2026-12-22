@@ -61,7 +61,7 @@ Mobile, bản `next build` + `next start -p 5630`, Lighthouse CLI `13.6.0` (`--h
 | `/venues/nha-thi-dau-binh-minh` | Mobile | **95** / 100 / 100 / 100 |
 
 - Performance Mobile từng lần: `/` 86, 96, 90, 96, 91 (TBT 41-63 ms, LCP 2,7-4,2 s); Bình Minh 96, 89, 92, 95, 96 (TBT 74-98 ms, LCP 2,7-3,6 s). CLS 0 ở mọi lần (nút nổi `fixed`, kích thước cố định, có trong HTML server). Máy đo bận nên Performance dao động 86-96, giống các lần trước; bảng 2026-11-28 trên máy này là 92 cho cả hai trang.
-- Lighthouse không bấm nút nên chỉ tầng 0 ảnh hưởng điểm. Chrome DevTools / Playwright xác nhận: tải `/` và `/venues/nha-thi-dau-binh-minh` không có tệp three / react-three-fiber nào (AC-06.1); chunk 3D chỉ tải sau khi bấm nút.
+- Lighthouse không bấm nút nên chỉ tầng 0 ảnh hưởng điểm. (Ghi chú 2026-12-23: tầng 2 / 3D đã gỡ, PR #114.) Chrome DevTools / Playwright xác nhận: tải `/` và `/venues/nha-thi-dau-binh-minh` không có tệp three / react-three-fiber nào (AC-06.1); chunk 3D chỉ tải sau khi bấm nút.
 - Cách đo: như các lần trước (Lighthouse CLI `13.6.0`, `--headless=new --disable-gpu`, cấu hình Mobile mặc định), `next build` + `next start -p 5602` (`SITE_URL=http://localhost:5602`, `API_URL=http://localhost:5000`). Lưu ý: không chạy `next start` cũ trong lúc build lại (ISR ghi HTML cũ vào `.next` làm trang chi tiết trỏ chunk không còn, Best Practices tụt 96 do 404).
 
 ### Kích thước chunk (gzip, `gzip -9`; mạng thật qua `encodedBodySize` khớp)
@@ -70,7 +70,7 @@ Mobile, bản `next build` + `next start -p 5630`, Lighthouse CLI `13.6.0` (`--h
 | --- | --- | --- | --- |
 | 0 | Nút nổi, khối đệm, khung chờ, huy hiệu SVG, `visibility.ts`, `config.ts` (trong JS ban đầu) | JS ban đầu của `/`: 226.924 → 229.712 B (**+2,8 KB**); Bình Minh: 232.292 → 235.080 B (+2,8 KB) | ≤ 4 KB: đạt |
 | 1 | Chunk khung chat (`chat-panel`, kịch bản, lịch sử, máy trạng thái, Rái Cá 2.5D) | **17,3 KB**; cộng chunk Radix Dialog dùng chung 10,9 KB và chunk icon lucide dùng chung 9,9 KB (các trang khác cũng dùng) = 39,1 KB nếu nguội hoàn toàn | ≤ 25 KB: phần riêng đạt, tổng gồm phần dùng chung vượt |
-| 2 | `three` + `@react-three/fiber` + cảnh Rái Cá (1 chunk, 932 KB chưa nén) | **244,5 KB** (mạng: 245,3 KB) | ≤ 260 KB: đạt |
+| 2 | `three` + `@react-three/fiber` + cảnh Rái Cá (1 chunk, 932 KB chưa nén; **đã gỡ 2026-12-23, PR #114**) | **244,5 KB** (mạng: 245,3 KB) | ≤ 260 KB: đạt |
 
 - Bỏ Zod khỏi `history.ts` (kiểm tra tay) vì Zod thêm ~31 KB gzip vào tầng 1.
 

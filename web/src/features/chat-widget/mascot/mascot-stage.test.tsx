@@ -1,36 +1,16 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { useEffect, type ComponentType } from "react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RENDER_STORAGE_KEY } from "../config";
 import { DESKTOP, REDUCED, stubMatchMedia } from "../chat-test-utils";
-import type { MascotLive, MascotProps } from "./types";
+import type { MascotLive } from "./types";
 
-// chat-widget TC-118, 119, 139..145: khung linh vật chọn 2.5D / 3D, dự phòng, gaze.
-
-const hoisted = vi.hoisted(() => ({
-  mode: { value: "3d" as "2d" | "3d" },
-  load3D: vi.fn(),
-  mounts: { count: 0, unmounts: 0, props: null as unknown },
-}));
-
-vi.mock("./render-mode", async () => {
-  const actual = await vi.importActual<typeof import("./render-mode")>("./render-mode");
-  return { ...actual, chooseRenderMode: () => hoisted.mode.value };
-});
+// chat-widget TC-118, 119: khung linh vật (chỉ 2.5D), gaze.
 
 vi.mock("./active-skin", async () => {
   const React = await import("react");
   const Flat = () => React.createElement("div", { "data-testid": "flat" });
   return {
-    ACTIVE_SKIN: {
-      id: "t",
-      displayName: "T",
-      expressions: {},
-      Badge: Flat,
-      Flat,
-      load3D: hoisted.load3D,
-    },
+    ACTIVE_SKIN: { id: "t", displayName: "T", expressions: {}, Badge: Flat, Flat },
   };
 });
 
@@ -38,23 +18,9 @@ let MascotStage: typeof import("./mascot-stage").MascotStage;
 
 const liveRef = (): { current: MascotLive } => ({ current: { talk: 0, gaze: null } });
 
-function Fake3D(props: MascotProps) {
-  useEffect(() => {
-    hoisted.mounts.props = props;
-  });
-  return <div data-testid="three" />;
-}
-
 beforeEach(async () => {
-  // lazy() nhớ kết quả (kể cả lỗi) cho cả vòng đời module: nạp lại module cho mỗi test
   vi.resetModules();
   ({ MascotStage } = await import("./mascot-stage"));
-  hoisted.mode.value = "3d";
-  hoisted.load3D.mockReset();
-  hoisted.load3D.mockImplementation(async () => ({
-    default: Fake3D as ComponentType<MascotProps>,
-  }));
-  sessionStorage.clear();
   stubMatchMedia({ [DESKTOP]: true });
 });
 afterEach(() => {
@@ -67,104 +33,18 @@ const stage = (reducedMotion = false) => (
 );
 
 describe("MascotStage", () => {
-  it("TC-144: chọn 2d thì giữ 2.5D, không gọi load3D", async () => {
-    hoisted.mode.value = "2d";
+  it("chỉ hiện bản 2.5D, trang trí (aria-hidden), khung giữ kích thước cố định", () => {
     const { container } = render(stage());
     expect(screen.getByTestId("flat")).toBeTruthy();
-    await act(async () => {});
-    expect(hoisted.load3D).not.toHaveBeenCalled();
-    expect(container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
-  });
-
-  it("TC-139: load3D chưa xong thì vẫn hiện 2.5D", async () => {
-    hoisted.load3D.mockReturnValue(new Promise(() => {}));
-    render(stage());
-    await act(async () => {});
-    expect(hoisted.load3D).toHaveBeenCalled();
-    expect(screen.getByTestId("flat")).toBeTruthy();
-    expect(screen.queryByTestId("three")).toBeNull();
-  });
-
-  it("TC-140: load3D reject thì vẫn 2.5D, không lỗi, nhớ 2d", async () => {
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    hoisted.load3D.mockRejectedValue(new Error("network"));
-    render(stage());
-    await waitFor(() => expect(sessionStorage.getItem(RENDER_STORAGE_KEY)).toBe("2d"));
-    expect(screen.getByTestId("flat")).toBeTruthy();
-    expect(screen.queryByTestId("three")).toBeNull();
-    errors.mockRestore();
-  });
-
-  it("TC-141: 3D gọi onReady thì hiện 3D, khung giữ nguyên kích thước", async () => {
-    const { container } = render(stage());
-    await waitFor(() => expect(screen.getByTestId("three")).toBeTruthy());
     const box = container.firstElementChild as HTMLElement;
-    const before = box.className;
-    act(() => (hoisted.mounts.props as MascotProps).onReady?.());
-    expect(box.getAttribute("data-mode")).toBe("3d");
-    expect(box.className).toBe(before);
+    expect(box.getAttribute("aria-hidden")).toBe("true");
     expect(box.className).toContain("size-28");
     expect(box.className).toContain("sm:size-24");
   });
 
-  it.each(["slow", "context-lost", "load"] as const)(
-    "TC-142: onFailure(%s) về 2.5D và ghi cờ 2d",
-    async (reason) => {
-      render(stage());
-      await waitFor(() => expect(screen.getByTestId("three")).toBeTruthy());
-      act(() => (hoisted.mounts.props as MascotProps).onFailure?.(reason));
-      expect(screen.queryByTestId("three")).toBeNull();
-      expect(screen.getByTestId("flat")).toBeTruthy();
-      expect(sessionStorage.getItem(RENDER_STORAGE_KEY)).toBe("2d");
-    },
-  );
-
-  it("TC-143: đổi sang reduced-motion khi đang ở 3D thì Canvas unmount", async () => {
-    const view = render(stage(false));
-    await waitFor(() => expect(screen.getByTestId("three")).toBeTruthy());
-    view.rerender(stage(true));
-    expect(screen.queryByTestId("three")).toBeNull();
-    expect(screen.getByTestId("flat")).toBeTruthy();
-  });
-
-  it("rời 3D rồi bật lại: 2.5D hiện đủ trước, không để khoảng trống (reset ready / flatGone)", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const view = render(stage(false));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    act(() => (hoisted.mounts.props as MascotProps).onReady?.());
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(300);
-    });
-    expect(screen.queryByTestId("flat")).toBeNull(); // 2.5D đã rút sau khi mờ chéo
-    view.rerender(stage(true)); // reduced-motion bật: về 2.5D
-    expect(screen.getByTestId("flat")).toBeTruthy();
-    expect(screen.queryByTestId("three")).toBeNull();
-    view.rerender(stage(false)); // tắt lại: 3D tải lại nhưng chưa vẽ
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(screen.getByTestId("flat")).toBeTruthy();
-    const three = screen.getByTestId("three").parentElement as HTMLElement;
-    expect(three.style.opacity).toBe("0");
-    expect((screen.getByTestId("flat").parentElement as HTMLElement).style.opacity).toBe("1");
-    vi.useRealTimers();
-  });
-
-  it("reduced-motion từ đầu: không gọi load3D", async () => {
+  it("reduced-motion vẫn hiện 2.5D", () => {
     render(stage(true));
-    await act(async () => {});
-    expect(hoisted.load3D).not.toHaveBeenCalled();
-  });
-
-  it("TC-145: mở / đóng 10 lần, mỗi lần chỉ một Canvas và gỡ sạch", async () => {
-    for (let i = 0; i < 10; i += 1) {
-      const view = render(stage());
-      await waitFor(() => expect(screen.getAllByTestId("three")).toHaveLength(1));
-      view.unmount();
-      expect(screen.queryAllByTestId("three")).toHaveLength(0);
-    }
+    expect(screen.getByTestId("flat")).toBeTruthy();
   });
 });
 
@@ -172,7 +52,6 @@ describe("mắt nhìn theo chuột (TC-118, TC-119)", () => {
   const POINTER = "(hover: hover) and (pointer: fine)";
   let rafCallbacks: FrameRequestCallback[] = [];
   beforeEach(() => {
-    hoisted.mode.value = "2d";
     rafCallbacks = [];
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => rafCallbacks.push(cb));
     vi.stubGlobal("cancelAnimationFrame", () => {});

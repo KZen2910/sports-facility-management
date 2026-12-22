@@ -204,13 +204,13 @@
 | TC-136 | BR-13 | Spy `getContext` | Được gọi với `failIfMajorPerformanceCaveat: true` (renderer phần mềm bị coi như không có WebGL) | Unit `render-mode.test.ts` | Pass |
 | TC-137 | BR-13 (biên) | `sessionStorage.getItem` ném lỗi khi đọc cờ `sfc-chat-render` | Coi như chưa có cờ, không ném lỗi, tiếp tục kiểm các điều kiện khác | Unit `render-mode.test.ts` | Pass |
 | TC-138 | BR-13 (FPS guard) | Giả lập khung hình: 60 fps; 30 fps đúng; 29 fps; 15 fps; một lần kẹt 400ms trong 500ms đầu (biên dịch shader) rồi 60 fps | 60 và 30 → ổn (không báo); 29 và 15 → `"slow"`; kẹt trong 500ms đầu **không** tính; chỉ đo trung bình 2 giây sau 500ms | Unit `render-mode.test.ts` | Pass |
-| TC-139 | AC-04.4 | `load3D` mock chưa resolve | Hiện 2.5D, chat dùng bình thường (gõ, gửi, menu) | Component `mascot-stage.test.tsx` | Pass |
-| TC-140 | AC-04.4 | `load3D` mock reject (mạng lỗi) | Vẫn 2.5D, không màn trắng, không lỗi hiện cho người dùng; **không** gọi `report-error` / Sentry | Component `mascot-stage.test.tsx` | Pass |
-| TC-141 | AC-04.4 | `load3D` resolve và gọi `onReady` | 3D hiện, 2.5D ẩn; khung linh vật giữ kích thước cố định (96×96 / 112×112), không dời bố cục | Component `mascot-stage.test.tsx` | Pass |
-| TC-142 | BR-13 | 3D đang chạy, gọi `onFailure("slow")`, rồi `("context-lost")`, rồi `("load")` | Về 2.5D; `sessionStorage["sfc-chat-render"] = "2d"`; lần mở khung sau trong cùng tab **không** gọi `load3D` | Component `mascot-stage.test.tsx` | Pass |
-| TC-143 | AC-04.3 | Đang ở 3D, `matchMedia(prefers-reduced-motion)` đổi sang `reduce` | Chuyển 2.5D ngay, `Canvas` unmount | Component `mascot-stage.test.tsx` | Pass |
-| TC-144 | AC-04.3 | jsdom mặc định (không WebGL, không `matchMedia`) mở widget | Rơi vào 2.5D, không lỗi, không gọi `load3D` | Component `chat-panel.test.tsx` | Pass |
-| TC-145 | BR-14 (rò rỉ) | Mở / đóng khung 10 lần (mock `Otter3D` đếm mount / unmount) | Mỗi lần đóng `Canvas` unmount (cleanup được gọi), tại mọi thời điểm chỉ có tối đa 1 `Canvas`; mount − unmount = 0 | Component `mascot-stage.test.tsx` | Pass |
+| TC-139 | AC-04.4 | (đã gỡ 3D) | **Bỏ (đã gỡ 3D, PR #114)** | – | Bỏ |
+| TC-140 | AC-04.4 | (đã gỡ 3D) | **Bỏ (đã gỡ 3D, PR #114)** | – | Bỏ |
+| TC-141 | AC-04.4 | (đã gỡ 3D) | **Bỏ (đã gỡ 3D, PR #114)** | – | Bỏ |
+| TC-142 | BR-13 | (đã gỡ 3D) | **Bỏ (đã gỡ 3D, PR #114)** | – | Bỏ |
+| TC-143 | AC-04.3 | (đã gỡ 3D) | **Bỏ (đã gỡ 3D, PR #114)** | – | Bỏ |
+| TC-144 | AC-04.3 | (đã gỡ 3D) | **Bỏ (đã gỡ 3D, PR #114)** | – | Bỏ |
+| TC-145 | BR-14 (rò rỉ) | (đã gỡ 3D) | **Bỏ (đã gỡ 3D, PR #114)** | – | Bỏ |
 | TC-146 | BR-14 | Thủ công: mở rồi đóng widget 10 lần (máy có GPU), theo dõi Performance Monitor / `chrome://gpu` | Vòng vẽ dừng khi đóng (CPU / GPU về nền), bộ nhớ không tăng liên tục; tab ẩn (chuyển tab 10 giây) thì không vẽ | Thủ công | Thủ công – chờ nghiệm thu |
 | TC-147 | AC-04.3 | Thủ công: Chrome DevTools → Rendering → Emulate CSS `prefers-reduced-motion: reduce`; mở widget | 2.5D; chữ trả lời hiện ngay; không nhún / tung bóng / vẫy đuôi | Thủ công | Thủ công – chờ nghiệm thu |
 | TC-148 | AC-04.3 | Thủ công: Firefox `about:config` `webgl.disabled = true`; mở widget | 2.5D, đủ 7 trạng thái, không màn trắng, không lỗi console | Thủ công | Thủ công – chờ nghiệm thu |
@@ -224,9 +224,9 @@
 
 | Mã | Tiêu chí | Bước thực hiện | Kết quả mong đợi | Tự động? (file test) | Kết quả |
 | --- | --- | --- | --- | --- | --- |
-| TC-154 | AC-06.1 | Quét mọi file `web/src` import `three` hoặc `@react-three/*` | Chỉ các file trong `features/chat-widget/mascot/otter/three/**`; không `@react-three/drei` | Unit `chat-widget.bundle.test.ts` | Pass |
+| TC-154 | AC-06.1 | Quét mọi file `web/src` import `three` hoặc `@react-three/*` | Không file nào import (Rái Cá 3D đã gỡ, PR #114); không còn thư mục `mascot/otter/three` | Unit `chat-widget.bundle.test.ts` | Pass |
 | TC-155 | AC-06.1 | Theo dõi import **tĩnh bắc cầu** bắt đầu từ `chat-widget.tsx`, `chat-launcher.tsx`, `chat-spacer.tsx`, `otter-badge.tsx`, `visibility.ts`, `config.ts` | Không đi tới `chat-panel`, `mascot-stage`, `otter-flat`, `otter-3d`, `three` (tầng 0 không kéo tầng 1 / 2); `chat-panel` chỉ được nạp bằng `dynamic(import())` | Unit `chat-widget.bundle.test.ts` | Pass |
-| TC-156 | AC-06.1 | Tầng 1 không import tĩnh tầng 2: `mascot-stage.tsx` chỉ nạp `otter-3d` qua `lazy(() => load3D())` | Không có `import ... from "./three/..."` tĩnh ngoài thư mục `three/` | Unit `chat-widget.bundle.test.ts` | Pass |
+| TC-156 | AC-06.1 | Tầng 1 (`chat-panel.tsx`) không kéo gói `three` bằng import tĩnh | Tập gói ngoài đi tới được không có gói nào khớp `three` | Unit `chat-widget.bundle.test.ts` | Pass |
 | TC-157 | FE-1 | `app/layout.tsx` | Chỉ import `ChatWidget` từ chat-widget, đặt trong `QueryProvider`, sau `<BottomNav />` | Unit `chat-widget.bundle.test.ts` | Pass |
 | TC-158 | FE-1 | `npx eslint` thử file tạm `import * as THREE from "three"` ngoài thư mục `three/`, rồi đặt trong `mascot/otter/three/` (xoá file tạm sau khi thử) | Ngoài thư mục: lỗi `no-restricted-imports`; trong thư mục: không lỗi | Thủ công | Thủ công – chờ nghiệm thu |
 | TC-159 | AC-06.1 | Chrome, tắt cache, mở `/` và `/venues/nha-thi-dau-binh-minh` (Network lọc JS), chưa chạm nút nổi | **Không** có tệp chứa `WebGLRenderer` / three / react-three-fiber; cũng chưa có chunk `chat-panel` | Thủ công | Thủ công – chờ nghiệm thu |

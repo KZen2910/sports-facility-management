@@ -119,7 +119,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <SiteFooter />
           </HideInAdmin>
           <BottomNav />
-          {/* Nút nổi Rái Cá (tầng 0, vài KB); khung chat và linh vật 3D chỉ tải khi người dùng mở */}
+          {/* Nút nổi Rái Cá (tầng 0, vài KB); khung chat chỉ tải khi người dùng mở */}
           <ChatWidget />
           {/* Bài hướng dẫn từng bước (tầng 0 ≤ 1,5 KB; bộ chạy và gợi ý nạp lười khi cần, ADR-0018) */}
           <TourRoot />

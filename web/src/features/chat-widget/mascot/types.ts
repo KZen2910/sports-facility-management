@@ -11,7 +11,7 @@ export const MASCOT_STATES = [
 ] as const;
 export type MascotState = (typeof MASCOT_STATES)[number];
 
-/** Tham số mặt + thân, chuẩn hoá, dùng chung cho 2.5D và 3D. */
+/** Tham số mặt + thân, chuẩn hoá. */
 export type FaceParams = {
   /** 0 nhắm … 1 mở (chớp mắt kéo về 0 trong 120ms). */
   eyeOpen: number;
@@ -44,16 +44,11 @@ export type MascotLive = {
   gaze: Gaze | null;
 };
 
-export type FailureReason = "load" | "context-lost" | "slow";
-
 export type MascotProps = {
   state: MascotState;
   liveRef: RefObject<MascotLive>;
   reducedMotion: boolean;
   theme: "light" | "dark";
-  /** 3D: đã vẽ khung hình đầu. */
-  onReady?: () => void;
-  onFailure?: (reason: FailureReason) => void;
 };
 
 export type MascotSkin = {
@@ -64,6 +59,4 @@ export type MascotSkin = {
   Badge: ComponentType;
   /** Bản 2.5D (tầng 1). */
   Flat: ComponentType<MascotProps>;
-  /** Bản 3D (tầng 2); không có thì chỉ 2.5D. */
-  load3D?: () => Promise<{ default: ComponentType<MascotProps> }>;
 };

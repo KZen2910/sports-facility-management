@@ -128,10 +128,10 @@ Mục **Mô tả** là nội dung `/buoc` giao cho quy trình. Sửa mô tả �
 
 ## Bản 2 – chi tiết từng bước
 
-Quyết định chung đã chốt (2026-11-29): linh vật là **rái cá ôm bóng đá**, tên **Rái Cá**, dựng 3D kiểu đồ chơi bằng Three.js (React Three Fiber), có bản 2.5D (SVG) dự phòng cho máy yếu và khi bật "giảm chuyển động"; chưa cho người dùng tự chọn linh vật (kiến trúc chừa chỗ thay); real-time dùng SSE; chat chỉ gửi chữ.
+Quyết định chung đã chốt (2026-11-29): linh vật là **rái cá ôm bóng đá**, tên **Rái Cá**, dựng 3D kiểu đồ chơi bằng Three.js (React Three Fiber), có bản 2.5D (SVG) dự phòng cho máy yếu và khi bật "giảm chuyển động"; chưa cho người dùng tự chọn linh vật (kiến trúc chừa chỗ thay); real-time dùng SSE; chat chỉ gửi chữ. *(Cập nhật 2026-12-23: bản 3D đã gỡ, chỉ còn Rái Cá 2.5D, PR #114.)*
 
 ### Bước 15 – Widget chat và linh vật Rái Cá
-- **Mô tả:** Nút nổi ở góc mọi trang, mở khung chat (máy tính ~380×600, điện thoại 375px toàn màn hình). Linh vật Rái Cá 3D ôm bóng đá: các trạng thái rảnh (chớp mắt, mắt nhìn theo chuột), đang nghĩ, đang trả lời (miệng mấp máy), vui, xin lỗi, vẫy tay, chỉ tay; chuyển biểu cảm mượt. Bot **chưa dùng AI**: menu câu hỏi soạn sẵn (chính sách huỷ, cách đặt sân, đặt định kỳ, liên hệ) và câu trả lời có sẵn. Three.js chỉ tải khi mở widget (không ảnh hưởng Lighthouse trang công khai); bản 2.5D khi máy yếu / `prefers-reduced-motion`.
+- **Mô tả:** Nút nổi ở góc mọi trang, mở khung chat (máy tính ~380×600, điện thoại 375px toàn màn hình). Linh vật Rái Cá 3D ôm bóng đá: các trạng thái rảnh (chớp mắt, mắt nhìn theo chuột), đang nghĩ, đang trả lời (miệng mấp máy), vui, xin lỗi, vẫy tay, chỉ tay; chuyển biểu cảm mượt. Bot **chưa dùng AI**: menu câu hỏi soạn sẵn (chính sách huỷ, cách đặt sân, đặt định kỳ, liên hệ) và câu trả lời có sẵn. Three.js chỉ tải khi mở widget (không ảnh hưởng Lighthouse trang công khai); bản 2.5D khi máy yếu / `prefers-reduced-motion`. *(Bản 3D đã gỡ, PR #114.)*
 - **Figma:** 2–3 ảnh concept linh vật để duyệt hình dáng, màu; khung widget (mở, đóng, điện thoại).
 - **Lưu ý:** dùng được bằng bàn phím, `aria-live` cho tin mới, giao diện tối; tin nhắn hiển thị dạng chữ (không HTML).
 
