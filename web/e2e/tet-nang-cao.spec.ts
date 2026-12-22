@@ -286,7 +286,8 @@ test.describe("US-02 bảng giá, tiến trình, Chi phí / Liên hệ (G, H, I)
       await page.goto(`/venues/${VENUE_SLUG}`);
       await settle(page);
       const table = '[data-season-slot="price-table"]';
-      expect(await pseudo(page, table, "::before", "border-image-source")).toContain("vien-othoi");
+      expect(await pseudo(page, table, "::before", "border-image-source")).toContain("goc-loc");
+      expect(await pseudo(page, table, "::after", "background-image")).toContain("bong-mai");
       const peak = page.locator('[data-price-tier="peak"]').first();
       await expect(peak, "seed phải có nhãn Cao điểm ở cụm demo").toBeVisible();
       await expect(peak).toHaveText("Cao điểm");
@@ -443,7 +444,8 @@ test.describe("US-03 viền ô tìm sân (C) và góc bộ lọc (D)", () => {
       const { page, context } = await openSeasonPage(browser, { width: 375, ...tet(scope) });
       await page.goto("/");
       await settle(page);
-      expect(await pseudo(page, form, "::before", "border-image-source")).toContain("vien-may");
+      expect(await pseudo(page, form, "::before", "border-image-source")).toContain("goc-loc");
+      expect(await pseudo(page, form, "::after", "background-image")).toContain("bong-mai");
       expect(await pseudo(page, form, "::before", "animation-name")).toBe("none");
       for (const field of ["select", "button"])
         expect(await pseudo(page, `${form} ${field}`, "::before", "content")).toBe("none");

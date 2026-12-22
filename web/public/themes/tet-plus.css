@@ -119,23 +119,42 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   [data-season-slot="search"] {
   border-radius: 6px;
 }
+/* Khung thiệp Tết: 4 góc mây cuộn (cùng hình góc bộ lọc D) nối bằng chỉ vàng mảnh + chỉ trong mờ, giữa cạnh trên gắn một bông mai */
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   :is([data-season-slot="price-table"], [data-season-slot="search"])::before {
   content: "";
   position: absolute;
-  inset: 0;
-  border: 8px solid transparent;
-  border-image: url("tet/vien-othoi.v1.svg") 16 / 8px round;
+  inset: -1px;
+  border: 16px solid transparent;
+  border-image: url("tet/goc-loc.v1.svg") 24 / 16px stretch;
+  background:
+    linear-gradient(#c8962e, #c8962e) 50% 0.5px / calc(100% - 30px) 1px,
+    linear-gradient(#c8962e, #c8962e) 50% calc(100% - 0.5px) / calc(100% - 30px) 1px,
+    linear-gradient(#c8962e, #c8962e) 0.5px 50% / 1px calc(100% - 30px),
+    linear-gradient(#c8962e, #c8962e) calc(100% - 0.5px) 50% / 1px calc(100% - 30px),
+    linear-gradient(rgb(200 150 46 / 0.45), rgb(200 150 46 / 0.45)) 50% 3px / calc(100% - 30px) 1px,
+    linear-gradient(rgb(200 150 46 / 0.45), rgb(200 150 46 / 0.45)) 50% calc(100% - 3px) /
+      calc(100% - 30px) 1px,
+    linear-gradient(rgb(200 150 46 / 0.45), rgb(200 150 46 / 0.45)) 3px 50% / 1px calc(100% - 30px),
+    linear-gradient(rgb(200 150 46 / 0.45), rgb(200 150 46 / 0.45)) calc(100% - 3px) 50% / 1px
+      calc(100% - 30px);
+  background-origin: border-box;
+  background-repeat: no-repeat;
   pointer-events: none;
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
-  [data-season-slot="search"]::before {
-  border-width: 11px;
-  border-image: url("tet/vien-may.v1.svg") 16 / 11px round;
-}
-html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"]).dark
-  [data-season-slot="search"]::before {
-  opacity: 0.9;
+  :is([data-season-slot="price-table"], [data-season-slot="search"])::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: calc(50% - 10px);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background:
+    url("tet/bong-mai.v1.svg") center / 16px no-repeat,
+    var(--card);
+  pointer-events: none;
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-season-slot="price-table"]
@@ -191,7 +210,13 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
 }
 html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
   [data-step-wire] {
-  background-image: repeating-linear-gradient(90deg, #c8962e 0 3px, transparent 3px 6px);
+  background: repeating-linear-gradient(90deg, var(--border) 0 4px, transparent 4px 8px);
+}
+/* Dây treo đèn: đoạn đã đi qua là sợi chỉ vàng liền, đoạn chưa tới là nét đứt mờ */
+html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_fx"])
+  :is([data-step-state="done"], [data-step-state="current"])
+  [data-step-wire] {
+  background: linear-gradient(90deg, #c8962e, #f5c518 50%, #c8962e);
 }
 /* Quầng bước hiện tại: sáng / mờ 1 s x 5 rồi dừng ở sáng (tổng 5 s) */
 @media (prefers-reduced-motion: no-preference) {
