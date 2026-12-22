@@ -129,7 +129,15 @@ describe("season-runtime: Tết (tet-theme FE-4)", () => {
     expect(extra()).toHaveLength(1);
     startPreview("noel", "SITE");
     expect(extra()).toHaveLength(0);
+    // Tết SITE -> Tết TOGGLE: link phụ ĐÃ tải thì giữ (design 4.2): gỡ ra không có lợi, còn luật trong file
+    // không áp vì `data-season-scope` không phải site / site_fx, nên không có request hình mới.
+    startPreview("tet", "SITE");
+    expect(extra()).toHaveLength(1);
+    startPreview("tet", "TOGGLE");
+    expect(extra()).toHaveLength(1);
+    // Từ trạng thái sạch, xem trước TOGGLE không tạo link nào
     document.querySelectorAll('link[id^="sfc-season-css"]').forEach((l) => l.remove());
+    startPreview("noel", "SITE");
     startPreview("tet", "TOGGLE");
     expect(extra()).toHaveLength(0);
   });

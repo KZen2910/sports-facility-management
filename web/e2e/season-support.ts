@@ -218,7 +218,7 @@ export async function pseudoBox(
 }
 
 /** Gắn bộ đo CLS vào tài liệu hiện tại (một lần mỗi tài liệu). Chạy được cả trong addInitScript. */
-function installClsObserver() {
+export function installClsObserver() {
   const w = window as unknown as {
     __cls?: number;
     __clsLog?: string[];

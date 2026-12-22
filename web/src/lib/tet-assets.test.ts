@@ -301,9 +301,11 @@ describe("tet-plus.css: chuyển động, hình, màu (tet-nang-cao design 6)", 
   });
 
   it("TC-1596 hình chỉ dùng ≥ 1024 px (góc bộ lọc) nằm trong @media (min-width: 1024px)", () => {
-    const wide = mediaBlocks(bare, "min-width: 1024px").join("\n");
-    expect(wide).toContain("goc-loc");
-    expect(bare.replace(wide, "")).not.toContain("goc-loc");
+    const blocks = mediaBlocks(bare, "min-width: 1024px");
+    expect(blocks.join("\n")).toContain("goc-loc");
+    // Gỡ từng khối (có thể có nhiều khối ≥ 1024 px, PR B thêm một khối)
+    const rest = blocks.reduce((acc, block) => acc.replace(block, ""), bare);
+    expect(rest).not.toContain("goc-loc");
   });
 
   it("TC-1597 hình nắp bao chỉ được tham chiếu dưới site_fx (SITE không tải)", () => {
