@@ -8,31 +8,32 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 
 ## Các bước
 
-| # | Bước | Trạng thái | Ghi chú |
-| --- | --- | --- | --- |
-| 1 | BA – yêu cầu (bản gọn) | Xong | 2026-12-18: chủ dự án chốt chia 3 PR (nền Tết; công khai + vé + dê Đinh Mùi; quét mã + hồ sơ), cách (b) bảng ngày Tết trong code |
-| 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt | 2026-12-18: chủ dự án duyệt theo đề xuất Q1–Q17, TQ-1..TQ-8. design.md (PR1 BE-1..5 FE-1..9; PR2 FE-10..19; PR3 FE-20..24), ADR-0036, TQ-1..TQ-8 |
-| 3 | Giao diện PR2 | Đã duyệt | 2026-12-19: chủ dự án duyệt bản v3 bằng trang HTML `preview-v3/index.html` (thay Figma v1, v2); nền Hero Sáng phương án B. Yêu cầu, thiết kế, ADR-0037 đã cập nhật theo v3 |
-| 4 | QA – viết test case | Xong | PR1 và PR2 (test-cases.md) |
-| 5 | Backend | Xong cho PR1 | Commit `ed6e365b`. Test tích hợp API chạy trên CI vì worktree không có `.env.test`; OpenAPI chưa có nhóm seasonal-themes (ghi nhận, không thuộc PR1) |
-| 6 | Frontend | PR1 xong (FE-1..FE-9) | 2026-12-18: bảng ngày Tết 2027–2036, chủ đề âm lịch trong `seasonal-theme` / `season-init` / `season-runtime` (sửa `ensureCss`), khối `season:tet`, nút gạt mai / đèn lồng, `tet.css` + `tet-assets.test.ts`, thẻ Tết ở `/admin/settings`, E2E `tet-theme.spec.ts` (viết, chạy trên CI). lint, typecheck, vitest 5746 test xanh; build xanh. JS thêm +0,85 KB gzip sau khi sửa theo review (mục tiêu PR1 ≤ 1 KB, trần ≤ 5 KB). Chưa làm: PR2 (FE-10..19, chờ Figma), PR3 (FE-20..24) |
-| 7 | QA – chạy test (PR1) | Xong cho PR1 | 2026-12-18: web lint + typecheck xanh, vitest 5747 pass; api lint + typecheck xanh, test:unit 3011 pass. Test tích hợp API và E2E `tet-theme.spec.ts` chờ CI. Thêm E2E TC-1556, gắn TC-1548, sửa TC-1529, rà E2E. 0 bug. PR2, PR3 chưa chạy |
-| 8 | Review code + bảo mật | Xong cho PR1 | Đã sửa mục Phải sửa (`00b9b536`, `830c0b92`, `5a0c1527`); TC-1521 không phụ thuộc thứ tự test (`f10d5f5c`) |
-| 9 | Nghiệm thu | Đạt cho PR1 | 2026-12-22: chủ dự án nghiệm thu PR #105 đạt (gồm TC-1560: bảng ngày Tết theo lịch VN, thuật toán Hồ Ngọc Đức múi giờ 7, có test đối chiếu) |
-| 9 | Nghiệm thu | PR1 đạt (2026-12-22); PR2 chờ | PR1 gồm TC-1560 (bảng ngày Tết theo lịch VN, thuật toán Hồ Ngọc Đức múi giờ 7, có test đối chiếu) |
-| 10 | Pull Request | PR1 đã merge (#105, 2026-12-22); PR2 nháp | PR1 [#105](https://github.com/KZen2910/sports-facility-management/pull/105). PR2 [#108](https://github.com/KZen2910/sports-facility-management/pull/108) |
+| #   | Bước                                                   | Trạng thái                                | Ghi chú                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --- | ------------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | BA – yêu cầu (bản gọn)                                 | Xong                                      | 2026-12-18: chủ dự án chốt chia 3 PR (nền Tết; công khai + vé + dê Đinh Mùi; quét mã + hồ sơ), cách (b) bảng ngày Tết trong code                                                                                                                                                                                                                                                                                                                                                     |
+| 2   | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Đã duyệt                                  | 2026-12-18: chủ dự án duyệt theo đề xuất Q1–Q17, TQ-1..TQ-8. design.md (PR1 BE-1..5 FE-1..9; PR2 FE-10..19; PR3 FE-20..24), ADR-0036, TQ-1..TQ-8                                                                                                                                                                                                                                                                                                                                     |
+| 3   | Giao diện PR2                                          | Đã duyệt                                  | 2026-12-19: chủ dự án duyệt bản v3 bằng trang HTML `preview-v3/index.html` (thay Figma v1, v2); nền Hero Sáng phương án B. Yêu cầu, thiết kế, ADR-0037 đã cập nhật theo v3                                                                                                                                                                                                                                                                                                           |
+| 4   | QA – viết test case                                    | Xong                                      | PR1 và PR2 (test-cases.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 5   | Backend                                                | Xong cho PR1                              | Commit `ed6e365b`. Test tích hợp API chạy trên CI vì worktree không có `.env.test`; OpenAPI chưa có nhóm seasonal-themes (ghi nhận, không thuộc PR1)                                                                                                                                                                                                                                                                                                                                 |
+| 6   | Frontend                                               | PR1 xong (FE-1..FE-9)                     | 2026-12-18: bảng ngày Tết 2027–2036, chủ đề âm lịch trong `seasonal-theme` / `season-init` / `season-runtime` (sửa `ensureCss`), khối `season:tet`, nút gạt mai / đèn lồng, `tet.css` + `tet-assets.test.ts`, thẻ Tết ở `/admin/settings`, E2E `tet-theme.spec.ts` (viết, chạy trên CI). lint, typecheck, vitest 5746 test xanh; build xanh. JS thêm +0,85 KB gzip sau khi sửa theo review (mục tiêu PR1 ≤ 1 KB, trần ≤ 5 KB). Chưa làm: PR2 (FE-10..19, chờ Figma), PR3 (FE-20..24) |
+| 7   | QA – chạy test (PR1)                                   | Xong cho PR1                              | 2026-12-18: web lint + typecheck xanh, vitest 5747 pass; api lint + typecheck xanh, test:unit 3011 pass. Test tích hợp API và E2E `tet-theme.spec.ts` chờ CI. Thêm E2E TC-1556, gắn TC-1548, sửa TC-1529, rà E2E. 0 bug. PR2, PR3 chưa chạy                                                                                                                                                                                                                                          |
+| 8   | Review code + bảo mật                                  | Xong cho PR1                              | Đã sửa mục Phải sửa (`00b9b536`, `830c0b92`, `5a0c1527`); TC-1521 không phụ thuộc thứ tự test (`f10d5f5c`)                                                                                                                                                                                                                                                                                                                                                                           |
+| 9   | Nghiệm thu                                             | Đạt cho PR1                               | 2026-12-22: chủ dự án nghiệm thu PR #105 đạt (gồm TC-1560: bảng ngày Tết theo lịch VN, thuật toán Hồ Ngọc Đức múi giờ 7, có test đối chiếu)                                                                                                                                                                                                                                                                                                                                          |
+| 9   | Nghiệm thu                                             | PR1 đạt (2026-12-22); PR2 chờ             | PR1 gồm TC-1560 (bảng ngày Tết theo lịch VN, thuật toán Hồ Ngọc Đức múi giờ 7, có test đối chiếu)                                                                                                                                                                                                                                                                                                                                                                                    |
+| 10  | Pull Request                                           | PR1 đã merge (#105, 2026-12-22); PR2 nháp | PR1 [#105](https://github.com/KZen2910/sports-facility-management/pull/105). PR2 [#108](https://github.com/KZen2910/sports-facility-management/pull/108)                                                                                                                                                                                                                                                                                                                             |
 
 ## Đồng bộ công cụ
 
 Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔNG DÙNG`.
 
-| Tài liệu | Dịch vụ | Trạng thái | Link | Ghi chú |
-| --- | --- | --- | --- | --- |
-| Giao diện | HTML trong repo | ĐÃ DUYỆT | `preview-v3/index.html` | Figma v1, v2 đã thay, không dùng nữa |
-| requirements.md | Google Docs | KHÔNG DÙNG | | |
-| design.md | Google Docs | KHÔNG DÙNG | | |
+| Tài liệu        | Dịch vụ         | Trạng thái | Link                    | Ghi chú                              |
+| --------------- | --------------- | ---------- | ----------------------- | ------------------------------------ |
+| Giao diện       | HTML trong repo | ĐÃ DUYỆT   | `preview-v3/index.html` | Figma v1, v2 đã thay, không dùng nữa |
+| requirements.md | Google Docs     | KHÔNG DÙNG |                         |                                      |
+| design.md       | Google Docs     | KHÔNG DÙNG |                         |                                      |
 
 ### Lần dừng gần nhất
+
 - **Dịch vụ:** Figma
 - **Loại lỗi:** hết lượt (giới hạn số lần gọi MCP của gói Starter)
 - **Thông báo lỗi:** `You've reached the Figma MCP tool call limit on the Starter plan. Upgrade your plan for more tool calls`
@@ -41,12 +42,14 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - **Còn lại:** chỉ chụp kiểm tra 2 frame `the-don/mobile/*` và `hop-thoai-ma-checkin/*` (chủ dự án mở xem trực tiếp cũng được).
 
 ## PR2 đợt A (hình tĩnh) - FE
+
 - Xong: FE-10..FE-17 phần hình tĩnh (script + 38 SVG v1, Hero Sáng/Tối, câu đối, lề, trạng thái rỗng/404/tải, vé + QR, Rái Cá, bao lì xì tĩnh).
 - Chưa làm (đợt B): GSAP, pháo hoa canvas, vòng lặp CSS, season-fall, hoạt cảnh viết câu đối và mặt nạ lề, nút/hoạt cảnh "Mở lì xì", `useSeasonCelebration` cho Tết.
 - Chưa kiểm: chụp màn hình đủ bộ (mới Hero Sáng 375/1440), E2E và Lighthouse (CI), bản quyền mascot Canva.
 - Lưu ý: `account.parity.test.ts` lỗi vì worktree chưa `prisma generate` (không liên quan thay đổi này).
 
 ## PR2 đợt B (hiệu ứng) - FE
+
 - Xong: gsap 3.15.1 (ranh giới import bằng ESLint + test), cổng `gsap-gate.ts`, vòng lặp CSS (đèn / dây / lân 3 lần, lửa, than, hơi, quầng, sao, cánh hoa Sáng một đợt, Tối liên tục, `data-paused`), pháo hoa canvas (Hero Tối 3 + 3 quả, thành công 4 quả), viết câu đối từng nét (chờ GSAP tối đa 1,5 s), chuyển cảnh mờ chéo 0,7 s, parallax 18 px (chỉ `/` >= 768px), lì xì động (bao rơi, nút "Mở lì xì", tự mở sau 3 s, một lần mỗi đơn).
 - Test: N7 (`tet-li-xi.test.tsx`), N8 (`fireworks.test.ts`), N9 (`tet-fx-css.test.ts`), N10 (`gsap-gate.test.ts`); E2E `tet-theme-public.spec.ts`, `tet-theme-fx.spec.ts` (chưa chạy, chỉ typecheck / lint).
 - Chưa làm: lớp `season-fall` toàn trang; chuyển cảnh chi tiết bánh bay vào nồi / lửa bùng (chỉ mờ chéo); E2E đặt sân thật cho lì xì (TC-1580..1584 chỉ có phần khung); chụp CLS / Lighthouse.
@@ -60,9 +63,15 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - Còn lại: E2E vẫn chưa chạy; từ lúc bấm nút gạt tới lúc cảnh mới bắt đầu hiện còn khoảng 0,35-0,45 s (dựng SVG nặng trên luồng chính), chưa tối ưu.
 
 ## PR2 bước 7 - QA chạy test (2026-12-22)
+
 - Web: lint, typecheck xanh; vitest 459 file / 5840 test xanh. Thêm test: `gsap-boundary`, `otter-tet`, `swap-scene`, `couplet-timeout`, Hero pill trong `page.test.tsx`; viết lại phần regex của `gsap-gate.test.ts` theo hành vi.
 - E2E (CI lần 1): 3 job xanh, `E2E 3/4` đỏ: TC-1632, 1638, 1639, 1640, 1642 (và TC-1559 của PR1). QA sửa lỗi phía test (nhận chunk GSAP theo nội dung, TC-1564, TC-1638) và thêm E2E TC-1580/1584/1595/1644/1645; chờ CI lần 2.
 - Bug cho Frontend: B-1..B-5 trong `test-cases.md` (pháo hoa lì xì, CLS `/` 375px, viết câu đối không xong, chuyển cảnh chồng cảnh, animation vô hạn ở Sáng).
 - Còn nhiều E2E chưa phủ (danh sách trong `test-cases.md`).
 - CI lần 2: TC-1638, 1639, 1595, 1644, 1645 xanh; còn đỏ do code: TC-1632 (cánh mai 8,2 s), 1640, 1642, 1559; test lì xì đã sửa dùng giờ thật, chờ CI lần 3.
-PR2 sửa lỗi, 2026-12-22: web lint xanh; typecheck xanh; vitest 460 file, 5877 test, 5877 pass; build xanh (đổi tạm turbopack.root rồi khôi phục)
+  PR2 sửa lỗi, 2026-12-22: web lint xanh; typecheck xanh; vitest 460 file, 5877 test, 5877 pass; build xanh (đổi tạm turbopack.root rồi khôi phục)
+
+## PR2 sửa B-6 chuyển cảnh chậm (2026-12-22, frontend-dev)
+
+- Giữ cả hai cảnh Sáng / Tối trong DOM, mờ chéo WAAPI bắt đầu ngay lúc bấm, vòng lặp CSS và pháo hoa chỉ chạy sau khi chuyển xong, dựng sẵn cảnh còn lại ngay khi rảnh (chia mảnh). Số đo trước / sau trong `test-cases.md` (B-6): 1440 đạt (0,82-0,93 s), 375 + CPU 4x chưa đạt (xem lý do ở B-6).
+- Test: `mount.test.ts` (giữ hai cảnh, bấm dồn một cảnh hiện, cảnh ẩn dừng vòng lặp, gỡ dọn), `swap-scene.test.ts`, E2E TC-1642 viết lại (chờ CI).

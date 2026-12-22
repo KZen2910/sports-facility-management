@@ -360,17 +360,19 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
    có class, keyframes nằm ở đây. Tạm dừng khi Hero ngoài khung nhìn (data-paused do mount đặt trên host). */
 @media (prefers-reduced-motion: no-preference) {
   html[data-season="tet"][data-season-scope="site_fx"] [data-paused] * {
-    animation-play-state: paused;
+    animation-play-state: paused !important;
   }
   /* Cánh hoa rơi: Tối liên tục (22 cánh), Sáng một đợt <= 5 s rồi mờ hẳn */
   html[data-season="tet"][data-season-scope="site_fx"]
-    [data-season-inline="hero"][data-mode="toi"]
+    [data-season-inline="hero"]
+    .tet-hero[data-mode="toi"]
     .roi {
     animation: tet-roi 9s linear infinite;
     animation-delay: calc(var(--i, 0) * -0.41s);
   }
   html[data-season="tet"][data-season-scope="site_fx"]
-    [data-season-inline="hero"][data-mode="sang"]
+    [data-season-inline="hero"]
+    .tet-hero[data-mode="sang"]
     .roi {
     animation: tet-roi-mot-dot 3.6s ease-in both;
     animation-delay: calc(var(--i, 0) * 0.06s);
