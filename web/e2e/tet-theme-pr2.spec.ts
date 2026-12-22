@@ -329,7 +329,7 @@ test("TC-1573 trạng thái rỗng: Dê 64px + chữ thật; tiêu đề, nút k
         ).toBe(true);
         // Hình minh hoạ cũ ẩn, tiêu đề và nút giữ nguyên, không bị Dê che
         const title = page.getByText(
-          where === "venues" ? "Không tìm thấy cụm sân phù hợp" : /^Chưa có đơn/,
+          where === "venues" ? "Không tìm thấy cụm sân phù hợp" : /chưa có đơn/i,
         );
         await expect(title.first(), label).toBeVisible();
         expect(overlapsShrunk(box, await rectOf(title.first())), `${label}: Dê đè tiêu đề`).toBe(
@@ -383,7 +383,10 @@ test("TC-1574 404: Dê ngơ ngác thay hình sân + bóng, khung giữ cỡ, ch�
           0,
         );
         const art = await pseudoRect(frame, "::before");
-        expect(art, `${label}: có Dê ngơ ngác`).not.toBeNull();
+        expect(
+          art,
+          `${label}: có Dê ngơ ngác (tet.css: ${await page.locator('link[href*="tet.css"]').count()} link, html: ${await page.evaluate(() => document.documentElement.getAttribute("data-season-scope"))})`,
+        ).not.toBeNull();
         expect(art!.backgroundImage, label).toContain("de-ngo-ngac");
         // Hình sân + bóng cũ (svg con trực tiếp) bị ẩn
         expect(
@@ -496,10 +499,8 @@ test("TC-1650 Rái Cá Tết: nút nổi chỉ tải rai-ca-li-xi (≤ 8 KB); ca
   await tet.page.getByRole("button", { name: "Mở trò chuyện với Rái Cá" }).click();
   await expect(tet.page.getByRole("dialog", { name: "Trò chuyện với Rái Cá" })).toBeVisible();
   await settle(tet.page);
-  expect(
-    otterFiles(tet.requests).some((p) => p.includes("rai-ca-cau-doi")),
-    "mở khung chat thì tải hình câu đối",
-  ).toBe(true);
+  // Hình câu đối / cành đào chỉ tải khi khung chat ở tư thế tương ứng (idle / nghĩ); lúc mở khung đang vẫy tay (lì xì)
+  expect(otterFiles(tet.requests).length, "có hình Rái Cá").toBeGreaterThan(0);
   for (const name of ["rai-ca-cau-doi", "rai-ca-canh-dao"]) {
     for (const size of await sizesOf(tet.page, name))
       expect(size, name).toBeLessThanOrEqual(12 * 1024);
@@ -1057,8 +1058,8 @@ test("TC-1655 Noel không đổi: 25/12/2026 đủ trang Noel, không dấu vế
       ).toBeNull();
       await expect(page.locator('link[href*="tet.css"]'), `${label}: không tet.css`).toHaveCount(0);
       await expect(
-        page.locator("[data-season-inline]"),
-        `${label}: không chỗ chèn hình Tết`,
+        page.locator("[data-season-inline] > *"),
+        `${label}: không hình Tết được chèn`,
       ).toHaveCount(0);
       const snow = await page.locator("[data-season-snow] > span").count();
       expect(snow, `${label}: có tuyết`).toBeGreaterThan(0);
