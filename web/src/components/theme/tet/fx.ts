@@ -156,11 +156,14 @@ export async function parallax(hero: HTMLElement): Promise<() => void> {
   };
 }
 
+/** Chủ dự án chọn 7 s (2026-12-22, trước là 3 s): chờ bấm "Mở lì xì" rồi mới tự mở. */
+export const LIXI_AUTO_OPEN_SECONDS = 7;
+
 export type LixiHandle = { open: () => void; cancel: () => void };
 
 /**
  * Lì xì động (preview-v3 mục 9): bao (thân + nắp) rơi xuống 1 s với thiệp đơn đã nằm gọn trong bao (thu nhỏ,
- * sau mặt bao); chờ bấm hoặc 3 s, rồi nắp lật 0,5 s và thiệp trượt ra khỏi bao về cỡ thật ở đúng chỗ
+ * sau mặt bao); chờ bấm hoặc 7 s, rồi nắp lật 0,5 s và thiệp trượt ra khỏi bao về cỡ thật ở đúng chỗ
  * trong dòng. Chỉ transform / opacity nên CLS = 0. `dl` nằm trong DOM suốt, không bao giờ bị ẩn; trạng thái
  * cuối do CSS đảm nhiệm nên khi xong chỉ cần xoá style nội tuyến.
  */
@@ -203,7 +206,7 @@ export function playLixi(root: HTMLElement, onOpen: () => void, onDone: () => vo
     { y: -460, rotation: -7, opacity: 1, transformOrigin: "50% 50%" },
     { y: 0, rotation: 0, opacity: 1, duration: 1, ease: "bounce.out" },
   );
-  autoOpen = gsap.delayedCall(3, open);
+  autoOpen = gsap.delayedCall(LIXI_AUTO_OPEN_SECONDS, open);
 
   function open() {
     if (opened) return;
@@ -221,10 +224,9 @@ export function playLixi(root: HTMLElement, onOpen: () => void, onDone: () => vo
     openTl = tl;
     tl.to(lid, { rotationX: 180, duration: 0.5, ease: "power2.in" }, 0)
       .set(lid, { zIndex: 0 })
-      .to(lid, { opacity: 0, duration: 0.3 }, 0.5)
       .set(card, { zIndex: 4 })
-      .to(card, { x: 0, y: -34, scale: 1.03, duration: 0.6, ease: "power2.out" })
-      .to(card, { y: 0, scale: 1, duration: 0.4, ease: "back.out(1.6)" });
+      .to(card, { x: 0, y: -70, scale: 1, duration: 0.55, ease: "power2.out" })
+      .to(card, { y: 0, duration: 0.5, ease: "back.out(1.6)" });
   }
   return {
     open,

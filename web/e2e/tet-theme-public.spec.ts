@@ -169,7 +169,7 @@ const fxSetup = (extra: Record<string, unknown> = {}) =>
     ...extra,
   });
 
-test("TC-1580 / 1651 SITE_FX: thiệp đọc được ngay, có nút Mở lì xì, pháo hoa canvas có vẽ, tự mở sau 3 s", async ({
+test("TC-1580 / 1651 SITE_FX: thiệp đọc được ngay, có nút Mở lì xì, pháo hoa canvas có vẽ, tự mở sau 7 s", async ({
   browser,
 }) => {
   const { page, context } = await openSeasonPage(browser, fxSetup());
@@ -209,9 +209,9 @@ test("TC-1580 / 1651 SITE_FX: thiệp đọc được ngay, có nút Mở lì x�
       { timeout: 4_000, message: "pháo hoa phải vẽ ít nhất một điểm ảnh" },
     )
     .toBe(true);
-  // TC-1652(a): không bấm thì tự mở sau 3 s (+ dung sai); nút thành "Đã mở lì xì", aria-disabled
+  // TC-1652(a): không bấm thì tự mở sau 7 s (chủ dự án đổi từ 3 s, 2026-12-22; + dung sai); nút thành "Đã mở lì xì", aria-disabled
   const opened = page.getByRole("button", { name: "Đã mở lì xì" });
-  await expect(opened).toBeVisible({ timeout: 6_000 });
+  await expect(opened).toBeVisible({ timeout: 12_000 });
   await expect(opened).toHaveAttribute("aria-disabled", "true");
   await expect(opened).not.toHaveAttribute("disabled", /.*/);
   // Khoá một lần mỗi đơn chỉ ghi khi thật sự chạy (TC-1582)

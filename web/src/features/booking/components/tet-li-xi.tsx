@@ -10,7 +10,7 @@ import "./tet-li-xi.css";
 // hoặc ở mức "chỉ nút gạt", lớp bọc không có kiểu dáng gì và các phần tử phụ bị ẩn.
 // Trạng thái cuối (thiệp trượt ra khỏi bao, đủ thông tin) là MẶC ĐỊNH do CSS vẽ: dùng cho SITE, giảm chuyển
 // động, `already`, F5 (khoá sessionStorage), và khi GSAP chưa sẵn sàng lúc có kết quả. Chỉ khi SITE_FX + cổng
-// GSAP mở mới có hoạt cảnh: bao rơi 1 s (thiệp nằm trong bao), nút "Mở lì xì" (hoặc tự mở sau 3 s), nắp lật,
+// GSAP mở mới có hoạt cảnh: bao rơi 1 s (thiệp nằm trong bao), nút "Mở lì xì" (hoặc tự mở sau 7 s), nắp lật,
 // thiệp trượt ra; pháo hoa canvas phủ cả vùng nền đỏ của khối thành công (canvas là con của khối đó nhờ
 // `display: contents` ở lớp bọc). Nút và canvas được render (giữ chỗ) ngay từ lần vẽ đầu để CLS = 0.
 // `<dl>` không bao giờ aria-hidden / ẩn khỏi trình đọc màn hình; `role="status"` sr-only báo trạng thái.
@@ -133,7 +133,7 @@ export function TetLiXi({
           <p role="status" className="sr-only">
             {phase === "open"
               ? "Đã mở lì xì."
-              : "Thông tin đơn nằm trong bao lì xì. Bấm Mở lì xì để mở, hoặc chờ 3 giây."}
+              : "Thông tin đơn nằm trong bao lì xì. Bấm Mở lì xì để mở, hoặc chờ 7 giây."}
           </p>
           <button
             type="button"

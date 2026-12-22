@@ -69,12 +69,12 @@ Bỏ hẳn: phong cách Đông Hồ, dê có râu, vợt và bóng trong tay Dê
 ### US-04: Đặt sân thành công đón lộc đầu năm [PR2]
 **Là** Khách hàng, **tôi muốn** màn hình đặt sân thành công có pháo hoa và bao lì xì mở ra thiệp đơn đặt **để** khoảnh khắc đặt được sân dịp Tết thêm vui.
 
-- **AC-04.1** (lì xì) Given mức `SITE_FX`, không giảm chuyển động When đặt sân thành công (một lần hoặc định kỳ, đơn mới) Then pháo hoa nổ (BR-17), bao lì xì đỏ rơi xuống giữa kèm nút **"Mở lì xì"**. Bấm nút, hoặc sau **3 giây** nếu chưa bấm → nắp mở, thiệp trượt ra ghi thông tin đơn như màn hình thành công hiện tại (sân, ngày `dd/MM/yyyy`, giờ 24h, giá `120.000 ₫`; đơn định kỳ giữ thông tin chuỗi) + câu chúc "Năm mới bình an, ra sân là thắng!"; nút đổi thành "Đã mở lì xì" và không bấm lại được.
+- **AC-04.1** (lì xì) Given mức `SITE_FX`, không giảm chuyển động When đặt sân thành công (một lần hoặc định kỳ, đơn mới) Then pháo hoa nổ (BR-17), bao lì xì đỏ rơi xuống giữa kèm nút **"Mở lì xì"**. Bấm nút, hoặc sau **7 giây** nếu chưa bấm → nắp mở, thiệp trượt ra ghi thông tin đơn như màn hình thành công hiện tại (sân, ngày `dd/MM/yyyy`, giờ 24h, giá `120.000 ₫`; đơn định kỳ giữ thông tin chuỗi) + câu chúc "Năm mới bình an, ra sân là thắng!"; nút đổi thành "Đã mở lì xì" và không bấm lại được.
   - Thông tin đơn đọc được bằng trình đọc màn hình **ngay** từ đầu, không chờ mở lì xì; thông báo chỉ đọc một lần như hiện tại.
   - "Xem đơn của tôi" / "Đặt thêm sân" bấm được ngay; tự mở không cướp focus, và focus không bị mất khi nút "Mở lì xì" bị khoá.
   - GSAP chưa / không tải được → thiệp mở sẵn như AC-04.3, không chờ.
 - **AC-04.2** (một lần) F5, quay lại màn hình thành công cùng tab, hoặc API trả `already` → không chạy lại, hiện ngay thiệp đã mở, không pháo hoa (khoá "đã chạy" chỉ ghi khi thật sự chạy – như noel-nang-cao AC-05.3).
-- **AC-04.3** Given mức `SITE` hoặc giảm chuyển động Then bao lì xì **mở sẵn**, thiệp hiện đủ thông tin, pháo hoa là vài chùm tĩnh, không đếm 3 giây, không tải GSAP. Given đặt lỗi (vd 409 `BOOKING_CONFLICT`) Then không có lì xì / pháo hoa, thông báo lỗi như hiện tại. Màn hình này là lớp Tết chung, không dùng hình con giáp.
+- **AC-04.3** Given mức `SITE` hoặc giảm chuyển động Then bao lì xì **mở sẵn**, thiệp hiện đủ thông tin, pháo hoa là vài chùm tĩnh, không đếm 7 giây, không tải GSAP. Given đặt lỗi (vd 409 `BOOKING_CONFLICT`) Then không có lì xì / pháo hoa, thông báo lỗi như hiện tại. Màn hình này là lớp Tết chung, không dùng hình con giáp.
 - **AC-04.4** (cánh hoa rơi) Given mức `SITE_FX`, không giảm chuyển động Then: **Tối** (đã quy đổi, `html.dark`) – cánh đào rơi nhẹ, liên tục toàn trang ở khu khách thay tuyết, gạt sang Sáng là cách dừng (WCAG 2.2.2); **Sáng** – cánh mai rơi trong Hero `/` một đợt khi mở trang hoặc khi đổi sang Sáng, tối đa **5 giây** rồi dừng hẳn, không lặp lại. Cả hai: tối đa **30** cánh (> 640px) / **15** cánh (≤ 640px); `/admin`, `/staff`, `/account/*` → không có; dừng khi tab ẩn; nằm dưới khung xem ảnh; click xuyên qua được **[Q10]**.
 
 ### US-05: Vé và mã QR check-in có dấu triện Xuân [PR2]
@@ -166,7 +166,7 @@ flowchart TD
     G -- Gửi đặt sân --> K{Kết quả API?}
     K -- Lỗi, vd 409 BOOKING_CONFLICT --> K1[Lỗi như cũ, không lì xì, không pháo hoa]
     K -- Thành công --> K2{SITE_FX, không giảm chuyển động, đơn mới chưa chạy trong tab?}
-    K2 -- Có --> K3[Pháo hoa + lì xì rơi; bấm Mở lì xì hoặc sau 3 giây thì thiệp trượt ra]
+    K2 -- Có --> K3[Pháo hoa + lì xì rơi; bấm Mở lì xì hoặc sau 7 giây thì thiệp trượt ra]
     K2 -- Không --> K4[Lì xì mở sẵn, thiệp đủ thông tin đơn]
 ```
 

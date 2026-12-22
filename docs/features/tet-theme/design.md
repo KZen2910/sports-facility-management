@@ -350,7 +350,7 @@ Vòng lặp CSS tạm dừng khi Hero ra khỏi khung nhìn (`data-paused`). `SI
 
 - **Một DOM:** `TetLiXi` bọc chính `<dl>` hiện có, thêm thân bao, nắp (phần tử rỗng), câu chúc "Năm mới bình an, ra sân là thắng!" và nút. Không chép thông tin đơn lần hai. Ngoài mùa, lớp bọc không có kiểu dáng gì.
 - **Trạng thái cuối là mặc định:** thiệp mở, đủ thông tin. Dùng cho `SITE`, giảm chuyển động, GSAP chưa sẵn sàng lúc có kết quả, F5, `already`.
-- **Hoạt cảnh** (khi `play` từ `useSeasonCelebration` và GSAP đã sẵn sàng): bao rơi 1 s với `<dl>` thu nhỏ nằm trong bao, 4 quả pháo, rồi chờ bấm hoặc 3 giây. Mở: nắp lật 0,5 s, thiệp trượt ra và phóng về kích thước thật ≈ 1 s. Chỉ dùng `transform`; chỗ của `<dl>` giữ nguyên nên CLS = 0.
+- **Hoạt cảnh** (khi `play` từ `useSeasonCelebration` và GSAP đã sẵn sàng): bao rơi 1 s với `<dl>` thu nhỏ nằm trong bao, 4 quả pháo, rồi chờ bấm hoặc 7 giây. Mở: nắp lật 0,5 s, thiệp trượt ra và phóng về kích thước thật ≈ 1 s. Chỉ dùng `transform`; chỗ của `<dl>` giữ nguyên nên CLS = 0.
 - **Trợ năng:** `<dl>` không bao giờ `aria-hidden` / `visibility: hidden` / `display: none`. Focus vẫn vào tiêu đề như hiện tại, không thêm vùng thông báo thứ hai. Nút mở xong đổi thành "Đã mở lì xì" với `aria-disabled="true"` (không dùng `disabled`, để không mất focus). "Xem đơn của tôi" và "Đặt thêm sân" bấm được ngay.
 - Đơn định kỳ: thiệp bọc `<dl>` tóm tắt, danh sách buổi nằm dưới như cũ.
 
@@ -367,7 +367,7 @@ sequenceDiagram
         P-->>U: Focus tiêu đề, thông tin đơn có ngay trong DOM
         alt play = true và chunk đã sẵn sàng
             P->>G: Bao rơi + pháo hoa
-            U->>P: Bấm "Mở lì xì" (hoặc tự mở sau 3 giây)
+            U->>P: Bấm "Mở lì xì" (hoặc tự mở sau 7 giây)
             G-->>U: Nắp mở, thiệp trượt ra
         else Giảm chuyển động / SITE / already / chưa tải xong
             P-->>U: Thiệp mở sẵn
@@ -439,7 +439,7 @@ sequenceDiagram
 | **N4** Thẻ, rỗng, 404, đang tải | 1569, 1573, 1574, 1575 | Mai Sáng / đào Tối; dòng chữ rỗng; Dê ngơ ngác; triện không có Dê, không đọc lên |
 | **N5** Rái Cá | 1576, 1577, 1578 | 7 trạng thái → 3 hình, không bóng; kích thước nút và khung chat không đổi; Noel không đổi |
 | **N6** Vé, QR | 1588, 1589, 1590, 1591, 1597 | Vùng cấm quanh QR, `jsQR` 8 tổ hợp, quét tay |
-| **N7** Lì xì | 1580, 1581, 1582, 1583, 1584, 1585 | `<dl>` đọc được ngay và chỉ có một bản; bấm mở / tự mở sau 3 giây; focus không mất; hai nút dưới bấm được ngay; F5, `already`, 409, `SITE`, giảm chuyển động; Noel vẫn có confetti |
+| **N7** Lì xì | 1580, 1581, 1582, 1583, 1584, 1585 | `<dl>` đọc được ngay và chỉ có một bản; bấm mở / tự mở sau 7 giây; focus không mất; hai nút dưới bấm được ngay; F5, `already`, 409, `SITE`, giảm chuyển động; Noel vẫn có confetti |
 | **N8** Pháo hoa | (mới) | Đúng 6 quả rồi hết vòng vẽ; sang Sáng dừng ngay; tab ẩn; canvas không bắt chuột; `SITE` / giảm chuyển động là hình tĩnh, không tải chunk |
 | **N9** Lặp, cánh hoa | 1565, 1586, 1587 | Đèn, dây, lân đúng 3 lần; cánh mai ≤ 5 s; tổng cánh ≤ 30 / 15; Tối → Sáng hết mọi vòng lặp; tạm dừng ngoài khung nhìn |
 | **N10** GSAP | 1595 | Từng điều kiện của cổng; JS ban đầu không chứa `GreenSock`; chỉ `components/theme/tet/` import `gsap`; chặn chunk → chữ hiện trong 1,5 s; chuyển cảnh ≤ 1 s, bấm nhanh liên tiếp không kẹt; ScrollTrigger chỉ ở `/` ≥ 768px |
@@ -475,7 +475,7 @@ E2E đo hình học và chụp ảnh chạy với `reducedMotion: "reduce"`. Ri�
 | SVG Hero gần 900 phần tử + lặp CSS làm giật máy yếu | Không `filter`, chỉ `transform` / `opacity`, tạm dừng ngoài khung nhìn; đo TBT mobile ở `SITE_FX` Tối. Vượt thì bỏ sao, rồi cánh rơi trong cảnh |
 | Trùng `id` khi chèn nhiều SVG inline (mask, symbol trỏ nhầm) | Script thêm tiền tố theo tên file + test N1 |
 | Chữ câu đối bị ẩn mãi khi GSAP lỗi | Mặc định là hiện đủ; hẹn giờ 1,5 s độc lập với chunk GSAP + test chặn chunk |
-| Thông tin đơn bị hoạt cảnh che | `<dl>` là DOM gốc, trạng thái cuối là mặc định, tự mở sau 3 giây, hai nút luôn bấm được |
+| Thông tin đơn bị hoạt cảnh che | `<dl>` là DOM gốc, trạng thái cuối là mặc định, tự mở sau 7 giây, hai nút luôn bấm được |
 | Chunk đến trễ, hoạt cảnh chạy chồng lên trang đã hiện | Chỉ chạy nếu chunk **đã** sẵn sàng lúc có kết quả; không chờ |
 | Safari / Firefox: gốc biến đổi trong SVG, mask, thiếu `requestIdleCallback` | `transform-box: fill-box` hoặc gốc theo toạ độ SVG như preview; dự phòng `setTimeout`; spec hiệu ứng chạy cả WebKit, Firefox |
 | Dựng lại hình làm mất nhân vật (ảnh gốc nằm ngoài repo, `D:\Projects\tet-theme-anh-goc\`) | Script web chỉ đọc SVG đã dựng; không gọi `build-all.sh` |
@@ -522,7 +522,7 @@ E2E đo hình học và chụp ảnh chạy với `reducedMotion: "reduce"`. Ri�
 - [ ] FE-18 CSS lặp: lửa, than, hơi nước, đèn, dây, lân, cánh hoa hai chế độ; `season-fall`; `data-paused`. → **N9**
 - [ ] FE-19 `fireworks.ts` + gắn vào Hero Tối. → **N8**
 - [ ] FE-25 `npm i gsap@3.15.1 --save-exact`; cổng, ranh giới import (ESLint + test), marker `chunk-sizes.mjs`; viết câu đối, chuyển cảnh, parallax. → **N10**, **N3** (viết)
-- [ ] FE-26 Lì xì động: bao rơi, nút "Mở lì xì", tự mở 3 giây, pháo hoa. → **N7**, **N8**
+- [ ] FE-26 Lì xì động: bao rơi, nút "Mở lì xì", tự mở 7 giây, pháo hoa. → **N7**, **N8**
 - [ ] FE-27 E2E `tet-theme-public.spec.ts` + `tet-theme-fx.spec.ts`; `npm run size`, ghi `docs/lighthouse.md`; Lighthouse production sau merge. → **N11** và chạy lại N2–N10
 
 ### PR3 – Khu riêng tư (mục tiêu 28/01/2027)
