@@ -14,6 +14,7 @@ import {
 import {
   SCOPE_ATTR,
   SEASON_CATALOG_WEB,
+  parseSeasonConfig,
   resolveSeason,
   sanitizeSeasons,
   seasonArea,
@@ -126,6 +127,10 @@ export function applySeason(
     root.removeAttribute("data-season-scope");
     root.removeAttribute("data-season-zodiac");
   }
+  // Mốc E2E của chunk GSAP chỉ có nghĩa khi Tết + SITE_FX: đổi mức / tắt chủ đề trong lúc tab mở thì gỡ
+  if (!active || active.id !== "tet" || active.scope !== "SITE_FX") {
+    root.removeAttribute("data-tet-fx");
+  }
   if (preview) root.setAttribute("data-season-preview", "");
   else root.removeAttribute("data-season-preview");
   root.setAttribute("data-season-area", seasonArea(location.pathname));
@@ -159,13 +164,46 @@ export function stopPreview() {
   applySeason();
 }
 
-/** Quản lý vừa lưu: cập nhật JSON nhúng và áp ngay cho tab này (TQ-5). */
-export function applySavedConfig(saved: SeasonConfig) {
+/** Kênh báo cho các tab khác cùng trình duyệt (cùng origin) khi Quản lý vừa lưu một chủ đề. */
+export const SEASON_SYNC_CHANNEL = "sfc-season-sync";
+
+/** Áp cấu hình đã lưu vào JSON nhúng rồi tính lại thuộc tính / CSS / phần trang trí cho tab này. */
+function applyConfigLocally(saved: SeasonConfig) {
   const seasons = readEmbeddedSeasons().filter((config) => config.id !== saved.id);
   seasons.push(saved);
   const element = document.getElementById(SEASON_CONFIG_ELEMENT_ID);
   if (element) element.textContent = safeJson(seasons);
   applySeason(seasons);
+}
+
+/**
+ * Quản lý vừa lưu: cập nhật JSON nhúng và áp ngay cho tab này (TQ-5), rồi báo các tab khác của cùng trình
+ * duyệt (BroadcastChannel). Tab của khách ở máy khác không realtime: tải lại là đủ (ADR-0039).
+ */
+export function applySavedConfig(saved: SeasonConfig) {
+  // Chỉ giữ trường của cấu hình (bản từ màn hình cài đặt còn mang tên, version, defaults…)
+  const config = parseSeasonConfig(saved);
+  if (!config) return;
+  applyConfigLocally(config);
+  if (typeof BroadcastChannel !== "function") return;
+  try {
+    const channel = new BroadcastChannel(SEASON_SYNC_CHANNEL);
+    channel.postMessage(config);
+    channel.close();
+  } catch {
+    // Không phát được: các tab khác đổi sau khi tải lại
+  }
+}
+
+/** Nghe tab khác báo đã lưu chủ đề; trả hàm huỷ. Dữ liệu nhận được luôn kiểm lại trước khi áp. */
+export function listenSavedConfig(): () => void {
+  if (typeof BroadcastChannel !== "function") return () => {};
+  const channel = new BroadcastChannel(SEASON_SYNC_CHANNEL);
+  channel.onmessage = (event: MessageEvent<unknown>) => {
+    const config = parseSeasonConfig(event.data);
+    if (config) applyConfigLocally(config);
+  };
+  return () => channel.close();
 }
 
 // ---------------------------------------------------------------------------------------------

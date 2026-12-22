@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { fxPath } from "@/lib/tet-fx-path";
 import { isAccountPath, SEASON_CATALOG_WEB, seasonArea } from "@/lib/seasonal-theme";
-import { applySeason, useSeasonAttrs } from "./season-runtime";
+import { applySeason, listenSavedConfig, useSeasonAttrs } from "./season-runtime";
 import { reapplyStoredTheme } from "./use-theme";
 
 // Cổng nhỏ (bundle chung) quyết định có nạp chunk tuyết toàn trang hay không (design 4.5, BR-11).
@@ -45,6 +45,9 @@ export function SeasonEffects() {
     // Script <head> đã gắn thì giữ nguyên; chỉ gắn lại khi thuộc tính mùa đã bị xoá
     if (!document.documentElement.hasAttribute("data-season")) applySeason();
   }, []);
+
+  // Quản lý lưu chủ đề ở tab khác của cùng trình duyệt: áp ngay, không cần tải lại (ADR-0039)
+  useEffect(() => listenSavedConfig(), []);
 
   // Giữ data-season-area theo trang khi chuyển trang phía client (CSS tuyết đọng dùng thuộc tính này)
   useEffect(() => {
