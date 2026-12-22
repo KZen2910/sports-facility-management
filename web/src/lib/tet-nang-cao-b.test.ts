@@ -253,7 +253,6 @@ describe("ngân sách trang nặng nhất (TC-1594, design 6)", () => {
       "bong-mai",
       "nap-bao",
       "vien-othoi",
-      "vien-may",
       "den-buoc",
       "den-buoc-tat",
       "chi-phi",
