@@ -75,3 +75,7 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 
 - Giữ cả hai cảnh Sáng / Tối trong DOM, mờ chéo WAAPI bắt đầu ngay lúc bấm, vòng lặp CSS và pháo hoa chỉ chạy sau khi chuyển xong, dựng sẵn cảnh còn lại ngay khi rảnh (chia mảnh). Số đo trước / sau trong `test-cases.md` (B-6): 1440 đạt (0,82-0,93 s), 375 + CPU 4x chưa đạt (xem lý do ở B-6).
 - Test: `mount.test.ts` (giữ hai cảnh, bấm dồn một cảnh hiện, cảnh ẩn dừng vòng lặp, gỡ dọn), `swap-scene.test.ts`, E2E TC-1642 viết lại (chờ CI).
+
+## Quyết định chủ dự án 2026-12-22: tắt Rái Cá 3D mặc định
+
+- `NEXT_PUBLIC_MASCOT_3D` mặc định TẮT (chỉ `true` / `1` / `on` mới bật), không tải chunk Three.js. Xoá hẳn 3D để PR dọn dẹp riêng sau. Kèm: `/themes/*` trả `no-cache` khi không phải production (dev không giữ tet.css cũ 1 năm).
