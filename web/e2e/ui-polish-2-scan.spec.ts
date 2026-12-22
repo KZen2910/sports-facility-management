@@ -754,7 +754,8 @@ test.describe("Luồng thật với API (TC-1367, TC-1350)", () => {
     });
     try {
       await enterCode(page, real!.code);
-      await expect(page.getByText(CHECKIN_CUSTOMER_NAME)).toBeVisible();
+      // exact: vùng announcer sr-only (role=status) đọc cả câu có tên khách nên khớp thêm một phần tử khi tìm theo chuỗi con
+      await expect(page.getByText(CHECKIN_CUSTOMER_NAME, { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Check-in", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Đã check-in" })).toBeVisible();
       const t = await page.evaluate(
