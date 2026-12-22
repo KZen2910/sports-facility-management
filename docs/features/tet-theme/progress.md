@@ -91,3 +91,10 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 
 - B-7: câu đối viết bằng animation CSS `tet-ve-net` như bản duyệt, không chờ GSAP (`mount.ts`, `season-inline.css`); B-13: bỏ lưỡi liềm tối và thu quầng trăng (`hero-toi-*.v2.svg`, `inline-svg.ts` `VERSIONS`). Chi tiết, số đo, ảnh trước / sau: `test-cases.md` (B-7, B-13).
 
+
+## PR3 Frontend (2026-12-22, frontend-dev, branch `feature/tet-theme-pr3`)
+
+- **Làm:** FE-20 (móc `data-season-frame` / `data-scan-phase` / `data-profile-kind`), FE-21 (khối CSS PR3 cuối `tet.css`, 9 hình mới dựng bằng `preview-v3/tools/chu-dai.py` rồi `scripts/tet-assets.mjs`), FE-22 (câu chúc + vòng mai khi check-in thành công), FE-23 (E2E `tet-theme-private.spec.ts`, chỉ chạy CI), một phần FE-24 (không chạy Lighthouse, không sửa `docs/lighthouse.md`).
+- **File chính:** `web/src/features/check-in/components/{scan-page,check-in-success}.tsx`, `web/src/features/account/components/{profile-header,account-tabs}.tsx`, `web/src/components/layout/page-header.tsx` (prop `frame`), `web/src/lib/tet-couplets.ts` (`PROFILE_COVER_PAIR`), `web/public/themes/tet.css`, `web/public/themes/tet/{dai-*,goc-camera-*,vien-mai,bong-mai}.v1.svg`.
+- **Test:** unit `tet-pr3.test.ts`, `profile-header.test.tsx`, bổ sung `page-header`, `account-tabs`, `check-in-success`, `scan-page`, `tet-assets` (allowlist); E2E TC-1601..1617 viết, chưa chạy (CI). TC-1620 (thủ công) chờ nghiệm thu.
+- **Chênh lệch so với thiết kế:** xem báo cáo PR3 (dê chờ ở góc trên phải trang thay vì cạnh ô nhập mã; góc camera 20 px nằm trong khoảng cách giữa các khối, bao cả nút "Tắt camera"; nhãn "Xuân Đinh Mùi" là nhãn đỏ nhỏ thay vì dải hoa văn cả hàng; `tet.css` gzip ≈ 6,9 KB sát trần 7 KB).
