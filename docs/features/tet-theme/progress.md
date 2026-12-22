@@ -50,3 +50,10 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 - Test: N7 (`tet-li-xi.test.tsx`), N8 (`fireworks.test.ts`), N9 (`tet-fx-css.test.ts`), N10 (`gsap-gate.test.ts`); E2E `tet-theme-public.spec.ts`, `tet-theme-fx.spec.ts` (chưa chạy, chỉ typecheck / lint).
 - Chưa làm: lớp `season-fall` toàn trang; chuyển cảnh chi tiết bánh bay vào nồi / lửa bùng (chỉ mờ chéo); E2E đặt sân thật cho lì xì (TC-1580..1584 chỉ có phần khung); chụp CLS / Lighthouse.
 - Lệch thiết kế: TC-1625 ghi "1920 giữ cảnh rộng tối đa 1440", PM yêu cầu cảnh chạy hết bề rộng nên cảnh được nhân đôi neo hai mép (home-tet.css).
+
+## PR2 sửa theo duyệt ảnh 2026-12-22 (frontend-dev)
+
+- Hero không còn đường cắt dọc: 600-1023px hai dải (cành trái mờ dần, cây nêu phải đầy đủ), >= 1441px hai nửa cùng một cảnh cắt ở x = 1009 (không lặp). Chụp lại 375, 600, 700, 768, 900, 1024, 1100, 1441, 1536, 1800, 1920, 2000, 2200, 2560 (Sáng và Tối).
+- Chuyển cảnh Sáng / Tối theo bản duyệt (bánh vào nồi, lửa bùng back.out, hoa đổi; Tối -> Sáng bánh rơi bounce.out), cảnh mới đè lên cảnh cũ nên không có lúc trống; chữ Hero giữ màu cũ tới nửa chừng.
+- `season-fall` Tết: cánh đào rơi ở Tối, 30 / 15 cánh, ở `/` chỉ thêm 8 / 6, không ở `/account/*`, `/admin`, `/staff`.
+- Còn lại: E2E vẫn chưa chạy; từ lúc bấm nút gạt tới lúc cảnh mới bắt đầu hiện còn khoảng 0,35-0,45 s (dựng SVG nặng trên luồng chính), chưa tối ưu.
