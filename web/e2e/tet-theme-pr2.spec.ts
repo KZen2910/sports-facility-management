@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { LB, photoButtons } from "./venue-lightbox-support";
 import {
@@ -401,6 +401,39 @@ test("TC-1574 404: Dê ngơ ngác thay hình sân + bóng, khung giữ cỡ, ch�
   }
 });
 
+/** Chờ khung chat mở xong: hộp không đổi qua 3 lần đọc cách nhau 2 khung hình và mọi hoạt ảnh hữu hạn đã xong. */
+async function panelSettled(panel: Locator) {
+  await expect
+    .poll(
+      async () =>
+        panel.evaluate(async (el) => {
+          const read = () => {
+            const r = el.getBoundingClientRect();
+            return [r.width, r.height, r.left, r.top].map((v) => v.toFixed(1)).join(",");
+          };
+          const frame = () =>
+            new Promise<void>((done) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => done())),
+            );
+          const a = read();
+          await frame();
+          const b = read();
+          await frame();
+          const finite = el
+            .getAnimations({ subtree: true })
+            .filter((x) => x.effect?.getComputedTiming().iterations !== Infinity);
+          return (
+            a === b &&
+            b === read() &&
+            finite.every((x) => x.playState !== "running") &&
+            el.getBoundingClientRect().width > 0
+          );
+        }),
+      { message: "khung chat đã mở xong" },
+    )
+    .toBe(true);
+}
+
 // ---------------------------------------------------------------------------------------------
 // TC-1577, TC-1650: Rái Cá trong khung chat
 test("TC-1577 Rái Cá Tết: nút nổi 56px và khung chat như ngoài mùa; không che nút đóng / ô nhập", async ({
@@ -416,7 +449,10 @@ test("TC-1577 Rái Cá Tết: nút nổi 56px và khung chat như ngoài mùa; k
       off.page.getByRole("button", { name: "Mở trò chuyện với Rái Cá" }),
     );
     await off.page.getByRole("button", { name: "Mở trò chuyện với Rái Cá" }).click();
-    const offPanel = await rectOf(off.page.getByRole("dialog", { name: "Trò chuyện với Rái Cá" }));
+    const offDialog = off.page.getByRole("dialog", { name: "Trò chuyện với Rái Cá" });
+    await expect(offDialog).toBeVisible();
+    await panelSettled(offDialog);
+    const offPanel = await rectOf(offDialog);
     await off.context.close();
 
     const { page, context } = await openSeasonPage(
@@ -443,6 +479,7 @@ test("TC-1577 Rái Cá Tết: nút nổi 56px và khung chat như ngoài mùa; k
     await launcher.click();
     const panel = page.getByRole("dialog", { name: "Trò chuyện với Rái Cá" });
     await expect(panel).toBeVisible();
+    await panelSettled(panel);
     const pbox = await rectOf(panel);
     expect(pbox.right - pbox.left, `${label}: khung chat rộng như ngoài mùa`).toBeCloseTo(
       offPanel.right - offPanel.left,
