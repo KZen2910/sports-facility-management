@@ -300,6 +300,7 @@ Làm theo trang xem trước (nguồn chính của hình) và sửa các chỗ t
 - **Dây đèn (B):** `left/right: 3px` để chuyển động `translateX(±3px)` không gây cuộn ngang; bắt đầu `top: calc(100% + 1px)` để không che vạch vàng 2px của `nav::after`; đung đưa `translateX(±3px) skewX(∓2.5deg)` như trang xem trước.
 - **Nút "Mở menu" < 1024 px ở `/admin`:** dây đèn đè khoảng 6 px mép trên nút; dây `pointer-events: none` nên nút vẫn bấm được.
 - **Vị trí tham chiếu:** CSS không đặt `position` trên phần tử thật; hộp đầu trang `head-*` dùng `className="relative"` hoặc `PageHeader season` (kể cả `Suspense fallback` của `/staff`, `/staff/tasks`).
+- **E ở `/admin`:** chân trang của khách bị ẩn ở `/admin/*` từ trước (`HideInAdmin`), nên dải hoa văn và cành mai chân trang chỉ hiện ở khu khách và `/staff`; AC-04.6 hiểu theo đó (không thêm chân trang cho `/admin`).
 
 ## 5. Rủi ro và cách xử lý
 

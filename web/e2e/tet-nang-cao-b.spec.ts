@@ -204,11 +204,18 @@ test.describe("US-04 logo, dây đèn lồng, chân trang (A, B, E)", () => {
       const { page, context } = await openSeasonPage(browser, { ...tet("SITE"), role });
       await page.goto(path);
       await settle(page);
+      // Chân trang của khách bị ẩn ở /admin/* (HideInAdmin, wave2 điểm 9) nên E chỉ kiểm ở /staff.
+      const hasFooter = path !== "/admin";
+      await expect(page.locator(FOOTER)).toHaveCount(hasFooter ? 1 : 0);
       for (const [sel, which] of [
         [LOGO, "::before"],
         [NAV, "::before"],
-        [FOOTER, "::before"],
-        [FOOTER, "::after"],
+        ...(hasFooter
+          ? ([
+              [FOOTER, "::before"],
+              [FOOTER, "::after"],
+            ] as const)
+          : []),
       ] as const)
         expect(await content(page, sel, which), `${path} ${sel}${which}`).not.toBe("none");
       await context.close();
@@ -391,16 +398,15 @@ test.describe("US-05, US-06 đầu trang khu làm việc và Đơn của tôi (K
       expect(
         await page.evaluate(
           () =>
-            document
-              .getAnimations()
-              .filter(
-                (a) =>
-                  a.effect &&
-                  (a.effect as KeyframeEffect).target !== null &&
-                  getComputedStyle((a.effect as KeyframeEffect).target as Element)
-                    .animationIterationCount === "infinite",
-              ).length,
+            document.getAnimations().filter(
+              (a) =>
+                // Chỉ xét animation của chủ đề Tết; skeleton / spinner sẵn có của trang được phép lặp vô hạn
+                a instanceof CSSAnimation &&
+                a.animationName.startsWith("tet") &&
+                a.effect?.getTiming().iterations === Infinity,
+            ).length,
         ),
+        `${path}: không có animation Tết lặp vô hạn`,
       ).toBe(0);
       await context.close();
     }
