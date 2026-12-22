@@ -301,15 +301,15 @@ Cảnh của chế độ còn lại **không tải trước**, vì cộng vào `
 **Bố cục Hero (`home-tet.css`, khi `data-season="tet"` và mức ≥ `SITE`):**
 
 - **≥ 1024px:** cao 520px như cũ. Khối chữ căn giữa, `h1` cách đỉnh 150px, ô tìm ngay dưới mô tả, `max-width: 600px`. Không để 896px như bình thường, vì sẽ che đầu con lân và nồi bánh. FE kiểm 4 cột của SearchForm vẫn đọc được ở bề rộng này; không đạt thì xếp 2 hàng.
-- **768–1023px:** cảnh rộng neo trái (`xMinYMax slice`), ẩn con lân. Khối chữ căn giữa như trên.
+- **768–1023px:** hai dải ngoài rìa, không còn cảnh đầy đủ. **Trái:** cành mai / đào (x 0–420 của cảnh), mờ dần bằng 5 nấc tới trong suốt nên không có đường cắt; bỏ đèn lồng trên cành. **Phải:** cây nêu đầy đủ (x 1100–1440, phía trái mép cắt chỉ có nền). **Bỏ** bánh chưng, bếp, mâm quả, quất, cây lì xì, trăng (bị form che dở hoặc bị cắt) và ẩn con lân; quầng sáng giữa của cảnh Sáng cũng bỏ để mép dải không lệch màu nền. Khối chữ và form dịch sang phải để không che Dê. 600–767px giống trên nhưng dải trái 320px, dải phải cắt từ x 1050 (Hero cao 580 nên cảnh phóng 1,115 lần) và bỏ chuỗi tua / đèn thoi treo ở cây nêu.
 - **< 768px:** cảnh hẹp, `xMidYMax slice`, Dê chắp tay 62 × 104 ở góc dưới trái. Ẩn dải vạch sân, đệm trên 140px, đệm dưới khoảng 140px, cao tối thiểu 580px. Chiều cao có thể lệch vài chục px so với ngoài mùa, nhưng có từ lần vẽ đầu nên CLS = 0.
-- **> 1440px:** cảnh giữ bề rộng tối đa 1440px ở giữa, hai bên là nền trang (như bản xem trước khổ 1920).
+- **≥ 1441px:** hai nửa của **cùng một cảnh** bám hai mép màn hình (không phóng to, không lặp): nửa trái là x 0–1009 (toàn bộ cành mai / đào, Dê, bánh chưng, bếp), nửa phải là x 1009–1440 (mâm quả, quất / cây lì xì, trăng, cây nêu, lân). Điểm cắt x = 1009 nằm giữa mép cành (tới x 1005) và mâm quả (từ x 1013) nên không cắt vào hình nào. Phần giữa chỉ có nền gradient của Hero và dải sàn kẻ bằng CSS khớp từng điểm ảnh với sàn của SVG (vạch vàng 2px y 487–489, vạch đứt y 495). Quầng sáng giữa của cảnh Sáng (tâm x 720) bị ẩn vì sẽ lệch màu với phần nền giữa. Cảnh Tối: nửa trái lấy tới x 1045 và mờ 20px cuối (quầng sáng đèn lồng cuối cành), quầng trăng của nửa phải mờ vào từ mép trong 30px. Từ 1800 tới 2160px đèn lồng cuối cành (x 970–1002) trùng nhãn "Mừng Xuân" nên ẩn riêng chiếc đó. 1024–1440px giữ một cảnh cắt giữa như trước.
 - **Nhân vật** chèn thành `<svg>` lồng trong cảnh, theo toạ độ cảnh 1440 × 520: Dê ôm mai `52, 242, 177 × 272`; Dê canh bếp `48, 242, 200 × 272`; lân `1000, 278, 176 × 236`. Ở 1024–1439px cảnh bị cắt hai bên, nên Dê dịch phải và cây nêu dịch trái đúng phần bị cắt. Không có con giáp → không chèn Dê; lân vẫn có.
 
 **Lề hai bên:** khung gốc 240 × 720.
 
 - Chỗ trống mỗi bên là `(100vw − 1280px) / 2`: 80px ở 1440. Khi chỗ trống < 240px thì đổi viewBox chỉ lấy dây ô thoi (bỏ đèn lồng), rộng `min(chỗ trống − 8px, 96px)`; đủ 240px (≥ 1760px) thì hiện cả khung.
-- Ở `/`, Hero rộng 1440px nằm **trên** lề: dưới 1920px lề chỉ lộ ra khi đã cuộn qua Hero, từ 1920px lề nằm cạnh Hero như bản xem trước.
+- **Ở `/` lề không hiện** khi Hero chạy hết bề rộng (chủ dự án chấp nhận 2026-12-22): Hero (≥ 1441px phủ cả bề ngang) nằm trên lề nên chỉ lộ ra khi đã cuộn qua Hero. Ở `/venues` và `/venues/[slug]` lề hiện đủ từ 1440 × 700 (bản cắt hẹp, từ 1760px đủ khung 240px).
 - Không chạm nút Rái Cá (dưới phải, 56px). Đáy lề phải cách đáy màn hình ≥ 96px; không đủ thì thu nhỏ theo chiều cao.
 
 ### 4.6 Chuyển động, GSAP, pháo hoa, lì xì (BR-07, BR-09, BR-17; ADR-0037)
