@@ -131,14 +131,23 @@ test("TC-1635 đèn, dây, lân: lắc đúng 3 lần rồi đứng yên", async
 test("TC-1640 viết câu đối từng nét, một lần mỗi lần tải", async ({ browser }) => {
   const { page, context } = await openSeasonPage(browser, fx());
   await page.goto(`/venues/${VENUE_SLUG}`);
-  await expect(html(page)).toHaveAttribute("data-tet-fx", "ready");
   const cuon = page.locator("svg.tet-cd-l");
+  // B-7: viết bằng animation CSS (không cần GSAP): mỗi nét có animation tuyến tính, xong thì gắn done
+  await expect(cuon).toHaveAttribute("data-write", "run", { timeout: 15_000 });
+  const linear = await cuon.evaluate((svg) =>
+    svg
+      .getAnimations({ subtree: true })
+      .filter((a) => (a as CSSAnimation).animationName === "tet-ve-net")
+      .map((a) => a.effect?.getTiming().easing),
+  );
+  expect(linear.length).toBeGreaterThan(10);
+  for (const easing of linear) expect(easing).toBe("linear");
   await expect(cuon).toHaveAttribute("data-tet-fx-done", "write", { timeout: 15_000 });
   await expect(cuon).not.toHaveAttribute("data-write", /.*/);
   await context.close();
 });
 
-test("TC-1639 chặn chunk GSAP: câu đối hiện sẵn đủ chữ sau ≤ 1,5 s, không lỗi", async ({
+test("TC-1639 chặn chunk GSAP: câu đối vẫn được viết xong (CSS), không lỗi", async ({
   browser,
 }) => {
   const { page, context } = await openSeasonPage(browser, fx());
@@ -147,7 +156,8 @@ test("TC-1639 chặn chunk GSAP: câu đối hiện sẵn đủ chữ sau ≤ 1,
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`/venues/${VENUE_SLUG}`);
   await settle(page);
-  await expect(page.locator("[data-write]")).toHaveCount(0, { timeout: 3_000 });
+  await expect(page.locator("[data-write]")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator("svg.tet-cd-l")).toHaveAttribute("data-tet-fx-done", "write");
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -238,9 +248,7 @@ test("TC-1643 gạt Tối → Sáng 2 lần ở 1920: không còn dải / vùng 
   await context.close();
 });
 
-test("TC-1638 GSAP tải ở /, /venues/[slug]; không tải ở /account, /admin, /staff", async ({
-  browser,
-}) => {
+test("TC-1638 GSAP tải ở /; không tải ở /account, /admin, /staff", async ({ browser }) => {
   const { page, context, requests } = await openSeasonPage(browser, fx({ role: "customer" }));
   const gsap = watchGsap(page);
   await page.goto("/");

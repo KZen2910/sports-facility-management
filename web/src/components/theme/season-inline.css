@@ -59,10 +59,28 @@
   }
 }
 
-/* Viết câu đối (đợt B): chờ GSAP thì mask đóng, mặc định (không có data-write) mask mở hết nên chữ hiện đủ */
-[data-write="wait"] .seg {
+/*
+ * Viết câu đối (B-7): mask đường tâm, mỗi nét một animation CSS tuyến tính (--t trễ, --d dài) như bản duyệt preview-v3,
+ * không cần GSAP. Mặc định (không có data-write) mask mở hết nên chữ hiện đủ. `opacity: 0` ở trạng thái chờ / trước
+ * khi tới lượt để đầu tròn của nét chưa viết không lộ thành chấm.
+ */
+[data-write] .seg {
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
+  opacity: 0;
+}
+[data-write="run"] .seg {
+  animation: tet-ve-net var(--d) linear var(--t) both;
+}
+@keyframes tet-ve-net {
+  0% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
 }
 
 /* Canvas pháo hoa Hero Tối: phủ khung Hero, nằm sau chữ, không bắt chuột */

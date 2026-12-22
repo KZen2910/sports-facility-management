@@ -128,7 +128,17 @@ function splitTop(selector: string): string[] {
 }
 
 const svgDir = join(themesDir, "tet");
-const svgFiles = existsSync(svgDir) ? readdirSync(svgDir).filter((f) => f.endsWith(".svg")) : [];
+const allSvgFiles = existsSync(svgDir) ? readdirSync(svgDir).filter((f) => f.endsWith(".svg")) : [];
+/** Bản mới nhất của từng hình: bản cũ (vN trước đó) giữ nguyên trong thư mục vì cache bất biến 1 năm (B-13). */
+const svgFiles = allSvgFiles.filter((f) => {
+  const [, base, version] = /^(.+)\.v(\d+)\.svg$/.exec(f) ?? [];
+  return (
+    !base ||
+    !allSvgFiles.some(
+      (g) => g.startsWith(`${base}.v`) && Number(/\.v(\d+)\.svg$/.exec(g)?.[1]) > Number(version),
+    )
+  );
+});
 
 describe("tet.css", () => {
   it("TC-1543 có luật; mọi selector bắt đầu bằng tiền tố Tết; không biến màu; không dính Noel", () => {

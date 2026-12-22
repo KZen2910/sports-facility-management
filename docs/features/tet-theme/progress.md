@@ -83,3 +83,8 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 ## Quyết định chủ dự án 2026-12-22: tắt Rái Cá 3D mặc định
 
 - `NEXT_PUBLIC_MASCOT_3D` mặc định TẮT (chỉ `true` / `1` / `on` mới bật), không tải chunk Three.js. Xoá hẳn 3D để PR dọn dẹp riêng sau. Kèm: `/themes/*` trả `no-cache` khi không phải production (dev không giữ tet.css cũ 1 năm).
+
+## PR2 sửa B-7 câu đối, B-13 mặt trăng (2026-12-22, frontend-dev)
+
+- B-7: câu đối viết bằng animation CSS `tet-ve-net` như bản duyệt, không chờ GSAP (`mount.ts`, `season-inline.css`); B-13: bỏ lưỡi liềm tối và thu quầng trăng (`hero-toi-*.v2.svg`, `inline-svg.ts` `VERSIONS`). Chi tiết, số đo, ảnh trước / sau: `test-cases.md` (B-7, B-13).
+

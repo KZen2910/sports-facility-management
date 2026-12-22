@@ -342,8 +342,8 @@ Vòng lặp CSS tạm dừng khi Hero ra khỏi khung nhìn (`data-paused`). `SI
 **Viết câu đối:**
 
 1. Mỗi chữ là path đặc, bị che bởi mask gồm các đoạn `.seg` (đường tâm, đúng thứ tự viết). Mặc định mask mở hết nên chữ hiện đủ.
-2. Ở `SITE_FX`, chèn SVG kèm `data-write="wait"` (mask đóng: `stroke-dasharray: 1 1; stroke-dashoffset: 1`), rồi chờ GSAP tối đa **1,5 s**.
-3. Kịp → khi vào khung nhìn, `gsap` đưa từng `.seg` từ 1 về 0 theo `--t` (bắt đầu) và `--d` (độ dài) có sẵn. Không kịp / lỗi → gỡ `data-write`, chữ hiện đủ, không viết lại.
+2. Ở `SITE_FX`, chèn SVG kèm `data-write="wait"` (mask đóng: `stroke-dasharray: 1 1; stroke-dashoffset: 1`, `opacity: 0` để nét chưa tới lượt không để lại chấm đầu nét).
+3. Khi vào khung nhìn: `data-write="run"` và **animation CSS** `tet-ve-net` (linear) chạy từng `.seg` từ `stroke-dashoffset` 1 về 0 theo `--t` / `--d` có sẵn, giống bản duyệt `preview-v3` (không phụ thuộc GSAP: chunk tới trễ hoặc không tới vẫn viết mượt; B-7). Xong: gỡ `data-write`, gắn `data-tet-fx-done="write"`.
 
 **Chuyển cảnh:** cảnh của chế độ còn lại được **dựng sẵn lúc rảnh** (và khi con trỏ / focus chạm nút gạt) nên bấm nút chỉ còn chạy timeline. Mờ chéo 0,6 s; bánh bay vào nồi 0,4 s, lửa bùng từ `scale 0,3` trong 0,45 s, timeline dài 0,75 s (Sáng → Tối) / 0,7 s (Tối → Sáng); **AC-03.1: từ lúc bấm tới lúc xong đo được 0,74-0,85 s** (Chromium headless, xem progress.md). Chưa có GSAP → đổi tức thì. Bấm liên tiếp → lượt cũ nhảy tới cuối và mọi cảnh còn sót bị gỡ (chỉ còn đúng một `.tet-hero`). Chỉ dựng lại khi khoá `heroPlan.key` (cảnh + nhân vật + khổ) đổi; đổi lớp khác trên `<html>` thì giữ nguyên.
 
@@ -449,7 +449,7 @@ sequenceDiagram
 | **N7** Lì xì | 1580, 1581, 1582, 1583, 1584, 1585 | `<dl>` đọc được ngay và chỉ có một bản; bấm mở / tự mở sau 7 giây; focus không mất; hai nút dưới bấm được ngay; F5, `already`, 409, `SITE`, giảm chuyển động; Noel vẫn có confetti |
 | **N8** Pháo hoa                 | (mới)                              | Đúng 6 quả rồi hết vòng vẽ; sang Sáng dừng ngay; tab ẩn; canvas không bắt chuột; `SITE` / giảm chuyển động là hình tĩnh, không tải chunk                                                                                    |
 | **N9** Lặp, cánh hoa            | 1565, 1586, 1587                   | Đèn, dây, lân đúng 3 lần; cánh mai ≤ 5 s; tổng cánh ≤ 30 / 15; Tối → Sáng hết mọi vòng lặp; tạm dừng ngoài khung nhìn                                                                                                       |
-| **N10** GSAP                    | 1595                               | Từng điều kiện của cổng; JS ban đầu không chứa `GreenSock`; chỉ `components/theme/tet/` import `gsap`; chặn chunk → chữ hiện trong 1,5 s; chuyển cảnh ≤ 1 s, bấm nhanh liên tiếp không kẹt; ScrollTrigger chỉ ở `/` ≥ 768px |
+| **N10** GSAP                    | 1595                               | Từng điều kiện của cổng; JS ban đầu không chứa `GreenSock`; chỉ `components/theme/tet/` import `gsap`; chặn chunk → câu đối vẫn viết xong bằng CSS; chuyển cảnh ≤ 1 s, bấm nhanh liên tiếp không kẹt; ScrollTrigger chỉ ở `/` ≥ 768px |
 | **N11** Toàn trang              | 1579, 1592, 1593, 1596, 1599       | CLS = 0, LCP, Network ngoài mùa, móc Noel trống, Lighthouse                                                                                                                                                                 |
 
 E2E đo hình học và chụp ảnh chạy với `reducedMotion: "reduce"`. Riêng N7–N10 chạy có chuyển động trong `tet-theme-fx.spec.ts`, chờ cờ `data-tet-fx-done`, không chờ theo thời gian; N8 dùng `page.clock`.
@@ -481,7 +481,7 @@ E2E đo hình học và chụp ảnh chạy với `reducedMotion: "reduce"`. Ri�
 | Hình lớn thành LCP hoặc tranh băng thông                                                  | Chèn inline sau `load` + lúc rảnh; E2E kiểm phần tử LCP                                                                                         |
 | SVG Hero gần 900 phần tử + lặp CSS làm giật máy yếu                                       | Không `filter`, chỉ `transform` / `opacity`, tạm dừng ngoài khung nhìn; đo TBT mobile ở `SITE_FX` Tối. Vượt thì bỏ sao, rồi cánh rơi trong cảnh |
 | Trùng `id` khi chèn nhiều SVG inline (mask, symbol trỏ nhầm)                              | Script thêm tiền tố theo tên file + test N1                                                                                                     |
-| Chữ câu đối bị ẩn mãi khi GSAP lỗi                                                        | Mặc định là hiện đủ; hẹn giờ 1,5 s độc lập với chunk GSAP + test chặn chunk                                                                     |
+| Chữ câu đối bị ẩn mãi khi GSAP lỗi                                                        | Viết bằng animation CSS, không dùng GSAP; hết giờ viết gỡ `data-write` (mask mở hẳn) + test chặn chunk                                                                     |
 | Thông tin đơn bị hoạt cảnh che | `<dl>` là DOM gốc, trạng thái cuối là mặc định, tự mở sau 7 giây, hai nút luôn bấm được |
 | Chunk đến trễ, hoạt cảnh chạy chồng lên trang đã hiện                                     | Chỉ chạy nếu chunk **đã** sẵn sàng lúc có kết quả; không chờ                                                                                    |
 | Safari / Firefox: gốc biến đổi trong SVG, mask, thiếu `requestIdleCallback`               | `transform-box: fill-box` hoặc gốc theo toạ độ SVG như preview; dự phòng `setTimeout`; spec hiệu ứng chạy cả WebKit, Firefox                    |

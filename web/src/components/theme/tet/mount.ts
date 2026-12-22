@@ -1,5 +1,5 @@
 import type { CoupletId } from "@/lib/tet-couplets";
-import { gateOpen, loadFireworks, loadFx, loadFxWithin } from "./gsap-gate";
+import { gateOpen, loadFireworks, loadFx } from "./gsap-gate";
 import { loadSvg, preload, type InlineFile } from "./inline-svg";
 
 // Dựng hình Tết inline (tet-theme design 4.2, 4.5): Hero, câu đối ảnh bìa, lề hai bên. Chunk lười do
@@ -528,6 +528,40 @@ export function mountHero(host: HTMLElement): () => void {
 // ---------------------------------------------------------------------------------------------
 // Câu đối ảnh bìa
 
+/** Giây bắt đầu + độ dài lớn nhất của các nét (biến `--t`, `--d` có sẵn trong SVG). */
+function writeDuration(svg: SVGSVGElement): number {
+  let end = 0;
+  for (const seg of svg.querySelectorAll<SVGElement>(".seg")) {
+    const t = parseFloat(seg.style.getPropertyValue("--t")) || 0;
+    const d = parseFloat(seg.style.getPropertyValue("--d")) || 0;
+    end = Math.max(end, t + d);
+  }
+  return end;
+}
+
+/**
+ * Viết câu đối bằng animation CSS (`[data-write="run"] .seg`, season-inline.css): mỗi nét chạy stroke-dashoffset
+ * 1 → 0 tuyến tính theo `--t` / `--d`, đúng bản duyệt preview-v3. Xong thì gỡ `data-write` để mask mở hẳn và gắn
+ * `data-tet-fx-done="write"`. Trả hàm dọn (nhảy tới cuối).
+ */
+function writeCouplet(svg: SVGSVGElement, alive: () => boolean): () => void {
+  svg.setAttribute("data-write", "run");
+  const finish = () => {
+    svg.removeAttribute("data-write");
+    svg.setAttribute("data-tet-fx-done", "write");
+  };
+  const timer = window.setTimeout(
+    () => {
+      if (alive()) finish();
+    },
+    (writeDuration(svg) + 0.25) * 1000,
+  );
+  return () => {
+    window.clearTimeout(timer);
+    svg.removeAttribute("data-write");
+  };
+}
+
 export function mountCouplet(host: HTMLElement, options: InlineOptions): () => void {
   const turn = latest();
   // Mọi thứ của lượt hiện tại (observer, timeline viết chữ): lượt mới hoặc gỡ thì dọn hết (#16)
@@ -548,26 +582,21 @@ export function mountCouplet(host: HTMLElement, options: InlineOptions): () => v
       if (!alive()) return;
       const nodes = svgs.flatMap((svg, i) => (svg ? [tagged(svg, wanted[i][1])] : []));
       if (nodes.length === 0) return;
-      // SITE_FX: chữ chờ được viết (mask đóng); quá 1,5 s chưa có GSAP thì hiện sẵn, không viết lại
+      // SITE_FX: chữ chờ được viết (mask đóng), viết bằng animation CSS như bản duyệt (không phụ thuộc chunk GSAP:
+      // chunk tới trễ / không tới thì trước đây chữ hiện sẵn hoặc viết giật, B-7)
       const writing = gateOpen();
       if (writing) for (const svg of nodes) svg.setAttribute("data-write", "wait");
       show(host, nodes);
       if (!writing) return;
-      void loadFxWithin(1500).then((fx) => {
-        if (!alive() || !fx) {
-          for (const svg of nodes) svg.removeAttribute("data-write");
-          return;
+      const view = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting || !(entry.target instanceof SVGSVGElement)) continue;
+          view.unobserve(entry.target);
+          turnStops.push(writeCouplet(entry.target, alive));
         }
-        const view = new IntersectionObserver((entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting || !(entry.target instanceof SVGSVGElement)) continue;
-            view.unobserve(entry.target);
-            turnStops.push(fx.writeCouplet(entry.target));
-          }
-        });
-        for (const svg of nodes) view.observe(svg);
-        turnStops.push(() => view.disconnect());
       });
+      for (const svg of nodes) view.observe(svg);
+      turnStops.push(() => view.disconnect());
     });
   }, ["(min-width: 768px)"]);
   return () => {
