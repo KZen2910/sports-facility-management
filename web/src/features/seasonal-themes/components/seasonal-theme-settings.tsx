@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
 import { PAGE_SPACING, PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { onSavedElsewhere } from "@/components/theme/season-runtime";
 import { useAuthRedirect } from "@/features/my-bookings/use-auth-redirect";
 import { isApiError } from "@/lib/api";
 import {
@@ -16,7 +18,7 @@ import {
   overlapDays,
 } from "@/lib/seasonal-theme";
 import { currentOrNextTet } from "@/lib/tet-calendar";
-import { useAdminSeasonalThemes } from "../api";
+import { SEASON_THEMES_KEY, useAdminSeasonalThemes } from "../api";
 import { SETTINGS_LOAD_ERROR_TITLE, loadErrorMessage } from "../errors";
 import type { AdminSeasonalTheme } from "../schema";
 import { SeasonalThemeCard } from "./seasonal-theme-card";
@@ -73,11 +75,19 @@ function SettingsSkeleton() {
 export function SeasonalThemeSettings() {
   const router = useRouter();
   const { data, error, isError, isPending, refetch, isFetching } = useAdminSeasonalThemes();
+  const queryClient = useQueryClient();
   const authRedirect = useAuthRedirect(isError ? error : null);
   const forbidden = isApiError(error) && error.code === "FORBIDDEN";
   useEffect(() => {
     if (forbidden) router.refresh();
   }, [forbidden, router]);
+
+  // Tab khác của cùng trình duyệt vừa lưu: làm mới danh sách để form (khoá theo version) không lưu bằng version cũ
+  useEffect(
+    () =>
+      onSavedElsewhere(() => void queryClient.invalidateQueries({ queryKey: SEASON_THEMES_KEY })),
+    [queryClient],
+  );
 
   const loading = isPending || authRedirect || (isFetching && !data);
   const warnings = data ? overlapWarnings(data) : [];

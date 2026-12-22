@@ -604,4 +604,60 @@ describe("bài 'Xuất báo cáo Excel'", () => {
     await waitBubble("sheets");
     expect(bubble().textContent).toContain("6 sheet");
   });
+
+  it("B-19: đích `alt` còn trong trang nhưng phần tử chính vừa hiện → đích chuyển sang phần tử chính", async () => {
+    body(`
+      <main id="${MAIN_CONTENT_ID}" tabindex="-1">
+        <button data-tour="bookings-filter-button" id="fb">Bộ lọc</button>
+        <button data-tour="bookings-export" id="exp">Xuất Excel</button>
+      </main>
+      <button id="opener">mở bài</button>`);
+    mount("admin-export");
+    await waitBubble("range");
+    const fb = document.getElementById("fb")!;
+    expect(fb.getAttribute("aria-describedby")).toBeTruthy();
+    // máy tính: khung ngày xuất hiện, nút Bộ lọc VẪN còn (chưa kịp gỡ)
+    act(() => {
+      const range = document.createElement("div");
+      range.id = "range";
+      range.setAttribute("data-tour", "bookings-date-range");
+      document.getElementById(MAIN_CONTENT_ID)!.prepend(range);
+    });
+    await waitFor(() =>
+      expect(document.getElementById("range")!.getAttribute("aria-describedby")).toBe(
+        bubble().getAttribute("aria-describedby"),
+      ),
+    );
+    // đích cũ được trả nguyên
+    expect(fb.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("B-19: bước có nhiều ứng viên cùng data-tour, phần tử mới chen lên trước → bong bóng KHÔNG đổi đích", async () => {
+    body(page());
+    mount("admin-export");
+    await waitBubble("range");
+    const strip = document.querySelector<HTMLElement>('[data-tour="bookings-date-range"]')!;
+    const describedBy = bubble().getAttribute("aria-describedby");
+    act(() => {
+      const other = document.createElement("div");
+      other.id = "strip2";
+      other.setAttribute("data-tour", "bookings-date-range");
+      strip.before(other);
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(strip.getAttribute("aria-describedby")).toBe(describedBy);
+    expect(document.getElementById("strip2")!.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("B-19: thoát bài / gỡ bộ chạy → dừng kiểm lại (huỷ interval và timeout)", async () => {
+    const setSpy = vi.spyOn(window, "setInterval");
+    const clearSpy = vi.spyOn(window, "clearInterval");
+    body(page());
+    const { view } = mount("admin-export");
+    await waitBubble("range");
+    const ids = setSpy.mock.results.map((r) => r.value);
+    expect(ids.length).toBeGreaterThan(0);
+    view.unmount();
+    for (const id of ids) expect(clearSpy).toHaveBeenCalledWith(id);
+  });
 });

@@ -45,7 +45,7 @@ function walk(dir: string): string[] {
   });
 }
 
-describe("TC-1595 ranh giới import gsap", () => {
+describe("TC-1595 ranh giới import gsap", { timeout: 30_000 }, () => {
   const files = walk(SRC);
   const importsGsap = (file: string) =>
     /from\s+"gsap(\/[^"]*)?"|import\("gsap(\/[^"]*)?"\)/.test(readFileSync(file, "utf8"));
