@@ -46,7 +46,15 @@ describe("N9 vòng lặp CSS và cánh hoa (TC-1565, 1586, 1587)", () => {
     const sang = guarded.match(/\[data-mode="sang"\]\s*\.roi\s*\{[^}]*\}/)?.[0] ?? "";
     const dur = parseFloat(sang.match(/tet-roi-mot-dot ([\d.]+)s/)?.[1] ?? "99");
     const delay = parseFloat(sang.match(/\* ([\d.]+)s\)/)?.[1] ?? "99");
-    const maxIndex = 3; // chỉ số --i lớn nhất của nhóm cánh mai trong cảnh Sáng chưa vượt 3 ở đợt đầu
+    // Chỉ số --i lớn nhất lấy từ chính các cảnh Sáng (B-5: trước đây giả định 3 trong khi thật là 21 → 8,2 s)
+    const dir = resolve(__dirname, "../../public/themes/tet");
+    let maxIndex = 0;
+    for (const file of ["hero-sang-rong.v1.svg", "hero-sang-hep.v1.svg"]) {
+      const svg = readFileSync(resolve(dir, file), "utf8");
+      for (const m of svg.matchAll(/class="roi"[^>]*style="--i:(\d+)"/g))
+        maxIndex = Math.max(maxIndex, Number(m[1]));
+    }
+    expect(maxIndex).toBeGreaterThan(3);
     expect(dur + maxIndex * delay).toBeLessThanOrEqual(5);
     expect(sang).toMatch(/both/);
     expect(guarded).toMatch(/\[data-mode="toi"\]\s*\.roi\s*\{[^}]*infinite/);

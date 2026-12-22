@@ -20,8 +20,37 @@ describe("TC-1624 bộ kiểm hợp lệ SVG chèn inline", () => {
     ["image", `<svg ${NS}><image/></svg>`],
     ["on*", `<svg ${NS}><path onclick="x()"/></svg>`],
     ["href ngoài", `<svg ${NS}><use href="https://x.test/a.svg#a"/></svg>`],
+    ["animate", `<svg ${NS}><path><animate attributeName="d" to="M1 1"/></path></svg>`],
+    ["set", `<svg ${NS}><path><set attributeName="href" to="x"/></path></svg>`],
+    [
+      "animateTransform",
+      `<svg ${NS}><path><animateTransform attributeName="transform"/></path></svg>`,
+    ],
+    ["animateMotion", `<svg ${NS}><path><animateMotion path="M0 0"/></path></svg>`],
+    ["a", `<svg ${NS}><a href="#x"><path/></a></svg>`],
+    ["iframe", `<svg ${NS}><iframe/></svg>`],
+    [
+      "xlink:href ngoài",
+      `<svg ${NS} xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="https://x.test/a.svg#a"/></svg>`,
+    ],
+    [
+      "href đổi tiền tố (kiểm theo localName)",
+      `<svg ${NS} xmlns:q="http://www.w3.org/1999/xlink"><use q:href="//x.test/a.svg#a"/></svg>`,
+    ],
+    ["style có url( ngoài", `<svg ${NS}><path style="fill:url(https://x.test/a.svg#a)"/></svg>`],
+    ["fill có url( ngoài", `<svg ${NS}><path fill="url(https://x.test/a)"/></svg>`],
+    ["style @import", `<svg ${NS}><path style="@import 'x'"/></svg>`],
   ])("từ chối %s", (_name, xml) => {
     expect(isSafeSvg(parse(xml))).toBe(false);
+  });
+  it("nhận style chỉ có biến CSS và url(#...) nội bộ", () => {
+    expect(
+      isSafeSvg(
+        parse(
+          `<svg ${NS}><path style="--t:0.2s;--d:0.3s" fill="url(#g)"/><g style="fill:url(#g)"/></svg>`,
+        ),
+      ),
+    ).toBe(true);
   });
   it("từ chối phần tử gốc không phải svg", () => {
     expect(isSafeSvg(parse(`<div xmlns="http://www.w3.org/1999/xhtml"/>`))).toBe(false);

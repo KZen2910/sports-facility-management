@@ -77,9 +77,9 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // Riêng components/theme/tet/ được import gsap (chunk lười); vẫn cấm three và floating-ui như khối đầu.
+  // Riêng components/theme/tet/fx.ts (chunk lười, ADR-0037) được import gsap; vẫn cấm three và floating-ui như khối đầu.
   {
-    files: ["src/components/theme/tet/**/*.{ts,tsx}"],
+    files: ["src/components/theme/tet/fx.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

@@ -5,7 +5,6 @@ import {
   openSeasonPage,
   settle,
   tetConfig,
-  vnTime,
   VENUE_SLUG,
   watchGsap,
 } from "./season-support";
@@ -14,9 +13,9 @@ import {
 // Có chuyển động: chờ cờ `html[data-tet-fx="ready"]` và `data-tet-fx-done`, không chờ theo thời gian cố định.
 // KHÔNG chạy cục bộ: chỉ chạy ở CI khi mở PR.
 
-const IN_SEASON = vnTime("2027-02-05T12:00:00");
+// KHÔNG đặt `now` (page.clock.setFixedTime đóng băng Date.now, mà bộ đếm nhịp của GSAP đọc Date.now: mọi tween đứng
+// yên, câu đối không bao giờ viết xong, chuyển cảnh không kết thúc: B-3 / TC-1640, TC-1642). Chế độ ON không phụ thuộc ngày.
 const fx = (extra: Record<string, unknown> = {}) => ({
-  now: IN_SEASON,
   seasons: [tetConfig("ON", "SITE_FX")],
   reducedMotion: false,
   width: 1440,

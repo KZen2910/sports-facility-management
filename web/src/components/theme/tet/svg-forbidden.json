@@ -1,0 +1,16 @@
+{
+  "elements": [
+    "script",
+    "style",
+    "foreignobject",
+    "filter",
+    "image",
+    "iframe",
+    "animate",
+    "set",
+    "animatetransform",
+    "animatemotion",
+    "a"
+  ],
+  "note": "Danh sách cấm DÙNG CHUNG cho inline-svg.ts (lúc chạy) và scripts/tet-assets.mjs (lúc chuyển hình). Tên phần tử viết thường. Ngoài ra cấm: thuộc tính on*, href / xlink:href không bắt đầu bằng #, và mọi url( không bắt đầu bằng url(#."
+}

@@ -37,16 +37,23 @@ export function writeCouplet(svg: SVGSVGElement): () => void {
 }
 
 /**
- * Chuyển cảnh Sáng / Tối ≤ 1 s (cảnh mới đã nạp xong mới gọi), đúng bản duyệt preview-v3 (apDungCheDo).
- * Cảnh mới hiện dần (0,7 s) ĐÈ LÊN cảnh cũ còn nguyên độ đục rồi mới gỡ cảnh cũ: không lúc nào cả hai cùng
+ * Chuyển cảnh Sáng / Tối 0,75 s (cảnh mới đã dựng sẵn mới gọi; AC-03.1: từ lúc bấm ≤ 1 s), đúng bản duyệt preview-v3 (apDungCheDo).
+ * Cảnh mới hiện dần (0,6 s) ĐÈ LÊN cảnh cũ còn nguyên độ đục rồi mới gỡ cảnh cũ: không lúc nào cả hai cùng
  * trong suốt nên không thấy nền trống dù cảnh mới chưa vẽ kịp.
  * Sáng → Tối: bánh chưng "vào nồi" (bay lên, nhỏ dần, 0,45 s), lửa bùng (back.out), hoa đổi.
  * Tối → Sáng: bánh rơi lại (bounce.out). Lượt mới huỷ lượt cũ, nhảy tới cuối.
  */
+const swaps = new WeakMap<HTMLElement, gsap.core.Timeline>();
+
+/** Timeline chuyển cảnh đang chạy của host (cho test; không dùng trong code chạy). */
+export const swapTimeline = (host: HTMLElement): gsap.core.Timeline | undefined => swaps.get(host);
+
+const heroesOf = (host: HTMLElement) => Array.from(host.querySelectorAll(":scope > .tet-hero"));
+
 export function swapScene(host: HTMLElement, previous: Element, next: Element): () => void {
-  const key = "__tetSwap";
-  const bag = host as unknown as Record<string, gsap.core.Timeline | undefined>;
-  bag[key]?.progress(1).kill();
+  swaps.get(host)?.progress(1).kill();
+  // Bấm liên tiếp: lượt cũ đã nhảy tới cuối nhưng cảnh cũ nhất có thể còn sót; chỉ giữ `previous` (đang hiện)
+  for (const stale of heroesOf(host)) if (stale !== previous && stale !== next) stale.remove();
   const toDark = next.querySelector('[id^="hero-toi-"]') !== null;
   const all = (root: Element, selector: string) => Array.from(root.querySelectorAll(selector));
   const dumpling = all(toDark ? previous : next, '[id$="-banh"]');
@@ -61,13 +68,15 @@ export function swapScene(host: HTMLElement, previous: Element, next: Element): 
     onComplete: () => {
       release();
       previous.remove();
+      // Phòng cảnh nào khác còn sót (lượt trước bị huỷ giữa chừng): sau một lượt chỉ còn đúng cảnh mới
+      for (const stale of heroesOf(host)) if (stale !== next) stale.remove();
       gsap.set([next, ...dumpling, ...flames, ...flowers], { clearProps: "all" });
       done(host, "scene");
     },
   });
   host.append(next);
   gsap.set(next, { opacity: 0 });
-  tl.add(release, 0.35);
+  tl.add(release, 0.3);
   if (toDark) {
     tl.fromTo(
       dumpling,
@@ -77,36 +86,36 @@ export function swapScene(host: HTMLElement, previous: Element, next: Element): 
         y: -60,
         scale: 0.6,
         opacity: 0,
-        duration: 0.45,
+        duration: 0.4,
         ease: "power2.in",
         ...box,
         transformOrigin: "50% 50%",
       },
       0,
     );
-    tl.to(next, { opacity: 1, duration: 0.7, ease: "power1.inOut" }, 0.15);
+    tl.to(next, { opacity: 1, duration: 0.6, ease: "power1.inOut" }, 0.1);
     if (flames.length) {
       tl.from(
         flames,
-        { scale: 0.3, duration: 0.5, ease: "back.out(2)", ...box, transformOrigin: "50% 100%" },
-        0.4,
+        { scale: 0.3, duration: 0.45, ease: "back.out(2)", ...box, transformOrigin: "50% 100%" },
+        0.3,
       );
     }
     if (flowers.length) {
       tl.fromTo(
         flowers,
         { scale: 0.97, ...box, transformOrigin: "0% 0%" },
-        { scale: 1, duration: 0.8 },
-        0.1,
+        { scale: 1, duration: 0.65 },
+        0.05,
       );
     }
   } else {
-    tl.to(next, { opacity: 1, duration: 0.7, ease: "power1.inOut" }, 0);
+    tl.to(next, { opacity: 1, duration: 0.6, ease: "power1.inOut" }, 0);
     if (flowers.length) {
       tl.fromTo(
         flowers,
         { scale: 0.97, ...box, transformOrigin: "0% 0%" },
-        { scale: 1, duration: 0.8 },
+        { scale: 1, duration: 0.65 },
         0,
       );
     }
@@ -114,12 +123,12 @@ export function swapScene(host: HTMLElement, previous: Element, next: Element): 
       tl.fromTo(
         dumpling,
         { y: -40, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.5, ease: "bounce.out" },
-        0.3,
+        { y: 0, opacity: 1, duration: 0.45, ease: "bounce.out" },
+        0.2,
       );
     }
   }
-  bag[key] = tl;
+  swaps.set(host, tl);
   return () => {
     tl.progress(1);
     tl.kill();
@@ -158,6 +167,7 @@ export function playLixi(root: HTMLElement, onOpen: () => void, onDone: () => vo
   const lid = root.querySelector<HTMLElement>("[data-season-deco='tet-lixi-lid']");
   let opened = false;
   let autoOpen: gsap.core.Tween | null = null;
+  let openTl: gsap.core.Timeline | null = null;
   const drop = gsap.fromTo(
     root,
     { y: -160, opacity: 0, rotate: -5 },
@@ -187,6 +197,7 @@ export function playLixi(root: HTMLElement, onOpen: () => void, onDone: () => vo
         onDone();
       },
     });
+    openTl = tl;
     if (lid) tl.to(lid, { rotationX: -160, transformOrigin: "50% 0%", duration: 0.5 }, 0);
     if (card) tl.to(card, { scale: 1, y: 0, duration: 1, ease: "back.out(1.4)" }, 0.3);
   }
@@ -195,7 +206,9 @@ export function playLixi(root: HTMLElement, onOpen: () => void, onDone: () => vo
     cancel: () => {
       drop.kill();
       autoOpen?.kill();
+      openTl?.kill();
       gsap.killTweensOf([root, card, lid]);
+      if (lid) gsap.set(lid, { clearProps: "transform" });
       if (card) gsap.set(card, { clearProps: "transform" });
       gsap.set(root, { clearProps: "transform,opacity" });
     },

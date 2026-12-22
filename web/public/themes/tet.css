@@ -372,8 +372,8 @@ html[data-season="tet"]:is([data-season-scope="site"], [data-season-scope="site_
   html[data-season="tet"][data-season-scope="site_fx"]
     [data-season-inline="hero"][data-mode="sang"]
     .roi {
-    animation: tet-roi-mot-dot 4.4s ease-in both;
-    animation-delay: calc(var(--i, 0) * 0.18s);
+    animation: tet-roi-mot-dot 3.6s ease-in both;
+    animation-delay: calc(var(--i, 0) * 0.06s);
   }
   /* Đèn lồng, dây, lề, lân: lắc đúng 3 lần rồi đứng yên */
   html[data-season="tet"][data-season-scope="site_fx"] :is([data-season-inline], .tet-npc) .lac {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { swapScene } from "./fx";
+import { swapScene, swapTimeline } from "./fx";
 
 // TC-1642: chuyển cảnh Sáng <-> Tối theo hành vi (thời lượng timeline thật của GSAP, không đọc mã nguồn).
 
@@ -17,8 +17,6 @@ function scene(id: string, parts: string[]): SVGSVGElement {
   return svg;
 }
 
-type Swap = { __tetSwap?: { duration: () => number; progress: (n?: number) => unknown } };
-
 afterEach(() => {
   document.body.replaceChildren();
 });
@@ -32,7 +30,7 @@ describe("TC-1642 swapScene", () => {
     document.body.append(host);
     swapScene(host, prev, next);
     expect(host.contains(prev) && host.contains(next)).toBe(true);
-    const tl = (host as unknown as Swap).__tetSwap;
+    const tl = swapTimeline(host);
     expect(tl).toBeDefined();
     expect(tl!.duration()).toBeGreaterThan(0.5);
     expect(tl!.duration()).toBeLessThanOrEqual(1);
@@ -45,7 +43,7 @@ describe("TC-1642 swapScene", () => {
     host.append(prev);
     document.body.append(host);
     swapScene(host, prev, next);
-    const tl = (host as unknown as Swap).__tetSwap!;
+    const tl = swapTimeline(host)!;
     expect(tl.duration()).toBeLessThanOrEqual(1);
     tl.progress(1); // nhảy tới cuối
     expect(host.contains(prev)).toBe(false);
@@ -62,8 +60,31 @@ describe("TC-1642 swapScene", () => {
     document.body.append(host);
     swapScene(host, a, b);
     swapScene(host, b, c);
-    (host as unknown as Swap).__tetSwap!.progress(1);
+    swapTimeline(host)!.progress(1);
     expect(host.querySelectorAll("svg")).toHaveLength(1);
     expect(host.contains(c)).toBe(true);
+  });
+
+  it("B-4: bấm 5 lần liên tiếp, mỗi lượt lấy cảnh hiện sau cùng làm cảnh cũ: chỉ còn 1 .tet-hero", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const make = (id: string, parts: string[]) => {
+      const el = scene(id, parts);
+      el.setAttribute("class", "tet-hero");
+      return el;
+    };
+    host.append(make("hero-sang-rong", ["hero-sang-banh"]));
+    for (let i = 0; i < 5; i += 1) {
+      const dark = i % 2 === 0;
+      const heroes = host.querySelectorAll(".tet-hero");
+      const previous = heroes[heroes.length - 1];
+      swapScene(
+        host,
+        previous,
+        dark ? make("hero-toi-rong", [".lua-nhom"]) : make("hero-sang-rong", ["hero-sang-banh"]),
+      );
+    }
+    swapTimeline(host)!.progress(1);
+    expect(host.querySelectorAll(".tet-hero")).toHaveLength(1);
   });
 });

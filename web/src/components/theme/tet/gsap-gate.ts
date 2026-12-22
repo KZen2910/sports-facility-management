@@ -4,6 +4,8 @@
 // thứ giữ trạng thái tĩnh. Quy ước cho E2E: `html[data-tet-fx="ready"]` khi chunk GSAP sẵn sàng, mỗi hoạt cảnh
 // xong gắn `data-tet-fx-done="<tên>"` lên phần tử của nó.
 
+import { fxPath } from "@/lib/tet-fx-path";
+
 export type GateEnv = {
   season: string | null;
   scope: string | null;
@@ -13,12 +15,8 @@ export type GateEnv = {
   loaded: boolean;
 };
 
-const FX_EXACT = new Set(["/", "/venues", "/booking/new"]);
-
-/** Đường dẫn có hình động: `/`, `/venues`, `/venues/[slug]`, `/booking/new`. */
-export function fxPath(pathname: string): boolean {
-  return FX_EXACT.has(pathname) || /^\/venues\/[^/]+$/.test(pathname);
-}
+/** Đường dẫn có hình động: định nghĩa ở lib/tet-fx-path.ts (dùng chung với SeasonEffects). */
+export { fxPath };
 
 /** Điều kiện của cổng (hàm thuần để test từng điều kiện). */
 export function fxAllowed(env: GateEnv): boolean {
@@ -58,13 +56,12 @@ let fwPromise: Promise<Fireworks | null> | null = null;
 /** Chunk GSAP (một lần). Cổng đóng hoặc lỗi nạp → null. */
 export function loadFx(): Promise<Fx | null> {
   if (!gateOpen()) return Promise.resolve(null);
-  fxPromise ??= import("./fx")
-    .then((module) => {
-      document.documentElement.setAttribute("data-tet-fx", "ready");
-      return module;
-    })
-    .catch(() => null);
-  return fxPromise;
+  fxPromise ??= import("./fx").catch(() => null);
+  // Gắn mốc cho E2E ở MỖI lần gọi (không chỉ lần nạp đầu): rời đường dẫn hiệu ứng rồi quay lại vẫn có mốc
+  return fxPromise.then((module) => {
+    if (module) document.documentElement.setAttribute("data-tet-fx", "ready");
+    return module;
+  });
 }
 
 /** Chunk pháo hoa canvas, cùng điều kiện cổng nhưng không cần GSAP. */

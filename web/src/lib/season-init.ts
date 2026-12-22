@@ -26,6 +26,10 @@ const LUNAR_IDS = safeJson(
 const TET_WINDOWS = safeJson(tetWindowsCompact());
 const TET_ART = safeJson(tetArtCompact());
 
+// Đoạn "gác" ở cuối script (window.__sfcSeasonGuard): React hydrate xoá sạch thuộc tính của thẻ html rồi đặt lại
+// (lang, class) trước khi SeasonEffects áp lại; giữa hai việc đó có thể có một khung hình vẽ không có data-season
+// (Hero Tết nhảy bố cục, CLS 0,056 ở / 375px, B-2). MutationObserver chạy trước lần vẽ nên đặt lại đúng bộ thuộc
+// tính vừa gắn; SeasonEffects gọi __sfcSeasonGuard() khi đã hydrate để không cản việc gỡ chủ đề hợp lệ.
 export const buildSeasonInitScript = (buildId: string): string => `(function(){try{
 var D=document,R=D.documentElement,IDS=${IDS},DEF=${DEFAULTS},SC=${SCOPES},LU=${LUNAR_IDS},TW=${TET_WINDOWS},ART=${TET_ART},DIM=[31,28,31,30,31,30,31,31,30,31,30,31];
 function md(v){return v&&typeof v==="object"&&typeof v.month==="number"&&typeof v.day==="number"&&v.month%1===0&&v.day%1===0&&v.month>=1&&v.month<=12&&v.day>=1&&v.day<=DIM[v.month-1]}
@@ -47,6 +51,12 @@ if(p){R.setAttribute("data-season",p.id);R.setAttribute("data-season-scope",SC[p
 if(pv)R.setAttribute("data-season-preview","");
 if(p.id==="tet"){for(var i=0;TW.length>i;i++)if(TW[i][1]>=ty){var z=ART[Math.floor(TW[i][1]/10000)];if(z)R.setAttribute("data-season-zodiac",z);break}}
 if((p.scope==="SITE"||p.scope==="SITE_FX")&&!D.getElementById(${safeJson(SEASON_CSS_LINK_ID)})){var l=D.createElement("link");l.id=${safeJson(SEASON_CSS_LINK_ID)};l.rel="stylesheet";l.href="/themes/"+p.id+".css?v="+encodeURIComponent(${safeJson(buildId)});l.setAttribute("blocking","render");D.head.appendChild(l)}}
+if(window.__sfcSeasonGuard)window.__sfcSeasonGuard();
+if(p&&typeof MutationObserver==="function"){var g={d:R.classList.contains("dark"),s:R.getAttribute("style"),a:{}};
+["data-season-area","data-season","data-season-scope","data-season-zodiac","data-season-preview"].forEach(function(n){var v=R.getAttribute(n);if(v!==null)g.a[n]=v});
+var mo=new MutationObserver(function(){if(R.hasAttribute("data-season"))return;mo.disconnect();
+for(var n in g.a)R.setAttribute(n,g.a[n]);if(g.d)R.classList.add("dark");if(g.s!==null&&!R.getAttribute("style"))R.setAttribute("style",g.s);mo.observe(R,{attributes:true})});
+mo.observe(R,{attributes:true});window.__sfcSeasonGuard=function(){mo.disconnect();delete window.__sfcSeasonGuard}}
 }catch(e){}})();`;
 
 export const SEASON_INIT_SCRIPT = buildSeasonInitScript(SEASON_BUILD_ID);

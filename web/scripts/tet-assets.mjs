@@ -28,8 +28,14 @@ const bump = process.argv.includes("--bump");
 const hash = (text) => createHash("sha256").update(text).digest("hex");
 const read = (...parts) => readFileSync(join(preview, ...parts), "utf8");
 
-const FORBIDDEN =
-  /<script|<style|foreignObject|<filter|<image|\son[a-z]+\s*=|href="(?!#)|xlink:href|<animate|<set\s/i;
+// Danh sách phần tử cấm dùng chung với inline-svg.ts (src/components/theme/tet/svg-forbidden.json)
+const { elements: FORBIDDEN_TAGS } = JSON.parse(
+  readFileSync(join(root, "src", "components", "theme", "tet", "svg-forbidden.json"), "utf8"),
+);
+const FORBIDDEN = new RegExp(
+  `<(?:${FORBIDDEN_TAGS.join("|")})(?=[\\s/>])|\\son[a-z]+\\s*=|href="(?!#)|xlink:href|url\\((?!\\s*#)|expression\\s*\\(|@import|javascript:`,
+  "i",
+);
 
 /** Id mới cho mọi id trong file, theo tên file (không trùng giữa các file trên cùng một trang). */
 function prefixIds(svg, prefix) {

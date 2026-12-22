@@ -1,6 +1,6 @@
 import type { CoupletId } from "@/lib/tet-couplets";
 import { gateOpen, loadFireworks, loadFx, loadFxWithin } from "./gsap-gate";
-import { loadSvg, preload, type InlineFile } from "./inline-svg";
+import { loadSvg, type InlineFile } from "./inline-svg";
 
 // Dựng hình Tết inline (tet-theme design 4.2, 4.5): Hero, câu đối ảnh bìa, lề hai bên. Chunk lười do
 // `SeasonInline` nạp sau `load` + lúc rảnh; mỗi hàm `mount*` trả về hàm gỡ. Trạng thái mặc định của mọi
@@ -56,20 +56,35 @@ function tagged<T extends Element | null>(el: T, className: string): T {
 // ---------------------------------------------------------------------------------------------
 // Hero
 
-type HeroPlan = {
+/** Môi trường để chọn cảnh Hero (hàm thuần, test được): chế độ, năm con giáp, truy vấn media. */
+export type HeroEnv = { dark: boolean; dinhMui: boolean; matches: (query: string) => boolean };
+
+export type HeroPlan = {
   scene: InlineFile;
   npcs: InlineFile[];
   fireworks: boolean;
   wide: boolean;
   wideScene: boolean;
+  desktop: boolean;
+  /** 1024-1440px: một cảnh cắt giữa (không cần bản nhân đôi). */
+  centered: boolean;
+  /** Khoá dựng lại: cảnh + nhân vật + chế độ + cách bố cục. Khoá không đổi thì không dựng lại (#14). */
+  key: string;
 };
 
-function heroPlan(): HeroPlan {
-  const dark = isDark();
-  const wide = media("(min-width: 768px)").matches;
-  const wideScene = media("(min-width: 600px)").matches;
-  const lion = media("(min-width: 1024px)").matches;
-  const dinhMui = root().getAttribute("data-season-zodiac") === "dinh-mui";
+const readEnv = (): HeroEnv => ({
+  dark: isDark(),
+  dinhMui: root().getAttribute("data-season-zodiac") === "dinh-mui",
+  matches: (query) => media(query).matches,
+});
+
+export function heroPlan(env: HeroEnv): HeroPlan {
+  const { dark, dinhMui, matches } = env;
+  const wide = matches("(min-width: 768px)");
+  const wideScene = matches("(min-width: 600px)");
+  const lion = matches("(min-width: 1024px)");
+  const desktop = lion;
+  const centered = desktop && !matches("(min-width: 1441px)");
   const npcs: InlineFile[] = [];
   if (!wide) {
     if (dinhMui) npcs.push("de-chap-tay");
@@ -79,32 +94,17 @@ function heroPlan(): HeroPlan {
   } else if (dinhMui) {
     npcs.push("de-om-mai");
   }
+  const scene: InlineFile = `hero-${dark ? "toi" : "sang"}-${wideScene ? "rong" : "hep"}`;
   return {
-    scene: `hero-${dark ? "toi" : "sang"}-${wideScene ? "rong" : "hep"}`,
+    scene,
     npcs,
     fireworks: dark,
     wide,
     wideScene,
+    desktop,
+    centered,
+    key: [scene, npcs.join("+"), wide, desktop, centered].join("|"),
   };
-}
-
-/** Các file của chế độ còn lại, để tải sẵn khi con trỏ chạm nút gạt (không tải trước ở lần mở trang). */
-function otherModeFiles(): InlineFile[] {
-  const plan = heroPlan();
-  const flip = (name: string) =>
-    name.replace(/-(sang|toi)-/, (_m, mode: string) => `-${mode === "sang" ? "toi" : "sang"}-`);
-  const dinhMui = root().getAttribute("data-season-zodiac") === "dinh-mui";
-  const lion = media("(min-width: 1024px)").matches;
-  const files: InlineFile[] = [flip(plan.scene) as InlineFile];
-  if (plan.wide) {
-    if (isDark()) {
-      if (dinhMui) files.push("de-om-mai");
-    } else {
-      if (dinhMui) files.push("de-canh-bep");
-      if (lion) files.push("lan-mua");
-    }
-  }
-  return files;
 }
 
 function fireworksStatic(): Element[] {
@@ -117,19 +117,98 @@ function fireworksStatic(): Element[] {
   });
 }
 
+/**
+ * Dựng khung Hero (chưa gắn vào trang) từ cảnh và nhân vật đã nạp. Cảnh được nhân đôi (cùng nội dung) để neo hai
+ * nửa vào hai mép / hai phần trên - dưới mà không phóng to (CSS home-tet.css cắt bằng clip-path); riêng
+ * 1024-1440px chỉ cần một bản. Bản đầu luôn hiện nên tham chiếu id nội bộ vẫn đúng.
+ */
+export function buildHeroScene(
+  plan: HeroPlan,
+  scene: SVGSVGElement,
+  npcs: ReadonlyArray<SVGSVGElement | null>,
+): HTMLDivElement {
+  const parts: Element[] = [];
+  if (plan.wideScene) {
+    scene.setAttribute("preserveAspectRatio", `${plan.centered ? "xMid" : "xMin"}YMax slice`);
+    parts.push(tagged(scene, "tet-scene tet-scene-l"));
+    if (!plan.centered) {
+      const second = scene.cloneNode(true);
+      if (second instanceof SVGSVGElement) {
+        second.setAttribute("preserveAspectRatio", "xMaxYMax slice");
+        parts.push(tagged(second, "tet-scene tet-scene-r"));
+      }
+    }
+  } else {
+    scene.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    parts.push(tagged(scene, "tet-scene tet-scene-t"));
+    const second = scene.cloneNode(true);
+    if (second instanceof SVGSVGElement) parts.push(tagged(second, "tet-scene tet-scene-b"));
+  }
+  const wrap = document.createElement("div");
+  wrap.className = "tet-hero";
+  wrap.setAttribute("data-anchor", plan.wide && !plan.desktop ? "left" : "center");
+  npcs.forEach((npc, i) => {
+    if (!npc) return;
+    npc.setAttribute("preserveAspectRatio", "xMidYMax meet");
+    parts.push(tagged(npc, `tet-npc tet-npc-${plan.npcs[i]}`));
+  });
+  if (plan.fireworks) parts.push(...fireworksStatic());
+  wrap.append(...parts);
+  return wrap;
+}
+
+/** Nạp cảnh + nhân vật của kế hoạch và dựng khung; `null` khi cảnh chính lỗi (giữ nền gradient). */
+async function buildHero(plan: HeroPlan): Promise<HTMLDivElement | null> {
+  const [scene, ...npcs] = await Promise.all([
+    loadSvg(plan.scene),
+    ...plan.npcs.map((file) => loadSvg(file)),
+  ]);
+  return scene ? buildHeroScene(plan, scene, npcs) : null;
+}
+
+/** Chạy `run` lúc trình duyệt rảnh (hoặc sau 300 ms nếu không có requestIdleCallback); trả hàm huỷ. */
+function whenIdle(run: () => void): () => void {
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(run, { timeout: 3000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(run, 300);
+  return () => window.clearTimeout(id);
+}
+
+/** Tên đặt chung cho khung (data-hero-hold: giữ bảng màu chữ của cảnh cũ lúc đổi Sáng / Tối). */
+const sectionOf = (host: HTMLElement) => host.closest<HTMLElement>('[data-season-slot="hero"]');
+
 export function mountHero(host: HTMLElement): () => void {
   const turn = latest();
+  // Khung đã dựng sẵn theo khoá (cảnh của chế độ còn lại được dựng lúc rảnh để bấm nút gạt là hiện ngay, AC-03.1)
+  const built = new Map<string, Promise<HTMLDivElement | null>>();
+  const getWrap = (plan: HeroPlan) => {
+    let promise = built.get(plan.key);
+    if (!promise) {
+      promise = buildHero(plan);
+      built.set(plan.key, promise);
+      void promise.then((wrap) => {
+        if (!wrap && built.get(plan.key) === promise) built.delete(plan.key);
+      });
+    }
+    return promise;
+  };
+  const otherPlan = () => heroPlan({ ...readEnv(), dark: !isDark() });
+
   // Hiệu ứng đợt B: pháo hoa canvas (Tối), parallax (chỉ "/" >= 768px). Chỉ khi cổng mở (SITE_FX, không giảm chuyển động).
   let cleanups: Array<() => void> = [];
   const stopFx = () => {
     for (const fn of cleanups) fn();
     cleanups = [];
   };
-  const startFx = (wrap: HTMLElement, plan: HeroPlan) => {
+  let cancelWarm: (() => void) | null = null;
+  const startFx = (wrap: HTMLElement, plan: HeroPlan, alive: () => boolean) => {
     if (!gateOpen()) return;
     if (plan.fireworks) {
       void loadFireworks().then((mod) => {
-        if (!mod || !wrap.isConnected) return;
+        // Lượt đã bị huỷ trong lúc nạp: không tạo gì (tránh rò pháo hoa)
+        if (!mod || !alive() || !wrap.isConnected) return;
         for (const el of wrap.querySelectorAll("[data-season-deco=hero-tet-fw]")) el.remove();
         const canvas = document.createElement("canvas");
         canvas.setAttribute("aria-hidden", "true");
@@ -150,83 +229,77 @@ export function mountHero(host: HTMLElement): () => void {
     }
     if (plan.wide && window.location.pathname === "/") {
       void loadFx().then(async (fx) => {
-        if (!fx || !wrap.isConnected) return;
+        if (!fx || !alive() || !wrap.isConnected) return;
         const off = await fx.parallax(wrap);
-        cleanups.push(off);
+        // Hết hiệu lực trong lúc nạp ScrollTrigger: gỡ ngay, không đưa vào danh sách (tránh rò ScrollTrigger)
+        if (!alive() || !wrap.isConnected) off();
+        else cleanups.push(off);
       });
     }
+    // Rảnh thì dựng sẵn cảnh của chế độ còn lại và nạp sẵn GSAP: bấm nút gạt chỉ còn việc chạy chuyển cảnh
+    cancelWarm?.();
+    cancelWarm = whenIdle(() => {
+      if (!alive()) return;
+      void loadFx();
+      void getWrap(otherPlan());
+    });
   };
+
+  /** Đưa khung mới lên trang: mờ chéo khi đang có cảnh cũ và GSAP sẵn sàng, ngược lại hiện tức thì. */
+  const present = (wrap: HTMLDivElement, plan: HeroPlan, alive: () => boolean) => {
+    const section = sectionOf(host);
+    const release = () => section?.removeAttribute("data-hero-hold");
+    host.setAttribute("data-mode", isDark() ? "toi" : "sang");
+    // Cảnh đang hiện là cảnh SAU CÙNG (bấm liên tiếp có thể còn cảnh đang mờ dần ở dưới)
+    const shown = host.querySelectorAll(":scope > .tet-hero");
+    const previous = shown.length > 0 ? shown[shown.length - 1] : null;
+    stopFx();
+    if (previous && host.hasAttribute("data-ready") && gateOpen()) {
+      void loadFx().then((fx) => {
+        if (!alive()) return;
+        if (fx) cleanups.push(fx.swapScene(host, previous, wrap));
+        else {
+          release();
+          show(host, [wrap]);
+        }
+        startFx(wrap, plan, alive);
+      });
+      return;
+    }
+    release();
+    show(host, [wrap]);
+    startFx(wrap, plan, alive);
+  };
+
+  let wanted = "";
   const stopWatch = watch(() => {
+    const plan = heroPlan(readEnv());
+    // Khoá không đổi (vd chỉ đổi lớp khác trên <html>): giữ nguyên cảnh và lượt đang chạy
+    if (plan.key === wanted) return;
+    wanted = plan.key;
     const alive = turn.next();
-    const plan = heroPlan();
-    // Đổi Sáng / Tối: cảnh mới tới sau 0,3-0,4 s, trong lúc đó giữ bảng màu chữ của cảnh cũ để chữ không biến mất
-    // (CSS `[data-hero-hold]` ở home-tet.css); nhả khi cảnh mới bắt đầu hiện.
-    const section = host.closest<HTMLElement>('[data-season-slot="hero"]');
-    const shown = host.getAttribute("data-mode");
+    const keep = new Set([plan.key, otherPlan().key]);
+    for (const key of built.keys()) if (!keep.has(key)) built.delete(key);
+    // Đổi Sáng / Tối: giữ bảng màu chữ của cảnh cũ tới nửa chừng của chuyển cảnh (CSS `[data-hero-hold]`)
+    const section = sectionOf(host);
+    const shownMode = host.getAttribute("data-mode");
     if (
       section &&
       host.hasAttribute("data-ready") &&
-      shown &&
-      shown !== (isDark() ? "toi" : "sang")
+      shownMode &&
+      shownMode !== (isDark() ? "toi" : "sang")
     )
-      section.setAttribute("data-hero-hold", shown);
-    void Promise.all([loadSvg(plan.scene), ...plan.npcs.map((file) => loadSvg(file))]).then(
-      ([scene, ...npcs]) => {
-        if (!alive()) return;
-        if (!scene) {
-          section?.removeAttribute("data-hero-hold");
-          return;
-        }
-        // Cảnh nhân đôi (cùng nội dung) để neo hai nửa vào hai mép / hai phần trên - dưới mà không phóng to
-        // (CSS home-tet.css cắt bằng clip-path). Bản đầu luôn hiện nên tham chiếu id nội bộ vẫn đúng.
-        const second = scene.cloneNode(true) as SVGSVGElement;
-        const desktop = media("(min-width: 1024px)").matches;
-        // 1024-1440px: một cảnh cắt giữa; >= 1441px và < 1024px: hai nửa bám hai mép
-        const centered = desktop && !media("(min-width: 1441px)").matches;
-        if (plan.wideScene) {
-          scene.setAttribute("preserveAspectRatio", `${centered ? "xMid" : "xMin"}YMax slice`);
-          second.setAttribute("preserveAspectRatio", `${centered ? "xMid" : "xMax"}YMax slice`);
-          tagged(scene, "tet-scene tet-scene-l");
-          tagged(second, "tet-scene tet-scene-r");
-        } else {
-          scene.setAttribute("preserveAspectRatio", "xMidYMid meet");
-          second.setAttribute("preserveAspectRatio", "xMidYMid meet");
-          tagged(scene, "tet-scene tet-scene-t");
-          tagged(second, "tet-scene tet-scene-b");
-        }
-        const wrap = document.createElement("div");
-        wrap.className = "tet-hero";
-        wrap.setAttribute("data-anchor", plan.wide && !desktop ? "left" : "center");
-        const parts: Element[] = [scene, second];
-        npcs.forEach((npc, i) => {
-          if (!npc) return;
-          npc.setAttribute("preserveAspectRatio", "xMidYMax meet");
-          parts.push(tagged(npc, `tet-npc tet-npc-${plan.npcs[i]}`));
-        });
-        if (plan.fireworks) parts.push(...fireworksStatic());
-        wrap.append(...parts);
-        host.setAttribute("data-mode", isDark() ? "toi" : "sang");
-        const previous = host.querySelector(".tet-hero");
-        stopFx();
-        const fxOn = gateOpen();
-        if (previous && host.hasAttribute("data-ready") && fxOn) {
-          // Đổi Sáng / Tối: mờ chéo 0,7 s khi GSAP sẵn sàng, chưa có thì đổi tức thì
-          void loadFx().then((fx) => {
-            if (!alive()) return;
-            if (fx) cleanups.push(fx.swapScene(host, previous, wrap));
-            else {
-              section?.removeAttribute("data-hero-hold");
-              show(host, [wrap]);
-            }
-            startFx(wrap, plan);
-          });
-          return;
-        }
+      section.setAttribute("data-hero-hold", shownMode);
+    void getWrap(plan).then((wrap) => {
+      if (!alive()) return;
+      if (!wrap) {
         section?.removeAttribute("data-hero-hold");
-        show(host, [wrap]);
-        startFx(wrap, plan);
-      },
-    );
+        wanted = ""; // lần sau thử lại
+        return;
+      }
+      built.delete(plan.key);
+      present(wrap, plan, alive);
+    });
   }, ["(min-width: 600px)", "(min-width: 768px)", "(min-width: 1024px)", "(min-width: 1441px)"]);
   // Tạm dừng vòng lặp CSS khi Hero ra khỏi khung nhìn
   const visible =
@@ -237,10 +310,12 @@ export function mountHero(host: HTMLElement): () => void {
           else host.setAttribute("data-paused", "");
         });
   visible?.observe(host);
-  // Tải sẵn cảnh của chế độ còn lại khi con trỏ / focus chạm nút gạt Sáng / Tối
+  // Dựng sẵn cảnh của chế độ còn lại khi con trỏ / focus chạm nút gạt Sáng / Tối (máy cảm ứng đã có bản dựng lúc rảnh)
   const warm = (event: Event) => {
-    if (event.target instanceof Element && event.target.closest(".tt-root"))
-      preload(otherModeFiles());
+    if (event.target instanceof Element && event.target.closest(".tt-root")) {
+      void getWrap(otherPlan());
+      void loadFx();
+    }
   };
   document.addEventListener("pointerover", warm);
   document.addEventListener("focusin", warm);
@@ -248,11 +323,15 @@ export function mountHero(host: HTMLElement): () => void {
     turn.cancel();
     stopWatch();
     visible?.disconnect();
+    cancelWarm?.();
     stopFx();
+    built.clear();
     document.removeEventListener("pointerover", warm);
     document.removeEventListener("focusin", warm);
     host.replaceChildren();
     host.removeAttribute("data-ready");
+    host.removeAttribute("data-mode");
+    sectionOf(host)?.removeAttribute("data-hero-hold");
   };
 }
 
@@ -261,10 +340,16 @@ export function mountHero(host: HTMLElement): () => void {
 
 export function mountCouplet(host: HTMLElement, options: InlineOptions): () => void {
   const turn = latest();
-  const stops: Array<() => void> = [];
+  // Mọi thứ của lượt hiện tại (observer, timeline viết chữ): lượt mới hoặc gỡ thì dọn hết (#16)
+  let turnStops: Array<() => void> = [];
+  const endTurn = () => {
+    for (const fn of turnStops) fn();
+    turnStops = [];
+  };
   const { left, right } = options;
   const stopWatch = watch(() => {
     if (!left || !right) return;
+    endTurn();
     const alive = turn.next();
     const wide = media("(min-width: 768px)").matches;
     const wanted: [CoupletId, string][] = [[left, "tet-cd tet-cd-l"]];
@@ -285,20 +370,20 @@ export function mountCouplet(host: HTMLElement, options: InlineOptions): () => v
         }
         const view = new IntersectionObserver((entries) => {
           for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
+            if (!entry.isIntersecting || !(entry.target instanceof SVGSVGElement)) continue;
             view.unobserve(entry.target);
-            stops.push(fx.writeCouplet(entry.target as SVGSVGElement));
+            turnStops.push(fx.writeCouplet(entry.target));
           }
         });
         for (const svg of nodes) view.observe(svg);
-        stops.push(() => view.disconnect());
+        turnStops.push(() => view.disconnect());
       });
     });
   }, ["(min-width: 768px)"]);
   return () => {
     turn.cancel();
     stopWatch();
-    for (const fn of stops) fn();
+    endTurn();
     host.replaceChildren();
     host.removeAttribute("data-ready");
   };

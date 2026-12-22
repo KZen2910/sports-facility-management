@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
+import { fxPath } from "@/lib/tet-fx-path";
 import { isAccountPath, SEASON_CATALOG_WEB, seasonArea } from "@/lib/seasonal-theme";
 import { applySeason, useSeasonAttrs } from "./season-runtime";
 import { reapplyStoredTheme } from "./use-theme";
@@ -79,6 +80,16 @@ export function SeasonEffects() {
       root.removeAttribute("data-season-warm");
     };
   }, [scope, pathname]);
+
+  // Hydrate xong: bỏ gác thuộc tính <html> của script <head> (season-init.ts) để việc gỡ chủ đề về sau không bị đặt lại
+  useEffect(() => {
+    (window as Window & { __sfcSeasonGuard?: () => void }).__sfcSeasonGuard?.();
+  }, []);
+
+  // Rời đường dẫn có hình động: gỡ mốc data-tet-fx (gsap-gate)
+  useEffect(() => {
+    if (!fxPath(pathname)) document.documentElement.removeAttribute("data-tet-fx");
+  }, [pathname]);
 
   // Tết (tet-theme TQ-2): hình nhỏ trên thẻ / ảnh bìa chỉ hiện sau `load` + lúc rảnh (`data-season-late`, mờ dần
   // 200 ms trong tet.css) để ảnh bìa chắc chắn là LCP và không tranh băng thông. Chỉ gắn khi Tết từ mức SITE.
