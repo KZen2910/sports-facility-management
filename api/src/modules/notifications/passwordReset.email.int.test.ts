@@ -24,7 +24,7 @@ import {
 } from "../../../test/passwordResetFixtures";
 import { drainPasswordResetJobs } from "../auth/passwordReset.jobs";
 import { drain, getMemoryTransport, setRecipientGuardForTest } from "./dispatcher";
-import { loadEmailData } from "./email.load";
+import { loadEmailData } from "./event.load";
 import { EMAIL_GROUPS, OPTIONAL_GROUP_COLUMN } from "./emailGroups";
 import { quotaOf, refOf } from "./events";
 import { notify } from "./notify";

@@ -97,6 +97,22 @@ export function formatDateTime(input: DateInput): string {
 }
 
 /**
+ * Thời điểm → câu tương đối cho danh sách thông báo (notification-center FE-1): dưới 1 phút "Vừa xong",
+ * dưới 60 phút "5 phút trước", dưới 24 giờ "3 giờ trước"; từ 24 giờ trở lên "dd/MM/yyyy HH:mm" (giờ Việt
+ * Nam). `now` truyền vào để test cố định được; đồng hồ máy lệch (thời điểm ở tương lai) coi là "Vừa xong".
+ */
+export function formatRelativeTime(input: DateInput, now: DateInput = Date.now()): string {
+  const date = toDate(input);
+  const current = toDate(now);
+  if (!date || !current) return EMPTY_VALUE;
+  const minutes = Math.floor((current.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return "Vừa xong";
+  if (minutes < 60) return `${minutes} phút trước`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} giờ trước`;
+  return formatDateTime(date);
+}
+
+/**
  * Giờ mở cửa của cụm sân (chuỗi "HH:mm" giờ Việt Nam từ API): ("06:00", "24:00") → "06:00 – 24:00".
  * Giữ nguyên "24:00" (cuối ngày, ADR-0004), không đổi thành "00:00".
  */

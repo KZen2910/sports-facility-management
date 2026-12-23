@@ -25,6 +25,12 @@ import { cleanupVenueData, cookieFor } from "../../../test/venueFixtures";
 // me.query.int.test.ts).
 const { queries } = vi.hoisted(() => ({ queries: [] as { query: string; params: string }[] }));
 
+// Thông báo (email, trong web) chạy nền và đọc / ghi DB; tắt để không lọt vào khoảng ghi log SQL
+vi.mock("../notifications/notify", () => ({
+  notify: () => undefined,
+  notifyAfter: () => undefined,
+}));
+
 vi.mock("../../lib/prisma", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../lib/prisma")>();
   const { PrismaClient } = await vi.importActual<typeof import("../../generated/prisma/client")>(

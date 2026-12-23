@@ -19,7 +19,7 @@ import { postMeUndoCancel, postUndoCancel, postUndoCheckIn } from "../../../test
 import { cleanupVenueData } from "../../../test/venueFixtures";
 import { UNDO_EMAIL_DELAY_MS } from "../bookings/booking.undo.rules";
 import { drain, getMemoryTransport } from "./dispatcher";
-import { loadEmailData } from "./email.load";
+import { loadEmailData } from "./event.load";
 
 // ux-power PR-1, email huỷ gửi trễ (BR-14, Q5): TC-073..TC-078, TC-083, TC-084, TC-087.
 // Hẹn giờ 45 giây được thay bằng bộ ghi có gộp theo khoá (như scheduleDelayed thật): test "cho thời

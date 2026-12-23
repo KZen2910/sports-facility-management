@@ -102,6 +102,8 @@ export const changePassword = async (
 
   // Sau commit: đóng luồng SSE của các phiên khác
   hub.closeUserSessions(user.id, { except: user.sessionId });
+  // Luồng của phiên hiện tại còn mở: nhận token_version mới (S2, notification-center)
+  hub.updateTokenVersion(user.id, user.sessionId, user.tokenVersion + 1);
   return {
     id: user.id,
     role: user.role,

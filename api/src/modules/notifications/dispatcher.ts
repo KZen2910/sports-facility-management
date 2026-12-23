@@ -5,8 +5,11 @@ import { fromAddressOf } from "../../config/envSchema";
 import { buildQrPart } from "./checkInQr";
 import { clearDelayed } from "./delayed";
 import { isOptedOut } from "./emailGroups";
-import { loadEmailData } from "./email.load";
+import { loadEvent } from "./event.load";
 import { type EmailKind, type NotificationEvent, quotaOf, refOf } from "./events";
+import { IN_APP_OF, createInApp, logInAppFailure, logInAppSkipped } from "./inApp";
+import type { EventContext } from "./inApp.types";
+import type { EmailData } from "./templates/types";
 import { errorCodeOf, logAttemptFailed, logEmail } from "./log";
 import { type MailTransport, MemoryTransport, type OutgoingMail, createMailer } from "./mailer";
 import { type RecipientGuard, createRecipientGuard } from "./recipientGuard";
@@ -15,7 +18,11 @@ import { renderEmail } from "./templates/render";
 import { armedCount, nextChange, resetWaitsForTest, signalChange, wakeAll } from "./wait";
 
 // Hàng đợi gửi email trong bộ nhớ của tiến trình API (design email 2, 3; ADR-0014).
-// Mỗi việc: (setImmediate) nạp dữ liệu → dựng thư → kiểm người nhận → gửi có thử lại → log.
+// Mỗi việc: (setImmediate) nạp dữ liệu (MỘT bước quyết định chung, ADR-0042) → tạo thông báo trong web
+// → dựng thư → kiểm người nhận → gửi có thử lại → log.
+// Lý do bỏ ở mức SỰ KIỆN (undone, superseded, unchanged, not_found) chặn cả hai kênh; lý do bỏ ở mức
+// NGƯỜI NHẬN EMAIL (opted_out, hạn mức) chỉ chặn email. Email tắt (không có transport) thì kênh trong
+// web vẫn chạy.
 // - Chạy SAU khi controller đã trả response (setImmediate), không giữ khoá DB nào.
 // - Tối đa MAX_PENDING việc CHƯA có kết quả cuối, tính cả việc đang chờ thử lại [Q-QA-08]; đầy →
 //   việc mới bị bỏ, log `skipped reason=queue_full` (SMTP chết lâu không làm bộ nhớ phình mãi).
@@ -43,23 +50,50 @@ const messageIdOf = (event: NotificationEvent): string =>
 // kind / ref đọc MỘT lần, đồng bộ trong enqueue (sự kiện hỏng → ném ngay, notify bắt)
 type JobContext = { kind: EmailKind; ref: string; to?: string; attempts: number };
 
+// Lỗi chỉ ghi log (mã lỗi, không message), không ảnh hưởng email và không ném ra ngoài
+const runInAppChannel = async (
+  event: NotificationEvent,
+  data: EmailData,
+  context: EventContext,
+  { kind, ref }: JobContext,
+): Promise<void> => {
+  try {
+    await createInApp(event, data, context);
+  } catch (err) {
+    try {
+      logInAppFailure(kind, ref, errorCodeOf(err));
+    } catch {
+      // bỏ qua: không còn chỗ nào an toàn để báo
+    }
+  }
+};
+
 const dispatch = async (
   event: NotificationEvent,
-  mailer: MailTransport,
+  mailer: MailTransport | null,
   ctx: JobContext,
   gen: number,
 ): Promise<void> => {
   const { kind, ref } = ctx;
-  const data = await loadEmailData(event);
+  const loaded = await loadEvent(event);
   if (gen !== generation) return; // đã reset (chỉ test)
-  if (!data) {
-    logEmail({ kind, ref, result: "skipped", reason: "not_found" });
+  // Email tắt: lý do bỏ không log từng việc (chỉ 1 dòng lúc khởi động)
+  if (!loaded) {
+    if (mailer) logEmail({ kind, ref, result: "skipped", reason: "not_found" });
     return;
   }
-  if ("skip" in data) {
-    logEmail({ kind, ref, result: "skipped", reason: data.skip });
+  if ("skip" in loaded) {
+    if (mailer) logEmail({ kind, ref, result: "skipped", reason: loaded.skip });
     return;
   }
+  const data = loaded.email;
+
+  // Kênh trong web (ADR-0042): chạy TRƯỚC nhánh email để hàng đợi / thử lại email không làm mất thông báo.
+  if (loaded.context) {
+    await runInAppChannel(event, data, loaded.context, ctx);
+    if (gen !== generation) return;
+  }
+  if (!mailer) return;
   const to = data.recipient.email;
   ctx.to = to;
   // Tuỳ chọn của khách (BR-14): kiểm NGAY SAU khi nạp dữ liệu, TRƯỚC recipientGuard (thư bị bỏ không
@@ -118,10 +152,12 @@ const nextImmediate = () => new Promise<void>((resolve) => setImmediate(resolve)
 // Đưa một việc vào hàng đợi. Đồng bộ, không ném lỗi ra ngoài (notify bọc thêm try/catch).
 export const enqueue = (event: NotificationEvent): void => {
   const mailer = transport;
-  if (!mailer) return; // email tắt: không log từng việc (chỉ 1 dòng lúc khởi động)
+  // Email tắt và sự kiện không có kênh trong web (thư bảo mật): không có gì để làm
+  if (!mailer && IN_APP_OF[event.kind] === null) return;
   const ctx: JobContext = { kind: event.kind, ref: refOf(event), attempts: 0 };
   if (active >= MAX_PENDING) {
-    logEmail({ kind: ctx.kind, ref: ctx.ref, result: "skipped", reason: "queue_full" });
+    if (mailer) logEmail({ kind: ctx.kind, ref: ctx.ref, result: "skipped", reason: "queue_full" });
+    else logInAppSkipped(ctx.kind, ctx.ref, "queue_full");
     return;
   }
   active++;
@@ -132,14 +168,18 @@ export const enqueue = (event: NotificationEvent): void => {
       // Lỗi ngoài dự kiến (đọc DB, dựng thư…): chỉ log mã lỗi, không message. Chính bước ghi log
       // cũng có thể ném (console bị thay, stdout hỏng…) → bọc try/catch (L-3).
       try {
-        logEmail({
-          kind: ctx.kind,
-          ref: ctx.ref,
-          to: ctx.to,
-          result: "failed",
-          attempts: ctx.attempts,
-          errorCode: errorCodeOf(err),
-        });
+        // Email tắt: chỉ còn kênh trong web, ghi nhãn [inapp] để không lẫn vào log email
+        if (!mailer) logInAppFailure(ctx.kind, ctx.ref, errorCodeOf(err));
+        else {
+          logEmail({
+            kind: ctx.kind,
+            ref: ctx.ref,
+            to: ctx.to,
+            result: "failed",
+            attempts: ctx.attempts,
+            errorCode: errorCodeOf(err),
+          });
+        }
       } catch {
         // bỏ qua: không còn chỗ nào an toàn để báo
       }
@@ -150,6 +190,23 @@ export const enqueue = (event: NotificationEvent): void => {
     })
     // Lưới cuối: không gì trong chuỗi này được thành unhandled rejection (API sập – design 6)
     .catch(() => undefined);
+};
+
+// Việc nền khác (thông báo việc, ADR-0042) dùng chung hàng đợi và bộ đếm với email: cùng trần
+// MAX_PENDING, cùng drain() / reset trong test. Đồng bộ, không ném lỗi; đầy → bỏ việc, trả false.
+export const runInBackground = (job: () => Promise<void>): boolean => {
+  if (active >= MAX_PENDING) return false;
+  active++;
+  const gen = generation;
+  void nextImmediate()
+    .then(job)
+    .catch(() => undefined)
+    .finally(() => {
+      if (gen === generation) active--;
+      signalChange();
+    })
+    .catch(() => undefined);
+  return true;
 };
 
 // ----- Chỉ dùng cho test -----

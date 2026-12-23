@@ -8,6 +8,7 @@ import {
   formatSoldHours,
   formatCompactNumber,
   formatDate,
+  formatRelativeTime,
   formatDeadline,
   formatDateString,
   formatDayMonthString,
@@ -471,5 +472,41 @@ describe("formatVndSpoken (ui-polish-2)", () => {
     expect(formatVndSpoken("9007199254740993")).toBe("9.007.199.254.740.993 đồng");
     expect(formatVndSpoken("abc")).toBe(EMPTY_VALUE);
     expect(formatVndSpoken("")).toBe(EMPTY_VALUE);
+  });
+});
+
+describe("formatRelativeTime (notification-center TC-1835)", () => {
+  const now = new Date("2026-12-25T10:00:00Z");
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+  const SEC = 1000;
+  const MIN = 60 * SEC;
+  const HOUR = 60 * MIN;
+
+  it("dưới 1 phút: Vừa xong", () => {
+    expect(formatRelativeTime(ago(30 * SEC), now)).toBe("Vừa xong");
+    expect(formatRelativeTime(ago(59 * SEC), now)).toBe("Vừa xong");
+    expect(formatRelativeTime(ago(0), now)).toBe("Vừa xong");
+  });
+  it("từ 1 phút đến dưới 60 phút: n phút trước", () => {
+    expect(formatRelativeTime(ago(MIN), now)).toBe("1 phút trước");
+    expect(formatRelativeTime(ago(5 * MIN), now)).toBe("5 phút trước");
+    expect(formatRelativeTime(ago(59 * MIN), now)).toBe("59 phút trước");
+  });
+  it("từ 60 phút đến dưới 24 giờ: n giờ trước", () => {
+    expect(formatRelativeTime(ago(60 * MIN), now)).toBe("1 giờ trước");
+    expect(formatRelativeTime(ago(3 * HOUR), now)).toBe("3 giờ trước");
+    expect(formatRelativeTime(ago(23 * HOUR + 59 * MIN), now)).toBe("23 giờ trước");
+  });
+  it("từ 24 giờ: dd/MM/yyyy HH:mm theo giờ Việt Nam", () => {
+    // 10:00Z ngày 25/12 = 17:00 giờ VN; lùi 24 giờ = 17:00 ngày 24/12
+    expect(formatRelativeTime(ago(24 * HOUR), now)).toBe("24/12/2026 17:00");
+    expect(formatRelativeTime(ago(72 * HOUR), now)).toBe("22/12/2026 17:00");
+    // 17:00Z là 00:00 ngày hôm sau theo giờ Việt Nam
+    expect(formatRelativeTime("2026-12-20T17:00:00Z", now)).toBe("21/12/2026 00:00");
+  });
+  it("nhận chuỗi ISO; thời điểm ở tương lai hoặc sai dạng không ném lỗi", () => {
+    expect(formatRelativeTime("2026-12-25T09:55:00.000Z", now)).toBe("5 phút trước");
+    expect(formatRelativeTime("2026-12-25T10:05:00Z", now)).toBe("Vừa xong");
+    expect(formatRelativeTime("không phải ngày", now)).toBe(EMPTY_VALUE);
   });
 });

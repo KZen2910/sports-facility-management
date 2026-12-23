@@ -225,6 +225,16 @@ export class Hub {
     return matched.length;
   }
 
+  // Đổi mật khẩu: luồng của phiên hiện tại được giữ lại, cập nhật token_version mới để thông báo trong web
+  // (lọc theo token_version) không bỏ qua luồng này
+  updateTokenVersion(userId: number, sessionKey: string | undefined, tokenVersion: number): number {
+    const matched = this.clientsOf(userId).filter(
+      (c) => sessionKey !== undefined && c.sessionKey === sessionKey,
+    );
+    for (const client of matched) client.tokenVersion = tokenVersion;
+    return matched.length;
+  }
+
   // SIGTERM: không nhận luồng mới (canAdmit false), báo `rotate` cho mọi luồng TRƯỚC server.close()
   shutdown(): void {
     this.closing = true;

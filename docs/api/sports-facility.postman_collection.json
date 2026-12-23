@@ -13105,6 +13105,257 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Thông báo (chuông trên header)",
+      "description": "notification-center (ADR-0042). Mọi vai trò đã đăng nhập dùng được; chỉ đọc / đánh dấu thông báo của chính mình. Thông báo tạo tự động khi có đặt, huỷ, dời đơn và giao việc (chạy thư mục đặt sân / Quản lý trước để có dữ liệu). Real-time: sự kiện SSE `notification` trên GET /api/chat/stream. Mọi response no-store.",
+      "item": [
+        {
+          "name": "Đăng nhập admin@demo.local",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Quản lý nhận thông báo đơn mới / khách huỷ. Đổi sang staff@demo.local (chỉ thấy cụm đang làm) hoặc customer@demo.local (chỉ thấy huỷ hộ / đổi lịch đơn của mình) để thử vai trò khác.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách thông báo của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/notifications?limit=20",
+            "description": "Mới nhất trước, phân trang con trỏ. 200 { data: { items: [{ id, type, title, body, href, createdAt, readAt }], nextCursor } }. Trang sau: thêm &cursor=<nextCursor>. Giữ 30 ngày. 400 BAD_REQUEST khi limit không trong 1..50 hoặc cursor sai."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "const body = pm.response.json().data;",
+                  "pm.test('Có items và nextCursor', () => {",
+                  "  pm.expect(body.items).to.be.an('array');",
+                  "  pm.expect(body).to.have.property('nextCursor');",
+                  "});",
+                  "if (body.items.length) pm.collectionVariables.set('notificationId', String(body.items[0].id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Số chưa đọc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/notifications/unread-count",
+            "description": "200 { data: { count } } (số thật; web tự hiện 9+)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('count là số', () => pm.expect(pm.response.json().data.count).to.be.a('number'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đánh dấu một thông báo đã đọc",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/notifications/{{notificationId}}/read",
+            "description": "Không body (hoặc {}). 200 { data: { id, readAt, unreadCount } }; gọi lại vẫn 200 (idempotent, readAt không đổi). 404 NOTIFICATION_NOT_FOUND khi không tồn tại hoặc của người khác; 429 TOO_MANY_REQUESTS quá 120 lần / phút (dùng chung với read-all). Chạy request \"Danh sách\" trước để có notificationId; chưa có thông báo nào thì nhận 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đánh dấu một thông báo không tồn tại (404)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/notifications/2147483646/read",
+            "description": "404 { error: { code: NOTIFICATION_NOT_FOUND } } – cùng response với thông báo của người khác."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Mã lỗi', () => pm.expect(pm.response.json().error.code).to.eql('NOTIFICATION_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đánh dấu tất cả đã đọc",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/read-all",
+            "description": "Body {} (đọc tất cả) hoặc { \"upToId\": <id mới nhất đang thấy> } để không đọc nhầm thông báo vừa tới. 200 { data: { updated, unreadCount } }.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Có updated và unreadCount', () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data).to.have.property('updated');",
+                  "  pm.expect(data.unreadCount).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đánh dấu tất cả đến upToId",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/read-all",
+            "description": "Chỉ dòng có id ≤ upToId. upToId phải là số nguyên dương; sai kiểu → 400 BAD_REQUEST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"upToId\": 1000000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([200]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dữ liệu sai (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/read-all",
+            "description": "Trường lạ hoặc upToId sai → 400 BAD_REQUEST, không route nào nhận nội dung thông báo từ client.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"upToId\": \"abc\",\n  \"title\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã trạng thái hợp lệ', () => {",
+                  "  pm.expect([400]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -13415,6 +13666,10 @@
     {
       "key": "anExpenseVersion",
       "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": "1"
     }
   ]
 }

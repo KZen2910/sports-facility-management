@@ -281,4 +281,19 @@ describe("hub – thu hồi phiên (account-tabs)", () => {
     expect(b.ended).toBe(true);
     hub.closeAll();
   });
+
+  it("updateTokenVersion chỉ đổi luồng của đúng phiên", () => {
+    const hub = new Hub();
+    const [a, b] = [fakeSink(), fakeSink()] as const;
+    hub.add(a, { ...id(1), sessionKey: "sa" });
+    hub.add(b, { ...id(1), sessionKey: "sb" });
+    expect(hub.updateTokenVersion(1, "sb", 5)).toBe(1);
+    const versions = hub.clientsOf(1).map((c) => [c.sessionKey, c.tokenVersion]);
+    expect(versions).toEqual([
+      ["sa", 0],
+      ["sb", 5],
+    ]);
+    expect(hub.updateTokenVersion(1, undefined, 9)).toBe(0);
+    hub.closeAll();
+  });
 });

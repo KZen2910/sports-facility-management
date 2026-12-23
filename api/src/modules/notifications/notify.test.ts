@@ -18,7 +18,13 @@ import { logger } from "../../lib/logger";
 // [Q-QA-08], drain / reset, lỗi đồng bộ không lọt ra ngoài, timer unref.
 
 const { loadMock } = vi.hoisted(() => ({ loadMock: vi.fn() }));
-vi.mock("./email.load", () => ({ loadEmailData: loadMock }));
+// Bước nạp chung (ADR-0042) trả { email, context }; test hàng đợi chỉ cần phần email (context = null)
+vi.mock("./event.load", () => ({
+  loadEvent: async (...args: unknown[]) => {
+    const email = (await loadMock(...args)) as EmailData | null;
+    return email === null ? null : { email, context: null };
+  },
+}));
 // Test hàng đợi không cần ảnh QR thật (tạo 500 ảnh PNG làm chậm test)
 vi.mock("./checkInQr", () => ({
   buildQrPart: () => Promise.resolve({ entries: [], attachments: [] }),
@@ -232,9 +238,17 @@ describe("email TC-052 – lỗi nền không lọt ra ngoài (unit)", () => {
     expect(pendingCount()).toBe(0);
   });
 
-  it("email tắt (transport null): notify không làm gì, không log từng việc", async () => {
+  it("email tắt (transport null): không gửi thư, không log từng việc; bước nạp vẫn chạy cho kênh trong web (ADR-0042)", async () => {
     setTransportForTest(null);
     notify({ kind: "BOOKING_CONFIRMED", bookingId: 1 });
+    await drain();
+    expect(loadMock).toHaveBeenCalledTimes(1);
+    expect(lines()).toEqual([]);
+  });
+
+  it("email tắt: sự kiện không có kênh trong web (thư bảo mật) không làm gì cả", async () => {
+    setTransportForTest(null);
+    notify({ kind: "PASSWORD_CHANGED", userId: 1, changedAt: new Date() });
     expect(pendingCount()).toBe(0);
     await drain();
     expect(loadMock).not.toHaveBeenCalled();

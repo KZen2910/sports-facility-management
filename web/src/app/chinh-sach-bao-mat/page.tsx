@@ -8,6 +8,9 @@ import { LEGAL_PAGES, legalMetadata } from "@/features/legal/pages";
 
 const PAGE = LEGAL_PAGES.privacy;
 
+/** Khớp `NOTIFICATION_RETENTION_DAYS` ở API (notification-center Q3). */
+const NOTIFICATION_RETENTION_DAYS = 30;
+
 export const metadata = legalMetadata(PAGE);
 
 const SECTIONS: LegalSection[] = [
@@ -179,6 +182,11 @@ const SECTIONS: LegalSection[] = [
         <li>
           Tài khoản và lịch sử đơn được lưu đến khi bạn yêu cầu xoá. Đơn đã huỷ không bị xoá ngay để
           giữ lịch sử.
+        </li>
+        <li>
+          <strong>Thông báo trong web được giữ {NOTIFICATION_RETENTION_DAYS} ngày</strong> kể từ lúc
+          tạo (chuông ở thanh trên cùng: đơn mới, đơn bị huỷ hoặc đổi lịch, công việc được giao),
+          sau đó bị xoá tự động.
         </li>
         <li>Dữ liệu giới hạn số lần yêu cầu theo IP chỉ giữ trong bộ nhớ máy chủ, tối đa 1 giờ.</li>
         <li>

@@ -41,6 +41,7 @@ import { adminCustomerRouter, adminStaffRouter } from "./modules/people/people.r
 import { recurringRouter } from "./modules/recurring/recurring.routes";
 import { withSessionIpLimit } from "./modules/chat/chat.rateLimit";
 import { chatRouter, inboxRouter } from "./modules/chat/chat.routes";
+import { notificationsRouter } from "./modules/notifications/notifications.routes";
 import { adminTaskRouter, staffTaskRouter } from "./modules/tasks/tasks.routes";
 import { withQuickSearchIpLimit } from "./modules/quick-search/quickSearch.rateLimit";
 import { quickSearchRouter } from "./modules/quick-search/quickSearch.routes";
@@ -120,6 +121,8 @@ app.use("/api/staff/tasks", staffTaskRouter);
 // Quản lý /api/staff/inbox. Hộp thư gắn TRƯỚC staffRouter (cùng lý do với /api/staff/tasks).
 // Request có phiên hợp lệ dùng trần IP riêng 3000 / 15 phút (withSessionIpLimit).
 app.use("/api/chat", chatRouter);
+// Thông báo trong web (notification-center, ADR-0042): mọi vai trò, chỉ đọc / đánh dấu thông báo của chính mình
+app.use("/api/notifications", notificationsRouter);
 app.use("/api/staff/inbox", inboxRouter);
 // Lịch sân hôm nay và check-in (staff-schedule): STAFF và ADMIN; router tự chặn và no-store,
 // cụm được gán kiểm ở service (ADR-0011)

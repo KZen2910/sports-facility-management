@@ -285,7 +285,9 @@ export async function createCustomerBooking(
  */
 export const accountMenuTrigger = (page: Page) =>
   page
-    .locator('[data-season-slot="nav"] :is([aria-haspopup="menu"], [aria-haspopup="dialog"])')
+    .locator(
+      '[data-season-slot="nav"] :is([aria-haspopup="menu"], [aria-haspopup="dialog"]):not([aria-label^="Thông báo"])',
+    )
     .first();
 
 export async function openAccountMenu(page: Page): Promise<void> {

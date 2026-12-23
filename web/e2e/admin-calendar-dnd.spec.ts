@@ -267,8 +267,10 @@ test.describe("kéo thả trên bảng tuần (1280px)", () => {
       expect(after.court.id).toBe(f.courtA.id);
       expect(after.totalPrice).toBe(f.price); // giá cũ, không tính lại
 
-      // TC-104: lịch tổng không real-time (Q9)
-      expect(streams).toEqual([]);
+      // TC-104: lịch tổng không có luồng real-time riêng (Q9). Luồng chung duy nhất là của chuông thông
+      // báo ở header (notification-center, ADR-0042): cùng một URL chat, mở một lần cho cả tab.
+      expect(streams.filter((url) => !url.endsWith("/api/chat/stream"))).toEqual([]);
+      expect(new Set(streams).size).toBeLessThanOrEqual(1);
     } finally {
       await f.cleanup();
     }
