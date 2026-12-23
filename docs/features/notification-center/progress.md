@@ -11,8 +11,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | # | Bước | Trạng thái | Ghi chú |
 | --- | --- | --- | --- |
 | 1 | BA – yêu cầu (bản gọn) | Xong | requirements.md, 6 user story, Q1–Q11 chờ chủ dự án |
-| 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Chưa làm | |
-| 3 | Figma – chỉ màn hình chính | Chưa làm | chờ Q11 |
+| 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Xong, chờ duyệt | design.md (4 API, bảng `notifications`, 9 task BE + 7 task FE), ADR-0042 (Đề xuất); TQ-1..8 + Q1–Q11 chờ chủ dự án |
+| 3 | Figma – chỉ màn hình chính | Chưa làm | đề xuất bỏ qua (không thuộc 5 màn hình chính), chờ Q11 / TQ-7 |
 | 4 | QA – viết test case | | |
 | 5 | Backend | | |
 | 6 | Frontend | | |
