@@ -27,3 +27,31 @@ export const loadDemoViewer = async (
     seedUserIds: new Set(users.filter((u) => seed.has(u.email.toLowerCase())).map((u) => u.id)),
   };
 };
+
+// Như loadDemoViewer nhưng cho NHIỀU người xem trong MỘT câu SQL (tránh N+1 khi tạo thông báo cho nhiều
+// người nhận). Chỉ trả những người xem LÀ tài khoản demo; chế độ demo tắt → Map rỗng, không chạy câu nào.
+export const loadDemoViewers = async (
+  viewerIds: readonly number[],
+  demoEmails: readonly string[] = env.DEMO_READONLY_EMAILS,
+  seedEmails: readonly string[] = SEED_ACCOUNT_EMAILS,
+  db: Pick<PrismaClient, "user"> = prisma,
+): Promise<ReadonlyMap<number, DemoViewer>> => {
+  const result = new Map<number, DemoViewer>();
+  const demo = emailSet(demoEmails);
+  if (demo.size === 0 || viewerIds.length === 0) return result;
+  const seed = emailSet(seedEmails);
+  const users = await db.user.findMany({
+    where: { OR: [{ id: { in: [...viewerIds] } }, { email: { in: [...seed] } }] },
+    select: { id: true, email: true, role: true },
+  });
+  const seedUserIds = new Set(
+    users.filter((u) => seed.has(u.email.toLowerCase())).map((u) => u.id),
+  );
+  const wanted = new Set(viewerIds);
+  for (const u of users) {
+    if (wanted.has(u.id) && isDemoAccount(u, demo, seed)) {
+      result.set(u.id, { isDemo: true, seedUserIds });
+    }
+  }
+  return result;
+};

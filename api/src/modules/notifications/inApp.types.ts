@@ -10,6 +10,8 @@ export type EventContext = {
   venueIds: number[];
   // Số đơn theo từng cụm (chỉ huỷ hàng loạt khi ngừng khách), để Nhân viên chỉ thấy số của cụm mình
   venueCounts: Array<{ venueId: number; count: number }>;
+  // Đơn dời sang cụm khác: cụm cũ / cụm mới (Nhân viên chỉ thấy phần của cụm mình, S3)
+  move?: { fromVenueId: number; toVenueId: number };
   bookingId: number | null;
   recurringId: number | null;
   // Số đơn / buổi của sự kiện (chuỗi, huỷ hàng loạt)

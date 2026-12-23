@@ -7,7 +7,9 @@ import { clearDelayed } from "./delayed";
 import { isOptedOut } from "./emailGroups";
 import { loadEvent } from "./event.load";
 import { type EmailKind, type NotificationEvent, quotaOf, refOf } from "./events";
-import { IN_APP_OF, createInApp, logInAppFailure } from "./inApp";
+import { IN_APP_OF, createInApp, logInAppFailure, logInAppSkipped } from "./inApp";
+import type { EventContext } from "./inApp.types";
+import type { EmailData } from "./templates/types";
 import { errorCodeOf, logAttemptFailed, logEmail } from "./log";
 import { type MailTransport, MemoryTransport, type OutgoingMail, createMailer } from "./mailer";
 import { type RecipientGuard, createRecipientGuard } from "./recipientGuard";
@@ -48,6 +50,24 @@ const messageIdOf = (event: NotificationEvent): string =>
 // kind / ref đọc MỘT lần, đồng bộ trong enqueue (sự kiện hỏng → ném ngay, notify bắt)
 type JobContext = { kind: EmailKind; ref: string; to?: string; attempts: number };
 
+// Lỗi chỉ ghi log (mã lỗi, không message), không ảnh hưởng email và không ném ra ngoài
+const runInAppChannel = async (
+  event: NotificationEvent,
+  data: EmailData,
+  context: EventContext,
+  { kind, ref }: JobContext,
+): Promise<void> => {
+  try {
+    await createInApp(event, data, context);
+  } catch (err) {
+    try {
+      logInAppFailure(kind, ref, errorCodeOf(err));
+    } catch {
+      // bỏ qua: không còn chỗ nào an toàn để báo
+    }
+  }
+};
+
 const dispatch = async (
   event: NotificationEvent,
   mailer: MailTransport | null,
@@ -69,17 +89,8 @@ const dispatch = async (
   const data = loaded.email;
 
   // Kênh trong web (ADR-0042): chạy TRƯỚC nhánh email để hàng đợi / thử lại email không làm mất thông báo.
-  // Lỗi chỉ ghi log, không ảnh hưởng email và không ném ra ngoài.
   if (loaded.context) {
-    try {
-      await createInApp(event, data, loaded.context);
-    } catch {
-      try {
-        logInAppFailure(kind, ref);
-      } catch {
-        // bỏ qua: không còn chỗ nào an toàn để báo
-      }
-    }
+    await runInAppChannel(event, data, loaded.context, ctx);
     if (gen !== generation) return;
   }
   if (!mailer) return;
@@ -146,6 +157,7 @@ export const enqueue = (event: NotificationEvent): void => {
   const ctx: JobContext = { kind: event.kind, ref: refOf(event), attempts: 0 };
   if (active >= MAX_PENDING) {
     if (mailer) logEmail({ kind: ctx.kind, ref: ctx.ref, result: "skipped", reason: "queue_full" });
+    else logInAppSkipped(ctx.kind, ctx.ref, "queue_full");
     return;
   }
   active++;
@@ -156,14 +168,18 @@ export const enqueue = (event: NotificationEvent): void => {
       // Lỗi ngoài dự kiến (đọc DB, dựng thư…): chỉ log mã lỗi, không message. Chính bước ghi log
       // cũng có thể ném (console bị thay, stdout hỏng…) → bọc try/catch (L-3).
       try {
-        logEmail({
-          kind: ctx.kind,
-          ref: ctx.ref,
-          to: ctx.to,
-          result: "failed",
-          attempts: ctx.attempts,
-          errorCode: errorCodeOf(err),
-        });
+        // Email tắt: chỉ còn kênh trong web, ghi nhãn [inapp] để không lẫn vào log email
+        if (!mailer) logInAppFailure(ctx.kind, ctx.ref, errorCodeOf(err));
+        else {
+          logEmail({
+            kind: ctx.kind,
+            ref: ctx.ref,
+            to: ctx.to,
+            result: "failed",
+            attempts: ctx.attempts,
+            errorCode: errorCodeOf(err),
+          });
+        }
       } catch {
         // bỏ qua: không còn chỗ nào an toàn để báo
       }

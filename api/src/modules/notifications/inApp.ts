@@ -1,5 +1,6 @@
 import type { NotificationType } from "../../generated/prisma/enums";
-import { loadDemoViewer } from "../../lib/loadDemoViewer";
+import { type DemoViewer, hidesContactOf } from "../../lib/demoViewer";
+import { loadDemoViewers } from "../../lib/loadDemoViewer";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { hub } from "../../lib/realtime/hub";
@@ -36,11 +37,11 @@ export const IN_APP_OF: { [K in EmailKind]: InAppSpec | null } = {
 const logInApp = (
   kind: EmailKind,
   ref: string,
-  result: "created" | "failed",
+  result: "created" | "failed" | "skipped",
   extra: string,
 ): void => {
   const line = `[inapp] kind=${kind} ref=${ref} result=${result} ${extra}`;
-  if (result === "failed") logger.warn(line);
+  if (result !== "created") logger.warn(line);
   else logger.info(line);
 };
 
@@ -54,18 +55,21 @@ type Row = {
   venueId: number | null;
 };
 
-// Lý do huỷ do Quản lý nhập có thể chứa thông tin riêng: người nhận là tài khoản demo (Quản lý / Nhân
-// viên) chỉ thấy lý do khi người huỷ là tài khoản seed. Chủ đơn luôn thấy. Chế độ demo tắt: 0 câu SQL.
-const showReasonTo = async (
-  userId: number,
-  audience: Audience,
+// Người nhận là tài khoản demo dùng chung (chế độ demo bật): nội dung do người lạ nhập (lý do huỷ) không
+// được chuyển tiếp (S5) và tên khách không phải tài khoản seed được thay bằng "Khách" (S4, như xuất
+// Excel Q5). Chủ đơn (CUSTOMER) luôn thấy đủ. Chế độ demo tắt: 0 câu SQL.
+const viewContext = (
   context: EventContext,
-): Promise<boolean> => {
-  if (audience === "CUSTOMER") return true;
-  const viewer = await loadDemoViewer(userId);
-  if (!viewer.isDemo) return true;
-  const actor = context.actorIds[0];
-  return actor !== undefined && viewer.seedUserIds.has(actor);
+  audience: Audience,
+  viewer: DemoViewer | undefined,
+): { context: EventContext; showReason: boolean } => {
+  if (audience === "CUSTOMER" || !viewer) return { context, showReason: true };
+  const customer = context.customer;
+  const masked = customer !== null && hidesContactOf(viewer, customer.id);
+  return {
+    context: masked ? { ...context, customer: { ...customer, name: "Khách" } } : context,
+    showReason: false,
+  };
 };
 
 // Huỷ hàng loạt: số đơn của MỖI Nhân viên = tổng đơn ở các cụm họ làm trong số cụm có đơn bị huỷ
@@ -110,6 +114,9 @@ export const createInApp = async (
       )
     : new Map<number, number>();
 
+  const viewers = await loadDemoViewers(
+    recipients.filter((r) => r.userId !== customerId).map((r) => r.userId),
+  );
   const rows: Row[] = [];
   for (const r of recipients) {
     const audience: Audience = r.userId === customerId ? "CUSTOMER" : r.role;
@@ -118,12 +125,13 @@ export const createInApp = async (
         ? (perStaff.get(r.userId) ?? 0)
         : context.count
       : undefined;
-    const showReason = await showReasonTo(r.userId, audience, context);
+    const view = viewContext(context, audience, viewers.get(r.userId));
     const content = buildEventContent({
       email,
-      context,
+      context: view.context,
       audience,
-      showReason,
+      showReason: view.showReason,
+      scopeVenueId: r.scopeVenueId,
       ...(count === undefined ? {} : { count }),
     });
     if (!content) continue;
@@ -174,5 +182,9 @@ export const createInApp = async (
   return created.length;
 };
 
-export const logInAppFailure = (kind: EmailKind, ref: string): void =>
-  logInApp(kind, ref, "failed", "count=0");
+// Chỉ mã lỗi (không message). Dùng cả khi email tắt: lỗi của kênh trong web không ghi nhãn [email].
+export const logInAppFailure = (kind: EmailKind, ref: string, errorCode?: string): void =>
+  logInApp(kind, ref, "failed", `count=0${errorCode ? ` error=${errorCode}` : ""}`);
+
+export const logInAppSkipped = (kind: EmailKind, ref: string, reason: string): void =>
+  logInApp(kind, ref, "skipped", `count=0 reason=${reason}`);

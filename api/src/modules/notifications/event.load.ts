@@ -534,11 +534,16 @@ const loadBookingRescheduled: Loader<"BOOKING_RESCHEDULED"> = async (event) => {
       },
     },
     // Mọi Quản lý đã dời trong nhóm đều là người gây ra (2 Quản lý cùng dời thì không ai nhận)
-    context: bookingContext(
-      row,
-      [...new Set(group.rows.map((m) => m.actorId))],
-      beforeCourt ? [beforeCourt.venueId] : [],
-    ),
+    context: {
+      ...bookingContext(
+        row,
+        [...new Set(group.rows.map((m) => m.actorId))],
+        beforeCourt ? [beforeCourt.venueId] : [],
+      ),
+      ...(beforeCourt && beforeCourt.venueId !== row.court.venueId
+        ? { move: { fromVenueId: beforeCourt.venueId, toVenueId: row.court.venueId } }
+        : {}),
+    },
   };
 };
 
@@ -605,7 +610,7 @@ const loaderOf = <K extends EmailKind>(kind: K): Loader<K> => LOADERS[kind] as L
 // Bước quyết định DUY NHẤT của mỗi việc (ADR-0042): kiểm hoàn tác, `superseded`, giành quyền
 // `notified_at` đều chạy ở đây, đúng một lần; dispatcher rồi tách ra kênh trong web và kênh email.
 export const loadEvent = (event: NotificationEvent): Promise<Loaded | SkipResult | null> =>
-  loaderOf(event.kind)(event) as Promise<Loaded | SkipResult | null>;
+  loaderOf(event.kind)(event);
 
 // Chỉ phần email của kết quả trên (kiểm thử loader theo dữ liệu email)
 export const loadEmailData = async (

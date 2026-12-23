@@ -11,3 +11,7 @@ export const NOTIFICATIONS_PAGE_MAX = 50;
 // Đánh dấu đã đọc: 120 lần / phút / tài khoản (BR-13), PATCH và read-all dùng chung bộ đếm
 export const NOTIFICATIONS_READ_LIMIT = 120;
 export const NOTIFICATIONS_READ_WINDOW_MS = 60_000;
+
+// Mọi request /api/notifications: 600 lần / 15 phút / tài khoản (mỗi tab hỏi số chưa đọc mỗi 60 giây)
+export const NOTIFICATIONS_ACCOUNT_LIMIT = 600;
+export const NOTIFICATIONS_ACCOUNT_WINDOW_MS = 15 * 60_000;

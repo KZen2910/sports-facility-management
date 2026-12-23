@@ -1,3 +1,4 @@
+import { Prisma } from "../../generated/prisma/client";
 import type { NotificationType } from "../../generated/prisma/enums";
 import {
   formatDate,
@@ -89,6 +90,8 @@ export type EventContentInput = {
   // false: bỏ "Lý do: …" khỏi nội dung (người nhận là tài khoản demo và Quản lý huỷ không phải tài khoản
   // seed, cùng quy tắc cancelReasonText của xuất Excel). Mặc định true; chủ đơn (CUSTOMER) luôn thấy.
   showReason?: boolean;
+  // Cụm nhỏ nhất của Nhân viên nằm trong cụm của sự kiện (MIN venue_id); chỉ dùng cho đơn dời cụm (S3)
+  scopeVenueId?: number | null;
 };
 
 // Thông báo cho một người nhận của sự kiện email; null = sự kiện không có thông báo trong web
@@ -98,6 +101,7 @@ export const buildEventContent = ({
   audience,
   count,
   showReason = true,
+  scopeVenueId = null,
 }: EventContentInput): NotificationContent | null => {
   const name = context.customer?.name ?? "Khách";
   switch (email.kind) {
@@ -180,14 +184,23 @@ export const buildEventContent = ({
         : `${before.courtName} ${range(before.startAt, before.endAt)} ${formatDate(before.startAt)}`;
       const afterText = `${b.courtName} ${range(b.startAt, b.endAt)}`;
       const dateText = sameDay ? `, ${formatDate(b.startAt)}` : ` ${formatDate(b.startAt)}`;
-      const priceChanged = String(before.totalPrice) !== String(b.totalPrice);
+      const priceChanged = !new Prisma.Decimal(before.totalPrice).equals(b.totalPrice);
       const price = priceChanged
         ? `; giá ${formatVnd(before.totalPrice)} → ${formatVnd(b.totalPrice)}`
         : "";
+      // Dời sang cụm khác: Nhân viên chỉ thấy phần thuộc cụm của mình (S3)
+      const move = context.move;
+      const staffScope = audience === "STAFF" && move !== undefined ? scopeVenueId : null;
+      const body =
+        staffScope !== null && staffScope === move?.fromVenueId
+          ? `Đơn #${b.id} đã chuyển sang cụm khác`
+          : staffScope !== null && staffScope === move?.toVenueId
+            ? `Đơn #${b.id} chuyển tới ${b.courtName} ${range(b.startAt, b.endAt)} ${formatDate(b.startAt)}`
+            : `${beforeText} → ${afterText}${dateText}${price}`;
       return done({
         type: "BOOKING_RESCHEDULED",
         title: `Đơn #${b.id} đã đổi lịch`,
-        body: `${beforeText} → ${afterText}${dateText}${price}`,
+        body,
         href: bookingHref(audience, b.id),
       });
     }

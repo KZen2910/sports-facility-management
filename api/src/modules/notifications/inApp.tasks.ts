@@ -4,6 +4,7 @@ import { hub } from "../../lib/realtime/hub";
 import type { TaskChange } from "../tasks/tasks.notify";
 import { runInBackground } from "./dispatcher";
 import { buildTaskContent } from "./inApp.content";
+import { errorCodeOf } from "./log";
 import { toNotificationDto } from "./notifications.view";
 
 // Thông báo cho việc (design 2.7, ADR-0042): chỉ kênh trong web. Gọi SAU withTaskBoardLock (đã
@@ -46,9 +47,11 @@ const createForTask = async (change: TaskChange): Promise<void> => {
       }
     }
     logger.info(`[inapp] kind=${change.type} ref=${ref} result=created count=1`);
-  } catch {
+  } catch (err) {
     try {
-      logger.warn(`[inapp] kind=${change.type} ref=${ref} result=failed count=0`);
+      logger.warn(
+        `[inapp] kind=${change.type} ref=${ref} result=failed count=0 error=${errorCodeOf(err)}`,
+      );
     } catch {
       // bỏ qua
     }

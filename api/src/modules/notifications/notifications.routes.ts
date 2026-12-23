@@ -5,7 +5,10 @@ import { requireAuth } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
 import { markSharedAccount } from "../chat/chat.shared";
 import * as controller from "./notifications.controller";
-import { notificationsReadLimiter as defaultReadLimiter } from "./notifications.rateLimit";
+import {
+  notificationsAccountLimiter as defaultAccountLimiter,
+  notificationsReadLimiter as defaultReadLimiter,
+} from "./notifications.rateLimit";
 import {
   emptyBodySchema,
   idParamsSchema,
@@ -18,7 +21,10 @@ import {
 // 4xx, không được cache) → requireAuth (mọi vai trò, không requireRole) → [readLimiter] → validate →
 // controller. Không có demoGuard: tài khoản demo được đánh dấu đã đọc (BR-14). Không route nào nhận nội
 // dung thông báo (BR-06). Nhận limiter làm tham số để test dựng router với hạn mức nhỏ.
-export type NotificationsLimiters = { readLimiter?: RequestHandler };
+export type NotificationsLimiters = {
+  readLimiter?: RequestHandler;
+  accountLimiter?: RequestHandler;
+};
 
 // Đường dẫn không khớp → 404 ngay (cùng body với notFoundHandler chung)
 const unmatched: RequestHandler = (req, _res, next) => {
@@ -27,9 +33,10 @@ const unmatched: RequestHandler = (req, _res, next) => {
 
 export const createNotificationsRouter = ({
   readLimiter = defaultReadLimiter,
+  accountLimiter = defaultAccountLimiter,
 }: NotificationsLimiters = {}) => {
   const router = Router();
-  router.use(noStore, requireAuth, markSharedAccount);
+  router.use(noStore, requireAuth, markSharedAccount, accountLimiter);
 
   router.get("/", validate(listQuerySchema, "query"), controller.list);
   router.get("/unread-count", validate(noQuerySchema, "query"), controller.unreadCount);

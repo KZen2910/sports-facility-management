@@ -97,8 +97,9 @@ export const chatTypingLimiter = createChatTypingLimiter();
 export const chatStreamLimiter = createChatStreamLimiter();
 export const chatIpLimiter = createChatIpLimiter();
 
-// Đường dẫn tương đối với mount "/api"
-const CHAT_PATH = /^\/(?:chat|staff\/inbox)(?:\/|$)/i;
+// Đường dẫn tương đối với mount "/api". Thông báo trong web (`/notifications`) cũng hỏi định kỳ từng
+// tab nên dùng chung trần IP này, không trừ vào mức chung 300 (notification-center S1).
+const CHAT_PATH = /^\/(?:chat|staff\/inbox|notifications)(?:\/|$)/i;
 
 export const isChatSessionRequest = (req: Request): boolean =>
   CHAT_PATH.test(req.path) && sessionUserId(req) !== null;

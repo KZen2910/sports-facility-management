@@ -178,9 +178,7 @@ export const updateTask = async (
 ): Promise<TaskView> => {
   const now = new Date();
   const viewer = await loadDemoViewer(adminId);
-  let before: TaskSnapshot | undefined;
-  const view = await withTaskBoardLock("tasks.update", async (tx) => {
-    before = undefined;
+  const { view, before } = await withTaskBoardLock("tasks.update", async (tx) => {
     const current = await loadStateWithContent(tx, id);
     const error = classifyTaskWrite({
       found: current !== null,
@@ -193,7 +191,12 @@ export const updateTask = async (
 
     const plan = planUpdate(current, body, now); // 400 hạn
     // Không có thay đổi thật (gửi lại đúng giá trị đang lưu): không ghi, không tăng version
-    if (isNoopUpdate(current, plan.data)) return readView(tx, id, viewer);
+    if (isNoopUpdate(current, plan.data)) {
+      return {
+        view: await readView(tx, id, viewer),
+        before: undefined as TaskSnapshot | undefined,
+      };
+    }
     await runChecks(tx, attachmentOf(current), {
       opensFor: plan.leavesDone ? current.createdById : null,
       attachment: plan.attachment,
@@ -208,8 +211,12 @@ export const updateTask = async (
       ...plan.data,
       ...(position === undefined ? {} : { position }),
     });
-    before = { assigneeId: current.assigneeId, title: current.title, dueAt: current.dueAt };
-    return readView(tx, id, viewer);
+    const snapshot: TaskSnapshot = {
+      assigneeId: current.assigneeId,
+      title: current.title,
+      dueAt: current.dueAt,
+    };
+    return { view: await readView(tx, id, viewer), before: snapshot as TaskSnapshot | undefined };
   });
   announce(view, before, adminId);
   return view;
@@ -221,9 +228,12 @@ export const moveTask = async (id: number, body: MoveBody, adminId: number): Pro
   if (body.afterId === id) throw fieldError("afterId", TASK_MESSAGES.afterSelf);
   const now = new Date();
   const viewer = await loadDemoViewer(adminId);
-  let before: Pick<TaskSnapshot, "assigneeId" | "dueAt"> | undefined;
-  const view = await withTaskBoardLock("tasks.move", async (tx) => {
-    before = undefined;
+  type Before = Pick<TaskSnapshot, "assigneeId" | "dueAt">;
+  const { view, before } = await withTaskBoardLock("tasks.move", async (tx) => {
+    const none = async () => ({
+      view: await readView(tx, id, viewer),
+      before: undefined as Before | undefined,
+    });
     const current = await loadState(tx, id);
     // Phiên bản kiểm trong planMove (chỉ khi đổi cột)
     const error = classifyTaskWrite({
@@ -236,13 +246,13 @@ export const moveTask = async (id: number, body: MoveBody, adminId: number): Pro
     if (error || !current) throw error;
 
     const plan = planMove(current, body, now); // 409 khác cột, 400 người làm thừa, 422 thiếu người
-    if (plan.kind === "noop") return readView(tx, id, viewer);
+    if (plan.kind === "noop") return none();
 
     if (plan.kind === "reorder") {
       const position = await placeIn(tx, plan.status, plan.afterId, id);
       // Cùng cột: KHÔNG kiểm, KHÔNG tăng version – người sau thắng (Q6)
       await tx.task.updateMany({ where: { id }, data: { position } });
-      return readView(tx, id, viewer);
+      return none();
     }
 
     await runChecks(tx, attachmentOf(current), {
@@ -259,8 +269,8 @@ export const moveTask = async (id: number, body: MoveBody, adminId: number): Pro
       ...plan.data,
       ...(position === undefined ? {} : { position }),
     });
-    before = { assigneeId: current.assigneeId, dueAt: current.dueAt };
-    return readView(tx, id, viewer);
+    const snapshot: Before = { assigneeId: current.assigneeId, dueAt: current.dueAt };
+    return { view: await readView(tx, id, viewer), before: snapshot as Before | undefined };
   });
   // Kéo thẻ không đổi tiêu đề: lấy tiêu đề hiện tại làm "trước"
   announce(view, before === undefined ? undefined : { ...before, title: view.title }, adminId);
