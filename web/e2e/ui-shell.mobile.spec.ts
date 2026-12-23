@@ -343,3 +343,37 @@ test.describe("CLS và cuộn ngang ở 375px (TC-658, TC-666, TC-676)", () => {
     });
   }
 });
+
+test.describe("logo ở header 375px", () => {
+  const logoLink = (page: Page) => page.locator('header a[href="/"]').first();
+  // Chữ logo hiện ra (không phải sr-only) thì không được bị cắt; không cuộn ngang
+  const visibleTextClipped = (page: Page) =>
+    logoLink(page)
+      .evaluate((a) =>
+        [...a.querySelectorAll("span")]
+          .filter((s) => s.children.length === 0 && s.textContent && s.clientWidth > 2)
+          .filter((s) => s.scrollWidth > s.clientWidth),
+      )
+      .then((list) => list.length);
+
+  for (const role of [undefined, "customer" as const]) {
+    test(`${role ? "đã đăng nhập" : "khách chưa đăng nhập"}: chỉ biểu tượng, link có tên đầy đủ, không cuộn ngang`, async ({
+      browser,
+    }) => {
+      const { page, context } = await openSeasonPage(browser, { ...OPTS, role });
+      try {
+        await page.goto("/");
+        await expect(logoLink(page)).toHaveAttribute("aria-label", "sports-facility-management");
+        expect(await visibleTextClipped(page)).toBe(0);
+        expect(await page.evaluate(noScrollX)).toBe(true);
+        // 480px: chữ "sports-facility" hiện đủ, không bị cắt
+        await page.setViewportSize({ width: 480, height: 667 });
+        await expect(logoLink(page).getByText("sports-facility")).toBeVisible();
+        expect(await visibleTextClipped(page)).toBe(0);
+        expect(await page.evaluate(noScrollX)).toBe(true);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+});

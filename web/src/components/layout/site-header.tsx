@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { siteConfig } from "@/lib/site";
 import { Logo } from "@/components/brand/logo";
 import { UserNav } from "@/features/auth/components/user-nav";
 import { HeaderThemeToggle } from "./header-theme-toggle";
@@ -14,7 +15,11 @@ export function SiteHeader() {
         aria-label="Điều hướng chính"
         className="flex h-14 items-center justify-between gap-3"
       >
-        <Link href="/" className="flex min-h-11 min-w-0 items-center rounded-md focus-ring">
+        <Link
+          href="/"
+          aria-label={siteConfig.name}
+          className="flex min-h-11 min-w-0 items-center rounded-md focus-ring"
+        >
           <Logo compact />
         </Link>
         <div className="flex items-center gap-1">

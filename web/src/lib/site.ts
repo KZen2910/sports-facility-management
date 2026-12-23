@@ -2,8 +2,11 @@
 export const siteConfig = {
   name: "sports-facility-management",
   description:
-    "Tìm và đặt sân bóng đá mini, pickleball, cầu lông online: xem giờ trống, giá theo khung giờ, đặt một lần hoặc định kỳ hằng tuần.",
+    "Tìm và đặt sân thể thao online: bóng đá mini, pickleball, cầu lông. Xem giờ trống, giá theo khung giờ, đặt một lần hoặc định kỳ hằng tuần.",
 } as const;
+
+/** Tiêu đề trang chủ và mặc định: cụm tiếng Việt lên trước, gọn (khoảng 50 ký tự) để Google không cắt. */
+export const DEFAULT_TITLE = `Đặt sân thể thao online | ${siteConfig.name}`;
 
 export const DEFAULT_SITE_URL = "http://localhost:3000";
 

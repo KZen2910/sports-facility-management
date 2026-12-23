@@ -70,7 +70,7 @@ export async function renderOgCard({ title, subtitle, chips = [] }: OgCardProps)
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse (Satori) chỉ nhận <img> */}
           <img
-            src={logoSvgDataUri(BRAND_COLORS.chalk, BRAND_COLORS.turf)}
+            src={logoSvgDataUri({ tile: BRAND_COLORS.chalk, stroke: BRAND_COLORS.turf })}
             width={64}
             height={64}
             alt=""

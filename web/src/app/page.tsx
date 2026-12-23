@@ -7,7 +7,7 @@ import { SearchForm } from "@/features/browse/components/search-form";
 import { getSports } from "@/features/browse/server";
 import { normalizeSportName } from "@/features/browse/sport-image";
 import type { PublicSport } from "@/features/browse/types";
-import { siteConfig } from "@/lib/site";
+import { DEFAULT_TITLE, siteConfig } from "@/lib/site";
 import { PUBLIC_CONTAINER_CLASS } from "@/components/layout/site-width";
 import { RevealObserver } from "@/components/layout/reveal-observer";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ import "./home-tet.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { absolute: `${siteConfig.name} – Đặt sân bóng đá mini, pickleball, cầu lông online` },
+  title: { absolute: DEFAULT_TITLE },
   description: siteConfig.description,
   alternates: { canonical: "/" },
 };

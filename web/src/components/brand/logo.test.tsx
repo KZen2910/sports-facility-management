@@ -13,9 +13,12 @@ describe("Logo", () => {
     expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("'sports-facility' một dòng (truncate), không gãy dòng cạnh menu tài khoản", () => {
-    const { getByText } = render(<Logo compact />);
+  it("'sports-facility' một dòng (truncate); compact dưới 480px thành sr-only (chỉ còn biểu tượng)", () => {
+    const { getByText, rerender } = render(<Logo compact />);
     expect(getByText("sports-facility").className).toContain("truncate");
+    expect(getByText("sports-facility").className).toContain("max-[479px]:sr-only");
+    rerender(<Logo />);
+    expect(getByText("sports-facility").className).not.toContain("sr-only");
   });
 
   it("compact: 'management' ẩn dưới 640px, mặc định luôn hiện", () => {
