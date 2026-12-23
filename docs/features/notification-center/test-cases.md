@@ -2,7 +2,7 @@
 
 - **Slug:** `notification-center`
 - **Yêu cầu:** [requirements.md](requirements.md) · **Thiết kế:** [design.md](design.md) · **ADR:** [ADR-0042](../../adr/0042-thong-bao-trong-web-bang-notifications-va-luong-sse-chung.md)
-- **Lần chạy gần nhất:** 2026-12-23 – QA chạy test trên CI của PR #120: API (4 shard) và Web pass; E2E 1/4, 3/4, 4/4 pass, 2/4 còn 1 spec đã sửa (xem Bug); máy QA: lint, typecheck, vitest không DB pass
+- **Lần chạy gần nhất:** 2026-12-23 – QA chạy test trên CI của PR #120: API (4 shard) và Web pass; E2E 4/4 pass sau 4 vòng sửa test; máy QA: lint, typecheck, vitest không DB pass
 - **Phạm vi:** API `GET /api/notifications`, `GET /unread-count`, `PATCH /:id/read`, `POST /read-all`; bảng `notifications`; tạo thông báo trong dispatcher (`event.load.ts`, `inApp.*`) và `notifyTask`; sự kiện SSE `notification` trên `/api/chat/stream`; job dọn 30 ngày; web: chuông + popover / sheet trong `SiteHeader`, `formatRelativeTime`, câu trên trang Chính sách bảo mật.
 - **Đánh số:** TC-1757..1799 cho API, dữ liệu, nội dung. Phần SSE, tài liệu, web, E2E, hiệu năng dùng **TC-1810 trở đi** vì 1757..1799 không đủ chỗ (TC-1800..1809 đã dùng ở nhánh khác, để trống ở đây).
 
@@ -126,7 +126,7 @@ Tài khoản: ADMIN A/B, STAFF Bình (cụm Ánh Dương), STAFF Cường (cụm
 | TC-1840 | [TC] AC-03.1 | V | 5 chưa đọc: bấm "Đánh dấu đã đọc tất cả"; (b) API lỗi; (c) 0 chưa đọc | (a) huy hiệu về 0 ngay, mọi dòng đã đọc, gửi `upToId` = id lớn nhất trong cache; (b) trả lại trạng thái cũ + toast "Không cập nhật được, vui lòng thử lại"; (c) nút bị vô hiệu | `panel` | Pass (CI PR #120) |
 | TC-1841 | [B] AC-03.3, Q4 | V | Mở chuông có 3 chưa đọc rồi đóng, không bấm gì | Không gọi `PATCH` / `read-all`; huy hiệu vẫn 3 | `panel` | Pass (CI PR #120) |
 | TC-1842 | [L] design 4 (messages) | V | PATCH trả `NOTIFICATION_NOT_FOUND`, `TOO_MANY_REQUESTS`, 500 | "Không tìm thấy thông báo" / "Bạn thao tác quá nhanh, vui lòng thử lại sau" / "Không cập nhật được, vui lòng thử lại"; không hiện mã HTTP; huy hiệu hoàn lại | `panel` | Pass (CI PR #120) |
-| TC-1843 | [B] AC-02.4 | E | Bình bị gỡ khỏi cụm, bấm thông báo cũ `/staff`; (b) việc giao người khác, bấm thông báo `/staff/tasks` | Dòng thành đã đọc; trang đích báo "Không tìm thấy …" như hiện có (không crash, không lộ dữ liệu cụm cũ); `/staff/tasks` không còn việc #7 | `e2e` | Chờ CI lần cuối (đã sửa test song song) |
+| TC-1843 | [B] AC-02.4 | E | Bình bị gỡ khỏi cụm, bấm thông báo cũ `/staff`; (b) việc giao người khác, bấm thông báo `/staff/tasks` | Dòng thành đã đọc; trang đích báo "Không tìm thấy …" như hiện có (không crash, không lộ dữ liệu cụm cũ); `/staff/tasks` không còn việc #7 | `e2e` | Pass (CI PR #120) |
 
 ### 8. Giao diện, khả năng truy cập, hiệu năng (AC-01.4, BR-12)
 
@@ -136,14 +136,14 @@ Tài khoản: ADMIN A/B, STAFF Bình (cụm Ánh Dương), STAFF Cường (cụm
 | TC-1845 | [TC] AC-01.4 | T | DevTools 375px / điện thoại thật: bấm chuông, cuộn danh sách dài, xoay ngang; máy tính: popover ở mép phải | Sheet 85% cao, nút "Đóng" dễ bấm, cuộn trong sheet; popover không tràn khỏi màn hình | Thủ công | Thủ công – chờ nghiệm thu |
 | TC-1846 | [TC] a11y | V | Bàn phím: Tab đến chuông, Enter / Space mở, Tab qua từng dòng và nút nhỏ, Esc đóng | Dùng được hoàn toàn bằng bàn phím; focus giữ trong panel và trả về chuông; chuông và nút nhỏ có `aria-label`; "Chưa đọc" được đọc | `panel`, `bell` | Pass (CI PR #120) |
 | TC-1847 | [BM] BR-12, AC-01.3 | T | Lighthouse (mobile) `/` và `/venues/[slug]` trên bản build, chưa đăng nhập | Performance, Accessibility, Best Practices, SEO đều **≥ 90** và **không thấp hơn** số đo gần nhất trước nhánh này (ghi cả hai số); không request `/api/notifications*` hay `chat/stream` | Thủ công (Lighthouse) | Thủ công – chờ nghiệm thu |
-| TC-1848 | [B] AC-01.3 | E | Khách chưa đăng nhập mở `/`, `/venues`, `/login`, theo dõi network; sau đó đăng nhập | Không chuông, không request thông báo, không `EventSource`; đăng nhập xong chuông mới hiện (nạp lười, không chặn LCP) | `e2e` | Chờ CI lần cuối (đã sửa test song song) |
+| TC-1848 | [B] AC-01.3 | E | Khách chưa đăng nhập mở `/`, `/venues`, `/login`, theo dõi network; sau đó đăng nhập | Không chuông, không request thông báo, không `EventSource`; đăng nhập xong chuông mới hiện (nạp lười, không chặn LCP) | `e2e` | Pass (CI PR #120) |
 
 ### 9. E2E xuyên suốt (US-04, US-05, US-06)
 
 | Mã | AC / BR | Loại | Bước | Kết quả mong đợi | Cách chạy | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-1849 | [TC] AC-04.1, BR-10 | E | An đặt sân khi ADMIN và Bình đã mở web ở hai trình duyệt | Huy hiệu của ADMIN và Bình tăng trong ≤ 5 giây không cần tải lại; mở chuông thấy "Đơn mới #id" ở đầu; bấm → ADMIN tới `/admin/bookings?bookingId=`, Bình tới `/staff`; An không thấy thông báo | `e2e` | Chờ CI lần cuối (đã sửa test song song) |
-| TC-1850 | [TC] AC-05.1, AC-06.1 | E | ADMIN dời đơn của An (chờ hết cửa sổ hoàn tác); ADMIN giao việc cho Bình | An nhận "Đơn #id đã đổi lịch" sau ~45 giây, bấm → `/account/bookings`; Bình nhận "Việc mới được giao", bấm → `/staff/tasks`; ADMIN thao tác không nhận | `e2e` | Chờ CI lần cuối (đã sửa test song song) |
+| TC-1849 | [TC] AC-04.1, BR-10 | E | An đặt sân khi ADMIN và Bình đã mở web ở hai trình duyệt | Huy hiệu của ADMIN và Bình tăng trong ≤ 5 giây không cần tải lại; mở chuông thấy "Đơn mới #id" ở đầu; bấm → ADMIN tới `/admin/bookings?bookingId=`, Bình tới `/staff`; An không thấy thông báo | `e2e` | Pass (CI PR #120) |
+| TC-1850 | [TC] AC-05.1, AC-06.1 | E | ADMIN dời đơn của An (chờ hết cửa sổ hoàn tác); ADMIN giao việc cho Bình | An nhận "Đơn #id đã đổi lịch" sau ~45 giây, bấm → `/account/bookings`; Bình nhận "Việc mới được giao", bấm → `/staff/tasks`; ADMIN thao tác không nhận | `e2e` | Pass (CI PR #120) |
 | TC-1851 | [TC] toàn bộ | T | Nghiệm thu tay với 3 vai trò: đặt, huỷ, huỷ hộ, dời, giao việc; đọc từng / tất cả; gỡ cụm của Nhân viên | Đúng người nhận, chữ tiếng Việt dễ hiểu, giờ VN, tiền `120.000 ₫`, không email / SĐT; đủ 4 trạng thái; không âm thanh | Thủ công | Thủ công – chờ nghiệm thu |
 
 ### 10. Bổ sung sau review code và bảo mật (TC-1852 trở đi)
@@ -163,7 +163,7 @@ Tài khoản: ADMIN A/B, STAFF Bình (cụm Ánh Dương), STAFF Cường (cụm
 
 ## Thống kê
 
-Tổng **95** TC (TC-1757..1799 = 43; TC-1810..1851 = 42; TC-1852..1861 = 10; TC-1800..1809 để trống). Kết quả: 4 thủ công chờ nghiệm thu, 4 E2E chờ CI lần cuối, còn lại Pass.
+Tổng **95** TC (TC-1757..1799 = 43; TC-1810..1851 = 42; TC-1852..1861 = 10; TC-1800..1809 để trống). Kết quả: 4 thủ công chờ nghiệm thu, còn lại Pass.
 Theo loại: A (API tích hợp) 48 · U (hàm thuần) 5 · V (web) 23 · E (E2E, chỉ CI) 5 · T (thủ công) 4.
 Theo nhóm: thành công 36 · lỗi 5 · biên 22 · bảo mật 22.
 
