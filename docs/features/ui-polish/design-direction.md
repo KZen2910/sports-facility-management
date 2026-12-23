@@ -69,6 +69,8 @@ Hero trang chủ:
 
 ## 5. Logo
 
+> **Đã thay bởi [ADR-0041](../../adr/0041-doi-nhan-dien-sports-facility-management-logo-mau-b.md)** (2026-12-23): logo mẫu B và tên "sports-facility-management". Mô tả bên dưới là bản cũ, giữ để tra lịch sử. Mẫu B: ô vuông bo góc màu `--primary`, chữ "S" nét đều vẽ như vạch sân, chấm bóng vàng `#E8C547` (viền mảnh cùng màu chữ S) bịt đầu nét; chữ 2 dòng "sports-facility" (Barlow Condensed 700) và "management" (nhỏ, chữ thưa, màu primary).
+
 - **Biểu tượng:** khung sân 24×24 nhìn từ trên xuống: hình chữ nhật bo góc 3, vạch giữa, vòng tròn giữa. Góc trên bên phải là một ô lịch nhỏ có dấu tích (nghĩa: đã giữ được sân). Nét 2px, màu `#0F6B3A`. Trên nền xanh thì nét `#F3F1E7`.
 - **Chữ:** "Đặt Sân" viết bằng Barlow Condensed 700, kèm "Thể Thao" Be Vietnam Pro 500 nhỏ hơn.
 - Từ logo làm ra: `app/icon.svg`, `apple-icon.png` 180, favicon, ảnh OG 1200×630 (nền xanh mặt sân, vạch phấn, tên cụm sân).

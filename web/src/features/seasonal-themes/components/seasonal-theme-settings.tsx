@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
@@ -21,6 +21,9 @@ import { currentOrNextTet } from "@/lib/tet-calendar";
 import { SEASON_THEMES_KEY, useAdminSeasonalThemes } from "../api";
 import { SETTINGS_LOAD_ERROR_TITLE, loadErrorMessage } from "../errors";
 import type { AdminSeasonalTheme } from "../schema";
+import { statusChipOf } from "../calendar";
+import { RestoreAllDefaults } from "./restore-all-defaults";
+import { SeasonCalendar } from "./season-calendar";
 import { SeasonalThemeCard } from "./seasonal-theme-card";
 
 // /admin/settings (design 4.3): h1 "Cài đặt", h2 "Chủ đề theo mùa". 4 trạng thái: skeleton, lỗi + "Thử
@@ -58,16 +61,12 @@ export function overlapWarnings(
 
 function SettingsSkeleton() {
   return (
-    <div
-      role="status"
-      aria-label="Đang tải cấu hình chủ đề"
-      className="flex max-w-2xl flex-col gap-4"
-    >
-      <Skeleton className="h-6 w-40" />
-      <Skeleton className="h-5 w-64" />
-      <Skeleton className="h-24 w-full" />
-      <Skeleton className="h-24 w-full" />
-      <Skeleton className="h-11 w-full" />
+    <div role="status" aria-label="Đang tải cấu hình chủ đề" className="flex flex-col gap-4">
+      <Skeleton className="h-44 w-full rounded-xl" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-96 w-full rounded-xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
     </div>
   );
 }
@@ -89,16 +88,42 @@ export function SeasonalThemeSettings() {
     [queryClient],
   );
 
+  // Thẻ nào đang có thay đổi chưa lưu; epoch tăng sau "Khôi phục mặc định tất cả" để mọi form dựng lại
+  const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
+  const [epoch, setEpoch] = useState(0);
+  const onDirtyChange = useCallback((id: string, isDirty: boolean) => {
+    setDirty((current) => {
+      if (current.has(id) === isDirty) return current;
+      const next = new Set(current);
+      if (isDirty) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
   const loading = isPending || authRedirect || (isFetching && !data);
-  const warnings = data ? overlapWarnings(data) : [];
+  const now = new Date();
+  const warnings = data ? overlapWarnings(data, now) : [];
 
   return (
     <div className={`flex w-full flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
       <PageHeader title={SETTINGS_TITLE} />
       <section aria-labelledby="season-settings-title" className="flex flex-col gap-4">
-        <h2 id="season-settings-title" className="type-h2">
-          Chủ đề theo mùa
-        </h2>
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <h2 id="season-settings-title" className="type-h2">
+            Chủ đề theo mùa
+          </h2>
+          {data && data.length > 0 && (
+            <RestoreAllDefaults
+              themes={data}
+              dirtyNames={data.filter((t) => dirty.has(t.id)).map((t) => t.name)}
+              onDone={() => {
+                setEpoch((n) => n + 1);
+                void refetch();
+              }}
+            />
+          )}
+        </div>
         {loading ? (
           <SettingsSkeleton />
         ) : !data ? (
@@ -114,23 +139,34 @@ export function SeasonalThemeSettings() {
           />
         ) : (
           <>
-            {warnings.map((warning) => (
-              <p
-                key={warning}
+            <SeasonCalendar themes={data} now={now} />
+            {warnings.length > 0 && (
+              <div
                 role="status"
-                className="flex max-w-2xl items-start gap-2 rounded-md border bg-muted px-3 py-2 text-sm"
+                className="flex items-start gap-3 rounded-xl border border-amber-600/40 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
               >
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                {warning}
-              </p>
-            ))}
-            {data.map((theme) => (
-              <SeasonalThemeCard
-                key={`${theme.id}:${theme.version}`}
-                theme={theme}
-                onReload={() => void refetch()}
-              />
-            ))}
+                <div className="flex flex-col gap-1">
+                  <p className="font-medium">Có chủ đề trùng ngày, vẫn lưu được</p>
+                  <ul className="flex flex-col gap-1">
+                    {warnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              {data.map((theme) => (
+                <SeasonalThemeCard
+                  key={`${theme.id}:${theme.version}:${epoch}`}
+                  theme={theme}
+                  chip={statusChipOf(theme, data, now)}
+                  onReload={() => void refetch()}
+                  onDirtyChange={onDirtyChange}
+                />
+              ))}
+            </div>
           </>
         )}
       </section>

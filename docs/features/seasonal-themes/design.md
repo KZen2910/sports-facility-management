@@ -516,3 +516,13 @@ Mọi task giao diện: **theo `ui-design.md` (bản chính lớp trang trí) v�
 ### 8.2 Đang chờ
 
 Không còn câu hỏi mở. Lưu ý cho BA: câu chữ AC-01.9 / AC-02.8 / AC-02.9 cần khớp TQ-8 (tuyết toàn trang chỉ ở giao diện tối và khu khách; chế độ sáng không tuyết; không có nút tắt tuyết; confetti theo Q14) – design.md đã thiết kế theo TQ-8.
+
+## Thiết kế lại trang cài đặt 2026-12
+
+Chỉ đổi giao diện `/admin/settings` (mục 4.3), giữ nguyên API, validate, version, cảnh báo trùng ngày và chuỗi lỗi.
+
+- **Dải "Lịch mùa"** (`season-calendar.tsx`, tính ở `calendar.ts`): trục T1–T12, mỗi chủ đề một làn; thanh màu đúng khoảng ngày đang áp dụng (Noel đỏ → xanh thông, Tết đỏ → vàng kim, Tết lấy khoảng âm lịch sắp tới từ `tet-calendar`). Luôn bật: phủ cả năm nhạt; Tắt: thanh nét đứt; khoảng trùng ngày: gạch chéo kèm `title`; vạch "Hôm nay" theo giờ VN. Vừa 375px, không cuộn ngang. Phần vẽ `aria-hidden`, chữ khoảng ngày và chỗ trùng nằm ngay trên mỗi làn cho trình đọc màn hình.
+- **Cảnh báo trùng ngày** gom một khối ngay dưới dải lịch (vẫn `role="status"`, chuỗi không đổi).
+- **Thẻ chủ đề**: lưới 2 cột từ `lg`, 1 cột ở mobile; dải màu nhận diện đầu thẻ; chip trạng thái thật theo cấu hình đã lưu ("Đang hiện", "Nhường <chủ đề>", "Bắt đầu dd/MM", "Đã tắt", "Hết bảng ngày Tết"); Chế độ và Mức độ là segmented control (radio native phủ kín ô, giữ fieldset + legend); nút "Lưu thay đổi" (đổi tên từ "Lưu") chỉ bật khi form khác bản đã lưu; khi tắt có gợi ý "Chưa có thay đổi" (`aria-describedby`), khi bật có dòng "Có thay đổi chưa lưu" trong vùng `aria-live`. Quản lý demo phải sửa một trường rồi mới bấm được (→ 403); không "chốt" lại bản mặc định khi chưa đổi. Dòng trạng thái thêm tiền tố "Sau khi lưu: " khi form đang đổi. Màu giao diện tối cho hộp cảnh báo và chip "Nhường" theo mẫu `booking-alert.tsx`.
+- Skeleton khớp bố cục mới; lỗi + Thử lại, rỗng giữ nguyên. Không thêm hoa văn viền.
+- **Khôi phục mặc định** (AC-01.10): nút "Khôi phục mặc định tất cả" cạnh h2 (`restore-all-defaults.tsx`, danh sách tính ở `restore.ts`) mở `ConfirmDialog`; xác nhận thì lưu tuần tự từng chủ đề khác mặc định bằng `useSaveSeasonalTheme` (đúng version), lỗi nêu tên chủ đề và giữ hộp mở, xong thì làm mới danh sách và dựng lại form (`epoch` trong key thẻ). Thẻ có thêm "Bỏ thay đổi"; "Khôi phục mặc định" của thẻ vẫn chỉ điền form.

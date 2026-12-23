@@ -152,7 +152,7 @@ export function isValidMonthDay(value: unknown): value is MonthDay {
 }
 
 /** Thứ tự ngày trong năm thường, 1–365. */
-function dayOfYear({ month, day }: MonthDay): number {
+export function dayOfYear({ month, day }: MonthDay): number {
   let total = day;
   for (let m = 0; m < month - 1; m++) total += DAYS_IN_MONTH[m];
   return total;
@@ -279,7 +279,7 @@ export type OverlapInput = {
 };
 
 /** Khoảng dd/MM của Tết đang / sắp tới (năm không có trong bảng → null). */
-function lunarWindow(now: Date): SeasonWindow | null {
+export function lunarWindow(now: Date): SeasonWindow | null {
   const entry = currentOrNextTet(now);
   if (!entry) return null;
   const { start, end } = tetWindowOf(entry);

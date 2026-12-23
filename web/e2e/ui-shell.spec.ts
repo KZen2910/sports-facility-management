@@ -9,10 +9,10 @@ import {
 } from "./season-support";
 import { openAccountMenu } from "./support";
 
-// Chữ logo "Đặt Sân / Thể Thao" (components/brand/logo.tsx, ui-shell không sửa) đổi kích thước khi web font
+// Chữ logo "sports-facility / management" (components/brand/logo.tsx, ui-shell không sửa) đổi kích thước khi web font
 // tải xong sau F5 (font swap, chập chờn tuỳ cache – CI run 49022915225). Có sẵn từ main, thuộc bugfix CLS header riêng;
 // bỏ qua riêng chữ logo, mọi phần tử khác trong vùng header vẫn bị kiểm.
-const BRAND_TEXT = /^span\.(truncate text-\[0\.8125rem\]|font-heading text-\[1\.375rem\])/;
+const BRAND_TEXT = /^span\.(truncate text-\[0\.6875rem\]|font-heading truncate text-\[1\.25rem\])/;
 
 // ui-shell (desktop, project chromium): sidebar /admin thu gọn, nút Sáng / Tối sân mini, dropdown tài khoản,
 // thanh tải chuyển trang, hiện dần khi cuộn. KHÔNG chạy cục bộ: chỉ chạy ở CI (build production).
