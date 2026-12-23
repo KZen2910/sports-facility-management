@@ -18,6 +18,7 @@ import {
 // và luồng SSE `notification` (design 2, 2.6); chạy ở CI. Mỗi test tự đưa huy hiệu về 0 trước khi bắt đầu.
 // Thao tác có hoàn tác (huỷ hộ) tới sau khoảng 45 giây (TQ-1), nên test đó đặt thời hạn dài.
 
+const UNREAD_NAME = /^Thông báo, \d+ chưa đọc$/;
 const bell = (page: Page) => page.getByRole("button", { name: /^Thông báo/ });
 const panel = (page: Page) => page.getByRole("dialog", { name: "Thông báo" });
 
@@ -85,10 +86,7 @@ test.describe.serial("thông báo real-time (TC-1849, TC-1850, TC-1843)", () => 
     try {
       await adminPage.goto("/admin");
       await staffPage.goto("/staff");
-      // Trang đích mở hộp chi tiết đơn (modal) nên các phần tử còn lại bị aria-hidden: tìm chuông theo thuộc tính
-      await expect(adminPage.locator('button[aria-label^="Thông báo"]')).toHaveAccessibleName(
-        "Thông báo",
-      );
+      await expect(bell(adminPage)).toHaveAccessibleName("Thông báo");
       await expect(bell(staffPage)).toHaveAccessibleName("Thông báo");
       // Luồng SSE đã mở sau khi trang rảnh
       await adminPage.waitForLoadState("networkidle");
@@ -96,29 +94,34 @@ test.describe.serial("thông báo real-time (TC-1849, TC-1850, TC-1843)", () => 
 
       bookingId = (await bookFreeHour(customer)).id;
 
-      await expect(bell(adminPage)).toHaveAccessibleName("Thông báo, 1 chưa đọc", {
-        timeout: REALTIME_MS,
-      });
-      await expect(bell(staffPage)).toHaveAccessibleName("Thông báo, 1 chưa đọc", {
-        timeout: REALTIME_MS,
-      });
+      // Các spec khác chạy song song và cũng đặt sân cho cùng cụm, nên không đòi đúng "1 chưa đọc":
+      // chỉ cần huy hiệu xuất hiện (số ≥ 1) và có dòng của ĐƠN NÀY
+      await expect(bell(adminPage)).toHaveAccessibleName(UNREAD_NAME, { timeout: REALTIME_MS });
+      await expect(bell(staffPage)).toHaveAccessibleName(UNREAD_NAME, { timeout: REALTIME_MS });
 
       await bell(adminPage).click();
-      const first = panel(adminPage).getByRole("listitem").first();
-      await expect(first).toContainText(`Đơn mới #${bookingId}`);
+      const first = panel(adminPage)
+        .getByRole("listitem")
+        .filter({ hasText: `Đơn mới #${bookingId}` });
+      await expect(first).toHaveCount(1);
       await first.getByRole("button").first().click();
       await expect(adminPage).toHaveURL(new RegExp(`/admin/bookings\\?bookingId=${bookingId}`));
       // Trang đích mở hộp chi tiết đơn (modal) nên các phần tử còn lại bị aria-hidden: tìm chuông theo thuộc tính
-      await expect(adminPage.locator('button[aria-label^="Thông báo"]')).toHaveAccessibleName(
-        "Thông báo",
-      );
+      await expect(adminPage.locator('button[aria-label^="Thông báo"]')).toBeVisible();
 
       await bell(staffPage).click();
-      await panel(staffPage).getByRole("listitem").first().getByRole("button").first().click();
+      await panel(staffPage)
+        .getByRole("listitem")
+        .filter({ hasText: `Đơn mới #${bookingId}` })
+        .getByRole("button")
+        .first()
+        .click();
       await expect(staffPage).toHaveURL(/\/staff$/);
 
       // Khách tự đặt không nhận thông báo của chính mình (BR-02)
-      expect(await unreadCount(customer)).toBe(0);
+      expect(
+        (await listNotifications(customer)).filter((n) => n.title.includes(`#${bookingId}`)),
+      ).toEqual([]);
     } finally {
       if (bookingId !== null) await cancelBookingQuietly(customer, bookingId);
       await Promise.all([adminCtx.close(), staffCtx.close()]);
@@ -150,11 +153,12 @@ test.describe.serial("thông báo real-time (TC-1849, TC-1850, TC-1843)", () => 
 
       // Giao việc: Nhân viên nhận ngay
       taskId = (await createTaskFor(admin, await myId(staff), "Thay lưới Sân 2 (E2E)")).id;
-      await expect(bell(staffPage)).toHaveAccessibleName("Thông báo, 1 chưa đọc", {
-        timeout: REALTIME_MS,
-      });
+      await expect(bell(staffPage)).toHaveAccessibleName(UNREAD_NAME, { timeout: REALTIME_MS });
       await bell(staffPage).click();
-      const taskRow = panel(staffPage).getByRole("listitem").first();
+      const taskRow = panel(staffPage)
+        .getByRole("listitem")
+        .filter({ hasText: "Thay lưới Sân 2 (E2E)" })
+        .first();
       await expect(taskRow).toContainText("Việc mới được giao");
       await taskRow.getByRole("button").first().click();
       await expect(staffPage).toHaveURL(/\/staff\/tasks/);
@@ -164,18 +168,19 @@ test.describe.serial("thông báo real-time (TC-1849, TC-1850, TC-1843)", () => 
         data: { reason: "Sân bảo trì" },
       });
       expect(cancelled.status(), "Quản lý huỷ đơn").toBe(200);
-      await expect(bell(customerPage)).toHaveAccessibleName("Thông báo, 1 chưa đọc", {
-        timeout: DELAYED_MS,
-      });
+      await expect(bell(customerPage)).toHaveAccessibleName(UNREAD_NAME, { timeout: DELAYED_MS });
       await bell(customerPage).click();
-      const row = panel(customerPage).getByRole("listitem").first();
-      await expect(row).toContainText(`Đơn #${booking.id} đã bị huỷ`);
+      const row = panel(customerPage)
+        .getByRole("listitem")
+        .filter({ hasText: `Đơn #${booking.id} đã bị huỷ` });
+      await expect(row).toHaveCount(1);
       await expect(row).toContainText("Sân bảo trì");
       await row.getByRole("button").first().click();
       await expect(customerPage).toHaveURL(/\/account\/bookings/);
 
-      // Người thao tác không nhận thông báo của chính mình
-      expect(await unreadCount(admin)).toBe(0);
+      // Người thao tác không nhận thông báo của chính mình (không có dòng nào về đơn này cho Quản lý)
+      const adminRows = await listNotifications(admin);
+      expect(adminRows.filter((n) => n.title.includes(`#${booking.id}`))).toEqual([]);
     } finally {
       if (taskId !== null) await deleteTaskQuietly(admin, taskId);
       if (bookingId !== null) await cancelBookingQuietly(customer, bookingId);

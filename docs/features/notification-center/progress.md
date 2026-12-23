@@ -16,7 +16,7 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 4 | QA – viết test case | Xong | test-cases.md: 85 TC (TC-1757..1799 và TC-1810..1851), 2 câu hỏi cho BA (QA-1, QA-2) |
 | 5 | Backend | Xong (2026-12-23) | 7 commit, lint + typecheck + 3068 test không DB pass; test tích hợp chạy trên CI (worktree không có DB test) |
 | 6 | Frontend | Xong (2026-12-23) | gộp từ feature/notification-center-web; lint + typecheck + build pass |
-| 7 | QA – chạy test | | |
+| 7 | QA – chạy test | Xong (chờ CI lần cuối của E2E 2/4) | 2026-12-23: CI PR #120 – API 4 shard và Web pass; E2E 1/3/4 pass; 6 bug (1 Cao: sheet mobile, đã sửa), 10 TC mới TC-1852..1861; đã gộp sửa theo review S1–S5, C2–C11 |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
 | 10 | Pull Request | | link PR |
