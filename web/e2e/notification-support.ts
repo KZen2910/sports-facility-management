@@ -103,6 +103,10 @@ export async function createTaskFor(
 }
 
 export async function deleteTaskQuietly(admin: APIRequestContext, id: number): Promise<void> {
-  const res = await admin.delete(`/api/admin/tasks/${id}`);
+  // Xoá việc cần `version` hiện tại (409 nếu cũ): đọc chi tiết trước
+  const detail = await admin.get(`/api/admin/tasks/${id}`);
+  if (detail.status() === 404) return;
+  const { version } = await json<{ version: number }>(detail);
+  const res = await admin.delete(`/api/admin/tasks/${id}?version=${version}`);
   expect.soft([200, 204, 404], `xoá việc ${id} khi dọn dẹp`).toContain(res.status());
 }

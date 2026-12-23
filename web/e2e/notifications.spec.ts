@@ -60,7 +60,7 @@ test.describe("khách chưa đăng nhập (TC-1848)", () => {
 
     await page.goto("/login");
     await page.getByLabel("Email").fill(ACCOUNTS.customer.email);
-    await page.getByLabel("Mật khẩu").fill(DEMO_PASSWORD);
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(DEMO_PASSWORD);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
     await expect(bell(page)).toBeVisible();
   });
@@ -85,7 +85,10 @@ test.describe.serial("thông báo real-time (TC-1849, TC-1850, TC-1843)", () => 
     try {
       await adminPage.goto("/admin");
       await staffPage.goto("/staff");
-      await expect(bell(adminPage)).toHaveAccessibleName("Thông báo");
+      // Trang đích mở hộp chi tiết đơn (modal) nên các phần tử còn lại bị aria-hidden: tìm chuông theo thuộc tính
+      await expect(adminPage.locator('button[aria-label^="Thông báo"]')).toHaveAccessibleName(
+        "Thông báo",
+      );
       await expect(bell(staffPage)).toHaveAccessibleName("Thông báo");
       // Luồng SSE đã mở sau khi trang rảnh
       await adminPage.waitForLoadState("networkidle");
@@ -105,7 +108,10 @@ test.describe.serial("thông báo real-time (TC-1849, TC-1850, TC-1843)", () => 
       await expect(first).toContainText(`Đơn mới #${bookingId}`);
       await first.getByRole("button").first().click();
       await expect(adminPage).toHaveURL(new RegExp(`/admin/bookings\\?bookingId=${bookingId}`));
-      await expect(bell(adminPage)).toHaveAccessibleName("Thông báo");
+      // Trang đích mở hộp chi tiết đơn (modal) nên các phần tử còn lại bị aria-hidden: tìm chuông theo thuộc tính
+      await expect(adminPage.locator('button[aria-label^="Thông báo"]')).toHaveAccessibleName(
+        "Thông báo",
+      );
 
       await bell(staffPage).click();
       await panel(staffPage).getByRole("listitem").first().getByRole("button").first().click();

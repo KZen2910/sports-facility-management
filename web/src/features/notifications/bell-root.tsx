@@ -90,7 +90,10 @@ export function BellRoot({ role }: { role: Role }) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>{trigger}</SheetTrigger>
-      <SheetContent side="bottom" className="h-[85dvh] gap-0 rounded-t-2xl p-0">
+      <SheetContent
+        side="bottom"
+        className="gap-0 rounded-t-2xl p-0 data-[side=bottom]:h-[85dvh] data-[side=bottom]:max-h-[85dvh]"
+      >
         <SheetTitle className="sr-only">Thông báo</SheetTitle>
         <SheetDescription className="sr-only">
           Danh sách thông báo mới nhất của bạn
