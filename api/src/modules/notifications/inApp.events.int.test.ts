@@ -353,17 +353,17 @@ describe("Quản lý dời đơn", () => {
     expect(await countOf(w.QL.user.id)).toBe(0);
   });
 
-  it("TC-1785b: dời sang cụm khác → Nhân viên cả hai cụm nhận, mỗi người 1 dòng", async () => {
+  it("TC-1785b: dời sang cụm khác bị từ chối (422 COURT_NOT_IN_VENUE) → không ai nhận thông báo", async () => {
     const d = await mkD123(w);
     const moved = await postMove(
       w.QL.cookie,
       d.id,
       moveBody(d, to(w.B1.id, "2026-12-09", "18:00"), "200000"),
     );
-    expect(moved.status).toBe(200);
+    expect(moved.status).toBe(422);
+    expect(moved.body.error.code).toBe("COURT_NOT_IN_VENUE");
     await elapse();
-    expect(await countOf(w.NV.user.id)).toBe(1);
-    expect(await countOf(w.NV2.user.id)).toBe(1);
+    expect(await totalRows(w)).toBe(0);
   });
 
   it("TC-1786: dời 2 lần → 1 thông báo; dời về chỗ cũ → 0; dời rồi hoàn tác → 0", async () => {

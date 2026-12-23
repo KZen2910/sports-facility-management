@@ -174,7 +174,7 @@ describe("TC-1855 (S2) – đổi mật khẩu giữ luồng phiên hiện tại
       .post("/api/me/password")
       .set("Cookie", c.cookie)
       .send({ currentPassword: TEST_PASSWORD, newPassword, confirmPassword: newPassword });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(204);
     const d = await mkB({
       userId: c.user.id,
       courtId: w.A1.id,
