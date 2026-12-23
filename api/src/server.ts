@@ -9,6 +9,7 @@ import { prisma } from "./lib/prisma";
 import { startChatMaintenance } from "./modules/chat/chat.maintenance";
 import { startSessionMaintenance } from "./lib/sessions/sessions.maintenance";
 import { startPasswordResetMaintenance } from "./modules/auth/passwordReset.maintenance";
+import { startNotificationsMaintenance } from "./modules/notifications/notifications.maintenance";
 import { startMediaMaintenance } from "./modules/media/media.maintenance";
 
 const server = app.listen(env.PORT, () => {
@@ -24,6 +25,8 @@ const mediaMaintenance = startMediaMaintenance();
 const sessionMaintenance = startSessionMaintenance();
 // Job xoá mã OTP đặt lại mật khẩu quá 24 giờ (modules/auth/passwordReset.maintenance.ts)
 const passwordResetMaintenance = startPasswordResetMaintenance();
+// Job xoá thông báo trong web quá 30 ngày (modules/notifications/notifications.maintenance.ts)
+const notificationsMaintenance = startNotificationsMaintenance();
 
 // Tắt gọn gàng: báo `rotate` cho mọi luồng SSE TRƯỚC server.close() (nếu không close chờ luồng tới
 // 90 giây), ngừng nhận request mới rồi đóng kết nối DB.
@@ -36,6 +39,7 @@ const shutdown = () => {
   mediaMaintenance.stop();
   sessionMaintenance.stop();
   passwordResetMaintenance.stop();
+  notificationsMaintenance.stop();
   hub.shutdown();
   publicHub.shutdown();
   server.close(async () => {

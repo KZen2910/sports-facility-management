@@ -47,6 +47,10 @@ export const serverBusy = () =>
 export const demoAccountReadonly = (message = "Tài khoản demo không cho đổi mật khẩu hoặc hồ sơ") =>
   new AppError(403, "DEMO_ACCOUNT_READONLY", message);
 
+// Thông báo trong web (notification-center): không tồn tại HOẶC của người khác (cùng response, BR-06)
+export const notificationNotFound = () =>
+  new AppError(404, "NOTIFICATION_NOT_FOUND", "Không tìm thấy thông báo");
+
 // Lỗi 404 dùng chung giữa các module (venues, courts, pricing, browse).
 export const venueNotFound = () => new AppError(404, "VENUE_NOT_FOUND", "Không tìm thấy cụm sân");
 export const sportNotFound = () => new AppError(404, "SPORT_NOT_FOUND", "Không tìm thấy môn");
