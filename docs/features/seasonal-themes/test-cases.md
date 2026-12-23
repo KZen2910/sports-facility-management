@@ -212,7 +212,7 @@
 | TC-423 | Component | AC-01.8 (trợ năng) | Quét thẻ bằng `jest-axe` / `vitest-axe`; Tab qua mọi điều khiển | Mọi trường có `label`; radio nằm trong `fieldset` + `legend`; thao tác hoàn toàn bằng bàn phím; không lỗi axe | `WF/seasonal-theme-card.test.tsx` | Pass |
 | TC-424 | Unit | design 4.2 | Mục "Cài đặt" trong `nav-items.ts` | Có mục "Cài đặt" → `/admin/settings` dành cho Quản lý; Khách, NV không có mục này | `web/src/components/layout/admin/nav-items.test.ts` | Pass |
 | TC-425 | E2E | AC-01.5 | Chưa đăng nhập mở `/admin/settings`; Khách An mở; NV-A mở | Chuyển tới `/login`; An và NV-A bị từ chối (không thấy thẻ cấu hình), không có request PUT thành công | `E/seasonal-themes.spec.ts` | Chờ CI (E2E) |
-| TC-426 | E2E | AC-01.2, AC-01.6 | QL đổi ngày kết thúc và Lưu; mở trang `/` ở tab mới của chính QL; sau đó đăng nhập Quản lý demo bấm "Lưu" | QL: toast thành công, tab hiện tại áp ngay; trang khách thấy theo cấu hình mới (trong ≤ 5 phút; E2E ép làm mới cache). Demo: xem được màn hình, "Lưu" → toast 403 demo, cấu hình không đổi | `E/seasonal-themes.spec.ts` | Chờ CI (E2E) |
+| TC-426 | E2E | AC-01.2, AC-01.6 | QL đổi ngày kết thúc và bấm "Lưu thay đổi"; mở trang `/` ở tab mới của chính QL; sau đó đăng nhập Quản lý demo, sửa một trường rồi bấm "Lưu thay đổi" (nút tắt khi chưa sửa gì) | QL: toast thành công, tab hiện tại áp ngay; trang khách thấy theo cấu hình mới (trong ≤ 5 phút; E2E ép làm mới cache). Demo: xem được màn hình, "Lưu thay đổi" → toast 403 demo, cấu hình không đổi | `E/seasonal-themes.spec.ts` | Chờ CI (E2E) |
 | TC-427 | E2E | AC-01.7 | Hai ngữ cảnh trình duyệt QL1, QL2 mở cùng `/admin/settings`; QL1 Lưu; QL2 Lưu bản cũ | QL2 thấy thông báo `SEASONAL_THEME_CHANGED` và "Tải lại", dữ liệu QL1 còn nguyên | `E/seasonal-themes.spec.ts` | Chờ CI (E2E) |
 | TC-428 | E2E | AC-01.8 | Khung nhìn 375px ở `/admin/settings` | Một cột, radio xếp dọc, ô `dd/MM` cao ≥ 44px, không cuộn ngang | `E/seasonal-themes.spec.ts` | Chờ CI (E2E) |
 
@@ -283,6 +283,17 @@
 | TC-474 | Static | BR-13, design 6.1, FE-17 | Quét `web/public/themes/noel/`, `noel.css`, `web/src` | Mọi `url(...)` trong `noel.css` trỏ tới file có thật, tên dạng `*.vN.svg`; không file nào trong `src/` tham chiếu `/themes/noel/` (chỉ `noel.css`); mỗi SVG vài KB, không bitmap > 100 KB | `WL/noel-assets.test.ts` | Pass |
 | TC-475 | E2E | AC-03.2, BR-05, Q21 | QL đang xem trước, mở liên kết "Mở trong tab mới" từ trang đó (`window.open`); rồi mở tab độc lập nhập URL | Tab mở **từ** trang xem trước thừa hưởng xem trước (chấp nhận); tab độc lập không có; cấu hình máy chủ không đổi | `E/seasonal-themes.spec.ts` | Chờ CI (E2E) |
 | TC-476 | Thủ công | AC-02.13, AC-02.15, AC-02.16, AC-02.17 | Đối chiếu bằng mắt với `noel-prototype.html` và `assets/`: mũ thẻ cụm sân, tuyết đọng, cây thông, tất, mục đang chọn thanh bên, Rái Cá ôm hộp quà; ở Sáng và Tối, 375px và 1280px | Khớp thiết kế (theo các điều chỉnh của requirements); không che chữ / nút; bố cục không nhảy | Chrome | Thủ công, chờ nghiệm thu |
+
+### 14. Thiết kế lại trang cài đặt 2026-12 (dải Lịch mùa, chip, nút Lưu thay đổi)
+
+| Mã | Loại | Tiêu chí | Bước thực hiện | Kết quả mong đợi | File test | Kết quả |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-1600 | Unit | AC-01.1 | Tết "Tự động" khi bảng ngày Tết đã hết (2036) | Chip "Hết bảng ngày Tết" (warn); làn Tết không có thanh, chữ "Chưa có ngày Tết" | `web/src/features/seasonal-themes/calendar.test.ts` | Đạt |
+| TC-1601 | Unit | AC-01.1 | Ngày 2027-02-05 (trong Tết) | Chip Tết "Đang hiện"; Noel (nếu còn trong khoảng) "Nhường Tết" | `calendar.test.ts` | Đạt |
+| TC-1602 | Unit | AC-01.1 | Noel 01/12 → 06/01 vào ngày 03/01 | Chip "Đang hiện"; vạch hôm nay nằm trong đoạn 1–6/01 | `calendar.test.ts` | Đạt |
+| TC-1603 | Unit | AC-04.2 | Hai chủ đề cùng "Luôn bật" | Hai làn cùng phủ cả năm, khoảng trùng cả năm; chủ đề priority nhỏ "Đang hiện", chủ đề kia "Nhường" | `calendar.test.ts` | Đạt |
+| TC-1604 | Component | AC-01.2 | Sửa ngày rồi trả về giá trị cũ | Nút "Lưu thay đổi" bật rồi tắt lại; dòng gợi ý "Chưa có thay đổi" gắn `aria-describedby` khi nút tắt | `seasonal-theme-settings.test.tsx` | Đạt |
+| TC-1605 | Component | AC-01.2 | Mở trang, chưa sửa gì | Nút "Lưu thay đổi" tắt; vùng `role="status"` luôn có, rỗng khi chưa đổi | `seasonal-theme-settings.test.tsx` | Đạt |
 
 ## Câu hỏi cho BA
 

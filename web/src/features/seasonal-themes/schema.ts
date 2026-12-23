@@ -62,16 +62,16 @@ export function parseAdminThemes(raw: unknown): AdminSeasonalTheme[] {
   return result;
 }
 
-export const MODE_OPTIONS: readonly { value: SeasonMode; label: string }[] = [
-  { value: "AUTO", label: "Tự động theo lịch" },
+export const MODE_OPTIONS: readonly { value: SeasonMode; label: string; short?: string }[] = [
+  { value: "AUTO", label: "Tự động theo lịch", short: "Tự động" },
   { value: "ON", label: "Luôn bật" },
   { value: "OFF", label: "Tắt" },
 ];
 
-export const SCOPE_OPTIONS: readonly { value: SeasonScope; label: string }[] = [
+export const SCOPE_OPTIONS: readonly { value: SeasonScope; label: string; short?: string }[] = [
   { value: "TOGGLE", label: "Chỉ nút gạt" },
   { value: "SITE", label: "Cả trang" },
-  { value: "SITE_FX", label: "Cả trang + hiệu ứng" },
+  { value: "SITE_FX", label: "Cả trang + hiệu ứng", short: "+ Hiệu ứng" },
 ];
 
 /** Câu mô tả mức riêng của Tết (tet-theme BR-08); hiện dưới nhóm "Mức độ" cho mức đang chọn. */

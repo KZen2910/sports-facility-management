@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, Loader2, RotateCcw } from "lucide-react";
 import { applySavedConfig, readPreview, startPreview } from "@/components/theme/season-runtime";
@@ -59,20 +59,18 @@ function lunarLine(now: Date): string {
 const segmentClass =
   "relative flex min-h-11 cursor-pointer items-center justify-center rounded-md px-2 whitespace-nowrap text-center text-sm leading-tight text-foreground/75 motion-safe:transition-colors has-[:checked]:bg-background has-[:checked]:font-semibold has-[:checked]:text-foreground has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
 
-// Dưới sm nhãn rút gọn để mỗi ô một dòng, cao bằng nhau; tên truy cập của radio vẫn là nhãn đầy đủ.
-const SHORT_LABELS: Record<string, string> = { AUTO: "Tự động", SITE_FX: "+ Hiệu ứng" };
-
 function Segmented({
   options,
   registration,
 }: {
-  options: readonly { value: string; label: string }[];
-  registration: ReturnType<ReturnType<typeof useForm<ThemeFormValues>>["register"]>;
+  /** `short`: nhãn rút gọn dưới sm (mỗi ô một dòng); tên truy cập của radio vẫn là `label`. */
+  options: readonly { value: string; label: string; short?: string }[];
+  registration: UseFormRegisterReturn;
 }) {
   return (
     <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
       {options.map((option) => (
-        <label key={option.value} className={segmentClass}>
+        <label key={option.value} className={`${segmentClass} min-w-0`}>
           <input
             type="radio"
             value={option.value}
@@ -80,10 +78,10 @@ function Segmented({
             className="absolute inset-0 size-full cursor-pointer opacity-0"
             {...registration}
           />
-          <span className="sm:hidden" aria-hidden="true">
-            {SHORT_LABELS[option.value] ?? option.label}
+          <span className="truncate sm:hidden" aria-hidden="true">
+            {option.short ?? option.label}
           </span>
-          <span className="hidden sm:inline" aria-hidden="true">
+          <span className="hidden truncate sm:inline" aria-hidden="true">
             {option.label}
           </span>
         </label>
@@ -193,6 +191,7 @@ export function SeasonalThemeCard({ theme, chip, onReload }: Props) {
             </span>
           </div>
           <p className="text-sm text-foreground/75">
+            {dirty && status && <span className="font-medium">Sau khi lưu: </span>}
             {status ?? "Nhập ngày hợp lệ để xem trạng thái"}
           </p>
           <p className="text-sm text-foreground/75">
@@ -257,13 +256,21 @@ export function SeasonalThemeCard({ theme, chip, onReload }: Props) {
           </div>
         )}
 
-        {dirty && <p className="text-sm text-foreground/75">Có thay đổi chưa lưu</p>}
+        <p role="status" className="text-sm text-foreground/75 empty:hidden">
+          {dirty ? "Có thay đổi chưa lưu" : ""}
+        </p>
+        {!dirty && (
+          <p id={`${uid}-save-hint`} className="text-sm text-foreground/75">
+            Chưa có thay đổi
+          </p>
+        )}
 
         <Field orientation="vertical" className="gap-2 sm:flex-row sm:flex-wrap">
           <Button
             type="submit"
             disabled={pending || !dirty}
             aria-busy={pending}
+            aria-describedby={dirty ? undefined : `${uid}-save-hint`}
             className={TOUCH_TARGET}
           >
             {pending && <Loader2 className="animate-spin" aria-hidden="true" />}

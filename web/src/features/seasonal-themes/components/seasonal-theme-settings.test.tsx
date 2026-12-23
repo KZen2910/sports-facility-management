@@ -106,6 +106,25 @@ describe("/admin/settings", () => {
     expect(within(screen.getByRole("form", { name: "Noel" })).queryByText("Đã tắt")).toBeNull();
   });
 
+  it("TC-1604/1605: sửa rồi trả lại giá trị cũ thì nút tắt lại; gợi ý gắn aria-describedby khi tắt", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    const save = screen.getByRole("button", { name: "Lưu thay đổi" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    const hint = document.getElementById(save.getAttribute("aria-describedby") ?? "");
+    expect(hint?.textContent).toBe("Chưa có thay đổi");
+    const end = screen.getByLabelText("Ngày kết thúc");
+    fireEvent.change(end, { target: { value: "10/12" } });
+    await waitFor(() => expect(save.disabled).toBe(false));
+    expect(save.getAttribute("aria-describedby")).toBeNull();
+    expect(screen.getByText(/Sau khi lưu:/)).toBeTruthy();
+    fireEvent.change(end, { target: { value: "31/12" } });
+    await waitFor(() => expect(save.disabled).toBe(true));
+    expect(screen.queryByText(/Sau khi lưu:/)).toBeNull();
+    expect(screen.getByText("Chưa có thay đổi")).toBeTruthy();
+  });
+
   it("TC-412 (lỗi → Thử lại → rỗng): có nút Thử lại; rỗng có hướng dẫn", async () => {
     fetchMock.mockResolvedValueOnce(err(500, "INTERNAL"));
     setup();

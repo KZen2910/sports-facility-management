@@ -117,7 +117,7 @@ export function SeasonalThemeSettings() {
             {warnings.length > 0 && (
               <div
                 role="status"
-                className="flex items-start gap-3 rounded-xl border border-amber-600/40 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+                className="flex items-start gap-3 rounded-xl border border-amber-600/40 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
               >
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <div className="flex flex-col gap-1">

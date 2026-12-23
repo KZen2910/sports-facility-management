@@ -21,6 +21,7 @@ export const CHIP_CLASS: Record<ChipTone, string> = {
   live: "border-primary/40 bg-primary/10 text-primary",
   soon: "border-border bg-muted text-foreground",
   off: "border-dashed border-foreground/40 bg-transparent text-foreground/75",
-  yield: "border-amber-600/40 bg-amber-50 text-amber-900",
+  yield:
+    "border-amber-600/40 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100",
   warn: "border-destructive/40 bg-destructive/10 text-destructive",
 };

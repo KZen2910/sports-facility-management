@@ -52,7 +52,7 @@ export const MONTHS = DAYS_IN_MONTH.map((days, index) => {
 export const todayPercent = (now: Date): number =>
   ((dayOfYear(vnMonthDay(now)) - 0.5) / YEAR_DAYS) * 100;
 
-/** Khoảng ngày của chủ đề; Tết hết bảng ngày hoặc chế độ Luôn bật thì không có khoảng riêng. */
+/** Khoảng ngày cấu hình của chủ đề (kể cả khi Luôn bật / Tắt); null khi Tết đã hết bảng ngày. */
 function windowOf(theme: AdminSeasonalTheme, now: Date): SeasonWindow | null {
   return isLunarConfig(theme) ? lunarWindow(now) : { start: theme.start, end: theme.end };
 }

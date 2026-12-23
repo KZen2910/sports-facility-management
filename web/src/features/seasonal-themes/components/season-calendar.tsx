@@ -52,7 +52,7 @@ function LaneTrack({ lane, today }: { lane: Lane; today: number }) {
               <span
                 key={`${overlap.withName}-${segment.from}`}
                 title={overlapText(overlap)}
-                className="absolute inset-y-1.5 rounded-sm ring-1 ring-foreground/50"
+                className="absolute inset-y-1.5 min-w-1 rounded-sm ring-1 ring-foreground/50"
                 style={{ left: `${left}%`, width: `${width}%`, backgroundImage: HATCH }}
               />
             );
