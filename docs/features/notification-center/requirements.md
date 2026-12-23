@@ -35,21 +35,21 @@
 - **AC-03.2** Given dòng chưa đọc When bấm nút "Đánh dấu đã đọc" nhỏ trên dòng (`aria-label` "Đánh dấu đã đọc: <tiêu đề>") Then chỉ dòng đó đã đọc, không điều hướng.
 - **AC-03.3** Mở chuông **không** tự đánh dấu đã đọc (Q4).
 - **AC-03.4** (không có quyền) Given thông báo #50 của người khác When gọi API đánh dấu đã đọc #50 Then 404 `NOTIFICATION_NOT_FOUND`, không đổi gì (cùng phản hồi với mã không tồn tại, không lộ việc tồn tại) (BR-06).
-- **AC-03.5** (dữ liệu sai) Mã thông báo không phải số nguyên dương → 400 `VALIDATION_ERROR`.
+- **AC-03.5** (dữ liệu sai) Mã thông báo không phải số nguyên dương → 400 `BAD_REQUEST` (mọi lỗi `validate` của dự án dùng mã này).
 
 ### US-04: Quản lý và Nhân viên được báo khi khách đặt hoặc huỷ
 **Là** Quản lý hoặc Nhân viên của cụm, **tôi muốn** nhận thông báo khi khách đặt sân mới hoặc huỷ đơn **để** chuẩn bị sân và biết lịch thay đổi mà không phải mở lại lịch.
 
 - **AC-04.1** Given Nhân viên Bình được gán cụm Ánh Dương When khách An đặt Sân 1 Ánh Dương `18:00 – 19:00` 25/12/2026 thành công Then mọi Quản lý đang hoạt động và Bình nhận thông báo "Đơn mới #123" – "Nguyễn Văn An đặt Sân 1 · Ánh Dương, 18:00–19:00 25/12/2026" trong **≤ 5 giây** nếu đang mở web (BR-01, BR-02, BR-10).
 - **AC-04.2** (định kỳ) Khách đặt chuỗi 8 buổi thứ 3 → **một** thông báo "Đơn định kỳ mới" – "… 8 buổi, tối thứ 3 18:00–19:00, từ 29/12/2026", không phải 8 thông báo (BR-04).
-- **AC-04.3** (khách huỷ) Khách huỷ đơn #123 (hoặc một buổi / cả chuỗi) → Quản lý + Nhân viên cụm nhận "Khách huỷ đơn #123" kèm sân, giờ; huỷ cả chuỗi → một thông báo cho cả chuỗi kèm số buổi đã huỷ.
+- **AC-04.3** (khách huỷ) Khách huỷ đơn #123 (hoặc một buổi / cả chuỗi) → sau khi hết thời gian hoàn tác (~45 giây) với huỷ một đơn / buổi, **ngay** với huỷ cả chuỗi (không có hoàn tác); đơn huỷ rồi khôi phục thì không báo → Quản lý + Nhân viên cụm nhận "Khách huỷ đơn #123" kèm sân, giờ; huỷ cả chuỗi → một thông báo cho cả chuỗi kèm số buổi đã huỷ.
 - **AC-04.4** (không lộ dữ liệu cụm khác) Given Nhân viên Cường chỉ được gán cụm Sao Mai Then Cường **không** nhận thông báo về đơn của Ánh Dương; gọi API danh sách cũng không thấy (BR-03, BR-06).
 - **AC-04.5** (thao tác thất bại) Đặt sân bị 409 `BOOKING_CONFLICT`, 422, hoặc lỗi bất kỳ → không ai nhận thông báo (BR-01).
 
 ### US-05: Khách được báo khi Quản lý huỷ hộ hoặc dời sân
 **Là** Khách hàng, **tôi muốn** nhận thông báo trong web khi đơn của tôi bị huỷ hộ hoặc đổi sân / giờ **để** không đến sân sai giờ.
 
-- **AC-05.1** Given Quản lý dời đơn #123 của An từ Sân 1 `18:00` sang Sân 2 `19:00` cùng ngày và **không** hoàn tác Then sau khi hết thời gian hoàn tác (30 giây) An nhận "Đơn #123 đã đổi lịch" – "Sân 1 18:00–19:00 → Sân 2 19:00–20:00, 25/12/2026; giá 300.000 ₫ → 320.000 ₫"; bấm vào → `/account/bookings` (BR-05, BR-11). Nhân viên cụm cũ và cụm mới (nếu khác) cũng nhận.
+- **AC-05.1** Given Quản lý dời đơn #123 của An từ Sân 1 `18:00` sang Sân 2 `19:00` cùng ngày và **không** hoàn tác Then sau khi hết thời gian hoàn tác ở máy chủ (thực tế 45 giây, `UNDO_EMAIL_DELAY_MS`) An nhận "Đơn #123 đã đổi lịch" – "Sân 1 18:00–19:00 → Sân 2 19:00–20:00, 25/12/2026; giá 300.000 ₫ → 320.000 ₫"; bấm vào → `/account/bookings` (BR-05, BR-11). Nhân viên cụm cũ và cụm mới (nếu khác) cũng nhận.
 - **AC-05.2** (hoàn tác) Quản lý bấm "Hoàn tác" trong 15 giây → **không ai** nhận thông báo về lần dời đó; dời 2 lần liên tiếp → chỉ một thông báo theo trạng thái cuối so với ban đầu; cuối cùng không đổi → không gửi (BR-11).
 - **AC-05.3** (huỷ hộ) Quản lý huỷ hộ đơn #123 với lý do "Sân bảo trì", không hoàn tác Then An nhận "Đơn #123 đã bị huỷ" kèm sân, giờ, lý do; huỷ cả chuỗi hoặc huỷ hàng loạt đơn của khách → **một** thông báo cho cả thao tác kèm số đơn bị huỷ (BR-04, BR-11).
 - **AC-05.4** (người gây ra không tự nhận) Quản lý A huỷ hộ đơn → A không nhận thông báo về thao tác của chính mình; Quản lý B vẫn nhận (BR-02).
@@ -67,16 +67,16 @@
 | Mã | Quy tắc |
 | --- | --- |
 | BR-01 | **Sự kiện tạo thông báo (bản này):** (a) khách đặt đơn một lần; (b) khách đặt chuỗi định kỳ; (c) khách huỷ đơn / buổi / chuỗi; (d) Quản lý huỷ hộ đơn / chuỗi / huỷ hàng loạt đơn của một khách; (e) Quản lý dời đơn (admin-calendar-dnd); (f) Quản lý giao việc / đổi người làm; (g) Quản lý đổi hạn hoặc tiêu đề việc đang có người làm. Chỉ tạo **sau commit**, chỉ trên nhánh thành công, không làm hỏng hay chậm thao tác gốc nếu ghi thông báo lỗi (cùng nguyên tắc ADR-0014). Tái dùng các điểm phát sự kiện email hiện có cho (a)–(e). |
-| BR-02 | **Người nhận:** (a)(b)(c) → mọi tài khoản `ADMIN` đang hoạt động + `STAFF` đang hoạt động được gán cụm của đơn; (d) → khách chủ đơn + `STAFF` của cụm + các `ADMIN` khác; (e) → khách chủ đơn + `STAFF` của cụm cũ và cụm mới (nếu khác) + các `ADMIN` khác; (f)(g) → chỉ Nhân viên được giao. **Người gây ra sự kiện không nhận** thông báo về thao tác của chính mình. Tài khoản ngừng hoạt động không được tạo thông báo. |
+| BR-02 | **Người nhận:** (a)(b)(c) → mọi tài khoản `ADMIN` đang hoạt động + `STAFF` đang hoạt động được gán cụm của đơn; (d) → khách chủ đơn + `STAFF` của cụm + các `ADMIN` khác; (e) → khách chủ đơn + `STAFF` của cụm cũ và cụm mới (nếu khác) + các `ADMIN` khác; (f)(g) → chỉ Nhân viên được giao. **Người gây ra sự kiện không nhận** thông báo về thao tác của chính mình. Tài khoản ngừng hoạt động không được tạo thông báo. Huỷ hàng loạt khi ngừng khách: khách không nhận; Nhân viên chỉ thấy số đơn thuộc cụm của mình. |
 | BR-03 | **Phạm vi Nhân viên theo cụm (ADR-0011):** người nhận Nhân viên xác định theo `staff_venues` **tại lúc tạo**; khi đọc danh sách, Nhân viên chỉ thấy thông báo về đơn thuộc cụm **hiện còn được gán** (gỡ cụm → thông báo cũ của cụm đó ẩn ngay). Thông báo về việc chỉ hiện khi việc còn giao cho người đó (Q6). |
 | BR-04 | **Gộp:** một thao tác = tối đa **1** thông báo / người nhận (chuỗi 12 buổi, huỷ hàng loạt 30 đơn → 1 thông báo kèm số đơn). |
-| BR-05 | **Đích khi bấm:** Quản lý → `/admin/bookings?bookingId=<id>` (đơn) hoặc `/admin/bookings?recurringId=<id>` (chuỗi); Nhân viên → `/staff` (đơn hôm nay) hoặc `/staff/tasks` (việc); Khách → `/account/bookings`. Đích chỉ là link; trang đích tự kiểm quyền như hiện có. |
+| BR-05 | **Đích khi bấm:** Quản lý → `/admin/bookings?bookingId=<id>` (đơn) hoặc `/admin/bookings?recurringId=<id>` (chuỗi); Nhân viên → `/staff` (đơn hôm nay) hoặc `/staff/tasks` (việc); Khách → `/account/bookings`. `href` được tính và lưu **lúc tạo** theo vai trò người nhận (đổi đường dẫn sau này thì thông báo cũ ≤ 30 ngày trỏ link cũ). Đích chỉ là link; trang đích tự kiểm quyền như hiện có. |
 | BR-06 | **Quyền:** mọi API thông báo dùng `requireAuth`; mỗi người chỉ đọc / đánh dấu thông báo của chính mình (kiểm `userId` trong service). Thông báo của người khác hoặc không tồn tại → 404 `NOTIFICATION_NOT_FOUND`. Không nhận nội dung thông báo từ request (chỉ máy chủ tạo). |
-| BR-07 | **Lưu và phân trang:** giữ **30 ngày** kể từ lúc tạo, quá hạn thì xoá (Q3); trang 20 dòng, sắp mới nhất trước, phân trang theo con trỏ (không trùng / sót khi có thông báo mới chen vào). Nội dung (tên khách, sân, giờ, giá) là **ảnh chụp lúc tạo**, không đổi theo dữ liệu sau này. |
+| BR-07 | **Lưu và phân trang:** giữ **30 ngày** kể từ lúc tạo, quá hạn thì xoá (Q3); trang 20 dòng, sắp mới nhất trước, phân trang theo con trỏ (không trùng / sót khi có thông báo mới chen vào). Nội dung (tên khách, sân, giờ, giá) là **ảnh chụp lúc tạo**, không đổi theo dữ liệu sau này. Trang Chính sách bảo mật ghi rõ "thông báo trong web được giữ 30 ngày". |
 | BR-08 | **Huy hiệu:** đếm thông báo chưa đọc trong 30 ngày (sau lọc BR-03); 1–9 hiện số, ≥ 10 hiện "9+"; `aria-label` luôn đọc số thật. Huy hiệu chat ("Hộp thư", nút nổi widget) giữ riêng, **không** cộng vào chuông. |
 | BR-09 | **Làm mới khi không có real-time:** tải số chưa đọc lúc vào trang, khi mở chuông, khi tab được focus lại, và mỗi **60 giây** khi tab đang hiện (dừng khi tab ẩn). Lỗi làm mới không hiện thông báo lỗi. |
-| BR-10 | **Real-time:** khi đang mở web, thông báo mới tới người nhận trong **≤ 5 giây** (huy hiệu tăng, danh sách đang mở chèn dòng mới lên đầu) qua SSE theo ADR-0017 (tái dùng hub, không thêm Socket.io; chi tiết luồng do Tech Lead chốt). Mất kết nối → rơi về BR-09; nối lại → tải lại số chưa đọc. Không âm thanh, không push notification của trình duyệt. |
-| BR-11 | **Thao tác có hoàn tác** (huỷ hộ – ux-power; dời – admin-calendar-dnd): thông báo tạo **sau khi hết 30 giây hoàn tác ở máy chủ**, theo **trạng thái cuối** (cùng cơ chế email gửi trễ); đã hoàn tác hoặc không đổi so với ban đầu → không tạo. Thao tác không có hoàn tác → tạo ngay sau commit. |
+| BR-10 | **Real-time:** khi đang mở web, thông báo mới tới người nhận trong **≤ 5 giây** (huy hiệu tăng, danh sách đang mở chèn dòng mới lên đầu) qua SSE theo ADR-0017 (tái dùng hub, không thêm Socket.io; chi tiết luồng do Tech Lead chốt). Khách hàng đã đăng nhập cũng mở luồng này khi tab đang hiện (vượt trần hub → rơi về BR-09). Mất kết nối → rơi về BR-09; nối lại → tải lại số chưa đọc. Không âm thanh, không push notification của trình duyệt. |
+| BR-11 | **Thao tác có hoàn tác** (huỷ hộ – ux-power; dời – admin-calendar-dnd): thông báo tạo **sau khi hết thời gian hoàn tác ở máy chủ** (thực tế 45 giây, `UNDO_EMAIL_DELAY_MS`), theo **trạng thái cuối** (cùng cơ chế email gửi trễ); đã hoàn tác hoặc không đổi so với ban đầu → không tạo. Thao tác không có hoàn tác → tạo ngay sau commit. |
 | BR-12 | **Hiệu năng trang công khai:** mã chuông và kết nối real-time chỉ nạp khi đã đăng nhập, nạp lười sau khi trang hiển thị; không vào bundle đầu của người chưa đăng nhập (ADR-0016). |
 | BR-13 | **Rate limit:** API danh sách / đếm / đánh dấu dùng mức chung; đánh dấu đã đọc tối đa **120 lần / phút / tài khoản** → 429 `TOO_MANY_REQUESTS` "Bạn thao tác quá nhanh, vui lòng thử lại sau". |
 | BR-14 | **Tài khoản demo (`DEMO_READONLY_EMAILS`):** vẫn đọc và đánh dấu đã đọc được (chỉ đổi trạng thái của chính mình) (Q8). |
@@ -91,7 +91,7 @@ flowchart TD
     A[Thao tác: đặt / huỷ / dời / giao việc] --> B{Commit thành công?}
     B -- Không --> Z[Không tạo thông báo]
     B -- Có --> C{Thao tác có hoàn tác?}
-    C -- Có --> D[Chờ hết 30 giây hoàn tác]
+    C -- Có --> D[Chờ hết thời gian hoàn tác ở máy chủ]
     D --> E{Trạng thái cuối khác ban đầu?}
     E -- Không / đã hoàn tác --> Z
     E -- Có --> F
@@ -126,3 +126,7 @@ flowchart TD
 - [x] **Q9 – Quản lý nhận thông báo cho mọi cụm** (hệ thống hiện có nhiều cụm, Quản lý thấy tất cả) có quá nhiều không? Đề xuất: nhận tất cả ở bản này; lọc theo cụm để bản sau. **Đã chốt 2026-12-23: theo đề xuất.**
 - [x] **Q10 – Huỷ hộ và dời đơn có báo Nhân viên của cụm** (BR-02 d, e) không? Đề xuất: có, vì lịch trong ngày của họ thay đổi. **Đã chốt 2026-12-23: theo đề xuất.**
 - [x] **Q11 – Real-time:** yêu cầu nhắc "Socket.io" nhưng dự án đã chốt SSE (ADR-0017). Xác nhận dùng SSE và ngưỡng ≤ 5 giây; có cần Figma cho popover / sheet không (đề xuất: vẽ 2 khung – popover máy tính và sheet 375px)? **Đã chốt 2026-12-23: theo đề xuất.**
+
+## 5. Đồng bộ sau thiết kế (2026-12-23)
+
+Chủ dự án duyệt mọi đề xuất của Tech Lead; requirements đã sửa theo: TQ-1 (BR-11, AC-05.1: thời gian hoàn tác ở máy chủ, thực tế 45 giây), TQ-2 (AC-04.3), TQ-3 (BR-10), TQ-4 (AC-03.5 `BAD_REQUEST`), TQ-5 (BR-05), TQ-6 (BR-02), TQ-7 (không vẽ Figma, không đổi yêu cầu), TQ-8 (BR-07, câu trên Chính sách bảo mật).

@@ -399,7 +399,7 @@ Không có trang mới (Q2). Không thuộc 5 màn hình chính nên **đề xu�
 - [ ] **FE-4** `notification-bell.tsx` + `bell-root.tsx` trong `UserNav`: placeholder 44px, huy hiệu "9+", `aria-label` số thật, không render khi chưa đăng nhập. Test AC-01.1, AC-01.2, AC-01.3, AC-01.5.
 - [ ] **FE-5** `notification-panel.tsx` (Popover ≥ 768px / Sheet < 768px, Esc, bấm ra ngoài, nút Đóng, trả focus) và `notification-item.tsx`; 4 trạng thái; "Xem thêm". Test AC-02.1, AC-02.2, AC-02.5.
 - [ ] **FE-6** Đánh dấu đã đọc: bấm dòng (lạc quan, đóng panel, điều hướng có kiểm `href`), nút trên dòng (không điều hướng), "Đánh dấu đã đọc tất cả" (lạc quan, trả lại trạng thái cũ + toast khi lỗi, vô hiệu khi 0). Test AC-02.3, AC-03.1, AC-03.2, AC-03.3.
-- [ ] **FE-7** Dọn cache khi đăng xuất / hết phiên. Kiểm 375px (header không tràn, CLS = 0). Kiểm build: chunk chuông không có trong bundle đầu của `/`. Chạy `npm run lint`, `npm run build`.
+- [ ] **FE-7** Thêm câu "thông báo trong web được giữ 30 ngày" vào trang Chính sách bảo mật (TQ-8). Dọn cache khi đăng xuất / hết phiên. Kiểm 375px (header không tràn, CLS = 0). Kiểm build: chunk chuông không có trong bundle đầu của `/`. Chạy `npm run lint`, `npm run build`.
 
 ## 7. Quyết định kiến trúc
 [ADR-0042](../../adr/0042-thong-bao-trong-web-bang-notifications-va-luong-sse-chung.md) gồm ba quyết định: bảng `notifications` lưu ảnh chụp theo từng người nhận; tạo thông báo **sau bước quyết định chung với email** trong dispatcher; đẩy real-time qua luồng SSE phiên có sẵn (`/api/chat/stream`), không mở luồng thứ hai. Liên quan: ADR-0011, ADR-0013, ADR-0014, ADR-0017, ADR-0021, ADR-0022.
@@ -423,11 +423,11 @@ Không có trang mới (Q2). Không thuộc 5 màn hình chính nên **đề xu�
 | Q11 Real-time / Figma | SSE (luồng có sẵn), ≤ 5 giây; **không vẽ Figma** | Muốn vẽ: thêm bước 3 cho 2 khung (popover desktop, sheet 375px) trước FE-5 |
 
 ### 8.2 Câu hỏi của Tech Lead
-- [ ] **TQ-1 – Trễ 45 giây, không phải 30 giây.** Hẹn giờ email có sẵn là `UNDO_EMAIL_DELAY_MS = 45_000` (30 giây hoàn tác ở máy chủ cộng phần dư). Thông báo trong web dùng chung hẹn giờ này nên AC-05.1 thực tế là "khoảng 45 giây sau thao tác". Đề xuất: chấp nhận và sửa câu trong AC-05.1 / BR-11 thành "sau khi hết thời gian hoàn tác".
-- [ ] **TQ-2 – Khách tự huỷ một đơn cũng có hoàn tác** (ux-power), nên thông báo cho Quản lý / Nhân viên (AC-04.3) tới sau khoảng 45 giây, không tới ngay. Huỷ cả chuỗi thì tới ngay. Đề xuất: chấp nhận (không báo đơn huỷ rồi lại khôi phục).
-- [ ] **TQ-3 – Khách luôn mở luồng SSE** khi đã đăng nhập và tab đang hiện (trước đây chỉ mở khi có cuộc chat). Đề xuất: chấp nhận, vì trần hub có sẵn đã đủ cho bản demo. Phương án khác: khách chỉ làm mới 60 giây, không SSE (thông báo của khách vốn đã trễ 45 giây).
-- [ ] **TQ-4 – Mã lỗi dữ liệu sai:** requirements ghi `VALIDATION_ERROR`, nhưng dự án dùng `BAD_REQUEST` cho mọi lỗi `validate`. Thiết kế dùng `BAD_REQUEST`. Đề xuất: sửa AC-03.5 cho khớp.
-- [ ] **TQ-5 – `href` lưu lúc tạo** (theo vai trò người nhận) thay vì tính lúc đọc. Nếu sau này đổi đường dẫn trang thì thông báo cũ (≤ 30 ngày) trỏ link cũ. Đề xuất: chấp nhận.
-- [ ] **TQ-6 – Huỷ hàng loạt khi ngừng khách:** khách đã bị ngừng nên không nhận thông báo. Nhân viên chỉ thấy số đơn thuộc cụm của mình. Đề xuất: chấp nhận.
-- [ ] **TQ-7 – Figma:** chuông, popover và sheet không thuộc 5 màn hình chính. Đề xuất **không vẽ** và bỏ qua bước 3 (BA đề xuất vẽ 2 khung ở Q11; chủ dự án quyết).
-- [ ] **TQ-8 – Trang Chính sách bảo mật** có cần thêm một câu "thông báo trong web được giữ 30 ngày" không? Đề xuất: có. Việc nhỏ, gộp vào FE-7.
+- [x] **TQ-1 – Trễ 45 giây, không phải 30 giây.** Hẹn giờ email có sẵn là `UNDO_EMAIL_DELAY_MS = 45_000` (30 giây hoàn tác ở máy chủ cộng phần dư). Thông báo trong web dùng chung hẹn giờ này nên AC-05.1 thực tế là "khoảng 45 giây sau thao tác". Đề xuất: chấp nhận và sửa câu trong AC-05.1 / BR-11 thành "sau khi hết thời gian hoàn tác". **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **TQ-2 – Khách tự huỷ một đơn cũng có hoàn tác** (ux-power), nên thông báo cho Quản lý / Nhân viên (AC-04.3) tới sau khoảng 45 giây, không tới ngay. Huỷ cả chuỗi thì tới ngay. Đề xuất: chấp nhận (không báo đơn huỷ rồi lại khôi phục). **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **TQ-3 – Khách luôn mở luồng SSE** khi đã đăng nhập và tab đang hiện (trước đây chỉ mở khi có cuộc chat). Đề xuất: chấp nhận, vì trần hub có sẵn đã đủ cho bản demo. Phương án khác: khách chỉ làm mới 60 giây, không SSE (thông báo của khách vốn đã trễ 45 giây). **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **TQ-4 – Mã lỗi dữ liệu sai:** requirements ghi `VALIDATION_ERROR`, nhưng dự án dùng `BAD_REQUEST` cho mọi lỗi `validate`. Thiết kế dùng `BAD_REQUEST`. Đề xuất: sửa AC-03.5 cho khớp. **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **TQ-5 – `href` lưu lúc tạo** (theo vai trò người nhận) thay vì tính lúc đọc. Nếu sau này đổi đường dẫn trang thì thông báo cũ (≤ 30 ngày) trỏ link cũ. Đề xuất: chấp nhận. **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **TQ-6 – Huỷ hàng loạt khi ngừng khách:** khách đã bị ngừng nên không nhận thông báo. Nhân viên chỉ thấy số đơn thuộc cụm của mình. Đề xuất: chấp nhận. **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **TQ-7 – Figma:** chuông, popover và sheet không thuộc 5 màn hình chính. Đề xuất **không vẽ** và bỏ qua bước 3 (BA đề xuất vẽ 2 khung ở Q11; chủ dự án quyết). **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **TQ-8 – Trang Chính sách bảo mật** có cần thêm một câu "thông báo trong web được giữ 30 ngày" không? Đề xuất: có. Việc nhỏ, gộp vào FE-7. **Đã chốt 2026-12-23: theo đề xuất.**
