@@ -531,10 +531,10 @@ test.describe("chéo PR B: Network, CLS, cuộn ngang, giảm chuyển động, 
       expect(string).not.toBeNull();
       expect(h1).not.toBeNull();
       expect(overlaps(string!, h1!), "dây đèn giao h1").toBe(false);
-      // A: bông mai ở góc logo không đè chữ "Đặt Sân"
+      // A: bông mai ở góc logo không đè chữ logo ("sports-facility")
       const mai = await pseudoBox(page, LOGO, "::before");
       expect(mai).not.toBeNull();
-      // Chữ "Đặt Sân" là phần tử kề sau khung biểu tượng (slot logo chỉ bọc biểu tượng)
+      // Chữ logo là phần tử kề sau khung biểu tượng (slot logo chỉ bọc biểu tượng)
       const logoText = await textBoxes(page, `${LOGO} + span`);
       expect(logoText.length).toBeGreaterThan(0);
       for (const b of logoText) expect(overlaps(mai!, b), "bông mai giao chữ logo").toBe(false);

@@ -17,7 +17,7 @@ import { TourRoot } from "@/features/guided-tours/components/tour-root";
 import { getSeasonConfig, serializeSeasons } from "@/features/seasonal-themes/server";
 import { SEASON_CONFIG_ELEMENT_ID } from "@/lib/season-keys";
 import { SEASON_INIT_SCRIPT } from "@/lib/season-init";
-import { getSiteUrl, siteConfig } from "@/lib/site";
+import { DEFAULT_TITLE, getSiteUrl, siteConfig } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
   // URL tuyệt đối cho canonical, Open Graph (SITE_URL, design venue-browse 4.1)
   metadataBase: new URL(getSiteUrl()),
   title: {
-    default: `${siteConfig.name} – Đặt sân bóng đá mini, pickleball, cầu lông online`,
+    default: DEFAULT_TITLE,
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,

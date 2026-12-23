@@ -1,22 +1,34 @@
-import { LOGO_CIRCLE, LOGO_PATHS } from "./logo";
+import { BRAND_COLORS } from "./brand-colors";
+import { LOGO_SHAPES } from "./logo-shapes";
 
-// Logo dạng chuỗi SVG cho ảnh sinh bằng ImageResponse (apple-icon, ảnh Open Graph). Satori không đọc
-// được biến CSS nên màu ghi thẳng mã hex, khớp token trong globals.css.
+// Logo dạng chuỗi SVG cho ảnh sinh bằng ImageResponse (apple-icon, ảnh Open Graph) và file tĩnh
+// (app/icon.svg, icon PWA). Satori không đọc được biến CSS nên màu ghi thẳng mã hex.
 
-export const BRAND_COLORS = {
-  turf: "#0F6B3A",
-  turfStrong: "#0A4A28",
-  chalk: "#F3F1E7",
-  flag: "#E3A008",
-  ink: "#10231A",
-} as const;
+export { BRAND_COLORS };
 
-/** SVG 24×24 của biểu tượng, nét màu `stroke`. */
-export const logoSvg = (stroke: string): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">` +
-  `<path d="${LOGO_PATHS.field}"/><path d="${LOGO_PATHS.midline}"/>` +
-  `<circle cx="${LOGO_CIRCLE.cx}" cy="${LOGO_CIRCLE.cy}" r="${LOGO_CIRCLE.r}"/>` +
-  `<path d="${LOGO_PATHS.calendar}" stroke-width="1.5"/><path d="${LOGO_PATHS.check}" stroke-width="1.5"/></svg>`;
+export type LogoSvgOptions = {
+  /** Màu ô nền (mặc định sân cỏ). */
+  tile?: string;
+  /** Màu chữ S và viền bóng (mặc định trắng). */
+  stroke?: string;
+  /** false → ô vuông tràn khung (icon maskable, apple-icon do hệ điều hành tự bo). */
+  rounded?: boolean;
+};
 
-export const logoSvgDataUri = (stroke: string): string =>
-  `data:image/svg+xml;base64,${Buffer.from(logoSvg(stroke)).toString("base64")}`;
+/** SVG 32×32 của biểu tượng: ô `tile`, chữ S màu `stroke`, bóng vàng viền `stroke`. */
+export const logoSvg = ({
+  tile = BRAND_COLORS.turf,
+  stroke = BRAND_COLORS.white,
+  rounded = true,
+}: LogoSvgOptions = {}): string => {
+  const { tile: t, curve, curveWidth, ball, ballRing } = LOGO_SHAPES;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">` +
+    `<rect width="${t.width}" height="${t.height}" rx="${rounded ? t.rx : 0}" fill="${tile}"/>` +
+    `<path d="${curve}" stroke="${stroke}" stroke-width="${curveWidth}" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<circle cx="${ball.cx}" cy="${ball.cy}" r="${ball.r}" fill="${BRAND_COLORS.ball}" stroke="${stroke}" stroke-width="${ballRing}"/></svg>`
+  );
+};
+
+export const logoSvgDataUri = (options?: LogoSvgOptions): string =>
+  `data:image/svg+xml;base64,${Buffer.from(logoSvg(options)).toString("base64")}`;

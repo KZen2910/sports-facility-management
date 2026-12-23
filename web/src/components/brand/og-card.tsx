@@ -69,12 +69,24 @@ export async function renderOgCard({ title, subtitle, chips = [] }: OgCardProps)
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse (Satori) chỉ nhận <img> */}
-          <img src={logoSvgDataUri(BRAND_COLORS.chalk)} width={56} height={56} alt="" />
-          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-            <span style={{ fontFamily: "Barlow Condensed", fontSize: 44, fontWeight: 700 }}>
-              Đặt Sân
+          <img
+            src={logoSvgDataUri({ tile: BRAND_COLORS.chalk, stroke: BRAND_COLORS.turf })}
+            width={64}
+            height={64}
+            alt=""
+          />
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span
+              style={{
+                fontFamily: "Barlow Condensed",
+                fontSize: 44,
+                fontWeight: 700,
+                lineHeight: 1,
+              }}
+            >
+              sports-facility
             </span>
-            <span style={{ fontSize: 26 }}>Thể Thao</span>
+            <span style={{ fontSize: 20, letterSpacing: "0.26em", lineHeight: 1 }}>management</span>
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 880 }}>
