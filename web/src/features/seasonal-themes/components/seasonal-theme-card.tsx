@@ -57,7 +57,10 @@ function lunarLine(now: Date): string {
 // Segmented control: radio native phủ kín ô (opacity 0) nên bàn phím, trình đọc màn hình và click đều là
 // của radio thật; ô được chọn nổi lên bằng has-[:checked], vòng focus bằng has-[:focus-visible].
 const segmentClass =
-  "relative flex min-h-11 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm leading-tight text-foreground/75 motion-safe:transition-colors has-[:checked]:bg-background has-[:checked]:font-semibold has-[:checked]:text-foreground has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
+  "relative flex min-h-11 cursor-pointer items-center justify-center rounded-md px-2 whitespace-nowrap text-center text-sm leading-tight text-foreground/75 motion-safe:transition-colors has-[:checked]:bg-background has-[:checked]:font-semibold has-[:checked]:text-foreground has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
+
+// Dưới sm nhãn rút gọn để mỗi ô một dòng, cao bằng nhau; tên truy cập của radio vẫn là nhãn đầy đủ.
+const SHORT_LABELS: Record<string, string> = { AUTO: "Tự động", SITE_FX: "+ Hiệu ứng" };
 
 function Segmented({
   options,
@@ -73,10 +76,16 @@ function Segmented({
           <input
             type="radio"
             value={option.value}
+            aria-label={option.label}
             className="absolute inset-0 size-full cursor-pointer opacity-0"
             {...registration}
           />
-          {option.label}
+          <span className="sm:hidden" aria-hidden="true">
+            {SHORT_LABELS[option.value] ?? option.label}
+          </span>
+          <span className="hidden sm:inline" aria-hidden="true">
+            {option.label}
+          </span>
         </label>
       ))}
     </div>
