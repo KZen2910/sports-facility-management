@@ -17,3 +17,12 @@ describe("Chính sách bảo mật: MCP", () => {
     expect(text).toContain("thu hồi");
   });
 });
+
+// notification-center TC-1821 (TQ-8, BR-07): thông báo trong web được giữ 30 ngày.
+describe("Chính sách bảo mật: thông báo trong web", () => {
+  it("có câu 'Thông báo trong web được giữ 30 ngày' và vẫn đúng một h1", () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    expect(container.textContent).toContain("Thông báo trong web được giữ 30 ngày");
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+  });
+});

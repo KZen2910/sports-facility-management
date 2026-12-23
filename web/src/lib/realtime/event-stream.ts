@@ -8,6 +8,7 @@ import type {
   StreamMessage,
 } from "@/features/live-chat/types";
 import { getChatState, subscribeChatState } from "@/features/live-chat/unread-store";
+import { isNotificationDto, type NotificationDto } from "@/features/notifications/types";
 
 // Luồng SSE `GET /api/chat/stream` dùng chung trong một tab (design live-chat 2.3 / 4.3, ADR-0017):
 // MỘT EventSource cho widget, watcher tin chưa đọc và Hộp thư, đếm số nơi đăng ký; hết nơi đăng ký thì
@@ -53,6 +54,8 @@ export type StreamEvent =
       status: ConversationStatus;
       closeReason: CloseReason | null;
     }
+  /** Thông báo mới cho người đang đăng nhập (notification-center, ADR-0042); máy chủ không gắn `id` SSE. */
+  | { type: "notification"; notification: NotificationDto }
   | { type: "session-expired" };
 
 export type StreamHandler = (event: StreamEvent) => void;
@@ -144,6 +147,9 @@ function parse(type: string, raw: string): StreamEvent | null {
             closeReason: isCloseReason(data.closeReason) ? data.closeReason : null,
           }
         : null;
+    case "notification":
+      // Không tin dữ liệu ngoài: thiếu trường, sai kiểu hay `type` lạ thì bỏ qua cả sự kiện
+      return isNotificationDto(data) ? { type: "notification", notification: data } : null;
     default:
       return null;
   }
@@ -319,7 +325,7 @@ export function createEventStream() {
       // Chưa nhận tin nào: lấy mốc của máy chủ để lần nối lại sau có ?lastEventId (không resync mỗi lần xoay)
       if (lastEventId === "" && newest !== null) lastEventId = String(newest);
     });
-    for (const name of ["message", "read", "typing", "conversation"] as const) {
+    for (const name of ["message", "read", "typing", "conversation", "notification"] as const) {
       es.addEventListener(name, (event) => {
         const { data, lastEventId: id } = event as MessageEvent<string>;
         if (id) lastEventId = id;
