@@ -226,6 +226,14 @@ Tải ảnh cụm sân (media-upload, [ADR-0028](../adr/0028-luu-tru-anh-tai-len
 - Giới hạn: tin 1–1.000 ký tự; khách 10 tin / phút, nhân viên 30 tin / phút (tin đầu tạo cuộc tính chung); 5 cuộc mới / 24 giờ / khách; mỗi khách 1 cuộc mở. Cuộc 24 giờ không có tin chữ tự kết thúc; cuộc đã kết thúc lưu 90 ngày.
 - Seed: `khach2@` có 1 cuộc đang mở ở Ánh Dương (1 tin chưa đọc cho `staff@`), `customer@` có 1 cuộc đã kết thúc hôm qua. Mỗi lần seed xoá và tạo lại chat của tài khoản seed; cuộc chat của khách thật không bị đụng. Trên bản demo công khai, Nhân viên / Quản lý demo chỉ thấy (và chỉ trả lời / kết thúc được) cuộc của khách seed.
 
+## Thư mục Thông báo (chuông trên header)
+
+- Mọi vai trò đã đăng nhập dùng được (`admin@demo.local`, `staff@demo.local`, `customer@demo.local`). Chạy từ trên xuống: đăng nhập → **Danh sách** (lưu `notificationId`) → **Số chưa đọc** → đánh dấu một thông báo → đánh dấu tất cả (`{}` hoặc `{ "upToId": ... }`) → thử 404 / 400.
+- Thông báo do máy chủ tạo khi có đặt sân, khách huỷ, Quản lý huỷ hộ, dời đơn và giao / sửa việc; cần thao tác ở thư mục đặt sân, Quản lý – Đơn đặt sân, Quản lý – Công việc rồi quay lại xem. Huỷ hộ và dời đơn tới sau khoảng 45 giây (hết thời gian hoàn tác). Không có API tạo thông báo.
+- Response `{ data: ... }`: danh sách `{ items: [{ id, type, title, body, href, createdAt, readAt }], nextCursor }`; `unread-count` `{ count }`; `PATCH /:id/read` `{ id, readAt, unreadCount }`; `read-all` `{ updated, unreadCount }`. Lỗi: `404 NOTIFICATION_NOT_FOUND` (không tồn tại hoặc của người khác), `400 BAD_REQUEST`, `429 TOO_MANY_REQUESTS` (120 lần / phút / tài khoản cho PATCH + read-all).
+- Giữ 30 ngày. Nhân viên chỉ thấy thông báo của cụm đang làm và việc đang giao cho mình; tài khoản demo đánh dấu đã đọc được.
+- Real-time: sự kiện SSE `notification` (data là một thông báo như trên, không có `id:` của SSE) trên `GET /api/chat/stream`, xem mục Real-time (SSE).
+
 ## Thư mục Trợ lý AI
 
 Trợ lý AI trong widget chat (bước 24, [ADR-0023](../adr/0023-tro-ly-ai-chi-de-xuat-vong-lap-tool-tu-host.md)). **Mặc định TẮT**: `GET /api/ai/status` trả `reason: "OFF"`, `POST /api/ai/ask` trả `503 AI_UNAVAILABLE`, widget chạy với menu soạn sẵn như cũ.
