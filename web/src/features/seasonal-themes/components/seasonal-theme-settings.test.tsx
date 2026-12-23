@@ -440,7 +440,98 @@ describe("/admin/settings", () => {
       expect(screen.getByLabelText((_, el) => el === input)).toBeTruthy();
     const result = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-    expect(within(container).getAllByRole("button").length).toBe(3);
+    // Lưu thay đổi, Xem trước, Bỏ thay đổi (form đã đổi), Khôi phục mặc định, Khôi phục mặc định tất cả
+    expect(within(container).getAllByRole("button").length).toBe(5);
+  });
+});
+
+describe("khôi phục mặc định (TC-1806..1809)", () => {
+  const radio = (value: string) =>
+    (screen.getAllByRole("radio") as HTMLInputElement[]).find((r) => r.value === value)!;
+  const restoreAll = () => screen.getByRole("button", { name: "Khôi phục mặc định tất cả" });
+
+  it("TC-1806: nút tắt và có gợi ý khi mọi chủ đề đã là mặc định", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    const button = restoreAll() as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(
+      document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("Tất cả đang dùng mặc định");
+    // nút của thẻ cũng tắt khi form đã bằng mặc định
+    expect(
+      (screen.getByRole("button", { name: "Khôi phục mặc định" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("TC-1807: hộp xác nhận liệt kê chủ đề khác mặc định, lưu đúng version, toast", async () => {
+    let saved = false;
+    fetchMock.mockImplementation(async (_url, init) => {
+      if (init?.method === "PUT") {
+        puts.push({ url: String(_url), ...JSON.parse(String(init.body)) });
+        saved = true;
+        return json(200, { data: { theme: noel({ version: 4 }) } });
+      }
+      return list([
+        saved ? noel({ version: 4 }) : noel({ mode: "ON", end: { month: 2, day: 5 }, version: 3 }),
+      ]);
+    });
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(radio("TOGGLE")); // thẻ có thay đổi chưa lưu
+    fireEvent.click(restoreAll());
+    const dialog = await screen.findByRole("alertdialog");
+    expect(
+      within(dialog).getByText(
+        "Noel: Luôn bật → Tự động theo lịch; Ngày 01/12–05/02 → 01/12–31/12",
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).getByText(/Thay đổi chưa lưu ở Noel sẽ bị bỏ/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Khôi phục" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã khôi phục mặc định"));
+    expect(puts).toHaveLength(1);
+    expect(puts[0]).toMatchObject({
+      mode: "AUTO",
+      scope: "SITE",
+      start: { month: 12, day: 1 },
+      end: { month: 12, day: 31 },
+      version: 3,
+    });
+    await waitFor(() => expect((restoreAll() as HTMLButtonElement).disabled).toBe(true));
+  });
+
+  it("TC-1808: lỗi một phần nêu tên chủ đề, hộp vẫn mở", async () => {
+    fetchMock.mockImplementation(async (_url, init) =>
+      init?.method === "PUT"
+        ? err(409, "SEASONAL_THEME_CHANGED")
+        : list([noel({ mode: "OFF", version: 2 })]),
+    );
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    fireEvent.click(restoreAll());
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Khôi phục" }));
+    const alert = await within(dialog).findByRole("alert");
+    expect(within(alert).getByText(/^Noel: .*người khác thay đổi/)).toBeTruthy();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("TC-1809: Bỏ thay đổi trả form về bản đã lưu; Khôi phục mặc định của thẻ chỉ điền form", async () => {
+    fetchMock.mockResolvedValue(list([noel({ mode: "OFF", version: 2 })]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    expect(screen.queryByRole("button", { name: "Bỏ thay đổi" })).toBeNull();
+    fireEvent.click(radio("ON"));
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ thay đổi" }));
+    await waitFor(() => expect(radio("OFF").checked).toBe(true));
+    expect(screen.queryByRole("button", { name: "Bỏ thay đổi" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Khôi phục mặc định" }));
+    expect(
+      await screen.findByText("Đã điền giá trị mặc định, bấm Lưu thay đổi để áp dụng"),
+    ).toBeTruthy();
+    expect(radio("AUTO").checked).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

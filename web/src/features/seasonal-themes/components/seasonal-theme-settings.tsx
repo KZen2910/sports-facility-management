@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionError } from "@/components/feedback/section-error";
@@ -22,6 +22,7 @@ import { SEASON_THEMES_KEY, useAdminSeasonalThemes } from "../api";
 import { SETTINGS_LOAD_ERROR_TITLE, loadErrorMessage } from "../errors";
 import type { AdminSeasonalTheme } from "../schema";
 import { statusChipOf } from "../calendar";
+import { RestoreAllDefaults } from "./restore-all-defaults";
 import { SeasonCalendar } from "./season-calendar";
 import { SeasonalThemeCard } from "./seasonal-theme-card";
 
@@ -87,6 +88,19 @@ export function SeasonalThemeSettings() {
     [queryClient],
   );
 
+  // Thẻ nào đang có thay đổi chưa lưu; epoch tăng sau "Khôi phục mặc định tất cả" để mọi form dựng lại
+  const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
+  const [epoch, setEpoch] = useState(0);
+  const onDirtyChange = useCallback((id: string, isDirty: boolean) => {
+    setDirty((current) => {
+      if (current.has(id) === isDirty) return current;
+      const next = new Set(current);
+      if (isDirty) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
   const loading = isPending || authRedirect || (isFetching && !data);
   const now = new Date();
   const warnings = data ? overlapWarnings(data, now) : [];
@@ -95,9 +109,21 @@ export function SeasonalThemeSettings() {
     <div className={`flex w-full flex-1 flex-col px-4 lg:px-8 ${PAGE_SPACING}`}>
       <PageHeader title={SETTINGS_TITLE} />
       <section aria-labelledby="season-settings-title" className="flex flex-col gap-4">
-        <h2 id="season-settings-title" className="type-h2">
-          Chủ đề theo mùa
-        </h2>
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <h2 id="season-settings-title" className="type-h2">
+            Chủ đề theo mùa
+          </h2>
+          {data && data.length > 0 && (
+            <RestoreAllDefaults
+              themes={data}
+              dirtyNames={data.filter((t) => dirty.has(t.id)).map((t) => t.name)}
+              onDone={() => {
+                setEpoch((n) => n + 1);
+                void refetch();
+              }}
+            />
+          )}
+        </div>
         {loading ? (
           <SettingsSkeleton />
         ) : !data ? (
@@ -133,10 +159,11 @@ export function SeasonalThemeSettings() {
             <div className="grid items-start gap-4 lg:grid-cols-2">
               {data.map((theme) => (
                 <SeasonalThemeCard
-                  key={`${theme.id}:${theme.version}`}
+                  key={`${theme.id}:${theme.version}:${epoch}`}
                   theme={theme}
                   chip={statusChipOf(theme, data, now)}
                   onReload={() => void refetch()}
+                  onDirtyChange={onDirtyChange}
                 />
               ))}
             </div>

@@ -43,6 +43,8 @@ type Props = {
   chip: StatusChip;
   /** Tải lại danh sách từ máy chủ (sau 409 / 404). */
   onReload: () => void;
+  /** Báo trang khi thẻ có / hết thay đổi chưa lưu (cho hộp xác nhận "Khôi phục mặc định tất cả"). */
+  onDirtyChange?: (themeId: string, dirty: boolean) => void;
 };
 
 /** Dòng chỉ đọc của chủ đề âm lịch (AC-01.1): khoảng ngày lấy từ bảng ngày Tết trong code. */
@@ -90,12 +92,13 @@ function Segmented({
   );
 }
 
-export function SeasonalThemeCard({ theme, chip, onReload }: Props) {
+export function SeasonalThemeCard({ theme, chip, onReload, onDirtyChange }: Props) {
   const router = useRouter();
   const uid = useId();
   const save = useSaveSeasonalTheme();
   const [banner, setBanner] = useState<string | null>(null);
   const [reloadable, setReloadable] = useState(false);
+  const [filledDefaults, setFilledDefaults] = useState(false);
 
   const form = useForm<ThemeFormValues>({
     resolver: zodResolver(formSchemaFor(theme)),
@@ -153,9 +156,24 @@ export function SeasonalThemeCard({ theme, chip, onReload }: Props) {
     );
   };
 
+  const defaultValues = toFormValues(theme.defaults);
+  const atDefaults = FORM_FIELDS.every((field) => values[field] === defaultValues[field]);
+
+  useEffect(() => {
+    onDirtyChange?.(theme.id, dirty);
+    return () => onDirtyChange?.(theme.id, false);
+  }, [dirty, theme.id, onDirtyChange]);
+
   const restoreDefaults = () => {
-    form.reset(toFormValues(theme.defaults), { keepDefaultValues: true });
+    form.reset(defaultValues, { keepDefaultValues: true });
     form.clearErrors();
+    setFilledDefaults(true);
+  };
+  const discardChanges = () => {
+    form.reset(toFormValues(theme), { keepDefaultValues: true });
+    form.clearErrors();
+    setBanner(null);
+    setFilledDefaults(false);
   };
 
   const scopeDescriptionId = `${uid}-fx-desc`;
@@ -257,7 +275,11 @@ export function SeasonalThemeCard({ theme, chip, onReload }: Props) {
         )}
 
         <p role="status" className="text-sm text-foreground/75 empty:hidden">
-          {dirty ? "Có thay đổi chưa lưu" : ""}
+          {dirty
+            ? filledDefaults && atDefaults
+              ? "Đã điền giá trị mặc định, bấm Lưu thay đổi để áp dụng"
+              : "Có thay đổi chưa lưu"
+            : ""}
         </p>
         {!dirty && (
           <p id={`${uid}-save-hint`} className="text-sm text-foreground/75">
@@ -285,7 +307,18 @@ export function SeasonalThemeCard({ theme, chip, onReload }: Props) {
             <Eye aria-hidden="true" />
             Xem trước
           </Button>
-          <Button type="button" variant="ghost" className={TOUCH_TARGET} onClick={restoreDefaults}>
+          {dirty && (
+            <Button type="button" variant="ghost" className={TOUCH_TARGET} onClick={discardChanges}>
+              Bỏ thay đổi
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            className={TOUCH_TARGET}
+            disabled={atDefaults}
+            onClick={restoreDefaults}
+          >
             Khôi phục mặc định
           </Button>
         </Field>

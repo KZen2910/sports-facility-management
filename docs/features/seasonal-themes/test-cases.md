@@ -294,6 +294,10 @@
 | TC-1803 | Unit | AC-04.2 | Hai chủ đề cùng "Luôn bật" | Hai làn cùng phủ cả năm, khoảng trùng cả năm; chủ đề priority nhỏ "Đang hiện", chủ đề kia "Nhường" | `calendar.test.ts` | Đạt |
 | TC-1804 | Component | AC-01.2 | Sửa ngày rồi trả về giá trị cũ | Nút "Lưu thay đổi" bật rồi tắt lại; dòng gợi ý "Chưa có thay đổi" gắn `aria-describedby` khi nút tắt | `seasonal-theme-settings.test.tsx` | Đạt |
 | TC-1805 | Component | AC-01.2 | Mở trang, chưa sửa gì | Nút "Lưu thay đổi" tắt; vùng `role="status"` luôn có, rỗng khi chưa đổi | `seasonal-theme-settings.test.tsx` | Đạt |
+| TC-1806 | Component | AC-01.10 | Mọi chủ đề đã là mặc định | Nút "Khôi phục mặc định tất cả" tắt, gợi ý "Tất cả đang dùng mặc định"; nút của thẻ cũng tắt | `seasonal-theme-settings.test.tsx` | Đạt |
+| TC-1807 | Component | AC-01.10 | Noel khác mặc định, thẻ đang có thay đổi chưa lưu; bấm nút tất cả → "Khôi phục" | Hộp liệt kê "Noel: Luôn bật → Tự động theo lịch; Ngày … → …", dòng thay đổi chưa lưu bị bỏ; PUT đúng version và giá trị mặc định; toast "Đã khôi phục mặc định" | `seasonal-theme-settings.test.tsx` | Đạt |
+| TC-1808 | Component | AC-01.10 | PUT trả 409 | Hộp vẫn mở, nêu tên chủ đề lỗi cùng câu tiếng Việt, không toast thành công | `seasonal-theme-settings.test.tsx` | Đạt |
+| TC-1809 | Component | AC-01.10 | "Bỏ thay đổi"; "Khôi phục mặc định" của thẻ | Về bản đã lưu; điền mặc định kèm dòng hướng dẫn, không gọi API | `seasonal-theme-settings.test.tsx` | Đạt |
 
 ## Câu hỏi cho BA
 
