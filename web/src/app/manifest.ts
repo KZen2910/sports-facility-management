@@ -7,7 +7,7 @@ import { siteConfig } from "@/lib/site";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: siteConfig.name,
-    short_name: "Đặt Sân",
+    short_name: "sports-facility",
     description: siteConfig.description,
     lang: "vi",
     dir: "ltr",
