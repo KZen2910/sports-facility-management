@@ -138,7 +138,21 @@ export function NotificationPanel({
                 />
               ))}
             </ul>
-            {query.hasNextPage && (
+            {query.isFetchNextPageError && (
+              <div role="alert" className="flex flex-col items-center gap-2 px-4 py-4 text-center">
+                <p className="text-sm font-medium">{NOTIFICATION_LOAD_ERROR}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 md:h-9"
+                  onClick={() => void query.fetchNextPage()}
+                >
+                  <RotateCcw aria-hidden="true" />
+                  Thử lại
+                </Button>
+              </div>
+            )}
+            {query.hasNextPage && !query.isFetchNextPageError && (
               <div className="p-3 text-center">
                 <Button
                   type="button"

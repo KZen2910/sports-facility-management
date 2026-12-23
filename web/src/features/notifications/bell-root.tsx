@@ -1,5 +1,6 @@
 "use client";
 
+import type { Role } from "@/lib/roles";
 import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,7 @@ export const bellAriaLabel = (count: number | undefined): string =>
  * Chuông thông báo + huy hiệu + danh sách. Chunk riêng (next/dynamic từ notification-bell.tsx), chỉ được
  * tải khi đã đăng nhập (BR-12). Mount là bắt đầu hỏi số chưa đọc và nghe SSE.
  */
-export function BellRoot({ role }: { role: string }) {
+export function BellRoot({ role }: { role: Role }) {
   const { count, refetch } = useUnreadCount();
   useNotificationStream(role);
   const desktop = useMediaQuery(DESKTOP_QUERY);

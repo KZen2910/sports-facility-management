@@ -1,5 +1,6 @@
 "use client";
 
+import type { Role } from "@/lib/roles";
 import { useEffect } from "react";
 import { useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { eventStream, type StreamEvent } from "@/lib/realtime/event-stream";
@@ -55,7 +56,7 @@ export function handleStreamEvent(queryClient: QueryClient, event: StreamEvent):
  * nhân viên / Quản lý đều đăng ký. Không âm thanh, không Notification API. Khi luồng không mở được thì
  * đã có làm mới 60 giây ở `useUnreadCount` (BR-10).
  */
-export function useNotificationStream(role: string): void {
+export function useNotificationStream(role: Role): void {
   const queryClient = useQueryClient();
   useEffect(() => {
     return eventStream.subscribe(

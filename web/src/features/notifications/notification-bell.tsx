@@ -1,5 +1,6 @@
 "use client";
 
+import type { Role } from "@/lib/roles";
 import dynamic from "next/dynamic";
 import { BellPlaceholder } from "./bell-placeholder";
 
@@ -11,6 +12,6 @@ const BellRoot = dynamic(() => import("./bell-root").then((mod) => mod.BellRoot)
   loading: BellPlaceholder,
 });
 
-export function NotificationBell({ role }: { role: string }) {
+export function NotificationBell({ role }: { role: Role }) {
   return <BellRoot role={role} />;
 }

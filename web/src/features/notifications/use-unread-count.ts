@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useStreamStatus } from "@/lib/realtime/event-stream";
 import { fetchUnreadCount } from "./api";
 import { notificationKeys } from "./query-keys";
 
@@ -13,12 +14,15 @@ export const UNREAD_REFRESH_MS = 60_000;
  * AC-01.5) và lần làm mới kế tiếp thử lại; không thử lại ngay vì đã có chu kỳ 60 giây.
  */
 export function useUnreadCount() {
+  // Luồng SSE đang mở thì thông báo mới tự đẩy tới: bỏ chu kỳ 60 giây (BR-10), tránh nhiều tab cùng IP
+  // dồn request. Luồng chưa mở / đang nối lại / hết phiên thì quay lại hỏi định kỳ.
+  const streamOpen = useStreamStatus().status === "open";
   const query = useQuery({
     queryKey: notificationKeys.unread(),
     queryFn: ({ signal }) => fetchUnreadCount(signal),
     staleTime: 0,
     retry: false,
-    refetchInterval: UNREAD_REFRESH_MS,
+    refetchInterval: streamOpen ? false : UNREAD_REFRESH_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
