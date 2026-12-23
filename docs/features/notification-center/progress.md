@@ -14,8 +14,8 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 2 | Tech Lead – thiết kế + duyệt chung yêu cầu và thiết kế | Xong, đã duyệt 2026-12-23 | design.md (4 API, bảng `notifications`, 9 task BE + 7 task FE), ADR-0042 (Đã chấp nhận); TQ-1..8 đã chốt theo đề xuất, requirements đã đồng bộ |
 | 3 | Figma – chỉ màn hình chính | BỎ QUA – không có màn hình chính | chủ dự án chọn không vẽ (Q11 / TQ-7) |
 | 4 | QA – viết test case | Xong | test-cases.md: 85 TC (TC-1757..1799 và TC-1810..1851), 2 câu hỏi cho BA (QA-1, QA-2) |
-| 5 | Backend | | |
-| 6 | Frontend | | |
+| 5 | Backend | Xong (2026-12-23) | 7 commit, lint + typecheck + 3068 test không DB pass; test tích hợp chạy trên CI (worktree không có DB test) |
+| 6 | Frontend | Xong (2026-12-23) | gộp từ feature/notification-center-web; lint + typecheck + build pass |
 | 7 | QA – chạy test | | |
 | 8 | Review code + bảo mật | | |
 | 9 | Nghiệm thu | | |
