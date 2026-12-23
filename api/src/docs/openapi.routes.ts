@@ -90,6 +90,12 @@ import {
   recurringPreviewQuerySchema,
 } from "../modules/recurring/recurring.schema";
 import { quickSearchQuerySchema } from "../modules/quick-search/quickSearch.schema";
+import {
+  emptyBodySchema as notificationEmptyBody,
+  idParamsSchema as notificationIdParams,
+  listQuerySchema as notificationListQuery,
+  readAllBodySchema,
+} from "../modules/notifications/notifications.schema";
 import { sportSchema } from "../modules/sports/sport.schema";
 import {
   assigneeQuerySchema,
@@ -2000,5 +2006,49 @@ export const ROUTES: readonly RouteDoc[] = [
       { status: 409, codes: ["TASK_CHANGED"] },
       BUSY,
     ],
+  },
+  // ----- Thông báo trong web (notification-center, ADR-0042) -----
+  {
+    method: "get",
+    path: "/api/notifications",
+    tag: "Thông báo",
+    summary:
+      "Thông báo của tôi (mới nhất trước, phân trang con trỏ, giữ 30 ngày; Nhân viên chỉ thấy thông báo của cụm đang làm)",
+    access: "auth",
+    query: notificationListQuery,
+    success: ok("{ data: { items: NotificationDto[], nextCursor: number | null } }"),
+    errors: [],
+  },
+  {
+    method: "get",
+    path: "/api/notifications/unread-count",
+    tag: "Thông báo",
+    summary: "Số thông báo chưa đọc (số thật, web tự hiện 9+)",
+    access: "auth",
+    success: ok("{ data: { count: number } }"),
+    errors: [],
+  },
+  {
+    method: "patch",
+    path: "/api/notifications/{id}/read",
+    tag: "Thông báo",
+    summary:
+      "Đánh dấu một thông báo đã đọc (idempotent; 120 lần / phút / tài khoản, dùng chung với read-all)",
+    access: "auth",
+    params: notificationIdParams,
+    body: notificationEmptyBody,
+    success: ok("{ data: { id, readAt, unreadCount } }"),
+    errors: [{ status: 404, codes: ["NOTIFICATION_NOT_FOUND"] }],
+  },
+  {
+    method: "post",
+    path: "/api/notifications/read-all",
+    tag: "Thông báo",
+    summary:
+      "Đánh dấu tất cả đã đọc; upToId (id mới nhất web đang thấy) giữ nguyên thông báo tới sau đó",
+    access: "auth",
+    body: readAllBodySchema,
+    success: ok("{ data: { updated, unreadCount } }"),
+    errors: [],
   },
 ];
