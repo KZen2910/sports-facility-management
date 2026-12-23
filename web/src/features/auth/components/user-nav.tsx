@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TOUCH_TARGET } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 import { useMe } from "../hooks";
 import { loginLinkFrom } from "./auth-link";
 
@@ -50,5 +51,11 @@ export function UserNav() {
     );
   }
 
-  return <UserMenu user={me.data} />;
+  // Chuông thông báo nằm trước menu tài khoản; chỉ render khi đã đăng nhập (chunk riêng, nạp lười).
+  return (
+    <>
+      <NotificationBell role={me.data.role} />
+      <UserMenu user={me.data} />
+    </>
+  );
 }

@@ -438,3 +438,49 @@ describe("event-stream", () => {
     expect(seen).toEqual(["read"]);
   });
 });
+
+// notification-center TC-1829 (design 4): sự kiện `notification` phải qua `isNotificationDto`.
+describe("event-stream: notification", () => {
+  const DTO = {
+    id: 12,
+    type: "BOOKING_CREATED",
+    title: "Đơn mới #12",
+    body: "Nguyễn Văn An đặt Sân 1",
+    href: "/staff",
+    createdAt: "2026-12-25T03:00:00.000Z",
+    readAt: null,
+  };
+
+  it("nhận thông báo đúng dạng, giữ nguyên trường; không dùng id SSE để làm mốc chat", () => {
+    const stream = createEventStream();
+    const events: StreamEvent[] = [];
+    sub(stream)((event) => events.push(event), "customer");
+    const es = latest();
+    es.open();
+    es.emit("notification", DTO);
+    expect(events).toEqual([{ type: "notification", notification: DTO }]);
+    // Luồng nối lại sau lỗi không gắn ?lastEventId (thông báo không có id SSE)
+    es.fail(0);
+    expect(latest().url).toBe(CHAT_STREAM_URL);
+  });
+
+  it.each([
+    ["thiếu trường", { ...DTO, title: undefined }],
+    ["id sai kiểu", { ...DTO, id: "12" }],
+    ["id không nguyên", { ...DTO, id: 1.5 }],
+    ["type lạ", { ...DTO, type: "HACKER" }],
+    ["href không phải chuỗi", { ...DTO, href: 5 }],
+    ["readAt sai kiểu", { ...DTO, readAt: 0 }],
+    ["createdAt thiếu", { ...DTO, createdAt: undefined }],
+    ["JSON hỏng", "{không phải json"],
+    ["mảng", [DTO]],
+    ["null", "null"],
+  ])("bỏ qua sự kiện sai dạng (%s), không ném lỗi", (_name, payload) => {
+    const stream = createEventStream();
+    const events: StreamEvent[] = [];
+    sub(stream)((event) => events.push(event), "staff");
+    latest().open();
+    expect(() => latest().emit("notification", payload)).not.toThrow();
+    expect(events).toEqual([]);
+  });
+});
