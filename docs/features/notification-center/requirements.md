@@ -1,6 +1,6 @@
 # Yêu cầu: Trung tâm thông báo trên header (notification-center)
 
-- **Slug:** `notification-center` · **Trạng thái:** Nháp (2026-12-23) · **Màn hình:** nút chuông trong header chung (`site-header`, dùng ở khu khách, `/staff/*`, `/admin/*`); danh sách mở dạng popover (≥ 768px) hoặc sheet từ dưới lên (< 768px). Không thêm trang mới (Q2).
+- **Slug:** `notification-center` · **Trạng thái:** Đã duyệt (2026-12-23) · **Màn hình:** nút chuông trong header chung (`site-header`, dùng ở khu khách, `/staff/*`, `/admin/*`); danh sách mở dạng popover (≥ 768px) hoặc sheet từ dưới lên (< 768px). Không thêm trang mới (Q2).
 - **Nguồn:** yêu cầu chủ dự án 2026-12-23: "nút thông báo trên thanh header cho admin, staff, khách hàng để nhận thông báo huỷ đơn, dời sân, khi có khách đặt sân, ...".
 - **Liên quan:** email BR-01..BR-12 + ADR-0014 (10 sự kiện email trong `api/src/modules/notifications/events.ts`, phát sau commit); ux-power BR-12..BR-14 + ADR-0022 (huỷ hộ / check-in có hoàn tác 15 giây trên giao diện, 30 giây ở máy chủ, email huỷ gửi trễ); admin-calendar-dnd BR-10, BR-12 + ADR-0021 (dời đơn, hoàn tác, email "đã đổi lịch" sau 30 giây theo trạng thái cuối); tasks BR-02, BR-09 (giao việc, việc của người khác → 404); ADR-0011 (Nhân viên theo `staff_venues`, đọc mỗi request); ADR-0017 (real-time bằng **SSE** + hub trong tiến trình – dự án **không dùng Socket.io**); live-chat BR-13 (huy hiệu chat riêng, giữ nguyên); ui-shell (header, ngăn kéo tài khoản); chat-widget BR-14 / ADR-0016 (ngân sách JS trang công khai).
 
@@ -115,14 +115,14 @@ flowchart TD
 
 ## 4. Câu hỏi mở
 
-- [ ] **Q1 – Danh sách sự kiện bản này** có đúng BR-01 (a)–(g) không? Có thêm: nhắc khách trước giờ chơi (ví dụ 2 giờ trước – cần tác vụ chạy định kỳ), báo khách khi được check-in, báo Quản lý khi Nhân viên hoàn thành việc? Đề xuất: **chưa** làm 3 loại này ở bản này.
-- [ ] **Q2 – Chỉ popover / sheet hay thêm trang `/account/notifications`?** Đề xuất: chỉ popover / sheet có "Xem thêm" (trang mới không có trong `plan.md`).
-- [ ] **Q3 – Giữ bao lâu?** Đề xuất 30 ngày rồi xoá. Hay 90 ngày, hoặc giữ tối đa N dòng / người?
-- [ ] **Q4 – Mở chuông có tự đánh dấu tất cả đã đọc** (kiểu Facebook) không? Đề xuất: không, chỉ đọc khi bấm dòng hoặc "Đánh dấu đã đọc tất cả".
-- [ ] **Q5 – Khách có nhận thông báo cho thao tác của chính mình** ("Đặt sân thành công #123", "Đã huỷ đơn #123") không? Đề xuất: không (đã có email và màn hình kết quả).
-- [ ] **Q6 – Đổi người làm:** người cũ có nhận "Việc #7 đã chuyển cho người khác" không, và thông báo cũ về việc đó có ẩn không? Đề xuất: không nhận; thông báo cũ ẩn (BR-03).
-- [ ] **Q7 – Quản lý có cần thông báo khi Nhân viên đổi trạng thái việc** (Bắt đầu / Hoàn thành) không? Đề xuất: không (xem trên Kanban).
-- [ ] **Q8 – Tài khoản demo** được đánh dấu đã đọc không (đây là thao tác ghi)? Đề xuất: có, vì chỉ đổi dữ liệu của chính tài khoản đó; nhưng nhiều người cùng dùng tài khoản demo sẽ thấy số chưa đọc của nhau thay đổi.
-- [ ] **Q9 – Quản lý nhận thông báo cho mọi cụm** (hệ thống hiện có nhiều cụm, Quản lý thấy tất cả) có quá nhiều không? Đề xuất: nhận tất cả ở bản này; lọc theo cụm để bản sau.
-- [ ] **Q10 – Huỷ hộ và dời đơn có báo Nhân viên của cụm** (BR-02 d, e) không? Đề xuất: có, vì lịch trong ngày của họ thay đổi.
-- [ ] **Q11 – Real-time:** yêu cầu nhắc "Socket.io" nhưng dự án đã chốt SSE (ADR-0017). Xác nhận dùng SSE và ngưỡng ≤ 5 giây; có cần Figma cho popover / sheet không (đề xuất: vẽ 2 khung – popover máy tính và sheet 375px)?
+- [x] **Q1 – Danh sách sự kiện bản này** có đúng BR-01 (a)–(g) không? Có thêm: nhắc khách trước giờ chơi (ví dụ 2 giờ trước – cần tác vụ chạy định kỳ), báo khách khi được check-in, báo Quản lý khi Nhân viên hoàn thành việc? Đề xuất: **chưa** làm 3 loại này ở bản này. **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **Q2 – Chỉ popover / sheet hay thêm trang `/account/notifications`?** Đề xuất: chỉ popover / sheet có "Xem thêm" (trang mới không có trong `plan.md`). **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **Q3 – Giữ bao lâu?** Đề xuất 30 ngày rồi xoá. Hay 90 ngày, hoặc giữ tối đa N dòng / người? **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **Q4 – Mở chuông có tự đánh dấu tất cả đã đọc** (kiểu Facebook) không? Đề xuất: không, chỉ đọc khi bấm dòng hoặc "Đánh dấu đã đọc tất cả". **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **Q5 – Khách có nhận thông báo cho thao tác của chính mình** ("Đặt sân thành công #123", "Đã huỷ đơn #123") không? Đề xuất: không (đã có email và màn hình kết quả). **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **Q6 – Đổi người làm:** người cũ có nhận "Việc #7 đã chuyển cho người khác" không, và thông báo cũ về việc đó có ẩn không? Đề xuất: không nhận; thông báo cũ ẩn (BR-03). **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **Q7 – Quản lý có cần thông báo khi Nhân viên đổi trạng thái việc** (Bắt đầu / Hoàn thành) không? Đề xuất: không (xem trên Kanban). **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **Q8 – Tài khoản demo** được đánh dấu đã đọc không (đây là thao tác ghi)? Đề xuất: có, vì chỉ đổi dữ liệu của chính tài khoản đó; nhưng nhiều người cùng dùng tài khoản demo sẽ thấy số chưa đọc của nhau thay đổi. **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **Q9 – Quản lý nhận thông báo cho mọi cụm** (hệ thống hiện có nhiều cụm, Quản lý thấy tất cả) có quá nhiều không? Đề xuất: nhận tất cả ở bản này; lọc theo cụm để bản sau. **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **Q10 – Huỷ hộ và dời đơn có báo Nhân viên của cụm** (BR-02 d, e) không? Đề xuất: có, vì lịch trong ngày của họ thay đổi. **Đã chốt 2026-12-23: theo đề xuất.**
+- [x] **Q11 – Real-time:** yêu cầu nhắc "Socket.io" nhưng dự án đã chốt SSE (ADR-0017). Xác nhận dùng SSE và ngưỡng ≤ 5 giây; có cần Figma cho popover / sheet không (đề xuất: vẽ 2 khung – popover máy tính và sheet 375px)? **Đã chốt 2026-12-23: theo đề xuất.**

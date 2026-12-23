@@ -1,7 +1,7 @@
 # ADR-0042: Thông báo trong web – bảng `notifications`, tạo sau bước quyết định chung với email, đẩy qua luồng SSE có sẵn
 
 - **Ngày:** 2026-12-23
-- **Trạng thái:** Đề xuất (chờ duyệt cùng `docs/features/notification-center/design.md`)
+- **Trạng thái:** Đã chấp nhận (chủ dự án duyệt 2026-12-23 cùng design.md)
 - **Liên quan:** ADR-0011 (phạm vi Nhân viên theo `staff_venues`), ADR-0013 (bất biến bảng `tasks`), ADR-0014 (email phát sau commit trong tiến trình), ADR-0017 (SSE + hub trong tiến trình), ADR-0021 / ADR-0022 (dời, huỷ có hoàn tác, email gửi trễ theo trạng thái cuối)
 
 ## Bối cảnh

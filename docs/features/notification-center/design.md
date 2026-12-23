@@ -1,11 +1,11 @@
 # Thiết kế: Trung tâm thông báo trên header
 
 - **Slug:** `notification-center`
-- **Trạng thái:** Nháp (2026-12-23), chờ chủ dự án duyệt cùng requirements.md
+- **Trạng thái:** Đã duyệt (2026-12-23), chủ dự án đồng ý mọi đề xuất (Q1–Q11, TQ-1..8)
 - **Yêu cầu:** [requirements.md](requirements.md). Thiết kế đi theo **đề xuất của BA** cho Q1–Q11; mục 8 ghi chỗ nào phải đổi nếu chủ dự án chọn khác.
 - **Google Doc:** không dùng
 - **Giao diện:** **đề xuất không vẽ Figma**: chuông, popover và sheet không thuộc 5 màn hình chính (`docs/process.md`). Frontend dựng bằng shadcn/ui theo mục 4. Chủ dự án quyết ở Q11 / TQ-7.
-- **ADR:** [ADR-0042](../../adr/0042-thong-bao-trong-web-bang-notifications-va-luong-sse-chung.md) (Đề xuất)
+- **ADR:** [ADR-0042](../../adr/0042-thong-bao-trong-web-bang-notifications-va-luong-sse-chung.md) (Đã chấp nhận)
 
 ## 1. Tóm tắt giải pháp
 Thêm bảng `notifications`: mỗi dòng là **một** thông báo cho **một** người nhận. Tiêu đề và nội dung là văn bản tiếng Việt dựng sẵn lúc tạo (ảnh chụp, BR-07). Ngoài ra lưu `venue_id` / `task_id` để lọc phạm vi khi đọc (BR-03).
