@@ -62,6 +62,38 @@ describe("trang công khai không nạp phần của khu riêng (TC-672)", () =>
   });
 });
 
+// notification-center TC-1826 (BR-12, ADR-0016): chuông nạp lười, trang công khai không kéo danh sách / popover.
+describe("chuông thông báo nạp lười (TC-1826)", () => {
+  it.each([
+    "features/notifications/bell-root",
+    "features/notifications/notification-panel",
+    "features/notifications/notification-item",
+    "components/ui/popover",
+  ])("không file công khai nào import %s", (name) => {
+    const offenders = publicFiles.filter((file) => importOf(name).test(readFileSync(file, "utf8")));
+    expect(offenders.map(rel)).toEqual([]);
+  });
+
+  it("user-nav chỉ import phần nhỏ notification-bell; bell-root chỉ nạp bằng dynamic(() => import(...))", () => {
+    const nav = read("features/auth/components/user-nav.tsx");
+    expect(nav).toMatch(/from\s+["']@\/features\/notifications\/notification-bell["']/);
+    expect(nav).not.toMatch(/notifications\/(bell-root|notification-panel)/);
+    const bell = read("features/notifications/notification-bell.tsx");
+    expect(bell).toMatch(/dynamic\(\(\) => import\("\.\/bell-root"\)/);
+    expect(bell).not.toMatch(/from\s+["']\.\/(bell-root|notification-panel)["']/);
+  });
+
+  it("chuông chỉ render sau khi useMe có người dùng (không render khi chưa đăng nhập)", () => {
+    const nav = read("features/auth/components/user-nav.tsx");
+    const loggedOutBranch = nav.slice(
+      nav.indexOf("if (!me.data)"),
+      nav.indexOf("<NotificationBell"),
+    );
+    expect(loggedOutBranch).toContain("return (");
+    expect(loggedOutBranch).not.toContain("NotificationBell");
+  });
+});
+
 describe("thanh tải chuyển trang (TC-648)", () => {
   it("không có app/loading.tsx ở gốc (làm mất redirect 307)", () => {
     expect(existsSync(path.join(SRC, "app/loading.tsx"))).toBe(false);
