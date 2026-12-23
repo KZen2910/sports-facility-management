@@ -46,6 +46,12 @@ vi.mock("../../config/env", async (importOriginal) => {
   return { ...original, env: { ...original.env, DEMO_READONLY_EMAILS: [DEMO_ADMIN] } };
 });
 vi.mock("../../lib/seedAccounts", () => ({ SEED_ACCOUNT_EMAILS: [SEED_NV2, SEED_KB] }));
+// Thông báo (email, trong web) chạy nền và đọc / ghi DB; tắt để không lọt vào khoảng ghi log SQL
+vi.mock("../notifications/notify", () => ({
+  notify: () => undefined,
+  notifyAfter: () => undefined,
+}));
+
 vi.mock("../../lib/prisma", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../lib/prisma")>();
   const { PrismaClient } = await vi.importActual<typeof import("../../generated/prisma/client")>(

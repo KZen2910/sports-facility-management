@@ -11,6 +11,12 @@ import { cleanupVenueData } from "../../../test/venueFixtures";
 // phụ thuộc số sự kiện (không N+1). Thay prisma dùng chung bằng client cùng adapter bật log "query".
 const { queries } = vi.hoisted(() => ({ queries: [] as string[] }));
 
+// Thông báo (email, trong web) chạy nền và đọc / ghi DB; tắt để không lọt vào khoảng ghi log SQL
+vi.mock("../notifications/notify", () => ({
+  notify: () => undefined,
+  notifyAfter: () => undefined,
+}));
+
 vi.mock("../../lib/prisma", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../lib/prisma")>();
   const { PrismaClient } = await vi.importActual<typeof import("../../generated/prisma/client")>(
