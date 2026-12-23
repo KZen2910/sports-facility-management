@@ -21,11 +21,11 @@ describe("Logo", () => {
     expect(getByText("sports-facility").className).not.toContain("sr-only");
   });
 
-  it("compact: 'management' ẩn dưới 640px, mặc định luôn hiện", () => {
+  it("compact: 'management' chỉ còn cho trình đọc màn hình dưới 640px (không display:none), mặc định luôn hiện", () => {
     const { getByText, rerender } = render(<Logo compact />);
-    expect(getByText("management").className).toContain("hidden sm:block");
+    expect(getByText("management").className).toContain("max-sm:sr-only");
     rerender(<Logo />);
-    expect(getByText("management").className).not.toContain("hidden");
+    expect(getByText("management").className).not.toContain("sr-only");
   });
 
   it("khung data-season-slot=logo chỉ bọc biểu tượng, chữ là phần tử kề sau", () => {

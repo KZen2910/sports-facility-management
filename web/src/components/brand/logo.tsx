@@ -63,9 +63,10 @@ export function Logo({
   className?: string;
   tone?: Tone;
   /**
-   * Thanh đầu trang: dưới 480px chỉ hiện biểu tượng (chữ thành sr-only, link ngoài có aria-label đủ tên) vì
+   * Thanh đầu trang: dưới 480px chỉ hiện biểu tượng (chữ thành sr-only nên tên của link vẫn là "sports-facility management"; không đặt aria-label cho link vì
+   * axe label-content-name-mismatch: tên phải chứa đúng chữ đang hiện) vì
    * cạnh nút Sáng / Tối, Đăng nhập, Đăng ký chỉ còn ~62px (đo ở 375px) không đủ cho chữ; 480–639px
-   * hiện "sports-facility"; "management" hiện từ 640px.
+   * hiện "sports-facility"; "management" hiện từ 640px (dưới đó là sr-only).
    */
   compact?: boolean;
 }) {
@@ -95,7 +96,7 @@ export function Logo({
         <span
           className={cn(
             "truncate text-[0.6875rem] font-medium tracking-[0.26em]",
-            compact && "hidden sm:block",
+            compact && "max-sm:sr-only",
             tone === "turf" ? "text-primary" : "text-chalk",
           )}
         >

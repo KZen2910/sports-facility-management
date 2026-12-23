@@ -363,7 +363,8 @@ test.describe("logo ở header 375px", () => {
       const { page, context } = await openSeasonPage(browser, { ...OPTS, role });
       try {
         await page.goto("/");
-        await expect(logoLink(page)).toHaveAttribute("aria-label", "sports-facility-management");
+        await expect(logoLink(page)).toHaveAccessibleName(/sports-facility\s*management/);
+        await expect(logoLink(page)).not.toHaveAttribute("aria-label");
         expect(await visibleTextClipped(page)).toBe(0);
         expect(await page.evaluate(noScrollX)).toBe(true);
         // 480px: chữ "sports-facility" hiện đủ, không bị cắt
