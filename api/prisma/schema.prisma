@@ -79,6 +79,7 @@ model User {
   cover                  MediaAsset?             @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull) // chỉ ADMIN / STAFF ghi
   sessions               Session[]
   passwordResetCodes     PasswordResetCode[]
+  notifications          Notification[]
   seasonalThemeEdits     SeasonalTheme[]         @relation("SeasonalThemeEditor")
   createdExpenses        VenueExpense[]          @relation("ExpenseCreator")
   editedExpenses         VenueExpense[]          @relation("ExpenseEditor")
@@ -664,4 +665,43 @@ model VenueExpenseFreeMonth {
 
   @@id([venueId, month])
   @@map("venue_expense_free_months")
+}
+
+// notification-center (ADR-0042): thông báo trong web, MỖI NGƯỜI NHẬN MỘT DÒNG, tiêu đề / nội dung / href
+// là ảnh chụp dựng sẵn lúc tạo. venue_id và task_id là INT thường, KHÔNG @relation (ADR-0009, ADR-0011,
+// ADR-0013): chỉ dùng để lọc phạm vi khi đọc. Giữ 30 ngày, job dọn xoá theo lô.
+enum NotificationType {
+  BOOKING_CREATED
+  SERIES_CREATED
+  BOOKING_CANCELLED
+  SERIES_CANCELLED
+  BOOKING_CANCELLED_BY_ADMIN
+  SERIES_CANCELLED_BY_ADMIN
+  CUSTOMER_BOOKINGS_CANCELLED
+  BOOKING_RESCHEDULED
+  TASK_ASSIGNED
+  TASK_UPDATED
+}
+
+model Notification {
+  id        Int              @id @default(autoincrement())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int              @map("user_id")
+  type      NotificationType
+  title     String           @db.VarChar(120)
+  body      String           @db.VarChar(300)
+  href      String           @db.VarChar(191)
+  ref       String           @db.VarChar(40)
+  venueId   Int?             @map("venue_id")
+  taskId    Int?             @map("task_id")
+  readAt    DateTime?        @map("read_at") @db.DateTime(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  // Danh sách WHERE user_id = ? [AND id < ?] ORDER BY id DESC (cũng là index cho khoá ngoại)
+  @@index([userId, id])
+  // Bộ đếm chưa đọc
+  @@index([userId, readAt, createdAt])
+  // Job xoá quá 30 ngày
+  @@index([createdAt])
+  @@map("notifications")
 }
