@@ -114,8 +114,8 @@ describe("statusChipOf", () => {
   });
 });
 
-describe("tình huống biên (TC-1600..1603)", () => {
-  it("TC-1600: hết bảng ngày Tết: chip cảnh báo, làn Tết rỗng", () => {
+describe("tình huống biên (TC-1800..1803)", () => {
+  it("TC-1800: hết bảng ngày Tết: chip cảnh báo, làn Tết rỗng", () => {
     expect(statusChipOf(tet(), [tet()], EXHAUSTED)).toEqual({
       label: "Hết bảng ngày Tết",
       tone: "warn",
@@ -124,7 +124,7 @@ describe("tình huống biên (TC-1600..1603)", () => {
     expect(lane.segments).toEqual([]);
     expect(lane.rangeText).toBe("Chưa có ngày Tết");
   });
-  it("TC-1601: trong Tết (05/02/2027) Tết đang hiện, Noel kéo dài tới 31/01 không còn trong khoảng", () => {
+  it("TC-1801: trong Tết (05/02/2027) Tết đang hiện, Noel kéo dài tới 31/01 không còn trong khoảng", () => {
     const themes = [noel({ end: { month: 2, day: 10 } }), tet()];
     expect(statusChipOf(themes[1], themes, TET_DAY)).toEqual({ label: "Đang hiện", tone: "live" });
     expect(statusChipOf(themes[0], themes, TET_DAY)).toEqual({
@@ -132,14 +132,14 @@ describe("tình huống biên (TC-1600..1603)", () => {
       tone: "yield",
     });
   });
-  it("TC-1602: Noel ngày 03/01 vẫn đang hiện, vạch hôm nay trong đoạn 1–6/01", () => {
+  it("TC-1802: Noel ngày 03/01 vẫn đang hiện, vạch hôm nay trong đoạn 1–6/01", () => {
     expect(statusChipOf(noel(), [noel()], JAN_3).tone).toBe("live");
     const [lane] = buildLanes([noel()], JAN_3);
     const { left, width } = segmentBox(lane.segments[0]);
     expect(todayPercent(JAN_3)).toBeGreaterThan(left);
     expect(todayPercent(JAN_3)).toBeLessThan(left + width);
   });
-  it("TC-1603: hai chủ đề cùng Luôn bật trùng cả năm", () => {
+  it("TC-1803: hai chủ đề cùng Luôn bật trùng cả năm", () => {
     const themes = [noel({ mode: "ON" }), tet({ mode: "ON" })];
     const lanes = buildLanes(themes, DEC_23);
     for (const lane of lanes) {

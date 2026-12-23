@@ -288,12 +288,12 @@
 
 | Mã | Loại | Tiêu chí | Bước thực hiện | Kết quả mong đợi | File test | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-1600 | Unit | AC-01.1 | Tết "Tự động" khi bảng ngày Tết đã hết (2036) | Chip "Hết bảng ngày Tết" (warn); làn Tết không có thanh, chữ "Chưa có ngày Tết" | `web/src/features/seasonal-themes/calendar.test.ts` | Đạt |
-| TC-1601 | Unit | AC-01.1 | Ngày 2027-02-05 (trong Tết) | Chip Tết "Đang hiện"; Noel (nếu còn trong khoảng) "Nhường Tết" | `calendar.test.ts` | Đạt |
-| TC-1602 | Unit | AC-01.1 | Noel 01/12 → 06/01 vào ngày 03/01 | Chip "Đang hiện"; vạch hôm nay nằm trong đoạn 1–6/01 | `calendar.test.ts` | Đạt |
-| TC-1603 | Unit | AC-04.2 | Hai chủ đề cùng "Luôn bật" | Hai làn cùng phủ cả năm, khoảng trùng cả năm; chủ đề priority nhỏ "Đang hiện", chủ đề kia "Nhường" | `calendar.test.ts` | Đạt |
-| TC-1604 | Component | AC-01.2 | Sửa ngày rồi trả về giá trị cũ | Nút "Lưu thay đổi" bật rồi tắt lại; dòng gợi ý "Chưa có thay đổi" gắn `aria-describedby` khi nút tắt | `seasonal-theme-settings.test.tsx` | Đạt |
-| TC-1605 | Component | AC-01.2 | Mở trang, chưa sửa gì | Nút "Lưu thay đổi" tắt; vùng `role="status"` luôn có, rỗng khi chưa đổi | `seasonal-theme-settings.test.tsx` | Đạt |
+| TC-1800 | Unit | AC-01.1 | Tết "Tự động" khi bảng ngày Tết đã hết (2036) | Chip "Hết bảng ngày Tết" (warn); làn Tết không có thanh, chữ "Chưa có ngày Tết" | `web/src/features/seasonal-themes/calendar.test.ts` | Đạt |
+| TC-1801 | Unit | AC-01.1 | Ngày 2027-02-05 (trong Tết) | Chip Tết "Đang hiện"; Noel (nếu còn trong khoảng) "Nhường Tết" | `calendar.test.ts` | Đạt |
+| TC-1802 | Unit | AC-01.1 | Noel 01/12 → 06/01 vào ngày 03/01 | Chip "Đang hiện"; vạch hôm nay nằm trong đoạn 1–6/01 | `calendar.test.ts` | Đạt |
+| TC-1803 | Unit | AC-04.2 | Hai chủ đề cùng "Luôn bật" | Hai làn cùng phủ cả năm, khoảng trùng cả năm; chủ đề priority nhỏ "Đang hiện", chủ đề kia "Nhường" | `calendar.test.ts` | Đạt |
+| TC-1804 | Component | AC-01.2 | Sửa ngày rồi trả về giá trị cũ | Nút "Lưu thay đổi" bật rồi tắt lại; dòng gợi ý "Chưa có thay đổi" gắn `aria-describedby` khi nút tắt | `seasonal-theme-settings.test.tsx` | Đạt |
+| TC-1805 | Component | AC-01.2 | Mở trang, chưa sửa gì | Nút "Lưu thay đổi" tắt; vùng `role="status"` luôn có, rỗng khi chưa đổi | `seasonal-theme-settings.test.tsx` | Đạt |
 
 ## Câu hỏi cho BA
 

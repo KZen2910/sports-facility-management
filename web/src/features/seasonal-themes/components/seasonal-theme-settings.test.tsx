@@ -106,7 +106,7 @@ describe("/admin/settings", () => {
     expect(within(screen.getByRole("form", { name: "Noel" })).queryByText("Đã tắt")).toBeNull();
   });
 
-  it("TC-1604/1605: sửa rồi trả lại giá trị cũ thì nút tắt lại; gợi ý gắn aria-describedby khi tắt", async () => {
+  it("TC-1804/1805: sửa rồi trả lại giá trị cũ thì nút tắt lại; gợi ý gắn aria-describedby khi tắt", async () => {
     fetchMock.mockResolvedValue(list([noel()]));
     setup();
     await screen.findByRole("heading", { name: "Noel" });
