@@ -174,6 +174,22 @@ describe("danh sách và Xem thêm (TC-1834)", () => {
     expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
   });
 
+  it("TC-1859 (C4): lỗi khi Xem thêm → giữ danh sách, hiện 'Không tải được thông báo' và Thử lại; bấm thử lại tải tiếp", async () => {
+    hoisted.fetchNotifications
+      .mockResolvedValueOnce(page(45, 20, 26))
+      .mockRejectedValueOnce(new ApiError(500, "INTERNAL_ERROR", "x"))
+      .mockResolvedValueOnce(page(25, 5, null));
+    const user = await openBell();
+    await screen.findByText("Đơn mới #45");
+    await user.click(screen.getByRole("button", { name: "Xem thêm" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Không tải được thông báo");
+    expect(screen.getAllByRole("listitem")).toHaveLength(20);
+    await user.click(within(alert).getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(25));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("dòng chưa đọc có chữ sr-only 'Chưa đọc', thời gian tương đối; dòng đã đọc thì không", async () => {
     hoisted.fetchNotifications.mockResolvedValue({
       items: [notification(2), notification(1, { readAt: new Date().toISOString() })],

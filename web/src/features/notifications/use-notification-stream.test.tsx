@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Role } from "@/lib/roles";
 import { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -99,7 +100,7 @@ describe("handleStreamEvent", () => {
 });
 
 describe("useNotificationStream", () => {
-  it.each(["CUSTOMER", "STAFF", "ADMIN"])("%s đăng ký luồng; gỡ thì đóng luồng", (role) => {
+  it.each<Role>(["CUSTOMER", "STAFF", "ADMIN"])("%s đăng ký luồng; gỡ thì đóng luồng", (role) => {
     const client = makeClient();
     const { unmount } = renderHook(() => useNotificationStream(role), { wrapper: wrapper(client) });
     expect(FakeEventSource.instances).toHaveLength(1);

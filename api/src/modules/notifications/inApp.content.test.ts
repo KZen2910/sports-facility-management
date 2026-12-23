@@ -362,3 +362,26 @@ describe("TC-1810 – href do máy chủ dựng", () => {
     ).toBe("/staff/tasks");
   });
 });
+
+describe("TC-1856 (S3) – dời đơn khác cụm: Nhân viên chỉ thấy phần của cụm mình", () => {
+  const moved: EventContext = { ...context, move: { fromVenueId: 1, toVenueId: 2 } };
+  const staff = (scopeVenueId: number | null, ctx: EventContext = moved) => {
+    const email = emails["BOOKING_RESCHEDULED"];
+    if (!email) throw new Error("thiếu");
+    return buildEventContent({ email, context: ctx, audience: "STAFF", scopeVenueId });
+  };
+
+  it("cụm cũ: chỉ biết đơn đã chuyển; cụm mới: chỉ thấy sân và giờ mới, không lộ chỗ cũ", () => {
+    expect(staff(1)?.body).toBe("Đơn #123 đã chuyển sang cụm khác");
+    const toNew = staff(2)?.body ?? "";
+    expect(toNew).toBe("Đơn #123 chuyển tới Sân 2 19:00–20:00 25/12/2026");
+    expect(toNew).not.toContain("Sân 1");
+  });
+
+  it("dời cùng cụm, Quản lý hoặc cụm không rõ: nội dung đầy đủ như cũ", () => {
+    const full = "Sân 1 18:00–19:00 → Sân 2 19:00–20:00, 25/12/2026; giá 300.000 ₫ → 320.000 ₫";
+    expect(staff(1, context)?.body).toBe(full);
+    expect(staff(null)?.body).toBe(full);
+    expect(build("BOOKING_RESCHEDULED", "ADMIN")?.body).toBe(full);
+  });
+});

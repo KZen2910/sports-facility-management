@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Role } from "@/lib/roles";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,7 +46,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const renderBell = (role = "ADMIN") =>
+const renderBell = (role: Role = "ADMIN") =>
   render(<BellRoot role={role} />, { wrapper: wrapper(makeClient()) });
 
 describe("huy hiệu và aria-label", () => {

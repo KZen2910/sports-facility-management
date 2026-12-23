@@ -33,7 +33,7 @@ import {
 } from "../../../test/notificationFixtures";
 import { CS, deactivateBody } from "../../../test/peopleFixtures";
 import { cancelSeries, postRecurring, seriesBody } from "../../../test/recurringFixtures";
-import { postUndoCancel } from "../../../test/undoFixtures";
+import { postMeUndoCancel, postUndoCancel } from "../../../test/undoFixtures";
 import { cleanupVenueData } from "../../../test/venueFixtures";
 import { drain, setTransportForTest } from "./dispatcher";
 import { notify } from "./notify";
@@ -235,7 +235,7 @@ describe("khách huỷ", () => {
     const d = await mkD123(w);
     const res = await cancelMine(w.KA.cookie, d.id);
     const eventId = res.body.data.undo.eventId as number;
-    expect((await postUndoCancel(w.KA.cookie, d.id, { eventId })).status).toBe(200);
+    expect((await postMeUndoCancel(w.KA.cookie, d.id, { eventId })).status).toBe(200);
     await elapse();
     expect(await totalRows(w)).toBe(0);
   });
@@ -355,7 +355,12 @@ describe("Quản lý dời đơn", () => {
 
   it("TC-1785b: dời sang cụm khác → Nhân viên cả hai cụm nhận, mỗi người 1 dòng", async () => {
     const d = await mkD123(w);
-    await postMove(w.QL.cookie, d.id, moveBody(d, to(w.B1.id, "2026-12-09", "18:00")));
+    const moved = await postMove(
+      w.QL.cookie,
+      d.id,
+      moveBody(d, to(w.B1.id, "2026-12-09", "18:00"), "200000"),
+    );
+    expect(moved.status).toBe(200);
     await elapse();
     expect(await countOf(w.NV.user.id)).toBe(1);
     expect(await countOf(w.NV2.user.id)).toBe(1);

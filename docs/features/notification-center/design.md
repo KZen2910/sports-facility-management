@@ -349,6 +349,7 @@ Không có trang mới (Q2). Không thuộc 5 màn hình chính nên **đề xu�
 | --- | --- |
 | Thông báo cho thao tác đã hoàn tác, hoặc thông báo trùng | Dùng **chung** bước quyết định và giành quyền `notified_at` với email (2.6): đã hoàn tác thì không kênh nào gửi, nhiều hẹn giờ thì chỉ một bên giành được. Test: hoàn tác → 0 dòng; dời 2 lần → 1 dòng; dời rồi dời về chỗ cũ → 0 dòng |
 | Ghi thông báo lỗi làm hỏng hoặc chậm đặt sân | Chạy nền sau commit (setImmediate), có try/catch riêng, không await trong request. Test: giả lỗi DB khi INSERT `notifications` → đặt sân vẫn 201 |
+| Đơn dời sang cụm khác lộ chỗ cũ / chỗ mới cho Nhân viên (S3, review 2026-12-23) | Nhân viên cụm cũ chỉ thấy "Đơn #id đã chuyển sang cụm khác", cụm mới chỉ thấy sân / giờ mới. Cụm của Nhân viên lấy theo `MIN(venue_id)` trong các cụm của sự kiện (`scopeVenueId`): Nhân viên làm ở CẢ HAI cụm chỉ thấy phần của cụm có id nhỏ hơn; chấp nhận vì hiếm và không lộ thêm dữ liệu |
 | Lộ dữ liệu cụm khác cho Nhân viên (BR-03) | Người nhận tính theo `staff_venues` lúc tạo; khi đọc thì lọc lại theo `staff_venues` hiện tại (2.5); số đơn của sự kiện hàng loạt đếm theo cụm của người nhận. Test AC-04.4 và test gỡ cụm |
 | Đọc / đánh dấu thông báo của người khác | Mọi câu có `user_id = :me` trong service; của người khác → 404 giống như không tồn tại. Test AC-03.4 |
 | Phiên cũ hoặc tài khoản bị ngừng vẫn nhận SSE | Chỉ gửi cho luồng có `token_version` khớp với DB; ngừng tài khoản thì `hub.closeUserSessions` đã đóng luồng (có sẵn) |

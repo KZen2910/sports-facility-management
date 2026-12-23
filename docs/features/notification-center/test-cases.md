@@ -146,6 +146,21 @@ Tài khoản: ADMIN A/B, STAFF Bình (cụm Ánh Dương), STAFF Cường (cụm
 | TC-1850 | [TC] AC-05.1, AC-06.1 | E | ADMIN dời đơn của An (chờ hết cửa sổ hoàn tác); ADMIN giao việc cho Bình | An nhận "Đơn #id đã đổi lịch" sau ~45 giây, bấm → `/account/bookings`; Bình nhận "Việc mới được giao", bấm → `/staff/tasks`; ADMIN thao tác không nhận | `e2e` | Chưa chạy |
 | TC-1851 | [TC] toàn bộ | T | Nghiệm thu tay với 3 vai trò: đặt, huỷ, huỷ hộ, dời, giao việc; đọc từng / tất cả; gỡ cụm của Nhân viên | Đúng người nhận, chữ tiếng Việt dễ hiểu, giờ VN, tiền `120.000 ₫`, không email / SĐT; đủ 4 trạng thái; không âm thanh | Thủ công | Thủ công – chờ nghiệm thu |
 
+### 10. Bổ sung sau review code và bảo mật (TC-1852 trở đi)
+
+| Mã | AC / BR | Loại | Bước | Kết quả mong đợi | Cách chạy | Kết quả |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-1852 | [BM] BR-15, Q8 | A + U | Người nhận là tài khoản demo nhận thông báo huỷ có lý do (hàm thuần `showReason=false`; tích hợp `createInApp` với `DEMO_READONLY_EMAILS`) | Quản lý demo không thấy "Lý do: …"; chủ đơn vẫn thấy | `inApp.content.test.ts`, `notifications.demo.int.test.ts` | Chưa chạy |
+| TC-1853 | [BM] S1 | A | 21 phiên khác nhau cùng IP gọi `unread-count`; sau đó `/api/auth/me` (trần chung nhỏ) | Cả 21 request 200, `/api/auth/me` không bị 429 (thông báo dùng trần IP riêng như chat) | `notifications.rateLimit.int.test.ts` | Chưa chạy |
+| TC-1854 | [BM] S1 | A | Một tài khoản gọi GET vượt trần theo tài khoản (đặt nhỏ 3) | Lần 4 → 429 `TOO_MANY_REQUESTS`; tài khoản khác vẫn 200 | `notifications.rateLimit.int.test.ts` | Chưa chạy |
+| TC-1855 | [B] S2 | A + U | Khách đổi mật khẩu khi đang mở luồng SSE; sau đó có thông báo cho khách | Luồng của phiên hiện tại vẫn nhận (token_version được cập nhật); `Hub.updateTokenVersion` chỉ đổi đúng phiên | `inApp.sse.int.test.ts`, `hub.test.ts` | Chưa chạy |
+| TC-1856 | [BM] S3 | U | Dời đơn khác cụm; Nhân viên cụm cũ, Nhân viên cụm mới, Quản lý, dời cùng cụm | Cụm cũ: "Đơn #id đã chuyển sang cụm khác"; cụm mới: chỉ sân / giờ mới; Quản lý và dời cùng cụm: nội dung đầy đủ | `inApp.content.test.ts` | Chưa chạy |
+| TC-1857 | [BM] S4 | A | Quản lý demo nhận "Đơn mới" của khách thật (không phải seed) | Nội dung dùng "Khách", không có tên thật | `notifications.demo.int.test.ts` | Chưa chạy |
+| TC-1858 | [BM] S5 | A | Quản lý demo nhận thông báo huỷ có lý do tuỳ ý | Không có "Lý do"; chủ đơn thấy lý do | `notifications.demo.int.test.ts` | Chưa chạy |
+| TC-1859 | [L] C4 | V | "Xem thêm" bị lỗi, rồi bấm "Thử lại" | Giữ danh sách đã tải, hiện "Không tải được thông báo" + "Thử lại"; thử lại tải tiếp thành công, hết lỗi | `notification-panel.test.tsx` | Chưa chạy |
+| TC-1860 | [B] S1, BR-10 | V | `useUnreadCount` khi luồng SSE mở / chưa mở / nối lại / hết phiên | Mở: chỉ tải 1 lần, không làm mới 60 giây; các trạng thái còn lại: vẫn 60 giây | `use-unread-count.stream.test.tsx` | Chưa chạy |
+| TC-1861 | [B] C6 | V | Đánh dấu đọc dòng A (chậm, sẽ lỗi) rồi dòng B (xong); sau đó A lỗi | B giữ đã đọc, A trả về chưa đọc, huy hiệu +1 đúng; số máy chủ cũ không ghi đè khi còn lệnh khác | `use-mark-read.test.tsx` | Chưa chạy |
+
 ## Thống kê
 
 Tổng **85** TC (TC-1757..1799 = 43; TC-1810..1851 = 42; TC-1800..1809 để trống).

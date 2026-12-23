@@ -2,11 +2,15 @@ import type { Server } from "node:http";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../../lib/prisma";
 import { hub } from "../../lib/realtime/hub";
-import { postBookingBody } from "../../../test/bookingFixtures";
+import { SS } from "../../../test/peopleFixtures";
+import request from "supertest";
+import { app } from "../../app";
+import { createCustomer, postBookingBody } from "../../../test/bookingFixtures";
+import { TEST_PASSWORD } from "../../../test/db";
 import { ensureTestDatabase } from "../../../test/db";
 import { resetMail } from "../../../test/emailFixtures";
 import { postCancel } from "../../../test/adminBookingFixtures";
-import { mkD123, N0, plus, vn } from "../../../test/moveFixtures";
+import { mkB, mkD123, N0, plus, vn } from "../../../test/moveFixtures";
 import {
   type NotificationWorld,
   inboxOf,
@@ -56,6 +60,9 @@ afterEach(async () => {
   await drain();
   await resetMail();
   await vi.waitFor(() => expect(hub.size()).toBe(0));
+  await prisma.bookingStatusEvent.deleteMany({
+    where: { booking: { court: { venueId: w.A.id } } },
+  });
   await prisma.booking.deleteMany({ where: { court: { venueId: w.A.id } } });
 });
 afterAll(async () => {
@@ -101,6 +108,27 @@ describe("TC-1812, TC-1814 – đẩy tới đúng người", () => {
   });
 });
 
+describe("TC-1814 (phần ngừng tài khoản) – luồng đóng, không nhận nữa", () => {
+  it("ngừng Nhân viên Bình: luồng đóng; sự kiện sau đó không ai nối, DB không ghi cho Bình", async () => {
+    const nv = await stream(w.NV.cookie);
+    const res = await SS(w.QL.cookie, w.NV.user.id, { isActive: false });
+    expect(res.status).toBe(200);
+    try {
+      await nv.waitEnd(5000);
+      expect(nv.ended()).toBe(true);
+      expect(nv.events.some(isNotification)).toBe(false);
+      await vi.waitFor(() => expect(hub.size()).toBe(0));
+      expect((await book()).status).toBe(201);
+      await drain();
+      expect(hub.size()).toBe(0);
+      expect(nv.events.some(isNotification)).toBe(false);
+      expect(nv.events.every((e) => e.event !== "notification" || e.id === null)).toBe(true);
+    } finally {
+      await SS(w.QL.cookie, w.NV.user.id, { isActive: true });
+    }
+  });
+});
+
 describe("TC-1813 – token_version", () => {
   it("luồng của phiên cũ (token_version lệch DB) không nhận", async () => {
     const oldStream = await stream(w.QL.cookie);
@@ -133,6 +161,33 @@ describe("TC-1815 – khách mở luồng", () => {
     });
     notify({ kind: "BOOKING_CANCELLED_BY_ADMIN", bookingId: d.id, statusEventId: event.id });
     const got = await ka.waitFor(isNotification, 5000);
+    expect((got.data as { type: string }).type).toBe("BOOKING_CANCELLED_BY_ADMIN");
+  });
+});
+
+describe("TC-1855 (S2) – đổi mật khẩu giữ luồng phiên hiện tại vẫn nhận thông báo", () => {
+  it("luồng của phiên đổi mật khẩu được cập nhật token_version, vẫn nhận; luồng phiên khác bị đóng", async () => {
+    const c = await createCustomer({ name: "Đổi Mật Khẩu" });
+    const mine = await stream(c.cookie);
+    const newPassword = "matkhau-moi-9";
+    const res = await request(app)
+      .post("/api/me/password")
+      .set("Cookie", c.cookie)
+      .send({ currentPassword: TEST_PASSWORD, newPassword, confirmPassword: newPassword });
+    expect(res.status).toBe(200);
+    const d = await mkB({
+      userId: c.user.id,
+      courtId: w.A1.id,
+      startAt: vn("2026-12-12", "18:00"),
+      price: 300_000,
+    });
+    expect((await postCancel(w.QL.cookie, d.id, { reason: "Bảo trì" })).status).toBe(200);
+    const event = await prisma.bookingStatusEvent.findFirstOrThrow({
+      where: { bookingId: d.id },
+      orderBy: { id: "desc" },
+    });
+    notify({ kind: "BOOKING_CANCELLED_BY_ADMIN", bookingId: d.id, statusEventId: event.id });
+    const got = await mine.waitFor(isNotification, 5000);
     expect((got.data as { type: string }).type).toBe("BOOKING_CANCELLED_BY_ADMIN");
   });
 });
