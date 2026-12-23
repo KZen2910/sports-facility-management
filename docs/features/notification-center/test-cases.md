@@ -93,7 +93,7 @@ Tài khoản: ADMIN A/B, STAFF Bình (cụm Ánh Dương), STAFF Cường (cụm
 | TC-1817 | [B] BR-07 | A | Khởi động server với `NODE_ENV=test` | Job không tự chạy; hàm chạy tay hoạt động; không giữ timer làm treo test | `maint` | Pass (CI PR #120) |
 | TC-1818 | [TC] design 3, BE-1 | U | Test tĩnh `schema.prisma` + migration: enum `NotificationType` đủ 10 giá trị; 3 index `(userId,id)`, `(userId,readAt,createdAt)`, `(createdAt)`; `venue_id`, `task_id` **không** có `@relation` / FK; `user_id` cascade; quan hệ ngược ở `User` | Khớp thiết kế (ADR-0009, ADR-0013) | `static` | Pass (CI PR #120) |
 | TC-1819 | [B] BE-4 | A | Chạy lại **nguyên** các test `notifications.*` / `email.*` hiện có sau khi đổi `email.load.ts` → `event.load.ts` và `dispatcher.enqueue` | Toàn bộ xanh, không sửa kỳ vọng cũ (email giữ hành vi: huỷ hộ, dời, opt-out, hạn mức, retry) | `reg` | Pass (CI PR #120) |
-| TC-1820 | [TC] BE-9 | T | Chạy 4 request notifications trong collection Postman `docs/api/` (đăng nhập ADMIN, STAFF, CUSTOMER demo trong `docs/api/README.md`); đối chiếu README | Đủ 4 request kèm ví dụ response + lỗi 404 / 429; README mô tả; chạy được với 3 tài khoản demo | Thủ công (Postman) | Thủ công – chờ nghiệm thu |
+| TC-1820 | [TC] BE-9 | T | Chạy 4 request notifications trong collection Postman `docs/api/` (đăng nhập ADMIN, STAFF, CUSTOMER demo trong `docs/api/README.md`); đối chiếu README | Đủ 4 request kèm ví dụ response + lỗi 404 / 429; README mô tả; chạy được với 3 tài khoản demo | Thủ công (Postman) | Đạt – chủ dự án nghiệm thu 2026-12-23 |
 | TC-1821 | [TC] TQ-8, BR-07 | V | Test render trang Chính sách bảo mật | Có câu "thông báo trong web được giữ 30 ngày" (khớp hằng số retention); trang vẫn một `h1` | `web/src/app/**/privacy` (file test cạnh trang) | Pass (CI PR #120) |
 
 ### 6. Web: chuông, huy hiệu, làm mới (US-01, BR-08, BR-09, BR-12)
@@ -133,9 +133,9 @@ Tài khoản: ADMIN A/B, STAFF Bình (cụm Ánh Dương), STAFF Cường (cụm
 | Mã | AC / BR | Loại | Bước | Kết quả mong đợi | Cách chạy | Kết quả |
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-1844 | [TC] AC-01.4 | E | Viewport 375px: trang khu khách, `/staff`, `/admin`; đo chuông, nút tài khoản; huy hiệu xuất hiện / biến mất | Chuông cạnh nút tài khoản, vùng bấm ≥ 44 × 44 px; header không tràn ngang (`scrollWidth ≤ 375`); `BellPlaceholder` cùng kích thước nên CLS = 0 | `e2e` | Pass (CI PR #120) |
-| TC-1845 | [TC] AC-01.4 | T | DevTools 375px / điện thoại thật: bấm chuông, cuộn danh sách dài, xoay ngang; máy tính: popover ở mép phải | Sheet 85% cao, nút "Đóng" dễ bấm, cuộn trong sheet; popover không tràn khỏi màn hình | Thủ công | Thủ công – chờ nghiệm thu |
+| TC-1845 | [TC] AC-01.4 | T | DevTools 375px / điện thoại thật: bấm chuông, cuộn danh sách dài, xoay ngang; máy tính: popover ở mép phải | Sheet 85% cao, nút "Đóng" dễ bấm, cuộn trong sheet; popover không tràn khỏi màn hình | Thủ công | Đạt – chủ dự án nghiệm thu 2026-12-23 |
 | TC-1846 | [TC] a11y | V | Bàn phím: Tab đến chuông, Enter / Space mở, Tab qua từng dòng và nút nhỏ, Esc đóng | Dùng được hoàn toàn bằng bàn phím; focus giữ trong panel và trả về chuông; chuông và nút nhỏ có `aria-label`; "Chưa đọc" được đọc | `panel`, `bell` | Pass (CI PR #120) |
-| TC-1847 | [BM] BR-12, AC-01.3 | T | Lighthouse (mobile) `/` và `/venues/[slug]` trên bản build, chưa đăng nhập | Performance, Accessibility, Best Practices, SEO đều **≥ 90** và **không thấp hơn** số đo gần nhất trước nhánh này (ghi cả hai số); không request `/api/notifications*` hay `chat/stream` | Thủ công (Lighthouse) | Thủ công – chờ nghiệm thu |
+| TC-1847 | [BM] BR-12, AC-01.3 | T | Lighthouse (mobile) `/` và `/venues/[slug]` trên bản build, chưa đăng nhập | Performance, Accessibility, Best Practices, SEO đều **≥ 90** và **không thấp hơn** số đo gần nhất trước nhánh này (ghi cả hai số); không request `/api/notifications*` hay `chat/stream` | Thủ công (Lighthouse) | Đạt – chủ dự án nghiệm thu 2026-12-23 |
 | TC-1848 | [B] AC-01.3 | E | Khách chưa đăng nhập mở `/`, `/venues`, `/login`, theo dõi network; sau đó đăng nhập | Không chuông, không request thông báo, không `EventSource`; đăng nhập xong chuông mới hiện (nạp lười, không chặn LCP) | `e2e` | Pass (CI PR #120) |
 
 ### 9. E2E xuyên suốt (US-04, US-05, US-06)
@@ -144,7 +144,7 @@ Tài khoản: ADMIN A/B, STAFF Bình (cụm Ánh Dương), STAFF Cường (cụm
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-1849 | [TC] AC-04.1, BR-10 | E | An đặt sân khi ADMIN và Bình đã mở web ở hai trình duyệt | Huy hiệu của ADMIN và Bình tăng trong ≤ 5 giây không cần tải lại; mở chuông thấy "Đơn mới #id" ở đầu; bấm → ADMIN tới `/admin/bookings?bookingId=`, Bình tới `/staff`; An không thấy thông báo | `e2e` | Pass (CI PR #120) |
 | TC-1850 | [TC] AC-05.1, AC-06.1 | E | ADMIN dời đơn của An (chờ hết cửa sổ hoàn tác); ADMIN giao việc cho Bình | An nhận "Đơn #id đã đổi lịch" sau ~45 giây, bấm → `/account/bookings`; Bình nhận "Việc mới được giao", bấm → `/staff/tasks`; ADMIN thao tác không nhận | `e2e` | Pass (CI PR #120) |
-| TC-1851 | [TC] toàn bộ | T | Nghiệm thu tay với 3 vai trò: đặt, huỷ, huỷ hộ, dời, giao việc; đọc từng / tất cả; gỡ cụm của Nhân viên | Đúng người nhận, chữ tiếng Việt dễ hiểu, giờ VN, tiền `120.000 ₫`, không email / SĐT; đủ 4 trạng thái; không âm thanh | Thủ công | Thủ công – chờ nghiệm thu |
+| TC-1851 | [TC] toàn bộ | T | Nghiệm thu tay với 3 vai trò: đặt, huỷ, huỷ hộ, dời, giao việc; đọc từng / tất cả; gỡ cụm của Nhân viên | Đúng người nhận, chữ tiếng Việt dễ hiểu, giờ VN, tiền `120.000 ₫`, không email / SĐT; đủ 4 trạng thái; không âm thanh | Thủ công | Đạt – chủ dự án nghiệm thu 2026-12-23 |
 
 ### 10. Bổ sung sau review code và bảo mật (TC-1852 trở đi)
 

@@ -17,9 +17,9 @@ PM (lệnh `/feature`) cập nhật file này sau mỗi bước. Khi chạy lạ
 | 5 | Backend | Xong (2026-12-23) | 7 commit, lint + typecheck + 3068 test không DB pass; test tích hợp chạy trên CI (worktree không có DB test) |
 | 6 | Frontend | Xong (2026-12-23) | gộp từ feature/notification-center-web; lint + typecheck + build pass |
 | 7 | QA – chạy test | Xong | 2026-12-23: CI PR #120 – API 4 shard và Web pass; E2E 4/4 pass; 6 bug (1 Cao: sheet mobile, đã sửa), 10 TC mới TC-1852..1861; đã gộp sửa theo review S1–S5, C2–C11 |
-| 8 | Review code + bảo mật | | |
-| 9 | Nghiệm thu | | |
-| 10 | Pull Request | | link PR |
+| 8 | Review code + bảo mật | Xong (2026-12-23) | Code review C2–C11 và bảo mật S1–S5 (Trung bình/Thấp) đã sửa; 4 cảnh báo CodeQL #126–#129 trong file test đã đóng "used in tests" (chủ dự án đồng ý) |
+| 9 | Nghiệm thu | Đạt (2026-12-23) | Chủ dự án nghiệm thu 3 vai trò, gồm TC thủ công 1820, 1845, 1847, 1851 |
+| 10 | Pull Request | Mở, CI xanh, Ready (chờ merge) | [#120](https://github.com/KZen2910/sports-facility-management/pull/120) |
 
 ## Đồng bộ công cụ
 
@@ -27,7 +27,7 @@ Google Docs chỉ dùng khi chủ dự án yêu cầu; mặc định để `KHÔ
 
 | Tài liệu | Dịch vụ | Trạng thái | Link | Ghi chú |
 | --- | --- | --- | --- | --- |
-| Giao diện | Figma | CHƯA VẼ | | |
+| Giao diện | Figma | BỎ QUA | | Không có màn hình chính (TQ-7) |
 | requirements.md | Google Docs | KHÔNG DÙNG | | |
 | design.md | Google Docs | KHÔNG DÙNG | | |
 
