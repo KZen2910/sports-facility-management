@@ -88,6 +88,24 @@ describe("/admin/settings", () => {
     expect(screen.getByText("Đang dùng mặc định")).toBeTruthy();
   });
 
+  it("Thiết kế lại 2026-12: dải Lịch mùa, chip trạng thái, nút Lưu chỉ bật khi có thay đổi", async () => {
+    fetchMock.mockResolvedValue(list([noel()]));
+    setup();
+    await screen.findByRole("heading", { name: "Noel" });
+    expect(screen.getByRole("figure", { name: /Lịch mùa/ })).toBeTruthy();
+    expect(screen.getByText("01/12 → 31/12")).toBeTruthy();
+    expect(screen.getByText("Đang hiện")).toBeTruthy();
+    const save = screen.getByRole("button", { name: "Lưu thay đổi" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(
+      screen.getAllByRole("radio").find((r) => (r as HTMLInputElement).value === "OFF")!,
+    );
+    expect(save.disabled).toBe(false);
+    expect(screen.getByText("Có thay đổi chưa lưu")).toBeTruthy();
+    // chip theo cấu hình đã lưu, chưa đổi theo form
+    expect(within(screen.getByRole("form", { name: "Noel" })).queryByText("Đã tắt")).toBeNull();
+  });
+
   it("TC-412 (lỗi → Thử lại → rỗng): có nút Thử lại; rỗng có hướng dẫn", async () => {
     fetchMock.mockResolvedValueOnce(err(500, "INTERNAL"));
     setup();
@@ -112,7 +130,7 @@ describe("/admin/settings", () => {
     setup();
     await screen.findByRole("heading", { name: "Noel" });
     fireEvent.change(screen.getByLabelText("Ngày bắt đầu"), { target: { value: "31/02" } });
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(await screen.findByText("Ngày không hợp lệ")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -139,7 +157,7 @@ describe("/admin/settings", () => {
     fireEvent.click(
       (screen.getAllByRole("radio") as HTMLInputElement[]).find((r) => r.value === "ON")!,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(puts[0]).toMatchObject({ mode: "ON", scope: "SITE", version: 0 });
     expect(await screen.findByText(/Sửa gần nhất bởi Quản lý/)).toBeTruthy();
@@ -151,7 +169,10 @@ describe("/admin/settings", () => {
     );
     setup();
     await screen.findByRole("heading", { name: "Noel" });
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(
+      screen.getAllByRole("radio").find((r) => (r as HTMLInputElement).value === "SITE_FX")!,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(await screen.findByText(/vừa được người khác thay đổi/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /tải lại/i })).toBeTruthy();
   });
@@ -162,7 +183,10 @@ describe("/admin/settings", () => {
     );
     setup();
     await screen.findByRole("heading", { name: "Noel" });
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(
+      screen.getAllByRole("radio").find((r) => (r as HTMLInputElement).value === "SITE_FX")!,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 
@@ -234,14 +258,19 @@ describe("/admin/settings", () => {
     setup();
     await screen.findByRole("heading", { name: "Noel" });
     fireEvent.change(screen.getByLabelText("Ngày kết thúc"), { target: { value: "10/01" } });
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     expect(toast.success).toHaveBeenCalledWith(
       "Đã lưu cấu hình chủ đề. Người xem khác thấy thay đổi trong khoảng 5 phút",
     );
     expect(document.getElementById("sfc-seasons")?.textContent).toContain('"month":1,"day":10');
     await screen.findByText(/Đang hiện từ 01\/12 đến 10\/01|Chưa tới mùa/);
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    // Sau khi lưu thẻ về trạng thái chưa đổi (nút Lưu tắt); sửa tiếp mới lưu được
+    expect(
+      (screen.getByRole("button", { name: "Lưu thay đổi" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.change(screen.getByLabelText("Ngày kết thúc"), { target: { value: "11/01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() => expect(puts).toHaveLength(2));
     expect(puts[0]).toMatchObject({ version: 0 });
     expect(puts[1]).toMatchObject({ version: 1 });
@@ -255,7 +284,7 @@ describe("/admin/settings", () => {
     fireEvent.change(screen.getByLabelText("Ngày bắt đầu"), { target: { value: "15/12" } });
     fireEvent.change(screen.getByLabelText("Ngày kết thúc"), { target: { value: "06/01" } });
     expect(await screen.findByText(/06\/01 năm sau|Chưa tới mùa, bắt đầu 15\/12/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true),
     );
@@ -270,14 +299,14 @@ describe("/admin/settings", () => {
     const end = screen.getByLabelText("Ngày kết thúc");
     for (const bad of ["29/02", "00/12", "ab/cd", ""]) {
       fireEvent.change(start, { target: { value: bad } });
-      fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+      fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
       await waitFor(() =>
         expect(screen.getAllByText("Ngày không hợp lệ").length).toBeGreaterThan(0),
       );
     }
     fireEvent.change(start, { target: { value: "01/12" } });
     fireEvent.change(end, { target: { value: "01/02" } }); // 63 ngày
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(await screen.findByText("Khoảng hiện chủ đề tối đa 62 ngày")).toBeTruthy();
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(0);
   });
@@ -291,7 +320,7 @@ describe("/admin/settings", () => {
     setup();
     await screen.findByRole("heading", { name: "Noel" });
     fireEvent.click(radio("SITE_FX"));
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(await screen.findByText("Ngày không hợp lệ")).toBeTruthy();
     expect(radio("SITE_FX").checked).toBe(true);
   });
@@ -300,7 +329,8 @@ describe("/admin/settings", () => {
     fetchMock.mockImplementation(putAnswer(409, "SEASONAL_THEME_CHANGED"));
     setup();
     await screen.findByRole("heading", { name: "Noel" });
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(radio("SITE_FX"));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     const reload = await screen.findByRole("button", { name: /tải lại/i });
     const before = fetchMock.mock.calls.filter(([, init]) => init?.method !== "PUT").length;
     fireEvent.click(reload);
@@ -316,7 +346,7 @@ describe("/admin/settings", () => {
     setup();
     await screen.findByRole("heading", { name: "Noel" });
     fireEvent.click(radio("SITE_FX"));
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "Tài khoản demo không được thực hiện thao tác này",
@@ -326,11 +356,11 @@ describe("/admin/settings", () => {
     expect(radio("SITE_FX").checked).toBe(true);
 
     fetchMock.mockImplementation(putAnswer(404, "SEASONAL_THEME_NOT_FOUND"));
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(await screen.findByText("Chủ đề không còn được hỗ trợ, vui lòng tải lại")).toBeTruthy();
 
     fetchMock.mockImplementation(putAnswer(429, TOO_MANY_REQUESTS));
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(
       await screen.findByText("Bạn thao tác quá nhiều lần, vui lòng thử lại sau"),
     ).toBeTruthy();
@@ -432,7 +462,7 @@ describe("nhiều chủ đề (AC-04.1, AC-04.2)", () => {
     setup();
     await screen.findByRole("heading", { name: "Tết" });
     expect(screen.getByText("Noel và Tết trùng ngày 01/01–06/01, chỉ Noel được hiện")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Lưu" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Lưu thay đổi" })).toHaveLength(2);
   });
 
   it("TC-421: không trùng thì không cảnh báo; Tết 'Luôn bật' thắng theo BR-04", () => {
@@ -488,7 +518,7 @@ describe("thẻ Tết (tet-theme FE-8)", () => {
     ).toBeTruthy();
     expect(within(card).getByText("Chưa tới mùa, bắt đầu 30/01/2027")).toBeTruthy();
     expect(within(card).getAllByRole("radio")).toHaveLength(6);
-    expect(within(card).getByRole("button", { name: "Lưu" })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Lưu thay đổi" })).toBeTruthy();
     expect(within(card).getByRole("button", { name: "Xem trước" })).toBeTruthy();
     // Noel vẫn có ô ngày
     expect(screen.getAllByLabelText("Ngày bắt đầu")).toHaveLength(1);
@@ -527,7 +557,7 @@ describe("thẻ Tết (tet-theme FE-8)", () => {
     fireEvent.click(
       (within(card).getAllByRole("radio") as HTMLInputElement[]).find((r) => r.value === "SITE")!,
     );
-    fireEvent.click(within(card).getByRole("button", { name: "Lưu" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toEqual({ mode: "AUTO", scope: "SITE", version: 0 });
     expect(Object.keys(puts[0] as object)).not.toContain("start");
@@ -541,7 +571,8 @@ describe("thẻ Tết (tet-theme FE-8)", () => {
     );
     setup();
     const card = await screen.findByRole("form", { name: "Tết" });
-    fireEvent.click(within(card).getByRole("button", { name: "Lưu" }));
+    fireEvent.click(within(card).getByLabelText("Cả trang"));
+    fireEvent.click(within(card).getByRole("button", { name: "Lưu thay đổi" }));
     expect(await within(card).findByRole("button", { name: "Tải lại" })).toBeTruthy();
     cleanup();
     fetchMock.mockImplementation(async (_url, init) =>
@@ -549,7 +580,8 @@ describe("thẻ Tết (tet-theme FE-8)", () => {
     );
     setup();
     const card2 = await screen.findByRole("form", { name: "Tết" });
-    fireEvent.click(within(card2).getByRole("button", { name: "Lưu" }));
+    fireEvent.click(within(card2).getByLabelText("Cả trang"));
+    fireEvent.click(within(card2).getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 
@@ -585,7 +617,7 @@ describe("thẻ Tết (tet-theme FE-8)", () => {
     expect(
       await screen.findByText("Noel và Tết trùng ngày 30/01–31/01/2027, chỉ Tết được hiện"),
     ).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Lưu" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Lưu thay đổi" })).toHaveLength(2);
     vi.useRealTimers();
   });
 

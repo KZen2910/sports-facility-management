@@ -430,7 +430,10 @@ test.describe("Quản lý: /admin/settings, xem trước và cảnh báo trùng 
       await expect(
         page.getByText("Noel và Tết trùng ngày 30/01–31/01/2027, chỉ Tết được hiện"),
       ).toBeVisible();
-      await expect(noel.getByRole("button", { name: "Lưu" })).toBeEnabled();
+      // Sau khi lưu thẻ về trạng thái chưa đổi: nút "Lưu thay đổi" tắt cho tới khi sửa tiếp
+      await expect(noel.getByRole("button", { name: "Lưu thay đổi" })).toBeDisabled();
+      await noel.getByLabel("Ngày kết thúc").fill("30/01");
+      await expect(noel.getByRole("button", { name: "Lưu thay đổi" })).toBeEnabled();
     } finally {
       await resetThemes(context);
       await context.close();
