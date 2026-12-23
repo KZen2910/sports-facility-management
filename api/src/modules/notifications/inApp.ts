@@ -1,4 +1,5 @@
 import type { NotificationType } from "../../generated/prisma/enums";
+import { loadDemoViewer } from "../../lib/loadDemoViewer";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { hub } from "../../lib/realtime/hub";
@@ -53,6 +54,20 @@ type Row = {
   venueId: number | null;
 };
 
+// Lý do huỷ do Quản lý nhập có thể chứa thông tin riêng: người nhận là tài khoản demo (Quản lý / Nhân
+// viên) chỉ thấy lý do khi người huỷ là tài khoản seed. Chủ đơn luôn thấy. Chế độ demo tắt: 0 câu SQL.
+const showReasonTo = async (
+  userId: number,
+  audience: Audience,
+  context: EventContext,
+): Promise<boolean> => {
+  if (audience === "CUSTOMER") return true;
+  const viewer = await loadDemoViewer(userId);
+  if (!viewer.isDemo) return true;
+  const actor = context.actorIds[0];
+  return actor !== undefined && viewer.seedUserIds.has(actor);
+};
+
 // Huỷ hàng loạt: số đơn của MỖI Nhân viên = tổng đơn ở các cụm họ làm trong số cụm có đơn bị huỷ
 // (không lộ số đơn cụm khác, TQ-6). Một người thuộc 2 cụm vẫn chỉ nhận 1 dòng.
 const staffCounts = async (
@@ -103,10 +118,12 @@ export const createInApp = async (
         ? (perStaff.get(r.userId) ?? 0)
         : context.count
       : undefined;
+    const showReason = await showReasonTo(r.userId, audience, context);
     const content = buildEventContent({
       email,
       context,
       audience,
+      showReason,
       ...(count === undefined ? {} : { count }),
     });
     if (!content) continue;

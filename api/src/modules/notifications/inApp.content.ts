@@ -86,6 +86,9 @@ export type EventContentInput = {
   audience: Audience;
   // Số đơn dành riêng cho người nhận (huỷ hàng loạt: Nhân viên chỉ đếm cụm của mình)
   count?: number;
+  // false: bỏ "Lý do: …" khỏi nội dung (người nhận là tài khoản demo và Quản lý huỷ không phải tài khoản
+  // seed, cùng quy tắc cancelReasonText của xuất Excel). Mặc định true; chủ đơn (CUSTOMER) luôn thấy.
+  showReason?: boolean;
 };
 
 // Thông báo cho một người nhận của sự kiện email; null = sự kiện không có thông báo trong web
@@ -94,6 +97,7 @@ export const buildEventContent = ({
   context,
   audience,
   count,
+  showReason = true,
 }: EventContentInput): NotificationContent | null => {
   const name = context.customer?.name ?? "Khách";
   switch (email.kind) {
@@ -143,7 +147,7 @@ export const buildEventContent = ({
       return done({
         type: "BOOKING_CANCELLED_BY_ADMIN",
         title: audience === "CUSTOMER" ? `Đơn #${b.id} đã bị huỷ` : `Quản lý huỷ đơn #${b.id}`,
-        body: withReason(text, email.reason),
+        body: showReason || audience === "CUSTOMER" ? withReason(text, email.reason) : text,
         href: bookingHref(audience, b.id),
       });
     }
@@ -153,7 +157,7 @@ export const buildEventContent = ({
       return done({
         type: "SERIES_CANCELLED_BY_ADMIN",
         title: audience === "CUSTOMER" ? "Đơn định kỳ đã bị huỷ" : "Quản lý huỷ đơn định kỳ",
-        body: withReason(text, email.reason),
+        body: showReason || audience === "CUSTOMER" ? withReason(text, email.reason) : text,
         href: seriesHref(audience, s.id),
       });
     }
