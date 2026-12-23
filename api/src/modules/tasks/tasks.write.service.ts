@@ -2,6 +2,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { TaskStatus } from "../../generated/prisma/enums";
 import type { DemoViewer } from "../../lib/demoViewer";
 import { loadDemoViewer } from "../../lib/loadDemoViewer";
+import { notifyTask } from "../notifications/inApp.tasks";
 import { TASK_MESSAGES, fieldError, taskChanged, taskDemoReadonly } from "./tasks.errors";
 import {
   type Tx,
@@ -26,6 +27,7 @@ import {
   planUpdate,
 } from "./tasks.rules";
 import type { CreateBody, MoveBody, TransitionBody, UpdateBody } from "./tasks.schema";
+import { type TaskSnapshot, taskChangeOf } from "./tasks.notify";
 import { type TaskView, taskSelect, toTaskView } from "./tasks.view";
 
 // Lệnh ghi việc (design tasks 2.6–2.13). Mỗi lệnh: loadDemoViewer NGOÀI transaction (0 câu khi tắt
@@ -126,6 +128,20 @@ const loadStateWithContent = (tx: Tx, id: number) =>
     select: { ...stateSelect, title: true, description: true },
   });
 
+// Ảnh chụp để so trước / sau cho thông báo việc (design notification-center 2.7)
+const snapshotOf = (view: TaskView): TaskSnapshot & { id: number } => ({
+  id: view.id,
+  assigneeId: view.assignee?.id ?? null,
+  title: view.title,
+  dueAt: view.dueAt === null ? null : new Date(view.dueAt),
+});
+
+// Gọi SAU withTaskBoardLock (đã commit). `before` undefined = lệnh không ghi gì (noop, reorder): bỏ qua.
+const announce = (view: TaskView, before: TaskSnapshot | null | undefined, actorId: number) => {
+  if (before === undefined) return;
+  notifyTask(taskChangeOf(before, snapshotOf(view), actorId));
+};
+
 const attachmentOf = (t: TaskState): AttachmentInput => ({
   courtId: t.courtId,
   bookingId: t.bookingId,
@@ -136,7 +152,7 @@ export const createTask = async (body: CreateBody, adminId: number): Promise<Tas
   const now = new Date();
   const viewer = await loadDemoViewer(adminId);
   if (demoTaskViolation(viewer, { newAssigneeId: body.assigneeId })) throw taskDemoReadonly();
-  return withTaskBoardLock("tasks.create", async (tx) => {
+  const view = await withTaskBoardLock("tasks.create", async (tx) => {
     const plan = planCreate(body, now); // 400 hạn
     await runChecks(tx, null, {
       opensFor: adminId, // tạo mới cũng làm tăng số việc chưa Xong
@@ -150,6 +166,8 @@ export const createTask = async (body: CreateBody, adminId: number): Promise<Tas
     });
     return toTaskView(created, viewer);
   });
+  announce(view, null, adminId);
+  return view;
 };
 
 // ----- PATCH /api/admin/tasks/:id (2.7) -----
@@ -160,7 +178,9 @@ export const updateTask = async (
 ): Promise<TaskView> => {
   const now = new Date();
   const viewer = await loadDemoViewer(adminId);
-  return withTaskBoardLock("tasks.update", async (tx) => {
+  let before: TaskSnapshot | undefined;
+  const view = await withTaskBoardLock("tasks.update", async (tx) => {
+    before = undefined;
     const current = await loadStateWithContent(tx, id);
     const error = classifyTaskWrite({
       found: current !== null,
@@ -188,8 +208,11 @@ export const updateTask = async (
       ...plan.data,
       ...(position === undefined ? {} : { position }),
     });
+    before = { assigneeId: current.assigneeId, title: current.title, dueAt: current.dueAt };
     return readView(tx, id, viewer);
   });
+  announce(view, before, adminId);
+  return view;
 };
 
 // ----- POST /api/admin/tasks/:id/move (2.8) -----
@@ -198,7 +221,9 @@ export const moveTask = async (id: number, body: MoveBody, adminId: number): Pro
   if (body.afterId === id) throw fieldError("afterId", TASK_MESSAGES.afterSelf);
   const now = new Date();
   const viewer = await loadDemoViewer(adminId);
-  return withTaskBoardLock("tasks.move", async (tx) => {
+  let before: Pick<TaskSnapshot, "assigneeId" | "dueAt"> | undefined;
+  const view = await withTaskBoardLock("tasks.move", async (tx) => {
+    before = undefined;
     const current = await loadState(tx, id);
     // Phiên bản kiểm trong planMove (chỉ khi đổi cột)
     const error = classifyTaskWrite({
@@ -234,8 +259,12 @@ export const moveTask = async (id: number, body: MoveBody, adminId: number): Pro
       ...plan.data,
       ...(position === undefined ? {} : { position }),
     });
+    before = { assigneeId: current.assigneeId, dueAt: current.dueAt };
     return readView(tx, id, viewer);
   });
+  // Kéo thẻ không đổi tiêu đề: lấy tiêu đề hiện tại làm "trước"
+  announce(view, before === undefined ? undefined : { ...before, title: view.title }, adminId);
+  return view;
 };
 
 // ----- DELETE /api/admin/tasks/:id?version= (2.11, Q9) -----
