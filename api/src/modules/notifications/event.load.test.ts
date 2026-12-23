@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BookingStatus } from "../../generated/prisma/enums";
-import { keptWithin24h } from "./email.load";
+import { keptWithin24h } from "./event.load";
 
 // email TC-034 (unit): buổi "vẫn giữ" khi khách huỷ cả chuỗi (AC-03.2) – còn giữ chỗ và bắt đầu
 // trong (cancelledAt, cancelledAt + 24 giờ), hai đầu mở.

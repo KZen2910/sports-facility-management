@@ -1,5 +1,5 @@
 // Hẹn giờ cho email gửi trễ (design admin-calendar-dnd 2.7, `notifyAfter`). Chỉ là "nhắc kiểm tra":
-// quyết định gửi hay bỏ đọc từ DB lúc hẹn giờ chạy (email.load.ts), không từ bộ nhớ này.
+// quyết định gửi hay bỏ đọc từ DB lúc hẹn giờ chạy (event.load.ts), không từ bộ nhớ này.
 // - Timer gọi unref(): không giữ tiến trình Node sống chỉ vì còn email chờ.
 // - Gộp theo `key` (vd. một đơn): hẹn mới cùng key HUỶ hẹn cũ. An toàn vì loader đọc DB và gom mọi
 //   dòng lịch sử chưa xử lý (`notified_at`), nên hẹn của lần dời sau thay được hẹn của lần dời trước.

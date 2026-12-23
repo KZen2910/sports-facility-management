@@ -32,7 +32,7 @@ export const notify = (event: NotificationEvent): void => {
 
 // Như notify nhưng hẹn giờ (design admin-calendar-dnd 2.7): email "đã đổi lịch" gửi ~45 giây sau lần
 // dời để gộp nhiều lần dời / không gửi khi đã hoàn tác. Hẹn giờ chỉ là "nhắc kiểm tra": quyết định
-// gửi hay bỏ đọc từ DB lúc chạy (email.load.ts). Đồng bộ, không ném lỗi; tối đa MAX_DELAYED hẹn giờ
+// gửi hay bỏ đọc từ DB lúc chạy (event.load.ts). Đồng bộ, không ném lỗi; tối đa MAX_DELAYED hẹn giờ
 // đang chờ cho cả tiến trình và MAX_DELAYED_PER_OWNER cho mỗi Quản lý; hẹn mới cùng đơn thay hẹn cũ;
 // đầy → log warn `skipped reason=queue_full | owner_limit`. Mất hẹn giờ khi API khởi động lại: chấp nhận
 // như ADR-0014.

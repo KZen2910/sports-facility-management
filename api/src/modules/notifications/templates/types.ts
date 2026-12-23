@@ -1,6 +1,6 @@
 import type { Prisma } from "../../../generated/prisma/client";
 
-// Dữ liệu đã nạp cho từng loại email (email.load.ts dựng, templates/render.ts dùng). Chỉ gồm thông
+// Dữ liệu đã nạp cho từng loại email (event.load.ts dựng, templates/render.ts dùng). Chỉ gồm thông
 // tin được phép đưa vào thư (BR-08): email + trạng thái tài khoản của khách chủ đơn, thông tin
 // đơn, tên + địa chỉ cụm, lý do huỷ (sự kiện 5–7). KHÔNG có họ tên khách (lời chào "Chào bạn," – M-2),
 // tên / id Quản lý, SĐT, userId.
