@@ -11,7 +11,6 @@ import {
   deleteTaskQuietly,
   listNotifications,
   myId,
-  unreadCount,
 } from "./notification-support";
 
 // Trung tâm thông báo (notification-center, TC-1848..1850, TC-1843). Cần API THẬT có /api/notifications*
@@ -201,28 +200,29 @@ test.describe.serial("thông báo real-time (TC-1849, TC-1850, TC-1843)", () => 
     let taskId: number | null = null;
     try {
       await clearUnread(staff);
-      const task = await createTaskFor(admin, await myId(staff), "Việc sẽ gỡ người làm (E2E)");
+      const title = "Việc sẽ gỡ người làm (E2E)";
+      const task = await createTaskFor(admin, await myId(staff), title);
       taskId = task.id;
-      await expect.poll(() => unreadCount(staff), { timeout: 5000 }).toBe(1);
+      const hasRow = async () =>
+        (await listNotifications(staff)).some((n) => n.body.includes(title));
+      await expect.poll(hasRow, { timeout: 5000 }).toBe(true);
 
       const page = await staffCtx.newPage();
       await page.goto("/staff/tasks");
-      await expect(bell(page)).toHaveAccessibleName("Thông báo, 1 chưa đọc", {
-        timeout: REALTIME_MS,
-      });
+      await expect(bell(page)).toHaveAccessibleName(UNREAD_NAME, { timeout: REALTIME_MS });
 
-      // Quản lý bỏ người làm (không giao cho ai): thông báo của việc này ẩn theo phạm vi đọc (Q6)
+      // Quản lý bỏ người làm (không giao cho ai): thông báo của việc này ẩn theo phạm vi đọc (Q6).
+      // Các spec khác chạy song song và cũng giao việc cho Nhân viên nên chỉ kiểm dòng của việc NÀY.
       const patch = await admin.patch(`/api/admin/tasks/${task.id}`, {
-        data: { assigneeId: null },
+        data: { assigneeId: null, version: 0 },
       });
       expect(patch.status(), "PATCH /api/admin/tasks").toBe(200);
-      await expect.poll(() => unreadCount(staff), { timeout: 5000 }).toBe(0);
-      expect((await listNotifications(staff)).some((n) => n.href === "/staff/tasks")).toBe(false);
+      await expect.poll(hasRow, { timeout: 5000 }).toBe(false);
 
       await page.reload();
-      await expect(bell(page)).toHaveAccessibleName("Thông báo");
       await bell(page).click();
-      await expect(panel(page).getByText("Việc mới được giao")).toHaveCount(0);
+      await expect(panel(page)).toBeVisible();
+      await expect(panel(page).getByText(title)).toHaveCount(0);
     } finally {
       if (taskId !== null) await deleteTaskQuietly(admin, taskId);
       await staffCtx.close();
